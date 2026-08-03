@@ -1,0 +1,111 @@
+diff --git a/dom/serviceworkers/IPCServiceWorkerDescriptor.ipdlh b/dom/serviceworkers/IPCServiceWorkerDescriptor.ipdlh
+index d074eaaebb..460baa2fbe 100644
+--- a/dom/serviceworkers/IPCServiceWorkerDescriptor.ipdlh
++++ b/dom/serviceworkers/IPCServiceWorkerDescriptor.ipdlh
+@@ -5,8 +5,10 @@
+ include PBackgroundSharedTypes;
+ 
+ include "mozilla/dom/ServiceWorkerIPCUtils.h";
++include "mozilla/dom/WorkerIPCUtils.h";
+ 
+ using mozilla::dom::ServiceWorkerState from "mozilla/dom/ServiceWorkerBinding.h";
++using mozilla::dom::WorkerType from "mozilla/dom/WorkerBinding.h";
+ 
+ namespace mozilla {
+ namespace dom {
+@@ -21,6 +23,7 @@ namespace dom {
+   uint64_t registrationVersion;
+   PrincipalInfo principalInfo;
+   nsCString scope;
++  WorkerType type;
+   nsCString scriptURL;
+   ServiceWorkerState state;
+   bool handlesFetch;
+diff --git a/dom/serviceworkers/IPCServiceWorkerRegistrationDescriptor.ipdlh b/dom/serviceworkers/IPCServiceWorkerRegistrationDescriptor.ipdlh
+index 5619ba55de..3132e685a8 100644
+--- a/dom/serviceworkers/IPCServiceWorkerRegistrationDescriptor.ipdlh
++++ b/dom/serviceworkers/IPCServiceWorkerRegistrationDescriptor.ipdlh
+@@ -7,9 +7,11 @@ include IPCServiceWorkerDescriptor;
+ 
+ include "ipc/ErrorIPCUtils.h";
+ include "mozilla/dom/ServiceWorkerIPCUtils.h";
++include "mozilla/dom/WorkerIPCUtils.h";
+ 
+ using mozilla::dom::ServiceWorkerUpdateViaCache from "mozilla/dom/ServiceWorkerRegistrationBinding.h";
+ using mozilla::CopyableErrorResult from "mozilla/ErrorResult.h";
++using mozilla::dom::WorkerType from "mozilla/dom/WorkerBinding.h";
+ 
+ namespace mozilla {
+ namespace dom {
+@@ -29,6 +31,7 @@ namespace dom {
+   // worker is installed yet, etc.
+   PrincipalInfo principalInfo;
+   nsCString scope;
++  WorkerType type;
+ 
+   ServiceWorkerUpdateViaCache updateViaCache;
+ 
+diff --git a/dom/serviceworkers/PServiceWorkerContainer.ipdl b/dom/serviceworkers/PServiceWorkerContainer.ipdl
+index 295f533d69..62afd00bf4 100644
+--- a/dom/serviceworkers/PServiceWorkerContainer.ipdl
++++ b/dom/serviceworkers/PServiceWorkerContainer.ipdl
+@@ -6,8 +6,9 @@ include protocol PBackground;
+ 
+ include ClientIPCTypes;
+ include IPCServiceWorkerRegistrationDescriptor;
++include "mozilla/dom/WorkerIPCUtils.h";
+ 
+-include "mozilla/dom/ServiceWorkerIPCUtils.h";
++using mozilla::dom::WorkerType from "mozilla/dom/WorkerBinding.h";
+ 
+ namespace mozilla {
+ namespace dom {
+@@ -18,8 +19,8 @@ protocol PServiceWorkerContainer
+   manager PBackground;
+ 
+ parent:
+-  async Register(IPCClientInfo aClientInfo, nsCString aScopeURL, nsCString aScriptURL,
+-                 ServiceWorkerUpdateViaCache aUpdateViaCache)
++  async Register(IPCClientInfo aClientInfo, nsCString aScopeURL, WorkerType aType,
++                 nsCString aScriptURL, ServiceWorkerUpdateViaCache aUpdateViaCache)
+         returns (IPCServiceWorkerRegistrationDescriptorOrCopyableErrorResult aResult);
+ 
+   async GetRegistration(IPCClientInfo aClientInfo, nsCString aURL)
+diff --git a/dom/serviceworkers/ServiceWorkerRegistrarTypes.ipdlh b/dom/serviceworkers/ServiceWorkerRegistrarTypes.ipdlh
+index d84b324797..5a0697d188 100644
+--- a/dom/serviceworkers/ServiceWorkerRegistrarTypes.ipdlh
++++ b/dom/serviceworkers/ServiceWorkerRegistrarTypes.ipdlh
+@@ -4,6 +4,13 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++include "mozilla/dom/cache/IPCUtils.h";
++include "mozilla/dom/WorkerIPCUtils.h";
++
++include IPCStream;
++
++using mozilla::dom::WorkerType
++  from "mozilla/dom/WorkerBinding.h";
+ include IPCNavigationPreloadState;
+ include PBackgroundSharedTypes;
+ 
+@@ -13,6 +20,8 @@ namespace dom {
+ struct ServiceWorkerRegistrationData
+ {
+   nsCString scope;
++  WorkerType type;
++
+   nsCString currentWorkerURL;
+   bool currentWorkerHandlesFetch;
+ 
+diff --git a/dom/webidl/ServiceWorkerContainer.webidl b/dom/webidl/ServiceWorkerContainer.webidl
+index 69f72a5c9e..3c4cf7a37d 100644
+--- a/dom/webidl/ServiceWorkerContainer.webidl
++++ b/dom/webidl/ServiceWorkerContainer.webidl
+@@ -37,5 +37,6 @@ interface ServiceWorkerContainer : EventTarget {
+ 
+ dictionary RegistrationOptions {
+   USVString scope;
++  WorkerType type = "classic";
+   ServiceWorkerUpdateViaCache updateViaCache = "imports";
+ };
