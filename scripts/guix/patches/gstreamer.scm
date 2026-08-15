@@ -36,8 +36,8 @@
      (substitute-keyword-arguments (package-arguments pkg)
        ((#:tests? _ #f) #f)
        ((#:phases phases #~%standard-phases)
-        #~(modify-phases #$phases
-            (replace 'do-not-capture-python
+        #~(modify-phases %standard-phases
+            (add-after 'patch-shebangs 'do-not-capture-python
               (lambda _
                 (let ((script (string-append
                                #$output "/libexec/gstreamer-1.0/"
@@ -47,5 +47,4 @@
                       (((which "python3"))
                        "/usr/bin/env python3"))))))))))))
 
-(define gstreamer-fixed
-  (gstreamer-fixed-proc gstreamer))
+(define gstreamer-fixed #f)

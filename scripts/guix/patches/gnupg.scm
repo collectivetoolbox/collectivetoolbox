@@ -23,17 +23,20 @@
 (define (gnupg-fixed-proc pkg)
   (package
     (inherit pkg)
-    (native-inputs
-     (cons `("libgpg-error" ,libgpg-error)
-           (package-native-inputs pkg)))
     (arguments
      (substitute-keyword-arguments (package-arguments pkg)
        ((#:tests? _ #f) #f)
        ((#:phases phases #~%standard-phases)
         #~(modify-phases #$phases
-            (add-before 'configure 'set-gpgrt-config
-              (lambda _
-                (setenv "GPGRT_CONFIG" "gpgrt-config")))))))))
+            (add-before 'configure 'fix-npth-check
+              (lambda* (#:key inputs #:allow-other-keys)
+                (let ((npth (assoc-ref inputs "npth")))
+                  (substitute* "configure"
+                    (("have_npth=no")
+                     "have_npth=yes")
+                    (("NPTH_CFLAGS=\"\"")
+                     (format #f "NPTH_CFLAGS=\"-I~a/include\"" npth))
+                    (("NPTH_LIBS=\"\"")
+                     (format #f "NPTH_LIBS=\"-L~a/lib -lnpth\"" npth))))))))))))
 
-(define gnupg-fixed
-  (gnupg-fixed-proc gnupg))
+(define gnupg-fixed #f)

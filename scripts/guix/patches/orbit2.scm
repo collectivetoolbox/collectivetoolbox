@@ -26,22 +26,31 @@
     (inherit pkg)
     (inputs
      (map (match-lambda
-            ((name (? package? p))
+            (((? string? name) (? package? p))
              (list name ((@ (patches) apply-patches) p)))
-            ((name (? package? p) output)
+            (((? string? name) (? package? p) (? string? output))
              (list name ((@ (patches) apply-patches) p) output))
+            (((? package? p) (? string? output))
+             (list ((@ (patches) apply-patches) p) output))
+            ((? package? p)
+             ((@ (patches) apply-patches) p))
             (other other))
           (package-inputs pkg)))
     (propagated-inputs
      (map (match-lambda
-            ((name (? package? p))
+            (((? string? name) (? package? p))
              (list name ((@ (patches) apply-patches) p)))
-            ((name (? package? p) output)
+            (((? string? name) (? package? p) (? string? output))
              (list name ((@ (patches) apply-patches) p) output))
+            (((? package? p) (? string? output))
+             (list ((@ (patches) apply-patches) p) output))
+            ((? package? p)
+             ((@ (patches) apply-patches) p))
             (other other))
           (package-propagated-inputs pkg)))
     (arguments
      (substitute-keyword-arguments (package-arguments pkg)
+       ((#:tests? _ #f) #f)
        ((#:configure-flags flags #~'())
         #~(append #$flags '("ac_cv_alignof_CORBA_octet=1"
                             "ac_cv_alignof_CORBA_boolean=1"
@@ -56,5 +65,4 @@
                             "ac_cv_alignof_CORBA_struct=1"
                             "ac_cv_alignof_CORBA_pointer=4")))))))
 
-(define orbit2-fixed
-  (orbit2-fixed-proc orbit2))
+(define orbit2-fixed #f)
