@@ -18,7 +18,7 @@
     (arguments
      (substitute-keyword-arguments (package-arguments pkg)
        ((#:configure-flags flags #~'())
-        #~(list "-Dintrospection=disabled"))))))
+        #~(list "-Dintrospection=disabled" "--libdir=lib"))))))
 
 (define pango-fixed
   (pango-fixed-proc pango))
