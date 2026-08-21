@@ -1,4 +1,4 @@
-;;; Patch for pulseaudio to disable tests, doxygen, and man when cross-compiling, and install into lib/.
+;;; Patch for pulseaudio to disable tests, doxygen, bluez5, and man when cross-compiling, and install into lib/.
 ;;; Copyright 2026 Collective Toolbox contributors
 ;;; This Scheme program is free software; you can redistribute it and/or modify it
 ;;; under the terms of the GNU General Public License as published by
@@ -26,7 +26,7 @@
     (inherit pkg)
     (inputs
      (modify-inputs (package-inputs pkg)
-       (delete "webrtc-audio-processing" "avahi")))
+       (delete "webrtc-audio-processing" "avahi" "bluez")))
     (arguments
      (substitute-keyword-arguments (package-arguments pkg)
        ((#:tests? _ #f) #f)
@@ -34,6 +34,7 @@
         #~(cons* "--libdir=lib"
                  "-Decho-cancel-webrtc=disabled"
                  "-Davahi=disabled"
+                 "-Dbluez5=disabled"
                  "-Dtests=false"
                  "-Ddoxygen=false"
                  "-Dman=false"
