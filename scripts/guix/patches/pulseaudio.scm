@@ -32,7 +32,7 @@
        ((#:tests? _ #f) #f)
        ((#:configure-flags flags #~'())
         #~(cons* "--libdir=lib"
-                 "-Decho-cancel-webrtc=disabled"
+                 "-Dwebrtc-aec=disabled"
                  "-Davahi=disabled"
                  "-Dbluez5=disabled"
                  "-Dtests=false"
