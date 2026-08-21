@@ -1,4 +1,4 @@
-;;; Patch for gtkmm to disable display tests in container environments and set -Dlibdir=lib.
+;;; Patch for gtkmm to disable display tests in container environments and set --libdir=lib.
 ;;; Copyright 2026 Collective Toolbox contributors
 ;;; This Scheme program is free software; you can redistribute it and/or modify it
 ;;; under the terms of the GNU General Public License as published by
@@ -15,6 +15,7 @@
 
 (define-module (patches gtkmm)
   #:use-module (guix packages)
+  #:use-module (guix gexp)
   #:use-module (guix utils)
   #:use-module (gnu packages gtk)
   #:export (gtkmm-fixed-proc gtkmm-fixed))
@@ -26,7 +27,9 @@
      (substitute-keyword-arguments (package-arguments pkg)
        ((#:tests? _ #f) #f)
        ((#:configure-flags flags ''())
-        `(append ,flags '("-Dlibdir=lib")))))))
+        #~(cons* "--libdir=lib"
+                 "-Dbuild-documentation=false"
+                 #$flags))))))
 
 (define gtkmm-fixed
   (gtkmm-fixed-proc gtkmm))
