@@ -22,16 +22,20 @@
   #:use-module (guix utils)
   #:use-module (guix gexp)
   #:use-module (gnu packages gstreamer)
-  #:export (gst-plugins-good-no-tests))
+  #:export (gst-plugins-good-fixed-proc
+            gst-plugins-good-no-tests))
 
-(define gst-plugins-good-no-tests
+(define (gst-plugins-good-fixed-proc pkg)
   (package
-    (inherit gst-plugins-good)
+    (inherit pkg)
     (arguments
-      (substitute-keyword-arguments (package-arguments gst-plugins-good)
+      (substitute-keyword-arguments (package-arguments pkg)
         ((#:tests? _ #f) #f)
         ((#:configure-flags flags #~'())
          #~'("-Dlibdir=lib"))
         ((#:phases phases)
          #~(modify-phases #$phases
              (delete 'pre-check)))))))
+
+(define gst-plugins-good-no-tests
+  (gst-plugins-good-fixed-proc gst-plugins-good))
