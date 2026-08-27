@@ -32,6 +32,7 @@ pub mod cp437;
 pub mod macroman;
 pub mod mapping;
 pub mod neo;
+pub mod panwindows;
 pub mod unicode;
 
 pub use mapping::{
