@@ -32,8 +32,14 @@
        (delete "gobject-introspection")))
     (arguments
      (substitute-keyword-arguments (package-arguments pkg)
+       ((#:tests? _ #f) #f)
        ((#:configure-flags flags #~'())
-        #~(cons* "-Dintrospection=disabled" "--libdir=lib" #$flags))))))
+        #~(cons* "-Dintrospection=disabled"
+                 "--libdir=lib"
+                 "-Ddocs=disabled"
+                 (string-append "-Dc_link_args=-Wl,-rpath=" #$output "/lib")
+                 (string-append "-Dcpp_link_args=-Wl,-rpath=" #$output "/lib")
+                 #$flags))))))
 
 (define harfbuzz-fixed
   (harfbuzz-fixed-proc harfbuzz))
