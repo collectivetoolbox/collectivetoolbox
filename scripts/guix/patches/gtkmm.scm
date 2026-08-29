@@ -25,15 +25,21 @@
   #:export (gtkmm-fixed-proc gtkmm-fixed))
 
 (define (gtkmm-fixed-proc pkg)
-  (package
-    (inherit pkg)
-    (arguments
-     (substitute-keyword-arguments (package-arguments pkg)
-       ((#:tests? _ #f) #f)
-       ((#:configure-flags flags ''())
-        #~(cons* "--libdir=lib"
-                 "-Dbuild-documentation=false"
-                 #$flags))))))
+  (if (string-prefix? "2." (package-version pkg))
+      (package
+        (inherit pkg)
+        (arguments
+         (substitute-keyword-arguments (package-arguments pkg)
+           ((#:tests? _ #f) #f))))
+      (package
+        (inherit pkg)
+        (arguments
+         (substitute-keyword-arguments (package-arguments pkg)
+           ((#:tests? _ #f) #f)
+           ((#:configure-flags flags ''())
+            #~(cons* "--libdir=lib"
+                     "-Dbuild-documentation=false"
+                     #$flags)))))))
 
 (define gtkmm-fixed
   (gtkmm-fixed-proc gtkmm))
