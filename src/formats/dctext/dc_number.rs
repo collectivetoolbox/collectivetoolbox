@@ -321,11 +321,7 @@ pub fn read_dc_number_short(dcs: &[u32]) -> Result<(Integer, usize)> {
     let nat = parse_natural(&b64_str, b64_base)
         .with_context(|| format!("Failed to parse Base64 number string '{b64_str}'"))?;
 
-    let int_val = if is_negative {
-        -Integer::from(nat)
-    } else {
-        Integer::from(nat)
-    };
+    let int_val = Integer::from_sign_and_abs(!is_negative, nat);
 
     Ok((int_val, idx))
 }
@@ -371,10 +367,10 @@ pub fn read_dc_number_global(gids: &[u128]) -> Result<(Integer, usize)> {
 
         let ch = if (GID_BASE64_START..=GID_BASE64_END).contains(&gid) || gid == GID_BASE64_PADDING {
             global_dc_to_base64_char(gid)?
-        } else if (SHORT_DC_BASE64_START..=SHORT_DC_BASE64_END).contains(&u32::try_from(gid).unwrap_or(0))
-            || gid == u128::from(SHORT_DC_BASE64_PADDING)
+        } else if let Ok(short_dc) = u32::try_from(gid)
+            && ((SHORT_DC_BASE64_START..=SHORT_DC_BASE64_END).contains(&short_dc)
+                || short_dc == SHORT_DC_BASE64_PADDING)
         {
-            let short_dc = u32::try_from(gid)?;
             short_dc_to_base64_char(short_dc)?
         } else {
             bail!("Unexpected token {gid} inside Dc number Base64 body");
@@ -390,11 +386,7 @@ pub fn read_dc_number_global(gids: &[u128]) -> Result<(Integer, usize)> {
     let nat = parse_natural(&b64_str, b64_base)
         .with_context(|| format!("Failed to parse Base64 number string '{b64_str}'"))?;
 
-    let int_val = if is_negative {
-        -Integer::from(nat)
-    } else {
-        Integer::from(nat)
-    };
+    let int_val = Integer::from_sign_and_abs(!is_negative, nat);
 
     Ok((int_val, idx))
 }
