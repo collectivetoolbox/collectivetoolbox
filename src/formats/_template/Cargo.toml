@@ -10,8 +10,7 @@ crate-type = ["lib"]
 ctb-utilities = { path = "../../utilities" }
 ctb-formats-utilities = { path = "../utilities" }
 
-object = "0.40.0"
-iced-x86 = "1.21.0"
+use include_dir::{Dir, include_dir};
 
 [lints]
 workspace = true

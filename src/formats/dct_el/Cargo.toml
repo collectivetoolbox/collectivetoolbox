@@ -1,0 +1,16 @@
+[package]
+name = "ctb-formats-dct-el"
+edition = "2024"
+
+[lib]
+path="dct_el.rs"
+crate-type = ["lib"]
+
+[dependencies]
+ctb-utilities = { path = "../../utilities" }
+ctb-formats-utilities = { path = "../utilities" }
+
+use include_dir::{Dir, include_dir};
+
+[lints]
+workspace = true
