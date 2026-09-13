@@ -4997,7 +4997,7 @@ impl Elf_EndianElf_DynsymSection {
             return Ok(self.is_string_table_linked.borrow());
         }
         self.f_is_string_table_linked.set(true);
-        *self.is_string_table_linked.borrow_mut() = (*_prc.as_ref().unwrap().linked_section()?.type() == Elf_ShType::Strtab) as bool;
+        *self.is_string_table_linked.borrow_mut() = (*_prc.as_ref().unwrap().linked_section()?.r#type() == Elf_ShType::Strtab) as bool;
         Ok(self.is_string_table_linked.borrow())
     }
 }
@@ -5026,7 +5026,7 @@ pub struct Elf_EndianElf_DynsymSectionEntry {
     value_b32: RefCell<u32>,
     size_b32: RefCell<u32>,
     bind: RefCell<Elf_SymbolBinding>,
-    type: RefCell<Elf_SymbolType>,
+    r#type: RefCell<Elf_SymbolType>,
     other: RefCell<u8>,
     sh_idx: RefCell<u16>,
     value_b64: RefCell<u64>,
@@ -5075,7 +5075,7 @@ impl KStruct for Elf_EndianElf_DynsymSectionEntry {
             *self_rc.size_b32.borrow_mut() = if *self_rc._is_le.borrow() == 1 { _io.read_u4le()?.into() } else { _io.read_u4be()?.into() };
         }
         *self_rc.bind.borrow_mut() = (_io.read_bits_int_be(4)? as i64).try_into()?;
-        *self_rc.type.borrow_mut() = (_io.read_bits_int_be(4)? as i64).try_into()?;
+        *self_rc.r#type.borrow_mut() = (_io.read_bits_int_be(4)? as i64).try_into()?;
         _io.align_to_byte()?;
         *self_rc.other.borrow_mut() = _io.read_u1()?.into();
         *self_rc.sh_idx.borrow_mut() = if *self_rc._is_le.borrow() == 1 { _io.read_u2le()?.into() } else { _io.read_u2be()?.into() };
@@ -5238,8 +5238,8 @@ impl Elf_EndianElf_DynsymSectionEntry {
     }
 }
 impl Elf_EndianElf_DynsymSectionEntry {
-    pub fn type(&self) -> Ref<'_, Elf_SymbolType> {
-        self.type.borrow()
+    pub fn r#type(&self) -> Ref<'_, Elf_SymbolType> {
+        self.r#type.borrow()
     }
 }
 
@@ -5345,7 +5345,7 @@ pub struct Elf_EndianElf_NoteSectionEntry {
     pub _self: SharedType<Self>,
     len_name: RefCell<u32>,
     len_descriptor: RefCell<u32>,
-    type: RefCell<u32>,
+    r#type: RefCell<u32>,
     name: RefCell<Vec<u8>>,
     name_padding: RefCell<Vec<u8>>,
     descriptor: RefCell<Vec<u8>>,
@@ -5372,7 +5372,7 @@ impl KStruct for Elf_EndianElf_NoteSectionEntry {
         let _r = _rrc.as_ref().unwrap();
         *self_rc.len_name.borrow_mut() = if *self_rc._is_le.borrow() == 1 { _io.read_u4le()?.into() } else { _io.read_u4be()?.into() };
         *self_rc.len_descriptor.borrow_mut() = if *self_rc._is_le.borrow() == 1 { _io.read_u4le()?.into() } else { _io.read_u4be()?.into() };
-        *self_rc.type.borrow_mut() = if *self_rc._is_le.borrow() == 1 { _io.read_u4le()?.into() } else { _io.read_u4be()?.into() };
+        *self_rc.r#type.borrow_mut() = if *self_rc._is_le.borrow() == 1 { _io.read_u4le()?.into() } else { _io.read_u4be()?.into() };
         *self_rc.name.borrow_mut() = bytes_terminate(&_io.read_bytes(*self_rc.len_name() as usize)?.into(), 0, false).into();
         *self_rc.name_padding.borrow_mut() = _io.read_bytes(modulo(-(*self_rc.len_name()) as i64, 4 as i64) as usize)?.into();
         *self_rc.descriptor.borrow_mut() = _io.read_bytes(*self_rc.len_descriptor() as usize)?.into();
@@ -5398,8 +5398,8 @@ impl Elf_EndianElf_NoteSectionEntry {
     }
 }
 impl Elf_EndianElf_NoteSectionEntry {
-    pub fn type(&self) -> Ref<'_, u32> {
-        self.type.borrow()
+    pub fn r#type(&self) -> Ref<'_, u32> {
+        self.r#type.borrow()
     }
 }
 
@@ -5743,7 +5743,7 @@ impl Elf_EndianElf_PhDynamicSectionEntry {
     pub fn tag(&self) -> usize {
         self.tag.borrow().as_ref().unwrap().into()
     }
-    pub fn tag_enum(&self) -> Ref<'_, Option<Elf_EndianElf_PhDynamicSectionEntry_Tag>> {
+    pub fn tag_switch_enum(&self) -> Ref<'_, Option<Elf_EndianElf_PhDynamicSectionEntry_Tag>> {
         self.tag.borrow()
     }
 }
@@ -5771,7 +5771,7 @@ pub struct Elf_EndianElf_ProgramHeader {
     pub _root: SharedType<Elf>,
     pub _parent: SharedType<Elf_EndianElf>,
     pub _self: SharedType<Self>,
-    type: RefCell<Elf_PhType>,
+    r#type: RefCell<Elf_PhType>,
     flags64: RefCell<u32>,
     ofs_body: RefCell<Option<Elf_EndianElf_ProgramHeader_OfsBody>>,
     virt_addr: RefCell<Option<Elf_EndianElf_ProgramHeader_VirtAddr>>,
@@ -6121,7 +6121,7 @@ impl KStruct for Elf_EndianElf_ProgramHeader {
         let _rrc = self_rc._root.get_value().borrow().upgrade();
         let _prc = self_rc._parent.get_value().borrow().upgrade();
         let _r = _rrc.as_ref().unwrap();
-        *self_rc.type.borrow_mut() = (_io.read_u4()? as i64).try_into()?;
+        *self_rc.r#type.borrow_mut() = (_io.read_u4()? as i64).try_into()?;
         if *_r.bits() == Elf_Bits::B64 {
             *self_rc.flags64.borrow_mut() = if *self_rc._is_le.borrow() == 1 { _io.read_u4le()?.into() } else { _io.read_u4be()?.into() };
         }
@@ -6230,7 +6230,7 @@ impl Elf_EndianElf_ProgramHeader {
             let io = Clone::clone(&*_r._io());
             let _pos = io.pos();
             io.seek(self.ofs_body() as usize)?;
-            match *self.type() {
+            match *self.r#type() {
                 Elf_PhType::Dynamic => {
                     *self.body_raw.borrow_mut() = io.read_bytes(self.len_body() as usize)?.into();
                     let body_raw = self.body_raw.borrow();
@@ -6291,8 +6291,8 @@ impl Elf_EndianElf_ProgramHeader {
     }
 }
 impl Elf_EndianElf_ProgramHeader {
-    pub fn type(&self) -> Ref<'_, Elf_PhType> {
-        self.type.borrow()
+    pub fn r#type(&self) -> Ref<'_, Elf_PhType> {
+        self.r#type.borrow()
     }
 }
 impl Elf_EndianElf_ProgramHeader {
@@ -6718,7 +6718,7 @@ pub struct Elf_EndianElf_SectionHeader {
     pub _parent: SharedType<Elf_EndianElf>,
     pub _self: SharedType<Self>,
     ofs_name: RefCell<u32>,
-    type: RefCell<Elf_ShType>,
+    r#type: RefCell<Elf_ShType>,
     flags: RefCell<Option<Elf_EndianElf_SectionHeader_Flags>>,
     addr: RefCell<Option<Elf_EndianElf_SectionHeader_Addr>>,
     ofs_body: RefCell<Option<Elf_EndianElf_SectionHeader_OfsBody>>,
@@ -7126,7 +7126,7 @@ impl KStruct for Elf_EndianElf_SectionHeader {
         let _prc = self_rc._parent.get_value().borrow().upgrade();
         let _r = _rrc.as_ref().unwrap();
         *self_rc.ofs_name.borrow_mut() = if *self_rc._is_le.borrow() == 1 { _io.read_u4le()?.into() } else { _io.read_u4be()?.into() };
-        *self_rc.type.borrow_mut() = (_io.read_u4()? as i64).try_into()?;
+        *self_rc.r#type.borrow_mut() = (_io.read_u4()? as i64).try_into()?;
         match *_r.bits() {
             Elf_Bits::B32 => {
                 *self_rc.flags.borrow_mut() = Some(if *self_rc._is_le.borrow() == 1 { _io.read_u4le()?.into() } else { _io.read_u4be()?.into() });
@@ -7203,11 +7203,11 @@ impl Elf_EndianElf_SectionHeader {
             return Ok(self.body.borrow());
         }
         self.f_body.set(true);
-        if *self.type() != Elf_ShType::Nobits {
+        if *self.r#type() != Elf_ShType::Nobits {
             let io = Clone::clone(&*_r._io());
             let _pos = io.pos();
             io.seek(self.ofs_body() as usize)?;
-            match *self.type() {
+            match *self.r#type() {
                 Elf_ShType::Dynamic => {
                     *self.body_raw.borrow_mut() = io.read_bytes(self.len_body() as usize)?.into();
                     let body_raw = self.body_raw.borrow();
@@ -7356,8 +7356,8 @@ impl Elf_EndianElf_SectionHeader {
     }
 }
 impl Elf_EndianElf_SectionHeader {
-    pub fn type(&self) -> Ref<'_, Elf_ShType> {
-        self.type.borrow()
+    pub fn r#type(&self) -> Ref<'_, Elf_ShType> {
+        self.r#type.borrow()
     }
 }
 impl Elf_EndianElf_SectionHeader {
@@ -7500,7 +7500,7 @@ impl Elf_EndianElf_ShDynamicSection {
             return Ok(self.is_string_table_linked.borrow());
         }
         self.f_is_string_table_linked.set(true);
-        *self.is_string_table_linked.borrow_mut() = (*_prc.as_ref().unwrap().linked_section()?.type() == Elf_ShType::Strtab) as bool;
+        *self.is_string_table_linked.borrow_mut() = (*_prc.as_ref().unwrap().linked_section()?.r#type() == Elf_ShType::Strtab) as bool;
         Ok(self.is_string_table_linked.borrow())
     }
 }
@@ -7754,7 +7754,7 @@ impl Elf_EndianElf_ShDynamicSectionEntry {
     pub fn tag(&self) -> usize {
         self.tag.borrow().as_ref().unwrap().into()
     }
-    pub fn tag_enum(&self) -> Ref<'_, Option<Elf_EndianElf_ShDynamicSectionEntry_Tag>> {
+    pub fn tag_switch_enum(&self) -> Ref<'_, Option<Elf_EndianElf_ShDynamicSectionEntry_Tag>> {
         self.tag.borrow()
     }
 }
@@ -8055,7 +8055,7 @@ impl Elf_EndianElf_VerdefSection {
             return Ok(self.is_string_table_linked.borrow());
         }
         self.f_is_string_table_linked.set(true);
-        *self.is_string_table_linked.borrow_mut() = (*_prc.as_ref().unwrap().linked_section()?.type() == Elf_ShType::Strtab) as bool;
+        *self.is_string_table_linked.borrow_mut() = (*_prc.as_ref().unwrap().linked_section()?.r#type() == Elf_ShType::Strtab) as bool;
         Ok(self.is_string_table_linked.borrow())
     }
 
@@ -8627,7 +8627,7 @@ impl Elf_EndianElf_VerneedSection {
             return Ok(self.is_string_table_linked.borrow());
         }
         self.f_is_string_table_linked.set(true);
-        *self.is_string_table_linked.borrow_mut() = (*_prc.as_ref().unwrap().linked_section()?.type() == Elf_ShType::Strtab) as bool;
+        *self.is_string_table_linked.borrow_mut() = (*_prc.as_ref().unwrap().linked_section()?.r#type() == Elf_ShType::Strtab) as bool;
         Ok(self.is_string_table_linked.borrow())
     }
 
