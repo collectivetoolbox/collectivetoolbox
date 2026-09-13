@@ -46,10 +46,17 @@ pub(crate) use ctb_utilities::*;
 
 use include_dir::{include_dir, Dir};
 
+pub mod codegen;
+pub mod expr;
+pub mod generated;
 pub mod parser;
+pub mod precompile;
 pub mod spec;
 
+pub use codegen::*;
+pub use expr::*;
 pub use parser::*;
+pub use precompile::*;
 pub use spec::*;
 
 static KAITAI_DATA_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/data");
@@ -121,6 +128,22 @@ mod tests {
         ensure!(ksy.instances.contains_key("ether_type"));
         ensure!(ksy.types.contains_key("tag_control_info"));
         ensure!(ksy.enums.contains_key("ether_type_enum"));
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_parse_elf() -> anyhow::Result<()> {
+        let data = get_kaitai_data("fixtures/elf.ksy")
+            .context("elf.ksy fixture missing")?;
+        let ksy = parse_ksy_slice(&data)?;
+
+        let meta = ksy.meta.as_ref().context("missing meta")?;
+        ensure!(meta.id.as_deref() == Some("elf"));
+        ensure!(meta.license.as_deref() == Some("CC0-1.0"));
+        ensure!(ksy.seq.len() == 8);
+        ensure!(ksy.enums.contains_key("bits"));
+        ensure!(ksy.enums.contains_key("endian"));
+        ensure!(ksy.types.contains_key("endian_elf"));
         Ok(())
     }
 }
