@@ -297857,6 +297857,8 @@ Dc,Short,Name (!=deprecated),◌,⇆,Aa,Type,Script,"Aliases; >=xref, <=decompos
 1114626,514,Key-value pair (tuple),0,BN,,!Cx,EL Syntax,:~ [^(515 | 312)]+ 312 [^(515 | 312)]+,,,,,,,,,,
 1114627,515,End key-value pair,0,BN,,!Cx,EL Syntax,,,,,,,,,,,
 1114628,516,Type intersection,0,BN,,!Cx,Semantic,:~ (([type] [type]) | [list:type]),"Indicates that any of multiple types satisfy the type description. See also Dc 300 “Type union”, which indicates that all of multiple types satisfy the type description.",,,,,,,,,
+1114629,517,Boolean true,0,BN,,!Cx,Semantic,,,,,,,,,,,
+1114630,518,Boolean false,0,BN,,!Cx,Semantic,,,,,,,,,,,
 2228224,f0,UTF-8,0,BN,,!Cx,Formats:encoding,"@ident(""Utf8""), @based_on(f7)","For “encoding” formats, the extension given should have “.txt” appended to it when it’s not being used as an option for another format (e.g. HTML). Variants: unicode versions, BOM/no BOM, line ending variants (CR/LF/CRLF/the various others floating around), PUA extensions (variant:unicodePua type).",".txt, .utf8",,,,1,2,1,unicodePua,
 2228225,f1,Internal: Short Dc Array,0,BN,,!Cx,Formats:semantic,"@ident(""DcArray"")","Array of short Dc ints, without a defined representation - &[u32] in Rust; an in StageL",,,,,-1,-1,-1,,
 2228226,f2,Dc Integer List (short Dcs),0,BN,,!Cx,Formats:document,"@ident(""DcIntegerList"")","ASCII text containing list of integers representing short Dcs. Strictly, one space after every int, and no newlines. Loosely, with newlines or multiple spaces, or no end space.",.dcil,,,,2,3,1,,
