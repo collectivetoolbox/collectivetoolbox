@@ -516,6 +516,18 @@ pub enum DetectionEvidence {
         parent_mime: Option<String>,
         score: u32,
     },
+    /// Character set encoding identified for text content.
+    Encoding {
+        encoding: String,
+        score: u32,
+    },
+    /// Text properties including line endings, long lines, and escape sequences.
+    TextProperties {
+        line_ending: Option<crate::encoding::LineEndingKind>,
+        has_long_lines: bool,
+        has_escapes: bool,
+        score: u32,
+    },
 }
 
 /// Output candidate produced by format detection.
