@@ -465,6 +465,7 @@ pub mod resource_fork;
 pub mod source;
 pub mod text;
 pub mod types;
+pub mod upstream_suite;
 
 pub use chain::*;
 pub use conflict::*;
@@ -472,6 +473,7 @@ pub use platform::*;
 pub use source::*;
 pub use text::*;
 pub use types::*;
+pub use upstream_suite::*;
 
 use self::extension::resolve_extension_candidates;
 use self::magic::evaluate_rule;
