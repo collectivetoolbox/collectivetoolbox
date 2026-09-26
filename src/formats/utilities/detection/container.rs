@@ -1330,6 +1330,10 @@ const ZIP_LOCAL_HEADER_MAGIC: [u8; 4] = [0x50, 0x4B, 0x03, 0x04];
 pub fn inspect_zip_container<S: DetectionSource + ?Sized>(
     source: &mut S,
 ) -> Result<Option<DetectionCandidate>> {
+    if let Ok(Some(cand)) = crate::detection::droid::inspect_zip_container_comprehensive(source) {
+        return Ok(Some(cand));
+    }
+
     let mut buf = vec![0u8; 8192];
     let n = source.read_at(0, &mut buf)?;
     if n < 30 || !buf.starts_with(&ZIP_LOCAL_HEADER_MAGIC) {
