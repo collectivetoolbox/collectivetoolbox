@@ -462,23 +462,29 @@ pub mod magic_parser;
 pub mod mime_derivation;
 pub mod platform;
 pub mod resource_fork;
+pub mod container;
 pub mod source;
+pub mod special;
 pub mod text;
 pub mod types;
 pub mod upstream_suite;
 
 pub use chain::*;
 pub use conflict::*;
+pub use container::*;
 pub use platform::*;
 pub use source::*;
+pub use special::*;
 pub use text::*;
 pub use types::*;
 pub use upstream_suite::*;
 
+use self::container::detect_container_candidates;
 use self::extension::resolve_extension_candidates;
 use self::magic::evaluate_rule;
 use self::magic_data::{COMPILED_MAGIC_RULES, MAGIC_REGISTRY};
 use self::mime_derivation::FORMAT_CATALOG;
+use self::special::detect_special_entity;
 use crate::format_id::FormatId;
 
 /// Primary format detection function returning a comprehensive report.
@@ -489,6 +495,11 @@ pub fn guess_format_report(
     let mut candidates = Vec::new();
     let mut bytes_evaluated = 0u64;
     let mut read_error: Option<String> = None;
+
+    // 0. Evaluate special filesystem entity hints (special.rs)
+    if let Some(special_cand) = detect_special_entity(hint) {
+        candidates.push(special_cand);
+    }
 
     if let Some(h) = hint {
         if let Some(code) = h.apple_type_code {
@@ -733,6 +744,37 @@ pub fn guess_format_report(
                     score,
                     evidence,
                 });
+            }
+        }
+    }
+
+    // 2.3. Evaluate specialized deep parsers and container inspection (container.rs)
+    if let Ok(container_cands) = detect_container_candidates(source, hint) {
+        for cand in container_cands {
+            let mut merged = false;
+            for existing in &mut candidates {
+                let matches_fmt = cand.format_id.is_some() && existing.format_id == cand.format_id;
+                let matches_desc = !cand.description.is_empty()
+                    && existing.description.eq_ignore_ascii_case(&cand.description);
+                if matches_fmt || matches_desc {
+                    if existing.format_id.is_none() && cand.format_id.is_some() {
+                        existing.format_id = cand.format_id;
+                    }
+                    if cand.score > existing.score {
+                        existing.score = cand.score;
+                        existing.confidence = cand.confidence;
+                        existing.description = cand.description.clone();
+                    }
+                    if existing.mime.is_none() && cand.mime.is_some() {
+                        existing.mime = cand.mime.clone();
+                    }
+                    existing.evidence.extend(cand.evidence.clone());
+                    merged = true;
+                    break;
+                }
+            }
+            if !merged {
+                candidates.push(cand);
             }
         }
     }
