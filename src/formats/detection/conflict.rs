@@ -578,16 +578,31 @@ pub fn resolve_candidate_conflicts(mut candidates: Vec<DetectionCandidate>) -> V
     }
 
     // 4. Detect true non-hierarchical conflicts:
-    // If multiple non-subsumed candidates have Strong or HighestConfidence (score >= 70)
-    let non_subsumed_strong_count = candidates
+    // Partition candidates into encoding formats and content formats so character encodings
+    // do not conflict with document/identifier/data content formats.
+    let is_encoding = |c: &DetectionCandidate| {
+        c.format_id
+            .map(|fid| fid.category() == ctb_utilities::FormatCategory::Encoding)
+            .unwrap_or(false)
+    };
+    let non_subsumed_content_count = candidates
         .iter()
         .enumerate()
-        .filter(|(idx, c)| !subsumed_indices.contains(idx) && c.score >= 70)
+        .filter(|(idx, c)| !subsumed_indices.contains(idx) && c.score >= 70 && !is_encoding(c))
+        .count();
+    let non_subsumed_encoding_count = candidates
+        .iter()
+        .enumerate()
+        .filter(|(idx, c)| !subsumed_indices.contains(idx) && c.score >= 70 && is_encoding(c))
         .count();
 
-    if non_subsumed_strong_count > 1 {
-        for (idx, c) in candidates.iter_mut().enumerate() {
-            if !subsumed_indices.contains(&idx) && c.score >= 70 {
+    for (idx, c) in candidates.iter_mut().enumerate() {
+        if !subsumed_indices.contains(&idx) && c.score >= 70 {
+            if is_encoding(c) {
+                if non_subsumed_encoding_count > 1 {
+                    c.confidence = ConfidenceTier::Conflicted;
+                }
+            } else if non_subsumed_content_count > 1 {
                 c.confidence = ConfidenceTier::Conflicted;
             }
         }
@@ -640,7 +655,7 @@ mod tests {
                 description: "XML".to_string(),
                 confidence: ConfidenceTier::Strong,
                 score: 80,
-                evidence: vec![DetectionEvidence::Magic {
+                evidence: vec![DetectionEvidence::FileMagic {
                     description: "xml_magic".to_string(),
                     score: 80,
                 }],
