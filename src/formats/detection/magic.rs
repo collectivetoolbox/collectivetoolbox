@@ -474,6 +474,8 @@ pub struct RuleMatchResult {
     pub score: u32,
     /// End offset in payload of the matched sequence.
     pub match_end: u64,
+    /// Next sibling starting offset for structured/DER sequential elements.
+    pub next_sibling_offset: u64,
     /// Suppress space separator before appending to previous text.
     pub nospace: bool,
 }
@@ -857,6 +859,7 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
     let pos = resolve_offset(&rule.offset, base_offset, prev_match_end, source, 0)?;
 
     let mut match_len: usize = 0;
+    let mut der_match_info: Option<(usize, usize)> = None;
     let mut format_val = FormatValue::None;
     let mut use_subroutine_result: Option<RuleMatchResult> = None;
 
@@ -1492,6 +1495,19 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
                 false
             }
         }
+        MagicTest::Der(pattern) => {
+            let mut buf = vec![0u8; 8192];
+            let n = source.read_at(pos, &mut buf).ok()?;
+            let slice = buf.get(..n)?;
+            if let Some(res) = crate::der::match_der(pattern, slice) {
+                match_len = res.header_len;
+                der_match_info = Some((res.header_len, res.payload_len));
+                format_val = FormatValue::Str(res.formatted_val);
+                true
+            } else {
+                false
+            }
+        }
         MagicTest::Use(template_name) => {
             if let Some(tpl) = templates.get(template_name) {
                 // Reason for fallback: template without top-level description defaults to empty description string
@@ -1501,6 +1517,7 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
                 let mut sub_apple = tpl.apple.clone();
                 let mut sub_score = tpl.strength;
                 let mut sub_end = pos;
+                let mut sub_sibling = pos;
                 let mut sub_nospace = sub_desc.starts_with('\u{8}');
 
                 let mut matched_any_in_sub = false;
@@ -1515,12 +1532,15 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
                         child,
                         source,
                         pos,
-                        pos,
+                        sub_sibling,
                         templates,
                         depth.saturating_add(1),
                     ) {
                         matched_any_in_sub = true;
                         sub_end = sub_end.max(cm.match_end);
+                        if matches!(child.test, MagicTest::Der(_)) {
+                            sub_sibling = cm.next_sibling_offset;
+                        }
                         if !cm.description.is_empty() {
                             if cm.nospace || cm.description.starts_with('\u{8}') {
                                 let stripped = cm.description.trim_start_matches('\u{8}');
@@ -1557,6 +1577,7 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
                         apple: sub_apple,
                         score: sub_score,
                         match_end: sub_end,
+                        next_sibling_offset: sub_sibling,
                         nospace: sub_nospace,
                     });
                     true
@@ -1604,6 +1625,7 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
                     apple: bm.apple.or_else(|| rule.apple.clone()),
                     score: rule.strength.saturating_add(bm.score),
                     match_end: bm.match_end,
+                    next_sibling_offset: bm.next_sibling_offset,
                     nospace: false,
                 });
                 true
@@ -1617,8 +1639,8 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
         return None;
     }
 
-    let (mut description, mut mime, mut ext, mut apple, mut score, this_match_end, mut nospace, mut overall_match_end) = if let Some(sub_res) = use_subroutine_result {
-        (sub_res.description, sub_res.mime, sub_res.ext, sub_res.apple, sub_res.score, pos, sub_res.nospace, sub_res.match_end)
+    let (mut description, mut mime, mut ext, mut apple, mut score, this_match_end, mut nospace, mut overall_match_end, this_sibling_end) = if let Some(sub_res) = use_subroutine_result {
+        (sub_res.description, sub_res.mime, sub_res.ext, sub_res.apple, sub_res.score, pos, sub_res.nospace, sub_res.match_end, sub_res.next_sibling_offset)
     } else {
         let desc = if let Some(raw) = &rule.description {
             format_magic_description(raw, &format_val)
@@ -1627,12 +1649,22 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
         };
         // Reason for fallback: match_len exceeding u64 limit defaults to 0 offset addition
         let m_end = pos.saturating_add(u64::try_from(match_len).unwrap_or(0));
+        let sib_end = if let Some((hdr, pay)) = der_match_info {
+            let offset_delta = match u64::try_from(hdr.saturating_add(pay)) {
+                Ok(total) => total,
+                Err(_) => 0,
+            };
+            pos.saturating_add(offset_delta)
+        } else {
+            m_end
+        };
         let starts_with_bs = desc.starts_with('\u{8}');
-        (desc, rule.mime.clone(), rule.ext.clone(), rule.apple.clone(), rule.strength, m_end, starts_with_bs, m_end)
+        (desc, rule.mime.clone(), rule.ext.clone(), rule.apple.clone(), rule.strength, m_end, starts_with_bs, m_end, sib_end)
     };
     let mut matched_any_in_level = false;
 
     // Recursively evaluate children to specialize description and boost score
+    let mut current_child_offset = this_match_end;
     for child in &rule.children {
         if child.test == MagicTest::Clear {
             matched_any_in_level = false;
@@ -1644,12 +1676,15 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
             child,
             source,
             base_offset,
-            this_match_end,
+            current_child_offset,
             templates,
             depth.saturating_add(1),
         ) {
             matched_any_in_level = true;
             overall_match_end = overall_match_end.max(child_match.match_end);
+            if matches!(child.test, MagicTest::Der(_)) {
+                current_child_offset = child_match.next_sibling_offset;
+            }
             if !child_match.description.is_empty() {
                 if child_match.nospace || child_match.description.starts_with('\u{8}') {
                     let stripped = child_match.description.trim_start_matches('\u{8}');
@@ -1689,7 +1724,8 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
         }
     }
 
-    if description.trim().is_empty()
+    if rule.cont_level == 0
+        && description.trim().is_empty()
         && mime.is_none()
         && ext.is_none()
         && apple.is_none()
@@ -1704,6 +1740,7 @@ fn evaluate_rule_internal<S: DetectionSource + ?Sized>(
         apple,
         score,
         match_end: overall_match_end,
+        next_sibling_offset: this_sibling_end,
         nospace,
     })
 }
@@ -2028,6 +2065,67 @@ mod tests {
         let res = evaluate_rule(&rules[0], &mut slice).unwrap();
         assert!(res.description.contains("Wrapper"));
         assert!(res.description.contains("gzip compressed data"));
+    }
+
+    #[ctb_test]
+    fn test_evaluate_der_rules() {
+        let content = r#"
+0	der	seq
+>&0	der	int1=00
+>&0	der	int3=010001	DER Encoded Key Pair, 512 bits
+"#;
+        let rules = parse_magic_content(content);
+        // Sequence (tag 0x30, len 8) containing:
+        // - INTEGER (tag 0x02, len 1, val 0x00)
+        // - INTEGER (tag 0x02, len 3, val 0x01, 0x00, 0x01)
+        let sample = [
+            0x30, 0x08,
+            0x02, 0x01, 0x00,
+            0x02, 0x03, 0x01, 0x00, 0x01,
+        ];
+        let mut slice: &[u8] = &sample;
+        let res = evaluate_rule(&rules[0], &mut slice).unwrap();
+        assert!(res.description.contains("DER Encoded Key Pair, 512 bits"));
+    }
+
+    #[ctb_test]
+    fn test_evaluate_der_hierarchical_certificate_info() {
+        let content = r#"
+0	name	certinfo
+>0	der	seq
+>>&0	der	set
+>>>&0	der	seq
+>>>>&0	der	obj_id3=550406
+>>>>&0	der	prt_str=x	\b, countryName=%s
+
+0	der	seq
+>&0	der	seq
+>>&0	der	int1=00		DER Encoded Certificate request
+>>&0	use	certinfo
+"#;
+        let (rules, tpls) = crate::magic_parser::parse_magic_content_with_templates(content);
+        // Outer SEQUENCE (0x30, len 20)
+        // -> Inner SEQUENCE (0x30, len 18)
+        //    -> INTEGER (0x02, len 1, val 0x00) (3 bytes)
+        //    -> SEQUENCE (0x30, len 13) (certinfo)
+        //       -> SET (0x31, len 11)
+        //          -> SEQUENCE (0x30, len 9)
+        //             -> OID (0x06, len 3, val 55 04 06) (5 bytes)
+        //             -> PRINTABLE_STRING (0x13, len 2, val "US") (4 bytes)
+        let sample = [
+            0x30, 0x14, // Outer seq
+            0x30, 0x12, // Inner seq
+            0x02, 0x01, 0x00, // int1=00
+            0x30, 0x0D, // seq (start of certinfo)
+            0x31, 0x0B, // set
+            0x30, 0x09, // seq
+            0x06, 0x03, 0x55, 0x04, 0x06, // obj_id3=550406
+            0x13, 0x02, b'U', b'S', // prt_str="US"
+        ];
+        let mut slice: &[u8] = &sample;
+        let res = evaluate_rule_with_templates(&rules[0], &mut slice, &tpls).unwrap();
+        assert!(res.description.contains("DER Encoded Certificate request"));
+        assert!(res.description.contains("countryName=US"));
     }
 }
 /*
