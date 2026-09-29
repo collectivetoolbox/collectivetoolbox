@@ -459,11 +459,16 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::chain::guess_format_chains;
-use crate::detection::{guess_and_report_path, guess_and_report_vec};
-use crate::types::{DetectionEvidence, DetectionOutcome, DetectionReport};
+use crate::detection::{
+    guess_and_report_path, guess_and_report_path_with_hint,
+    guess_and_report_vec, guess_and_report_vec_with_hint,
+};
+use crate::types::{
+    DetectionEvidence, DetectionHint, DetectionOutcome, DetectionReport,
+};
 
 /// Command-line arguments for file detection (`ctoolbox file` / `detect`).
-#[derive(Args, Debug, Clone)]
+#[derive(Args, Debug, Clone, Default)]
 pub struct FileDetectionArgs {
     /// Files to inspect and detect format for (pass '-' for stdin)
     #[arg(value_name = "FILE", default_value = "-")]
@@ -484,6 +489,14 @@ pub struct FileDetectionArgs {
     /// Keep going: display all candidate matches rather than only the top candidate (only used with --compat)
     #[arg(long, short = 'k')]
     pub all: bool,
+
+    /// Try to look inside compressed files (like `file -z`)
+    #[arg(long, short = 'z', alias = "uncompress")]
+    pub uncompress: bool,
+
+    /// Try to look inside compressed files, but do not report the compression format (like `file -Z`)
+    #[arg(long, short = 'Z', alias = "uncompress-noreport")]
+    pub uncompress_noreport: bool,
 }
 
 /// Executes file detection across the specified file paths or standard input.
@@ -506,14 +519,28 @@ pub fn run_file_detection(args: &FileDetectionArgs) -> Result<ToolResult> {
             path.display().to_string()
         };
 
+        let hint = DetectionHint {
+            filename: if is_stdin {
+                None
+            } else {
+                path.file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|s| s.to_string())
+            },
+            compat: args.compat,
+            uncompress: args.uncompress,
+            uncompress_noreport: args.uncompress_noreport,
+            ..Default::default()
+        };
+
         let report_res = if is_stdin {
             let mut stdin_bytes = Vec::new();
             io::stdin()
                 .read_to_end(&mut stdin_bytes)
                 .context("Failed to read from standard input")?;
-            guess_and_report_vec(stdin_bytes)
+            guess_and_report_vec_with_hint(stdin_bytes, Some(&hint))
         } else {
-            guess_and_report_path(path)
+            guess_and_report_path_with_hint(path, Some(&hint))
         };
 
         let report = match report_res {
@@ -843,6 +870,8 @@ mod tests {
             mime: false,
             brief: false,
             all: false,
+            uncompress: false,
+            uncompress_noreport: false,
         };
 
         let res = run_file_detection(&args).unwrap();
@@ -867,6 +896,8 @@ mod tests {
             mime: true,
             brief: true,
             all: false,
+            uncompress: false,
+            uncompress_noreport: false,
         };
 
         let res = run_file_detection(&args).unwrap();
@@ -891,6 +922,8 @@ mod tests {
             mime: false,
             brief: false,
             all: false,
+            uncompress: false,
+            uncompress_noreport: false,
         };
 
         let res = run_file_detection(&args).unwrap();
