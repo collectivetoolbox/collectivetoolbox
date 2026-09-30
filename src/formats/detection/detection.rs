@@ -632,6 +632,7 @@ pub mod file_upstream_suite;
 pub mod cli;
 pub mod der;
 pub mod decompression;
+pub mod readelf;
 
 pub use platform::{current_platform_os, format_matches_platform, is_os_match};
 pub use source::{DetectionSource, EmptySource};
@@ -642,10 +643,11 @@ use self::container::detect_container_candidates;
 use self::decompression::probe_decompression_candidates;
 use self::droid::{evaluate_dual_anchored_signatures, evaluate_pronom_signatures};
 use self::extension::resolve_extension_candidates;
-use self::magic::evaluate_rule;
+use self::magic::{evaluate_rule, evaluate_rule_with_mode};
 use self::magic_data::{COMPILED_CTB_MAGIC_RULES, COMPILED_FILE_MAGIC_RULES};
 use self::mime_derivation::FORMAT_CATALOG;
 use self::polyfile::detect_polyglots;
+use self::readelf::inspect_elf_details;
 use self::extra_rules::detect_small_format_candidates;
 use self::special::detect_special_entity;
 use self::text::{TEXT_ENCODING_MAX_BYTES, detect_text_candidate};
@@ -777,13 +779,31 @@ pub fn guess_format_report(
         }
     }
 
+    // Pre-evaluate ELF inspection if payload starts with ELF magic
+    let mut elf_details = None;
+    let mut bof4 = [0u8; 4];
+    if source.read_at(0, &mut bof4).is_ok() && bof4 == *b"\x7fELF" {
+        elf_details = inspect_elf_details(source, hint.and_then(|h| h.file_mode));
+    }
+    let eval_mode = if let Some(ref elf) = elf_details {
+        if elf.is_executable { 0o755 } else { 0o644 }
+    } else {
+        hint.and_then(|h| h.file_mode).unwrap_or(0)
+    };
+
     // 2. Evaluate compiled hierarchical magic rules (ctoolbox.magic -> CtbMagic, Magdir -> FileMagic)
     for (rule_set, is_ctb) in [
         (&*COMPILED_CTB_MAGIC_RULES, true),
         (&*COMPILED_FILE_MAGIC_RULES, false),
     ] {
         for rule in rule_set.iter() {
-            if let Some(match_res) = evaluate_rule(rule, source) {
+            if let Some(mut match_res) = evaluate_rule_with_mode(rule, source, eval_mode) {
+                if let Some(ref elf) = elf_details {
+                    if match_res.description.starts_with("ELF ") {
+                        match_res.description.push_str(&elf.suffix);
+                        match_res.match_end = match_res.match_end.max(elf.bytes_evaluated);
+                    }
+                }
                 bytes_evaluated = bytes_evaluated.max(match_res.match_end);
                 if match_res.description.trim().is_empty() && match_res.mime.is_none() {
                     continue;
@@ -812,6 +832,7 @@ pub fn guess_format_report(
                         || m.eq_ignore_ascii_case("application/x-empty")
                 });
 
+                let is_elf_match = match_res.description.starts_with("ELF ");
                 let mapping = FORMAT_CATALOG
                     .lookup_magic_name(&match_res.description)
                     .or_else(|| {
@@ -831,8 +852,20 @@ pub fn guess_format_report(
                         })
                     });
 
-                let format_id = mapping.and_then(|m| m.format_id);
-                let dc_id = mapping.map(|m| m.dc_id);
+                let format_id = mapping.and_then(|m| m.format_id).or_else(|| {
+                    if is_elf_match {
+                        Some(FormatId::Elf)
+                    } else {
+                        None
+                    }
+                });
+                let dc_id = mapping.map(|m| m.dc_id).or_else(|| {
+                    if is_elf_match {
+                        FormatId::Elf.dc_id()
+                    } else {
+                        None
+                    }
+                });
                 let mime = match_res.mime.or_else(|| mapping.and_then(|m| m.mime_types.first().cloned()));
                 // Reason for fallback: rule match without custom description falls back to format label or "Unknown Format"
                 let description = if match_res.description.is_empty() {
@@ -1492,6 +1525,10 @@ pub fn detect_file_report_with_hint(
         stream_candidates,
         special_kind,
         file_origin: Some(file.identity.origin.clone()),
+        file_mode: file
+            .metadata
+            .mode
+            .or_else(|| user_hint.and_then(|h| h.file_mode)),
         ..Default::default()
     };
     if let Some(user_h) = user_hint {
