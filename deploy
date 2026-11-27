@@ -24,6 +24,7 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 
 repository="$(pwd)"
 source "$repository/scripts/run-dev-ctb"
+exec {deploy_stdin_fd}<&0
 
 usage() {
 	cat <<'USAGE'
@@ -49,6 +50,7 @@ Deployment Target & Credentials:
 	                              or a directory path containing ctb-deploy.* configuration files.
 	--config-dir <DIR>            Directory containing ctb-deploy.* files.
 	--ssh-key <PATH>              Use explicit SSH private key file instead of password/sshpass.
+	--retries <N>                 Max retries per SSH/rsync step on transient connection drop (default: 10).
 	--rotate-global-pass          Prompt for a new global graph password and rotate it non-destructively.
 	--new-global-pass-file <PATH> Read a new global graph password from PATH and rotate it non-destructively.
 	--dry-run                     Skip version bump, packaging mutations, git commits, and git tag creation.
@@ -109,6 +111,7 @@ dry_run=0
 mock_artifacts=0
 ssh_key=""
 explicit_ssh_key=0
+deploy_retries=10
 allow_dirty=0
 rotate_global_pass=0
 new_global_pass_file=""
@@ -188,6 +191,15 @@ while [[ $# -gt 0 ]]; do
 			shift
 			ssh_key="$1"
 			explicit_ssh_key=1
+			;;
+		"--retries")
+			if [[ $# -lt 2 || ! "${2:-}" =~ ^[0-9]+$ ]]; then
+				echo "Error: --retries requires a non-negative integer argument." >&2
+				usage >&2
+				exit 1
+			fi
+			shift
+			deploy_retries="$1"
 			;;
 		"-h"|"--help"|"help")
 			usage
@@ -358,18 +370,70 @@ password_for_user() {
 	fi
 }
 
-# Remote SSH and Rsync abstractions
+# Remote SSH and Rsync abstractions (with keepalives, resumable partial-dir, and transient drop retries)
 remote_ssh() {
 	local target_user="$1"
 	shift
-	if [[ -n "${ssh_key:-}" && -f "${ssh_key:-}" ]]; then
-		ssh -i "$ssh_key" -p "$port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-			-o BatchMode=yes -o LogLevel=ERROR "${target_user}@${server}" "$@"
-	else
-		local ssh_pass
-		ssh_pass="$(password_for_user "$target_user")"
-		SSHPASS="$ssh_pass" sshpass -e ssh -p "${port}" "${target_user}@${server}" "$@"
+	local has_stdin=0
+	local stdin_payload=""
+	if [[ ! /dev/fd/0 -ef /dev/fd/$deploy_stdin_fd ]]; then
+		has_stdin=1
+		stdin_payload="$(cat; printf x)"
+		stdin_payload="${stdin_payload%x}"
 	fi
+
+	local ssh_opts=(
+		-p "$port"
+		-o ConnectTimeout=15
+		-o ServerAliveInterval=15
+		-o ServerAliveCountMax=4
+	)
+	local attempt=0
+	local rc=0
+	while true; do
+		rc=0
+		if [[ -n "${ssh_key:-}" && -f "${ssh_key:-}" ]]; then
+			if [[ "$has_stdin" -eq 1 ]]; then
+				printf '%s' "$stdin_payload" | ssh -i "$ssh_key" "${ssh_opts[@]}" \
+					-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+					-o BatchMode=yes -o LogLevel=ERROR "${target_user}@${server}" "$@" || rc=$?
+			else
+				ssh -n -i "$ssh_key" "${ssh_opts[@]}" \
+					-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+					-o BatchMode=yes -o LogLevel=ERROR "${target_user}@${server}" "$@" || rc=$?
+			fi
+		else
+			local ssh_pass
+			ssh_pass="$(password_for_user "$target_user")"
+			if [[ "$has_stdin" -eq 1 ]]; then
+				printf '%s' "$stdin_payload" | SSHPASS="$ssh_pass" sshpass -e ssh "${ssh_opts[@]}" \
+					"${target_user}@${server}" "$@" || rc=$?
+			else
+				SSHPASS="$ssh_pass" sshpass -e ssh -n "${ssh_opts[@]}" \
+					"${target_user}@${server}" "$@" || rc=$?
+			fi
+		fi
+
+		# OpenSSH returns 255 on transport/connection failure, and the remote command's
+		# exit status (0..254) once a session executes. Do not retry non-255 command errors
+		# or sshpass credential/hostkey errors (5, 6).
+		if [[ "$rc" -ne 255 || "$attempt" -ge "$deploy_retries" ]]; then
+			unset stdin_payload
+			return "$rc"
+		fi
+
+		attempt=$((attempt + 1))
+		local delay=15
+		if [[ "$attempt" -eq 1 ]]; then
+			delay=2
+		elif [[ "$attempt" -eq 2 ]]; then
+			delay=4
+		elif [[ "$attempt" -eq 3 ]]; then
+			delay=8
+		fi
+		echo "Warning: SSH connection to ${target_user}@${server} dropped (exit 255); retrying in ${delay}s (attempt ${attempt}/${deploy_retries})..." >&2
+		sleep "$delay"
+	done
 }
 
 remote_rsync() {
@@ -377,22 +441,78 @@ remote_rsync() {
 	local src="$2"
 	local dst="$3"
 	shift 3
-	if [[ -n "${ssh_key:-}" && -f "${ssh_key:-}" ]]; then
-		local escaped_key="${ssh_key//\'/\'\\\'\'}"
-		rsync -e "ssh -i '${escaped_key}' -p ${port} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o LogLevel=ERROR" \
-			"$@" "$src" "${target_user}@${server}:$dst"
-	else
-		local ssh_pass
-		ssh_pass="$(password_for_user "$target_user")"
-		SSHPASS="$ssh_pass" sshpass -e rsync -e "ssh -p ${port}" "$@" "$src" "${target_user}@${server}:$dst"
-	fi
+	local partial_dir=".rsync-partial-${target_user}"
+	local attempt=0
+	local total_retries=0
+	local max_total_retries=100
+	local rc=0
+	while true; do
+		local start_sec="$SECONDS"
+		rc=0
+		if [[ -n "${ssh_key:-}" && -f "${ssh_key:-}" ]]; then
+			local escaped_key="${ssh_key//\'/\'\\\'\'}"
+			rsync --partial-dir="$partial_dir" --timeout=60 \
+				-e "ssh -i '${escaped_key}' -p ${port} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o LogLevel=ERROR -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4" \
+				"$@" "$src" "${target_user}@${server}:$dst" || rc=$?
+		else
+			local ssh_pass
+			ssh_pass="$(password_for_user "$target_user")"
+			SSHPASS="$ssh_pass" sshpass -e rsync --partial-dir="$partial_dir" --timeout=60 \
+				-e "ssh -p ${port} -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4" \
+				"$@" "$src" "${target_user}@${server}:$dst" || rc=$?
+		fi
+
+		if [[ "$rc" -eq 0 ]]; then
+			return 0
+		fi
+
+		# Never retry on user interrupt/termination (rsync 20 = SIGUSR1/SIGINT, 130 = SIGINT, 143 = SIGTERM).
+		# Retry transient transport/stream/timeout errors:
+		#   10 = socket I/O, 12 = protocol data stream (dropped SSH), 23 = partial transfer,
+		#   30 = data send/receive timeout, 35 = connection timeout, 255 = SSH transport failure.
+		case "$rc" in
+			10|12|23|30|35|255)
+				;;
+			*)
+				return "$rc"
+				;;
+		esac
+
+		local elapsed=$((SECONDS - start_sec))
+		if [[ "$elapsed" -ge 90 ]]; then
+			# Active transfer progressed past connection/I/O timeouts before dropping;
+			# reset consecutive failure counter so long slow-uplink transfers survive sporadic drops.
+			attempt=0
+		fi
+
+		if [[ "$attempt" -ge "$deploy_retries" || "$total_retries" -ge "$max_total_retries" ]]; then
+			return "$rc"
+		fi
+
+		attempt=$((attempt + 1))
+		total_retries=$((total_retries + 1))
+		local delay=15
+		if [[ "$attempt" -eq 1 ]]; then
+			delay=2
+		elif [[ "$attempt" -eq 2 ]]; then
+			delay=4
+		elif [[ "$attempt" -eq 3 ]]; then
+			delay=8
+		fi
+		echo "Warning: rsync to ${target_user}@${server}:${dst} interrupted (exit ${rc}); resuming in ${delay}s (retry ${attempt}/${deploy_retries})..." >&2
+		sleep "$delay"
+	done
 }
 
 remote_sudo() {
 	local cmd="$1"
 	if [[ "$sudo_nopasswd_checked" -eq 0 ]]; then
-		if remote_ssh "$sudoer_user" "sudo -n true" >/dev/null 2>&1; then
+		local probe_rc=0
+		remote_ssh "$sudoer_user" "sudo -n true 2>/dev/null" >/dev/null || probe_rc=$?
+		if [[ "$probe_rc" -eq 0 ]]; then
 			sudo_nopasswd=1
+		elif [[ "$probe_rc" -eq 255 ]]; then
+			return 255
 		else
 			sudo_nopasswd=0
 		fi
@@ -411,7 +531,9 @@ remote_sudo() {
 
 cd "$repository" || exit 1
 
-# Automatically bump version if not in dry-run/reuse mode
+# Automatically bump version and update pre-build packaging (vendor + Guix) BEFORE building
+# so compiled binaries embed the exact commit that includes those updates, and mid-deploy
+# retries with --reuse-built / --no-build never see a post-build packaging commit mismatch.
 if [[ "$dry_run" -eq 0 && "$no_build" -eq 0 && "$reuse_built" -eq 0 ]]; then
 	current_pkg_version="$(grep -m1 -E '^version\s*=\s*"[0-9]+\.[0-9]+\.[0-9]+"' Cargo.toml | sed -E 's/.*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/')"
 	if [[ -n "$current_pkg_version" ]]; then
@@ -432,14 +554,51 @@ if [[ "$dry_run" -eq 0 && "$no_build" -eq 0 && "$reuse_built" -eq 0 ]]; then
 fi
 
 version="$(cargo metadata --format-version=1 --no-deps | jq -r '.packages[] | select(.name == "ctoolbox") | .version')"
-commit="$(git rev-parse HEAD)"
-commitAndVersion="$version-$commit"
 
 if [[ "$dry_run" -eq 0 ]] && git rev-parse -q --verify "refs/tags/v$version" >/dev/null 2>&1; then
 	echo "Error: Git tag 'v$version' already exists." >&2
 	echo "Bump the version in Cargo.toml, delete the local tag if retrying an aborted release, or pass --dry-run." >&2
 	exit 1
 fi
+
+if [[ "$dry_run" -eq 0 && "$no_build" -eq 0 && "$reuse_built" -eq 0 ]]; then
+	if [[ "$mock_artifacts" -eq 0 && -d "$repository/vendor/ctb-vendored" && -x "$repository/scripts/vendor-dependencies" ]]; then
+		(cd "$repository/vendor/ctb-vendored" && "$repository/scripts/vendor-dependencies")
+	fi
+
+	cd "$repository" || exit 1
+	if [[ -f "$repository/packaging/guix/rust-crates.tmpl" ]]; then
+		if command -v guix >/dev/null 2>&1; then
+			echo "Updating Guix packaging..."
+			guix_out="$repository/packaging/guix/generated/ctb-workspace-rust-crates.scm"
+			mkdir -p "$(dirname "$guix_out")"
+			guix_tmp="${guix_out}.tmp.$$"
+			cp packaging/guix/rust-crates.tmpl "$guix_tmp"
+			if guix import --insert="$guix_tmp" crate --lockfile=Cargo.lock ctb-workspace; then
+				mv "$guix_tmp" "$guix_out"
+			else
+				echo "Warning: 'guix import' failed; preserving existing Guix crate definitions." >&2
+				rm "$guix_tmp"
+			fi
+		else
+			echo "Note: 'guix' not found locally; preserving existing Guix crate definitions."
+		fi
+	fi
+
+	cd "$repository" || exit 1
+	if [[ -d "$repository/packaging/guix" ]]; then
+		git add packaging/guix || exit 1
+	fi
+	if [[ -e "$repository/vendor" ]] && ! git diff --quiet -- vendor; then
+		git add vendor || exit 1
+	fi
+	if ! git diff --cached --quiet; then
+		git commit -m "chore: Automatically update packaging for version $version"
+	fi
+fi
+
+commit="$(git rev-parse HEAD)"
+commitAndVersion="$version-$commit"
 
 host_platform() {
 	local os arch
@@ -600,10 +759,7 @@ if [[ "$mock_artifacts" -eq 1 ]]; then
 	tar -cf "$base_input_dir/ctoolbox-dependencies-$commitAndVersion.tar" -T /dev/null
 	tar -cf "$base_input_dir/ctoolbox-src-$commitAndVersion.tar" -T /dev/null
 else
-	cd "$repository/vendor/ctb-vendored" || exit 1
-	if [[ "$dry_run" -eq 0 ]]; then
-		"$repository/scripts/vendor-dependencies"
-	else
+	if [[ "$dry_run" -ne 0 ]]; then
 		echo "[Dry Run] Skipping vendor-dependencies submodule commits; archiving current HEAD."
 	fi
 
@@ -647,7 +803,7 @@ for target in "${targets[@]}"; do
 	exe_suffix="$(exe_suffix_for_target "$target")"
 	input_dir="$base_input_dir/$target"
 	mkdir "$input_dir" || exit 1
-	cp "built/$target/ctoolbox${exe_suffix}" "$input_dir/ctoolbox${exe_suffix}" || exit 1
+	link_or_copy "built/$target/ctoolbox${exe_suffix}" "$input_dir/ctoolbox${exe_suffix}"
 	if [[ -f "$repository/built/$target/ctoolbox.rsrc" ]]; then
 		link_or_copy "$repository/built/$target/ctoolbox.rsrc" "$input_dir/ctoolbox.rsrc"
 	elif [[ -f "$repository/built/ctoolbox.rsrc" ]]; then
@@ -670,7 +826,7 @@ for target in "${targets[@]}"; do
 		echo "Error: Missing ctoolbox-installer${exe_suffix} for target '$target'." >&2
 		exit 1
 	fi
-	cp "built/$target/ctoolbox-installer${exe_suffix}" "$input_dir/ctoolbox-installer${exe_suffix}" || exit 1
+	link_or_copy "built/$target/ctoolbox-installer${exe_suffix}" "$input_dir/ctoolbox-installer${exe_suffix}"
 	link_or_copy "$base_input_dir/ctoolbox-dependencies-$commitAndVersion.tar" \
 		"$input_dir/ctoolbox-dependencies-$commitAndVersion.tar"
 	link_or_copy "$base_input_dir/ctoolbox-src-$commitAndVersion.tar" \
@@ -690,36 +846,34 @@ if [[ ! -x "$devsign_bin" ]]; then
 	exit 1
 fi
 
-# Calculate deterministic gzip SHA256 hashes for Homebrew formula.
+# Calculate deterministic gzip SHA256 hashes for Homebrew formula and stage it outside
+# the git working tree so HEAD and submodules remain untouched until upload succeeds.
 echo "Calculating Homebrew release hashes..."
 deps_sha="$("$devsign_bin" ctb-dev-gz-sha256 "$base_input_dir/ctoolbox-dependencies-$commitAndVersion.tar")"
 src_sha="$("$devsign_bin" ctb-dev-gz-sha256 "$base_input_dir/ctoolbox-src-$commitAndVersion.tar")"
 
-if [[ "$dry_run" -eq 0 ]]; then
-	guix_out="$repository/packaging/guix/generated/ctb-workspace-rust-crates.scm"
-	formula_out="$repository/packaging/homebrew-tap/Formula/ctoolbox.rb"
-else
-	guix_out="$base_input_dir/ctb-workspace-rust-crates.scm.preview"
-	formula_out="$base_input_dir/ctoolbox.rb.preview"
-fi
-
 cd "$repository" || exit 1
-if command -v guix >/dev/null 2>&1; then
-	echo "Updating Guix packaging..."
-	guix_tmp="${guix_out}.tmp.$$"
-	cp packaging/guix/rust-crates.tmpl "$guix_tmp"
-	if guix import --insert="$guix_tmp" crate --lockfile=Cargo.lock ctb-workspace; then
-		mv "$guix_tmp" "$guix_out"
+if [[ "$dry_run" -ne 0 && -f "$repository/packaging/guix/rust-crates.tmpl" ]]; then
+	if command -v guix >/dev/null 2>&1; then
+		echo "Validating Guix packaging preview..."
+		guix_preview="$base_input_dir/ctb-workspace-rust-crates.scm.preview"
+		guix_tmp="${guix_preview}.tmp.$$"
+		cp packaging/guix/rust-crates.tmpl "$guix_tmp"
+		if guix import --insert="$guix_tmp" crate --lockfile=Cargo.lock ctb-workspace; then
+			mv "$guix_tmp" "$guix_preview"
+			rm "$guix_preview"
+		else
+			echo "Warning: 'guix import' failed during dry-run preview." >&2
+			rm "$guix_tmp"
+		fi
 	else
-		echo "Warning: 'guix import' failed; preserving existing Guix crate definitions." >&2
-		rm "$guix_tmp"
+		echo "Note: 'guix' not found locally; skipping Guix preview."
 	fi
-else
-	echo "Note: 'guix' not found locally; preserving existing Guix crate definitions."
 fi
 
-echo "Updating Homebrew formula..."
-cat <<EOF > "$formula_out"
+formula_staged="$repository/../ctb_release/ctoolbox.rb.staged"
+echo "Staging Homebrew formula..."
+cat <<EOF > "$formula_staged"
 # GENERATED! Do not edit directly. This file is automatically generated by the deploy script.
 class Ctoolbox < Formula
   desc "Collective Toolbox: A graph‑based workspace for linking documents and data"
@@ -765,28 +919,10 @@ class Ctoolbox < Formula
 end
 EOF
 
-if [[ "$dry_run" -eq 0 ]]; then
-	if [[ -e "$repository/packaging/homebrew-tap/.git" ]]; then
-		echo "Committing Homebrew formula updates..."
-		cd "$repository/packaging/homebrew-tap" || exit 1
-		git add Formula/ctoolbox.rb || exit 1
-		git commit -m "chore: Automatically update Formula for version $version" || true
-		cd "$repository" || exit 1
-	fi
-
-	cd "$repository" || exit 1
-	git add packaging || exit 1
-	if ! git diff --quiet -- vendor; then
-		git add vendor || exit 1
-	fi
-	git commit -m "chore: Automatically update packaging for version $version" || true
-else
+if [[ "$dry_run" -ne 0 ]]; then
 	echo "[Dry Run] Skipping packaging file mutations and git commits."
-	if [[ -f "$guix_out" ]]; then
-		rm "$guix_out"
-	fi
-	if [[ -f "$formula_out" ]]; then
-		rm "$formula_out"
+	if [[ -f "$formula_staged" ]]; then
+		rm "$formula_staged"
 	fi
 fi
 
@@ -829,7 +965,15 @@ echo "Applying remote permissions and group configuration..."
 remote_rsync "$sudoer_user" "$repository/scripts/setup-permissions-groups" "/tmp/ctb-setup-permissions-groups" -avz
 remote_ssh "$sudoer_user" chmod 0700 /tmp/ctb-setup-permissions-groups
 remote_sudo "USER_SERVER='$server_user' USER_DEPLOYER='$user' /tmp/ctb-setup-permissions-groups"
-remote_ssh "$sudoer_user" "if [ -e /tmp/ctb-setup-permissions-groups ]; then rm /tmp/ctb-setup-permissions-groups; fi"
+remote_ssh "$sudoer_user" bash -s "$sudoer_user" <<'REMOTE_TMP_CLEANUP'
+sudoer_user="$1"
+if [ -e /tmp/ctb-setup-permissions-groups ]; then
+	rm /tmp/ctb-setup-permissions-groups
+fi
+if [ -d "/tmp/.rsync-partial-${sudoer_user}" ]; then
+	rm -r "/tmp/.rsync-partial-${sudoer_user}"
+fi
+REMOTE_TMP_CLEANUP
 
 # Upload releases into server storage directory
 remote_storage="/home/$server_user/$(storage_dir_linux)"
@@ -1188,11 +1332,12 @@ fi
 
 unset global_setup_payload GLOBAL_GRAPH_PASS NEW_GLOBAL_GRAPH_PASS PASS SERVER_USER_PASS SUDOER_USER_PASS SUDO_PASS
 
-# Clean up older deployed binaries and resource bundles ONLY after the new service is healthy
+# Clean up older deployed binaries, resource bundles, and any leftover rsync partial dirs ONLY after the new service is healthy
 echo "Cleaning up superseded deployed binaries..."
-remote_ssh "$user" bash -s "$commit" "$server_user" <<'REMOTE_CLEANUP'
+remote_ssh "$user" bash -s "$commit" "$server_user" "$remote_releases" <<'REMOTE_CLEANUP'
 commit="$1"
 server_user="$2"
+releases_dir="$3"
 
 cd /home/"$server_user"/deploy || exit 1
 find . -maxdepth 1 -type f \( -name "ctoolbox-*" -o -name "system_graph_history-*" \) \
@@ -1200,13 +1345,37 @@ find . -maxdepth 1 -type f \( -name "ctoolbox-*" -o -name "system_graph_history-
 	! -name "ctoolbox-$commit.rsrc" \
 	! -name "system_graph_history-$commit.rsrc" \
 	-exec rm {} \; || true
+find . -maxdepth 1 -type d -name ".rsync-partial*" -prune -exec rm -r {} \; || true
+if [ -d "$releases_dir" ]; then
+	find "$releases_dir" -type d -name ".rsync-partial*" -prune -exec rm -r {} \; || true
+fi
 REMOTE_CLEANUP
 
 if [[ "$dry_run" -eq 0 ]]; then
+	if [[ -f "$formula_staged" ]]; then
+		if [[ -d "$repository/packaging/homebrew-tap/Formula" ]]; then
+			mv "$formula_staged" "$repository/packaging/homebrew-tap/Formula/ctoolbox.rb"
+		else
+			rm "$formula_staged"
+		fi
+	fi
+
+	if [[ -e "$repository/packaging/homebrew-tap/.git" ]]; then
+		echo "Committing Homebrew formula updates..."
+		cd "$repository/packaging/homebrew-tap" || exit 1
+		git add Formula/ctoolbox.rb || exit 1
+		git commit -m "chore: Automatically update Formula for version $version" || true
+		cd "$repository" || exit 1
+	fi
+
+	cd "$repository" || exit 1
 	echo "$version" > VERSION
 	echo "$commit" > COMMIT
 
 	git add VERSION COMMIT
+	if [[ -e "$repository/packaging/homebrew-tap" ]] && ! git diff --quiet -- packaging/homebrew-tap; then
+		git add packaging/homebrew-tap || exit 1
+	fi
 	git commit -m 'chore: Increase version after deploy'
 
 	timestamp="$(date -u +"%Y-%m-%d %H:%M:%S UTC")"

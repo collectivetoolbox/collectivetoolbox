@@ -48,6 +48,7 @@ class DeployFlagsTests(unittest.TestCase):
         self.assertIn("freebsd-x64", res.stdout)
         self.assertIn("--rotate-global-pass", res.stdout)
         self.assertIn("--new-global-pass-file", res.stdout)
+        self.assertIn("--retries", res.stdout)
 
     def test_linux_vm_help(self):
         res = subprocess.run(
@@ -148,7 +149,7 @@ class DeployFlagsTests(unittest.TestCase):
             self.assertIn("SSH key specified at /tmp/nonexistent-key-12345 not found", res.stderr)
 
     def test_missing_option_argument_rejected(self):
-        for flag in ("--target", "--config-dir", "--ssh-key", "--new-global-pass-file"):
+        for flag in ("--target", "--config-dir", "--ssh-key", "--new-global-pass-file", "--retries"):
             res = subprocess.run(
                 ["./deploy", "--allow-dirty", flag],
                 cwd=REPO_ROOT,
@@ -158,6 +159,16 @@ class DeployFlagsTests(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 1)
             self.assertIn("requires", res.stderr)
+
+        res_bad_retries = subprocess.run(
+            ["./deploy", "--allow-dirty", "--retries", "not-a-number"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res_bad_retries.returncode, 1)
+        self.assertIn("non-negative integer", res_bad_retries.stderr)
 
     def test_no_build_rejects_missing_binary(self):
         with tempfile.NamedTemporaryFile() as key_file:
@@ -1110,6 +1121,536 @@ sys.exit(0)
             self.assertEqual(header.stat().st_mode & 0o666, 0o666)
             self.assertEqual(archive_path.stat().st_mode & 0o666, 0o666)
             self.assertEqual(include_dir.stat().st_mode & 0o777, 0o777)
+
+    def test_deploy_packaging_order_preserves_reuse_built_and_recovers_from_connection_drops(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            repo = tmp / "repo"
+            (repo / "scripts").mkdir(parents=True)
+            (repo / "packaging" / "guix").mkdir(parents=True)
+
+            deploy_dst = repo / "deploy"
+            deploy_dst.write_text(
+                (REPO_ROOT / "deploy").read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            deploy_dst.chmod(0o755)
+            (repo / "scripts" / "run-dev-ctb").write_text(
+                (REPO_ROOT / "scripts" / "run-dev-ctb").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            setup_perm = repo / "scripts" / "setup-permissions-groups"
+            setup_perm.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            setup_perm.chmod(0o755)
+            (repo / "scripts" / "ctoolbox.service").write_text(
+                "[Unit]\nDescription=Mock ctoolbox\n", encoding="utf-8"
+            )
+
+            (repo / "Cargo.toml").write_text(
+                '[package]\nname = "ctoolbox"\nversion = "0.1.49"\nedition = "2024"\n',
+                encoding="utf-8",
+            )
+            (repo / "Cargo.lock").write_text(
+                'version = 4\n\n[[package]]\nname = "ctoolbox"\nversion = "0.1.49"\n',
+                encoding="utf-8",
+            )
+            (repo / ".gitignore").write_text("/built/\n", encoding="utf-8")
+            (repo / "packaging" / "guix" / "rust-crates.tmpl").write_text(
+                ";; guix template\n", encoding="utf-8"
+            )
+
+            # Create nested git repos for vendor, vendor/ctb-vendored, and packaging/homebrew-tap
+            def git_init_commit(path: pathlib.Path, files: dict[str, str], msg: str) -> None:
+                path.mkdir(parents=True, exist_ok=True)
+                subprocess.run(["git", "init", "-q"], cwd=path, check=True)
+                subprocess.run(
+                    ["git", "config", "user.email", "test@example.com"], cwd=path, check=True
+                )
+                subprocess.run(["git", "config", "user.name", "Test"], cwd=path, check=True)
+                for rel, content in files.items():
+                    fp = path / rel
+                    fp.parent.mkdir(parents=True, exist_ok=True)
+                    fp.write_text(content, encoding="utf-8")
+                subprocess.run(["git", "add", "."], cwd=path, check=True)
+                subprocess.run(["git", "commit", "-q", "-m", msg], cwd=path, check=True)
+
+            ctb_vendored_src = tmp / "ctb_vendored_origin"
+            git_init_commit(ctb_vendored_src, {"vendored.txt": "v1\n"}, "init ctb-vendored")
+
+            vendor_src = tmp / "vendor_origin"
+            git_init_commit(vendor_src, {"c_dep.c": "int x = 1;\n"}, "init vendor")
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "protocol.file.allow=always",
+                    "submodule",
+                    "-q",
+                    "add",
+                    str(ctb_vendored_src),
+                    "ctb-vendored",
+                ],
+                cwd=vendor_src,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "add ctb-vendored"], cwd=vendor_src, check=True
+            )
+
+            tap_src = tmp / "tap_origin"
+            git_init_commit(
+                tap_src, {"Formula/ctoolbox.rb": "# old formula\n"}, "init homebrew-tap"
+            )
+
+            vendor_script = repo / "scripts" / "vendor-dependencies"
+            vendor_script.write_text(
+                """#!/usr/bin/env bash
+set -euo pipefail
+echo "vendored-updated" > vendored.txt
+git add vendored.txt
+git commit -q -m "deps: update vendored" || true
+cd ..
+git add ctb-vendored
+git commit -q -m "deps: update ctb-vendored pointer" || true
+""",
+                encoding="utf-8",
+            )
+            vendor_script.chmod(0o755)
+
+            build_log = tmp / "build_invocations.jsonl"
+            mock_build = repo / "build"
+            mock_build.write_text(
+                """#!/usr/bin/env python3
+import hashlib, json, os, pathlib, subprocess, sys
+head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+with open(__BUILD_LOG__, "a", encoding="utf-8") as f:
+    f.write(json.dumps({"args": sys.argv[1:], "head": head}) + "\\n")
+
+(pathlib.Path("built") / "docs").mkdir(parents=True, exist_ok=True)
+(pathlib.Path("built") / "docs" / "index.html").write_text("<html></html>\\n", encoding="utf-8")
+(pathlib.Path("built") / "linux-x64").mkdir(parents=True, exist_ok=True)
+rsrc_bytes = b"RSRC-PAYLOAD-" + (b"X" * 8192)
+(pathlib.Path("built") / "ctoolbox.rsrc").write_bytes(rsrc_bytes)
+(pathlib.Path("built") / "linux-x64" / "ctoolbox.rsrc").write_bytes(rsrc_bytes)
+
+ctb_script = '''#!/usr/bin/env python3
+import hashlib, json, pathlib, sys
+args = sys.argv[1:]
+if args == ["--version-json"]:
+    print(json.dumps({"name": "ctoolbox", "commit": "__HEAD__"}))
+    sys.exit(0)
+if args and args[0] == "ctb-dev-gz-sha256":
+    data = pathlib.Path(args[1]).read_bytes()
+    print(hashlib.sha256(data).hexdigest())
+    sys.exit(0)
+if args and args[0] == "json-escape":
+    print(json.dumps(sys.stdin.read()))
+    sys.exit(0)
+if args and args[0] == "ctb-dev-sign":
+    out_dir = pathlib.Path(args[args.index("--output-dir") + 1])
+    plat = args[args.index("--platform") + 1]
+    (out_dir / "bh").mkdir(parents=True, exist_ok=True)
+    (out_dir / "bh" / "chunk01.br").write_bytes(b"CHUNK-DATA-" * 512)
+    mpath = out_dir / f"ctb-{plat}-20261127T050000Z.json"
+    mpath.write_text('{"version":"0.1.50"}', encoding="utf-8")
+    (out_dir / f"{mpath.name}.sig").write_text("sig", encoding="utf-8")
+    print("Dev-sign completed successfully:")
+    print(f"  Manifest: {mpath}")
+    sys.exit(0)
+sys.exit(0)
+'''.replace("__HEAD__", head)
+for name in ("ctoolbox", "ctoolbox-installer"):
+    bp = pathlib.Path("built") / "linux-x64" / name
+    bp.write_text(ctb_script, encoding="utf-8")
+    bp.chmod(0o755)
+""".replace("__BUILD_LOG__", repr(str(build_log))),
+                encoding="utf-8",
+            )
+            mock_build.chmod(0o755)
+
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
+            )
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "protocol.file.allow=always",
+                    "submodule",
+                    "-q",
+                    "add",
+                    str(vendor_src),
+                    "vendor",
+                ],
+                cwd=repo,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-c", "protocol.file.allow=always", "submodule", "-q", "update", "--init", "--recursive"],
+                cwd=repo,
+                check=True,
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "protocol.file.allow=always",
+                    "submodule",
+                    "-q",
+                    "add",
+                    str(tap_src),
+                    "packaging/homebrew-tap",
+                ],
+                cwd=repo,
+                check=True,
+            )
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "initial repo"], cwd=repo, check=True)
+
+            bin_dir = tmp / "mock_bin"
+            bin_dir.mkdir()
+            real_rsync = subprocess.check_output(["which", "rsync"], text=True).strip()
+
+            mock_cargo = bin_dir / "cargo"
+            mock_cargo.write_text(
+                """#!/usr/bin/env python3
+import json, pathlib, re, sys
+args = sys.argv[1:]
+if args and args[0] == "metadata":
+    toml_txt = pathlib.Path("Cargo.toml").read_text(encoding="utf-8")
+    m = re.search(r'^version\\s*=\\s*"([^"]+)"', toml_txt, re.M)
+    ver = m.group(1) if m else "0.0.0"
+    if "--no-deps" not in args:
+        lock_path = pathlib.Path("Cargo.lock")
+        lock_txt = lock_path.read_text(encoding="utf-8")
+        lock_txt = re.sub(
+            r'(name = "ctoolbox"\\nversion = ")[^"]+(")',
+            r"\\g<1>" + ver + r"\\g<2>",
+            lock_txt,
+        )
+        lock_path.write_text(lock_txt, encoding="utf-8")
+    print(json.dumps({"packages": [{"name": "ctoolbox", "version": ver}]}))
+sys.exit(0)
+""",
+                encoding="utf-8",
+            )
+            mock_cargo.chmod(0o755)
+
+            mock_guix = bin_dir / "guix"
+            mock_guix.write_text(
+                """#!/usr/bin/env python3
+import pathlib, sys
+for a in sys.argv[1:]:
+    if a.startswith("--insert="):
+        target = pathlib.Path(a.split("=", 1)[1])
+        lock_txt = pathlib.Path("Cargo.lock").read_text(encoding="utf-8")
+        target.write_text(";; generated from Cargo.lock\\n;; " + lock_txt.splitlines()[-1] + "\\n", encoding="utf-8")
+        sys.exit(0)
+sys.exit(1)
+""",
+                encoding="utf-8",
+            )
+            mock_guix.chmod(0o755)
+
+            remote_root = tmp / "remote_fs"
+            (remote_root / "tmp").mkdir(parents=True)
+            (remote_root / "home" / "server" / "deploy").mkdir(parents=True)
+            (remote_root / "home" / "server" / ".config" / "systemd" / "user").mkdir(parents=True)
+            (
+                remote_root
+                / "home"
+                / "server"
+                / ".local"
+                / "share"
+                / "collectivetoolbox"
+                / "config"
+            ).mkdir(parents=True)
+
+            fault_state = tmp / "fault_state.json"
+            fault_state.write_text(
+                json.dumps(
+                    {
+                        "fail_rsrc_rsync_run1": True,
+                        "fail_release_rsync_once": False,
+                        "fail_setup_ssh_once": False,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            ssh_log = tmp / "ssh_calls.jsonl"
+            rsync_log = tmp / "rsync_calls.jsonl"
+
+            mock_rsync = bin_dir / "rsync"
+            mock_rsync.write_text(
+                f"""#!/usr/bin/env python3
+import json, pathlib, subprocess, sys
+raw_args = sys.argv[1:]
+with open({str(rsync_log)!r}, "a", encoding="utf-8") as lf:
+    lf.write(json.dumps(raw_args) + "\\n")
+
+state_path = pathlib.Path({str(fault_state)!r})
+state = json.loads(state_path.read_text(encoding="utf-8"))
+
+local_args = []
+remote_dst_mapped = ""
+i = 0
+while i < len(raw_args):
+    a = raw_args[i]
+    if a == "-e":
+        assert "ServerAliveInterval=15" in raw_args[i + 1], raw_args[i + 1]
+        i += 2
+        continue
+    if ":" in a and not a.startswith("-"):
+        _, rpath = a.split(":", 1)
+        remote_dst_mapped = {str(remote_root)!r} + rpath
+        local_args.append(remote_dst_mapped)
+    else:
+        local_args.append(a)
+    i += 1
+
+if state.get("fail_rsrc_rsync_run1") and remote_dst_mapped.endswith(".rsrc"):
+    # Simulate connection drop halfway through uploading ctoolbox-<commit>.rsrc,
+    # leaving partial data in .rsync-partial-deployer/
+    dst_file = pathlib.Path(remote_dst_mapped)
+    partial_dir = dst_file.parent / ".rsync-partial-deployer"
+    partial_dir.mkdir(parents=True, exist_ok=True)
+    (partial_dir / dst_file.name).write_bytes(b"RSRC-PAYLOAD-" + (b"X" * 4096))
+    sys.exit(12)
+
+if state.get("fail_release_rsync_once") and remote_dst_mapped.endswith("/releases/"):
+    state["fail_release_rsync_once"] = False
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+    sys.exit(30)
+
+sys.exit(subprocess.call([{real_rsync!r}] + local_args))
+""",
+                encoding="utf-8",
+            )
+            mock_rsync.chmod(0o755)
+
+            mock_ssh = bin_dir / "ssh"
+            mock_ssh.write_text(
+                f"""#!/usr/bin/env python3
+import json, os, pathlib, subprocess, sys
+args = sys.argv[1:]
+has_dash_n = False
+saw_keepalive = False
+i = 0
+while i < len(args):
+    a = args[i]
+    if a in ("-i", "-p", "-o"):
+        if a == "-o" and args[i + 1].startswith("ServerAliveInterval="):
+            saw_keepalive = True
+        i += 2
+    elif a == "-n":
+        has_dash_n = True
+        i += 1
+    elif a.startswith("-"):
+        i += 1
+    else:
+        break
+assert saw_keepalive, args
+target = args[i]
+remote_args = args[i + 1:]
+stdin_data = "" if has_dash_n else sys.stdin.read()
+
+with open({str(ssh_log)!r}, "a", encoding="utf-8") as lf:
+    lf.write(json.dumps({{"target": target, "args": remote_args, "stdin": stdin_data}}) + "\\n")
+
+state_path = pathlib.Path({str(fault_state)!r})
+state = json.loads(state_path.read_text(encoding="utf-8"))
+
+joined = " ".join(remote_args)
+if "setup-global-user" in joined:
+    if state.get("fail_setup_ssh_once"):
+        state["fail_setup_ssh_once"] = False
+        state_path.write_text(json.dumps(state), encoding="utf-8")
+        # Drop SSH after consuming stdin so remote_ssh MUST replay buffered stdin on retry!
+        sys.exit(255)
+    payload = json.loads(stdin_data)
+    assert payload == {{"password": "pass123"}}, payload
+    print("Global user setup successful!")
+    sys.exit(0)
+
+if joined.startswith("sudo -n true"):
+    sys.exit(0)
+
+if "mkdir -p " in joined:
+    for token in remote_args:
+        if "/releases" in token:
+            rel = token.split("mkdir -p ", 1)[-1].strip().strip("'")
+            pathlib.Path({str(remote_root)!r} + rel).mkdir(parents=True, exist_ok=True)
+    sys.exit(0)
+
+if remote_args and remote_args[0] == "bash" and "-s" in remote_args:
+    s_idx = remote_args.index("-s")
+    script_args = remote_args[s_idx + 1:]
+    # Rewrite absolute /home/server and /tmp paths inside remote root for symlink/cleanup scripts
+    rewritten = stdin_data.replace("/home/", {str(remote_root / "home")!r} + "/")
+    rewritten = rewritten.replace("/tmp/ctb-setup", {str(remote_root / "tmp")!r} + "/ctb-setup")
+    rewritten = rewritten.replace("/tmp/.rsync-partial", {str(remote_root / "tmp")!r} + "/.rsync-partial")
+    rewritten_args = [
+        (a.replace("/home/", {str(remote_root / "home")!r} + "/") if a.startswith("/home/") else a)
+        for a in script_args
+    ]
+    if "Polling " in rewritten and "/api/update-status" in rewritten:
+        print("Server is responsive and reporting version 0.1.50!")
+        sys.exit(0)
+    res = subprocess.run(["bash", "-s", *rewritten_args], input=rewritten, text=True)
+    sys.exit(res.returncode)
+
+sys.exit(0)
+""",
+                encoding="utf-8",
+            )
+            mock_ssh.chmod(0o755)
+
+            cfg = tmp / "cfg"
+            cfg.mkdir()
+            for name, val in (
+                ("username", "deployer"),
+                ("sudoer-username", "sudoer"),
+                ("server-username", "server"),
+                ("ip", "198.51.100.20"),
+                ("port", "2224"),
+                ("global-graph-pass", "pass123"),
+                ("key", "dummy-key"),
+            ):
+                (cfg / f"ctb-deploy.{name}").write_text(f"{val}\n", encoding="utf-8")
+
+            env = os.environ.copy()
+            env["PATH"] = f"{bin_dir}:{env['PATH']}"
+
+            # --- RUN 1: Fails mid-upload of ctoolbox.rsrc with --retries 0 ---
+            res_run1 = subprocess.run(
+                ["./deploy", "quick", "--skip-clean", "--retries", "0", "--target", str(cfg)],
+                cwd=repo,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_run1.returncode, 12, f"stdout={res_run1.stdout}\nstderr={res_run1.stderr}")
+
+            # Verify pre-build packaging (Cargo.toml, Cargo.lock, Guix, vendor) already committed BEFORE ./build
+            builds_after_run1 = [
+                json.loads(ln)
+                for ln in build_log.read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            self.assertEqual(len(builds_after_run1), 1)
+            head_after_run1 = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+            ).strip()
+            self.assertEqual(
+                builds_after_run1[0]["head"],
+                head_after_run1,
+                "HEAD must NOT advance after ./build when deploy aborts mid-upload!",
+            )
+            self.assertEqual(
+                subprocess.check_output(["git", "status", "--porcelain"], cwd=repo, text=True).strip(),
+                "",
+                "Working tree must remain clean when deploy aborts mid-upload!",
+            )
+            self.assertTrue(
+                (repo / "packaging" / "guix" / "generated" / "ctb-workspace-rust-crates.scm").is_file()
+            )
+            # Homebrew formula, VERSION, and v0.1.50 tag must NOT be committed before upload succeeds
+            self.assertEqual(
+                (repo / "packaging" / "homebrew-tap" / "Formula" / "ctoolbox.rb").read_text(
+                    encoding="utf-8"
+                ),
+                "# old formula\n",
+            )
+            self.assertFalse((repo / "VERSION").exists())
+            # Partial .rsrc file from interrupted Run 1 is waiting in .rsync-partial-deployer
+            self.assertTrue(
+                (
+                    remote_root
+                    / "home"
+                    / "server"
+                    / "deploy"
+                    / ".rsync-partial-deployer"
+                    / f"ctoolbox-{head_after_run1}.rsrc"
+                ).is_file()
+            )
+
+            # --- RUN 2: Resume with --reuse-built while surviving transient rsync(30) + ssh(255) drops ---
+            fault_state.write_text(
+                json.dumps(
+                    {
+                        "fail_rsrc_rsync_run1": False,
+                        "fail_release_rsync_once": True,
+                        "fail_setup_ssh_once": True,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            res_run2 = subprocess.run(
+                ["./deploy", "quick", "--reuse-built", "--retries", "2", "--target", str(cfg)],
+                cwd=repo,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_run2.returncode, 0, f"stdout={res_run2.stdout}\nstderr={res_run2.stderr}")
+            self.assertIn("Skipping compilation", res_run2.stdout)
+            self.assertIn("resuming in 2s (retry 1/2)", res_run2.stderr)
+            self.assertIn("retrying in 2s (attempt 1/2)", res_run2.stderr)
+
+            # ./build must NOT have been invoked a second time!
+            builds_after_run2 = [
+                json.loads(ln)
+                for ln in build_log.read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            self.assertEqual(len(builds_after_run2), 1)
+
+            # Partial file must have been resumed to full 8205-byte payload and .rsync-partial* cleaned up
+            deployed_rsrc = (
+                remote_root / "home" / "server" / "deploy" / f"ctoolbox-{head_after_run1}.rsrc"
+            )
+            self.assertEqual(deployed_rsrc.read_bytes(), b"RSRC-PAYLOAD-" + (b"X" * 8192))
+            self.assertFalse(
+                (remote_root / "home" / "server" / "deploy" / ".rsync-partial-deployer").exists()
+            )
+
+            # Verify --partial-dir and --timeout=60 were passed on every rsync call
+            rsync_calls = [
+                json.loads(ln)
+                for ln in rsync_log.read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            for call in rsync_calls:
+                self.assertTrue(
+                    any(a.startswith("--partial-dir=.rsync-partial-") for a in call), call
+                )
+                self.assertIn("--timeout=60", call)
+
+            # Post-deploy git commits & tag finalized cleanly only after full success
+            self.assertEqual((repo / "VERSION").read_text(encoding="utf-8").strip(), "0.1.50")
+            self.assertEqual(
+                (repo / "COMMIT").read_text(encoding="utf-8").strip(), head_after_run1
+            )
+            formula_txt = (
+                repo / "packaging" / "homebrew-tap" / "Formula" / "ctoolbox.rb"
+            ).read_text(encoding="utf-8")
+            self.assertIn(f"ctoolbox-src-0.1.50-{head_after_run1}.tar.gz", formula_txt)
+            self.assertEqual(
+                subprocess.check_output(["git", "status", "--porcelain"], cwd=repo, text=True).strip(),
+                "",
+            )
+            tag_check = subprocess.run(
+                ["git", "rev-parse", "-q", "--verify", "refs/tags/v0.1.50"],
+                cwd=repo,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(tag_check.returncode, 0)
 
 
 if __name__ == "__main__":
