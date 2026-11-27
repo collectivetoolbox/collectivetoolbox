@@ -600,8 +600,11 @@ vm_is_ssh_available() {
     local key="$1"
     local port="$2"
     local user="${3:-root}"
-    ssh -q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-        -o BatchMode=yes -o ConnectTimeout=2 -p "$port" "${user}@127.0.0.1" "true" 2>/dev/null
+    local timeout="${4:-2}"
+    # Reuse vm_ssh so the probe agrees with real connections about
+    # guest-specific options a probe that negotiates differently would always
+    # report "down".
+    vm_ssh "$key" "$port" "$user" -o "ConnectTimeout=$timeout" -q "true" >/dev/null 2>&1
 }
 
 vm_wait_for_ssh() {
@@ -610,15 +613,17 @@ vm_wait_for_ssh() {
     local user="${3:-root}"
     local max_wait="${4:-45}"
     local os_title="${5:-VM}"
-    local elapsed=0
+    # Slow guests need a generous probe timeout or every availability check
+    # fails even once sshd is up.
+    local probe_timeout="${6:-2}"
+    local deadline=$((SECONDS + max_wait))
     echo -n "Waiting for $os_title SSH on port $port ($user)..."
-    while [[ $elapsed -lt $max_wait ]]; do
-        if vm_is_ssh_available "$key" "$port" "$user"; then
+    while ((SECONDS < deadline)); do
+        if vm_is_ssh_available "$key" "$port" "$user" "$probe_timeout"; then
             echo " ready."
             return 0
         fi
         sleep 2
-        elapsed=$((elapsed + 2))
         echo -n "."
     done
     echo " timed out waiting for SSH."
@@ -638,6 +643,14 @@ vm_ssh() {
         -o LogLevel=ERROR
         -p "$port"
     )
+    # Targets whose guest SSH predates modern algorithm defaults pass extra ssh
+    # -o options here.
+    if [[ -n "${SSH_LEGACY_OPTS:-}" ]]; then
+        local opt
+        for opt in $SSH_LEGACY_OPTS; do
+            ssh_opts+=("$opt")
+        done
+    fi
     if [[ $# -gt 0 ]]; then
         ssh "${ssh_opts[@]}" "${user}@127.0.0.1" "$@"
     else
