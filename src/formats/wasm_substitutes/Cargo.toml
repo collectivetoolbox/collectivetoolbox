@@ -5,6 +5,7 @@ edition = "2024"
 [lib]
 path = "wasm_substitutes.rs"
 crate-type = ["lib"]
+doc = false
 
 [dependencies]
 ctb-utilities = { path = "../../utilities" }

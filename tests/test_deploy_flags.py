@@ -1652,6 +1652,119 @@ sys.exit(0)
             )
             self.assertEqual(tag_check.returncode, 0)
 
+    def test_build_docs_config_omits_search_index_kaitai_and_wasm_substitutes(self):
+        kaitai_toml = (REPO_ROOT / "src" / "formats" / "kaitai" / "Cargo.toml").read_text(
+            encoding="utf-8"
+        )
+        wasm_sub_toml = (
+            REPO_ROOT / "src" / "formats" / "wasm_substitutes" / "Cargo.toml"
+        ).read_text(encoding="utf-8")
+        self.assertGreaterEqual(kaitai_toml.count("doc = false"), 3, kaitai_toml)
+        self.assertIn("doc = false", wasm_sub_toml)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            repo = tmp / "repo"
+            (repo / ".cargo").mkdir(parents=True)
+            (repo / ".cargo" / "config.default.toml").write_text("", encoding="utf-8")
+            (repo / "built" / "v86_out" / "build").mkdir(parents=True)
+            (repo / "built" / "v86_out" / "bios").mkdir(parents=True)
+            (repo / "built" / "v86_out" / "build" / "v86.wasm").write_bytes(b"wasm")
+            (repo / "built" / "v86_out" / "bios" / "seabios.bin").write_bytes(b"bios")
+            (repo / "built" / "v86_out" / "bios" / "vgabios.bin").write_bytes(b"vga")
+            (repo / "built" / "ctoolbox.rsrc").write_bytes(b"rsrc")
+            (repo / "docs").mkdir(parents=True)
+            (repo / "docs" / "workspace-dependencies.generated.svg").write_text(
+                "<svg/>", encoding="utf-8"
+            )
+
+            # Seed stale excluded directories in BOTH target/.../doc and built/docs
+            target_doc = repo / "target" / "x86_64-unknown-linux-musl" / "doc"
+            built_doc = repo / "built" / "docs"
+            for d in (target_doc, built_doc):
+                (d / "search.index").mkdir(parents=True)
+                (d / "search.index" / "old.js").write_text("old", encoding="utf-8")
+                (d / "ctb_formats_kaitai").mkdir(parents=True)
+                (d / "ctb_formats_kaitai" / "index.html").write_text("old", encoding="utf-8")
+                (d / "src" / "ctb_formats_kaitai").mkdir(parents=True)
+                (d / "src" / "ctb_wasm_substitutes").mkdir(parents=True)
+                (d / "ctb_wasm_substitutes").mkdir(parents=True)
+                (d / "help.html").write_text("<html/>", encoding="utf-8")
+
+            build_dst = repo / "build"
+            build_dst.write_text(
+                (REPO_ROOT / "build").read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            build_dst.chmod(0o755)
+
+            doc_calls = tmp / "cargo_doc_calls.jsonl"
+            bin_dir = tmp / "mock_bin"
+            bin_dir.mkdir()
+            mock_cargo = bin_dir / "cargo"
+            mock_cargo.write_text(
+                f"""#!/usr/bin/env python3
+import json, pathlib, sys
+args = sys.argv[1:]
+with open({str(doc_calls)!r}, "a", encoding="utf-8") as f:
+    f.write(json.dumps(args) + "\\n")
+if args and args[0] == "doc":
+    tdoc = pathlib.Path("target/x86_64-unknown-linux-musl/doc")
+    # Pre-existing stale ctb_formats_kaitai MUST have been wiped before cargo doc ran!
+    assert not (tdoc / "ctb_formats_kaitai").exists(), "stale target doc not cleaned before cargo doc"
+    (tdoc / "ctoolbox").mkdir(parents=True, exist_ok=True)
+    (tdoc / "src" / "ctoolbox").mkdir(parents=True, exist_ok=True)
+    (tdoc / "help.html").write_text("<html>help</html>", encoding="utf-8")
+    (tdoc / "ctoolbox" / "index.html").write_text("<html>ctb</html>", encoding="utf-8")
+    (tdoc / "src" / "ctoolbox" / "lib.rs.html").write_text("<html>src</html>", encoding="utf-8")
+    # Simulate rustdoc unconditionally emitting search.index/
+    (tdoc / "search.index").mkdir(parents=True, exist_ok=True)
+    (tdoc / "search.index" / "root.js").write_text("idx", encoding="utf-8")
+    if "--workspace" in args:
+        if "ctb-formats-kaitai" not in args:
+            (tdoc / "ctb_formats_kaitai").mkdir(parents=True, exist_ok=True)
+        if "ctb-wasm-substitutes" not in args:
+            (tdoc / "ctb_wasm_substitutes").mkdir(parents=True, exist_ok=True)
+sys.exit(0)
+""",
+                encoding="utf-8",
+            )
+            mock_cargo.chmod(0o755)
+
+            env = os.environ.copy()
+            env["PATH"] = f"{bin_dir}:{env['PATH']}"
+
+            # Without explicit --docs, stale excluded artifacts in built/docs must still trigger doc rebuild!
+            res = subprocess.run(
+                ["./build", "--prep-only", "--skip-codegen", "--no-lints", "--no-tests"],
+                cwd=repo,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, f"stdout={res.stdout}\nstderr={res.stderr}")
+
+            calls = [
+                json.loads(ln)
+                for ln in doc_calls.read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            ws_doc_calls = [c for c in calls if c[0] == "doc" and "--workspace" in c]
+            self.assertEqual(len(ws_doc_calls), 1, calls)
+            self.assertIn("--exclude", ws_doc_calls[0])
+            self.assertIn("ctb-formats-kaitai", ws_doc_calls[0])
+            self.assertIn("ctb-wasm-substitutes", ws_doc_calls[0])
+
+            for d in (target_doc, built_doc):
+                self.assertFalse((d / "search.index").exists(), d)
+                self.assertFalse((d / "ctb_formats_kaitai").exists(), d)
+                self.assertFalse((d / "src" / "ctb_formats_kaitai").exists(), d)
+                self.assertFalse((d / "ctb_wasm_substitutes").exists(), d)
+                self.assertFalse((d / "src" / "ctb_wasm_substitutes").exists(), d)
+                self.assertTrue((d / "ctoolbox" / "index.html").is_file(), d)
+                self.assertTrue((d / "src" / "ctoolbox" / "lib.rs.html").is_file(), d)
+            self.assertTrue((built_doc / "workspace-dependencies.generated.svg").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

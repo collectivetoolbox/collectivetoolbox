@@ -656,6 +656,153 @@ fn write_resource_bundle(
     Ok((header.bundle_uuid.to_string(), sha256_hex))
 }
 
+fn is_excluded_rust_doc_rel_path(rel_path: &Path) -> bool {
+    let mut comps = rel_path.components();
+    let Some(std::path::Component::Normal(first)) = comps.next() else {
+        return false;
+    };
+    if first == ".lock"
+        || first == "search.index"
+        || first == "ctb_formats_kaitai"
+        || first == "ctb_wasm_substitutes"
+    {
+        return true;
+    }
+    if first == "src"
+        && let Some(std::path::Component::Normal(second)) = comps.next()
+        && (second == "ctb_formats_kaitai" || second == "ctb_wasm_substitutes")
+    {
+        return true;
+    }
+    false
+}
+
+fn remove_path_any(path: &Path) -> Result<()> {
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return Ok(());
+    };
+    if meta.file_type().is_dir() {
+        fs::remove_dir_all(path)
+            .with_context(|| format!("Failed to remove {}", path.display()))
+    } else {
+        fs::remove_file(path)
+            .with_context(|| format!("Failed to remove {}", path.display()))
+    }
+}
+
+fn prune_rust_docs_dir(
+    src_root: &Path,
+    dst_root: &Path,
+    rel_dir: &Path,
+    preserve_top_svg: bool,
+) -> Result<()> {
+    let dst_dir = dst_root.join(rel_dir);
+    if !dst_dir.is_dir() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(&dst_dir)
+        .with_context(|| format!("Failed to read {}", dst_dir.display()))?
+    {
+        let entry = entry?;
+        let file_name = entry.file_name();
+        let child_rel = rel_dir.join(&file_name);
+        let child_dst = entry.path();
+        if preserve_top_svg
+            && rel_dir.as_os_str().is_empty()
+            && file_name == "workspace-dependencies.generated.svg"
+        {
+            continue;
+        }
+        if is_excluded_rust_doc_rel_path(&child_rel) {
+            remove_path_any(&child_dst)?;
+            continue;
+        }
+        let child_src = src_root.join(&child_rel);
+        let dst_is_dir = fs::symlink_metadata(&child_dst)
+            .is_ok_and(|m| m.file_type().is_dir());
+        if dst_is_dir {
+            if child_src.is_dir() {
+                prune_rust_docs_dir(
+                    src_root,
+                    dst_root,
+                    &child_rel,
+                    preserve_top_svg,
+                )?;
+            } else {
+                remove_path_any(&child_dst)?;
+            }
+        } else if !child_src.is_file() {
+            remove_path_any(&child_dst)?;
+        }
+    }
+    Ok(())
+}
+
+fn copy_rust_docs_recursive(
+    src_root: &Path,
+    dst_root: &Path,
+    rel_dir: &Path,
+    workspace_root_canon: &Path,
+    visited: &mut HashSet<PathBuf>,
+) -> Result<()> {
+    let current_src = src_root.join(rel_dir);
+    let effective_src = symlink_in_dir(&current_src, workspace_root_canon)?;
+    // Reason for fallback: paths whose filesystem canonicalization fails use their verified path directly.
+    let canonical_src = fs::canonicalize(&effective_src)
+        .unwrap_or_else(|_| effective_src.clone());
+    if !visited.insert(canonical_src.clone()) {
+        return Ok(());
+    }
+    if !canonical_src.is_dir() {
+        return Ok(());
+    }
+    let current_dst = dst_root.join(rel_dir);
+    fs::create_dir_all(&current_dst)?;
+    for entry in fs::read_dir(&canonical_src)? {
+        let entry = entry?;
+        let file_name = entry.file_name();
+        let child_rel = rel_dir.join(&file_name);
+        let child_dst = dst_root.join(&child_rel);
+        if is_excluded_rust_doc_rel_path(&child_rel) {
+            remove_path_any(&child_dst)?;
+            continue;
+        }
+        let child_src = entry.path();
+        if fs::metadata(&child_src).is_ok_and(|m| m.is_dir()) {
+            copy_rust_docs_recursive(
+                src_root,
+                dst_root,
+                &child_rel,
+                workspace_root_canon,
+                visited,
+            )?;
+        } else {
+            symlink_in_dir(&child_src, workspace_root_canon)?;
+            if should_copy(&child_src, &child_dst) {
+                copy_file_replacing(&child_src, &child_dst)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn sync_rust_docs_dir(
+    src_root: &Path,
+    dst_root: &Path,
+    workspace_root_canon: &Path,
+    preserve_top_svg: bool,
+) -> Result<()> {
+    prune_rust_docs_dir(src_root, dst_root, Path::new(""), preserve_top_svg)?;
+    let mut visited = HashSet::new();
+    copy_rust_docs_recursive(
+        src_root,
+        dst_root,
+        Path::new(""),
+        workspace_root_canon,
+        &mut visited,
+    )
+}
+
 fn ensure_rust_docs_generated(
     project_root: &Path,
     workspace_root_canon: &Path,
@@ -668,12 +815,11 @@ fn ensure_rust_docs_generated(
         || target_doc_dir.join("help.html").is_file();
 
     if target_has_docs {
-        let mut visited = HashSet::new();
-        let _ = copy_dir_recursive(
+        let _ = sync_rust_docs_dir(
             &target_doc_dir,
             &built_doc_dir,
             workspace_root_canon,
-            &mut visited,
+            true,
         );
         return Ok(built_doc_dir);
     }
@@ -686,7 +832,7 @@ fn ensure_rust_docs_generated(
     }
 
     bail!(
-        "Rust documentation not found in {} or {}. Spawning cargo doc inside a build script is not allowed due to cargo target locks deadlocking. Please generate the documentation beforehand using: `./build --docs-only` or `cargo doc --workspace --no-deps --target=x86_64-unknown-linux-musl`",
+        "Rust documentation not found in {} or {}. Spawning cargo doc inside a build script is not allowed due to cargo target locks deadlocking. Please generate the documentation beforehand using: `./build --docs-only` or `cargo doc --workspace --exclude ctb-formats-kaitai --exclude ctb-wasm-substitutes --no-deps --target=x86_64-unknown-linux-musl`",
         target_doc_dir.display(),
         built_doc_dir.display()
     );
@@ -1013,12 +1159,11 @@ fn prepare_runtime_assets(
     if options.include_rust_docs {
         let rust_doc_src =
             ensure_rust_docs_generated(project_root, &workspace_root_canon)?;
-        let mut visited_docs = HashSet::new();
-        copy_dir_recursive(
+        sync_rust_docs_dir(
             &rust_doc_src,
             &runtime_assets.join("docs/lib"),
             &workspace_root_canon,
-            &mut visited_docs,
+            false,
         )
         .context("Failed to copy library documentation")?;
     } else {
@@ -1028,12 +1173,11 @@ fn prepare_runtime_assets(
             || target_doc_dir.join("help.html").is_file()
         {
             let built_doc_dir = project_root.join("built/docs");
-            let mut visited_docs = HashSet::new();
-            let _ = copy_dir_recursive(
+            let _ = sync_rust_docs_dir(
                 &target_doc_dir,
                 &built_doc_dir,
                 &workspace_root_canon,
-                &mut visited_docs,
+                true,
             );
         }
 
@@ -1599,6 +1743,84 @@ mod tests {
         assert!(!dst_docs.join(".lock").exists());
         assert!(dst_docs.join("lib/ctoolbox/index.html").is_file());
         assert!(dst_docs.join("CHANGELOG.md").is_file());
+
+        fs::remove_dir_all(&temp_dir)?;
+        Ok(())
+    }
+
+    #[test]
+    fn test_sync_rust_docs_omits_search_index_kaitai_and_wasm_substitutes()
+    -> Result<()> {
+        let temp_dir = std::env::temp_dir()
+            .join(format!("ctb_test_rust_docs_{}", std::process::id()));
+        if temp_dir.is_dir() {
+            fs::remove_dir_all(&temp_dir)?;
+        }
+        let target_doc = temp_dir.join("target/doc");
+        let built_doc = temp_dir.join("built/docs");
+        let lib_doc = temp_dir.join("built/assets/docs/lib");
+
+        // Populate source doc output including excluded directories.
+        fs::create_dir_all(target_doc.join("ctoolbox"))?;
+        fs::write(target_doc.join("help.html"), b"<html/>")?;
+        fs::write(target_doc.join("ctoolbox/index.html"), b"<html/>")?;
+        fs::create_dir_all(target_doc.join("src/ctoolbox"))?;
+        fs::write(target_doc.join("src/ctoolbox/lib.rs.html"), b"<html/>")?;
+        fs::create_dir_all(target_doc.join("search.index/entry"))?;
+        fs::write(target_doc.join("search.index/root.js"), b"index")?;
+        fs::create_dir_all(target_doc.join("ctb_formats_kaitai"))?;
+        fs::write(target_doc.join("ctb_formats_kaitai/index.html"), b"kaitai")?;
+        fs::create_dir_all(target_doc.join("src/ctb_formats_kaitai"))?;
+        fs::write(
+            target_doc.join("src/ctb_formats_kaitai/kaitai.rs.html"),
+            b"kaitai-src",
+        )?;
+        fs::create_dir_all(target_doc.join("ctb_wasm_substitutes"))?;
+        fs::write(
+            target_doc.join("ctb_wasm_substitutes/index.html"),
+            b"wasm-sub",
+        )?;
+        fs::create_dir_all(target_doc.join("src/ctb_wasm_substitutes"))?;
+        fs::write(
+            target_doc
+                .join("src/ctb_wasm_substitutes/wasm_substitutes.rs.html"),
+            b"wasm-sub-src",
+        )?;
+
+        // Seed stale excluded directories and preserved SVG in destinations.
+        fs::create_dir_all(built_doc.join("search.index"))?;
+        fs::write(built_doc.join("search.index/stale.js"), b"stale")?;
+        fs::create_dir_all(built_doc.join("ctb_formats_kaitai"))?;
+        fs::write(
+            built_doc.join("workspace-dependencies.generated.svg"),
+            b"<svg/>",
+        )?;
+        fs::create_dir_all(lib_doc.join("search.index"))?;
+        fs::write(lib_doc.join("search.index/stale.js"), b"stale")?;
+        fs::create_dir_all(lib_doc.join("src/ctb_wasm_substitutes"))?;
+        fs::write(
+            lib_doc.join("src/ctb_wasm_substitutes/old.rs.html"),
+            b"stale",
+        )?;
+        fs::create_dir_all(lib_doc.join("removed_crate"))?;
+        fs::write(lib_doc.join("removed_crate/index.html"), b"stale")?;
+
+        let canon_root = fs::canonicalize(&temp_dir)?;
+        sync_rust_docs_dir(&target_doc, &built_doc, &canon_root, true)?;
+        sync_rust_docs_dir(&built_doc, &lib_doc, &canon_root, false)?;
+
+        for dir in [&built_doc, &lib_doc] {
+            assert!(dir.join("help.html").is_file());
+            assert!(dir.join("ctoolbox/index.html").is_file());
+            assert!(dir.join("src/ctoolbox/lib.rs.html").is_file());
+            assert!(dir.join("workspace-dependencies.generated.svg").is_file());
+            assert!(!dir.join("search.index").exists());
+            assert!(!dir.join("ctb_formats_kaitai").exists());
+            assert!(!dir.join("src/ctb_formats_kaitai").exists());
+            assert!(!dir.join("ctb_wasm_substitutes").exists());
+            assert!(!dir.join("src/ctb_wasm_substitutes").exists());
+        }
+        assert!(!lib_doc.join("removed_crate").exists());
 
         fs::remove_dir_all(&temp_dir)?;
         Ok(())

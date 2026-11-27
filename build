@@ -379,9 +379,20 @@ if [[ -f ~/"ctb-deploy.branding-enabled" ]]; then
     branding="true"
 fi
 
+doc_dir_has_excluded_artifacts() {
+    local dir="$1"
+    [[ -e "$dir/search.index" \
+        || -e "$dir/ctb_formats_kaitai" \
+        || -e "$dir/src/ctb_formats_kaitai" \
+        || -e "$dir/ctb_wasm_substitutes" \
+        || -e "$dir/src/ctb_wasm_substitutes" ]]
+}
+
 if [[ -z "$build_docs" ]]; then
-    # Skip building docs if already present, unless explicitly requested
-    if [[ -f "target/x86_64-unknown-linux-musl/doc/help.html" || -f "built/docs/help.html" ]]; then
+    # Skip building docs if already present and free of excluded bloat, unless explicitly requested
+    if [[ -f "built/docs/help.html" ]] && ! doc_dir_has_excluded_artifacts "built/docs"; then
+        build_docs="false"
+    elif [[ -f "target/x86_64-unknown-linux-musl/doc/help.html" ]] && ! doc_dir_has_excluded_artifacts "target/x86_64-unknown-linux-musl/doc"; then
         build_docs="false"
     else
         build_docs="true"
@@ -456,17 +467,46 @@ fi
 if [[ "$build_docs" == "true" ]]; then
     echo "Building documentation..."
 
-    cargo doc --workspace ${offline} --no-deps --target=x86_64-unknown-linux-musl # --document-private-items
+    target_doc_dir="target/x86_64-unknown-linux-musl/doc"
+    # If an earlier run documented excluded crates, rustdoc merges existing crate lists
+    # into crates.js / src-files.js unless target/.../doc is reset once beforehand.
+    if [[ -e "$target_doc_dir/ctb_formats_kaitai" || -e "$target_doc_dir/src/ctb_formats_kaitai" || -e "$target_doc_dir/ctb_wasm_substitutes" || -e "$target_doc_dir/src/ctb_wasm_substitutes" ]]; then
+        rm -r "$target_doc_dir"
+    fi
+
+    cargo doc --workspace --exclude ctb-formats-kaitai --exclude ctb-wasm-substitutes ${offline} --no-deps --target=x86_64-unknown-linux-musl # --document-private-items
     # Re-run for ctoolbox so all re-exported crate links resolve (requires other crates' docs on disk)
     cargo doc -p ctoolbox ${offline} --no-deps --target=x86_64-unknown-linux-musl
+
+    # rustdoc unconditionally emits search.index/; remove it (preserving Cargo's doc
+    # freshness cache) along with any excluded crate directories.
+    for excluded_doc_path in \
+        "$target_doc_dir/search.index" \
+        "$target_doc_dir/ctb_formats_kaitai" \
+        "$target_doc_dir/src/ctb_formats_kaitai" \
+        "$target_doc_dir/ctb_wasm_substitutes" \
+        "$target_doc_dir/src/ctb_wasm_substitutes"; do
+        if [[ -d "$excluded_doc_path" ]]; then
+            rm -r "$excluded_doc_path"
+        elif [[ -e "$excluded_doc_path" || -L "$excluded_doc_path" ]]; then
+            rm "$excluded_doc_path"
+        fi
+    done
+
     mkdir -p built/docs
-    cp -r target/x86_64-unknown-linux-musl/doc/* built/docs/
+    rsync -a --delete \
+        --exclude='/workspace-dependencies.generated.svg' \
+        "$target_doc_dir/" built/docs/
     if [[ -f docs/workspace-dependencies.generated.svg ]]; then
         cp docs/workspace-dependencies.generated.svg built/docs/
     fi
     if [[ "$clean_targets" == "true" ]]; then
-        cargo clean --doc --target x86_64-unknown-linux-musl 2>/dev/null || true
-        cargo clean --doc 2>/dev/null || true
+        if [[ -d "$target_doc_dir" ]]; then
+            rm -r "$target_doc_dir"
+        fi
+        if [[ -d target/doc ]]; then
+            rm -r target/doc
+        fi
     fi
 fi
 

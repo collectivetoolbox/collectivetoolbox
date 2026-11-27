@@ -118,14 +118,34 @@ if [[ -z "${CTB_SKIP_DOCS:-}" ]]; then
     # Documentation needs to exist to build linter (it's fine if it's not up to date, but does need to be there).
     if [[ ! -f target/x86_64-unknown-linux-musl/doc/help.html && ! -f built/docs/help.html ]]; then
         echo "Docs not found. Building..."
-        cargo doc --workspace ${offline} --no-deps --target=x86_64-unknown-linux-musl || exit 1
+        target_doc_dir="target/x86_64-unknown-linux-musl/doc"
+        cargo doc --workspace --exclude ctb-formats-kaitai --exclude ctb-wasm-substitutes ${offline} --no-deps --target=x86_64-unknown-linux-musl || exit 1
         cargo doc -p ctoolbox ${offline} --no-deps --target=x86_64-unknown-linux-musl || exit 1
+        for excluded_doc_path in \
+            "$target_doc_dir/search.index" \
+            "$target_doc_dir/ctb_formats_kaitai" \
+            "$target_doc_dir/src/ctb_formats_kaitai" \
+            "$target_doc_dir/ctb_wasm_substitutes" \
+            "$target_doc_dir/src/ctb_wasm_substitutes"; do
+            if [[ -d "$excluded_doc_path" ]]; then
+                rm -r "$excluded_doc_path"
+            elif [[ -e "$excluded_doc_path" || -L "$excluded_doc_path" ]]; then
+                rm "$excluded_doc_path"
+            fi
+        done
         mkdir -p built/docs
-        cp -r target/x86_64-unknown-linux-musl/doc/* built/docs/
+        rsync -a --delete \
+            --exclude='/workspace-dependencies.generated.svg' \
+            "$target_doc_dir/" built/docs/
         if [[ -f docs/workspace-dependencies.generated.svg ]]; then
             cp docs/workspace-dependencies.generated.svg built/docs/
         fi
-        rm -rf target/x86_64-unknown-linux-musl/doc target/doc
+        if [[ -d "$target_doc_dir" ]]; then
+            rm -r "$target_doc_dir"
+        fi
+        if [[ -d target/doc ]]; then
+            rm -r target/doc
+        fi
     fi
 fi
 
