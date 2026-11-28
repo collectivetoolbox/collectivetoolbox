@@ -47,7 +47,24 @@ if [[ "$(basename "$0")" == *"++"* ]] || [[ "${1:-}" == "--cxx" ]]; then
 fi
 
 filtered_args=()
-for arg in "$@"; do
+skip_next=false
+for idx in $(seq 1 $#); do
+    if [ "$skip_next" = true ]; then
+        skip_next=false
+        continue
+    fi
+    arg="${!idx}"
+    if [ "$arg" = "-framework" ] && [ "$idx" -lt "$#" ]; then
+        next_idx=$((idx + 1))
+        next_arg="${!next_idx}"
+        # `objc2` unconditionally emits an empty `#[link(name = "Foundation", kind = "framework")]`
+        # block even when only C libdispatch (`ctrlc` -> `dispatch2`) is used. Omit `-framework Foundation`
+        # so CLI Mach-O binaries do not record an `LC_LOAD_DYLIB` dependency on proprietary Foundation.
+        if [ "$next_arg" = "Foundation" ]; then
+            skip_next=true
+            continue
+        fi
+    fi
     case "$arg" in
         -Wl,--as-needed|--target=x86_64-apple-macosx|-mmacosx-version-min=*)
             continue

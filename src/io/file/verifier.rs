@@ -32,7 +32,7 @@ use crate::payload::{Extent, get_file_extents};
 use crate::streams::read_and_hash_streams;
 use crate::sys_flags::{query_file_flags, raw_flags_match};
 use filetime::FileTime;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_vendor = "apple")))]
 use nix::fcntl::{PosixFadviseAdvice, posix_fadvise};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -414,10 +414,20 @@ fn describe_file_type(meta: &std::fs::Metadata) -> String {
 
 /// Drops system page cache pages for a specific file descriptor.
 pub fn evict_fd_cache(file: &File) {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_vendor = "apple")))]
     {
         let _ =
             posix_fadvise(file, 0, 0, PosixFadviseAdvice::POSIX_FADV_DONTNEED);
+    }
+    #[cfg(target_vendor = "apple")]
+    {
+        use std::os::fd::AsRawFd;
+        #[expect(
+            unsafe_code,
+            reason = "Darwin fcntl(F_NOCACHE) takes a valid open file descriptor and integer flag"
+        )]
+        // SAFETY: `file` is an open File whose raw fd remains valid for the duration of the fcntl call.
+        let _ = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_NOCACHE, 1) };
     }
     #[cfg(not(unix))]
     {

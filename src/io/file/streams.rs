@@ -1396,6 +1396,7 @@ pub fn write_stream_from_reader_with_warnings<R: std::io::Read>(
 
     #[cfg(target_os = "macos")]
     if stream.kind == StreamKind::MacOsResourceFork {
+        use std::io::Write;
         let rsrc_path = dest.join("..namedfork/rsrc");
         if let Ok(mut file) =
             std::fs::OpenOptions::new().write(true).open(&rsrc_path)

@@ -379,7 +379,10 @@ impl SandboxableDir {
             let handle = owned.get(normalized.as_os_str())
                 .with_context(|| format!("Directory was not created by this sandbox instance: {}", relative.display()))?;
             let st = fstat(handle)?;
-            Ok(crate::identity::InodeKey::new(st.st_dev, st.st_ino))
+            Ok(crate::identity::InodeKey::new(
+                stat_dev_to_u64(st.st_dev),
+                st.st_ino,
+            ))
         }
         #[cfg(windows)]
         {
@@ -450,14 +453,15 @@ impl SandboxableDir {
                 }
             }
             let actual = fstat(&current)?;
+            let actual_dev = stat_dev_to_u64(actual.st_dev);
             anyhow::ensure!(
-                actual.st_dev == expected_identity.device_id
+                actual_dev == expected_identity.device_id
                     && actual.st_ino == expected_identity.inode,
                 "Directory identity mismatch for {}: expected dev={}, ino={}, got dev={}, ino={}",
                 relative.display(),
                 expected_identity.device_id,
                 expected_identity.inode,
-                actual.st_dev,
+                actual_dev,
                 actual.st_ino,
             );
             self.owned_directories
@@ -909,7 +913,6 @@ impl SandboxableDir {
             #[cfg(any(
                 target_os = "linux",
                 target_os = "android",
-                target_vendor = "apple",
                 target_os = "redox"
             ))]
             ExistingEntryPolicy::Refuse => match rustix::fs::renameat_with(
@@ -932,6 +935,13 @@ impl SandboxableDir {
                 ),
                 Err(err) => Err(std::io::Error::from(err)),
             },
+            #[cfg(target_vendor = "apple")]
+            ExistingEntryPolicy::Refuse => renameat_noreplace_apple(
+                source_parent,
+                temp_os,
+                destination_parent,
+                final_os,
+            ),
             #[cfg(target_os = "freebsd")]
             ExistingEntryPolicy::Refuse => renameat_noreplace_freebsd(
                 source_parent,
@@ -1349,65 +1359,12 @@ impl SandboxableDir {
         let name_os = name.as_ref();
         let mode_t_val = nix::sys::stat::mode_t::try_from(mode & 0o177_777)
             .context("Failed to convert file mode to target mode_t")?;
-        let nix_mode = nix::sys::stat::Mode::from_bits_truncate(mode_t_val);
         replace_node_atomically(
             *parent_dir_fd,
             name_os,
             existing,
             |temporary| {
-                match kind {
-                    FileEntityKind::Fifo => {
-                        nix::sys::stat::mknodat(
-                            parent_dir_fd,
-                            temporary,
-                            nix::sys::stat::SFlag::S_IFIFO,
-                            nix_mode,
-                            0,
-                        )
-                        .with_context(|| {
-                            format!(
-                                "Failed to create FIFO {} in sandboxed parent",
-                                name_os.to_string_lossy()
-                            )
-                        })?;
-                    }
-                    FileEntityKind::CharDevice { rdev } => {
-                        nix::sys::stat::mknodat(
-                    parent_dir_fd,
-                    temporary,
-                    nix::sys::stat::SFlag::S_IFCHR,
-                    nix_mode,
-                    *rdev,
-                )
-                .with_context(|| {
-                    format!(
-                        "Failed to create char device {} in sandboxed parent",
-                        name_os.to_string_lossy()
-                    )
-                })?;
-                    }
-                    FileEntityKind::BlockDevice { rdev } => {
-                        nix::sys::stat::mknodat(
-                    parent_dir_fd,
-                    temporary,
-                    nix::sys::stat::SFlag::S_IFBLK,
-                    nix_mode,
-                    *rdev,
-                )
-                .with_context(|| {
-                    format!(
-                        "Failed to create block device {} in sandboxed parent",
-                        name_os.to_string_lossy()
-                    )
-                })?;
-                    }
-                    _ => {
-                        anyhow::bail!(
-                            "create_special called on non-special entity kind: {kind:?}"
-                        );
-                    }
-                }
-                Ok(())
+                create_special_node_at(parent_dir_fd, temporary, name_os, kind, mode_t_val)
             },
         )
     }
@@ -1473,6 +1430,224 @@ fn windows_directory_identity(
     handle: &std::fs::File,
 ) -> Result<crate::identity::InodeKey> {
     crate::identity::query_open_file_identity(handle)
+}
+
+#[cfg(target_vendor = "apple")]
+fn stat_dev_to_u64(dev: i32) -> u64 {
+    i64::from(dev).cast_unsigned()
+}
+
+#[cfg(all(unix, not(target_vendor = "apple")))]
+fn stat_dev_to_u64(dev: u64) -> u64 {
+    dev
+}
+
+#[cfg(all(unix, not(target_vendor = "apple")))]
+fn create_special_node_at(
+    parent_dir_fd: &DirHandleRef<'_>,
+    temporary: &std::ffi::OsStr,
+    name_os: &std::ffi::OsStr,
+    kind: &FileEntityKind,
+    mode_t_val: nix::sys::stat::mode_t,
+) -> Result<()> {
+    let nix_mode = nix::sys::stat::Mode::from_bits_truncate(mode_t_val);
+    match kind {
+        FileEntityKind::Fifo => {
+            nix::sys::stat::mknodat(
+                parent_dir_fd,
+                temporary,
+                nix::sys::stat::SFlag::S_IFIFO,
+                nix_mode,
+                0,
+            )
+            .with_context(|| {
+                format!(
+                    "Failed to create FIFO {} in sandboxed parent",
+                    name_os.to_string_lossy()
+                )
+            })?;
+        }
+        FileEntityKind::CharDevice { rdev } => {
+            nix::sys::stat::mknodat(
+                parent_dir_fd,
+                temporary,
+                nix::sys::stat::SFlag::S_IFCHR,
+                nix_mode,
+                *rdev,
+            )
+            .with_context(|| {
+                format!(
+                    "Failed to create char device {} in sandboxed parent",
+                    name_os.to_string_lossy()
+                )
+            })?;
+        }
+        FileEntityKind::BlockDevice { rdev } => {
+            nix::sys::stat::mknodat(
+                parent_dir_fd,
+                temporary,
+                nix::sys::stat::SFlag::S_IFBLK,
+                nix_mode,
+                *rdev,
+            )
+            .with_context(|| {
+                format!(
+                    "Failed to create block device {} in sandboxed parent",
+                    name_os.to_string_lossy()
+                )
+            })?;
+        }
+        _ => {
+            anyhow::bail!(
+                "create_special called on non-special entity kind: {kind:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_vendor = "apple")]
+fn darwin_rdev_from_u64(rdev: u64) -> Result<libc::dev_t> {
+    if let Ok(raw_u32) = u32::try_from(rdev) {
+        return Ok(raw_u32.cast_signed());
+    }
+    if let Ok(raw_i32) = i32::try_from(rdev.cast_signed()) {
+        return Ok(raw_i32);
+    }
+    anyhow::bail!("Device number {rdev:#x} exceeds 32-bit Darwin dev_t")
+}
+
+#[cfg(target_vendor = "apple")]
+#[expect(
+    unsafe_code,
+    reason = "Darwin libc mkfifoat and mknodat FFI calls with valid fd and CString"
+)]
+fn create_special_node_at(
+    parent_dir_fd: &DirHandleRef<'_>,
+    temporary: &std::ffi::OsStr,
+    name_os: &std::ffi::OsStr,
+    kind: &FileEntityKind,
+    mode_t_val: nix::sys::stat::mode_t,
+) -> Result<()> {
+    use rustix::fd::AsRawFd;
+
+    let temp_c = std::ffi::CString::new(temporary.as_bytes())
+        .context("Special node name contains interior NUL byte")?;
+    let perm_bits = mode_t_val & 0o7777;
+
+    match kind {
+        FileEntityKind::Fifo => {
+            // SAFETY: parent_dir_fd is an open directory fd and temp_c is a valid null-terminated C string.
+            let rc = unsafe {
+                libc::mkfifoat(parent_dir_fd.as_raw_fd(), temp_c.as_ptr(), perm_bits)
+            };
+            if rc != 0 {
+                return Err(std::io::Error::last_os_error()).with_context(|| {
+                    format!(
+                        "Failed to create FIFO {} in sandboxed parent",
+                        name_os.to_string_lossy()
+                    )
+                });
+            }
+        }
+        FileEntityKind::CharDevice { rdev } => {
+            let dev = darwin_rdev_from_u64(*rdev)?;
+            // SAFETY: parent_dir_fd is an open directory fd and temp_c is a valid null-terminated C string.
+            let rc = unsafe {
+                libc::mknodat(
+                    parent_dir_fd.as_raw_fd(),
+                    temp_c.as_ptr(),
+                    perm_bits | libc::S_IFCHR,
+                    dev,
+                )
+            };
+            if rc != 0 {
+                return Err(std::io::Error::last_os_error()).with_context(|| {
+                    format!(
+                        "Failed to create char device {} in sandboxed parent",
+                        name_os.to_string_lossy()
+                    )
+                });
+            }
+        }
+        FileEntityKind::BlockDevice { rdev } => {
+            let dev = darwin_rdev_from_u64(*rdev)?;
+            // SAFETY: parent_dir_fd is an open directory fd and temp_c is a valid null-terminated C string.
+            let rc = unsafe {
+                libc::mknodat(
+                    parent_dir_fd.as_raw_fd(),
+                    temp_c.as_ptr(),
+                    perm_bits | libc::S_IFBLK,
+                    dev,
+                )
+            };
+            if rc != 0 {
+                return Err(std::io::Error::last_os_error()).with_context(|| {
+                    format!(
+                        "Failed to create block device {} in sandboxed parent",
+                        name_os.to_string_lossy()
+                    )
+                });
+            }
+        }
+        _ => {
+            anyhow::bail!(
+                "create_special called on non-special entity kind: {kind:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_vendor = "apple")]
+#[expect(
+    unsafe_code,
+    reason = "Darwin libc renameatx_np FFI call with live CStrings"
+)]
+fn renameat_noreplace_apple(
+    source_parent: &DirHandleRef<'_>,
+    temp_name: &std::ffi::OsStr,
+    destination_parent: &DirHandleRef<'_>,
+    final_name: &std::ffi::OsStr,
+) -> std::io::Result<()> {
+    use rustix::fd::AsRawFd;
+
+    let from_c = std::ffi::CString::new(temp_name.as_bytes()).map_err(|e| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, e)
+    })?;
+    let to_c = std::ffi::CString::new(final_name.as_bytes()).map_err(|e| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, e)
+    })?;
+
+    // SAFETY: source_parent and destination_parent are valid directory fds and from_c/to_c live across the call.
+    let ret = unsafe {
+        libc::renameatx_np(
+            source_parent.as_raw_fd(),
+            from_c.as_ptr(),
+            destination_parent.as_raw_fd(),
+            to_c.as_ptr(),
+            libc::RENAME_EXCL,
+        )
+    };
+
+    if ret == 0 {
+        return Ok(());
+    }
+
+    let err = std::io::Error::last_os_error();
+    if matches!(
+        err.raw_os_error(),
+        Some(libc::ENOSYS | libc::ENOTSUP | libc::EINVAL)
+    ) {
+        return renameat_noreplace_fallback(
+            source_parent,
+            temp_name,
+            destination_parent,
+            final_name,
+        );
+    }
+
+    Err(err)
 }
 
 #[cfg(target_os = "freebsd")]

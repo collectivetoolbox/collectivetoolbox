@@ -130,6 +130,21 @@ if os.path.isdir(patches_root):
     if os.path.isfile(netdb_patch):
         shutil.copy2(netdb_patch, os.path.join(inc_dir, "netdb.h"))
 
+# Guard optional non-POSIX <sys/ttycom.h> sub-include in sys/termios.h with
+# __has_include so POSIX termios consumers (such as aws-lc console.c) compile
+# when legacy BSD tty ioctl headers are not present in the minimal SDK.
+sys_termios = os.path.join(inc_dir, "sys/termios.h")
+if os.path.isfile(sys_termios):
+    with open(sys_termios, "r", encoding="utf-8") as fp:
+        termios_txt = fp.read()
+    guarded_termios = termios_txt.replace(
+        "#include <sys/ttycom.h>",
+        "#if __has_include(<sys/ttycom.h>)\n#include <sys/ttycom.h>\n#endif",
+    )
+    if guarded_termios != termios_txt:
+        with open(sys_termios, "w", encoding="utf-8") as fp:
+            fp.write(guarded_termios)
+
 # Preserve all SDK & patch license/readme files inside built/macos-sysroot/licenses/
 for src_repo, label in [(sdk_root, "macos-minimal-sdk"), (patches_root, "macos-minimal-sdk-patches")]:
     if not os.path.isdir(src_repo):
@@ -350,8 +365,20 @@ libsystem_crate_dirs = [
     for name in libsystem_crate_names
     if os.path.isdir(os.path.join(vendor_crates, name))
 ]
+rustpython_vendor_dir = os.path.join(
+    workspace_root, "vendor/RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5"
+)
+if os.path.isdir(rustpython_vendor_dir):
+    libsystem_crate_dirs.append(rustpython_vendor_dir)
 
-extra_libsystem_syms = set()
+extra_libsystem_syms = {
+    # C / compiler runtime symbols exported by libSystem.B.dylib (<assert.h> and
+    # libsystem_c atexit ABI) referenced by C crates such as aws-lc-sys.
+    "___assert_rtn",
+    "___cxa_atexit",
+    "___cxa_finalize",
+    "___cxa_finalize_ranges",
+}
 for cdir in libsystem_crate_dirs:
     extra_libsystem_syms.update(
         extract_extern_symbols_from_tree(cdir, exclude_substrings=non_apple_os_Excludes)
