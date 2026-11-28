@@ -23,7 +23,7 @@ anyhow = "1.0"
 serde = { version = "1.0", features = ["derive", "rc"] }
 serde_json = "1.0"
 base64 = "0.22"
-turso = "0.6.1"
+turso = { version = "0.6.1", default-features = false, features = ["fts"] }
 regex = "1.11"
 tokio = { version = "1.49.0", features = ["full", "tracing"] }
 malachite = "0.9.0"
@@ -34,6 +34,9 @@ tracing = "0.1"
 
 [lints]
 workspace = true
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+turso = { version = "0.6.1", default-features = false, features = ["mimalloc"] }
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.30", features = ["fs", "mman", "user", "ioctl"] }
