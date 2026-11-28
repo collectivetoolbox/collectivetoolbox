@@ -415,6 +415,7 @@ extra_libsystem_syms = {
     "_mach_port_deallocate",
     "_valloc",
     "_arc4random",
+    "_vsyslog",
 }
 for cdir in libsystem_crate_dirs:
     extra_libsystem_syms.update(
@@ -625,9 +626,28 @@ objc_crate_dirs = [
     for c in ("objc2",)
     if os.path.isdir(os.path.join(vendor_crates, c))
 ]
+objc_prefixes = (
+    "_objc_",
+    "_sel_",
+    "_class_",
+    "_protocol_",
+    "_method_",
+    "_ivar_",
+    "_property_",
+    "_imp_",
+    "_object_",
+    "_OBJC_",
+    "__objc_",
+)
 objc_syms = set()
 for cdir in objc_crate_dirs:
-    objc_syms.update(extract_extern_symbols_from_tree(cdir, exclude_substrings=("gnustep", "winobjc", "objfw")))
+    objc_syms.update(
+        s
+        for s in extract_extern_symbols_from_tree(
+            cdir, exclude_substrings=("gnustep", "winobjc", "objfw")
+        )
+        if s.startswith(objc_prefixes)
+    )
 write_tbd_v4(
     os.path.join(lib_dir, "libobjc.A.tbd"),
     "/usr/lib/libobjc.A.dylib",

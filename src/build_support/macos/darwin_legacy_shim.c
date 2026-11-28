@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
  * Copyright (C) 2026 Collective Toolbox Developers
@@ -308,6 +308,27 @@ void memset_pattern16(void *b, const void *pattern16, size_t len) {
     if (len > 0) {
         memcpy(dst, pat, len);
     }
+}
+
+void ctb_bzero_shim(void *s, size_t n) __asm__("___bzero");
+void ctb_bzero_shim(void *s, size_t n) {
+    typedef void (*fn_t)(void *, size_t);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "bzero");
+    if (native != 0) {
+        native(s, n);
+        return;
+    }
+    volatile uint8_t *dst = (volatile uint8_t *)s;
+    while (n > 0) {
+        *dst++ = 0;
+        n--;
+    }
+}
+
+size_t strnlen(const char *s, size_t maxlen) {
+    const void *nul = memchr(s, 0, maxlen);
+    return (nul != 0) ? (size_t)((const char *)nul - s) : maxlen;
 }
 
 struct ctb_sincos_d {

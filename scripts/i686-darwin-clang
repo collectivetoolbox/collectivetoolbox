@@ -132,9 +132,19 @@ while [ "$idx" -le "$#" ]; do
     idx=$((idx + 1))
 
     case "$arg" in
+        -lSystem|-lc|-lm|-lpthread|-ldl|-lgcc_s*)
+            continue
+            ;;
         -o|-arch|-L|-F|-l|-framework|-weak_framework|-needed_framework|-filelist|-e|-u|-exported_symbol|-exported_symbols_list|-headerpad|-syslibroot)
             next_val="${!idx}"
             idx=$((idx + 1))
+            if [ "$arg" = "-l" ]; then
+                case "$next_val" in
+                    System|c|m|pthread|dl|gcc_s*)
+                        continue
+                        ;;
+                esac
+            fi
             if { [ "$arg" = "-framework" ] || [ "$arg" = "-weak_framework" ] || [ "$arg" = "-needed_framework" ]; } && [ "$next_val" = "Foundation" ]; then
                 continue
             fi
