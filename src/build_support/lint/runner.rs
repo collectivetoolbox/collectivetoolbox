@@ -102,6 +102,7 @@ pub fn run_all(
     let mut python_files = Vec::new();
     let mut wat_files = Vec::new();
     let mut stagel_files = Vec::new();
+    let mut c_asm_files = Vec::new();
     let mut discovery_header_violations = Vec::new();
 
     headers::find_files(
@@ -113,6 +114,7 @@ pub fn run_all(
         &mut python_files,
         &mut wat_files,
         &mut stagel_files,
+        &mut c_asm_files,
         &mut discovery_header_violations,
     )?;
 
@@ -264,6 +266,28 @@ pub fn run_all(
                 if let Ok(mut lock) = parallel_io_errors.lock() {
                     lock.push(format!(
                         "failed to check StageL 3 / StageR 3 file {}: {:#}",
+                        f.display(),
+                        e
+                    ));
+                }
+            }
+        }
+    });
+
+    c_asm_files.par_iter().for_each(|f| {
+        let mut v = Vec::new();
+        match headers::lint_c_or_asm_file(f, &allowed_licenses, &mut v) {
+            Ok(()) => {
+                if !v.is_empty() {
+                    if let Ok(mut lock) = non_rs_violations.lock() {
+                        lock.extend(v);
+                    }
+                }
+            }
+            Err(e) => {
+                if let Ok(mut lock) = parallel_io_errors.lock() {
+                    lock.push(format!(
+                        "failed to check C/assembly file {}: {:#}",
                         f.display(),
                         e
                     ));
@@ -516,11 +540,12 @@ If you don't understand why that diff is missing the point of this lint, re-read
         .saturating_add(python_files.len())
         .saturating_add(shell_files.len())
         .saturating_add(wat_files.len())
-        .saturating_add(stagel_files.len());
+        .saturating_add(stagel_files.len())
+        .saturating_add(c_asm_files.len());
 
     if ast_results.header_violations.is_empty() {
         println!(
-            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL)",
+            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly)",
             total_header_files,
             header_rs_files.len(),
             scm_files.len(),
@@ -528,7 +553,8 @@ If you don't understand why that diff is missing the point of this lint, re-read
             python_files.len(),
             shell_files.len(),
             wat_files.len(),
-            stagel_files.len()
+            stagel_files.len(),
+            c_asm_files.len()
         );
     } else {
         any_failure = true;

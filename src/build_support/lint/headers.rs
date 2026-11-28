@@ -18,18 +18,18 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! Lint tool to check license headers, module docblocks, and module file naming
-//! in Rust, Scheme, Dockerfile, Python, and shell script files.
+//! in Rust, Scheme, Dockerfile, Python, shell script, WAT, StageL, and C/assembly files.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::license_consts::{
-    AGPL_3_0_ONLY_COPYRIGHT_BLOCK, AGPL_COPYRIGHT_BLOCK, DEFAULT_AGPL_HEADER,
-    DESCRIPTION_DETECTION, DETECTION_LICENSES_OTHER, FILE_ADDITIONAL_LICENSES,
-    HASH_AGPL_HEADER, HASH_BSD_DARWIN_HEADER, PAN_MIT_HEADER,
-    SCHEME_GPL_HEADER, SPDX_HEADERS_DETECTION, STAGEL_AGPL_HEADER,
-    WAT_AGPL_HEADER,
+    AGPL_3_0_ONLY_COPYRIGHT_BLOCK, AGPL_COPYRIGHT_BLOCK, C_AGPL_HEADER,
+    DEFAULT_AGPL_HEADER, DESCRIPTION_DETECTION, DETECTION_LICENSES_OTHER,
+    FILE_ADDITIONAL_LICENSES, HASH_AGPL_HEADER, HASH_BSD_DARWIN_HEADER,
+    PAN_MIT_HEADER, SCHEME_GPL_HEADER, SPDX_HEADERS_DETECTION,
+    STAGEL_AGPL_HEADER, WAT_AGPL_HEADER,
 };
 use anyhow::{Context, Result, bail};
 
@@ -106,6 +106,10 @@ fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
 /// Recursively find all source files excluding target, vendor, old,
 /// built, generated, .git, data directories without code/Cargo.toml,
 /// and third-party reference implementations.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "File discovery partitions workspace files by language category"
+)]
 pub fn find_files(
     dir: &Path,
     rs_files: &mut Vec<PathBuf>,
@@ -115,6 +119,7 @@ pub fn find_files(
     python_files: &mut Vec<PathBuf>,
     wat_files: &mut Vec<PathBuf>,
     stagel_files: &mut Vec<PathBuf>,
+    c_asm_files: &mut Vec<PathBuf>,
     violations: &mut Vec<Violation>,
 ) -> Result<()> {
     find_files_internal(
@@ -127,6 +132,7 @@ pub fn find_files(
         python_files,
         wat_files,
         stagel_files,
+        c_asm_files,
         violations,
     )
 }
@@ -145,6 +151,7 @@ fn find_files_internal(
     python_files: &mut Vec<PathBuf>,
     wat_files: &mut Vec<PathBuf>,
     stagel_files: &mut Vec<PathBuf>,
+    c_asm_files: &mut Vec<PathBuf>,
     violations: &mut Vec<Violation>,
 ) -> Result<()> {
     for entry in fs::read_dir(dir)? {
@@ -167,6 +174,7 @@ fn find_files_internal(
                 python_files,
                 wat_files,
                 stagel_files,
+                c_asm_files,
                 violations,
             )?;
         } else {
@@ -188,6 +196,8 @@ fn find_files_internal(
                 wat_files.push(path);
             } else if ext == Some("sl3") || ext == Some("sr3") {
                 stagel_files.push(path);
+            } else if ext == Some("c") || ext == Some("S") {
+                c_asm_files.push(path);
             } else if ext == Some("dockerfile")
                 || file_name == "Dockerfile"
                 || file_name.starts_with("Dockerfile.")
@@ -1544,6 +1554,56 @@ pub fn lint_stagel_file(
     )
 }
 
+/// Lint a single C (`.c`) or assembly (`.S`) file for a valid license header.
+pub fn lint_c_or_asm_file(
+    file_path: &Path,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    let normalized = normalize_newlines(&content);
+    if normalized.trim_start().is_empty() {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "File is empty".to_string(),
+        });
+        return Ok(());
+    }
+
+    if normalized.starts_with(C_AGPL_HEADER) {
+        if !allowed_licenses.contains("AGPL-3.0-or-later") {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: 1,
+                message: "License `AGPL-3.0-or-later` is not listed in Cargo.toml `license` field"
+                    .to_string(),
+            });
+        }
+        return Ok(());
+    }
+
+    if let Ok(parsed_header) = parse_license_header(&content, file_path) {
+        check_header_licenses(
+            file_path,
+            &content,
+            &parsed_header,
+            allowed_licenses,
+            violations,
+        );
+        return Ok(());
+    }
+
+    violations.push(Violation {
+        file: file_path.to_path_buf(),
+        line: 1,
+        message: "Missing or invalid AGPL license header in C/assembly file"
+            .to_string(),
+    });
+    Ok(())
+}
+
 /// Add AGPL headers to files using a shared prefixed header constant.
 fn add_prefixed_agpl_headers(
     files: &[PathBuf],
@@ -1863,6 +1923,7 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     let mut python_files = Vec::new();
     let mut wat_files = Vec::new();
     let mut stagel_files = Vec::new();
+    let mut c_asm_files = Vec::new();
     let mut violations = Vec::new();
 
     find_files(
@@ -1874,6 +1935,7 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         &mut python_files,
         &mut wat_files,
         &mut stagel_files,
+        &mut c_asm_files,
         &mut violations,
     )?;
 
@@ -1924,6 +1986,17 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         println!("\nStageL 3 / StageR 3 header addition summary:");
         println!("  Modified: {stagel_modified}");
         println!("  Already valid: {stagel_valid}");
+
+        let (c_asm_modified, c_asm_valid) = add_prefixed_agpl_headers(
+            &c_asm_files,
+            workspace_root,
+            C_AGPL_HEADER,
+            "/* SPDX-License-Identifier: AGPL-3.0-or-later */",
+            "C/assembly",
+        )?;
+        println!("\nC/assembly header addition summary:");
+        println!("  Modified: {c_asm_modified}");
+        println!("  Already valid: {c_asm_valid}");
         return Ok(());
     }
 
@@ -1958,6 +2031,9 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     for file_path in &stagel_files {
         lint_stagel_file(file_path, &allowed_licenses, &mut violations)?;
     }
+    for file_path in &c_asm_files {
+        lint_c_or_asm_file(file_path, &allowed_licenses, &mut violations)?;
+    }
 
     let total_files = rs_files
         .len()
@@ -1966,11 +2042,12 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         .saturating_add(python_files.len())
         .saturating_add(shell_files.len())
         .saturating_add(wat_files.len())
-        .saturating_add(stagel_files.len());
+        .saturating_add(stagel_files.len())
+        .saturating_add(c_asm_files.len());
 
     if violations.is_empty() {
         println!(
-            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL)",
+            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly)",
             total_files,
             rs_files.len(),
             scm_files.len(),
@@ -1978,7 +2055,8 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
             python_files.len(),
             shell_files.len(),
             wat_files.len(),
-            stagel_files.len()
+            stagel_files.len(),
+            c_asm_files.len()
         );
         return Ok(());
     }
@@ -2506,6 +2584,7 @@ mod tests {
         let mut python_files = Vec::new();
         let mut wat_files = Vec::new();
         let mut stagel_files = Vec::new();
+        let mut c_asm_files = Vec::new();
         let mut violations = Vec::new();
 
         find_files(
@@ -2517,6 +2596,7 @@ mod tests {
             &mut python_files,
             &mut wat_files,
             &mut stagel_files,
+            &mut c_asm_files,
             &mut violations,
         )
         .unwrap();
@@ -2556,6 +2636,7 @@ mod tests {
         let mut python_files = Vec::new();
         let mut wat_files = Vec::new();
         let mut stagel_files = Vec::new();
+        let mut c_asm_files = Vec::new();
         let mut violations = Vec::new();
 
         find_files(
@@ -2567,6 +2648,7 @@ mod tests {
             &mut python_files,
             &mut wat_files,
             &mut stagel_files,
+            &mut c_asm_files,
             &mut violations,
         )
         .unwrap();
@@ -2673,6 +2755,7 @@ mod tests {
         let mut python_files = Vec::new();
         let mut wat_files = Vec::new();
         let mut stagel_files = Vec::new();
+        let mut c_asm_files = Vec::new();
         let mut violations = Vec::new();
 
         find_files(
@@ -2684,6 +2767,7 @@ mod tests {
             &mut python_files,
             &mut wat_files,
             &mut stagel_files,
+            &mut c_asm_files,
             &mut violations,
         )
         .unwrap();
@@ -2765,6 +2849,90 @@ mod tests {
         lint_stagel_file(&bad_sr3_path, &allowed, &mut bad_sr3_violations)
             .unwrap();
         assert_eq!(bad_sr3_violations.len(), 1);
+
+        fs::remove_dir_all(&temp_dir).ok();
+    }
+
+    #[test]
+    fn test_lint_c_and_asm_headers() {
+        let temp_dir = std::env::temp_dir()
+            .join(format!("test_c_asm_headers_{}", std::process::id()));
+        fs::create_dir_all(&temp_dir).unwrap();
+        let mut allowed = BTreeSet::new();
+        allowed.insert("AGPL-3.0-or-later".to_string());
+
+        let c_path = temp_dir.join("valid.c");
+        fs::write(&c_path, format!("{C_AGPL_HEADER}\n\nint x = 0;\n")).unwrap();
+        let mut c_violations = Vec::new();
+        lint_c_or_asm_file(&c_path, &allowed, &mut c_violations).unwrap();
+        assert!(c_violations.is_empty(), "valid C header should pass");
+
+        let default_c_path = temp_dir.join("valid_default.c");
+        fs::write(
+            &default_c_path,
+            format!("{DEFAULT_AGPL_HEADER}\n\nint x = 0;\n"),
+        )
+        .unwrap();
+        let mut default_c_violations = Vec::new();
+        lint_c_or_asm_file(
+            &default_c_path,
+            &allowed,
+            &mut default_c_violations,
+        )
+        .unwrap();
+        assert!(
+            default_c_violations.is_empty(),
+            "valid DEFAULT_AGPL_HEADER in C file should pass"
+        );
+
+        let asm_path = temp_dir.join("valid.S");
+        fs::write(&asm_path, format!("{C_AGPL_HEADER}\n\n.globl start\n"))
+            .unwrap();
+        let mut asm_violations = Vec::new();
+        lint_c_or_asm_file(&asm_path, &allowed, &mut asm_violations).unwrap();
+        assert!(asm_violations.is_empty(), "valid .S header should pass");
+
+        let bad_c_path = temp_dir.join("bad.c");
+        fs::write(
+            &bad_c_path,
+            "// SPDX-License-Identifier: AGPL-3.0-or-later\nint x = 0;\n",
+        )
+        .unwrap();
+        let mut bad_c_violations = Vec::new();
+        lint_c_or_asm_file(&bad_c_path, &allowed, &mut bad_c_violations)
+            .unwrap();
+        assert_eq!(bad_c_violations.len(), 1);
+
+        let bad_asm_path = temp_dir.join("bad.S");
+        fs::write(&bad_asm_path, ".globl start\n").unwrap();
+        let mut bad_asm_violations = Vec::new();
+        lint_c_or_asm_file(&bad_asm_path, &allowed, &mut bad_asm_violations)
+            .unwrap();
+        assert_eq!(bad_asm_violations.len(), 1);
+
+        let mut rs_files = Vec::new();
+        let mut scm_files = Vec::new();
+        let mut docker_files = Vec::new();
+        let mut shell_files = Vec::new();
+        let mut python_files = Vec::new();
+        let mut wat_files = Vec::new();
+        let mut stagel_files = Vec::new();
+        let mut c_asm_files = Vec::new();
+        let mut violations = Vec::new();
+        find_files(
+            &temp_dir,
+            &mut rs_files,
+            &mut scm_files,
+            &mut docker_files,
+            &mut shell_files,
+            &mut python_files,
+            &mut wat_files,
+            &mut stagel_files,
+            &mut c_asm_files,
+            &mut violations,
+        )
+        .unwrap();
+        assert_eq!(c_asm_files.len(), 5);
 
         fs::remove_dir_all(&temp_dir).ok();
     }

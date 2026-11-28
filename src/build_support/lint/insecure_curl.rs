@@ -1222,6 +1222,7 @@ pub fn check_workspace(
     let mut python_files = Vec::new();
     let mut wat_files = Vec::new();
     let mut stagel_files = Vec::new();
+    let mut c_asm_files = Vec::new();
     let mut unused_header_violations = Vec::new();
 
     headers::find_files(
@@ -1233,6 +1234,7 @@ pub fn check_workspace(
         &mut python_files,
         &mut wat_files,
         &mut stagel_files,
+        &mut c_asm_files,
         &mut unused_header_violations,
     )?;
 
