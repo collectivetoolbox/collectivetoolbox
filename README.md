@@ -10,7 +10,7 @@ Built with a focus on user respect and transparency. Free‑software licensing f
 
 Please note: this is currently a hobby project provided "as is" (see the license for the full disclaimer) and is not suited for use for security critical, business critical, or other important purposes.
 
-> **Security Warning for Legacy OS Builds (`mac-x86`, Windows 7, etc.)**: Builds targeting end-of-life operating systems (such as 32-bit Intel `mac-x86` for Mac OS X 10.4 Tiger–10.14 Mojave and `windows-x64` on Windows 7) rely on user-space compatibility shims—including `/dev/urandom` fallbacks, `fcntl(F_GETPATH)` path-based `*at` polyfills subject to TOCTOU races, and legacy OS TLS/certificate stores—on unpatched kernels. **These legacy-OS builds are NOT secure** and must never be exposed to untrusted networks, untrusted files, or sensitive data.
+> **Security Warning for Legacy OS Builds (`mac-x86`, Windows 7, etc.)**: Builds targeting end-of-life operating systems (such as 32-bit Intel `mac-x86` for Mac OS X 10.4 Tiger–10.14 Mojave and `windows-x64` on Windows 7) rely on user-space compatibility shims—including `/dev/urandom` fallbacks, `fcntl(F_GETPATH)` path-based `*at` polyfills subject to TOCTOU races, and legacy OS TLS/certificate stores when not using the bundled certificates—on unpatched kernels. While Collective Toolbox itself is experimental and not yet secure, **these legacy-OS builds are particularly and likely permanently not secure** and must never be exposed to untrusted networks, untrusted files, or sensitive data.
 
 ## Licensing
 

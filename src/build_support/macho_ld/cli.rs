@@ -75,6 +75,10 @@ pub struct LinkerConfig {
     /// Mac OS X 10.4.0–10.4.3 DTK (`ADP2,1`) kernels instead of retail 10.4.4+
     /// `x86_THREAD_STATE32` (`1`).
     pub tiger_dtk_thread_state: bool,
+    /// Emit a shared library (`MH_DYLIB`) instead of `MH_EXECUTE` (`-dynamiclib`).
+    pub dylib: bool,
+    /// Optional `LC_ID_DYLIB` install name (`-install_name`).
+    pub install_name: Option<String>,
 }
 
 impl LinkerConfig {
@@ -109,6 +113,8 @@ impl LinkerConfig {
         let mut headerpad: u32 = 0x40;
         let mut no_standard_dirs = false;
         let mut tiger_dtk_thread_state = false;
+        let mut dylib = false;
+        let mut install_name: Option<String> = None;
 
         let mut idx: usize = 0;
         while let Some(arg) = flat.get(idx) {
@@ -192,12 +198,20 @@ impl LinkerConfig {
                         next_arg(&flat, &mut idx, "-exported_symbols_list")?;
                     parse_symbol_list(Path::new(list_path), &mut forced_symbols)?;
                 }
+                "-install_name" | "-dylib_install_name" => {
+                    let val = next_arg(&flat, &mut idx, arg)?;
+                    install_name = Some(val.to_owned());
+                }
                 "-unexported_symbol"
                 | "-unexported_symbols_list"
                 | "-non_global_symbols_no_strip_list"
                 | "-non_global_symbols_strip_list"
                 | "-macosx_version_min"
                 | "-macos_version_min"
+                | "-current_version"
+                | "-dylib_current_version"
+                | "-compatibility_version"
+                | "-dylib_compatibility_version"
                 | "-pagezero_size"
                 | "-multiply_defined"
                 | "-undefined"
@@ -241,6 +255,9 @@ impl LinkerConfig {
                 }
                 "-tiger_dtk_thread_state" => {
                     tiger_dtk_thread_state = true;
+                }
+                "-dynamiclib" | "-dylib" | "-shared" => {
+                    dylib = true;
                 }
                 "-dynamic"
                 | "-execute"
@@ -319,6 +336,8 @@ impl LinkerConfig {
             headerpad,
             no_standard_dirs,
             tiger_dtk_thread_state,
+            dylib,
+            install_name,
         })
     }
 }
