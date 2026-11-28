@@ -79,6 +79,32 @@ fix_tree() {
     done < <(find "$dir" -path "$graph_ledger_dir" -prune -o -type f ! -user "$uid" -print0 2>/dev/null || true)
 }
 
+# Repairs root-owned source/script/doc entries created by container processes
+# (such as IDE/agent file-writing tools that bypass bash's umask 0000), so
+# host git operations (rebase/checkout/rm) never hit EACCES on 0755/0644 dirs.
+# Prunes .git and append-only graph/ledger directories.
+fix_repo_root_owned() {
+    local nodes_dir="$workspace_root/src/formats/dcdata/data-src/nodes"
+    local repo_dirs=()
+    local d
+    for d in src scripts notes docs issues tests packaging supply-chain; do
+        if [[ -d "$workspace_root/$d" ]]; then
+            repo_dirs+=("$workspace_root/$d")
+        fi
+    done
+    [[ ${#repo_dirs[@]} -gt 0 ]] || return 0
+
+    find "${repo_dirs[@]}" \
+        \( -name .git -o -path "$nodes_dir" \) -prune -o \
+        -user 0 -type d ! -perm -0777 -exec chmod 0777 {} + 2>/dev/null || true
+    find "${repo_dirs[@]}" \
+        \( -name .git -o -path "$nodes_dir" \) -prune -o \
+        -user 0 -type f ! -perm -0666 -exec chmod a+rw {} + 2>/dev/null || true
+    find "${repo_dirs[@]}" \
+        \( -name .git -o -path "$nodes_dir" \) -prune -o \
+        -user 0 -exec chown -h "$repo_owner" {} + 2>/dev/null || true
+}
+
 if [[ $# -gt 0 ]]; then
     for target_dir in "$@"; do
         fix_tree "$target_dir"
@@ -90,6 +116,7 @@ else
                 fix_tree "$top_dir"
             fi
         done
+        fix_repo_root_owned
     else
         shopt -s nullglob
         for build_dir in "$workspace_root"/target/*/build "$workspace_root"/target/*/*/build "$workspace_root"/built; do
