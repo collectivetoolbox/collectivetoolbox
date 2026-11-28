@@ -381,7 +381,8 @@ pub fn format_chunk_rel_path(first_id: u128) -> String {
     // Reason for fallback: per_chunk is non-zero (100).
     let chunk_idx = offset.checked_div(per_chunk).unwrap_or(0);
     // Reason for fallback: ROOT_CHUNKS_BEFORE_SUBFOLDER is the compile-time constant 999.
-    let root_limit = u128::try_from(ROOT_CHUNKS_BEFORE_SUBFOLDER).unwrap_or(999);
+    let root_limit =
+        u128::try_from(ROOT_CHUNKS_BEFORE_SUBFOLDER).unwrap_or(999);
     if chunk_idx < root_limit {
         return filename;
     }
@@ -902,13 +903,14 @@ pub fn load_ledger_nodes_from_dir(graph_dir: &Path) -> Result<Vec<LedgerNode>> {
             )?;
         for (label, shadow_dir) in highwater_shadow_dirs(&repo_root) {
             if shadow_dir.is_dir() {
-                let shadow_sha = journal::compute_ledger_dir_sha256(&shadow_dir)
-                    .with_context(|| {
-                        format!(
-                            "Failed to hash {label} at {}",
-                            shadow_dir.display()
-                        )
-                    })?;
+                let shadow_sha =
+                    journal::compute_ledger_dir_sha256(&shadow_dir)
+                        .with_context(|| {
+                            format!(
+                                "Failed to hash {label} at {}",
+                                shadow_dir.display()
+                            )
+                        })?;
                 if shadow_sha != ledger_sha {
                     let shadow_nodes =
                         load_ledger_nodes_from_dir_raw(&shadow_dir)
@@ -1044,11 +1046,14 @@ fn decode_dc_base64_payload(tokens: &[DcShorthand]) -> Result<Vec<u8>> {
         "Invalid base64 length ({total_chars} chars) in Dc 203 encapsulation"
     );
 
-    let mut out = Vec::with_capacity(total_chars.saturating_div(4).saturating_mul(3));
+    let mut out =
+        Vec::with_capacity(total_chars.saturating_div(4).saturating_mul(3));
     let mut idx = 0usize;
     while idx < vals.len() {
         let a = *vals.get(idx).context("Missing base64 char 0")?;
-        let b = *vals.get(idx.saturating_add(1)).context("Missing base64 char 1")?;
+        let b = *vals
+            .get(idx.saturating_add(1))
+            .context("Missing base64 char 1")?;
         let c_opt = vals.get(idx.saturating_add(2)).copied();
         let d_opt = vals.get(idx.saturating_add(3)).copied();
 
@@ -1146,7 +1151,8 @@ fn try_parse_textual_encapsulation(
                 }
             }
             ensure!(
-                digit_count > 0 && tokens.get(pos) == Some(&DcShorthand::Short(7)),
+                digit_count > 0
+                    && tokens.get(pos) == Some(&DcShorthand::Short(7)),
                 "Malformed length block in Dc 203 textual encapsulation"
             );
             pos = pos.saturating_add(1);
@@ -1322,7 +1328,8 @@ pub fn encode_nodes_to_ctbnbdl_bytes_with(
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
     let most_recent_node_id = nodes.iter().map(|n| n.id).max();
-    let header_bytes = encode_ctbnbdl_header_bytes(most_recent_node_id, framing)?;
+    let header_bytes =
+        encode_ctbnbdl_header_bytes(most_recent_node_id, framing)?;
     let mut bytes = Vec::with_capacity(
         header_bytes
             .len()
@@ -1330,7 +1337,8 @@ pub fn encode_nodes_to_ctbnbdl_bytes_with(
     );
     bytes.extend_from_slice(&header_bytes);
     for node in nodes {
-        let node_bytes = encode_node_definition_dcmm2_bytes_with(node, framing)?;
+        let node_bytes =
+            encode_node_definition_dcmm2_bytes_with(node, framing)?;
         bytes.extend_from_slice(&node_bytes);
     }
     Ok(bytes)
@@ -1377,8 +1385,9 @@ fn read_stream_item<'a>(
             .context("Truncated DcMixed encapsulation size in .ctbnbdl")?
             .try_into()?;
         let payload_len_u128 = u128::from_be_bytes(size_bytes);
-        let payload_len = usize::try_from(payload_len_u128)
-            .context("DcMixed encapsulation payload size overflow in .ctbnbdl")?;
+        let payload_len = usize::try_from(payload_len_u128).context(
+            "DcMixed encapsulation payload size overflow in .ctbnbdl",
+        )?;
 
         let mut cursor = 17usize;
         let mut meta_bytes: &[u8] = &[];
@@ -1387,9 +1396,8 @@ fn read_stream_item<'a>(
                 .get(cursor..cursor.saturating_add(16))
                 .context("Truncated DcMixed metadata length in .ctbnbdl")?
                 .try_into()?;
-            let meta_len =
-                usize::try_from(u128::from_be_bytes(meta_len_bytes))
-                    .context("DcMixed metadata length overflow in .ctbnbdl")?;
+            let meta_len = usize::try_from(u128::from_be_bytes(meta_len_bytes))
+                .context("DcMixed metadata length overflow in .ctbnbdl")?;
             cursor = cursor.saturating_add(16);
             let meta_end = cursor
                 .checked_add(meta_len)
@@ -1459,7 +1467,10 @@ fn read_stream_item<'a>(
     let next_pos = pos
         .checked_add(consumed)
         .context("Byte offset overflow in .ctbnbdl character stream")?;
-    Ok((StreamItem::Token(DcShorthand::from_global_id(codepoint)), next_pos))
+    Ok((
+        StreamItem::Token(DcShorthand::from_global_id(codepoint)),
+        next_pos,
+    ))
 }
 
 fn push_binary_item_as_textual_tokens(
@@ -1486,11 +1497,14 @@ fn read_atom_dc_from_bytes(
 ) -> Result<DcShorthand> {
     let (item, next_pos) = read_stream_item(payload, *pos, is_v2, false)?;
     let StreamItem::Token(tok) = item else {
-        bail!("Unexpected binary encapsulation in [atom_dc] position in .ctbnbdl");
+        bail!(
+            "Unexpected binary encapsulation in [atom_dc] position in .ctbnbdl"
+        );
     };
     *pos = next_pos;
     if tok == framing.escape {
-        let (esc_item, after_esc) = read_stream_item(payload, *pos, is_v2, true)?;
+        let (esc_item, after_esc) =
+            read_stream_item(payload, *pos, is_v2, true)?;
         let StreamItem::Token(escaped) = esc_item else {
             bail!("Unexpected binary encapsulation after escape in [atom_dc]");
         };
@@ -1515,7 +1529,8 @@ fn parse_bare_node_at(
     is_v2: bool,
     framing: CtbnbdlFramingDcs,
 ) -> Result<(u128, Vec<DcShorthand>)> {
-    let (open_item, after_open) = read_stream_item(payload, *pos, is_v2, false)?;
+    let (open_item, after_open) =
+        read_stream_item(payload, *pos, is_v2, false)?;
     let StreamItem::Token(open_tok) = open_item else {
         bail!(
             "Expected {} (Begin graph node definition), found binary encapsulation",
@@ -1528,8 +1543,9 @@ fn parse_bare_node_at(
         framing.begin_node
     );
     *pos = after_open;
-    let id_sh = read_atom_dc_from_bytes(payload, pos, is_v2, framing)
-        .context("Invalid or missing [atom_dc] node ID after BeginGraphNodeDefinition")?;
+    let id_sh = read_atom_dc_from_bytes(payload, pos, is_v2, framing).context(
+        "Invalid or missing [atom_dc] node ID after BeginGraphNodeDefinition",
+    )?;
     let id = id_sh.to_global_id()?;
 
     let mut body_tokens = Vec::new();
@@ -1544,15 +1560,20 @@ fn parse_bare_node_at(
                     break;
                 }
                 if tok == framing.escape {
-                    let (esc_item, after_esc) =
-                        read_stream_item(payload, *pos, is_v2, true).context(
-                            "Trailing escape token at end of .ctbnbdl node body",
-                        )?;
+                    let (esc_item, after_esc) = read_stream_item(
+                        payload, *pos, is_v2, true,
+                    )
+                    .context(
+                        "Trailing escape token at end of .ctbnbdl node body",
+                    )?;
                     let StreamItem::Token(escaped) = esc_item else {
-                        bail!("Unexpected binary chunk after escape in .ctbnbdl node body");
+                        bail!(
+                            "Unexpected binary chunk after escape in .ctbnbdl node body"
+                        );
                     };
                     ensure!(
-                        escaped == framing.escape || escaped == framing.end_node,
+                        escaped == framing.escape
+                            || escaped == framing.end_node,
                         "Unexpected escaped token {escaped} after {} in .ctbnbdl node body",
                         framing.escape
                     );
@@ -1602,7 +1623,8 @@ fn parse_signed_dc_i128_at(
     *pos = p2;
 
     let mut is_negative = false;
-    let (peek_item, p_after_sign) = read_stream_item(payload, *pos, is_v2, false)?;
+    let (peek_item, p_after_sign) =
+        read_stream_item(payload, *pos, is_v2, false)?;
     if matches!(peek_item, StreamItem::Token(DcShorthand::Short(11))) {
         is_negative = true;
         *pos = p_after_sign;
@@ -1626,7 +1648,9 @@ fn parse_signed_dc_i128_at(
                 mag = mag
                     .checked_mul(64)
                     .and_then(|v| v.checked_add(digit))
-                    .context("Integer magnitude overflow in node creation timestamp")?;
+                    .context(
+                        "Integer magnitude overflow in node creation timestamp",
+                    )?;
                 digit_count = digit_count.saturating_add(1);
             }
             other => {
@@ -1666,9 +1690,12 @@ fn parse_node_record_at(
 ) -> Result<LedgerNode> {
     use crate::sha2::{Digest, Sha256};
 
-    let (first_item, after_first) = read_stream_item(payload, *pos, is_v2, false)?;
+    let (first_item, after_first) =
+        read_stream_item(payload, *pos, is_v2, false)?;
     let StreamItem::Token(first_tok) = first_item else {
-        bail!("Expected section opener or node opener in .ctbnbdl, found binary encapsulation");
+        bail!(
+            "Expected section opener or node opener in .ctbnbdl, found binary encapsulation"
+        );
     };
 
     if first_tok == framing.begin_node {
@@ -1693,74 +1720,83 @@ fn parse_node_record_at(
     let (id, tokens) = parse_bare_node_at(payload, pos, is_v2, framing)?;
 
     let before_meta_or_end = *pos;
-    let (after_node_item, after_meta_tok_pos) =
-        read_stream_item(payload, before_meta_or_end, is_v2, false)
-            .with_context(|| {
-                format!(
-                    "Truncated checksummed section after node l{id} (missing {})",
-                    framing.end_checksummed_section
-                )
-            })?;
+    let (after_node_item, after_meta_tok_pos) = read_stream_item(
+        payload,
+        before_meta_or_end,
+        is_v2,
+        false,
+    )
+    .with_context(|| {
+        format!(
+            "Truncated checksummed section after node l{id} (missing {})",
+            framing.end_checksummed_section
+        )
+    })?;
     let StreamItem::Token(after_node_tok) = after_node_item else {
-        bail!("Unexpected binary chunk after node l{id} inside checksummed section");
+        bail!(
+            "Unexpected binary chunk after node l{id} inside checksummed section"
+        );
     };
 
-    let (created_ns, section_body_end) =
-        if after_node_tok == framing.end_checksummed_section {
-            *pos = after_meta_tok_pos;
-            (None, before_meta_or_end)
-        } else {
-            if let Some(expected_ts_dc) = framing.section_node_creation_time {
-                ensure!(
-                    after_node_tok == expected_ts_dc,
-                    "Expected {} (SectionTimestampNodeCreationTime) or {} after node l{id}, found {after_node_tok}",
-                    expected_ts_dc,
-                    framing.end_checksummed_section
-                );
-            }
-            *pos = after_meta_tok_pos;
-            let (tm_open, after_tm_open) =
-                read_stream_item(payload, *pos, is_v2, false)?;
+    let (created_ns, section_body_end) = if after_node_tok
+        == framing.end_checksummed_section
+    {
+        *pos = after_meta_tok_pos;
+        (None, before_meta_or_end)
+    } else {
+        if let Some(expected_ts_dc) = framing.section_node_creation_time {
             ensure!(
-                matches!(tm_open, StreamItem::Token(t) if t == framing.begin_time_moment),
-                "Expected {} (Begin time moment) after SectionTimestampNodeCreationTime for l{id}",
-                framing.begin_time_moment
-            );
-            let (tm_fmt, after_tm_fmt) =
-                read_stream_item(payload, after_tm_open, is_v2, false)?;
-            ensure!(
-                matches!(tm_fmt, StreamItem::Token(t) if t == framing.ns_since_epoch_format),
-                "Expected {} (NsSinceEpoch) in creation timestamp for l{id}",
-                framing.ns_since_epoch_format
-            );
-            *pos = after_tm_fmt;
-            let ts_ns = parse_signed_dc_i128_at(payload, pos, is_v2)?;
-            let (tm_close, after_tm_close) =
-                read_stream_item(payload, *pos, is_v2, false)?;
-            ensure!(
-                matches!(tm_close, StreamItem::Token(t) if t == framing.end_time_moment),
-                "Expected {} (End time moment) after creation timestamp integer for l{id}",
-                framing.end_time_moment
-            );
-            let sec_end = after_tm_close;
-            let (sec_close, after_sec_close) =
-                read_stream_item(payload, sec_end, is_v2, false)?;
-            ensure!(
-                matches!(sec_close, StreamItem::Token(t) if t == framing.end_checksummed_section),
-                "Expected {} (End checksummed section) after creation timestamp for l{id}",
+                after_node_tok == expected_ts_dc,
+                "Expected {} (SectionTimestampNodeCreationTime) or {} after node l{id}, found {after_node_tok}",
+                expected_ts_dc,
                 framing.end_checksummed_section
             );
-            *pos = after_sec_close;
-            (Some(ts_ns), sec_end)
-        };
+        }
+        *pos = after_meta_tok_pos;
+        let (tm_open, after_tm_open) =
+            read_stream_item(payload, *pos, is_v2, false)?;
+        ensure!(
+            matches!(tm_open, StreamItem::Token(t) if t == framing.begin_time_moment),
+            "Expected {} (Begin time moment) after SectionTimestampNodeCreationTime for l{id}",
+            framing.begin_time_moment
+        );
+        let (tm_fmt, after_tm_fmt) =
+            read_stream_item(payload, after_tm_open, is_v2, false)?;
+        ensure!(
+            matches!(tm_fmt, StreamItem::Token(t) if t == framing.ns_since_epoch_format),
+            "Expected {} (NsSinceEpoch) in creation timestamp for l{id}",
+            framing.ns_since_epoch_format
+        );
+        *pos = after_tm_fmt;
+        let ts_ns = parse_signed_dc_i128_at(payload, pos, is_v2)?;
+        let (tm_close, after_tm_close) =
+            read_stream_item(payload, *pos, is_v2, false)?;
+        ensure!(
+            matches!(tm_close, StreamItem::Token(t) if t == framing.end_time_moment),
+            "Expected {} (End time moment) after creation timestamp integer for l{id}",
+            framing.end_time_moment
+        );
+        let sec_end = after_tm_close;
+        let (sec_close, after_sec_close) =
+            read_stream_item(payload, sec_end, is_v2, false)?;
+        ensure!(
+            matches!(sec_close, StreamItem::Token(t) if t == framing.end_checksummed_section),
+            "Expected {} (End checksummed section) after creation timestamp for l{id}",
+            framing.end_checksummed_section
+        );
+        *pos = after_sec_close;
+        (Some(ts_ns), sec_end)
+    };
 
-    let (digest_tag_item, after_digest_tag) =
-        read_stream_item(payload, *pos, is_v2, false).with_context(|| {
-            format!(
-                "Missing {} (Section digest) after checksummed section for l{id}",
-                framing.section_digest
-            )
-        })?;
+    let (digest_tag_item, after_digest_tag) = read_stream_item(
+        payload, *pos, is_v2, false,
+    )
+    .with_context(|| {
+        format!(
+            "Missing {} (Section digest) after checksummed section for l{id}",
+            framing.section_digest
+        )
+    })?;
     ensure!(
         matches!(digest_tag_item, StreamItem::Token(t) if t == framing.section_digest),
         "Expected {} (Section digest) after {} for l{id}",
@@ -1798,7 +1834,9 @@ fn parse_node_record_at(
                 let (it, np) = read_stream_item(payload, *pos, is_v2, false)?;
                 *pos = np;
                 let StreamItem::Token(t) = it else {
-                    bail!("Unexpected binary chunk inside textual checksum for l{id}");
+                    bail!(
+                        "Unexpected binary chunk inside textual checksum for l{id}"
+                    );
                 };
                 ck_tokens.push(t);
                 if t == DcShorthand::Short(204) {
@@ -1940,8 +1978,10 @@ fn decode_ctbnbdl_bundle_inner(
     let mut warnings = Vec::new();
 
     if pos < payload.len() {
-        if let Ok((StreamItem::Token(DC_SYSTEM_BLOCK_MOST_RECENT_NODE_ID), after_641)) =
-            read_stream_item(payload, pos, is_v2, false)
+        if let Ok((
+            StreamItem::Token(DC_SYSTEM_BLOCK_MOST_RECENT_NODE_ID),
+            after_641,
+        )) = read_stream_item(payload, pos, is_v2, false)
         {
             let mut wm_pos = after_641;
             match read_atom_dc_from_bytes(payload, &mut wm_pos, is_v2, framing)
@@ -1963,11 +2003,7 @@ fn decode_ctbnbdl_bundle_inner(
                     }
                     warnings.push(msg);
                     pos = find_next_record_resync_offset(
-                        payload,
-                        after_641,
-                        is_v2,
-                        framing,
-                        false,
+                        payload, after_641, is_v2, framing, false,
                     );
                 }
                 Err(err) => {
@@ -1981,11 +2017,7 @@ fn decode_ctbnbdl_bundle_inner(
                         header_len.saturating_add(pos)
                     ));
                     pos = find_next_record_resync_offset(
-                        payload,
-                        after_641,
-                        is_v2,
-                        framing,
-                        false,
+                        payload, after_641, is_v2, framing, false,
                     );
                 }
             }
@@ -1994,10 +2026,8 @@ fn decode_ctbnbdl_bundle_inner(
 
     let mut sec_marker = Vec::with_capacity(8);
     if is_v2 {
-        let _ = push_dctf_token(
-            &mut sec_marker,
-            framing.begin_checksummed_section,
-        );
+        let _ =
+            push_dctf_token(&mut sec_marker, framing.begin_checksummed_section);
     }
     let mut saw_checksummed_section = false;
     let mut nodes = Vec::new();
@@ -2091,7 +2121,8 @@ pub fn encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
         max_nodes_per_bundle > 0,
         "max_nodes_per_bundle must be greater than 0"
     );
-    let header_bytes = encode_ctbnbdl_header_bytes(most_recent_node_id, framing)?;
+    let header_bytes =
+        encode_ctbnbdl_header_bytes(most_recent_node_id, framing)?;
     let header_len = header_bytes.len();
     ensure!(
         max_bytes_per_bundle > header_len,
@@ -2109,7 +2140,8 @@ pub fn encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
     let mut current_bytes: Vec<u8> = Vec::new();
 
     for node in nodes {
-        let node_bytes = encode_node_definition_dcmm2_bytes_with(node, framing)?;
+        let node_bytes =
+            encode_node_definition_dcmm2_bytes_with(node, framing)?;
         ensure!(
             header_len.saturating_add(node_bytes.len()) <= max_bytes_per_bundle,
             "Single encoded node l{} ({} bytes + {header_len}-byte header) exceeds max_bytes_per_bundle ({max_bytes_per_bundle})",
@@ -2898,7 +2930,8 @@ mod tests {
     }
 
     #[test]
-    fn test_ctbnbdl_roundtrips_standalone_and_encapsulated_dc203() -> Result<()> {
+    fn test_ctbnbdl_roundtrips_standalone_and_encapsulated_dc203() -> Result<()>
+    {
         let framing = test_framing();
         let node = LedgerNode {
             id: SYSTEM_REGION_START + 1,
@@ -2930,7 +2963,8 @@ mod tests {
             created_ns: Some(1_795_314_000_123_456_789),
         };
 
-        let encoded = encode_nodes_to_ctbnbdl_bytes_with(&[node.clone()], framing)?;
+        let encoded =
+            encode_nodes_to_ctbnbdl_bytes_with(&[node.clone()], framing)?;
         let (_, decoded) = decode_ctbnbdl_bundle_with(&encoded, framing)?;
         assert_eq!(decoded.len(), 1);
         assert_eq!(decoded[0].id, node.id);
@@ -2954,10 +2988,7 @@ mod tests {
         };
         let n1 = LedgerNode {
             id: SYSTEM_REGION_START + 11,
-            tokens: vec![
-                DcShorthand::Unicode(72),
-                DcShorthand::Unicode(105),
-            ],
+            tokens: vec![DcShorthand::Unicode(72), DcShorthand::Unicode(105)],
             comment: "timestamped node".to_string(),
             created_ns: Some(1_700_000_000_000_000_000),
         };
@@ -2986,7 +3017,8 @@ mod tests {
             &[n0.clone(), n1.clone(), n2.clone()],
             framing,
         )?;
-        let (wm, strict_decoded) = decode_ctbnbdl_bundle_with(&bundle, framing)?;
+        let (wm, strict_decoded) =
+            decode_ctbnbdl_bundle_with(&bundle, framing)?;
         assert_eq!(wm, Some(n2.id));
         assert_eq!(strict_decoded.len(), 3);
         assert_eq!(strict_decoded[0].created_ns, None);

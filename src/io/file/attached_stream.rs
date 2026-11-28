@@ -2047,10 +2047,7 @@ mod tests {
                         });
                         assert_eq!(
                             apple_double_companion_path(
-                                &synthetic,
-                                &raw_path,
-                                &sandbox,
-                                style
+                                &synthetic, &raw_path, &sandbox, style
                             )?
                             .unwrap()
                             .strip_prefix(temp.path())?
@@ -2058,8 +2055,7 @@ mod tests {
                             .as_bytes(),
                             raw_expected
                         );
-                        let fallback =
-                            std::ffi::OsString::from("raw-\u{301}e");
+                        let fallback = std::ffi::OsString::from("raw-\u{301}e");
                         let fallback_path = temp.path().join(&fallback);
                         std::fs::write(&fallback_path, b"primary")?;
                         (fallback, fallback_path, utf8_expected)

@@ -260,7 +260,10 @@ fn detect_version_number(
     if child_id == parent_id {
         return None;
     }
-    if !child_info.category.eq_ignore_ascii_case(&parent_info.category) {
+    if !child_info
+        .category
+        .eq_ignore_ascii_case(&parent_info.category)
+    {
         return None;
     }
     if !child_id.implies().contains(&parent_id) {
@@ -435,9 +438,8 @@ pub fn format_categorized_help_table(
 
             if let Some(mut children) = parent_children.remove(&fid) {
                 // Sort children by version number ascending, then by primary_key
-                children.sort_by(|a, b| {
-                    a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1))
-                });
+                children
+                    .sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
 
                 if let Some(default_child) = children.last() {
                     let default_nick = format_primary_cli_name(default_child.3);
@@ -457,8 +459,7 @@ pub fn format_categorized_help_table(
                     ));
                 }
             } else {
-                entry_lines
-                    .push(format!("    {name_display}: {}", info.label));
+                entry_lines.push(format!("    {name_display}: {}", info.label));
             }
 
             cat_entries.push((primary_key, entry_lines));

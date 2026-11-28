@@ -296,7 +296,9 @@ impl NumericBoundValue {
 }
 
 /// Structured numeric format and/or range bound constraint for `[number:...]` constructs.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize,
+)]
 pub struct NumberSubtypeConstraint {
     /// Optional numeric format shorthand (`f<N>`) or stable format identifier (`Natural0`).
     pub format: Option<String>,

@@ -48,7 +48,7 @@ use crate::dc::{
     DC_BEGIN_TEST_CASE, DC_BEGIN_TUPLE, DC_BEGIN_TYPE_DEF, DC_BEGIN_USE_IMPORT,
     DC_BITCAST_OP, DC_BOOLEAN_FALSE, DC_BOOLEAN_TRUE, DC_BREAK_LOOP,
     DC_CONTINUE_LOOP, DC_CONVERT_OP, DC_DECLARE_BRAND_TYPE, DC_DECLARE_CONST,
-    DC_DECLARE_LET, DC_DECLARE_PUB, DC_END_CODE_BLOCK,
+    DC_DECLARE_LET, DC_DECLARE_PUB, DC_ENCLOSING_ROUTINE, DC_END_CODE_BLOCK,
     DC_END_ENCAPSULATION_BINARY, DC_END_ENUM_DECL,
     DC_END_FORMAT_REPRESENTATION, DC_END_IDENTIFIER, DC_END_LIST,
     DC_END_LITERAL, DC_END_MATCH, DC_END_MODULE, DC_END_NAMED_STRUCT_DECL,
@@ -56,8 +56,8 @@ use crate::dc::{
     DC_END_POSITIONAL_STRUCT_VALUE, DC_END_ROUTINE, DC_END_ROUTINE_CALL,
     DC_END_ROUTINE_DECL, DC_END_SINGLE_LINE_COMMENT, DC_END_STAGEL_LIST,
     DC_END_STAGER_MODULE, DC_END_TEST_BLOCK, DC_END_TEST_CASE, DC_END_TUPLE,
-    DC_END_TYPE_DEF, DC_END_USE_IMPORT, DC_ENCLOSING_ROUTINE,
-    DC_ENUM_VARIANT_DECL, DC_ENUM_VARIANT_VALUE, DC_ERROR_TAG_VALUE, DC_ESCAPE,
+    DC_END_TYPE_DEF, DC_END_USE_IMPORT, DC_ENUM_VARIANT_DECL,
+    DC_ENUM_VARIANT_VALUE, DC_ERROR_TAG_VALUE, DC_ESCAPE,
     DC_EVALUATE_VALUE_AS_ATOM, DC_FAULT_TRAP, DC_FILE_PATH_DELIMITER,
     DC_FOR_EACH, DC_GET_NAMED_FIELD_OP, DC_GET_POSITIONAL_FIELD_OP,
     DC_IF_CONDITIONAL, DC_LIST_ELEMENT_SEPARATOR, DC_MATCH_CASE_ARM,
@@ -74,13 +74,17 @@ use crate::dc::{
     DC_WHILE_LOOP, DC_WITH_NAMED_FIELD_OP, DC_WITH_POSITIONAL_FIELD_OP,
     DC_WRAP_NOMINAL_OP,
 };
-use std::collections::HashSet;
-use crate::dc_number_minimal::{dc_base64_digit_to_char, u128_to_dc_number_chars};
+use crate::dc_number_minimal::{
+    dc_base64_digit_to_char, u128_to_dc_number_chars,
+};
 use ctb_utilities::format_id::FormatId;
+use std::collections::HashSet;
 
 /// Encodes a parsed StageL 3 or StageR 3 `Module` AST into a canonical Token Dc
 /// stream matching the `em.csv` and `README-named-types.csv` syntax rules.
-pub(super) fn encode_module_to_dc_tokens(module: &Module) -> Result<Vec<DcChar>> {
+pub(super) fn encode_module_to_dc_tokens(
+    module: &Module,
+) -> Result<Vec<DcChar>> {
     let mut out = Vec::new();
     push_module_tokens(&mut out, module)?;
     Ok(out)
@@ -458,7 +462,11 @@ fn push_module_tokens(out: &mut Vec<DcChar>, module: &Module) -> Result<()> {
 }
 
 fn push_bool(out: &mut Vec<DcChar>, val: bool) {
-    out.push(if val { DC_BOOLEAN_TRUE } else { DC_BOOLEAN_FALSE });
+    out.push(if val {
+        DC_BOOLEAN_TRUE
+    } else {
+        DC_BOOLEAN_FALSE
+    });
 }
 
 fn push_symbol_target(
@@ -477,8 +485,9 @@ fn push_struct_or_nominal_ref(
     r: &StructTypeRef,
 ) -> Result<()> {
     match r {
-        StructTypeRef::Ident(n)
-        | StructTypeRef::Canonical { name: n, .. } => push_identifier(out, n)?,
+        StructTypeRef::Ident(n) | StructTypeRef::Canonical { name: n, .. } => {
+            push_identifier(out, n)?
+        }
         StructTypeRef::Dc(dc) => push_atom_dc(out, *dc),
     }
     Ok(())
@@ -665,7 +674,10 @@ fn push_identifier(out: &mut Vec<DcChar>, name: &str) -> Result<()> {
 }
 
 fn push_filepath(out: &mut Vec<DcChar>, segments: &[String]) -> Result<()> {
-    ensure!(!segments.is_empty(), "FilePath requires at least one segment");
+    ensure!(
+        !segments.is_empty(),
+        "FilePath requires at least one segment"
+    );
     let path_fmt = format_dc_char_opt(FormatId::FilePath)?;
     let name_fmt = format_dc_char_opt(FormatId::FileName)?;
 
@@ -768,16 +780,12 @@ fn push_typed_int(out: &mut Vec<DcChar>, lit: &TypedIntLit) -> Result<()> {
         TypedIntLit::U32(v) => (FormatId::U32, false, u128::from(*v)),
         TypedIntLit::U64(v) => (FormatId::U64, false, u128::from(*v)),
         TypedIntLit::U128(v) => (FormatId::U128, false, *v),
-        TypedIntLit::I32(v) => (
-            FormatId::I32,
-            *v < 0,
-            u128::from(v.unsigned_abs()),
-        ),
-        TypedIntLit::I64(v) => (
-            FormatId::I64,
-            *v < 0,
-            u128::from(v.unsigned_abs()),
-        ),
+        TypedIntLit::I32(v) => {
+            (FormatId::I32, *v < 0, u128::from(v.unsigned_abs()))
+        }
+        TypedIntLit::I64(v) => {
+            (FormatId::I64, *v < 0, u128::from(v.unsigned_abs()))
+        }
         TypedIntLit::I128(v) => (FormatId::I128, *v < 0, v.unsigned_abs()),
         TypedIntLit::Int(v) => {
             out.extend(crate::integer_to_dc_number_chars(
@@ -987,7 +995,9 @@ fn push_expr(out: &mut Vec<DcChar>, expr: &Expr) -> Result<()> {
             push_identifier(out, name)?;
             push_expr(out, value)?;
         }
-        Expr::Set { ty, name, value, .. } => {
+        Expr::Set {
+            ty, name, value, ..
+        } => {
             out.push(DC_ASSIGN_SET);
             match ty {
                 Some(t) => push_stagel_type(out, t)?,

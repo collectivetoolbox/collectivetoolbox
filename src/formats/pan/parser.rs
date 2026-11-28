@@ -2988,8 +2988,7 @@ fn parse_names_payload(
         payload
             .get(7..names_data_end)
             .context("Invalid NAMES framed payload range")?
-    } else if payload.len() >= 6
-        && payload.get(0..2) == Some(&[0x53, 0x00][..])
+    } else if payload.len() >= 6 && payload.get(0..2) == Some(&[0x53, 0x00][..])
     {
         let declared_bytes = usize::try_from(read_u32_le(payload, 2)?)
             .context("NAMES byte count does not fit in usize")?;
@@ -3154,8 +3153,7 @@ fn parse_string_array_payload(
             Some(slice) => slice,
             None => &[],
         }
-    } else if payload.len() >= 6
-        && payload.get(0..2) == Some(&[0x47, 0x00][..])
+    } else if payload.len() >= 6 && payload.get(0..2) == Some(&[0x47, 0x00][..])
     {
         let declared_bytes = usize::try_from(read_u32_le(payload, 2)?)
             .context("String array byte count does not fit in usize")?;

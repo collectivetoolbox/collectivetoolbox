@@ -34,7 +34,8 @@ use crate::convert_api::{
     convert_bytes_to_dcmstring, convert_dcmstring_to_bytes,
 };
 use crate::convert_bytes::{
-    format_supported_input_formats_table, format_supported_output_formats_table,
+    format_supported_input_formats_table,
+    format_supported_output_formats_table,
     format_supported_transformations_table,
 };
 use ctb_formats_dcstring::character_description::{
@@ -271,10 +272,11 @@ where
         let doc = if args.transform.is_empty() {
             conversion.document
         } else {
-            let (tr_doc, tr_log) = ctb_formats_dcstring::apply_dc_transformations(
-                &conversion.document,
-                &args.transform,
-            )?;
+            let (tr_doc, tr_log) =
+                ctb_formats_dcstring::apply_dc_transformations(
+                    &conversion.document,
+                    &args.transform,
+                )?;
             log.merge(&tr_log);
             tr_doc
         };
@@ -948,7 +950,9 @@ mod tests {
             "Expected End graph node definition (Dc 618) in 85899_34592.ctbnbdl output"
         );
         assert!(
-            text.contains("1116053 : <Dc> Section timestamp: node creation time"),
+            text.contains(
+                "1116053 : <Dc> Section timestamp: node creation time"
+            ),
             "Expected Section timestamp: node creation time (Dc 1941) in 85899_34592.ctbnbdl output"
         );
         assert!(

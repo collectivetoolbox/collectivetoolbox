@@ -78,9 +78,9 @@ impl FormatValidationRegistry {
     /// `.Formats:transformation`.
     #[must_use]
     pub fn is_transformation_format(&self, fid: usize) -> bool {
-        self.formats_by_id
-            .get(&fid)
-            .is_some_and(|info| is_transformation_format_category(&info.category))
+        self.formats_by_id.get(&fid).is_some_and(|info| {
+            is_transformation_format_category(&info.category)
+        })
     }
 
     /// Creates a new empty format validation registry.
@@ -559,8 +559,7 @@ fn validate_syntax_element(
                         } else if let Some(fmt_info) =
                             formats.find_format(sub_trimmed)
                         {
-                            if parse_target_token(sub_trimmed)
-                                .is_none()
+                            if parse_target_token(sub_trimmed).is_none()
                                 && !fmt_info.stable_ident
                             {
                                 report.add_error(
@@ -629,9 +628,7 @@ fn validate_syntax_element(
                         (format_registry, num.format.as_deref())
                         && !formats.formats_by_id.is_empty()
                     {
-                        if let Some(target) =
-                            parse_target_token(clause)
-                        {
+                        if let Some(target) = parse_target_token(clause) {
                             if matches!(target, CharTarget::Format(_)) {
                                 if formats.find_format(clause).is_none() {
                                     report.add_error(
@@ -691,9 +688,8 @@ fn validate_syntax_element(
                     }
                 }
             } else if name == "script" {
-                let script_target = subtype
-                    .as_ref()
-                    .and_then(SubtypeConstraint::as_target_str);
+                let script_target =
+                    subtype.as_ref().and_then(SubtypeConstraint::as_target_str);
                 if script_target.is_none_or(str::is_empty) {
                     report.add_error(
                         source_file,
@@ -733,8 +729,7 @@ fn validate_syntax_element(
                     Some("Must be a registered named type defined in README-named-types.csv"),
                 );
             }
-            if let Some(SubtypeConstraint::Pattern(sub_pattern)) = subtype
-            {
+            if let Some(SubtypeConstraint::Pattern(sub_pattern)) = subtype {
                 validate_pattern_node(
                     sub_pattern,
                     source_file,

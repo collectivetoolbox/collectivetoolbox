@@ -712,23 +712,30 @@ mod tests {
                 writer.finish()?.0 == expected,
                 "Magic {profile:?} changed the journal record layout"
             );
-            let mstr = ctb_formats_dcstring::DcMstr::from_bytes(&expected[8..])?;
+            let mstr =
+                ctb_formats_dcstring::DcMstr::from_bytes(&expected[8..])?;
             let Some(ctb_formats_dcstring::DcMixedChunk::Text(first_text)) =
                 mstr.chunks().next()
             else {
-                bail!("Expected leading text chunk in journal/archive DcMixed2 stream");
+                bail!(
+                    "Expected leading text chunk in journal/archive DcMixed2 stream"
+                );
             };
             let mut chars = first_text.chars();
             ensure!(
                 chars.next()
-                    == Some(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID),
+                    == Some(
+                        dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID
+                    ),
                 "Expected leading Dc 641 most_recent in {profile:?} stream"
             );
             let expected_wm =
                 ctb_formats_dcdata::seed_graph::current_system_block_most_recent_node_id()?;
             ensure!(
                 chars.next()
-                    == Some(ctb_formats_dcstring::DcChar::from_u128(expected_wm)),
+                    == Some(ctb_formats_dcstring::DcChar::from_u128(
+                        expected_wm
+                    )),
                 "Expected leading System-block most_recent node ID l{expected_wm} in {profile:?} stream"
             );
             ensure!(

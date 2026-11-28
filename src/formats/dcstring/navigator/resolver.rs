@@ -597,8 +597,9 @@ impl SyntaxRuleResolver for SyntaxRuntimeResolver {
                 closing_opener,
                 |o| self.closer_for_opener(o),
                 |t| {
-                    self.resolve_rule(t)
-                        .is_some_and(ctb_formats_dcdata::syntax::is_unary_prefix_rule)
+                    self.resolve_rule(t).is_some_and(
+                        ctb_formats_dcdata::syntax::is_unary_prefix_rule,
+                    )
                 },
             )
             .unwrap_or(ctb_formats_dcdata::syntax::FramingShape::Atom)

@@ -195,9 +195,9 @@ mod tests {
             resolver.as_ref(),
             limits,
         )?;
-        let err = session
-            .step()
-            .expect_err("5,000 mutual tail calls must suspend at initial quota");
+        let err = session.step().expect_err(
+            "5,000 mutual tail calls must suspend at initial quota",
+        );
         assert!(
             err.downcast_ref::<crate::converters::wasm::WasmResourceInterruption>()
                 .is_some()
@@ -218,11 +218,11 @@ mod tests {
         // Minimal raw WASM module with a 2-entry `funcref` table (`$even_step` = 0, `$odd_step` = 1)
         // performing 4,000 mutual `return_call_indirect` hops (> 1,024 frame limit).
         let wasm_bytes: Vec<u8> = vec![
-            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // magic + version
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00,
+            0x00, // magic + version
             // Section 1: Type — type 0: (i32, i32) -> i32, type 1: () -> i32
-            0x01, 0x0b, 0x02,
-            0x60, 0x02, 0x7f, 0x7f, 0x01, 0x7f,
-            0x60, 0x00, 0x01, 0x7f,
+            0x01, 0x0b, 0x02, 0x60, 0x02, 0x7f, 0x7f, 0x01, 0x7f, 0x60, 0x00,
+            0x01, 0x7f,
             // Section 3: Function — func 0 (type 0), func 1 (type 0), func 2 (type 1)
             0x03, 0x04, 0x03, 0x00, 0x00, 0x01,
             // Section 4: Table — 1 funcref table, min 2 max 2
@@ -230,19 +230,17 @@ mod tests {
             // Section 5: Memory — 1 page
             0x05, 0x03, 0x01, 0x00, 0x01,
             // Section 7: Export — "memory" (mem 0) and "main" (func 2)
-            0x07, 0x11, 0x02,
-            0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x02,
+            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02,
+            0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x02,
             // Section 9: Element — active table 0 at offset 0: [func 0, func 1]
             0x09, 0x08, 0x01, 0x00, 0x41, 0x00, 0x0b, 0x02, 0x00, 0x01,
             // Section 10: Code (1 + 31 + 29 + 17 = 78 = 0x4e)
             0x0a, 0x4e, 0x03,
             // func 0 ($step0, 30 = 0x1e bytes): if local 0 <= 0 { local 1 } else { return_call_indirect(type 0, table 0) (local0 - 1, local1 + 3, idx = 1) }
-            0x1e, 0x00,
-            0x20, 0x00, 0x41, 0x00, 0x4c, // i32.le_s(n, 0)
+            0x1e, 0x00, 0x20, 0x00, 0x41, 0x00, 0x4c, // i32.le_s(n, 0)
             0x04, 0x7f, // if (result i32)
             0x20, 0x01, // then: acc
-            0x05,       // else:
+            0x05, // else:
             0x41, 0x2a, // dead stack value 42 before tail call args
             0x20, 0x00, 0x41, 0x01, 0x6b, // n - 1
             0x20, 0x01, 0x41, 0x03, 0x6a, // acc + 3
@@ -250,19 +248,14 @@ mod tests {
             0x13, 0x00, 0x00, // return_call_indirect type=0 table=0
             0x0b, 0x0b,
             // func 1 ($step1, 28 = 0x1c bytes): if local 0 <= 0 { local 1 } else { return_call_indirect(type 0, table 0) (local0 - 1, local1 + 1, idx = 0) }
-            0x1c, 0x00,
-            0x20, 0x00, 0x41, 0x00, 0x4c,
-            0x04, 0x7f,
-            0x20, 0x01,
-            0x05,
-            0x20, 0x00, 0x41, 0x01, 0x6b, // n - 1
+            0x1c, 0x00, 0x20, 0x00, 0x41, 0x00, 0x4c, 0x04, 0x7f, 0x20, 0x01,
+            0x05, 0x20, 0x00, 0x41, 0x01, 0x6b, // n - 1
             0x20, 0x01, 0x41, 0x01, 0x6a, // acc + 1
             0x41, 0x00, // table index 0
             0x13, 0x00, 0x00, // return_call_indirect type=0 table=0
             0x0b, 0x0b,
             // func 2 (main): mem[32] = call 0(4000, 0); return 0
-            0x10, 0x00,
-            0x41, 0x20, // addr 32
+            0x10, 0x00, 0x41, 0x20, // addr 32
             0x41, 0xa0, 0x1f, // 4000
             0x41, 0x00, // 0
             0x10, 0x00, // call 0

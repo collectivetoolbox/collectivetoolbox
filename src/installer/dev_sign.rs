@@ -110,9 +110,7 @@ fn parse_platform(s: &str) -> Result<Platform> {
         "windows" | "win" | "windows-x64" | "win-x64" | "windows-amd64" => {
             Ok(Platform::WindowsX64)
         }
-        "freebsd" | "freebsd-x64" | "freebsd-amd64" => {
-            Ok(Platform::FreebsdX64)
-        }
+        "freebsd" | "freebsd-x64" | "freebsd-amd64" => Ok(Platform::FreebsdX64),
         "mac" | "macos" | "darwin" | "mac-x64" | "macos-x64" | "darwin-x64" => {
             Ok(Platform::MacX64)
         }
@@ -202,7 +200,8 @@ fn artifact_cache_key(path: &Path) -> Result<(String, u64)> {
         })?;
         let size = meta.file_size();
         let write_time = meta.last_write_time();
-        if let Ok(host_id) = ctb_utilities::files::query_open_host_file_id(&file)
+        if let Ok(host_id) =
+            ctb_utilities::files::query_open_host_file_id(&file)
         {
             return Ok((
                 format!(
@@ -213,7 +212,8 @@ fn artifact_cache_key(path: &Path) -> Result<(String, u64)> {
             ));
         }
         // Reason for fallback: filesystems without non-zero file IDs fall back to canonical path so distinct files never collide
-        let canon = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let canon =
+            fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         Ok((
             format!(
                 "{params_tag}:path:{}:{size}:{write_time}",
@@ -228,7 +228,8 @@ fn artifact_cache_key(path: &Path) -> Result<(String, u64)> {
             format!("Failed to stat artifact: {}", path.display())
         })?;
         // Reason for fallback: non-canonicalizable artifact path uses its raw PathBuf for cache key construction
-        let canon = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let canon =
+            fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         let mtime_ns = meta
             .modified()
             .ok()
@@ -917,7 +918,8 @@ mod tests {
         fs::hard_link(&shared_linux, &shared_freebsd).unwrap();
         fs::write(&unlinked_copy, vec![0x5Au8; 700_000]).unwrap();
 
-        let (key_linux, size_linux) = artifact_cache_key(&shared_linux).unwrap();
+        let (key_linux, size_linux) =
+            artifact_cache_key(&shared_linux).unwrap();
         let (key_freebsd, size_freebsd) =
             artifact_cache_key(&shared_freebsd).unwrap();
         let (key_unlinked, _) = artifact_cache_key(&unlinked_copy).unwrap();
@@ -925,9 +927,11 @@ mod tests {
         assert_ne!(key_linux, key_unlinked);
         assert_eq!(size_linux, size_freebsd);
 
-        let (checksum, chunks) =
-            stream_chunk_file_to_directory_compressed(&shared_linux, &chunk_dir)
-                .unwrap();
+        let (checksum, chunks) = stream_chunk_file_to_directory_compressed(
+            &shared_linux,
+            &chunk_dir,
+        )
+        .unwrap();
         let cached = CachedArtifactChunks {
             checksum,
             chunks: chunks.clone(),

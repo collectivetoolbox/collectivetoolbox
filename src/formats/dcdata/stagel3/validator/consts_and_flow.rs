@@ -32,12 +32,12 @@ use super::super::ast::{
     BlockItem, Expr, RoutineDecl, Span, StageDialect, StageLType, SymbolTarget,
     TestExpected, TopValueDecl, TypedIntLit,
 };
+use super::RoutineSig;
 use super::imports_and_decls::ModuleValidator;
 use super::types::{
     BufPolicy, TypeDefs, TypeEnv, canonicalize_type, check_type_well_formed,
     type_supports_eq, types_compatible,
 };
-use super::RoutineSig;
 use crate::DcChar;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -426,7 +426,10 @@ impl<'a> ModuleValidator<'a> {
     }
 
     /// Resolves `name` across enclosing `do`-block nested routine scopes.
-    pub(super) fn lookup_nested_routine(&self, name: &str) -> Option<&VerbTarget> {
+    pub(super) fn lookup_nested_routine(
+        &self,
+        name: &str,
+    ) -> Option<&VerbTarget> {
         self.routine_scopes.iter().rev().find_map(|s| s.get(name))
     }
 
@@ -564,8 +567,7 @@ impl<'a> ModuleValidator<'a> {
             let mut state = FlowState::new();
             let mut ctx = BodyCtx::new(canon_ty.clone(), false);
             let calls_before = self.resolved_calls.len();
-            let actual_ty =
-                self.check_expr(&v.value, &mut state, &mut ctx)?;
+            let actual_ty = self.check_expr(&v.value, &mut state, &mut ctx)?;
             ensure!(
                 self.resolved_calls.len() == calls_before,
                 "Routine/overloaded operator calls are not allowed in constant expression for '{}' at {}",
@@ -768,8 +770,12 @@ impl<'a> ModuleValidator<'a> {
                 self.check_const_purity(error)
             }
             Expr::NamedField { base, span, .. }
-            | Expr::WrapNominal { expr: base, span, .. }
-            | Expr::UnwrapNominal { expr: base, span, .. } => {
+            | Expr::WrapNominal {
+                expr: base, span, ..
+            }
+            | Expr::UnwrapNominal {
+                expr: base, span, ..
+            } => {
                 ensure!(
                     self.dialect == StageDialect::StageR3,
                     "StageR 3 expression is not supported in StageL 3 at {span}"
@@ -863,8 +869,7 @@ impl<'a> ModuleValidator<'a> {
                     let mut state = FlowState::new();
                     let mut ctx = BodyCtx::new(param_ty.clone(), false);
                     let calls_before = self.resolved_calls.len();
-                    let arg_ty =
-                        self.check_expr(arg, &mut state, &mut ctx)?;
+                    let arg_ty = self.check_expr(arg, &mut state, &mut ctx)?;
                     ensure!(
                         self.resolved_calls.len() == calls_before,
                         "Routine/overloaded operator calls are not allowed in constant test input for '{}' at {}",

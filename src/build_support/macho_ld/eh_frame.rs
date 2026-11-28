@@ -70,7 +70,10 @@ pub fn trim_eh_frame_terminator(bytes: &[u8]) -> &[u8] {
         let Ok(rec_len_usize) = usize::try_from(rec_len) else {
             break;
         };
-        let Some(next_pos) = pos.checked_add(4).and_then(|p| p.checked_add(rec_len_usize)) else {
+        let Some(next_pos) = pos
+            .checked_add(4)
+            .and_then(|p| p.checked_add(rec_len_usize))
+        else {
             break;
         };
         if next_pos > bytes.len() {
@@ -162,9 +165,8 @@ fn parse_cie_record(
     let mut cursor = cie_start
         .checked_add(8)
         .context("CIE header offset overflow")?;
-    let version = *eh_bytes
-        .get(cursor)
-        .context("truncated CIE version byte")?;
+    let version =
+        *eh_bytes.get(cursor).context("truncated CIE version byte")?;
     cursor = cursor.checked_add(1).context("CIE cursor overflow")?;
 
     let aug_start = cursor;

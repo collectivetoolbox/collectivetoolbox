@@ -209,8 +209,9 @@ where
 {
     let rendered = if args.file == std::path::Path::new("-") {
         let raw = read_file_or_stdin(&args.file)?;
-        let content = String::from_utf8(raw)
-            .context("Standard input for explain-ctbnodes is not valid UTF-8")?;
+        let content = String::from_utf8(raw).context(
+            "Standard input for explain-ctbnodes is not valid UTF-8",
+        )?;
         ctb_formats_dcdata::graph_ledger::explain_ctbnodes_str(
             &content,
             "<stdin>",
@@ -474,7 +475,10 @@ mod tests {
             lines[0],
             "l8589934592: u68 u69 # @created_ns:1700000000000000000 \"hi\""
         );
-        assert!(lines[1].contains("Has a (") && lines[1].contains("Programmatic identifier)"));
+        assert!(
+            lines[1].contains("Has a (")
+                && lines[1].contains("Programmatic identifier)")
+        );
         assert!(
             lines[2].contains("Has value (Has a (")
                 && lines[2].contains("Programmatic identifier), \"hi\")")

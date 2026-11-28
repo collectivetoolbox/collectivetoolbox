@@ -965,7 +965,10 @@ pub fn f64_promote_f32(a: f32) -> f64 {
 }
 
 #[inline]
-fn trunc_i32_s_impl(x: f64, saturating: bool) -> std::result::Result<i32, WasmTrap> {
+fn trunc_i32_s_impl(
+    x: f64,
+    saturating: bool,
+) -> std::result::Result<i32, WasmTrap> {
     match decompose_f64_trunc(x) {
         TruncParts::Nan => {
             if saturating {
@@ -1009,7 +1012,10 @@ fn trunc_i32_s_impl(x: f64, saturating: bool) -> std::result::Result<i32, WasmTr
 }
 
 #[inline]
-fn trunc_i32_u_impl(x: f64, saturating: bool) -> std::result::Result<i32, WasmTrap> {
+fn trunc_i32_u_impl(
+    x: f64,
+    saturating: bool,
+) -> std::result::Result<i32, WasmTrap> {
     match decompose_f64_trunc(x) {
         TruncParts::Nan => {
             if saturating {
@@ -1045,7 +1051,10 @@ fn trunc_i32_u_impl(x: f64, saturating: bool) -> std::result::Result<i32, WasmTr
 }
 
 #[inline]
-fn trunc_i64_s_impl(x: f64, saturating: bool) -> std::result::Result<i64, WasmTrap> {
+fn trunc_i64_s_impl(
+    x: f64,
+    saturating: bool,
+) -> std::result::Result<i64, WasmTrap> {
     match decompose_f64_trunc(x) {
         TruncParts::Nan => {
             if saturating {
@@ -1085,7 +1094,10 @@ fn trunc_i64_s_impl(x: f64, saturating: bool) -> std::result::Result<i64, WasmTr
 }
 
 #[inline]
-fn trunc_i64_u_impl(x: f64, saturating: bool) -> std::result::Result<i64, WasmTrap> {
+fn trunc_i64_u_impl(
+    x: f64,
+    saturating: bool,
+) -> std::result::Result<i64, WasmTrap> {
     match decompose_f64_trunc(x) {
         TruncParts::Nan => {
             if saturating {
@@ -1652,9 +1664,18 @@ mod tests {
 
         // Trunc edge cases (WASM allows -2147483648.5 -> i32::MIN, -0.9 -> 0u32)
         assert_eq!(i32_trunc_f64_s(-2_147_483_648.5), Ok(i32::MIN));
-        assert_eq!(i32_trunc_f64_s(-2_147_483_649.0), Err(WasmTrap::IntegerOverflow));
-        assert_eq!(i32_trunc_f64_s(2_147_483_648.0), Err(WasmTrap::IntegerOverflow));
-        assert_eq!(i32_trunc_f64_s(f64::NAN), Err(WasmTrap::InvalidConversionToInteger));
+        assert_eq!(
+            i32_trunc_f64_s(-2_147_483_649.0),
+            Err(WasmTrap::IntegerOverflow)
+        );
+        assert_eq!(
+            i32_trunc_f64_s(2_147_483_648.0),
+            Err(WasmTrap::IntegerOverflow)
+        );
+        assert_eq!(
+            i32_trunc_f64_s(f64::NAN),
+            Err(WasmTrap::InvalidConversionToInteger)
+        );
         assert_eq!(i32_trunc_f64_u(-0.9), Ok(0));
         assert_eq!(i32_trunc_f64_u(-1.0), Err(WasmTrap::IntegerOverflow));
         assert_eq!(i64_trunc_f64_s(-2.0_f64.powi(63)), Ok(i64::MIN));
@@ -1670,7 +1691,10 @@ mod tests {
         assert_eq!(f32_convert_i64_s(i64::MIN), -2.0_f32.powi(63));
         assert_eq!(f32_convert_i32_s(-1), -1.0);
         assert_eq!(f32_convert_i32_u(-1), 2.0_f32.powi(32));
-        assert_eq!(f32_demote_f64(f64::from(f32::MIN_POSITIVE)).to_bits(), f32::MIN_POSITIVE.to_bits());
+        assert_eq!(
+            f32_demote_f64(f64::from(f32::MIN_POSITIVE)).to_bits(),
+            f32::MIN_POSITIVE.to_bits()
+        );
         assert_eq!(f32_demote_f64(-0.0).to_bits(), 0x8000_0000);
         assert_eq!(f32_demote_f64(1e40), f32::INFINITY);
         assert_eq!(f32_demote_f64(1e-50).to_bits(), 0);

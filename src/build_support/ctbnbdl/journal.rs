@@ -195,7 +195,8 @@ fn resolve_active_short_idents_from_nodes(
         }
     }
 
-    let mut active_ident_to_short: HashMap<String, DcShorthand> = HashMap::new();
+    let mut active_ident_to_short: HashMap<String, DcShorthand> =
+        HashMap::new();
     let mut active_ident_to_format: HashMap<String, DcShorthand> =
         HashMap::new();
     for node in nodes {
@@ -1601,12 +1602,12 @@ fn try_synthesize_pending_for_verified_csv_tail(
         .iter()
         .take_while(|n| n.id <= last_committed.final_last_id)
         .count();
-    let baseline_nodes = disk_nodes
-        .get(..baseline_count)
-        .context("Invalid baseline prefix slice during journal tail recovery")?;
-    let appended_nodes = disk_nodes
-        .get(baseline_count..)
-        .context("Invalid appended suffix slice during journal tail recovery")?;
+    let baseline_nodes = disk_nodes.get(..baseline_count).context(
+        "Invalid baseline prefix slice during journal tail recovery",
+    )?;
+    let appended_nodes = disk_nodes.get(baseline_count..).context(
+        "Invalid appended suffix slice during journal tail recovery",
+    )?;
 
     let actual_baseline_last_id = match baseline_nodes.last() {
         Some(node) => node.id,
@@ -1647,7 +1648,10 @@ fn try_synthesize_pending_for_verified_csv_tail(
         if shadow_dir.is_dir() && !list_chunk_files(&shadow_dir)?.is_empty() {
             let shadow_nodes = load_ledger_nodes_from_dir_raw(&shadow_dir)
                 .with_context(|| {
-                    format!("Failed to load {label} from {}", shadow_dir.display())
+                    format!(
+                        "Failed to load {label} from {}",
+                        shadow_dir.display()
+                    )
                 })?;
             verify_nodes_append_only_against_baseline(
                 &label,
@@ -1992,11 +1996,13 @@ pub fn recover_pending_ledger_journal_with_guard(
     }
 
     if parsed.open_pending.is_none() {
-        if let Some(synth_pending) = try_synthesize_pending_for_verified_csv_tail(
-            repo_root,
-            &parsed,
-            required_manifest.is_some(),
-        )? {
+        if let Some(synth_pending) =
+            try_synthesize_pending_for_verified_csv_tail(
+                repo_root,
+                &parsed,
+                required_manifest.is_some(),
+            )?
+        {
             if dry_run {
                 return Ok(true);
             }
@@ -2143,17 +2149,16 @@ pub fn recover_pending_ledger_journal_with_guard(
             _ => None,
         };
 
-        let primary_chunk = if idx >= primary_appended_count
-            || torn_keep.is_some()
-        {
-            append_single_node_to_ledger_dir(
-                &graph_dir,
-                &progressive_nodes,
-                torn_keep,
-            )?
-        } else {
-            graph_dir.join(&item.target_chunk)
-        };
+        let primary_chunk =
+            if idx >= primary_appended_count || torn_keep.is_some() {
+                append_single_node_to_ledger_dir(
+                    &graph_dir,
+                    &progressive_nodes,
+                    torn_keep,
+                )?
+            } else {
+                graph_dir.join(&item.target_chunk)
+            };
         if torn_keep.is_some() {
             fsync_file(&primary_chunk)?;
             bail!(
@@ -2735,7 +2740,8 @@ pub fn ensure_ledger_journal_clean(
     repo_root: &Path,
     read_guard: &LedgerReadGuard,
 ) -> Result<()> {
-    let _ = ensure_ledger_journal_clean_and_load_committed(repo_root, read_guard)?;
+    let _ =
+        ensure_ledger_journal_clean_and_load_committed(repo_root, read_guard)?;
     Ok(())
 }
 
@@ -3604,8 +3610,10 @@ mod tests {
                 use std::os::unix::fs::PermissionsExt;
                 let p = dir.join(&chunk_rel);
                 if p.exists() {
-                    let _ =
-                        fs::set_permissions(&p, fs::Permissions::from_mode(0o644));
+                    let _ = fs::set_permissions(
+                        &p,
+                        fs::Permissions::from_mode(0o644),
+                    );
                 }
             }
             fs::write(dir.join(chunk_rel), buf).unwrap();
@@ -3720,8 +3728,8 @@ mod tests {
             framing,
         )
         .unwrap();
-        let unsplit_path = bundles_dir
-            .join(format_chunk_bundle_filename(SYSTEM_REGION_START));
+        let unsplit_path =
+            bundles_dir.join(format_chunk_bundle_filename(SYSTEM_REGION_START));
         let before_bytes = fs::read(&unsplit_path).unwrap();
 
         // Now retract node `SYSTEM_REGION_START + 1`!

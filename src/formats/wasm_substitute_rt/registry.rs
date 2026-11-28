@@ -52,7 +52,8 @@ static SUBSTITUTE_REGISTRY: OnceLock<RwLock<SubstituteRegistry>> =
     OnceLock::new();
 
 fn registry_lock() -> &'static RwLock<SubstituteRegistry> {
-    SUBSTITUTE_REGISTRY.get_or_init(|| RwLock::new(SubstituteRegistry::default()))
+    SUBSTITUTE_REGISTRY
+        .get_or_init(|| RwLock::new(SubstituteRegistry::default()))
 }
 
 /// Registers a native substitute keyed by `(meta.accounting_version, meta.wasm_sha256)`

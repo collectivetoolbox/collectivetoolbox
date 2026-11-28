@@ -74,7 +74,9 @@ fn read_recorded_input_sha256_from_str(content: &str) -> Option<String> {
     None
 }
 
-fn parse_registry_expected_files(registry_content: &str) -> Option<BTreeSet<String>> {
+fn parse_registry_expected_files(
+    registry_content: &str,
+) -> Option<BTreeSet<String>> {
     let mut files = BTreeSet::new();
     files.insert("registry.generated.rs".to_owned());
     let mut mod_count = 0usize;
@@ -206,7 +208,9 @@ fn read_graph_head_watermark_node_id(repo_root: &Path) -> Result<u128> {
         if file_type.is_file() {
             if let Some(start_id) =
                 ctb_formats_dcdata::ctbnbdl::parse_chunk_filename_start_id(name)
-                && max_root_chunk.as_ref().is_none_or(|(cur, _)| start_id > *cur)
+                && max_root_chunk
+                    .as_ref()
+                    .is_none_or(|(cur, _)| start_id > *cur)
             {
                 max_root_chunk = Some((start_id, entry.path()));
             }
@@ -242,7 +246,9 @@ fn read_graph_head_watermark_node_id(repo_root: &Path) -> Result<u128> {
                 ctb_formats_dcdata::ctbnbdl::parse_chunk_filename_start_id(
                     sub_name,
                 )
-                && max_sub_chunk.as_ref().is_none_or(|(cur, _)| start_id > *cur)
+                && max_sub_chunk
+                    .as_ref()
+                    .is_none_or(|(cur, _)| start_id > *cur)
             {
                 max_sub_chunk = Some((start_id, sub.path()));
             }
@@ -414,10 +420,8 @@ fn compile_or_load_cached_snapshot_wasm(
                 encoded.extend_from_slice(bytes);
             }
         }
-        let tmp_path = path.with_extension(format!(
-            "wasmcache.{}.tmp",
-            std::process::id()
-        ));
+        let tmp_path = path
+            .with_extension(format!("wasmcache.{}.tmp", std::process::id()));
         if fs::write(&tmp_path, &encoded).is_ok() {
             let _ = fs::rename(&tmp_path, path);
         }
@@ -520,7 +524,8 @@ fn generate_substitutes_for_nodes_with_cache(
                 snap.target.chunk_prefix, snap.target.subject, snap.pin_node_id
             );
             if !snap.is_head
-                && let Err(err) = validate_wasm_for_substitute(&label, &wasm_bytes)
+                && let Err(err) =
+                    validate_wasm_for_substitute(&label, &wasm_bytes)
             {
                 warn_fmt!(
                     "Skipping non-entry or unsupported historical WASM snapshot {label}: {err:#}"
@@ -543,16 +548,14 @@ fn generate_substitutes_for_nodes_with_cache(
 
     let bundle_inputs: Vec<SubstituteBundleInput<'_>> = compiled
         .iter()
-        .map(
-            |(chunk_prefix, label, wasm_bytes, graph_target)| {
-                SubstituteBundleInput {
-                    chunk_prefix: chunk_prefix.as_str(),
-                    label: label.as_str(),
-                    wasm_bytes: wasm_bytes.as_slice(),
-                    graph_target: Some(*graph_target),
-                }
-            },
-        )
+        .map(|(chunk_prefix, label, wasm_bytes, graph_target)| {
+            SubstituteBundleInput {
+                chunk_prefix: chunk_prefix.as_str(),
+                label: label.as_str(),
+                wasm_bytes: wasm_bytes.as_slice(),
+                graph_target: Some(*graph_target),
+            }
+        })
         .collect();
     let compiled_count = bundle_inputs.len();
     let files =
@@ -566,10 +569,7 @@ fn generate_substitutes_for_nodes_with_cache(
 /// Returns an error if `--check` finds missing, orphaned, or stale generated
 /// files, or if snapshot discovery, WASM lowering, bundle transpilation, or file
 /// synchronization fails.
-pub fn run_generator(
-    repo_root: &Path,
-    opts: &GenerateOptions,
-) -> Result<()> {
+pub fn run_generator(repo_root: &Path, opts: &GenerateOptions) -> Result<()> {
     let out_dir = substitutes_output_dir(repo_root);
     let registry_path = out_dir.join("registry.generated.rs");
     let compiler_digest = wasm_compiler_fingerprint_sha256();
@@ -588,7 +588,8 @@ pub fn run_generator(
         && let Ok(reg_content) = fs::read_to_string(&registry_path)
         && read_recorded_input_sha256_from_str(&reg_content).as_deref()
             == Some(bundle_hex.as_str())
-        && let Some(expected_files) = parse_registry_expected_files(&reg_content)
+        && let Some(expected_files) =
+            parse_registry_expected_files(&reg_content)
         && list_disk_generated_rs_files(&out_dir)? == expected_files
     {
         println!(
@@ -647,12 +648,13 @@ pub fn run_generator(
         );
         for (rel_name, expected_src) in &generated_files {
             let file_path = out_dir.join(rel_name);
-            let existing = fs::read_to_string(&file_path).with_context(|| {
-                format!(
-                    "Substitute file missing during --check: {}",
-                    file_path.display()
-                )
-            })?;
+            let existing =
+                fs::read_to_string(&file_path).with_context(|| {
+                    format!(
+                        "Substitute file missing during --check: {}",
+                        file_path.display()
+                    )
+                })?;
             ensure!(
                 existing == *expected_src,
                 "Generated substitute '{}' is out of date; run ./scripts/generate-wasm-substitutes",

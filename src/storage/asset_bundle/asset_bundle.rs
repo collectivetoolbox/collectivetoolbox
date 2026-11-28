@@ -751,7 +751,8 @@ impl ResourceBundle {
     ) -> Option<(u32, Vec<u8>)> {
         let &idx = sub.entry_by_path.get(path)?;
         let entry = sub.entries.get(idx)?;
-        let raw_vec = sub.chunked.get_bytes(entry.data_offset, entry.data_len)?;
+        let raw_vec =
+            sub.chunked.get_bytes(entry.data_offset, entry.data_len)?;
         Some((entry.flags, raw_vec))
     }
 

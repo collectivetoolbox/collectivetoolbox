@@ -467,7 +467,8 @@ pub fn validate_formats_category_file(
                 file_path,
                 Some(line_no),
                 Some("Ident"),
-                "Format has '@stable_ident()' but is missing an Ident".to_string(),
+                "Format has '@stable_ident()' but is missing an Ident"
+                    .to_string(),
                 Some("Provide a valid Rust-friendly Ident in the Ident column"),
             );
         }
@@ -926,8 +927,10 @@ pub fn validate_all_format_files_from_disk(
         known_scripts,
         report,
     );
-    if let Some(data_src_dir) = formats_dir.parent().and_then(std::path::Path::parent)
-        && let Ok((staged_impls, _)) = crate::wat::load_staged_dc_impls(data_src_dir)
+    if let Some(data_src_dir) =
+        formats_dir.parent().and_then(std::path::Path::parent)
+        && let Ok((staged_impls, _)) =
+            crate::wat::load_staged_dc_impls(data_src_dir)
     {
         for staged in staged_impls {
             if let ctb_storage_minimal::shorthand::DcShorthand::Format(fid) =

@@ -244,7 +244,10 @@ impl<'a> DcDocumentNavigator<'a> {
     /// Creates a navigator over an in-memory [`DcMstr`].
     #[must_use]
     pub fn from_mstr(mstr: &'a DcMstr) -> Self {
-        Self::from_mstr_with_kernel_version(mstr, BootstrapKernelVersion::CURRENT)
+        Self::from_mstr_with_kernel_version(
+            mstr,
+            BootstrapKernelVersion::CURRENT,
+        )
     }
 
     /// Creates a navigator over an in-memory [`DcMstr`], installing `kernel_version`
@@ -678,8 +681,9 @@ impl<'a> DcDocumentNavigator<'a> {
             );
         }
         self.document_most_recent_node_id = Some(node_id);
-        match ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(node_id)
-        {
+        match ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+            node_id,
+        ) {
             Ok(resolver) => {
                 self.pinned_resolver = Some(resolver);
                 self.pin_provenance = DcPinProvenance::ExplicitPin;
@@ -844,11 +848,9 @@ impl<'a> DcDocumentNavigator<'a> {
             return None;
         };
         if Self::is_most_recent_node_id_tag(tok, resolver) {
-            return Some(
-                self.read_pin_candidate_after_tag(
-                    offset, after_tok, limit, resolver,
-                ),
-            );
+            return Some(self.read_pin_candidate_after_tag(
+                offset, after_tok, limit, resolver,
+            ));
         }
         if Self::is_environment_description_opener(tok, resolver) {
             let env_end = if let Ok((_, closer_end, _)) = self
@@ -893,16 +895,17 @@ impl<'a> DcDocumentNavigator<'a> {
                 if let Ok(Some((first_tok, after_first))) =
                     self.read_token_or_binary_at(span.start)
                 {
-                    let next_pos =
-                        if first_tok.fills_role_with(DcRole::Escape, resolver) {
-                            // Reason for fallback: a trailing escape token at EOF has no escaped operand, so header-pin scan stops at after_first.
-                            self.read_token_or_binary_at(after_first)
-                                .ok()
-                                .flatten()
-                                .map_or(after_first, |(_, after_esc)| after_esc)
-                        } else {
-                            after_first
-                        };
+                    let next_pos = if first_tok
+                        .fills_role_with(DcRole::Escape, resolver)
+                    {
+                        // Reason for fallback: a trailing escape token at EOF has no escaped operand, so header-pin scan stops at after_first.
+                        self.read_token_or_binary_at(after_first)
+                            .ok()
+                            .flatten()
+                            .map_or(after_first, |(_, after_esc)| after_esc)
+                    } else {
+                        after_first
+                    };
                     return self.find_header_pin_at_offset(
                         next_pos, span.end, resolver,
                     );
@@ -1210,7 +1213,8 @@ impl<'a> DcDocumentNavigator<'a> {
         }
         if let Some(candidate) = self.root_header_pin_candidate {
             self.apply_header_pin_candidate(candidate, policy)?;
-        } else if self.pin_provenance == DcPinProvenance::UnpinnedLegacyFallback {
+        } else if self.pin_provenance == DcPinProvenance::UnpinnedLegacyFallback
+        {
             self.apply_unpinned_fallback_policy(self.cursor, policy)?;
         }
         Ok(())
@@ -1252,7 +1256,9 @@ impl<'a> DcDocumentNavigator<'a> {
         self.spliced_head = self.spliced_end;
     }
 
-    fn next_token_or_splice(&mut self) -> Result<Option<(DcChar, Option<u64>)>> {
+    fn next_token_or_splice(
+        &mut self,
+    ) -> Result<Option<(DcChar, Option<u64>)>> {
         if let Some(ch) = self.peek_spliced_token() {
             return Ok(Some((ch, None)));
         }
@@ -1422,7 +1428,10 @@ impl<'a> DcDocumentNavigator<'a> {
     }
 
     /// Restores a previously saved checkpoint in O(1) without heap allocation.
-    pub const fn restore_checkpoint(&mut self, checkpoint: NavigatorCheckpoint) {
+    pub const fn restore_checkpoint(
+        &mut self,
+        checkpoint: NavigatorCheckpoint,
+    ) {
         self.cursor = checkpoint.cursor;
         self.active_span = checkpoint.active_span;
         self.spliced_head = checkpoint.spliced_head;
@@ -1660,8 +1669,7 @@ impl<'a> DcDocumentNavigator<'a> {
             .context("Cannot enter a non-container DcFrameStub")?;
         let is_env_header = stub.closer_dc.is_some()
             && Self::is_environment_description_opener(stub.head_dc, resolver)
-            && self
-                .is_header_position_for_pin(stub.outer_span.start, resolver);
+            && self.is_header_position_for_pin(stub.outer_span.start, resolver);
         let is_full_root_doc = stub.closer_dc.is_some()
             && self.level_stack.is_empty()
             && stub.outer_span == self.active_span
@@ -2018,7 +2026,8 @@ impl<'a> DcDocumentNavigator<'a> {
             || head_dc.fills_role_with(DcRole::BeginIdentifier, resolver)
             || head_dc.fills_role_with(DcRole::BeginNumber, resolver)
         {
-            let escaped = !head_dc.fills_role_with(DcRole::BeginNumber, resolver);
+            let escaped =
+                !head_dc.fills_role_with(DcRole::BeginNumber, resolver);
             if let Some(closer) = CharTarget::from_u128(head_dc.to_u128())
                 .and_then(|t| resolver.closer_for_opener(&t))
                 .map(DcChar::from_u128)
@@ -2092,7 +2101,8 @@ impl<'a> DcDocumentNavigator<'a> {
             if offset >= self.active_span.end {
                 return Ok(None);
             }
-            let Some((tok, after_tok)) = self.read_token_or_binary_at(offset)?
+            let Some((tok, after_tok)) =
+                self.read_token_or_binary_at(offset)?
             else {
                 return Ok(None);
             };
@@ -2224,11 +2234,7 @@ impl<'a> DcDocumentNavigator<'a> {
             && !resolver.is_splice_trigger_token(arg_tok.to_u128())
             && !arg_tok
                 .fills_role_with(DcRole::EvaluableExpressionStarter, resolver)
-            && resolver.token_satisfies_type(
-                arg_tok.to_u128(),
-                "boolean",
-                None,
-            )
+            && resolver.token_satisfies_type(arg_tok.to_u128(), "boolean", None)
         {
             return Ok(Some(after_arg));
         }
@@ -2359,7 +2365,8 @@ impl<'a> DcDocumentNavigator<'a> {
                 .fills_role_with(DcRole::BeginGraphNodeDefinition, resolver)
                 && start_offset == self.active_span.start)
         }) && !resolver.is_splice_trigger_token(first_dc.to_u128())
-            && !first_dc.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+            && !first_dc
+                .fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
             && !first_dc.fills_role_with(DcRole::EvaluateValueAsAtom, resolver)
             && resolver.is_plain_atom_dc(first_dc.to_u128())
         {
@@ -5096,10 +5103,7 @@ mod tests {
         let t2: u128 = 8_589_999_902;
 
         let mut res_t1 = (**default_syntax_resolver()).clone();
-        res_t1.add_rule(
-            CharTarget::Dc(3915),
-            parse_dc_syntax(":~ [atom_dc]")?,
-        );
+        res_t1.add_rule(CharTarget::Dc(3915), parse_dc_syntax(":~ [atom_dc]")?);
         res_t1.rebuild_framing_and_wrapper_tables();
         ctb_formats_dcdata::syntax::register_historical_syntax_resolver(
             t1,
@@ -5168,10 +5172,8 @@ mod tests {
         let tmp_dir = tempfile::tempdir()?;
         let dcmm_path = tmp_dir.path().join("pinned_t1.dcmm");
         std::fs::write(&dcmm_path, doc_t1.as_bytes())?;
-        let mut nav_file = DcDocumentNavigator::from_dcmm_file(
-            File::open(&dcmm_path)?,
-            0,
-        )?;
+        let mut nav_file =
+            DcDocumentNavigator::from_dcmm_file(File::open(&dcmm_path)?, 0)?;
         assert_eq!(nav_file.document_most_recent_node_id(), Some(t1));
         nav_file.validate_document(&strict)?;
 
@@ -5284,7 +5286,8 @@ mod tests {
         let mut arena = DcSyntaxArena::new();
         nav.parse_document_into_arena(&mut arena, &strict)?;
         assert_eq!(arena.roots().len(), 1);
-        let root = arena.node(arena.roots()[0]).context("Missing block root")?;
+        let root =
+            arena.node(arena.roots()[0]).context("Missing block root")?;
         let DcSyntaxKind::Container {
             opener,
             closer,
@@ -5457,7 +5460,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_gate1_pin_resolution_errors_and_newer_pin_rejection() -> Result<()> {
+    fn test_gate1_pin_resolution_errors_and_newer_pin_rejection() -> Result<()>
+    {
         let missing_operand_doc = DcMstring::new();
         for policy in [
             DcProjectionPolicy::strict(),
@@ -5483,10 +5487,11 @@ mod tests {
                 }));
             }
         }
-        let head_id: u128 = ctb_formats_dcdata::seed_graph::SeedGraphIndex::shared()
-            .ok()
-            .and_then(|sg| sg.system_block_most_recent_node_id())
-            .unwrap_or(8_589_999_999);
+        let head_id: u128 =
+            ctb_formats_dcdata::seed_graph::SeedGraphIndex::shared()
+                .ok()
+                .and_then(|sg| sg.system_block_most_recent_node_id())
+                .unwrap_or(8_589_999_999);
         let future_id = head_id.saturating_add(500_000);
 
         let mut doc = DcMstring::new();
@@ -5526,9 +5531,9 @@ mod tests {
 
         let mut strict_nav = DcDocumentNavigator::from_mstr(&doc);
         assert_eq!(strict_nav.document_most_recent_node_id(), Some(future_id));
-        let err = strict_nav
-            .validate_document(&strict)
-            .expect_err("Pin newer than local graph must fail strict validation");
+        let err = strict_nav.validate_document(&strict).expect_err(
+            "Pin newer than local graph must fail strict validation",
+        );
         assert!(
             err.to_string().contains("newer System graph")
                 || err.to_string().contains(&format!("l{future_id}")),
@@ -5559,22 +5564,17 @@ mod tests {
 
         let mut forg_arena_nav = DcDocumentNavigator::from_mstr(&doc);
         let mut forg_arena = DcSyntaxArena::new();
-        forg_arena_nav.parse_document_into_arena(&mut forg_arena, &forgiving)?;
+        forg_arena_nav
+            .parse_document_into_arena(&mut forg_arena, &forgiving)?;
         assert!(!forg_arena.diagnostics().is_empty());
 
         let mut raw_nav = DcDocumentNavigator::from_mstr(&doc);
-        assert_eq!(
-            raw_nav.pop_next_token()?,
-            Some(DcChar::from_short(641))
-        );
+        assert_eq!(raw_nav.pop_next_token()?, Some(DcChar::from_short(641)));
         assert_eq!(
             raw_nav.pop_next_token()?,
             Some(DcChar::from_long(future_id))
         );
-        assert_eq!(
-            raw_nav.pop_next_token()?,
-            Some(DcChar::from_short(517))
-        );
+        assert_eq!(raw_nav.pop_next_token()?, Some(DcChar::from_short(517)));
         assert_eq!(raw_nav.pop_next_token()?, None);
 
         Ok(())
@@ -5583,9 +5583,10 @@ mod tests {
     #[crate::ctb_test]
     fn test_gate1_header_pin_placement_nested_inheritance_and_unsupported_blocks()
     -> Result<()> {
-        let historical_resolver = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
-            8_589_974_665,
-        )?;
+        let historical_resolver =
+            ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                8_589_974_665,
+            )?;
         assert!(!DcDocumentNavigator::is_document_or_node_scope_opener(
             ctb_formats_dcdata::dc::DC_BEGIN_DOCUMENT,
             historical_resolver.as_ref(),
@@ -5595,10 +5596,7 @@ mod tests {
 
         // Under `t1`, unassigned short Dc 3916 is unary `:~ [atom_dc]`.
         let mut res_t1 = (**default_syntax_resolver()).clone();
-        res_t1.add_rule(
-            CharTarget::Dc(3916),
-            parse_dc_syntax(":~ [atom_dc]")?,
-        );
+        res_t1.add_rule(CharTarget::Dc(3916), parse_dc_syntax(":~ [atom_dc]")?);
         res_t1.rebuild_framing_and_wrapper_tables();
         ctb_formats_dcdata::syntax::register_historical_syntax_resolver(
             t1,
@@ -5733,9 +5731,9 @@ mod tests {
             bad_pin_doc.push_char(DcChar::from_short(517));
 
             let mut bad_pin_nav = DcDocumentNavigator::from_mstr(&bad_pin_doc);
-            let err = bad_pin_nav
-                .validate_document(&strict)
-                .expect_err("Unsupported block pin must fail strict validation");
+            let err = bad_pin_nav.validate_document(&strict).expect_err(
+                "Unsupported block pin must fail strict validation",
+            );
             assert!(
                 err.to_string().contains("not-yet-implemented")
                     || err.to_string().contains("reserved Data block")
@@ -5769,7 +5767,9 @@ mod tests {
             .with_missing_system_graph_pin(DiagnosticAction::Error);
         let missing_err = unpinned_nav
             .validate_document(&require_pin_policy)
-            .expect_err("Policy requiring Dc 641 must reject unpinned document");
+            .expect_err(
+                "Policy requiring Dc 641 must reject unpinned document",
+            );
         assert!(missing_err.to_string().contains("omits Dc 641"));
 
         // Configured baseline fallback snapshot `t1` with diagnostic recording
@@ -5908,14 +5908,9 @@ mod tests {
         // - Short Dc 3920 is unary `:~ [atom_dc]`.
         // - Short Dc 3923 is a 0-arg WASM-backed splice routine emitting `u65`.
         let mut res_fb = (**default_syntax_resolver()).clone();
-        res_fb.add_rule(
-            CharTarget::Dc(3920),
-            parse_dc_syntax(":~ [atom_dc]")?,
-        );
-        res_fb.add_rule(
-            CharTarget::Dc(3921),
-            parse_dc_syntax(":~ [any]* 3922")?,
-        );
+        res_fb.add_rule(CharTarget::Dc(3920), parse_dc_syntax(":~ [atom_dc]")?);
+        res_fb
+            .add_rule(CharTarget::Dc(3921), parse_dc_syntax(":~ [any]* 3922")?);
         res_fb.add_rule(CharTarget::Dc(3923), parse_dc_syntax(":~")?);
         res_fb.register_equivalence(
             DcChar::from_short(3921).to_u128(),
@@ -5942,10 +5937,8 @@ mod tests {
             CharTarget::Dc(3920),
             parse_dc_syntax(":~ [atom_dc] [atom_dc]")?,
         );
-        res_explicit.add_rule(
-            CharTarget::Dc(3921),
-            parse_dc_syntax(":~ [any]* 3922")?,
-        );
+        res_explicit
+            .add_rule(CharTarget::Dc(3921), parse_dc_syntax(":~ [any]* 3922")?);
         res_explicit.register_equivalence(
             DcChar::from_short(3921).to_u128(),
             DcChar::from_short(235).to_u128(),
@@ -6053,12 +6046,16 @@ mod tests {
         );
 
         let mut tmp_file = tempfile::tempfile()?;
-        std::io::Write::write_all(&mut tmp_file, unpinned_splice_doc.as_bytes())?;
-        let mut nav_from_file = DcDocumentNavigator::from_dcmm_file_with_policy(
-            tmp_file.try_clone()?,
-            0,
-            &policy,
+        std::io::Write::write_all(
+            &mut tmp_file,
+            unpinned_splice_doc.as_bytes(),
         )?;
+        let mut nav_from_file =
+            DcDocumentNavigator::from_dcmm_file_with_policy(
+                tmp_file.try_clone()?,
+                0,
+                &policy,
+            )?;
         assert_eq!(nav_from_file.document_most_recent_node_id(), Some(fb_id));
         assert_eq!(
             nav_from_file.read_next_token()?,
@@ -6078,9 +6075,7 @@ mod tests {
         assert_eq!(nav_file_kv.kernel_version(), BootstrapKernelVersion::V1);
         assert!(
             DcDocumentNavigator::try_from_dcmm_file_with_kernel_version_number(
-                tmp_file,
-                0,
-                99,
+                tmp_file, 0, 99,
             )
             .is_err()
         );
@@ -6230,9 +6225,9 @@ mod tests {
         );
         let mut tight_nav = DcDocumentNavigator::from_mstr(&doc)
             .with_shared_wasm_task_quota(tight_quota);
-        let err = tight_nav
-            .validate_document(&strict)
-            .expect_err("Second WASM splice invocation must exhaust shared task quota");
+        let err = tight_nav.validate_document(&strict).expect_err(
+            "Second WASM splice invocation must exhaust shared task quota",
+        );
         assert!(
             err.to_string().contains("compute quota exhausted")
                 || err.to_string().contains("ComputeQuotaExhausted"),

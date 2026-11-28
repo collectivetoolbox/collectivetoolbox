@@ -253,10 +253,11 @@ fn main() -> ExitCode {
     }
 
     let check_ledger_pre = dry_run || require_manifest.is_some();
-    let report = ctb_formats_dcdata::validate_all_data_tables_from_repo_with_options(
-        &repo_root,
-        check_ledger_pre,
-    );
+    let report =
+        ctb_formats_dcdata::validate_all_data_tables_from_repo_with_options(
+            &repo_root,
+            check_ledger_pre,
+        );
     if check_ledger_pre || report.has_errors() {
         println!("{}", report.format_report());
     }

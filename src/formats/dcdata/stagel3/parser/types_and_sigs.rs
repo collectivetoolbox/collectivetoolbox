@@ -86,9 +86,7 @@ pub(super) fn parse_type_segments_with_ctx(
             "rat" if ctx.dialect == StageDialect::StageR3 => {
                 Ok(StageLType::Rat)
             }
-            "dc" if ctx.dialect == StageDialect::StageR3 => {
-                Ok(StageLType::Dc)
-            }
+            "dc" if ctx.dialect == StageDialect::StageR3 => Ok(StageLType::Dc),
             "dcs" if ctx.dialect == StageDialect::StageR3 => {
                 Ok(StageLType::Dcs)
             }
@@ -103,13 +101,19 @@ pub(super) fn parse_type_segments_with_ctx(
                 Ok(StageLType::Cursor)
             }
             "dc" => {
-                bail!("Bare 'dc' type requires a shorthand (write 'dc/<shorthand>') at {span}")
+                bail!(
+                    "Bare 'dc' type requires a shorthand (write 'dc/<shorthand>') at {span}"
+                )
             }
             "l" | "buf" | "tup" | "v" => {
-                bail!("Parameterized type '{head}' requires a type argument at {span}")
+                bail!(
+                    "Parameterized type '{head}' requires a type argument at {span}"
+                )
             }
             "option" | "result" if ctx.dialect == StageDialect::StageR3 => {
-                bail!("Parameterized type '{head}' requires a type argument at {span}")
+                bail!(
+                    "Parameterized type '{head}' requires a type argument at {span}"
+                )
             }
             other if is_valid_ident(other) => {
                 let kind = ctx.types_by_name.get(other).copied();
@@ -123,9 +127,9 @@ pub(super) fn parse_type_segments_with_ctx(
         };
     }
     if head == "dc" && tail.len() == 1 {
-        let sh = *tail
-            .first()
-            .with_context(|| format!("Missing Dc shorthand in type at {span}"))?;
+        let sh = *tail.first().with_context(|| {
+            format!("Missing Dc shorthand in type at {span}")
+        })?;
         let dc = parse_dc_shorthand(sh)?;
         let kind = ctx.types_by_dc.get(&dc).copied();
         return Ok(wrap_user_type_ref(
@@ -321,7 +325,10 @@ fn parse_attached_tup_suffix_name(
         if is_routine {
             bail!("Expected '/name' {after_desc} at {}", name_tok.span);
         }
-        bail!("Expected '/name' {after_desc} {subject} at {}", name_tok.span);
+        bail!(
+            "Expected '/name' {after_desc} {subject} at {}",
+            name_tok.span
+        );
     };
     let name = nw.strip_prefix('/').with_context(|| {
         if is_routine {
@@ -400,10 +407,7 @@ pub(super) fn parse_optional_typed_name_from_tokens_with_ctx(
         })?
         .clone();
     let LexKind::Word(ref tw) = tok.kind else {
-        bail!(
-            "Expected '/name' or 'TYPE/name' {ctx_desc} at {}",
-            tok.span
-        );
+        bail!("Expected '/name' or 'TYPE/name' {ctx_desc} at {}", tok.span);
     };
     if let Some(name) = tw.strip_prefix('/') {
         ensure!(
@@ -440,9 +444,8 @@ pub(super) fn parse_value_ref_word_with_ctx(
     let segs: Vec<&str> = word.split('/').collect();
     if segs.len() >= 3 && segs.get(segs.len().saturating_sub(2)) == Some(&"dc")
     {
-        let type_segs = segs
-            .get(..segs.len().saturating_sub(2))
-            .with_context(|| {
+        let type_segs =
+            segs.get(..segs.len().saturating_sub(2)).with_context(|| {
                 format!("Invalid Dc value reference '{word}' at {span}")
             })?;
         let sh = segs.last().copied().with_context(|| {
@@ -528,9 +531,9 @@ pub(super) fn parse_anon_routine_ret_after_head_with_ctx(
     pos: &mut usize,
     ctx: &TypeParseCtx<'_>,
 ) -> Result<StageLType> {
-    let after_v = word
-        .strip_prefix("v/")
-        .with_context(|| format!("Expected 'v/<RETURN>' at {span}, found '{word}'"))?;
+    let after_v = word.strip_prefix("v/").with_context(|| {
+        format!("Expected 'v/<RETURN>' at {span}, found '{word}'")
+    })?;
     if let Some(outer_ctors) =
         parse_tup_type_outer_ctors_for(after_v, ctx.dialect)
     {
@@ -613,9 +616,9 @@ where
     T: FromStr,
     T::Err: std::error::Error + Send + Sync + 'static,
 {
-    val_part
-        .parse()
-        .with_context(|| format!("Invalid {ty_part} literal '{word}' at {span}"))
+    val_part.parse().with_context(|| {
+        format!("Invalid {ty_part} literal '{word}' at {span}")
+    })
 }
 
 pub(super) fn parse_typed_int_literal_for(
@@ -655,7 +658,8 @@ pub(super) fn parse_typed_int_literal_for(
             // Reason for fallback: non-negative int literals lack a leading '-' sign, so val_part is already the unsigned digit slice to validate below.
             let digits = val_part.strip_prefix('-').unwrap_or(val_part);
             ensure!(
-                !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()),
+                !digits.is_empty()
+                    && digits.bytes().all(|b| b.is_ascii_digit()),
                 "Invalid int literal '{word}' at {span}"
             );
             let v = Integer::from_str(val_part).map_err(|()| {
@@ -677,7 +681,9 @@ pub(super) fn parse_list_opener_with_ctx(
         return Ok(None);
     };
     let segs: Vec<&str> = prefix.split('/').collect();
-    if segs.first() == Some(&"l") && segs.len() >= 2 && segs.last() != Some(&"tup")
+    if segs.first() == Some(&"l")
+        && segs.len() >= 2
+        && segs.last() != Some(&"tup")
     {
         let elem_segs = segs.get(1..).with_context(|| {
             format!("Missing list element type in '{word}' at {span}")

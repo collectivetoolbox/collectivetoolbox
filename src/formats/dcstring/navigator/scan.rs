@@ -676,8 +676,7 @@ impl<'a> DcDocumentNavigator<'a> {
             self.read_token_or_binary_at(after_opener)?
         {
             if ch.fills_role_with(DcRole::BeginTypeDef, resolver) {
-                return self
-                    .scan_balanced_type_def(next_off, policy, resolver);
+                return self.scan_balanced_type_def(next_off, policy, resolver);
             }
             self.record_diagnostic(
                 policy,
@@ -1054,7 +1053,9 @@ impl<'a> DcDocumentNavigator<'a> {
                     policy,
                     policy.syntax_error,
                     token_start,
-                    format!("Dangling escape or atom-quote at offset {token_start}"),
+                    format!(
+                        "Dangling escape or atom-quote at offset {token_start}"
+                    ),
                 )?;
                 return Ok((next_offset, next_offset, false));
             }
@@ -1096,9 +1097,11 @@ impl<'a> DcDocumentNavigator<'a> {
             }
             if resolver.is_splice_trigger_token(ch.to_u128()) {
                 let diag_before_say = self.diagnostics.len();
-                if let Ok(Some(after_say)) =
-                    self.scan_splice_invocation_at(token_start, policy, resolver)
-                {
+                if let Ok(Some(after_say)) = self.scan_splice_invocation_at(
+                    token_start,
+                    policy,
+                    resolver,
+                ) {
                     if self.diagnostics.len() > diag_before_say
                         && let Some(top) = closer_stack.last_mut()
                     {
@@ -1649,10 +1652,9 @@ impl<'a> DcDocumentNavigator<'a> {
             "Expected literal opener (Dc 260), found {first}"
         );
         let mut type_header = Vec::new();
-        if self
-            .peek_next_token()?
-            .is_some_and(|ch| ch.fills_role_with(DcRole::BeginTypeDef, resolver))
-        {
+        if self.peek_next_token()?.is_some_and(|ch| {
+            ch.fills_role_with(DcRole::BeginTypeDef, resolver)
+        }) {
             let _ = self.pop_next_token()?;
             let mut depth = 1usize;
             while let Some(tch) = self.pop_next_token()? {
@@ -1811,9 +1813,9 @@ impl<'a> DcDocumentNavigator<'a> {
             .unwrap_or(None)
             .is_none()
             || type_ctx.has_errors
-            || self
-                .peek_next_token()?
-                .is_none_or(|ch| ch.fills_role_with(DcRole::EndIdentifier, resolver))
+            || self.peek_next_token()?.is_none_or(|ch| {
+                ch.fills_role_with(DcRole::EndIdentifier, resolver)
+            })
         {
             self.restore_checkpoint(before_type);
         }
@@ -1984,9 +1986,8 @@ impl<'a> DcDocumentNavigator<'a> {
         checkpoint: &NavigatorCheckpoint,
     ) -> Result<Vec<DcChar>> {
         let mut out = Vec::new();
-        let spliced_consumed = checkpoint
-            .spliced_len()
-            .saturating_sub(self.spliced_len());
+        let spliced_consumed =
+            checkpoint.spliced_len().saturating_sub(self.spliced_len());
         if let Some(slice) = self
             .spliced_buf
             .get(checkpoint.spliced_head..checkpoint.spliced_end)

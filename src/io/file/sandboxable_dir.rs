@@ -1364,7 +1364,13 @@ impl SandboxableDir {
             name_os,
             existing,
             |temporary| {
-                create_special_node_at(parent_dir_fd, temporary, name_os, kind, mode_t_val)
+                create_special_node_at(
+                    parent_dir_fd,
+                    temporary,
+                    name_os,
+                    kind,
+                    mode_t_val,
+                )
             },
         )
     }
@@ -1539,15 +1545,21 @@ fn create_special_node_at(
         FileEntityKind::Fifo => {
             // SAFETY: parent_dir_fd is an open directory fd and temp_c is a valid null-terminated C string.
             let rc = unsafe {
-                libc::mkfifoat(parent_dir_fd.as_raw_fd(), temp_c.as_ptr(), perm_bits)
+                libc::mkfifoat(
+                    parent_dir_fd.as_raw_fd(),
+                    temp_c.as_ptr(),
+                    perm_bits,
+                )
             };
             if rc != 0 {
-                return Err(std::io::Error::last_os_error()).with_context(|| {
-                    format!(
-                        "Failed to create FIFO {} in sandboxed parent",
-                        name_os.to_string_lossy()
-                    )
-                });
+                return Err(std::io::Error::last_os_error()).with_context(
+                    || {
+                        format!(
+                            "Failed to create FIFO {} in sandboxed parent",
+                            name_os.to_string_lossy()
+                        )
+                    },
+                );
             }
         }
         FileEntityKind::CharDevice { rdev } => {

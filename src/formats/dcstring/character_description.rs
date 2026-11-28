@@ -306,7 +306,8 @@ mod tests {
         }
         assert_eq!(lines.len(), 4);
         assert!(
-            lines[2].starts_with("1114315 : <Dc> Begin encapsulated binary data")
+            lines[2]
+                .starts_with("1114315 : <Dc> Begin encapsulated binary data")
         );
         Ok(())
     }

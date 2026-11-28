@@ -41,8 +41,7 @@ use crate::syntax::{DcRole, SyntaxRuleResolver, default_syntax_resolver};
 use ctb_utilities::DC_INTEGER;
 use ctb_utilities::format_id::FormatId;
 use malachite::{
-    Integer, Natural,
-    base::num::basic::traits::Zero,
+    Integer, Natural, base::num::basic::traits::Zero,
     base::num::conversion::traits::PowerOf2Digits,
 };
 
@@ -302,11 +301,12 @@ pub fn integer_to_dc_number_chars(
     } else {
         abs.to_power_of_2_digits_desc(6u64)
     };
-    let mut out = Vec::with_capacity(
-        b64_digits
-            .len()
-            .saturating_add(if is_negative { 4 } else { 3 }),
-    );
+    let mut out =
+        Vec::with_capacity(b64_digits.len().saturating_add(if is_negative {
+            4
+        } else {
+            3
+        }));
     out.push(DC_BEGIN_NUMBER);
     out.push(fmt_dc);
     if is_negative {

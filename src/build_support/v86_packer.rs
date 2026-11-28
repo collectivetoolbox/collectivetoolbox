@@ -359,8 +359,7 @@ pub fn build_custom_initrd(
 
     let mut fs_files = Vec::new();
     if let Ok(fs_json_val) = serde_json::from_str::<Value>(&fs_json_content) {
-        if let Some(nodes) =
-            fs_json_val.get("fsroot").and_then(Value::as_array)
+        if let Some(nodes) = fs_json_val.get("fsroot").and_then(Value::as_array)
         {
             collect_fs_chunk_files(nodes, "", &mut fs_files);
         }
@@ -419,8 +418,11 @@ pub fn build_custom_initrd(
 
     let _ = fs::remove_file(&tmp_bin_file);
 
-    let bash_bytes =
-        find_bash_static_bytes(&fs_files, flat_dir.as_deref(), &fs_json_content)?;
+    let bash_bytes = find_bash_static_bytes(
+        &fs_files,
+        flat_dir.as_deref(),
+        &fs_json_content,
+    )?;
 
     let modules_dir = find_linux_modules_dir(&fs_json_content);
     println!("Resolved Linux modules dir: {}", modules_dir.display());

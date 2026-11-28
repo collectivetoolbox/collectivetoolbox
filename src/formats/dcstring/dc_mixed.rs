@@ -1474,7 +1474,8 @@ impl<'a> Iterator for DcMixedChunks<'a> {
                     break;
                 }
                 if let Some((val, char_len)) = decode_dctf_buf(sub) {
-                    escaped = !escaped && DcChar(val).fills_role(DcRole::Escape);
+                    escaped =
+                        !escaped && DcChar(val).fills_role(DcRole::Escape);
                     end = end.saturating_add(char_len);
                 } else {
                     break;

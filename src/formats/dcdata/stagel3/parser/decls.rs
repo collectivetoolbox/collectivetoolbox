@@ -52,7 +52,10 @@ pub(super) enum NestedVerbPrescanScope {
     DoBlock,
 }
 
-fn skip_type_in_prescan(tokens: &[LexToken], idx: &mut usize) -> Option<String> {
+fn skip_type_in_prescan(
+    tokens: &[LexToken],
+    idx: &mut usize,
+) -> Option<String> {
     while let Some(tok) = tokens.get(*idx) {
         if matches!(tok.kind, LexKind::Comment { .. }) {
             *idx = idx.saturating_add(1);
@@ -176,13 +179,12 @@ impl Parser {
                 );
             };
             self.pos = self.pos.saturating_add(1);
-            let parsed_ns =
-                parse_namespace_segments(&raw_path, path_tok.span)?;
-            self.allow_std_builtin_overloads =
-                self.dialect == StageDialect::StageL3
-                    && parsed_ns
-                        .first()
-                        .is_some_and(|s| s.eq_ignore_ascii_case("std"));
+            let parsed_ns = parse_namespace_segments(&raw_path, path_tok.span)?;
+            self.allow_std_builtin_overloads = self.dialect
+                == StageDialect::StageL3
+                && parsed_ns
+                    .first()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("std"));
             namespace = Some(parsed_ns);
             self.expect_dot("after 'ns' declaration")?;
 
@@ -211,9 +213,8 @@ impl Parser {
                     "': @dc' directive cannot precede 'use' import at {}",
                     tok.span
                 );
-                let u = self.parse_use_import(
-                    std::mem::take(&mut pc_use.comments),
-                )?;
+                let u = self
+                    .parse_use_import(std::mem::take(&mut pc_use.comments))?;
                 uses.push(u);
                 continue;
             }
@@ -325,14 +326,14 @@ impl Parser {
         let path_tok = self
             .peek()
             .with_context(|| {
-                format!("Expected namespace path after 'use' at {}", kw_tok.span)
+                format!(
+                    "Expected namespace path after 'use' at {}",
+                    kw_tok.span
+                )
             })?
             .clone();
         let LexKind::Word(raw_path) = path_tok.kind else {
-            bail!(
-                "Expected namespace path after 'use' at {}",
-                path_tok.span
-            );
+            bail!("Expected namespace path after 'use' at {}", path_tok.span);
         };
         let raw_mod = raw_path.strip_suffix(':').with_context(|| {
             format!(
@@ -374,7 +375,8 @@ impl Parser {
                 check_valid_ident(&item_word, next.span, "imported item")?;
                 ImportTarget::Name(item_word)
             };
-            let alias = if let Some(after) = self.peek_skip_comments().cloned() {
+            let alias = if let Some(after) = self.peek_skip_comments().cloned()
+            {
                 if matches!(&after.kind, LexKind::Word(w) if w == "as") {
                     let _ = self.consume_comments(false)?;
                     self.pos = self.pos.saturating_add(1);
@@ -598,16 +600,16 @@ impl Parser {
                     .strip_prefix("dc/")
                     .filter(|s| !s.contains('/') && !s.ends_with(':'))
                     .map(str::to_string);
-                let (pub_dc_syntax, dc_id, decl_tok) =
-                    if let Some(sh) = sh_opt {
-                        ensure!(
-                            dc_directive.is_none(),
-                            "Cannot specify both ': @dc' directive and inline 'pub dc/{sh}' at {}",
-                            next_tok.span
-                        );
-                        let dc = parse_dc_shorthand(&sh)?;
-                        self.pos = self.pos.saturating_add(1);
-                        let dt = self
+                let (pub_dc_syntax, dc_id, decl_tok) = if let Some(sh) = sh_opt
+                {
+                    ensure!(
+                        dc_directive.is_none(),
+                        "Cannot specify both ': @dc' directive and inline 'pub dc/{sh}' at {}",
+                        next_tok.span
+                    );
+                    let dc = parse_dc_shorthand(&sh)?;
+                    self.pos = self.pos.saturating_add(1);
+                    let dt = self
                             .peek()
                             .with_context(|| {
                                 format!(
@@ -616,10 +618,10 @@ impl Parser {
                                 )
                             })?
                             .clone();
-                        (true, Some(dc), dt)
-                    } else {
-                        (false, dc_directive, next_tok)
-                    };
+                    (true, Some(dc), dt)
+                } else {
+                    (false, dc_directive, next_tok)
+                };
 
                 let LexKind::Word(dw) = &decl_tok.kind else {
                     bail!(
@@ -752,10 +754,7 @@ impl Parser {
         F: FnMut(&mut Self, Vec<Comment>) -> Result<T>,
     {
         let mut items = Vec::new();
-        if matches!(
-            self.peek().map(|t| &t.kind),
-            Some(LexKind::DoubleColon)
-        ) {
+        if matches!(self.peek().map(|t| &t.kind), Some(LexKind::DoubleColon)) {
             self.pos = self.pos.saturating_add(1);
             loop {
                 let pc = self.consume_comments(false)?;
@@ -951,7 +950,8 @@ impl Parser {
             );
         };
         if !w.contains('/')
-            && parse_tup_type_outer_ctors_for(w, StageDialect::StageR3).is_none()
+            && parse_tup_type_outer_ctors_for(w, StageDialect::StageR3)
+                .is_none()
         {
             check_valid_ident(w, tok.span, "enum variant")?;
             self.pos = self.pos.saturating_add(1);
@@ -1362,8 +1362,7 @@ impl Parser {
                     if let Some(dc) = dc_directive {
                         pending_dc = Some(*dc);
                     } else if pending_dc.is_none()
-                        && let Ok(Some(dc)) =
-                            parse_dc_directive_comment(text)
+                        && let Ok(Some(dc)) = parse_dc_directive_comment(text)
                     {
                         pending_dc = Some(dc);
                     }
@@ -1447,8 +1446,10 @@ impl Parser {
                         }
                         let (variants, next_i) =
                             self.prescan_sr3_enum_variants(name_idx);
-                        self.stager_enum_variants
-                            .insert(StructTypeRef::Ident(name), variants.clone());
+                        self.stager_enum_variants.insert(
+                            StructTypeRef::Ident(name),
+                            variants.clone(),
+                        );
                         if let Some(dc) = decl_dc {
                             self.stager_enum_variants
                                 .insert(StructTypeRef::Dc(dc), variants);
@@ -1666,11 +1667,8 @@ impl Parser {
     ) -> Result<(String, usize, usize)> {
         let ctx = self.type_ctx();
         let mut j = sig_idx;
-        let (_ret, name, sig_span) = parse_routine_sig_from_tokens_with_ctx(
-            &self.tokens,
-            &mut j,
-            &ctx,
-        )?;
+        let (_ret, name, sig_span) =
+            parse_routine_sig_from_tokens_with_ctx(&self.tokens, &mut j, &ctx)?;
         let mut arity = 0usize;
         while let Some(tok) = self.tokens.get(j) {
             if matches!(tok.kind, LexKind::DoubleColon)

@@ -99,7 +99,9 @@ impl RustValTy {
             ValType::F64 => Ok(Self::F64),
             ValType::RefFunc | ValType::RefExtern => Ok(Self::Ref),
             ValType::V128 => {
-                bail!("WebAssembly SIMD v128 values are not supported in native substitutes")
+                bail!(
+                    "WebAssembly SIMD v128 values are not supported in native substitutes"
+                )
             }
         }
     }
@@ -391,14 +393,12 @@ fn extract_raw_code_bodies(wasm_bytes: &[u8]) -> Result<Vec<CodeBodyRaw<'_>>> {
         for _ in 0..group_count {
             let count = usize::try_from(read_uleb_u32(raw, &mut bpos)?)?;
             let vt = RustValTy::from_wire_byte(read_byte(raw, &mut bpos)?)?;
-            non_param_locals.resize(
-                non_param_locals.len().saturating_add(count),
-                vt,
-            );
+            non_param_locals
+                .resize(non_param_locals.len().saturating_add(count), vt);
         }
-        let instr_slice = raw
-            .get(bpos..)
-            .context("WASM function body truncated before instruction stream")?;
+        let instr_slice = raw.get(bpos..).context(
+            "WASM function body truncated before instruction stream",
+        )?;
         bodies.push(CodeBodyRaw {
             non_param_locals,
             code_bytes: instr_slice,
@@ -569,7 +569,10 @@ fn tarjan_scc_bottom_up(
             *slot = true;
         }
         stack.push(start);
-        call_stack.push(Frame { u: start, edge_pos: 0 });
+        call_stack.push(Frame {
+            u: start,
+            edge_pos: 0,
+        });
 
         while let Some(top) = call_stack.last_mut() {
             let u = top.u;
@@ -687,9 +690,8 @@ fn compute_call_graph_and_sccs(
                     let type_idx =
                         usize::try_from(read_uleb_u32(bytes, &mut pos)?)?;
                     let _table_idx = read_uleb_u32(bytes, &mut pos)?;
-                    let expected_sig = block_types
-                        .get(type_idx)
-                        .with_context(|| {
+                    let expected_sig =
+                        block_types.get(type_idx).with_context(|| {
                             format!(
                                 "call_indirect type {type_idx} out of bounds"
                             )
@@ -801,25 +803,27 @@ fn canonicalize_and_hash_function(
     }
 
     let mut own_globals: Vec<(RustValTy, usize)> = Vec::new();
-    let mut global_pos_map: BTreeMap<(RustValTy, usize), usize> = BTreeMap::new();
+    let mut global_pos_map: BTreeMap<(RustValTy, usize), usize> =
+        BTreeMap::new();
     let mut own_callees: Vec<usize> = Vec::new();
     let mut callee_pos_map: BTreeMap<usize, usize> = BTreeMap::new();
     let bytes = body.code_bytes;
     let mut pos = 0usize;
 
-    let register_global = |ty: RustValTy,
-                           slot: usize,
-                           own_globals: &mut Vec<(RustValTy, usize)>,
-                           pos_map: &mut BTreeMap<(RustValTy, usize), usize>|
-     -> usize {
-        if let Some(&existing) = pos_map.get(&(ty, slot)) {
-            return existing;
-        }
-        let next_idx = own_globals.len();
-        own_globals.push((ty, slot));
-        pos_map.insert((ty, slot), next_idx);
-        next_idx
-    };
+    let register_global =
+        |ty: RustValTy,
+         slot: usize,
+         own_globals: &mut Vec<(RustValTy, usize)>,
+         pos_map: &mut BTreeMap<(RustValTy, usize), usize>|
+         -> usize {
+            if let Some(&existing) = pos_map.get(&(ty, slot)) {
+                return existing;
+            }
+            let next_idx = own_globals.len();
+            own_globals.push((ty, slot));
+            pos_map.insert((ty, slot), next_idx);
+            next_idx
+        };
 
     while pos < bytes.len() {
         let opcode = read_byte(bytes, &mut pos)?;
@@ -836,7 +840,9 @@ fn canonicalize_and_hash_function(
                         let s = block_types
                             .get(usize::try_from(idx)?)
                             .with_context(|| {
-                                format!("WASM blocktype index {idx} out of bounds")
+                                format!(
+                                    "WASM blocktype index {idx} out of bounds"
+                                )
                             })?;
                         (s.params.clone(), s.results.clone())
                     }
@@ -859,7 +865,8 @@ fn canonicalize_and_hash_function(
                 let count = read_uleb_u32(bytes, &mut pos)?;
                 hasher.update(count.to_le_bytes());
                 for _ in 0..count {
-                    hasher.update(read_uleb_u32(bytes, &mut pos)?.to_le_bytes());
+                    hasher
+                        .update(read_uleb_u32(bytes, &mut pos)?.to_le_bytes());
                 }
                 hasher.update(read_uleb_u32(bytes, &mut pos)?.to_le_bytes());
             }
@@ -875,9 +882,12 @@ fn canonicalize_and_hash_function(
                 {
                     return Ok(None);
                 } else {
-                    let callee_sig = fn_sigs.get(target_idx).with_context(|| {
-                        format!("WASM callee index {target_idx} out of bounds")
-                    })?;
+                    let callee_sig =
+                        fn_sigs.get(target_idx).with_context(|| {
+                            format!(
+                                "WASM callee index {target_idx} out of bounds"
+                            )
+                        })?;
                     let local_c_pos = if let Some(&existing) =
                         callee_pos_map.get(&target_idx)
                     {
@@ -1107,9 +1117,9 @@ fn analyze_module<'a>(
         heap_ptr_global_idx,
     ) = resolve_entry_and_specials(&parsed, &fn_sigs)?;
 
-    let global_slots = build_global_slots(&parsed.globals, heap_ptr_global_idx)?;
-    let cg =
-        compute_call_graph_and_sccs(&code_bodies, &fn_sigs, &block_types)?;
+    let global_slots =
+        build_global_slots(&parsed.globals, heap_ptr_global_idx)?;
+    let cg = compute_call_graph_and_sccs(&code_bodies, &fn_sigs, &block_types)?;
     let norm_info = compute_module_normalized_info(
         &code_bodies,
         &fn_sigs,
@@ -1174,8 +1184,8 @@ fn skip_instruction_immediates(
         0x02 | 0x03 | 0x04 => {
             let _ = read_blocktype(bytes, pos)?;
         }
-        0x0C | 0x0D | 0x10 | 0x12 | 0x20 | 0x21 | 0x22 | 0x23 | 0x24
-        | 0x25 | 0x26 | 0x3F | 0x40 | 0xD2 => {
+        0x0C | 0x0D | 0x10 | 0x12 | 0x20 | 0x21 | 0x22 | 0x23 | 0x24 | 0x25
+        | 0x26 | 0x3F | 0x40 | 0xD2 => {
             let _ = read_uleb_u32(bytes, pos)?;
         }
         0x0E => {
@@ -1494,7 +1504,10 @@ impl<'a> FuncLowerer<'a> {
         self.emit_line(&format!("{slot} = {expr};"));
     }
 
-    fn pop_val(&mut self, expected: Option<RustValTy>) -> Result<(String, RustValTy)> {
+    fn pop_val(
+        &mut self,
+        expected: Option<RustValTy>,
+    ) -> Result<(String, RustValTy)> {
         let ty = self
             .val_stack
             .pop()
@@ -1583,7 +1596,11 @@ impl<'a> FuncLowerer<'a> {
         Ok(self.return_expr_from_slots(&slots))
     }
 
-    fn emit_branch_to_depth(&mut self, depth: u32, indent: usize) -> Result<()> {
+    fn emit_branch_to_depth(
+        &mut self,
+        depth: u32,
+        indent: usize,
+    ) -> Result<()> {
         let depth_usize = usize::try_from(depth)?;
         let frame_idx = self
             .ctrl_stack
@@ -1629,9 +1646,15 @@ impl<'a> FuncLowerer<'a> {
             self.emit_line_at(indent, &format!("{dst} = {t};"));
         }
         if target.kind == CtrlKind::Loop {
-            self.emit_line_at(indent, &format!("continue 'blk_{};", target.label_id));
+            self.emit_line_at(
+                indent,
+                &format!("continue 'blk_{};", target.label_id),
+            );
         } else {
-            self.emit_line_at(indent, &format!("break 'blk_{};", target.label_id));
+            self.emit_line_at(
+                indent,
+                &format!("break 'blk_{};", target.label_id),
+            );
         }
         Ok(())
     }
@@ -1705,10 +1728,9 @@ impl<'a> FuncLowerer<'a> {
             // 2. Structural `end` (0x0B)
             if opcode == 0x0B {
                 self.planner.on_end();
-                let popped = self
-                    .ctrl_stack
-                    .pop()
-                    .context("Unexpected `end` (0x0B) with empty control stack")?;
+                let popped = self.ctrl_stack.pop().context(
+                    "Unexpected `end` (0x0B) with empty control stack",
+                )?;
                 if popped.kind == CtrlKind::Function {
                     if !popped.unreachable {
                         let ret_expr = self.return_expr_from_top()?;
@@ -2099,7 +2121,9 @@ impl<'a> FuncLowerer<'a> {
                 }
             }
             other => {
-                bail!("Unsupported 0xFC sub-opcode {other} in native substitute transpiler");
+                bail!(
+                    "Unsupported 0xFC sub-opcode {other} in native substitute transpiler"
+                );
             }
         }
         Ok(())
@@ -2173,9 +2197,8 @@ impl<'a> FuncLowerer<'a> {
                 let base_indent = self.current_indent();
                 self.emit_line(&format!("match {idx} {{"));
                 for (arm_idx, &depth) in targets.iter().enumerate() {
-                    let arm_i32 = i32::try_from(arm_idx).context(
-                        "br_table target index exceeds i32::MAX",
-                    )?;
+                    let arm_i32 = i32::try_from(arm_idx)
+                        .context("br_table target index exceeds i32::MAX")?;
                     self.emit_line_at(
                         base_indent.saturating_add(1),
                         &format!("{arm_i32}i32 => {{"),
@@ -2257,8 +2280,11 @@ impl<'a> FuncLowerer<'a> {
                 self.emit_line("vm.enter_call()?;");
                 let res_var = self.alloc_temp();
                 let indent = self.current_indent();
-                self.emit_line(&format!("let {res_var} = match {target_var} {{"));
-                for (cand_idx, cand_sig) in self.module.fn_sigs.iter().enumerate()
+                self.emit_line(&format!(
+                    "let {res_var} = match {target_var} {{"
+                ));
+                for (cand_idx, cand_sig) in
+                    self.module.fn_sigs.iter().enumerate()
                 {
                     if cand_sig.params == expected_sig.params
                         && cand_sig.results == expected_sig.results
@@ -2292,8 +2318,9 @@ impl<'a> FuncLowerer<'a> {
                         self.push_val(*single, &out_t);
                     }
                     many => {
-                        let out_ts: Vec<String> =
-                            (0..many.len()).map(|_| self.alloc_temp()).collect();
+                        let out_ts: Vec<String> = (0..many.len())
+                            .map(|_| self.alloc_temp())
+                            .collect();
                         self.emit_line(&format!(
                             "let ({}) = {res_var}?;",
                             out_ts.join(", ")
@@ -2335,7 +2362,9 @@ impl<'a> FuncLowerer<'a> {
                     self.emit_line("continue 'self_tail;");
                 } else if Some(target_idx) == self.module.cap_yield_func_idx {
                     self.emit_line("vm.sync_fast_budget();");
-                    self.emit_line("let __cap_res = host.request_capability(vm);");
+                    self.emit_line(
+                        "let __cap_res = host.request_capability(vm);",
+                    );
                     self.emit_line("vm.rearm_fast_budget();");
                     self.emit_line("__cap_res?;");
                     let done_expr = self.return_expr_from_slots(&[]);
@@ -2437,7 +2466,9 @@ impl<'a> FuncLowerer<'a> {
                     self.emit_line("};");
                 } else {
                     let step_var = self.alloc_temp();
-                    self.emit_line(&format!("let {step_var} = match {target_var} {{"));
+                    self.emit_line(&format!(
+                        "let {step_var} = match {target_var} {{"
+                    ));
                     for (cand_idx, cand_sig) in
                         self.module.fn_sigs.iter().enumerate()
                     {
@@ -2470,7 +2501,10 @@ impl<'a> FuncLowerer<'a> {
                 let (cond, _) = self.pop_val(Some(RustValTy::I32))?;
                 let (v2, t2) = self.pop_val(None)?;
                 let (v1, t1) = self.pop_val(Some(t2))?;
-                self.push_val(t1, &format!("if {cond} != 0 {{ {v1} }} else {{ {v2} }}"));
+                self.push_val(
+                    t1,
+                    &format!("if {cond} != 0 {{ {v1} }} else {{ {v2} }}"),
+                );
             }
             0x1C => {
                 let cnt = read_uleb_u32(bytes, pos)?;
@@ -2479,42 +2513,41 @@ impl<'a> FuncLowerer<'a> {
                 let (cond, _) = self.pop_val(Some(RustValTy::I32))?;
                 let (v2, _) = self.pop_val(Some(ty))?;
                 let (v1, _) = self.pop_val(Some(ty))?;
-                self.push_val(ty, &format!("if {cond} != 0 {{ {v1} }} else {{ {v2} }}"));
+                self.push_val(
+                    ty,
+                    &format!("if {cond} != 0 {{ {v1} }} else {{ {v2} }}"),
+                );
             }
             0x20 => {
                 let idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
-                let ty = *self
-                    .locals
-                    .get(idx)
-                    .with_context(|| format!("local.get {idx} out of bounds"))?;
+                let ty = *self.locals.get(idx).with_context(|| {
+                    format!("local.get {idx} out of bounds")
+                })?;
                 self.push_val(ty, &format!("l{idx}"));
             }
             0x21 => {
                 let idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
-                let ty = *self
-                    .locals
-                    .get(idx)
-                    .with_context(|| format!("local.set {idx} out of bounds"))?;
+                let ty = *self.locals.get(idx).with_context(|| {
+                    format!("local.set {idx} out of bounds")
+                })?;
                 let (val, _) = self.pop_val(Some(ty))?;
                 self.emit_line(&format!("l{idx} = {val};"));
             }
             0x22 => {
                 let idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
-                let ty = *self
-                    .locals
-                    .get(idx)
-                    .with_context(|| format!("local.tee {idx} out of bounds"))?;
+                let ty = *self.locals.get(idx).with_context(|| {
+                    format!("local.tee {idx} out of bounds")
+                })?;
                 let (val, _) = self.pop_val(Some(ty))?;
                 self.emit_line(&format!("l{idx} = {val};"));
                 self.push_val(ty, &format!("l{idx}"));
             }
             0x23 => {
                 let idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
-                let slot = self
-                    .module
-                    .global_slots
-                    .get(idx)
-                    .with_context(|| format!("global.get {idx} out of bounds"))?;
+                let slot =
+                    self.module.global_slots.get(idx).with_context(|| {
+                        format!("global.get {idx} out of bounds")
+                    })?;
                 match slot {
                     GlobalSlot::HeapPtr => {
                         self.push_val(RustValTy::I32, "vm.heap_ptr");
@@ -2528,13 +2561,18 @@ impl<'a> FuncLowerer<'a> {
                             let param_pos = global_pos_map
                                 .get(&(*ty, *per_type_slot))
                                 .copied()
-                                .context("Normalized global.get slot missing")?;
+                                .context(
+                                    "Normalized global.get slot missing",
+                                )?;
                             format!(
                                 "vm.get_{}(*g_map.get({param_pos}usize).ok_or(WasmTrap::Unreachable)?)?",
                                 ty.slug()
                             )
                         } else {
-                            format!("vm.get_{}({per_type_slot}usize)?", ty.slug())
+                            format!(
+                                "vm.get_{}({per_type_slot}usize)?",
+                                ty.slug()
+                            )
                         };
                         self.push_val(*ty, &expr);
                     }
@@ -2542,11 +2580,10 @@ impl<'a> FuncLowerer<'a> {
             }
             0x24 => {
                 let idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
-                let slot = self
-                    .module
-                    .global_slots
-                    .get(idx)
-                    .with_context(|| format!("global.set {idx} out of bounds"))?;
+                let slot =
+                    self.module.global_slots.get(idx).with_context(|| {
+                        format!("global.set {idx} out of bounds")
+                    })?;
                 match slot {
                     GlobalSlot::HeapPtr => {
                         let (val, _) = self.pop_val(Some(RustValTy::I32))?;
@@ -2562,7 +2599,9 @@ impl<'a> FuncLowerer<'a> {
                             let param_pos = global_pos_map
                                 .get(&(*ty, *per_type_slot))
                                 .copied()
-                                .context("Normalized global.set slot missing")?;
+                                .context(
+                                    "Normalized global.set slot missing",
+                                )?;
                             self.emit_line(&format!(
                                 "vm.set_{}(*g_map.get({param_pos}usize).ok_or(WasmTrap::Unreachable)?, {val})?;",
                                 ty.slug()
@@ -2643,7 +2682,10 @@ impl<'a> FuncLowerer<'a> {
             }
             0xD1 => {
                 let (r, _) = self.pop_val(Some(RustValTy::Ref))?;
-                self.push_val(RustValTy::I32, &format!("i32::from({r}.is_none())"));
+                self.push_val(
+                    RustValTy::I32,
+                    &format!("i32::from({r}.is_none())"),
+                );
             }
             0xD2 => {
                 let fn_idx = read_uleb_u32(bytes, pos)?;
@@ -2651,7 +2693,9 @@ impl<'a> FuncLowerer<'a> {
             }
             0x45..=0xC4 => self.lower_numeric_op(opcode)?,
             other => {
-                bail!("Unsupported WASM opcode {other:#04x} in native substitute transpiler");
+                bail!(
+                    "Unsupported WASM opcode {other:#04x} in native substitute transpiler"
+                );
             }
         }
         Ok(())
@@ -2718,144 +2762,520 @@ impl<'a> FuncLowerer<'a> {
 
     fn lower_numeric_op(&mut self, opcode: u8) -> Result<()> {
         match opcode {
-            0x45 => self.unary_op(RustValTy::I32, RustValTy::I32, "i32_eqz", false),
-            0x50 => self.unary_op(RustValTy::I64, RustValTy::I32, "i64_eqz", false),
+            0x45 => {
+                self.unary_op(RustValTy::I32, RustValTy::I32, "i32_eqz", false)
+            }
+            0x50 => {
+                self.unary_op(RustValTy::I64, RustValTy::I32, "i64_eqz", false)
+            }
 
-            0x46 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_eq", false),
-            0x47 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_ne", false),
-            0x48 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_lt_s", false),
-            0x49 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_lt_u", false),
-            0x4A => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_gt_s", false),
-            0x4B => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_gt_u", false),
-            0x4C => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_le_s", false),
-            0x4D => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_le_u", false),
-            0x4E => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_ge_s", false),
-            0x4F => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_ge_u", false),
+            0x46 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_eq", false)
+            }
+            0x47 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_ne", false)
+            }
+            0x48 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_lt_s", false)
+            }
+            0x49 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_lt_u", false)
+            }
+            0x4A => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_gt_s", false)
+            }
+            0x4B => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_gt_u", false)
+            }
+            0x4C => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_le_s", false)
+            }
+            0x4D => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_le_u", false)
+            }
+            0x4E => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_ge_s", false)
+            }
+            0x4F => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_ge_u", false)
+            }
 
-            0x51 => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_eq", false),
-            0x52 => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_ne", false),
-            0x53 => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_lt_s", false),
-            0x54 => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_lt_u", false),
-            0x55 => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_gt_s", false),
-            0x56 => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_gt_u", false),
-            0x57 => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_le_s", false),
-            0x58 => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_le_u", false),
-            0x59 => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_ge_s", false),
-            0x5A => self.bin_op(RustValTy::I64, RustValTy::I32, "i64_ge_u", false),
+            0x51 => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_eq", false)
+            }
+            0x52 => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_ne", false)
+            }
+            0x53 => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_lt_s", false)
+            }
+            0x54 => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_lt_u", false)
+            }
+            0x55 => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_gt_s", false)
+            }
+            0x56 => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_gt_u", false)
+            }
+            0x57 => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_le_s", false)
+            }
+            0x58 => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_le_u", false)
+            }
+            0x59 => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_ge_s", false)
+            }
+            0x5A => {
+                self.bin_op(RustValTy::I64, RustValTy::I32, "i64_ge_u", false)
+            }
 
-            0x5B => self.bin_op(RustValTy::F32, RustValTy::I32, "f32_eq", false),
-            0x5C => self.bin_op(RustValTy::F32, RustValTy::I32, "f32_ne", false),
-            0x5D => self.bin_op(RustValTy::F32, RustValTy::I32, "f32_lt", false),
-            0x5E => self.bin_op(RustValTy::F32, RustValTy::I32, "f32_gt", false),
-            0x5F => self.bin_op(RustValTy::F32, RustValTy::I32, "f32_le", false),
-            0x60 => self.bin_op(RustValTy::F32, RustValTy::I32, "f32_ge", false),
+            0x5B => {
+                self.bin_op(RustValTy::F32, RustValTy::I32, "f32_eq", false)
+            }
+            0x5C => {
+                self.bin_op(RustValTy::F32, RustValTy::I32, "f32_ne", false)
+            }
+            0x5D => {
+                self.bin_op(RustValTy::F32, RustValTy::I32, "f32_lt", false)
+            }
+            0x5E => {
+                self.bin_op(RustValTy::F32, RustValTy::I32, "f32_gt", false)
+            }
+            0x5F => {
+                self.bin_op(RustValTy::F32, RustValTy::I32, "f32_le", false)
+            }
+            0x60 => {
+                self.bin_op(RustValTy::F32, RustValTy::I32, "f32_ge", false)
+            }
 
-            0x61 => self.bin_op(RustValTy::F64, RustValTy::I32, "f64_eq", false),
-            0x62 => self.bin_op(RustValTy::F64, RustValTy::I32, "f64_ne", false),
-            0x63 => self.bin_op(RustValTy::F64, RustValTy::I32, "f64_lt", false),
-            0x64 => self.bin_op(RustValTy::F64, RustValTy::I32, "f64_gt", false),
-            0x65 => self.bin_op(RustValTy::F64, RustValTy::I32, "f64_le", false),
-            0x66 => self.bin_op(RustValTy::F64, RustValTy::I32, "f64_ge", false),
+            0x61 => {
+                self.bin_op(RustValTy::F64, RustValTy::I32, "f64_eq", false)
+            }
+            0x62 => {
+                self.bin_op(RustValTy::F64, RustValTy::I32, "f64_ne", false)
+            }
+            0x63 => {
+                self.bin_op(RustValTy::F64, RustValTy::I32, "f64_lt", false)
+            }
+            0x64 => {
+                self.bin_op(RustValTy::F64, RustValTy::I32, "f64_gt", false)
+            }
+            0x65 => {
+                self.bin_op(RustValTy::F64, RustValTy::I32, "f64_le", false)
+            }
+            0x66 => {
+                self.bin_op(RustValTy::F64, RustValTy::I32, "f64_ge", false)
+            }
 
-            0x67 => self.unary_op(RustValTy::I32, RustValTy::I32, "i32_clz", false),
-            0x68 => self.unary_op(RustValTy::I32, RustValTy::I32, "i32_ctz", false),
-            0x69 => self.unary_op(RustValTy::I32, RustValTy::I32, "i32_popcnt", false),
-            0x6A => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_add", false),
-            0x6B => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_sub", false),
-            0x6C => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_mul", false),
-            0x6D => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_div_s", true),
-            0x6E => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_div_u", true),
-            0x6F => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_rem_s", true),
-            0x70 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_rem_u", true),
-            0x71 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_and", false),
-            0x72 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_or", false),
-            0x73 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_xor", false),
-            0x74 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_shl", false),
-            0x75 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_shr_s", false),
-            0x76 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_shr_u", false),
-            0x77 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_rotl", false),
-            0x78 => self.bin_op(RustValTy::I32, RustValTy::I32, "i32_rotr", false),
+            0x67 => {
+                self.unary_op(RustValTy::I32, RustValTy::I32, "i32_clz", false)
+            }
+            0x68 => {
+                self.unary_op(RustValTy::I32, RustValTy::I32, "i32_ctz", false)
+            }
+            0x69 => self.unary_op(
+                RustValTy::I32,
+                RustValTy::I32,
+                "i32_popcnt",
+                false,
+            ),
+            0x6A => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_add", false)
+            }
+            0x6B => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_sub", false)
+            }
+            0x6C => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_mul", false)
+            }
+            0x6D => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_div_s", true)
+            }
+            0x6E => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_div_u", true)
+            }
+            0x6F => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_rem_s", true)
+            }
+            0x70 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_rem_u", true)
+            }
+            0x71 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_and", false)
+            }
+            0x72 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_or", false)
+            }
+            0x73 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_xor", false)
+            }
+            0x74 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_shl", false)
+            }
+            0x75 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_shr_s", false)
+            }
+            0x76 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_shr_u", false)
+            }
+            0x77 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_rotl", false)
+            }
+            0x78 => {
+                self.bin_op(RustValTy::I32, RustValTy::I32, "i32_rotr", false)
+            }
 
-            0x79 => self.unary_op(RustValTy::I64, RustValTy::I64, "i64_clz", false),
-            0x7A => self.unary_op(RustValTy::I64, RustValTy::I64, "i64_ctz", false),
-            0x7B => self.unary_op(RustValTy::I64, RustValTy::I64, "i64_popcnt", false),
-            0x7C => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_add", false),
-            0x7D => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_sub", false),
-            0x7E => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_mul", false),
-            0x7F => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_div_s", true),
-            0x80 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_div_u", true),
-            0x81 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_rem_s", true),
-            0x82 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_rem_u", true),
-            0x83 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_and", false),
-            0x84 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_or", false),
-            0x85 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_xor", false),
-            0x86 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_shl", false),
-            0x87 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_shr_s", false),
-            0x88 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_shr_u", false),
-            0x89 => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_rotl", false),
-            0x8A => self.bin_op(RustValTy::I64, RustValTy::I64, "i64_rotr", false),
+            0x79 => {
+                self.unary_op(RustValTy::I64, RustValTy::I64, "i64_clz", false)
+            }
+            0x7A => {
+                self.unary_op(RustValTy::I64, RustValTy::I64, "i64_ctz", false)
+            }
+            0x7B => self.unary_op(
+                RustValTy::I64,
+                RustValTy::I64,
+                "i64_popcnt",
+                false,
+            ),
+            0x7C => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_add", false)
+            }
+            0x7D => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_sub", false)
+            }
+            0x7E => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_mul", false)
+            }
+            0x7F => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_div_s", true)
+            }
+            0x80 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_div_u", true)
+            }
+            0x81 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_rem_s", true)
+            }
+            0x82 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_rem_u", true)
+            }
+            0x83 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_and", false)
+            }
+            0x84 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_or", false)
+            }
+            0x85 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_xor", false)
+            }
+            0x86 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_shl", false)
+            }
+            0x87 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_shr_s", false)
+            }
+            0x88 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_shr_u", false)
+            }
+            0x89 => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_rotl", false)
+            }
+            0x8A => {
+                self.bin_op(RustValTy::I64, RustValTy::I64, "i64_rotr", false)
+            }
 
-            0x8B => self.unary_op(RustValTy::F32, RustValTy::F32, "f32_abs", false),
-            0x8C => self.unary_op(RustValTy::F32, RustValTy::F32, "f32_neg", false),
-            0x8D => self.unary_op(RustValTy::F32, RustValTy::F32, "f32_ceil", false),
-            0x8E => self.unary_op(RustValTy::F32, RustValTy::F32, "f32_floor", false),
-            0x8F => self.unary_op(RustValTy::F32, RustValTy::F32, "f32_trunc", false),
-            0x90 => self.unary_op(RustValTy::F32, RustValTy::F32, "f32_nearest", false),
-            0x91 => self.unary_op(RustValTy::F32, RustValTy::F32, "f32_sqrt", false),
-            0x92 => self.bin_op(RustValTy::F32, RustValTy::F32, "f32_add", false),
-            0x93 => self.bin_op(RustValTy::F32, RustValTy::F32, "f32_sub", false),
-            0x94 => self.bin_op(RustValTy::F32, RustValTy::F32, "f32_mul", false),
-            0x95 => self.bin_op(RustValTy::F32, RustValTy::F32, "f32_div", false),
-            0x96 => self.bin_op(RustValTy::F32, RustValTy::F32, "f32_min", false),
-            0x97 => self.bin_op(RustValTy::F32, RustValTy::F32, "f32_max", false),
-            0x98 => self.bin_op(RustValTy::F32, RustValTy::F32, "f32_copysign", false),
+            0x8B => {
+                self.unary_op(RustValTy::F32, RustValTy::F32, "f32_abs", false)
+            }
+            0x8C => {
+                self.unary_op(RustValTy::F32, RustValTy::F32, "f32_neg", false)
+            }
+            0x8D => {
+                self.unary_op(RustValTy::F32, RustValTy::F32, "f32_ceil", false)
+            }
+            0x8E => self.unary_op(
+                RustValTy::F32,
+                RustValTy::F32,
+                "f32_floor",
+                false,
+            ),
+            0x8F => self.unary_op(
+                RustValTy::F32,
+                RustValTy::F32,
+                "f32_trunc",
+                false,
+            ),
+            0x90 => self.unary_op(
+                RustValTy::F32,
+                RustValTy::F32,
+                "f32_nearest",
+                false,
+            ),
+            0x91 => {
+                self.unary_op(RustValTy::F32, RustValTy::F32, "f32_sqrt", false)
+            }
+            0x92 => {
+                self.bin_op(RustValTy::F32, RustValTy::F32, "f32_add", false)
+            }
+            0x93 => {
+                self.bin_op(RustValTy::F32, RustValTy::F32, "f32_sub", false)
+            }
+            0x94 => {
+                self.bin_op(RustValTy::F32, RustValTy::F32, "f32_mul", false)
+            }
+            0x95 => {
+                self.bin_op(RustValTy::F32, RustValTy::F32, "f32_div", false)
+            }
+            0x96 => {
+                self.bin_op(RustValTy::F32, RustValTy::F32, "f32_min", false)
+            }
+            0x97 => {
+                self.bin_op(RustValTy::F32, RustValTy::F32, "f32_max", false)
+            }
+            0x98 => self.bin_op(
+                RustValTy::F32,
+                RustValTy::F32,
+                "f32_copysign",
+                false,
+            ),
 
-            0x99 => self.unary_op(RustValTy::F64, RustValTy::F64, "f64_abs", false),
-            0x9A => self.unary_op(RustValTy::F64, RustValTy::F64, "f64_neg", false),
-            0x9B => self.unary_op(RustValTy::F64, RustValTy::F64, "f64_ceil", false),
-            0x9C => self.unary_op(RustValTy::F64, RustValTy::F64, "f64_floor", false),
-            0x9D => self.unary_op(RustValTy::F64, RustValTy::F64, "f64_trunc", false),
-            0x9E => self.unary_op(RustValTy::F64, RustValTy::F64, "f64_nearest", false),
-            0x9F => self.unary_op(RustValTy::F64, RustValTy::F64, "f64_sqrt", false),
-            0xA0 => self.bin_op(RustValTy::F64, RustValTy::F64, "f64_add", false),
-            0xA1 => self.bin_op(RustValTy::F64, RustValTy::F64, "f64_sub", false),
-            0xA2 => self.bin_op(RustValTy::F64, RustValTy::F64, "f64_mul", false),
-            0xA3 => self.bin_op(RustValTy::F64, RustValTy::F64, "f64_div", false),
-            0xA4 => self.bin_op(RustValTy::F64, RustValTy::F64, "f64_min", false),
-            0xA5 => self.bin_op(RustValTy::F64, RustValTy::F64, "f64_max", false),
-            0xA6 => self.bin_op(RustValTy::F64, RustValTy::F64, "f64_copysign", false),
+            0x99 => {
+                self.unary_op(RustValTy::F64, RustValTy::F64, "f64_abs", false)
+            }
+            0x9A => {
+                self.unary_op(RustValTy::F64, RustValTy::F64, "f64_neg", false)
+            }
+            0x9B => {
+                self.unary_op(RustValTy::F64, RustValTy::F64, "f64_ceil", false)
+            }
+            0x9C => self.unary_op(
+                RustValTy::F64,
+                RustValTy::F64,
+                "f64_floor",
+                false,
+            ),
+            0x9D => self.unary_op(
+                RustValTy::F64,
+                RustValTy::F64,
+                "f64_trunc",
+                false,
+            ),
+            0x9E => self.unary_op(
+                RustValTy::F64,
+                RustValTy::F64,
+                "f64_nearest",
+                false,
+            ),
+            0x9F => {
+                self.unary_op(RustValTy::F64, RustValTy::F64, "f64_sqrt", false)
+            }
+            0xA0 => {
+                self.bin_op(RustValTy::F64, RustValTy::F64, "f64_add", false)
+            }
+            0xA1 => {
+                self.bin_op(RustValTy::F64, RustValTy::F64, "f64_sub", false)
+            }
+            0xA2 => {
+                self.bin_op(RustValTy::F64, RustValTy::F64, "f64_mul", false)
+            }
+            0xA3 => {
+                self.bin_op(RustValTy::F64, RustValTy::F64, "f64_div", false)
+            }
+            0xA4 => {
+                self.bin_op(RustValTy::F64, RustValTy::F64, "f64_min", false)
+            }
+            0xA5 => {
+                self.bin_op(RustValTy::F64, RustValTy::F64, "f64_max", false)
+            }
+            0xA6 => self.bin_op(
+                RustValTy::F64,
+                RustValTy::F64,
+                "f64_copysign",
+                false,
+            ),
 
-            0xA7 => self.unary_op(RustValTy::I64, RustValTy::I32, "i32_wrap_i64", false),
-            0xA8 => self.unary_op(RustValTy::F32, RustValTy::I32, "i32_trunc_f32_s", true),
-            0xA9 => self.unary_op(RustValTy::F32, RustValTy::I32, "i32_trunc_f32_u", true),
-            0xAA => self.unary_op(RustValTy::F64, RustValTy::I32, "i32_trunc_f64_s", true),
-            0xAB => self.unary_op(RustValTy::F64, RustValTy::I32, "i32_trunc_f64_u", true),
-            0xAC => self.unary_op(RustValTy::I32, RustValTy::I64, "i64_extend_i32_s", false),
-            0xAD => self.unary_op(RustValTy::I32, RustValTy::I64, "i64_extend_i32_u", false),
-            0xAE => self.unary_op(RustValTy::F32, RustValTy::I64, "i64_trunc_f32_s", true),
-            0xAF => self.unary_op(RustValTy::F32, RustValTy::I64, "i64_trunc_f32_u", true),
-            0xB0 => self.unary_op(RustValTy::F64, RustValTy::I64, "i64_trunc_f64_s", true),
-            0xB1 => self.unary_op(RustValTy::F64, RustValTy::I64, "i64_trunc_f64_u", true),
-            0xB2 => self.unary_op(RustValTy::I32, RustValTy::F32, "f32_convert_i32_s", false),
-            0xB3 => self.unary_op(RustValTy::I32, RustValTy::F32, "f32_convert_i32_u", false),
-            0xB4 => self.unary_op(RustValTy::I64, RustValTy::F32, "f32_convert_i64_s", false),
-            0xB5 => self.unary_op(RustValTy::I64, RustValTy::F32, "f32_convert_i64_u", false),
-            0xB6 => self.unary_op(RustValTy::F64, RustValTy::F32, "f32_demote_f64", false),
-            0xB7 => self.unary_op(RustValTy::I32, RustValTy::F64, "f64_convert_i32_s", false),
-            0xB8 => self.unary_op(RustValTy::I32, RustValTy::F64, "f64_convert_i32_u", false),
-            0xB9 => self.unary_op(RustValTy::I64, RustValTy::F64, "f64_convert_i64_s", false),
-            0xBA => self.unary_op(RustValTy::I64, RustValTy::F64, "f64_convert_i64_u", false),
-            0xBB => self.unary_op(RustValTy::F32, RustValTy::F64, "f64_promote_f32", false),
-            0xBC => self.unary_op(RustValTy::F32, RustValTy::I32, "i32_reinterpret_f32", false),
-            0xBD => self.unary_op(RustValTy::F64, RustValTy::I64, "i64_reinterpret_f64", false),
-            0xBE => self.unary_op(RustValTy::I32, RustValTy::F32, "f32_reinterpret_i32", false),
-            0xBF => self.unary_op(RustValTy::I64, RustValTy::F64, "f64_reinterpret_i64", false),
+            0xA7 => self.unary_op(
+                RustValTy::I64,
+                RustValTy::I32,
+                "i32_wrap_i64",
+                false,
+            ),
+            0xA8 => self.unary_op(
+                RustValTy::F32,
+                RustValTy::I32,
+                "i32_trunc_f32_s",
+                true,
+            ),
+            0xA9 => self.unary_op(
+                RustValTy::F32,
+                RustValTy::I32,
+                "i32_trunc_f32_u",
+                true,
+            ),
+            0xAA => self.unary_op(
+                RustValTy::F64,
+                RustValTy::I32,
+                "i32_trunc_f64_s",
+                true,
+            ),
+            0xAB => self.unary_op(
+                RustValTy::F64,
+                RustValTy::I32,
+                "i32_trunc_f64_u",
+                true,
+            ),
+            0xAC => self.unary_op(
+                RustValTy::I32,
+                RustValTy::I64,
+                "i64_extend_i32_s",
+                false,
+            ),
+            0xAD => self.unary_op(
+                RustValTy::I32,
+                RustValTy::I64,
+                "i64_extend_i32_u",
+                false,
+            ),
+            0xAE => self.unary_op(
+                RustValTy::F32,
+                RustValTy::I64,
+                "i64_trunc_f32_s",
+                true,
+            ),
+            0xAF => self.unary_op(
+                RustValTy::F32,
+                RustValTy::I64,
+                "i64_trunc_f32_u",
+                true,
+            ),
+            0xB0 => self.unary_op(
+                RustValTy::F64,
+                RustValTy::I64,
+                "i64_trunc_f64_s",
+                true,
+            ),
+            0xB1 => self.unary_op(
+                RustValTy::F64,
+                RustValTy::I64,
+                "i64_trunc_f64_u",
+                true,
+            ),
+            0xB2 => self.unary_op(
+                RustValTy::I32,
+                RustValTy::F32,
+                "f32_convert_i32_s",
+                false,
+            ),
+            0xB3 => self.unary_op(
+                RustValTy::I32,
+                RustValTy::F32,
+                "f32_convert_i32_u",
+                false,
+            ),
+            0xB4 => self.unary_op(
+                RustValTy::I64,
+                RustValTy::F32,
+                "f32_convert_i64_s",
+                false,
+            ),
+            0xB5 => self.unary_op(
+                RustValTy::I64,
+                RustValTy::F32,
+                "f32_convert_i64_u",
+                false,
+            ),
+            0xB6 => self.unary_op(
+                RustValTy::F64,
+                RustValTy::F32,
+                "f32_demote_f64",
+                false,
+            ),
+            0xB7 => self.unary_op(
+                RustValTy::I32,
+                RustValTy::F64,
+                "f64_convert_i32_s",
+                false,
+            ),
+            0xB8 => self.unary_op(
+                RustValTy::I32,
+                RustValTy::F64,
+                "f64_convert_i32_u",
+                false,
+            ),
+            0xB9 => self.unary_op(
+                RustValTy::I64,
+                RustValTy::F64,
+                "f64_convert_i64_s",
+                false,
+            ),
+            0xBA => self.unary_op(
+                RustValTy::I64,
+                RustValTy::F64,
+                "f64_convert_i64_u",
+                false,
+            ),
+            0xBB => self.unary_op(
+                RustValTy::F32,
+                RustValTy::F64,
+                "f64_promote_f32",
+                false,
+            ),
+            0xBC => self.unary_op(
+                RustValTy::F32,
+                RustValTy::I32,
+                "i32_reinterpret_f32",
+                false,
+            ),
+            0xBD => self.unary_op(
+                RustValTy::F64,
+                RustValTy::I64,
+                "i64_reinterpret_f64",
+                false,
+            ),
+            0xBE => self.unary_op(
+                RustValTy::I32,
+                RustValTy::F32,
+                "f32_reinterpret_i32",
+                false,
+            ),
+            0xBF => self.unary_op(
+                RustValTy::I64,
+                RustValTy::F64,
+                "f64_reinterpret_i64",
+                false,
+            ),
 
-            0xC0 => self.unary_op(RustValTy::I32, RustValTy::I32, "i32_extend8_s", false),
-            0xC1 => self.unary_op(RustValTy::I32, RustValTy::I32, "i32_extend16_s", false),
-            0xC2 => self.unary_op(RustValTy::I64, RustValTy::I64, "i64_extend8_s", false),
-            0xC3 => self.unary_op(RustValTy::I64, RustValTy::I64, "i64_extend16_s", false),
-            0xC4 => self.unary_op(RustValTy::I64, RustValTy::I64, "i64_extend32_s", false),
+            0xC0 => self.unary_op(
+                RustValTy::I32,
+                RustValTy::I32,
+                "i32_extend8_s",
+                false,
+            ),
+            0xC1 => self.unary_op(
+                RustValTy::I32,
+                RustValTy::I32,
+                "i32_extend16_s",
+                false,
+            ),
+            0xC2 => self.unary_op(
+                RustValTy::I64,
+                RustValTy::I64,
+                "i64_extend8_s",
+                false,
+            ),
+            0xC3 => self.unary_op(
+                RustValTy::I64,
+                RustValTy::I64,
+                "i64_extend16_s",
+                false,
+            ),
+            0xC4 => self.unary_op(
+                RustValTy::I64,
+                RustValTy::I64,
+                "i64_extend32_s",
+                false,
+            ),
             other => bail!("Unsupported numeric opcode {other:#04x}"),
         }
     }
@@ -2971,34 +3391,30 @@ fn validate_transpilable_module(
         parsed.funcs.len()
     );
     ensure!(
-        parsed
-            .exports
-            .iter()
-            .all(|exp| {
-                !exp.name.starts_with("__ctb_")
-                    || exp.name.as_ref() == CTB_CAPABILITY_YIELD_EXPORT
-            }),
+        parsed.exports.iter().all(|exp| {
+            !exp.name.starts_with("__ctb_")
+                || exp.name.as_ref() == CTB_CAPABILITY_YIELD_EXPORT
+        }),
         "WebAssembly module must not declare reserved '__ctb_*' exports"
     );
-    let initial_memory_pages = parsed
-        .memory_types
-        .iter()
-        .try_fold(0usize, |acc, m| -> Result<usize> {
+    let initial_memory_pages = parsed.memory_types.iter().try_fold(
+        0usize,
+        |acc, m| -> Result<usize> {
             ensure!(
                 m.arch == MemoryArch::I32,
                 "memory64 is not supported in native substitutes"
             );
             let init = usize::try_from(m.page_count_initial)?;
             Ok(acc.saturating_add(init))
-        })?;
-    let initial_table_elements =
-        parsed
-            .table_types
-            .iter()
-            .try_fold(0usize, |acc, t| -> Result<usize> {
-                let init = usize::try_from(t.size_initial)?;
-                Ok(acc.saturating_add(init))
-            })?;
+        },
+    )?;
+    let initial_table_elements = parsed.table_types.iter().try_fold(
+        0usize,
+        |acc, t| -> Result<usize> {
+            let init = usize::try_from(t.size_initial)?;
+            Ok(acc.saturating_add(init))
+        },
+    )?;
     let _ = wasm_bytes;
     Ok((initial_memory_pages, initial_table_elements))
 }
@@ -3026,7 +3442,9 @@ fn resolve_entry_and_specials(
         (Some(exp), _) => ("step", usize::try_from(exp.index)?),
         (None, Some(exp)) => ("main", usize::try_from(exp.index)?),
         (None, None) => {
-            bail!("WebAssembly module must export a 'step' or 'main' entry function")
+            bail!(
+                "WebAssembly module must export a 'step' or 'main' entry function"
+            )
         }
     };
     let entry_sig = classify_entry_sig(
@@ -3090,8 +3508,10 @@ fn emit_tail_call_types_and_dispatch(
     tail_target_fns: &BTreeSet<usize>,
     fn_sigs: &[FnSigInfo],
 ) {
-    let mut grouped: BTreeMap<String, (&[RustValTy], Vec<(usize, &FnSigInfo)>)> =
-        BTreeMap::new();
+    let mut grouped: BTreeMap<
+        String,
+        (&[RustValTy], Vec<(usize, &FnSigInfo)>),
+    > = BTreeMap::new();
     for (idx, sig) in fn_sigs.iter().enumerate() {
         if tail_target_fns.contains(&idx) {
             let slug = ret_sig_slug(&sig.results);
@@ -3107,7 +3527,8 @@ fn emit_tail_call_types_and_dispatch(
         emit_generated_allows(out, 0);
         let _ = writeln!(out, "enum TailTarget_{slug} {{");
         for &(fn_idx, sig) in members {
-            let ptys: Vec<&str> = sig.params.iter().map(|t| t.rust_ty()).collect();
+            let ptys: Vec<&str> =
+                sig.params.iter().map(|t| t.rust_ty()).collect();
             let _ = writeln!(out, "    Func{fn_idx}({}),", ptys.join(", "));
         }
         out.push_str("}\n\n");
@@ -3140,7 +3561,8 @@ fn emit_tail_call_types_and_dispatch(
             for &(fn_idx, sig) in members {
                 let pnames: Vec<String> =
                     (0..sig.params.len()).map(|i| format!("p{i}")).collect();
-                let mut call_args = Vec::with_capacity(pnames.len().saturating_add(2));
+                let mut call_args =
+                    Vec::with_capacity(pnames.len().saturating_add(2));
                 call_args.push("vm".to_owned());
                 call_args.extend(pnames.iter().cloned());
                 call_args.push("host".to_owned());
@@ -3203,8 +3625,11 @@ fn emit_struct_and_instantiate(
     emit_generated_allows(out, 0);
     out.push_str("struct SubstituteInstance {\n    vm: SubstituteVm,\n}\n\n");
 
-    let hex_bytes: Vec<String> =
-        module.wasm_sha256.iter().map(|b| format!("0x{b:02x}")).collect();
+    let hex_bytes: Vec<String> = module
+        .wasm_sha256
+        .iter()
+        .map(|b| format!("0x{b:02x}"))
+        .collect();
     let graph_targets_ref = if module.graph_targets.is_empty() {
         "&[]".to_owned()
     } else {
@@ -3249,7 +3674,9 @@ fn emit_struct_and_instantiate(
     );
 
     emit_generated_allows(out, 0);
-    out.push_str("fn instantiate_substitute() -> Box<dyn WasmSubstituteInstance> {\n");
+    out.push_str(
+        "fn instantiate_substitute() -> Box<dyn WasmSubstituteInstance> {\n",
+    );
     for (i, g) in module.parsed.globals.iter().enumerate() {
         let prefix_globals = module
             .parsed
@@ -3267,10 +3694,8 @@ fn emit_struct_and_instantiate(
             Some(max_p) => format!("Some({}u32)", u32::try_from(max_p)?),
             None => "None".to_owned(),
         };
-        let _ = writeln!(
-            out,
-            "        WasmLinearMemory::new({init}u32, {max_s}),"
-        );
+        let _ =
+            writeln!(out, "        WasmLinearMemory::new({init}u32, {max_s}),");
     }
     out.push_str("    ];\n");
     out.push_str("    let tables = vec![\n");
@@ -3332,7 +3757,8 @@ fn emit_struct_and_instantiate(
     ];
     for (field, bucket) in field_names.into_iter().zip(typed_inits.iter()) {
         if !bucket.is_empty() {
-            let _ = writeln!(out, "    vm.{field} = vec![{}];", bucket.join(", "));
+            let _ =
+                writeln!(out, "    vm.{field} = vec![{}];", bucket.join(", "));
         }
     }
 
@@ -3477,7 +3903,8 @@ fn emit_trait_impl(
         EntrySignatureKind::UnitToI32 | EntrySignatureKind::UnitToUnit => {
             Vec::new()
         }
-        EntrySignatureKind::I32PairToI32 | EntrySignatureKind::I32PairToUnit => {
+        EntrySignatureKind::I32PairToI32
+        | EntrySignatureKind::I32PairToUnit => {
             vec!["in_ptr".to_owned(), "in_len".to_owned()]
         }
     };
@@ -3748,8 +4175,7 @@ fn emit_bundle_descriptor_submodule(
                 adapter_params.push(format!("p{i}: {}", pt.rust_ty()));
                 fwd_args.push(format!("p{i}"));
             }
-            adapter_params
-                .push("host: &mut dyn WasmSubstituteHost".to_owned());
+            adapter_params.push("host: &mut dyn WasmSubstituteHost".to_owned());
             fwd_args.push("host".to_owned());
             let ret_ty = ret_type_expr(&sig.results);
             emit_generated_allows(&mut inner, 0);
@@ -3774,12 +4200,13 @@ fn emit_bundle_descriptor_submodule(
                 continue;
             }
             if let Some(Some(norm)) = module.norm_info.get(fn_idx) {
-                let target = norm_by_hash.get(&norm.hash).with_context(|| {
-                    format!(
-                        "Normalized hash missing for fn_{fn_idx} in '{}'",
-                        module.name
-                    )
-                })?;
+                let target =
+                    norm_by_hash.get(&norm.hash).with_context(|| {
+                        format!(
+                            "Normalized hash missing for fn_{fn_idx} in '{}'",
+                            module.name
+                        )
+                    })?;
                 let g_ref = if norm.own_globals.is_empty() {
                     "&[]".to_owned()
                 } else {
@@ -3812,7 +4239,9 @@ fn emit_bundle_descriptor_submodule(
     }
 
     emit_generated_allows(&mut inner, 0);
-    inner.push_str("static DISPATCH: crate::ModuleDispatch = crate::ModuleDispatch {\n");
+    inner.push_str(
+        "static DISPATCH: crate::ModuleDispatch = crate::ModuleDispatch {\n",
+    );
     for sig_slug in bundle_sigs.keys() {
         let has_any = module
             .bound_idx_by_fn
@@ -3821,10 +4250,8 @@ fn emit_bundle_descriptor_submodule(
             .any(|(s, _)| s == sig_slug);
         if has_any {
             let sig_upper = sig_slug.to_ascii_uppercase();
-            let _ = writeln!(
-                inner,
-                "    sig_{sig_slug}: BOUND_SIG_{sig_upper},"
-            );
+            let _ =
+                writeln!(inner, "    sig_{sig_slug}: BOUND_SIG_{sig_upper},");
         } else {
             let _ = writeln!(inner, "    sig_{sig_slug}: &[],");
         }
@@ -3838,7 +4265,12 @@ fn emit_bundle_descriptor_submodule(
         &module.fn_sigs,
     );
     let call_mode = BundleCallMode::BundleDescriptorLocal;
-    emit_local_functions_impl(&mut inner, module, &local_fn_indices, &call_mode)?;
+    emit_local_functions_impl(
+        &mut inner,
+        module,
+        &local_fn_indices,
+        &call_mode,
+    )?;
     emit_trait_impl(&mut inner, module, &call_mode)?;
 
     let _ = writeln!(
@@ -4094,11 +4526,8 @@ pub fn transpile_wasm_bundle_to_safe_rust(
             }
             continue;
         }
-        let mut analyzed = analyze_module(
-            input.chunk_prefix,
-            input.label,
-            input.wasm_bytes,
-        )?;
+        let mut analyzed =
+            analyze_module(input.chunk_prefix, input.label, input.wasm_bytes)?;
         if let Some(gt) = input.graph_target {
             analyzed.graph_targets.push(gt);
         }
@@ -4162,7 +4591,8 @@ pub fn transpile_wasm_bundle_to_safe_rust(
         BTreeMap::new();
 
     for (chunk_prefix, items) in &chunk_items_by_prefix {
-        for (sub_idx, slice) in items.chunks(MAX_ITEMS_PER_CHUNK_FILE).enumerate()
+        for (sub_idx, slice) in
+            items.chunks(MAX_ITEMS_PER_CHUNK_FILE).enumerate()
         {
             let file_stem = if sub_idx == 0 {
                 chunk_prefix.clone()
@@ -4175,9 +4605,10 @@ pub fn transpile_wasm_bundle_to_safe_rust(
             for &item in slice {
                 match item {
                     ChunkItem::NormFn(hash) => {
-                        let &(repr_mod_idx, repr_fn_idx) = first_repr
-                            .get(&hash)
-                            .context("Normalized hash missing representative")?;
+                        let &(repr_mod_idx, repr_fn_idx) =
+                            first_repr.get(&hash).context(
+                                "Normalized hash missing representative",
+                            )?;
                         let hex_prefix =
                             encode_hex_prefix_lower(&hash, prefix_hex_len);
                         norm_by_hash.insert(
@@ -4306,7 +4737,9 @@ mod tests {
         expand_graph_wasm_shorthands_to_dcmstring,
     };
     use crate::converters::wat::wat_to_wasm;
-    use ctb_formats_dcdata::syntax::{SyntaxRuleResolver, default_syntax_resolver};
+    use ctb_formats_dcdata::syntax::{
+        SyntaxRuleResolver, default_syntax_resolver,
+    };
     use ctb_storage_minimal::shorthand::DcShorthand;
 
     fn assert_clean_rust_common(src: &str) {
@@ -4350,7 +4783,9 @@ mod tests {
 
     fn assert_clean_generated_rust(src: &str) {
         assert_clean_rust_common(src);
-        assert!(src.contains("pub fn descriptor() -> WasmSubstituteDescriptor"));
+        assert!(
+            src.contains("pub fn descriptor() -> WasmSubstituteDescriptor")
+        );
     }
 
     #[crate::ctb_test]
@@ -4409,7 +4844,8 @@ mod tests {
                 (i32.const 0)
             )
         )"#;
-        let wasm_bytes = wat_to_wasm(wat).expect("WAT compilation must succeed");
+        let wasm_bytes =
+            wat_to_wasm(wat).expect("WAT compilation must succeed");
         let generated = transpile_wasm_to_safe_rust(
             &wasm_bytes,
             &TranspileWasmOptions {
@@ -4441,7 +4877,9 @@ mod tests {
         // Type section: 0=(i32,i32)->i32, 1=()->(), 2=()->i32
         push_sec(
             1,
-            &[3, 0x60, 2, 0x7F, 0x7F, 1, 0x7F, 0x60, 0, 0, 0x60, 0, 1, 0x7F],
+            &[
+                3, 0x60, 2, 0x7F, 0x7F, 1, 0x7F, 0x60, 0, 0, 0x60, 0, 1, 0x7F,
+            ],
             &mut raw_wasm,
         );
         // Function section: 3 funcs [type 1, type 0, type 2]
@@ -4454,8 +4892,8 @@ mod tests {
         push_sec(
             7,
             &[
-                2, 6, b'm', b'e', b'm', b'o', b'r', b'y', 2, 0, 4, b'm',
-                b'a', b'i', b'n', 0, 2,
+                2, 6, b'm', b'e', b'm', b'o', b'r', b'y', 2, 0, 4, b'm', b'a',
+                b'i', b'n', 0, 2,
             ],
             &mut raw_wasm,
         );
@@ -4663,10 +5101,18 @@ mod tests {
         assert!(reg_rs.contains("// @generated by ctb-wasm-substitutes-gen"));
         assert!(reg_rs.contains("// input-sha256: bundle123"));
         assert!(reg_rs.contains("pub(crate) struct ModuleDispatch"));
-        assert!(reg_rs.contains("#[path = \"85899_34592.generated.rs\"]\nmod c_85899_34592;"));
-        assert!(reg_rs.contains("#[path = \"85899_34692.generated.rs\"]\nmod c_85899_34692;"));
-        assert!(reg_rs.contains("register_substitute(c_85899_34592::desc_0::descriptor());"));
-        assert!(reg_rs.contains("register_substitute(c_85899_34692::desc_0::descriptor());"));
+        assert!(reg_rs.contains(
+            "#[path = \"85899_34592.generated.rs\"]\nmod c_85899_34592;"
+        ));
+        assert!(reg_rs.contains(
+            "#[path = \"85899_34692.generated.rs\"]\nmod c_85899_34692;"
+        ));
+        assert!(reg_rs.contains(
+            "register_substitute(c_85899_34592::desc_0::descriptor());"
+        ));
+        assert!(reg_rs.contains(
+            "register_substitute(c_85899_34692::desc_0::descriptor());"
+        ));
         Ok(())
     }
 
@@ -4681,9 +5127,9 @@ mod tests {
         let kernel_sh = DcShorthand::from_global_id(
             ctb_formats_dcdata::dc::DC_DC_DOCUMENT_EXECUTION_KERNEL.to_u128(),
         );
-        let (_, kernel_tokens) = sg
-            .resolve_wasm_helper_shorthand(kernel_sh)?
-            .context("Dc 1936 missing active WASM decomposition")?;
+        let (_, kernel_tokens) =
+            sg.resolve_wasm_helper_shorthand(kernel_sh)?
+                .context("Dc 1936 missing active WASM decomposition")?;
         let kernel_doc = expand_graph_wasm_shorthands_to_dcmstring(
             kernel_tokens,
             resolver.as_ref(),
@@ -4727,7 +5173,10 @@ mod tests {
             },
         )?;
         assert_clean_generated_rust(&f1680_rs);
-        assert!(f1680_rs.contains("entry_func_name: \"step\"") || f1680_rs.contains("entry_func_name: \"main\""));
+        assert!(
+            f1680_rs.contains("entry_func_name: \"step\"")
+                || f1680_rs.contains("entry_func_name: \"main\"")
+        );
 
         Ok(())
     }

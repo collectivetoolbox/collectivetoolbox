@@ -119,8 +119,7 @@ pub(super) struct ModuleValidator<'a> {
     /// Statically resolved positional `struct` targets for `Expr::StructNew`.
     pub(super) resolved_structs: HashMap<(usize, usize), StructDef>,
     /// Statically resolved named `struct` targets for `Expr::NamedStructNew`.
-    pub(super) resolved_named_structs:
-        HashMap<(usize, usize), NamedStructDef>,
+    pub(super) resolved_named_structs: HashMap<(usize, usize), NamedStructDef>,
     /// Statically resolved `(enum_key, variant_name)` for `Expr::EnumVariant`.
     pub(super) resolved_enum_variants:
         HashMap<(usize, usize), ((Option<String>, String), String)>,
@@ -873,7 +872,10 @@ impl ModuleSymbolReg {
                         } => {
                             self.dc_structs.insert(
                                 *dc,
-                                (Some(namespace.clone()), original_name.clone()),
+                                (
+                                    Some(namespace.clone()),
+                                    original_name.clone(),
+                                ),
                             );
                         }
                         ImportedSymbol::BrandType {
@@ -888,7 +890,10 @@ impl ModuleSymbolReg {
                         } => {
                             self.dc_nominals.insert(
                                 *dc,
-                                (Some(namespace.clone()), original_name.clone()),
+                                (
+                                    Some(namespace.clone()),
+                                    original_name.clone(),
+                                ),
                             );
                         }
                         ImportedSymbol::Value { .. }
@@ -940,7 +945,8 @@ impl ModuleSymbolReg {
         );
         let key = (Some(namespace.to_owned()), original_name.to_owned());
         if is_struct_table {
-            self.local_structs.insert(local_name.to_owned(), key.clone());
+            self.local_structs
+                .insert(local_name.to_owned(), key.clone());
         } else {
             self.local_nominals
                 .insert(local_name.to_owned(), key.clone());
@@ -1130,16 +1136,16 @@ impl ModuleSymbolReg {
                     "struct",
                     span,
                 )?;
-                self.named_structs
-                    .entry(key)
-                    .or_insert_with(|| NamedStructDef {
+                self.named_structs.entry(key).or_insert_with(|| {
+                    NamedStructDef {
                         namespace: Some(namespace.clone()),
                         original_name: original_name.clone(),
                         fields: fields.clone(),
                         is_pub: true,
                         dc_id: *dc_id,
                         span,
-                    });
+                    }
+                });
             }
             ImportedSymbol::Enum {
                 namespace,
@@ -1199,8 +1205,7 @@ impl ModuleSymbolReg {
                     self.dialect == StageDialect::StageL3,
                     "Positional StageL 'struct {name}' at {span} is forbidden in StageR 3 (use named-field 'struct' instead)"
                 );
-                if self.forbid_stagel_internal
-                    && is_stagel_internal_name(name)
+                if self.forbid_stagel_internal && is_stagel_internal_name(name)
                 {
                     bail!(
                         "StageL-internal struct '{name}' cannot be declared in Stage 2/StageR module at {span}"
@@ -1357,11 +1362,8 @@ impl ModuleSymbolReg {
                     s.span,
                     f
                 );
-                let cf = self.canonicalize(
-                    f,
-                    self.forbid_stagel_internal,
-                    s.span,
-                )?;
+                let cf =
+                    self.canonicalize(f, self.forbid_stagel_internal, s.span)?;
                 canon_fields.push(cf);
             }
             let canon_key = (self.namespace_key.clone(), s.name.clone());
@@ -1718,12 +1720,12 @@ impl ModuleSymbolReg {
                         },
                     );
                     if v.is_pub {
-                        let export_ns = self.export_ns_for_pub(
-                            "constant", &v.name, v.span,
-                        )?;
-                        exports
-                            .values
-                            .insert(v.name.clone(), (canon_ty.clone(), v.dc_id));
+                        let export_ns = self
+                            .export_ns_for_pub("constant", &v.name, v.span)?;
+                        exports.values.insert(
+                            v.name.clone(),
+                            (canon_ty.clone(), v.dc_id),
+                        );
                         if let Some(dc) = v.dc_id {
                             Self::record_export_by_dc(
                                 exports,
@@ -1877,9 +1879,8 @@ impl ModuleSymbolReg {
                             sig: sig.clone(),
                         });
                     if r.is_pub {
-                        let export_ns = self.export_ns_for_pub(
-                            "routine", &r.name, r.span,
-                        )?;
+                        let export_ns =
+                            self.export_ns_for_pub("routine", &r.name, r.span)?;
                         exports
                             .routines
                             .entry(r.name.clone())

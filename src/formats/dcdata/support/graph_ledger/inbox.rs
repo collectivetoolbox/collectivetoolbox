@@ -519,7 +519,9 @@ fn prevalidate_and_plan_inbox_items_with_timestamps(
             parsed.provenance,
             parsed.rationale.clone(),
             Some(allocated_name.clone()),
-            DuplicatePolicy::RequireAllowDuplicateOf(&parsed.allow_duplicate_of),
+            DuplicatePolicy::RequireAllowDuplicateOf(
+                &parsed.allow_duplicate_of,
+            ),
             inbox_name,
         )?;
         let raw_line = write_state
@@ -667,7 +669,6 @@ mod tests {
     use super::super::{
         DC_HAS_A, DC_HAS_VALUE, DC_PREFERRED, default_ctbnbdl_framing_dcs,
     };
-    use ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START;
     use super::*;
     use crate::ctbnbdl::{
         JOURNAL_INITIALIZED_REL_PATH, LedgerWriteGuard, TransactionManifest,
@@ -685,6 +686,7 @@ mod tests {
     };
     use crate::shared::{BidiClass, GeneralCategory};
     use crate::syntax::parse_dc_syntax;
+    use ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START;
     use std::collections::BTreeSet;
     use tempfile::TempDir;
 
@@ -747,10 +749,7 @@ mod tests {
             ("SectionDigest", framing.section_digest),
             ("BeginTimeMoment", framing.begin_time_moment),
             ("EndTimeMoment", framing.end_time_moment),
-            (
-                "SectionTimestampNodeCreationTime",
-                DcShorthand::Short(1941),
-            ),
+            ("SectionTimestampNodeCreationTime", DcShorthand::Short(1941)),
             ("NsSinceEpoch", framing.ns_since_epoch_format),
             ("Sha256", framing.sha256_format),
             ("Escape", framing.escape),

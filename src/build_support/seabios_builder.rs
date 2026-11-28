@@ -188,9 +188,9 @@ pub fn run_vgafixup(infilename: &Path, outfilename: &Path) -> Result<()> {
 
 // Derived from SeaBIOS scripts/vgafixup.py (Kevin O'Connor, GPL-3.0-only).
 fn handle_leal(sline: &str) -> Result<String> {
-    let raw_operands = sline
-        .get(5..)
-        .with_context(|| format!("Unable to fixup leal instruction: {sline}"))?;
+    let raw_operands = sline.get(5..).with_context(|| {
+        format!("Unable to fixup leal instruction: {sline}")
+    })?;
     let trimmed = raw_operands.trim();
     let Some(open_paren) = trimmed.find('(') else {
         bail!("Unable to fixup leal instruction: {sline}");
@@ -452,7 +452,8 @@ pub fn run_checkrom(
             {
                 let sum: usize = slice.iter().map(|&b| usize::from(b)).sum();
                 let ckbyte = u8::try_from(
-                    0x100_usize.saturating_sub(sum.rem_euclid(256))
+                    0x100_usize
+                        .saturating_sub(sum.rem_euclid(256))
                         .rem_euclid(256),
                 )
                 .context("checksum byte fits in u8")?;
@@ -474,8 +475,10 @@ pub fn run_checkrom(
     out.extend_from_slice(&rawdata);
 
     let free = finalsize.saturating_sub(datasize);
-    let datasize_u32 = u32::try_from(datasize).context("ROM datasize exceeds u32")?;
-    let finalsize_u32 = u32::try_from(finalsize).context("ROM finalsize exceeds u32")?;
+    let datasize_u32 =
+        u32::try_from(datasize).context("ROM datasize exceeds u32")?;
+    let finalsize_u32 =
+        u32::try_from(finalsize).context("ROM finalsize exceeds u32")?;
     let datasize_f = f64::from(datasize_u32);
     let finalsize_f = f64::from(finalsize_u32);
     let pct = if finalsize_f > 0.0 {
@@ -628,8 +631,11 @@ pub fn run_layoutrom(
         }
     }
 
-    let runtime_sections =
-        find_runtime_reachable(&runtime_anchors, &sections, &symbols_by_fileid)?;
+    let runtime_sections = find_runtime_reachable(
+        &runtime_anchors,
+        &sections,
+        &symbols_by_fileid,
+    )?;
 
     for sec in &mut sections {
         if sec.name.starts_with(".data.varlow.") {
@@ -1301,9 +1307,10 @@ fn do_layout(
                 })?
                 .trim_start_matches("0x")
                 .trim_start_matches("0X");
-            let addr = usize::from_str_radix(hex_addr, 16).with_context(|| {
-                format!("Invalid hex address in fixed section {}", sec.name)
-            })?;
+            let addr =
+                usize::from_str_radix(hex_addr, 16).with_context(|| {
+                    format!("Invalid hex address in fixed section {}", sec.name)
+                })?;
             sec.finalloc = Some(addr.saturating_add(BUILD_BIOS_ADDR));
             sec.finalsegloc = addr;
             fixedsections.push((addr, sec.clone()));
@@ -1860,10 +1867,8 @@ mod tests {
 
     #[test]
     fn test_layoutrom_emits_fixedaddr_16bit_32seg_and_32flat_sections() {
-        let dir = std::env::temp_dir().join(format!(
-            "ctb_seabios_layout_test_{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir()
+            .join(format!("ctb_seabios_layout_test_{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
 
         let obj16 = "\
@@ -1908,14 +1913,18 @@ SYMBOL TABLE:
         fs::write(&in32flat, obj32flat).unwrap();
         fs::write(&cfg, "#define CONFIG_QEMU 1\n").unwrap();
 
-        run_layoutrom(&in16, &in32seg, &in32flat, &cfg, &out16, &out32seg, &out32flat)
-            .unwrap();
+        run_layoutrom(
+            &in16, &in32seg, &in32flat, &cfg, &out16, &out32seg, &out32flat,
+        )
+        .unwrap();
 
         let lds16 = fs::read_to_string(&out16).unwrap();
         let lds32flat = fs::read_to_string(&out32flat).unwrap();
 
         assert!(
-            lds16.contains(".fixedaddr.0xfff0 0xfff0 : { *(.fixedaddr.0xfff0) }"),
+            lds16.contains(
+                ".fixedaddr.0xfff0 0xfff0 : { *(.fixedaddr.0xfff0) }"
+            ),
             "16-bit linker script must place reset vector at 0xfff0, got:\n{lds16}"
         );
         assert!(

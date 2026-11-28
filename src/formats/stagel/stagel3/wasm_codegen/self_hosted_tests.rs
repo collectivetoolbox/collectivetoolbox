@@ -186,7 +186,9 @@ mod tests {
     ) -> Result<DcMstring> {
         let rust_dc_wasm =
             compile_sl3_to_dc_wasm_with_seed_graph(sl3_src, seed_graph)
-                .context("during host Rust compile_sl3_to_dc_wasm_with_seed_graph")?;
+                .context(
+                    "during host Rust compile_sl3_to_dc_wasm_with_seed_graph",
+                )?;
         let rust_out = run_target_with_high_quota(&rust_dc_wasm, input)
             .context("during host Rust target WASM execution")?;
 
@@ -231,14 +233,16 @@ mod tests {
         let ast = parse_module(raw_sl3_unvalidated)?;
         let raw_tokens = encode_module_to_dc_tokens(&ast)?;
         ensure!(
-            compile_dc_tokens_via_wat_compiler(&raw_tokens, seed_graph).is_err(),
+            compile_dc_tokens_via_wat_compiler(&raw_tokens, seed_graph)
+                .is_err(),
             "Expected stagel3_to_wasm.wat to trap at compile time on invalid StageL 3 source:\n{raw_sl3_unvalidated}"
         );
         Ok(())
     }
 
     #[crate::ctb_test]
-    fn test_self_hosted_wat_assembles_and_compiles_minimal_module() -> Result<()> {
+    fn test_self_hosted_wat_assembles_and_compiles_minimal_module() -> Result<()>
+    {
         let shorthands = load_stagel3_to_wasm_shorthands();
         let resolver = default_syntax_resolver();
         let sg = SeedGraphIndex::shared()?;
@@ -414,8 +418,9 @@ pub v/i64/sumTree tree/node
         let mut files = vec![DiscoveredStagelFile {
             stage: ImplStage::Stage1,
             disk_path: PathBuf::from("geo/shapes.sl3"),
-            repo_rel_path: "src/formats/dcdata/data-src/stage_1_impls/geo/shapes.sl3"
-                .to_owned(),
+            repo_rel_path:
+                "src/formats/dcdata/data-src/stage_1_impls/geo/shapes.sl3"
+                    .to_owned(),
             psr4_rel_path: "geo/shapes.sl3".to_owned(),
             raw_bytes: geo_src.as_bytes().to_vec(),
             source: geo_src.to_owned(),
@@ -819,15 +824,13 @@ pub v/l/u8/step l/u8/input
             ctb_formats_dcdata::stagel3::seed_linker::bundle_dc_module_dependencies(
                 &sr3_tokens, sg,
             )?;
-        let lowered_sl3_doc =
-            run_f1681_wasm_raw(&bundled_sr3).context("step 2: f1681 on sr3_prog")?;
+        let lowered_sl3_doc = run_f1681_wasm_raw(&bundled_sr3)
+            .context("step 2: f1681 on sr3_prog")?;
         let lowered_sl3_tokens: Vec<DcChar> =
             lowered_sl3_doc.to_dc_string()?.chars().collect();
-        let target_dc_wasm = compile_dc_tokens_via_wat_compiler(
-            &lowered_sl3_tokens,
-            sg,
-        )
-        .context("step 2: f1680 on lowered sr3_prog")?;
+        let target_dc_wasm =
+            compile_dc_tokens_via_wat_compiler(&lowered_sl3_tokens, sg)
+                .context("step 2: f1680 on lowered sr3_prog")?;
         let out_doc =
             run_target_with_high_quota(&target_dc_wasm, &ascii_dcmstring("42"))
                 .context("step 2: exec sr3_prog")?;
@@ -875,11 +878,9 @@ pub v/l/u8/step l/u8/input
             ctb_formats_dcdata::stagel3::dc_tokens::decode_modules_from_dc_tokens(
                 &lowered_anon_tokens,
             )?;
-        let anon_dc_wasm = compile_dc_tokens_via_wat_compiler(
-            &lowered_anon_tokens,
-            sg,
-        )
-        .context("step 2b: f1680 on lowered sr3_anon_prog")?;
+        let anon_dc_wasm =
+            compile_dc_tokens_via_wat_compiler(&lowered_anon_tokens, sg)
+                .context("step 2b: f1680 on lowered sr3_anon_prog")?;
         let anon_out =
             run_target_with_high_quota(&anon_dc_wasm, &ascii_dcmstring("OK"))
                 .context("step 2b: exec sr3_anon_prog")?;
@@ -1005,8 +1006,10 @@ pub v/l/u8/step l/u8/input
             s2_lowered_doc.to_dc_string()?.chars().collect();
         let s2_target_wasm =
             compile_dc_tokens_via_wat_compiler(&s2_lowered_tokens, sg)?;
-        let s2_out =
-            run_target_with_high_quota(&s2_target_wasm, &ascii_dcmstring("99"))?;
+        let s2_out = run_target_with_high_quota(
+            &s2_target_wasm,
+            &ascii_dcmstring("99"),
+        )?;
         assert_eq!(s2_out, ascii_dcmstring("OVL:99"));
 
         // 5. Pure `.sl3` bundle for `f1680` must exclude Stage 2 `.sr3` strata, and
@@ -1031,14 +1034,16 @@ pub v/l/u8/step l/u8/input
                 &pure_dep_bundle,
             )?;
         assert!(
-            pure_bundle_mods
-                .iter()
-                .all(|m| m.dialect == ctb_formats_dcdata::stagel3::ast::StageDialect::StageL3),
+            pure_bundle_mods.iter().all(|m| m.dialect
+                == ctb_formats_dcdata::stagel3::ast::StageDialect::StageL3),
             "Pure StageL 3 bundle for f1680 must exclude StageR 3 modules"
         );
-        let pure_target_wasm = compile_dc_tokens_via_wat_compiler(&pure_sl3_toks, sg)?;
-        let pure_out =
-            run_target_with_high_quota(&pure_target_wasm, &ascii_dcmstring("ok"))?;
+        let pure_target_wasm =
+            compile_dc_tokens_via_wat_compiler(&pure_sl3_toks, sg)?;
+        let pure_out = run_target_with_high_quota(
+            &pure_target_wasm,
+            &ascii_dcmstring("ok"),
+        )?;
         assert_eq!(pure_out, ascii_dcmstring("ok"));
 
         for (label, s1_col, s2_col) in [
@@ -1064,7 +1069,8 @@ pub v/l/u8/step l/u8/input
             ),
         ] {
             let m1 = parse_module(s1_col)?;
-            let m2_sr = ctb_formats_dcdata::stagel3::parser::parse_sr3_module(s2_col)?;
+            let m2_sr =
+                ctb_formats_dcdata::stagel3::parser::parse_sr3_module(s2_col)?;
             let mut sr_col_tokens = encode_module_to_dc_tokens(&m1)?;
             sr_col_tokens.extend(encode_module_to_dc_tokens(&m2_sr)?);
             assert!(
@@ -1073,7 +1079,8 @@ pub v/l/u8/step l/u8/input
             );
 
             // Lower `s2_col` as pure StageL 3 to confirm WASM `f1680` also traps directly on cross-stratum `pub` collisions.
-            let m2_sl_src = s2_col.replace("pub type u32/item.\n", "pub struct item :: u32.\n");
+            let m2_sl_src = s2_col
+                .replace("pub type u32/item.\n", "pub struct item :: u32.\n");
             let m2_sl = parse_module(&m2_sl_src)?;
             let mut sl_col_tokens = encode_module_to_dc_tokens(&m1)?;
             sl_col_tokens.extend(encode_module_to_dc_tokens(&m2_sl)?);
@@ -1169,8 +1176,7 @@ pub v/l/u8/step l/u8/input
         );
         expected_out.push_char(DcChar::from_u128(wm));
 
-        let rust_dc_wasm =
-            compile_sl3_to_dc_wasm_with_seed_graph(sl3_src, sg)?;
+        let rust_dc_wasm = compile_sl3_to_dc_wasm_with_seed_graph(sl3_src, sg)?;
         let rust_out = run_target_with_capabilities(&rust_dc_wasm, &cap_in)?;
         assert_eq!(rust_out, expected_out);
 

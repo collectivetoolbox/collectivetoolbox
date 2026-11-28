@@ -60,12 +60,7 @@ pub async fn get_index(
     let os = ctb_formats_useragent::detect_os(user_agent);
     let is_freebsd = user_agent.to_ascii_lowercase().contains("freebsd");
 
-    let (
-        linux_expanded,
-        windows_expanded,
-        freebsd_expanded,
-        macos_expanded,
-    );
+    let (linux_expanded, windows_expanded, freebsd_expanded, macos_expanded);
     let (linux_class, windows_class, freebsd_class, macos_class);
 
     if is_freebsd {

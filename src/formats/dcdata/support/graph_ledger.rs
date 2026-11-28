@@ -57,7 +57,8 @@ pub use crate::ctbnbdl::{
     current_unix_timestamp_ns, decode_ctbnbdl_bundle_resilient_with,
     decode_ctbnbdl_bundle_with, decode_nodes_from_ctbnbdl_bytes_with,
     encode_for_each_statement_tokens_with,
-    encode_node_definition_dcmm2_bytes_with, encode_node_definition_tokens_with,
+    encode_node_definition_dcmm2_bytes_with,
+    encode_node_definition_tokens_with,
     encode_nodes_to_ctbnbdl_bundles_with_limits,
     encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent,
     encode_nodes_to_ctbnbdl_bytes_with, ensure_ledger_journal_clean,
@@ -87,10 +88,9 @@ use crate::dc::{
     DC_BEGIN_PARAMETER, DC_BEGIN_ROUTINE, DC_BEGIN_SINGLE_LINE_COMMENT,
     DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE, DC_BEGIN_TIME_MOMENT,
     DC_BEGIN_TYPE_DEF, DC_BIDIRECTIONAL_CLASS, DC_BOOLEAN_TRUE,
-    DC_CANONICAL_COMBINING_CLASS,
-    DC_CANONICAL_DECOMPOSITION, DC_CANONICAL_NAME, DC_CASE_MAPPING_PARTNER,
-    DC_CHARACTER_GENERAL_CATEGORY, DC_CHARACTER_SCRIPT,
-    DC_COLLECTIVE_TOOLBOX_DC_CSV_SEED_DATABASE,
+    DC_CANONICAL_COMBINING_CLASS, DC_CANONICAL_DECOMPOSITION,
+    DC_CANONICAL_NAME, DC_CASE_MAPPING_PARTNER, DC_CHARACTER_GENERAL_CATEGORY,
+    DC_CHARACTER_SCRIPT, DC_COLLECTIVE_TOOLBOX_DC_CSV_SEED_DATABASE,
     DC_COLLECTIVE_TOOLBOX_SEED_GRAPH_DATA_SOURCE,
     DC_COMPATIBILITY_DECOMPOSITION, DC_CROSS_REFERENCE, DC_DATA_BYTE_LENGTH,
     DC_DATA_FORMAT_DESCRIPTION, DC_DC_FORMAT_EXPORT_SUPPORT,
@@ -102,31 +102,28 @@ use crate::dc::{
     DC_END_CHECKSUMMED_SECTION, DC_END_GRAPH_NODE_DEFINITION,
     DC_END_IDENTIFIER, DC_END_LIST, DC_END_LITERAL, DC_END_NUMBER,
     DC_END_ROUTINE, DC_END_SINGLE_LINE_COMMENT, DC_END_TIME_MOMENT,
-    DC_END_TYPE_DEF,
-    DC_ENTITY_TYPE, DC_ESCAPE,
-    DC_EVALUATE_VALUE_AS_ATOM, DC_EXCLUSIVE_RANGE_ENDPOINT, DC_FORMAL_ALIAS,
-    DC_FORMAT_VARIATION_ASPECT, DC_GENERAL_FORMAT_EXPORT_SUPPORT,
-    DC_GENERAL_FORMAT_IMPORT_SUPPORT, DC_GENERAL_FORMAT_TEST_COVERAGE,
-    DC_HAS_A, DC_HAS_VALUE, DC_IMPLEMENTATION_SUPPORT_LEVEL, DC_IN_CONTEXT_OF,
-    DC_INFORMAL_ALIAS, DC_IS_ASSOCIATED_WITH, DC_IS_BASED_ON,
-    DC_IS_CLOSING_DELIMITER_FOR, DC_IS_DEPRECATED, DC_IS_INSTANCE_OF,
-    DC_IS_STABLE, DC_IS_SUBTYPE_OF, DC_LIST_ELEMENT_SEPARATOR,
-    DC_MAGIC_SIGNATURE, DC_MANUAL_ENTRY, DC_NEGATED_PATTERN, DC_NEGATIVE,
-    DC_NICKNAME, DC_OPTIONAL_ABSENT, DC_PATTERN_ALTERNATION,
-    DC_PATTERN_CAPTURE, DC_PATTERN_REPETITION, DC_PATTERN_REPLACEMENT,
-    DC_PREFERRED, DC_PROGRAMMATIC_IDENTIFIER, DC_QUOTE_FOLLOWING_DC_AS_ATOM,
-    DC_RANGE,
-    DC_REFERENCE_BOUND_VALUE, DC_REFERENCE_NAMED_OBJECT, DC_REPLACEMENT,
-    DC_RETRACTS, DC_ROUTINE_INVOCATION, DC_ROUTINE_TEST_SUITE,
-    DC_SECTION_DIGEST, DC_SECTION_TIMESTAMP_NODE_CREATION_TIME, DC_SELF_REFERENCE,
+    DC_END_TYPE_DEF, DC_ENTITY_TYPE, DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM,
+    DC_EXCLUSIVE_RANGE_ENDPOINT, DC_FORMAL_ALIAS, DC_FORMAT_VARIATION_ASPECT,
+    DC_GENERAL_FORMAT_EXPORT_SUPPORT, DC_GENERAL_FORMAT_IMPORT_SUPPORT,
+    DC_GENERAL_FORMAT_TEST_COVERAGE, DC_HAS_A, DC_HAS_VALUE,
+    DC_IMPLEMENTATION_SUPPORT_LEVEL, DC_IN_CONTEXT_OF, DC_INFORMAL_ALIAS,
+    DC_IS_ASSOCIATED_WITH, DC_IS_BASED_ON, DC_IS_CLOSING_DELIMITER_FOR,
+    DC_IS_DEPRECATED, DC_IS_INSTANCE_OF, DC_IS_STABLE, DC_IS_SUBTYPE_OF,
+    DC_LIST_ELEMENT_SEPARATOR, DC_MAGIC_SIGNATURE, DC_MANUAL_ENTRY,
+    DC_NEGATED_PATTERN, DC_NEGATIVE, DC_NICKNAME, DC_OPTIONAL_ABSENT,
+    DC_PATTERN_ALTERNATION, DC_PATTERN_CAPTURE, DC_PATTERN_REPETITION,
+    DC_PATTERN_REPLACEMENT, DC_PREFERRED, DC_PROGRAMMATIC_IDENTIFIER,
+    DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RANGE, DC_REFERENCE_BOUND_VALUE,
+    DC_REFERENCE_NAMED_OBJECT, DC_REPLACEMENT, DC_RETRACTS,
+    DC_ROUTINE_INVOCATION, DC_ROUTINE_TEST_SUITE, DC_SECTION_DIGEST,
+    DC_SECTION_TIMESTAMP_NODE_CREATION_TIME, DC_SELF_REFERENCE,
     DC_SEMANTIC_DECOMPOSITION, DC_START_ENCAPSULATION_BINARY,
     DC_START_ENCAPSULATION_UTF8, DC_SUBPATTERN_MATCH, DC_SUPERSEDES,
-    DC_SUPPORT_COMPLETE,
-    DC_SUPPORT_LOSSLESS_ROUNDTRIP, DC_SUPPORT_LOSSLESS_STRICT_VALIDATION,
-    DC_SUPPORT_NOT_APPLICABLE, DC_SUPPORT_PARTIAL, DC_SUPPORT_WORK_IN_PROGRESS,
-    DC_SYNTAX_RULE, DC_THIS_ELEMENT, DC_TYPE_ATOM_DC, DC_TYPE_NUMBER,
-    DC_TYPE_ROUTINE, DC_TYPE_STRING, DC_TYPE_UNION, DC_UNICODE_SCRIPT,
-    DC_VALUE_RANGE, DcChar,
+    DC_SUPPORT_COMPLETE, DC_SUPPORT_LOSSLESS_ROUNDTRIP,
+    DC_SUPPORT_LOSSLESS_STRICT_VALIDATION, DC_SUPPORT_NOT_APPLICABLE,
+    DC_SUPPORT_PARTIAL, DC_SUPPORT_WORK_IN_PROGRESS, DC_SYNTAX_RULE,
+    DC_THIS_ELEMENT, DC_TYPE_ATOM_DC, DC_TYPE_NUMBER, DC_TYPE_ROUTINE,
+    DC_TYPE_STRING, DC_TYPE_UNION, DC_UNICODE_SCRIPT, DC_VALUE_RANGE, DcChar,
 };
 use crate::dc_def::DcDefn;
 use crate::dc_number_minimal::u128_to_dc_number_chars;
@@ -135,11 +132,11 @@ use crate::format_spec::{
 };
 use crate::report::ValidationReport;
 use crate::shared::SupportLevel;
+pub use crate::syntax::ast::NumericBoundValue;
 use crate::syntax::ast::{
     ActionArg, CharTarget, DcSyntaxRule, NumberSubtypeConstraint, Quantifier,
     SubtypeConstraint, SyntaxAction, SyntaxElement, SyntaxPattern, SyntaxTerm,
 };
-pub use crate::syntax::ast::NumericBoundValue;
 use crate::syntax::parse_dc_syntax;
 
 /// Converts a canonical `DcChar` constant into its `DcShorthand` representation.
@@ -291,10 +288,8 @@ pub(crate) struct DesiredDatasetState {
         BTreeMap<(DcShorthand, DcShorthand), (ValueSpec, String)>,
     /// `Dc 646 "In context of"` qualifiers attached to a single-valued property's `584` (`Has a`) statement node:
     /// `((subject, prop_token), context_spec) -> comment`.
-    pub(crate) single_property_contexts: BTreeMap<
-        ((DcShorthand, DcShorthand), ValueSpec),
-        String,
-    >,
+    pub(crate) single_property_contexts:
+        BTreeMap<((DcShorthand, DcShorthand), ValueSpec), String>,
     /// Multi-valued properties: `(subject, prop_token, value_spec) -> comment`.
     pub(crate) multi_properties:
         BTreeMap<(DcShorthand, DcShorthand, ValueSpec), String>,
@@ -310,12 +305,11 @@ pub(crate) struct DesiredDatasetState {
     >,
     /// `Dc 646 "In context of"` qualifiers attached to a multi-valued property's `584` (`Has a`) statement node:
     /// `((subject, prop_token, value_spec), context_spec) -> comment`.
-    pub(crate) multi_property_contexts: BTreeMap<
-        ((DcShorthand, DcShorthand, ValueSpec), ValueSpec),
-        String,
-    >,
+    pub(crate) multi_property_contexts:
+        BTreeMap<((DcShorthand, DcShorthand, ValueSpec), ValueSpec), String>,
     /// Preferred replacements (`<prefer>`): `(subject, value_spec) -> comment`.
-    pub(crate) preferred_replacements: BTreeMap<(DcShorthand, ValueSpec), String>,
+    pub(crate) preferred_replacements:
+        BTreeMap<(DcShorthand, ValueSpec), String>,
     /// Direct 3-token binary statements: `(verb, subject, object_spec) -> comment`.
     pub(crate) direct_statements:
         BTreeMap<(DcShorthand, DcShorthand, ValueSpec), String>,
@@ -528,13 +522,15 @@ impl NumericBoundValue {
             && tokens.get(2) == Some(&sh(DC_NEGATIVE))
             && tokens.last() == Some(&sh(DC_END_NUMBER))
         {
-            let mut unsigned_tokens = Vec::with_capacity(tokens.len().saturating_sub(1));
+            let mut unsigned_tokens =
+                Vec::with_capacity(tokens.len().saturating_sub(1));
             unsigned_tokens.push(sh(DC_BEGIN_NUMBER));
             unsigned_tokens.push(sh(DC_INTEGER));
             if let Some(rest) = tokens.get(3..) {
                 unsigned_tokens.extend_from_slice(rest);
             }
-            if let Some(abs_val) = decode_integer_value_tokens(&unsigned_tokens) {
+            if let Some(abs_val) = decode_integer_value_tokens(&unsigned_tokens)
+            {
                 return Some(Self::Negative(abs_val));
             }
         }
@@ -543,9 +539,9 @@ impl NumericBoundValue {
             && tokens.get(1) == Some(&sh(DC_INTEGER))
             && tokens.get(2) == Some(&DcShorthand::Short(131))
             && tokens.last() == Some(&sh(DC_END_NUMBER))
-            && tokens
-                .get(3..24)
-                .is_some_and(|s| s.iter().all(|&t| t == DcShorthand::Short(127)))
+            && tokens.get(3..24).is_some_and(|s| {
+                s.iter().all(|&t| t == DcShorthand::Short(127))
+            })
         {
             return Some(Self::TwoPow128);
         }
@@ -860,7 +856,8 @@ fn format_tokens_comment_with(
             let first =
                 elements.first().copied().unwrap_or(DcShorthand::Short(0));
             // Reason for fallback: elements.len() > 4 guarantees first and last exist.
-            let last = elements.last().copied().unwrap_or(DcShorthand::Short(0));
+            let last =
+                elements.last().copied().unwrap_or(DcShorthand::Short(0));
             format!(
                 "{}: {}..{} ({} elements)",
                 describe_token_with(token_labels, list_type),
@@ -1061,12 +1058,11 @@ impl LedgerBuilder {
         }
         for node in &index.nodes {
             if !index.integer_by_node_id.contains_key(&node.id)
-                && let Some(bound) = NumericBoundValue::decode_tokens(&node.tokens)
+                && let Some(bound) =
+                    NumericBoundValue::decode_tokens(&node.tokens)
             {
-                token_labels.insert(
-                    DcShorthand::Long(node.id),
-                    bound.summary_label(),
-                );
+                token_labels
+                    .insert(DcShorthand::Long(node.id), bound.summary_label());
             }
         }
         for (seed_key, &seed_id) in &index.seed_entity_ids {
@@ -1105,11 +1101,12 @@ impl LedgerBuilder {
             if prop == sh(DC_PROGRAMMATIC_IDENTIFIER) {
                 if let DcShorthand::Long(str_id) = val_tok
                     && let Some(ident) = index.string_by_node_id.get(&str_id)
-                    && let Some(&stable_stmt_id) = index.active_direct_stmts.get(&(
-                        sh(DC_IS_STABLE),
-                        DcShorthand::Long(ident_has_a_id),
-                        sh(DC_BOOLEAN_TRUE),
-                    ))
+                    && let Some(&stable_stmt_id) =
+                        index.active_direct_stmts.get(&(
+                            sh(DC_IS_STABLE),
+                            DcShorthand::Long(ident_has_a_id),
+                            sh(DC_BOOLEAN_TRUE),
+                        ))
                     && index.active_direct_stmts.contains_key(&(
                         sh(DC_IN_CONTEXT_OF),
                         DcShorthand::Long(stable_stmt_id),
@@ -1236,9 +1233,9 @@ impl LedgerBuilder {
         obj: DcShorthand,
     ) -> Result<Option<u128>> {
         let tokens = encode_statement_tokens(verb, subj, obj);
-        let Some((reactivated_id, _)) =
-            self.write_state
-                .try_unretract_matching_node(&tokens, NodeProvenance::Csv)?
+        let Some((reactivated_id, _)) = self
+            .write_state
+            .try_unretract_matching_node(&tokens, NodeProvenance::Csv)?
         else {
             return Ok(None);
         };
@@ -1280,9 +1277,9 @@ impl LedgerBuilder {
             }
             return Ok(existing_id);
         }
-        if let Some((reactivated_id, _)) =
-            self.write_state
-                .try_unretract_matching_node(&tokens, NodeProvenance::Csv)?
+        if let Some((reactivated_id, _)) = self
+            .write_state
+            .try_unretract_matching_node(&tokens, NodeProvenance::Csv)?
         {
             self.appended_count = self.appended_count.saturating_add(1);
             self.retracted_count = self.retracted_count.saturating_add(1);
@@ -1415,8 +1412,12 @@ impl LedgerBuilder {
         let sh_escape = sh(DC_ESCAPE);
 
         if tok == sh_lit_open {
-            let end_idx =
-                find_closed_delimited_span(tokens, idx, sh_lit_close, sh_escape)?;
+            let end_idx = find_closed_delimited_span(
+                tokens,
+                idx,
+                sh_lit_close,
+                sh_escape,
+            )?;
             if tokens.get(idx.saturating_add(1)) == Some(&sh(DC_BEGIN_TYPE_DEF))
                 && tokens.get(idx.saturating_add(2))
                     == Some(&sh(DC_TYPE_ROUTINE))
@@ -1454,7 +1455,8 @@ impl LedgerBuilder {
             {
                 return Some((end_idx, None));
             }
-            let bare_preview = Self::unescape_frame_payload_for_bare_node(raw_inner);
+            let bare_preview =
+                Self::unescape_frame_payload_for_bare_node(raw_inner);
             if !SeedGraphIndex::is_bare_payload_value_node(&bare_preview) {
                 return Some((end_idx, None));
             }
@@ -1484,7 +1486,8 @@ impl LedgerBuilder {
             {
                 return Some((end_idx, None));
             }
-            let bare_preview = Self::unescape_frame_payload_for_bare_node(raw_inner);
+            let bare_preview =
+                Self::unescape_frame_payload_for_bare_node(raw_inner);
             if !SeedGraphIndex::is_bare_payload_value_node(&bare_preview) {
                 return Some((end_idx, None));
             }
@@ -1532,7 +1535,8 @@ impl LedgerBuilder {
             {
                 return Some((end_idx, None));
             }
-            let bare_preview = Self::unescape_frame_payload_for_bare_node(raw_inner);
+            let bare_preview =
+                Self::unescape_frame_payload_for_bare_node(raw_inner);
             if !SeedGraphIndex::is_bare_payload_value_node(&bare_preview) {
                 return Some((end_idx, None));
             }
@@ -1611,7 +1615,9 @@ impl LedgerBuilder {
                             .get(end_idx)
                             .context("Invalid frame closer index")?;
                         let bare_tokens =
-                            Self::unescape_frame_payload_for_bare_node(raw_inner);
+                            Self::unescape_frame_payload_for_bare_node(
+                                raw_inner,
+                            );
                         let interned_id = self.get_or_insert_value_node(
                             bare_tokens,
                             String::new(),
@@ -1730,8 +1736,10 @@ impl LedgerBuilder {
                                 .insert(reactivated_id, decoded_str);
                         }
                     }
-                    self.token_labels
-                        .insert(DcShorthand::Long(reactivated_id), comment.clone());
+                    self.token_labels.insert(
+                        DcShorthand::Long(reactivated_id),
+                        comment.clone(),
+                    );
                     return Ok(DcShorthand::Long(reactivated_id));
                 }
 
@@ -1846,8 +1854,9 @@ impl LedgerBuilder {
                 capture_var,
             } => {
                 if name == "script" {
-                    let Some(script_name) =
-                        subtype.as_ref().and_then(SubtypeConstraint::as_target_str)
+                    let Some(script_name) = subtype
+                        .as_ref()
+                        .and_then(SubtypeConstraint::as_target_str)
                     else {
                         bail!("Missing script name in [script:...] construct");
                     };
@@ -1996,42 +2005,42 @@ impl LedgerBuilder {
             }
             SubtypeConstraint::Data { format, bytes, .. } => {
                 match (format, bytes) {
-                (Some(fmt), Some(bytes)) => {
-                    let fmt_sh = self
-                        .resolve_stable_format_or_shorthand(fmt, "data")?;
-                    // Reason for fallback: usize byte length fits in u128 on all targets.
-                    let bytes_u128 = u128::try_from(*bytes).unwrap_or(0);
-                    let int_id = self.get_or_insert_value_node(
-                        encode_integer_value_tokens(bytes_u128),
-                        bytes.to_string(),
-                    )?;
-                    out.push(sh(DC_TYPE_UNION));
-                    out.push(fmt_sh);
-                    out.push(sh(DC_DATA_BYTE_LENGTH));
-                    out.push(DcShorthand::Long(int_id));
-                    Ok(())
+                    (Some(fmt), Some(bytes)) => {
+                        let fmt_sh = self
+                            .resolve_stable_format_or_shorthand(fmt, "data")?;
+                        // Reason for fallback: usize byte length fits in u128 on all targets.
+                        let bytes_u128 = u128::try_from(*bytes).unwrap_or(0);
+                        let int_id = self.get_or_insert_value_node(
+                            encode_integer_value_tokens(bytes_u128),
+                            bytes.to_string(),
+                        )?;
+                        out.push(sh(DC_TYPE_UNION));
+                        out.push(fmt_sh);
+                        out.push(sh(DC_DATA_BYTE_LENGTH));
+                        out.push(DcShorthand::Long(int_id));
+                        Ok(())
+                    }
+                    (None, Some(bytes)) => {
+                        // Reason for fallback: usize byte length fits in u128 on all targets.
+                        let bytes_u128 = u128::try_from(*bytes).unwrap_or(0);
+                        let int_id = self.get_or_insert_value_node(
+                            encode_integer_value_tokens(bytes_u128),
+                            bytes.to_string(),
+                        )?;
+                        out.push(sh(DC_DATA_BYTE_LENGTH));
+                        out.push(DcShorthand::Long(int_id));
+                        Ok(())
+                    }
+                    (Some(fmt), None) => {
+                        let fmt_sh = self
+                            .resolve_stable_format_or_shorthand(fmt, "data")?;
+                        out.push(fmt_sh);
+                        Ok(())
+                    }
+                    (None, None) => {
+                        bail!("Empty [data:] constraint");
+                    }
                 }
-                (None, Some(bytes)) => {
-                    // Reason for fallback: usize byte length fits in u128 on all targets.
-                    let bytes_u128 = u128::try_from(*bytes).unwrap_or(0);
-                    let int_id = self.get_or_insert_value_node(
-                        encode_integer_value_tokens(bytes_u128),
-                        bytes.to_string(),
-                    )?;
-                    out.push(sh(DC_DATA_BYTE_LENGTH));
-                    out.push(DcShorthand::Long(int_id));
-                    Ok(())
-                }
-                (Some(fmt), None) => {
-                    let fmt_sh = self
-                        .resolve_stable_format_or_shorthand(fmt, "data")?;
-                    out.push(fmt_sh);
-                    Ok(())
-                }
-                (None, None) => {
-                    bail!("Empty [data:] constraint");
-                }
-            }
             }
             SubtypeConstraint::Number(num) => {
                 self.encode_number_subtype_tokens(num, out)
@@ -2094,8 +2103,9 @@ impl LedgerBuilder {
                     } else {
                         format!(".Formats:{trimmed}")
                     };
-                    let script_id = self
-                        .ensure_seed_entity(&SeedEntityKey::Script(script_name))?;
+                    let script_id = self.ensure_seed_entity(
+                        &SeedEntityKey::Script(script_name),
+                    )?;
                     out.push(DcShorthand::Long(script_id));
                     return Ok(());
                 }
@@ -2450,7 +2460,8 @@ impl LedgerBuilder {
                 let keep_idx = cands
                     .iter()
                     .position(|&(_, _, v)| {
-                        self.write_state.are_active_values_equivalent(v, val_tok)
+                        self.write_state
+                            .are_active_values_equivalent(v, val_tok)
                     })
                     .unwrap_or(0);
                 let kept_has_a_id = cands.get(keep_idx).map(|&(id, _, _)| id);
@@ -3040,8 +3051,8 @@ impl LedgerBuilder {
                     }
                 }
             } else {
-                let (has_a_id, has_val_id) = if let Some((ha_id, hv_id)) =
-                    self.try_unretract_property_pair(
+                let (has_a_id, has_val_id) = if let Some((ha_id, hv_id)) = self
+                    .try_unretract_property_pair(
                         qual_subj,
                         qual_prop,
                         qual_val_tok,
@@ -3125,8 +3136,8 @@ impl LedgerBuilder {
 
         for ((subj, val_tok), _comment) in resolved_preferred {
             if !self.active_preferred.contains_key(&(subj, val_tok)) {
-                let (has_a_id, has_val_id) = if let Some((ha_id, hv_id)) =
-                    self.try_unretract_property_pair(
+                let (has_a_id, has_val_id) = if let Some((ha_id, hv_id)) = self
+                    .try_unretract_property_pair(
                         subj,
                         sh(DC_REPLACEMENT),
                         val_tok,
@@ -4302,14 +4313,18 @@ fn collect_named_constructs_from_pattern(
                                 SeedEntityKey::NamedConstruct(name.clone()),
                             );
                             match subtype {
-                                Some(SubtypeConstraint::Pattern(nested_pat)) => {
+                                Some(SubtypeConstraint::Pattern(
+                                    nested_pat,
+                                )) => {
                                     collect_named_constructs_from_pattern(
                                         nested_pat,
                                         seed_entities,
                                     );
                                 }
                                 Some(SubtypeConstraint::Target(trimmed)) => {
-                                    if name == "list" || name.starts_with("list(") {
+                                    if name == "list"
+                                        || name.starts_with("list(")
+                                    {
                                         if trimmed == "Semantic:fileflag" {
                                             insert_script_and_parents(
                                                 seed_entities,
@@ -4506,9 +4521,9 @@ pub(crate) fn allocate_stagel_entities_in_repo(
             Ok((planned_items, BTreeMap::new(), ids))
         },
     )?;
-    outcome
-        .planner_payload
-        .context("Missing allocated StageL entity IDs after durable ledger transaction")
+    outcome.planner_payload.context(
+        "Missing allocated StageL entity IDs after durable ledger transaction",
+    )
 }
 
 pub(crate) fn extract_manifest_created_ns_map(
@@ -4921,10 +4936,8 @@ fn populate_token_labels_from_seed_index(
         }
     }
     for (&node_id, decoded) in &index.string_by_node_id {
-        labels.insert(
-            DcShorthand::Long(node_id),
-            format_string_summary(decoded),
-        );
+        labels
+            .insert(DcShorthand::Long(node_id), format_string_summary(decoded));
     }
     for (&node_id, val) in &index.integer_by_node_id {
         labels.insert(DcShorthand::Long(node_id), val.to_string());
@@ -4980,7 +4993,9 @@ fn ensure_lazy_long_labels(
     }
 }
 
-fn infer_graph_dir_for_ctbnodes_path(path: &Path) -> Option<std::path::PathBuf> {
+fn infer_graph_dir_for_ctbnodes_path(
+    path: &Path,
+) -> Option<std::path::PathBuf> {
     let parent = path.parent()?;
     if parent.file_name().and_then(|s| s.to_str()) == Some("graph") {
         return Some(parent.to_path_buf());
@@ -5005,10 +5020,12 @@ pub fn explain_ctbnodes_str(
     let single_props = single_valued_property_set();
     let owned_dir_index = if let Some(dir) = graph_dir_override {
         let dir_nodes = load_ledger_nodes_from_dir(dir)?;
-        Some(crate::seed_graph::SeedGraphIndex::from_nodes_with_single_props(
-            dir_nodes,
-            &single_props,
-        ))
+        Some(
+            crate::seed_graph::SeedGraphIndex::from_nodes_with_single_props(
+                dir_nodes,
+                &single_props,
+            ),
+        )
     } else {
         None
     };
@@ -5023,8 +5040,7 @@ pub fn explain_ctbnodes_str(
     // unless caller used `explain_ctbnodes_file` (which passes inferred `graph_dir`).
     let _ = max_input_id;
 
-    let active_index =
-        owned_dir_index.as_ref().or(shared_index.map(|v| &**v));
+    let active_index = owned_dir_index.as_ref().or(shared_index.map(|v| &**v));
     let mut labels = build_initial_token_labels(&[], &[]);
     let mut index_nodes_by_id: HashMap<u128, &LedgerNode> = HashMap::new();
     if let Some(idx) = active_index {
@@ -5088,16 +5104,14 @@ pub fn explain_ctbnodes_file(
     let inferred = if graph_dir_override.is_none() {
         let parsed = load_ledger_nodes_from_str(&content, file_label)?;
         let max_id = parsed.iter().map(|n| n.id).max();
-        let need_repo_dir = match (
-            max_id,
-            crate::seed_graph::SeedGraphIndex::shared().ok(),
-        ) {
-            (Some(mid), Some(shared)) => shared
-                .system_block_most_recent_node_id()
-                .is_none_or(|wm| mid > wm),
-            (_, None) => true,
-            (None, Some(_)) => false,
-        };
+        let need_repo_dir =
+            match (max_id, crate::seed_graph::SeedGraphIndex::shared().ok()) {
+                (Some(mid), Some(shared)) => shared
+                    .system_block_most_recent_node_id()
+                    .is_none_or(|wm| mid > wm),
+                (_, None) => true,
+                (None, Some(_)) => false,
+            };
         if need_repo_dir {
             infer_graph_dir_for_ctbnodes_path(path)
         } else {
@@ -5541,8 +5555,9 @@ mod tests {
             assert_eq!(orig.id, dec.id);
             assert_eq!(orig.tokens, dec.tokens);
         }
-        let index =
-            crate::seed_graph::SeedGraphIndex::from_ctbnbdl_bytes(&bundle_bytes)?;
+        let index = crate::seed_graph::SeedGraphIndex::from_ctbnbdl_bytes(
+            &bundle_bytes,
+        )?;
         assert_eq!(
             index.system_block_most_recent_node_id(),
             Some(SYSTEM_REGION_START + 3)
@@ -6475,7 +6490,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_context_scoped_wasm_decompositions_roundtrip_and_query() -> Result<()> {
+    fn test_context_scoped_wasm_decompositions_roundtrip_and_query()
+    -> Result<()> {
         let mut op = sample_dc_defn(2544, "Sequence index read", "Get");
         op.script = ".EM Routines".to_string();
         op.decompositions = vec![
@@ -6493,7 +6509,8 @@ mod tests {
         )?;
         assert!(stats.nodes_appended > 0);
 
-        let index = crate::seed_graph::SeedGraphIndex::from_nodes(nodes.clone());
+        let index =
+            crate::seed_graph::SeedGraphIndex::from_nodes(nodes.clone());
         // Unscoped lookup ignores `Dc 646 "In context of"` entries.
         assert!(
             index
@@ -6722,10 +6739,11 @@ mod tests {
             "untouched".to_string(),
         )?;
         let count_before_reuse = builder.write_state.nodes.len();
-        let resolved_untouched = builder.resolve_value_spec(&ValueSpec::ValueNode {
-            tokens: untouched_tokens,
-            comment: "untouched".to_string(),
-        })?;
+        let resolved_untouched =
+            builder.resolve_value_spec(&ValueSpec::ValueNode {
+                tokens: untouched_tokens,
+                comment: "untouched".to_string(),
+            })?;
         assert_eq!(resolved_untouched, DcShorthand::Long(untouched_id));
         assert_eq!(builder.write_state.nodes.len(), count_before_reuse);
 
@@ -6754,14 +6772,12 @@ mod tests {
             DcShorthand::Short(261),
         ];
         let count_before_equiv = builder.write_state.nodes.len();
-        let resolved_equiv = builder.resolve_value_spec(&ValueSpec::ValueNode {
-            tokens: expanded_equivalent,
-            comment: "equiv".to_string(),
-        })?;
-        assert_eq!(
-            resolved_equiv,
-            DcShorthand::Long(existing_str_interned_id)
-        );
+        let resolved_equiv =
+            builder.resolve_value_spec(&ValueSpec::ValueNode {
+                tokens: expanded_equivalent,
+                comment: "equiv".to_string(),
+            })?;
+        assert_eq!(resolved_equiv, DcShorthand::Long(existing_str_interned_id));
         assert_eq!(builder.write_state.nodes.len(), count_before_equiv);
 
         // Property strings (`make_string_value_spec("foo")`), `[string]` literals,
@@ -6917,18 +6933,19 @@ mod tests {
             "newer-str-interned".to_string(),
         )?;
         let count_before_dup_check = builder.write_state.nodes.len();
-        let resolved_dup = builder.resolve_value_spec(&ValueSpec::ValueNode {
-            tokens: vec![
-                DcShorthand::Short(270),
-                DcShorthand::Unicode(0x6e),
-                DcShorthand::Short(271),
-                DcShorthand::Short(260),
-                DcShorthand::Unicode(0x79),
-                DcShorthand::Short(261),
-                DcShorthand::Short(2207),
-            ],
-            comment: "check-priority".to_string(),
-        })?;
+        let resolved_dup =
+            builder.resolve_value_spec(&ValueSpec::ValueNode {
+                tokens: vec![
+                    DcShorthand::Short(270),
+                    DcShorthand::Unicode(0x6e),
+                    DcShorthand::Short(271),
+                    DcShorthand::Short(260),
+                    DcShorthand::Unicode(0x79),
+                    DcShorthand::Short(261),
+                    DcShorthand::Short(2207),
+                ],
+                comment: "check-priority".to_string(),
+            })?;
         assert_eq!(resolved_dup, DcShorthand::Long(newer_dup_id));
         assert_eq!(builder.write_state.nodes.len(), count_before_dup_check);
         Ok(())
@@ -6993,7 +7010,8 @@ mod tests {
         )?;
         assert_eq!(stats2.nodes_retracted, 3);
 
-        let idx2 = crate::seed_graph::SeedGraphIndex::from_nodes(nodes2.clone());
+        let idx2 =
+            crate::seed_graph::SeedGraphIndex::from_nodes(nodes2.clone());
         let retract_implies_id = idx2
             .retracted_by(orig_implies_id)
             .context("Expected orig_implies to be retracted")?;
@@ -7031,7 +7049,8 @@ mod tests {
                     DcShorthand::Long(retract_alias_has_a_id),
                 )
         }));
-        let idx3 = crate::seed_graph::SeedGraphIndex::from_nodes(nodes3.clone());
+        let idx3 =
+            crate::seed_graph::SeedGraphIndex::from_nodes(nodes3.clone());
         assert!(idx3.has_direct_statement(
             sh(DC_IS_SUBTYPE_OF),
             DcShorthand::Short(900),
@@ -7052,7 +7071,7 @@ mod tests {
                 DcShorthand::Short(900),
                 sh(DC_INFORMAL_ALIAS),
             )[0]
-                .value,
+            .value,
             DcShorthand::Long(orig_alias_val_str_id)
         );
         // Subsequent reconciliation must be an exact idempotent no-op!
@@ -7068,15 +7087,12 @@ mod tests {
 
         // 2. Retracted value node (`592 615 l<val_id>`) via CSV is un-retracted when needed again;
         // retracted via Manual is NEVER auto-cancelled by CSV reconciliation; superseded (`591`) is NOT un-retracted!
-        let (mut base_nodes, _) = update_ledger_in_memory(
-            Vec::new(),
-            &[],
-            &[],
-            &scripts,
-            None,
-        )?;
-        let manual_val_tokens = encode_string_value_tokens("manual-retractable-val");
-        let manual_val_id = SYSTEM_REGION_START + u128::try_from(base_nodes.len())?;
+        let (mut base_nodes, _) =
+            update_ledger_in_memory(Vec::new(), &[], &[], &scripts, None)?;
+        let manual_val_tokens =
+            encode_string_value_tokens("manual-retractable-val");
+        let manual_val_id =
+            SYSTEM_REGION_START + u128::try_from(base_nodes.len())?;
         base_nodes.push(LedgerNode {
             id: manual_val_id,
             tokens: manual_val_tokens.clone(),
@@ -7326,17 +7342,15 @@ mod tests {
         let explained_lines: Vec<&str> = explained.lines().collect();
         assert_eq!(explained_lines.len(), 3);
         assert!(
-            explained_lines[1]
-                .contains("Has a (")
+            explained_lines[1].contains("Has a (")
                 && explained_lines[1].contains("Programmatic identifier)"),
             "Expected synthesized Has a explanation, got: {}",
             explained_lines[1]
         );
         assert!(
-            explained_lines[2].contains(&format!(
-                "l{hv_id}:"
-            )) && explained_lines[2]
-                .contains("Programmatic identifier), \"legacy_ident\")"),
+            explained_lines[2].contains(&format!("l{hv_id}:"))
+                && explained_lines[2]
+                    .contains("Programmatic identifier), \"legacy_ident\")"),
             "Expected nested explanation resolving intra-file Has a and string nodes, got: {}",
             explained_lines[2]
         );

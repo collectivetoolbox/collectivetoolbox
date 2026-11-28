@@ -49,9 +49,7 @@ use super::dc_tokens::{
     decode_top_decl_from_dc_tokens_at_line, encode_module_to_dc_tokens,
     strip_comment_frames,
 };
-use super::eval::{
-    TestSuiteReport, run_validated_workspace_inline_tests,
-};
+use super::eval::{TestSuiteReport, run_validated_workspace_inline_tests};
 use super::parser::{
     parse_module_with_imports, parse_sr3_module_with_imports,
     scan_direct_dc_words_with_dialect, scan_module_header_paths_with_dialect,
@@ -67,12 +65,25 @@ use super::validator::{
 
 #[derive(Debug, Clone)]
 enum GraphOwnerKind {
-    Value { ty: StageLType },
-    Routine { sig: RoutineSig },
-    Struct { fields: Vec<StageLType> },
-    BrandType { is_opaque: bool, inner_ty: StageLType },
-    NamedStruct { fields: Vec<(String, StageLType)> },
-    Enum { variants: Vec<EnumVariantDef> },
+    Value {
+        ty: StageLType,
+    },
+    Routine {
+        sig: RoutineSig,
+    },
+    Struct {
+        fields: Vec<StageLType>,
+    },
+    BrandType {
+        is_opaque: bool,
+        inner_ty: StageLType,
+    },
+    NamedStruct {
+        fields: Vec<(String, StageLType)>,
+    },
+    Enum {
+        variants: Vec<EnumVariantDef>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -336,7 +347,9 @@ fn prepare_graph_top_decl(
             Ok((decl, orig_name, GraphOwnerKind::Enum { variants }))
         }
         TopDecl::Comment(_) => {
-            bail!("Decoded StageL/StageR graph comment for {target_dc} cannot be a named declaration")
+            bail!(
+                "Decoded StageL/StageR graph comment for {target_dc} cannot be a named declaration"
+            )
         }
     }
 }
@@ -372,9 +385,12 @@ fn decode_graph_stagel_entry_at_line(
         )
     });
     if is_module {
-        let module = decode_module_from_dc_tokens(&chars).with_context(|| {
-            format!("Failed to decode StageL Token-Dc module on {target_sh}")
-        })?;
+        let module =
+            decode_module_from_dc_tokens(&chars).with_context(|| {
+                format!(
+                    "Failed to decode StageL Token-Dc module on {target_sh}"
+                )
+            })?;
         Ok(Some((chars, EitherDeclOrModule::Module(module))))
     } else if stripped.first().copied().is_some_and(|first| {
         seed_graph.token_fills_canonical_or_equiv_role(
@@ -766,8 +782,9 @@ fn collect_dc_refs_in_expr(expr: &Expr, out: &mut Vec<DcChar>) {
             collect_dc_refs_in_expr(base, out);
             collect_dc_refs_in_expr(value, out);
         }
-        Expr::DctsString { .. } | Expr::DcLit { .. } | Expr::ErrorTag { .. } => {
-        }
+        Expr::DctsString { .. }
+        | Expr::DcLit { .. }
+        | Expr::ErrorTag { .. } => {}
         Expr::NamedStructNew { target, fields, .. } => {
             if let SymbolTarget::Dc(dc) = target {
                 out.push(*dc);
@@ -946,8 +963,11 @@ fn reconstruct_external_namespace_modules_with_line(
                     target_sh,
                 )?,
             };
-            let (prepared_decl, orig_name, kind) =
-                prepare_graph_top_decl(raw_decl, Some(&export_name), target_dc)?;
+            let (prepared_decl, orig_name, kind) = prepare_graph_top_decl(
+                raw_decl,
+                Some(&export_name),
+                target_dc,
+            )?;
             let is_stager_item = top_decl_uses_stager(&prepared_decl);
             if is_stager_item && !allow_stager_deps {
                 any_skipped_stager = true;
@@ -964,9 +984,10 @@ fn reconstruct_external_namespace_modules_with_line(
                         !prelim_exports.values.contains_key(&orig_name),
                         "Duplicate exported constant '{orig_name}' in namespace '{ns_key}'"
                     );
-                    prelim_exports
-                        .values
-                        .insert(orig_name.clone(), (ty.clone(), Some(target_dc)));
+                    prelim_exports.values.insert(
+                        orig_name.clone(),
+                        (ty.clone(), Some(target_dc)),
+                    );
                 }
                 GraphOwnerKind::Routine { sig } => {
                     prelim_exports
@@ -1131,7 +1152,8 @@ fn topo_sort_all_modules(
             *slot = Mark::Visiting;
         }
         stack.push(node);
-        let node_deps = deps.get(node).context("Missing DFS dependency list")?;
+        let node_deps =
+            deps.get(node).context("Missing DFS dependency list")?;
         for &dep in node_deps {
             dfs(dep, labels, deps, marks, stack, order)?;
         }
@@ -1194,7 +1216,8 @@ fn claim_graph_item_owner(
     ns_key: &str,
     force_claim: bool,
 ) -> Option<GraphDcOwner> {
-    let matches_dc = |dc_id: Option<DcChar>| force_claim || dc_id == Some(target_dc);
+    let matches_dc =
+        |dc_id: Option<DcChar>| force_claim || dc_id == Some(target_dc);
     let (original_name, kind) = match item {
         TopDecl::Routine(r) if matches_dc(r.dc_id) => {
             r.is_pub = true;
@@ -1303,15 +1326,24 @@ fn tarjan_sccs(
         st.next_idx = st.next_idx.saturating_add(1);
         *st.indices.get_mut(v).context("Invalid Tarjan index slot")? =
             Some(cur_idx);
-        *st.lowlink.get_mut(v).context("Invalid Tarjan lowlink slot")? = cur_idx;
+        *st.lowlink
+            .get_mut(v)
+            .context("Invalid Tarjan lowlink slot")? = cur_idx;
         st.stack.push(v);
-        *st.on_stack.get_mut(v).context("Invalid Tarjan on_stack slot")? = true;
+        *st.on_stack
+            .get_mut(v)
+            .context("Invalid Tarjan on_stack slot")? = true;
 
         let v_deps = deps.get(v).context("Missing Tarjan dependency list")?;
         for &w in v_deps {
-            let w_idx = *st.indices.get(w).context("Invalid Tarjan neighbor")?;
+            let w_idx =
+                *st.indices.get(w).context("Invalid Tarjan neighbor")?;
             if let Some(wi) = w_idx {
-                if *st.on_stack.get(w).context("Invalid Tarjan neighbor stack")? {
+                if *st
+                    .on_stack
+                    .get(w)
+                    .context("Invalid Tarjan neighbor stack")?
+                {
                     let v_low = st
                         .lowlink
                         .get_mut(v)
@@ -1320,8 +1352,10 @@ fn tarjan_sccs(
                 }
             } else {
                 strongconnect(w, deps, st)?;
-                let w_low =
-                    *st.lowlink.get(w).context("Invalid Tarjan child lowlink")?;
+                let w_low = *st
+                    .lowlink
+                    .get(w)
+                    .context("Invalid Tarjan child lowlink")?;
                 let v_low =
                     st.lowlink.get_mut(v).context("Invalid Tarjan lowlink")?;
                 *v_low = (*v_low).min(w_low);
@@ -1333,13 +1367,10 @@ fn tarjan_sccs(
         if is_root {
             let mut comp = Vec::new();
             loop {
-                let w = st
-                    .stack
-                    .pop()
-                    .context("Unexpected empty Tarjan stack")?;
-                *st.on_stack
-                    .get_mut(w)
-                    .context("Invalid Tarjan pop slot")? = false;
+                let w =
+                    st.stack.pop().context("Unexpected empty Tarjan stack")?;
+                *st.on_stack.get_mut(w).context("Invalid Tarjan pop slot")? =
+                    false;
                 comp.push(w);
                 if w == v {
                     break;
@@ -1366,7 +1397,9 @@ fn tarjan_sccs(
     Ok(st.sccs)
 }
 
-fn order_merged_module_items(items: impl IntoIterator<Item = TopDecl>) -> Vec<TopDecl> {
+fn order_merged_module_items(
+    items: impl IntoIterator<Item = TopDecl>,
+) -> Vec<TopDecl> {
     let mut type_items = Vec::new();
     let mut val_items = Vec::new();
     let mut rout_items = Vec::new();
@@ -1436,13 +1469,13 @@ fn compute_synth_module_deps(
                         continue;
                     }
                     if m.dialect == StageDialect::StageL3
-                        && modules
-                            .get(dep_idx)
-                            .is_some_and(|dm| dm.3.dialect == StageDialect::StageR3)
+                        && modules.get(dep_idx).is_some_and(|dm| {
+                            dm.3.dialect == StageDialect::StageR3
+                        })
                         && cand_indices.iter().any(|&ci| {
-                            modules
-                                .get(ci)
-                                .is_some_and(|dm| dm.3.dialect == StageDialect::StageL3)
+                            modules.get(ci).is_some_and(|dm| {
+                                dm.3.dialect == StageDialect::StageL3
+                            })
                         })
                     {
                         continue;
@@ -1533,11 +1566,8 @@ fn coalesce_synthetic_sccs(
     // Phase 1: Absorb non-`pub` `$graph_dc_*` helpers (`!is_anchor`) that are not directly
     // or transitively reached from `caller_modules` (without crossing an anchor) and belong
     // to a unique synthetic anchor module of matching dialect.
-    let phase1_deps = compute_synth_module_deps(
-        &raw_synth,
-        dc_owners,
-        &raw_local_dc_to_idx,
-    );
+    let phase1_deps =
+        compute_synth_module_deps(&raw_synth, dc_owners, &raw_local_dc_to_idx);
     let mut ns_to_indices: HashMap<String, Vec<usize>> =
         HashMap::with_capacity(raw_synth.len());
     for (idx, (k, _, _, _)) in raw_synth.iter().enumerate() {
@@ -1689,12 +1719,12 @@ fn coalesce_synthetic_sccs(
             .into_iter()
             .chain(helper_mod.items);
         anchor_mod.items = order_merged_module_items(combined);
-        anchor_mod.dialect = if anchor_mod.items.iter().any(top_decl_uses_stager)
-        {
-            StageDialect::StageR3
-        } else {
-            StageDialect::StageL3
-        };
+        anchor_mod.dialect =
+            if anchor_mod.items.iter().any(top_decl_uses_stager) {
+                StageDialect::StageR3
+            } else {
+                StageDialect::StageL3
+            };
     }
 
     let post_absorb: Vec<(String, bool, bool, Module)> =
@@ -1755,7 +1785,9 @@ fn coalesce_synthetic_sccs(
         let chosen_pos = entries
             .iter()
             .position(|(_, is_real, _, _)| *is_real)
-            .or_else(|| entries.iter().position(|(_, _, is_anchor, _)| *is_anchor))
+            .or_else(|| {
+                entries.iter().position(|(_, _, is_anchor, _)| *is_anchor)
+            })
             .unwrap_or(0); // Reason for fallback: all-helper SCCs deterministically adopt their first `$graph_dc_*` namespace
         let chosen_entry = entries
             .get(chosen_pos)
@@ -1799,7 +1831,10 @@ fn coalesce_synthetic_sccs(
     // Phase 3: Restore `is_pub = false` on any originally file-private `@dc` helper
     // that has no external references outside its owning module (or carries `buf/T`).
     let mut externally_referenced_dcs: HashSet<DcChar> = HashSet::new();
-    for m in merged.iter().chain(caller_modules.iter().map(|cs| &cs.module)) {
+    for m in merged
+        .iter()
+        .chain(caller_modules.iter().map(|cs| &cs.module))
+    {
         let mut mod_local_dcs = HashSet::new();
         collect_locally_defined_dcs(m, &mut mod_local_dcs);
         let mut refs = Vec::new();
@@ -1851,7 +1886,8 @@ struct SynthLoadState<'a> {
     seed_graph: &'a SeedGraphIndex,
     dc_owners: &'a mut HashMap<DcChar, GraphDcOwner>,
     next_synth_decl_line: &'a mut usize,
-    caller_ns_strata: &'a HashMap<String, Vec<(Option<u8>, StageDialect, bool)>>,
+    caller_ns_strata:
+        &'a HashMap<String, Vec<(Option<u8>, StageDialect, bool)>>,
     synth_ns_modules: &'a mut BTreeMap<String, Vec<Module>>,
     local_dcs: &'a mut HashSet<DcChar>,
 }
@@ -2203,11 +2239,8 @@ fn assemble_topo_sorted_modules_with_seed_graph(
     for strata in ns_to_indices.values_mut() {
         strata.sort_by_key(|&i| {
             // Reason for fallback: unranked modules order after explicit staged layers.
-            let r = all_stage_ranks
-                .get(i)
-                .copied()
-                .flatten()
-                .unwrap_or(u8::MAX);
+            let r =
+                all_stage_ranks.get(i).copied().flatten().unwrap_or(u8::MAX);
             let d = match all_modules.get(i).map(|m| m.dialect) {
                 Some(StageDialect::StageL3) | None => 0u8,
                 Some(StageDialect::StageR3) => 1u8,
@@ -2252,10 +2285,11 @@ fn assemble_topo_sorted_modules_with_seed_graph(
         for u in &m.uses {
             let target_key = u.path.join("/");
             let Some(cand_strata) = ns_to_indices.get(&target_key) else {
-                let caller_lbl = labels
-                    .get(idx)
-                    .context("Missing caller module label")?;
-                bail!("Unresolved 'use {target_key}:' import in module {caller_lbl}");
+                let caller_lbl =
+                    labels.get(idx).context("Missing caller module label")?;
+                bail!(
+                    "Unresolved 'use {target_key}:' import in module {caller_lbl}"
+                );
             };
             let is_same_ns = self_ns.as_deref() == Some(target_key.as_str());
             let self_stratum_pos = if is_same_ns {
@@ -2365,12 +2399,13 @@ fn link_parsed_modules_with_seed_graph_and_flags(
     caller_modules: Vec<CallerSpec>,
     seed_graph: &SeedGraphIndex,
 ) -> Result<ValidatedWorkspace> {
-    let assembled =
-        assemble_topo_sorted_modules_with_seed_graph(caller_modules, seed_graph)?;
+    let assembled = assemble_topo_sorted_modules_with_seed_graph(
+        caller_modules,
+        seed_graph,
+    )?;
     let mut ns_exports: HashMap<String, NamespaceExports> = HashMap::new();
     let mut validated_by_dc: HashMap<DcChar, ImportedSymbol> = HashMap::new();
-    let mut validated_modules =
-        Vec::with_capacity(assembled.all_modules.len());
+    let mut validated_modules = Vec::with_capacity(assembled.all_modules.len());
 
     for idx in assembled.order {
         let m = assembled
@@ -2399,13 +2434,12 @@ fn link_parsed_modules_with_seed_graph_and_flags(
             .get(idx)
             .copied()
             .context("Invalid module forbid_stagel_internal index")?;
-        let mut vm =
-            validate_module_with_registry_and_dc_imports_and_options(
-                m,
-                &ns_exports,
-                &merged_extra_dc,
-                forbid_stagel_internal,
-            )?;
+        let mut vm = validate_module_with_registry_and_dc_imports_and_options(
+            m,
+            &ns_exports,
+            &merged_extra_dc,
+            forbid_stagel_internal,
+        )?;
         vm.input_index = assembled
             .all_input_indices
             .get(idx)
@@ -2692,7 +2726,12 @@ fn parse_and_validate_workspace_with_seed_graph_and_dialect(
                     .map(|(d, _, _)| *d)
                     .context("Missing prior dialect")?;
                 ensure!(
-                    can_overlay_namespace(prev_rank, prev_dialect, rank, dialect),
+                    can_overlay_namespace(
+                        prev_rank,
+                        prev_dialect,
+                        rank,
+                        dialect
+                    ),
                     "Duplicate namespace declaration '{key}'"
                 );
             }
@@ -2716,9 +2755,8 @@ fn parse_and_validate_workspace_with_seed_graph_and_dialect(
 
     // Pre-populate `ns_exports` for external `seed_graph` namespaces so caller
     // `use <ns>: ... ::.` headers have exact verb arities and nominal/struct kinds before parsing.
-    let any_stager = headers
-        .iter()
-        .any(|(d, _, _)| *d == StageDialect::StageR3);
+    let any_stager =
+        headers.iter().any(|(d, _, _)| *d == StageDialect::StageR3);
     let mut pre_ns_exports: HashMap<String, NamespaceExports> = HashMap::new();
     let mut dummy_owners: HashMap<DcChar, GraphDcOwner> = HashMap::new();
     for (_dialect, ns_key, uses) in &headers {
@@ -2783,10 +2821,7 @@ fn parse_and_validate_workspace_with_seed_graph_and_dialect(
                     }
                     added = true;
                 }
-                ensure!(
-                    added,
-                    "Module '{target_key}' cannot import itself"
-                );
+                ensure!(added, "Module '{target_key}' cannot import itself");
             }
         }
         caller_deps.push(d);
@@ -2867,7 +2902,8 @@ fn parse_module_with_seed_graph_and_dialect(
     seed_graph: &SeedGraphIndex,
     dialect: StageDialect,
 ) -> Result<Module> {
-    let (ns_opt, uses) = scan_module_header_paths_with_dialect(source, dialect)?;
+    let (ns_opt, uses) =
+        scan_module_header_paths_with_dialect(source, dialect)?;
     let ns_key = ns_opt.as_ref().map(|segs| segs.join("/"));
     // Reason for fallback: Anonymous caller modules format as '<anonymous>' in diagnostics.
     let caller_label = ns_key.as_deref().unwrap_or("<anonymous>");
@@ -3025,8 +3061,7 @@ pub fn eval_sr3_inline_tests_with_seed_graph(
     source: &str,
     seed_graph: &SeedGraphIndex,
 ) -> Result<TestSuiteReport> {
-    let ws =
-        parse_and_validate_sr3_module_with_seed_graph(source, seed_graph)?;
+    let ws = parse_and_validate_sr3_module_with_seed_graph(source, seed_graph)?;
     run_validated_workspace_inline_tests(&ws)
 }
 
@@ -3047,8 +3082,9 @@ pub fn eval_stager_workspace_inline_tests_with_seed_graph(
     inputs: &[ModuleInput<'_>],
     seed_graph: &SeedGraphIndex,
 ) -> Result<TestSuiteReport> {
-    let ws =
-        parse_and_validate_stager_workspace_with_seed_graph(inputs, seed_graph)?;
+    let ws = parse_and_validate_stager_workspace_with_seed_graph(
+        inputs, seed_graph,
+    )?;
     run_validated_workspace_inline_tests(&ws)
 }
 
@@ -3287,7 +3323,8 @@ pub fn bundle_dc_module_for_wasm_converter(
         DC_NE_OP, DC_STAGEL_BUF_NEW, DC_TYPE_ANY,
     };
 
-    let module_stream = bundle_dc_module_dependencies(entry_tokens, seed_graph)?;
+    let module_stream =
+        bundle_dc_module_dependencies(entry_tokens, seed_graph)?;
 
     let mut present_ops: HashSet<DcChar> = HashSet::new();
     present_ops.insert(DC_STAGEL_BUF_NEW);
@@ -3449,19 +3486,28 @@ mod tests {
             None,
         )?;
         let shapes_src = &files[1].source;
-        let meter_dc = extract_assigned_dc_shorthand(shapes_src, "pub brand u64/meter")?;
-        let nz_dc = extract_assigned_dc_shorthand(shapes_src, "pub type u64/nonZero")?;
-        let rect_dc = extract_assigned_dc_shorthand(shapes_src, "pub struct rect")?;
-        let shape_dc = extract_assigned_dc_shorthand(shapes_src, "pub enum shape")?;
+        let meter_dc =
+            extract_assigned_dc_shorthand(shapes_src, "pub brand u64/meter")?;
+        let nz_dc =
+            extract_assigned_dc_shorthand(shapes_src, "pub type u64/nonZero")?;
+        let rect_dc =
+            extract_assigned_dc_shorthand(shapes_src, "pub struct rect")?;
+        let shape_dc =
+            extract_assigned_dc_shorthand(shapes_src, "pub enum shape")?;
         let unit_sq_dc =
             extract_assigned_dc_shorthand(shapes_src, "pub rect/UNIT_SQUARE")?;
-        let mk_nz_dc =
-            extract_assigned_dc_shorthand(shapes_src, "pub v/result/nonZero/mkNz")?;
-        let area_dc =
-            extract_assigned_dc_shorthand(shapes_src, "pub v/u64/areaPlusBase")?;
+        let mk_nz_dc = extract_assigned_dc_shorthand(
+            shapes_src,
+            "pub v/result/nonZero/mkNz",
+        )?;
+        let area_dc = extract_assigned_dc_shorthand(
+            shapes_src,
+            "pub v/u64/areaPlusBase",
+        )?;
 
         let single_props = single_valued_property_set();
-        let idx = SeedGraphIndex::from_nodes_with_single_props(nodes, &single_props);
+        let idx =
+            SeedGraphIndex::from_nodes_with_single_props(nodes, &single_props);
 
         // 1. Direct `dc/<shorthand>` imports (no `use` header) across brand,
         //    opaque type, named struct, enum, const, and routines + Token-Dc roundtrip.
@@ -3490,7 +3536,8 @@ mod tests {
         let tokens = sr3_to_dc_tokens_with_seed_graph(&dc_only_caller, &idx)?;
         let dc_ws = validate_dc_tokens_with_seed_graph(&tokens, &idx)?;
         assert_eq!(dc_ws.modules.len(), 3);
-        let dc_report = eval_sr3_inline_tests_with_seed_graph(&dc_only_caller, &idx)?;
+        let dc_report =
+            eval_sr3_inline_tests_with_seed_graph(&dc_only_caller, &idx)?;
         assert_eq!(dc_report.ensure_all_passed()?, 1);
 
         // 2. Multi-module `.sr3` workspace (`use` + direct `dc/<shorthand>` combined)
@@ -3531,7 +3578,8 @@ mod tests {
                 source: &main_src,
             },
         ];
-        let ws = parse_and_validate_stager_workspace_with_seed_graph(&inputs, &idx)?;
+        let ws =
+            parse_and_validate_stager_workspace_with_seed_graph(&inputs, &idx)?;
         assert_eq!(ws.modules.len(), 4);
         let ws_report =
             eval_stager_workspace_inline_tests_with_seed_graph(&inputs, &idx)?;
@@ -3565,10 +3613,12 @@ use std/math: modStageLInternal ::.
 pub v/u8/bad u8/a u8/rhs
     modStageLInternal /a /rhs.
 "#;
-        let err_use =
-            parse_and_validate_sr3_module_with_seed_graph(bad_use_src, &seed_graph)
-                .unwrap_err()
-                .to_string();
+        let err_use = parse_and_validate_sr3_module_with_seed_graph(
+            bad_use_src,
+            &seed_graph,
+        )
+        .unwrap_err()
+        .to_string();
         assert!(
             err_use.contains("StageL-internal"),
             "Expected StageL-internal error for 'use', got: {err_use}"
@@ -3580,10 +3630,12 @@ pub v/u8/bad u8/a u8/rhs
 pub v/u8/bad
     dc/l8589978542 u8:7 u8:3.
 "#;
-        let err_dc =
-            parse_and_validate_sr3_module_with_seed_graph(bad_dc_src, &seed_graph)
-                .unwrap_err()
-                .to_string();
+        let err_dc = parse_and_validate_sr3_module_with_seed_graph(
+            bad_dc_src,
+            &seed_graph,
+        )
+        .unwrap_err()
+        .to_string();
         assert!(
             err_dc.contains("StageL-internal"),
             "Expected StageL-internal error for 'dc/...', got: {err_dc}"
@@ -3663,8 +3715,11 @@ pub v/u8/bad
             let mut out = Vec::new();
             let mut pos = 0usize;
             while pos < bytes.len() {
-                let (cp, used) = ctb_formats_dctf::decode_dctf_buf(&bytes[pos..])
-                    .with_context(|| format!("Invalid DcTF at byte {pos}"))?;
+                let (cp, used) =
+                    ctb_formats_dctf::decode_dctf_buf(&bytes[pos..])
+                        .with_context(|| {
+                            format!("Invalid DcTF at byte {pos}")
+                        })?;
                 out.push(DcChar(cp));
                 pos += used;
             }
@@ -4635,9 +4690,9 @@ pub v/b/verifyAll
                 Ok(())
             })
             .context("Failed to spawn stage2 overlay test thread")?;
-        handle
-            .join()
-            .map_err(|_| anyhow::anyhow!("stage2 overlay test thread panicked"))?
+        handle.join().map_err(|_| {
+            anyhow::anyhow!("stage2 overlay test thread panicked")
+        })?
     }
 
     #[crate::ctb_test]
@@ -4682,8 +4737,8 @@ pub v/b/verifyAll
                 Ok(())
             })
             .context("Failed to spawn dc2608 StageL VM lowering test thread")?;
-        handle
-            .join()
-            .map_err(|_| anyhow::anyhow!("dc2608 StageL VM lowering thread panicked"))?
+        handle.join().map_err(|_| {
+            anyhow::anyhow!("dc2608 StageL VM lowering thread panicked")
+        })?
     }
 }

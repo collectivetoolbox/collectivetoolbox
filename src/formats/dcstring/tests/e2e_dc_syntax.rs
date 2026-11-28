@@ -1316,8 +1316,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
             name: "number".to_string(),
             subtype: Some(
                 ctb_formats_dcdata::syntax::SubtypeConstraint::parse(
-                    "number",
-                    "Natural0",
+                    "number", "Natural0",
                 )?,
             ),
             capture_var: None,
@@ -1576,8 +1575,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
                     name: "number".to_string(),
                     subtype: Some(
                         ctb_formats_dcdata::syntax::SubtypeConstraint::parse(
-                            "number",
-                            "Natural0",
+                            "number", "Natural0",
                         )?,
                     ),
                     capture_var: None,
@@ -1614,7 +1612,8 @@ mod tier4_expression_evaluation_and_stream_splicing {
 
     /// Output can close its enclosing block and ends with a line feed.
     #[crate::ctb_test]
-    fn test_lang_say_output_closes_container_and_adds_line_feed() -> Result<()> {
+    fn test_lang_say_output_closes_container_and_adds_line_feed() -> Result<()>
+    {
         let policy = DcProjectionPolicy::strict();
         let resolver = default_syntax_resolver();
 
@@ -1648,11 +1647,13 @@ mod tier4_expression_evaluation_and_stream_splicing {
         let spliced =
             nav.splice_stream_invocation(&evaluator, &**resolver, &policy)?;
         ensure!(spliced, "Output must enter the evaluated stream");
-        let mut expected: Vec<DcChar> = chars.iter().skip(7).take(14)
-            .copied().collect();
+        let mut expected: Vec<DcChar> =
+            chars.iter().skip(7).take(14).copied().collect();
         expected.push(DcChar::from('\n'));
-        ensure!(nav.spliced_tokens() == expected,
-            "Output must preserve its closer and append a final line feed");
+        ensure!(
+            nav.spliced_tokens() == expected,
+            "Output must preserve its closer and append a final line feed"
+        );
         let mut validation = DcDocumentNavigator::from_mstr(&doc);
         validation.validate_document(&policy)?;
 
@@ -1660,7 +1661,8 @@ mod tier4_expression_evaluation_and_stream_splicing {
     }
 
     #[crate::ctb_test]
-    fn test_historical_lang_say_emits_unescaped_output_and_line_feed() -> Result<()> {
+    fn test_historical_lang_say_emits_unescaped_output_and_line_feed()
+    -> Result<()> {
         let revision = 8_589_958_834;
         let graph = ctb_formats_dcdata::seed_graph::SeedGraphIndex::load_at_most_recent_from_asset_bundle(revision)?;
         let resolver = DatasetRuleResolver::from_seed_graph(&graph)?;
@@ -1696,79 +1698,135 @@ mod tier4_expression_evaluation_and_stream_splicing {
             &document,
             &DcProjectionPolicy::strict(),
         );
-        ensure!(navigator.document_most_recent_node_id() == Some(revision),
-            "Historical pin was not selected");
-        ensure!(navigator.read_next_token()? == Some(DcChar::from_short(641)),
-            "Missing historical pin marker");
-        ensure!(navigator.read_next_token()? == Some(DcChar::from_long(revision)),
-            "Unexpected historical pin");
+        ensure!(
+            navigator.document_most_recent_node_id() == Some(revision),
+            "Historical pin was not selected"
+        );
+        ensure!(
+            navigator.read_next_token()? == Some(DcChar::from_short(641)),
+            "Missing historical pin marker"
+        );
+        ensure!(
+            navigator.read_next_token()? == Some(DcChar::from_long(revision)),
+            "Unexpected historical pin"
+        );
         for token in [
             DcChar::from('A'),
             DcChar::from_short(261),
             DcChar::from('B'),
             DcChar::from('\n'),
         ] {
-            ensure!(navigator.read_next_token()? == Some(token),
-                "Historical lang.say emitted an unexpected output token");
+            ensure!(
+                navigator.read_next_token()? == Some(token),
+                "Historical lang.say emitted an unexpected output token"
+            );
         }
-        ensure!(navigator.read_next_token()?.is_none(),
-            "Historical lang.say emitted extra output");
+        ensure!(
+            navigator.read_next_token()?.is_none(),
+            "Historical lang.say emitted extra output"
+        );
         Ok(())
     }
 
     #[crate::ctb_test]
     fn test_lang_say_line_feed_and_literal_error_cases() -> Result<()> {
-        let historical = DatasetRuleResolver::load_at_most_recent(8_589_958_834)?;
+        let historical =
+            DatasetRuleResolver::load_at_most_recent(8_589_958_834)?;
         let current = default_syntax_resolver();
         for resolver in [current.as_ref(), &historical] {
             let evaluator = DefaultDcExpressionEvaluator;
             for (payload, expected) in [
                 (Vec::new(), vec![DcChar::from('\n')]),
-                (vec![DcChar::from('A')], vec![DcChar::from('A'), DcChar::from('\n')]),
-                (vec![DcChar::from('A'), DcChar::from('\n')], vec![DcChar::from('A'), DcChar::from('\n')]),
-                (vec![DcChar::from('\r'), DcChar::from('\n')], vec![DcChar::from('\r'), DcChar::from('\n')]),
-                (vec![DcChar::from('\r')], vec![DcChar::from('\r'), DcChar::from('\n')]),
+                (
+                    vec![DcChar::from('A')],
+                    vec![DcChar::from('A'), DcChar::from('\n')],
+                ),
+                (
+                    vec![DcChar::from('A'), DcChar::from('\n')],
+                    vec![DcChar::from('A'), DcChar::from('\n')],
+                ),
+                (
+                    vec![DcChar::from('\r'), DcChar::from('\n')],
+                    vec![DcChar::from('\r'), DcChar::from('\n')],
+                ),
+                (
+                    vec![DcChar::from('\r')],
+                    vec![DcChar::from('\r'), DcChar::from('\n')],
+                ),
                 (vec![DcChar::from_short(120)], vec![DcChar::from_short(120)]),
-                (vec![DcChar::from_short(255), DcChar::from_short(261)],
-                    vec![DcChar::from_short(255), DcChar::from_short(261), DcChar::from('\n')]),
+                (
+                    vec![DcChar::from_short(255), DcChar::from_short(261)],
+                    vec![
+                        DcChar::from_short(255),
+                        DcChar::from_short(261),
+                        DcChar::from('\n'),
+                    ],
+                ),
             ] {
                 let mut call = create_test_mstring(&[
-                    DcChar::from_short(256), DcChar::from_short(258),
+                    DcChar::from_short(256),
+                    DcChar::from_short(258),
                 ]);
                 let text = create_test_mstring(&payload);
                 text.encode_dc_mixed(&mut call)?;
                 call.push_char(DcChar::from_short(259));
-                let tokens: Vec<DcChar> = call.to_dc_string()?.chars().collect();
-                let actual = evaluator.eval_stream_splice(&tokens, resolver)?
+                let tokens: Vec<DcChar> =
+                    call.to_dc_string()?.chars().collect();
+                let actual = evaluator
+                    .eval_stream_splice(&tokens, resolver)?
                     .context("lang.say did not emit output")?;
-                ensure!(actual == expected,
-                    "lang.say newline or escaping mismatch: {actual:?} != {expected:?}");
-                let result = evaluator.eval_expression_for_requirement(
-                    &tokens,
-                    &ValueRequirement::NamedConstruct { name: "value", subtype: None },
-                    resolver,
-                )?.context("lang.say did not return its evaluated output")?;
+                ensure!(
+                    actual == expected,
+                    "lang.say newline or escaping mismatch: {actual:?} != {expected:?}"
+                );
+                let result = evaluator
+                    .eval_expression_for_requirement(
+                        &tokens,
+                        &ValueRequirement::NamedConstruct {
+                            name: "value",
+                            subtype: None,
+                        },
+                        resolver,
+                    )?
+                    .context("lang.say did not return its evaluated output")?;
                 let DcEvaluatedValue::Document(result) = result else {
-                    bail!("lang.say must produce the same document result as its output");
+                    bail!(
+                        "lang.say must produce the same document result as its output"
+                    );
                 };
-                let result_tokens: Vec<DcChar> = result.to_dc_string()?.chars().collect();
-                ensure!(result_tokens == actual,
-                    "Value evaluation and stream emission must agree");
-                let missing_closer = tokens.get(..tokens.len().saturating_sub(1))
+                let result_tokens: Vec<DcChar> =
+                    result.to_dc_string()?.chars().collect();
+                ensure!(
+                    result_tokens == actual,
+                    "Value evaluation and stream emission must agree"
+                );
+                let missing_closer = tokens
+                    .get(..tokens.len().saturating_sub(1))
                     .context("Missing call tokens")?;
-                ensure!(evaluator.eval_stream_splice(missing_closer, resolver).is_err(),
-                    "Missing parameter closer must produce an error");
+                ensure!(
+                    evaluator
+                        .eval_stream_splice(missing_closer, resolver)
+                        .is_err(),
+                    "Missing parameter closer must produce an error"
+                );
             }
             let non_string = create_test_mstring(&[
-                DcChar::from_short(256), DcChar::from_short(258),
-                DcChar::from_short(260), DC_BEGIN_TYPE_DEF,
-                DcChar::from_short(280), DC_END_TYPE_DEF,
-                DcChar::from('A'), DcChar::from_short(261),
+                DcChar::from_short(256),
+                DcChar::from_short(258),
+                DcChar::from_short(260),
+                DC_BEGIN_TYPE_DEF,
+                DcChar::from_short(280),
+                DC_END_TYPE_DEF,
+                DcChar::from('A'),
+                DcChar::from_short(261),
                 DcChar::from_short(259),
             ]);
-            let tokens: Vec<DcChar> = non_string.to_dc_string()?.chars().collect();
-            ensure!(evaluator.eval_stream_splice(&tokens, resolver).is_err(),
-                "Non-string literal arguments must be rejected");
+            let tokens: Vec<DcChar> =
+                non_string.to_dc_string()?.chars().collect();
+            ensure!(
+                evaluator.eval_stream_splice(&tokens, resolver).is_err(),
+                "Non-string literal arguments must be rejected"
+            );
         }
         Ok(())
     }
@@ -1779,11 +1837,13 @@ mod tier4_expression_evaluation_and_stream_splicing {
 
         let plain = ascii::ascii_to_dcmstring(include_bytes!(
             "../../dct_el/fixtures/examples/hello-world/hello-world.emd"
-        ))?.0;
+        ))?
+        .0;
         let idiomatic = dcal::dcsh_to_dcmstring(include_bytes!(
             "../../dct_el/fixtures/examples/hello-world/idiomatic-hello-world.ems"
         ))?.0;
-        let historical = DatasetRuleResolver::load_at_most_recent(8_589_958_834)?;
+        let historical =
+            DatasetRuleResolver::load_at_most_recent(8_589_958_834)?;
         let current = default_syntax_resolver();
         for resolver in [current.as_ref(), &historical] {
             for (document, expected) in [
@@ -1872,19 +1932,23 @@ mod tier4_expression_evaluation_and_stream_splicing {
             .collect();
         let named_with_routine = |syntax: &str| -> Result<Vec<u8>> {
             let table = csv_tools::parse_csv_reader(
-                &include_bytes!("../../dcdata/data-src/README-named-types.csv").to_vec(),
+                &include_bytes!("../../dcdata/data-src/README-named-types.csv")
+                    .to_vec(),
                 csv_tools::CsvParseOptions {
                     has_header: true,
                     ..Default::default()
                 },
             )?;
             let mut writer = csv::Writer::from_writer(Vec::new());
-            writer.write_record(table.header().context("Missing named-type header")?)?;
+            writer.write_record(
+                table.header().context("Missing named-type header")?,
+            )?;
             let mut replaced = false;
             for row in table.rows_iter() {
                 let mut row = row.to_vec();
                 if row.first().is_some_and(|name| name == "Routine") {
-                    *row.get_mut(1).context("Missing Routine syntax")? = syntax.to_owned();
+                    *row.get_mut(1).context("Missing Routine syntax")? =
+                        syntax.to_owned();
                     replaced = true;
                 }
                 writer.write_record(row)?;
@@ -1892,8 +1956,9 @@ mod tier4_expression_evaluation_and_stream_splicing {
             ensure!(replaced, "Missing Routine named rule");
             Ok(writer.into_inner()?)
         };
-        let named =
-            named_with_routine(":((260 262 [280:] 263 [^261]+ 261) | [2240:])")?;
+        let named = named_with_routine(
+            ":((260 262 [280:] 263 [^261]+ 261) | [2240:])",
+        )?;
         let (original, _) = update_ledger_in_memory(
             Vec::new(),
             &definitions,
@@ -1903,8 +1968,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
         )?;
         let revision1 = original.last().context("Empty initial ledger")?.id;
         let initial = SeedGraphIndex::from_nodes(original.clone());
-        let initial_resolver =
-            DatasetRuleResolver::from_seed_graph(&initial)?;
+        let initial_resolver = DatasetRuleResolver::from_seed_graph(&initial)?;
         assert_eq!(
             initial_resolver.resolve_named_type("Routine"),
             default_syntax_resolver().resolve_named_type("Routine")
@@ -1928,8 +1992,9 @@ mod tier4_expression_evaluation_and_stream_splicing {
             }
             Ok(document)
         };
-        let observe = |document: &DcMstring, resolver: &DatasetRuleResolver|
-            -> Result<(bool, u64, Vec<String>)> {
+        let observe = |document: &DcMstring,
+                       resolver: &DatasetRuleResolver|
+         -> Result<(bool, u64, Vec<String>)> {
             let mut navigator = DcDocumentNavigator::from_mstr(document);
             navigator.set_pinned_resolver(Some(Arc::new(resolver.clone())));
             assert_eq!(
@@ -1955,15 +2020,16 @@ mod tier4_expression_evaluation_and_stream_splicing {
             Ok((
                 matched,
                 navigator.position(),
-                context.diagnostics.iter()
-                    .map(|diagnostic| diagnostic.message.clone()).collect(),
+                context
+                    .diagnostics
+                    .iter()
+                    .map(|diagnostic| diagnostic.message.clone())
+                    .collect(),
             ))
         };
         let document1 = pin(&routine, revision1)?;
         let before = observe(&document1, &initial_resolver)?;
-        assert_eq!(
-            before, (true, u64::try_from(document1.len())?, Vec::new())
-        );
+        assert_eq!(before, (true, u64::try_from(document1.len())?, Vec::new()));
         let historical_revision = 8_589_958_834;
         let historical =
             DatasetRuleResolver::load_at_most_recent(historical_revision)?;
@@ -1973,7 +2039,8 @@ mod tier4_expression_evaluation_and_stream_splicing {
             (true, u64::try_from(historical_document.len())?, Vec::new())
         );
 
-        let updated_named = named_with_routine(":(u52)? 260 262 [280:] 263 [^261]+ 261")?;
+        let updated_named =
+            named_with_routine(":(u52)? 260 262 [280:] 263 [^261]+ 261")?;
         let (updated, statistics) = update_ledger_in_memory(
             original.clone(),
             &definitions,
@@ -1995,8 +2062,11 @@ mod tier4_expression_evaluation_and_stream_splicing {
         )?;
         let resolve = |revision| {
             SeedGraphIndex::from_active_and_history_nodes_at_most_recent(
-                Some(revision2), active.clone(), Some(revision2),
-                history.clone(), revision,
+                Some(revision2),
+                active.clone(),
+                Some(revision2),
+                history.clone(),
+                revision,
             )
         };
         let old = DatasetRuleResolver::from_seed_graph(&resolve(revision1)?)?;
@@ -2031,20 +2101,27 @@ mod tier4_expression_evaluation_and_stream_splicing {
         assert!(!observe(&pin(&malformed, revision2)?, &new)?.0);
         assert!(
             resolve(revision2.checked_add(1).context("Revision overflow")?)
-                .unwrap_err().to_string()
+                .unwrap_err()
+                .to_string()
                 .contains("newer System graph snapshot")
         );
 
         let mut expected = DcMstring::new();
         expected.push_char(DC_BOOLEAN_TRUE);
         let encoded_value = i32::from_le_bytes(
-            expected.as_bytes().get(DCMM_HEADER_LEN..)
-                .context("Missing encoded output token")?.try_into()?,
+            expected
+                .as_bytes()
+                .get(DCMM_HEADER_LEN..)
+                .context("Missing encoded output token")?
+                .try_into()?,
         );
         let mut executable = create_test_mstring(&[
-            DcChar::from_short(260), DC_BEGIN_TYPE_DEF,
+            DcChar::from_short(260),
+            DC_BEGIN_TYPE_DEF,
             DcChar::from_short(280),
-            DcChar::from_u128(FormatId::I32.dc_id().context("Missing i32 type")?),
+            DcChar::from_u128(
+                FormatId::I32.dc_id().context("Missing i32 type")?,
+            ),
             DC_END_TYPE_DEF,
         ]);
         for (address, value) in [(64i32, encoded_value), (8, 64), (12, 4)] {
@@ -2060,67 +2137,107 @@ mod tier4_expression_evaluation_and_stream_splicing {
         executable.push_char(DcChar::from_short(712));
         0i32.encode_dc_mixed(&mut executable)?;
         executable.push_char(DcChar::from_short(261));
-        let execute = |document: &DcMstring, resolver: Option<&DatasetRuleResolver>|
-            -> Result<Vec<u8>> {
+        let execute = |document: &DcMstring,
+                       resolver: Option<&DatasetRuleResolver>|
+         -> Result<Vec<u8>> {
             let mut navigator = DcDocumentNavigator::from_mstr(document);
             if let Some(resolver) = resolver {
                 navigator.set_pinned_resolver(Some(Arc::new(resolver.clone())));
             }
-            assert_eq!(navigator.read_next_token()?, Some(DcChar::from_short(641)));
-            navigator.read_next_token()?.context("Missing execution pin")?;
+            assert_eq!(
+                navigator.read_next_token()?,
+                Some(DcChar::from_short(641))
+            );
+            navigator
+                .read_next_token()?
+                .context("Missing execution pin")?;
             let selected = navigator.effective_resolver();
             ensure!(navigator.diagnostics().is_empty(), "Pin discovery failed");
             let mut tokens = Vec::new();
             while let Some(token) = navigator.read_next_token()? {
                 tokens.push(token);
             }
-            let value = DefaultDcExpressionEvaluator.eval_expression_for_requirement(
-                &tokens,
-                &ValueRequirement::NamedConstruct { name: "boolean", subtype: None },
-                selected.as_ref(),
-            )?.context("Routine was not executed")?;
+            let value = DefaultDcExpressionEvaluator
+                .eval_expression_for_requirement(
+                    &tokens,
+                    &ValueRequirement::NamedConstruct {
+                        name: "boolean",
+                        subtype: None,
+                    },
+                    selected.as_ref(),
+                )?
+                .context("Routine was not executed")?;
             let DcEvaluatedValue::Document(output) = value else {
                 bail!("Routine did not return document bytes");
             };
             let body = create_test_mstring(&tokens);
             let mut session = DcWasmSession::from_dc_wasm_with_resolver(
-                &body, &DcMstring::new(), navigator.document_most_recent_node_id(),
+                &body,
+                &DcMstring::new(),
+                navigator.document_most_recent_node_id(),
                 selected.as_ref(),
             )?;
             let WasmStepOutcome::Complete(replayed) = session.step()? else {
-                bail!("Pure Routine emitted a frame or capability request instead of completing");
+                bail!(
+                    "Pure Routine emitted a frame or capability request instead of completing"
+                );
             };
-            ensure!(replayed.as_bytes() == output.as_bytes(),
-                "Routine replay changed observable completion bytes");
+            ensure!(
+                replayed.as_bytes() == output.as_bytes(),
+                "Routine replay changed observable completion bytes"
+            );
             Ok(output.as_bytes().to_vec())
         };
         let executable1 = pin(&executable, revision1)?;
         let execution_before = execute(&executable1, Some(&initial_resolver))?;
         assert_eq!(execution_before, expected.as_bytes());
         assert_eq!(execute(&executable1, Some(&old))?, execution_before);
-        assert_eq!(execute(&pin(&executable, revision2)?, Some(&new))?, execution_before);
-        let bundled_head = default_syntax_resolver().seed_graph()
+        assert_eq!(
+            execute(&pin(&executable, revision2)?, Some(&new))?,
+            execution_before
+        );
+        let bundled_head = default_syntax_resolver()
+            .seed_graph()
             .and_then(SeedGraphIndex::system_block_most_recent_node_id)
             .context("Missing bundled System revision")?;
-        let wasm_historical_revision = bundled_head.checked_sub(1)
+        let wasm_historical_revision = bundled_head
+            .checked_sub(1)
             .context("No previous bundled System revision")?;
-        assert_eq!(execute(&pin(&executable, wasm_historical_revision)?, None)?, execution_before);
+        assert_eq!(
+            execute(&pin(&executable, wasm_historical_revision)?, None)?,
+            execution_before
+        );
 
-        let restricted_named = named_with_routine(":260 262 [280:] 263 648 [^261]+ 261")?;
+        let restricted_named =
+            named_with_routine(":260 262 [280:] 263 648 [^261]+ 261")?;
         let (restricted_nodes, _) = update_ledger_in_memory(
-            updated.clone(), &definitions, &formats, &scripts, Some(&restricted_named),
+            updated.clone(),
+            &definitions,
+            &formats,
+            &scripts,
+            Some(&restricted_named),
         )?;
-        let restricted_revision = restricted_nodes.last()
-            .context("Empty restricted ledger")?.id;
+        let restricted_revision = restricted_nodes
+            .last()
+            .context("Empty restricted ledger")?
+            .id;
         let restricted = DatasetRuleResolver::from_seed_graph(
             &SeedGraphIndex::from_nodes(restricted_nodes),
         )?;
         let tokens: Vec<DcChar> = executable.to_dc_string()?.chars().collect();
-        assert!(DefaultDcExpressionEvaluator.eval_expression_for_requirement(
-            &tokens,
-            &ValueRequirement::NamedConstruct { name: "boolean", subtype: None },
-            &restricted,
-        )?.is_none(), "Execution must not fall back to a Rust header check when the graph rejects a Routine");
+        assert!(
+            DefaultDcExpressionEvaluator
+                .eval_expression_for_requirement(
+                    &tokens,
+                    &ValueRequirement::NamedConstruct {
+                        name: "boolean",
+                        subtype: None
+                    },
+                    &restricted,
+                )?
+                .is_none(),
+            "Execution must not fall back to a Rust header check when the graph rejects a Routine"
+        );
         assert!(
             ctb_formats_dcstring::DcWasmSession::from_dc_wasm_with_resolver(
                 &executable,
@@ -2138,9 +2255,13 @@ mod tier4_expression_evaluation_and_stream_splicing {
         for &token in tokens.get(5..).context("Missing Routine body")? {
             revised_executable.push_char(token);
         }
-        assert_eq!(execute(
-            &pin(&revised_executable, restricted_revision)?, Some(&restricted),
-        )?, execution_before);
+        assert_eq!(
+            execute(
+                &pin(&revised_executable, restricted_revision)?,
+                Some(&restricted),
+            )?,
+            execution_before
+        );
 
         let prefix_restricted_named =
             named_with_routine(":u52 260 262 [280:] 263 [^261]+ 261")?;
@@ -2169,7 +2290,8 @@ mod tier4_expression_evaluation_and_stream_splicing {
             "Direct Dc-WASM compilation must reject an unprefixed Routine when the active graph grammar requires a prefix"
         );
         let mut prefix_revised_executable = DcMstring::new();
-        prefix_revised_executable.push_char(DcChar::from_u128(u128::from(b'R')));
+        prefix_revised_executable
+            .push_char(DcChar::from_u128(u128::from(b'R')));
         for &token in &tokens {
             prefix_revised_executable.push_char(token);
         }
@@ -2181,11 +2303,8 @@ mod tier4_expression_evaluation_and_stream_splicing {
             execution_before
         );
         assert!(
-            execute(
-                &pin(&prefix_revised_executable, revision1)?,
-                Some(&old),
-            )
-            .is_err(),
+            execute(&pin(&prefix_revised_executable, revision1)?, Some(&old),)
+                .is_err(),
             "Historical pinned revision must reject a Routine using a later revision's header prefix"
         );
         assert!(
@@ -2203,7 +2322,8 @@ mod tier4_expression_evaluation_and_stream_splicing {
 
     /// Evaluated output remains inside a container with an explicit closer.
     #[crate::ctb_test]
-    fn test_lang_say_external_closer_preserves_evaluated_output() -> Result<()> {
+    fn test_lang_say_external_closer_preserves_evaluated_output() -> Result<()>
+    {
         let policy = DcProjectionPolicy::strict();
 
         // 286 (Begin italicized text)
@@ -2248,14 +2368,23 @@ mod tier4_expression_evaluation_and_stream_splicing {
                     "Closer must be 287, got {closer}"
                 );
                 ensure!(!unclosed, "Container must not be marked unclosed");
-                let actual: Vec<u128> = children.iter().filter_map(|child|
-                    arena.get(*child).and_then(|node| node.semantic_token()))
+                let actual: Vec<u128> = children
+                    .iter()
+                    .filter_map(|child| {
+                        arena.get(*child).and_then(|node| node.semantic_token())
+                    })
                     .collect();
-                let mut expected: Vec<u128> = chars.iter().skip(7).take(13)
-                    .map(|token| token.to_u128()).collect();
+                let mut expected: Vec<u128> = chars
+                    .iter()
+                    .skip(7)
+                    .take(13)
+                    .map(|token| token.to_u128())
+                    .collect();
                 expected.push(DcChar::from('\n').to_u128());
-                ensure!(actual == expected,
-                    "Evaluated container must preserve emitted text and its line feed");
+                ensure!(
+                    actual == expected,
+                    "Evaluated container must preserve emitted text and its line feed"
+                );
             }
             other => bail!("Root node must be Container, got {other:?}"),
         }
@@ -2742,8 +2871,7 @@ mod dynamic_runtime_equivalence_overlay_tests {
         doc.push_char(DcChar::from_u128(synth_list_close));
 
         // 1. Decodes successfully using the overlay resolver on DcMstr
-        let list: Vec<u64> =
-            doc.decode_with_resolver(&registry, &policy)?;
+        let list: Vec<u64> = doc.decode_with_resolver(&registry, &policy)?;
         ensure!(
             list == [10, 20, 30],
             "List must decode elements [10, 20, 30]"
@@ -2816,15 +2944,11 @@ mod dynamic_runtime_equivalence_overlay_tests {
         let mut nav = DcDocumentNavigator::from_mstr(&doc);
         let mut arena = DcSyntaxArena::new();
         nav.parse_document_into_arena_with_resolver(
-            &mut arena,
-            &policy,
-            &registry,
+            &mut arena, &policy, &registry,
         )?;
         let root = *arena.roots().first().context("Missing arena root")?;
-        let (_opener, pairs) = arena.extract_kv_map_node_pairs_with_resolver(
-            root,
-            &registry,
-        )?;
+        let (_opener, pairs) =
+            arena.extract_kv_map_node_pairs_with_resolver(root, &registry)?;
         ensure!(pairs.len() == 2, "Must extract 2 pair nodes from arena");
 
         Ok(())
@@ -3008,8 +3132,8 @@ mod dynamic_runtime_equivalence_overlay_tests {
         );
 
         // 3. Inspection with overlay resolver
-        let inspection = struct_doc
-            .inspect_with_resolver::<OverlaySampleRecord>(&registry);
+        let inspection =
+            struct_doc.inspect_with_resolver::<OverlaySampleRecord>(&registry);
         let fields = inspection.fields();
         ensure!(
             fields.iter().any(|f| f.field() == "title"),
@@ -3076,8 +3200,7 @@ mod dynamic_runtime_equivalence_overlay_tests {
         registry.register_closing_pair(custom_open.clone(), custom_close_u128);
         registry.register_rule(custom_open.clone(), rule);
 
-        let headers =
-            &registry.container_header_elements(&custom_open);
+        let headers = &registry.container_header_elements(&custom_open);
         ensure!(
             headers.len() == 1,
             "Expected 1 header element, found {}",
@@ -3103,14 +3226,12 @@ mod dynamic_runtime_equivalence_overlay_tests {
         let equiv_open = CharTarget::Dc(9802);
         registry
             .register_equivalence(equiv_open.to_u128(), custom_open.to_u128());
-        let equiv_headers =
-            &registry.container_header_elements(&equiv_open);
+        let equiv_headers = &registry.container_header_elements(&equiv_open);
         ensure!(
             equiv_headers.len() == 1,
             "Equiv opener must inherit custom header"
         );
-        let equiv_trailing =
-            &registry.trailing_after_closer(&equiv_open);
+        let equiv_trailing = &registry.trailing_after_closer(&equiv_open);
         ensure!(
             equiv_trailing.len() == 1,
             "Equiv opener must inherit custom trailing"
@@ -3135,8 +3256,7 @@ mod dynamic_runtime_equivalence_overlay_tests {
             DC_END_NUMBER.to_u128(),
         ]; // @L5@
         let dctext_bytes = converters::dctext::dclist_to_dctext_with_resolver(
-            &gids,
-            &registry,
+            &gids, &registry,
         );
         let dctext_str = std::str::from_utf8(&dctext_bytes)?;
         ensure!(dctext_str == "@L5@", "Expected @L5@, found {dctext_str}");
@@ -3166,9 +3286,7 @@ mod dynamic_runtime_equivalence_overlay_tests {
 
         let preserved =
             ctb_formats_dcstring::source_edit::preserve_source_with_resolver(
-                &old_doc,
-                &new_doc,
-                &registry,
+                &old_doc, &new_doc, &registry,
             )?;
         ensure!(
             !preserved.as_bytes().is_empty(),
@@ -3248,8 +3366,8 @@ mod dynamic_runtime_equivalence_overlay_tests {
                 .into_iter()
                 .collect();
         let encoded_alias_lit = alias_payload.to_dc_mixed()?;
-        let preserved_mstr: DcMstring = encoded_alias_lit
-            .decode_with_resolver(&registry, &policy)?;
+        let preserved_mstr: DcMstring =
+            encoded_alias_lit.decode_with_resolver(&registry, &policy)?;
         ensure!(
             preserved_mstr == alias_payload,
             "DcMstring decode must preserve original alias DcChar without lossy canonicalization"
@@ -3433,18 +3551,15 @@ mod dynamic_runtime_equivalence_overlay_tests {
         10u64.encode_dc_mixed(&mut overlay_doc)?;
         overlay_doc.push_char(DcChar::from_u128(synth_rec_close));
 
-        let overlay_insp = overlay_doc
-            .inspect_with_resolver::<OverlaySampleRecord>(&registry);
+        let overlay_insp =
+            overlay_doc.inspect_with_resolver::<OverlaySampleRecord>(&registry);
         let updated_rec = OverlaySampleRecord {
             title: "after".to_owned(),
             count: 10,
         };
         let replaced_doc = overlay_insp.replace_field("title", &updated_rec)?;
         let replaced_rec: OverlaySampleRecord = replaced_doc
-            .decode_with_resolver(
-                &registry,
-                &DcProjectionPolicy::strict(),
-            )?;
+            .decode_with_resolver(&registry, &DcProjectionPolicy::strict())?;
         ensure!(replaced_rec.title == "after", "Replaced title mismatch");
         ensure!(replaced_rec.count == 10, "Replaced count mismatch");
 
@@ -3480,7 +3595,8 @@ mod dynamic_runtime_equivalence_overlay_tests {
     }
 
     #[crate::ctb_test]
-    fn test_output_expansion_preserves_nested_quoting_and_closers() -> Result<()> {
+    fn test_output_expansion_preserves_nested_quoting_and_closers() -> Result<()>
+    {
         let strict = DcProjectionPolicy::strict();
 
         let mut say_payload = DcMstring::new();
@@ -4038,7 +4154,10 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
         let mut nav = DcDocumentNavigator::from_mstr(&choice_doc);
         let mut ctx = SyntaxEvalContext::new(&**resolver, None);
         let matched = nav.eval_pattern(&choice_rule.pattern, &mut ctx)?;
-        ensure!(matched, "Second alternation branch must match after first fails");
+        ensure!(
+            matched,
+            "Second alternation branch must match after first fails"
+        );
         ensure!(
             !ctx.captured_numbers.contains_key("x"),
             "Failed first branch capture $x must be rolled back on backtrack"
@@ -4134,10 +4253,8 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
         // 4. Malformed `.Semantic:Pattern` token sequences fail cleanly without panicking:
         let empty_graph = SeedGraphIndex::from_nodes(Vec::new());
         // (a) Unbalanced `Dc 298` (`Begin expression group`) without `Dc 299`:
-        let unbalanced_group = vec![
-            DcShorthand::Short(298),
-            DcShorthand::Short(517),
-        ];
+        let unbalanced_group =
+            vec![DcShorthand::Short(298), DcShorthand::Short(517)];
         ensure!(
             empty_graph
                 .decode_syntax_rule_tokens(&unbalanced_group)
@@ -4145,10 +4262,8 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
             "Unbalanced Dc 298 without Dc 299 must fail decode"
         );
         // (b) Truncated `Dc 643 "Range"` with fewer than 3 operands:
-        let truncated_range_no_domain = vec![
-            DcShorthand::Short(643),
-            DcShorthand::Short(517),
-        ];
+        let truncated_range_no_domain =
+            vec![DcShorthand::Short(643), DcShorthand::Short(517)];
         ensure!(
             empty_graph
                 .decode_syntax_rule_tokens(&truncated_range_no_domain)
@@ -4167,10 +4282,8 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
             "Truncated Dc 643 Range with < 3 operands must fail decode"
         );
         // (c) Truncated `Dc 606 "Pattern capture"` missing capture identifier:
-        let truncated_capture = vec![
-            DcShorthand::Short(606),
-            DcShorthand::Short(517),
-        ];
+        let truncated_capture =
+            vec![DcShorthand::Short(606), DcShorthand::Short(517)];
         ensure!(
             empty_graph
                 .decode_syntax_rule_tokens(&truncated_capture)
@@ -4188,12 +4301,12 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
         // - `4..8`: `input_len`
         // - `16..32`: `u128` little-endian `Dc 641` most recent node ID (`low64` at `16..24`, `high64` at `24..32`)
         // and emit `YieldFrame` (`1`), `RequestCapability` (`2`), and `Complete` (`0`).
-        let i32_dc = DcChar::from_u128(
-            FormatId::I32.dc_id().context("Missing i32 Dc")?,
-        );
+        let i32_dc =
+            DcChar::from_u128(FormatId::I32.dc_id().context("Missing i32 Dc")?);
         let pin_id: u128 = 8_589_958_834;
-        let expected_low_i32 =
-            i32::from_le_bytes(u32::try_from(pin_id & 0xFFFF_FFFF)?.to_le_bytes());
+        let expected_low_i32 = i32::from_le_bytes(
+            u32::try_from(pin_id & 0xFFFF_FFFF)?.to_le_bytes(),
+        );
 
         let mut expected_true = DcMstring::new();
         expected_true.push_char(DC_BOOLEAN_TRUE);
@@ -4268,7 +4381,6 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
 
 mod gate3_historical_snapshot_and_trace_replay_regression {
     use super::*;
-    use std::sync::Arc;
     use ctb_formats_dcdata::dc::{
         DC_ASSIGN, DC_BEGIN_IDENTIFIER, DC_BEGIN_LITERAL, DC_BEGIN_NUMBER,
         DC_END_IDENTIFIER, DC_END_LITERAL, DC_END_NUMBER,
@@ -4280,6 +4392,7 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
         BinaryPayload, DcMixedDecode, DcMixedEncode, DcSyntaxArena,
         DcSyntaxKind,
     };
+    use std::sync::Arc;
 
     /// Exercises internal semantic constructs through observable trace/projection outputs
     /// across both pinned historical snapshot (`l8589958834`) and `HEAD`:
@@ -4297,13 +4410,22 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
     fn test_gate3_internal_semantic_constructs_observable_trace_replay()
     -> Result<()> {
         let historical_pin: u128 = 8_589_958_834;
-        let head_pin: u128 = ctb_formats_dcdata::seed_graph::SeedGraphIndex::shared()?
-            .system_block_most_recent_node_id()
-            .context("Missing HEAD System revision")?;
+        let head_pin: u128 =
+            ctb_formats_dcdata::seed_graph::SeedGraphIndex::shared()?
+                .system_block_most_recent_node_id()
+                .context("Missing HEAD System revision")?;
 
-        let run_for_pin = |pin: u128| -> Result<
-            (String, i64, Vec<u8>, u64, u64, u64, String, u64, Vec<String>),
-        > {
+        let run_for_pin = |pin: u128| -> Result<(
+            String,
+            i64,
+            Vec<u8>,
+            u64,
+            u64,
+            u64,
+            String,
+            u64,
+            Vec<String>,
+        )> {
             let resolver = DatasetRuleResolver::load_at_most_recent(pin)?;
             let strict = DcProjectionPolicy::strict();
 
@@ -4423,8 +4545,10 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
                 .roots()
                 .get(2)
                 .context("Missing scope block root")?;
-            let DcSyntaxKind::Container { children, .. } =
-                &scope_arena.get(scope_block_id).context("Missing scope node")?.kind
+            let DcSyntaxKind::Container { children, .. } = &scope_arena
+                .get(scope_block_id)
+                .context("Missing scope node")?
+                .kind
             else {
                 bail!("Expected Container for 541..542 scope block");
             };
@@ -4588,8 +4712,7 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
             },
         ];
 
-        let bundle_bytes =
-            encode_nodes_to_ctbnbdl_bytes_with(&nodes, framing)?;
+        let bundle_bytes = encode_nodes_to_ctbnbdl_bytes_with(&nodes, framing)?;
         let decoded_nodes =
             decode_nodes_from_ctbnbdl_bytes_with(&bundle_bytes, framing)?;
         ensure!(

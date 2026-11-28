@@ -231,8 +231,11 @@ mod tests {
             .context("Missing session token")?
             .to_string();
 
-        let data_node =
-            graph.create_node(&user, NodeType::Data, &b"immutable payload"[..])?;
+        let data_node = graph.create_node(
+            &user,
+            NodeType::Data,
+            &b"immutable payload"[..],
+        )?;
 
         // Build DcTF statement `592 615 <data_node.id>`: must be rejected at writer layer.
         let mut ret_dc = ctb_formats_dcstring::DcString::new();

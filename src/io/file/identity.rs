@@ -426,7 +426,10 @@ pub fn query_file_identity(path: &Path) -> Result<InodeKey> {
 /// Queries the unique file identity ([`InodeKey`]) of an open [`std::fs::File`] handle.
 pub fn query_open_file_identity(file: &std::fs::File) -> Result<InodeKey> {
     let host_id = ctb_utilities::files::query_open_host_file_id(file)?;
-    Ok(InodeKey::from_file_id_128(host_id.device_id, host_id.file_id))
+    Ok(InodeKey::from_file_id_128(
+        host_id.device_id,
+        host_id.file_id,
+    ))
 }
 
 /// Queries the unique file identity ([`InodeKey`]) of an open [`std::fs::File`] handle when it
@@ -684,7 +687,8 @@ mod tests {
                         Some(nix::libc::EINVAL | nix::libc::EILSEQ)
                     ) =>
                 {
-                    let fallback = std::ffi::OsString::from("native-caf\u{301}e");
+                    let fallback =
+                        std::ffi::OsString::from("native-caf\u{301}e");
                     let fallback_path = temp.path().join(&fallback);
                     std::fs::write(&fallback_path, b"payload")?;
                     (fallback, fallback_path)

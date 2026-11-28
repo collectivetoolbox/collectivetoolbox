@@ -74,7 +74,9 @@ pub(crate) async fn ensure_statement_does_not_revise_data_nodes(
     let mut chars = dc_str.chars().peekable();
     let mut target_ids: Vec<(u128, &'static str)> = Vec::new();
 
-    let next_atom = |it: &mut std::iter::Peekable<ctb_formats_dcstring::DcChars<'_>>|
+    let next_atom = |it: &mut std::iter::Peekable<
+        ctb_formats_dcstring::DcChars<'_>,
+    >|
      -> Option<ctb_formats_dcstring::DcChar> {
         let ch = it.next()?;
         if ch.fills_role_with(DcRole::Escape, resolver.as_ref())
@@ -130,7 +132,9 @@ pub(crate) async fn ensure_statement_does_not_revise_data_nodes(
             .column(Nodes::Type)
             .from(Nodes::Table)
             .and_where(Expr::col(Nodes::GraphId).eq(graph_id_blob.clone()))
-            .and_where(Expr::col(Nodes::Id).eq(target_id.to_be_bytes().to_vec()))
+            .and_where(
+                Expr::col(Nodes::Id).eq(target_id.to_be_bytes().to_vec()),
+            )
             .limit(1)
             .build(SqliteQueryBuilder);
         let params = crate::db::sea_values_to_turso(values)?;

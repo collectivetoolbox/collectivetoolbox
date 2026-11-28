@@ -31,8 +31,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::ast::{
-    CharTarget, DcSyntaxRule, FramingShape, NumberSubtypeConstraint, Quantifier,
-    SubtypeConstraint, SyntaxElement, SyntaxPattern, SyntaxTerm,
+    CharTarget, DcSyntaxRule, FramingShape, NumberSubtypeConstraint,
+    Quantifier, SubtypeConstraint, SyntaxElement, SyntaxPattern, SyntaxTerm,
     classify_rule_framing_shape_with, is_unary_prefix_rule,
 };
 #[cfg(test)]
@@ -187,8 +187,10 @@ pub trait SyntaxRuleResolver {
                 ctb_storage_minimal::shorthand::DcShorthand::from_global_id(
                     canon,
                 );
-            return sg
-                .get_wasm_definition_tokens_in_context(canon_sh, context_tokens);
+            return sg.get_wasm_definition_tokens_in_context(
+                canon_sh,
+                context_tokens,
+            );
         }
         None
     }
@@ -546,8 +548,8 @@ pub trait SyntaxRuleResolver {
                 }
             }
             "type" => {
-                let is_type =
-                    self.token_fills_role(tok, DcRole::TypeToken) || is_format();
+                let is_type = self.token_fills_role(tok, DcRole::TypeToken)
+                    || is_format();
                 is_type
                     && req_subtype.is_none_or(|sub| {
                         sub.as_target_str().is_some_and(|s| {
@@ -615,11 +617,13 @@ pub trait SyntaxRuleResolver {
                 }
                 other => Some(SyntaxTerm::Group(other.clone())),
             },
-            SubtypeConstraint::Number(num) => Some(SyntaxTerm::NamedConstruct {
-                name: "number".to_owned(),
-                subtype: Some(SubtypeConstraint::Number(num.clone())),
-                capture_var: None,
-            }),
+            SubtypeConstraint::Number(num) => {
+                Some(SyntaxTerm::NamedConstruct {
+                    name: "number".to_owned(),
+                    subtype: Some(SubtypeConstraint::Number(num.clone())),
+                    capture_var: None,
+                })
+            }
             SubtypeConstraint::Target(trimmed) => {
                 if let Some((base, inner_sub)) = trimmed.split_once(':') {
                     if is_known_construct(base) {
@@ -796,7 +800,9 @@ fn script_name_matches_query(name: &str, script_name: &str) -> bool {
     if let (Some(n_rest), Some(t_rest)) =
         (strip_em_or_el(clean_name), strip_em_or_el(clean_target))
     {
-        return n_rest == t_rest || t_rest.is_empty() || n_rest.starts_with(t_rest);
+        return n_rest == t_rest
+            || t_rest.is_empty()
+            || n_rest.starts_with(t_rest);
     }
     false
 }
@@ -1490,8 +1496,8 @@ impl DatasetRuleResolver {
                     out.exact_tokens.insert(DC_OPTIONAL_ABSENT.to_u128());
                 }
                 if visited_named.insert(name.clone()) {
-                    if let Some(pat) = self
-                        .resolve_named_type_with_arg(name, subtype.as_ref())
+                    if let Some(pat) =
+                        self.resolve_named_type_with_arg(name, subtype.as_ref())
                     {
                         self.collect_pattern_starters(
                             &pat,
@@ -1676,8 +1682,7 @@ impl DatasetRuleResolver {
                 let canon = self.canonical_token(m_tok);
                 self.excluded_atom_dc_tokens.insert(canon);
                 if let Some(equivs) = self.semantic_equivalents.get(&canon) {
-                    self.excluded_atom_dc_tokens
-                        .extend(equivs.iter().copied());
+                    self.excluded_atom_dc_tokens.extend(equivs.iter().copied());
                 }
             }
             for (&alias, &canon) in &self.canonical_map {
@@ -1688,12 +1693,9 @@ impl DatasetRuleResolver {
         }
 
         // 4. Populate graph-derived `type_tokens` and `evaluable_expression_starters`
-        for script_name in [
-            "Formats",
-            ".EM Types",
-            ".EL Types",
-            ".Semantic:Ontological",
-        ] {
+        for script_name in
+            ["Formats", ".EM Types", ".EL Types", ".Semantic:Ontological"]
+        {
             if let Some(tokens) = self
                 .script_query_index
                 .get(script_name)
@@ -1784,11 +1786,8 @@ impl DatasetRuleResolver {
                 .insert(DC_EQUIVALENT_REPRESENTATIONS.to_u128());
             self.evaluable_expression_starters
                 .insert(DC_PARTIALLY_EQUIVALENT_REPRESENTATIONS.to_u128());
-            let base_eval_vec: Vec<u128> = self
-                .evaluable_expression_starters
-                .iter()
-                .copied()
-                .collect();
+            let base_eval_vec: Vec<u128> =
+                self.evaluable_expression_starters.iter().copied().collect();
             for tok in base_eval_vec {
                 let canon = self.canonical_token(tok);
                 self.evaluable_expression_starters.insert(canon);
@@ -1817,11 +1816,8 @@ impl DatasetRuleResolver {
             .into_iter()
             .map(|nt| (nt.name, nt.syntax.pattern))
             .collect();
-        let mut resolver = Self::load_from_definitions(
-            &dc_defns,
-            &format_defns,
-            named_types,
-        )?;
+        let mut resolver =
+            Self::load_from_definitions(&dc_defns, &format_defns, named_types)?;
         resolver.set_seed_graph(index);
         Ok(resolver)
     }
@@ -3107,8 +3103,12 @@ mod tests {
             ".Styling",
             "nonexistent_script_xyz",
         ];
-        let mut sample_tokens: Vec<u128> =
-            resolver.all_script_tokens.iter().copied().take(64).collect();
+        let mut sample_tokens: Vec<u128> = resolver
+            .all_script_tokens
+            .iter()
+            .copied()
+            .take(64)
+            .collect();
         sample_tokens.extend([0, 65, 97, 1_114_112, 2_228_224, u128::MAX]);
 
         for query in queries {
@@ -3122,9 +3122,11 @@ mod tests {
                 "has_script mismatch for {query:?}"
             );
             for &tok in &sample_tokens {
-                let expected = resolver.script_chars.iter().any(|(name, set)| {
-                    script_name_matches_query(name, query) && set.contains(&tok)
-                });
+                let expected =
+                    resolver.script_chars.iter().any(|(name, set)| {
+                        script_name_matches_query(name, query)
+                            && set.contains(&tok)
+                    });
                 assert_eq!(
                     resolver.matches_script(query, tok),
                     expected,

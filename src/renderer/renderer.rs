@@ -258,10 +258,7 @@ mod tests {
         doc.push_char(DcChar::from_short(256));
 
         let bytes = render_dc_document(&doc, &teletype_settings())?;
-        assert_eq!(
-            String::from_utf8(bytes)?,
-            "Hi\n[error: bad]\n\u{FFFD}"
-        );
+        assert_eq!(String::from_utf8(bytes)?, "Hi\n[error: bad]\n\u{FFFD}");
         Ok(())
     }
 

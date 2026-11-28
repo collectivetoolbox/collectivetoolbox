@@ -135,10 +135,7 @@ pub(super) struct ClosureVerb {
 
 #[derive(Debug, Clone)]
 pub(super) enum CallableRoutine {
-    Top {
-        module_idx: usize,
-        key: RoutineKey,
-    },
+    Top { module_idx: usize, key: RoutineKey },
     Nested(ClosureVerb),
 }
 
@@ -350,8 +347,14 @@ impl StageLWorkspaceVm {
         let empty_frame = Rc::new(LexFrame::new(None));
         for inp in &tc.inputs {
             let mut quota = self.config.compute_quota;
-            match self.eval_expr(mod_idx, inp, &empty_frame, false, 0, &mut quota)?
-            {
+            match self.eval_expr(
+                mod_idx,
+                inp,
+                &empty_frame,
+                false,
+                0,
+                &mut quota,
+            )? {
                 EvalSignal::Value(v) => args.push(v),
                 EvalSignal::Fault(msg) => {
                     return Ok(make_report(
@@ -368,9 +371,9 @@ impl StageLWorkspaceVm {
             (TestExpected::Fault(_), RoutineOutcome::Trapped(msg)) => {
                 Ok(make_report(true, format!("trapped as expected ({msg})")))
             }
-            (TestExpected::Fault(_), RoutineOutcome::Returned(v)) => {
-                Ok(make_report(false, format!("expected fault trap, got {v:?}")))
-            }
+            (TestExpected::Fault(_), RoutineOutcome::Returned(v)) => Ok(
+                make_report(false, format!("expected fault trap, got {v:?}")),
+            ),
             (TestExpected::Void(_), RoutineOutcome::Returned(Value::Void)) => {
                 Ok(make_report(true, String::from("void ok")))
             }
@@ -378,11 +381,16 @@ impl StageLWorkspaceVm {
                 false,
                 format!("expected void completion, got {other:?}"),
             )),
-            (TestExpected::Expr(_), RoutineOutcome::Trapped(msg)) => Ok(make_report(
-                false,
-                format!("routine trapped unexpectedly: {msg}"),
-            )),
-            (TestExpected::Expr(exp_expr), RoutineOutcome::Returned(actual)) => {
+            (TestExpected::Expr(_), RoutineOutcome::Trapped(msg)) => {
+                Ok(make_report(
+                    false,
+                    format!("routine trapped unexpectedly: {msg}"),
+                ))
+            }
+            (
+                TestExpected::Expr(exp_expr),
+                RoutineOutcome::Returned(actual),
+            ) => {
                 let mut quota = self.config.compute_quota;
                 let expected = match self.eval_expr(
                     mod_idx,
@@ -396,7 +404,9 @@ impl StageLWorkspaceVm {
                     EvalSignal::Fault(msg) => {
                         return Ok(make_report(
                             false,
-                            format!("evaluating expected output trapped: {msg}"),
+                            format!(
+                                "evaluating expected output trapped: {msg}"
+                            ),
                         ));
                     }
                     _ => bail!("Control-flow disallowed in test expected expr"),
@@ -502,16 +512,15 @@ impl StageLWorkspaceVm {
                         .modules
                         .get(module_idx)
                         .context("Invalid module index during call")?;
-                    let decl = mod_rt
-                        .routines
-                        .get(&key)
-                        .cloned()
-                        .with_context(|| {
-                            format!(
-                                "Routine '{}' not found at runtime",
-                                key.name
-                            )
-                        })?;
+                    let decl =
+                        mod_rt.routines.get(&key).cloned().with_context(
+                            || {
+                                format!(
+                                    "Routine '{}' not found at runtime",
+                                    key.name
+                                )
+                            },
+                        )?;
                     (module_idx, decl, None)
                 }
                 CallableRoutine::Nested(cv) => {
@@ -532,13 +541,15 @@ impl StageLWorkspaceVm {
                 Some(decl.return_type.clone()),
             );
             for (param, val) in decl.params.iter().zip(args.drain(..)) {
-                frame
-                    .vars
-                    .insert(param.name.clone(), Rc::new(RefCell::new(Some(val))));
+                frame.vars.insert(
+                    param.name.clone(),
+                    Rc::new(RefCell::new(Some(val))),
+                );
             }
             let frame_rc = Rc::new(frame);
 
-            match self.eval_expr(mod_idx, &decl.body, &frame_rc, true, depth, quota)?
+            match self
+                .eval_expr(mod_idx, &decl.body, &frame_rc, true, depth, quota)?
             {
                 EvalSignal::Value(v) | EvalSignal::Return(v) => {
                     return Ok(RoutineOutcome::Returned(v));
@@ -580,9 +591,12 @@ impl StageLWorkspaceVm {
         }
 
         match expr {
-            Expr::Bool { value, .. } => Ok(EvalSignal::Value(Value::Bool(*value))),
+            Expr::Bool { value, .. } => {
+                Ok(EvalSignal::Value(Value::Bool(*value)))
+            }
             Expr::Int { value, .. } => {
-                match Value::from_typed_int(value, self.config.max_bigint_bits) {
+                match Value::from_typed_int(value, self.config.max_bigint_bits)
+                {
                     Ok(v) => Ok(EvalSignal::Value(v)),
                     Err(msg) => Ok(EvalSignal::Fault(msg)),
                 }
@@ -597,18 +611,22 @@ impl StageLWorkspaceVm {
                 Ok(EvalSignal::Value(Value::List(Rc::new(elems))))
             }
             Expr::DctsString { value, .. } => {
-                if let Some(sig) =
-                    self.check_seq_limit(value.len(), "Dcts string literal length")
+                if let Some(sig) = self
+                    .check_seq_limit(value.len(), "Dcts string literal length")
                 {
                     return Ok(sig);
                 }
                 Ok(EvalSignal::Value(Value::S(Rc::new(value.clone()))))
             }
-            Expr::DcLit { value, .. } => Ok(EvalSignal::Value(Value::Dc(*value))),
+            Expr::DcLit { value, .. } => {
+                Ok(EvalSignal::Value(Value::Dc(*value)))
+            }
             Expr::ErrorTag { tag, .. } => {
                 Ok(EvalSignal::Value(Value::Error(*tag)))
             }
-            Expr::OptionNone { .. } => Ok(EvalSignal::Value(Value::Option(None))),
+            Expr::OptionNone { .. } => {
+                Ok(EvalSignal::Value(Value::Option(None)))
+            }
             Expr::Const { .. } | Expr::RoutineDecl(_) | Expr::Nop { .. } => {
                 Ok(EvalSignal::Value(Value::Void))
             }
@@ -617,7 +635,9 @@ impl StageLWorkspaceVm {
                 r.span
             ),
             Expr::InlineCall { span, .. } => {
-                bail!("Internal VM error: unlowered inline routine call at {span}")
+                bail!(
+                    "Internal VM error: unlowered inline routine call at {span}"
+                )
             }
             Expr::Break { .. } => Ok(EvalSignal::Break),
             Expr::Continue { .. } => Ok(EvalSignal::Continue),
@@ -651,20 +671,22 @@ impl StageLWorkspaceVm {
                             )?
                         }
                     }
-                    SymbolTarget::Dc(dc) => self.lookup_dc_value(mod_idx, *dc)?,
+                    SymbolTarget::Dc(dc) => {
+                        self.lookup_dc_value(mod_idx, *dc)?
+                    }
                 };
                 Ok(EvalSignal::Value(val))
             }
             Expr::Set { name, value, .. } => {
-                let new_val = match self.eval_expr(
-                    mod_idx, value, frame, false, depth, quota,
-                )? {
+                let new_val = match self
+                    .eval_expr(mod_idx, value, frame, false, depth, quota)?
+                {
                     EvalSignal::Value(v) => v,
                     sig => return Ok(sig),
                 };
-                let cell = frame
-                    .lookup_var(name)
-                    .with_context(|| format!("Variable '{name}' missing at runtime"))?;
+                let cell = frame.lookup_var(name).with_context(|| {
+                    format!("Variable '{name}' missing at runtime")
+                })?;
                 *cell.borrow_mut() = Some(new_val);
                 Ok(EvalSignal::Value(Value::Void))
             }
@@ -702,9 +724,9 @@ impl StageLWorkspaceVm {
             ),
             Expr::Return { value, .. } => {
                 if let Some(vexpr) = value {
-                    match self.eval_expr(
-                        mod_idx, vexpr, frame, true, depth, quota,
-                    )? {
+                    match self
+                        .eval_expr(mod_idx, vexpr, frame, true, depth, quota)?
+                    {
                         EvalSignal::Value(v) => Ok(EvalSignal::Return(v)),
                         sig => Ok(sig),
                     }
@@ -811,7 +833,8 @@ impl StageLWorkspaceVm {
             )? {
                 RoutineOutcome::Returned(v) => {
                     let stager_val = marshal_stage1_val_to_stager(v)?;
-                    if let Some(sig) = self.check_unmarshaled_limits(&stager_val)
+                    if let Some(sig) =
+                        self.check_unmarshaled_limits(&stager_val)
                     {
                         return Ok(sig);
                     }
@@ -1054,11 +1077,12 @@ impl StageLWorkspaceVm {
             if let Err(msg) = self.consume_quota(quota) {
                 return Ok(EvalSignal::Fault(msg));
             }
-            let cval =
-                match self.eval_expr(mod_idx, cond, frame, false, depth, quota)? {
-                    EvalSignal::Value(v) => v,
-                    sig => return Ok(sig),
-                };
+            let cval = match self
+                .eval_expr(mod_idx, cond, frame, false, depth, quota)?
+            {
+                EvalSignal::Value(v) => v,
+                sig => return Ok(sig),
+            };
             let Value::Bool(b) = cval else {
                 bail!("'while' condition did not evaluate to bool");
             };
@@ -1120,9 +1144,10 @@ impl StageLWorkspaceVm {
                 1,
                 frame.return_ty.clone(),
             );
-            iter_frame
-                .vars
-                .insert(elem_name.to_owned(), Rc::new(RefCell::new(Some(item))));
+            iter_frame.vars.insert(
+                elem_name.to_owned(),
+                Rc::new(RefCell::new(Some(item))),
+            );
             let iter_frame_rc = Rc::new(iter_frame);
             match self.eval_expr(
                 mod_idx,
@@ -1156,9 +1181,9 @@ impl StageLWorkspaceVm {
         depth: usize,
         quota: &mut u64,
     ) -> Result<EvalSignal> {
-        let sval = match self.eval_expr(
-            mod_idx, scrutinee, frame, false, depth, quota,
-        )? {
+        let sval = match self
+            .eval_expr(mod_idx, scrutinee, frame, false, depth, quota)?
+        {
             EvalSignal::Value(v) => v,
             sig => return Ok(sig),
         };
@@ -1193,9 +1218,10 @@ impl StageLWorkspaceVm {
                         1,
                         frame.return_ty.clone(),
                     );
-                    arm_frame
-                        .vars
-                        .insert(bname.clone(), Rc::new(RefCell::new(Some(pval))));
+                    arm_frame.vars.insert(
+                        bname.clone(),
+                        Rc::new(RefCell::new(Some(pval))),
+                    );
                     let arm_frame_rc = Rc::new(arm_frame);
                     return self.eval_expr(
                         mod_idx,
@@ -1355,7 +1381,9 @@ impl StageLWorkspaceVm {
                 EvalSignal::Value(v) => eval_bitcast(v, target_ty),
                 sig => Ok(sig),
             },
-            other => bail!("Unexpected non-op expression {other:?} in eval_op_expr"),
+            other => {
+                bail!("Unexpected non-op expression {other:?} in eval_op_expr")
+            }
         }
     }
 
@@ -1392,14 +1420,17 @@ impl StageLWorkspaceVm {
                     sig => return Ok(sig),
                 };
                 let cap = cap_val.as_u64_index("bufNew")?;
-                if let Some(sig) = self.check_seq_limit(cap, "bufNew capacity") {
+                if let Some(sig) = self.check_seq_limit(cap, "bufNew capacity")
+                {
                     return Ok(sig);
                 }
                 let storage = BufStorage {
                     elems: Vec::with_capacity(cap.min(65_536)),
                     frozen: false,
                 };
-                Ok(EvalSignal::Value(Value::Buf(Rc::new(RefCell::new(storage)))))
+                Ok(EvalSignal::Value(Value::Buf(Rc::new(RefCell::new(
+                    storage,
+                )))))
             }
             Expr::TupleNew { elements, .. } => {
                 let mut vals = Vec::with_capacity(elements.len());
@@ -1516,7 +1547,8 @@ impl StageLWorkspaceVm {
                     sig => return Ok(sig),
                 };
                 match base_val {
-                    Value::Tuple(slots) | Value::Struct { fields: slots, .. } => {
+                    Value::Tuple(slots)
+                    | Value::Struct { fields: slots, .. } => {
                         let v =
                             slots.get(idx_usize).cloned().with_context(|| {
                                 format!(
@@ -1546,7 +1578,9 @@ impl StageLWorkspaceVm {
                     EvalSignal::Value(v) => v,
                     sig => return Ok(sig),
                 };
-                apply_positional_with(base_val, idx_usize, *index, repl_val, *span)
+                apply_positional_with(
+                    base_val, idx_usize, *index, repl_val, *span,
+                )
             }
             Expr::NamedField { base, field, span } => {
                 let bval = match eval(base)? {
@@ -1603,7 +1637,8 @@ impl StageLWorkspaceVm {
                     EvalSignal::Value(v) => v,
                     sig => return Ok(sig),
                 };
-                let type_key = resolve_nominal_type_key(mod_rt, target_ty, *span)?;
+                let type_key =
+                    resolve_nominal_type_key(mod_rt, target_ty, *span)?;
                 Ok(EvalSignal::Value(Value::NominalWrap {
                     type_key,
                     inner: Box::new(val),
@@ -1622,7 +1657,9 @@ impl StageLWorkspaceVm {
                 Ok(EvalSignal::Value(*wrapped))
             }
             other => {
-                bail!("Unexpected non-data expression {other:?} in eval_data_expr")
+                bail!(
+                    "Unexpected non-data expression {other:?} in eval_data_expr"
+                )
             }
         }
     }
@@ -1686,7 +1723,8 @@ impl StageLWorkspaceVm {
             key: vkey,
         }) = mod_rt.imports_by_dc.get(&dc)
         {
-            let dep_rt = self.modules.get(*dep_idx).context("Invalid dep idx")?;
+            let dep_rt =
+                self.modules.get(*dep_idx).context("Invalid dep idx")?;
             let raw = dep_rt
                 .constants
                 .get(vkey)
@@ -1791,9 +1829,9 @@ fn build_module_runtime(
                 .is_some_and(|rt| rt.dialect == StageDialect::StageL3)
     };
     let prior_strata = |ns_name: &str| -> Result<&[usize]> {
-        let candidates = ns_to_indices
-            .get(ns_name)
-            .with_context(|| format!("Missing compiled namespace '{ns_name}'"))?;
+        let candidates = ns_to_indices.get(ns_name).with_context(|| {
+            format!("Missing compiled namespace '{ns_name}'")
+        })?;
         Ok(candidates.as_slice())
     };
 
@@ -2119,14 +2157,14 @@ fn resolve_struct_type_ref(
         StructTypeRef::Canonical { namespace, name } => {
             Ok((namespace.clone(), name.clone()))
         }
-        StructTypeRef::Ident(name) => {
-            local_map.get(name).cloned().with_context(|| {
-                format!("Unknown {kind_desc} '{name}' at {span}")
-            })
-        }
-        StructTypeRef::Dc(dc) => dc_map.get(dc).cloned().with_context(|| {
-            format!("Unknown {kind_desc} '{dc:?}' at {span}")
-        }),
+        StructTypeRef::Ident(name) => local_map
+            .get(name)
+            .cloned()
+            .with_context(|| format!("Unknown {kind_desc} '{name}' at {span}")),
+        StructTypeRef::Dc(dc) => dc_map
+            .get(dc)
+            .cloned()
+            .with_context(|| format!("Unknown {kind_desc} '{dc:?}' at {span}")),
     }
 }
 
@@ -2278,53 +2316,55 @@ fn marshal_stager_val_to_stage1(val: Value) -> Result<Value> {
 
 fn marshal_stage1_val_to_stager(val: Value) -> Result<Value> {
     match val {
-        Value::Struct { type_key, fields } => match (
-            type_key.0.as_deref(),
-            type_key.1.as_str(),
-        ) {
-            (Some("std/i128"), "i128Val") => {
-                let bits = join_u128_fields(&fields, "std/i128::i128Val")?;
-                Ok(Value::I128(i128::from_le_bytes(bits.to_le_bytes())))
-            }
-            (Some("std/u128"), "u128Val") => {
-                let bits = join_u128_fields(&fields, "std/u128::u128Val")?;
-                Ok(Value::U128(bits))
-            }
-            (Some("std/dctf"), "dcVal") => {
-                let bits = join_u128_fields(&fields, "std/dctf::dcVal")?;
-                Ok(Value::Dc(DcChar::from_u128(bits)))
-            }
-            (Some("std/bigint"), "bigInt") => {
-                Ok(Value::Int(stage1_bigint_to_integer(&fields)?))
-            }
-            (Some("std/rat"), "ratVal") => {
-                let [num_v, den_v] = fields.as_ref().as_slice() else {
-                    bail!("Invalid Stage 1 carrier 'ratVal' fields");
-                };
-                let Value::Int(num) =
-                    marshal_stage1_val_to_stager(num_v.clone())?
-                else {
-                    bail!("Invalid 'ratVal' numerator value");
-                };
-                let Value::Int(den) =
-                    marshal_stage1_val_to_stager(den_v.clone())?
-                else {
-                    bail!("Invalid 'ratVal' denominator value");
-                };
-                ensure!(den != Integer::ZERO, "Zero denominator in Stage 1 'ratVal'");
-                Ok(Value::Rat(Rational::from_integers(num, den)))
-            }
-            _ => {
-                let mut out = Vec::with_capacity(fields.len());
-                for field in fields.iter() {
-                    out.push(marshal_stage1_val_to_stager(field.clone())?);
+        Value::Struct { type_key, fields } => {
+            match (type_key.0.as_deref(), type_key.1.as_str()) {
+                (Some("std/i128"), "i128Val") => {
+                    let bits = join_u128_fields(&fields, "std/i128::i128Val")?;
+                    Ok(Value::I128(i128::from_le_bytes(bits.to_le_bytes())))
                 }
-                Ok(Value::Struct {
-                    type_key,
-                    fields: Rc::new(out),
-                })
+                (Some("std/u128"), "u128Val") => {
+                    let bits = join_u128_fields(&fields, "std/u128::u128Val")?;
+                    Ok(Value::U128(bits))
+                }
+                (Some("std/dctf"), "dcVal") => {
+                    let bits = join_u128_fields(&fields, "std/dctf::dcVal")?;
+                    Ok(Value::Dc(DcChar::from_u128(bits)))
+                }
+                (Some("std/bigint"), "bigInt") => {
+                    Ok(Value::Int(stage1_bigint_to_integer(&fields)?))
+                }
+                (Some("std/rat"), "ratVal") => {
+                    let [num_v, den_v] = fields.as_ref().as_slice() else {
+                        bail!("Invalid Stage 1 carrier 'ratVal' fields");
+                    };
+                    let Value::Int(num) =
+                        marshal_stage1_val_to_stager(num_v.clone())?
+                    else {
+                        bail!("Invalid 'ratVal' numerator value");
+                    };
+                    let Value::Int(den) =
+                        marshal_stage1_val_to_stager(den_v.clone())?
+                    else {
+                        bail!("Invalid 'ratVal' denominator value");
+                    };
+                    ensure!(
+                        den != Integer::ZERO,
+                        "Zero denominator in Stage 1 'ratVal'"
+                    );
+                    Ok(Value::Rat(Rational::from_integers(num, den)))
+                }
+                _ => {
+                    let mut out = Vec::with_capacity(fields.len());
+                    for field in fields.iter() {
+                        out.push(marshal_stage1_val_to_stager(field.clone())?);
+                    }
+                    Ok(Value::Struct {
+                        type_key,
+                        fields: Rc::new(out),
+                    })
+                }
             }
-        },
+        }
         Value::List(xs) => {
             let mut out = Vec::with_capacity(xs.len());
             for elem in xs.iter() {

@@ -84,7 +84,10 @@ fn parse_syntax_action(raw: &str) -> Result<SyntaxAction> {
     };
     ensure!(
         !method.is_empty()
-            && method.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            && method
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic())
             && method
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'),

@@ -210,8 +210,12 @@ fn load_executable_dc_document(
     } else if ext_lower.as_deref() == Some("wat") {
         Some(RunInputFormat::Wat)
     } else {
-        ctb_formats_detection::detect_format_id(Some(bytes), filename_hint, None)
-            .map(RunInputFormat::Format)
+        ctb_formats_detection::detect_format_id(
+            Some(bytes),
+            filename_hint,
+            None,
+        )
+        .map(RunInputFormat::Format)
     };
 
     match resolved {
@@ -316,8 +320,8 @@ pub fn run_dc_document_to_rendered_bytes(
     let default_resolver =
         ctb_formats_dcstring::syntax::default_syntax_resolver();
     let adm = SystemSupervisorAdmission::admit_cli_execution_kernel()?;
-    let mut ctx = ExecutionContext::new(false)
-        .with_system_supervisor_admission(adm);
+    let mut ctx =
+        ExecutionContext::new(false).with_system_supervisor_admission(adm);
     let trace = ctx.execute_dc_document_default_with_trace(
         ordinary_doc,
         program_input,
@@ -344,9 +348,11 @@ pub fn run_dc_document_to_rendered_bytes(
         default_resolver.as_ref(),
     )?;
     let pinned_holder = if let Some((_, pin_id)) = opt_pin {
-        Some(ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
-            pin_id,
-        )?)
+        Some(
+            ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
+                pin_id,
+            )?,
+        )
     } else {
         None
     };
@@ -357,7 +363,11 @@ pub fn run_dc_document_to_rendered_bytes(
             default_resolver.as_ref()
         };
 
-    render_dc_document_with_resolver(&combined_output, settings, render_resolver)
+    render_dc_document_with_resolver(
+        &combined_output,
+        settings,
+        render_resolver,
+    )
 }
 
 /// Executes the `ctoolbox run` CLI subcommand.
@@ -556,8 +566,7 @@ mod tests {
         .unwrap();
         assert_eq!(String::from_utf8(out_sr3)?, "Hello, CLI!\n");
 
-        let sl3_src =
-            "v/l/u8/step l/u8/input :: concat b\"sl3:\" concat /input b\"/n\".\n";
+        let sl3_src = "v/l/u8/step l/u8/input :: concat b\"sl3:\" concat /input b\"/n\".\n";
         let out_sl3 = execute_cli_run(
             RunArgs {
                 input: Some(sl3_src.to_string()),

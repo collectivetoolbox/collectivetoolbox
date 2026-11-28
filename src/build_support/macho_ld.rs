@@ -57,7 +57,9 @@ mod tests {
             b"_select"
         );
         assert_eq!(
-            link::strip_darwin_compat_suffixes(b"_select$DARWIN_EXTSN$NOCANCEL"),
+            link::strip_darwin_compat_suffixes(
+                b"_select$DARWIN_EXTSN$NOCANCEL"
+            ),
             b"_select"
         );
         assert_eq!(
@@ -81,9 +83,12 @@ exports:\n\
       '_exit'\n\
     ]\n\
 ...\n";
-        let stub =
-            tbd::DylibStub::parse_bytes(sample, Path::new("libSystem.B.tbd"), false)
-                .unwrap();
+        let stub = tbd::DylibStub::parse_bytes(
+            sample,
+            Path::new("libSystem.B.tbd"),
+            false,
+        )
+        .unwrap();
         assert_eq!(stub.install_name, "/usr/lib/libSystem.B.dylib");
         assert_eq!(stub.current_version, tbd::pack_macho_version(1292, 100, 5));
         assert!(stub.symbols.contains(&b"_printf".to_vec()));

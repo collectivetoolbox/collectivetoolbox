@@ -29,8 +29,8 @@ use crate::utilities::*;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
-pub use ctb_formats_dcstring::DcNormalizationMode;
 use ctb_formats_dcstring::DcMstring;
+pub use ctb_formats_dcstring::DcNormalizationMode;
 use ctb_formats_utilities::FormatLog;
 use ctb_utilities::FormatId;
 use ctb_utilities::format_support::{
@@ -169,8 +169,8 @@ fn dcmstring_to_single_byte_encoding(
                 && !ctb_formats_unicode::is_nfc_normalized(text) =>
         {
             let nfc_text = ctb_formats_unicode::normalize_nfc(text);
-            let encoded =
-                ctb_formats_encoding::encode(enc, &nfc_text).map_err(|_| err)?;
+            let encoded = ctb_formats_encoding::encode(enc, &nfc_text)
+                .map_err(|_| err)?;
             if permissive {
                 log.export_warning(
                     0,
@@ -1755,11 +1755,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            reimported_sems
-                .document
-                .to_dc_string()
-                .unwrap()
-                .to_dclist(),
+            reimported_sems.document.to_dc_string().unwrap().to_dclist(),
             vec![1_114_162, 1_114_163]
         );
     }

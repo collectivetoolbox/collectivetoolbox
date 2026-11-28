@@ -389,7 +389,8 @@ pub fn run_workspace_inline_tests_with_dialect(
     default_dialect: StageDialect,
     config: EvalConfig,
 ) -> Result<TestSuiteReport> {
-    let ws = parse_and_validate_workspace_with_dialect(inputs, default_dialect)?;
+    let ws =
+        parse_and_validate_workspace_with_dialect(inputs, default_dialect)?;
     run_validated_workspace_inline_tests_with_config(&ws, config)
 }
 
@@ -460,11 +461,11 @@ pub fn run_validated_workspace_inline_tests_with_config(
     reason = "Standard repository test boilerplate"
 )]
 mod tests {
-    use super::*;
     use super::super::ast::{Span, StageRErrorTag, TernaryOp};
     use super::super::validator::{ModuleInput, parse_and_validate_workspace};
     use super::ops::eval_ternary;
     use super::vm::EvalSignal;
+    use super::*;
 
     #[crate::ctb_test]
     fn test_eval_arithmetic_bitwise_conv_bitcast_and_traps() {
@@ -748,7 +749,8 @@ pub v/b/verifyAll
             },
         ];
 
-        let report = run_workspace_inline_tests(&inputs).expect("eval workspace");
+        let report =
+            run_workspace_inline_tests(&inputs).expect("eval workspace");
         assert_eq!(report.ensure_all_passed().unwrap(), 2);
     }
 
@@ -793,8 +795,8 @@ pub v/result/b/checkBigIntAndRat
     }
 
     #[crate::ctb_test]
-    fn test_stager_eval_euclidean_mod_vs_trunc_rem_and_exact_conv()
-    -> Result<()> {
+    fn test_stager_eval_euclidean_mod_vs_trunc_rem_and_exact_conv() -> Result<()>
+    {
         let src = r#"ns eval/modconv.
 
 pub v/result/b/checkModAndTruncRem

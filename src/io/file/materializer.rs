@@ -109,7 +109,8 @@ impl Default for MaterializeOptions {
             dry_run: false,
             strict_lossless: true,
             check_atime: false,
-            check_ctime: cfg!(windows) && !ctb_utilities::environment::is_wine(),
+            check_ctime: cfg!(windows)
+                && !ctb_utilities::environment::is_wine(),
             check_birthtime: cfg!(windows),
             symlink_policy: SymlinkValidationPolicy::PreserveVerbatim,
             path_policy: PathTraversalPolicy::StrictSandboxed,
@@ -3121,9 +3122,8 @@ mod tests {
                         "Unexpected native stream materialization failure on Windows: {err:#}"
                     );
                     assert!(
-                        format!("{err:#}").contains(
-                            "Windows alternate data stream"
-                        ),
+                        format!("{err:#}")
+                            .contains("Windows alternate data stream"),
                         "{err:#}"
                     );
                     assert!(

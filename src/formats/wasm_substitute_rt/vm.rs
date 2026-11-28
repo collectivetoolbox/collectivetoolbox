@@ -419,7 +419,10 @@ impl SubstituteVm {
 
     /// Returns a mutable reference to linear memory `mem_idx` (`0` uses inline `mem0`).
     #[inline(always)]
-    pub fn memory_mut(&mut self, mem_idx: usize) -> Option<&mut WasmLinearMemory> {
+    pub fn memory_mut(
+        &mut self,
+        mem_idx: usize,
+    ) -> Option<&mut WasmLinearMemory> {
         if mem_idx == 0 {
             self.mem0.as_mut()
         } else {
@@ -1202,8 +1205,8 @@ impl SubstituteVm {
         let eff = base
             .checked_add(u64::from(offset))
             .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
-        let idx =
-            usize::try_from(eff).map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        let idx = usize::try_from(eff)
+            .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
         let mem = self
             .memory(mem_idx)
             .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
@@ -1225,8 +1228,8 @@ impl SubstituteVm {
         let eff = base
             .checked_add(u64::from(offset))
             .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
-        let start =
-            usize::try_from(eff).map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        let start = usize::try_from(eff)
+            .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
         let end = start
             .checked_add(N)
             .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
@@ -1255,8 +1258,8 @@ impl SubstituteVm {
         let eff = base
             .checked_add(u64::from(offset))
             .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
-        let start =
-            usize::try_from(eff).map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        let start = usize::try_from(eff)
+            .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
         let end = start
             .checked_add(N)
             .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
@@ -1304,7 +1307,8 @@ mod tests {
             self.last_required = vm.required_cost;
             match self.suspend_refill {
                 Some(extra) => {
-                    vm.quota_remaining = vm.quota_remaining.saturating_add(extra);
+                    vm.quota_remaining =
+                        vm.quota_remaining.saturating_add(extra);
                     vm.exhausted = 0;
                     Ok(())
                 }
@@ -1326,7 +1330,8 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_deduct_resume_target_and_suspension() {
-        let mut vm = SubstituteVm::new(Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let mut vm =
+            SubstituteVm::new(Vec::new(), Vec::new(), Vec::new(), Vec::new());
         vm.quota_remaining = 5;
         vm.resume_target_op = 3;
         let mut host = MockHost {
@@ -1463,10 +1468,7 @@ mod tests {
         );
         assert_eq!(vm.table_set(0, 1, Some(12)), Ok(()));
         assert_eq!(vm.table_get(0, 1), Ok(Some(12)));
-        assert_eq!(
-            vm.table_get(0, 99),
-            Err(WasmTrap::OutOfBoundsTableAccess)
-        );
+        assert_eq!(vm.table_get(0, 99), Err(WasmTrap::OutOfBoundsTableAccess));
         assert_eq!(vm.memory_mut(0).unwrap().grow_host(1), Some(1));
     }
 
@@ -1505,7 +1507,8 @@ mod tests {
         assert!(vm.memory(1).is_some());
         assert!(vm.memory(2).is_none());
 
-        vm.store_bytes_n(0, 10, 0, [0xDE, 0xAD, 0xBE, 0xEF]).unwrap();
+        vm.store_bytes_n(0, 10, 0, [0xDE, 0xAD, 0xBE, 0xEF])
+            .unwrap();
         assert_eq!(
             vm.load_bytes_n::<4>(0, 10, 0),
             Ok([0xDE, 0xAD, 0xBE, 0xEF])
@@ -1520,10 +1523,7 @@ mod tests {
         );
         assert_eq!(vm.load_u8(1, 128, 2), Ok(0xBE));
         assert_eq!(vm.load_u8(2, 0, 0), Err(WasmTrap::OutOfBoundsMemoryAccess));
-        assert_eq!(
-            vm.memory_grow(1, 1, &mut host),
-            Ok(2)
-        );
+        assert_eq!(vm.memory_grow(1, 1, &mut host), Ok(2));
         assert_eq!(vm.memory_size(1), Ok(3));
         assert_eq!(
             vm.memory_grow(2, 1, &mut host),

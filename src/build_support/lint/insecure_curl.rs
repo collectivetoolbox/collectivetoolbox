@@ -929,8 +929,10 @@ pub fn check_python_content(
             if !prev_is_ident {
                 let c1 = ch.to_ascii_lowercase();
                 if matches!(c1, 'r' | 'u' | 'b' | 'f') {
-                    if matches!(chars.get(i.saturating_add(1)), Some('\'' | '"'))
-                    {
+                    if matches!(
+                        chars.get(i.saturating_add(1)),
+                        Some('\'' | '"')
+                    ) {
                         prefix_len = 1;
                         is_raw = c1 == 'r';
                         is_fstring = c1 == 'f';
@@ -1108,8 +1110,9 @@ pub fn check_python_content(
 }
 
 fn dedup_violations(violations: &mut Vec<InsecureCurlViolation>) {
-    violations
-        .sort_by(|a, b| (&a.file, a.line, &a.message).cmp(&(&b.file, b.line, &b.message)));
+    violations.sort_by(|a, b| {
+        (&a.file, a.line, &a.message).cmp(&(&b.file, b.line, &b.message))
+    });
     violations.dedup();
 }
 
@@ -1186,7 +1189,11 @@ pub fn check_discovered_files(
 
     let mut extra_shell = Vec::new();
     let mut extra_py = Vec::new();
-    collect_extra_script_files(workspace_root, &mut extra_shell, &mut extra_py)?;
+    collect_extra_script_files(
+        workspace_root,
+        &mut extra_shell,
+        &mut extra_py,
+    )?;
     shell_set.extend(extra_shell);
     py_set.extend(extra_py);
 
@@ -1262,7 +1269,8 @@ pub fn run(workspace_root: &Path) -> Result<()> {
         );
         for v in &violations {
             // Reason for fallback: paths outside workspace_root display full path
-            let relative = v.file.strip_prefix(workspace_root).unwrap_or(&v.file);
+            let relative =
+                v.file.strip_prefix(workspace_root).unwrap_or(&v.file);
             eprintln!("  {}:{}: {}", relative.display(), v.line, v.message);
         }
         bail!(
@@ -1359,7 +1367,10 @@ msg = "Error: curl request failed"
             .parent()
             .unwrap();
         let (checked_count, violations) = check_workspace(root).unwrap();
-        assert!(checked_count > 0, "expected repository scripts to be scanned");
+        assert!(
+            checked_count > 0,
+            "expected repository scripts to be scanned"
+        );
         assert!(
             violations.is_empty(),
             "repository contains prohibited insecure curl usages: {violations:?}"

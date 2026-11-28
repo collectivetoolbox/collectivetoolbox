@@ -40,24 +40,22 @@ use crate::dc::{
     DC_ANNOTATION, DC_APPROXIMATE_DECOMPOSITION, DC_BEGIN_ASSOCIATIVITY_GROUP,
     DC_BEGIN_PARAMETER, DC_BIDIRECTIONAL_CLASS, DC_BOOLEAN_TRUE,
     DC_CANONICAL_COMBINING_CLASS, DC_CANONICAL_DECOMPOSITION,
-    DC_CANONICAL_NAME, DC_CASE_MAPPING_PARTNER,
-    DC_COMPATIBILITY_DECOMPOSITION, DC_CROSS_REFERENCE, DC_DATA_BYTE_LENGTH,
-    DC_DATA_FORMAT_DESCRIPTION, DC_DC_FORMAT_EXPORT_SUPPORT,
-    DC_DC_FORMAT_IMPORT_SUPPORT, DC_DC_FORMAT_TEST_COVERAGE,
-    DC_DC_FORMAT_VARIATION_NICKNAME, DC_DEFAULT_FORMAT_VARIANT, DC_DESCRIPTION,
-    DC_END_ASSOCIATIVITY_GROUP, DC_ESCAPE, DC_EXCLUSIVE_RANGE_ENDPOINT,
-    DC_FORMAL_ALIAS, DC_FORMAT_PARAM_APPLICATION, DC_FORMAT_VARIATION_ASPECT,
+    DC_CANONICAL_NAME, DC_CASE_MAPPING_PARTNER, DC_COMPATIBILITY_DECOMPOSITION,
+    DC_CROSS_REFERENCE, DC_DATA_BYTE_LENGTH, DC_DATA_FORMAT_DESCRIPTION,
+    DC_DC_FORMAT_EXPORT_SUPPORT, DC_DC_FORMAT_IMPORT_SUPPORT,
+    DC_DC_FORMAT_TEST_COVERAGE, DC_DC_FORMAT_VARIATION_NICKNAME,
+    DC_DEFAULT_FORMAT_VARIANT, DC_DESCRIPTION, DC_END_ASSOCIATIVITY_GROUP,
+    DC_ESCAPE, DC_EXCLUSIVE_RANGE_ENDPOINT, DC_FORMAL_ALIAS,
+    DC_FORMAT_PARAM_APPLICATION, DC_FORMAT_VARIATION_ASPECT,
     DC_GENERAL_FORMAT_EXPORT_SUPPORT, DC_GENERAL_FORMAT_IMPORT_SUPPORT,
-    DC_GENERAL_FORMAT_TEST_COVERAGE, DC_HAS_A,
-    DC_IMPLEMENTATION_SUPPORT_LEVEL, DC_IN_CONTEXT_OF, DC_INFORMAL_ALIAS,
-    DC_IS_ASSOCIATED_WITH,
-    DC_IS_BASED_ON, DC_IS_CLOSING_DELIMITER_FOR, DC_IS_DEPRECATED,
-    DC_IS_INSTANCE_OF, DC_IS_SUBTYPE_OF, DC_MAGIC_SIGNATURE,
-    DC_NEGATED_PATTERN, DC_NICKNAME, DC_OPTIONAL_ABSENT,
-    DC_PATTERN_ALTERNATION, DC_PATTERN_CAPTURE, DC_PATTERN_REPETITION,
-    DC_PATTERN_REPLACEMENT, DC_PROGRAMMATIC_IDENTIFIER, DC_RANGE,
-    DC_REFERENCE_BOUND_VALUE, DC_REFERENCE_NAMED_OBJECT, DC_ROUTINE_INVOCATION,
-    DC_SELF_REFERENCE, DC_SEMANTIC_DECOMPOSITION,
+    DC_GENERAL_FORMAT_TEST_COVERAGE, DC_HAS_A, DC_IMPLEMENTATION_SUPPORT_LEVEL,
+    DC_IN_CONTEXT_OF, DC_INFORMAL_ALIAS, DC_IS_ASSOCIATED_WITH, DC_IS_BASED_ON,
+    DC_IS_CLOSING_DELIMITER_FOR, DC_IS_DEPRECATED, DC_IS_INSTANCE_OF,
+    DC_IS_SUBTYPE_OF, DC_MAGIC_SIGNATURE, DC_NEGATED_PATTERN, DC_NICKNAME,
+    DC_OPTIONAL_ABSENT, DC_PATTERN_ALTERNATION, DC_PATTERN_CAPTURE,
+    DC_PATTERN_REPETITION, DC_PATTERN_REPLACEMENT, DC_PROGRAMMATIC_IDENTIFIER,
+    DC_RANGE, DC_REFERENCE_BOUND_VALUE, DC_REFERENCE_NAMED_OBJECT,
+    DC_ROUTINE_INVOCATION, DC_SELF_REFERENCE, DC_SEMANTIC_DECOMPOSITION,
     DC_START_ENCAPSULATION_BINARY, DC_SUBPATTERN_MATCH, DC_SUPPORT_COMPLETE,
     DC_SUPPORT_LOSSLESS_ROUNDTRIP, DC_SUPPORT_LOSSLESS_STRICT_VALIDATION,
     DC_SUPPORT_NOT_APPLICABLE, DC_SUPPORT_PARTIAL, DC_SUPPORT_WORK_IN_PROGRESS,
@@ -214,10 +212,9 @@ impl SeedGraphIndex {
             (DC_COMPATIBILITY_DECOMPOSITION, "compat"),
         ] {
             for entry in self.get_multi_properties(subj, sh(decomp_dc)) {
-                if let Some(payload) = self.decode_decomposition_payload(
-                    entry.value,
-                    skip_format_expr,
-                ) {
+                if let Some(payload) = self
+                    .decode_decomposition_payload(entry.value, skip_format_expr)
+                {
                     let ctx_objs = self.get_direct_objects(
                         sh(DC_IN_CONTEXT_OF),
                         DcShorthand::Long(entry.has_a_id),
@@ -499,7 +496,8 @@ impl SeedGraphIndex {
                 _ => None,
             };
 
-            let aliases = self.get_multi_property_strings(subj, sh(DC_NICKNAME));
+            let aliases =
+                self.get_multi_property_strings(subj, sh(DC_NICKNAME));
             let title = self
                 .get_multi_property_strings(subj, sh(DC_FORMAL_ALIAS))
                 .into_iter()
@@ -530,7 +528,8 @@ impl SeedGraphIndex {
                     }
                 })
                 .collect();
-            let extensions = (!ext_items.is_empty()).then(|| ext_items.join(", "));
+            let extensions =
+                (!ext_items.is_empty()).then(|| ext_items.join(", "));
             let mime =
                 self.get_joined_multi_property_strings(subj, sh(DC_MEDIA_TYPE));
             let uti = self.get_joined_multi_property_strings(
@@ -690,7 +689,9 @@ impl SeedGraphIndex {
     /// Reconstructs all active named syntax constructs (`SeedEntityKey::NamedConstruct`)
     /// that define a `Dc 594` (`Syntax rule`) in the seed graph, ordered by ascending
     /// entity node ID.
-    pub fn reconstruct_named_types(&self) -> Result<Vec<ReconstructedNamedType>> {
+    pub fn reconstruct_named_types(
+        &self,
+    ) -> Result<Vec<ReconstructedNamedType>> {
         let sh_desc = sh(DC_DESCRIPTION);
         let mut constructs: Vec<(u128, String)> = self
             .seed_entity_ids
@@ -1222,7 +1223,10 @@ impl SeedGraphIndex {
         let (term, after_term) = self.decode_syntax_term_at(tokens, idx)?;
         let (quantifier, after_quant) =
             self.decode_optional_quantifier_at(tokens, after_term)?;
-        Ok((SyntaxElement::with_quantifier(term, quantifier), after_quant))
+        Ok((
+            SyntaxElement::with_quantifier(term, quantifier),
+            after_quant,
+        ))
     }
 
     fn decode_syntax_pattern_tokens(
@@ -1320,9 +1324,8 @@ impl SeedGraphIndex {
                     Vec::with_capacity(inner.len().saturating_sub(1));
                 let mut m_idx = 1usize;
                 while m_idx < inner.len() {
-                    members.push(consume_pattern_char_target(
-                        inner, &mut m_idx,
-                    )?);
+                    members
+                        .push(consume_pattern_char_target(inner, &mut m_idx)?);
                 }
                 return Ok((
                     SyntaxTerm::CharSet {
@@ -1338,9 +1341,8 @@ impl SeedGraphIndex {
                     Vec::with_capacity(inner.len().saturating_sub(1));
                 let mut m_idx = 1usize;
                 while m_idx < inner.len() {
-                    members.push(consume_pattern_char_target(
-                        inner, &mut m_idx,
-                    )?);
+                    members
+                        .push(consume_pattern_char_target(inner, &mut m_idx)?);
                 }
                 return Ok((
                     SyntaxTerm::CharSet {
@@ -1547,16 +1549,17 @@ impl SeedGraphIndex {
                                         "Referenced subpattern node l{seed_id} not found or inactive in pinned seed graph"
                                     )
                                 })?;
-                            let sub_pat = if let Some(DcShorthand::Long(
-                                rule_pat_id,
-                            )) = self.get_single_property(
-                                DcShorthand::Long(resolved_id),
-                                sh(DC_SYNTAX_RULE),
-                            ) {
-                                self.decode_pattern_node(rule_pat_id)?
-                            } else {
-                                self.decode_pattern_node(resolved_id)?
-                            };
+                            let sub_pat =
+                                if let Some(DcShorthand::Long(rule_pat_id)) =
+                                    self.get_single_property(
+                                        DcShorthand::Long(resolved_id),
+                                        sh(DC_SYNTAX_RULE),
+                                    )
+                                {
+                                    self.decode_pattern_node(rule_pat_id)?
+                                } else {
+                                    self.decode_pattern_node(resolved_id)?
+                                };
                             return Ok((
                                 SyntaxTerm::Group(sub_pat.pattern),
                                 next_idx,
@@ -1617,7 +1620,8 @@ impl SeedGraphIndex {
         if tokens.len() == 2
             && tokens.first() == Some(&sh(DC_REFERENCE_BOUND_VALUE))
         {
-            let var_tok = *tokens.get(1).context("Missing bound value token")?;
+            let var_tok =
+                *tokens.get(1).context("Missing bound value token")?;
             let var_name = self.get_string(var_tok).with_context(|| {
                 format!(
                     "Bound variable token {var_tok} in [{name}] subtype is not a string node"
@@ -1678,7 +1682,9 @@ impl SeedGraphIndex {
                     .ok()
                     .and_then(ctb_utilities::format_id::FormatId::from_dc_id);
                 return Ok(SubtypeConstraint::Data {
-                    format: Some(self.format_stable_or_shorthand_token(*single)),
+                    format: Some(
+                        self.format_stable_or_shorthand_token(*single),
+                    ),
                     format_id,
                     bytes: None,
                 });
@@ -1746,9 +1752,7 @@ impl SeedGraphIndex {
             }
             return Ok(SubtypeConstraint::Target(tok.to_string()));
         }
-        bail!(
-            "Unsupported subtype constraint tokens for [{name}]: {tokens:?}"
-        )
+        bail!("Unsupported subtype constraint tokens for [{name}]: {tokens:?}")
     }
 
     fn decode_number_subtype_tokens(
@@ -1779,8 +1783,10 @@ impl SeedGraphIndex {
             "Missing domain type token in [number:...] Range (Dc 643)",
         )?;
         let mut idx = 2usize;
-        let lower_bound = self.consume_number_range_endpoint(tokens, &mut idx)?;
-        let upper_bound = self.consume_number_range_endpoint(tokens, &mut idx)?;
+        let lower_bound =
+            self.consume_number_range_endpoint(tokens, &mut idx)?;
+        let upper_bound =
+            self.consume_number_range_endpoint(tokens, &mut idx)?;
         ensure!(
             idx == tokens.len(),
             "Unexpected trailing tokens in [number:...] Range (Dc 643): {tokens:?}"
@@ -1821,17 +1827,17 @@ impl SeedGraphIndex {
             *idx = idx.saturating_add(1);
             return Ok(None);
         }
-        let (is_exclusive, val_tok) =
-            if tok == sh(DC_EXCLUSIVE_RANGE_ENDPOINT) {
-                let next_tok = *tokens.get(idx.saturating_add(1)).context(
+        let (is_exclusive, val_tok) = if tok == sh(DC_EXCLUSIVE_RANGE_ENDPOINT)
+        {
+            let next_tok = *tokens.get(idx.saturating_add(1)).context(
                     "Missing endpoint value token after ExclusiveRangeEndpoint (Dc 644)",
                 )?;
-                *idx = idx.saturating_add(2);
-                (true, next_tok)
-            } else {
-                *idx = idx.saturating_add(1);
-                (false, tok)
-            };
+            *idx = idx.saturating_add(2);
+            (true, next_tok)
+        } else {
+            *idx = idx.saturating_add(1);
+            (false, tok)
+        };
         let bound_val = self.decode_numeric_bound_node(val_tok)?;
         Ok(Some((is_exclusive, bound_val)))
     }

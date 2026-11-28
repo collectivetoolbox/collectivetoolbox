@@ -2576,8 +2576,10 @@ fn infer_expr_type(
                 }
             }
             for (scope_name, scope_ksy) in scopes.iter().rev() {
-                if let Some(attr) =
-                    scope_ksy.seq.iter().find(|a| a.id.as_deref() == Some(name.as_str()))
+                if let Some(attr) = scope_ksy
+                    .seq
+                    .iter()
+                    .find(|a| a.id.as_deref() == Some(name.as_str()))
                 {
                     if let Some(enum_name) = &attr.enum_name {
                         let mut owner = scope_name.to_vec();

@@ -131,9 +131,9 @@ pub fn validate_and_measure_s_byte_len(chars: &[DcChar]) -> Result<u64> {
     while let Some(&ch) = chars.get(idx) {
         if ch == DC_ESCAPE {
             let next_idx = idx.saturating_add(1);
-            let escaped = *chars
-                .get(next_idx)
-                .context("Trailing Dc 255 escape at end of mixed-mode string")?;
+            let escaped = *chars.get(next_idx).context(
+                "Trailing Dc 255 escape at end of mixed-mode string",
+            )?;
             let esc_len = u64::try_from(len_dctf(DC_ESCAPE.to_u128()))
                 .context("len_dctf overflow")?;
             let val_len = u64::try_from(len_dctf(escaped.to_u128()))
@@ -213,9 +213,9 @@ pub fn s_atomic_units(chars: &[DcChar]) -> Result<Vec<Vec<DcChar>>> {
     while let Some(&ch) = chars.get(idx) {
         if ch == DC_ESCAPE {
             let next_idx = idx.saturating_add(1);
-            let escaped = *chars
-                .get(next_idx)
-                .context("Trailing Dc 255 escape at end of mixed-mode string")?;
+            let escaped = *chars.get(next_idx).context(
+                "Trailing Dc 255 escape at end of mixed-mode string",
+            )?;
             units.push(vec![DC_ESCAPE, escaped]);
             idx = idx.saturating_add(2);
         } else if ch == DC_START_ENCAPSULATION_BINARY {

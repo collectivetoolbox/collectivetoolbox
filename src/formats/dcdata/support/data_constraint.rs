@@ -79,10 +79,7 @@ pub fn parse_number_constraint(
     subtype: &str,
 ) -> anyhow::Result<Vec<NumberConstraintClause<'_>>> {
     let trimmed = subtype.trim();
-    anyhow::ensure!(
-        !trimmed.is_empty(),
-        "Empty [number:] subtype constraint"
-    );
+    anyhow::ensure!(!trimmed.is_empty(), "Empty [number:] subtype constraint");
     let mut clauses = Vec::new();
     for raw_part in trimmed.split('&') {
         let part = raw_part.trim();

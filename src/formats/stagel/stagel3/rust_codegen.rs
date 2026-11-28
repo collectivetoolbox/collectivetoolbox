@@ -152,13 +152,8 @@ pub fn transpile_workspace_to_rust(
             .mod_idents
             .get(idx)
             .context("Internal module index mismatch")?;
-        let mut emitter = ModuleEmitter::new(
-            idx,
-            vm,
-            mod_ident,
-            &ws_index,
-            &mut trampolines,
-        );
+        let mut emitter =
+            ModuleEmitter::new(idx, vm, mod_ident, &ws_index, &mut trampolines);
         emitter.emit_module(&mut modules_buf, options.emit_test_runner)?;
         if options.emit_test_runner {
             for fn_name in emitter.emitted_test_fns {
@@ -175,14 +170,18 @@ pub fn transpile_workspace_to_rust(
 
     if options.emit_test_runner {
         writeln!(out)?;
-        writeln!(out, "/// Executes all transpiled StageL 3 inline test cases.")?;
+        writeln!(
+            out,
+            "/// Executes all transpiled StageL 3 inline test cases."
+        )?;
         writeln!(out, "pub fn run_all_sl3_tests() -> usize {{")?;
         let mut total_cases = 0usize;
         for vm in &workspace.modules {
             for decl in &vm.module.items {
                 if let TopDecl::Routine(r) = decl {
                     for tb in &r.tests {
-                        total_cases = total_cases.saturating_add(tb.cases.len());
+                        total_cases =
+                            total_cases.saturating_add(tb.cases.len());
                     }
                 }
             }
@@ -195,15 +194,24 @@ pub fn transpile_workspace_to_rust(
         writeln!(out)?;
         writeln!(out, "fn main() {{")?;
         writeln!(out, "    let count = run_all_sl3_tests();")?;
-        writeln!(out, "    println!(\"StageL 3 Rust smoke tests passed: {{count}}\");")?;
+        writeln!(
+            out,
+            "    println!(\"StageL 3 Rust smoke tests passed: {{count}}\");"
+        )?;
         writeln!(out, "}}")?;
     }
 
     Ok(out)
 }
 
-fn emit_file_header(out: &mut String, options: &RustTranspileOptions) -> Result<()> {
-    writeln!(out, "// Auto-generated from StageL 3 (.sl3) source by ctb-formats-stagel.")?;
+fn emit_file_header(
+    out: &mut String,
+    options: &RustTranspileOptions,
+) -> Result<()> {
+    writeln!(
+        out,
+        "// Auto-generated from StageL 3 (.sl3) source by ctb-formats-stagel."
+    )?;
     if options.standalone_smoke_harness {
         writeln!(out, "#![allow(")?;
         writeln!(out, "    non_snake_case,")?;
@@ -295,24 +303,45 @@ fn emit_runtime_prelude(
     writeln!(out, "    impl<T> SlBuf<T> {{")?;
     writeln!(out, "        pub fn new_with_cap(cap: u64) -> Self {{")?;
     writeln!(out, "            let Ok(c) = usize::try_from(cap) else {{")?;
-    writeln!(out, "                panic!(\"bufNew capacity overflows usize\");")?;
+    writeln!(
+        out,
+        "                panic!(\"bufNew capacity overflows usize\");"
+    )?;
     writeln!(out, "            }};")?;
     writeln!(out, "            Self {{")?;
-    writeln!(out, "                inner: Rc::new(RefCell::new(SlBufInner {{")?;
-    writeln!(out, "                    elems: Vec::with_capacity(c.min(65_536)),")?;
+    writeln!(
+        out,
+        "                inner: Rc::new(RefCell::new(SlBufInner {{"
+    )?;
+    writeln!(
+        out,
+        "                    elems: Vec::with_capacity(c.min(65_536)),"
+    )?;
     writeln!(out, "                    frozen: false,")?;
     writeln!(out, "                }})),")?;
     writeln!(out, "            }}")?;
     writeln!(out, "        }}")?;
     writeln!(out)?;
-    writeln!(out, "        pub fn filled(val: T, len: u64) -> Self where T: Clone {{")?;
+    writeln!(
+        out,
+        "        pub fn filled(val: T, len: u64) -> Self where T: Clone {{"
+    )?;
     writeln!(out, "            let Ok(n) = usize::try_from(len) else {{")?;
-    writeln!(out, "                panic!(\"bufFill length overflows usize\");")?;
+    writeln!(
+        out,
+        "                panic!(\"bufFill length overflows usize\");"
+    )?;
     writeln!(out, "            }};")?;
-    writeln!(out, "            let mut elems = Vec::with_capacity(n.min(65_536));")?;
+    writeln!(
+        out,
+        "            let mut elems = Vec::with_capacity(n.min(65_536));"
+    )?;
     writeln!(out, "            elems.resize(n, val);")?;
     writeln!(out, "            Self {{")?;
-    writeln!(out, "                inner: Rc::new(RefCell::new(SlBufInner {{")?;
+    writeln!(
+        out,
+        "                inner: Rc::new(RefCell::new(SlBufInner {{"
+    )?;
     writeln!(out, "                    elems,")?;
     writeln!(out, "                    frozen: false,")?;
     writeln!(out, "                }})),")?;
@@ -321,19 +350,31 @@ fn emit_runtime_prelude(
     writeln!(out)?;
     writeln!(out, "        pub fn len(&self) -> u64 {{")?;
     writeln!(out, "            let st = self.inner.borrow();")?;
-    writeln!(out, "            let Ok(n) = u64::try_from(st.elems.len()) else {{")?;
+    writeln!(
+        out,
+        "            let Ok(n) = u64::try_from(st.elems.len()) else {{"
+    )?;
     writeln!(out, "                panic!(\"buffer len overflows u64\");")?;
     writeln!(out, "            }};")?;
     writeln!(out, "            n")?;
     writeln!(out, "        }}")?;
     writeln!(out)?;
-    writeln!(out, "        pub fn get(&self, idx: u64) -> T where T: Clone {{")?;
+    writeln!(
+        out,
+        "        pub fn get(&self, idx: u64) -> T where T: Clone {{"
+    )?;
     writeln!(out, "            let Ok(i) = usize::try_from(idx) else {{")?;
-    writeln!(out, "                panic!(\"buffer get index overflows usize\");")?;
+    writeln!(
+        out,
+        "                panic!(\"buffer get index overflows usize\");"
+    )?;
     writeln!(out, "            }};")?;
     writeln!(out, "            let st = self.inner.borrow();")?;
     writeln!(out, "            let Some(v) = st.elems.get(i) else {{")?;
-    writeln!(out, "                panic!(\"buffer get index out of bounds\");")?;
+    writeln!(
+        out,
+        "                panic!(\"buffer get index out of bounds\");"
+    )?;
     writeln!(out, "            }};")?;
     writeln!(out, "            v.clone()")?;
     writeln!(out, "        }}")?;
@@ -346,24 +387,39 @@ fn emit_runtime_prelude(
     writeln!(out, "            st.elems.push(val);")?;
     writeln!(out, "        }}")?;
     writeln!(out)?;
-    writeln!(out, "        pub fn extend_list(&self, xs: &[T]) where T: Clone {{")?;
+    writeln!(
+        out,
+        "        pub fn extend_list(&self, xs: &[T]) where T: Clone {{"
+    )?;
     writeln!(out, "            let mut st = self.inner.borrow_mut();")?;
     writeln!(out, "            if st.frozen {{")?;
-    writeln!(out, "                panic!(\"bufExtend on frozen buffer\");")?;
+    writeln!(
+        out,
+        "                panic!(\"bufExtend on frozen buffer\");"
+    )?;
     writeln!(out, "            }}")?;
     writeln!(out, "            st.elems.extend_from_slice(xs);")?;
     writeln!(out, "        }}")?;
     writeln!(out)?;
     writeln!(out, "        pub fn set(&self, idx: u64, val: T) {{")?;
     writeln!(out, "            let Ok(i) = usize::try_from(idx) else {{")?;
-    writeln!(out, "                panic!(\"bufSet index overflows usize\");")?;
+    writeln!(
+        out,
+        "                panic!(\"bufSet index overflows usize\");"
+    )?;
     writeln!(out, "            }};")?;
     writeln!(out, "            let mut st = self.inner.borrow_mut();")?;
     writeln!(out, "            if st.frozen {{")?;
     writeln!(out, "                panic!(\"bufSet on frozen buffer\");")?;
     writeln!(out, "            }}")?;
-    writeln!(out, "            let Some(slot) = st.elems.get_mut(i) else {{")?;
-    writeln!(out, "                panic!(\"bufSet index out of bounds\");")?;
+    writeln!(
+        out,
+        "            let Some(slot) = st.elems.get_mut(i) else {{"
+    )?;
+    writeln!(
+        out,
+        "                panic!(\"bufSet index out of bounds\");"
+    )?;
     writeln!(out, "            }};")?;
     writeln!(out, "            *slot = val;")?;
     writeln!(out, "        }}")?;
@@ -371,7 +427,10 @@ fn emit_runtime_prelude(
     writeln!(out, "        pub fn freeze(&self) -> SlList<T> {{")?;
     writeln!(out, "            let mut st = self.inner.borrow_mut();")?;
     writeln!(out, "            if st.frozen {{")?;
-    writeln!(out, "                panic!(\"bufFreeze called on already-frozen buffer\");")?;
+    writeln!(
+        out,
+        "                panic!(\"bufFreeze called on already-frozen buffer\");"
+    )?;
     writeln!(out, "            }}")?;
     writeln!(out, "            st.frozen = true;")?;
     writeln!(out, "            Arc::from(std::mem::take(&mut st.elems))")?;
@@ -382,7 +441,10 @@ fn emit_runtime_prelude(
     writeln!(out, "        Arc::from(bs)")?;
     writeln!(out, "    }}")?;
     writeln!(out)?;
-    writeln!(out, "    pub fn list_from_vec<T>(elems: Vec<T>) -> SlList<T> {{")?;
+    writeln!(
+        out,
+        "    pub fn list_from_vec<T>(elems: Vec<T>) -> SlList<T> {{"
+    )?;
     writeln!(out, "        Arc::from(elems)")?;
     writeln!(out, "    }}")?;
     writeln!(out)?;
@@ -393,7 +455,10 @@ fn emit_runtime_prelude(
     writeln!(out, "        n")?;
     writeln!(out, "    }}")?;
     writeln!(out)?;
-    writeln!(out, "    pub fn list_get<T: Clone>(xs: &[T], idx: u64) -> T {{")?;
+    writeln!(
+        out,
+        "    pub fn list_get<T: Clone>(xs: &[T], idx: u64) -> T {{"
+    )?;
     writeln!(out, "        let Ok(i) = usize::try_from(idx) else {{")?;
     writeln!(out, "            panic!(\"get index overflows usize\");")?;
     writeln!(out, "        }};")?;
@@ -403,7 +468,10 @@ fn emit_runtime_prelude(
     writeln!(out, "        v.clone()")?;
     writeln!(out, "    }}")?;
     writeln!(out,)?;
-    writeln!(out, "    pub fn list_slice<T: Clone>(xs: &[T], start: u64, end: u64) -> SlList<T> {{")?;
+    writeln!(
+        out,
+        "    pub fn list_slice<T: Clone>(xs: &[T], start: u64, end: u64) -> SlList<T> {{"
+    )?;
     writeln!(out, "        let Ok(s) = usize::try_from(start) else {{")?;
     writeln!(out, "            panic!(\"slice start overflows usize\");")?;
     writeln!(out, "        }};")?;
@@ -419,14 +487,23 @@ fn emit_runtime_prelude(
     writeln!(out, "        Arc::from(sub)")?;
     writeln!(out, "    }}")?;
     writeln!(out)?;
-    writeln!(out, "    pub fn list_concat<T: Clone>(a: &[T], b: &[T]) -> SlList<T> {{")?;
-    writeln!(out, "        let mut out = Vec::with_capacity(a.len().saturating_add(b.len()));")?;
+    writeln!(
+        out,
+        "    pub fn list_concat<T: Clone>(a: &[T], b: &[T]) -> SlList<T> {{"
+    )?;
+    writeln!(
+        out,
+        "        let mut out = Vec::with_capacity(a.len().saturating_add(b.len()));"
+    )?;
     writeln!(out, "        out.extend_from_slice(a);")?;
     writeln!(out, "        out.extend_from_slice(b);")?;
     writeln!(out, "        Arc::from(out)")?;
     writeln!(out, "    }}")?;
     writeln!(out)?;
-    writeln!(out, "    pub fn request_capability(_req: &[u8]) -> SlList<u8> {{")?;
+    writeln!(
+        out,
+        "    pub fn request_capability(_req: &[u8]) -> SlList<u8> {{"
+    )?;
     writeln!(
         out,
         "        panic!(\"requestCapability (Dc 2616) requires a WASM capability runtime\");"
@@ -441,10 +518,16 @@ fn emit_runtime_prelude(
     writeln!(out, "        Rc::new(RefCell::new(Some(val)))")?;
     writeln!(out, "    }}")?;
     writeln!(out)?;
-    writeln!(out, "    pub fn cap_get<T: Clone>(cell: &SlCap<T>, name: &str) -> T {{")?;
+    writeln!(
+        out,
+        "    pub fn cap_get<T: Clone>(cell: &SlCap<T>, name: &str) -> T {{"
+    )?;
     writeln!(out, "        let guard = cell.borrow();")?;
     writeln!(out, "        let Some(ref v) = *guard else {{")?;
-    writeln!(out, "            panic!(\"captured variable '{{name}}' read before assignment\");")?;
+    writeln!(
+        out,
+        "            panic!(\"captured variable '{{name}}' read before assignment\");"
+    )?;
     writeln!(out, "        }};")?;
     writeln!(out, "        v.clone()")?;
     writeln!(out, "    }}")?;
@@ -457,13 +540,22 @@ fn emit_runtime_prelude(
     writeln!(out, "        val.clone()")?;
     writeln!(out, "    }}")?;
     writeln!(out)?;
-    writeln!(out, "    pub fn expect_fault<F: FnOnce()>(f: F, desc: &str) {{")?;
+    writeln!(
+        out,
+        "    pub fn expect_fault<F: FnOnce()>(f: F, desc: &str) {{"
+    )?;
     writeln!(out, "        let prev = std::panic::take_hook();")?;
     writeln!(out, "        std::panic::set_hook(Box::new(|_| {{}}));")?;
-    writeln!(out, "        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));")?;
+    writeln!(
+        out,
+        "        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));"
+    )?;
     writeln!(out, "        std::panic::set_hook(prev);")?;
     writeln!(out, "        if res.is_ok() {{")?;
-    writeln!(out, "            panic!(\"StageL test case expected fault trap but returned normally: {{desc}}\");")?;
+    writeln!(
+        out,
+        "            panic!(\"StageL test case expected fault trap but returned normally: {{desc}}\");"
+    )?;
     writeln!(out, "        }}")?;
     writeln!(out, "    }}")?;
     writeln!(out, "}}")?;
@@ -550,10 +642,7 @@ fn format_variant_ctor(
             fields.join(", ")
         )
     } else {
-        format!(
-            "{enum_path}::{variant_ident}({})",
-            rendered_args.join(", ")
-        )
+        format!("{enum_path}::{variant_ident}({})", rendered_args.join(", "))
     }
 }
 
@@ -636,11 +725,12 @@ impl WorkspaceTrampolineRegistry {
         }
         let v_idx = group.variants.len();
         let variant_ident = tail_variant_ident(v_idx);
-        let boxed_struct_ident = if field_rust_types.len() > MAX_INLINE_VARIANT_FIELDS {
-            Some(format!("SlTailPayloadG{gid}V{v_idx}"))
-        } else {
-            None
-        };
+        let boxed_struct_ident =
+            if field_rust_types.len() > MAX_INLINE_VARIANT_FIELDS {
+                Some(format!("SlTailPayloadG{gid}V{v_idx}"))
+            } else {
+                None
+            };
         group.by_callee.insert(callee_key, v_idx);
         group.variants.push(TailVariantInfo {
             variant_ident: variant_ident.clone(),
@@ -661,10 +751,9 @@ impl WorkspaceTrampolineRegistry {
     ) -> Result<(String, Option<String>)> {
         self.has_never_trampoline = true;
         if let Some(&v_idx) = self.never_by_callee.get(&callee_key) {
-            let existing = self
-                .never_variants
-                .get(v_idx)
-                .context("Internal never-trampoline variant index out of bounds")?;
+            let existing = self.never_variants.get(v_idx).context(
+                "Internal never-trampoline variant index out of bounds",
+            )?;
             return Ok((
                 existing.variant_ident.clone(),
                 existing.boxed_struct_ident.clone(),
@@ -672,11 +761,12 @@ impl WorkspaceTrampolineRegistry {
         }
         let v_idx = self.never_variants.len();
         let variant_ident = tail_variant_ident(v_idx);
-        let boxed_struct_ident = if field_rust_types.len() > MAX_INLINE_VARIANT_FIELDS {
-            Some(format!("SlTailPayloadNeverV{v_idx}"))
-        } else {
-            None
-        };
+        let boxed_struct_ident =
+            if field_rust_types.len() > MAX_INLINE_VARIANT_FIELDS {
+                Some(format!("SlTailPayloadNeverV{v_idx}"))
+            } else {
+                None
+            };
         self.never_by_callee.insert(callee_key, v_idx);
         self.never_variants.push(TailVariantInfo {
             variant_ident: variant_ident.clone(),
@@ -693,19 +783,35 @@ impl WorkspaceTrampolineRegistry {
             emit_enum_decl(out, "SlTailNever", &self.never_variants)?;
             let any_step = self.never_variants.iter().any(|v| v.callee_is_step);
             if self.never_variants.is_empty() {
-                writeln!(out, "fn sl_trampoline_never(call: SlTailNever) -> ! {{")?;
+                writeln!(
+                    out,
+                    "fn sl_trampoline_never(call: SlTailNever) -> ! {{"
+                )?;
                 writeln!(out, "    match call {{}}")?;
                 writeln!(out, "}}")?;
             } else if !any_step {
-                writeln!(out, "fn sl_trampoline_never(call: SlTailNever) -> ! {{")?;
+                writeln!(
+                    out,
+                    "fn sl_trampoline_never(call: SlTailNever) -> ! {{"
+                )?;
                 writeln!(out, "    match call {{")?;
                 for v in &self.never_variants {
-                    emit_variant_dispatch_arm(out, "SlTailNever", v, false, false, "        ")?;
+                    emit_variant_dispatch_arm(
+                        out,
+                        "SlTailNever",
+                        v,
+                        false,
+                        false,
+                        "        ",
+                    )?;
                 }
                 writeln!(out, "    }}")?;
                 writeln!(out, "}}")?;
             } else {
-                writeln!(out, "fn sl_trampoline_never(mut call: SlTailNever) -> ! {{")?;
+                writeln!(
+                    out,
+                    "fn sl_trampoline_never(mut call: SlTailNever) -> ! {{"
+                )?;
                 writeln!(out, "    loop {{")?;
                 writeln!(out, "        call = match call {{")?;
                 for v in &self.never_variants {
@@ -747,7 +853,10 @@ impl WorkspaceTrampolineRegistry {
                 } else {
                     writeln!(out, "        sl3_rt::SlStep::Done(val) => val,")?;
                 }
-                writeln!(out, "        sl3_rt::SlStep::Tail(call) => match call {{}},")?;
+                writeln!(
+                    out,
+                    "        sl3_rt::SlStep::Tail(call) => match call {{}},"
+                )?;
                 if self.has_value_to_never_tail {
                     writeln!(
                         out,
@@ -764,11 +873,20 @@ impl WorkspaceTrampolineRegistry {
                 writeln!(out, "    loop {{")?;
                 writeln!(out, "        step = match step {{")?;
                 if is_unit {
-                    writeln!(out, "            sl3_rt::SlStep::Done(()) => return,")?;
+                    writeln!(
+                        out,
+                        "            sl3_rt::SlStep::Done(()) => return,"
+                    )?;
                 } else {
-                    writeln!(out, "            sl3_rt::SlStep::Done(val) => return val,")?;
+                    writeln!(
+                        out,
+                        "            sl3_rt::SlStep::Done(val) => return val,"
+                    )?;
                 }
-                writeln!(out, "            sl3_rt::SlStep::Tail(call) => match call {{")?;
+                writeln!(
+                    out,
+                    "            sl3_rt::SlStep::Tail(call) => match call {{"
+                )?;
                 for v in &group.variants {
                     emit_variant_dispatch_arm(
                         out,
@@ -856,8 +974,13 @@ fn emit_variant_dispatch_arm(
     if arity == 0 {
         writeln!(out, "{pad}{enum_name}::{} => {rhs},", v.variant_ident)?;
     } else if let Some(ref struct_ident) = v.boxed_struct_ident {
-        let bindings: Vec<String> = (0..arity).map(|i| format!("f{i}: a{i}")).collect();
-        writeln!(out, "{pad}{enum_name}::{}(boxed_args) => {{", v.variant_ident)?;
+        let bindings: Vec<String> =
+            (0..arity).map(|i| format!("f{i}: a{i}")).collect();
+        writeln!(
+            out,
+            "{pad}{enum_name}::{}(boxed_args) => {{",
+            v.variant_ident
+        )?;
         writeln!(
             out,
             "{pad}    let {struct_ident} {{ {} }} = *boxed_args;",
@@ -912,12 +1035,16 @@ pub(super) fn stagel_type_slug(ty: &StageLType) -> String {
             StructTypeRef::Canonical {
                 namespace: Some(ns),
                 name,
-            } => format!("st_ns_{}_{}", sanitize_ident(ns), sanitize_ident(name)),
+            } => {
+                format!("st_ns_{}_{}", sanitize_ident(ns), sanitize_ident(name))
+            }
             StructTypeRef::Canonical {
                 namespace: None,
                 name,
             } => format!("st_loc_{}", sanitize_ident(name)),
-            StructTypeRef::Ident(name) => format!("st_id_{}", sanitize_ident(name)),
+            StructTypeRef::Ident(name) => {
+                format!("st_id_{}", sanitize_ident(name))
+            }
             StructTypeRef::Dc(dc) => {
                 format!("st_dc_{}", sanitize_ident(&dc.to_string()))
             }
@@ -938,12 +1065,18 @@ pub(super) fn stagel_type_slug(ty: &StageLType) -> String {
             StructTypeRef::Canonical {
                 namespace: Some(ns),
                 name,
-            } => format!("nom_ns_{}_{}", sanitize_ident(ns), sanitize_ident(name)),
+            } => format!(
+                "nom_ns_{}_{}",
+                sanitize_ident(ns),
+                sanitize_ident(name)
+            ),
             StructTypeRef::Canonical {
                 namespace: None,
                 name,
             } => format!("nom_loc_{}", sanitize_ident(name)),
-            StructTypeRef::Ident(name) => format!("nom_id_{}", sanitize_ident(name)),
+            StructTypeRef::Ident(name) => {
+                format!("nom_id_{}", sanitize_ident(name))
+            }
             StructTypeRef::Dc(dc) => {
                 format!("nom_dc_{}", sanitize_ident(&dc.to_string()))
             }
@@ -1171,8 +1304,7 @@ struct WorkspaceRoutineIndex {
 impl WorkspaceRoutineIndex {
     fn build(workspace: &ValidatedWorkspace) -> Self {
         let mut mod_idents = Vec::with_capacity(workspace.modules.len());
-        let mut ns_to_mod_indices: HashMap<String, Vec<usize>> =
-            HashMap::new();
+        let mut ns_to_mod_indices: HashMap<String, Vec<usize>> = HashMap::new();
         let mut by_key = HashMap::new();
         let mut by_dc = HashMap::new();
         let mut const_idents_by_key = HashMap::new();
@@ -1213,7 +1345,8 @@ impl WorkspaceRoutineIndex {
             let mut routine_name_counts: HashMap<&str, usize> = HashMap::new();
             for decl in &vm.module.items {
                 if let TopDecl::Routine(r) = decl {
-                    let e = routine_name_counts.entry(r.name.as_str()).or_insert(0);
+                    let e =
+                        routine_name_counts.entry(r.name.as_str()).or_insert(0);
                     *e = e.saturating_add(1);
                 }
             }
@@ -1235,8 +1368,10 @@ impl WorkspaceRoutineIndex {
                             vm,
                             &mut raw_large_tuples,
                         );
-                        const_idents_by_key
-                            .insert((mod_idx, vkey), (rname.clone(), canon_ty.clone()));
+                        const_idents_by_key.insert(
+                            (mod_idx, vkey),
+                            (rname.clone(), canon_ty.clone()),
+                        );
                         if let Some(dc) = v.dc_id {
                             const_idents_by_dc
                                 .insert((mod_idx, dc), (rname, canon_ty));
@@ -1250,9 +1385,15 @@ impl WorkspaceRoutineIndex {
                             .map(|p| vm.canonicalize_type(&p.ty))
                             .collect();
                         let ret_ty = vm.canonicalize_type(&r.return_type);
-                        collect_large_tuples_in_type(&ret_ty, &mut raw_large_tuples);
+                        collect_large_tuples_in_type(
+                            &ret_ty,
+                            &mut raw_large_tuples,
+                        );
                         for pty in &params {
-                            collect_large_tuples_in_type(pty, &mut raw_large_tuples);
+                            collect_large_tuples_in_type(
+                                pty,
+                                &mut raw_large_tuples,
+                            );
                         }
                         collect_large_tuples_in_expr(
                             &r.body,
@@ -1287,7 +1428,9 @@ impl WorkspaceRoutineIndex {
                             String::new()
                         };
                         let entry_fn = format!("sl_fn_{san}{suffix}");
-                        let step_fn = format!("__sl_step_top_{routine_idx}_{san}{suffix}");
+                        let step_fn = format!(
+                            "__sl_step_top_{routine_idx}_{san}{suffix}"
+                        );
                         let test_fn = format!("sl_run_tests_{san}{suffix}");
                         let is_step = expr_has_tail_call(&r.body, true);
                         let sig = RoutineSig {
@@ -1307,7 +1450,8 @@ impl WorkspaceRoutineIndex {
                             is_step,
                             sig,
                         };
-                        by_key.insert((mod_idx, vm.routine_key(r)), meta.clone());
+                        by_key
+                            .insert((mod_idx, vm.routine_key(r)), meta.clone());
                         if let Some(dc) = r.dc_id {
                             by_dc.insert((mod_idx, dc), meta);
                         }
@@ -1325,7 +1469,8 @@ impl WorkspaceRoutineIndex {
 
         let mut large_tuples = BTreeMap::new();
         for (idx, elems) in raw_large_tuples.into_iter().enumerate() {
-            let has_buf = elems.iter().any(|e| type_contains_buf(e, &struct_defs));
+            let has_buf =
+                elems.iter().any(|e| type_contains_buf(e, &struct_defs));
             large_tuples.insert(elems, (format!("SlBigTuple{idx}"), has_buf));
         }
 
@@ -1345,7 +1490,11 @@ impl WorkspaceRoutineIndex {
         self.rust_type_with_prefix(ty, "sl3_rt::")
     }
 
-    fn rust_type_with_prefix(&self, ty: &StageLType, rt_prefix: &str) -> String {
+    fn rust_type_with_prefix(
+        &self,
+        ty: &StageLType,
+        rt_prefix: &str,
+    ) -> String {
         match ty {
             StageLType::B => String::from("bool"),
             StageLType::U8 => String::from("u8"),
@@ -1370,7 +1519,10 @@ impl WorkspaceRoutineIndex {
             StageLType::Tuple(elems) => match elems.as_slice() {
                 [] => format!("{rt_prefix}SlTuple0"),
                 [single] => {
-                    format!("({},)", self.rust_type_with_prefix(single, rt_prefix))
+                    format!(
+                        "({},)",
+                        self.rust_type_with_prefix(single, rt_prefix)
+                    )
                 }
                 many if many.len() <= 12 => {
                     let parts: Vec<String> = many
@@ -1391,7 +1543,10 @@ impl WorkspaceRoutineIndex {
                     }
                 }
             },
-            StageLType::Struct(StructTypeRef::Canonical { namespace, name }) => {
+            StageLType::Struct(StructTypeRef::Canonical {
+                namespace,
+                name,
+            }) => {
                 if let Some((ident, _)) =
                     self.struct_defs.get(&(namespace.clone(), name.clone()))
                 {
@@ -1434,7 +1589,9 @@ enum VarStorage {
 impl VarStorage {
     fn ty(&self) -> &StageLType {
         match self {
-            Self::Direct { ty, .. } | Self::Ref { ty, .. } | Self::CapCell { ty, .. } => ty,
+            Self::Direct { ty, .. }
+            | Self::Ref { ty, .. }
+            | Self::CapCell { ty, .. } => ty,
         }
     }
 
@@ -1584,7 +1741,8 @@ impl<'a> ModuleEmitter<'a> {
 
     fn next_nested_id(&mut self) -> usize {
         let id = self.nested_routine_counter;
-        self.nested_routine_counter = self.nested_routine_counter.saturating_add(1);
+        self.nested_routine_counter =
+            self.nested_routine_counter.saturating_add(1);
         id
     }
 
@@ -1613,15 +1771,24 @@ impl<'a> ModuleEmitter<'a> {
         self.ws_index.rust_type(&canon)
     }
 
-    fn slot_type(&self, base_ty: &StageLType, index: u32) -> Result<StageLType> {
-        let idx = usize::try_from(index).context("field index overflows usize")?;
+    fn slot_type(
+        &self,
+        base_ty: &StageLType,
+        index: u32,
+    ) -> Result<StageLType> {
+        let idx =
+            usize::try_from(index).context("field index overflows usize")?;
         let canon = self.canon_type(base_ty);
         match &canon {
-            StageLType::Tuple(elems) => elems
-                .get(idx)
-                .cloned()
-                .with_context(|| format!("tuple slot index {index} out of bounds")),
-            StageLType::Struct(StructTypeRef::Canonical { namespace, name }) => {
+            StageLType::Tuple(elems) => {
+                elems.get(idx).cloned().with_context(|| {
+                    format!("tuple slot index {index} out of bounds")
+                })
+            }
+            StageLType::Struct(StructTypeRef::Canonical {
+                namespace,
+                name,
+            }) => {
                 let (_, sdef) = self
                     .ws_index
                     .struct_defs
@@ -1633,7 +1800,9 @@ impl<'a> ModuleEmitter<'a> {
                     format!("struct '{name}' slot index {index} out of bounds")
                 })
             }
-            other => bail!("invalid base type '{other}' for positional slot access"),
+            other => {
+                bail!("invalid base type '{other}' for positional slot access")
+            }
         }
     }
 
@@ -1646,17 +1815,22 @@ impl<'a> ModuleEmitter<'a> {
             StageLType::Tuple(elems) => {
                 let n = elems.len();
                 if n > 12 {
-                    let (ident, _) = self
-                        .ws_index
-                        .large_tuples
-                        .get(elems)
-                        .context("missing large tuple definition in workspace index")?;
-                    Ok((n, CompositeCtorKind::Named(format!("sl3_rt::{ident}"))))
+                    let (ident, _) =
+                        self.ws_index.large_tuples.get(elems).context(
+                            "missing large tuple definition in workspace index",
+                        )?;
+                    Ok((
+                        n,
+                        CompositeCtorKind::Named(format!("sl3_rt::{ident}")),
+                    ))
                 } else {
                     Ok((n, CompositeCtorKind::RustTuple))
                 }
             }
-            StageLType::Struct(StructTypeRef::Canonical { namespace, name }) => {
+            StageLType::Struct(StructTypeRef::Canonical {
+                namespace,
+                name,
+            }) => {
                 let (ident, sdef) = self
                     .ws_index
                     .struct_defs
@@ -1673,7 +1847,11 @@ impl<'a> ModuleEmitter<'a> {
         }
     }
 
-    fn emit_module(&mut self, out: &mut String, emit_tests: bool) -> Result<()> {
+    fn emit_module(
+        &mut self,
+        out: &mut String,
+        emit_tests: bool,
+    ) -> Result<()> {
         if let Some(ns) = &self.validated.namespace_key {
             writeln!(out, "// Module namespace: {ns}")?;
         }
@@ -1715,7 +1893,11 @@ impl<'a> ModuleEmitter<'a> {
         Ok(())
     }
 
-    fn emit_top_value(&mut self, out: &mut String, v: &TopValueDecl) -> Result<()> {
+    fn emit_top_value(
+        &mut self,
+        out: &mut String,
+        v: &TopValueDecl,
+    ) -> Result<()> {
         let vis = if v.is_pub { "pub " } else { "" };
         let (rname, _) = self
             .ws_index
@@ -1765,7 +1947,10 @@ impl<'a> ModuleEmitter<'a> {
             self.trampolines.ensure_never_group();
             None
         } else {
-            Some(self.trampolines.ensure_value_group(self.rust_type(&canon_ret)))
+            Some(
+                self.trampolines
+                    .ensure_value_group(self.rust_type(&canon_ret)),
+            )
         };
 
         self.emit_routine_fn(
@@ -1792,7 +1977,11 @@ impl<'a> ModuleEmitter<'a> {
             writeln!(out, "    #[allow(clippy::too_many_arguments)]")?;
         }
         if canon_ret == StageLType::Void {
-            writeln!(out, "    {vis}fn {entry_name}({}) {{", sig_params.join(", "))?;
+            writeln!(
+                out,
+                "    {vis}fn {entry_name}({}) {{",
+                sig_params.join(", ")
+            )?;
         } else {
             writeln!(
                 out,
@@ -1847,7 +2036,10 @@ impl<'a> ModuleEmitter<'a> {
             let rty = self.rust_type(&cap.ty);
             match cap.kind {
                 CapturePassKind::CapCell => {
-                    param_strs.push(format!("{}: sl3_rt::SlCap<{rty}>", cap.rust_param));
+                    param_strs.push(format!(
+                        "{}: sl3_rt::SlCap<{rty}>",
+                        cap.rust_param
+                    ));
                     frame.vars.insert(
                         cap.sl_name.clone(),
                         VarStorage::CapCell {
@@ -1878,7 +2070,11 @@ impl<'a> ModuleEmitter<'a> {
         match &mode {
             ActiveRoutineMode::Direct => {
                 if r.return_type == StageLType::Void {
-                    writeln!(out, "{ind}{vis}fn {rust_name}({}) {{", param_strs.join(", "))?;
+                    writeln!(
+                        out,
+                        "{ind}{vis}fn {rust_name}({}) {{",
+                        param_strs.join(", ")
+                    )?;
                 } else {
                     let ret_ty_str = self.rust_type(&r.return_type);
                     writeln!(
@@ -1934,12 +2130,14 @@ impl<'a> ModuleEmitter<'a> {
                     if matches!(&r.body, Expr::Return { value: None, .. }) {
                         // Bare `return.` as sole body of a void routine needs nothing.
                     } else if matches!(body_expr, Expr::If { .. }) {
-                        let (body_code, _) =
-                            self.emit_direct_fn_tail_if(body_expr, is_void, body_ind)?;
+                        let (body_code, _) = self.emit_direct_fn_tail_if(
+                            body_expr, is_void, body_ind,
+                        )?;
                         let body_pad = "    ".repeat(body_ind);
                         writeln!(out, "{body_pad}{body_code}")?;
                     } else {
-                        let (body_code, body_ty) = self.emit_expr(body_expr, body_ind)?;
+                        let (body_code, body_ty) =
+                            self.emit_expr(body_expr, body_ind)?;
                         let body_clean = strip_matched_outer_parens(&body_code);
                         let body_pad = "    ".repeat(body_ind);
                         if is_void
@@ -1962,7 +2160,8 @@ impl<'a> ModuleEmitter<'a> {
                         body_ind,
                     )?;
                 } else {
-                    let (step_code, _) = self.emit_tail_step_expr(&r.body, body_ind)?;
+                    let (step_code, _) =
+                        self.emit_tail_step_expr(&r.body, body_ind)?;
                     let body_pad = "    ".repeat(body_ind);
                     writeln!(out, "{body_pad}{step_code}")?;
                 }
@@ -1998,13 +2197,12 @@ impl<'a> ModuleEmitter<'a> {
                 let mut arg_codes = Vec::with_capacity(tc.inputs.len());
                 for inp in &tc.inputs {
                     let (code, _) = self.emit_expr(inp, 2)?;
-                    arg_codes.push(strip_matched_outer_parens(&code).to_owned());
+                    arg_codes
+                        .push(strip_matched_outer_parens(&code).to_owned());
                 }
-                let call_expr = format!("{fn_target}({})", arg_codes.join(", "));
-                let desc = format!(
-                    "{}::test#{}#{}",
-                    r.name, tb_idx, case_idx
-                );
+                let call_expr =
+                    format!("{fn_target}({})", arg_codes.join(", "));
+                let desc = format!("{}::test#{}#{}", r.name, tb_idx, case_idx);
                 match &tc.expected {
                     TestExpected::Expr(exp) => {
                         let (exp_code, _) = self.emit_expr(exp, 2)?;
@@ -2098,16 +2296,19 @@ impl<'a> ModuleEmitter<'a> {
                     self.validated.resolved_calls.get(&(span.line, span.col))
                 {
                     let rkey = rc.routine_key();
-                    let (meta, is_cross_module) =
-                        if let Some(namespace) = &rc.namespace {
-                            let cand_indices = self
-                                .ws_index
-                                .ns_to_mod_indices
-                                .get(namespace)
-                                .with_context(|| {
-                                    format!("Unknown module namespace '{namespace}'")
-                                })?;
-                            let m = cand_indices
+                    let (meta, is_cross_module) = if let Some(namespace) =
+                        &rc.namespace
+                    {
+                        let cand_indices = self
+                            .ws_index
+                            .ns_to_mod_indices
+                            .get(namespace)
+                            .with_context(|| {
+                                format!(
+                                    "Unknown module namespace '{namespace}'"
+                                )
+                            })?;
+                        let m = cand_indices
                                 .iter()
                                 .filter(|&&idx| idx < self.mod_idx)
                                 .find_map(|&idx| {
@@ -2119,20 +2320,20 @@ impl<'a> ModuleEmitter<'a> {
                                         rc.routine_name
                                     )
                                 })?;
-                            (m, true)
-                        } else {
-                            let m = self
-                                .ws_index
-                                .by_key
-                                .get(&(self.mod_idx, rkey))
-                                .with_context(|| {
-                                    format!(
-                                        "Unknown local routine '{}'",
-                                        rc.routine_name
-                                    )
-                                })?;
-                            (m, false)
-                        };
+                        (m, true)
+                    } else {
+                        let m = self
+                            .ws_index
+                            .by_key
+                            .get(&(self.mod_idx, rkey))
+                            .with_context(|| {
+                                format!(
+                                    "Unknown local routine '{}'",
+                                    rc.routine_name
+                                )
+                            })?;
+                        (m, false)
+                    };
                     let trampoline_call_path = if meta.is_step {
                         format!("{}::{}", meta.mod_ident, meta.step_fn)
                     } else {
@@ -2154,10 +2355,14 @@ impl<'a> ModuleEmitter<'a> {
                         sig: meta.sig.clone(),
                     });
                 }
-                bail!("Unknown routine '{name}' at {span} during Rust transpilation")
+                bail!(
+                    "Unknown routine '{name}' at {span} during Rust transpilation"
+                )
             }
             SymbolTarget::Dc(dc) => {
-                if let Some(meta) = self.ws_index.by_dc.get(&(self.mod_idx, *dc)) {
+                if let Some(meta) =
+                    self.ws_index.by_dc.get(&(self.mod_idx, *dc))
+                {
                     let trampoline_call_path = if meta.is_step {
                         format!("{}::{}", meta.mod_ident, meta.step_fn)
                     } else {
@@ -2208,7 +2413,9 @@ impl<'a> ModuleEmitter<'a> {
                         .ws_index
                         .ns_to_mod_indices
                         .get(namespace)
-                        .with_context(|| format!("Unknown module namespace '{namespace}'"))?;
+                        .with_context(|| {
+                            format!("Unknown module namespace '{namespace}'")
+                        })?;
                     let rkey = RoutineKey {
                         name: original_name.clone(),
                         params: sig.params.clone(),
@@ -2237,7 +2444,10 @@ impl<'a> ModuleEmitter<'a> {
                             mod_idx: meta.mod_idx,
                             routine_idx: meta.routine_idx,
                         },
-                        direct_call_path: format!("super::{}::{}", meta.mod_ident, meta.entry_fn),
+                        direct_call_path: format!(
+                            "super::{}::{}",
+                            meta.mod_ident, meta.entry_fn
+                        ),
                         trampoline_call_path,
                         is_step: meta.is_step,
                         sig: meta.sig.clone(),
@@ -2248,7 +2458,10 @@ impl<'a> ModuleEmitter<'a> {
         }
     }
 
-    fn try_place_path(&self, expr: &Expr) -> Result<Option<(String, StageLType)>> {
+    fn try_place_path(
+        &self,
+        expr: &Expr,
+    ) -> Result<Option<(String, StageLType)>> {
         match expr {
             Expr::ValueRef { target, span, .. } => match target {
                 SymbolTarget::Ident(name) => {
@@ -2261,8 +2474,10 @@ impl<'a> ModuleEmitter<'a> {
                             VarStorage::CapCell { .. } => Ok(None),
                         };
                     }
-                    if let Some(rv) =
-                        self.validated.resolved_values.get(&(span.line, span.col))
+                    if let Some(rv) = self
+                        .validated
+                        .resolved_values
+                        .get(&(span.line, span.col))
                     {
                         let vkey = rv.value_key();
                         if let Some(namespace) = &rv.namespace {
@@ -2271,7 +2486,9 @@ impl<'a> ModuleEmitter<'a> {
                                 .ns_to_mod_indices
                                 .get(namespace)
                                 .with_context(|| {
-                                    format!("Unknown module namespace '{namespace}'")
+                                    format!(
+                                        "Unknown module namespace '{namespace}'"
+                                    )
                                 })?;
                             let (target_mod_idx, (rname, ty)) = cand_indices
                                 .iter()
@@ -2292,7 +2509,9 @@ impl<'a> ModuleEmitter<'a> {
                                 .ws_index
                                 .mod_idents
                                 .get(target_mod_idx)
-                                .context("Internal module index out of bounds")?;
+                                .context(
+                                    "Internal module index out of bounds",
+                                )?;
                             return Ok(Some((
                                 format!("super::{mod_ident}::{rname}"),
                                 ty.clone(),
@@ -2313,8 +2532,10 @@ impl<'a> ModuleEmitter<'a> {
                     Ok(None)
                 }
                 SymbolTarget::Dc(dc) => {
-                    if let Some((rname, ty)) =
-                        self.ws_index.const_idents_by_dc.get(&(self.mod_idx, *dc))
+                    if let Some((rname, ty)) = self
+                        .ws_index
+                        .const_idents_by_dc
+                        .get(&(self.mod_idx, *dc))
                     {
                         return Ok(Some((rname.clone(), ty.clone())));
                     }
@@ -2330,7 +2551,9 @@ impl<'a> ModuleEmitter<'a> {
                             .ns_to_mod_indices
                             .get(namespace)
                             .with_context(|| {
-                                format!("Unknown module namespace '{namespace}'")
+                                format!(
+                                    "Unknown module namespace '{namespace}'"
+                                )
                             })?;
                         let vkey = ValueKey {
                             name: original_name.clone(),
@@ -2369,9 +2592,14 @@ impl<'a> ModuleEmitter<'a> {
                 }
             },
             Expr::Field { base, index, .. } => {
-                if let Some((base_place, base_ty)) = self.try_place_path(base)? {
+                if let Some((base_place, base_ty)) =
+                    self.try_place_path(base)?
+                {
                     let slot_ty = self.slot_type(&base_ty, *index)?;
-                    return Ok(Some((format!("{base_place}.{index}"), slot_ty)));
+                    return Ok(Some((
+                        format!("{base_place}.{index}"),
+                        slot_ty,
+                    )));
                 }
                 Ok(None)
             }
@@ -2404,7 +2632,9 @@ impl<'a> ModuleEmitter<'a> {
         }
         match target {
             SymbolTarget::Ident(name) => {
-                bail!("Unknown value '{name}' at {span} during Rust transpilation")
+                bail!(
+                    "Unknown value '{name}' at {span} during Rust transpilation"
+                )
             }
             SymbolTarget::Dc(dc) => {
                 bail!("Unknown Dc value '{dc}' during Rust transpilation")
@@ -2418,20 +2648,26 @@ impl<'a> ModuleEmitter<'a> {
         captures: &[CapturedArg],
         indent_level: usize,
     ) -> Result<OperandEval> {
-        let mut rendered = Vec::with_capacity(args.len().saturating_add(captures.len()));
+        let mut rendered =
+            Vec::with_capacity(args.len().saturating_add(captures.len()));
         for a in args {
             let (ac, aty) = self.emit_expr(a, indent_level)?;
             if aty == StageLType::Never {
-                return Ok(OperandEval::Diverged(prefix_prior_exprs(&rendered, &ac)));
+                return Ok(OperandEval::Diverged(prefix_prior_exprs(
+                    &rendered, &ac,
+                )));
             }
             rendered.push(strip_matched_outer_parens(&ac).to_owned());
         }
         for cap in captures {
-            let cur_vs = self
-                .lookup_var(&cap.sl_name)
-                .with_context(|| format!("Missing captured binding '{}'", cap.sl_name))?;
+            let cur_vs = self.lookup_var(&cap.sl_name).with_context(|| {
+                format!("Missing captured binding '{}'", cap.sl_name)
+            })?;
             match (cur_vs, cap.kind) {
-                (VarStorage::CapCell { rust_name: rn, .. }, CapturePassKind::CapCell) => {
+                (
+                    VarStorage::CapCell { rust_name: rn, .. },
+                    CapturePassKind::CapCell,
+                ) => {
                     rendered.push(format!("{rn}.clone()"));
                 }
                 (
@@ -2456,35 +2692,56 @@ impl<'a> ModuleEmitter<'a> {
         match expr {
             Expr::Call { target, args, span } => {
                 let resolved = self.resolve_routine_target(target, *span)?;
-                let (callee_key, trampoline_call_path, callee_is_step, sig, captures) =
-                    match resolved {
-                        RoutineTarget::TopLevel {
-                            callee_key,
-                            trampoline_call_path,
-                            is_step,
-                            sig,
-                            ..
-                        } => (callee_key, trampoline_call_path, is_step, sig, Vec::new()),
-                        RoutineTarget::Nested {
-                            callee_key,
-                            trampoline_call_path,
-                            is_step,
-                            sig,
-                            captures,
-                            ..
-                        } => (callee_key, trampoline_call_path, is_step, sig, captures),
-                    };
+                let (
+                    callee_key,
+                    trampoline_call_path,
+                    callee_is_step,
+                    sig,
+                    captures,
+                ) = match resolved {
+                    RoutineTarget::TopLevel {
+                        callee_key,
+                        trampoline_call_path,
+                        is_step,
+                        sig,
+                        ..
+                    } => (
+                        callee_key,
+                        trampoline_call_path,
+                        is_step,
+                        sig,
+                        Vec::new(),
+                    ),
+                    RoutineTarget::Nested {
+                        callee_key,
+                        trampoline_call_path,
+                        is_step,
+                        sig,
+                        captures,
+                        ..
+                    } => (
+                        callee_key,
+                        trampoline_call_path,
+                        is_step,
+                        sig,
+                        captures,
+                    ),
+                };
 
-                let rendered_args =
-                    match self.emit_call_operands(args, &captures, indent_level)? {
-                        OperandEval::Diverged(div_code) => {
-                            return Ok((div_code, StageLType::Never));
-                        }
-                        OperandEval::Ready(r) => r,
-                    };
+                let rendered_args = match self.emit_call_operands(
+                    args,
+                    &captures,
+                    indent_level,
+                )? {
+                    OperandEval::Diverged(div_code) => {
+                        return Ok((div_code, StageLType::Never));
+                    }
+                    OperandEval::Ready(r) => r,
+                };
 
-                let mut field_rust_types =
-                    Vec::with_capacity(sig.params.len().saturating_add(captures.len()));
+                let mut field_rust_types = Vec::with_capacity(
+                    sig.params.len().saturating_add(captures.len()),
+                );
                 for pty in &sig.params {
                     field_rust_types.push(self.rust_type(pty));
                 }
@@ -2493,12 +2750,13 @@ impl<'a> ModuleEmitter<'a> {
                 }
 
                 if sig.return_type == StageLType::Never {
-                    let (variant_ident, boxed_struct) = self.trampolines.register_never_target(
-                        callee_key,
-                        trampoline_call_path,
-                        callee_is_step,
-                        field_rust_types,
-                    )?;
+                    let (variant_ident, boxed_struct) =
+                        self.trampolines.register_never_target(
+                            callee_key,
+                            trampoline_call_path,
+                            callee_is_step,
+                            field_rust_types,
+                        )?;
                     let ncall = format_variant_ctor(
                         "super::SlTailNever",
                         &variant_ident,
@@ -2513,10 +2771,15 @@ impl<'a> ModuleEmitter<'a> {
                             group_id: Some(_), ..
                         } => {
                             self.trampolines.has_value_to_never_tail = true;
-                            Ok((format!("sl3_rt::SlStep::TailNever({ncall})"), StageLType::Void))
+                            Ok((
+                                format!("sl3_rt::SlStep::TailNever({ncall})"),
+                                StageLType::Void,
+                            ))
                         }
                         ActiveRoutineMode::Direct => {
-                            bail!("Internal error: emit_tail_step_expr invoked outside step routine")
+                            bail!(
+                                "Internal error: emit_tail_step_expr invoked outside step routine"
+                            )
                         }
                     }
                 } else {
@@ -2534,7 +2797,10 @@ impl<'a> ModuleEmitter<'a> {
                         &rendered_args,
                         boxed_struct.as_deref(),
                     );
-                    Ok((format!("sl3_rt::SlStep::Tail({vcall})"), StageLType::Void))
+                    Ok((
+                        format!("sl3_rt::SlStep::Tail({vcall})"),
+                        StageLType::Void,
+                    ))
                 }
             }
             Expr::Block { stmts, .. } => {
@@ -2555,11 +2821,15 @@ impl<'a> ModuleEmitter<'a> {
                 else_branch,
                 ..
             } => {
-                if matches!(unwrap_single_expr_block(else_branch), Expr::Nop { .. }) {
+                if matches!(
+                    unwrap_single_expr_block(else_branch),
+                    Expr::Nop { .. }
+                ) {
                     let (cond_exprs, leaf_then) =
                         collect_collapsible_nop_if_chain(cond, then_branch);
                     if cond_exprs.len() > 1 {
-                        let mut cond_parts = Vec::with_capacity(cond_exprs.len());
+                        let mut cond_parts =
+                            Vec::with_capacity(cond_exprs.len());
                         for ce in cond_exprs {
                             let (cc, cty) = self.emit_expr(ce, indent_level)?;
                             if cty == StageLType::Never {
@@ -2568,39 +2838,66 @@ impl<'a> ModuleEmitter<'a> {
                                     StageLType::Never,
                                 ));
                             }
-                            cond_parts.push(format!("({})", strip_matched_outer_parens(&cc)));
+                            cond_parts.push(format!(
+                                "({})",
+                                strip_matched_outer_parens(&cc)
+                            ));
                         }
-                        let (then_block, _) =
-                            self.emit_braced_tail_step_branch(leaf_then, indent_level)?;
-                        let else_block =
-                            self.emit_braced_tail_step_branch(else_branch, indent_level)?.0;
+                        let (then_block, _) = self
+                            .emit_braced_tail_step_branch(
+                                leaf_then,
+                                indent_level,
+                            )?;
+                        let else_block = self
+                            .emit_braced_tail_step_branch(
+                                else_branch,
+                                indent_level,
+                            )?
+                            .0;
                         let joined = cond_parts.join(" && ");
                         return Ok((
-                            format_if_expr(&joined, &then_block, &else_block, indent_level),
+                            format_if_expr(
+                                &joined,
+                                &then_block,
+                                &else_block,
+                                indent_level,
+                            ),
                             StageLType::Void,
                         ));
                     }
                 }
-                let (cond_code, cond_ty) = self.emit_expr(cond, indent_level)?;
+                let (cond_code, cond_ty) =
+                    self.emit_expr(cond, indent_level)?;
                 if cond_ty == StageLType::Never {
                     return Ok((cond_code, StageLType::Never));
                 }
-                let (then_block, then_ty) =
-                    self.emit_braced_tail_step_branch(then_branch, indent_level)?;
+                let (then_block, then_ty) = self
+                    .emit_braced_tail_step_branch(then_branch, indent_level)?;
                 let unwrapped_else = unwrap_single_expr_block(else_branch);
-                let (else_code, else_ty) = if matches!(unwrapped_else, Expr::If { .. }) {
-                    self.emit_tail_step_expr(unwrapped_else, indent_level)?
-                } else {
-                    self.emit_braced_tail_step_branch(else_branch, indent_level)?
-                };
-                let res_ty = if then_ty == StageLType::Never && else_ty == StageLType::Never {
+                let (else_code, else_ty) =
+                    if matches!(unwrapped_else, Expr::If { .. }) {
+                        self.emit_tail_step_expr(unwrapped_else, indent_level)?
+                    } else {
+                        self.emit_braced_tail_step_branch(
+                            else_branch,
+                            indent_level,
+                        )?
+                    };
+                let res_ty = if then_ty == StageLType::Never
+                    && else_ty == StageLType::Never
+                {
                     StageLType::Never
                 } else {
                     StageLType::Void
                 };
                 let cond_clean = strip_matched_outer_parens(&cond_code);
                 Ok((
-                    format_if_expr(cond_clean, &then_block, &else_code, indent_level),
+                    format_if_expr(
+                        cond_clean,
+                        &then_block,
+                        &else_code,
+                        indent_level,
+                    ),
                     res_ty,
                 ))
             }
@@ -2608,7 +2905,10 @@ impl<'a> ModuleEmitter<'a> {
                 if let Some(v) = value {
                     self.emit_tail_step_expr(v, indent_level)
                 } else {
-                    Ok((String::from("sl3_rt::SlStep::Done(())"), StageLType::Void))
+                    Ok((
+                        String::from("sl3_rt::SlStep::Done(())"),
+                        StageLType::Void,
+                    ))
                 }
             }
             Expr::Nop { .. } => {
@@ -2618,21 +2918,30 @@ impl<'a> ModuleEmitter<'a> {
                 let (code, ty) = self.emit_expr(other, indent_level)?;
                 let clean = strip_matched_outer_parens(&code);
                 match ty {
-                    StageLType::Never => Ok((clean.to_owned(), StageLType::Never)),
+                    StageLType::Never => {
+                        Ok((clean.to_owned(), StageLType::Never))
+                    }
                     StageLType::Void => {
                         if stmt_ends_without_semi(other) {
                             Ok((
-                                format!("{{ {clean} sl3_rt::SlStep::Done(()) }}"),
+                                format!(
+                                    "{{ {clean} sl3_rt::SlStep::Done(()) }}"
+                                ),
                                 StageLType::Void,
                             ))
                         } else {
                             Ok((
-                                format!("{{ {clean}; sl3_rt::SlStep::Done(()) }}"),
+                                format!(
+                                    "{{ {clean}; sl3_rt::SlStep::Done(()) }}"
+                                ),
                                 StageLType::Void,
                             ))
                         }
                     }
-                    _ => Ok((format!("sl3_rt::SlStep::Done({clean})"), StageLType::Void)),
+                    _ => Ok((
+                        format!("sl3_rt::SlStep::Done({clean})"),
+                        StageLType::Void,
+                    )),
                 }
             }
         }
@@ -2662,22 +2971,37 @@ impl<'a> ModuleEmitter<'a> {
         Ok((format!("{{\n{inner_ind}{code}\n{ind}}}"), ty))
     }
 
-    fn emit_expr(&mut self, expr: &Expr, indent_level: usize) -> Result<(String, StageLType)> {
+    fn emit_expr(
+        &mut self,
+        expr: &Expr,
+        indent_level: usize,
+    ) -> Result<(String, StageLType)> {
         match expr {
-            Expr::Bool { value, .. } => {
-                Ok((if *value { "true" } else { "false" }.to_owned(), StageLType::B))
+            Expr::Bool { value, .. } => Ok((
+                if *value { "true" } else { "false" }.to_owned(),
+                StageLType::B,
+            )),
+            Expr::Int { value, .. } => {
+                Ok((emit_int_lit(value)?, value.stage_l_type()))
             }
-            Expr::Int { value, .. } => Ok((emit_int_lit(value)?, value.stage_l_type())),
             Expr::Bytes { value, .. } => {
-                let code = format!("sl3_rt::bytes_lit(&{})", format_u8_slice_lit(value));
+                let code = format!(
+                    "sl3_rt::bytes_lit(&{})",
+                    format_u8_slice_lit(value)
+                );
                 Ok((code, StageLType::List(Box::new(StageLType::U8))))
             }
-            Expr::List { elem_ty, elements, .. } => {
+            Expr::List {
+                elem_ty, elements, ..
+            } => {
                 let mut codes = Vec::with_capacity(elements.len());
                 for el in elements {
                     let (c, ety) = self.emit_expr(el, indent_level)?;
                     if ety == StageLType::Never {
-                        return Ok((prefix_prior_exprs(&codes, &c), StageLType::Never));
+                        return Ok((
+                            prefix_prior_exprs(&codes, &c),
+                            StageLType::Never,
+                        ));
                     }
                     codes.push(strip_matched_outer_parens(&c).to_owned());
                 }
@@ -2686,7 +3010,10 @@ impl<'a> ModuleEmitter<'a> {
                 let code = if codes.is_empty() {
                     format!("sl3_rt::list_from_vec::<{r_elem}>(Vec::new())")
                 } else {
-                    format!("sl3_rt::list_from_vec::<{r_elem}>(vec![{}])", codes.join(", "))
+                    format!(
+                        "sl3_rt::list_from_vec::<{r_elem}>(vec![{}])",
+                        codes.join(", ")
+                    )
                 };
                 Ok((code, StageLType::List(Box::new(canon_elem))))
             }
@@ -2696,7 +3023,10 @@ impl<'a> ModuleEmitter<'a> {
                 for el in elements {
                     let (c, ety) = self.emit_expr(el, indent_level)?;
                     if ety == StageLType::Never {
-                        return Ok((prefix_prior_exprs(&codes, &c), StageLType::Never));
+                        return Ok((
+                            prefix_prior_exprs(&codes, &c),
+                            StageLType::Never,
+                        ));
                     }
                     codes.push(strip_matched_outer_parens(&c).to_owned());
                     elem_tys.push(self.canon_type(&ety));
@@ -2714,7 +3044,10 @@ impl<'a> ModuleEmitter<'a> {
                 for f in fields {
                     let (c, fty) = self.emit_expr(f, indent_level)?;
                     if fty == StageLType::Never {
-                        return Ok((prefix_prior_exprs(&codes, &c), StageLType::Never));
+                        return Ok((
+                            prefix_prior_exprs(&codes, &c),
+                            StageLType::Never,
+                        ));
                     }
                     codes.push(strip_matched_outer_parens(&c).to_owned());
                 }
@@ -2724,9 +3057,9 @@ impl<'a> ModuleEmitter<'a> {
                     self.canon_type(ty)
                 } else {
                     let raw = match target {
-                        SymbolTarget::Ident(name) => {
-                            StageLType::Struct(StructTypeRef::Ident(name.clone()))
-                        }
+                        SymbolTarget::Ident(name) => StageLType::Struct(
+                            StructTypeRef::Ident(name.clone()),
+                        ),
                         SymbolTarget::Dc(dc) => {
                             StageLType::Struct(StructTypeRef::Dc(*dc))
                         }
@@ -2746,7 +3079,8 @@ impl<'a> ModuleEmitter<'a> {
                     };
                     return Ok((code, slot_ty));
                 }
-                let (base_code, base_ty) = self.emit_expr(base, indent_level)?;
+                let (base_code, base_ty) =
+                    self.emit_expr(base, indent_level)?;
                 if base_ty == StageLType::Never {
                     return Ok((base_code, StageLType::Never));
                 }
@@ -2756,31 +3090,37 @@ impl<'a> ModuleEmitter<'a> {
                 Ok((format!("{{ let {tmp} = {bc}; {tmp}.{index} }}"), slot_ty))
             }
             Expr::With {
-                base,
-                index,
-                value,
-                ..
+                base, index, value, ..
             } => {
-                let (base_code, base_ty) = self.emit_expr(base, indent_level)?;
+                let (base_code, base_ty) =
+                    self.emit_expr(base, indent_level)?;
                 if base_ty == StageLType::Never {
                     return Ok((base_code, StageLType::Never));
                 }
                 let (val_code, val_ty) = self.emit_expr(value, indent_level)?;
                 if val_ty == StageLType::Never {
                     return Ok((
-                        prefix_prior_exprs(std::slice::from_ref(&base_code), &val_code),
+                        prefix_prior_exprs(
+                            std::slice::from_ref(&base_code),
+                            &val_code,
+                        ),
                         StageLType::Never,
                     ));
                 }
                 let canon_base_ty = self.canon_type(&base_ty);
-                let (arity, ctor) = self.composite_ctor_parts(&canon_base_ty)?;
-                let target_idx =
-                    usize::try_from(*index).context("with slot index overflows usize")?;
+                let (arity, ctor) =
+                    self.composite_ctor_parts(&canon_base_ty)?;
+                let target_idx = usize::try_from(*index)
+                    .context("with slot index overflows usize")?;
                 let bc = strip_matched_outer_parens(&base_code);
                 let vc = strip_matched_outer_parens(&val_code);
                 if arity == 1 {
-                    let built = ctor.format_args(std::slice::from_ref(&vc.to_owned()));
-                    return Ok((format!("{{ let _ = {bc}; {built} }}"), canon_base_ty));
+                    let built =
+                        ctor.format_args(std::slice::from_ref(&vc.to_owned()));
+                    return Ok((
+                        format!("{{ let _ = {bc}; {built} }}"),
+                        canon_base_ty,
+                    ));
                 }
                 let tmp_b = self.next_tmp("wb");
                 let tmp_v = self.next_tmp("wv");
@@ -2794,12 +3134,17 @@ impl<'a> ModuleEmitter<'a> {
                 }
                 let built = ctor.format_args(&slot_exprs);
                 Ok((
-                    format!("{{ let {tmp_b} = {bc}; let {tmp_v} = {vc}; {built} }}"),
+                    format!(
+                        "{{ let {tmp_b} = {bc}; let {tmp_v} = {vc}; {built} }}"
+                    ),
                     canon_base_ty,
                 ))
             }
-            Expr::BufNew { elem_ty, capacity, .. } => {
-                let (cap_code, cap_ty) = self.emit_expr(capacity, indent_level)?;
+            Expr::BufNew {
+                elem_ty, capacity, ..
+            } => {
+                let (cap_code, cap_ty) =
+                    self.emit_expr(capacity, indent_level)?;
                 if cap_ty == StageLType::Never {
                     return Ok((cap_code, StageLType::Never));
                 }
@@ -2807,16 +3152,18 @@ impl<'a> ModuleEmitter<'a> {
                 let canon_elem = self.canon_type(elem_ty);
                 let r_elem = self.ws_index.rust_type(&canon_elem);
                 Ok((
-                    format!("sl3_rt::SlBuf::<{r_elem}>::new_with_cap({cap_clean})"),
+                    format!(
+                        "sl3_rt::SlBuf::<{r_elem}>::new_with_cap({cap_clean})"
+                    ),
                     StageLType::Buf(Box::new(canon_elem)),
                 ))
             }
             Expr::ValueRef { target, span, .. } => {
                 self.resolve_value_ref(target, *span)
             }
-            Expr::Let { .. }
-            | Expr::Const { .. }
-            | Expr::RoutineDecl(_) => Ok((String::from("()"), StageLType::Void)),
+            Expr::Let { .. } | Expr::Const { .. } | Expr::RoutineDecl(_) => {
+                Ok((String::from("()"), StageLType::Void))
+            }
             Expr::AnonRoutine(r) => bail!(
                 "Anonymous routine at {} cannot be transpiled without call arguments",
                 r.span
@@ -2829,7 +3176,9 @@ impl<'a> ModuleEmitter<'a> {
                 let (val_code, val_ty) = self.emit_expr(value, indent_level)?;
                 let target_var = self
                     .lookup_var(name)
-                    .with_context(|| format!("Unknown variable '{name}' in 'set'"))?
+                    .with_context(|| {
+                        format!("Unknown variable '{name}' in 'set'")
+                    })?
                     .clone();
                 if val_ty == StageLType::Never {
                     return Ok((val_code, StageLType::Never));
@@ -2840,7 +3189,9 @@ impl<'a> ModuleEmitter<'a> {
                         format!("{rust_name} = {val_clean}")
                     }
                     VarStorage::Ref { .. } => {
-                        bail!("Cannot assign via 'set' to immutable foreach binding '{name}'")
+                        bail!(
+                            "Cannot assign via 'set' to immutable foreach binding '{name}'"
+                        )
                     }
                     VarStorage::CapCell { rust_name, .. } => {
                         format!("sl3_rt::cap_set(&{rust_name}, {val_clean})")
@@ -2855,10 +3206,19 @@ impl<'a> ModuleEmitter<'a> {
                         direct_call_path,
                         sig,
                         ..
-                    } => match self.emit_call_operands(args, &[], indent_level)? {
-                        OperandEval::Diverged(div_code) => Ok((div_code, StageLType::Never)),
+                    } => match self.emit_call_operands(
+                        args,
+                        &[],
+                        indent_level,
+                    )? {
+                        OperandEval::Diverged(div_code) => {
+                            Ok((div_code, StageLType::Never))
+                        }
                         OperandEval::Ready(rendered_args) => Ok((
-                            format!("{direct_call_path}({})", rendered_args.join(", ")),
+                            format!(
+                                "{direct_call_path}({})",
+                                rendered_args.join(", ")
+                            ),
                             sig.return_type,
                         )),
                     },
@@ -2869,21 +3229,33 @@ impl<'a> ModuleEmitter<'a> {
                         sig,
                         captures,
                         ..
-                    } => match self.emit_call_operands(args, &captures, indent_level)? {
-                        OperandEval::Diverged(div_code) => Ok((div_code, StageLType::Never)),
+                    } => match self.emit_call_operands(
+                        args,
+                        &captures,
+                        indent_level,
+                    )? {
+                        OperandEval::Diverged(div_code) => {
+                            Ok((div_code, StageLType::Never))
+                        }
                         OperandEval::Ready(rendered_args) => {
-                            let raw_call =
-                                format!("{local_fn_name}({})", rendered_args.join(", "));
+                            let raw_call = format!(
+                                "{local_fn_name}({})",
+                                rendered_args.join(", ")
+                            );
                             if !is_step {
                                 Ok((raw_call, sig.return_type))
                             } else if let Some(gid) = step_group_id {
                                 Ok((
-                                    format!("super::sl_trampoline_{gid}({raw_call})"),
+                                    format!(
+                                        "super::sl_trampoline_{gid}({raw_call})"
+                                    ),
                                     sig.return_type,
                                 ))
                             } else {
                                 Ok((
-                                    format!("super::sl_trampoline_never({raw_call})"),
+                                    format!(
+                                        "super::sl_trampoline_never({raw_call})"
+                                    ),
                                     StageLType::Never,
                                 ))
                             }
@@ -2898,11 +3270,15 @@ impl<'a> ModuleEmitter<'a> {
                 else_branch,
                 ..
             } => {
-                if matches!(unwrap_single_expr_block(else_branch), Expr::Nop { .. }) {
+                if matches!(
+                    unwrap_single_expr_block(else_branch),
+                    Expr::Nop { .. }
+                ) {
                     let (cond_exprs, leaf_then) =
                         collect_collapsible_nop_if_chain(cond, then_branch);
                     if cond_exprs.len() > 1 {
-                        let mut cond_parts = Vec::with_capacity(cond_exprs.len());
+                        let mut cond_parts =
+                            Vec::with_capacity(cond_exprs.len());
                         for ce in cond_exprs {
                             let (cc, cty) = self.emit_expr(ce, indent_level)?;
                             if cty == StageLType::Never {
@@ -2911,10 +3287,17 @@ impl<'a> ModuleEmitter<'a> {
                                     StageLType::Never,
                                 ));
                             }
-                            cond_parts.push(format!("({})", strip_matched_outer_parens(&cc)));
+                            cond_parts.push(format!(
+                                "({})",
+                                strip_matched_outer_parens(&cc)
+                            ));
                         }
-                        let (then_block, _) =
-                            self.emit_braced_branch(leaf_then, false, false, indent_level)?;
+                        let (then_block, _) = self.emit_braced_branch(
+                            leaf_then,
+                            false,
+                            false,
+                            indent_level,
+                        )?;
                         let joined = cond_parts.join(" && ");
                         return Ok((
                             format!("if {joined} {then_block}"),
@@ -2922,19 +3305,33 @@ impl<'a> ModuleEmitter<'a> {
                         ));
                     }
                 }
-                let (cond_code, cond_ty) = self.emit_expr(cond, indent_level)?;
+                let (cond_code, cond_ty) =
+                    self.emit_expr(cond, indent_level)?;
                 if cond_ty == StageLType::Never {
                     return Ok((cond_code, StageLType::Never));
                 }
-                let (then_block, then_ty) =
-                    self.emit_braced_branch(then_branch, false, false, indent_level)?;
+                let (then_block, then_ty) = self.emit_braced_branch(
+                    then_branch,
+                    false,
+                    false,
+                    indent_level,
+                )?;
                 let unwrapped_else = unwrap_single_expr_block(else_branch);
-                let (else_code, else_ty) = if matches!(unwrapped_else, Expr::If { .. }) {
-                    self.emit_expr(unwrapped_else, indent_level)?
-                } else {
-                    self.emit_braced_branch(else_branch, false, false, indent_level)?
-                };
-                let res_ty = match (then_ty == StageLType::Never, else_ty == StageLType::Never) {
+                let (else_code, else_ty) =
+                    if matches!(unwrapped_else, Expr::If { .. }) {
+                        self.emit_expr(unwrapped_else, indent_level)?
+                    } else {
+                        self.emit_braced_branch(
+                            else_branch,
+                            false,
+                            false,
+                            indent_level,
+                        )?
+                    };
+                let res_ty = match (
+                    then_ty == StageLType::Never,
+                    else_ty == StageLType::Never,
+                ) {
                     (true, true) => StageLType::Never,
                     (true, false) => else_ty,
                     (false, true) => then_ty,
@@ -2942,14 +3339,23 @@ impl<'a> ModuleEmitter<'a> {
                 };
                 let cond_clean = strip_matched_outer_parens(&cond_code);
                 Ok((
-                    format_if_expr(cond_clean, &then_block, &else_code, indent_level),
+                    format_if_expr(
+                        cond_clean,
+                        &then_block,
+                        &else_code,
+                        indent_level,
+                    ),
                     res_ty,
                 ))
             }
             Expr::While { cond, body, .. } => {
                 if matches!(cond.as_ref(), Expr::Bool { value: true, .. }) {
-                    let (body_block, _) =
-                        self.emit_braced_branch(body, true, false, indent_level)?;
+                    let (body_block, _) = self.emit_braced_branch(
+                        body,
+                        true,
+                        false,
+                        indent_level,
+                    )?;
                     let loop_ty = if expr_has_unshielded_break(body) {
                         StageLType::Void
                     } else {
@@ -2957,7 +3363,8 @@ impl<'a> ModuleEmitter<'a> {
                     };
                     return Ok((format!("loop {body_block}"), loop_ty));
                 }
-                let (cond_code, cond_ty) = self.emit_expr(cond, indent_level)?;
+                let (cond_code, cond_ty) =
+                    self.emit_expr(cond, indent_level)?;
                 if cond_ty == StageLType::Never {
                     return Ok((cond_code, StageLType::Never));
                 }
@@ -2974,7 +3381,8 @@ impl<'a> ModuleEmitter<'a> {
                 body,
                 ..
             } => {
-                let (list_code, list_ty) = self.emit_expr(list, indent_level)?;
+                let (list_code, list_ty) =
+                    self.emit_expr(list, indent_level)?;
                 if list_ty == StageLType::Never {
                     return Ok((list_code, StageLType::Never));
                 }
@@ -3011,12 +3419,17 @@ impl<'a> ModuleEmitter<'a> {
                 } else {
                     r_elem
                 };
-                let code =
-                    format!("{{ let {tmp_list} = {list_clean}; for {pat} in {tmp_list}.iter() {body_block} }}");
+                let code = format!(
+                    "{{ let {tmp_list} = {list_clean}; for {pat} in {tmp_list}.iter() {body_block} }}"
+                );
                 Ok((code, StageLType::Void))
             }
-            Expr::Break { .. } => Ok((String::from("break"), StageLType::Never)),
-            Expr::Continue { .. } => Ok((String::from("continue"), StageLType::Never)),
+            Expr::Break { .. } => {
+                Ok((String::from("break"), StageLType::Never))
+            }
+            Expr::Continue { .. } => {
+                Ok((String::from("continue"), StageLType::Never))
+            }
             Expr::Return { value, .. } => match self.current_routine_mode() {
                 ActiveRoutineMode::Direct => {
                     if let Some(v) = value {
@@ -3025,7 +3438,10 @@ impl<'a> ModuleEmitter<'a> {
                         if vty == StageLType::Never {
                             Ok((vc_clean.to_owned(), StageLType::Never))
                         } else {
-                            Ok((format!("return {vc_clean}"), StageLType::Never))
+                            Ok((
+                                format!("return {vc_clean}"),
+                                StageLType::Never,
+                            ))
                         }
                     } else {
                         Ok((String::from("return"), StageLType::Never))
@@ -3038,7 +3454,10 @@ impl<'a> ModuleEmitter<'a> {
                         if step_ty == StageLType::Never {
                             Ok((step_code, StageLType::Never))
                         } else {
-                            Ok((format!("return {step_code}"), StageLType::Never))
+                            Ok((
+                                format!("return {step_code}"),
+                                StageLType::Never,
+                            ))
                         }
                     } else {
                         Ok((
@@ -3052,7 +3471,9 @@ impl<'a> ModuleEmitter<'a> {
                 let msg = format!("explicit fault trap at {span}");
                 Ok((format!("panic!({msg:?})"), StageLType::Never))
             }
-            Expr::Unary { op, operand, .. } => self.emit_unary(*op, operand, indent_level),
+            Expr::Unary { op, operand, .. } => {
+                self.emit_unary(*op, operand, indent_level)
+            }
             Expr::Binary {
                 op, left, right, ..
             } => self.emit_binary(*op, left, right, indent_level),
@@ -3090,7 +3511,9 @@ impl<'a> ModuleEmitter<'a> {
             | Expr::UnwrapNominal { .. }
             | Expr::Match { .. }
             | Expr::Propagate { .. } => {
-                bail!("Direct Rust codegen from StageR 3 (.sr3) is not yet implemented")
+                bail!(
+                    "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
+                )
             }
         }
     }
@@ -3231,7 +3654,8 @@ impl<'a> ModuleEmitter<'a> {
         // Local `let` variables or `const`s in THIS block that are captured by
         // direct or descendant nested routines use `SlCap<T>` pre-declared upfront.
         let mut block_cap_decls: Vec<(String, StageLType)> = Vec::new();
-        let mut local_cap_names: Vec<String> = plan.local_captured_vars.keys().cloned().collect();
+        let mut local_cap_names: Vec<String> =
+            plan.local_captured_vars.keys().cloned().collect();
         local_cap_names.sort();
         for name in local_cap_names {
             if let Some(ty) = plan.local_captured_vars.get(&name) {
@@ -3276,7 +3700,10 @@ impl<'a> ModuleEmitter<'a> {
                     self.trampolines.ensure_never_group();
                     None
                 } else {
-                    Some(self.trampolines.ensure_value_group(self.rust_type(&canon_ret)))
+                    Some(
+                        self.trampolines
+                            .ensure_value_group(self.rust_type(&canon_ret)),
+                    )
                 };
                 (
                     format!("__sl_step_nested_{nid}_{san}"),
@@ -3293,10 +3720,15 @@ impl<'a> ModuleEmitter<'a> {
                     ActiveRoutineMode::Direct,
                 )
             };
-            let trampoline_call_path = format!("{}::{local_fn_name}", self.mod_ident);
+            let trampoline_call_path =
+                format!("{}::{local_fn_name}", self.mod_ident);
             let sig = RoutineSig {
                 return_type: canon_ret,
-                params: r.params.iter().map(|p| self.canon_type(&p.ty)).collect(),
+                params: r
+                    .params
+                    .iter()
+                    .map(|p| self.canon_type(&p.ty))
+                    .collect(),
                 is_pub: false,
                 dc_id: None,
                 may_fault: false,
@@ -3358,7 +3790,10 @@ impl<'a> ModuleEmitter<'a> {
                     if is_last {
                         result_ty = StageLType::Void;
                         if matches!(mode, BlockEmitMode::TailStep) {
-                            writeln!(block_buf, "{inner_ind}sl3_rt::SlStep::Done(())")?;
+                            writeln!(
+                                block_buf,
+                                "{inner_ind}sl3_rt::SlStep::Done(())"
+                            )?;
                         }
                     }
                 }
@@ -3373,11 +3808,15 @@ impl<'a> ModuleEmitter<'a> {
                         ""
                     };
                     if let Some(init_expr) = init {
-                        let (init_code, init_ty) = self.emit_expr(init_expr, stmt_indent)?;
+                        let (init_code, init_ty) =
+                            self.emit_expr(init_expr, stmt_indent)?;
                         let init_clean = strip_matched_outer_parens(&init_code);
                         if is_cap {
                             if init_ty == StageLType::Never {
-                                writeln!(block_buf, "{inner_ind}{init_clean};")?;
+                                writeln!(
+                                    block_buf,
+                                    "{inner_ind}{init_clean};"
+                                )?;
                                 terminated = true;
                             } else {
                                 writeln!(
@@ -3404,7 +3843,10 @@ impl<'a> ModuleEmitter<'a> {
                             }
                         }
                     } else if !is_cap {
-                        writeln!(block_buf, "{inner_ind}let {mut_kw}{rname}: {rty};")?;
+                        writeln!(
+                            block_buf,
+                            "{inner_ind}let {mut_kw}{rname}: {rty};"
+                        )?;
                         if let Some(top) = self.scopes.last_mut() {
                             top.vars.insert(
                                 name.clone(),
@@ -3421,17 +3863,23 @@ impl<'a> ModuleEmitter<'a> {
                         } else {
                             result_ty = StageLType::Void;
                             if matches!(mode, BlockEmitMode::TailStep) {
-                                writeln!(block_buf, "{inner_ind}sl3_rt::SlStep::Done(())")?;
+                                writeln!(
+                                    block_buf,
+                                    "{inner_ind}sl3_rt::SlStep::Done(())"
+                                )?;
                             }
                         }
                     }
                 }
-                Expr::Const { ty, name, value, .. } => {
+                Expr::Const {
+                    ty, name, value, ..
+                } => {
                     let is_cap = plan.local_captured_vars.contains_key(name);
                     let rname = format!("sl_v_{}", sanitize_ident(name));
                     let canon_ty = self.canon_type(ty);
                     let rty = self.ws_index.rust_type(&canon_ty);
-                    let (val_code, val_ty) = self.emit_expr(value, stmt_indent)?;
+                    let (val_code, val_ty) =
+                        self.emit_expr(value, stmt_indent)?;
                     let val_clean = strip_matched_outer_parens(&val_code);
                     if is_cap {
                         if val_ty == StageLType::Never {
@@ -3447,7 +3895,10 @@ impl<'a> ModuleEmitter<'a> {
                         writeln!(block_buf, "{inner_ind}{val_clean};")?;
                         terminated = true;
                     } else {
-                        writeln!(block_buf, "{inner_ind}let {rname}: {rty} = {val_clean};")?;
+                        writeln!(
+                            block_buf,
+                            "{inner_ind}let {rname}: {rty} = {val_clean};"
+                        )?;
                         if let Some(top) = self.scopes.last_mut() {
                             top.vars.insert(
                                 name.clone(),
@@ -3464,7 +3915,10 @@ impl<'a> ModuleEmitter<'a> {
                         } else {
                             result_ty = StageLType::Void;
                             if matches!(mode, BlockEmitMode::TailStep) {
-                                writeln!(block_buf, "{inner_ind}sl3_rt::SlStep::Done(())")?;
+                                writeln!(
+                                    block_buf,
+                                    "{inner_ind}sl3_rt::SlStep::Done(())"
+                                )?;
                             }
                         }
                     }
@@ -3473,8 +3927,8 @@ impl<'a> ModuleEmitter<'a> {
                     if is_last {
                         match mode {
                             BlockEmitMode::TailStep => {
-                                let (step_code, step_ty) =
-                                    self.emit_tail_step_expr(other, stmt_indent)?;
+                                let (step_code, step_ty) = self
+                                    .emit_tail_step_expr(other, stmt_indent)?;
                                 result_ty = if step_ty == StageLType::Never {
                                     StageLType::Never
                                 } else {
@@ -3488,39 +3942,56 @@ impl<'a> ModuleEmitter<'a> {
                             } => {
                                 if matches!(other, Expr::Nop { .. })
                                     || (is_fn_tail
-                                        && matches!(other, Expr::Return { value: None, .. }))
+                                        && matches!(
+                                            other,
+                                            Expr::Return { value: None, .. }
+                                        ))
                                 {
                                     result_ty = StageLType::Void;
                                 } else if is_fn_tail
                                     && matches!(other, Expr::If { .. })
                                 {
-                                    let (if_code, if_ty) = self.emit_direct_fn_tail_if(
-                                        other,
-                                        expect_void,
-                                        stmt_indent,
-                                    )?;
+                                    let (if_code, if_ty) = self
+                                        .emit_direct_fn_tail_if(
+                                            other,
+                                            expect_void,
+                                            stmt_indent,
+                                        )?;
                                     result_ty = if_ty;
-                                    writeln!(block_buf, "{inner_ind}{if_code}")?;
+                                    writeln!(
+                                        block_buf,
+                                        "{inner_ind}{if_code}"
+                                    )?;
                                 } else {
                                     let target_expr = if is_fn_tail {
                                         match other {
-                                            Expr::Return { value: Some(v), .. } => v.as_ref(),
+                                            Expr::Return {
+                                                value: Some(v),
+                                                ..
+                                            } => v.as_ref(),
                                             e => e,
                                         }
                                     } else {
                                         other
                                     };
-                                    let (code, ty) =
-                                        self.emit_expr(target_expr, stmt_indent)?;
-                                    let clean = strip_matched_outer_parens(&code);
+                                    let (code, ty) = self
+                                        .emit_expr(target_expr, stmt_indent)?;
+                                    let clean =
+                                        strip_matched_outer_parens(&code);
                                     result_ty = ty.clone();
                                     if (expect_void || ty == StageLType::Void)
                                         && ty != StageLType::Never
                                         && !stmt_ends_without_semi(target_expr)
                                     {
-                                        writeln!(block_buf, "{inner_ind}{clean};")?;
+                                        writeln!(
+                                            block_buf,
+                                            "{inner_ind}{clean};"
+                                        )?;
                                     } else {
-                                        writeln!(block_buf, "{inner_ind}{clean}")?;
+                                        writeln!(
+                                            block_buf,
+                                            "{inner_ind}{clean}"
+                                        )?;
                                     }
                                 }
                             }
@@ -3568,12 +4039,22 @@ impl<'a> ModuleEmitter<'a> {
                 Ok((code, op_ty))
             }
             UnaryOp::BitNot | UnaryOp::Not => Ok((format!("!({oc})"), op_ty)),
-            UnaryOp::Clz => Ok((format!("({oc}).leading_zeros()"), StageLType::U32)),
-            UnaryOp::Ctz => Ok((format!("({oc}).trailing_zeros()"), StageLType::U32)),
-            UnaryOp::Popcnt => Ok((format!("({oc}).count_ones()"), StageLType::U32)),
+            UnaryOp::Clz => {
+                Ok((format!("({oc}).leading_zeros()"), StageLType::U32))
+            }
+            UnaryOp::Ctz => {
+                Ok((format!("({oc}).trailing_zeros()"), StageLType::U32))
+            }
+            UnaryOp::Popcnt => {
+                Ok((format!("({oc}).count_ones()"), StageLType::U32))
+            }
             UnaryOp::Len => match &op_ty {
-                StageLType::List(_) => Ok((format!("sl3_rt::list_len(&({oc}))"), StageLType::U64)),
-                StageLType::Buf(_) => Ok((format!("({oc}).len()"), StageLType::U64)),
+                StageLType::List(_) => {
+                    Ok((format!("sl3_rt::list_len(&({oc}))"), StageLType::U64))
+                }
+                StageLType::Buf(_) => {
+                    Ok((format!("({oc}).len()"), StageLType::U64))
+                }
                 other => bail!("Invalid operand type '{other}' for 'len'"),
             },
             UnaryOp::BufFreeze => match &op_ty {
@@ -3581,14 +4062,18 @@ impl<'a> ModuleEmitter<'a> {
                     format!("({oc}).freeze()"),
                     StageLType::List(inner.clone()),
                 )),
-                other => bail!("Invalid operand type '{other}' for 'bufFreeze'"),
+                other => {
+                    bail!("Invalid operand type '{other}' for 'bufFreeze'")
+                }
             },
             UnaryOp::RequestCapability => match &op_ty {
                 StageLType::List(inner) if **inner == StageLType::U8 => {
                     Ok((format!("sl3_rt::request_capability(&({oc}))"), op_ty))
                 }
                 other => {
-                    bail!("Invalid operand type '{other}' for 'requestCapability'")
+                    bail!(
+                        "Invalid operand type '{other}' for 'requestCapability'"
+                    )
                 }
             },
             UnaryOp::TotalNeg
@@ -3601,7 +4086,9 @@ impl<'a> ModuleEmitter<'a> {
             | UnaryOp::U128FromDc
             | UnaryOp::DcsFromS
             | UnaryOp::SFromDcs => {
-                bail!("Direct Rust codegen from StageR 3 (.sr3) is not yet implemented")
+                bail!(
+                    "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
+                )
             }
         }
     }
@@ -3657,9 +4144,12 @@ impl<'a> ModuleEmitter<'a> {
                     _ => unreachable!("handled above"),
                 };
                 let tmp = self.next_tmp("v");
-                let msg = format!("checked arithmetic fault in '{}'", op.keyword());
+                let msg =
+                    format!("checked arithmetic fault in '{}'", op.keyword());
                 Ok((
-                    format!("{{ let Some({tmp}) = ({lc}).{method}({rc}) else {{ panic!({msg:?}); }}; {tmp} }}"),
+                    format!(
+                        "{{ let Some({tmp}) = ({lc}).{method}({rc}) else {{ panic!({msg:?}); }}; {tmp} }}"
+                    ),
                     l_ty,
                 ))
             }
@@ -3689,7 +4179,9 @@ impl<'a> ModuleEmitter<'a> {
                 };
                 let tmp = self.next_tmp("sh");
                 Ok((
-                    format!("{{ let Some({tmp}) = ({lc}).{method}({rc}) else {{ panic!(\"shift count out of range\"); }}; {tmp} }}"),
+                    format!(
+                        "{{ let Some({tmp}) = ({lc}).{method}({rc}) else {{ panic!(\"shift count out of range\"); }}; {tmp} }}"
+                    ),
                     l_ty,
                 ))
             }
@@ -3721,16 +4213,14 @@ impl<'a> ModuleEmitter<'a> {
                     format!("sl3_rt::list_get(&({lc}), {rc})"),
                     (**inner).clone(),
                 )),
-                StageLType::Buf(inner) => Ok((
-                    format!("({lc}).get({rc})"),
-                    (**inner).clone(),
-                )),
+                StageLType::Buf(inner) => {
+                    Ok((format!("({lc}).get({rc})"), (**inner).clone()))
+                }
                 other => bail!("Invalid target '{other}' for 'get'"),
             },
-            BinaryOp::Concat => Ok((
-                format!("sl3_rt::list_concat(&({lc}), &({rc}))"),
-                l_ty,
-            )),
+            BinaryOp::Concat => {
+                Ok((format!("sl3_rt::list_concat(&({lc}), &({rc}))"), l_ty))
+            }
             BinaryOp::BufFill => {
                 let canon_l = self.canon_type(&l_ty);
                 let r_elem = self.ws_index.rust_type(&canon_l);
@@ -3739,14 +4229,12 @@ impl<'a> ModuleEmitter<'a> {
                     StageLType::Buf(Box::new(canon_l)),
                 ))
             }
-            BinaryOp::BufPush => Ok((
-                format!("({lc}).push({rc})"),
-                StageLType::Void,
-            )),
-            BinaryOp::BufExtend => Ok((
-                format!("({lc}).extend_list(&({rc}))"),
-                StageLType::Void,
-            )),
+            BinaryOp::BufPush => {
+                Ok((format!("({lc}).push({rc})"), StageLType::Void))
+            }
+            BinaryOp::BufExtend => {
+                Ok((format!("({lc}).extend_list(&({rc}))"), StageLType::Void))
+            }
             BinaryOp::TotalAdd
             | BinaryOp::TotalSub
             | BinaryOp::TotalMul
@@ -3761,7 +4249,9 @@ impl<'a> ModuleEmitter<'a> {
             | BinaryOp::MakeRat
             | BinaryOp::Explode
             | BinaryOp::Implode => {
-                bail!("Direct Rust codegen from StageR 3 (.sr3) is not yet implemented")
+                bail!(
+                    "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
+                )
             }
         }
     }
@@ -3793,16 +4283,16 @@ impl<'a> ModuleEmitter<'a> {
         let c2c = strip_matched_outer_parens(&c2);
         let c3c = strip_matched_outer_parens(&c3);
         match op {
-            TernaryOp::Slice => Ok((
-                format!("sl3_rt::list_slice(&({c1c}), {c2c}, {c3c})"),
-                t1,
-            )),
-            TernaryOp::BufSet => Ok((
-                format!("({c1c}).set({c2c}, {c3c})"),
-                StageLType::Void,
-            )),
+            TernaryOp::Slice => {
+                Ok((format!("sl3_rt::list_slice(&({c1c}), {c2c}, {c3c})"), t1))
+            }
+            TernaryOp::BufSet => {
+                Ok((format!("({c1c}).set({c2c}, {c3c})"), StageLType::Void))
+            }
             TernaryOp::TotalSlice | TernaryOp::TotalBufSet => {
-                bail!("Direct Rust codegen from StageR 3 (.sr3) is not yet implemented")
+                bail!(
+                    "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
+                )
             }
         }
     }
@@ -3886,10 +4376,15 @@ impl<'a> ModuleEmitter<'a> {
                             StageLType::Never,
                         ));
                     }
-                    cond_parts.push(format!("({})", strip_matched_outer_parens(&cc)));
+                    cond_parts
+                        .push(format!("({})", strip_matched_outer_parens(&cc)));
                 }
-                let (then_block, _) =
-                    self.emit_braced_branch(leaf_then, expect_void, true, indent_level)?;
+                let (then_block, _) = self.emit_braced_branch(
+                    leaf_then,
+                    expect_void,
+                    true,
+                    indent_level,
+                )?;
                 let joined = cond_parts.join(" && ");
                 return Ok((
                     format!("if {joined} {then_block}"),
@@ -3901,15 +4396,32 @@ impl<'a> ModuleEmitter<'a> {
         if cond_ty == StageLType::Never {
             return Ok((cond_code, StageLType::Never));
         }
-        let (then_block, then_ty) =
-            self.emit_braced_branch(then_branch, expect_void, true, indent_level)?;
+        let (then_block, then_ty) = self.emit_braced_branch(
+            then_branch,
+            expect_void,
+            true,
+            indent_level,
+        )?;
         let unwrapped_else = unwrap_single_expr_block(else_branch);
-        let (else_code, else_ty) = if matches!(unwrapped_else, Expr::If { .. }) {
-            self.emit_direct_fn_tail_if(unwrapped_else, expect_void, indent_level)?
+        let (else_code, else_ty) = if matches!(unwrapped_else, Expr::If { .. })
+        {
+            self.emit_direct_fn_tail_if(
+                unwrapped_else,
+                expect_void,
+                indent_level,
+            )?
         } else {
-            self.emit_braced_branch(else_branch, expect_void, true, indent_level)?
+            self.emit_braced_branch(
+                else_branch,
+                expect_void,
+                true,
+                indent_level,
+            )?
         };
-        let res_ty = match (then_ty == StageLType::Never, else_ty == StageLType::Never) {
+        let res_ty = match (
+            then_ty == StageLType::Never,
+            else_ty == StageLType::Never,
+        ) {
             (true, true) => StageLType::Never,
             (true, false) => else_ty,
             (false, true) => then_ty,
@@ -3988,7 +4500,9 @@ impl<'a> ModuleEmitter<'a> {
             _ => return Ok(None),
         };
 
-        if !same_pure_scalar_expr(l_x, r_x) || !typed_int_lit_strictly_lt(lo_lit, hi_lit) {
+        if !same_pure_scalar_expr(l_x, r_x)
+            || !typed_int_lit_strictly_lt(lo_lit, hi_lit)
+        {
             return Ok(None);
         }
 
@@ -4067,7 +4581,10 @@ fn collect_collapsible_nop_if_chain<'a>(
 
 fn same_pure_scalar_expr(a: &Expr, b: &Expr) -> bool {
     match (a, b) {
-        (Expr::ValueRef { target: ta, .. }, Expr::ValueRef { target: tb, .. }) => ta == tb,
+        (
+            Expr::ValueRef { target: ta, .. },
+            Expr::ValueRef { target: tb, .. },
+        ) => ta == tb,
         (
             Expr::Field {
                 base: ba,
@@ -4159,7 +4676,9 @@ fn format_if_expr(
             .and_then(|s| s.strip_suffix('}'))
         {
             let inner_ind = "    ".repeat(indent_level.saturating_add(1));
-            return format!("{{\n{inner_ind}let _: bool = {cond_clean};{inner}}}");
+            return format!(
+                "{{\n{inner_ind}let _: bool = {cond_clean};{inner}}}"
+            );
         }
         return format!("{{ let _: bool = {cond_clean}; {then_block} }}");
     }
@@ -4197,8 +4716,13 @@ fn prefix_prior_exprs(prior: &[String], diverging: &str) -> String {
 fn is_lossless_widening(from: &StageLType, to: &StageLType) -> bool {
     matches!(
         (from, to),
-        (StageLType::U8, StageLType::U32 | StageLType::I32 | StageLType::U64 | StageLType::I64)
-            | (StageLType::U32, StageLType::U64 | StageLType::I64)
+        (
+            StageLType::U8,
+            StageLType::U32
+                | StageLType::I32
+                | StageLType::U64
+                | StageLType::I64
+        ) | (StageLType::U32, StageLType::U64 | StageLType::I64)
             | (StageLType::I32, StageLType::I64)
     )
 }
@@ -4222,9 +4746,7 @@ fn emit_int_lit(lit: &TypedIntLit) -> Result<String> {
             }
         }
         TypedIntLit::U64(v) => Ok(format!("{v}u64")),
-        TypedIntLit::I128(_)
-        | TypedIntLit::U128(_)
-        | TypedIntLit::Int(_) => {
+        TypedIntLit::I128(_) | TypedIntLit::U128(_) | TypedIntLit::Int(_) => {
             bail!(
                 "Direct Rust codegen from StageR 3 (.sr3) integer literal '{}' is not yet implemented",
                 lit.display_literal()
@@ -4241,7 +4763,8 @@ fn format_u8_slice_lit(bytes: &[u8]) -> String {
 fn strip_matched_outer_parens(expr: &str) -> &str {
     let mut cur = expr.trim();
     while cur != "()"
-        && let Some(inner) = cur.strip_prefix('(').and_then(|s| s.strip_suffix(')'))
+        && let Some(inner) =
+            cur.strip_prefix('(').and_then(|s| s.strip_suffix(')'))
     {
         let mut depth = 0usize;
         let mut closes_early = false;
@@ -4312,10 +4835,11 @@ enum AssignState {
 
 fn join_assign(a: Option<AssignState>, b: Option<AssignState>) -> AssignState {
     match (a, b) {
-        (Some(AssignState::Multi), _) | (_, Some(AssignState::Multi)) => AssignState::Multi,
-        (Some(AssignState::AssignedOnce), _) | (_, Some(AssignState::AssignedOnce)) => {
-            AssignState::AssignedOnce
+        (Some(AssignState::Multi), _) | (_, Some(AssignState::Multi)) => {
+            AssignState::Multi
         }
+        (Some(AssignState::AssignedOnce), _)
+        | (_, Some(AssignState::AssignedOnce)) => AssignState::AssignedOnce,
         _ => AssignState::Uninit,
     }
 }
@@ -4395,7 +4919,9 @@ fn expr_has_tail_call(expr: &Expr, in_tail: bool) -> bool {
             base: left,
             value: right,
             ..
-        } => expr_has_tail_call(left, false) || expr_has_tail_call(right, false),
+        } => {
+            expr_has_tail_call(left, false) || expr_has_tail_call(right, false)
+        }
         Expr::Ternary {
             first,
             second,
@@ -4436,7 +4962,12 @@ pub(super) fn analyze_block_captures<'a>(
             Expr::RoutineDecl(r) => nested_routines.push(&**r),
             Expr::Let { name, ty, init, .. } => {
                 if let Some(ie) = init {
-                    track_assign_expr(ie, &no_shadow, &mut assign_states, false);
+                    track_assign_expr(
+                        ie,
+                        &no_shadow,
+                        &mut assign_states,
+                        false,
+                    );
                 }
                 local_decls.insert(name.clone(), ty.clone());
                 let init_state = if init.is_some() {
@@ -4446,7 +4977,9 @@ pub(super) fn analyze_block_captures<'a>(
                 };
                 assign_states.insert(name.clone(), init_state);
             }
-            Expr::Const { name, ty, value, .. } => {
+            Expr::Const {
+                name, ty, value, ..
+            } => {
                 track_assign_expr(value, &no_shadow, &mut assign_states, false);
                 local_decls.insert(name.clone(), ty.clone());
             }
@@ -4468,7 +5001,8 @@ pub(super) fn analyze_block_captures<'a>(
     // required lexical bindings.
     let mut routine_captures: HashMap<String, HashSet<String>> = HashMap::new();
     let mut routine_calls: HashMap<String, HashSet<String>> = HashMap::new();
-    let nested_names: HashSet<String> = nested_routines.iter().map(|r| r.name.clone()).collect();
+    let nested_names: HashSet<String> =
+        nested_routines.iter().map(|r| r.name.clone()).collect();
     let mut callable_nested_names = nested_names.clone();
     for enc_name in enclosing_routine_captures.keys() {
         callable_nested_names.insert(enc_name.clone());
@@ -4482,7 +5016,11 @@ pub(super) fn analyze_block_captures<'a>(
         let mut direct_vars = HashSet::new();
         collect_free_var_refs(&r.body, &bound, &mut direct_vars);
         let mut called = HashSet::new();
-        collect_called_routine_names(&r.body, &callable_nested_names, &mut called);
+        collect_called_routine_names(
+            &r.body,
+            &callable_nested_names,
+            &mut called,
+        );
         for callee in &called {
             if !nested_names.contains(callee)
                 && let Some(enc_caps) = enclosing_routine_captures.get(callee)
@@ -4588,7 +5126,11 @@ fn collect_descendant_routine_var_refs(
             }
             collect_free_var_refs(&r.body, &bound, out);
             let mut called = HashSet::new();
-            collect_called_routine_names(&r.body, callable_nested_names, &mut called);
+            collect_called_routine_names(
+                &r.body,
+                callable_nested_names,
+                &mut called,
+            );
             for callee in called {
                 if let Some(sib_set) = sibling_captures.get(&callee) {
                     for v in sib_set {
@@ -4622,7 +5164,8 @@ fn collect_descendant_routine_var_refs(
                 out,
             );
         }
-        Expr::Let { init: Some(e), .. } | Expr::Return { value: Some(e), .. } => {
+        Expr::Let { init: Some(e), .. }
+        | Expr::Return { value: Some(e), .. } => {
             collect_descendant_routine_var_refs(
                 e,
                 callable_nested_names,
@@ -4810,7 +5353,8 @@ fn collect_called_routine_names(
         | Expr::Const { value, .. } => {
             collect_called_routine_names(value, sibling_names, out);
         }
-        Expr::Let { init: Some(e), .. } | Expr::Return { value: Some(e), .. } => {
+        Expr::Let { init: Some(e), .. }
+        | Expr::Return { value: Some(e), .. } => {
             collect_called_routine_names(e, sibling_names, out);
         }
         Expr::List { elements, .. }
@@ -4866,7 +5410,9 @@ fn collect_called_routine_names(
             collect_called_routine_names(second, sibling_names, out);
             collect_called_routine_names(third, sibling_names, out);
         }
-        Expr::RoutineDecl(r) => collect_called_routine_names(&r.body, sibling_names, out),
+        Expr::RoutineDecl(r) => {
+            collect_called_routine_names(&r.body, sibling_names, out)
+        }
         _ => {}
     }
 }
@@ -4902,9 +5448,7 @@ fn track_assign_expr(
         Expr::BufNew { capacity, .. }
         | Expr::Conv { expr: capacity, .. }
         | Expr::Bitcast { expr: capacity, .. }
-        | Expr::Field {
-            base: capacity, ..
-        }
+        | Expr::Field { base: capacity, .. }
         | Expr::Unary {
             operand: capacity, ..
         } => {
@@ -4922,16 +5466,31 @@ fn track_assign_expr(
                     match e {
                         Expr::Let { name, init, .. } => {
                             if let Some(ie) = init {
-                                track_assign_expr(ie, &inner_shadowed, states, in_loop);
+                                track_assign_expr(
+                                    ie,
+                                    &inner_shadowed,
+                                    states,
+                                    in_loop,
+                                );
                             }
                             inner_shadowed.insert(name.clone());
                         }
                         Expr::Const { name, value, .. } => {
-                            track_assign_expr(value, &inner_shadowed, states, in_loop);
+                            track_assign_expr(
+                                value,
+                                &inner_shadowed,
+                                states,
+                                in_loop,
+                            );
                             inner_shadowed.insert(name.clone());
                         }
                         Expr::RoutineDecl(_) => {}
-                        other => track_assign_expr(other, &inner_shadowed, states, in_loop),
+                        other => track_assign_expr(
+                            other,
+                            &inner_shadowed,
+                            states,
+                            in_loop,
+                        ),
                     }
                 }
             }
@@ -4948,7 +5507,8 @@ fn track_assign_expr(
             let mut else_s = states.clone();
             track_assign_expr(else_branch, shadowed, &mut else_s, in_loop);
             for (k, st) in states.iter_mut() {
-                *st = join_assign(then_s.get(k).copied(), else_s.get(k).copied());
+                *st =
+                    join_assign(then_s.get(k).copied(), else_s.get(k).copied());
             }
         }
         Expr::While { cond, body, .. } => {
@@ -4999,7 +5559,10 @@ fn collect_free_var_refs(
     out: &mut HashSet<String>,
 ) {
     match expr {
-        Expr::ValueRef { target: SymbolTarget::Ident(n), .. } => {
+        Expr::ValueRef {
+            target: SymbolTarget::Ident(n),
+            ..
+        } => {
             if !bound.contains(n) {
                 out.insert(n.clone());
             }
@@ -5022,10 +5585,10 @@ fn collect_free_var_refs(
         Expr::BufNew { capacity, .. }
         | Expr::Conv { expr: capacity, .. }
         | Expr::Bitcast { expr: capacity, .. }
-        | Expr::Field {
-            base: capacity, ..
-        }
-        | Expr::Unary { operand: capacity, .. } => {
+        | Expr::Field { base: capacity, .. }
+        | Expr::Unary {
+            operand: capacity, ..
+        } => {
             collect_free_var_refs(capacity, bound, out);
         }
         Expr::Return { value: Some(v), .. } => {
@@ -5058,12 +5621,19 @@ fn collect_free_var_refs(
                             }
                             collect_free_var_refs(&r.body, &r_bound, out);
                         }
-                        other => collect_free_var_refs(other, &inner_bound, out),
+                        other => {
+                            collect_free_var_refs(other, &inner_bound, out)
+                        }
                     }
                 }
             }
         }
-        Expr::If { cond, then_branch, else_branch, .. } => {
+        Expr::If {
+            cond,
+            then_branch,
+            else_branch,
+            ..
+        } => {
             collect_free_var_refs(cond, bound, out);
             collect_free_var_refs(then_branch, bound, out);
             collect_free_var_refs(else_branch, bound, out);
@@ -5072,7 +5642,12 @@ fn collect_free_var_refs(
             collect_free_var_refs(cond, bound, out);
             collect_free_var_refs(body, bound, out);
         }
-        Expr::ForEach { elem_name, list, body, .. } => {
+        Expr::ForEach {
+            elem_name,
+            list,
+            body,
+            ..
+        } => {
             collect_free_var_refs(list, bound, out);
             let mut loop_bound = bound.clone();
             loop_bound.insert(elem_name.clone());
@@ -5087,7 +5662,12 @@ fn collect_free_var_refs(
             collect_free_var_refs(left, bound, out);
             collect_free_var_refs(right, bound, out);
         }
-        Expr::Ternary { first, second, third, .. } => {
+        Expr::Ternary {
+            first,
+            second,
+            third,
+            ..
+        } => {
             collect_free_var_refs(first, bound, out);
             collect_free_var_refs(second, bound, out);
             collect_free_var_refs(third, bound, out);
@@ -5134,10 +5714,10 @@ fn collect_top_value_deps(
         Expr::BufNew { capacity, .. }
         | Expr::Conv { expr: capacity, .. }
         | Expr::Bitcast { expr: capacity, .. }
-        | Expr::Field {
-            base: capacity, ..
-        }
-        | Expr::Unary { operand: capacity, .. } => {
+        | Expr::Field { base: capacity, .. }
+        | Expr::Unary {
+            operand: capacity, ..
+        } => {
             collect_top_value_deps(capacity, bound, ident_out, dc_out);
         }
         Expr::Return { value: Some(v), .. } => {
@@ -5179,10 +5759,7 @@ fn collect_top_value_deps(
                                 r_bound.insert(p.name.clone());
                             }
                             collect_top_value_deps(
-                                &r.body,
-                                &r_bound,
-                                ident_out,
-                                dc_out,
+                                &r.body, &r_bound, ident_out, dc_out,
                             );
                         }
                         other => {
@@ -5324,11 +5901,11 @@ pub(super) fn topo_sort_top_values(items: &[TopDecl]) -> Vec<&TopValueDecl> {
     reason = "Standard repository test boilerplate"
 )]
 mod tests {
-    use super::*;
     use super::super::eval::{
         EvalConfig, StageLWorkspaceVm, run_module_inline_tests,
     };
     use super::super::validator::{ModuleInput, parse_and_validate_workspace};
+    use super::*;
     use std::process::Command;
 
     struct TestTempDir(std::path::PathBuf);
@@ -5357,7 +5934,10 @@ mod tests {
     }
 
     fn run_rustc_and_clippy_smoke(rust_src: &str, execute_binary: bool) {
-        assert!(!rust_src.trim().is_empty(), "generated Rust source is empty");
+        assert!(
+            !rust_src.trim().is_empty(),
+            "generated Rust source is empty"
+        );
         let open_braces = rust_src.bytes().filter(|&b| b == b'{').count();
         let close_braces = rust_src.bytes().filter(|&b| b == b'}').count();
         assert_eq!(
@@ -5378,7 +5958,11 @@ mod tests {
         let clippy_res = Command::new("clippy-driver")
             .arg("--edition")
             .arg("2021")
-            .arg(if execute_binary { "--crate-type=bin" } else { "--crate-type=lib" })
+            .arg(if execute_binary {
+                "--crate-type=bin"
+            } else {
+                "--crate-type=lib"
+            })
             .arg("-D")
             .arg("warnings")
             .arg("-D")
@@ -5633,12 +6217,13 @@ pub v/u32/useImports u32/inputVal
     #[crate::ctb_test]
     fn test_rust_codegen_rejects_invalid_module_and_unlinked_imports() {
         let bad = "v/u32/bad\n    let u32/x.\n    u32/x.\n";
-        let err = transpile_sl3_source_to_rust(
-            bad,
-            &RustTranspileOptions::default(),
-        )
-        .expect_err("uninitialized variable must fail validation");
-        assert!(err.to_string().contains("definitely") || err.to_string().contains("uninitialized"));
+        let err =
+            transpile_sl3_source_to_rust(bad, &RustTranspileOptions::default())
+                .expect_err("uninitialized variable must fail validation");
+        assert!(
+            err.to_string().contains("definitely")
+                || err.to_string().contains("uninitialized")
+        );
 
         let inputs = [
             ModuleInput {
@@ -5655,8 +6240,14 @@ pub v/u32/useImports u32/inputVal
             &ws.modules[1],
             &RustTranspileOptions::default(),
         )
-        .expect_err("single module with imports must require workspace transpiler");
-        assert!(err_single.to_string().contains("transpile_workspace_to_rust"));
+        .expect_err(
+            "single module with imports must require workspace transpiler",
+        );
+        assert!(
+            err_single
+                .to_string()
+                .contains("transpile_workspace_to_rust")
+        );
     }
 
     #[crate::ctb_test]
@@ -5930,7 +6521,8 @@ pub v/u32/runCrossModuleTail u32/cnt
             },
         ];
 
-        let ws = parse_and_validate_workspace(&inputs).expect("validate cross-module chain");
+        let ws = parse_and_validate_workspace(&inputs)
+            .expect("validate cross-module chain");
         let vm = StageLWorkspaceVm::from_validated_workspace(
             &ws,
             EvalConfig {
@@ -6001,10 +6593,10 @@ pub v/u32/guard_or_abort u32/val
         use ctb_formats_dcdata::stagel_dc_alloc::discover_stagel_namespace_files;
         use std::path::Path;
 
-        let data_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../dcdata/data-src");
-        let std_files =
-            discover_stagel_namespace_files(&data_dir).expect("discover stdlib");
+        let data_dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../dcdata/data-src");
+        let std_files = discover_stagel_namespace_files(&data_dir)
+            .expect("discover stdlib");
         let inputs: Vec<ModuleInput<'_>> = std_files
             .iter()
             .filter(|f| f.psr4_rel_path.ends_with(".sl3"))
@@ -6177,7 +6769,8 @@ pub v/b/verifyTuplesAndStructs
             },
         ];
 
-        let ws = parse_and_validate_workspace(&inputs).expect("validate tuple/struct ws");
+        let ws = parse_and_validate_workspace(&inputs)
+            .expect("validate tuple/struct ws");
         let vm = StageLWorkspaceVm::from_validated_workspace(
             &ws,
             EvalConfig {
@@ -6252,13 +6845,11 @@ pub v/u32/exerciseInlineAndSelf u32/seed
                 rec wrapSub /rem u32:1 wrapAdd /acc u32:3.
         :: u32:10000 /b.
 "#;
-        let mut parsed_mod =
-            super::super::parser::parse_sr3_module(sr3_src)
-                .expect("parse sr3 inline_exec");
-        let sr3_formatted = super::super::dc_tokens::format_module_to_sr3(
-            &parsed_mod,
-        )
-        .expect("format preserved StageR 3 AST");
+        let mut parsed_mod = super::super::parser::parse_sr3_module(sr3_src)
+            .expect("parse sr3 inline_exec");
+        let sr3_formatted =
+            super::super::dc_tokens::format_module_to_sr3(&parsed_mod)
+                .expect("format preserved StageR 3 AST");
         assert!(
             !sr3_formatted.contains("$anon"),
             "StageR 3 AST must preserve InlineCall without leaking $anon: {sr3_formatted}"
@@ -6277,8 +6868,9 @@ pub v/u32/exerciseInlineAndSelf u32/seed
             &ws.modules[0].module,
         )
         .expect("desugar InlineCall to valid .sl3");
-        super::super::parser::parse_module(&sl3_desugared)
-            .expect("desugared .sl3 must parse cleanly without inline anon calls");
+        super::super::parser::parse_module(&sl3_desugared).expect(
+            "desugared .sl3 must parse cleanly without inline anon calls",
+        );
 
         // 1. VM with tight call-stack cap (`max_call_depth: 16`) proves tail-call elimination for all three `dc/599` sites.
         let vm = StageLWorkspaceVm::from_validated_workspace(
@@ -6311,10 +6903,9 @@ pub v/u32/exerciseInlineAndSelf u32/seed
         run_rustc_and_clippy_smoke(&rust_src, true);
 
         // 4. Uncalled Expr::AnonRoutine in AST must be rejected by validator.
-        let mut bad_mod = super::super::parser::parse_module(
-            "v/u32/bad :: u32:1.\n",
-        )
-        .expect("parse stub");
+        let mut bad_mod =
+            super::super::parser::parse_module("v/u32/bad :: u32:1.\n")
+                .expect("parse stub");
         if let TopDecl::Routine(r) = &mut bad_mod.items[0] {
             r.body = Expr::AnonRoutine(Box::new(
                 ctb_formats_dcdata::stagel3::ast::AnonRoutine {

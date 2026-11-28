@@ -501,43 +501,40 @@ mod tests {
                 std::ffi::OsString::from("caf\u{e9}"),
                 std::ffi::OsString::from("cafe\u{301}"),
             ];
-            let entries =
-                match fs::write(source.join(&names[0]), b"raw-probe") {
-                    Ok(()) => {
-                        for name in &names {
-                            fs::write(
-                                source.join(name),
-                                name.as_encoded_bytes(),
-                            )?;
-                        }
-                        read_dir_safe(&source, &TraversalOptions::new())?
+            let entries = match fs::write(source.join(&names[0]), b"raw-probe")
+            {
+                Ok(()) => {
+                    for name in &names {
+                        fs::write(source.join(name), name.as_encoded_bytes())?;
                     }
-                    Err(err)
-                        if matches!(
-                            err.raw_os_error(),
-                            Some(nix::libc::EINVAL | nix::libc::EILSEQ)
-                        ) =>
-                    {
-                        let sample = source.join("sample");
-                        fs::write(&sample, b"sample")?;
-                        let sample_meta = fs::symlink_metadata(&sample)?;
-                        fs::remove_file(&sample)?;
-                        names
-                            .iter()
-                            .map(|name| crate::traversal::DirEntryItem {
-                                path: source.join(name),
-                                relative_path: PathBuf::from(name),
-                                file_name: name.clone(),
-                                symlink_metadata: Some(sample_meta.clone()),
-                                is_dir: false,
-                                is_symlink: false,
-                                depth: 1,
-                                errors: Vec::new(),
-                            })
-                            .collect()
-                    }
-                    Err(err) => return Err(err.into()),
-                };
+                    read_dir_safe(&source, &TraversalOptions::new())?
+                }
+                Err(err)
+                    if matches!(
+                        err.raw_os_error(),
+                        Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                    ) =>
+                {
+                    let sample = source.join("sample");
+                    fs::write(&sample, b"sample")?;
+                    let sample_meta = fs::symlink_metadata(&sample)?;
+                    fs::remove_file(&sample)?;
+                    names
+                        .iter()
+                        .map(|name| crate::traversal::DirEntryItem {
+                            path: source.join(name),
+                            relative_path: PathBuf::from(name),
+                            file_name: name.clone(),
+                            symlink_metadata: Some(sample_meta.clone()),
+                            is_dir: false,
+                            is_symlink: false,
+                            depth: 1,
+                            errors: Vec::new(),
+                        })
+                        .collect()
+                }
+                Err(err) => return Err(err.into()),
+            };
             fs::create_dir(destination.join("name\u{fffd}"))?;
             let ordered = validate_and_order_directory_entries(
                 entries,
@@ -633,12 +630,14 @@ mod tests {
                 }
                 Err(err) => return Err(err.into()),
             };
-            let entity = crate::entity::FileEntity::from_vec(b"encoded".to_vec());
-            let archive = crate::apple_double::create_apple_archive_from_entity(
-                &entity,
-                AppleFormat::AppleSingle,
-                Some(b"encoded".to_vec()),
-            )?;
+            let entity =
+                crate::entity::FileEntity::from_vec(b"encoded".to_vec());
+            let archive =
+                crate::apple_double::create_apple_archive_from_entity(
+                    &entity,
+                    AppleFormat::AppleSingle,
+                    Some(b"encoded".to_vec()),
+                )?;
             let mut encoded_name = name.clone();
             encoded_name.push(".As");
             fs::write(
@@ -672,7 +671,9 @@ mod tests {
                     Some(&source),
                     &read_options,
                 )?;
-            ensure!(decoded.identity.relative_path == Some(PathBuf::from(name)));
+            ensure!(
+                decoded.identity.relative_path == Some(PathBuf::from(name))
+            );
         }
         Ok(())
     }

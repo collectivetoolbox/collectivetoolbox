@@ -71,7 +71,10 @@ impl Parser {
         Ok(expr)
     }
 
-    pub(super) fn parse_expr(&mut self, enclosing_is_void: bool) -> Result<Expr> {
+    pub(super) fn parse_expr(
+        &mut self,
+        enclosing_is_void: bool,
+    ) -> Result<Expr> {
         let _ = self.consume_comments(false)?;
         let tok = self
             .peek()
@@ -119,12 +122,8 @@ impl Parser {
         } else {
             (raw_word, 0)
         };
-        let expr = self.parse_word_expr_base(
-            word,
-            raw_word,
-            span,
-            enclosing_is_void,
-        )?;
+        let expr =
+            self.parse_word_expr_base(word, raw_word, span, enclosing_is_void)?;
         Ok(wrap_propagate(expr, prop_count, span))
     }
 
@@ -388,11 +387,15 @@ impl Parser {
                 }))
             }
             "tupNew" => {
-                bail!("Expected ':' after 'tupNew' (write 'tupNew: ... ::') at {span}");
+                bail!(
+                    "Expected ':' after 'tupNew' (write 'tupNew: ... ::') at {span}"
+                );
             }
             "tupNew:" => {
                 let elements = self.parse_exprs_until_double_colon(
-                    &format!("Unclosed 'tupNew:' constructor starting at {span}"),
+                    &format!(
+                        "Unclosed 'tupNew:' constructor starting at {span}"
+                    ),
                     enclosing_is_void,
                 )?;
                 Ok(Some(Expr::TupleNew { elements, span }))
@@ -603,9 +606,10 @@ impl Parser {
             return Ok(Some(Expr::DcLit { value: dc, span }));
         }
         if prefix == "error" {
-            let tag = StageRErrorTag::from_keyword(suffix).with_context(|| {
-                format!("Unknown StageR error tag '{word}' at {span}")
-            })?;
+            let tag =
+                StageRErrorTag::from_keyword(suffix).with_context(|| {
+                    format!("Unknown StageR error tag '{word}' at {span}")
+                })?;
             return Ok(Some(Expr::ErrorTag { tag, span }));
         }
         if suffix.is_empty()
@@ -620,14 +624,10 @@ impl Parser {
         }
         if prefix.starts_with("option/") || prefix.starts_with("result/") {
             let segs: Vec<&str> = prefix.split('/').collect();
-            let ty = parse_type_segments_with_ctx(&segs, span, &self.type_ctx())?;
+            let ty =
+                parse_type_segments_with_ctx(&segs, span, &self.type_ctx())?;
             return self
-                .parse_stager_compound_ctor(
-                    ty,
-                    suffix,
-                    span,
-                    enclosing_is_void,
-                )
+                .parse_stager_compound_ctor(ty, suffix, span, enclosing_is_void)
                 .map(Some);
         }
         let enum_ref = if let Some(sh) = prefix.strip_prefix("dc/")
@@ -889,10 +889,11 @@ impl Parser {
                     || parse_dc_shorthand(sh).is_ok())
             {
                 let dc = parse_dc_shorthand(sh)?;
-                let arity =
-                    if is_enclosing_routine_source_dc(self.syntax_resolver, dc)
-                    {
-                        self.enclosing_routine_arities
+                let arity = if is_enclosing_routine_source_dc(
+                    self.syntax_resolver,
+                    dc,
+                ) {
+                    self.enclosing_routine_arities
                             .last()
                             .copied()
                             .with_context(|| {
@@ -900,7 +901,7 @@ impl Parser {
                                     "Enclosing-routine reference 'dc/{sh}' at {span} is only allowed inside a routine body"
                                 )
                             })?
-                    } else {
+                } else {
                     self.lookup_verb_arity(word).with_context(|| {
                         format!(
                             "Unknown direct Dc routine 'dc/{sh}' at {span} (arity unknown without import or declaration)"

@@ -403,9 +403,9 @@ fn eval_get_shared(
     } else {
         match opt {
             Some(v) => Ok(EvalSignal::Value(v)),
-            None => Ok(EvalSignal::Fault(format!(
-                "get index {idx} out of bounds"
-            ))),
+            None => {
+                Ok(EvalSignal::Fault(format!("get index {idx} out of bounds")))
+            }
         }
     }
 }
@@ -775,9 +775,7 @@ pub(super) fn eval_binary(
         }
         BinaryOp::Div => eval_div(vm, false, left, right, span),
         BinaryOp::TotalDiv => eval_div(vm, true, left, right, span),
-        BinaryOp::Rem => {
-            eval_rem(vm, RemMode::CoreTruncRem, left, right, span)
-        }
+        BinaryOp::Rem => eval_rem(vm, RemMode::CoreTruncRem, left, right, span),
         BinaryOp::TotalMod => {
             eval_rem(vm, RemMode::TotalEuclidMod, left, right, span)
         }
@@ -838,9 +836,9 @@ pub(super) fn eval_binary(
             Value::Option(None) | Value::Result(Err(_)) => {
                 Ok(EvalSignal::Value(right))
             }
-            other => bail!(
-                "Invalid operand {other:?} for 'unwrapOr' at {span}"
-            ),
+            other => {
+                bail!("Invalid operand {other:?} for 'unwrapOr' at {span}")
+            }
         },
         BinaryOp::OkOr => {
             let Value::Error(tag) = right else {
@@ -854,7 +852,9 @@ pub(super) fn eval_binary(
                 }
                 Value::Option(None) => Ok(err_res(tag)),
                 other => {
-                    bail!("Invalid first operand {other:?} for 'okOr' at {span}")
+                    bail!(
+                        "Invalid first operand {other:?} for 'okOr' at {span}"
+                    )
                 }
             }
         }
@@ -944,9 +944,7 @@ fn eval_buf_set_shared(
 ) -> Result<EvalSignal> {
     let Value::Buf(b) = buf else {
         if let Some(sp) = span {
-            bail!(
-                "Invalid buffer operand {buf:?} for StageR 'bufSet' at {sp}"
-            );
+            bail!("Invalid buffer operand {buf:?} for StageR 'bufSet' at {sp}");
         }
         bail!("Invalid buffer operand {buf:?} for 'bufSet'");
     };
@@ -982,9 +980,7 @@ pub(super) fn eval_ternary(
     span: Span,
 ) -> Result<EvalSignal> {
     match op {
-        TernaryOp::Slice => {
-            eval_slice_shared(v1, v2, v3, false, false, None)
-        }
+        TernaryOp::Slice => eval_slice_shared(v1, v2, v3, false, false, None),
         TernaryOp::BufSet => eval_buf_set_shared(v1, v2, v3, false, None),
         TernaryOp::TotalSlice => {
             eval_slice_shared(v1, v2, v3, true, true, Some(span))
@@ -1025,19 +1021,15 @@ fn eval_explode(
         }
         (Value::Dcs(sep), Value::Dcs(inp)) => {
             let parts = explode_slice(&sep, &inp);
-            Ok(finish_explode(parts, vm, |part| {
-                Value::Dcs(Rc::new(part))
-            }))
+            Ok(finish_explode(parts, vm, |part| Value::Dcs(Rc::new(part))))
         }
         (Value::List(sep), Value::List(inp)) => {
             let parts = explode_slice(&sep, &inp);
-            Ok(finish_explode(parts, vm, |part| {
-                Value::List(Rc::new(part))
-            }))
+            Ok(finish_explode(parts, vm, |part| Value::List(Rc::new(part))))
         }
-        (l, r) => bail!(
-            "Invalid operands {l:?} and {r:?} for 'explode' at {span}"
-        ),
+        (l, r) => {
+            bail!("Invalid operands {l:?} and {r:?} for 'explode' at {span}")
+        }
     }
 }
 
@@ -1109,9 +1101,9 @@ fn eval_implode(
             vm,
             span,
         ),
-        (l, r) => bail!(
-            "Invalid operands {l:?} and {r:?} for 'implode' at {span}"
-        ),
+        (l, r) => {
+            bail!("Invalid operands {l:?} and {r:?} for 'implode' at {span}")
+        }
     }
 }
 
@@ -1127,7 +1119,9 @@ fn numeric_value_type(val: &Value, span: Span) -> Result<StageLType> {
         Value::Int(_) => Ok(StageLType::Int),
         Value::Rat(_) => Ok(StageLType::Rat),
         other => {
-            bail!("Expected numeric operand for 'conv', got {other:?} at {span}")
+            bail!(
+                "Expected numeric operand for 'conv', got {other:?} at {span}"
+            )
         }
     }
 }
@@ -1144,7 +1138,9 @@ fn value_to_rational(val: Value, span: Span) -> Result<Rational> {
         Value::Int(x) => Ok(Rational::from(x)),
         Value::Rat(r) => Ok(r),
         other => {
-            bail!("Expected numeric operand for 'conv', got {other:?} at {span}")
+            bail!(
+                "Expected numeric operand for 'conv', got {other:?} at {span}"
+            )
         }
     }
 }
@@ -1214,7 +1210,8 @@ pub(super) fn eval_conv(
     if !total {
         let n = value_to_exact_integer(val, false, None)?
             .context("Core integer operand must be integral")?;
-        let converted = convert_int_to_fixed_target(&n, target_ty, false, None)?;
+        let converted =
+            convert_int_to_fixed_target(&n, target_ty, false, None)?;
         return Ok(match converted {
             Some(v) => EvalSignal::Value(v),
             None => EvalSignal::Fault(format!(
@@ -1228,7 +1225,9 @@ pub(super) fn eval_conv(
             let mut chars = Vec::with_capacity(items.len());
             for elem in items.iter() {
                 let Value::Dc(dc) = elem else {
-                    bail!("StageR 'conv' from 'l/dc' to 'dcs' encountered non-dc element {elem:?} at {span}");
+                    bail!(
+                        "StageR 'conv' from 'l/dc' to 'dcs' encountered non-dc element {elem:?} at {span}"
+                    );
                 };
                 chars.push(*dc);
             }

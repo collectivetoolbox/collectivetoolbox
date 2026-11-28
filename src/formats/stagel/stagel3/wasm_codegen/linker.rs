@@ -32,10 +32,10 @@ use ctb_formats_dcdata::dc::{
     DC_BEGIN_LITERAL, DC_BEGIN_NUMBER, DC_BEGIN_TYPE_DEF,
     DC_BEGIN_WASM_PROGRAM, DC_END_IDENTIFIER, DC_END_KV_MAP, DC_END_KV_PAIR,
     DC_END_LIST, DC_END_LITERAL, DC_END_NUMBER, DC_END_TYPE_DEF,
-    DC_END_WASM_PROGRAM, DC_ENTITY_TYPE, DC_ESCAPE,
-    DC_LIST_ELEMENT_SEPARATOR, DC_OPTIONAL_ABSENT, DC_STAGEL_BUF_NEW,
-    DC_STAGEL_BUF_TYPE, DC_TYPE_ANY, DC_TYPE_ROUTINE, DC_WASM_FB_START,
-    DC_WASM_FC_START, DC_WASM_FD_PAGE0_START, DC_WASM_START,
+    DC_END_WASM_PROGRAM, DC_ENTITY_TYPE, DC_ESCAPE, DC_LIST_ELEMENT_SEPARATOR,
+    DC_OPTIONAL_ABSENT, DC_STAGEL_BUF_NEW, DC_STAGEL_BUF_TYPE, DC_TYPE_ANY,
+    DC_TYPE_ROUTINE, DC_WASM_FB_START, DC_WASM_FC_START,
+    DC_WASM_FD_PAGE0_START, DC_WASM_START,
 };
 use ctb_formats_dcdata::dc_number_minimal::read_dc_number_u128_with_resolver;
 use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
@@ -174,13 +174,15 @@ impl WasmFuncBuilder {
 
     pub fn br(&mut self, depth: u32) -> Result<()> {
         self.body.push(wasm_op_sh(0x0C)?);
-        self.body.extend(encode_u128_dc_shorthands(u128::from(depth)));
+        self.body
+            .extend(encode_u128_dc_shorthands(u128::from(depth)));
         Ok(())
     }
 
     pub fn br_if(&mut self, depth: u32) -> Result<()> {
         self.body.push(wasm_op_sh(0x0D)?);
-        self.body.extend(encode_u128_dc_shorthands(u128::from(depth)));
+        self.body
+            .extend(encode_u128_dc_shorthands(u128::from(depth)));
         Ok(())
     }
 
@@ -376,7 +378,11 @@ impl WasmFuncBuilder {
                 if idx > 0 {
                     out.push(dc_to_sh(DC_LIST_ELEMENT_SEPARATOR));
                 }
-                push_identifier_shorthands(pname, &[pvt.to_shorthand()?], &mut out);
+                push_identifier_shorthands(
+                    pname,
+                    &[pvt.to_shorthand()?],
+                    &mut out,
+                );
             }
             out.push(dc_to_sh(DC_END_LIST));
         }
@@ -522,14 +528,12 @@ impl WasmModuleLinker {
             &[DC_STAGEL_BUF_TYPE.to_u128(), u8_dc.to_u128()],
             "__builtin_2580_2577_f203",
         )?;
-        let alloc_idx = *self
-            .routine_by_name
-            .get("_alloc")
-            .context("Stage 0 bufNew WASM definition did not provide '_alloc'")?;
-        let heap_idx = *self
-            .global_by_name
-            .get("__heap_ptr")
-            .context("Stage 0 bufNew WASM definition did not provide '__heap_ptr'")?;
+        let alloc_idx = *self.routine_by_name.get("_alloc").context(
+            "Stage 0 bufNew WASM definition did not provide '_alloc'",
+        )?;
+        let heap_idx = *self.global_by_name.get("__heap_ptr").context(
+            "Stage 0 bufNew WASM definition did not provide '__heap_ptr'",
+        )?;
         Ok((alloc_idx, heap_idx))
     }
 
@@ -567,17 +571,16 @@ impl WasmModuleLinker {
         let mut global_remap = Vec::with_capacity(parsed.globals.len());
         for (local_g_idx, g) in parsed.globals.into_iter().enumerate() {
             local_global_name_to_idx.insert(g.name.clone(), local_g_idx);
-            let new_g_idx = if let Some(&existing_g) =
-                self.global_by_name.get(&g.name)
-            {
-                existing_g
-            } else {
-                let idx = u32::try_from(self.globals.len())
-                    .context("WASM global index exceeds u32")?;
-                self.global_by_name.insert(g.name.clone(), idx);
-                self.globals.push(g);
-                idx
-            };
+            let new_g_idx =
+                if let Some(&existing_g) = self.global_by_name.get(&g.name) {
+                    existing_g
+                } else {
+                    let idx = u32::try_from(self.globals.len())
+                        .context("WASM global index exceeds u32")?;
+                    self.global_by_name.insert(g.name.clone(), idx);
+                    self.globals.push(g);
+                    idx
+                };
             global_remap.push(new_g_idx);
         }
 
@@ -771,9 +774,9 @@ fn parse_system_wasm_unit(tokens: &[DcShorthand]) -> Result<ParsedWasmUnit> {
                 dc_to_sh(DC_BEGIN_NUMBER),
                 dc_to_sh(DC_END_NUMBER),
             )?;
-            let num_slice = inner
-                .get(pos..after_num)
-                .context("Invalid global init number slice in System WASM map")?;
+            let num_slice = inner.get(pos..after_num).context(
+                "Invalid global init number slice in System WASM map",
+            )?;
             globals.push(LinkedGlobal {
                 name,
                 key_type,
@@ -810,9 +813,9 @@ fn skip_balanced(
     let mut pos = start.saturating_add(1);
     let mut depth = 1usize;
     while depth > 0 {
-        let tok = *tokens
-            .get(pos)
-            .with_context(|| format!("Unclosed {opener}..{closer} starting at {start}"))?;
+        let tok = *tokens.get(pos).with_context(|| {
+            format!("Unclosed {opener}..{closer} starting at {start}")
+        })?;
         pos = pos.saturating_add(1);
         if tok == sh_esc {
             pos = pos.saturating_add(1);
@@ -1030,9 +1033,12 @@ fn relocate_routine_immediates(
                             .context("funcidx exceeds usize")?;
                         (idx, after_num)
                     };
-                    let &new_idx = func_remap.get(old_usize).with_context(
-                        || format!("Out-of-bounds funcidx {old_usize} in built-in"),
-                    )?;
+                    let &new_idx =
+                        func_remap.get(old_usize).with_context(|| {
+                            format!(
+                                "Out-of-bounds funcidx {old_usize} in built-in"
+                            )
+                        })?;
                     out.extend(encode_u128_dc_shorthands(u128::from(new_idx)));
                     pos = after_imm;
                 }

@@ -162,9 +162,9 @@ impl ProducerBlob {
                 }
                 // SAFETY: mapping a valid shared-memory file descriptor mutably is safe as size was validated above
                 let mut mmap = unsafe { memmap2::MmapMut::map_mut(&file)? };
-                let dst = mmap
-                    .get_mut(..data.len())
-                    .ok_or_else(|| anyhow::anyhow!("mmap smaller than write payload"))?;
+                let dst = mmap.get_mut(..data.len()).ok_or_else(|| {
+                    anyhow::anyhow!("mmap smaller than write payload")
+                })?;
                 dst.copy_from_slice(data);
                 mmap.flush()?;
                 Ok(())

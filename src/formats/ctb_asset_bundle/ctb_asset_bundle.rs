@@ -1688,12 +1688,20 @@ mod tests {
         // Supply entries in opposite orders across two runs to verify both
         // entry ordering and header metadata are 100% reproducible.
         let entries_forward = vec![
-            AssetBundleDiskSourceEntry::new("images/alpha.bin", &file1_path, 25),
+            AssetBundleDiskSourceEntry::new(
+                "images/alpha.bin",
+                &file1_path,
+                25,
+            ),
             AssetBundleDiskSourceEntry::new("images/beta.bin", &file2_path, 25),
         ];
         let entries_reverse = vec![
             AssetBundleDiskSourceEntry::new("images/beta.bin", &file2_path, 25),
-            AssetBundleDiskSourceEntry::new("images/alpha.bin", &file1_path, 25),
+            AssetBundleDiskSourceEntry::new(
+                "images/alpha.bin",
+                &file1_path,
+                25,
+            ),
         ];
 
         let out_a = temp_dir.join("bundle_a.rsrc");

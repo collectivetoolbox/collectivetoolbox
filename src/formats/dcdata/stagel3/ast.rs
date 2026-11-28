@@ -1681,10 +1681,8 @@ pub(crate) fn is_enclosing_routine_source_dc(
     resolver: &dyn crate::syntax::SyntaxRuleResolver,
     dc: DcChar,
 ) -> bool {
-    resolver.token_fills_role(
-        dc.to_u128(),
-        crate::syntax::DcRole::EnclosingRoutine,
-    )
+    resolver
+        .token_fills_role(dc.to_u128(), crate::syntax::DcRole::EnclosingRoutine)
 }
 
 /// Returns `true` iff `dc` denotes the innermost enclosing routine in a Token-Dc

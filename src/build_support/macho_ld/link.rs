@@ -362,7 +362,8 @@ pub fn run_linker(config: &LinkerConfig) -> Result<()> {
     let mut raw_to_canonical_ext: HashMap<Vec<u8>, Vec<u8>> = HashMap::new();
     let mut used_dylib_indices: Vec<usize> = Vec::new();
     let mut dylib_idx_to_ordinal: HashMap<usize, u8> = HashMap::new();
-    let mut ext_imports_map: BTreeMap<Vec<u8>, ExternalImport> = BTreeMap::new();
+    let mut ext_imports_map: BTreeMap<Vec<u8>, ExternalImport> =
+        BTreeMap::new();
 
     for (raw_undef, is_weak_ref) in &undefined_globals {
         let raw_str = String::from_utf8_lossy(raw_undef);
@@ -372,7 +373,8 @@ pub fn run_linker(config: &LinkerConfig) -> Result<()> {
         );
         let canonical = strip_darwin_compat_suffixes(raw_undef);
         let matched_dylib = dylib_stubs.iter().position(|stub| {
-            stub.symbols.contains(&canonical) || stub.symbols.contains(raw_undef)
+            stub.symbols.contains(&canonical)
+                || stub.symbols.contains(raw_undef)
         });
 
         let ordinal = if let Some(d_idx) = matched_dylib {
@@ -487,10 +489,14 @@ fn build_executable(
     // First collect all external symbols needing a function stub.
     for (obj_idx, obj) in objects.iter().enumerate() {
         for sect in &obj.sections {
-            if sect.is_debug() || sect.is_pointer_section() || sect.is_zerofill() {
+            if sect.is_debug()
+                || sect.is_pointer_section()
+                || sect.is_zerofill()
+            {
                 continue;
             }
-            let out_seg = normalize_output_segname(&sect.segname, &sect.sectname);
+            let out_seg =
+                normalize_output_segname(&sect.segname, &sect.sectname);
             for rel in &sect.relocs {
                 if rel.r_scattered(LittleEndian, macho::CPU_TYPE_X86) {
                     continue;
@@ -557,18 +563,16 @@ fn build_executable(
                 let ind_idx = ind_base
                     .checked_add(entry_i)
                     .context("indirect symbol index overflow")?;
-                let ind_val = *obj.indirect_symbols.get(ind_idx).with_context(
-                    || {
+                let ind_val =
+                    *obj.indirect_symbols.get(ind_idx).with_context(|| {
                         format!(
                             "missing indirect symbol #{ind_idx} in '{}'",
                             obj.label
                         )
-                    },
-                )?;
+                    })?;
 
                 let ind_sym = macho::IndirectSymbol(ind_val);
-                let slot_idx = if ind_sym.is_abs() && ind_sym.is_local()
-                {
+                let slot_idx = if ind_sym.is_abs() && ind_sym.is_local() {
                     let raw_val = read_u32_le(&sect.data, byte_off_usize)?;
                     let idx = nl_slots.len();
                     nl_slots.push(NlPointerSource::AbsValue(raw_val));
@@ -707,7 +711,8 @@ fn build_executable(
             if sect.is_debug() || sect.is_pointer_section() {
                 continue;
             }
-            let out_seg = normalize_output_segname(&sect.segname, &sect.sectname);
+            let out_seg =
+                normalize_output_segname(&sect.segname, &sect.sectname);
             let out_sect = normalize_output_sectname(out_seg, &sect.sectname);
 
             if out_seg == "__TEXT" && out_sect == "__eh_frame" {
@@ -720,9 +725,11 @@ fn build_executable(
                 let cur_len = u32::try_from(eh_frame_data.len())
                     .context("__eh_frame size overflow")?;
                 let aligned_off = align_up_u32(cur_len, align_bytes)?;
-                let pad_len = usize::try_from(aligned_off.saturating_sub(cur_len))
-                    .context("pad usize overflow")?;
-                eh_frame_data.resize(eh_frame_data.len().saturating_add(pad_len), 0);
+                let pad_len =
+                    usize::try_from(aligned_off.saturating_sub(cur_len))
+                        .context("pad usize overflow")?;
+                eh_frame_data
+                    .resize(eh_frame_data.len().saturating_add(pad_len), 0);
                 let trimmed_len = u32::try_from(trimmed.len())
                     .context("trimmed __eh_frame overflow")?;
                 eh_frame_data.extend_from_slice(trimmed);
@@ -878,10 +885,9 @@ fn build_executable(
     .context("data section count overflow")?;
     let has_data_seg = n_data_sects > 0;
 
-    let seg_cmd_hdr_size = u32::try_from(size_of::<
-        macho::SegmentCommand32<LittleEndian>,
-    >())
-    .context("seg_cmd_hdr_size")?;
+    let seg_cmd_hdr_size =
+        u32::try_from(size_of::<macho::SegmentCommand32<LittleEndian>>())
+            .context("seg_cmd_hdr_size")?;
     let sect_hdr_size =
         u32::try_from(size_of::<macho::Section32<LittleEndian>>())
             .context("sect_hdr_size")?;
@@ -960,13 +966,12 @@ fn build_executable(
         .and_then(|s| s.checked_add(total_dylib_cmds_size))
         .context("sizeofcmds overflow")?;
 
-    let header_and_cmds = u32::try_from(size_of::<
-        macho::MachHeader32<LittleEndian>,
-    >())
-    .context("mach_header size")?
-    .checked_add(sizeofcmds)
-    .and_then(|s| s.checked_add(config.headerpad))
-    .context("header + sizeofcmds overflow")?;
+    let header_and_cmds =
+        u32::try_from(size_of::<macho::MachHeader32<LittleEndian>>())
+            .context("mach_header size")?
+            .checked_add(sizeofcmds)
+            .and_then(|s| s.checked_add(config.headerpad))
+            .context("header + sizeofcmds overflow")?;
 
     ensure!(
         header_and_cmds < PAGE_SIZE || !text_sections.is_empty(),
@@ -998,7 +1003,8 @@ fn build_executable(
                 .va
                 .checked_add(ch.offset_in_out_sect)
                 .context("chunk VA overflow")?;
-            chunk_va_map.insert((ch.obj_idx, ch.sect_idx), (ch_va, out_sect_ordinal));
+            chunk_va_map
+                .insert((ch.obj_idx, ch.sect_idx), (ch_va, out_sect_ordinal));
         }
         cur_file_off = cur_file_off
             .checked_add(sect.size)
@@ -1034,7 +1040,8 @@ fn build_executable(
                 .va
                 .checked_add(ch.offset_in_out_sect)
                 .context("chunk VA overflow")?;
-            chunk_va_map.insert((ch.obj_idx, ch.sect_idx), (ch_va, out_sect_ordinal));
+            chunk_va_map
+                .insert((ch.obj_idx, ch.sect_idx), (ch_va, out_sect_ordinal));
         }
         cur_data_off = cur_data_off
             .checked_add(sect.size)
@@ -1067,7 +1074,8 @@ fn build_executable(
                 .va
                 .checked_add(ch.offset_in_out_sect)
                 .context("zerofill chunk VA overflow")?;
-            chunk_va_map.insert((ch.obj_idx, ch.sect_idx), (ch_va, out_sect_ordinal));
+            chunk_va_map
+                .insert((ch.obj_idx, ch.sect_idx), (ch_va, out_sect_ordinal));
         }
         cur_data_vm_off = cur_data_vm_off
             .checked_add(sect.size)
@@ -1098,8 +1106,10 @@ fn build_executable(
     }
 
     // Resolve all defined global symbol VAs and output section ordinals.
-    let mut resolved_globals: HashMap<Vec<u8>, (u32, u8, bool /* pext */, bool /* weak */)> =
-        HashMap::with_capacity(defined_globals.len());
+    let mut resolved_globals: HashMap<
+        Vec<u8>,
+        (u32, u8, bool /* pext */, bool /* weak */),
+    > = HashMap::with_capacity(defined_globals.len());
     for (name, def) in defined_globals {
         match *def {
             GlobalDef::Section {
@@ -1123,10 +1133,8 @@ fn build_executable(
                 resolved_globals.insert(name.clone(), (va, ord, pext, weak));
             }
             GlobalDef::Absolute { value, weak, pext } => {
-                resolved_globals.insert(
-                    name.clone(),
-                    (value, macho::NO_SECT, pext, weak),
-                );
+                resolved_globals
+                    .insert(name.clone(), (value, macho::NO_SECT, pext, weak));
             }
             GlobalDef::Common { .. } => {
                 let (common_base, common_ord) = common_sect_va_and_ord
@@ -1137,7 +1145,8 @@ fn build_executable(
                 let va = common_base
                     .checked_add(off)
                     .context("common symbol VA overflow")?;
-                resolved_globals.insert(name.clone(), (va, common_ord, false, false));
+                resolved_globals
+                    .insert(name.clone(), (va, common_ord, false, false));
             }
         }
     }
@@ -1211,13 +1220,7 @@ fn build_executable(
                 ));
             }
         } else if pext {
-            local_syms.push((
-                name.clone(),
-                macho::N_SECT.0,
-                ord,
-                0,
-                va,
-            ));
+            local_syms.push((name.clone(), macho::N_SECT.0, ord, 0, va));
         } else {
             let desc = if weak { macho::N_WEAK_DEF.0 } else { 0 };
             extdef_syms.push((
@@ -1316,7 +1319,9 @@ fn build_executable(
                 NlPointerSource::AbsValue(val) => {
                     write_u32_le(&mut nl_sect.data, off, *val)?;
                     indirect_sym_entries.push(
-                        (macho::INDIRECT_SYMBOL_LOCAL | macho::INDIRECT_SYMBOL_ABS).0,
+                        (macho::INDIRECT_SYMBOL_LOCAL
+                            | macho::INDIRECT_SYMBOL_ABS)
+                            .0,
                     );
                 }
                 NlPointerSource::External(ext_name) => {
@@ -1332,7 +1337,8 @@ fn build_executable(
 
     // 6. Apply all section relocations across `__TEXT` and `__DATA` chunks, and
     //    relocate implicit PC-relative FDE fields in `__TEXT, __eh_frame`.
-    let mut external_dyn_relocs: Vec<macho::Relocation<LittleEndian>> = Vec::new();
+    let mut external_dyn_relocs: Vec<macho::Relocation<LittleEndian>> =
+        Vec::new();
 
     for is_text in [true, false] {
         let sections = if is_text {
@@ -1341,12 +1347,11 @@ fn build_executable(
             &mut data_regular_sections
         };
         for out_sect in sections.iter_mut() {
-            let is_eh_frame =
-                out_sect.segname == "__TEXT" && out_sect.sectname == "__eh_frame";
+            let is_eh_frame = out_sect.segname == "__TEXT"
+                && out_sect.sectname == "__eh_frame";
             for ch in &out_sect.chunks {
-                let obj = objects
-                    .get(ch.obj_idx)
-                    .context("invalid chunk obj_idx")?;
+                let obj =
+                    objects.get(ch.obj_idx).context("invalid chunk obj_idx")?;
                 let in_sect = obj
                     .sections
                     .get(ch.sect_idx)
@@ -1363,7 +1368,8 @@ fn build_executable(
                     .checked_add(ch.offset_in_out_sect)
                     .context("chunk VA")?;
 
-                let mut explicit_eh_reloc_offsets: HashSet<u32> = HashSet::new();
+                let mut explicit_eh_reloc_offsets: HashSet<u32> =
+                    HashSet::new();
                 let chunk_bytes = out_sect
                     .data
                     .get_mut(chunk_start..chunk_end)
@@ -1416,8 +1422,8 @@ fn build_executable(
 
     let mut linkedit_buf: Vec<u8> = Vec::new();
 
-    let nextrel = u32::try_from(external_dyn_relocs.len())
-        .context("nextrel overflow")?;
+    let nextrel =
+        u32::try_from(external_dyn_relocs.len()).context("nextrel overflow")?;
     let extreloff = if nextrel > 0 {
         let off = linkedit_fileoff;
         for rel in &external_dyn_relocs {
@@ -1517,7 +1523,10 @@ fn build_executable(
 
     let mut mh_flags =
         macho::MH_NOUNDEFS | macho::MH_DYLDLINK | macho::MH_TWOLEVEL;
-    if resolved_globals.values().any(|&(_, _, pext, weak)| !pext && weak) {
+    if resolved_globals
+        .values()
+        .any(|&(_, _, pext, weak)| !pext && weak)
+    {
         mh_flags |= macho::MH_WEAK_DEFINES;
     }
     if has_weak_binds {
@@ -1561,7 +1570,11 @@ fn build_executable(
             nsects: U32::new(LittleEndian, 0),
             flags: U32::new(LittleEndian, macho::SegmentFlags(0)),
         };
-        write_slice_at(&mut out_file, &mut hdr_cursor, bytes_of(&pagezero_cmd))?;
+        write_slice_at(
+            &mut out_file,
+            &mut hdr_cursor,
+            bytes_of(&pagezero_cmd),
+        )?;
     }
 
     // LC_SEGMENT __TEXT + sections
@@ -2111,9 +2124,10 @@ fn load_path_input(
     })?;
 
     if bytes.starts_with(b"!<arch>\n") {
-        let archive = ArchiveFile::parse(bytes.as_slice()).with_context(|| {
-            format!("failed to parse archive '{}'", path.display())
-        })?;
+        let archive =
+            ArchiveFile::parse(bytes.as_slice()).with_context(|| {
+                format!("failed to parse archive '{}'", path.display())
+            })?;
         for member_res in archive.members() {
             let member = member_res.with_context(|| {
                 format!("corrupt archive member in '{}'", path.display())
@@ -2160,7 +2174,8 @@ fn load_path_input(
             <[u8; 4]>::try_from(ftype_slice).context("ftype slice")?,
         );
         if ftype == macho::MH_OBJECT.0 {
-            let parsed = parse_macho_object(&bytes, &path.display().to_string())?;
+            let parsed =
+                parse_macho_object(&bytes, &path.display().to_string())?;
             active_objects.push(parsed);
             return Ok(());
         }
@@ -2210,12 +2225,10 @@ fn parse_macho_object(data: &[u8], label: &str) -> Result<ParsedObject> {
         .context("failed to iterate object load commands")?;
     while let Some(cmd) = cmds.next().context("corrupt load command")? {
         if let Some(dysym) = cmd.dysymtab().context("corrupt LC_DYSYMTAB")? {
-            let ind_off =
-                usize::try_from(dysym.indirectsymoff.get(endian))
-                    .context("indirectsymoff usize")?;
-            let ind_cnt =
-                usize::try_from(dysym.nindirectsyms.get(endian))
-                    .context("nindirectsyms usize")?;
+            let ind_off = usize::try_from(dysym.indirectsymoff.get(endian))
+                .context("indirectsymoff usize")?;
+            let ind_cnt = usize::try_from(dysym.nindirectsyms.get(endian))
+                .context("nindirectsyms usize")?;
             let byte_len =
                 ind_cnt.checked_mul(4).context("indirectsyms byte len")?;
             if byte_len > 0 {
@@ -2238,14 +2251,12 @@ fn parse_macho_object(data: &[u8], label: &str) -> Result<ParsedObject> {
     let mut sect_iter = object::Object::sections(&file);
     while let Some(sect) = sect_iter.next() {
         let raw_s = sect.macho_section();
-        let segname =
-            std::str::from_utf8(trim_nul(&raw_s.segname))
-                .context("non-UTF-8 segname")?
-                .to_owned();
-        let sectname =
-            std::str::from_utf8(trim_nul(&raw_s.sectname))
-                .context("non-UTF-8 sectname")?
-                .to_owned();
+        let segname = std::str::from_utf8(trim_nul(&raw_s.segname))
+            .context("non-UTF-8 segname")?
+            .to_owned();
+        let sectname = std::str::from_utf8(trim_nul(&raw_s.sectname))
+            .context("non-UTF-8 sectname")?
+            .to_owned();
         let flags = raw_s.flags.get(endian);
         let is_zf = flags.typ() == macho::S_ZEROFILL
             || flags.typ() == macho::S_GB_ZEROFILL;
@@ -2337,9 +2348,8 @@ fn register_object_symbols(
         let weak_desc = sym.n_desc.contains(macho::N_WEAK_DEF);
 
         if typ == macho::N_SECT {
-            let sect_idx = usize::from(sym.n_sect)
-                .checked_sub(1)
-                .with_context(|| {
+            let sect_idx =
+                usize::from(sym.n_sect).checked_sub(1).with_context(|| {
                     format!(
                         "N_SECT symbol '{}' has n_sect=0 in '{}'",
                         String::from_utf8_lossy(&sym.name),
@@ -2364,7 +2374,12 @@ fn register_object_symbols(
                 weak: is_weak,
                 pext,
             };
-            merge_global_def(&sym.name, candidate, &obj.label, defined_globals)?;
+            merge_global_def(
+                &sym.name,
+                candidate,
+                &obj.label,
+                defined_globals,
+            )?;
             undefined_globals.remove(&sym.name);
         } else if typ == macho::N_ABS {
             let candidate = GlobalDef::Absolute {
@@ -2372,19 +2387,30 @@ fn register_object_symbols(
                 weak: weak_desc,
                 pext,
             };
-            merge_global_def(&sym.name, candidate, &obj.label, defined_globals)?;
+            merge_global_def(
+                &sym.name,
+                candidate,
+                &obj.label,
+                defined_globals,
+            )?;
             undefined_globals.remove(&sym.name);
         } else if typ == macho::N_UNDF && sym.n_value > 0 {
             let candidate = GlobalDef::Common {
                 size: sym.n_value,
                 align_pow2: u32::from(sym.n_desc.common_alignment()),
             };
-            merge_global_def(&sym.name, candidate, &obj.label, defined_globals)?;
+            merge_global_def(
+                &sym.name,
+                candidate,
+                &obj.label,
+                defined_globals,
+            )?;
             undefined_globals.remove(&sym.name);
         } else if typ == macho::N_UNDF {
             if !defined_globals.contains_key(&sym.name) {
                 let is_weak_ref = sym.n_desc.contains(macho::N_WEAK_REF);
-                if let Some(existing_weak) = undefined_globals.get_mut(&sym.name)
+                if let Some(existing_weak) =
+                    undefined_globals.get_mut(&sym.name)
                 {
                     if !is_weak_ref {
                         *existing_weak = false;
@@ -2410,7 +2436,16 @@ fn merge_global_def(
     };
 
     match (existing, new_def) {
-        (GlobalDef::Common { size: s1, align_pow2: a1 }, GlobalDef::Common { size: s2, align_pow2: a2 }) => {
+        (
+            GlobalDef::Common {
+                size: s1,
+                align_pow2: a1,
+            },
+            GlobalDef::Common {
+                size: s2,
+                align_pow2: a2,
+            },
+        ) => {
             defined_globals.insert(
                 name.to_vec(),
                 GlobalDef::Common {
@@ -2426,19 +2461,25 @@ fn merge_global_def(
         }
         (_, GlobalDef::Common { .. }) => Ok(()),
         (
-            GlobalDef::Section { weak: true, .. } | GlobalDef::Absolute { weak: true, .. },
-            GlobalDef::Section { weak: false, .. } | GlobalDef::Absolute { weak: false, .. },
+            GlobalDef::Section { weak: true, .. }
+            | GlobalDef::Absolute { weak: true, .. },
+            GlobalDef::Section { weak: false, .. }
+            | GlobalDef::Absolute { weak: false, .. },
         ) => {
             defined_globals.insert(name.to_vec(), new_def);
             Ok(())
         }
         (
-            GlobalDef::Section { weak: true, .. } | GlobalDef::Absolute { weak: true, .. },
-            GlobalDef::Section { weak: true, .. } | GlobalDef::Absolute { weak: true, .. },
+            GlobalDef::Section { weak: true, .. }
+            | GlobalDef::Absolute { weak: true, .. },
+            GlobalDef::Section { weak: true, .. }
+            | GlobalDef::Absolute { weak: true, .. },
         )
         | (
-            GlobalDef::Section { weak: false, .. } | GlobalDef::Absolute { weak: false, .. },
-            GlobalDef::Section { weak: true, .. } | GlobalDef::Absolute { weak: true, .. },
+            GlobalDef::Section { weak: false, .. }
+            | GlobalDef::Absolute { weak: false, .. },
+            GlobalDef::Section { weak: true, .. }
+            | GlobalDef::Absolute { weak: true, .. },
         ) => Ok(()),
         _ => {
             bail!(
@@ -2472,10 +2513,9 @@ fn resolve_framework_path(
 ) -> Option<PathBuf> {
     for dir in framework_dirs {
         let fw_root = dir.join(format!("{name}.framework"));
-        for candidate in [
-            fw_root.join(format!("{name}.tbd")),
-            fw_root.join(name),
-        ] {
+        for candidate in
+            [fw_root.join(format!("{name}.tbd")), fw_root.join(name)]
+        {
             if candidate.is_file() {
                 return Some(candidate);
             }
@@ -2502,12 +2542,7 @@ pub fn strip_darwin_compat_suffixes(raw: &[u8]) -> Vec<u8> {
     };
     loop {
         let mut changed = false;
-        for suffix in [
-            "$UNIX2003",
-            "$NOCANCEL",
-            "$1050",
-            "$DARWIN_EXTSN",
-        ] {
+        for suffix in ["$UNIX2003", "$NOCANCEL", "$1050", "$DARWIN_EXTSN"] {
             if let Some(prefix) = s.strip_suffix(suffix) {
                 s = prefix.to_owned();
                 changed = true;
@@ -2524,7 +2559,10 @@ fn normalize_output_segname<'a>(segname: &'a str, sectname: &str) -> &'a str {
     if segname == "__TEXT" {
         return "__TEXT";
     }
-    if segname == "__DATA_CONST" || segname == "__AUTH_CONST" || segname == "__DATA" {
+    if segname == "__DATA_CONST"
+        || segname == "__AUTH_CONST"
+        || segname == "__DATA"
+    {
         return "__DATA";
     }
     if segname.is_empty() {
@@ -2556,7 +2594,9 @@ fn normalize_output_sectname<'a>(out_seg: &str, sectname: &'a str) -> &'a str {
     }
 }
 
-fn clean_output_section_flags(in_flags: macho::SectionFlags) -> macho::SectionFlags {
+fn clean_output_section_flags(
+    in_flags: macho::SectionFlags,
+) -> macho::SectionFlags {
     let typ = if in_flags.typ() == macho::S_COALESCED {
         macho::S_REGULAR
     } else {
@@ -2702,7 +2742,10 @@ fn encode_id_dylib_command(install_name: &str) -> Result<Vec<u8>> {
             },
             timestamp: U32::new(LittleEndian, 1),
             current_version: U32::new(LittleEndian, macho::Version(ver_1)),
-            compatibility_version: U32::new(LittleEndian, macho::Version(ver_1)),
+            compatibility_version: U32::new(
+                LittleEndian,
+                macho::Version(ver_1),
+            ),
         },
     };
     let mut buf = vec![0u8; cmdsize];
@@ -2759,7 +2802,9 @@ fn pad_name_16(name: &str) -> [u8; 16] {
     let mut out = [0u8; 16];
     let src = name.as_bytes();
     let copy_len = src.len().min(16);
-    if let (Some(dst_s), Some(src_s)) = (out.get_mut(..copy_len), src.get(..copy_len)) {
+    if let (Some(dst_s), Some(src_s)) =
+        (out.get_mut(..copy_len), src.get(..copy_len))
+    {
         dst_s.copy_from_slice(src_s);
     }
     out
@@ -2828,7 +2873,11 @@ fn write_u32_le(buf: &mut [u8], offset: usize, val: u32) -> Result<()> {
     Ok(())
 }
 
-fn write_slice_at(buf: &mut [u8], cursor: &mut usize, src: &[u8]) -> Result<()> {
+fn write_slice_at(
+    buf: &mut [u8],
+    cursor: &mut usize,
+    src: &[u8],
+) -> Result<()> {
     let end = cursor
         .checked_add(src.len())
         .context("output buffer cursor overflow")?;
@@ -2865,10 +2914,8 @@ mod tests {
 
     #[test]
     fn test_link_minimal_i386_executable() {
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "ctb_macho_ld_test_{}",
-            std::process::id()
-        ));
+        let tmp_dir = std::env::temp_dir()
+            .join(format!("ctb_macho_ld_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp_dir);
         fs::create_dir_all(&tmp_dir).expect("create temp dir");
         let tbd_path = tmp_dir.join("libSystem.B.tbd");
@@ -2881,22 +2928,27 @@ mod tests {
         // Hand-assemble a minimal valid 32-bit i386 MH_OBJECT defining `start`
         // (`pushl $msg; call _puts; pushl $0; call _exit`).
         let mut obj = Vec::new();
-        let sect_size: usize = core::mem::size_of::<macho::Section32<LittleEndian>>();
+        let sect_size: usize =
+            core::mem::size_of::<macho::Section32<LittleEndian>>();
         let seg_cmd_size = u32::try_from(
             core::mem::size_of::<macho::SegmentCommand32<LittleEndian>>()
                 + sect_size * 2,
         )
         .expect("seg cmd size");
-        let sym_cmd_size =
-            u32::try_from(core::mem::size_of::<macho::SymtabCommand<LittleEndian>>())
-                .expect("sym cmd size");
+        let sym_cmd_size = u32::try_from(core::mem::size_of::<
+            macho::SymtabCommand<LittleEndian>,
+        >())
+        .expect("sym cmd size");
         let sizeofcmds = seg_cmd_size + sym_cmd_size;
 
         let code_bytes: [u8; 20] = [
-            0x68, 0x14, 0x00, 0x00, 0x00, // pushl $0x14 (cstring @ orig_addr 0x14)
-            0xe8, 0xf2, 0xff, 0xff, 0xff, // call _puts (0 - (5 + 5) = -10 = 0xfffffff6; wait: site=6, orig_next_pc=10 => -10 = 0xf6)
-            0x6a, 0x00,                   // pushl $0
-            0xe8, 0xe8, 0xff, 0xff, 0xff, // call _exit (site=13, orig_next_pc=17 => -17 = 0xef)
+            0x68, 0x14, 0x00, 0x00,
+            0x00, // pushl $0x14 (cstring @ orig_addr 0x14)
+            0xe8, 0xf2, 0xff, 0xff,
+            0xff, // call _puts (0 - (5 + 5) = -10 = 0xfffffff6; wait: site=6, orig_next_pc=10 => -10 = 0xf6)
+            0x6a, 0x00, // pushl $0
+            0xe8, 0xe8, 0xff, 0xff,
+            0xff, // call _exit (site=13, orig_next_pc=17 => -17 = 0xef)
             0xf4, 0x90, 0x90,
         ];
         let mut fixed_code = code_bytes;
@@ -2904,9 +2956,10 @@ mod tests {
         fixed_code[13..17].copy_from_slice(&(-17i32).to_le_bytes());
         let cstr_bytes = b"hi\0\0";
 
-        let hdr_size =
-            u32::try_from(core::mem::size_of::<macho::MachHeader32<LittleEndian>>())
-                .expect("hdr size");
+        let hdr_size = u32::try_from(core::mem::size_of::<
+            macho::MachHeader32<LittleEndian>,
+        >())
+        .expect("hdr size");
         let text_off = hdr_size + sizeofcmds;
         let cstr_off = text_off + 20;
         let reloc_off = cstr_off + 4;
@@ -2938,11 +2991,15 @@ mod tests {
             filesize: U32::new(LittleEndian, 24),
             maxprot: U32::new(
                 LittleEndian,
-                macho::VM_PROT_READ | macho::VM_PROT_WRITE | macho::VM_PROT_EXECUTE,
+                macho::VM_PROT_READ
+                    | macho::VM_PROT_WRITE
+                    | macho::VM_PROT_EXECUTE,
             ),
             initprot: U32::new(
                 LittleEndian,
-                macho::VM_PROT_READ | macho::VM_PROT_WRITE | macho::VM_PROT_EXECUTE,
+                macho::VM_PROT_READ
+                    | macho::VM_PROT_WRITE
+                    | macho::VM_PROT_EXECUTE,
             ),
             nsects: U32::new(LittleEndian, 2),
             flags: U32::new(LittleEndian, macho::SegmentFlags(0)),
@@ -2993,7 +3050,10 @@ mod tests {
             symoff: U32::new(LittleEndian, sym_off),
             nsyms: U32::new(LittleEndian, 4),
             stroff: U32::new(LittleEndian, str_off),
-            strsize: U32::new(LittleEndian, u32::try_from(strtab.len()).expect("len")),
+            strsize: U32::new(
+                LittleEndian,
+                u32::try_from(strtab.len()).expect("len"),
+            ),
         };
         obj.extend_from_slice(bytes_of(&symcmd));
         obj.extend_from_slice(&fixed_code);
@@ -3082,15 +3142,16 @@ mod tests {
         run_linker(&cfg).expect("run_linker");
 
         let exe_bytes = fs::read(&exe_path).expect("read exe");
-        let parsed =
-            MachOFile32::<LittleEndian>::parse(exe_bytes.as_slice()).expect("parse MachO32");
+        let parsed = MachOFile32::<LittleEndian>::parse(exe_bytes.as_slice())
+            .expect("parse MachO32");
         assert_eq!(parsed.kind(), object::ObjectKind::Executable);
         assert!(parsed.section_by_name("__symbol_stub").is_some());
         assert!(parsed.section_by_name("__nl_symbol_ptr").is_some());
         assert!(
             parsed
                 .symbols()
-                .any(|sym| sym.name() == Ok("__mh_execute_header") && sym.is_global()),
+                .any(|sym| sym.name() == Ok("__mh_execute_header")
+                    && sym.is_global()),
             "__mh_execute_header must be exported in extdef_syms for _NSGetMachExecuteHeader"
         );
         let _ = fs::remove_dir_all(&tmp_dir);

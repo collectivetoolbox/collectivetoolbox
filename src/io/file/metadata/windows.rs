@@ -907,7 +907,8 @@ mod tests {
             "reparse.data".to_owned(),
             NativeMetadataValue::Bytes(buffer.clone()),
         );
-        if let Err(err) = apply_windows_reparse_metadata(&junction, &native, true)
+        if let Err(err) =
+            apply_windows_reparse_metadata(&junction, &native, true)
         {
             assert!(
                 ctb_utilities::environment::is_wine(),

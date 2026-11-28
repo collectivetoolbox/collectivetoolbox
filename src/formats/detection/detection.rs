@@ -2491,8 +2491,14 @@ mod tests {
             (&b"bvx2\x00\x00\x00\x00"[..], FormatId::Lzfse),
             (&b"zPQ\x01\x00\x00"[..], FormatId::Zpaq),
             (&b"WARC/1.1\r\n"[..], FormatId::Warc),
-            (&b"\x00\x05\x16\x00\x00\x02\x00\x00"[..], FormatId::AppleSingle),
-            (&b"\x00\x05\x16\x07\x00\x02\x00\x00"[..], FormatId::AppleDouble),
+            (
+                &b"\x00\x05\x16\x00\x00\x02\x00\x00"[..],
+                FormatId::AppleSingle,
+            ),
+            (
+                &b"\x00\x05\x16\x07\x00\x02\x00\x00"[..],
+                FormatId::AppleDouble,
+            ),
             (
                 &b"\x89EDFe\r\n\x1a\n\xfe\xff|Format version:1"[..],
                 FormatId::Edf_1_0_43,

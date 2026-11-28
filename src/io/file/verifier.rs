@@ -1567,10 +1567,7 @@ mod tests {
                 .any(|diff| matches!(diff, DiffKind::MtimeMismatch { .. }))
         );
         let after = fs::symlink_metadata(&path).unwrap();
-        assert_eq!(
-            FileTime::from_last_access_time(&after),
-            expected_after.0
-        );
+        assert_eq!(FileTime::from_last_access_time(&after), expected_after.0);
         assert_eq!(
             FileTime::from_last_modification_time(&after),
             expected_after.1

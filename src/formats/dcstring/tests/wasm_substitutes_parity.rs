@@ -31,14 +31,14 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use ctb_utilities::*;
 
 use anyhow::{Context, Result, bail, ensure};
-use ctb_formats_dcdata::SeedGraphIndex;
 use ctb_formats_dcdata::DcShorthand;
+use ctb_formats_dcdata::SeedGraphIndex;
 use ctb_formats_dcdata::dc::{
-    DC_BEGIN_IDENTIFIER, DC_BEGIN_LITERAL, DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE,
-    DC_BEGIN_TYPE_DEF, DC_CONVERT_DC_STRING_TO_WASM,
-    DC_DC_DOCUMENT_EXECUTION_KERNEL, DC_END_IDENTIFIER, DC_END_LITERAL,
-    DC_END_SINGLE_LINE_COMMENT, DC_END_TYPE_DEF, DC_QUOTE_FOLLOWING_DC_AS_ATOM,
-    DC_TYPE_STRING,
+    DC_BEGIN_IDENTIFIER, DC_BEGIN_LITERAL,
+    DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE, DC_BEGIN_TYPE_DEF,
+    DC_CONVERT_DC_STRING_TO_WASM, DC_DC_DOCUMENT_EXECUTION_KERNEL,
+    DC_END_IDENTIFIER, DC_END_LITERAL, DC_END_SINGLE_LINE_COMMENT,
+    DC_END_TYPE_DEF, DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_TYPE_STRING,
 };
 use ctb_formats_dcdata::seed_graph::{
     SystemWasmSubstituteTargetKind, discover_graph_wasm_substitute_snapshots,
@@ -189,8 +189,9 @@ fn test_substitute_parity_dc_1936_and_dc_641_fallback() -> Result<()> {
     // Append a valid WASM custom section ("pin" -> b"old") simulating a Dc 641
     // pin mismatch against HEAD's substitute table: Auto must fall back to tinywasm.
     let mut modified_wasm = dc_1936_wasm;
-    modified_wasm
-        .extend_from_slice(&[0x00, 0x07, 0x03, b'p', b'i', b'n', b'o', b'l', b'd']);
+    modified_wasm.extend_from_slice(&[
+        0x00, 0x07, 0x03, b'p', b'i', b'n', b'o', b'l', b'd',
+    ]);
     let mut s_miss = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
         &modified_wasm,
         &valid_cfg_input,
@@ -203,8 +204,11 @@ fn test_substitute_parity_dc_1936_and_dc_641_fallback() -> Result<()> {
         "Modified Dc 1936 bytes must miss substitute registry and fall back to tinywasm"
     );
     let out_miss = run_single_complete_step(&mut s_miss)?;
-    let (mut s_ref, _) =
-        create_pair_sessions(&modified_wasm[..modified_wasm.len().saturating_sub(9)], &valid_cfg_input, limits)?;
+    let (mut s_ref, _) = create_pair_sessions(
+        &modified_wasm[..modified_wasm.len().saturating_sub(9)],
+        &valid_cfg_input,
+        limits,
+    )?;
     let out_ref = run_single_complete_step(&mut s_ref)?;
     ensure!(
         out_miss == out_ref,
@@ -230,8 +234,11 @@ fn test_substitute_parity_f1680_and_tight_quota_resume() -> Result<()> {
 
     let sl3_src = "v/l/u8/step l/u8/input :: concat b\"ok:\" /input.\n";
     let entry_tokens = sl3_to_dc_tokens_with_seed_graph(sl3_src, sg)?;
-    let bundled =
-        bundle_dc_module_for_wasm_converter(&entry_tokens, sg, resolver.as_ref())?;
+    let bundled = bundle_dc_module_for_wasm_converter(
+        &entry_tokens,
+        sg,
+        resolver.as_ref(),
+    )?;
     let input_doc = tokens_to_dcmstring(&bundled);
 
     let full_limits = DcWasmResourceLimits::default()
@@ -258,11 +265,15 @@ fn test_substitute_parity_f1680_and_tight_quota_resume() -> Result<()> {
     let (mut t_auto, mut t_tw) =
         create_pair_sessions(&f1680_wasm, &input_doc, tight_limits)?;
     let err_auto = match t_auto.step() {
-        Ok(outcome) => bail!("Expected ComputeQuotaExhausted on Auto, got {outcome:?}"),
+        Ok(outcome) => {
+            bail!("Expected ComputeQuotaExhausted on Auto, got {outcome:?}")
+        }
         Err(err) => err,
     };
     let err_tw = match t_tw.step() {
-        Ok(outcome) => bail!("Expected ComputeQuotaExhausted on ForceTinyWasm, got {outcome:?}"),
+        Ok(outcome) => bail!(
+            "Expected ComputeQuotaExhausted on ForceTinyWasm, got {outcome:?}"
+        ),
         Err(err) => err,
     };
     ensure!(
@@ -618,7 +629,9 @@ fn test_substitute_parity_historical_dc_641_pin() -> Result<()> {
         let kind_tag: u8 = match snap.target.kind {
             SystemWasmSubstituteTargetKind::SupervisorKernel => 0,
             SystemWasmSubstituteTargetKind::StandaloneWasm => 1,
-            SystemWasmSubstituteTargetKind::StandaloneWasmValueNode { .. } => 2,
+            SystemWasmSubstituteTargetKind::StandaloneWasmValueNode {
+                ..
+            } => 2,
             SystemWasmSubstituteTargetKind::WasmConverter { .. } => 3,
             SystemWasmSubstituteTargetKind::StageLConverter { .. } => 4,
             SystemWasmSubstituteTargetKind::StageRConverter { .. } => 5,
@@ -644,7 +657,9 @@ fn test_substitute_parity_historical_dc_641_pin() -> Result<()> {
         };
         let parsed = ctb_formats_dcdata::tinywasm::parser::Parser::new()
             .parse_module_bytes(&hist_wasm)
-            .map_err(|e| anyhow::anyhow!("Failed parsing historical WASM: {e:?}"))?;
+            .map_err(|e| {
+                anyhow::anyhow!("Failed parsing historical WASM: {e:?}")
+            })?;
         let has_entry = parsed.exports.iter().any(|exp| {
             exp.kind == ctb_formats_dcdata::tinywasm::types::ExternalKind::Func
                 && (exp.name.as_ref() == "step" || exp.name.as_ref() == "main")

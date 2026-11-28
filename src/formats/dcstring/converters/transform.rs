@@ -127,10 +127,11 @@ pub fn apply_dc_transformation(
     }
 
     if transformation == SupportedDcTransformation::StageR3ToStageL3 {
-        let stagel_doc = crate::navigator::apply_graph_dc_transformation_format(
-            doc,
-            ctb_utilities::format_id::FormatId::StageR3ToStageL3,
-        )?;
+        let stagel_doc =
+            crate::navigator::apply_graph_dc_transformation_format(
+                doc,
+                ctb_utilities::format_id::FormatId::StageR3ToStageL3,
+            )?;
         return Ok((stagel_doc, log));
     }
 
@@ -148,9 +149,7 @@ pub fn apply_dc_transformation(
                 SupportedDcTransformation::AddSystemGraphMostRecent
                 | SupportedDcTransformation::StageL3ToWasm
                 | SupportedDcTransformation::StageR3ToStageL3
-                | SupportedDcTransformation::SemanticToText => {
-                    dclist
-                }
+                | SupportedDcTransformation::SemanticToText => dclist,
                 SupportedDcTransformation::UnicodeToShortDc => {
                     transform_dclist_unicode_to_short_dc(&dclist, &mut log)
                 }
@@ -188,11 +187,10 @@ pub fn apply_semantic_to_text_with_resolver(
     doc: &DcMstr,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<DcMstring> {
-    let f19_dc = DcChar::from_u128(
-        FormatId::SemanticToText
-            .dc_id()
-            .context("FormatId::SemanticToText missing assigned Format Dc ID")?,
-    );
+    let f19_dc =
+        DcChar::from_u128(FormatId::SemanticToText.dc_id().context(
+            "FormatId::SemanticToText missing assigned Format Dc ID",
+        )?);
     let mut pinned_holder: Option<
         std::sync::Arc<ctb_formats_dcdata::syntax::DatasetRuleResolver>,
     > = None;
@@ -258,9 +256,10 @@ fn scan_leading_pin_id(
 ) -> Option<u128> {
     let mut idx = skip_comment_frames(chars, 0, resolver);
     let first = chars.get(idx).copied()?;
-    if !first
-        .fills_role_with(DcRole::GlobalGraphSystemBlockMostRecentNodeId, resolver)
-    {
+    if !first.fills_role_with(
+        DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+        resolver,
+    ) {
         return None;
     }
     idx = idx.saturating_add(1);
@@ -286,8 +285,12 @@ fn skip_comment_frames(
 ) -> usize {
     let mut i = start;
     while let Some(&tok) = chars.get(i) {
-        let is_single = tok.fills_role_with(DcRole::BeginSingleLineComment, resolver)
-            || tok.fills_role_with(DcRole::BeginSingleLineCommentNewLine, resolver);
+        let is_single = tok
+            .fills_role_with(DcRole::BeginSingleLineComment, resolver)
+            || tok.fills_role_with(
+                DcRole::BeginSingleLineCommentNewLine,
+                resolver,
+            );
         let is_block = tok.fills_role_with(DcRole::BeginBlockComment, resolver)
             || tok.fills_role_with(DcRole::BeginBlockCommentNewLine, resolver);
         if !is_single && !is_block {
@@ -303,13 +306,15 @@ fn skip_comment_frames(
         let mut closed = false;
         while let Some(&inner) = chars.get(i) {
             if inner.fills_role_with(DcRole::Escape, resolver)
-                || inner.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+                || inner
+                    .fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
             {
                 let i1 = i.saturating_add(1);
-                if inner.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
-                    && chars
-                        .get(i1)
-                        .is_some_and(|nx| nx.fills_role_with(DcRole::Escape, resolver))
+                if inner
+                    .fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+                    && chars.get(i1).is_some_and(|nx| {
+                        nx.fills_role_with(DcRole::Escape, resolver)
+                    })
                 {
                     i = i.saturating_add(3).min(chars.len());
                 } else {
@@ -413,16 +418,18 @@ fn lower_semantic_tokens_historical_fallback(
                 out.push(DcChar::from('\u{FFFD}'));
                 break;
             };
-            let (escaped_ch, next_pos) =
-                if tok.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
-                    && nx.fills_role_with(DcRole::Escape, resolver)
-                    && let Some(&nx2) = chars.get(pos.saturating_add(2))
-                {
-                    (nx2, pos.saturating_add(3))
-                } else {
-                    (nx, p1.saturating_add(1))
-                };
-            resolve_single_dc_historical_teletype(escaped_ch, resolver, &mut out);
+            let (escaped_ch, next_pos) = if tok
+                .fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+                && nx.fills_role_with(DcRole::Escape, resolver)
+                && let Some(&nx2) = chars.get(pos.saturating_add(2))
+            {
+                (nx2, pos.saturating_add(3))
+            } else {
+                (nx, p1.saturating_add(1))
+            };
+            resolve_single_dc_historical_teletype(
+                escaped_ch, resolver, &mut out,
+            );
             pos = next_pos;
             continue;
         }
@@ -448,7 +455,9 @@ fn lower_semantic_tokens_historical_fallback(
                     ei = ei.saturating_add(1);
                     ech
                 };
-                resolve_single_dc_historical_teletype(actual, resolver, &mut out);
+                resolve_single_dc_historical_teletype(
+                    actual, resolver, &mut out,
+                );
             }
             out.push(DcChar::from(']'));
             out.push(DcChar::from('\n'));
@@ -589,7 +598,8 @@ v/l/u8/step l/u8/input
     }
 
     #[crate::ctb_test]
-    fn test_stager3_to_stagel3_and_wasm_document_transformations() -> Result<()> {
+    fn test_stager3_to_stagel3_and_wasm_document_transformations() -> Result<()>
+    {
         let sg = ctb_formats_dcdata::SeedGraphIndex::shared()?;
         let sr3_src = r#"ns app/stager_pipe.
 
@@ -642,7 +652,8 @@ pub v/l/u8/step l/u8/input
             SupportedDcTransformation::StageR3ToStageL3,
         )?;
         assert!(!log1.has_warnings());
-        let stagel_tokens: Vec<DcChar> = stagel_doc.to_dc_string()?.chars().collect();
+        let stagel_tokens: Vec<DcChar> =
+            stagel_doc.to_dc_string()?.chars().collect();
         let _validated =
             ctb_formats_dcdata::stagel3::seed_linker::validate_dc_tokens_with_seed_graph(
                 &stagel_tokens,
@@ -672,7 +683,8 @@ pub v/l/u8/step l/u8/input
     }
 
     #[crate::ctb_test]
-    fn test_semantic_to_text_lowers_short_dcs_and_preserves_binary_chunks() -> Result<()> {
+    fn test_semantic_to_text_lowers_short_dcs_and_preserves_binary_chunks()
+    -> Result<()> {
         let mut doc = DcMstring::new();
         // Short Dc 57 ('H'), Short Dc 90 ('i'), Short Dc 120 (ambiguous line feed -> '\n'),
         // followed by a binary chunk, followed by Short Dc 19 ('!').

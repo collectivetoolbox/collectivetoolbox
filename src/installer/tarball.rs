@@ -934,10 +934,8 @@ mod tests {
         let chunks_dir = temp.path().join("bh");
         let hash =
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-        let chunk_file = chunks_dir
-            .join("01")
-            .join("23")
-            .join(format!("{hash}.br"));
+        let chunk_file =
+            chunks_dir.join("01").join("23").join(format!("{hash}.br"));
         std::fs::create_dir_all(chunk_file.parent().unwrap()).unwrap();
         let compressed_payload = b"mock-brotli-chunk-bytes";
         std::fs::write(&chunk_file, compressed_payload).unwrap();

@@ -227,28 +227,34 @@ pub(super) fn tokenize_with_dialect(
                 while let Some(&wb) = bytes.get(idx) {
                     if matches!(
                         wb,
-                        b' ' | b'\t' | b'\r' | b'\n' | b'.' | b';' | b'{' | b'}'
+                        b' ' | b'\t'
+                            | b'\r'
+                            | b'\n'
+                            | b'.'
+                            | b';'
+                            | b'{'
+                            | b'}'
                     ) {
                         break;
                     }
-                    if wb == b':' && bytes.get(idx.saturating_add(1)) == Some(&b':')
+                    if wb == b':'
+                        && bytes.get(idx.saturating_add(1)) == Some(&b':')
                     {
                         break;
                     }
                     if wb == b'"' {
-                        bail!(
-                            "Unexpected '\"' inside token at {line}:{col}"
-                        );
+                        bail!("Unexpected '\"' inside token at {line}:{col}");
                     }
                     idx = idx.saturating_add(1);
                     col = col.saturating_add(1);
                 }
-                let word_bytes = bytes.get(start..idx).with_context(|| {
-                    format!("Empty token at {line}:{col}")
-                })?;
-                let word = std::str::from_utf8(word_bytes).with_context(|| {
-                    format!("Non-UTF-8 token at {line}:{col}")
-                })?;
+                let word_bytes = bytes
+                    .get(start..idx)
+                    .with_context(|| format!("Empty token at {line}:{col}"))?;
+                let word =
+                    std::str::from_utf8(word_bytes).with_context(|| {
+                        format!("Non-UTF-8 token at {line}:{col}")
+                    })?;
                 ensure!(
                     word.is_ascii(),
                     "Non-ASCII token '{word}' at {span} outside comments"
@@ -370,7 +376,9 @@ pub(super) fn lex_dcts_literal(
     let payload =
         parse_quoted_literal_bytes(bytes, idx, col, line, true, "\"...\"")?;
     let raw_dcts = String::from_utf8(payload).with_context(|| {
-        format!("StageR 3 Dcts string literal on line {line} is not valid UTF-8")
+        format!(
+            "StageR 3 Dcts string literal on line {line} is not valid UTF-8"
+        )
     })?;
     let value = crate::dcts::parse_dcts_strict_to_dc_chars(raw_dcts.as_bytes())
         .with_context(|| {

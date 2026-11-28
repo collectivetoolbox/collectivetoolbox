@@ -192,7 +192,10 @@ pub fn decode_sli3_byte_literal_body(body: &[u8]) -> Result<Vec<u8>> {
                         matches!(hi, b'A'..=b'P') && matches!(lo, b'A'..=b'P'),
                         "Invalid '/X' nibble letters in normalized byte literal"
                     );
-                    out.push(((hi.saturating_sub(b'A')) << 4) | lo.saturating_sub(b'A'));
+                    out.push(
+                        ((hi.saturating_sub(b'A')) << 4)
+                            | lo.saturating_sub(b'A'),
+                    );
                 }
                 other => bail!(
                     "Invalid normalized escape '/{}' in byte literal",
@@ -334,7 +337,9 @@ pub fn normalize_with_dialect(
                 "Bare '\"...\"' Dcts string literals belong to StageR 3; use b\"...\" (bytes) in StageL 3"
             );
             pos = pos.saturating_add(1);
-            normalize_byte_or_dcts_literal(input, &mut pos, true, b"\"", &mut out)?;
+            normalize_byte_or_dcts_literal(
+                input, &mut pos, true, b"\"", &mut out,
+            )?;
             at_expr_boundary = false;
             continue;
         }
@@ -495,7 +500,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_normalize_bytes_and_dcts_literals_preserve_semantics() -> Result<()> {
+    fn test_normalize_bytes_and_dcts_literals_preserve_semantics() -> Result<()>
+    {
         // Removed `t"..."` letters literals must be rejected in both StageL 3 and StageR 3
         assert!(normalize(b"t\"abc\"").is_err());
         assert!(normalize_stager3(b"t\"abc\"").is_err());
@@ -511,7 +517,10 @@ mod tests {
         // Strip `B"` and `"` and verify exact byte round-trip
         let body = &b_norm[2..b_norm.len() - 1];
         let decoded = decode_sli3_byte_literal_body(body)?;
-        assert_eq!(decoded, vec![b'A', b'b', b'c', 0x00, 0x1A, 0x5C, b'\n', b'"', b'/']);
+        assert_eq!(
+            decoded,
+            vec![b'A', b'b', b'c', 0x00, 0x1A, 0x5C, b'\n', b'"', b'/']
+        );
 
         // Bare `"..."` is rejected in StageL 3 and accepted in StageR 3 (preserving `@256@` and UTF-8)
         assert!(normalize(b"\"hello @256@\"").is_err());
@@ -526,7 +535,8 @@ mod tests {
         // StageR 3 `?` trailing error-propagation alias normalizes to `/`,
         // while StageL 3 and non-trailing `?` forms are rejected!
         assert!(normalize(b"add? /x /y.\n").is_err());
-        let sr_q = normalize_stager3(b"add? /x get? /xs /idx;\ndo? /optVar? }\n")?;
+        let sr_q =
+            normalize_stager3(b"add? /x get? /xs /idx;\ndo? /optVar? }\n")?;
         let sr_slash =
             normalize_stager3(b"add/ /x get/ /xs /idx.\ndo/ /optVar/ ::\n")?;
         assert_eq!(sr_q, sr_slash);
@@ -537,7 +547,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_normalize_sr3_protects_dcts_strings_paths_and_comments() -> Result<()> {
+    fn test_normalize_sr3_protects_dcts_strings_paths_and_comments()
+    -> Result<()> {
         let src = concat!(
             ": \"quoted\"; } inside s/comment dcs/comment\n",
             "const s/empty \"\".\n",
@@ -559,16 +570,11 @@ mod tests {
         assert!(lines[2].starts_with("CONST S/MSG \""));
         let msg_start = lines[2].find('"').unwrap();
         let msg_end = lines[2].rfind('"').unwrap();
-        let decoded =
-            decode_sli3_byte_literal_body(&lines[2].as_bytes()[msg_start + 1..msg_end])?;
-        assert_eq!(
-            std::str::from_utf8(&decoded)?,
-            "Hi @256@ \" / \n; } café"
-        );
-        assert_eq!(
-            lines[3],
-            "CONST DCS/KEY DCSFROMS/ \"/XGB/XGC/XGD\"."
-        );
+        let decoded = decode_sli3_byte_literal_body(
+            &lines[2].as_bytes()[msg_start + 1..msg_end],
+        )?;
+        assert_eq!(std::str::from_utf8(&decoded)?, "Hi @256@ \" / \n; } café");
+        assert_eq!(lines[3], "CONST DCS/KEY DCSFROMS/ \"/XGB/XGC/XGD\".");
 
         // StageL 3 normalizer rejects bare `""` and `"..."` Dcts literals,
         // and StageR 3 rejects unclosed quotes or invalid escape `/q`.
@@ -691,10 +697,8 @@ pub v/result/u64/doubleNz u64/x
 
         // Inline anonymous routine calls are gated out of the StageL 3 ASCII parser.
         assert!(
-            parser::parse_module(
-                "v/u32/f :: v/u32 u32/x :: /x :: u32:1.\n"
-            )
-            .is_err()
+            parser::parse_module("v/u32/f :: v/u32 u32/x :: /x :: u32:1.\n")
+                .is_err()
         );
         Ok(())
     }
@@ -805,30 +809,22 @@ v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
         // Built-in type keywords (unified StageL 3 ⊂ StageR 3) must be rejected on type decls
         assert!(parser::parse_sr3_module("brand u64/i32.\n").is_err());
         assert!(parser::parse_sr3_module("type u64/s.\n").is_err());
-        assert!(
-            parser::parse_sr3_module("struct option :: u64/x.\n").is_err()
-        );
+        assert!(parser::parse_sr3_module("struct option :: u64/x.\n").is_err());
         assert!(parser::parse_sr3_module("enum result unit.\n").is_err());
         assert!(parser::parse_module("struct s :: u32.\n").is_err());
         assert!(parser::parse_module("struct option :: u32.\n").is_err());
         assert!(parser::parse_module("struct U32 :: u32.\n").is_err());
 
         // Built-in head forms and verbs (unified StageL 3 ⊂ StageR 3) must be rejected as routine names
-        assert!(
-            parser::parse_sr3_module("v/u64/if u64/x :: /x.\n").is_err()
-        );
-        assert!(
-            parser::parse_sr3_module("v/u64/add u64/x :: /x.\n").is_err()
-        );
+        assert!(parser::parse_sr3_module("v/u64/if u64/x :: /x.\n").is_err());
+        assert!(parser::parse_sr3_module("v/u64/add u64/x :: /x.\n").is_err());
         assert!(
             parser::parse_sr3_module("v/u64/match u64/x :: /x.\n").is_err()
         );
         assert!(
             parser::parse_sr3_module("v/u64/fault u64/x :: /x.\n").is_err()
         );
-        assert!(
-            parser::parse_sr3_module("v/u64/rem u64/x :: /x.\n").is_err()
-        );
+        assert!(parser::parse_sr3_module("v/u64/rem u64/x :: /x.\n").is_err());
         assert!(
             parser::parse_sr3_module("v/u64/bitcast u64/x :: /x.\n").is_err()
         );

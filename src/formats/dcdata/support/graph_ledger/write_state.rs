@@ -37,11 +37,12 @@ use ctb_storage_minimal::shorthand::DcShorthand;
 
 use super::inbox::{NodeProvenance, NodeProvenanceEntry, NodeProvenanceMap};
 use super::{
-    DC_COLLECTIVE_TOOLBOX_DC_CSV_SEED_DATABASE, DC_DISTRIBUTE_STATEMENT_OVER_EACH,
-    DC_ENCLOSING_DOCUMENT, DC_HAS_A, DC_HAS_VALUE, DC_PREFERRED, DC_RETRACTS,
-    DC_SUPERSEDES, LedgerNode, default_ctbnbdl_framing_dcs,
-    encode_statement_tokens, is_relationship_verb_with,
-    parse_for_each_statement_tokens, parse_statement_tokens, sh,
+    DC_COLLECTIVE_TOOLBOX_DC_CSV_SEED_DATABASE,
+    DC_DISTRIBUTE_STATEMENT_OVER_EACH, DC_ENCLOSING_DOCUMENT, DC_HAS_A,
+    DC_HAS_VALUE, DC_PREFERRED, DC_RETRACTS, DC_SUPERSEDES, LedgerNode,
+    default_ctbnbdl_framing_dcs, encode_statement_tokens,
+    is_relationship_verb_with, parse_for_each_statement_tokens,
+    parse_statement_tokens, sh,
 };
 use crate::ctbnbdl::CtbnbdlFramingDcs;
 use crate::seed_graph::{
@@ -554,10 +555,7 @@ impl SystemGraphWriteState {
 
         // 2. Validate structural statement rules.
         let is_revision_stmt = self.validate_statement_structure_for_append(
-            &tokens,
-            next_id,
-            provenance,
-            label,
+            &tokens, next_id, provenance, label,
         )?;
 
         // 3. Enforce active duplicate policy.
@@ -573,7 +571,9 @@ impl SystemGraphWriteState {
         let created_ns = match &self.pinned_created_ns_by_id {
             Some(map) => {
                 // Reason for fallback: when a node ID is absent from a pinned manifest map, fall back to the batch creation timestamp.
-                map.get(&next_id).copied().unwrap_or(self.creation_timestamp_ns)
+                map.get(&next_id)
+                    .copied()
+                    .unwrap_or(self.creation_timestamp_ns)
             }
             None => self.creation_timestamp_ns,
         };
@@ -751,10 +751,7 @@ impl SystemGraphWriteState {
                 "{label} (l{next_id}): cannot retract l{old_id} because it is already superseded or retracted"
             );
             self.ensure_can_modify_target(
-                old_id,
-                provenance,
-                label,
-                "retract",
+                old_id, provenance, label, "retract",
             )?;
             return Ok(true);
         }
@@ -1105,8 +1102,10 @@ impl SystemGraphWriteState {
         expanded: &[DcShorthand],
         actor_prov: NodeProvenance,
     ) -> Result<Option<(u128, u128)>> {
-        let Some(cands) =
-            self.retracted_value_by_expanded_tokens.get(expanded).cloned()
+        let Some(cands) = self
+            .retracted_value_by_expanded_tokens
+            .get(expanded)
+            .cloned()
         else {
             return Ok(None);
         };

@@ -53,10 +53,9 @@ use crate::report::ValidationReport;
 use crate::seed_graph::SeedGraphIndex;
 use crate::stagel3::ast::{
     BlockItem, BrandTypeDecl, EnumDecl, EnumVariantDecl, Expr, MatchArm,
-    NamedFieldDecl, NamedStructDecl, Param, PositionalStructDecl,
-    RoutineDecl, StageDialect, StageLType, StructTypeRef, SymbolTarget,
-    TestBlock, TestCase, TestExpected, TopDecl, TopValueDecl,
-    format_dc_shorthand,
+    NamedFieldDecl, NamedStructDecl, Param, PositionalStructDecl, RoutineDecl,
+    StageDialect, StageLType, StructTypeRef, SymbolTarget, TestBlock, TestCase,
+    TestExpected, TopDecl, TopValueDecl, format_dc_shorthand,
 };
 use crate::stagel3::dc_tokens::{
     decode_anon_routine_from_dc_tokens_at_line, decode_module_from_dc_tokens,
@@ -144,7 +143,10 @@ fn collect_subdir_files_recursive(
         );
         match stage {
             ImplStage::Stage0 => {
-                bail!("Unexpected Stage0 subdirectory scan in {}", path.display())
+                bail!(
+                    "Unexpected Stage0 subdirectory scan in {}",
+                    path.display()
+                )
             }
             ImplStage::Stage1 => {
                 ensure!(
@@ -173,9 +175,7 @@ fn collect_subdir_files_recursive(
                 )
             })?
             .to_str()
-            .with_context(|| {
-                format!("Non-UTF-8 path {}", path.display())
-            })?
+            .with_context(|| format!("Non-UTF-8 path {}", path.display()))?
             .replace('\\', "/");
         let repo_rel_path = format!(
             "src/formats/dcdata/data-src/{}/{rel_to_stage}",
@@ -183,9 +183,10 @@ fn collect_subdir_files_recursive(
         );
         let raw_bytes = std::fs::read(&path)
             .with_context(|| format!("Failed to read {}", path.display()))?;
-        let source = String::from_utf8(raw_bytes.clone()).with_context(|| {
-            format!("StageL file {repo_rel_path} is not valid UTF-8")
-        })?;
+        let source =
+            String::from_utf8(raw_bytes.clone()).with_context(|| {
+                format!("StageL file {repo_rel_path} is not valid UTF-8")
+            })?;
         out.push(DiscoveredStagelFile {
             stage,
             disk_path: path,
@@ -261,10 +262,7 @@ fn parse_validate_and_test_stagel_files(
             .strip_suffix(".sl3")
             .or_else(|| f.psr4_rel_path.strip_suffix(".sr3"))
             .with_context(|| {
-                format!(
-                    "Expected .sl3 or .sr3 suffix on '{}'",
-                    f.repo_rel_path
-                )
+                format!("Expected .sl3 or .sr3 suffix on '{}'", f.repo_rel_path)
             })?
             .to_owned();
         if let Some(prev_idx) =
@@ -272,7 +270,9 @@ fn parse_validate_and_test_stagel_files(
         {
             let prev_path = &files
                 .get(prev_idx)
-                .context("Missing previous file metadata for duplicate namespace")?
+                .context(
+                    "Missing previous file metadata for duplicate namespace",
+                )?
                 .repo_rel_path;
             bail!(
                 "Duplicate namespace '{expected_ns}' within stage '{}' ({} and {})",
@@ -299,8 +299,9 @@ fn parse_validate_and_test_stagel_files(
                 "StageL file in namespace subdirectory must declare 'ns <path>.'"
             );
         };
-        let file_meta =
-            files.get(vm.input_index).context("Invalid module file index")?;
+        let file_meta = files
+            .get(vm.input_index)
+            .context("Invalid module file index")?;
         if file_meta.stage == ImplStage::Stage1 {
             ensure!(
                 vm.module.dialect == StageDialect::StageL3,
@@ -347,29 +348,39 @@ fn build_workspace_type_dcs(
             match item {
                 TopDecl::Struct(s) => {
                     if let Some(dc) = s.dc_id {
-                        struct_dcs
-                            .insert((vm.namespace_key.clone(), s.name.clone()), dc);
+                        struct_dcs.insert(
+                            (vm.namespace_key.clone(), s.name.clone()),
+                            dc,
+                        );
                     }
                 }
                 TopDecl::NamedStruct(s) => {
                     if let Some(dc) = s.dc_id {
-                        struct_dcs
-                            .insert((vm.namespace_key.clone(), s.name.clone()), dc);
+                        struct_dcs.insert(
+                            (vm.namespace_key.clone(), s.name.clone()),
+                            dc,
+                        );
                     }
                 }
                 TopDecl::BrandType(b) => {
                     if let Some(dc) = b.dc_id {
-                        nominal_dcs
-                            .insert((vm.namespace_key.clone(), b.name.clone()), dc);
+                        nominal_dcs.insert(
+                            (vm.namespace_key.clone(), b.name.clone()),
+                            dc,
+                        );
                     }
                 }
                 TopDecl::Enum(e) => {
                     if let Some(dc) = e.dc_id {
-                        nominal_dcs
-                            .insert((vm.namespace_key.clone(), e.name.clone()), dc);
+                        nominal_dcs.insert(
+                            (vm.namespace_key.clone(), e.name.clone()),
+                            dc,
+                        );
                     }
                 }
-                TopDecl::Value(_) | TopDecl::Routine(_) | TopDecl::Comment(_) => {}
+                TopDecl::Value(_)
+                | TopDecl::Routine(_)
+                | TopDecl::Comment(_) => {}
             }
         }
     }
@@ -434,16 +445,12 @@ fn rewrite_type_to_struct_dcs(
                 }
             }
             StageLType::Struct(other) => StageLType::Struct(other.clone()),
-            StageLType::Option(inner) => StageLType::Option(Box::new(map_canon(
-                inner,
-                struct_dcs,
-                nominal_dcs,
-            ))),
-            StageLType::Result(inner) => StageLType::Result(Box::new(map_canon(
-                inner,
-                struct_dcs,
-                nominal_dcs,
-            ))),
+            StageLType::Option(inner) => StageLType::Option(Box::new(
+                map_canon(inner, struct_dcs, nominal_dcs),
+            )),
+            StageLType::Result(inner) => StageLType::Result(Box::new(
+                map_canon(inner, struct_dcs, nominal_dcs),
+            )),
             StageLType::Nominal(StructTypeRef::Canonical {
                 namespace,
                 name,
@@ -462,7 +469,9 @@ fn rewrite_type_to_struct_dcs(
     map_canon(&canon, struct_dcs, nominal_dcs)
 }
 
-pub(crate) fn class_value_spec_for_top_decl(decl: &TopDecl) -> Result<ValueSpec> {
+pub(crate) fn class_value_spec_for_top_decl(
+    decl: &TopDecl,
+) -> Result<ValueSpec> {
     match decl {
         TopDecl::Routine(_) => Ok(ValueSpec::Direct(sh(DC_TYPE_ROUTINE))),
         TopDecl::Struct(_) | TopDecl::NamedStruct(_) => {
@@ -545,7 +554,8 @@ fn collect_unassigned_and_validate_assigned_dcs(
                 }
                 TopDecl::Comment(_) => continue,
             };
-            let loc_desc = format!("{} ({ns_key}::{name})", fmeta.repo_rel_path);
+            let loc_desc =
+                format!("{} ({ns_key}::{name})", fmeta.repo_rel_path);
 
             if let Some(dc) = dc_opt {
                 if let Some(prev) = seen_dc_ids.insert(dc, loc_desc.clone()) {
@@ -570,7 +580,8 @@ fn collect_unassigned_and_validate_assigned_dcs(
                         );
                     };
                     ensure!(
-                        (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&nid),
+                        (SYSTEM_REGION_START..=SYSTEM_REGION_END)
+                            .contains(&nid),
                         "': @dc l{nid}' on {loc_desc} is outside System region ({SYSTEM_REGION_START}..={SYSTEM_REGION_END})"
                     );
                 }
@@ -634,14 +645,13 @@ fn insert_dc_directives_into_source(
         );
     }
 
-    let mut out = String::with_capacity(
-        original
-            .len()
-            .saturating_add(insertions_one_based_line_to_id.len().saturating_mul(24)),
-    );
+    let mut out = String::with_capacity(original.len().saturating_add(
+        insertions_one_based_line_to_id.len().saturating_mul(24),
+    ));
     for (idx, &raw_line) in lines.iter().enumerate() {
         let one_based = idx.saturating_add(1);
-        if let Some(&entity_id) = insertions_one_based_line_to_id.get(&one_based)
+        if let Some(&entity_id) =
+            insertions_one_based_line_to_id.get(&one_based)
         {
             out.push_str(": @dc l");
             out.push_str(&entity_id.to_string());
@@ -708,8 +718,9 @@ fn discover_standalone_converter_files(
                 "src/formats/dcdata/data-src/{}/{file_name}",
                 stage.dir_name()
             );
-            let raw_bytes = std::fs::read(&path)
-                .with_context(|| format!("Failed to read {}", path.display()))?;
+            let raw_bytes = std::fs::read(&path).with_context(|| {
+                format!("Failed to read {}", path.display())
+            })?;
             let source = String::from_utf8(raw_bytes).with_context(|| {
                 format!("Implementation file {rel_path} is not valid UTF-8")
             })?;
@@ -831,12 +842,14 @@ fn assign_and_update_standalone_converter_dc_ids(
             cf.converts_line,
             entity_id,
         )?;
-        std::fs::write(&cf.disk_path, updated.as_bytes()).with_context(|| {
-            format!(
-                "Failed to write updated converter file {}",
-                cf.repo_rel_path
-            )
-        })?;
+        std::fs::write(&cf.disk_path, updated.as_bytes()).with_context(
+            || {
+                format!(
+                    "Failed to write updated converter file {}",
+                    cf.repo_rel_path
+                )
+            },
+        )?;
     }
 
     Ok(StagelAllocStats {
@@ -864,9 +877,7 @@ pub fn check_stagel_files_need_no_dc_updates(repo_root: &Path) -> Result<()> {
     let files = discover_stagel_namespace_files(&data_dir)?;
     let workspace = parse_validate_and_test_stagel_files(&files)?;
     let unassigned = collect_unassigned_and_validate_assigned_dcs(
-        &workspace,
-        &files,
-        false,
+        &workspace, &files, false,
     )?;
     if let Some(first) = unassigned.first() {
         let fmeta = files.get(first.file_idx).context("Invalid file index")?;
@@ -949,7 +960,8 @@ pub fn assign_and_update_stagel_dc_ids(
             .iter()
             .map(|u| (u.class_spec.clone(), u.label.clone()))
             .collect();
-        let allocated_ids = allocate_stagel_entities_in_repo(repo_root, &specs)?;
+        let allocated_ids =
+            allocate_stagel_entities_in_repo(repo_root, &specs)?;
         ensure!(
             allocated_ids.len() == unassigned.len(),
             "Allocated entity count {} did not match unassigned StageL item count {}",
@@ -1260,9 +1272,9 @@ fn rewrite_routine_refs(
                         .map(|inp| rewrite_expr_refs(inp, maps, shadows))
                         .collect(),
                     expected: match &tc.expected {
-                        TestExpected::Expr(e) => {
-                            TestExpected::Expr(rewrite_expr_refs(e, maps, shadows))
-                        }
+                        TestExpected::Expr(e) => TestExpected::Expr(
+                            rewrite_expr_refs(e, maps, shadows),
+                        ),
                         TestExpected::Fault(sp) => TestExpected::Fault(*sp),
                         TestExpected::Void(sp) => TestExpected::Void(*sp),
                     },
@@ -1305,7 +1317,9 @@ fn rewrite_expr_refs(
     shadows: &mut LexicalShadows,
 ) -> Expr {
     match expr {
-        Expr::Bool { .. } | Expr::Int { .. } | Expr::Bytes { .. } => expr.clone(),
+        Expr::Bool { .. } | Expr::Int { .. } | Expr::Bytes { .. } => {
+            expr.clone()
+        }
         Expr::List {
             elem_ty,
             elements,
@@ -1475,8 +1489,16 @@ fn rewrite_expr_refs(
             span,
         } => Expr::If {
             cond: Box::new(rewrite_expr_refs(cond, maps, shadows)),
-            then_branch: Box::new(rewrite_expr_refs(then_branch, maps, shadows)),
-            else_branch: Box::new(rewrite_expr_refs(else_branch, maps, shadows)),
+            then_branch: Box::new(rewrite_expr_refs(
+                then_branch,
+                maps,
+                shadows,
+            )),
+            else_branch: Box::new(rewrite_expr_refs(
+                else_branch,
+                maps,
+                shadows,
+            )),
             span: *span,
         },
         Expr::While { cond, body, span } => Expr::While {
@@ -1623,8 +1645,9 @@ fn rewrite_expr_refs(
         } => {
             let new_target = match target {
                 SymbolTarget::Ident(_) => {
-                    if let Some(&dc) =
-                        maps.named_struct_dcs_by_span.get(&(span.line, span.col))
+                    if let Some(&dc) = maps
+                        .named_struct_dcs_by_span
+                        .get(&(span.line, span.col))
                     {
                         SymbolTarget::Dc(dc)
                     } else {
@@ -1747,17 +1770,18 @@ fn rewrite_expr_refs(
                 Box::new(rewrite_expr_refs(scrutinee, maps, shadows));
             let mut new_arms = Vec::with_capacity(arms.len());
             for arm in arms {
-                let (new_binding, new_body) =
-                    if let Some((bty, bname, bsp)) = &arm.binding {
-                        let mut arm_layer = LexicalShadowScope::default();
-                        arm_layer.values.insert(bname.clone());
-                        shadows.layers.push(arm_layer);
-                        let body = rewrite_expr_refs(&arm.body, maps, shadows);
-                        let _ = shadows.layers.pop();
-                        (Some((maps.rewrite_type(bty), bname.clone(), *bsp)), body)
-                    } else {
-                        (None, rewrite_expr_refs(&arm.body, maps, shadows))
-                    };
+                let (new_binding, new_body) = if let Some((bty, bname, bsp)) =
+                    &arm.binding
+                {
+                    let mut arm_layer = LexicalShadowScope::default();
+                    arm_layer.values.insert(bname.clone());
+                    shadows.layers.push(arm_layer);
+                    let body = rewrite_expr_refs(&arm.body, maps, shadows);
+                    let _ = shadows.layers.pop();
+                    (Some((maps.rewrite_type(bty), bname.clone(), *bsp)), body)
+                } else {
+                    (None, rewrite_expr_refs(&arm.body, maps, shadows))
+                };
                 new_arms.push(MatchArm {
                     variant: arm.variant.clone(),
                     binding: new_binding,
@@ -1793,11 +1817,8 @@ pub(crate) fn compile_stagel_files_into_desired_state(
         return Ok(());
     }
     let workspace = parse_validate_and_test_stagel_files(files)?;
-    let unassigned = collect_unassigned_and_validate_assigned_dcs(
-        &workspace,
-        files,
-        false,
-    )?;
+    let unassigned =
+        collect_unassigned_and_validate_assigned_dcs(&workspace, files, false)?;
     if let Some(first) = unassigned.first() {
         let fmeta = files.get(first.file_idx).context("Invalid file index")?;
         bail!(
@@ -1808,14 +1829,14 @@ pub(crate) fn compile_stagel_files_into_desired_state(
         );
     }
 
-    let (all_struct_dcs, all_nominal_dcs) = build_workspace_type_dcs(&workspace);
+    let (all_struct_dcs, all_nominal_dcs) =
+        build_workspace_type_dcs(&workspace);
 
     for vm in &workspace.modules {
-        let ns_segs = vm
-            .module
-            .namespace
-            .as_ref()
-            .context("Expected namespace segments on staged StageL module")?;
+        let ns_segs =
+            vm.module.namespace.as_ref().context(
+                "Expected namespace segments on staged StageL module",
+            )?;
         let ns_key = ns_segs.join("/");
         let fp_chars = encode_filepath_dc_tokens(ns_segs)?;
         let fp_shorthands: Vec<DcShorthand> = fp_chars
@@ -1950,14 +1971,11 @@ pub(crate) fn compile_stagel_files_into_desired_state(
 
         let mut enum_dcs_by_span: HashMap<(usize, usize), DcChar> =
             HashMap::with_capacity(vm.resolved_enum_variants.len());
-        for (&span_key, ((enum_ns, enum_name), _)) in
-            &vm.resolved_enum_variants
+        for (&span_key, ((enum_ns, enum_name), _)) in &vm.resolved_enum_variants
         {
             let ekey = (enum_ns.clone(), enum_name.clone());
-            let target_dc = all_nominal_dcs
-                .get(&ekey)
-                .copied()
-                .with_context(|| {
+            let target_dc =
+                all_nominal_dcs.get(&ekey).copied().with_context(|| {
                     format!(
                         "Enum '{enum_name}' in '{ns_key}' has no assigned Dc"
                     )
@@ -1988,7 +2006,8 @@ pub(crate) fn compile_stagel_files_into_desired_state(
                     r.name.as_str(),
                     r.is_pub,
                     r.pub_dc_syntax,
-                    r.dc_id.context("Missing Dc on validated StageL routine")?,
+                    r.dc_id
+                        .context("Missing Dc on validated StageL routine")?,
                 ),
                 TopDecl::Struct(s) => (
                     s.name.as_str(),
@@ -2007,8 +2026,9 @@ pub(crate) fn compile_stagel_files_into_desired_state(
                     s.name.as_str(),
                     s.is_pub,
                     s.pub_dc_syntax,
-                    s.dc_id
-                        .context("Missing Dc on validated StageR named struct")?,
+                    s.dc_id.context(
+                        "Missing Dc on validated StageR named struct",
+                    )?,
                 ),
                 TopDecl::Enum(e) => (
                     e.name.as_str(),
@@ -2025,7 +2045,9 @@ pub(crate) fn compile_stagel_files_into_desired_state(
 
             if !pub_dc_syntax {
                 let DcShorthand::Long(entity_id) = subj_sh else {
-                    bail!("Expected Long entity ID for {label}, found {subj_sh}");
+                    bail!(
+                        "Expected Long entity ID for {label}, found {subj_sh}"
+                    );
                 };
                 let class_spec = class_value_spec_for_top_decl(&rewritten)?;
                 desired
@@ -2033,8 +2055,7 @@ pub(crate) fn compile_stagel_files_into_desired_state(
                     .insert(entity_id, (class_spec, label.clone()));
 
                 if is_pub {
-                    let prop_key =
-                        (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
+                    let prop_key = (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
                     desired.single_properties.insert(
                         prop_key,
                         (
@@ -2047,13 +2068,14 @@ pub(crate) fn compile_stagel_files_into_desired_state(
                         format!("In context of ({ns_key})"),
                     );
                 } else if matches!(rewritten, TopDecl::Routine(_)) {
-                    let prop_key =
-                        (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
+                    let prop_key = (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
                     desired.single_properties.insert(
                         prop_key,
                         (
                             make_string_value_spec(item_name),
-                            format!("{subj_sh} StageL private routine {item_name:?}"),
+                            format!(
+                                "{subj_sh} StageL private routine {item_name:?}"
+                            ),
                         ),
                     );
                     desired.direct_statements.insert(
@@ -2116,7 +2138,10 @@ pub(crate) fn compile_stagel_files_into_desired_state(
                 // Gate 4 lossless Token-Dc roundtrip verification before ledger emission:
                 let mut decoded_anon =
                     decode_anon_routine_from_dc_tokens_at_line(&dc_chars, 1)?;
-                restore_outer_self_refs_in_expr(&mut decoded_anon.body, &r.name);
+                restore_outer_self_refs_in_expr(
+                    &mut decoded_anon.body,
+                    &r.name,
+                );
                 let recon_decl = TopDecl::Routine(RoutineDecl {
                     comments_before: Vec::new(),
                     is_pub: r.is_pub,
@@ -2220,7 +2245,9 @@ pub(crate) fn compile_standalone_staged_impls_into_desired_state(
             (
                 ValueSpec::FormatExprNode {
                     expr: Box::new(fmt_expr),
-                    raw_comment: format!("{subj_sh} format spec {src_sh} > {dst_sh}"),
+                    raw_comment: format!(
+                        "{subj_sh} format spec {src_sh} > {dst_sh}"
+                    ),
                 },
                 format!("Format spec ({subj_sh}: {src_sh} > {dst_sh})"),
             ),
@@ -2360,7 +2387,8 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                 // may ONLY appear on Stage 0 `.wat` targets (never on `Long(_)` Stage 1/2
                 // entities or non-Stage-0 Dcs).
                 let is_wasm = val_node.tokens.first() == Some(&sh_begin_wasm)
-                    || index.tokens_are_wasm_helper_or_definition(&val_node.tokens);
+                    || index
+                        .tokens_are_wasm_helper_or_definition(&val_node.tokens);
                 let is_stagel =
                     index.tokens_are_stagel_item_or_module(&val_node.tokens);
                 if (is_wasm || is_stagel)
@@ -2469,7 +2497,9 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                                 Ok(())
                             }
                         } else {
-                            bail!("Empty StageL/StageR Token-Dc decomposition node");
+                            bail!(
+                                "Empty StageL/StageR Token-Dc decomposition node"
+                            );
                         }
                     })();
                     if let Err(err) = roundtrip_res {
@@ -2508,9 +2538,9 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
             let suite_res: Result<()> = (|| {
                 let mut chars = Vec::with_capacity(expanded.len());
                 for t in expanded {
-                    let gid = t.to_global_id().with_context(|| {
-                        format!("Invalid DcShorthand {t}")
-                    })?;
+                    let gid = t
+                        .to_global_id()
+                        .with_context(|| format!("Invalid DcShorthand {t}"))?;
                     chars.push(DcChar::from_u128(gid));
                 }
                 let _ = decode_test_suite_from_dc_tokens_at_line(&chars, 1)?;
@@ -2593,9 +2623,7 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
     };
 
     match collect_unassigned_and_validate_assigned_dcs(
-        &workspace,
-        &files,
-        false,
+        &workspace, &files, false,
     ) {
         Ok(unassigned) => {
             for site in unassigned {
@@ -2620,8 +2648,12 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
                 &data_src_dir.display().to_string(),
                 None,
                 Some("@dc"),
-                format!("Invalid StageL ': @dc' / 'pub dc/' assignment: {err:#}"),
-                Some("Ensure every ': @dc' ID is unique and in the System block"),
+                format!(
+                    "Invalid StageL ': @dc' / 'pub dc/' assignment: {err:#}"
+                ),
+                Some(
+                    "Ensure every ': @dc' ID is unique and in the System block",
+                ),
             );
         }
     }
@@ -2696,7 +2728,8 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
         return;
     };
     let single_props = single_valued_property_set();
-    let index = SeedGraphIndex::from_nodes_with_single_props(nodes, &single_props);
+    let index =
+        SeedGraphIndex::from_nodes_with_single_props(nodes, &single_props);
 
     // Verify every assigned `: @dc l<id>` in `.sl3` exists as an active entity in `assets/data/graph`.
     for vm in &workspace.modules {
@@ -2704,7 +2737,8 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
         let ns_key = vm.namespace_key.as_deref().unwrap_or("");
         let fmeta_opt = files.get(vm.input_index);
         // Reason for fallback: defaults to data_src_dir path when file entry is absent.
-        let file_label = fmeta_opt.map_or("stage_1_impls", |f| f.repo_rel_path.as_str());
+        let file_label =
+            fmeta_opt.map_or("stage_1_impls", |f| f.repo_rel_path.as_str());
         for item in &vm.module.items {
             let (name, pub_dc_syntax, dc_opt, span) = match item {
                 TopDecl::Routine(r) => {
@@ -2747,7 +2781,8 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
     }
 
     let mut stage0_targets = HashSet::new();
-    if let Ok((staged_impls, _)) = crate::wat::load_staged_dc_impls(data_src_dir)
+    if let Ok((staged_impls, _)) =
+        crate::wat::load_staged_dc_impls(data_src_dir)
     {
         for imp in staged_impls {
             if let DcShorthand::Long(entity_id) = imp.target
@@ -2813,7 +2848,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_stagel_dc_alloc_idempotence_supersession_rename_and_retraction() -> Result<()> {
+    fn test_stagel_dc_alloc_idempotence_supersession_rename_and_retraction()
+    -> Result<()> {
         let scripts = BTreeSet::new();
         let mut files = vec![
             make_mem_file(
@@ -2881,8 +2917,10 @@ mod tests {
 
         // Verify SeedGraphIndex resolves exports and self-contained Token-Dc bodies
         let single_props = single_valued_property_set();
-        let idx1 =
-            SeedGraphIndex::from_nodes_with_single_props(nodes2.clone(), &single_props);
+        let idx1 = SeedGraphIndex::from_nodes_with_single_props(
+            nodes2.clone(),
+            &single_props,
+        );
         let base_exports = idx1.resolve_stagel_namespace_exports(&[
             "std".to_owned(),
             "demo".to_owned(),
@@ -2910,8 +2948,8 @@ mod tests {
         assert!(compute_meta.is_pub);
         assert_eq!(compute_meta.name.as_deref(), Some("compute"));
         assert!(compute_meta.test_suite_tokens.is_some());
-        let formatted_compute = format_top_decl_to_sl3(&TopDecl::Routine(
-            RoutineDecl {
+        let formatted_compute =
+            format_top_decl_to_sl3(&TopDecl::Routine(RoutineDecl {
                 comments_before: Vec::new(),
                 is_pub: compute_meta.is_pub,
                 pub_dc_syntax: false,
@@ -2923,21 +2961,17 @@ mod tests {
                 tests: Vec::new(),
                 body: decoded_anon.body,
                 span: crate::stagel3::ast::Span { line: 1, col: 1 },
-            },
-        ))?;
+            }))?;
         // Peer call `double` and constant `OFFSET` were rewritten to `dc/l<id>`!
         assert!(formatted_compute.contains(&format!("i32/dc/{offset_sh}")));
         assert!(formatted_compute.contains("dc/l"));
 
         // 3. Edit `compute`'s body (keeping its `: @dc l<id>`) -> supersedes only `Dc 610` (`Has value`) via `Dc 591`!
         let pin_before_edit = idx1.system_block_most_recent_node_id().unwrap();
-        files[0].source = files[0]
-            .source
-            .replace("i32:18", "i32:19")
-            .replace(
-                "add double i32/x i32/OFFSET.",
-                "add add double i32/x i32/OFFSET i32:1.",
-            );
+        files[0].source = files[0].source.replace("i32:18", "i32:19").replace(
+            "add double i32/x i32/OFFSET.",
+            "add add double i32/x i32/OFFSET i32:1.",
+        );
         files[0].raw_bytes = files[0].source.as_bytes().to_vec();
         files[1].source = files[1].source.replace("i32:26", "i32:27");
         files[1].raw_bytes = files[1].source.as_bytes().to_vec();
@@ -2953,18 +2987,26 @@ mod tests {
         assert_eq!(alloc3.entities_allocated, 0);
         assert!(stats3.nodes_superseded >= 1);
         assert_eq!(stats3.nodes_retracted, 0);
-        assert!(nodes3.iter().any(|n| n.tokens.first() == Some(&sh(DC_SUPERSEDES))));
+        assert!(
+            nodes3
+                .iter()
+                .any(|n| n.tokens.first() == Some(&sh(DC_SUPERSEDES)))
+        );
 
         // Historical snapshot pinned at `pin_before_edit` still resolves the OLD `compute` body!
-        let pinned_idx =
-            SeedGraphIndex::from_nodes_at_most_recent(nodes3.clone(), pin_before_edit);
+        let pinned_idx = SeedGraphIndex::from_nodes_at_most_recent(
+            nodes3.clone(),
+            pin_before_edit,
+        );
         let (_, old_tokens) = pinned_idx
             .resolve_stagel_decomposition_tokens(compute_sh)?
             .unwrap();
         assert_eq!(old_tokens, compute_tokens);
 
         // 4. Rename `run` -> `execute` (keeping `: @dc`) and delete `caller` file's export if removed:
-        files[1].source = files[1].source.replace("pub v/i32/run", "pub v/i32/execute");
+        files[1].source = files[1]
+            .source
+            .replace("pub v/i32/run", "pub v/i32/execute");
         files[1].raw_bytes = files[1].source.as_bytes().to_vec();
         let (nodes4, alloc4, stats4) = reconcile_stagel_and_csv_in_memory(
             nodes3,
@@ -2976,8 +3018,10 @@ mod tests {
         )?;
         assert_eq!(alloc4.entities_allocated, 0);
         assert!(stats4.nodes_superseded >= 1);
-        let idx4 =
-            SeedGraphIndex::from_nodes_with_single_props(nodes4.clone(), &single_props);
+        let idx4 = SeedGraphIndex::from_nodes_with_single_props(
+            nodes4.clone(),
+            &single_props,
+        );
         let caller_exports = idx4.resolve_stagel_namespace_exports(&[
             "std".to_owned(),
             "demo".to_owned(),
@@ -3002,7 +3046,10 @@ mod tests {
         assert!(stats5.nodes_retracted >= 1);
         let idx5 =
             SeedGraphIndex::from_nodes_with_single_props(nodes5, &single_props);
-        assert!(idx5.resolve_stagel_decomposition_tokens(execute_sh).is_err());
+        assert!(
+            idx5.resolve_stagel_decomposition_tokens(execute_sh)
+                .is_err()
+        );
 
         Ok(())
     }
@@ -3018,8 +3065,8 @@ mod tests {
             LedgerNode {
                 id: entity_id,
                 tokens: encode_statement_tokens(
-                    sh( crate::dc::DC_IS_INSTANCE_OF ),
-                    sh( crate::dc::DC_ENCLOSING_DOCUMENT ),
+                    sh(crate::dc::DC_IS_INSTANCE_OF),
+                    sh(crate::dc::DC_ENCLOSING_DOCUMENT),
                     sh(DC_TYPE_ROUTINE),
                 ),
                 comment: String::new(),
@@ -3056,7 +3103,8 @@ mod tests {
                 created_ns: None,
             },
         ];
-        let index = SeedGraphIndex::from_nodes_with_single_props(nodes, &single_props);
+        let index =
+            SeedGraphIndex::from_nodes_with_single_props(nodes, &single_props);
         let mut report = ValidationReport::new();
         validate_system_graph_wasm_and_stagel_boundaries(
             &index,
@@ -3069,7 +3117,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_stagel_dc_alloc_and_seed_linker_with_structs_and_tuples() -> Result<()> {
+    fn test_stagel_dc_alloc_and_seed_linker_with_structs_and_tuples()
+    -> Result<()> {
         let scripts = BTreeSet::new();
         let mut files = vec![
             make_mem_file(
@@ -3131,7 +3180,8 @@ mod tests {
 
         // 3. Link & evaluate an external caller module against `SeedGraphIndex`!
         let single_props = single_valued_property_set();
-        let idx = SeedGraphIndex::from_nodes_with_single_props(nodes2, &single_props);
+        let idx =
+            SeedGraphIndex::from_nodes_with_single_props(nodes2, &single_props);
         let caller_src = r#"ns app/check.
 use std/geo/types: point as vec2 tree ORIGIN ::.
 use std/geo/ops: sumTree translate ::.
@@ -3184,7 +3234,8 @@ pub v/b/runCheck
         )];
 
         // 1. Two-pass assignment puts `: @dc l<id>` on every StageR decl (`brand`, `type`, `struct`, `enum`, const, routine)
-        let (nodes1, alloc1) = assign_stagel_dc_ids_in_memory(Vec::new(), &mut files)?;
+        let (nodes1, alloc1) =
+            assign_stagel_dc_ids_in_memory(Vec::new(), &mut files)?;
         assert_eq!(alloc1.entities_allocated, 7);
         assert_eq!(alloc1.files_updated, 1);
         assert_eq!(files[0].source.matches(": @dc l").count(), 7);
@@ -3231,12 +3282,17 @@ pub v/b/runCheck
             }),
             "Expected compiled StageR 3 named struct Token-Dc decomposition (Dc 2224)"
         );
-        let mod_tokens = crate::stagel3::dc_tokens::sr3_to_dc_tokens(&files[0].source)?;
-        assert_eq!(mod_tokens.first(), Some(&crate::dc::DC_BEGIN_STAGER_MODULE));
+        let mod_tokens =
+            crate::stagel3::dc_tokens::sr3_to_dc_tokens(&files[0].source)?;
+        assert_eq!(
+            mod_tokens.first(),
+            Some(&crate::dc::DC_BEGIN_STAGER_MODULE)
+        );
 
         // 3. Reconstructed SeedGraphIndex links and executes an external `.sr3` caller
         let single_props = single_valued_property_set();
-        let idx = SeedGraphIndex::from_nodes_with_single_props(nodes3, &single_props);
+        let idx =
+            SeedGraphIndex::from_nodes_with_single_props(nodes3, &single_props);
         let caller_sr3 = r#"ns app/use_model.
 use impls_demo/model: nonZero rect shape UNIT_SQUARE area mkNz ::.
 
@@ -3250,8 +3306,7 @@ pub v/result/u64/runCheck
 "#;
         let report =
             crate::stagel3::seed_linker::eval_sr3_inline_tests_with_seed_graph(
-                caller_sr3,
-                &idx,
+                caller_sr3, &idx,
             )?;
         assert_eq!(report.ensure_all_passed()?, 1);
 
@@ -3261,19 +3316,33 @@ pub v/result/u64/runCheck
             "bad/stage1.sr3",
             "ns bad/stage1.\npub brand u32/m.\n",
         )];
-        assert!(assign_stagel_dc_ids_in_memory(Vec::new(), &mut stage1_bad).is_err());
+        assert!(
+            assign_stagel_dc_ids_in_memory(Vec::new(), &mut stage1_bad)
+                .is_err()
+        );
         Ok(())
     }
 
     #[crate::ctb_test]
-    fn test_format_implementation_linter_rejects_non_transformation_formats() -> Result<()> {
+    fn test_format_implementation_linter_rejects_non_transformation_formats()
+    -> Result<()> {
         // Verify `pub dc/f1681` on a `.Formats:transformation` entry passes, whereas
         // attaching an implementation to a non-transformation format (`f656`, `.Formats:programming`) fails.
         let sg = SeedGraphIndex::shared()?;
-        assert!(sg.is_transformation_format_subject(crate::DcShorthand::Format(1680)));
-        assert!(sg.is_transformation_format_subject(crate::DcShorthand::Format(1681)));
-        assert!(!sg.is_transformation_format_subject(crate::DcShorthand::Format(656)));
-        assert!(!sg.is_transformation_format_subject(crate::DcShorthand::Format(0)));
+        assert!(sg.is_transformation_format_subject(
+            crate::DcShorthand::Format(1680)
+        ));
+        assert!(sg.is_transformation_format_subject(
+            crate::DcShorthand::Format(1681)
+        ));
+        assert!(
+            !sg.is_transformation_format_subject(crate::DcShorthand::Format(
+                656
+            ))
+        );
+        assert!(
+            !sg.is_transformation_format_subject(crate::DcShorthand::Format(0))
+        );
 
         // Reconciling a Stage 1 `pub dc/f1681` routine against the real format CSV rows
         // must pass `validate_system_graph_wasm_and_stagel_boundaries`, while `pub dc/f656` must fail!
@@ -3300,7 +3369,10 @@ pub v/result/u64/runCheck
             None,
         )?;
         let single_props = single_valued_property_set();
-        let ok_index = SeedGraphIndex::from_nodes_with_single_props(ok_nodes, &single_props);
+        let ok_index = SeedGraphIndex::from_nodes_with_single_props(
+            ok_nodes,
+            &single_props,
+        );
         let mut ok_report = ValidationReport::default();
         let stage0_targets = HashSet::from([crate::DcShorthand::Format(1680)]);
         validate_system_graph_wasm_and_stagel_boundaries(
@@ -3328,7 +3400,10 @@ pub v/result/u64/runCheck
             &scripts,
             None,
         )?;
-        let bad_index = SeedGraphIndex::from_nodes_with_single_props(bad_nodes, &single_props);
+        let bad_index = SeedGraphIndex::from_nodes_with_single_props(
+            bad_nodes,
+            &single_props,
+        );
         let mut bad_report = ValidationReport::default();
         validate_system_graph_wasm_and_stagel_boundaries(
             &bad_index,
@@ -3338,9 +3413,9 @@ pub v/result/u64/runCheck
         );
         assert!(bad_report.has_errors());
         assert!(
-            bad_report
-                .format_report()
-                .contains("System-graph Format Dc f656 owns an executable decomposition"),
+            bad_report.format_report().contains(
+                "System-graph Format Dc f656 owns an executable decomposition"
+            ),
             "Got: {}",
             bad_report.format_report()
         );
@@ -3486,11 +3561,8 @@ pub v/result/u64/runCheck
             &single_props,
         );
 
-        let ns_segs = vec![
-            "std".to_owned(),
-            "demo".to_owned(),
-            "dedup".to_owned(),
-        ];
+        let ns_segs =
+            vec!["std".to_owned(), "demo".to_owned(), "dedup".to_owned()];
         let exports = idx1.resolve_stagel_namespace_exports(&ns_segs)?;
         assert_eq!(exports.len(), 2);
         assert!(exports.contains_key("factPub"));
@@ -3509,7 +3581,8 @@ pub v/result/u64/runCheck
                     .flatten()
             })
             .context("missing @dc on factPriv")?;
-        let priv_dc = crate::stagel3::ast::parse_dc_shorthand(priv_dc_str(priv_sh_str))?;
+        let priv_dc =
+            crate::stagel3::ast::parse_dc_shorthand(priv_dc_str(priv_sh_str))?;
         let priv_sh = DcShorthand::from_global_id(priv_dc.to_u128());
 
         // 1. Both routines (despite different names, doc comments, test suites, and visibility)
@@ -3522,7 +3595,10 @@ pub v/result/u64/runCheck
             .context("priv decomp")?;
         assert_eq!(val_id_pub, val_id_priv);
         assert_eq!(pub_tokens, priv_tokens);
-        assert_eq!(pub_tokens.first().copied(), Some(crate::dc::DC_BEGIN_ROUTINE));
+        assert_eq!(
+            pub_tokens.first().copied(),
+            Some(crate::dc::DC_BEGIN_ROUTINE)
+        );
         assert!(pub_tokens.contains(&crate::dc::DC_ENCLOSING_ROUTINE));
 
         // 2. Verify decoupled metadata on both `pub` and `private` routines.
@@ -3579,7 +3655,10 @@ pub v/result/u64/runCheck
             .replace("Public factorial doc line 1", "Updated doc comment")
             .replace("pub v/i32/factPub", "pub v/i32/factorialRenamed")
             .replace("factPub wrapSub", "factorialRenamed wrapSub")
-            .replace("in i32:5\n        out i32:120", "in i32:4\n        out i32:24");
+            .replace(
+                "in i32:5\n        out i32:120",
+                "in i32:4\n        out i32:24",
+            );
         files[0].raw_bytes = files[0].source.as_bytes().to_vec();
         let (nodes2, alloc2, _) = reconcile_stagel_and_csv_in_memory(
             nodes1,
@@ -3699,14 +3778,15 @@ pub v/result/u64/runCheck
             ledger_stats.nodes_retracted,
         );
         // Verify second pass on reconciled_nodes + updated files is a 100% no-op!
-        let (_, alloc_stats2, ledger_stats2) = reconcile_stagel_and_csv_in_memory(
-            reconciled_nodes.clone(),
-            &mut files,
-            &dc_records,
-            &fmt_records,
-            &scripts,
-            Some(&named_types_bytes),
-        )?;
+        let (_, alloc_stats2, ledger_stats2) =
+            reconcile_stagel_and_csv_in_memory(
+                reconciled_nodes.clone(),
+                &mut files,
+                &dc_records,
+                &fmt_records,
+                &scripts,
+                Some(&named_types_bytes),
+            )?;
         assert_eq!(alloc_stats2.entities_allocated, 0);
         assert_eq!(alloc_stats2.files_updated, 0);
         assert_eq!(ledger_stats2.nodes_appended, 0);

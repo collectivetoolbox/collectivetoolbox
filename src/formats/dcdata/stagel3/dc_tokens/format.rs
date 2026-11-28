@@ -102,10 +102,7 @@ pub(super) fn format_top_decl_to_sr3(decl: &TopDecl) -> Result<String> {
     Ok(out)
 }
 
-fn format_module_inner(
-    module: &Module,
-    ctx: &mut FormatCtx,
-) -> Result<String> {
+fn format_module_inner(module: &Module, ctx: &mut FormatCtx) -> Result<String> {
     let mut out = String::new();
     for c in &module.leading_comments {
         write_comment_line(&mut out, 0, c)?;
@@ -788,7 +785,9 @@ fn write_expr(
             write!(out, "const {ty}/{name} ")?;
             write_expr(out, value, indent, ctx)?;
         }
-        Expr::Set { ty, name, value, .. } => {
+        Expr::Set {
+            ty, name, value, ..
+        } => {
             match ty {
                 Some(t) => write!(out, "set {t}/{name} ")?,
                 None => write!(out, "set /{name} ")?,
@@ -831,7 +830,8 @@ fn write_expr(
             let has_multiline = stmts.iter().any(|it| {
                 matches!(
                     it,
-                    BlockItem::Comment(_) | BlockItem::Expr(Expr::RoutineDecl(_))
+                    BlockItem::Comment(_)
+                        | BlockItem::Expr(Expr::RoutineDecl(_))
                 )
             }) || stmts.len() > 1;
             if stmts.is_empty() {
@@ -866,7 +866,14 @@ fn write_expr(
             )?;
         }
         Expr::While { cond, body, .. } => {
-            write_prefix_op_call(out, "while", &[cond, body], None, indent, ctx)?;
+            write_prefix_op_call(
+                out,
+                "while",
+                &[cond, body],
+                None,
+                indent,
+                ctx,
+            )?;
         }
         Expr::ForEach {
             elem_ty,

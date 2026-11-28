@@ -108,7 +108,9 @@ where
 }
 
 /// Decodes a StageL/StageR Token Dc stream back into a `Module` AST.
-pub(super) fn decode_module_from_dc_tokens(tokens: &[DcChar]) -> Result<Module> {
+pub(super) fn decode_module_from_dc_tokens(
+    tokens: &[DcChar],
+) -> Result<Module> {
     let resolver = default_syntax_resolver();
     let mut dec = Decoder {
         tokens,
@@ -370,7 +372,11 @@ fn restore_outer_self_refs_inner(
         } => {
             restore_outer_self_refs_inner(scrutinee, self_name, resolver);
             for arm in arms {
-                restore_outer_self_refs_inner(&mut arm.body, self_name, resolver);
+                restore_outer_self_refs_inner(
+                    &mut arm.body,
+                    self_name,
+                    resolver,
+                );
             }
             if let Some(fb) = fallback {
                 restore_outer_self_refs_inner(fb, self_name, resolver);
@@ -586,8 +592,9 @@ impl Decoder<'_> {
     }
 
     fn read_module(&mut self) -> Result<Module> {
-        let open = self
-            .next("Expected Dc 2192 BeginModule or Dc 2221 BeginStagerModule")?;
+        let open = self.next(
+            "Expected Dc 2192 BeginModule or Dc 2221 BeginStagerModule",
+        )?;
         let (dialect, close_role) = if self
             .token_fills(open, DcRole::BeginModule)
         {
@@ -601,7 +608,8 @@ impl Decoder<'_> {
         };
         let leading_comments = self.collect_comments()?;
 
-        let first = self.peek().context("Expected namespace or Dc 316 absent")?;
+        let first =
+            self.peek().context("Expected namespace or Dc 316 absent")?;
         let namespace = if self.consume_optional_absent() {
             None
         } else if self.consume_if_role(DcRole::NamespaceDecl) {
@@ -618,9 +626,7 @@ impl Decoder<'_> {
             let mut cs = self.collect_comments()?;
             carried_comments.append(&mut cs);
             if self.peek().is_none() {
-                bail!(
-                    "Unclosed module (missing EndModule / EndStagerModule)"
-                );
+                bail!("Unclosed module (missing EndModule / EndStagerModule)");
             }
             if !self.peek_fills_role(DcRole::BeginUseImport) {
                 break;
@@ -665,9 +671,9 @@ impl Decoder<'_> {
         loop {
             let mut cs = self.collect_comments()?;
             carried_comments.append(&mut cs);
-            let tok = self
-                .peek()
-                .context("Unclosed module (missing EndModule / EndStagerModule)")?;
+            let tok = self.peek().context(
+                "Unclosed module (missing EndModule / EndStagerModule)",
+            )?;
             if self.token_fills(tok, close_role) {
                 self.pos = self.pos.saturating_add(1);
                 for c in carried_comments {
@@ -724,9 +730,9 @@ impl Decoder<'_> {
             let name = self.read_identifier()?;
             let mut fields = Vec::new();
             loop {
-                let _ = self
-                    .peek()
-                    .context("Unclosed Dc 2217 positional struct declaration")?;
+                let _ = self.peek().context(
+                    "Unclosed Dc 2217 positional struct declaration",
+                )?;
                 if self.consume_if_role(DcRole::EndPositionalStructDecl) {
                     break;
                 }
@@ -884,8 +890,8 @@ impl Decoder<'_> {
         )?;
         let mut out = String::new();
         loop {
-            let tok = self
-                .next("Expected identifier char or Dc 271 EndIdentifier")?;
+            let tok =
+                self.next("Expected identifier char or Dc 271 EndIdentifier")?;
             if self.token_fills(tok, DcRole::EndIdentifier) {
                 break;
             }
@@ -1056,7 +1062,8 @@ impl Decoder<'_> {
             while depth > 0 {
                 let t = self.next("Unclosed Dc 262..Dc 263 type definition")?;
                 if self.token_fills(t, DcRole::Escape) {
-                    let _ = self.next("Expected escaped token inside Dc 262")?;
+                    let _ =
+                        self.next("Expected escaped token inside Dc 262")?;
                     continue;
                 }
                 if self.token_fills(t, DcRole::BeginTypeDef) {
@@ -1076,10 +1083,7 @@ impl Decoder<'_> {
         let u = tok.to_u128();
         if self.token_fills(tok, DcRole::BeginTypeDef) {
             let inner = self.read_stagel_type()?;
-            self.expect_role(
-                DcRole::EndTypeDef,
-                "Expected Dc 263 EndTypeDef",
-            )?;
+            self.expect_role(DcRole::EndTypeDef, "Expected Dc 263 EndTypeDef")?;
             return Ok(inner);
         }
         if self.token_fills(tok, DcRole::TypeOption) {
@@ -1107,7 +1111,8 @@ impl Decoder<'_> {
             let mut elems = Vec::new();
             let mut expect_elem = true;
             loop {
-                let _ = self.peek().context("Unclosed Dc 310 TypeTuple list")?;
+                let _ =
+                    self.peek().context("Unclosed Dc 310 TypeTuple list")?;
                 if self.consume_if_role(DcRole::EndList) {
                     break;
                 }
@@ -1447,7 +1452,8 @@ impl Decoder<'_> {
             "Expected Dc 2204 EndRoutineDecl",
         )?;
 
-        let inline_body = tests.is_empty() && !matches!(body, Expr::Block { .. });
+        let inline_body =
+            tests.is_empty() && !matches!(body, Expr::Block { .. });
         Ok(RoutineDecl {
             is_pub,
             pub_dc_syntax,
@@ -1501,9 +1507,7 @@ impl Decoder<'_> {
             )?;
             return Ok(Expr::DcLit { value, span: sp });
         }
-        bail!(
-            "Unsupported literal type token {ty_tok} inside Dc 260 literal"
-        )
+        bail!("Unsupported literal type token {ty_tok} inside Dc 260 literal")
     }
 
     fn read_match_expr(&mut self, sp: Span) -> Result<Expr> {

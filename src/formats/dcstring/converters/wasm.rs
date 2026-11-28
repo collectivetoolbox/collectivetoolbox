@@ -233,8 +233,10 @@ impl<'a> TokenCursor<'a> {
             let _ = self.next()?;
             out.push(WASM_BLOCKTYPE_EMPTY);
         } else if self.token_fills_role(token, DcRole::BeginNumber) {
-            let index = u32::try_from(&self.read_number()?)
-                .map_err(|error| anyhow!("WASM block type index out of u32 range: {error:?}"))?;
+            let index =
+                u32::try_from(&self.read_number()?).map_err(|error| {
+                    anyhow!("WASM block type index out of u32 range: {error:?}")
+                })?;
             push_sleb128_i64(i64::from(index), out);
         } else {
             out.push(self.read_valtype()?);
@@ -252,7 +254,8 @@ impl<'a> TokenCursor<'a> {
                     if self.token_fills_role(peek_tok, DcRole::BeginTypeDef) {
                         let _ = self.next()?;
                         depth = depth.saturating_add(1);
-                    } else if self.token_fills_role(peek_tok, DcRole::EndTypeDef)
+                    } else if self
+                        .token_fills_role(peek_tok, DcRole::EndTypeDef)
                     {
                         if depth == 1 {
                             break;
@@ -282,7 +285,9 @@ impl<'a> TokenCursor<'a> {
         &mut self,
     ) -> Result<Option<WasmFuncSignature>> {
         let Some(peek) = self.peek() else {
-            bail!("Unexpected end of stream inside Dc 280 Routine type definition");
+            bail!(
+                "Unexpected end of stream inside Dc 280 Routine type definition"
+            );
         };
         if self.token_fills_role(peek, DcRole::EndTypeDef) {
             let _ = self.next()?;
@@ -324,7 +329,8 @@ impl<'a> TokenCursor<'a> {
                     let _ = self.next()?;
                     break;
                 }
-                if self.token_fills_role(item_peek, DcRole::ListElementSeparator)
+                if self
+                    .token_fills_role(item_peek, DcRole::ListElementSeparator)
                 {
                     let _ = self.next()?;
                     continue;
@@ -361,9 +367,7 @@ impl<'a> TokenCursor<'a> {
         Ok(Some(WasmFuncSignature { params, results }))
     }
 
-    fn read_identifier_with_type(
-        &mut self,
-    ) -> Result<(String, ParsedKeyType)> {
+    fn read_identifier_with_type(&mut self) -> Result<(String, ParsedKeyType)> {
         let open = self.next()?;
         ensure!(
             self.token_fills_role(open, DcRole::BeginIdentifier),
@@ -430,7 +434,9 @@ impl<'a> TokenCursor<'a> {
                 ch = self.next()?;
             }
             if !suppress_expand
-                && let ctb_storage_minimal::shorthand::DcShorthand::Long(node_id) =
+                && let ctb_storage_minimal::shorthand::DcShorthand::Long(
+                    node_id,
+                ) =
                     ctb_storage_minimal::shorthand::DcShorthand::from_global_id(
                         ch.to_u128(),
                     )
@@ -467,8 +473,11 @@ impl<'a> TokenCursor<'a> {
 
     fn read_catch(&mut self) -> Result<Vec<u8>> {
         let fields = self.read_number_list()?;
-        let kind = u8::try_from(fields.first().context("Missing WASM catch kind")?)
-            .map_err(|error| anyhow!("WASM catch kind out of u8 range: {error:?}"))?;
+        let kind =
+            u8::try_from(fields.first().context("Missing WASM catch kind")?)
+                .map_err(|error| {
+                    anyhow!("WASM catch kind out of u8 range: {error:?}")
+                })?;
         let expected_len = match kind {
             0 | 1 => 3,
             2 | 3 => 2,
@@ -481,8 +490,9 @@ impl<'a> TokenCursor<'a> {
         );
         let mut encoded = vec![kind];
         for field in fields.iter().skip(1) {
-            let index = u32::try_from(field)
-                .map_err(|error| anyhow!("WASM catch index out of u32 range: {error:?}"))?;
+            let index = u32::try_from(field).map_err(|error| {
+                anyhow!("WASM catch index out of u32 range: {error:?}")
+            })?;
             push_uleb128_u32(index, &mut encoded);
         }
         Ok(encoded)
@@ -500,8 +510,9 @@ impl<'a> TokenCursor<'a> {
         let declared_len = if let Some(peek) = self.peek()
             && self.token_fills_role(peek, DcRole::BeginNumber)
         {
-            Some(usize::try_from(&self.read_number()?)
-                .map_err(|error| anyhow!("WASM list length out of usize range: {error:?}"))?)
+            Some(usize::try_from(&self.read_number()?).map_err(|error| {
+                anyhow!("WASM list length out of usize range: {error:?}")
+            })?)
         } else {
             None
         };
@@ -523,7 +534,11 @@ impl<'a> TokenCursor<'a> {
             if self.token_fills_role(peek, DcRole::EndList) {
                 let _ = self.next()?;
                 if let Some(length) = declared_len {
-                    ensure!(length == items.len(), "WASM list declares {length} items, found {}", items.len());
+                    ensure!(
+                        length == items.len(),
+                        "WASM list declares {length} items, found {}",
+                        items.len()
+                    );
                 }
                 return Ok(items);
             }
@@ -650,8 +665,7 @@ fn decode_wasm_opcode(
 )]
 fn push_uleb128_u64(mut val: u64, out: &mut Vec<u8>) {
     loop {
-        let mut byte =
-            u8::try_from(val & 0x7F).expect("7-bit mask fits in u8");
+        let mut byte = u8::try_from(val & 0x7F).expect("7-bit mask fits in u8");
         val >>= 7;
         if val != 0 {
             byte |= 0x80;
@@ -747,13 +761,15 @@ fn read_index_or_symbol_u32(
     sym_table: &std::collections::HashMap<String, u32>,
     target_kind: &str,
 ) -> Result<u32> {
-    let peek = cursor
-        .peek()
-        .with_context(|| format!("Missing {target_kind} target after {instr_dc}"))?;
+    let peek = cursor.peek().with_context(|| {
+        format!("Missing {target_kind} target after {instr_dc}")
+    })?;
     if cursor.token_fills_role(peek, DcRole::BeginNumber) {
         let num = cursor.read_number()?;
         u32::try_from(&num).map_err(|_| {
-            anyhow!("WASM {target_kind} index {num} for {instr_dc} out of u32 range")
+            anyhow!(
+                "WASM {target_kind} index {num} for {instr_dc} out of u32 range"
+            )
         })
     } else if allows_ident
         && cursor.token_fills_role(peek, DcRole::BeginIdentifier)
@@ -838,9 +854,8 @@ fn assemble_instruction_sequence(
             out.push(prefix);
             push_uleb128_u32(subopcode, out);
         } else {
-            let op_byte = u8::try_from(subopcode).context(
-                "Single-byte WASM opcode out of u8 range",
-            )?;
+            let op_byte = u8::try_from(subopcode)
+                .context("Single-byte WASM opcode out of u8 range")?;
             out.push(op_byte);
         }
 
@@ -1286,9 +1301,9 @@ fn extract_pattern_routine_header_tokens(
 fn extract_routine_header_layout(
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<RoutineHeaderLayout> {
-    let routine_pattern = resolver
-        .resolve_named_type("Routine")
-        .context("Active syntax resolver does not define named construct 'Routine'")?;
+    let routine_pattern = resolver.resolve_named_type("Routine").context(
+        "Active syntax resolver does not define named construct 'Routine'",
+    )?;
     let wasm_routine_pattern = resolver
         .resolve_named_type("wasm_routine")
         .context("Active syntax resolver does not define named construct 'wasm_routine'")?;
@@ -1331,10 +1346,9 @@ fn skip_wasm_routine_from_cursor(
         if hdr.optional {
             if let Some(peek) = cursor.peek()
                 && (peek == hdr.token
-                    || cursor.resolver.is_equivalent_to(
-                        peek.to_u128(),
-                        hdr.token.to_u128(),
-                    ))
+                    || cursor
+                        .resolver
+                        .is_equivalent_to(peek.to_u128(), hdr.token.to_u128()))
             {
                 let _ = cursor.next()?;
             }
@@ -1384,10 +1398,9 @@ fn parse_wasm_routine_from_cursor(
         if hdr.optional {
             if let Some(peek) = cursor.peek()
                 && (peek == hdr.token
-                    || cursor.resolver.is_equivalent_to(
-                        peek.to_u128(),
-                        hdr.token.to_u128(),
-                    ))
+                    || cursor
+                        .resolver
+                        .is_equivalent_to(peek.to_u128(), hdr.token.to_u128()))
             {
                 let _ = cursor.next()?;
             }
@@ -1426,10 +1439,9 @@ fn parse_wasm_routine_from_cursor(
         if hdr.optional {
             if let Some(peek) = cursor.peek()
                 && (peek == hdr.token
-                    || cursor.resolver.is_equivalent_to(
-                        peek.to_u128(),
-                        hdr.token.to_u128(),
-                    ))
+                    || cursor
+                        .resolver
+                        .is_equivalent_to(peek.to_u128(), hdr.token.to_u128()))
             {
                 let _ = cursor.next()?;
             }
@@ -1509,7 +1521,11 @@ fn parse_wasm_routine_from_cursor(
     })
 }
 
-fn push_section(section_id: u8, payload: &[u8], out: &mut Vec<u8>) -> Result<()> {
+fn push_section(
+    section_id: u8,
+    payload: &[u8],
+    out: &mut Vec<u8>,
+) -> Result<()> {
     out.push(section_id);
     let len = u32::try_from(payload.len())
         .context("WASM section payload exceeds u32 max length")?;
@@ -1532,7 +1548,9 @@ fn encode_wasm_module(
     data_segments: &[WasmDataDef],
 ) -> Result<Vec<u8>> {
     ensure!(
-        !routines.is_empty() || !globals.is_empty() || !data_segments.is_empty(),
+        !routines.is_empty()
+            || !globals.is_empty()
+            || !data_segments.is_empty(),
         "WASM program must contain at least one routine, global, or data segment"
     );
 
@@ -1590,9 +1608,8 @@ fn encode_wasm_module(
                 .context("Data segment end overflow")?;
             max_data_end = max_data_end.max(end);
         }
-        let initial_pages =
-            u32::try_from(max_data_end.div_ceil(65_536).max(1))
-                .context("WASM initial linear memory page count overflow")?;
+        let initial_pages = u32::try_from(max_data_end.div_ceil(65_536).max(1))
+            .context("WASM initial linear memory page count overflow")?;
         let mut sec = Vec::with_capacity(6);
         sec.push(0x01);
         sec.push(0x00);
@@ -1835,9 +1852,10 @@ pub fn dcstring_to_wasm_with_resolver(
         } else {
             (first_pin_tok, 2usize)
         };
-        let pinned = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
-            pin_dc.to_u128(),
-        )?;
+        let pinned =
+            ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                pin_dc.to_u128(),
+            )?;
         // Reason for fallback: an exhausted slice after the pin header yields an empty slice that fails validation below.
         let rest = raw_tokens.get(pin_end_idx..).unwrap_or(&[]);
         (Some(pinned), rest)
@@ -1871,19 +1889,20 @@ pub fn dcstring_to_wasm_with_resolver(
 
     let routine_layout = extract_routine_header_layout(active_resolver)?;
     let tokens: Vec<DcChar> = expanded_doc.chars().collect();
-    let unwrapped_tokens = if let (Some(&first_tok), Some(&second_tok), Some(&last_tok)) =
-        (tokens.first(), tokens.get(1), tokens.last())
-        && active_resolver
-            .token_fills_role(first_tok.to_u128(), DcRole::BeginWasmProgram)
-        && routine_layout.token_starts_routine(second_tok, active_resolver)
-        && active_resolver
-            .token_fills_role(last_tok.to_u128(), DcRole::EndWasmProgram)
-        && let Some(inner) = tokens.get(1..tokens.len().saturating_sub(1))
-    {
-        inner
-    } else {
-        tokens.as_slice()
-    };
+    let unwrapped_tokens =
+        if let (Some(&first_tok), Some(&second_tok), Some(&last_tok)) =
+            (tokens.first(), tokens.get(1), tokens.last())
+            && active_resolver
+                .token_fills_role(first_tok.to_u128(), DcRole::BeginWasmProgram)
+            && routine_layout.token_starts_routine(second_tok, active_resolver)
+            && active_resolver
+                .token_fills_role(last_tok.to_u128(), DcRole::EndWasmProgram)
+            && let Some(inner) = tokens.get(1..tokens.len().saturating_sub(1))
+        {
+            inner
+        } else {
+            tokens.as_slice()
+        };
     let mut cursor = TokenCursor::new(unwrapped_tokens, active_resolver);
 
     let first = cursor.peek().context("Empty Dc-WASM document")?;
@@ -1918,9 +1937,9 @@ pub fn dcstring_to_wasm_with_resolver(
         "Expected Dc 1927 (Begin WASM program) or wasm_routine literal, found {prog_open}"
     );
 
-    let body_first = cursor
-        .peek()
-        .context("Unexpected end of stream after Dc 1927 (Begin WASM program)")?;
+    let body_first = cursor.peek().context(
+        "Unexpected end of stream after Dc 1927 (Begin WASM program)",
+    )?;
 
     let mut routines = Vec::new();
     let mut globals = Vec::new();
@@ -1987,8 +2006,10 @@ pub fn dcstring_to_wasm_with_resolver(
                         "WASM routine member '{name}' has a non-Routine key type"
                     ),
                 };
-                let (r_start, r_end) =
-                    skip_wasm_routine_from_cursor(&mut cursor, &routine_layout)?;
+                let (r_start, r_end) = skip_wasm_routine_from_cursor(
+                    &mut cursor,
+                    &routine_layout,
+                )?;
                 let func_idx = u32::try_from(pending_routines.len())
                     .context("WASM routine count exceeds u32")?;
                 ensure!(
@@ -2019,7 +2040,9 @@ pub fn dcstring_to_wasm_with_resolver(
                 let glob_idx = u32::try_from(globals.len())
                     .context("WASM global count exceeds u32")?;
                 ensure!(
-                    syms.global_by_name.insert(name.clone(), glob_idx).is_none(),
+                    syms.global_by_name
+                        .insert(name.clone(), glob_idx)
+                        .is_none(),
                     "Duplicate WASM global/data member symbol '{name}'"
                 );
                 globals.push(WasmGlobalDef {
@@ -2044,7 +2067,9 @@ pub fn dcstring_to_wasm_with_resolver(
                 let glob_idx = u32::try_from(globals.len())
                     .context("WASM global count exceeds u32")?;
                 ensure!(
-                    syms.global_by_name.insert(name.clone(), glob_idx).is_none(),
+                    syms.global_by_name
+                        .insert(name.clone(), glob_idx)
+                        .is_none(),
                     "Duplicate WASM global/data member symbol '{name}'"
                 );
                 globals.push(WasmGlobalDef {
@@ -2407,7 +2432,10 @@ impl DcWasmResourceLimits {
 
     /// Returns a copy with `max_trace_bytes` set to the given retained trace buffer cap.
     #[must_use]
-    pub const fn with_max_trace_bytes(mut self, max_trace_bytes: usize) -> Self {
+    pub const fn with_max_trace_bytes(
+        mut self,
+        max_trace_bytes: usize,
+    ) -> Self {
         self.max_trace_bytes = max_trace_bytes;
         self
     }
@@ -2825,7 +2853,8 @@ struct SessionWorkerHandle {
 
 impl std::fmt::Debug for SessionWorkerHandle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SessionWorkerHandle").finish_non_exhaustive()
+        f.debug_struct("SessionWorkerHandle")
+            .finish_non_exhaustive()
     }
 }
 
@@ -2886,9 +2915,7 @@ fn decode_output_bytes_to_dcmstring(out_bytes: &[u8]) -> Result<DcMstring> {
         && out_bytes.get(0..5) == Some(DCMM_MAGIC.as_slice())
     {
         return DcMstring::from_slice(out_bytes).map_err(|e| {
-            anyhow!(
-                "WASM output buffer contains invalid DcMixed document: {e}"
-            )
+            anyhow!("WASM output buffer contains invalid DcMixed document: {e}")
         });
     }
     let mut full =
@@ -2970,7 +2997,8 @@ fn configure_store_limits(
 fn configure_vm_limits(vm: &mut SubstituteVm, limits: &DcWasmResourceLimits) {
     // Reason for fallback: on hypothetical >64-bit usize platforms, values above u64::MAX
     // saturate to u64::MAX in the 64-bit VM resource ceiling.
-    vm.max_mem_pages = u64::try_from(limits.max_memory_pages).unwrap_or(u64::MAX);
+    vm.max_mem_pages =
+        u64::try_from(limits.max_memory_pages).unwrap_or(u64::MAX);
     // Reason for fallback: on hypothetical >64-bit usize platforms, values above u64::MAX
     // saturate to u64::MAX in the 64-bit VM resource ceiling.
     vm.phys_max_mem_pages =
@@ -3041,9 +3069,9 @@ fn read_output_mailbox_header_from_mem<M: HostLinearMemory>(
     let hdr = mem.mem_load(8, 8).map_err(|e| {
         anyhow!("Failed to read WASM output mailbox header at 8..16: {e}")
     })?;
-    let hdr_arr: [u8; 8] = hdr
-        .try_into()
-        .map_err(|_| anyhow!("WASM output mailbox header slice is not 8 bytes"))?;
+    let hdr_arr: [u8; 8] = hdr.try_into().map_err(|_| {
+        anyhow!("WASM output mailbox header slice is not 8 bytes")
+    })?;
     let out_ptr = usize::try_from(u32::from_le_bytes([
         hdr_arr[0], hdr_arr[1], hdr_arr[2], hdr_arr[3],
     ]))?;
@@ -3109,17 +3137,32 @@ fn apply_capability_response_on_memory<M: HostLinearMemory>(
 ) -> std::result::Result<(Option<usize>, usize), Option<u64>> {
     let hdr = mem.mem_load(0, 16).map_err(|_| None)?;
     let [
-        b0, b1, b2, b3, b4, b5, b6, b7,
-        b8, b9, b10, b11, b12, b13, b14, b15,
+        b0,
+        b1,
+        b2,
+        b3,
+        b4,
+        b5,
+        b6,
+        b7,
+        b8,
+        b9,
+        b10,
+        b11,
+        b12,
+        b13,
+        b14,
+        b15,
     ]: [u8; 16] = hdr.try_into().map_err(|_| None)?;
-    let prev_in_ptr =
-        usize::try_from(u32::from_le_bytes([b0, b1, b2, b3])).map_err(|_| None)?;
-    let prev_in_len =
-        usize::try_from(u32::from_le_bytes([b4, b5, b6, b7])).map_err(|_| None)?;
-    let prev_out_ptr =
-        usize::try_from(u32::from_le_bytes([b8, b9, b10, b11])).map_err(|_| None)?;
+    let prev_in_ptr = usize::try_from(u32::from_le_bytes([b0, b1, b2, b3]))
+        .map_err(|_| None)?;
+    let prev_in_len = usize::try_from(u32::from_le_bytes([b4, b5, b6, b7]))
+        .map_err(|_| None)?;
+    let prev_out_ptr = usize::try_from(u32::from_le_bytes([b8, b9, b10, b11]))
+        .map_err(|_| None)?;
     let prev_out_len =
-        usize::try_from(u32::from_le_bytes([b12, b13, b14, b15])).map_err(|_| None)?;
+        usize::try_from(u32::from_le_bytes([b12, b13, b14, b15]))
+            .map_err(|_| None)?;
     let prev_in_end = prev_in_ptr.saturating_add(prev_in_len);
     let prev_out_end = prev_out_ptr.saturating_add(prev_out_len);
     let resp_ptr = align_up_8(
@@ -3263,10 +3306,11 @@ fn tinywasm_handle_query(
         }
         WorkerCommand::ReadMemory { offset, len, reply } => {
             let res = (|| -> Result<Vec<u8>> {
-                let mem = instance
-                    .exported_memory(store, "memory")
-                    .map_err(|e| {
-                        anyhow!("Failed to access WASM exported 'memory': {e:?}")
+                let mem =
+                    instance.exported_memory(store, "memory").map_err(|e| {
+                        anyhow!(
+                            "Failed to access WASM exported 'memory': {e:?}"
+                        )
                     })?;
                 mem.load_vec(offset, len).map_err(|e| {
                     anyhow!(
@@ -3283,7 +3327,9 @@ fn tinywasm_handle_query(
                 let mut mem = instance
                     .exported_memory_mut(store, "memory")
                     .map_err(|e| {
-                        anyhow!("Failed to access WASM exported 'memory': {e:?}")
+                        anyhow!(
+                            "Failed to access WASM exported 'memory': {e:?}"
+                        )
                     })?;
                 read_output_mailbox_header_from_mem(&mut mem)
             })();
@@ -3292,10 +3338,11 @@ fn tinywasm_handle_query(
         }
         WorkerCommand::ReadCurrentMemoryPages { reply } => {
             let res = (|| -> Result<usize> {
-                let _mem = instance
-                    .exported_memory(store, "memory")
-                    .map_err(|e| {
-                        anyhow!("Failed to access WASM exported 'memory': {e:?}")
+                let _mem =
+                    instance.exported_memory(store, "memory").map_err(|e| {
+                        anyhow!(
+                            "Failed to access WASM exported 'memory': {e:?}"
+                        )
                     })?;
                 let total = read_store_global_u64(store, addrs.total_mem_pages);
                 Ok(usize::try_from(total)?)
@@ -3315,7 +3362,9 @@ fn tinywasm_handle_query(
                 let mut mem = instance
                     .exported_memory_mut(store, "memory")
                     .map_err(|e| {
-                        anyhow!("Failed to access WASM exported 'memory': {e:?}")
+                        anyhow!(
+                            "Failed to access WASM exported 'memory': {e:?}"
+                        )
                     })?;
                 Ok(mem.page_count())
             })();
@@ -3323,7 +3372,8 @@ fn tinywasm_handle_query(
             None
         }
         WorkerCommand::ReadQuotaConsumed { reply } => {
-            let _ = reply.send(read_store_global_u64(store, addrs.quota_consumed));
+            let _ =
+                reply.send(read_store_global_u64(store, addrs.quota_consumed));
             None
         }
         WorkerCommand::WriteInput {
@@ -3340,7 +3390,9 @@ fn tinywasm_handle_query(
                 let mut mem = instance
                     .exported_memory_mut(store, "memory")
                     .map_err(|e| {
-                        anyhow!("Failed to access WASM exported 'memory': {e:?}")
+                        anyhow!(
+                            "Failed to access WASM exported 'memory': {e:?}"
+                        )
                     })?;
                 let new_total_store_pages = write_input_on_memory(
                     &mut mem,
@@ -3387,7 +3439,9 @@ fn read_vm_ctb_global_u64(vm: &SubstituteVm, name: &str) -> Option<u64> {
         n if n == CTB_PHYS_MAX_MEM_PAGES_EXPORT => Some(vm.phys_max_mem_pages),
         n if n == CTB_TOTAL_TABLE_ELEMS_EXPORT => Some(vm.total_table_elems),
         n if n == CTB_MAX_TABLE_ELEMS_EXPORT => Some(vm.max_table_elems),
-        n if n == CTB_PHYS_MAX_TABLE_ELEMS_EXPORT => Some(vm.phys_max_table_elems),
+        n if n == CTB_PHYS_MAX_TABLE_ELEMS_EXPORT => {
+            Some(vm.phys_max_table_elems)
+        }
         n if n == CTB_RESUME_TARGET_OP_EXPORT => Some(vm.resume_target_op),
         _ => None,
     }
@@ -3424,12 +3478,11 @@ fn native_vm_handle_query(
         }
         WorkerCommand::ReadMemory { offset, len, reply } => {
             let res = (|| -> Result<Vec<u8>> {
-                let mem_idx = mem_export_idx.context(
-                    "Failed to access WASM exported 'memory'",
-                )?;
-                let mem = vm.memory(mem_idx).context(
-                    "WASM exported memory index out of bounds",
-                )?;
+                let mem_idx = mem_export_idx
+                    .context("Failed to access WASM exported 'memory'")?;
+                let mem = vm
+                    .memory(mem_idx)
+                    .context("WASM exported memory index out of bounds")?;
                 mem.load_bytes(offset, len)
                     .map(<[u8]>::to_vec)
                     .map_err(|e| {
@@ -3444,12 +3497,11 @@ fn native_vm_handle_query(
         }
         WorkerCommand::ReadOutputMailboxHeader { reply } => {
             let res = (|| -> Result<(usize, usize)> {
-                let mem_idx = mem_export_idx.context(
-                    "Failed to access WASM exported 'memory'",
-                )?;
-                let mem = vm.memory(mem_idx).context(
-                    "WASM exported memory index out of bounds",
-                )?;
+                let mem_idx = mem_export_idx
+                    .context("Failed to access WASM exported 'memory'")?;
+                let mem = vm
+                    .memory(mem_idx)
+                    .context("WASM exported memory index out of bounds")?;
                 read_output_mailbox_header_from_mem(mem)
             })();
             let _ = reply.send(res);
@@ -3457,12 +3509,11 @@ fn native_vm_handle_query(
         }
         WorkerCommand::ReadCurrentMemoryPages { reply } => {
             let res = (|| -> Result<usize> {
-                let mem_idx = mem_export_idx.context(
-                    "Failed to access WASM exported 'memory'",
-                )?;
-                let _ = vm.memory(mem_idx).context(
-                    "WASM exported memory index out of bounds",
-                )?;
+                let mem_idx = mem_export_idx
+                    .context("Failed to access WASM exported 'memory'")?;
+                let _ = vm
+                    .memory(mem_idx)
+                    .context("WASM exported memory index out of bounds")?;
                 Ok(usize::try_from(vm.total_mem_pages)?)
             })();
             let _ = reply.send(res);
@@ -3478,12 +3529,11 @@ fn native_vm_handle_query(
         }
         WorkerCommand::ReadExportedMemoryPages { reply } => {
             let res = (|| -> Result<usize> {
-                let mem_idx = mem_export_idx.context(
-                    "Failed to access WASM exported 'memory'",
-                )?;
-                let mem = vm.memory(mem_idx).context(
-                    "WASM exported memory index out of bounds",
-                )?;
+                let mem_idx = mem_export_idx
+                    .context("Failed to access WASM exported 'memory'")?;
+                let mem = vm
+                    .memory(mem_idx)
+                    .context("WASM exported memory index out of bounds")?;
                 Ok(mem.page_count())
             })();
             let _ = reply.send(res);
@@ -3505,12 +3555,11 @@ fn native_vm_handle_query(
             reply,
         } => {
             let res = (|| -> Result<()> {
-                let mem_idx = mem_export_idx.context(
-                    "Failed to access WASM exported 'memory'",
-                )?;
-                let mem = vm.memory_mut(mem_idx).context(
-                    "WASM exported memory index out of bounds",
-                )?;
+                let mem_idx = mem_export_idx
+                    .context("Failed to access WASM exported 'memory'")?;
+                let mem = vm
+                    .memory_mut(mem_idx)
+                    .context("WASM exported memory index out of bounds")?;
                 let new_total_store_pages = write_input_on_memory(
                     mem,
                     input_ptr,
@@ -3652,9 +3701,8 @@ impl WasmSubstituteHost for WorkerSubstituteHost<'_> {
                     let max_allowed_pages = limits
                         .max_memory_pages
                         .min(limits.physical_max_memory_pages);
-                    let mem = vm
-                        .memory_mut(mem_idx)
-                        .ok_or(WasmTrap::HostAbort)?;
+                    let mem =
+                        vm.memory_mut(mem_idx).ok_or(WasmTrap::HostAbort)?;
                     let (new_total_pages_opt, resp_end_aligned) =
                         match apply_capability_response_on_memory(
                             mem,
@@ -4516,9 +4564,9 @@ fn spawn_session_worker(
         })
         .map_err(|e| anyhow!("Failed to spawn WASM continuation worker: {e}"))?;
 
-    let init_info = init_rx
-        .recv()
-        .map_err(|_| anyhow!("WASM continuation worker exited during initialization"))??;
+    let init_info = init_rx.recv().map_err(|_| {
+        anyhow!("WASM continuation worker exited during initialization")
+    })??;
     Ok((SessionWorkerHandle { cmd_tx, evt_rx }, init_info))
 }
 
@@ -4532,12 +4580,9 @@ impl DcWasmSession {
             .lock()
             .map_err(|_| anyhow!("WASM session worker mutex poisoned"))?;
         let (res_tx, res_rx) = std::sync::mpsc::channel::<R>();
-        guard
-            .cmd_tx
-            .send(build(res_tx))
-            .map_err(|_| {
-                anyhow!("WASM session continuation worker exited unexpectedly")
-            })?;
+        guard.cmd_tx.send(build(res_tx)).map_err(|_| {
+            anyhow!("WASM session continuation worker exited unexpectedly")
+        })?;
         res_rx.recv().map_err(|_| {
             anyhow!("WASM session continuation worker failed to respond")
         })
@@ -4615,12 +4660,17 @@ impl DcWasmSession {
                 #[cfg(test)]
                 ctb_wasm_substitutes::ensure_registered();
                 let wasm_sha256: [u8; 32] = Sha256::digest(wasm_bytes).into();
-                lookup_substitute(WASM_RESOURCE_ACCOUNTING_VERSION, &wasm_sha256)
+                lookup_substitute(
+                    WASM_RESOURCE_ACCOUNTING_VERSION,
+                    &wasm_sha256,
+                )
             }
             DcWasmExecutionBackend::ForceTinyWasm => None,
         };
 
-        let (used_native_substitute, backend_init) = if let Some(desc) = matched_desc {
+        let (used_native_substitute, backend_init) = if let Some(desc) =
+            matched_desc
+        {
             if desc.meta.initial_memory_pages > effective_max_mem {
                 return Err(anyhow::Error::new(
                     WasmResourceInterruption::MemoryLimitExceeded {
@@ -4880,11 +4930,11 @@ impl DcWasmSession {
         let new_rem = limits
             .max_instructions_per_step
             .saturating_sub(self.total_instructions_executed);
-        if self.paused_on_compute_quota && new_rem > self.remaining_compute_quota
+        if self.paused_on_compute_quota
+            && new_rem > self.remaining_compute_quota
         {
-            self.pending_quota_increase_since_pause = self
-                .pending_quota_increase_since_pause
-                .saturating_add(
+            self.pending_quota_increase_since_pause =
+                self.pending_quota_increase_since_pause.saturating_add(
                     new_rem.saturating_sub(self.remaining_compute_quota),
                 );
         }
@@ -4899,7 +4949,10 @@ impl DcWasmSession {
 
     /// Builder-style method returning `self` with updated [`DcWasmResourceLimits`].
     #[must_use]
-    pub fn with_resource_limits(mut self, limits: DcWasmResourceLimits) -> Self {
+    pub fn with_resource_limits(
+        mut self,
+        limits: DcWasmResourceLimits,
+    ) -> Self {
         self.set_resource_limits(limits);
         self
     }
@@ -4925,11 +4978,11 @@ impl DcWasmSession {
             }
             state.remaining_compute_quota =
                 state.remaining_compute_quota.saturating_sub(start_used);
-            state.total_instructions_executed = state
-                .total_instructions_executed
-                .saturating_add(start_used);
+            state.total_instructions_executed =
+                state.total_instructions_executed.saturating_add(start_used);
             self.remaining_compute_quota = state.remaining_compute_quota;
-            self.current_compute_quota_limit = state.current_compute_quota_limit;
+            self.current_compute_quota_limit =
+                state.current_compute_quota_limit;
             self.cumulative_output_bytes = state.cumulative_output_bytes;
             self.resource_limits.max_session_output_bytes =
                 state.max_session_output_bytes;
@@ -5045,7 +5098,11 @@ impl DcWasmSession {
     ///
     /// # Errors
     /// Returns an error if exported `"memory"` is missing or `offset..offset + len` is out of bounds.
-    pub fn read_memory(&mut self, offset: usize, len: usize) -> Result<Vec<u8>> {
+    pub fn read_memory(
+        &mut self,
+        offset: usize,
+        len: usize,
+    ) -> Result<Vec<u8>> {
         self.query_worker(|reply| WorkerCommand::ReadMemory {
             offset,
             len,
@@ -5090,7 +5147,9 @@ impl DcWasmSession {
     /// # Errors
     /// Returns an error if the exported `"memory"` cannot be accessed.
     pub fn current_memory_pages(&mut self) -> Result<usize> {
-        self.query_worker(|reply| WorkerCommand::ReadCurrentMemoryPages { reply })?
+        self.query_worker(|reply| WorkerCommand::ReadCurrentMemoryPages {
+            reply,
+        })?
     }
 
     /// Returns the total number of table elements currently allocated across the session store.
@@ -5198,16 +5257,17 @@ impl DcWasmSession {
         header[12..16].copy_from_slice(&0u32.to_le_bytes());
         header[16..32].copy_from_slice(&watermark.to_le_bytes());
 
-        let write_res = self.query_worker(|reply| WorkerCommand::WriteInput {
-            input_ptr,
-            payload: payload_vec,
-            header,
-            required_mem_bytes,
-            total_store_pages,
-            other_mem_pages,
-            effective_max_pages,
-            reply,
-        })?;
+        let write_res =
+            self.query_worker(|reply| WorkerCommand::WriteInput {
+                input_ptr,
+                payload: payload_vec,
+                header,
+                required_mem_bytes,
+                total_store_pages,
+                other_mem_pages,
+                effective_max_pages,
+                reply,
+            })?;
         if let Err(err) = write_res {
             if let Some(interruption) =
                 err.downcast_ref::<WasmResourceInterruption>()
@@ -5375,9 +5435,8 @@ impl DcWasmSession {
             if self.paused_on_compute_quota
                 && snap.remaining_compute_quota > self.remaining_compute_quota
             {
-                self.pending_quota_increase_since_pause = self
-                    .pending_quota_increase_since_pause
-                    .saturating_add(
+                self.pending_quota_increase_since_pause =
+                    self.pending_quota_increase_since_pause.saturating_add(
                         snap.remaining_compute_quota
                             .saturating_sub(self.remaining_compute_quota),
                     );
@@ -5393,9 +5452,10 @@ impl DcWasmSession {
         if self.paused_on_compute_quota
             && self.pending_quota_increase_since_pause == 0
         {
-            let interruption = WasmResourceInterruption::ComputeQuotaExhausted {
-                limit: self.current_compute_quota_limit,
-            };
+            let interruption =
+                WasmResourceInterruption::ComputeQuotaExhausted {
+                    limit: self.current_compute_quota_limit,
+                };
             self.last_resource_interruption = Some(interruption.clone());
             return Err(anyhow::Error::new(interruption));
         }
@@ -5521,9 +5581,8 @@ impl DcWasmSession {
                 self.paused_on_compute_quota = false;
                 self.paused_on_capability = true;
                 self.pending_capability_response = None;
-                let req_doc = self.read_and_decode_capability_request(
-                    out_ptr, out_len,
-                )?;
+                let req_doc =
+                    self.read_and_decode_capability_request(out_ptr, out_len)?;
                 return Ok(WasmStepOutcome::RequestCapability(req_doc));
             }
             WorkerEvent::StepPausedOnQuota {
@@ -5738,7 +5797,11 @@ pub fn run_dc_wasm_pure_conversion(
     input: &DcMstr,
 ) -> Result<DcMstring> {
     let resolver = default_syntax_resolver();
-    run_dc_wasm_pure_conversion_with_resolver(wasm_doc, input, resolver.as_ref())
+    run_dc_wasm_pure_conversion_with_resolver(
+        wasm_doc,
+        input,
+        resolver.as_ref(),
+    )
 }
 
 /// Runs a pure-compute Dc-WASM conversion (`Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"`
@@ -5773,7 +5836,9 @@ struct CachedPureWasmConversion {
 }
 
 static PURE_WASM_CONVERSION_CACHE: std::sync::OnceLock<
-    std::sync::Mutex<std::collections::HashMap<[u8; 32], CachedPureWasmConversion>>,
+    std::sync::Mutex<
+        std::collections::HashMap<[u8; 32], CachedPureWasmConversion>,
+    >,
 > = std::sync::OnceLock::new();
 
 fn hash_pure_wasm_conversion_key(
@@ -5801,7 +5866,9 @@ fn try_charge_cached_pure_conversion(
     limits: &DcWasmResourceLimits,
     shared_quota: Option<&SharedWasmTaskQuota>,
 ) -> Result<Option<DcMstring>> {
-    let eff_mem = limits.max_memory_pages.min(limits.physical_max_memory_pages);
+    let eff_mem = limits
+        .max_memory_pages
+        .min(limits.physical_max_memory_pages);
     let eff_tbl = limits
         .max_table_elements
         .min(limits.physical_max_table_elements);
@@ -5869,7 +5936,8 @@ fn run_pure_conversion_session_and_maybe_cache(
                     accumulated
                 };
                 if let Some(key) = cache_key
-                    && final_doc.as_bytes().len() <= MAX_MEMOIZED_PURE_OUTPUT_BYTES
+                    && final_doc.as_bytes().len()
+                        <= MAX_MEMOIZED_PURE_OUTPUT_BYTES
                     && let Ok(peak_mem) = session.current_memory_pages()
                 {
                     let entry = CachedPureWasmConversion {
@@ -5884,9 +5952,12 @@ fn run_pure_conversion_session_and_maybe_cache(
                         total_output_payload_bytes: session
                             .cumulative_output_bytes(),
                     };
-                    let map_lock = PURE_WASM_CONVERSION_CACHE.get_or_init(|| {
-                        std::sync::Mutex::new(std::collections::HashMap::new())
-                    });
+                    let map_lock =
+                        PURE_WASM_CONVERSION_CACHE.get_or_init(|| {
+                            std::sync::Mutex::new(
+                                std::collections::HashMap::new(),
+                            )
+                        });
                     if let Ok(mut guard) = map_lock.lock() {
                         if guard.len() >= MAX_MEMOIZED_PURE_CACHE_ENTRIES {
                             guard.clear();
@@ -5936,8 +6007,9 @@ fn run_substitute_descriptor_pure_conversion_with_quota(
             )
         });
     if let Some(ref key) = cache_key {
-        let map_lock = PURE_WASM_CONVERSION_CACHE
-            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+        let map_lock = PURE_WASM_CONVERSION_CACHE.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashMap::new())
+        });
         let cached_opt = map_lock.lock().ok().and_then(|g| g.get(key).cloned());
         if let Some(entry) = cached_opt
             && let Some(hit) = try_charge_cached_pure_conversion(
@@ -5955,7 +6027,11 @@ fn run_substitute_descriptor_pure_conversion_with_quota(
         most_recent,
         limits,
     )?;
-    run_pure_conversion_session_and_maybe_cache(session, shared_quota, cache_key)
+    run_pure_conversion_session_and_maybe_cache(
+        session,
+        shared_quota,
+        cache_key,
+    )
 }
 
 /// Runs a pure-compute WebAssembly conversion from pre-assembled `.wasm` bytes over `input`
@@ -5979,11 +6055,16 @@ pub fn run_wasm_bytes_pure_conversion_with_quota(
         && input.as_bytes().len() <= MAX_MEMOIZED_PURE_INPUT_BYTES)
         .then(|| {
             let wasm_sha256: [u8; 32] = Sha256::digest(wasm_bytes).into();
-            hash_pure_wasm_conversion_key(&wasm_sha256, most_recent, input.as_bytes())
+            hash_pure_wasm_conversion_key(
+                &wasm_sha256,
+                most_recent,
+                input.as_bytes(),
+            )
         });
     if let Some(ref key) = cache_key {
-        let map_lock = PURE_WASM_CONVERSION_CACHE
-            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+        let map_lock = PURE_WASM_CONVERSION_CACHE.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashMap::new())
+        });
         let cached_opt = map_lock.lock().ok().and_then(|g| g.get(key).cloned());
         if let Some(entry) = cached_opt
             && let Some(hit) = try_charge_cached_pure_conversion(
@@ -6001,7 +6082,11 @@ pub fn run_wasm_bytes_pure_conversion_with_quota(
         most_recent,
         limits,
     )?;
-    run_pure_conversion_session_and_maybe_cache(session, shared_quota, cache_key)
+    run_pure_conversion_session_and_maybe_cache(
+        session,
+        shared_quota,
+        cache_key,
+    )
 }
 
 /// Runs a pure-compute Dc-WASM conversion (`Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"`
@@ -6089,11 +6174,9 @@ fn expand_graph_wasm_shorthands(
             || resolver.token_fills_role(gid, DcRole::QuoteFollowingDcAsAtom)
         {
             out_doc.push_char(DcChar::from_u128(gid));
-            let escaped_sh = frame
-                .iter
-                .next()
-                .copied()
-                .context("Dangling escape or atom quote in graph WASM definition")?;
+            let escaped_sh = frame.iter.next().copied().context(
+                "Dangling escape or atom quote in graph WASM definition",
+            )?;
             let escaped_gid = escaped_sh.to_global_id().map_err(|e| {
                 anyhow!(
                     "Invalid escaped graph WASM shorthand {escaped_sh}: {e}"
@@ -6189,8 +6272,7 @@ fn expand_graph_wasm_shorthands(
             && !matches!(
                 sh,
                 DcShorthand::Short(
-                    256
-                        | 260
+                    256 | 260
                         | 268
                         | 276
                         | 279
@@ -6354,8 +6436,9 @@ fn lookup_cached_graph_target_substitute(
         target.global_id,
         kind_tag,
     );
-    let cache = TARGET_SUB_CACHE
-        .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let cache = TARGET_SUB_CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
     if let Ok(guard) = cache.lock()
         && let Some(&desc) = guard.get(&key)
     {
@@ -6419,9 +6502,10 @@ pub fn run_graph_wasm_tokens_on_dc_slice_with_quota(
         if all_valid {
             let sh_digest: [u8; 32] = hasher.finalize().into();
             let key = (sg.instance_id(), most_recent, sh_digest);
-            let cache = GRAPH_WASM_SHORTHANDS_BYTECODE_CACHE.get_or_init(|| {
-                std::sync::Mutex::new(std::collections::HashMap::new())
-            });
+            let cache =
+                GRAPH_WASM_SHORTHANDS_BYTECODE_CACHE.get_or_init(|| {
+                    std::sync::Mutex::new(std::collections::HashMap::new())
+                });
             let cached_bytes =
                 cache.lock().ok().and_then(|g| g.get(&key).cloned());
             if let Some(wasm_bytes) = cached_bytes {
@@ -6438,10 +6522,9 @@ pub fn run_graph_wasm_tokens_on_dc_slice_with_quota(
                 resolver,
                 &mut wasm_doc,
             )?;
-            let assembled =
-                std::sync::Arc::new(dcmstring_to_wasm_with_resolver(
-                    &wasm_doc, resolver,
-                )?);
+            let assembled = std::sync::Arc::new(
+                dcmstring_to_wasm_with_resolver(&wasm_doc, resolver)?,
+            );
             if let Ok(mut guard) = cache.lock() {
                 if guard.len() >= 512 {
                     guard.clear();
@@ -6458,11 +6541,7 @@ pub fn run_graph_wasm_tokens_on_dc_slice_with_quota(
     }
 
     let mut wasm_doc = DcMstring::new();
-    expand_graph_wasm_shorthands(
-        wasm_shorthands,
-        resolver,
-        &mut wasm_doc,
-    )?;
+    expand_graph_wasm_shorthands(wasm_shorthands, resolver, &mut wasm_doc)?;
 
     run_dc_wasm_pure_conversion_with_resolver_and_quota(
         &wasm_doc,
@@ -6676,8 +6755,8 @@ pub fn run_active_converter_step_on_dc_slice_with_quota(
                     sg,
                     resolver,
                 )?;
-            let Some((_, stagel_to_wasm_tokens)) =
-                sg.resolve_active_converter_routine(stagel_src_sh, wasm_dst_sh)?
+            let Some((_, stagel_to_wasm_tokens)) = sg
+                .resolve_active_converter_routine(stagel_src_sh, wasm_dst_sh)?
             else {
                 bail!(
                     "Cannot execute StageL converter {}: no active StageL-to-WASM converter ([Dc 302 {stagel_src_sh} {wasm_dst_sh}]) in System graph snapshot",
@@ -6689,38 +6768,40 @@ pub fn run_active_converter_step_on_dc_slice_with_quota(
                 stagel_to_wasm_tokens,
                 &bundled_converter_entry,
             )?;
-            let cache_map = STAGEL_CONVERTER_CACHE
-                .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
-            let try_use_cached =
-                |entry: CachedStageLConverterWasm| -> Result<Option<std::sync::Arc<Vec<u8>>>> {
-                    let Some(ref quota) = shared_quota else {
-                        return Ok(Some(entry.wasm_bytes));
-                    };
-                    let charged = quota.with_lock(|st| {
-                        let next_out = st
-                            .cumulative_output_bytes
-                            .saturating_add(entry.compile_output_bytes);
-                        if st.remaining_compute_quota >= entry.compile_instructions
-                            && entry.compile_output_bytes
-                                <= st.active_limits.max_step_output_bytes
-                            && next_out <= st.max_session_output_bytes
-                            && st.active_limits.max_memory_pages >= 256
-                            && st.active_limits.physical_max_memory_pages >= 256
-                        {
-                            st.remaining_compute_quota = st
-                                .remaining_compute_quota
-                                .saturating_sub(entry.compile_instructions);
-                            st.total_instructions_executed = st
-                                .total_instructions_executed
-                                .saturating_add(entry.compile_instructions);
-                            st.cumulative_output_bytes = next_out;
-                            true
-                        } else {
-                            false
-                        }
-                    })?;
-                    Ok(charged.then_some(entry.wasm_bytes))
+            let cache_map = STAGEL_CONVERTER_CACHE.get_or_init(|| {
+                std::sync::Mutex::new(std::collections::HashMap::new())
+            });
+            let try_use_cached = |entry: CachedStageLConverterWasm| -> Result<
+                Option<std::sync::Arc<Vec<u8>>>,
+            > {
+                let Some(ref quota) = shared_quota else {
+                    return Ok(Some(entry.wasm_bytes));
                 };
+                let charged = quota.with_lock(|st| {
+                    let next_out = st
+                        .cumulative_output_bytes
+                        .saturating_add(entry.compile_output_bytes);
+                    if st.remaining_compute_quota >= entry.compile_instructions
+                        && entry.compile_output_bytes
+                            <= st.active_limits.max_step_output_bytes
+                        && next_out <= st.max_session_output_bytes
+                        && st.active_limits.max_memory_pages >= 256
+                        && st.active_limits.physical_max_memory_pages >= 256
+                    {
+                        st.remaining_compute_quota = st
+                            .remaining_compute_quota
+                            .saturating_sub(entry.compile_instructions);
+                        st.total_instructions_executed = st
+                            .total_instructions_executed
+                            .saturating_add(entry.compile_instructions);
+                        st.cumulative_output_bytes = next_out;
+                        true
+                    } else {
+                        false
+                    }
+                })?;
+                Ok(charged.then_some(entry.wasm_bytes))
+            };
 
             let maybe_cached_entry = cache_map
                 .lock()
@@ -6787,12 +6868,11 @@ pub fn run_active_converter_step_on_dc_slice_with_quota(
                             &raw_wasm_shorthands,
                             resolver,
                         )?;
-                    let assembled_bytes = std::sync::Arc::new(
-                        dcmstring_to_wasm_with_resolver(
+                    let assembled_bytes =
+                        std::sync::Arc::new(dcmstring_to_wasm_with_resolver(
                             &compiled_converter_wasm,
                             resolver,
-                        )?,
-                    );
+                        )?);
                     if let (Some(b), Some(a)) = (before_snap, after_snap) {
                         let compile_instructions = a
                             .total_instructions_executed
@@ -6803,9 +6883,7 @@ pub fn run_active_converter_step_on_dc_slice_with_quota(
                         cache_map
                             .lock()
                             .map_err(|_| {
-                                anyhow!(
-                                    "STAGEL_CONVERTER_CACHE mutex poisoned"
-                                )
+                                anyhow!("STAGEL_CONVERTER_CACHE mutex poisoned")
                             })?
                             .insert(
                                 cache_key,
@@ -6958,14 +7036,19 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
     use ctb_storage_minimal::shorthand::DcShorthand;
 
     static GRAPH_STAGER_ROUTINE_WASM_CACHE: std::sync::OnceLock<
-        std::sync::Mutex<std::collections::HashMap<[u8; 32], std::sync::Arc<Vec<u8>>>>,
+        std::sync::Mutex<
+            std::collections::HashMap<[u8; 32], std::sync::Arc<Vec<u8>>>,
+        >,
     > = std::sync::OnceLock::new();
     static GRAPH_STAGER_ROUTINE_COMPILE_SHARDS: std::sync::OnceLock<
         [std::sync::Mutex<()>; 64],
     > = std::sync::OnceLock::new();
 
     let routine_sh = DcShorthand::from_global_id(routine_dc.to_u128());
-    if sg.resolve_stagel_decomposition_tokens(routine_sh)?.is_none() {
+    if sg
+        .resolve_stagel_decomposition_tokens(routine_sh)?
+        .is_none()
+    {
         return Ok(None);
     }
 
@@ -6994,9 +7077,11 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
         );
     };
 
-    let cache_key = hash_stager_routine_cache_key(&bundled_stager_entry, &chain)?;
-    let cache = GRAPH_STAGER_ROUTINE_WASM_CACHE
-        .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let cache_key =
+        hash_stager_routine_cache_key(&bundled_stager_entry, &chain)?;
+    let cache = GRAPH_STAGER_ROUTINE_WASM_CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
     if let Some(hit) = cache
         .lock()
         .map_err(|_| anyhow!("GRAPH_STAGER_ROUTINE_WASM_CACHE mutex poisoned"))?
@@ -7104,8 +7189,9 @@ fn decode_dc_error_record_if_present(
         } else {
             ch
         };
-        if let Some(uc) =
-            u32::try_from(actual.to_u128()).ok().and_then(char::from_u32)
+        if let Some(uc) = u32::try_from(actual.to_u128())
+            .ok()
+            .and_then(char::from_u32)
         {
             msg.push(uc);
         } else {
@@ -7139,7 +7225,9 @@ static DC_ROUTINE_PROFILING_ENABLED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 static DC_ROUTINE_PROFILE_MAP: std::sync::OnceLock<
-    std::sync::Mutex<std::collections::HashMap<[u8; 32], DcRoutineProfileEntry>>,
+    std::sync::Mutex<
+        std::collections::HashMap<[u8; 32], DcRoutineProfileEntry>,
+    >,
 > = std::sync::OnceLock::new();
 
 /// Enables or disables opt-in Dc routine invocation profiling for harvesting
@@ -7201,8 +7289,9 @@ pub fn record_dc_routine_invocation_profile(
         hasher.update(tok.to_u128().to_le_bytes());
     }
     let key: [u8; 32] = hasher.finalize().into();
-    let map = DC_ROUTINE_PROFILE_MAP
-        .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let map = DC_ROUTINE_PROFILE_MAP.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
     if let Ok(mut guard) = map.lock() {
         if let Some(existing) = guard.get_mut(&key) {
             existing.call_count = existing.call_count.saturating_add(1);
@@ -7264,12 +7353,15 @@ pub fn run_graph_stager_dcs_routine_with_quota(
         return Ok(None);
     };
     let routine_sh = DcShorthand::from_global_id(routine_dc.to_u128());
-    if sg.resolve_stagel_decomposition_tokens(routine_sh)?.is_none() {
+    if sg
+        .resolve_stagel_decomposition_tokens(routine_sh)?
+        .is_none()
+    {
         return Ok(None);
     }
 
-    let prof_start = is_dc_routine_profiling_enabled()
-        .then(std::time::Instant::now);
+    let prof_start =
+        is_dc_routine_profiling_enabled().then(std::time::Instant::now);
 
     let mut input_doc = DcMstring::new();
     for &tok in input_tokens {
@@ -7281,9 +7373,13 @@ pub fn run_graph_stager_dcs_routine_with_quota(
     let active_quota = shared_quota.unwrap_or_else(|| {
         SharedWasmTaskQuota::new(
             DcWasmResourceLimits::default()
-                .with_max_instructions_per_step(DIRECT_STAGER_DCS_MAX_INSTRUCTIONS)
+                .with_max_instructions_per_step(
+                    DIRECT_STAGER_DCS_MAX_INSTRUCTIONS,
+                )
                 .with_max_memory_pages(DIRECT_STAGER_DCS_MAX_MEMORY_PAGES)
-                .with_max_step_output_bytes(DIRECT_STAGER_DCS_MAX_STEP_OUTPUT_BYTES)
+                .with_max_step_output_bytes(
+                    DIRECT_STAGER_DCS_MAX_STEP_OUTPUT_BYTES,
+                )
                 .with_max_session_output_bytes(
                     DIRECT_STAGER_DCS_MAX_SESSION_OUTPUT_BYTES,
                 )
@@ -7294,10 +7390,12 @@ pub fn run_graph_stager_dcs_routine_with_quota(
     });
     let before_snap = active_quota.snapshot()?;
     let mut limits = before_snap.active_limits;
-    limits.max_capability_payload_bytes =
-        limits.max_capability_payload_bytes.max(limits.max_step_output_bytes);
+    limits.max_capability_payload_bytes = limits
+        .max_capability_payload_bytes
+        .max(limits.max_step_output_bytes);
 
-    let cache_key = (input_doc.as_bytes().len() <= MAX_MEMOIZED_PURE_INPUT_BYTES)
+    let cache_key = (input_doc.as_bytes().len()
+        <= MAX_MEMOIZED_PURE_INPUT_BYTES)
         .then(|| {
             let mut hasher = Sha256::new();
             hasher.update(b"ctb-stager-dcs-routine-v1");
@@ -7317,8 +7415,9 @@ pub fn run_graph_stager_dcs_routine_with_quota(
         });
 
     if let Some(ref key) = cache_key {
-        let map_lock = PURE_STAGER_DCS_ROUTINE_CACHE
-            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+        let map_lock = PURE_STAGER_DCS_ROUTINE_CACHE.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashMap::new())
+        });
         let cached_opt = map_lock.lock().ok().and_then(|g| g.get(key).cloned());
         if let Some(entry) = cached_opt
             && let Some(hit) = try_charge_cached_pure_conversion(
@@ -7346,7 +7445,9 @@ pub fn run_graph_stager_dcs_routine_with_quota(
                 if routine_dc
                     == ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM
                 {
-                    bail!("Dc 2608 Convert Dc string to WASM failed: {err_msg}");
+                    bail!(
+                        "Dc 2608 Convert Dc string to WASM failed: {err_msg}"
+                    );
                 }
                 bail!("StageR 3 graph routine {routine_sh} failed: {err_msg}");
             }
@@ -7373,9 +7474,7 @@ pub fn run_graph_stager_dcs_routine_with_quota(
     } else {
         let Some(wasm_bytes) =
             compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
-                routine_dc,
-                sg,
-                resolver,
+                routine_dc, sg, resolver,
             )?
         else {
             return Ok(None);
@@ -7414,8 +7513,9 @@ pub fn run_graph_stager_dcs_routine_with_quota(
             max_step_output_bytes: out_payload_len.max(delta_output_bytes),
             total_output_payload_bytes: delta_output_bytes,
         };
-        let map_lock = PURE_STAGER_DCS_ROUTINE_CACHE
-            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+        let map_lock = PURE_STAGER_DCS_ROUTINE_CACHE.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashMap::new())
+        });
         if let Ok(mut guard) = map_lock.lock() {
             if guard.len() >= MAX_MEMOIZED_PURE_CACHE_ENTRIES {
                 guard.clear();
@@ -7436,8 +7536,7 @@ pub fn run_graph_stager_dcs_routine_with_quota(
             delta_instructions,
         );
     }
-    if let Some(err_msg) =
-        decode_dc_error_record_if_present(&output, resolver)?
+    if let Some(err_msg) = decode_dc_error_record_if_present(&output, resolver)?
     {
         if routine_dc == ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM {
             bail!("Dc 2608 Convert Dc string to WASM failed: {err_msg}");
@@ -7571,8 +7670,8 @@ pub fn compile_system_substitute_target_wasm_bytes(
                     sg,
                     resolver,
                 )?;
-            let Some((_, stagel_to_wasm_tokens)) =
-                sg.resolve_active_converter_routine(stagel_src_sh, wasm_dst_sh)?
+            let Some((_, stagel_to_wasm_tokens)) = sg
+                .resolve_active_converter_routine(stagel_src_sh, wasm_dst_sh)?
             else {
                 bail!(
                     "Missing active StageL -> WASM converter routine f1680 in System graph"
@@ -7604,13 +7703,14 @@ pub fn compile_system_substitute_target_wasm_bytes(
                     target_dc,
                     sg,
                 )?;
-            let raw_wasm_doc = run_graph_converter_chain_on_dc_slice_with_quota(
-                &chain,
-                &entry_tokens,
-                sg,
-                resolver,
-                Some(default_substitute_compiler_quota()),
-            )?;
+            let raw_wasm_doc =
+                run_graph_converter_chain_on_dc_slice_with_quota(
+                    &chain,
+                    &entry_tokens,
+                    sg,
+                    resolver,
+                    Some(default_substitute_compiler_quota()),
+                )?;
             assemble_compiled_wasm_doc(&raw_wasm_doc, resolver)
         }
         SystemWasmSubstituteTargetKind::StageLRoutineDcs
@@ -7722,8 +7822,10 @@ pub fn compile_graph_substitute_snapshot_wasm_bytes_with_cache(
         match resolver_res {
             Ok(r) => {
                 let arc = std::sync::Arc::new(r);
-                resolver_cache
-                    .insert(snapshot.pin_node_id, Some(std::sync::Arc::clone(&arc)));
+                resolver_cache.insert(
+                    snapshot.pin_node_id,
+                    Some(std::sync::Arc::clone(&arc)),
+                );
                 arc
             }
             Err(err) if !snapshot.is_head => {
@@ -7838,10 +7940,16 @@ mod tests {
         DcDocumentNavigator::from_mstr(&doc).validate_document_strict()?;
         assert_eq!(
             assemble_wasm_instructions(&doc, resolver.as_ref())?,
-            vec![0x1f, 0x40, 4, 0, 0x80, 1, 0xac, 2, 1, 2, 3, 2, 4, 3, 5, 1, 0x0b]
+            vec![
+                0x1f, 0x40, 4, 0, 0x80, 1, 0xac, 2, 1, 2, 3, 2, 4, 3, 5, 1,
+                0x0b
+            ]
         );
         assert_eq!(
-            assemble_wasm_instructions(&wasm_try_table_doc(&[])?, resolver.as_ref())?,
+            assemble_wasm_instructions(
+                &wasm_try_table_doc(&[])?,
+                resolver.as_ref()
+            )?,
             vec![0x1f, 0x40, 0, 1, 0x0b]
         );
         for fields in [
@@ -7855,9 +7963,15 @@ mod tests {
             vec![2, 4_294_967_296],
         ] {
             let malformed = wasm_try_table_doc(&[fields])?;
-            assert!(DcDocumentNavigator::from_mstr(&malformed)
-                .validate_document_strict().is_err());
-            assert!(assemble_wasm_instructions(&malformed, resolver.as_ref()).is_err());
+            assert!(
+                DcDocumentNavigator::from_mstr(&malformed)
+                    .validate_document_strict()
+                    .is_err()
+            );
+            assert!(
+                assemble_wasm_instructions(&malformed, resolver.as_ref())
+                    .is_err()
+            );
         }
         Ok(())
     }
@@ -7880,7 +7994,8 @@ mod tests {
                 doc.push_char(DcChar::from_short(closer));
                 assert_eq!(
                     DcDocumentNavigator::from_mstr(&doc)
-                        .validate_document_strict().is_ok(),
+                        .validate_document_strict()
+                        .is_ok(),
                     operand_count == 1,
                     "opener {opener}, operand count {operand_count}"
                 );
@@ -7898,16 +8013,23 @@ mod tests {
             for token in sequence {
                 doc.push_char(DcChar::from_short(token));
             }
-            assert!(assemble_wasm_instructions(&doc, resolver.as_ref()).is_err());
+            assert!(
+                assemble_wasm_instructions(&doc, resolver.as_ref()).is_err()
+            );
         }
         let mut valid_if = DcMstring::new();
         for token in [651, 316, 648, 652, 648, 658] {
             valid_if.push_char(DcChar::from_short(token));
         }
         DcDocumentNavigator::from_mstr(&valid_if).validate_document_strict()?;
-        assert_eq!(assemble_wasm_instructions(&valid_if, resolver.as_ref())?,
-            vec![4, 0x40, 1, 5, 1, 0x0b]);
-        assert!(resolver.matches_script(".WASM GC", DcChar::from_short(903).to_u128()));
+        assert_eq!(
+            assemble_wasm_instructions(&valid_if, resolver.as_ref())?,
+            vec![4, 0x40, 1, 5, 1, 0x0b]
+        );
+        assert!(
+            resolver
+                .matches_script(".WASM GC", DcChar::from_short(903).to_u128())
+        );
         Ok(())
     }
 
@@ -7938,11 +8060,15 @@ mod tests {
                 block.push_char(DcChar::from_short(opener));
                 index.encode_dc_mixed(&mut block)?;
                 block.push_char(DcChar::from_short(658));
-                DcDocumentNavigator::from_mstr(&block).validate_document_strict()?;
+                DcDocumentNavigator::from_mstr(&block)
+                    .validate_document_strict()?;
                 let mut expected_block = vec![opcode];
                 expected_block.extend_from_slice(&expected);
                 expected_block.push(0x0b);
-                assert_eq!(assemble_wasm_instructions(&block, resolver.as_ref())?, expected_block);
+                assert_eq!(
+                    assemble_wasm_instructions(&block, resolver.as_ref())?,
+                    expected_block
+                );
             }
         }
         for index in [-1i64, 4_294_967_296] {
@@ -8394,22 +8520,28 @@ mod tests {
             assert!(resolver.is_splice_trigger_token(token.to_u128()));
             let call = [token, DcChar::from_short(517)];
             assert_eq!(
-                evaluator.eval_stream_splice(&call, &resolver)?
+                evaluator
+                    .eval_stream_splice(&call, &resolver)?
                     .context("Missing graph-defined output")?,
                 vec![DcChar::from_short(517)]
             );
-            let result = evaluator.eval_expression_for_requirement(
-                &call,
-                &ValueRequirement::NamedConstruct {
-                    name: "boolean", subtype: None,
-                },
-                &resolver,
-            )?.context("Missing graph-defined result")?;
+            let result = evaluator
+                .eval_expression_for_requirement(
+                    &call,
+                    &ValueRequirement::NamedConstruct {
+                        name: "boolean",
+                        subtype: None,
+                    },
+                    &resolver,
+                )?
+                .context("Missing graph-defined result")?;
             let crate::DcEvaluatedValue::Document(document) = result else {
                 bail!("Expected an evaluated document result");
             };
-            assert_eq!(document.to_dc_string()?.chars().collect::<Vec<_>>(),
-                vec![DcChar::from_short(517)]);
+            assert_eq!(
+                document.to_dc_string()?.chars().collect::<Vec<_>>(),
+                vec![DcChar::from_short(517)]
+            );
         }
 
         let eval_val = evaluator
@@ -8713,10 +8845,8 @@ mod tests {
             },
         ];
 
-        let sg_pinned = Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
-            nodes,
-            pin_id,
-        ));
+        let sg_pinned =
+            Arc::new(SeedGraphIndex::from_nodes_at_most_recent(nodes, pin_id));
         let mut res_pinned =
             (**ctb_formats_dcdata::syntax::default_syntax_resolver()).clone();
         res_pinned.set_seed_graph(sg_pinned);
@@ -8792,9 +8922,8 @@ mod tests {
             });
         }
         let mut chain_resolver = res_pinned.clone();
-        chain_resolver.set_seed_graph(Arc::new(SeedGraphIndex::from_nodes(
-            chain_nodes,
-        )));
+        chain_resolver
+            .set_seed_graph(Arc::new(SeedGraphIndex::from_nodes(chain_nodes)));
         let mut chain_output = DcMstring::new();
         expand_graph_wasm_shorthands(
             &[DcShorthand::Long(chain_start)],
@@ -8821,24 +8950,26 @@ mod tests {
     fn test_gate2_wasm_intra_step_instruction_compute_quota_stops_tight_loop()
     -> Result<()> {
         let looping_start = [
-            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-            0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
-            0x03, 0x02, 0x01, 0x00,
-            0x05, 0x03, 0x01, 0x00, 0x01,
-            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x00,
-            0x08, 0x01, 0x00,
-            0x0a, 0x09, 0x01, 0x07, 0x00, 0x03, 0x40, 0x0c, 0x00, 0x0b, 0x0b,
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x04, 0x01,
+            0x60, 0x00, 0x00, 0x03, 0x02, 0x01, 0x00, 0x05, 0x03, 0x01, 0x00,
+            0x01, 0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y',
+            0x02, 0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x00, 0x08, 0x01,
+            0x00, 0x0a, 0x09, 0x01, 0x07, 0x00, 0x03, 0x40, 0x0c, 0x00, 0x0b,
+            0x0b,
         ];
         let start_error = DcWasmSession::from_wasm_bytes_with_limits(
             &looping_start,
             &DcMstring::new(),
             None,
             DcWasmResourceLimits::default().with_max_instructions_per_step(400),
-        ).err().expect("Looping start function must exhaust bootstrap compute_quota");
+        )
+        .err()
+        .expect("Looping start function must exhaust bootstrap compute_quota");
         assert_eq!(
             start_error.downcast_ref::<WasmResourceInterruption>(),
-            Some(&WasmResourceInterruption::ComputeQuotaExhausted { limit: 400 }),
+            Some(&WasmResourceInterruption::ComputeQuotaExhausted {
+                limit: 400
+            }),
         );
         let i32_dc = i32_type_dc();
         // Build a tight infinite loop inside a single `step()` call:
@@ -8889,31 +9020,27 @@ mod tests {
     -> Result<()> {
         for has_start in [false, true] {
             let mut wasm = vec![
-                0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-                0x01, 0x08, 0x02, 0x60, 0x00, 0x00, 0x60, 0x00, 0x01, 0x7f,
-                0x03, 0x03, 0x02, 0x00, 0x01,
-                0x05, 0x03, 0x01, 0x00, 0x01,
-                0x06, 0x06, 0x01, 0x7f, 0x01, 0x41, 0x00, 0x0b,
-                0x07, 0x1a, 0x03,
-                0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-                0x04, b'm', b'a', b'i', b'n', 0x00, 0x01,
-                0x06, b'_', b's', b't', b'a', b'r', b't', 0x00, 0x00,
+                0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08,
+                0x02, 0x60, 0x00, 0x00, 0x60, 0x00, 0x01, 0x7f, 0x03, 0x03,
+                0x02, 0x00, 0x01, 0x05, 0x03, 0x01, 0x00, 0x01, 0x06, 0x06,
+                0x01, 0x7f, 0x01, 0x41, 0x00, 0x0b, 0x07, 0x1a, 0x03, 0x06,
+                b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00, 0x04, b'm',
+                b'a', b'i', b'n', 0x00, 0x01, 0x06, b'_', b's', b't', b'a',
+                b'r', b't', 0x00, 0x00,
             ];
             if has_start {
                 wasm.extend_from_slice(&[0x08, 0x01, 0x00]);
             }
             wasm.extend_from_slice(&[
-                0x0a, 0x19, 0x02,
-                0x09, 0x00, 0x23, 0x00, 0x41, 0x01, 0x6a, 0x24, 0x00, 0x0b,
-                0x0d, 0x00, 0x23, 0x00, 0x41,
+                0x0a, 0x19, 0x02, 0x09, 0x00, 0x23, 0x00, 0x41, 0x01, 0x6a,
+                0x24, 0x00, 0x0b, 0x0d, 0x00, 0x23, 0x00, 0x41,
             ]);
             wasm.push(u8::from(has_start));
             wasm.extend_from_slice(&[
                 0x47, 0x04, 0x40, 0x00, 0x0b, 0x41, 0x00, 0x0b,
             ]);
-            let mut session = DcWasmSession::from_wasm_bytes(
-                &wasm, &DcMstring::new(), None,
-            )?;
+            let mut session =
+                DcWasmSession::from_wasm_bytes(&wasm, &DcMstring::new(), None)?;
             assert!(matches!(session.step()?, WasmStepOutcome::Complete(_)));
         }
         Ok(())
@@ -8988,11 +9115,14 @@ mod tests {
             WasmResourceInterruption::MemoryLimitExceeded { max_pages: 2, .. }
         ));
         session.set_resource_limits(limits.with_max_memory_pages(0));
-        let err = session.step().expect_err("Lowering the cap must reject existing over-budget memory");
+        let err = session.step().expect_err(
+            "Lowering the cap must reject existing over-budget memory",
+        );
         assert!(matches!(
             err.downcast_ref::<WasmResourceInterruption>(),
             Some(WasmResourceInterruption::MemoryLimitExceeded {
-                requested_pages: 1, max_pages: 0,
+                requested_pages: 1,
+                max_pages: 0,
             })
         ));
         Ok(())
@@ -9049,9 +9179,9 @@ mod tests {
         let mut step_session =
             DcWasmSession::from_dc_wasm(&yield_echo_doc, &payload, None)?
                 .with_resource_limits(step_limits);
-        let step_err = step_session
-            .step()
-            .expect_err("Step output exceeding max_step_output_bytes must fail");
+        let step_err = step_session.step().expect_err(
+            "Step output exceeding max_step_output_bytes must fail",
+        );
         assert_eq!(
             step_err.downcast_ref::<WasmResourceInterruption>(),
             Some(&WasmResourceInterruption::StepOutputSliceTooLarge {
@@ -9097,10 +9227,7 @@ mod tests {
             BootstrapKernelVersion, DcDocumentNavigator, DcProjectionPolicy,
         };
 
-        assert_eq!(
-            BootstrapKernelVersion::CURRENT,
-            BootstrapKernelVersion::V1
-        );
+        assert_eq!(BootstrapKernelVersion::CURRENT, BootstrapKernelVersion::V1);
         assert_eq!(BootstrapKernelVersion::V1.as_u32(), 1);
         assert_eq!(
             BootstrapKernelVersion::try_from_u32(1)?,
@@ -9276,13 +9403,13 @@ mod tests {
             // Memory section: 1 memory of 1 page
             0x05, 0x03, 0x01, 0x00, 0x01,
             // Export section: "memory" + "main"
-            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x00,
+            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02,
+            0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x00,
             // Code section: ref.null funcref (0xd0 0x70), i32.const 10 (0x41 0x0a),
             // table.grow 0 (0xfc 0x0f 0x00), i32.const -1 (0x41 0x7f), i32.ne (0x47),
             // if (0x04 0x40) unreachable (0x00) end (0x0b), i32.const 0 (0x41 0x00), end (0x0b)
-            0x0a, 0x14, 0x01, 0x12, 0x00, 0xd0, 0x70, 0x41, 0x0a, 0xfc, 0x0f, 0x00,
-            0x41, 0x7f, 0x47, 0x04, 0x40, 0x00, 0x0b, 0x41, 0x00, 0x0b,
+            0x0a, 0x14, 0x01, 0x12, 0x00, 0xd0, 0x70, 0x41, 0x0a, 0xfc, 0x0f,
+            0x00, 0x41, 0x7f, 0x47, 0x04, 0x40, 0x00, 0x0b, 0x41, 0x00, 0x0b,
         ];
         let input = DcMstring::new();
 
@@ -9319,17 +9446,16 @@ mod tests {
         //    - Rejected when `max_memory_pages == 1`
         //    - Accepted when `max_memory_pages == 2`, and `memory.grow(1)` on memory 0 returns `-1`
         let wasm_two_memories = [
-            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-            0x01, 0x05, 0x01, 0x60, 0x00, 0x01, 0x7f,
-            0x03, 0x02, 0x01, 0x00,
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01,
+            0x60, 0x00, 0x01, 0x7f, 0x03, 0x02, 0x01, 0x00,
             // Memory section: 2 memories, each 1 initial page
-            0x05, 0x05, 0x02, 0x00, 0x01, 0x00, 0x01,
-            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x00,
+            0x05, 0x05, 0x02, 0x00, 0x01, 0x00, 0x01, 0x07, 0x11, 0x02, 0x06,
+            b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00, 0x04, b'm', b'a',
+            b'i', b'n', 0x00, 0x00,
             // Code section: i32.const 1, memory.grow 0 (0x40 0x00), i32.const -1, i32.ne,
             // if unreachable end, i32.const 0, end
-            0x0a, 0x11, 0x01, 0x0f, 0x00, 0x41, 0x01, 0x40, 0x00, 0x41, 0x7f, 0x47,
-            0x04, 0x40, 0x00, 0x0b, 0x41, 0x00, 0x0b,
+            0x0a, 0x11, 0x01, 0x0f, 0x00, 0x41, 0x01, 0x40, 0x00, 0x41, 0x7f,
+            0x47, 0x04, 0x40, 0x00, 0x0b, 0x41, 0x00, 0x0b,
         ];
         let mem_init_err = DcWasmSession::from_wasm_bytes_with_limits(
             &wasm_two_memories,
@@ -9337,7 +9463,9 @@ mod tests {
             None,
             DcWasmResourceLimits::default().with_max_memory_pages(1),
         )
-        .expect_err("2 memories of 1 page each must exceed store cap of 1 page");
+        .expect_err(
+            "2 memories of 1 page each must exceed store cap of 1 page",
+        );
         assert_eq!(
             mem_init_err.downcast_ref::<WasmResourceInterruption>(),
             Some(&WasmResourceInterruption::MemoryLimitExceeded {
@@ -9396,9 +9524,10 @@ mod tests {
             );
             crate::validate_dctf(&buf[..written])?;
             let (decoded, consumed) =
-                ctb_formats_dctf::decode_dctf_buf(&buf[..written]).with_context(
-                    || format!("decode_dctf_buf failed for {val:#x}"),
-                )?;
+                ctb_formats_dctf::decode_dctf_buf(&buf[..written])
+                    .with_context(|| {
+                        format!("decode_dctf_buf failed for {val:#x}")
+                    })?;
             assert_eq!(decoded, val);
             assert_eq!(consumed, written);
             // Truncating the last byte must fail decoding
@@ -9434,7 +9563,8 @@ mod tests {
 
         // 2. `.dcmm` (`DcMixed2` `f643`) binary encapsulation (`type 0`, `type 2`, `type 3`)
         let mut doc_inline = DcMstring::new();
-        crate::BinaryPayload(vec![0xAA; 16]).encode_dc_mixed(&mut doc_inline)?;
+        crate::BinaryPayload(vec![0xAA; 16])
+            .encode_dc_mixed(&mut doc_inline)?;
         crate::validate_dcmst(doc_inline.as_bytes())?;
 
         let mut doc_type3 = DcMstring::new();
@@ -9587,8 +9717,11 @@ mod tests {
             i32::encode_dc_mixed(&rhs, &mut trap_doc)?;
             trap_doc.push_char(DcChar::from_short(756)); // i32.div_s (647 + 0x6D)
             trap_doc.push_char(DcChar::from_short(261));
-            let mut trap_session =
-                DcWasmSession::from_dc_wasm(&trap_doc, &DcMstring::new(), None)?;
+            let mut trap_session = DcWasmSession::from_dc_wasm(
+                &trap_doc,
+                &DcMstring::new(),
+                None,
+            )?;
             assert!(
                 trap_session.step().is_err(),
                 "i32.div_s({lhs}, {rhs}) must trap deterministically"
@@ -9599,9 +9732,11 @@ mod tests {
         //    under `BootstrapKernelVersion::V1`.
         let resolver = default_syntax_resolver();
         // `Dc 296` ("Logical NOT") and Unicode `!` (`U+0021`) or `<equiv>` pairs resolve via `is_equivalent_to`:
-        let canon_517 = resolver.canonical_token(DcChar::from_short(517).to_u128());
+        let canon_517 =
+            resolver.canonical_token(DcChar::from_short(517).to_u128());
         assert!(
-            resolver.is_equivalent_to(DcChar::from_short(517).to_u128(), canon_517)
+            resolver
+                .is_equivalent_to(DcChar::from_short(517).to_u128(), canon_517)
         );
         let head_pin = SeedGraphIndex::shared()?
             .system_block_most_recent_node_id()
@@ -9693,13 +9828,11 @@ mod tests {
         // Raw WASM binary with `0xFD 0x80 0x02` (`i8x16.relaxed_swizzle`, subopcode 256)
         // must also be rejected by `instrument_wasm_module_bytes`:
         let raw_relaxed_simd_wasm = [
-            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-            0x01, 0x05, 0x01, 0x60, 0x00, 0x01, 0x7f,
-            0x03, 0x02, 0x01, 0x00,
-            0x05, 0x03, 0x01, 0x00, 0x01,
-            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x00,
-            0x0a, 0x08, 0x01, 0x06, 0x00, 0xfd, 0x80, 0x02, 0x41, 0x00, 0x0b,
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01,
+            0x60, 0x00, 0x01, 0x7f, 0x03, 0x02, 0x01, 0x00, 0x05, 0x03, 0x01,
+            0x00, 0x01, 0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r',
+            b'y', 0x02, 0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x00, 0x0a,
+            0x08, 0x01, 0x06, 0x00, 0xfd, 0x80, 0x02, 0x41, 0x00, 0x0b,
         ];
         assert!(
             super::super::wasm_quota::instrument_wasm_module_bytes(
@@ -9729,24 +9862,21 @@ mod tests {
         let wasm: Vec<u8> = vec![
             0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
             // Type section: 2 types: (i32) -> i32, () -> i32
-            0x01, 0x0a, 0x02,
-            0x60, 0x01, 0x7f, 0x01, 0x7f,
-            0x60, 0x00, 0x01, 0x7f,
+            0x01, 0x0a, 0x02, 0x60, 0x01, 0x7f, 0x01, 0x7f, 0x60, 0x00, 0x01,
+            0x7f,
             // Function section: func 0 -> type 0, func 1 -> type 1
             0x03, 0x03, 0x02, 0x00, 0x01,
             // Memory section: 1 memory, min 1 page
             0x05, 0x03, 0x01, 0x00, 0x01,
             // Export section: "memory" (mem 0), "main" (func 1)
-            0x07, 0x11, 0x02,
-            0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x01,
+            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02,
+            0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x01,
             // Code section: 1 + 8 + 53 = 62 bytes (0x3e)
             0x0a, 0x3e, 0x02,
             // Body 0 (helper): local.get 0, i32.const 1, i32.add, end (7 bytes)
             0x07, 0x00, 0x20, 0x00, 0x41, 0x01, 0x6a, 0x0b,
             // Body 1 (main): 1 local i32 (counter) (52 bytes = 0x34)
-            0x34, 0x01, 0x01, 0x7f,
-            0x03, 0x40, // loop
+            0x34, 0x01, 0x01, 0x7f, 0x03, 0x40, // loop
             0x41, 0x20, // i32.const 32
             0x41, 0x20, // i32.const 32
             0x28, 0x02, 0x00, // i32.load align=2 offset=0
@@ -9915,9 +10045,8 @@ mod tests {
         let table_indirect_wasm: Vec<u8> = vec![
             0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
             // Type section: type 0 = (i32) -> i32, type 1 = () -> i32
-            0x01, 0x0a, 0x02,
-            0x60, 0x01, 0x7f, 0x01, 0x7f,
-            0x60, 0x00, 0x01, 0x7f,
+            0x01, 0x0a, 0x02, 0x60, 0x01, 0x7f, 0x01, 0x7f, 0x60, 0x00, 0x01,
+            0x7f,
             // Function section: func 0 -> type 0, func 1 -> type 1
             0x03, 0x03, 0x02, 0x00, 0x01,
             // Table section: 1 funcref table, min 1
@@ -9925,9 +10054,8 @@ mod tests {
             // Memory section: 1 memory, min 1 page
             0x05, 0x03, 0x01, 0x00, 0x01,
             // Export section: "memory" (mem 0), "main" (func 1)
-            0x07, 0x11, 0x02,
-            0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x01,
+            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02,
+            0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x01,
             // Element section: active segment on table 0 at offset 0 with [func 0]
             0x09, 0x07, 0x01, 0x00, 0x41, 0x00, 0x0b, 0x01, 0x00,
             // Code section:
@@ -9935,15 +10063,15 @@ mod tests {
             // Body 0 (7 bytes): local.get 0, i32.const 42, i32.add, end
             0x07, 0x00, 0x20, 0x00, 0x41, 0x2a, 0x6a, 0x0b,
             // Body 1 (28 bytes = 0x1c):
-            0x1c, 0x00,
-            0x41, 0x24, // i32.const 36
+            0x1c, 0x00, 0x41, 0x24, // i32.const 36
             0xd2, 0x00, // ref.func 0
             0x41, 0x02, // i32.const 2
             0xfc, 0x0f, 0x00, // table.grow 0
             0x36, 0x02, 0x00, // i32.store (mem[36] = old table size = 1)
             0x41, 0x20, // i32.const 32
             0x41, 0x0a, // i32.const 10 (arg)
-            0x41, 0x01, // i32.const 1 (table index 1, populated by table.grow)
+            0x41,
+            0x01, // i32.const 1 (table index 1, populated by table.grow)
             0x11, 0x00, 0x00, // call_indirect type 0, table 0
             0x36, 0x02, 0x00, // i32.store (mem[32] = 52)
             0x41, 0x00, // i32.const 0
@@ -10004,7 +10132,10 @@ mod tests {
         num_doc.push_char(DcChar::from_short(712));
         i32::encode_dc_mixed(&32, &mut num_doc)?;
         num_doc.push_char(DcChar::from_short(713)); // i64.const
-        i64::encode_dc_mixed(&i64::from_le_bytes(0x8000_0000_0000_0001_u64.to_le_bytes()), &mut num_doc)?;
+        i64::encode_dc_mixed(
+            &i64::from_le_bytes(0x8000_0000_0000_0001_u64.to_le_bytes()),
+            &mut num_doc,
+        )?;
         num_doc.push_char(DcChar::from_short(713)); // i64.const 1
         i64::encode_dc_mixed(&1, &mut num_doc)?;
         num_doc.push_char(DcChar::from_short(784)); // i64.rotl (647 + 0x89 = 784)
@@ -10047,16 +10178,13 @@ mod tests {
         i32::encode_dc_mixed(&0, &mut num_doc)?;
         num_doc.push_char(DcChar::from_short(261));
 
-        let mut num_session = DcWasmSession::from_dc_wasm(
-            &num_doc,
-            &DcMstring::new(),
-            None,
-        )?
-        .with_resource_limits(
-            DcWasmResourceLimits::default()
-                .with_max_instructions_per_step(50)
-                .with_max_memory_pages(4),
-        );
+        let mut num_session =
+            DcWasmSession::from_dc_wasm(&num_doc, &DcMstring::new(), None)?
+                .with_resource_limits(
+                    DcWasmResourceLimits::default()
+                        .with_max_instructions_per_step(50)
+                        .with_max_memory_pages(4),
+                );
         let num_instrumented = num_session.instrumented_wasm_bytes().to_vec();
         assert!(matches!(num_session.step()?, WasmStepOutcome::Complete(_)));
         assert_eq!(num_session.read_memory(32, 4)?, 3_i32.to_le_bytes());
@@ -10114,7 +10242,9 @@ mod tests {
             .expect_err("Quota 20 must pause before memory.fill (cost 17)");
         assert_eq!(
             err2.downcast_ref::<WasmResourceInterruption>(),
-            Some(&WasmResourceInterruption::ComputeQuotaExhausted { limit: 20 })
+            Some(&WasmResourceInterruption::ComputeQuotaExhausted {
+                limit: 20
+            })
         );
         assert_eq!(session.last_interrupted_op_ordinal(), Some(12));
         assert_eq!(session.last_interrupted_op_required_cost(), Some(17));
@@ -10242,12 +10372,9 @@ mod tests {
         let limits = DcWasmResourceLimits::default()
             .with_max_memory_pages(8)
             .with_physical_max_memory_pages(2);
-        let mut session = DcWasmSession::from_dc_wasm(
-            &grow_doc,
-            &DcMstring::new(),
-            None,
-        )?
-        .with_resource_limits(limits);
+        let mut session =
+            DcWasmSession::from_dc_wasm(&grow_doc, &DcMstring::new(), None)?
+                .with_resource_limits(limits);
         let err = session
             .step()
             .expect_err("Physical allocation failure below logical quota must interrupt externally");
@@ -10266,22 +10393,16 @@ mod tests {
         let shared = super::super::wasm_quota::SharedWasmTaskQuota::new(
             DcWasmResourceLimits::default().with_max_instructions_per_step(200),
         );
-        let mut s1 = DcWasmSession::from_dc_wasm(
-            &grow_doc,
-            &DcMstring::new(),
-            None,
-        )?
-        .with_shared_task_quota(shared.clone())?;
+        let mut s1 =
+            DcWasmSession::from_dc_wasm(&grow_doc, &DcMstring::new(), None)?
+                .with_shared_task_quota(shared.clone())?;
         assert!(matches!(s1.step()?, WasmStepOutcome::Complete(_)));
         let remaining_after_s1 = s1.remaining_compute_quota();
         assert_eq!(remaining_after_s1, 70);
 
-        let mut s2 = DcWasmSession::from_dc_wasm(
-            &grow_doc,
-            &DcMstring::new(),
-            None,
-        )?
-        .with_shared_task_quota(shared)?;
+        let mut s2 =
+            DcWasmSession::from_dc_wasm(&grow_doc, &DcMstring::new(), None)?
+                .with_shared_task_quota(shared)?;
         let err2 = s2
             .step()
             .expect_err("Second session sharing the same task quota must exhaust remaining allowance");
@@ -10292,14 +10413,12 @@ mod tests {
 
         // Verify modules exporting reserved `__ctb_*` names are rejected during instrumentation.
         let reserved_export_wasm = [
-            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-            0x01, 0x05, 0x01, 0x60, 0x00, 0x01, 0x7f,
-            0x03, 0x02, 0x01, 0x00,
-            0x05, 0x03, 0x01, 0x00, 0x01,
-            0x07, 0x16, 0x02,
-            0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x0b, b'_', b'_', b'c', b't', b'b', b'_', b's', b'p', b'o', b'o', b'f', 0x00, 0x00,
-            0x0a, 0x06, 0x01, 0x04, 0x00, 0x41, 0x00, 0x0b,
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01,
+            0x60, 0x00, 0x01, 0x7f, 0x03, 0x02, 0x01, 0x00, 0x05, 0x03, 0x01,
+            0x00, 0x01, 0x07, 0x16, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r',
+            b'y', 0x02, 0x00, 0x0b, b'_', b'_', b'c', b't', b'b', b'_', b's',
+            b'p', b'o', b'o', b'f', 0x00, 0x00, 0x0a, 0x06, 0x01, 0x04, 0x00,
+            0x41, 0x00, 0x0b,
         ];
         assert!(
             DcWasmSession::from_wasm_bytes(
@@ -10358,9 +10477,9 @@ mod tests {
         .with_resource_limits(
             DcWasmResourceLimits::default().with_max_instructions_per_step(0),
         );
-        let err0 = s0
-            .step()
-            .expect_err("Quota 0 must exhaust at function entry before i32.div_s");
+        let err0 = s0.step().expect_err(
+            "Quota 0 must exhaust at function entry before i32.div_s",
+        );
         assert_eq!(
             err0.downcast_ref::<WasmResourceInterruption>(),
             Some(&WasmResourceInterruption::ComputeQuotaExhausted { limit: 0 })
@@ -10402,14 +10521,12 @@ mod tests {
         i32::encode_dc_mixed(&0, &mut stride_doc)?;
         stride_doc.push_char(DcChar::from_short(261));
 
-        let mut stride_pause = DcWasmSession::from_dc_wasm(
-            &stride_doc,
-            &DcMstring::new(),
-            None,
-        )?
-        .with_resource_limits(
-            DcWasmResourceLimits::default().with_max_instructions_per_step(1),
-        );
+        let mut stride_pause =
+            DcWasmSession::from_dc_wasm(&stride_doc, &DcMstring::new(), None)?
+                .with_resource_limits(
+                    DcWasmResourceLimits::default()
+                        .with_max_instructions_per_step(1),
+                );
         let stride_err = stride_pause
             .step()
             .expect_err("300-nop straight-line routine must pause at stride checkpoint 2 under quota 1");
@@ -10491,12 +10608,15 @@ mod tests {
 
         // When `max_capability_payload_bytes == 5`, the 10-byte capability request is rejected
         // before publication with `CapabilityPayloadTooLarge`.
-        let mut cap_fail_session =
-            DcWasmSession::from_dc_wasm(&cap_echo_doc, &ten_byte_payload, None)?
-                .with_resource_limits(
-                    DcWasmResourceLimits::default()
-                        .with_max_capability_payload_bytes(5),
-                );
+        let mut cap_fail_session = DcWasmSession::from_dc_wasm(
+            &cap_echo_doc,
+            &ten_byte_payload,
+            None,
+        )?
+        .with_resource_limits(
+            DcWasmResourceLimits::default()
+                .with_max_capability_payload_bytes(5),
+        );
         let cap_req_err = cap_fail_session
             .step()
             .expect_err("Oversized capability request must fail");
@@ -10511,12 +10631,15 @@ mod tests {
         // When `max_capability_payload_bytes == 12`, the 10-byte capability request succeeds and
         // does NOT consume `cumulative_output_bytes` (which remains 0), while a 20-byte capability
         // response is rejected by `provide_capability_response`.
-        let mut cap_ok_session =
-            DcWasmSession::from_dc_wasm(&cap_echo_doc, &ten_byte_payload, None)?
-                .with_resource_limits(
-                    DcWasmResourceLimits::default()
-                        .with_max_capability_payload_bytes(12),
-                );
+        let mut cap_ok_session = DcWasmSession::from_dc_wasm(
+            &cap_echo_doc,
+            &ten_byte_payload,
+            None,
+        )?
+        .with_resource_limits(
+            DcWasmResourceLimits::default()
+                .with_max_capability_payload_bytes(12),
+        );
         assert!(matches!(
             cap_ok_session.step()?,
             WasmStepOutcome::RequestCapability(_)
@@ -10840,24 +10963,20 @@ mod tests {
         let wasm_with_start_and_loop: Vec<u8> = vec![
             0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
             // Type section: type 0 = () -> (), type 1 = () -> i32
-            0x01, 0x08, 0x02,
-            0x60, 0x00, 0x00,
-            0x60, 0x00, 0x01, 0x7f,
+            0x01, 0x08, 0x02, 0x60, 0x00, 0x00, 0x60, 0x00, 0x01, 0x7f,
             // Function section: func 0 -> type 0 (start), func 1 -> type 1 (main)
             0x03, 0x03, 0x02, 0x00, 0x01,
             // Memory section: 1 memory, min 1 page
             0x05, 0x03, 0x01, 0x00, 0x01,
             // Export section: "memory" (mem 0), "main" (func 1)
-            0x07, 0x11, 0x02,
-            0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x01,
+            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02,
+            0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x01,
             // Start section: func 0
             0x08, 0x01, 0x00,
             // Code section: 1 + 16 + 35 = 52 bytes (0x34)
             0x0a, 0x34, 0x02,
             // Body 0 (start, 15 bytes = 0x0f): mem[40] = mem[40] + 1
-            0x0f, 0x00,
-            0x41, 0x28, // i32.const 40
+            0x0f, 0x00, 0x41, 0x28, // i32.const 40
             0x41, 0x28, // i32.const 40
             0x28, 0x02, 0x00, // i32.load
             0x41, 0x01, // i32.const 1
@@ -10865,8 +10984,7 @@ mod tests {
             0x36, 0x02, 0x00, // i32.store
             0x0b,
             // Body 1 (main, 34 bytes = 0x22): 1 local i32 (counter); loop 5x incrementing mem[32]
-            0x22, 0x01, 0x01, 0x7f,
-            0x03, 0x40, // loop
+            0x22, 0x01, 0x01, 0x7f, 0x03, 0x40, // loop
             0x41, 0x20, // i32.const 32
             0x41, 0x20, // i32.const 32
             0x28, 0x02, 0x00, // i32.load
@@ -10927,13 +11045,13 @@ mod tests {
         child_doc.push_char(DcChar::from_short(712)); // i32.const 0
         i32::encode_dc_mixed(&0, &mut child_doc)?;
         child_doc.push_char(DcChar::from_short(261));
-        let mut child_session = DcWasmSession::from_dc_wasm(
-            &child_doc,
-            &DcMstring::new(),
-            None,
-        )?
-        .with_shared_task_quota(child_quota.clone())?;
-        assert!(matches!(child_session.step()?, WasmStepOutcome::Complete(_)));
+        let mut child_session =
+            DcWasmSession::from_dc_wasm(&child_doc, &DcMstring::new(), None)?
+                .with_shared_task_quota(child_quota.clone())?;
+        assert!(matches!(
+            child_session.step()?,
+            WasmStepOutcome::Complete(_)
+        ));
         let child_used = child_session.total_instructions_executed();
         assert_eq!(child_used, 1);
         shared_parent.reclaim_child_task_quota(&child_quota)?;
@@ -10966,21 +11084,20 @@ mod tests {
 
         // 2. Module whose `start` section traps with `unreachable` (`0x00`) returns `WasmStartSectionTrap`:
         let start_trap_wasm = [
-            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-            0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
-            0x03, 0x02, 0x01, 0x00,
-            0x05, 0x03, 0x01, 0x00, 0x01,
-            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x00,
-            0x08, 0x01, 0x00,
-            0x0a, 0x05, 0x01, 0x03, 0x00, 0x00, 0x0b,
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x04, 0x01,
+            0x60, 0x00, 0x00, 0x03, 0x02, 0x01, 0x00, 0x05, 0x03, 0x01, 0x00,
+            0x01, 0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y',
+            0x02, 0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x00, 0x08, 0x01,
+            0x00, 0x0a, 0x05, 0x01, 0x03, 0x00, 0x00, 0x0b,
         ];
         let start_err = DcWasmSession::from_wasm_bytes(
             &start_trap_wasm,
             &DcMstring::new(),
             None,
         )
-        .expect_err("Non-resource trap in start section must fail instantiation");
+        .expect_err(
+            "Non-resource trap in start section must fail instantiation",
+        );
         assert!(
             start_err.downcast_ref::<WasmStartSectionTrap>().is_some(),
             "Expected WasmStartSectionTrap, got {start_err:#}"
@@ -11020,13 +11137,16 @@ mod tests {
             out.push_char(DcChar::from_short(op));
             val.encode_dc_mixed(out)
         };
-        let emit_mem =
-            |out: &mut DcMstring, op: u32, align: u32, offset: u32| -> Result<()> {
-                out.push_char(DcChar::from_short(op));
-                0u32.encode_dc_mixed(out)?;
-                align.encode_dc_mixed(out)?;
-                offset.encode_dc_mixed(out)
-            };
+        let emit_mem = |out: &mut DcMstring,
+                        op: u32,
+                        align: u32,
+                        offset: u32|
+         -> Result<()> {
+            out.push_char(DcChar::from_short(op));
+            0u32.encode_dc_mixed(out)?;
+            align.encode_dc_mixed(out)?;
+            offset.encode_dc_mixed(out)
+        };
         let emit_trap_if = |out: &mut DcMstring| {
             out.push_char(DcChar::from_short(651));
             out.push_char(DcChar::from_short(316));
@@ -11111,9 +11231,10 @@ mod tests {
             let mut s = DcMstring::new();
             s.push_char(DcChar::from_short(short_id));
             let dc_str = s.to_dc_string()?;
-            let bytes: [u8; 4] = dc_str.as_bytes().try_into().map_err(|_| {
-                anyhow!("Expected 4-byte DcTF for short Dc {short_id}")
-            })?;
+            let bytes: [u8; 4] =
+                dc_str.as_bytes().try_into().map_err(|_| {
+                    anyhow!("Expected 4-byte DcTF for short Dc {short_id}")
+                })?;
             Ok(i32::from_le_bytes(bytes))
         };
 
@@ -11319,13 +11440,16 @@ mod tests {
             out.push_char(DcChar::from_short(op));
             val.encode_dc_mixed(out)
         };
-        let emit_mem =
-            |out: &mut DcMstring, op: u32, align: u32, offset: u32| -> Result<()> {
-                out.push_char(DcChar::from_short(op));
-                0u32.encode_dc_mixed(out)?;
-                align.encode_dc_mixed(out)?;
-                offset.encode_dc_mixed(out)
-            };
+        let emit_mem = |out: &mut DcMstring,
+                        op: u32,
+                        align: u32,
+                        offset: u32|
+         -> Result<()> {
+            out.push_char(DcChar::from_short(op));
+            0u32.encode_dc_mixed(out)?;
+            align.encode_dc_mixed(out)?;
+            offset.encode_dc_mixed(out)
+        };
         let emit_trap_if = |out: &mut DcMstring| {
             out.push_char(DcChar::from_short(651));
             out.push_char(DcChar::from_short(316));
@@ -11581,7 +11705,8 @@ mod tests {
             let text: DcMstring = payload.into_iter().collect();
             text.encode_dc_mixed(&mut call)?;
             call.push_char(DcChar::from_short(259));
-            let call_tokens: Vec<DcChar> = call.to_dc_string()?.chars().collect();
+            let call_tokens: Vec<DcChar> =
+                call.to_dc_string()?.chars().collect();
             let out_doc = run_graph_wasm_tokens_on_dc_slice_with_quota(
                 &lang_say_shorthands,
                 &call_tokens,
@@ -11698,8 +11823,9 @@ mod tests {
 
         // Dc 256 (lang.say) belongs to Stage 2 (impls/) in the VSO language, so it has no Stage 0 .wat definition yet.
         assert_eq!(
-            resolver
-                .resolve_wasm_definition_tokens(DcChar::from_short(256).to_u128()),
+            resolver.resolve_wasm_definition_tokens(
+                DcChar::from_short(256).to_u128()
+            ),
             None,
             "Dc 256 (lang.say) belongs in Stage 2 (impls/), not Stage 0 (.wat)"
         );
@@ -11708,7 +11834,9 @@ mod tests {
             .expect("Default syntax resolver must expose SeedGraphIndex");
         assert_eq!(
             resolver
-                .resolve_wasm_definition_tokens(DcChar::from_short(1936).to_u128())
+                .resolve_wasm_definition_tokens(
+                    DcChar::from_short(1936).to_u128()
+                )
                 .map(|tokens| sg.expand_interned_string_nodes(tokens))
                 .as_deref(),
             Some(sup_shorthands.as_slice()),
@@ -11716,7 +11844,9 @@ mod tests {
         );
         assert_eq!(
             resolver
-                .resolve_wasm_definition_tokens(DcChar::from_short(1937).to_u128())
+                .resolve_wasm_definition_tokens(
+                    DcChar::from_short(1937).to_u128()
+                )
                 .map(|tokens| sg.expand_interned_string_nodes(tokens))
                 .as_deref(),
             Some(sup_shorthands.as_slice()),
@@ -11728,7 +11858,9 @@ mod tests {
     #[crate::ctb_test]
     fn test_all_stage_0_wat_builtins_assemble_and_resolve_in_system_graph()
     -> Result<()> {
-        use ctb_formats_dcdata::support::wat::{ImplStage, load_staged_dc_impls};
+        use ctb_formats_dcdata::support::wat::{
+            ImplStage, load_staged_dc_impls,
+        };
 
         let data_src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../dcdata/data-src");
@@ -11762,49 +11894,55 @@ mod tests {
             for tok in &item.tokens {
                 raw_doc.push_char(DcChar::from_u128(tok.to_global_id()?));
             }
-            let raw_wasm_bytes =
-                dcmstring_to_wasm_with_resolver(&raw_doc, resolver.as_ref())
-                    .with_context(|| {
-                        format!(
-                            "Failed to assemble raw Stage 0 .wat entry {} (ctx={:?})",
-                            item.rel_path, item.context_tokens
-                        )
-                    })?;
+            let raw_wasm_bytes = dcmstring_to_wasm_with_resolver(
+                &raw_doc,
+                resolver.as_ref(),
+            )
+            .with_context(|| {
+                format!(
+                    "Failed to assemble raw Stage 0 .wat entry {} (ctx={:?})",
+                    item.rel_path, item.context_tokens
+                )
+            })?;
 
             let mut graph_doc = DcMstring::new();
             for tok in resolved {
                 graph_doc.push_char(DcChar::from_u128(tok.to_global_id()?));
             }
-            let wasm_bytes =
-                dcmstring_to_wasm_with_resolver(&graph_doc, resolver.as_ref())
-                    .with_context(|| {
-                        format!(
-                            "Failed to assemble System graph .WASM entry {} (ctx={:?})",
-                            item.rel_path, item.context_tokens
-                        )
-                    })?;
+            let wasm_bytes = dcmstring_to_wasm_with_resolver(
+                &graph_doc,
+                resolver.as_ref(),
+            )
+            .with_context(|| {
+                format!(
+                    "Failed to assemble System graph .WASM entry {} (ctx={:?})",
+                    item.rel_path, item.context_tokens
+                )
+            })?;
             assert_eq!(
                 wasm_bytes, raw_wasm_bytes,
                 "Assembled .wasm mismatch between System graph and raw .wat for {} (ctx={:?})",
                 item.rel_path, item.context_tokens
             );
-            let _ = crate::converters::wasm_quota::instrument_wasm_module_bytes(
-                &wasm_bytes,
-            )
-            .with_context(|| {
-                format!(
-                    "Quota instrumentation failed for {} (ctx={:?})",
-                    item.rel_path, item.context_tokens
+            let _ =
+                crate::converters::wasm_quota::instrument_wasm_module_bytes(
+                    &wasm_bytes,
                 )
-            })?;
-            let _ = ctb_formats_dcdata::tinywasm::Module::parse_bytes(&wasm_bytes)
-                .map_err(|e| {
-                    anyhow!(
-                        "tinywasm parse failed for {} (ctx={:?}): {e:?}",
-                        item.rel_path,
-                        item.context_tokens
+                .with_context(|| {
+                    format!(
+                        "Quota instrumentation failed for {} (ctx={:?})",
+                        item.rel_path, item.context_tokens
                     )
                 })?;
+            let _ =
+                ctb_formats_dcdata::tinywasm::Module::parse_bytes(&wasm_bytes)
+                    .map_err(|e| {
+                        anyhow!(
+                            "tinywasm parse failed for {} (ctx={:?}): {e:?}",
+                            item.rel_path,
+                            item.context_tokens
+                        )
+                    })?;
         }
         assert!(
             stage0_count >= 170,
@@ -11820,14 +11958,15 @@ mod tests {
             len_l_u8.is_some(),
             "Dc 2543 (len) must resolve `2576 f203` via `2576 275` wildcard"
         );
-        let get_nested_list = resolver.resolve_wasm_definition_tokens_in_context(
-            DcChar::from_short(2544).to_u128(),
-            &[
-                DcShorthand::Short(2576),
-                DcShorthand::Short(2576),
-                DcShorthand::Format(208),
-            ],
-        );
+        let get_nested_list = resolver
+            .resolve_wasm_definition_tokens_in_context(
+                DcChar::from_short(2544).to_u128(),
+                &[
+                    DcShorthand::Short(2576),
+                    DcShorthand::Short(2576),
+                    DcShorthand::Format(208),
+                ],
+            );
         assert!(
             get_nested_list.is_some(),
             "Dc 2544 (get) must resolve `2576 2576 f208` via `2576 2576 275` wildcard"
@@ -11836,7 +11975,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_dcmstring_to_wasm_rejects_stagel_types_in_wasm_valtype() -> Result<()> {
+    fn test_dcmstring_to_wasm_rejects_stagel_types_in_wasm_valtype()
+    -> Result<()> {
         // Routine `1927 260 262 280 262 2576 f208 263 263 712 6 f199 127 7 261 1928`
         // attempts to use StageL list type `2576` (`l/i32`) as a `.WASM` return type.
         // `.WASM` lowering must not depend on StageL Dcs (`2576`/`2577`).
@@ -11865,7 +12005,8 @@ mod tests {
                 mstr.push_char(DcChar::from_u128(sh.to_global_id()?));
             }
             assert!(
-                dcmstring_to_wasm_with_resolver(&mstr, resolver.as_ref()).is_err(),
+                dcmstring_to_wasm_with_resolver(&mstr, resolver.as_ref())
+                    .is_err(),
                 "dcmstring_to_wasm must reject StageL Dc {stagel_ty_short} inside .WASM valtype"
             );
         }
@@ -11955,15 +12096,13 @@ mod tests {
         "#;
         let wasm_bytes = crate::converters::wat::wat_to_wasm(wat)?;
         let shared = SharedWasmTaskQuota::new(
-            DcWasmResourceLimits::default().with_max_instructions_per_step(50_000),
+            DcWasmResourceLimits::default()
+                .with_max_instructions_per_step(50_000),
         );
         let init_doc = mk_dcmst("AABB");
-        let mut session = DcWasmSession::from_wasm_bytes(
-            &wasm_bytes,
-            &init_doc,
-            None,
-        )?
-        .with_shared_task_quota(shared.clone())?;
+        let mut session =
+            DcWasmSession::from_wasm_bytes(&wasm_bytes, &init_doc, None)?
+                .with_shared_task_quota(shared.clone())?;
 
         let WasmStepOutcome::RequestCapability(req1) = session.step()? else {
             bail!("Expected first mid-step capability request");
@@ -12005,7 +12144,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_symbolic_wasm_call_and_global_targets_forward_refs_and_unknown_error()
-     -> Result<()> {
+    -> Result<()> {
         // Forward-calling WAT module where `main` precedes `$forward_helper` and a data segment
         // precedes `$g_count` (testing both forward function resolution and data+global index order).
         let wat = r#"
@@ -12048,18 +12187,25 @@ mod tests {
         // Replace Unicode 'f' (`u66`) in `forward_helper` call target inside `main` with 'z' (`u7a`).
         let first_f_pos = shorthands
             .iter()
-            .position(|&t| t == ctb_storage_minimal::shorthand::DcShorthand::Unicode(u32::from(b'f')))
+            .position(|&t| {
+                t == ctb_storage_minimal::shorthand::DcShorthand::Unicode(
+                    u32::from(b'f'),
+                )
+            })
             .unwrap();
         shorthands[first_f_pos] =
-            ctb_storage_minimal::shorthand::DcShorthand::Unicode(u32::from(b'z'));
+            ctb_storage_minimal::shorthand::DcShorthand::Unicode(u32::from(
+                b'z',
+            ));
         let mut bad_mstr = DcMstring::new();
         for sh in shorthands {
             bad_mstr.push_char(DcChar::from_u128(sh.to_global_id()?));
         }
         let err = dcmstring_to_wasm(&bad_mstr).unwrap_err();
         assert!(
-            err.to_string()
-                .contains("Unknown symbolic WASM function target 'zorward_helper'"),
+            err.to_string().contains(
+                "Unknown symbolic WASM function target 'zorward_helper'"
+            ),
             "Unexpected error: {err}"
         );
         Ok(())
@@ -12087,7 +12233,8 @@ mod tests {
         input.push_char(DcChar::from_unicode(u32::from(b'x'))?);
 
         let q1 = SharedWasmTaskQuota::new(
-            DcWasmResourceLimits::default().with_max_instructions_per_step(10_000),
+            DcWasmResourceLimits::default()
+                .with_max_instructions_per_step(10_000),
         );
         let out1 = run_wasm_bytes_pure_conversion_with_quota(
             &wasm_bytes,
@@ -12100,7 +12247,8 @@ mod tests {
 
         // Second call hits PURE_WASM_CONVERSION_CACHE and charges identical compute/output units.
         let q2 = SharedWasmTaskQuota::new(
-            DcWasmResourceLimits::default().with_max_instructions_per_step(10_000),
+            DcWasmResourceLimits::default()
+                .with_max_instructions_per_step(10_000),
         );
         let out2 = run_wasm_bytes_pure_conversion_with_quota(
             &wasm_bytes,
@@ -12114,7 +12262,10 @@ mod tests {
             snap1.total_instructions_executed,
             snap2.total_instructions_executed
         );
-        assert_eq!(snap1.cumulative_output_bytes, snap2.cumulative_output_bytes);
+        assert_eq!(
+            snap1.cumulative_output_bytes,
+            snap2.cumulative_output_bytes
+        );
 
         // Tighter quota than cached cost falls through to VM execution and exhausts cleanly.
         let q_tight = SharedWasmTaskQuota::new(

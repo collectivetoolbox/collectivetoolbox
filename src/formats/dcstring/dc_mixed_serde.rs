@@ -635,8 +635,24 @@ impl DcMixedDecode for DcRawValue {
                 for cid in child_ids {
                     let cnode = ctx.node(cid)?;
                     match &cnode.kind {
-                        DcSyntaxKind::Atom(ch) if ctx.token_fills_role(*ch, DcRole::TypeAny) || ctx.token_fills_role(*ch, DcRole::ListElementSeparator) => continue,
-                        DcSyntaxKind::Tagged { tag, .. } if ctx.token_fills_role(*tag, DcRole::TypeAny) || ctx.token_fills_role(*tag, DcRole::ListElementSeparator) => continue,
+                        DcSyntaxKind::Atom(ch)
+                            if ctx.token_fills_role(*ch, DcRole::TypeAny)
+                                || ctx.token_fills_role(
+                                    *ch,
+                                    DcRole::ListElementSeparator,
+                                ) =>
+                        {
+                            continue;
+                        }
+                        DcSyntaxKind::Tagged { tag, .. }
+                            if ctx.token_fills_role(*tag, DcRole::TypeAny)
+                                || ctx.token_fills_role(
+                                    *tag,
+                                    DcRole::ListElementSeparator,
+                                ) =>
+                        {
+                            continue;
+                        }
                         _ => {}
                     }
                     items.push(Self::decode_dc_node(ctx, cid)?);
@@ -645,7 +661,9 @@ impl DcMixedDecode for DcRawValue {
             }
 
             let unwrap_id = ctx.unwrap_transparent(curr_id)?;
-            if let Some((fmt, _)) = ctx.unwrap_format_representation(unwrap_id)? {
+            if let Some((fmt, _)) =
+                ctx.unwrap_format_representation(unwrap_id)?
+            {
                 let path_fmt = format_dc_char(FormatId::FilePath)?;
                 if ctx.tokens_equivalent(fmt, path_fmt) {
                     let segments = decode_filepath_segments(ctx, unwrap_id)?;
@@ -655,12 +673,17 @@ impl DcMixedDecode for DcRawValue {
 
             let unwrap_node = ctx.node(unwrap_id)?;
             match &unwrap_node.kind {
-                DcSyntaxKind::Binary { checksum_format, payload, .. } => {
+                DcSyntaxKind::Binary {
+                    checksum_format,
+                    payload,
+                    ..
+                } => {
                     let bytes = ctx.materialize_binary(payload)?.into_owned();
                     let format = checksum_format
                         .map(|dc| {
                             let canon = ctx.canonical_token(dc);
-                            FormatId::from_dc_id(canon.to_u128()).context("Unsupported binary format identifier")
+                            FormatId::from_dc_id(canon.to_u128())
+                                .context("Unsupported binary format identifier")
                         })
                         .transpose()?;
                     Ok(Self::Binary {
@@ -669,23 +692,27 @@ impl DcMixedDecode for DcRawValue {
                         bytes,
                     })
                 }
-                DcSyntaxKind::Container { opener, .. } if ctx.token_fills_role(*opener, DcRole::BeginList) => {
+                DcSyntaxKind::Container { opener, .. }
+                    if ctx.token_fills_role(*opener, DcRole::BeginList) =>
+                {
                     let units = Vec::<u16>::decode_dc_node(ctx, unwrap_id)?;
                     Ok(Self::U16List(units))
                 }
                 DcSyntaxKind::Container { .. }
-                    if ctx
-                        .arena
-                        .is_literal_with_resolver(unwrap_id, ctx.resolver())
-                        || ctx.arena.is_identifier_with_resolver(
-                            unwrap_id,
-                            ctx.resolver(),
-                        ) =>
+                    if ctx.arena.is_literal_with_resolver(
+                        unwrap_id,
+                        ctx.resolver(),
+                    ) || ctx.arena.is_identifier_with_resolver(
+                        unwrap_id,
+                        ctx.resolver(),
+                    ) =>
                 {
                     let s = String::decode_dc_node(ctx, unwrap_id)?;
                     Ok(Self::String(s))
                 }
-                other => bail!("Unsupported syntax node kind for DcRawValue: {other:?}"),
+                other => bail!(
+                    "Unsupported syntax node kind for DcRawValue: {other:?}"
+                ),
             }
         })
     }
@@ -696,8 +723,9 @@ fn decode_integer_node(
     node_id: NodeId,
 ) -> Result<malachite::Integer> {
     ctx.decode_transparent(node_id, |ctx, node_id| {
-        if let Some((_format, digits)) =
-            ctx.arena.decode_number_with_resolver(node_id, ctx.resolver())
+        if let Some((_format, digits)) = ctx
+            .arena
+            .decode_number_with_resolver(node_id, ctx.resolver())
         {
             crate::dc_number::parse_dc_number_digits_with_resolver(
                 &digits,
@@ -1216,8 +1244,9 @@ impl<'a, 'ctx> DcProjectionContext<'a, 'ctx> {
         &mut self,
         node_id: NodeId,
     ) -> Result<Arc<T>> {
-        if let Some((ident_mstr, value)) =
-            self.arena.decode_assignment_with_resolver(node_id, self.resolver())
+        if let Some((ident_mstr, value)) = self
+            .arena
+            .decode_assignment_with_resolver(node_id, self.resolver())
         {
             let decoded = T::decode_dc_node(self, value)?;
             let arc = Arc::new(decoded);
@@ -1287,7 +1316,8 @@ impl<'a, 'ctx> DcProjectionContext<'a, 'ctx> {
             let assign_span = assign_node.span;
             for scope_node in nodes {
                 if let DcSyntaxKind::Container { opener, .. } = &scope_node.kind
-                    && self.token_fills_role(*opener, DcRole::EnterIdentifierScope)
+                    && self
+                        .token_fills_role(*opener, DcRole::EnterIdentifierScope)
                 {
                     let scope_span = scope_node.span;
                     let encloses_assign = scope_span.start <= assign_span.start
@@ -1309,8 +1339,9 @@ impl<'a, 'ctx> DcProjectionContext<'a, 'ctx> {
             if !is_in_scope_for_ref(idx) {
                 continue;
             }
-            if let Some((ident, value)) =
-                self.arena.decode_assignment_with_resolver(NodeId(idx), resolver)
+            if let Some((ident, value)) = self
+                .arena
+                .decode_assignment_with_resolver(NodeId(idx), resolver)
             {
                 let ident_mstr: &crate::DcMstr = ident.as_ref();
                 if ident_mstr == name {
@@ -1323,8 +1354,9 @@ impl<'a, 'ctx> DcProjectionContext<'a, 'ctx> {
             if !is_in_scope_for_ref(idx) {
                 continue;
             }
-            if let Some((ident, value)) =
-                self.arena.decode_assignment_with_resolver(NodeId(idx), resolver)
+            if let Some((ident, value)) = self
+                .arena
+                .decode_assignment_with_resolver(NodeId(idx), resolver)
             {
                 let ident_mstr: &crate::DcMstr = ident.as_ref();
                 if ident_mstr == name {
@@ -1383,7 +1415,8 @@ impl<'a, 'ctx> DcProjectionContext<'a, 'ctx> {
                 DcSyntaxKind::Tagged { args, .. } => {
                     if let Some(&first_arg) = args.first() {
                         let arg_node = self.node(first_arg)?;
-                        if arg_node.is_structural_container_with(self.resolver())
+                        if arg_node
+                            .is_structural_container_with(self.resolver())
                             && let DcSyntaxKind::Container { children, .. } =
                                 &arg_node.kind
                         {
@@ -3644,7 +3677,9 @@ impl DcMixedDecode for PathBuf {
 
 fn duration_from_nanos(nanos: u128) -> Result<Duration> {
     let secs = u64::try_from(
-        nanos.checked_div(1_000_000_000).context("Division failed")?,
+        nanos
+            .checked_div(1_000_000_000)
+            .context("Division failed")?,
     )
     .context("secs")?;
     let sub_nanos = u32::try_from(
@@ -3657,9 +3692,13 @@ fn duration_from_nanos(nanos: u128) -> Result<Duration> {
 fn system_time_from_signed_nanos(nanos: i128) -> Result<SystemTime> {
     let dur = duration_from_nanos(nanos.unsigned_abs())?;
     if nanos >= 0 {
-        std::time::UNIX_EPOCH.checked_add(dur).context("SystemTime overflow")
+        std::time::UNIX_EPOCH
+            .checked_add(dur)
+            .context("SystemTime overflow")
     } else {
-        std::time::UNIX_EPOCH.checked_sub(dur).context("SystemTime underflow")
+        std::time::UNIX_EPOCH
+            .checked_sub(dur)
+            .context("SystemTime underflow")
     }
 }
 
@@ -3744,7 +3783,10 @@ impl DcEpochTimestamp {
     pub const UNIX_EPOCH: Self = Self { sec: 0, nsec: 0 };
 
     pub fn new(sec: i64, nsec: u32) -> Result<Self> {
-        ensure!(nsec < 1_000_000_000, "Invalid timestamp nanoseconds: {nsec}");
+        ensure!(
+            nsec < 1_000_000_000,
+            "Invalid timestamp nanoseconds: {nsec}"
+        );
         Ok(Self { sec, nsec })
     }
 
@@ -3827,11 +3869,8 @@ impl DcMixedDecode for DcEpochTimestamp {
         ctx: &mut DcProjectionContext<'_, '_>,
         node_id: NodeId,
     ) -> Result<Self> {
-        let nanos = decode_time_moment_signed_nanos(
-            ctx,
-            node_id,
-            "DcEpochTimestamp",
-        )?;
+        let nanos =
+            decode_time_moment_signed_nanos(ctx, node_id, "DcEpochTimestamp")?;
         Self::from_signed_nanos(nanos)
     }
 }
@@ -3996,10 +4035,7 @@ impl<T: DcMixedDecode, const N: usize> DcMixedDecode for [T; N] {
 // Universal Verification Harness
 // ----------------------------------------------------------------------------
 
-fn assert_dc_roundtrip_inner<T>(
-    original: &T,
-    strict_syntax: bool,
-) -> Result<()>
+fn assert_dc_roundtrip_inner<T>(original: &T, strict_syntax: bool) -> Result<()>
 where
     T: DcMixedEncode + DcMixedDecode + PartialEq + fmt::Debug,
 {
@@ -5861,9 +5897,10 @@ mod tests {
     #[crate::ctb_test]
     fn test_n_ary_tuple_strict_roundtrips_and_pair_compat() -> Result<()> {
         use super::{
-            DC_BEGIN_KV_PAIR, DC_BEGIN_TUPLE, DC_BEGIN_TYPE_DEF, DC_END_KV_PAIR,
-            DC_END_TUPLE, DC_END_TYPE_DEF, DC_LIST_ELEMENT_SEPARATOR,
-            DC_TYPE_ANY, DcMixedEncode, assert_dc_document_roundtrip,
+            DC_BEGIN_KV_PAIR, DC_BEGIN_TUPLE, DC_BEGIN_TYPE_DEF,
+            DC_END_KV_PAIR, DC_END_TUPLE, DC_END_TYPE_DEF,
+            DC_LIST_ELEMENT_SEPARATOR, DC_TYPE_ANY, DcMixedEncode,
+            assert_dc_document_roundtrip,
         };
         use crate::DcMstring;
 

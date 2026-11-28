@@ -440,7 +440,8 @@ pub(crate) fn run_archive_with_stdout(
                 check_atime: *strict || *check_atime,
                 check_ctime: *strict
                     || *check_ctime
-                    || (cfg!(windows) && !ctb_utilities::environment::is_wine()),
+                    || (cfg!(windows)
+                        && !ctb_utilities::environment::is_wine()),
                 check_birthtime: *strict || *check_birthtime || cfg!(windows),
                 existing_entry_policy: if *overwrite {
                     ctb_io::file::ExistingEntryPolicy::Replace
@@ -2804,7 +2805,8 @@ mod tests {
             &symlink_target_out,
             &symlink_source,
         )?;
-        let symlink_created = std::fs::symlink_metadata(&symlink_source).is_ok();
+        let symlink_created =
+            std::fs::symlink_metadata(&symlink_source).is_ok();
         #[cfg(windows)]
         if !symlink_created {
             assert!(

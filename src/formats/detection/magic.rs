@@ -468,8 +468,7 @@ fn get_compiled_magic_regex(
     case_insensitive: bool,
 ) -> Option<regex::Regex> {
     if let Ok(guard) = COMPILED_MAGIC_REGEXES.read()
-        && let Some(cached) =
-            guard.get(&(pattern.to_owned(), case_insensitive))
+        && let Some(cached) = guard.get(&(pattern.to_owned(), case_insensitive))
     {
         return cached.clone();
     }

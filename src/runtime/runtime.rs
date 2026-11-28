@@ -466,8 +466,9 @@ impl SystemSupervisorAdmission {
         }
         let encoded_cfg = user_limits.encode_canonical_config_bytes();
         let cache_key = (definition_tokens.to_vec(), encoded_cfg.clone());
-        let cache = SUPERVISOR_LIMITS_CACHE
-            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+        let cache = SUPERVISOR_LIMITS_CACHE.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashMap::new())
+        });
         if let Ok(guard) = cache.lock()
             && let Some(&cached) = guard.get(&cache_key)
         {
@@ -483,9 +484,10 @@ impl SystemSupervisorAdmission {
             let ch = DcChar::from_unicode(u32::from(b))?;
             input_doc.push_char(ch);
         }
-        let mut session =
-            DcWasmSession::from_dc_wasm(&sup_doc, &input_doc, None)
-                .context("Failed to instantiate System supervisor Dc-WASM document")?;
+        let mut session = DcWasmSession::from_dc_wasm(
+            &sup_doc, &input_doc, None,
+        )
+        .context("Failed to instantiate System supervisor Dc-WASM document")?;
         let validated = match session.step()? {
             WasmStepOutcome::Complete(out_doc) => {
                 if out_doc.as_bytes().is_empty() {
@@ -500,7 +502,9 @@ impl SystemSupervisorAdmission {
                         )?;
                         out_bytes.push(b);
                     }
-                    DcWasmResourceLimits::decode_canonical_config_bytes(&out_bytes)?
+                    DcWasmResourceLimits::decode_canonical_config_bytes(
+                        &out_bytes,
+                    )?
                 }
             }
             other => bail!(
@@ -666,8 +670,8 @@ impl SystemSupervisorAdmission {
                     "Malformed [pin_description] starting at Dc 641 in document"
                 );
                 let pin_end = nav.position();
-                let pin_u128s =
-                    nav.read_tokens_in_span(DcByteSpan::new(start_pos, pin_end))?;
+                let pin_u128s = nav
+                    .read_tokens_in_span(DcByteSpan::new(start_pos, pin_end))?;
                 let pin_tokens: Vec<DcChar> =
                     pin_u128s.into_iter().map(DcChar::from_u128).collect();
                 let second = pin_tokens.get(1).copied().context(
@@ -677,8 +681,7 @@ impl SystemSupervisorAdmission {
                     || second.fills_role_with(
                         DcRole::QuoteFollowingDcAsAtom,
                         resolver,
-                    )
-                {
+                    ) {
                     pin_tokens
                         .get(2)
                         .copied()
@@ -791,12 +794,15 @@ impl SystemSupervisorAdmission {
         dispatch_tokens.push(dc::DC_CONVERT_DC_STRING_TO_WASM);
         dispatch_tokens.extend(quoted_doc);
 
-        let evaluator = SharedQuotaDcExpressionEvaluator::with_shared_task_quota(
-            shared_quota,
-        );
+        let evaluator =
+            SharedQuotaDcExpressionEvaluator::with_shared_task_quota(
+                shared_quota,
+            );
         let wasm_chars = evaluator
             .eval_stream_splice(&dispatch_tokens, resolver)?
-            .context("ConvertDcStringToWasm did not produce a Dc-WASM program")?;
+            .context(
+                "ConvertDcStringToWasm did not produce a Dc-WASM program",
+            )?;
         let mut wasm_dc_str =
             DcString::with_capacity(wasm_chars.len().saturating_mul(4));
         for ch in wasm_chars {
@@ -1427,8 +1433,8 @@ impl ExecutionContext {
         interrupted_op_info: Option<(u64, u64)>,
     ) -> WasmExecutionTrace {
         // Reason for fallback: when session initialization failed before a DcWasmSession was constructed, trace budget enforcement uses fallback_limits.max_trace_bytes.
-        let max_trace_bytes =
-            session.map_or(fallback_limits.max_trace_bytes, |s| {
+        let max_trace_bytes = session
+            .map_or(fallback_limits.max_trace_bytes, |s| {
                 s.resource_limits().max_trace_bytes
             });
         if let Some(interruption) =
@@ -1605,7 +1611,8 @@ impl ExecutionContext {
                         WasmResourceInterruption::ComputeQuotaExhausted {
                             limit,
                         },
-                    ) = err.downcast_ref::<WasmResourceInterruption>().cloned()
+                    ) =
+                        err.downcast_ref::<WasmResourceInterruption>().cloned()
                     {
                         if let (Some(ord), Some(cost)) = (
                             session.last_interrupted_op_ordinal(),
@@ -1953,10 +1960,11 @@ impl ExecutionContext {
                         WasmResourceInterruption::ComputeQuotaExhausted {
                             limit,
                         },
-                    ) = err.downcast_ref::<WasmResourceInterruption>().cloned()
+                    ) =
+                        err.downcast_ref::<WasmResourceInterruption>().cloned()
                     {
-                        let decision =
-                            self.request_permission(&Privilege::ExcessiveCompute);
+                        let decision = self
+                            .request_permission(&Privilege::ExcessiveCompute);
                         if self
                             .push_trace_event_bounded(
                                 &mut compile_events,
@@ -2010,7 +2018,8 @@ impl ExecutionContext {
                             None,
                         ));
                     }
-                    if err.downcast_ref::<WasmResourceInterruption>().is_some() {
+                    if err.downcast_ref::<WasmResourceInterruption>().is_some()
+                    {
                         return Ok(self.handle_session_error_into_trace(
                             None,
                             active_limits,
@@ -2098,11 +2107,12 @@ impl ExecutionContext {
             }
         };
 
-        let mut trace = self.execute_wasm_session_default_with_resolver_and_trace(
-            &mut session,
-            input,
-            exec_res,
-        )?;
+        let mut trace = self
+            .execute_wasm_session_default_with_resolver_and_trace(
+                &mut session,
+                input,
+                exec_res,
+            )?;
         if !compile_events.is_empty() {
             compile_events.extend(trace.events);
             trace.events = compile_events;
@@ -2229,18 +2239,17 @@ impl ExecutionContext {
                 Ok(trace)
             };
 
-        let record_replay_error =
-            |this: &Self,
-             session_opt: Option<&DcWasmSession>,
-             err: anyhow::Error,
-             step_idx: usize,
-             cur_event_idx: usize,
-             frames_vec: Vec<DcMstring>,
-             mut events_vec: Vec<WasmTraceEvent>,
-             mut trace_bytes: usize,
-             interrupted_op: Option<(u64, u64)>|
-             -> Result<WasmExecutionTrace> {
-                let expected = recorded_trace
+        let record_replay_error = |this: &Self,
+                                   session_opt: Option<&DcWasmSession>,
+                                   err: anyhow::Error,
+                                   step_idx: usize,
+                                   cur_event_idx: usize,
+                                   frames_vec: Vec<DcMstring>,
+                                   mut events_vec: Vec<WasmTraceEvent>,
+                                   mut trace_bytes: usize,
+                                   interrupted_op: Option<(u64, u64)>|
+         -> Result<WasmExecutionTrace> {
+            let expected = recorded_trace
                     .events
                     .get(cur_event_idx)
                     .with_context(|| {
@@ -2249,66 +2258,33 @@ impl ExecutionContext {
                             recorded_trace.events.len()
                         )
                     })?;
-                if let Some(actual_intr) =
-                    err.downcast_ref::<WasmResourceInterruption>().cloned()
-                {
-                    let WasmTraceEvent::ResourceInterruption {
-                        after_logical_steps,
-                        interruption: Some(rec_intr),
-                        decision,
-                    } = expected
-                    else {
-                        bail!(
-                            "Replay resource interruption mismatch at logical step {step_idx}: expected {expected:?}, got {actual_intr:?}"
-                        );
-                    };
-                    ensure!(
-                        *after_logical_steps == step_idx
-                            && rec_intr == &actual_intr,
-                        "Replay resource interruption mismatch at logical step {step_idx}: expected ({after_logical_steps}, {rec_intr:?}), got ({step_idx}, {actual_intr:?})"
-                    );
-                    let ev = WasmTraceEvent::ResourceInterruption {
-                        after_logical_steps: step_idx,
-                        interruption: Some(actual_intr),
-                        decision: *decision,
-                    };
-                    trace_bytes =
-                        trace_bytes.saturating_add(ev.estimated_trace_bytes());
-                    events_vec.push(ev);
-                    return finalize_checked_trace(this.build_trace(
-                        session_opt,
-                        fallback_limits,
-                        WasmExecutionResult {
-                            output: DcMstring::new(),
-                            frames: frames_vec,
-                            broke_out_early: true,
-                        },
-                        events_vec,
-                        trace_bytes,
-                        interrupted_op,
-                    ));
-                }
-                let WasmTraceEvent::NonResourceTrap {
+            if let Some(actual_intr) =
+                err.downcast_ref::<WasmResourceInterruption>().cloned()
+            {
+                let WasmTraceEvent::ResourceInterruption {
                     after_logical_steps,
-                    ..
+                    interruption: Some(rec_intr),
+                    decision,
                 } = expected
                 else {
                     bail!(
-                        "Replay non-resource trap mismatch at logical step {step_idx}: expected {expected:?}, got {err:#}"
+                        "Replay resource interruption mismatch at logical step {step_idx}: expected {expected:?}, got {actual_intr:?}"
                     );
                 };
                 ensure!(
-                    *after_logical_steps == step_idx,
-                    "Replay non-resource trap logical step mismatch: expected {after_logical_steps}, got {step_idx}"
+                    *after_logical_steps == step_idx
+                        && rec_intr == &actual_intr,
+                    "Replay resource interruption mismatch at logical step {step_idx}: expected ({after_logical_steps}, {rec_intr:?}), got ({step_idx}, {actual_intr:?})"
                 );
-                let ev = WasmTraceEvent::NonResourceTrap {
+                let ev = WasmTraceEvent::ResourceInterruption {
                     after_logical_steps: step_idx,
-                    trap_message: format!("{err:#}"),
+                    interruption: Some(actual_intr),
+                    decision: *decision,
                 };
                 trace_bytes =
                     trace_bytes.saturating_add(ev.estimated_trace_bytes());
                 events_vec.push(ev);
-                finalize_checked_trace(this.build_trace(
+                return finalize_checked_trace(this.build_trace(
                     session_opt,
                     fallback_limits,
                     WasmExecutionResult {
@@ -2319,8 +2295,41 @@ impl ExecutionContext {
                     events_vec,
                     trace_bytes,
                     interrupted_op,
-                ))
+                ));
+            }
+            let WasmTraceEvent::NonResourceTrap {
+                after_logical_steps,
+                ..
+            } = expected
+            else {
+                bail!(
+                    "Replay non-resource trap mismatch at logical step {step_idx}: expected {expected:?}, got {err:#}"
+                );
             };
+            ensure!(
+                *after_logical_steps == step_idx,
+                "Replay non-resource trap logical step mismatch: expected {after_logical_steps}, got {step_idx}"
+            );
+            let ev = WasmTraceEvent::NonResourceTrap {
+                after_logical_steps: step_idx,
+                trap_message: format!("{err:#}"),
+            };
+            trace_bytes =
+                trace_bytes.saturating_add(ev.estimated_trace_bytes());
+            events_vec.push(ev);
+            finalize_checked_trace(this.build_trace(
+                session_opt,
+                fallback_limits,
+                WasmExecutionResult {
+                    output: DcMstring::new(),
+                    frames: frames_vec,
+                    broke_out_early: true,
+                },
+                events_vec,
+                trace_bytes,
+                interrupted_op,
+            ))
+        };
 
         if let Err(err) = session.provide_input(input) {
             return record_replay_error(
@@ -2386,7 +2395,8 @@ impl ExecutionContext {
                         WasmResourceInterruption::ComputeQuotaExhausted {
                             limit,
                         },
-                    ) = err.downcast_ref::<WasmResourceInterruption>().cloned()
+                    ) =
+                        err.downcast_ref::<WasmResourceInterruption>().cloned()
                     {
                         let ord = session
                             .last_interrupted_op_ordinal()
@@ -2442,7 +2452,8 @@ impl ExecutionContext {
                                         == Some(cost),
                                 "Replay interrupted op mismatch at logical step {logical_step}: expected ordinal {:?} (cost {:?}), got ordinal {ord} (cost {cost})",
                                 recorded_trace.last_interrupted_op_ordinal,
-                                recorded_trace.last_interrupted_op_required_cost
+                                recorded_trace
+                                    .last_interrupted_op_required_cost
                             );
                         }
                         let ev = WasmTraceEvent::ResourceInterruption {
@@ -2494,12 +2505,10 @@ impl ExecutionContext {
             if let WasmTraceEvent::ResourceInterruption {
                 after_logical_steps: exp_step,
                 interruption:
-                    Some(
-                        WasmResourceInterruption::TraceBufferBudgetExceeded {
-                            cumulative_trace_bytes: exp_cum_bytes,
-                            max_trace_bytes: exp_max_bytes,
-                        },
-                    ),
+                    Some(WasmResourceInterruption::TraceBufferBudgetExceeded {
+                        cumulative_trace_bytes: exp_cum_bytes,
+                        max_trace_bytes: exp_max_bytes,
+                    }),
                 decision: rec_decision,
             } = expected_event
             {
@@ -2776,7 +2785,8 @@ impl ExecutionContext {
                         WasmResourceInterruption::ComputeQuotaExhausted {
                             limit,
                         },
-                    ) = err.downcast_ref::<WasmResourceInterruption>().cloned()
+                    ) =
+                        err.downcast_ref::<WasmResourceInterruption>().cloned()
                     {
                         let decision = self
                             .request_permission(&Privilege::ExcessiveCompute);
@@ -2871,11 +2881,9 @@ impl ExecutionContext {
             recorded_trace.accounting_version,
             WASM_RESOURCE_ACCOUNTING_VERSION
         );
-        if let Ok(decoded) =
-            DcWasmResourceLimits::decode_canonical_config_bytes(
-                &recorded_trace.effective_config_bytes,
-            )
-        {
+        if let Ok(decoded) = DcWasmResourceLimits::decode_canonical_config_bytes(
+            &recorded_trace.effective_config_bytes,
+        ) {
             resource_limits = decoded;
         }
         let initial_limits = resource_limits;
@@ -3070,9 +3078,14 @@ mod tests {
             valid_ctx.request_permission(&Privilege::Network),
             PermissionDecision::Deny
         );
-        let allowed_ctx = valid_ctx
-            .with_privilege_decision(Privilege::FileIo, PermissionDecision::Allow);
-        assert_eq!(allowed_ctx.request_permission(&Privilege::FileIo), PermissionDecision::Allow);
+        let allowed_ctx = valid_ctx.with_privilege_decision(
+            Privilege::FileIo,
+            PermissionDecision::Allow,
+        );
+        assert_eq!(
+            allowed_ctx.request_permission(&Privilege::FileIo),
+            PermissionDecision::Allow
+        );
 
         let error_ctx = ExecutionContext::new(true);
         assert_eq!(
@@ -3095,8 +3108,7 @@ mod tests {
     fn test_execute_wasm_session_yield_capability_and_breakout() -> Result<()> {
         use ctb_formats_dcstring::{DcChar, DcMixedEncode};
 
-        let i32_dc =
-            DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+        let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
 
         // Build a stateful Dc-WASM routine using mem[64] as phase counter:
         // Phase 0: copies input to output and returns 1 (YieldFrame), sets mem[64] = 1
@@ -3193,10 +3205,15 @@ mod tests {
         input.push_str("FileIo");
 
         // 1. Explicit FileIo grant: response is `Dc 517 "Boolean true"`
-        let mut session_ok = DcWasmSession::from_dc_wasm(&routine_doc, &input, None)?;
+        let mut session_ok =
+            DcWasmSession::from_dc_wasm(&routine_doc, &input, None)?;
         let mut valid_ctx = ExecutionContext::new(false)
-            .with_privilege_decision(Privilege::FileIo, PermissionDecision::Allow);
-        let res_ok = valid_ctx.execute_wasm_session_default(&mut session_ok, &input)?;
+            .with_privilege_decision(
+                Privilege::FileIo,
+                PermissionDecision::Allow,
+            );
+        let res_ok =
+            valid_ctx.execute_wasm_session_default(&mut session_ok, &input)?;
         assert!(!res_ok.broke_out_early);
         assert_eq!(res_ok.frames.len(), 1);
         assert_eq!(res_ok.frames[0], input);
@@ -3205,9 +3222,11 @@ mod tests {
         assert_eq!(res_ok.output, expected_allow);
 
         // 2. Document with parse errors (`has_errors = true`): capability steers to `AutoMock` -> `Dc 316 "Optional value absent"`
-        let mut session_err = DcWasmSession::from_dc_wasm(&routine_doc, &input, None)?;
+        let mut session_err =
+            DcWasmSession::from_dc_wasm(&routine_doc, &input, None)?;
         let mut error_ctx = ExecutionContext::new(true);
-        let res_err = error_ctx.execute_wasm_session_default(&mut session_err, &input)?;
+        let res_err =
+            error_ctx.execute_wasm_session_default(&mut session_err, &input)?;
         assert!(!res_err.broke_out_early);
         assert_eq!(res_err.frames.len(), 1);
         let mut expected_mock = DcMstring::new();
@@ -3215,10 +3234,12 @@ mod tests {
         assert_eq!(res_err.output, expected_mock);
 
         // 3. Budget exhaustion (`max_compute_steps = 1`): yields 1 frame, then breaks out early on step 2
-        let mut session_budget = DcWasmSession::from_dc_wasm(&routine_doc, &input, None)?;
+        let mut session_budget =
+            DcWasmSession::from_dc_wasm(&routine_doc, &input, None)?;
         let mut budget_ctx = ExecutionContext::new(false);
         budget_ctx.max_compute_steps = 1;
-        let res_budget = budget_ctx.execute_wasm_session_default(&mut session_budget, &input)?;
+        let res_budget = budget_ctx
+            .execute_wasm_session_default(&mut session_budget, &input)?;
         assert!(res_budget.broke_out_early);
         assert_eq!(res_budget.frames.len(), 1);
 
@@ -3232,8 +3253,7 @@ mod tests {
             DcChar, DcMixedEncode, DcWasmResourceLimits,
         };
 
-        let i32_dc =
-            DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+        let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
         let mut loop_doc = DcMstring::new();
         loop_doc.push_char(DcChar::from_short(260));
         loop_doc.push_char(DcChar::from_short(262));
@@ -3258,7 +3278,8 @@ mod tests {
         let mut session = DcWasmSession::from_dc_wasm(&loop_doc, &input, None)?
             .with_resource_limits(limits);
         let mut ctx = ExecutionContext::new(false);
-        let trace = ctx.execute_wasm_session_default_with_trace(&mut session, &input)?;
+        let trace =
+            ctx.execute_wasm_session_default_with_trace(&mut session, &input)?;
         assert!(trace.result.broke_out_early);
         assert_eq!(
             trace.events,
@@ -3279,12 +3300,15 @@ mod tests {
         let mut deny_session =
             DcWasmSession::from_dc_wasm(&loop_doc, &input, None)?
                 .with_resource_limits(limits);
-        let mut deny_ctx = ExecutionContext::new(false).with_privilege_decision(
-            Privilege::ExcessiveCompute,
-            PermissionDecision::Deny,
-        );
-        let denied_trace = deny_ctx
-            .execute_wasm_session_default_with_trace(&mut deny_session, &input)?;
+        let mut deny_ctx = ExecutionContext::new(false)
+            .with_privilege_decision(
+                Privilege::ExcessiveCompute,
+                PermissionDecision::Deny,
+            );
+        let denied_trace = deny_ctx.execute_wasm_session_default_with_trace(
+            &mut deny_session,
+            &input,
+        )?;
         assert!(denied_trace.ensure_not_denied().is_err());
         assert!(
             deny_ctx
@@ -3299,8 +3323,7 @@ mod tests {
     -> Result<()> {
         use ctb_formats_dcstring::{DcChar, DcMixedEncode};
 
-        let i32_dc =
-            DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+        let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
         // Routine that requests capability on step 0 (mem[64] == 0 -> sets mem[64] = 1, returns 2)
         // and echoes the host's capability response on step 1 (returns 0).
         let mut cap_doc = DcMstring::new();
@@ -3391,8 +3414,7 @@ mod tests {
             DcChar, DcMixedEncode, DcWasmResourceLimits,
         };
 
-        let i32_dc =
-            DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+        let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
         let build_cap_routine = |nop_padding: usize| -> Result<DcMstring> {
             let mut doc = DcMstring::new();
             doc.push_char(DcChar::from_short(260));
@@ -3466,13 +3488,14 @@ mod tests {
         // Record trace under `Allow` policy
         let mut rec_session =
             DcWasmSession::from_dc_wasm(&routine_v1, &file_io_input, None)?;
-        let mut rec_ctx = ExecutionContext::new(false)
-            .with_privilege_decision(Privilege::FileIo, PermissionDecision::Allow);
-        let recorded_trace = rec_ctx
-            .execute_wasm_session_default_with_trace(
-                &mut rec_session,
-                &file_io_input,
-            )?;
+        let mut rec_ctx = ExecutionContext::new(false).with_privilege_decision(
+            Privilege::FileIo,
+            PermissionDecision::Allow,
+        );
+        let recorded_trace = rec_ctx.execute_wasm_session_default_with_trace(
+            &mut rec_session,
+            &file_io_input,
+        )?;
         assert!(!recorded_trace.result.broke_out_early);
         assert_eq!(recorded_trace.events.len(), 2);
 
@@ -3485,7 +3508,10 @@ mod tests {
             None,
         )?;
         let mut replay_ctx = ExecutionContext::new(false)
-            .with_privilege_decision(Privilege::FileIo, PermissionDecision::Deny);
+            .with_privilege_decision(
+                Privilege::FileIo,
+                PermissionDecision::Deny,
+            );
         let replayed = replay_ctx.replay_wasm_session_trace(
             &mut replay_session,
             &file_io_input,
@@ -3493,19 +3519,33 @@ mod tests {
         )?;
         assert_eq!(replayed, recorded_trace);
         let mut trailing_trace = recorded_trace.clone();
-        trailing_trace.events.push(recorded_trace.events.last().unwrap().clone());
+        trailing_trace
+            .events
+            .push(recorded_trace.events.last().unwrap().clone());
         let mut trailing_session =
             DcWasmSession::from_dc_wasm(&routine_v1, &file_io_input, None)?;
-        assert!(replay_ctx.replay_wasm_session_trace(
-            &mut trailing_session, &file_io_input, &trailing_trace,
-        ).is_err());
+        assert!(
+            replay_ctx
+                .replay_wasm_session_trace(
+                    &mut trailing_session,
+                    &file_io_input,
+                    &trailing_trace,
+                )
+                .is_err()
+        );
         let mut wrong_result_trace = recorded_trace.clone();
         wrong_result_trace.result.broke_out_early = true;
         let mut wrong_result_session =
             DcWasmSession::from_dc_wasm(&routine_v1, &file_io_input, None)?;
-        assert!(replay_ctx.replay_wasm_session_trace(
-            &mut wrong_result_session, &file_io_input, &wrong_result_trace,
-        ).is_err());
+        assert!(
+            replay_ctx
+                .replay_wasm_session_trace(
+                    &mut wrong_result_session,
+                    &file_io_input,
+                    &wrong_result_trace,
+                )
+                .is_err()
+        );
         assert_ne!(
             rec_session.total_instructions_executed(),
             replay_session.total_instructions_executed()
@@ -3566,10 +3606,7 @@ mod tests {
         )?;
         assert_eq!(replayed_int, interrupted_trace);
         assert_eq!(fast_replay_session.total_instructions_executed(), 1);
-        assert_eq!(
-            fast_replay_session.last_interrupted_op_ordinal(),
-            Some(2)
-        );
+        assert_eq!(fast_replay_session.last_interrupted_op_ordinal(), Some(2));
         assert_eq!(
             fast_replay_session.last_interrupted_op_required_cost(),
             Some(1)
@@ -3603,8 +3640,7 @@ mod tests {
             WasmResourceInterruption,
         };
 
-        let i32_dc =
-            DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+        let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
 
         // Routine that:
         // - Step 0 (mem[64] == 0): sets mem[64] = 1, echoes input to output, returns 1 (YieldFrame)
@@ -3702,10 +3738,14 @@ mod tests {
 
         let limits =
             DcWasmResourceLimits::default().with_max_instructions_per_step(200);
-        let mut session = DcWasmSession::from_dc_wasm(&multi_doc, &input, None)?
-            .with_resource_limits(limits);
+        let mut session =
+            DcWasmSession::from_dc_wasm(&multi_doc, &input, None)?
+                .with_resource_limits(limits);
         let mut deny_ctx = ExecutionContext::new(false)
-            .with_privilege_decision(Privilege::FileIo, PermissionDecision::Allow)
+            .with_privilege_decision(
+                Privilege::FileIo,
+                PermissionDecision::Allow,
+            )
             .with_privilege_decision(
                 Privilege::ExcessiveCompute,
                 PermissionDecision::Deny,
@@ -3744,14 +3784,12 @@ mod tests {
         // 3. Construction-time resource interruption (looping `start` section) is captured in
         //    `execute_wasm_bytes_with_trace` and replayed via `replay_wasm_bytes_trace`.
         let looping_start = [
-            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-            0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
-            0x03, 0x02, 0x01, 0x00,
-            0x05, 0x03, 0x01, 0x00, 0x01,
-            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x00,
-            0x08, 0x01, 0x00,
-            0x0a, 0x09, 0x01, 0x07, 0x00, 0x03, 0x40, 0x0c, 0x00, 0x0b, 0x0b,
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x04, 0x01,
+            0x60, 0x00, 0x00, 0x03, 0x02, 0x01, 0x00, 0x05, 0x03, 0x01, 0x00,
+            0x01, 0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y',
+            0x02, 0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x00, 0x08, 0x01,
+            0x00, 0x0a, 0x09, 0x01, 0x07, 0x00, 0x03, 0x40, 0x0c, 0x00, 0x0b,
+            0x0b,
         ];
         let start_trace = deny_ctx.execute_wasm_bytes_with_trace(
             &looping_start,
@@ -3853,8 +3891,10 @@ mod tests {
                 PermissionDecision::Allow,
             )
             .with_compute_quota_grant(50);
-        let resumed_trace = allow_ctx
-            .execute_wasm_session_default_with_trace(&mut resumable_session, &input)?;
+        let resumed_trace = allow_ctx.execute_wasm_session_default_with_trace(
+            &mut resumable_session,
+            &input,
+        )?;
         assert!(!resumed_trace.result.broke_out_early);
         assert_eq!(resumed_trace.result.frames, vec![input.clone()]);
         assert_eq!(resumed_trace.result.output, input);
@@ -3862,7 +3902,11 @@ mod tests {
             e,
             WasmTraceEvent::ResourceInterruption {
                 after_logical_steps: 1,
-                interruption: Some(WasmResourceInterruption::ComputeQuotaExhausted { limit: 1 }),
+                interruption: Some(
+                    WasmResourceInterruption::ComputeQuotaExhausted {
+                        limit: 1
+                    }
+                ),
                 decision: PermissionDecision::Allow,
             }
         )));
@@ -3883,14 +3927,11 @@ mod tests {
         //    `WasmTraceEvent::NonResourceTrap` at `after_logical_steps: 0` in `execute_wasm_bytes_with_trace`
         //    and verified during `replay_wasm_bytes_trace`.
         let trapping_start = [
-            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-            0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
-            0x03, 0x02, 0x01, 0x00,
-            0x05, 0x03, 0x01, 0x00, 0x01,
-            0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00,
-            0x04, b'm', b'a', b'i', b'n', 0x00, 0x00,
-            0x08, 0x01, 0x00,
-            0x0a, 0x05, 0x01, 0x03, 0x00, 0x00, 0x0b,
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x04, 0x01,
+            0x60, 0x00, 0x00, 0x03, 0x02, 0x01, 0x00, 0x05, 0x03, 0x01, 0x00,
+            0x01, 0x07, 0x11, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y',
+            0x02, 0x00, 0x04, b'm', b'a', b'i', b'n', 0x00, 0x00, 0x08, 0x01,
+            0x00, 0x0a, 0x05, 0x01, 0x03, 0x00, 0x00, 0x0b,
         ];
         let start_trap_trace = deny_ctx.execute_wasm_bytes_with_trace(
             &trapping_start,
@@ -4084,8 +4125,7 @@ mod tests {
         assert_eq!(adm.compiled_limits.max_instructions_per_step, 1_000);
 
         // Build a module that yields a frame on step 0, then traps with `unreachable` (Dc 648) on step 1.
-        let i32_dc =
-            DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+        let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
         let mut trap_after_frame_doc = DcMstring::new();
         trap_after_frame_doc.push_char(DcChar::from_short(260));
         trap_after_frame_doc.push_char(DcChar::from_short(262));
@@ -4149,8 +4189,10 @@ mod tests {
         //    fails `ensure_not_denied()`, and replays deterministically.
         let mut trap_session =
             DcWasmSession::from_dc_wasm(&trap_after_frame_doc, &input, None)?;
-        let trap_trace = ctx
-            .execute_wasm_session_default_with_trace(&mut trap_session, &input)?;
+        let trap_trace = ctx.execute_wasm_session_default_with_trace(
+            &mut trap_session,
+            &input,
+        )?;
         assert_eq!(trap_trace.supervisor_revision_node_id, Some(sup_def_id));
         assert_eq!(trap_trace.dependency_snapshot_node_ids, vec![sup_def_id]);
         assert_eq!(
@@ -4182,10 +4224,11 @@ mod tests {
         let mut tiny_trace_session =
             DcWasmSession::from_dc_wasm(&trap_after_frame_doc, &input, None)?
                 .with_resource_limits(tiny_trace_limits);
-        let mut tiny_ctx = ExecutionContext::new(false).with_privilege_decision(
-            Privilege::ExcessiveCompute,
-            PermissionDecision::Deny,
-        );
+        let mut tiny_ctx = ExecutionContext::new(false)
+            .with_privilege_decision(
+                Privilege::ExcessiveCompute,
+                PermissionDecision::Deny,
+            );
         let tiny_trace = tiny_ctx.execute_wasm_session_default_with_trace(
             &mut tiny_trace_session,
             &input,
@@ -4210,9 +4253,8 @@ mod tests {
             .system_block_most_recent_node_id()
             .unwrap();
         let mut pinned_ordinary_doc = DcMstring::new();
-        pinned_ordinary_doc.push_char(
-            dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
-        );
+        pinned_ordinary_doc
+            .push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
         pinned_ordinary_doc.push_char(DcChar::from_u128(head_pin));
         for ch in trap_after_frame_doc.to_dc_string()?.chars() {
             pinned_ordinary_doc.push_char(ch);
@@ -4283,8 +4325,7 @@ mod tests {
             DcChar, DcMixedEncode, DcWasmResourceLimits, LedgerNode,
         };
 
-        let i32_dc =
-            DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+        let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
 
         // Build a 5-step Dc-WASM routine using mem[64] as phase counter (0..=4):
         // - Step 0 (phase 0): sets mem[64]=1, echoes input mailbox to output, returns 1 (YieldFrame #0)
@@ -4316,28 +4357,29 @@ mod tests {
         }
 
         // Helper closure to emit: if (mem[64] == phase) { mem[64] = phase + 1; ...; return status; } else { ... }
-        let emit_phase_check = |out: &mut DcMstring, phase: i32| -> Result<()> {
-            out.push_char(DcChar::from_short(712));
-            i32::encode_dc_mixed(&64, out)?;
-            out.push_char(DcChar::from_short(687));
-            for imm in [0u32, 2, 0] {
-                u32::encode_dc_mixed(&imm, out)?;
-            }
-            out.push_char(DcChar::from_short(712));
-            i32::encode_dc_mixed(&phase, out)?;
-            out.push_char(DcChar::from_short(717)); // i32.eq
-            out.push_char(DcChar::from_short(651)); // if (result i32)
-            out.push_char(i32_dc);
-            out.push_char(DcChar::from_short(712));
-            i32::encode_dc_mixed(&64, out)?;
-            out.push_char(DcChar::from_short(712));
-            i32::encode_dc_mixed(&(phase + 1), out)?;
-            out.push_char(DcChar::from_short(701));
-            for imm in [0u32, 2, 0] {
-                u32::encode_dc_mixed(&imm, out)?;
-            }
-            Ok(())
-        };
+        let emit_phase_check =
+            |out: &mut DcMstring, phase: i32| -> Result<()> {
+                out.push_char(DcChar::from_short(712));
+                i32::encode_dc_mixed(&64, out)?;
+                out.push_char(DcChar::from_short(687));
+                for imm in [0u32, 2, 0] {
+                    u32::encode_dc_mixed(&imm, out)?;
+                }
+                out.push_char(DcChar::from_short(712));
+                i32::encode_dc_mixed(&phase, out)?;
+                out.push_char(DcChar::from_short(717)); // i32.eq
+                out.push_char(DcChar::from_short(651)); // if (result i32)
+                out.push_char(i32_dc);
+                out.push_char(DcChar::from_short(712));
+                i32::encode_dc_mixed(&64, out)?;
+                out.push_char(DcChar::from_short(712));
+                i32::encode_dc_mixed(&(phase + 1), out)?;
+                out.push_char(DcChar::from_short(701));
+                for imm in [0u32, 2, 0] {
+                    u32::encode_dc_mixed(&imm, out)?;
+                }
+                Ok(())
+            };
 
         // Phase 0: return 1 (YieldFrame #0 with initial input)
         emit_phase_check(&mut doc, 0)?;
@@ -4385,29 +4427,30 @@ mod tests {
         let mut resp_second_denied = DcMstring::new();
         resp_second_denied.push_char(dc::DC_BOOLEAN_FALSE);
 
-        let run_scenario = |second_resp: DcMstring| -> Result<WasmExecutionTrace> {
-            let mut session =
-                DcWasmSession::from_dc_wasm(&doc, &req_input, None)?;
-            let mut ctx = ExecutionContext::new(false)
-                .with_privilege_decision(
-                    Privilege::FileIo,
-                    PermissionDecision::Allow,
-                );
-            let mut call_idx = 0usize;
-            let first_clone = resp_first.clone();
-            ctx.execute_wasm_session_with_trace(
-                &mut session,
-                &req_input,
-                |_priv, _dec, _raw| {
-                    call_idx += 1;
-                    if call_idx == 1 {
-                        Ok(first_clone.clone())
-                    } else {
-                        Ok(second_resp.clone())
-                    }
-                },
-            )
-        };
+        let run_scenario =
+            |second_resp: DcMstring| -> Result<WasmExecutionTrace> {
+                let mut session =
+                    DcWasmSession::from_dc_wasm(&doc, &req_input, None)?;
+                let mut ctx = ExecutionContext::new(false)
+                    .with_privilege_decision(
+                        Privilege::FileIo,
+                        PermissionDecision::Allow,
+                    );
+                let mut call_idx = 0usize;
+                let first_clone = resp_first.clone();
+                ctx.execute_wasm_session_with_trace(
+                    &mut session,
+                    &req_input,
+                    |_priv, _dec, _raw| {
+                        call_idx += 1;
+                        if call_idx == 1 {
+                            Ok(first_clone.clone())
+                        } else {
+                            Ok(second_resp.clone())
+                        }
+                    },
+                )
+            };
 
         let trace_a = run_scenario(resp_second_a.clone())?;
         let trace_b = run_scenario(resp_second_b.clone())?;
@@ -4422,12 +4465,19 @@ mod tests {
 
         // 2. Prefix invariance: all frames (`frames[0..2]`), all earlier events (`events[0..3]`),
         //    and the capability request emitted at step 3 (`events[3].request`) are bit-for-bit identical!
-        assert_eq!(trace_a.result.frames, vec![req_input.clone(), resp_first.clone()]);
+        assert_eq!(
+            trace_a.result.frames,
+            vec![req_input.clone(), resp_first.clone()]
+        );
         assert_eq!(trace_a.result.frames, trace_b.result.frames);
         assert_eq!(trace_a.result.frames, trace_denied.result.frames);
         assert_eq!(trace_a.events[..3], trace_b.events[..3]);
         assert_eq!(trace_a.events[..3], trace_denied.events[..3]);
-        match (&trace_a.events[3], &trace_b.events[3], &trace_denied.events[3]) {
+        match (
+            &trace_a.events[3],
+            &trace_b.events[3],
+            &trace_denied.events[3],
+        ) {
             (
                 WasmTraceEvent::CapabilityInteraction {
                     request: req_a,
@@ -4455,7 +4505,9 @@ mod tests {
                 assert_eq!(priv_a, priv_b);
                 assert_eq!(priv_a, priv_c);
             }
-            other => panic!("Expected CapabilityInteraction at event[3], got {other:?}"),
+            other => panic!(
+                "Expected CapabilityInteraction at event[3], got {other:?}"
+            ),
         }
 
         // 3. Replaying each trace reproduces the exact branch output and trace:
@@ -4484,16 +4536,18 @@ mod tests {
             for ch in doc.to_dc_string()?.chars() {
                 pinned_doc.push_char(ch);
             }
-            let pinned_nav = ctb_formats_dcstring::DcDocumentNavigator::from_mstr(&pinned_doc);
+            let pinned_nav =
+                ctb_formats_dcstring::DcDocumentNavigator::from_mstr(
+                    &pinned_doc,
+                );
             assert_eq!(pinned_nav.document_most_recent_node_id(), Some(pin));
             let pinned_resolver = pinned_nav.effective_resolver();
-            let mut pinned_session =
-                DcWasmSession::from_dc_wasm_with_resolver(
-                    &doc,
-                    &req_input,
-                    Some(pin),
-                    pinned_resolver.as_ref(),
-                )?;
+            let mut pinned_session = DcWasmSession::from_dc_wasm_with_resolver(
+                &doc,
+                &req_input,
+                Some(pin),
+                pinned_resolver.as_ref(),
+            )?;
             let mut replay_ctx = ExecutionContext::new(false);
             let replayed_pinned = replay_ctx.replay_wasm_session_trace(
                 &mut pinned_session,
@@ -4505,9 +4559,8 @@ mod tests {
         // Future pin R3 = head_pin + 1 must fail before any capability request is issued:
         let future_pin = head_pin.checked_add(1).unwrap();
         let mut future_doc = DcMstring::new();
-        future_doc.push_char(
-            dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
-        );
+        future_doc
+            .push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
         future_doc.push_char(DcChar::from_u128(future_pin));
         for ch in doc.to_dc_string()?.chars() {
             future_doc.push_char(ch);
@@ -4517,12 +4570,15 @@ mod tests {
             "Future Dc 641 snapshot pin must be rejected before execution"
         );
 
-        let _ = (DcWasmResourceLimits::default(), LedgerNode {
-            id: 0,
-            tokens: Vec::new(),
-            comment: String::new(),
-            created_ns: None,
-        });
+        let _ = (
+            DcWasmResourceLimits::default(),
+            LedgerNode {
+                id: 0,
+                tokens: Vec::new(),
+                comment: String::new(),
+                created_ns: None,
+            },
+        );
         Ok(())
     }
 
@@ -4591,7 +4647,8 @@ mod tests {
         use ctb_formats_dcstring::syntax::DatasetRuleResolver;
 
         let shared_sg = SeedGraphIndex::shared()?;
-        let default_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
+        let default_res =
+            ctb_formats_dcstring::syntax::default_syntax_resolver();
 
         // 1. `scan_first_pin_description` ignores Dc 641 inside comments and literals.
         let head_pin = shared_sg.system_block_most_recent_node_id().unwrap();
@@ -4965,7 +5022,8 @@ mod tests {
             ctb_formats_dcstring::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(
                 src, sg,
             )?;
-        let mut dc_str = DcString::with_capacity(tokens.len().saturating_mul(4));
+        let mut dc_str =
+            DcString::with_capacity(tokens.len().saturating_mul(4));
         if let Some(pin_id) = pin {
             dc_str.push(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
             dc_str.push(DcChar::from_u128(pin_id));
@@ -4976,7 +5034,8 @@ mod tests {
         DcMstring::from_dc_str(&dc_str)
     }
 
-    fn admit_high_budget_execution_kernel() -> Result<SystemSupervisorAdmission> {
+    fn admit_high_budget_execution_kernel() -> Result<SystemSupervisorAdmission>
+    {
         SystemSupervisorAdmission::admit_cli_execution_kernel()
     }
 
@@ -5201,8 +5260,7 @@ v/l/u8/step l/u8/input
         );
 
         // Calling `onlyInV1` succeeds when pinned to `pin_v1` and fails cleanly when pinned to `pin_v2`:
-        let caller_legacy_src =
-            "use demo/ver: onlyInV1 ::.\nv/l/u8/step l/u8/inp :: concat onlyInV1 /inp.\n";
+        let caller_legacy_src = "use demo/ver: onlyInV1 ::.\nv/l/u8/step l/u8/inp :: concat onlyInV1 /inp.\n";
         let raw_legacy_body =
             sl3_source_to_dc_document(caller_legacy_src, &snapshot_v1, None)?;
 
@@ -5269,7 +5327,8 @@ v/l/u8/step l/u8/inp
         concat /inp b":done".
     ::.
 "#;
-        let doc = sl3_source_to_dc_document(spin_sl3, shared_sg, Some(head_pin))?;
+        let doc =
+            sl3_source_to_dc_document(spin_sl3, shared_sg, Some(head_pin))?;
         let mut input = DcMstring::new();
         for ch in "quota".chars() {
             input.push_char(DcChar::from(ch));
@@ -5306,10 +5365,11 @@ v/l/u8/step l/u8/inp
         // 1. Budget smaller than `compile_cost`: interrupts with ComputeQuotaExhausted during compilation!
         let mut compile_cap_limits = DcWasmResourceLimits::default();
         compile_cap_limits.max_instructions_per_step = compile_cost / 2;
-        let compile_cap_adm = SystemSupervisorAdmission::admit_execution_kernel(
-            compile_cap_limits,
-            DcWasmWatchdogLimits::default(),
-        )?;
+        let compile_cap_adm =
+            SystemSupervisorAdmission::admit_execution_kernel(
+                compile_cap_limits,
+                DcWasmWatchdogLimits::default(),
+            )?;
         let mut env_compile_deny = ExecutionContext::new(false)
             .with_system_supervisor_admission(compile_cap_adm)
             .with_privilege_decision(
@@ -5317,7 +5377,11 @@ v/l/u8/step l/u8/inp
                 PermissionDecision::Deny,
             );
         let trace_compile_deny = env_compile_deny
-            .execute_dc_document_default_with_trace(&doc, &input, &shared_res)?;
+            .execute_dc_document_default_with_trace(
+                &doc,
+                &input,
+                &shared_res,
+            )?;
         assert!(trace_compile_deny.result.broke_out_early);
         assert!(matches!(
             trace_compile_deny.events.first(),
@@ -5348,7 +5412,11 @@ v/l/u8/step l/u8/inp
                 PermissionDecision::Deny,
             );
         let trace_mid_deny = env_mid_deny
-            .execute_dc_document_default_with_trace(&doc, &input, &shared_res)?;
+            .execute_dc_document_default_with_trace(
+                &doc,
+                &input,
+                &shared_res,
+            )?;
         assert!(trace_mid_deny.result.broke_out_early);
 
         // Granting `Allow` on `ExcessiveCompute` resumes and finishes target execution cleanly!
@@ -5360,7 +5428,11 @@ v/l/u8/step l/u8/inp
                 PermissionDecision::Allow,
             );
         let trace_mid_allow = env_mid_allow
-            .execute_dc_document_default_with_trace(&doc, &input, &shared_res)?;
+            .execute_dc_document_default_with_trace(
+                &doc,
+                &input,
+                &shared_res,
+            )?;
         assert!(!trace_mid_allow.result.broke_out_early);
         assert_eq!(
             trace_mid_allow.result.output.to_dc_string()?.to_string(),
@@ -5419,7 +5491,8 @@ pub v/l/u8/step l/u8/input
             let mut dc_str =
                 DcString::with_capacity(sr_tokens.len().saturating_mul(4));
             if let Some(pin_id) = pin {
-                dc_str.push(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+                dc_str
+                    .push(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
                 dc_str.push(DcChar::from_u128(pin_id));
             }
             for &tok in &sr_tokens {
@@ -5512,10 +5585,8 @@ pub v/l/u8/step l/u8/input
             (i32.store (i32.const 12) (i32.load (i32.const 4)))
             (i32.const 0)))"#;
         let child_wasm_doc = wat_to_dcmstring(child_wat)?;
-        let lit_in = encode_dc_string_literal(&[
-            DcChar::from('H'),
-            DcChar::from('i'),
-        ]);
+        let lit_in =
+            encode_dc_string_literal(&[DcChar::from('H'), DcChar::from('i')]);
         let mut pure_req = DcMstring::new();
         pure_req.push_char(dc::DC_EXECUTE_PURE_WASM_PROGRAM);
         for ch in child_wasm_doc.to_dc_string()?.chars() {
@@ -5651,8 +5722,8 @@ pub v/l/u8/step l/u8/input
         assert_eq!(tr_deny.result.output, expected_deny);
 
         // 3. Exhausting shared compute quota inside Dc 1940 child WASM records ResourceInterruption.
-        let tiny_limits = DcWasmResourceLimits::default()
-            .with_max_instructions_per_step(5);
+        let tiny_limits =
+            DcWasmResourceLimits::default().with_max_instructions_per_step(5);
         let tiny_quota =
             ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota::new(
                 tiny_limits,
@@ -5848,7 +5919,11 @@ pub v/l/u8/step l/u8/input
             trace_pre_doc_default.events
         );
         assert_eq!(
-            trace_pre_doc_default.result.output.to_dc_string()?.to_string(),
+            trace_pre_doc_default
+                .result
+                .output
+                .to_dc_string()?
+                .to_string(),
             "ok:hi"
         );
 
@@ -5865,7 +5940,9 @@ pub v/l/u8/step l/u8/input
             sl3_to_dc_tokens_with_seed_graph,
         };
         use ctb_formats_dcstring::syntax::default_syntax_resolver;
-        use ctb_formats_dcstring::{DcWasmResourceLimits, WasmResourceInterruption};
+        use ctb_formats_dcstring::{
+            DcWasmResourceLimits, WasmResourceInterruption,
+        };
 
         ctb_wasm_substitutes::ensure_registered();
         let resolver = default_syntax_resolver();
@@ -5982,10 +6059,8 @@ pub v/l/u8/step l/u8/input
                 Privilege::ExcessiveCompute,
                 PermissionDecision::Allow,
             );
-        let trace_tw = ctx_tw.execute_wasm_session_default_with_trace(
-            &mut s_tw,
-            &input_doc,
-        )?;
+        let trace_tw = ctx_tw
+            .execute_wasm_session_default_with_trace(&mut s_tw, &input_doc)?;
         assert_eq!(trace_tw, trace_native);
 
         let mut s_replay_native =

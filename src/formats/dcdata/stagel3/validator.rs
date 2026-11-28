@@ -44,14 +44,14 @@ pub(crate) use types::{
     bridge_stage1_type_for_stager, is_stager_widening_conv,
     unbridge_stager_type_for_stage1,
 };
-pub use workspace::{
-    parse_and_validate_stager_workspace, parse_and_validate_workspace,
-    parse_and_validate_workspace_with_dialect,
-};
 pub(crate) use workspace::{
     build_stager_import_context, can_overlay_namespace,
     dialect_for_source_path, is_stage2_or_sr3_path, stage_rank_for_source_path,
     top_decl_uses_stager, verify_psr4_path,
+};
+pub use workspace::{
+    parse_and_validate_stager_workspace, parse_and_validate_workspace,
+    parse_and_validate_workspace_with_dialect,
 };
 
 use super::ast::{
@@ -306,11 +306,7 @@ impl NamespaceExports {
     /// the same namespace (`ns_key`), rejecting cross-stratum collisions across
     /// types, constants, routine arities, and routine parameter signatures
     /// (both raw and StageR-bridged).
-    pub fn merge_overlay(
-        &mut self,
-        newer: Self,
-        ns_key: &str,
-    ) -> Result<()> {
+    pub fn merge_overlay(&mut self, newer: Self, ns_key: &str) -> Result<()> {
         for (name, def) in newer.structs {
             ensure!(
                 !self.has_any_export(&name),
@@ -494,9 +490,9 @@ impl ImportedSymbol {
             Self::BrandType { original_name, .. }
             | Self::NamedStruct { original_name, .. }
             | Self::Enum { original_name, .. } => Some(original_name),
-            Self::Value { .. }
-            | Self::Routine { .. }
-            | Self::Struct { .. } => None,
+            Self::Value { .. } | Self::Routine { .. } | Self::Struct { .. } => {
+                None
+            }
         }
     }
 
@@ -756,7 +752,8 @@ impl ValidatedModule {
     #[must_use]
     pub fn lowered_for_execution(&self) -> Self {
         let mut out = self.clone();
-        out.module = imports_and_decls::lower_module_for_execution(&self.module);
+        out.module =
+            imports_and_decls::lower_module_for_execution(&self.module);
         out
     }
 }
@@ -826,15 +823,15 @@ pub(crate) fn expr_syntactically_contains_fault(expr: &Expr) -> bool {
         | Expr::ResultErr { error: base, .. } => {
             expr_syntactically_contains_fault(base)
         }
-        Expr::Let { init, .. } => {
-            init.as_deref().is_some_and(expr_syntactically_contains_fault)
-        }
-        Expr::Return { value, .. } => {
-            value.as_deref().is_some_and(expr_syntactically_contains_fault)
-        }
-        Expr::EnumVariant { payload, .. } => {
-            payload.as_deref().is_some_and(expr_syntactically_contains_fault)
-        }
+        Expr::Let { init, .. } => init
+            .as_deref()
+            .is_some_and(expr_syntactically_contains_fault),
+        Expr::Return { value, .. } => value
+            .as_deref()
+            .is_some_and(expr_syntactically_contains_fault),
+        Expr::EnumVariant { payload, .. } => payload
+            .as_deref()
+            .is_some_and(expr_syntactically_contains_fault),
         Expr::With { base, value, .. }
         | Expr::NamedWith { base, value, .. }
         | Expr::Binary {
@@ -937,10 +934,7 @@ mod tests {
         }];
         let err = parse_and_validate_workspace(&files)
             .expect_err("PSR-4 mismatch should fail");
-        assert!(
-            err.to_string().contains("PSR-4"),
-            "Unexpected error: {err}"
-        );
+        assert!(err.to_string().contains("PSR-4"), "Unexpected error: {err}");
 
         // Cycle detection A -> B -> A
         let cyclic = [
@@ -1163,8 +1157,9 @@ v/u32/f
     set u32/x u32:5.
     u32/early.
 "#;
-        validate_module(&parse_module(capture_before_set).unwrap())
-            .expect_err("Calling nested verb before captured let is set must fail");
+        validate_module(&parse_module(capture_before_set).unwrap()).expect_err(
+            "Calling nested verb before captured let is set must fail",
+        );
 
         // Nested verb capture: uncalled nested verb reading uninitialized var fails
         let capture_never_init = r#"
@@ -1421,7 +1416,9 @@ const i32/K i32:1.
 const i64/K i64:2.
 "#;
         let err = validate_module(&parse_module(dup_const_src).unwrap())
-            .expect_err("duplicate constant name must fail even with distinct types");
+            .expect_err(
+                "duplicate constant name must fail even with distinct types",
+            );
         assert!(
             err.to_string().contains("duplicates/shadows")
                 || err.to_string().contains("Duplicate"),
@@ -1646,8 +1643,8 @@ v/i32/f option/i32/opt
     }
 
     #[crate::ctb_test]
-    fn test_stager_validator_recursive_cycles_and_encapsulation()
-    -> Result<()> {
+    fn test_stager_validator_recursive_cycles_and_encapsulation() -> Result<()>
+    {
         // Direct struct cycle and mutual brand/struct cycle must fail, even
         // through option/T (since only l/T and buf/T heap-indirect).
         let direct_cycle = r#"ns demo/cycledirect.
@@ -1911,9 +1908,9 @@ pub v/i32/useOpaque i32/a i32/b
         // to `StageLType::Struct(Canonical { ... })`.
         let sr_vm = &ws.modules[1];
         assert_eq!(
-            sr_vm.canonicalize_type(&StageLType::Nominal(StructTypeRef::Ident(
-                "posPair".to_owned(),
-            ))),
+            sr_vm.canonicalize_type(&StageLType::Nominal(
+                StructTypeRef::Ident("posPair".to_owned(),)
+            )),
             StageLType::Struct(StructTypeRef::Canonical {
                 namespace: Some("demo/s1types".to_owned()),
                 name: "posPair".to_owned(),

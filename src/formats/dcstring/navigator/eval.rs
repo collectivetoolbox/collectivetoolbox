@@ -143,11 +143,9 @@ pub(crate) fn tokens_match_named_construct_with_resolver(
         },
         &mut routine_context,
     )?;
-    Ok(
-        matched
-            && !routine_context.has_errors
-            && routine_navigator.position() == routine_navigator.active_span().end,
-    )
+    Ok(matched
+        && !routine_context.has_errors
+        && routine_navigator.position() == routine_navigator.active_span().end)
 }
 
 impl DefaultDcExpressionEvaluator {
@@ -303,10 +301,11 @@ pub(crate) fn resolve_pinned_syntax_resolver(
             "Document pin Dc 641 requires a newer System graph snapshot than the local graph (l{pin_node_id} > l{head_id})"
         );
         if !sg.is_from_asset_bundle() {
-            let pinned_sg = Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
-                sg.nodes().to_vec(),
-                pin_node_id,
-            ));
+            let pinned_sg =
+                Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
+                    sg.nodes().to_vec(),
+                    pin_node_id,
+                ));
             return Ok(Arc::new(DatasetRuleResolver::from_seed_graph_arc(
                 pinned_sg,
             )?));
@@ -624,50 +623,53 @@ fn eval_convert_dc_string_to_wasm(
             resolver,
         )
     }) {
-        let pin_tokens: Vec<DcChar> =
-            if resolver.resolve_named_type("pin_description").is_some() {
-                let mut nav_mstr = DcMstring::new();
-                for &tok in body_chars {
-                    nav_mstr.push_char(tok);
-                }
-                let mut nav = DcDocumentNavigator::from_mstr(&nav_mstr);
-                let start_pos = nav.position();
-                let mut ctx = SyntaxEvalContext::new(resolver, None);
-                let matched_pin = nav.eval_term_single(
-                    &SyntaxTerm::NamedConstruct {
-                        name: "pin_description".to_owned(),
-                        subtype: None,
-                        capture_var: None,
-                    },
-                    &mut ctx,
-                )?;
-                ensure!(
-                    matched_pin && !ctx.has_errors && nav.position() > start_pos,
-                    "Invalid leading [pin_description] inside target Dc document"
-                );
-                let pin_end = nav.position();
-                let pin_u128s = nav
-                    .read_tokens_in_span(DcByteSpan::new(start_pos, pin_end))?;
-                pin_u128s.into_iter().map(DcChar::from_u128).collect()
+        let pin_tokens: Vec<DcChar> = if resolver
+            .resolve_named_type("pin_description")
+            .is_some()
+        {
+            let mut nav_mstr = DcMstring::new();
+            for &tok in body_chars {
+                nav_mstr.push_char(tok);
+            }
+            let mut nav = DcDocumentNavigator::from_mstr(&nav_mstr);
+            let start_pos = nav.position();
+            let mut ctx = SyntaxEvalContext::new(resolver, None);
+            let matched_pin = nav.eval_term_single(
+                &SyntaxTerm::NamedConstruct {
+                    name: "pin_description".to_owned(),
+                    subtype: None,
+                    capture_var: None,
+                },
+                &mut ctx,
+            )?;
+            ensure!(
+                matched_pin && !ctx.has_errors && nav.position() > start_pos,
+                "Invalid leading [pin_description] inside target Dc document"
+            );
+            let pin_end = nav.position();
+            let pin_u128s =
+                nav.read_tokens_in_span(DcByteSpan::new(start_pos, pin_end))?;
+            pin_u128s.into_iter().map(DcChar::from_u128).collect()
+        } else {
+            let second = body_chars
+                .get(1)
+                .copied()
+                .context("Missing System-block node ID operand after Dc 641")?;
+            let pin_len = if second.fills_role_with(DcRole::Escape, resolver)
+                || second
+                    .fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+            {
+                3usize
             } else {
-                let second = body_chars.get(1).copied().context(
-                    "Missing System-block node ID operand after Dc 641",
-                )?;
-                let pin_len = if second.fills_role_with(DcRole::Escape, resolver)
-                    || second.fills_role_with(
-                        DcRole::QuoteFollowingDcAsAtom,
-                        resolver,
-                    )
-                {
-                    3usize
-                } else {
-                    2usize
-                };
-                body_chars
-                    .get(..pin_len)
-                    .context("Truncated leading Dc 641 pin inside target Dc document")?
-                    .to_vec()
+                2usize
             };
+            body_chars
+                .get(..pin_len)
+                .context(
+                    "Truncated leading Dc 641 pin inside target Dc document",
+                )?
+                .to_vec()
+        };
         let inner_pin_id = extract_pin_node_id_from_pin_description(
             &pin_tokens,
             resolver,
@@ -770,12 +772,11 @@ fn eval_convert_dc_string_to_wasm(
             c.fills_role_with(DcRole::EndWasmProgram, resolver)
         });
     let is_wasm_routine = is_wasm_prog
-        || (out_chars
-            .first()
-            .is_some_and(|c| !c.fills_role_with(DcRole::BeginRoutine, resolver))
-            && tokens_match_named_construct_with_resolver(
-                &out_chars, "Routine", resolver,
-            )?);
+        || (out_chars.first().is_some_and(|c| {
+            !c.fills_role_with(DcRole::BeginRoutine, resolver)
+        }) && tokens_match_named_construct_with_resolver(
+            &out_chars, "Routine", resolver,
+        )?);
     ensure!(
         is_wasm_routine,
         "Converter chain for {src_sh} -> {dst_sh} did not emit a valid Dc-WASM program (Dc 1927..Dc 1928)"
@@ -796,12 +797,12 @@ fn unquote_validated_dc_string_literal(
 ) -> Result<DcMstring> {
     ensure!(
         tokens.len() >= 2
-            && tokens
-                .first()
-                .is_some_and(|c| c.fills_role_with(DcRole::BeginLiteral, resolver))
-            && tokens
-                .last()
-                .is_some_and(|c| c.fills_role_with(DcRole::EndLiteral, resolver)),
+            && tokens.first().is_some_and(
+                |c| c.fills_role_with(DcRole::BeginLiteral, resolver)
+            )
+            && tokens.last().is_some_and(
+                |c| c.fills_role_with(DcRole::EndLiteral, resolver)
+            ),
         "Invalid Dc 260..Dc 261 string literal slice"
     );
     let end = tokens.len().saturating_sub(1);
@@ -828,7 +829,10 @@ fn unquote_validated_dc_string_literal(
             }
             i = i.saturating_add(1);
         }
-        ensure!(depth == 0, "Unclosed Dc 262..Dc 263 type header in string literal");
+        ensure!(
+            depth == 0,
+            "Unclosed Dc 262..Dc 263 type header in string literal"
+        );
     } else if tokens
         .get(i)
         .is_some_and(|c| c.fills_role_with(DcRole::TypeString, resolver))
@@ -920,12 +924,17 @@ fn eval_historical_declarative_dc_document_to_wasm(
         if nav.cursor >= nav.active_span.end {
             break;
         }
-        let Some((ch, next_offset)) = nav.read_token_or_binary_at(nav.cursor)?
+        let Some((ch, next_offset)) =
+            nav.read_token_or_binary_at(nav.cursor)?
         else {
             break;
         };
         if resolver.is_splice_trigger_token(ch.to_u128())
-            && nav.splice_stream_invocation(evaluator.as_ref(), resolver, &strict)?
+            && nav.splice_stream_invocation(
+                evaluator.as_ref(),
+                resolver,
+                &strict,
+            )?
         {
             continue;
         }
@@ -934,7 +943,8 @@ fn eval_historical_declarative_dc_document_to_wasm(
         if ch.fills_role_with(DcRole::Escape, resolver)
             || ch.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
         {
-            let Some((nx, nx_after)) = nav.read_token_or_binary_at(nav.cursor)?
+            let Some((nx, nx_after)) =
+                nav.read_token_or_binary_at(nav.cursor)?
             else {
                 bail!("Dangling escape token in Dc document");
             };
@@ -1011,7 +1021,8 @@ fn build_static_output_dc_wasm_program(
         .get(DCMM_HEADER_LEN..)
         .context("DcMstring missing header prefix")?;
     let out_len = out_bytes.len();
-    let mut escaped_wat_bytes = String::with_capacity(out_bytes.len().saturating_mul(3));
+    let mut escaped_wat_bytes =
+        String::with_capacity(out_bytes.len().saturating_mul(3));
     for &b in out_bytes {
         let _ = write!(escaped_wat_bytes, "\\{b:02x}");
     }
@@ -1093,10 +1104,8 @@ pub(crate) fn apply_graph_dc_transformation_format(
         )?);
         // Reason for fallback: empty slice after pin_tokens is rejected immediately below.
         let after_pin = body_chars.get(pin_tokens.len()..).unwrap_or(&[]);
-        body_chars = strip_leading_dc_comment_frames(
-            after_pin,
-            base_resolver.as_ref(),
-        )?;
+        body_chars =
+            strip_leading_dc_comment_frames(after_pin, base_resolver.as_ref())?;
         ensure!(
             !body_chars.is_empty(),
             "Transformation input document contains only a pin_description and no body"
@@ -1221,347 +1230,363 @@ fn eval_expression_for_requirement_impl(
     resolver: &dyn SyntaxRuleResolver,
     shared_quota: Option<crate::converters::wasm::SharedWasmTaskQuota>,
 ) -> Result<Option<DcEvaluatedValue>> {
-        let Some(first) = expr_tokens.first() else {
-            return Ok(None);
-        };
-        if first.fills_role_with(DcRole::ResolveToPin, resolver) {
-            let (pinned_res, operand_tokens) = split_resolve_to_pin_operands(
-                expr_tokens,
-                resolver,
-                shared_quota.clone(),
-            )?;
-            if let Some(val) = eval_expression_for_requirement_impl(
-                &operand_tokens,
-                requirement,
-                pinned_res.as_ref(),
-                shared_quota.clone(),
-            )? {
-                return Ok(Some(val));
-            }
-            if tokens_satisfy_value_requirement(
-                &operand_tokens,
-                requirement,
-                pinned_res.as_ref(),
-                shared_quota,
-            )? {
-                let mut doc = DcMstring::new();
-                for &tok in &operand_tokens {
-                    doc.push_char(tok);
-                }
-                return Ok(Some(DcEvaluatedValue::Document(doc)));
-            }
-            return Ok(None);
+    let Some(first) = expr_tokens.first() else {
+        return Ok(None);
+    };
+    if first.fills_role_with(DcRole::ResolveToPin, resolver) {
+        let (pinned_res, operand_tokens) = split_resolve_to_pin_operands(
+            expr_tokens,
+            resolver,
+            shared_quota.clone(),
+        )?;
+        if let Some(val) = eval_expression_for_requirement_impl(
+            &operand_tokens,
+            requirement,
+            pinned_res.as_ref(),
+            shared_quota.clone(),
+        )? {
+            return Ok(Some(val));
         }
-        if first.fills_role_with(DcRole::ConvertDcStringToWasm, resolver) {
-            let wasm_doc = eval_convert_dc_string_to_wasm(
-                expr_tokens,
-                resolver,
-                shared_quota,
-            )?;
-            return Ok(Some(DcEvaluatedValue::Document(wasm_doc)));
+        if tokens_satisfy_value_requirement(
+            &operand_tokens,
+            requirement,
+            pinned_res.as_ref(),
+            shared_quota,
+        )? {
+            let mut doc = DcMstring::new();
+            for &tok in &operand_tokens {
+                doc.push_char(tok);
+            }
+            return Ok(Some(DcEvaluatedValue::Document(doc)));
         }
-        if first.fills_role_with(DcRole::LangSay, resolver) {
-            let output = eval_stream_splice_impl(expr_tokens, resolver, shared_quota)?
+        return Ok(None);
+    }
+    if first.fills_role_with(DcRole::ConvertDcStringToWasm, resolver) {
+        let wasm_doc = eval_convert_dc_string_to_wasm(
+            expr_tokens,
+            resolver,
+            shared_quota,
+        )?;
+        return Ok(Some(DcEvaluatedValue::Document(wasm_doc)));
+    }
+    if first.fills_role_with(DcRole::LangSay, resolver) {
+        let output =
+            eval_stream_splice_impl(expr_tokens, resolver, shared_quota)?
                 .context("lang.say did not produce an evaluated document")?;
-            let mut document = DcMstring::new();
-            for token in output {
-                document.push_char(token);
-            }
-            return Ok(Some(DcEvaluatedValue::Document(document)));
+        let mut document = DcMstring::new();
+        for token in output {
+            document.push_char(token);
         }
-        if resolver.is_splice_trigger_token(first.to_u128())
-            && let Some(wasm_shorthands) =
-                resolver.resolve_wasm_definition_tokens(first.to_u128())
-        {
-            let doc =
+        return Ok(Some(DcEvaluatedValue::Document(document)));
+    }
+    if resolver.is_splice_trigger_token(first.to_u128())
+        && let Some(wasm_shorthands) =
+            resolver.resolve_wasm_definition_tokens(first.to_u128())
+    {
+        let doc =
                 crate::converters::wasm::run_graph_wasm_tokens_on_dc_slice_with_quota(
                     wasm_shorthands,
                     expr_tokens,
                     resolver,
                     shared_quota,
                 )?;
-            return Ok(Some(DcEvaluatedValue::Document(doc)));
+        return Ok(Some(DcEvaluatedValue::Document(doc)));
+    }
+    let is_direct_wasm = first
+        .fills_role_with(DcRole::BeginWasmProgram, resolver)
+        || (!first.fills_role_with(DcRole::BeginRoutine, resolver)
+            && tokens_match_named_construct_with_resolver(
+                expr_tokens,
+                "Routine",
+                resolver,
+            )?);
+    if is_direct_wasm {
+        let mut prog_mstr = DcMstring::new();
+        for &token in expr_tokens {
+            prog_mstr.push_char(token);
         }
-        let is_direct_wasm = first
-            .fills_role_with(DcRole::BeginWasmProgram, resolver)
-            || (!first.fills_role_with(DcRole::BeginRoutine, resolver)
-                && tokens_match_named_construct_with_resolver(
-                    expr_tokens,
-                    "Routine",
-                    resolver,
-                )?);
-        if is_direct_wasm {
-            let mut prog_mstr = DcMstring::new();
-            for &token in expr_tokens {
-                prog_mstr.push_char(token);
-            }
-            let empty_input = DcMstring::new();
-            let doc =
+        let empty_input = DcMstring::new();
+        let doc =
                 crate::converters::wasm::run_dc_wasm_pure_conversion_with_resolver_and_quota(
                     &prog_mstr,
                     &empty_input,
                     resolver,
                     shared_quota,
                 )?;
-            return Ok(Some(DcEvaluatedValue::Document(doc)));
-        }
-        if resolver.is_representation_set(first.to_u128()) {
-            let mut mstr = DcMstring::new();
-            for &tok in expr_tokens {
-                mstr.push_char(tok);
-            }
-            let mut nav = DcDocumentNavigator::from_mstr(&mstr);
-            let mut ctx = SyntaxEvalContext::new(resolver, None);
-            if let Some(shared) = shared_quota {
-                ctx.evaluator = Some(Arc::new(
-                    SharedQuotaDcExpressionEvaluator::with_shared_task_quota(
-                        shared,
-                    ),
-                ));
-            }
-            let target_term = match requirement {
-                ValueRequirement::NamedConstruct { name, subtype } => {
-                    SyntaxTerm::NamedConstruct {
-                        name: (*name).to_owned(),
-                        subtype: subtype.cloned(),
-                        capture_var: None,
-                    }
-                }
-                ValueRequirement::TypeToken(tok) => {
-                    let Some(target) = CharTarget::from_u128(tok.to_u128())
-                    else {
-                        return Ok(None);
-                    };
-                    SyntaxTerm::CharRef(target)
-                }
-                ValueRequirement::ConstructOpener(op) => {
-                    let Some(target) = CharTarget::from_u128(op.to_u128())
-                    else {
-                        return Ok(None);
-                    };
-                    SyntaxTerm::CharRef(target)
-                }
-            };
-            let start = nav.cursor;
-            let Some((_wrapper_tok, after_wrapper)) =
-                nav.read_token_or_binary_at(start)?
-            else {
-                return Ok(None);
-            };
-            let Ok(mstr_len) = u64::try_from(mstr.len()) else {
-                return Ok(None);
-            };
-            let Some((_, list_end)) = nav.enter_list_body_after_header(
-                after_wrapper,
-                mstr_len,
-                &mut ctx,
-            )?
-            else {
-                return Ok(None);
-            };
-
-            while nav.cursor < list_end {
-                let elem_start = nav.cursor;
-                let Some((tok, after_tok)) =
-                    nav.read_token_or_binary_at(elem_start)?
-                else {
-                    break;
-                };
-                if tok.fills_role_with(DcRole::ListElementSeparator, resolver) {
-                    nav.cursor = after_tok;
-                    continue;
-                }
-                let mut cand_ctx = ctx.clone();
-                let cand_ok =
-                    nav.eval_term_single(&target_term, &mut cand_ctx)?;
-                if cand_ok && !cand_ctx.has_errors && nav.cursor > elem_start {
-                    let cand_span = DcByteSpan::new(elem_start, nav.cursor);
-                    let cand_tokens = nav.read_tokens_in_span(cand_span)?;
-                    let mut cand_mstr = DcMstring::new();
-                    for t in cand_tokens {
-                        cand_mstr.push_char(DcChar::from_u128(t));
-                    }
-                    return Ok(Some(DcEvaluatedValue::Document(cand_mstr)));
-                }
-                nav.cursor = elem_start;
-                if let Ok(Some(stub)) =
-                    nav.next_sibling_stub_with_resolver(&ctx.policy, resolver)
-                {
-                    if stub.outer_span.end > elem_start {
-                        nav.cursor = stub.outer_span.end;
-                    } else {
-                        break;
-                    }
-                } else {
-                    let val_term = SyntaxTerm::NamedConstruct {
-                        name: "value".to_owned(),
-                        subtype: None,
-                        capture_var: None,
-                    };
-                    if !nav.eval_term_single(&val_term, &mut ctx)?
-                        || nav.cursor <= elem_start
-                    {
-                        break;
-                    }
-                }
-            }
-        }
-        Ok(None)
+        return Ok(Some(DcEvaluatedValue::Document(doc)));
     }
+    if resolver.is_representation_set(first.to_u128()) {
+        let mut mstr = DcMstring::new();
+        for &tok in expr_tokens {
+            mstr.push_char(tok);
+        }
+        let mut nav = DcDocumentNavigator::from_mstr(&mstr);
+        let mut ctx = SyntaxEvalContext::new(resolver, None);
+        if let Some(shared) = shared_quota {
+            ctx.evaluator = Some(Arc::new(
+                SharedQuotaDcExpressionEvaluator::with_shared_task_quota(
+                    shared,
+                ),
+            ));
+        }
+        let target_term = match requirement {
+            ValueRequirement::NamedConstruct { name, subtype } => {
+                SyntaxTerm::NamedConstruct {
+                    name: (*name).to_owned(),
+                    subtype: subtype.cloned(),
+                    capture_var: None,
+                }
+            }
+            ValueRequirement::TypeToken(tok) => {
+                let Some(target) = CharTarget::from_u128(tok.to_u128()) else {
+                    return Ok(None);
+                };
+                SyntaxTerm::CharRef(target)
+            }
+            ValueRequirement::ConstructOpener(op) => {
+                let Some(target) = CharTarget::from_u128(op.to_u128()) else {
+                    return Ok(None);
+                };
+                SyntaxTerm::CharRef(target)
+            }
+        };
+        let start = nav.cursor;
+        let Some((_wrapper_tok, after_wrapper)) =
+            nav.read_token_or_binary_at(start)?
+        else {
+            return Ok(None);
+        };
+        let Ok(mstr_len) = u64::try_from(mstr.len()) else {
+            return Ok(None);
+        };
+        let Some((_, list_end)) = nav.enter_list_body_after_header(
+            after_wrapper,
+            mstr_len,
+            &mut ctx,
+        )?
+        else {
+            return Ok(None);
+        };
+
+        while nav.cursor < list_end {
+            let elem_start = nav.cursor;
+            let Some((tok, after_tok)) =
+                nav.read_token_or_binary_at(elem_start)?
+            else {
+                break;
+            };
+            if tok.fills_role_with(DcRole::ListElementSeparator, resolver) {
+                nav.cursor = after_tok;
+                continue;
+            }
+            let mut cand_ctx = ctx.clone();
+            let cand_ok = nav.eval_term_single(&target_term, &mut cand_ctx)?;
+            if cand_ok && !cand_ctx.has_errors && nav.cursor > elem_start {
+                let cand_span = DcByteSpan::new(elem_start, nav.cursor);
+                let cand_tokens = nav.read_tokens_in_span(cand_span)?;
+                let mut cand_mstr = DcMstring::new();
+                for t in cand_tokens {
+                    cand_mstr.push_char(DcChar::from_u128(t));
+                }
+                return Ok(Some(DcEvaluatedValue::Document(cand_mstr)));
+            }
+            nav.cursor = elem_start;
+            if let Ok(Some(stub)) =
+                nav.next_sibling_stub_with_resolver(&ctx.policy, resolver)
+            {
+                if stub.outer_span.end > elem_start {
+                    nav.cursor = stub.outer_span.end;
+                } else {
+                    break;
+                }
+            } else {
+                let val_term = SyntaxTerm::NamedConstruct {
+                    name: "value".to_owned(),
+                    subtype: None,
+                    capture_var: None,
+                };
+                if !nav.eval_term_single(&val_term, &mut ctx)?
+                    || nav.cursor <= elem_start
+                {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(None)
+}
 
 fn eval_stream_splice_impl(
     call_tokens: &[DcChar],
     resolver: &dyn SyntaxRuleResolver,
     shared_quota: Option<crate::converters::wasm::SharedWasmTaskQuota>,
 ) -> Result<Option<Vec<DcChar>>> {
-        let Some(first) = call_tokens.first() else {
-            return Ok(None);
-        };
-        if first.fills_role_with(DcRole::ResolveToPin, resolver) {
-            let (pinned_res, operand_tokens) = split_resolve_to_pin_operands(
-                call_tokens,
-                resolver,
-                shared_quota.clone(),
-            )?;
-            if let Some(spliced) = eval_stream_splice_impl(
-                &operand_tokens,
-                pinned_res.as_ref(),
-                shared_quota.clone(),
-            )? {
-                return Ok(Some(spliced));
-            }
-            if let Some(DcEvaluatedValue::Document(doc)) =
-                eval_expression_for_requirement_impl(
-                    &operand_tokens,
-                    &ValueRequirement::NamedConstruct {
-                        name: "value",
-                        subtype: None,
-                    },
-                    pinned_res.as_ref(),
-                    shared_quota,
-                )?
-            {
-                return Ok(Some(doc.to_dc_string()?.chars().collect()));
-            }
-            if tokens_match_named_construct_with_resolver(
-                &operand_tokens,
-                "value",
-                pinned_res.as_ref(),
-            )? || tokens_match_named_construct_with_resolver(
-                &operand_tokens,
-                "atom_dc",
-                pinned_res.as_ref(),
-            )? {
-                return Ok(Some(operand_tokens));
-            }
-            bail!(
-                "ResolveToPin target operand did not match [value] or [atom_dc] under pinned System graph snapshot"
-            );
+    let Some(first) = call_tokens.first() else {
+        return Ok(None);
+    };
+    if first.fills_role_with(DcRole::ResolveToPin, resolver) {
+        let (pinned_res, operand_tokens) = split_resolve_to_pin_operands(
+            call_tokens,
+            resolver,
+            shared_quota.clone(),
+        )?;
+        if let Some(spliced) = eval_stream_splice_impl(
+            &operand_tokens,
+            pinned_res.as_ref(),
+            shared_quota.clone(),
+        )? {
+            return Ok(Some(spliced));
         }
-        if first.fills_role_with(DcRole::ConvertDcStringToWasm, resolver) {
-            let wasm_doc = eval_convert_dc_string_to_wasm(
-                call_tokens,
-                resolver,
+        if let Some(DcEvaluatedValue::Document(doc)) =
+            eval_expression_for_requirement_impl(
+                &operand_tokens,
+                &ValueRequirement::NamedConstruct {
+                    name: "value",
+                    subtype: None,
+                },
+                pinned_res.as_ref(),
                 shared_quota,
-            )?;
-            let dc_str = wasm_doc.to_dc_string()?;
-            return Ok(Some(dc_str.chars().collect()));
-        }
-        let wasm_definition = resolver.resolve_wasm_definition_tokens(first.to_u128());
-        if first.fills_role_with(DcRole::LangSay, resolver)
-            && wasm_definition.is_none()
+            )?
         {
-            let parameter = call_tokens.get(1)
-                .context("lang.say is missing its parameter")?;
-            ensure!(parameter.fills_role_with(DcRole::BeginParameter, resolver),
-                "lang.say requires a parameter container");
-            let mut argument = DcMstring::new();
-            for token in call_tokens.iter().skip(2) {
-                argument.push_char(*token);
-            }
-            let policy = DcProjectionPolicy::strict();
-            let mut navigator = DcDocumentNavigator::from_mstr(&argument);
-            let stub = navigator.next_sibling_stub_with_resolver(&policy, resolver)?
-                .context("lang.say is missing its string argument")?;
-            let literal = navigator.read_span_as_mstring(stub.outer_span)?;
-            ensure!(navigator.read_next_token()?.is_some_and(|token|
-                token.fills_role_with(DcRole::EndParameter, resolver)),
-                "lang.say requires exactly one string argument");
-            ensure!(navigator.read_next_token()?.is_none(),
-                "Unexpected tokens after lang.say parameter");
-            let mut literal_navigator = DcDocumentNavigator::from_mstr(&literal);
-            let checkpoint = literal_navigator.save_checkpoint();
-            let mut context = SyntaxEvalContext::new(resolver, None);
-            ensure!(literal_navigator.eval_term_single(
-                &SyntaxTerm::NamedConstruct {
-                    name: "string".to_owned(), subtype: None, capture_var: None,
-                }, &mut context,
-            )? && !context.has_errors
-                && literal_navigator.position() == u64::try_from(literal.len())?,
-                "lang.say requires a string literal");
-            literal_navigator.restore_checkpoint(checkpoint);
-            let mut arena = crate::DcSyntaxArena::new();
-            literal_navigator.parse_document_into_arena_with_resolver(
-                &mut arena, &policy, resolver,
-            )?;
-            let root = *arena.roots().first().context("Missing lang.say literal")?;
-            let (_, output) = arena.decode_literal_with_resolver(root, resolver)
-                .context("lang.say argument is not a literal string")?;
-            let mut chars: Vec<DcChar> = output.to_dc_string()?.chars().collect();
-            let line_feed = DcChar::from('\n');
-            if !chars.last().is_some_and(|token|
-                resolver.is_equivalent_to(token.to_u128(), line_feed.to_u128()))
-            {
-                chars.push(line_feed);
-            }
-            return Ok(Some(chars));
+            return Ok(Some(doc.to_dc_string()?.chars().collect()));
         }
-        if let Some(wasm_shorthands) = wasm_definition {
-            let prof_start =
-                crate::converters::wasm::is_dc_routine_profiling_enabled()
-                    .then(std::time::Instant::now);
-            let before_insns = if prof_start.is_some() {
-                shared_quota
-                    .as_ref()
-                    .and_then(|q| q.snapshot().ok())
-                    .map(|s| s.total_instructions_executed)
-            } else {
-                None
-            };
-            let doc =
+        if tokens_match_named_construct_with_resolver(
+            &operand_tokens,
+            "value",
+            pinned_res.as_ref(),
+        )? || tokens_match_named_construct_with_resolver(
+            &operand_tokens,
+            "atom_dc",
+            pinned_res.as_ref(),
+        )? {
+            return Ok(Some(operand_tokens));
+        }
+        bail!(
+            "ResolveToPin target operand did not match [value] or [atom_dc] under pinned System graph snapshot"
+        );
+    }
+    if first.fills_role_with(DcRole::ConvertDcStringToWasm, resolver) {
+        let wasm_doc = eval_convert_dc_string_to_wasm(
+            call_tokens,
+            resolver,
+            shared_quota,
+        )?;
+        let dc_str = wasm_doc.to_dc_string()?;
+        return Ok(Some(dc_str.chars().collect()));
+    }
+    let wasm_definition =
+        resolver.resolve_wasm_definition_tokens(first.to_u128());
+    if first.fills_role_with(DcRole::LangSay, resolver)
+        && wasm_definition.is_none()
+    {
+        let parameter = call_tokens
+            .get(1)
+            .context("lang.say is missing its parameter")?;
+        ensure!(
+            parameter.fills_role_with(DcRole::BeginParameter, resolver),
+            "lang.say requires a parameter container"
+        );
+        let mut argument = DcMstring::new();
+        for token in call_tokens.iter().skip(2) {
+            argument.push_char(*token);
+        }
+        let policy = DcProjectionPolicy::strict();
+        let mut navigator = DcDocumentNavigator::from_mstr(&argument);
+        let stub = navigator
+            .next_sibling_stub_with_resolver(&policy, resolver)?
+            .context("lang.say is missing its string argument")?;
+        let literal = navigator.read_span_as_mstring(stub.outer_span)?;
+        ensure!(
+            navigator
+                .read_next_token()?
+                .is_some_and(|token| token
+                    .fills_role_with(DcRole::EndParameter, resolver)),
+            "lang.say requires exactly one string argument"
+        );
+        ensure!(
+            navigator.read_next_token()?.is_none(),
+            "Unexpected tokens after lang.say parameter"
+        );
+        let mut literal_navigator = DcDocumentNavigator::from_mstr(&literal);
+        let checkpoint = literal_navigator.save_checkpoint();
+        let mut context = SyntaxEvalContext::new(resolver, None);
+        ensure!(
+            literal_navigator.eval_term_single(
+                &SyntaxTerm::NamedConstruct {
+                    name: "string".to_owned(),
+                    subtype: None,
+                    capture_var: None,
+                },
+                &mut context,
+            )? && !context.has_errors
+                && literal_navigator.position()
+                    == u64::try_from(literal.len())?,
+            "lang.say requires a string literal"
+        );
+        literal_navigator.restore_checkpoint(checkpoint);
+        let mut arena = crate::DcSyntaxArena::new();
+        literal_navigator.parse_document_into_arena_with_resolver(
+            &mut arena, &policy, resolver,
+        )?;
+        let root =
+            *arena.roots().first().context("Missing lang.say literal")?;
+        let (_, output) = arena
+            .decode_literal_with_resolver(root, resolver)
+            .context("lang.say argument is not a literal string")?;
+        let mut chars: Vec<DcChar> = output.to_dc_string()?.chars().collect();
+        let line_feed = DcChar::from('\n');
+        if !chars.last().is_some_and(|token| {
+            resolver.is_equivalent_to(token.to_u128(), line_feed.to_u128())
+        }) {
+            chars.push(line_feed);
+        }
+        return Ok(Some(chars));
+    }
+    if let Some(wasm_shorthands) = wasm_definition {
+        let prof_start =
+            crate::converters::wasm::is_dc_routine_profiling_enabled()
+                .then(std::time::Instant::now);
+        let before_insns = if prof_start.is_some() {
+            shared_quota
+                .as_ref()
+                .and_then(|q| q.snapshot().ok())
+                .map(|s| s.total_instructions_executed)
+        } else {
+            None
+        };
+        let doc =
                 crate::converters::wasm::run_graph_wasm_tokens_on_dc_slice_with_quota(
                     wasm_shorthands,
                     call_tokens,
                     resolver,
                     shared_quota.clone(),
                 )?;
-            let dc_str = doc.to_dc_string()?;
-            let out_chars: Vec<DcChar> = dc_str.chars().collect();
-            if let Some(t0) = prof_start {
-                // Reason for fallback: un-metered calls without a SharedWasmTaskQuota report 0 tracked task instructions.
-                let used_insns = before_insns
-                    .and_then(|b| {
-                        shared_quota
-                            .as_ref()
-                            .and_then(|q| q.snapshot().ok())
-                            .map(|a| a.total_instructions_executed.saturating_sub(b))
-                    })
-                    .unwrap_or(0);
-                let most_recent = resolver.seed_graph().and_then(
+        let dc_str = doc.to_dc_string()?;
+        let out_chars: Vec<DcChar> = dc_str.chars().collect();
+        if let Some(t0) = prof_start {
+            // Reason for fallback: un-metered calls without a SharedWasmTaskQuota report 0 tracked task instructions.
+            let used_insns = before_insns
+                .and_then(|b| {
+                    shared_quota.as_ref().and_then(|q| q.snapshot().ok()).map(
+                        |a| a.total_instructions_executed.saturating_sub(b),
+                    )
+                })
+                .unwrap_or(0);
+            let most_recent = resolver.seed_graph().and_then(
                     ctb_formats_dcdata::seed_graph::SeedGraphIndex::system_block_most_recent_node_id,
                 );
-                crate::converters::wasm::record_dc_routine_invocation_profile(
-                    *first,
-                    most_recent,
-                    call_tokens,
-                    &out_chars,
-                    t0.elapsed().as_nanos(),
-                    used_insns,
-                );
-            }
-            return Ok(Some(out_chars));
+            crate::converters::wasm::record_dc_routine_invocation_profile(
+                *first,
+                most_recent,
+                call_tokens,
+                &out_chars,
+                t0.elapsed().as_nanos(),
+                used_insns,
+            );
         }
-        Ok(None)
+        return Ok(Some(out_chars));
+    }
+    Ok(None)
 }
 
 /// Checkpoint holding cursor and spliced token slice state for backtracking in [`DcDocumentNavigator`].
@@ -1743,7 +1768,8 @@ impl DcDocumentNavigator<'_> {
             sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
             tokens: &[DcShorthand],
         ) -> Result<SyntaxPattern> {
-            if let Some(branch_slices) = sg.split_alternation_branches(tokens)?
+            if let Some(branch_slices) =
+                sg.split_alternation_branches(tokens)?
             {
                 let mut branches = Vec::with_capacity(branch_slices.len());
                 for branch_tokens in branch_slices {
@@ -1876,16 +1902,15 @@ impl DcDocumentNavigator<'_> {
                             };
                             let token = self.peek_next_token()?;
                             let has_wrapper = !ctx.unescaped_literal_payload
-                                && !sg.pattern_tokens_start_with_self_or_charset(
-                                    group_tokens,
-                                )
+                                && !sg
+                                    .pattern_tokens_start_with_self_or_charset(
+                                        group_tokens,
+                                    )
                                 && token.is_some_and(|ch| {
                                     ctx.resolver
                                         .is_special_wrapper_token(ch.to_u128())
                                 });
-                            if has_wrapper
-                                && let Some(first_dc) = token
-                            {
+                            if has_wrapper && let Some(first_dc) = token {
                                 if first_dc.fills_role_with(
                                     DcRole::OptionalPresent,
                                     ctx.resolver,
@@ -1909,9 +1934,10 @@ impl DcDocumentNavigator<'_> {
                                     ) {
                                         let _ = self.pop_next_token()?;
                                     }
-                                    if self
-                                        .eval_pattern_tokens(group_tokens, ctx)?
-                                    {
+                                    if self.eval_pattern_tokens(
+                                        group_tokens,
+                                        ctx,
+                                    )? {
                                         matched = true;
                                         continue;
                                     }
@@ -1920,15 +1946,17 @@ impl DcDocumentNavigator<'_> {
                                 } else if first_dc.fills_role_with(
                                     DcRole::OptionalAbsent,
                                     ctx.resolver,
-                                ) && !sg.pattern_tokens_can_start_with_token(
-                                    group_tokens,
-                                    &mut |gid| {
-                                        ctx.token_fills_role(
-                                            gid,
-                                            DcRole::OptionalAbsent,
-                                        )
-                                    },
-                                ) {
+                                ) && !sg
+                                    .pattern_tokens_can_start_with_token(
+                                        group_tokens,
+                                        &mut |gid| {
+                                            ctx.token_fills_role(
+                                                gid,
+                                                DcRole::OptionalAbsent,
+                                            )
+                                        },
+                                    )
+                                {
                                     let _ = self.pop_next_token()?;
                                     matched = true;
                                     continue;
@@ -1944,21 +1972,21 @@ impl DcDocumentNavigator<'_> {
                             ) && token.is_some_and(|ch| {
                                 is_compound_type_starter(ch, ctx.resolver)
                             });
-                            let has_term_wrapper = !ctx.unescaped_literal_payload
+                            let has_term_wrapper = !ctx
+                                .unescaped_literal_payload
                                 && token.is_some_and(|ch| {
                                     ctx.resolver
                                         .is_special_wrapper_token(ch.to_u128())
-                                        || ctx
-                                            .resolver
-                                            .is_splice_trigger_token(ch.to_u128())
+                                        || ctx.resolver.is_splice_trigger_token(
+                                            ch.to_u128(),
+                                        )
                                 });
                             if constructor {
                                 let target_opt = token.and_then(|ch| {
                                     CharTarget::from_u128(ch.to_u128())
                                 });
-                                let rule_tokens_opt = target_opt
-                                    .as_ref()
-                                    .and_then(|target| {
+                                let rule_tokens_opt =
+                                    target_opt.as_ref().and_then(|target| {
                                         ctx.resolver.resolve_rule_tokens(target)
                                     });
                                 let rule_opt = if rule_tokens_opt.is_none() {
@@ -2178,23 +2206,23 @@ impl DcDocumentNavigator<'_> {
                         ctx.restore_checkpoint(&saved_ctx);
                         let next_branch = match &branches {
                             EvalBranches::Ast(b) => b.get(index).map(|pat| {
-                                let need_self = b
-                                    .first()
-                                    .is_some_and(SyntaxPattern::starts_with_self)
-                                    && !pat.starts_with_self();
+                                let need_self = b.first().is_some_and(
+                                    SyntaxPattern::starts_with_self,
+                                ) && !pat.starts_with_self();
                                 (need_self, EvalFrame::Pattern(pat))
                             }),
                             EvalBranches::Tokens(b) => {
                                 b.get(index).and_then(|&toks| {
                                     let sg = sg_opt?;
-                                    let need_self = b.first().is_some_and(
-                                        |first| {
+                                    let need_self =
+                                        b.first().is_some_and(|first| {
                                             sg.pattern_tokens_start_with_self(
                                                 first,
                                             )
-                                        },
-                                    ) && !sg
-                                        .pattern_tokens_start_with_self(toks);
+                                        }) && !sg
+                                            .pattern_tokens_start_with_self(
+                                                toks,
+                                            );
                                     Some((need_self, EvalFrame::Tokens(toks)))
                                 })
                             }
@@ -2322,13 +2350,11 @@ impl DcDocumentNavigator<'_> {
             let ch_id = ch.to_u128();
             let term_targets_splice_self = match term {
                 SyntaxTerm::SelfChar => ctx.self_dc.is_some_and(|t| {
-                    t == ch_id
-                        || ctx.resolver.is_equivalent_to(t, ch_id)
+                    t == ch_id || ctx.resolver.is_equivalent_to(t, ch_id)
                 }),
                 SyntaxTerm::CharRef(target) => {
                     let tid = target.to_u128();
-                    tid == ch_id
-                        || ctx.resolver.is_equivalent_to(tid, ch_id)
+                    tid == ch_id || ctx.resolver.is_equivalent_to(tid, ch_id)
                 }
                 SyntaxTerm::RuleRef { target } => {
                     ctx.resolver.is_equivalent_to(target.to_u128(), ch_id)
@@ -2338,8 +2364,7 @@ impl DcDocumentNavigator<'_> {
                     members,
                 } => members.iter().any(|target| {
                     let tid = target.to_u128();
-                    tid == ch_id
-                        || ctx.resolver.is_equivalent_to(tid, ch_id)
+                    tid == ch_id || ctx.resolver.is_equivalent_to(tid, ch_id)
                 }),
                 _ => false,
             };
@@ -2840,8 +2865,7 @@ impl DcDocumentNavigator<'_> {
                             .or_else(|| {
                                 ctx.resolver
                                     .resolve_named_type_with_arg(
-                                        lookup_key,
-                                        None,
+                                        lookup_key, None,
                                     )
                                     .map(Cow::Owned)
                             })
@@ -3002,16 +3026,20 @@ impl DcDocumentNavigator<'_> {
                                         self.cursor = stub.outer_span.end;
                                         return Ok(true);
                                     }
-                                    None if subtype.as_ref().is_none_or(|sub| {
-                                        sub.as_target_str().is_some_and(|s| {
-                                            Self::type_tokens_satisfy(
-                                                type_tokens,
-                                                s,
-                                                None,
-                                                ctx.resolver,
+                                    None if subtype.as_ref().is_none_or(
+                                        |sub| {
+                                            sub.as_target_str().is_some_and(
+                                                |s| {
+                                                    Self::type_tokens_satisfy(
+                                                        type_tokens,
+                                                        s,
+                                                        None,
+                                                        ctx.resolver,
+                                                    )
+                                                },
                                             )
-                                        })
-                                    }) =>
+                                        },
+                                    ) =>
                                     {
                                         self.cursor = stub.outer_span.end;
                                         return Ok(true);
@@ -3228,7 +3256,10 @@ impl DcDocumentNavigator<'_> {
         };
         let mut sub_nav = DcDocumentNavigator::from_mstr(&doc);
         let mut sub_ctx = ctx.clone();
-        Some(matches!(sub_nav.eval_term_single(term, &mut sub_ctx), Ok(true)))
+        Some(matches!(
+            sub_nav.eval_term_single(term, &mut sub_ctx),
+            Ok(true)
+        ))
     }
 
     pub(super) fn enter_list_body_after_header(
@@ -3516,8 +3547,10 @@ impl DcDocumentNavigator<'_> {
                     let Some(&type_dc) = consumed.get(2) else {
                         return Ok(false);
                     };
-                    if !type_dc.fills_role_with(DcRole::TypeString, ctx.resolver)
-                        && !type_dc.fills_role_with(DcRole::TypeAny, ctx.resolver)
+                    if !type_dc
+                        .fills_role_with(DcRole::TypeString, ctx.resolver)
+                        && !type_dc
+                            .fills_role_with(DcRole::TypeAny, ctx.resolver)
                     {
                         return Ok(false);
                     }
@@ -3561,10 +3594,9 @@ impl DcDocumentNavigator<'_> {
                 }) {
                     let mut depth = 0usize;
                     for (idx, ch) in consumed.iter().enumerate().skip(1) {
-                        if ch.fills_role_with(
-                            DcRole::BeginTypeDef,
-                            ctx.resolver,
-                        ) {
+                        if ch
+                            .fills_role_with(DcRole::BeginTypeDef, ctx.resolver)
+                        {
                             depth = depth.saturating_add(1);
                         } else if ch
                             .fills_role_with(DcRole::EndTypeDef, ctx.resolver)
@@ -3603,8 +3635,7 @@ impl DcDocumentNavigator<'_> {
                 sub_ctx.max_depth = ctx.max_depth;
                 sub_ctx.call_stack.clone_from(&ctx.call_stack);
                 sub_ctx.unescaped_literal_payload = true;
-                let sub_ok =
-                    sub_nav.eval_pattern(sub_pattern, &mut sub_ctx)?;
+                let sub_ok = sub_nav.eval_pattern(sub_pattern, &mut sub_ctx)?;
                 ctx.has_errors |= sub_ctx.has_errors;
                 ctx.diagnostics.extend(sub_ctx.diagnostics);
                 Ok(sub_ok
@@ -3643,9 +3674,10 @@ impl DcDocumentNavigator<'_> {
                             if let Some(esc) = id_nav.pop_next_token()? {
                                 name_mstr.push_char(esc);
                             }
-                        } else if ch
-                            .fills_role_with(DcRole::EndIdentifier, ctx.resolver)
-                        {
+                        } else if ch.fills_role_with(
+                            DcRole::EndIdentifier,
+                            ctx.resolver,
+                        ) {
                             break;
                         } else {
                             name_mstr.push_char(ch);
@@ -3680,10 +3712,8 @@ impl DcDocumentNavigator<'_> {
                     return Ok(false);
                 }
                 if let Some(var) = capture_var {
-                    ctx.captured_numbers.insert(
-                        var.trim_start_matches('$').to_owned(),
-                        val,
-                    );
+                    ctx.captured_numbers
+                        .insert(var.trim_start_matches('$').to_owned(), val);
                 }
                 Ok(true)
             }

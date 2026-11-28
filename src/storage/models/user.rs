@@ -523,8 +523,9 @@ impl User {
 
         ensure!(verify(old_password, phc)?, "Invalid password");
 
-        let mut old_kek = auth::derive_kek_with_params(old_password, &kek_params)
-            .context("Failed to derive KEK with params")?;
+        let mut old_kek =
+            auth::derive_kek_with_params(old_password, &kek_params)
+                .context("Failed to derive KEK with params")?;
         let mut dek = match auth::unwrap_key(&old_kek, wrapped_dek, &dto.uuid) {
             Ok(dek) => {
                 old_kek.zeroize();
@@ -1175,9 +1176,8 @@ mod tests {
         let user_id = public_info.local_id;
         let original_dek = crate::user::session::get_user_dek(user_id)?;
 
-        let graphs_dir = get_storage_dir()?
-            .join("graphs")
-            .join(user_id.to_string());
+        let graphs_dir =
+            get_storage_dir()?.join("graphs").join(user_id.to_string());
         assert!(graphs_dir.is_dir());
 
         // Wrong old password must fail and leave existing session intact
@@ -1215,21 +1215,15 @@ mod tests {
         );
 
         // Login with old password must now fail
-        let old_login = login_user_async(
-            name,
-            old_pass_str.as_bytes().to_vec(),
-            3600,
-        )
-        .await;
+        let old_login =
+            login_user_async(name, old_pass_str.as_bytes().to_vec(), 3600)
+                .await;
         assert!(old_login.is_err());
 
         // Login with new password must succeed and unwrap the exact same DEK
-        let new_session_token = login_user_async(
-            name,
-            new_pass_str.as_bytes().to_vec(),
-            3600,
-        )
-        .await?;
+        let new_session_token =
+            login_user_async(name, new_pass_str.as_bytes().to_vec(), 3600)
+                .await?;
         assert_eq!(
             crate::user::session::validate_session(new_session_token.clone())
                 .await?,

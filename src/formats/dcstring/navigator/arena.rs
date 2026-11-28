@@ -263,9 +263,7 @@ impl DcSyntaxNode<'_> {
             DcSyntaxKind::Container {
                 opener, children, ..
             } => Some((*opener, children.as_slice())),
-            DcSyntaxKind::Tagged { tag, args } => {
-                Some((*tag, args.as_slice()))
-            }
+            DcSyntaxKind::Tagged { tag, args } => Some((*tag, args.as_slice())),
             _ => None,
         }
     }
@@ -394,7 +392,11 @@ impl<'a> DcSyntaxArena<'a> {
         id
     }
 
-    fn alloc_atoms(&mut self, span: DcByteSpan, chars: &[DcChar]) -> Vec<NodeId> {
+    fn alloc_atoms(
+        &mut self,
+        span: DcByteSpan,
+        chars: &[DcChar],
+    ) -> Vec<NodeId> {
         chars
             .iter()
             .copied()
@@ -564,7 +566,11 @@ impl<'a> DcSyntaxArena<'a> {
         id: NodeId,
         resolver: &dyn SyntaxRuleResolver,
     ) -> bool {
-        self.has_opener_role_with_resolver(id, DcRole::BeginIdentifier, resolver)
+        self.has_opener_role_with_resolver(
+            id,
+            DcRole::BeginIdentifier,
+            resolver,
+        )
     }
 
     /// Decodes a framed identifier container (`Dc 270..271`) into its `DcMstring` name using `resolver`.
@@ -1123,8 +1129,8 @@ impl<'a> DcDocumentNavigator<'a> {
         let resolver = self.effective_resolver();
         let start = self.cursor;
         let res = (|| -> Result<NodeId> {
-            let Some(stub) =
-                self.next_sibling_stub_with_resolver(policy, resolver.as_ref())?
+            let Some(stub) = self
+                .next_sibling_stub_with_resolver(policy, resolver.as_ref())?
             else {
                 bail!("Unexpected end of stream at offset {start}");
             };
@@ -1375,10 +1381,9 @@ impl<'a> DcDocumentNavigator<'a> {
                 ));
             }
             let head = stub.head_dc;
-            if head.fills_role_with(
-                DcRole::StartEncapsulationBinary,
-                cur_resolver,
-            ) && matches!(stub.header_info, DcFrameHeaderInfo::Binary { .. })
+            if head
+                .fills_role_with(DcRole::StartEncapsulationBinary, cur_resolver)
+                && matches!(stub.header_info, DcFrameHeaderInfo::Binary { .. })
             {
                 let node = nav.parse_binary_arena_node(
                     stub.outer_span,
@@ -1395,8 +1400,9 @@ impl<'a> DcDocumentNavigator<'a> {
                         cur_resolver,
                     )?;
                 // Reason for fallback: literal closer defaults to DC_END_LITERAL.
-                let closer =
-                    stub.closer_dc.unwrap_or(ctb_formats_dcdata::dc::DC_END_LITERAL);
+                let closer = stub
+                    .closer_dc
+                    .unwrap_or(ctb_formats_dcdata::dc::DC_END_LITERAL);
                 return Ok(StubStep::Leaf(arena.alloc_literal(
                     stub.outer_span,
                     head,
@@ -1423,13 +1429,12 @@ impl<'a> DcDocumentNavigator<'a> {
                 )));
             }
             if head.fills_role_with(DcRole::BeginNumber, cur_resolver) {
-                let (format, digits) = nav.decode_number_stub_with_resolver(
-                    stub,
-                    cur_resolver,
-                )?;
+                let (format, digits) =
+                    nav.decode_number_stub_with_resolver(stub, cur_resolver)?;
                 // Reason for fallback: number closer defaults to DC_END_NUMBER.
-                let closer =
-                    stub.closer_dc.unwrap_or(ctb_formats_dcdata::dc::DC_END_NUMBER);
+                let closer = stub
+                    .closer_dc
+                    .unwrap_or(ctb_formats_dcdata::dc::DC_END_NUMBER);
                 return Ok(StubStep::Leaf(arena.alloc_number(
                     stub.outer_span,
                     head,
@@ -1526,12 +1531,12 @@ impl<'a> DcDocumentNavigator<'a> {
 
         let mut work_stack: Vec<ArenaBuildFrame> = Vec::new();
         let root_pinned = self.pinned_resolver.clone();
-        let root_res: &dyn SyntaxRuleResolver =
-            if let Some(ref r) = root_pinned {
-                r.as_ref()
-            } else {
-                resolver
-            };
+        let root_res: &dyn SyntaxRuleResolver = if let Some(ref r) = root_pinned
+        {
+            r.as_ref()
+        } else {
+            resolver
+        };
         match classify_stub(self, root_stub, 0, arena, root_res)? {
             StubStep::Leaf(id) => return Ok(id),
             StubStep::Push(frame) => work_stack.push(frame),

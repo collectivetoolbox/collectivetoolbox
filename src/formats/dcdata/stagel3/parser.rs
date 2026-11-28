@@ -87,8 +87,8 @@ pub struct StageRImportContext {
 /// StageR 3.
 const BUILTIN_TYPE_WORDS: &[&str] = &[
     // Scalar & document primitive types (18)
-    "b", "u8", "i32", "u32", "i64", "u64", "i128", "u128", "int", "rat",
-    "void", "never", "dc", "dcs", "s", "error", "view", "cursor",
+    "b", "u8", "i32", "u32", "i64", "u64", "i128", "u128", "int", "rat", "void",
+    "never", "dc", "dcs", "s", "error", "view", "cursor",
     // Parameterized & callable constructors (6)
     "l", "buf", "tup", "option", "result", "v",
 ];
@@ -101,26 +101,105 @@ const BUILTIN_TYPE_WORDS: &[&str] = &[
 /// built-in forms or verbs.
 const BUILTIN_HEAD_WORDS: &[&str] = &[
     // Module & declaration starters (8)
-    "ns", "use", "pub", "struct", "brand", "type", "enum", "test",
+    "ns",
+    "use",
+    "pub",
+    "struct",
+    "brand",
+    "type",
+    "enum",
+    "test",
     // Binding, control-flow, pattern, & literal head forms (19)
-    "let", "const", "set", "do", "if", "while", "foreach", "match", "case",
-    "else", "break", "continue", "return", "rec", "fault", "nop", "true",
-    "false", "unimplemented",
+    "let",
+    "const",
+    "set",
+    "do",
+    "if",
+    "while",
+    "foreach",
+    "match",
+    "case",
+    "else",
+    "break",
+    "continue",
+    "return",
+    "rec",
+    "fault",
+    "nop",
+    "true",
+    "false",
+    "unimplemented",
     // Composite, nominal, & conversion head forms (9)
-    "bufNew", "tupNew", "structNew", "field", "with", "wrap", "unwrap", "conv",
+    "bufNew",
+    "tupNew",
+    "structNew",
+    "field",
+    "with",
+    "wrap",
+    "unwrap",
+    "conv",
     "bitcast",
     // Unary built-in verbs (21)
-    "neg", "bitNot", "not", "clz", "ctz", "popcnt", "len", "bufFreeze",
-    "isSome", "isNone", "isOk", "isErr", "byteLen", "dcFromU128", "u128FromDc",
-    "dcsFromS", "sFromDcs", "requestCapability", "unwrapSome", "unwrapOk",
+    "neg",
+    "bitNot",
+    "not",
+    "clz",
+    "ctz",
+    "popcnt",
+    "len",
+    "bufFreeze",
+    "isSome",
+    "isNone",
+    "isOk",
+    "isErr",
+    "byteLen",
+    "dcFromU128",
+    "u128FromDc",
+    "dcsFromS",
+    "sFromDcs",
+    "requestCapability",
+    "unwrapSome",
+    "unwrapOk",
     "unwrapErr",
     // Binary built-in verbs (35)
-    "add", "sub", "mul", "div", "rem", "mod", "truncRem", "wrapAdd", "wrapSub",
-    "wrapMul", "bitAnd", "bitOr", "bitXor", "shl", "shr", "rotl", "rotr", "and",
-    "or", "eq", "ne", "lt", "le", "gt", "ge", "get", "concat", "bufFill",
-    "bufPush", "bufExtend", "unwrapOr", "okOr", "makeRat", "explode", "implode",
+    "add",
+    "sub",
+    "mul",
+    "div",
+    "rem",
+    "mod",
+    "truncRem",
+    "wrapAdd",
+    "wrapSub",
+    "wrapMul",
+    "bitAnd",
+    "bitOr",
+    "bitXor",
+    "shl",
+    "shr",
+    "rotl",
+    "rotr",
+    "and",
+    "or",
+    "eq",
+    "ne",
+    "lt",
+    "le",
+    "gt",
+    "ge",
+    "get",
+    "concat",
+    "bufFill",
+    "bufPush",
+    "bufExtend",
+    "unwrapOr",
+    "okOr",
+    "makeRat",
+    "explode",
+    "implode",
     // Ternary built-in verbs (2)
-    "slice", "bufSet",
+    "slice",
+    "bufSet",
 ];
 
 const OVERLOADABLE_STD_VERBS: &[&str] = &[
@@ -542,8 +621,11 @@ impl Parser {
     ) -> Result<(StageLType, String, Span)> {
         let mut pos = self.pos;
         let ctx = self.type_ctx();
-        let res =
-            parse_routine_sig_from_tokens_with_ctx(&self.tokens, &mut pos, &ctx);
+        let res = parse_routine_sig_from_tokens_with_ctx(
+            &self.tokens,
+            &mut pos,
+            &ctx,
+        );
         self.pos = pos;
         res
     }
@@ -651,9 +733,7 @@ impl Parser {
         }
         let tok = self
             .peek()
-            .with_context(|| {
-                format!("Expected '.' {context_desc}, found EOF")
-            })?
+            .with_context(|| format!("Expected '.' {context_desc}, found EOF"))?
             .clone();
         ensure!(
             matches!(tok.kind, LexKind::Dot),
@@ -721,7 +801,8 @@ mod tests {
     use std::collections::HashSet;
 
     #[crate::ctb_test]
-    fn test_sl3_forbids_legacy_braces_and_bare_strings_and_evaluates_do_blocks() {
+    fn test_sl3_forbids_legacy_braces_and_bare_strings_and_evaluates_do_blocks()
+    {
         // Curly braces and bare "..." belong to StageR 3 / .EM sugar, not StageL 3
         let err_brace = parse_module("v/u32/f u32/a :: do { u32/a }.\n")
             .expect_err("braces must fail in StageL 3");
@@ -915,7 +996,8 @@ mod tests {
             "unwrapErr",
         ];
         for op in all_core_and_stager_ops {
-            let matched_somewhere = match_unary_op(op, StageDialect::StageL3).is_some()
+            let matched_somewhere = match_unary_op(op, StageDialect::StageL3)
+                .is_some()
                 || match_binary_op(op, StageDialect::StageL3).is_some()
                 || match_ternary_op(op, StageDialect::StageL3).is_some()
                 || match_unary_op(op, StageDialect::StageR3).is_some()

@@ -239,32 +239,33 @@ pub fn normalize_dclist_all(
     let mut unicode_run = String::new();
     let mut run_start_idx = 0usize;
 
-    let flush_unicode_run = |run: &mut String,
-                             start_idx: usize,
-                             dest: &mut Vec<u128>,
-                             log_out: &mut FormatLog| {
-        if !run.is_empty() {
-            if ctb_formats_unicode::is_nfc_normalized(run) {
-                for ch in run.chars() {
-                    dest.push(u128::from(u32::from(ch)));
+    let flush_unicode_run =
+        |run: &mut String,
+         start_idx: usize,
+         dest: &mut Vec<u128>,
+         log_out: &mut FormatLog| {
+            if !run.is_empty() {
+                if ctb_formats_unicode::is_nfc_normalized(run) {
+                    for ch in run.chars() {
+                        dest.push(u128::from(u32::from(ch)));
+                    }
+                } else {
+                    let nfc = ctb_formats_unicode::normalize_nfc(run);
+                    if permissive {
+                        // Reason for fallback: if usize index fails u64 conversion, fallback 0 is used for log position.
+                        let idx_u64 = u64::try_from(start_idx).unwrap_or(0);
+                        log_out.export_warning(
+                            idx_u64,
+                            "Normalized Unicode text sequence to NFC",
+                        );
+                    }
+                    for ch in nfc.chars() {
+                        dest.push(u128::from(u32::from(ch)));
+                    }
                 }
-            } else {
-                let nfc = ctb_formats_unicode::normalize_nfc(run);
-                if permissive {
-                    // Reason for fallback: if usize index fails u64 conversion, fallback 0 is used for log position.
-                    let idx_u64 = u64::try_from(start_idx).unwrap_or(0);
-                    log_out.export_warning(
-                        idx_u64,
-                        "Normalized Unicode text sequence to NFC",
-                    );
-                }
-                for ch in nfc.chars() {
-                    dest.push(u128::from(u32::from(ch)));
-                }
+                run.clear();
             }
-            run.clear();
-        }
-    };
+        };
 
     for (idx, &dc) in step1.iter().enumerate() {
         if dc <= 0x10_FFFF
@@ -276,12 +277,7 @@ pub fn normalize_dclist_all(
             }
             unicode_run.push(ch);
         } else {
-            flush_unicode_run(
-                &mut unicode_run,
-                run_start_idx,
-                &mut out,
-                log,
-            );
+            flush_unicode_run(&mut unicode_run, run_start_idx, &mut out, log);
             out.push(dc);
         }
     }
@@ -321,7 +317,8 @@ pub fn dclist_to_utf8(
 ) -> Result<ConversionOutput<Vec<u8>>> {
     let mut log = FormatLog::default();
     let owned_normalized;
-    let dclist: &[u128] = if settings.normalization == DcNormalizationMode::All {
+    let dclist: &[u128] = if settings.normalization == DcNormalizationMode::All
+    {
         owned_normalized =
             normalize_dclist_all(dclist, settings.permissive, &mut log)?;
         &owned_normalized
@@ -1301,12 +1298,13 @@ mod tests {
 
         // Permissive mode with DcNormalizationMode::None ("no normalization"):
         // replaces unrepresentable characters with U+FFFD and logs a warning
-        let (no_norm_bytes, no_norm_log) = dcmstring_to_utf8_with_normalization(
-            &doc,
-            true,
-            DcNormalizationMode::None,
-        )
-        .unwrap();
+        let (no_norm_bytes, no_norm_log) =
+            dcmstring_to_utf8_with_normalization(
+                &doc,
+                true,
+                DcNormalizationMode::None,
+            )
+            .unwrap();
         assert_eq!(no_norm_bytes, "\u{FFFD}".as_bytes());
         assert!(no_norm_log.has_warnings());
         assert!(!no_norm_log.has_errors());

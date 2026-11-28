@@ -93,7 +93,9 @@ impl<'a> ModuleValidator<'a> {
     ) -> Result<StageLType> {
         match expr {
             Expr::Bool { .. } => Ok(StageLType::B),
-            Expr::Bytes { .. } => Ok(StageLType::List(Box::new(StageLType::U8))),
+            Expr::Bytes { .. } => {
+                Ok(StageLType::List(Box::new(StageLType::U8)))
+            }
             Expr::Int { value, span } => {
                 if self.dialect == StageDialect::StageL3
                     && matches!(
@@ -193,26 +195,19 @@ impl<'a> ModuleValidator<'a> {
                     "Positional 'structNew' at {span} is forbidden in StageR 3 (use named-field struct syntax)"
                 );
                 let key = match target {
-                    SymbolTarget::Ident(name) => self
-                        .local_structs
-                        .get(name)
-                        .cloned()
-                        .with_context(|| {
-                            format!("Unknown struct '{name}' at {span}")
-                        })?,
-                    SymbolTarget::Dc(dc) => self
-                        .dc_structs
-                        .get(dc)
-                        .cloned()
-                        .with_context(|| {
+                    SymbolTarget::Ident(name) => {
+                        self.local_structs.get(name).cloned().with_context(
+                            || format!("Unknown struct '{name}' at {span}"),
+                        )?
+                    }
+                    SymbolTarget::Dc(dc) => {
+                        self.dc_structs.get(dc).cloned().with_context(|| {
                             format!("Unresolved struct Dc reference at {span}")
-                        })?,
+                        })?
+                    }
                 };
-                let sdef = self
-                    .struct_defs
-                    .get(&key)
-                    .cloned()
-                    .with_context(|| {
+                let sdef =
+                    self.struct_defs.get(&key).cloned().with_context(|| {
                         format!(
                             "Unknown positional struct '{}' at {span}",
                             key.1
@@ -237,8 +232,7 @@ impl<'a> ModuleValidator<'a> {
                         arg.span()
                     );
                 }
-                self.resolved_structs
-                    .insert((span.line, span.col), sdef);
+                self.resolved_structs.insert((span.line, span.col), sdef);
                 Ok(StageLType::Struct(StructTypeRef::Canonical {
                     namespace: key.0,
                     name: key.1,
@@ -447,7 +441,9 @@ impl<'a> ModuleValidator<'a> {
                 then_branch,
                 else_branch,
                 span,
-            } => self.check_if(cond, then_branch, else_branch, *span, state, ctx),
+            } => {
+                self.check_if(cond, then_branch, else_branch, *span, state, ctx)
+            }
             Expr::While { cond, body, span } => {
                 self.check_while(cond, body, *span, state, ctx)
             }
@@ -588,7 +584,11 @@ impl<'a> ModuleValidator<'a> {
                     false,
                     *span,
                 )?;
-                check_stager_value_type_shape(&canon, &self.type_defs(), *span)?;
+                check_stager_value_type_shape(
+                    &canon,
+                    &self.type_defs(),
+                    *span,
+                )?;
                 Ok(StageLType::Option(Box::new(canon)))
             }
             Expr::OptionSome {
@@ -607,7 +607,11 @@ impl<'a> ModuleValidator<'a> {
                     false,
                     *span,
                 )?;
-                check_stager_value_type_shape(&canon, &self.type_defs(), *span)?;
+                check_stager_value_type_shape(
+                    &canon,
+                    &self.type_defs(),
+                    *span,
+                )?;
                 let val_ty = self.check_subexpr(value, state, ctx)?;
                 ensure!(
                     !val_ty.is_or_contains_buf(),
@@ -716,8 +720,7 @@ impl<'a> ModuleValidator<'a> {
                     !val_ty.is_or_contains_buf(),
                     "Linear 'buf/T' cannot be wrapped inside nominal type at {span}"
                 );
-                let canon_target =
-                    self.canonicalize_type(target_ty, *span)?;
+                let canon_target = self.canonicalize_type(target_ty, *span)?;
                 let StageLType::Nominal(StructTypeRef::Canonical {
                     namespace,
                     name,
@@ -734,10 +737,13 @@ impl<'a> ModuleValidator<'a> {
                             "Cannot use 'wrap' on enum '{name}' at {span}; construct a variant directly"
                         );
                     }
-                    bail!("Unknown nominal/brand type '{name}' in 'wrap' at {span}");
+                    bail!(
+                        "Unknown nominal/brand type '{name}' in 'wrap' at {span}"
+                    );
                 };
                 ensure!(
-                    !bdef.is_opaque || self.local_declared_opaque.contains(&key),
+                    !bdef.is_opaque
+                        || self.local_declared_opaque.contains(&key),
                     "Cannot 'wrap' module-opaque type '{name}' outside its defining module at {span}"
                 );
                 ensure!(
@@ -772,10 +778,13 @@ impl<'a> ModuleValidator<'a> {
                             "Cannot use 'unwrap' on enum '{name}' at {span}; use 'match'"
                         );
                     }
-                    bail!("Unknown nominal/brand type '{name}' in 'unwrap' at {span}");
+                    bail!(
+                        "Unknown nominal/brand type '{name}' in 'unwrap' at {span}"
+                    );
                 };
                 ensure!(
-                    !bdef.is_opaque || self.local_declared_opaque.contains(&key),
+                    !bdef.is_opaque
+                        || self.local_declared_opaque.contains(&key),
                     "Cannot 'unwrap' module-opaque type '{name}' outside its defining module at {span}"
                 );
                 Ok(bdef.inner_ty.clone())
@@ -984,10 +993,8 @@ impl<'a> ModuleValidator<'a> {
             self.dialect == StageDialect::StageR3,
             "StageR 3 enum constructor is not supported in StageL 3 at {span}"
         );
-        let canon_enum = self.canonicalize_type(
-            &StageLType::Nominal(enum_ty.clone()),
-            span,
-        )?;
+        let canon_enum = self
+            .canonicalize_type(&StageLType::Nominal(enum_ty.clone()), span)?;
         let StageLType::Nominal(StructTypeRef::Canonical { namespace, name }) =
             &canon_enum
         else {
@@ -1102,7 +1109,11 @@ impl<'a> ModuleValidator<'a> {
         state: &mut FlowState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
-        self.ensure_op_allowed(op.allowed_in(self.dialect), op.keyword(), span)?;
+        self.ensure_op_allowed(
+            op.allowed_in(self.dialect),
+            op.keyword(),
+            span,
+        )?;
         let was_in_tail = ctx.in_tail;
         match op {
             UnaryOp::Len => {
@@ -1414,12 +1425,15 @@ impl<'a> ModuleValidator<'a> {
         state: &mut FlowState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
-        self.ensure_op_allowed(op.allowed_in(self.dialect), op.keyword(), span)?;
+        self.ensure_op_allowed(
+            op.allowed_in(self.dialect),
+            op.keyword(),
+            span,
+        )?;
         let was_in_tail = ctx.in_tail;
         match op {
-            BinaryOp::And | BinaryOp::Or => {
-                self.check_short_circuit_logic(op, left, right, span, state, ctx)
-            }
+            BinaryOp::And | BinaryOp::Or => self
+                .check_short_circuit_logic(op, left, right, span, state, ctx),
             BinaryOp::BufPush => {
                 let buf_ty = self.check_buf_target(
                     left,
@@ -1553,16 +1567,16 @@ impl<'a> ModuleValidator<'a> {
             | BinaryOp::BitXor => {
                 let (lty, rty) =
                     self.check_subexpr_pair(left, right, state, ctx)?;
-                let (pred, desc): (fn(&StageLType) -> bool, &str) =
-                    match self.dialect {
-                        StageDialect::StageL3 => {
-                            (StageLType::is_integer, "integer")
-                        }
-                        StageDialect::StageR3 => (
-                            StageLType::is_stager_fixed_int,
-                            "fixed-width integer",
-                        ),
-                    };
+                let (pred, desc): (fn(&StageLType) -> bool, &str) = match self
+                    .dialect
+                {
+                    StageDialect::StageL3 => {
+                        (StageLType::is_integer, "integer")
+                    }
+                    StageDialect::StageR3 => {
+                        (StageLType::is_stager_fixed_int, "fixed-width integer")
+                    }
+                };
                 let res = unify_matching_pair(
                     op.keyword(),
                     &lty,
@@ -1590,8 +1604,8 @@ impl<'a> ModuleValidator<'a> {
                 let (lty, rty) =
                     self.check_subexpr_pair(left, right, state, ctx)?;
                 let res = Self::check_shift_binary(op, lty.clone(), &rty, span);
-                let allow_fallback = self.dialect == StageDialect::StageL3
-                    && !lty.is_integer();
+                let allow_fallback =
+                    self.dialect == StageDialect::StageL3 && !lty.is_integer();
                 self.finish_stagel_binary_or_overload(
                     res,
                     allow_fallback,
@@ -1606,8 +1620,8 @@ impl<'a> ModuleValidator<'a> {
                 let (lty, rty) =
                     self.check_subexpr_pair(left, right, state, ctx)?;
                 let res = self.check_rot_binary(op, lty.clone(), &rty, span);
-                let allow_fallback = self.dialect == StageDialect::StageL3
-                    && !lty.is_integer();
+                let allow_fallback =
+                    self.dialect == StageDialect::StageL3 && !lty.is_integer();
                 self.finish_stagel_binary_or_overload(
                     res,
                     allow_fallback,
@@ -1847,8 +1861,14 @@ impl<'a> ModuleValidator<'a> {
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         let is_total = op == BinaryOp::TotalGet;
-        let lty =
-            self.check_buf_target(left, op.keyword(), false, false, state, ctx)?;
+        let lty = self.check_buf_target(
+            left,
+            op.keyword(),
+            false,
+            false,
+            state,
+            ctx,
+        )?;
         let rty = self.check_subexpr(right, state, ctx)?;
         if !is_total
             && self.dialect == StageDialect::StageL3
@@ -2107,7 +2127,11 @@ impl<'a> ModuleValidator<'a> {
         state: &mut FlowState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
-        self.ensure_op_allowed(op.allowed_in(self.dialect), op.keyword(), span)?;
+        self.ensure_op_allowed(
+            op.allowed_in(self.dialect),
+            op.keyword(),
+            span,
+        )?;
         let was_in_tail = ctx.in_tail;
         match op {
             TernaryOp::Slice | TernaryOp::TotalSlice => {
@@ -2132,7 +2156,11 @@ impl<'a> ModuleValidator<'a> {
                         span,
                     );
                 }
-                let prefix = if is_total { "StageR 'slice'" } else { "'slice'" };
+                let prefix = if is_total {
+                    "StageR 'slice'"
+                } else {
+                    "'slice'"
+                };
                 ensure!(
                     start_ty == StageLType::U64
                         || start_ty == StageLType::Never,
@@ -2270,11 +2298,7 @@ impl<'a> ModuleValidator<'a> {
             if total {
                 (StageLType::is_stager_numeric, "StageR 'conv'", "numeric")
             } else {
-                (
-                    StageLType::is_integer,
-                    "'conv'",
-                    "a StageL 3 integer type",
-                )
+                (StageLType::is_integer, "'conv'", "a StageL 3 integer type")
             };
         ensure!(
             pred(&dst_ty),

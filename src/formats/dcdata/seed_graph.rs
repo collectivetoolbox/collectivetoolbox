@@ -227,19 +227,19 @@ pub struct GraphWasmSubstituteSnapshot {
 /// [`format_chunk_filename`].
 #[must_use]
 pub fn substitute_chunk_prefix_for_node_id(node_id: u128) -> String {
-    let filename = if (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&node_id)
-    {
-        chunk_filename_for_node_id(node_id)
-    } else {
-        // Reason for fallback: MAX_NODES_PER_CHUNK is a small usize constant (100) that always fits in u128.
-        let max_u128 = u128::try_from(MAX_NODES_PER_CHUNK).unwrap_or(100);
-        // Reason for fallback: max_u128 >= 1 so checked_div never divides by zero.
-        let chunk_start = node_id
-            .checked_div(max_u128)
-            .unwrap_or(0)
-            .saturating_mul(max_u128);
-        format_chunk_filename(chunk_start)
-    };
+    let filename =
+        if (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&node_id) {
+            chunk_filename_for_node_id(node_id)
+        } else {
+            // Reason for fallback: MAX_NODES_PER_CHUNK is a small usize constant (100) that always fits in u128.
+            let max_u128 = u128::try_from(MAX_NODES_PER_CHUNK).unwrap_or(100);
+            // Reason for fallback: max_u128 >= 1 so checked_div never divides by zero.
+            let chunk_start = node_id
+                .checked_div(max_u128)
+                .unwrap_or(0)
+                .saturating_mul(max_u128);
+            format_chunk_filename(chunk_start)
+        };
     // Reason for fallback: format_chunk_filename always ends with ".ctbnodes".
     filename
         .strip_suffix(".ctbnodes")
@@ -525,13 +525,14 @@ impl SeedGraphIndex {
     pub fn load_from_asset_bundle_with_recovery(
         recover_graph: bool,
     ) -> Result<Self> {
-        let (active_most_recent, active_nodes) = Self::load_nodes_from_asset_dir(
-            SEED_GRAPH_ASSET_GLOB,
-            "data/graph",
-            Some(PRIMARY_SEED_GRAPH_ASSET_KEY),
-            true,
-            recover_graph,
-        )?;
+        let (active_most_recent, active_nodes) =
+            Self::load_nodes_from_asset_dir(
+                SEED_GRAPH_ASSET_GLOB,
+                "data/graph",
+                Some(PRIMARY_SEED_GRAPH_ASSET_KEY),
+                true,
+                recover_graph,
+            )?;
         if let Some(first) = active_nodes.first()
             && first.id != SYSTEM_REGION_START
         {
@@ -621,13 +622,14 @@ impl SeedGraphIndex {
         }
         let recover_graph =
             ctb_utilities::invocation_settings::get_settings().recover_graph;
-        let (active_most_recent, active_nodes) = Self::load_nodes_from_asset_dir(
-            SEED_GRAPH_ASSET_GLOB,
-            "data/graph",
-            Some(PRIMARY_SEED_GRAPH_ASSET_KEY),
-            true,
-            recover_graph,
-        )?;
+        let (active_most_recent, active_nodes) =
+            Self::load_nodes_from_asset_dir(
+                SEED_GRAPH_ASSET_GLOB,
+                "data/graph",
+                Some(PRIMARY_SEED_GRAPH_ASSET_KEY),
+                true,
+                recover_graph,
+            )?;
         let (history_most_recent, history_nodes) =
             Self::load_nodes_from_asset_dir(
                 SYSTEM_GRAPH_HISTORY_ASSET_GLOB,
@@ -697,7 +699,9 @@ impl SeedGraphIndex {
                     .map(|node| node.id)
                     .max(),
             )
-            .context("Cannot resolve Dc 641 pin against an empty System graph")?;
+            .context(
+                "Cannot resolve Dc 641 pin against an empty System graph",
+            )?;
         if most_recent_node_id > head_id {
             bail!(
                 "Document pin Dc 641 requires a newer System graph snapshot than the local graph (l{most_recent_node_id} > l{head_id})"
@@ -742,10 +746,8 @@ impl SeedGraphIndex {
                 }
             }
         }
-        let mut index = Self::from_nodes_at_most_recent(
-            merged,
-            most_recent_node_id,
-        );
+        let mut index =
+            Self::from_nodes_at_most_recent(merged, most_recent_node_id);
         index.bundled_origin_node_ids =
             index.nodes.iter().map(|node| node.id).collect();
         Ok(index)
@@ -754,13 +756,14 @@ impl SeedGraphIndex {
     fn load_merged_nodes_with_history_and_recovery(
         recover_graph: bool,
     ) -> Result<(Option<u128>, Vec<LedgerNode>)> {
-        let (active_most_recent, active_nodes) = Self::load_nodes_from_asset_dir(
-            SEED_GRAPH_ASSET_GLOB,
-            "data/graph",
-            Some(PRIMARY_SEED_GRAPH_ASSET_KEY),
-            true,
-            recover_graph,
-        )?;
+        let (active_most_recent, active_nodes) =
+            Self::load_nodes_from_asset_dir(
+                SEED_GRAPH_ASSET_GLOB,
+                "data/graph",
+                Some(PRIMARY_SEED_GRAPH_ASSET_KEY),
+                true,
+                recover_graph,
+            )?;
         let (history_most_recent, history_nodes) =
             Self::load_nodes_from_asset_dir(
                 SYSTEM_GRAPH_HISTORY_ASSET_GLOB,
@@ -928,7 +931,8 @@ impl SeedGraphIndex {
                 }
             }
             for (idx, node) in bundle_nodes.into_iter().enumerate() {
-                if !(SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&node.id) {
+                if !(SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&node.id)
+                {
                     if recover_graph {
                         warn_fmt!(
                             "{asset_path} (node index {idx}): skipping out-of-range node ID l{}",
@@ -1032,7 +1036,9 @@ impl SeedGraphIndex {
     pub fn from_bundled_nodes(nodes: Vec<LedgerNode>) -> Self {
         let bundled_ids: HashSet<u128> = nodes
             .iter()
-            .filter(|n| (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&n.id))
+            .filter(|n| {
+                (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&n.id)
+            })
             .map(|n| n.id)
             .collect();
         let mut index = Self::from_nodes(nodes);
@@ -1047,11 +1053,14 @@ impl SeedGraphIndex {
         nodes: Vec<LedgerNode>,
         most_recent_node_id: u128,
     ) -> Self {
-        let mut index = Self::from_nodes_at_most_recent(nodes, most_recent_node_id);
+        let mut index =
+            Self::from_nodes_at_most_recent(nodes, most_recent_node_id);
         index.bundled_origin_node_ids = index
             .nodes
             .iter()
-            .filter(|n| (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&n.id))
+            .filter(|n| {
+                (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&n.id)
+            })
             .map(|n| n.id)
             .collect();
         index
@@ -1112,10 +1121,7 @@ impl SeedGraphIndex {
             }
             if keyed.is_empty() {
                 if require_non_empty {
-                    bail!(
-                        "No .ctbnbdl bundles found in {}",
-                        dir.display()
-                    );
+                    bail!("No .ctbnbdl bundles found in {}", dir.display());
                 }
                 return Ok((None, Vec::new()));
             }
@@ -1128,12 +1134,21 @@ impl SeedGraphIndex {
                 })?;
                 let (wm, bundle_nodes, warnings) = if recover_graph {
                     decode_ctbnbdl_bundle_resilient(&bytes).with_context(
-                        || format!("Failed to decode bundle {}", path.display()),
+                        || {
+                            format!(
+                                "Failed to decode bundle {}",
+                                path.display()
+                            )
+                        },
                     )?
                 } else {
-                    let (w, ns) = decode_ctbnbdl_bundle(&bytes).with_context(
-                        || format!("Failed to decode bundle {}", path.display()),
-                    )?;
+                    let (w, ns) =
+                        decode_ctbnbdl_bundle(&bytes).with_context(|| {
+                            format!(
+                                "Failed to decode bundle {}",
+                                path.display()
+                            )
+                        })?;
                     (w, ns, Vec::new())
                 };
                 for warning in &warnings {
@@ -1210,11 +1225,8 @@ impl SeedGraphIndex {
             ctb_utilities::invocation_settings::get_settings().recover_graph;
         let (active_wm, active_nodes) =
             read_dir_bundles(graph_dir, true, recover_graph)?;
-        let (hist_wm, hist_nodes) = read_dir_bundles(
-            &graph_dir.join("system"),
-            false,
-            recover_graph,
-        )?;
+        let (hist_wm, hist_nodes) =
+            read_dir_bundles(&graph_dir.join("system"), false, recover_graph)?;
         let (_, merged) = Self::merge_active_and_history_nodes(
             active_wm,
             active_nodes,
@@ -1617,9 +1629,7 @@ impl SeedGraphIndex {
                                             .entry(target_node_id)
                                             .or_default()
                                             .push((
-                                                node.id,
-                                                has_val_id,
-                                                val_tok,
+                                                node.id, has_val_id, val_tok,
                                             ));
                                         node_data_source
                                             .insert(target_node_id, val_tok);
@@ -1716,15 +1726,14 @@ impl SeedGraphIndex {
             // statements `586 615 l<gen_cat_or_script_id>` whose `obj` is an already-defined
             // BidiClass/GeneralCategory/Script seed entity; those are direct statements
             // about `Dc 615`, whereas all other `586 615 <class_tok>` nodes declare entities.
-            let is_dc_615_classification_stmt =
-                matches!(obj, DcShorthand::Long(obj_id) if matches!(
-                    seed_entity_by_id.get(&obj_id),
-                    Some(
-                        SeedEntityKey::BidiClass(_)
-                            | SeedEntityKey::GeneralCategory(_)
-                            | SeedEntityKey::Script(_)
-                    )
-                ));
+            let is_dc_615_classification_stmt = matches!(obj, DcShorthand::Long(obj_id) if matches!(
+                seed_entity_by_id.get(&obj_id),
+                Some(
+                    SeedEntityKey::BidiClass(_)
+                        | SeedEntityKey::GeneralCategory(_)
+                        | SeedEntityKey::Script(_)
+                )
+            ));
             if verb == sh_is_instance_of
                 && subj == sh_enclosing_doc
                 && !is_dc_615_classification_stmt
@@ -2358,18 +2367,17 @@ impl SeedGraphIndex {
         obj: Option<DcShorthand>,
     ) -> Vec<(u128, DcShorthand, DcShorthand, DcShorthand)> {
         let pin = self.system_block_most_recent_node_id;
-        let matches_pin_and_filter =
-            |&(stmt_id, v, s, o): &(
-                u128,
-                DcShorthand,
-                DcShorthand,
-                DcShorthand,
-            )| {
-                pin.is_none_or(|p| stmt_id <= p)
-                    && verb.is_none_or(|want_v| v == want_v)
-                    && subj.is_none_or(|want_s| s == want_s)
-                    && obj.is_none_or(|want_o| o == want_o)
-            };
+        let matches_pin_and_filter = |&(stmt_id, v, s, o): &(
+            u128,
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+        )| {
+            pin.is_none_or(|p| stmt_id <= p)
+                && verb.is_none_or(|want_v| v == want_v)
+                && subj.is_none_or(|want_s| s == want_s)
+                && obj.is_none_or(|want_o| o == want_o)
+        };
 
         let indexed_lookup: Option<Option<&Vec<usize>>> =
             match (verb, subj, obj) {
@@ -2535,7 +2543,10 @@ impl SeedGraphIndex {
     /// has an active `Dc 645 "Is stable"` statement (`645 l<ident_has_a_id> 517`) that is
     /// `Dc 646 "In context of"` `f649` (`Collective Toolbox`).
     #[must_use]
-    pub fn has_stable_programmatic_identifier(&self, subj: DcShorthand) -> bool {
+    pub fn has_stable_programmatic_identifier(
+        &self,
+        subj: DcShorthand,
+    ) -> bool {
         let Some(&(ident_has_a_id, _, _)) = self
             .active_single_props
             .get(&(subj, sh(DC_PROGRAMMATIC_IDENTIFIER)))
@@ -2709,8 +2720,7 @@ impl SeedGraphIndex {
     const fn is_document_syntax_or_framing_short_dc(short_id: u32) -> bool {
         matches!(
             short_id,
-            256
-                | 260
+            256 | 260
                 | 268
                 | 276
                 | 279
@@ -2907,9 +2917,11 @@ impl SeedGraphIndex {
                             ctx_obj,
                             context_tokens,
                         )
-                        && best.is_none_or(|(best_len, _)| prefix_len > best_len)
+                        && best
+                            .is_none_or(|(best_len, _)| prefix_len > best_len)
                         && let Some(node) = self.get_active_node(node_id)
-                        && self.tokens_are_wasm_helper_or_definition(&node.tokens)
+                        && self
+                            .tokens_are_wasm_helper_or_definition(&node.tokens)
                     {
                         best = Some((prefix_len, node.tokens.as_slice()));
                     }
@@ -2966,13 +2978,13 @@ impl SeedGraphIndex {
                     expanded = wrapped;
                 }
                 for &ctx_obj in ctx_objs {
-                    let ctx_vec =
-                        if let Some(slice) = self.context_object_tokens(ctx_obj)
-                        {
-                            slice.to_vec()
-                        } else {
-                            vec![ctx_obj]
-                        };
+                    let ctx_vec = if let Some(slice) =
+                        self.context_object_tokens(ctx_obj)
+                    {
+                        slice.to_vec()
+                    } else {
+                        vec![ctx_obj]
+                    };
                     if !out.iter().any(|(existing, _)| existing == &ctx_vec) {
                         out.push((ctx_vec, expanded.clone()));
                     }
@@ -2982,7 +2994,10 @@ impl SeedGraphIndex {
         out
     }
 
-    fn context_object_tokens(&self, ctx_obj: DcShorthand) -> Option<&[DcShorthand]> {
+    fn context_object_tokens(
+        &self,
+        ctx_obj: DcShorthand,
+    ) -> Option<&[DcShorthand]> {
         match ctx_obj {
             DcShorthand::Long(ctx_id) => {
                 self.get_active_node(ctx_id).map(|n| n.tokens.as_slice())
@@ -3025,7 +3040,10 @@ impl SeedGraphIndex {
 
     fn has_any_context_qualifier(&self, stmt_id: u128) -> bool {
         if !self
-            .get_direct_objects(sh(DC_IN_CONTEXT_OF), DcShorthand::Long(stmt_id))
+            .get_direct_objects(
+                sh(DC_IN_CONTEXT_OF),
+                DcShorthand::Long(stmt_id),
+            )
             .is_empty()
         {
             return true;
@@ -3126,9 +3144,11 @@ impl SeedGraphIndex {
         }
 
         for &base_tok in self.get_direct_objects(sh(DC_IS_BASED_ON), subj) {
-            if matches!(base_tok, DcShorthand::Short(_) | DcShorthand::Format(_))
-                && let Some(tokens) =
-                    self.get_wasm_definition_tokens_inner(base_tok, visited)
+            if matches!(
+                base_tok,
+                DcShorthand::Short(_) | DcShorthand::Format(_)
+            ) && let Some(tokens) =
+                self.get_wasm_definition_tokens_inner(base_tok, visited)
             {
                 return Some(tokens);
             }
@@ -3231,9 +3251,8 @@ impl SeedGraphIndex {
                 {
                     for &(has_val_id, val_tok) in has_vals {
                         if let DcShorthand::Long(target_id) = val_tok {
-                            let is_wasm_target = self
-                                .get_node(target_id)
-                                .is_some_and(|n| {
+                            let is_wasm_target =
+                                self.get_node(target_id).is_some_and(|n| {
                                     self.tokens_are_wasm_helper_or_definition(
                                         &n.tokens,
                                     )
@@ -3353,11 +3372,8 @@ impl SeedGraphIndex {
                 continue;
             };
 
-            let entity_pref = self.has_direct_statement(
-                sh(DC_HAS_A),
-                subj,
-                sh(DC_PREFERRED),
-            );
+            let entity_pref =
+                self.has_direct_statement(sh(DC_HAS_A), subj, sh(DC_PREFERRED));
             let decomp_pref = [
                 DC_CANONICAL_DECOMPOSITION,
                 DC_DECOMPOSITION,
@@ -3470,7 +3486,9 @@ impl SeedGraphIndex {
         Ok(None)
     }
 
-    pub(crate) fn is_closed_string_literal_node(tokens: &[DcShorthand]) -> bool {
+    pub(crate) fn is_closed_string_literal_node(
+        tokens: &[DcShorthand],
+    ) -> bool {
         tokens.first() == Some(&sh(DC_BEGIN_LITERAL))
             && find_closed_delimited_span(
                 tokens,
@@ -3727,7 +3745,8 @@ impl SeedGraphIndex {
             }
             if tok == sh_escape {
                 out.push(tok);
-                if let Some(&next_tok) = expanded_payload.get(idx.saturating_add(1))
+                if let Some(&next_tok) =
+                    expanded_payload.get(idx.saturating_add(1))
                 {
                     out.push(next_tok);
                     idx = idx.saturating_add(2);
@@ -3996,11 +4015,12 @@ impl SeedGraphIndex {
                     || Self::is_legacy_unicode_run_node(child_tokens))
             {
                 visiting.insert(child_id);
-                let expanded_child = Self::expand_interned_nodes_with_lookup_inner(
-                    child_tokens,
-                    lookup,
-                    visiting,
-                );
+                let expanded_child =
+                    Self::expand_interned_nodes_with_lookup_inner(
+                        child_tokens,
+                        lookup,
+                        visiting,
+                    );
                 visiting.remove(&child_id);
                 out.extend(expanded_child);
             } else {
@@ -4045,37 +4065,37 @@ impl SeedGraphIndex {
             return false;
         };
         let u = first.to_u128();
-        self.token_fills_canonical_or_equiv_role(u, crate::syntax::DcRole::BeginModule)
-            || self.token_fills_canonical_or_equiv_role(
-                u,
-                crate::syntax::DcRole::BeginStagerModule,
-            )
-            || self.token_fills_canonical_or_equiv_role(
-                u,
-                crate::syntax::DcRole::BeginRoutineDecl,
-            )
-            || self.token_fills_canonical_or_equiv_role(
-                u,
-                crate::syntax::DcRole::BeginRoutine,
-            )
-            || self.token_fills_canonical_or_equiv_role(
-                u,
-                crate::syntax::DcRole::BeginPositionalStructDecl,
-            )
-            || self.token_fills_canonical_or_equiv_role(
-                u,
-                crate::syntax::DcRole::DeclareBrandType,
-            )
-            || self.token_fills_canonical_or_equiv_role(
-                u,
-                crate::syntax::DcRole::BeginNamedStructDecl,
-            )
-            || self.token_fills_canonical_or_equiv_role(
-                u,
-                crate::syntax::DcRole::BeginEnumDecl,
-            )
-            || self.token_fills_canonical_or_equiv_role(u, crate::syntax::DcRole::DeclarePub)
-            || self.token_fills_canonical_or_equiv_role(u, crate::syntax::DcRole::DeclareConst)
+        self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::BeginModule,
+        ) || self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::BeginStagerModule,
+        ) || self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::BeginRoutineDecl,
+        ) || self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::BeginRoutine,
+        ) || self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::BeginPositionalStructDecl,
+        ) || self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::DeclareBrandType,
+        ) || self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::BeginNamedStructDecl,
+        ) || self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::BeginEnumDecl,
+        ) || self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::DeclarePub,
+        ) || self.token_fills_canonical_or_equiv_role(
+            u,
+            crate::syntax::DcRole::DeclareConst,
+        )
     }
 
     pub(crate) fn token_fills_canonical_or_equiv_role(
@@ -4322,8 +4342,8 @@ impl SeedGraphIndex {
             if prop != sh_prog_ident {
                 continue;
             }
-            let ctx_objs = self
-                .get_direct_objects(sh_in_ctx, DcShorthand::Long(has_a_id));
+            let ctx_objs =
+                self.get_direct_objects(sh_in_ctx, DcShorthand::Long(has_a_id));
             let matches_ns = ctx_objs.iter().any(|&ctx_obj| {
                 let DcShorthand::Long(ctx_id) = ctx_obj else {
                     return false;
@@ -4458,9 +4478,10 @@ impl SeedGraphIndex {
             DcShorthand::Long(id) => !self.entity_class_by_id.contains_key(&id),
             _ => false,
         };
-        let is_pub = matches!(subj, DcShorthand::Short(_) | DcShorthand::Format(_))
-            || exported_ns.is_some()
-            || is_direct_value_node;
+        let is_pub =
+            matches!(subj, DcShorthand::Short(_) | DcShorthand::Format(_))
+                || exported_ns.is_some()
+                || is_direct_value_node;
 
         let name = self
             .active_single_props
@@ -4509,14 +4530,14 @@ impl SeedGraphIndex {
         };
 
         let description = if matches!(subj, DcShorthand::Long(_)) {
-            self.active_single_props
-                .get(&(subj, sh_desc))
-                .and_then(|&(_, _, val_tok)| match val_tok {
+            self.active_single_props.get(&(subj, sh_desc)).and_then(
+                |&(_, _, val_tok)| match val_tok {
                     DcShorthand::Long(str_id) => {
                         self.string_by_node_id.get(&str_id).cloned()
                     }
                     _ => None,
-                })
+                },
+            )
         } else {
             None
         };
@@ -4524,7 +4545,10 @@ impl SeedGraphIndex {
         let mut test_suite_tokens = None;
         for entry in self.get_multi_properties(subj, sh_suite) {
             if !self
-                .get_direct_objects(sh_in_ctx, DcShorthand::Long(entry.has_a_id))
+                .get_direct_objects(
+                    sh_in_ctx,
+                    DcShorthand::Long(entry.has_a_id),
+                )
                 .is_empty()
             {
                 continue;
@@ -4606,7 +4630,8 @@ impl SeedGraphIndex {
         );
 
         if self.provenance_stmt_ids.contains(&node_id) {
-            if let Some(assertions) = self.node_provenance_assertions.get(&node_id)
+            if let Some(assertions) =
+                self.node_provenance_assertions.get(&node_id)
             {
                 for &(has_a_id, has_val_id, source_tok) in assertions {
                     ensure!(
@@ -4618,7 +4643,9 @@ impl SeedGraphIndex {
                     );
                     ensure!(
                         self.bundled_origin_node_ids.contains(&has_a_id)
-                            && self.bundled_origin_node_ids.contains(&has_val_id),
+                            && self
+                                .bundled_origin_node_ids
+                                .contains(&has_val_id),
                         "Provenance statement for l{node_id} (l{has_a_id} / l{has_val_id}) did not originate from the authenticated bundled asset"
                     );
                     ensure!(
@@ -4836,11 +4863,11 @@ impl SeedGraphIndex {
         }
 
         for &base_tok in self.get_direct_objects(sh(DC_IS_BASED_ON), subj) {
-            if matches!(base_tok, DcShorthand::Short(_) | DcShorthand::Format(_))
-                && let Some(entry) = self
-                    .resolve_active_wasm_definition_entry_inner(
-                        base_tok, visited,
-                    )
+            if matches!(
+                base_tok,
+                DcShorthand::Short(_) | DcShorthand::Format(_)
+            ) && let Some(entry) = self
+                .resolve_active_wasm_definition_entry_inner(base_tok, visited)
             {
                 return Some(entry);
             }
@@ -4864,9 +4891,7 @@ impl SeedGraphIndex {
                 "System supervisor bootstrap entry document cannot be empty (expected 1 unpinned Short Dc)"
             );
         };
-        if first
-            == sh(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID)
-        {
+        if first == sh(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID) {
             bail!(
                 "System supervisor bootstrap entry document must be unpinned; Dc 641 (Global graph system block most recent node ID at time of document creation) pin is not permitted"
             );
@@ -4900,9 +4925,10 @@ impl SeedGraphIndex {
             entry_dc != DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
             "Dc 641 (Global graph system block most recent node ID at time of document creation) cannot be used as the System supervisor entry Dc"
         );
-        let system_head_node_id = self
-            .system_block_most_recent_node_id()
-            .context("System seed graph has no allocated System-block HEAD node ID")?;
+        let system_head_node_id =
+            self.system_block_most_recent_node_id().context(
+                "System seed graph has no allocated System-block HEAD node ID",
+            )?;
         ensure!(
             (SYSTEM_REGION_START..=SYSTEM_REGION_END)
                 .contains(&system_head_node_id),
@@ -4914,8 +4940,9 @@ impl SeedGraphIndex {
         let mut base_visited = HashSet::new();
         while base_visited.insert(base_cur) {
             self.verify_subject_provenance_and_history(base_cur)?;
-            if let Some(&next_base) =
-                self.get_direct_objects(sh(DC_IS_BASED_ON), base_cur).first()
+            if let Some(&next_base) = self
+                .get_direct_objects(sh(DC_IS_BASED_ON), base_cur)
+                .first()
             {
                 base_cur = next_base;
             } else {
@@ -4969,7 +4996,9 @@ impl SeedGraphIndex {
                     )
                 })?;
             if resolved_id != node_id && dependency_set.insert(resolved_id) {
-                self.verify_node_supersession_and_retraction_chain(resolved_id)?;
+                self.verify_node_supersession_and_retraction_chain(
+                    resolved_id,
+                )?;
             }
             let node = self.get_node(resolved_id).with_context(|| {
                 format!(
@@ -5036,8 +5065,10 @@ impl SeedGraphIndex {
             }
         }
         if max_id == 0
-            && let Some((has_a_id, has_val_id, val_tok)) =
-                self.active_single_props.get(&(subj, sh(DC_SYNTAX_RULE))).copied()
+            && let Some((has_a_id, has_val_id, val_tok)) = self
+                .active_single_props
+                .get(&(subj, sh(DC_SYNTAX_RULE)))
+                .copied()
         {
             if let DcShorthand::Long(val_id) = val_tok {
                 max_id = val_id.max(has_val_id).max(has_a_id);
@@ -5052,10 +5083,7 @@ impl SeedGraphIndex {
         }
         if max_id == 0 {
             // Reason for fallback: Synthetic in-memory graphs with inline non-Long decompositions attribute to earliest graph node.
-            max_id = self
-                .nodes
-                .first()
-                .map_or(SYSTEM_REGION_START, |n| n.id);
+            max_id = self.nodes.first().map_or(SYSTEM_REGION_START, |n| n.id);
         }
         max_id
     }
@@ -5135,12 +5163,13 @@ impl SeedGraphIndex {
                         crate::stagel3::dc_tokens::strip_comment_frames(
                             &tokens,
                         );
-                    let is_stager = stripped.first().copied().is_some_and(|t| {
-                        self.token_fills_canonical_or_equiv_role(
-                            t.to_u128(),
-                            crate::syntax::DcRole::BeginStagerModule,
-                        )
-                    });
+                    let is_stager =
+                        stripped.first().copied().is_some_and(|t| {
+                            self.token_fills_canonical_or_equiv_role(
+                                t.to_u128(),
+                                crate::syntax::DcRole::BeginStagerModule,
+                            )
+                        });
                     if is_stager {
                         SystemWasmSubstituteTargetKind::StageRConverter {
                             src: step.src,
@@ -5154,8 +5183,8 @@ impl SeedGraphIndex {
                     }
                 }
             };
-            let defining_node_id =
-                self.resolve_active_decomposition_defining_node_id(step.subject);
+            let defining_node_id = self
+                .resolve_active_decomposition_defining_node_id(step.subject);
             targets.push(SystemWasmSubstituteTarget {
                 subject: step.subject,
                 global_id: step.subject.to_global_id()?,
@@ -5232,7 +5261,8 @@ impl SeedGraphIndex {
             let Some((direct_node_id, tokens)) = resolved_helper else {
                 continue;
             };
-            if direct_node_id.is_none() || !Self::tokens_start_wasm_definition(tokens)
+            if direct_node_id.is_none()
+                || !Self::tokens_start_wasm_definition(tokens)
             {
                 continue;
             }
@@ -5270,7 +5300,10 @@ impl SeedGraphIndex {
         // 3. Standalone Short / Format `pub dc/<shorthand>` StageL/StageR entrypoints.
         for &subj in &decomp_subjects {
             if seen_subjects.contains(&subj)
-                || !matches!(subj, DcShorthand::Short(_) | DcShorthand::Format(_))
+                || !matches!(
+                    subj,
+                    DcShorthand::Short(_) | DcShorthand::Format(_)
+                )
             {
                 continue;
             }
@@ -5401,7 +5434,8 @@ impl SeedGraphIndex {
             Ok(())
         }
         fn push_dc_chars(buf: &mut Vec<u8>, chars: &[DcChar]) {
-            let stripped = crate::stagel3::dc_tokens::strip_comment_frames(chars);
+            let stripped =
+                crate::stagel3::dc_tokens::strip_comment_frames(chars);
             // Reason for fallback: slice length in memory never exceeds u64::MAX on 32/64-bit targets.
             let len_u64 = u64::try_from(stripped.len()).unwrap_or(u64::MAX);
             buf.extend_from_slice(&len_u64.to_le_bytes());
@@ -5461,7 +5495,12 @@ impl SeedGraphIndex {
                         )
                     })?;
                 let mut visited = HashSet::new();
-                push_expanded_wasm_tokens(self, &mut buf, tokens, &mut visited)?;
+                push_expanded_wasm_tokens(
+                    self,
+                    &mut buf,
+                    tokens,
+                    &mut visited,
+                )?;
             }
             SystemWasmSubstituteTargetKind::StandaloneWasmValueNode {
                 node_id,
@@ -5498,7 +5537,12 @@ impl SeedGraphIndex {
                     bail!("Converter {} is not .WASM", target.subject);
                 };
                 let mut visited = HashSet::new();
-                push_expanded_wasm_tokens(self, &mut buf, tokens, &mut visited)?;
+                push_expanded_wasm_tokens(
+                    self,
+                    &mut buf,
+                    tokens,
+                    &mut visited,
+                )?;
             }
             SystemWasmSubstituteTargetKind::StageLConverter { .. }
             | SystemWasmSubstituteTargetKind::StageLRoutineBytes => {
@@ -5746,11 +5790,11 @@ pub fn discover_graph_wasm_substitute_snapshots(
 
     // Also capture un-provenanced code-touching statement runs (for arbitrary non-System or synthetic slices).
     for (idx, node) in ordered.iter().enumerate() {
-        if code_stmt_ids.contains(&node.id) && !covered_by_prov.contains(&node.id)
+        if code_stmt_ids.contains(&node.id)
+            && !covered_by_prov.contains(&node.id)
         {
-            let next_is_unprov_stmt = ordered
-                .get(idx.saturating_add(1))
-                .is_some_and(|next| {
+            let next_is_unprov_stmt =
+                ordered.get(idx.saturating_add(1)).is_some_and(|next| {
                     parse_statement_tokens(&next.tokens).is_some()
                         && !covered_by_prov.contains(&next.id)
                 });
@@ -5779,7 +5823,9 @@ pub fn discover_graph_wasm_substitute_snapshots(
             .to_vec();
         let bundled_ids: HashSet<u128> = prefix_nodes
             .iter()
-            .filter(|n| (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&n.id))
+            .filter(|n| {
+                (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&n.id)
+            })
             .map(|n| n.id)
             .collect();
         let mut sg = SeedGraphIndex::from_nodes_with_single_props(
@@ -5793,7 +5839,8 @@ pub fn discover_graph_wasm_substitute_snapshots(
 
         let targets = sg.discover_wasm_substitute_targets_inner(is_head)?;
         for target in targets {
-            let rev_hex = match sg.compute_substitute_target_revision_hex(&target)
+            let rev_hex = match sg
+                .compute_substitute_target_revision_hex(&target)
             {
                 Ok(h) => h,
                 Err(err) if !is_head => {
@@ -6206,11 +6253,12 @@ mod tests {
                 ..Default::default()
             },
         )?;
-        let reconstructed_named: HashMap<String, ReconstructedNamedType> = index
-            .reconstruct_named_types()?
-            .into_iter()
-            .map(|r| (r.name.clone(), r))
-            .collect();
+        let reconstructed_named: HashMap<String, ReconstructedNamedType> =
+            index
+                .reconstruct_named_types()?
+                .into_iter()
+                .map(|r| (r.name.clone(), r))
+                .collect();
         for row_idx in 0..table.row_count() {
             let Some(row) = table.row(row_idx) else {
                 continue;
@@ -6278,13 +6326,25 @@ mod tests {
         }
 
         // Verify f199 (`Integer`), f200 (`Natural0`), and f351 (`Natural1`) reconstruct `stable_ident: true` in a vacuum
-        assert!(index.has_stable_programmatic_identifier(DcShorthand::Format(199)));
-        assert!(index.has_stable_programmatic_identifier(DcShorthand::Format(200)));
-        assert!(index.has_stable_programmatic_identifier(DcShorthand::Format(351)));
-        assert!(!index.has_stable_programmatic_identifier(DcShorthand::Format(207)));
-        assert!(!index.has_stable_programmatic_identifier(DcShorthand::Format(84)));
+        assert!(
+            index.has_stable_programmatic_identifier(DcShorthand::Format(199))
+        );
+        assert!(
+            index.has_stable_programmatic_identifier(DcShorthand::Format(200))
+        );
+        assert!(
+            index.has_stable_programmatic_identifier(DcShorthand::Format(351))
+        );
+        assert!(
+            !index.has_stable_programmatic_identifier(DcShorthand::Format(207))
+        );
+        assert!(
+            !index.has_stable_programmatic_identifier(DcShorthand::Format(84))
+        );
         let reconstructed_formats = index.reconstruct_format_defns()?;
-        for (fid, expected_ident) in [(199usize, "Integer"), (200, "Natural0"), (351, "Natural1")] {
+        for (fid, expected_ident) in
+            [(199usize, "Integer"), (200, "Natural0"), (351, "Natural1")]
+        {
             let rec_fmt = reconstructed_formats
                 .iter()
                 .find(|d| d.short_id == Some(fid))
@@ -6560,17 +6620,21 @@ mod tests {
         assert!(t3 > t2);
 
         // Verify SeedGraphIndex::from_nodes_at_most_recent & DatasetRuleResolver::from_seed_graph at t1, t2, t3
-        let idx_t1 = SeedGraphIndex::from_nodes_at_most_recent(nodes3.clone(), t1);
+        let idx_t1 =
+            SeedGraphIndex::from_nodes_at_most_recent(nodes3.clone(), t1);
         assert_eq!(idx_t1.system_block_most_recent_node_id(), Some(t1));
-        let resolver_t1 = crate::syntax::DatasetRuleResolver::from_seed_graph(&idx_t1)?;
+        let resolver_t1 =
+            crate::syntax::DatasetRuleResolver::from_seed_graph(&idx_t1)?;
         let rule_t1 = resolver_t1
             .resolve_rule(&CharTarget::Dc(915))
             .expect("Expected syntax rule at t1");
         assert_eq!(rule_t1.pattern, parse_dc_syntax(":~ [atom_dc]")?.pattern);
 
-        let idx_t2 = SeedGraphIndex::from_nodes_at_most_recent(nodes3.clone(), t2);
+        let idx_t2 =
+            SeedGraphIndex::from_nodes_at_most_recent(nodes3.clone(), t2);
         assert_eq!(idx_t2.system_block_most_recent_node_id(), Some(t2));
-        let resolver_t2 = crate::syntax::DatasetRuleResolver::from_seed_graph(&idx_t2)?;
+        let resolver_t2 =
+            crate::syntax::DatasetRuleResolver::from_seed_graph(&idx_t2)?;
         let rule_t2 = resolver_t2
             .resolve_rule(&CharTarget::Dc(915))
             .expect("Expected syntax rule at t2");
@@ -6582,15 +6646,17 @@ mod tests {
         let idx_t3 = SeedGraphIndex::from_nodes_at_most_recent(nodes3, t3);
         assert_eq!(idx_t3.system_block_most_recent_node_id(), Some(t3));
         assert!(idx_t3.decode_syntax_rule_for_subject(subj)?.is_none());
-        let resolver_t3 = crate::syntax::DatasetRuleResolver::from_seed_graph(&idx_t3)?;
+        let resolver_t3 =
+            crate::syntax::DatasetRuleResolver::from_seed_graph(&idx_t3)?;
         assert!(resolver_t3.resolve_rule(&CharTarget::Dc(915)).is_none());
 
         // Verify historical asset bundle reconstruction on a real historical System-block node ID:
         // At `l8589958834` (before the `AddSystemGraphMostRecent` rename supersession at `l8589958838`..`l8589958845`),
         // `f655` had programmatic identifier `"AddSystemGraphWatermark"`, whereas at HEAD it is `"AddSystemGraphMostRecent"`.
         let f655 = DcShorthand::Format(655);
-        let hist_idx =
-            SeedGraphIndex::load_at_most_recent_from_asset_bundle(8_589_958_834)?;
+        let hist_idx = SeedGraphIndex::load_at_most_recent_from_asset_bundle(
+            8_589_958_834,
+        )?;
         assert_eq!(
             hist_idx.system_block_most_recent_node_id(),
             Some(8_589_958_834)
@@ -6630,9 +6696,12 @@ mod tests {
                 .contains(&format!("l{future_id} > l{head_id}")),
             "Unexpected error for future pin: {future_err}"
         );
-        let future_res_err =
-            crate::syntax::syntax_resolver_at_most_recent(future_id)
-                .expect_err("syntax_resolver_at_most_recent must reject pin newer than HEAD");
+        let future_res_err = crate::syntax::syntax_resolver_at_most_recent(
+            future_id,
+        )
+        .expect_err(
+            "syntax_resolver_at_most_recent must reject pin newer than HEAD",
+        );
         assert!(
             future_res_err
                 .to_string()
@@ -6719,10 +6788,9 @@ mod tests {
             )
             .expect_err("Historical pin with gap in history bundle must fail");
         assert!(
-            incomplete_hist_err.to_string().contains(&format!(
-                "missing node l{}",
-                removed_hist_node.id
-            )),
+            incomplete_hist_err
+                .to_string()
+                .contains(&format!("missing node l{}", removed_hist_node.id)),
             "Expected missing node error for incomplete history, got: {incomplete_hist_err}"
         );
 
@@ -6751,9 +6819,13 @@ mod tests {
         }
 
         let pre_range_idx =
-            SeedGraphIndex::load_at_most_recent_from_asset_bundle(8_589_958_931)?;
+            SeedGraphIndex::load_at_most_recent_from_asset_bundle(
+                8_589_958_931,
+            )?;
         let pre_range_resolver =
-            crate::syntax::DatasetRuleResolver::from_seed_graph(&pre_range_idx)?;
+            crate::syntax::DatasetRuleResolver::from_seed_graph(
+                &pre_range_idx,
+            )?;
         assert!(
             pre_range_resolver
                 .resolve_rule(&CharTarget::Dc(405))
@@ -7057,7 +7129,9 @@ mod tests {
         )?;
         let poison_err = mixed_idx
             .resolve_trusted_system_supervisor_dc(entry_dc)
-            .expect_err("Extra unbundled supersession must fail provenance check");
+            .expect_err(
+                "Extra unbundled supersession must fail provenance check",
+            );
         assert!(
             format!("{poison_err:#}")
                 .contains("authenticated bundled System asset"),
@@ -7200,8 +7274,10 @@ mod tests {
         ];
 
         // 1. Snapshot pinned at `has_val_old` sees `has_val_old` active and neither `has_val_new` nor `ret_stmt`/`for_each_stmt`.
-        let pin_early =
-            SeedGraphIndex::from_nodes_at_most_recent(nodes.clone(), has_val_old);
+        let pin_early = SeedGraphIndex::from_nodes_at_most_recent(
+            nodes.clone(),
+            has_val_old,
+        );
         assert_eq!(
             pin_early.query_active_node_verbatim(val_a),
             Some(tok_a.as_slice())
@@ -7258,18 +7334,8 @@ mod tests {
                 Some(sh(DC_BOOLEAN_TRUE)),
             ),
             vec![
-                (
-                    for_each_stmt,
-                    sh(DC_IS_STABLE),
-                    subj,
-                    sh(DC_BOOLEAN_TRUE),
-                ),
-                (
-                    for_each_stmt,
-                    sh(DC_IS_STABLE),
-                    subj2,
-                    sh(DC_BOOLEAN_TRUE),
-                ),
+                (for_each_stmt, sh(DC_IS_STABLE), subj, sh(DC_BOOLEAN_TRUE),),
+                (for_each_stmt, sh(DC_IS_STABLE), subj2, sh(DC_BOOLEAN_TRUE),),
             ]
         );
 

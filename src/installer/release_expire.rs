@@ -869,7 +869,11 @@ mod tests {
 
         // Active latest manifest, sig, and chunk must remain intact
         assert!(releases_dir.join(active_old_manifest).is_file());
-        assert!(releases_dir.join(format!("{active_old_manifest}.sig")).is_file());
+        assert!(
+            releases_dir
+                .join(format!("{active_old_manifest}.sig"))
+                .is_file()
+        );
         assert!(releases_dir.join("ctb-windows-x64-latest.json").exists());
         assert!(
             chunks_dir
@@ -881,7 +885,11 @@ mod tests {
 
         // Expired manifest, detached .sig, chunk, and dangling version symlinks must be removed
         assert!(!releases_dir.join(expired_manifest).exists());
-        assert!(!releases_dir.join(format!("{expired_manifest}.sig")).exists());
+        assert!(
+            !releases_dir
+                .join(format!("{expired_manifest}.sig"))
+                .exists()
+        );
         assert!(
             fs::symlink_metadata(
                 releases_dir.join("ctb-windows-x64-0.1.0.json")

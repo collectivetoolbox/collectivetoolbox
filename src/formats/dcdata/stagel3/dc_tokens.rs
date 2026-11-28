@@ -43,25 +43,25 @@ use super::ast::{
 use super::parser::{parse_module, parse_sr3_module};
 use crate::DcChar;
 use crate::dc::{
-    DC_ADD_OP, DC_BIT_AND_OP, DC_BIT_NOT_OP, DC_BIT_OR_OP, DC_BIT_XOR_OP,
-    DC_BYTE_LEN_OP, DC_CLZ_OP, DC_CTZ_OP, DC_DC_FROM_U128_OP,
-    DC_DCS_FROM_S_OP, DC_DIV_OP, DC_END_SINGLE_LINE_COMMENT, DC_EQ_OP,
-    DC_ESCAPE, DC_GE_OP, DC_GT_OP, DC_LE_OP, DC_LOGICAL_AND_OP,
-    DC_LOGICAL_NOT_OP, DC_LOGICAL_OR_OP, DC_LT_OP, DC_MAKE_RAT_OP, DC_MUL_OP,
-    DC_NE_OP, DC_NEG_OP, DC_OPTION_IS_NONE_OP, DC_OPTION_IS_SOME_OP,
-    DC_OPTION_OK_OR_OP, DC_POPCNT_OP, DC_REM_OP, DC_REQUEST_HOST_CAPABILITY_OP,
-    DC_RESULT_IS_ERR_OP, DC_RESULT_IS_OK_OP, DC_ROTL_OP, DC_ROTR_OP,
-    DC_S_FROM_DCS_OP,
-    DC_SEQ_CONCAT_OP, DC_SEQ_EXPLODE_OP, DC_SEQ_GET_OP, DC_SEQ_IMPLODE_OP,
-    DC_SEQ_LEN_OP, DC_SEQ_SLICE_OP, DC_SHL_OP, DC_SHR_OP,
-    DC_STAGEL_BUF_EXTEND, DC_STAGEL_BUF_FILL, DC_STAGEL_BUF_FREEZE,
-    DC_STAGEL_BUF_PUSH, DC_STAGEL_BUF_SET, DC_SUB_OP, DC_TOTAL_ADD_OP,
-    DC_TOTAL_BUF_SET_OP, DC_TOTAL_DIV_OP, DC_TOTAL_MOD_OP, DC_TOTAL_MUL_OP,
-    DC_TOTAL_NEG_OP, DC_TOTAL_SEQ_GET_OP, DC_TOTAL_SEQ_SLICE_OP,
-    DC_TOTAL_SHL_OP, DC_TOTAL_SHR_OP, DC_TOTAL_SUB_OP, DC_TOTAL_TRUNC_REM_OP,
+    DC_ADD_OP, DC_BEGIN_SINGLE_LINE_COMMENT,
+    DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE, DC_BIT_AND_OP, DC_BIT_NOT_OP,
+    DC_BIT_OR_OP, DC_BIT_XOR_OP, DC_BYTE_LEN_OP, DC_CLZ_OP, DC_CTZ_OP,
+    DC_DC_FROM_U128_OP, DC_DCS_FROM_S_OP, DC_DIV_OP,
+    DC_END_SINGLE_LINE_COMMENT, DC_EQ_OP, DC_ESCAPE, DC_GE_OP, DC_GT_OP,
+    DC_LE_OP, DC_LOGICAL_AND_OP, DC_LOGICAL_NOT_OP, DC_LOGICAL_OR_OP, DC_LT_OP,
+    DC_MAKE_RAT_OP, DC_MUL_OP, DC_NE_OP, DC_NEG_OP, DC_OPTION_IS_NONE_OP,
+    DC_OPTION_IS_SOME_OP, DC_OPTION_OK_OR_OP, DC_POPCNT_OP, DC_REM_OP,
+    DC_REQUEST_HOST_CAPABILITY_OP, DC_RESULT_IS_ERR_OP, DC_RESULT_IS_OK_OP,
+    DC_ROTL_OP, DC_ROTR_OP, DC_S_FROM_DCS_OP, DC_SEQ_CONCAT_OP,
+    DC_SEQ_EXPLODE_OP, DC_SEQ_GET_OP, DC_SEQ_IMPLODE_OP, DC_SEQ_LEN_OP,
+    DC_SEQ_SLICE_OP, DC_SHL_OP, DC_SHR_OP, DC_STAGEL_BUF_EXTEND,
+    DC_STAGEL_BUF_FILL, DC_STAGEL_BUF_FREEZE, DC_STAGEL_BUF_PUSH,
+    DC_STAGEL_BUF_SET, DC_SUB_OP, DC_TOTAL_ADD_OP, DC_TOTAL_BUF_SET_OP,
+    DC_TOTAL_DIV_OP, DC_TOTAL_MOD_OP, DC_TOTAL_MUL_OP, DC_TOTAL_NEG_OP,
+    DC_TOTAL_SEQ_GET_OP, DC_TOTAL_SEQ_SLICE_OP, DC_TOTAL_SHL_OP,
+    DC_TOTAL_SHR_OP, DC_TOTAL_SUB_OP, DC_TOTAL_TRUNC_REM_OP,
     DC_U128_FROM_DC_OP, DC_UNWRAP_OR_OP, DC_WRAP_ADD_OP, DC_WRAP_MUL_OP,
-    DC_WRAP_SUB_OP, DC_BEGIN_SINGLE_LINE_COMMENT,
-    DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE,
+    DC_WRAP_SUB_OP,
 };
 use crate::dcts::{DctsOptions, dclist_to_dcts_string_with_options};
 use crate::syntax::{DcRole, SyntaxRuleResolver};
@@ -81,13 +81,29 @@ const UNARY_OPS: &[(UnaryOp, DcChar, DcRole)] = &[
         DC_STAGEL_BUF_FREEZE,
         DcRole::StagelBufFreeze,
     ),
-    (UnaryOp::IsSome, DC_OPTION_IS_SOME_OP, DcRole::OptionIsSomeOp),
-    (UnaryOp::IsNone, DC_OPTION_IS_NONE_OP, DcRole::OptionIsNoneOp),
+    (
+        UnaryOp::IsSome,
+        DC_OPTION_IS_SOME_OP,
+        DcRole::OptionIsSomeOp,
+    ),
+    (
+        UnaryOp::IsNone,
+        DC_OPTION_IS_NONE_OP,
+        DcRole::OptionIsNoneOp,
+    ),
     (UnaryOp::IsOk, DC_RESULT_IS_OK_OP, DcRole::ResultIsOkOp),
     (UnaryOp::IsErr, DC_RESULT_IS_ERR_OP, DcRole::ResultIsErrOp),
     (UnaryOp::ByteLen, DC_BYTE_LEN_OP, DcRole::ByteLenOp),
-    (UnaryOp::DcFromU128, DC_DC_FROM_U128_OP, DcRole::DcFromU128Op),
-    (UnaryOp::U128FromDc, DC_U128_FROM_DC_OP, DcRole::U128FromDcOp),
+    (
+        UnaryOp::DcFromU128,
+        DC_DC_FROM_U128_OP,
+        DcRole::DcFromU128Op,
+    ),
+    (
+        UnaryOp::U128FromDc,
+        DC_U128_FROM_DC_OP,
+        DcRole::U128FromDcOp,
+    ),
     (UnaryOp::DcsFromS, DC_DCS_FROM_S_OP, DcRole::DcsFromSOp),
     (UnaryOp::SFromDcs, DC_S_FROM_DCS_OP, DcRole::SFromDcsOp),
     (
@@ -134,7 +150,11 @@ const BINARY_OPS: &[(BinaryOp, DcChar, DcRole)] = &[
     (BinaryOp::Gt, DC_GT_OP, DcRole::GtOp),
     (BinaryOp::Ge, DC_GE_OP, DcRole::GeOp),
     (BinaryOp::Get, DC_SEQ_GET_OP, DcRole::SeqGetOp),
-    (BinaryOp::TotalGet, DC_TOTAL_SEQ_GET_OP, DcRole::TotalSeqGetOp),
+    (
+        BinaryOp::TotalGet,
+        DC_TOTAL_SEQ_GET_OP,
+        DcRole::TotalSeqGetOp,
+    ),
     (BinaryOp::Concat, DC_SEQ_CONCAT_OP, DcRole::SeqConcatOp),
     (BinaryOp::BufFill, DC_STAGEL_BUF_FILL, DcRole::StagelBufFill),
     (BinaryOp::BufPush, DC_STAGEL_BUF_PUSH, DcRole::StagelBufPush),
@@ -181,11 +201,11 @@ fn lookup_dc_op<T: Copy>(
     tok: DcChar,
 ) -> Option<T> {
     let tok_id = tok.to_u128();
-    table
-        .iter()
-        .find_map(|(entry_op, _, role)| {
-            resolver.token_fills_role(tok_id, *role).then_some(*entry_op)
-        })
+    table.iter().find_map(|(entry_op, _, role)| {
+        resolver
+            .token_fills_role(tok_id, *role)
+            .then_some(*entry_op)
+    })
 }
 
 fn format_dc_char_opt(fmt: FormatId) -> Result<DcChar> {
@@ -407,7 +427,9 @@ pub fn format_top_decl_to_sr3(decl: &TopDecl) -> Result<String> {
     reason = "Standard repository test boilerplate"
 )]
 mod tests {
-    use super::super::ast::{StageDialect, TopDecl, format_dc_shorthand, parse_dc_shorthand};
+    use super::super::ast::{
+        StageDialect, TopDecl, format_dc_shorthand, parse_dc_shorthand,
+    };
     use super::super::validator::validate_module;
     use super::*;
     use crate::dc::{
@@ -776,8 +798,7 @@ v/void/voidRoutine u32/inputVal
 
         let decoded =
             decode_module_from_dc_tokens(&tokens2).expect("decode AST");
-        let formatted_ast =
-            format_module_to_sl3(&decoded).expect("format AST");
+        let formatted_ast = format_module_to_sl3(&decoded).expect("format AST");
         assert_eq!(formatted1, formatted_ast);
 
         // Check DC preservation on AST items directly.
@@ -948,10 +969,9 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
         );
         let formatted1 =
             dc_tokens_to_sr3(&tokens1).expect("decode Token Dcs to .sr3");
-        let parsed_formatted = parse_sr3_module(&formatted1)
-            .expect("parse formatted .sr3");
-        validate_module(&parsed_formatted)
-            .expect("validate formatted .sr3");
+        let parsed_formatted =
+            parse_sr3_module(&formatted1).expect("parse formatted .sr3");
+        validate_module(&parsed_formatted).expect("validate formatted .sr3");
         let tokens2 = sr3_to_dc_tokens(&formatted1)
             .expect("re-encode formatted .sr3 to Token Dcs");
         assert_module_token_dc_framing_balanced(

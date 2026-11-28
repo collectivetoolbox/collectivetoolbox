@@ -52,8 +52,7 @@ use super::wasm::{
     WasmResourceInterruption, WasmStepOutcome,
 };
 use crate::navigator::{
-    DcByteSpan, SyntaxEvalContext,
-    tokens_match_named_construct_with_resolver,
+    DcByteSpan, SyntaxEvalContext, tokens_match_named_construct_with_resolver,
 };
 use crate::{
     DcChar, DcCharExt, DcDocumentNavigator, DcMstr, DcMstring,
@@ -192,7 +191,9 @@ fn consume_atom_dc(
     pos: usize,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<(DcChar, bool, usize)> {
-    let &first = tokens.get(pos).context("Unexpected EOF reading [atom_dc]")?;
+    let &first = tokens
+        .get(pos)
+        .context("Unexpected EOF reading [atom_dc]")?;
     let first_u = first.to_u128();
     if resolver.token_fills_role(first_u, DcRole::Escape)
         || resolver.token_fills_role(first_u, DcRole::QuoteFollowingDcAsAtom)
@@ -257,8 +258,7 @@ fn eval_system_graph_query(
             ));
         };
         // Form 2a: `617 600 <tokens...> 618` -> exact-token reverse lookup
-        if resolver
-            .token_fills_role(second.to_u128(), DcRole::WildcardPattern)
+        if resolver.token_fills_role(second.to_u128(), DcRole::WildcardPattern)
         {
             let Some(target_tokens) = rest.get(2..body_end) else {
                 return Ok(encode_capability_error_record(
@@ -290,7 +290,8 @@ fn eval_system_graph_query(
         }
 
         // Form 2b: `617 <node_id_atom> 600 618` -> verbatim node payload
-        let Ok((id_dc, _, after_id)) = consume_atom_dc(rest, 1, resolver) else {
+        let Ok((id_dc, _, after_id)) = consume_atom_dc(rest, 1, resolver)
+        else {
             return Ok(encode_capability_error_record(
                 "Invalid node ID in Dc 1939 node read",
             ));
@@ -306,7 +307,8 @@ fn eval_system_graph_query(
             ));
         }
         let mut out = DcMstring::new();
-        if let Some(node_tokens) = sg.query_active_node_verbatim(id_dc.to_u128())
+        if let Some(node_tokens) =
+            sg.query_active_node_verbatim(id_dc.to_u128())
         {
             let mut node_chars = Vec::with_capacity(node_tokens.len());
             for &sh in node_tokens {
@@ -340,7 +342,8 @@ fn eval_system_graph_query(
         && resolver.token_fills_role(verb_dc.to_u128(), DcRole::WildcardPattern)
     {
         None
-    } else if resolver.matches_script(".Semantic:Relationship", verb_dc.to_u128())
+    } else if resolver
+        .matches_script(".Semantic:Relationship", verb_dc.to_u128())
     {
         let canon_verb = resolver.canonical_token(verb_dc.to_u128());
         Some(DcShorthand::from_global_id(canon_verb))
@@ -425,8 +428,8 @@ fn compile_cached_wasm_doc(
         graph: sg_fp,
         wasm_doc_sha256: doc_sha,
     };
-    let cache = PURE_WASM_BYTECODE_CACHE
-        .get_or_init(|| Mutex::new(HashMap::new()));
+    let cache =
+        PURE_WASM_BYTECODE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(hit) = cache
         .lock()
         .map_err(|_| anyhow!("PURE_WASM_BYTECODE_CACHE mutex poisoned"))?
@@ -538,9 +541,7 @@ fn eval_execute_pure_wasm(
     };
     if str_slice.is_empty()
         || !tokens_match_named_construct_with_resolver(
-            str_slice,
-            "string",
-            resolver,
+            str_slice, "string", resolver,
         )?
     {
         return Ok(encode_capability_error_record(
@@ -555,8 +556,8 @@ fn eval_execute_pure_wasm(
     let policy = DcProjectionPolicy::strict();
     let mut lit_nav = DcDocumentNavigator::from_dc_str(&lit_dc_str);
     let mut arena = crate::DcSyntaxArena::new();
-    if let Err(err) =
-        lit_nav.parse_document_into_arena_with_resolver(&mut arena, &policy, resolver)
+    if let Err(err) = lit_nav
+        .parse_document_into_arena_with_resolver(&mut arena, &policy, resolver)
     {
         return Ok(encode_capability_error_record(&format!(
             "Failed to parse Dc 1940 [string] input: {err}"
@@ -592,17 +593,17 @@ fn eval_execute_pure_wasm(
 
     let sg = resolver.seed_graph();
     let sg_fp = fingerprint_seed_graph(sg);
-    let most_recent = sg.and_then(SeedGraphIndex::system_block_most_recent_node_id);
+    let most_recent =
+        sg.and_then(SeedGraphIndex::system_block_most_recent_node_id);
     let wasm_sha: [u8; 32] = Sha256::digest(wasm_bytes.as_slice()).into();
-    let input_sha: [u8; 32] =
-        Sha256::digest(raw_child_input.as_bytes()).into();
+    let input_sha: [u8; 32] = Sha256::digest(raw_child_input.as_bytes()).into();
     let result_key = PureResultCacheKey {
         graph: sg_fp,
         wasm_bytes_sha256: wasm_sha,
         input_bytes_sha256: input_sha,
     };
-    let result_cache = PURE_WASM_RESULT_CACHE
-        .get_or_init(|| Mutex::new(HashMap::new()));
+    let result_cache =
+        PURE_WASM_RESULT_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(cached) = result_cache
         .lock()
         .map_err(|_| anyhow!("PURE_WASM_RESULT_CACHE mutex poisoned"))?
@@ -663,7 +664,8 @@ fn eval_execute_pure_wasm(
                 0
             };
             if cap_yields == 0 {
-                let output_len = after_out_bytes.saturating_sub(before_out_bytes);
+                let output_len =
+                    after_out_bytes.saturating_sub(before_out_bytes);
                 let cached = CachedPureWasmResult {
                     output_bytes: Arc::new(output_doc.as_bytes().to_vec()),
                     instructions: child_session.total_instructions_executed(),
@@ -737,35 +739,38 @@ fn run_wasm_session_pure_with_graph_capabilities_inner(
         match session.step()? {
             WasmStepOutcome::Complete(out_doc) => {
                 if let Some(mut acc) = frames_or_empty {
-                    let final_dc_str = out_doc.to_dc_string_with_policy_and_resolver(
-                        &DcProjectionPolicy::strict(),
-                        resolver,
-                    )?;
+                    let final_dc_str = out_doc
+                        .to_dc_string_with_policy_and_resolver(
+                            &DcProjectionPolicy::strict(),
+                            resolver,
+                        )?;
                     acc.push_dc_str(&final_dc_str);
-                    let combined = match DcMstring::from_dc_str_with_policy_and_resolver(
-                        &acc,
-                        &DcProjectionPolicy::strict(),
-                        resolver,
-                    ) {
-                        Ok(mst) => mst,
-                        Err(_) => {
-                            let mut mst = DcMstring::new();
-                            for ch in acc.chars() {
-                                mst.push_char(ch);
+                    let combined =
+                        match DcMstring::from_dc_str_with_policy_and_resolver(
+                            &acc,
+                            &DcProjectionPolicy::strict(),
+                            resolver,
+                        ) {
+                            Ok(mst) => mst,
+                            Err(_) => {
+                                let mut mst = DcMstring::new();
+                                for ch in acc.chars() {
+                                    mst.push_char(ch);
+                                }
+                                mst
                             }
-                            mst
-                        }
-                    };
+                        };
                     return Ok((combined, cap_yields));
                 }
                 return Ok((out_doc, cap_yields));
             }
             WasmStepOutcome::YieldFrame(frame) => {
                 let acc = frames_or_empty.get_or_insert_with(DcString::new);
-                let frame_dc_str = frame.to_dc_string_with_policy_and_resolver(
-                    &DcProjectionPolicy::strict(),
-                    resolver,
-                )?;
+                let frame_dc_str = frame
+                    .to_dc_string_with_policy_and_resolver(
+                        &DcProjectionPolicy::strict(),
+                        resolver,
+                    )?;
                 acc.push_dc_str(&frame_dc_str);
             }
             WasmStepOutcome::RequestCapability(req_doc) => {
@@ -816,12 +821,16 @@ pub fn run_wasm_session_pure_with_graph_capabilities(
 mod tests {
     use super::*;
     use ctb_formats_dcdata::dc::{
-        DC_BOOLEAN_TRUE, DC_CANONICAL_NAME, DC_END_WASM_PROGRAM, DC_HAS_A,
-        DC_HAS_VALUE, DC_IS_STABLE, DC_MINIMAL_SYSTEM_GRAPH_QUERY,
-        DC_WILDCARD_PATTERN, DC_EXECUTE_PURE_WASM_PROGRAM,
+        DC_BOOLEAN_TRUE, DC_CANONICAL_NAME, DC_END_WASM_PROGRAM,
+        DC_EXECUTE_PURE_WASM_PROGRAM, DC_HAS_A, DC_HAS_VALUE, DC_IS_STABLE,
+        DC_MINIMAL_SYSTEM_GRAPH_QUERY, DC_WILDCARD_PATTERN,
     };
-    use ctb_formats_dcdata::graph_ledger::{LedgerNode, encode_statement_tokens};
-    use ctb_formats_dcdata::syntax::{DatasetRuleResolver, default_syntax_resolver};
+    use ctb_formats_dcdata::graph_ledger::{
+        LedgerNode, encode_statement_tokens,
+    };
+    use ctb_formats_dcdata::syntax::{
+        DatasetRuleResolver, default_syntax_resolver,
+    };
 
     fn mstr_from_dcs(dcs: &[DcChar]) -> DcMstring {
         let mut m = DcMstring::new();
@@ -835,7 +844,9 @@ mod tests {
         DcShorthand::from_global_id(dc.to_u128())
     }
 
-    fn build_echo_or_constant_wasm_doc(out_byte: Option<u8>) -> Result<DcMstring> {
+    fn build_echo_or_constant_wasm_doc(
+        out_byte: Option<u8>,
+    ) -> Result<DcMstring> {
         let wat = if let Some(b) = out_byte {
             format!(
                 r#"(module
@@ -862,7 +873,8 @@ mod tests {
     #[crate::ctb_test]
     fn test_dc_1939_queries_and_pin_isolation() -> Result<()> {
         let live_res = default_syntax_resolver();
-        let live_sg = live_res.seed_graph().context("Missing live seed graph")?;
+        let live_sg =
+            live_res.seed_graph().context("Missing live seed graph")?;
         let mut nodes = live_sg.nodes().to_vec();
         let base = live_sg
             .system_block_most_recent_node_id()
@@ -921,10 +933,8 @@ mod tests {
             created_ns: None,
         });
 
-        let pinned_sg = Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
-            nodes,
-            has_val,
-        ));
+        let pinned_sg =
+            Arc::new(SeedGraphIndex::from_nodes_at_most_recent(nodes, has_val));
         let pinned_res = DatasetRuleResolver::from_seed_graph(&pinned_sg)?;
 
         // 1. Watermark: 1939 641 600 -> 641 l<has_val>
@@ -933,12 +943,8 @@ mod tests {
             DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
             DC_WILDCARD_PATTERN,
         ]);
-        let wm_resp = eval_pure_graph_capability_request(
-            &wm_req,
-            &pinned_res,
-            None,
-            0,
-        )?;
+        let wm_resp =
+            eval_pure_graph_capability_request(&wm_req, &pinned_res, None, 0)?;
         assert_eq!(
             wm_resp,
             mstr_from_dcs(&[
@@ -955,12 +961,8 @@ mod tests {
             DC_WILDCARD_PATTERN,
             DC_END_GRAPH_NODE_DEFINITION,
         ]);
-        let read_resp = eval_pure_graph_capability_request(
-            &read_ok,
-            &pinned_res,
-            None,
-            0,
-        )?;
+        let read_resp =
+            eval_pure_graph_capability_request(&read_ok, &pinned_res, None, 0)?;
         assert_eq!(
             read_resp,
             encode_dc_string_literal(&[
@@ -1046,11 +1048,11 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_dc_1940_execution_shared_quota_cache_and_depth_limit() -> Result<()> {
+    fn test_dc_1940_execution_shared_quota_cache_and_depth_limit() -> Result<()>
+    {
         let resolver = default_syntax_resolver();
         let echo_prog = build_echo_or_constant_wasm_doc(None)?;
-        let mut req_dcs: Vec<DcChar> =
-            vec![DC_EXECUTE_PURE_WASM_PROGRAM];
+        let mut req_dcs: Vec<DcChar> = vec![DC_EXECUTE_PURE_WASM_PROGRAM];
         for ch in echo_prog.to_dc_string()?.chars() {
             req_dcs.push(ch);
         }
@@ -1061,7 +1063,8 @@ mod tests {
         let req = mstr_from_dcs(&req_dcs);
 
         let shared = SharedWasmTaskQuota::new(
-            DcWasmResourceLimits::default().with_max_instructions_per_step(5_000),
+            DcWasmResourceLimits::default()
+                .with_max_instructions_per_step(5_000),
         );
         let resp1 = eval_pure_graph_capability_request(
             &req,
@@ -1069,10 +1072,7 @@ mod tests {
             Some(shared.clone()),
             0,
         )?;
-        assert_eq!(
-            resp1,
-            encode_dc_string_literal(&[DcChar::from_char('Z')])
-        );
+        assert_eq!(resp1, encode_dc_string_literal(&[DcChar::from_char('Z')]));
         let after_first = shared.snapshot()?;
         assert!(after_first.total_instructions_executed > 0);
         let cost_one = after_first.total_instructions_executed;
@@ -1113,7 +1113,9 @@ mod tests {
             Some(tiny_quota),
             0,
         )
-        .expect_err("Shared quota exhaustion must propagate WasmResourceInterruption");
+        .expect_err(
+            "Shared quota exhaustion must propagate WasmResourceInterruption",
+        );
         assert!(
             err.downcast_ref::<WasmResourceInterruption>().is_some(),
             "Unexpected error: {err:#}"
@@ -1292,7 +1294,8 @@ mod tests {
         assert!(
             prog_dc_str
                 .chars()
-                .any(|c| c == ctb_formats_dcdata::dc::DC_START_ENCAPSULATION_BINARY),
+                .any(|c| c
+                    == ctb_formats_dcdata::dc::DC_START_ENCAPSULATION_BINARY),
             "Expected data segment in [wasm_program] to encode via Dc 203..Dc 204"
         );
 

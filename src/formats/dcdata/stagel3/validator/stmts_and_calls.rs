@@ -421,14 +421,8 @@ impl<'a> ModuleValidator<'a> {
             let target_sym = SymbolTarget::Ident(name.clone());
             let prev_tail = ctx.in_tail;
             ctx.in_tail = false;
-            let ref_res = self.check_value_ref(
-                ty,
-                &target_sym,
-                *span,
-                state,
-                ctx,
-                true,
-            );
+            let ref_res =
+                self.check_value_ref(ty, &target_sym, *span, state, ctx, true);
             ctx.in_tail = prev_tail;
             let buf_ty = ref_res?;
 
@@ -488,9 +482,8 @@ impl<'a> ModuleValidator<'a> {
             StageDialect::StageL3 => BufPolicy::LocalAllowed,
             StageDialect::StageR3 => BufPolicy::StageRDirectBufOnly,
         };
-        let canon_ty = self.check_and_canonicalize_type(
-            ty, buf_policy, false, false, span,
-        )?;
+        let canon_ty = self
+            .check_and_canonicalize_type(ty, buf_policy, false, false, span)?;
 
         if self.dialect == StageDialect::StageR3 {
             if matches!(canon_ty, StageLType::Buf(_)) {
@@ -588,9 +581,8 @@ impl<'a> ModuleValidator<'a> {
             StageDialect::StageL3 => BufPolicy::LocalAllowed,
             StageDialect::StageR3 => BufPolicy::Disallowed,
         };
-        let canon_ty = self.check_and_canonicalize_type(
-            ty, buf_policy, false, false, span,
-        )?;
+        let canon_ty = self
+            .check_and_canonicalize_type(ty, buf_policy, false, false, span)?;
         if self.dialect == StageDialect::StageR3 {
             check_stager_value_type_shape(&canon_ty, &self.type_defs(), span)?;
         }
@@ -663,9 +655,8 @@ impl<'a> ModuleValidator<'a> {
                 StageDialect::StageL3 => BufPolicy::LocalAllowed,
                 StageDialect::StageR3 => BufPolicy::Disallowed,
             };
-            let canon_ann = self.check_and_canonicalize_type(
-                ann, policy, false, false, span,
-            )?;
+            let canon_ann = self
+                .check_and_canonicalize_type(ann, policy, false, false, span)?;
             ensure!(
                 canon_ann == entry.ty,
                 "Type annotation '{canon_ann}' on 'set' for '{name}' at {span} does not match declared type '{}'",
@@ -776,7 +767,10 @@ impl<'a> ModuleValidator<'a> {
 
                 if self.routine_candidates.contains_key(name) {
                     return self.resolve_ident_overload_call(
-                        name, &arg_tys, was_in_tail, span,
+                        name,
+                        &arg_tys,
+                        was_in_tail,
+                        span,
                     );
                 }
 
@@ -1116,11 +1110,7 @@ impl<'a> ModuleValidator<'a> {
                         p.span
                     );
                     let canon_pty = self.check_and_canonicalize_type(
-                        &p.ty,
-                        ret_policy,
-                        false,
-                        false,
-                        p.span,
+                        &p.ty, ret_policy, false, false, p.span,
                     )?;
                     if self.dialect == StageDialect::StageR3 {
                         check_stager_value_type_shape(
@@ -1145,7 +1135,8 @@ impl<'a> ModuleValidator<'a> {
                                 params: param_tys,
                                 is_pub: false,
                                 dc_id: r.dc_id,
-                                may_fault: self.dialect == StageDialect::StageL3
+                                may_fault: self.dialect
+                                    == StageDialect::StageL3
                                     && super::expr_syntactically_contains_fault(
                                         &r.body,
                                     ),
@@ -1164,9 +1155,10 @@ impl<'a> ModuleValidator<'a> {
                 let is_last = idx.checked_add(1) == Some(exprs.len());
                 if let Expr::RoutineDecl(r) = *e {
                     ctx.in_tail = false;
-                    let nid = decl_ids_by_pos.get(&idx).copied().context(
-                        "Missing pre-registered nested routine ID",
-                    )?;
+                    let nid = decl_ids_by_pos
+                        .get(&idx)
+                        .copied()
+                        .context("Missing pre-registered nested routine ID")?;
                     let sig = self
                         .routine_scopes
                         .last()
@@ -1464,7 +1456,8 @@ impl<'a> ModuleValidator<'a> {
             match self.dialect {
                 StageDialect::StageL3 => {
                     ensure!(
-                        list_ty == StageLType::List(Box::new(canon_elem.clone())),
+                        list_ty
+                            == StageLType::List(Box::new(canon_elem.clone())),
                         "'foreach' requires sequence 'l/{canon_elem}', found '{list_ty}' at {span}"
                     );
                 }
@@ -1716,12 +1709,15 @@ impl<'a> ModuleValidator<'a> {
                 (None, None) => {}
             }
 
-            let arm_res = self.check_expr(&arm.body, &mut arm_state, &mut arm_ctx);
+            let arm_res =
+                self.check_expr(&arm.body, &mut arm_state, &mut arm_ctx);
             if pushed_scope {
                 self.local_scopes.pop();
             }
-            ctx.captured_reads.extend(arm_ctx.captured_reads.iter().copied());
-            ctx.called_nested.extend(arm_ctx.called_nested.iter().copied());
+            ctx.captured_reads
+                .extend(arm_ctx.captured_reads.iter().copied());
+            ctx.called_nested
+                .extend(arm_ctx.called_nested.iter().copied());
             let arm_ty = arm_res?;
             ensure!(
                 !arm_ty.is_or_contains_buf(),
@@ -1750,8 +1746,10 @@ impl<'a> ModuleValidator<'a> {
                 ctx.loop_protected_bufs.clone(),
             );
             let fb_ty = self.check_expr(fb_expr, &mut fb_state, &mut fb_ctx)?;
-            ctx.captured_reads.extend(fb_ctx.captured_reads.iter().copied());
-            ctx.called_nested.extend(fb_ctx.called_nested.iter().copied());
+            ctx.captured_reads
+                .extend(fb_ctx.captured_reads.iter().copied());
+            ctx.called_nested
+                .extend(fb_ctx.called_nested.iter().copied());
             ensure!(
                 !fb_ty.is_or_contains_buf(),
                 "Linear 'buf/T' cannot be returned from a 'match' else branch at {span}"

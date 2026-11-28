@@ -196,7 +196,10 @@ impl LinkerConfig {
                 "-exported_symbols_list" => {
                     let list_path =
                         next_arg(&flat, &mut idx, "-exported_symbols_list")?;
-                    parse_symbol_list(Path::new(list_path), &mut forced_symbols)?;
+                    parse_symbol_list(
+                        Path::new(list_path),
+                        &mut forced_symbols,
+                    )?;
                 }
                 "-install_name" | "-dylib_install_name" => {
                     let val = next_arg(&flat, &mut idx, arg)?;
@@ -231,13 +234,15 @@ impl LinkerConfig {
                         .strip_prefix("0x")
                         .or_else(|| hex_str.strip_prefix("0X"))
                         .unwrap_or(hex_str);
-                    headerpad = u32::from_str_radix(trimmed, 16)
-                        .with_context(|| format!("invalid -headerpad hex value '{hex_str}'"))?;
+                    headerpad = u32::from_str_radix(trimmed, 16).with_context(
+                        || format!("invalid -headerpad hex value '{hex_str}'"),
+                    )?;
                 }
                 "-headerpad_max_install_names" => {
                     headerpad = headerpad.max(0x400);
                 }
-                "-platform_version" | "-segprot" | "-sectcreate" | "-segcreate" => {
+                "-platform_version" | "-segprot" | "-sectcreate"
+                | "-segcreate" => {
                     let _a = next_arg(&flat, &mut idx, arg)?;
                     let _b = next_arg(&flat, &mut idx, arg)?;
                     let _c = next_arg(&flat, &mut idx, arg)?;
@@ -317,7 +322,9 @@ impl LinkerConfig {
                     {
                         // Compiler/driver pass-through optimization or diagnostic flags.
                     } else if other.starts_with('-') {
-                        bail!("ctb-macho-ld: unrecognized linker option '{other}'");
+                        bail!(
+                            "ctb-macho-ld: unrecognized linker option '{other}'"
+                        );
                     } else {
                         inputs.push(LinkInput::Path(PathBuf::from(other)));
                     }
@@ -411,12 +418,13 @@ fn split_response_tokens(content: &str) -> Vec<String> {
 }
 
 fn parse_filelist(path: &Path, inputs: &mut Vec<LinkInput>) -> Result<()> {
-    let (file_part, prefix_dir) =
-        if let Some((list_file, dir)) = path.to_str().and_then(|s| s.split_once(',')) {
-            (Path::new(list_file), Some(Path::new(dir)))
-        } else {
-            (path, None)
-        };
+    let (file_part, prefix_dir) = if let Some((list_file, dir)) =
+        path.to_str().and_then(|s| s.split_once(','))
+    {
+        (Path::new(list_file), Some(Path::new(dir)))
+    } else {
+        (path, None)
+    };
     let text = fs::read_to_string(file_part).with_context(|| {
         format!("failed to read -filelist '{}'", file_part.display())
     })?;

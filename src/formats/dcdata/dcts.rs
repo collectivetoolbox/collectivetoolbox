@@ -129,8 +129,9 @@ pub fn dclist_to_dcts(dclist: &[u128]) -> Vec<u8> {
 /// valid. Unclosed `@` delimiters, malformed shorthands, and invalid UTF-8
 /// return an error.
 pub fn parse_dcts_strict_to_dc_chars(bytes: &[u8]) -> Result<Vec<DcChar>> {
-    let text = std::str::from_utf8(bytes)
-        .map_err(|err| anyhow::anyhow!("Invalid UTF-8 in Dcts string: {err}"))?;
+    let text = std::str::from_utf8(bytes).map_err(|err| {
+        anyhow::anyhow!("Invalid UTF-8 in Dcts string: {err}")
+    })?;
     let mut out = Vec::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(ch) = chars.next() {
@@ -147,10 +148,7 @@ pub fn parse_dcts_strict_to_dc_chars(bytes: &[u8]) -> Result<Vec<DcChar>> {
             }
             token.push(inner);
         }
-        anyhow::ensure!(
-            closed,
-            "Unclosed '@' shorthand escape in Dcts string"
-        );
+        anyhow::ensure!(closed, "Unclosed '@' shorthand escape in Dcts string");
         if token.is_empty() {
             out.push(DcChar(u128::from(u32::from(b'@'))));
             continue;
@@ -160,9 +158,11 @@ pub fn parse_dcts_strict_to_dc_chars(bytes: &[u8]) -> Result<Vec<DcChar>> {
             crate::DcShorthand::Local(local_id) => {
                 out.push(crate::dc::DC_LOCAL_NODE);
                 let val = malachite::Integer::from(local_id);
-                out.extend(crate::dc_number_minimal::integer_to_dc_number_chars(
-                    &val, None,
-                )?);
+                out.extend(
+                    crate::dc_number_minimal::integer_to_dc_number_chars(
+                        &val, None,
+                    )?,
+                );
             }
             other => {
                 let gid = other.to_global_id()?;

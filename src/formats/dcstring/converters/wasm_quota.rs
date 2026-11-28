@@ -303,7 +303,8 @@ impl SharedWasmTaskQuota {
         let remaining_output_budget = guard
             .max_session_output_bytes
             .saturating_sub(guard.cumulative_output_bytes);
-        let granted_output = requested_output_bytes.min(remaining_output_budget);
+        let granted_output =
+            requested_output_bytes.min(remaining_output_budget);
 
         guard.remaining_compute_quota = guard
             .remaining_compute_quota
@@ -325,10 +326,9 @@ impl SharedWasmTaskQuota {
     /// Returns an error if either shared quota mutex is poisoned.
     pub fn reclaim_child_task_quota(&self, child: &Self) -> Result<u64> {
         let (child_remaining, child_executed, child_output, child_interruption) = {
-            let mut child_guard = child
-                .inner
-                .lock()
-                .map_err(|_| anyhow!("Child SharedWasmTaskQuota mutex poisoned"))?;
+            let mut child_guard = child.inner.lock().map_err(|_| {
+                anyhow!("Child SharedWasmTaskQuota mutex poisoned")
+            })?;
             let rem = child_guard.remaining_compute_quota;
             let exec = child_guard.total_instructions_executed;
             let out = child_guard.cumulative_output_bytes;
@@ -336,19 +336,17 @@ impl SharedWasmTaskQuota {
             child_guard.remaining_compute_quota = 0;
             (rem, exec, out, intr)
         };
-        let mut guard = self
-            .inner
-            .lock()
-            .map_err(|_| anyhow!("Parent SharedWasmTaskQuota mutex poisoned"))?;
+        let mut guard = self.inner.lock().map_err(|_| {
+            anyhow!("Parent SharedWasmTaskQuota mutex poisoned")
+        })?;
         guard.remaining_compute_quota = guard
             .remaining_compute_quota
             .saturating_add(child_remaining);
         guard.total_instructions_executed = guard
             .total_instructions_executed
             .saturating_add(child_executed);
-        guard.cumulative_output_bytes = guard
-            .cumulative_output_bytes
-            .saturating_add(child_output);
+        guard.cumulative_output_bytes =
+            guard.cumulative_output_bytes.saturating_add(child_output);
         if let Some(intr) = child_interruption {
             guard.last_resource_interruption = Some(intr);
         }
@@ -527,7 +525,9 @@ pub(crate) fn read_blocktype(
         .get(*pos)
         .context("Unexpected EOF while reading WASM blocktype")?;
     if first == 0x63 || first == 0x64 {
-        bail!("Typed reference blocktype {first:#04x} is not supported in substitutes");
+        bail!(
+            "Typed reference blocktype {first:#04x} is not supported in substitutes"
+        );
     }
     let mut result = 0u64;
     let mut shift = 0u32;
@@ -564,10 +564,7 @@ pub(crate) fn read_blocktype(
     bail!("Overlong s33 blocktype immediate in WASM binary")
 }
 
-pub(crate) fn read_memarg(
-    bytes: &[u8],
-    pos: &mut usize,
-) -> Result<(u32, u32)> {
+pub(crate) fn read_memarg(bytes: &[u8], pos: &mut usize) -> Result<(u32, u32)> {
     let align_flags = read_uleb_u32(bytes, pos)?;
     let mem_idx = if (align_flags & 0x40) != 0 {
         read_uleb_u32(bytes, pos)?
@@ -1166,9 +1163,8 @@ fn instrument_function_body(
         if opcode == 0x40 {
             planner.before_bulk_or_grow_op();
             let mem_idx = read_uleb_u32(body_bytes, &mut pos)?;
-            let declared_max = *mem_declared_max
-                .get(usize::try_from(mem_idx)?)
-                .context(
+            let declared_max =
+                *mem_declared_max.get(usize::try_from(mem_idx)?).context(
                     "WASM memory.grow references out-of-bounds memory index",
                 )?;
             emit_memory_grow_sequence(
@@ -1293,8 +1289,17 @@ fn instrument_function_body(
         // Standard single-byte instructions (`block` / `if` handled above)
         match opcode {
             0x00 | 0x01 | 0x0F | 0x1A | 0x1B | 0xD1 | 0xD3 | 0xD4 => {}
-            0x0C | 0x0D | 0x10 | 0x12 | 0x14 | 0x15 | 0x20..=0x26 | 0x3F
-            | 0xD2 | 0xD5 | 0xD6 => {
+            0x0C
+            | 0x0D
+            | 0x10
+            | 0x12
+            | 0x14
+            | 0x15
+            | 0x20..=0x26
+            | 0x3F
+            | 0xD2
+            | 0xD5
+            | 0xD6 => {
                 let _idx = read_uleb_u32(body_bytes, &mut pos)?;
             }
             0x11 | 0x13 => {
@@ -1342,7 +1347,9 @@ fn instrument_function_body(
                 skip_leb(body_bytes, &mut pos, 5)?;
             }
             other => {
-                bail!("Unsupported WASM opcode {other:#04x} during quota instrumentation");
+                bail!(
+                    "Unsupported WASM opcode {other:#04x} during quota instrumentation"
+                );
             }
         }
 
@@ -1516,11 +1523,9 @@ fn patch_deduct_suspension_call(
     host_suspend_func_idx: u32,
     label: &str,
 ) -> Result<()> {
-    let def = funcs
-        .get_mut(usize::try_from(func_idx)?)
-        .with_context(|| {
-            format!("Missing {label} function in parsed instrumented module")
-        })?;
+    let def = funcs.get_mut(usize::try_from(func_idx)?).with_context(|| {
+        format!("Missing {label} function in parsed instrumented module")
+    })?;
     let mut instrs = def.instructions.clone().into_vec();
     let mut patched = false;
     for instr in &mut instrs {
@@ -1647,8 +1652,10 @@ fn build_suspendable_tinywasm_module(
             "Reserved export '{}' must have WebAssembly signature () -> ()",
             CTB_CAPABILITY_YIELD_EXPORT
         );
-        yield_def.instructions =
-            Box::new([Instruction::Call(host_capability_func_idx), Instruction::Return]);
+        yield_def.instructions = Box::new([
+            Instruction::Call(host_capability_func_idx),
+            Instruction::Return,
+        ]);
     }
     module.funcs = funcs.into_boxed_slice();
 
@@ -1741,15 +1748,18 @@ fn precheck_code_section_kernel_v1_opcodes(wasm_bytes: &[u8]) -> Result<()> {
 pub fn instrument_wasm_module_bytes(
     wasm_bytes: &[u8],
 ) -> Result<InstrumentedWasmModule> {
-    let parsed_uninstrumented = match ctb_formats_dcdata::tinywasm::parser::Parser::new()
-        .parse_module_bytes(wasm_bytes)
-    {
-        Ok(module) => module,
-        Err(error) => {
-            precheck_code_section_kernel_v1_opcodes(wasm_bytes)?;
-            bail!("Failed to parse WebAssembly module in tinywasm: {error:?}");
-        }
-    };
+    let parsed_uninstrumented =
+        match ctb_formats_dcdata::tinywasm::parser::Parser::new()
+            .parse_module_bytes(wasm_bytes)
+        {
+            Ok(module) => module,
+            Err(error) => {
+                precheck_code_section_kernel_v1_opcodes(wasm_bytes)?;
+                bail!(
+                    "Failed to parse WebAssembly module in tinywasm: {error:?}"
+                );
+            }
+        };
     ensure!(
         parsed_uninstrumented.imports.is_empty(),
         "WebAssembly host imports are not supported"
@@ -1958,7 +1968,8 @@ pub fn instrument_wasm_module_bytes(
 
     // Emit Section 1 (Type): original types + `(func (param i64))` + `(func ())`
     {
-        let mut sec = Vec::with_capacity(raw_types_tail.len().saturating_add(12));
+        let mut sec =
+            Vec::with_capacity(raw_types_tail.len().saturating_add(12));
         push_uleb_u32(num_guest_types.saturating_add(2), &mut sec);
         sec.extend_from_slice(raw_types_tail);
         sec.extend_from_slice(&[0x60, 0x01, VALTYPE_I64, 0x00]);
@@ -1973,7 +1984,8 @@ pub fn instrument_wasm_module_bytes(
 
     // Emit Section 3 (Function): original functions + `$__ctb_deduct` + `$__ctb_deduct_1`
     {
-        let mut sec = Vec::with_capacity(raw_funcs_tail.len().saturating_add(8));
+        let mut sec =
+            Vec::with_capacity(raw_funcs_tail.len().saturating_add(8));
         push_uleb_u32(num_guest_funcs.saturating_add(2), &mut sec);
         sec.extend_from_slice(raw_funcs_tail);
         push_uleb_u32(deduct_type_idx, &mut sec);
@@ -2068,10 +2080,17 @@ pub fn instrument_wasm_module_bytes(
             } else {
                 (0u32, &[][..])
             };
-        let extra_exports = if start_func_idx.is_some() { 14u32 } else { 13u32 };
+        let extra_exports = if start_func_idx.is_some() {
+            14u32
+        } else {
+            13u32
+        };
         let mut sec =
             Vec::with_capacity(raw_exports_tail.len().saturating_add(360));
-        push_uleb_u32(num_guest_exports.saturating_add(extra_exports), &mut sec);
+        push_uleb_u32(
+            num_guest_exports.saturating_add(extra_exports),
+            &mut sec,
+        );
         sec.extend_from_slice(raw_exports_tail);
 
         let global_exports: [(&str, u32); 13] = [
@@ -2120,8 +2139,9 @@ pub fn instrument_wasm_module_bytes(
 
     // Emit Section 10 (Code): instrumented guest function bodies + `$__ctb_deduct` + `$__ctb_deduct_1`
     {
-        let mut instrumented_bodies: Vec<Vec<u8>> =
-            Vec::with_capacity(usize::try_from(num_guest_funcs)?.saturating_add(2));
+        let mut instrumented_bodies: Vec<Vec<u8>> = Vec::with_capacity(
+            usize::try_from(num_guest_funcs)?.saturating_add(2),
+        );
         if let Some(payload) = sec_code {
             let mut p = 0usize;
             let count = read_uleb_u32(payload, &mut p)?;
@@ -2130,7 +2150,8 @@ pub fn instrument_wasm_module_bytes(
                 "WASM Code section count ({count}) does not match Function section count ({num_guest_funcs})"
             );
             for func_i in 0..count {
-                let body_len = usize::try_from(read_uleb_u32(payload, &mut p)?)?;
+                let body_len =
+                    usize::try_from(read_uleb_u32(payload, &mut p)?)?;
                 let body_end = p
                     .checked_add(body_len)
                     .context("WASM function body length overflow")?;

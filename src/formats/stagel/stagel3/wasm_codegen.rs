@@ -53,8 +53,8 @@ pub use runner::{
 
 use super::ast::{
     BinaryOp, BlockItem, Expr, RoutineDecl, Span, StageDialect, StageLType,
-    StructTypeRef, SymbolTarget, TernaryOp, TestExpected, TopDecl, TopValueDecl,
-    TypedIntLit, UnaryOp,
+    StructTypeRef, SymbolTarget, TernaryOp, TestExpected, TopDecl,
+    TopValueDecl, TypedIntLit, UnaryOp,
 };
 use super::rust_codegen::{
     analyze_block_captures, sanitize_ident, stagel_params_slug,
@@ -69,20 +69,20 @@ use super::validator::{
     ImportedSymbol, ModuleInput, RoutineKey, RoutineSig, StructDef,
     ValidatedModule, ValidatedWorkspace, ValueKey,
 };
-use ctb_formats_dcdata::{DcChar, SeedGraphIndex};
 use ctb_formats_dcdata::dc::{
     DC_ADD_OP, DC_BIT_AND_OP, DC_BIT_NOT_OP, DC_BIT_OR_OP, DC_BIT_XOR_OP,
     DC_BITCAST_OP, DC_CLZ_OP, DC_CONVERT_OP, DC_CTZ_OP, DC_DIV_OP, DC_EQ_OP,
     DC_GE_OP, DC_GT_OP, DC_LE_OP, DC_LOGICAL_NOT_OP, DC_LT_OP, DC_MUL_OP,
-    DC_NE_OP, DC_NEG_OP, DC_POPCNT_OP, DC_REM_OP, DC_REQUEST_HOST_CAPABILITY_OP,
-    DC_ROTL_OP, DC_ROTR_OP,
-    DC_SEQ_CONCAT_OP, DC_SEQ_GET_OP, DC_SEQ_LEN_OP, DC_SEQ_SLICE_OP, DC_SHL_OP,
-    DC_SHR_OP, DC_STAGEL_BUF_EXTEND, DC_STAGEL_BUF_FILL, DC_STAGEL_BUF_FREEZE,
+    DC_NE_OP, DC_NEG_OP, DC_POPCNT_OP, DC_REM_OP,
+    DC_REQUEST_HOST_CAPABILITY_OP, DC_ROTL_OP, DC_ROTR_OP, DC_SEQ_CONCAT_OP,
+    DC_SEQ_GET_OP, DC_SEQ_LEN_OP, DC_SEQ_SLICE_OP, DC_SHL_OP, DC_SHR_OP,
+    DC_STAGEL_BUF_EXTEND, DC_STAGEL_BUF_FILL, DC_STAGEL_BUF_FREEZE,
     DC_STAGEL_BUF_NEW, DC_STAGEL_BUF_PUSH, DC_STAGEL_BUF_SET,
     DC_STAGEL_BUF_TYPE, DC_STAGEL_LIST_TYPE, DC_SUB_OP, DC_TYPE_ANY,
     DC_TYPE_CONVERSION, DC_TYPE_TRANSMUTATION, DC_WRAP_ADD_OP, DC_WRAP_MUL_OP,
     DC_WRAP_SUB_OP,
 };
+use ctb_formats_dcdata::{DcChar, SeedGraphIndex};
 use ctb_formats_dcstring::DcMstring;
 use ctb_formats_dcstring::converters::wasm::dcmstring_to_wasm;
 use ctb_utilities::format_id::FormatId;
@@ -139,7 +139,9 @@ pub fn compile_dc_tokens_to_dc_wasm_with_seed_graph(
 
 /// Compiles a validated single StageL 3 module into a `Dc 1927`..`Dc 1928`
 /// [`DcMstring`].
-pub fn compile_module_to_dc_wasm(module: &ValidatedModule) -> Result<DcMstring> {
+pub fn compile_module_to_dc_wasm(
+    module: &ValidatedModule,
+) -> Result<DcMstring> {
     let ws = ValidatedWorkspace {
         modules: vec![module.clone()],
     };
@@ -325,14 +327,8 @@ impl ResolvedCallee {
 
 #[derive(Debug, Clone)]
 enum VarBinding {
-    Local {
-        local_idx: u32,
-        ty: StageLType,
-    },
-    Cell {
-        ptr_local_idx: u32,
-        ty: StageLType,
-    },
+    Local { local_idx: u32, ty: StageLType },
+    Cell { ptr_local_idx: u32, ty: StageLType },
 }
 
 impl VarBinding {
@@ -440,7 +436,8 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             let mut routine_name_counts: HashMap<&str, usize> = HashMap::new();
             for item in &vm.module.items {
                 if let TopDecl::Routine(r) = item {
-                    let e = routine_name_counts.entry(r.name.as_str()).or_insert(0);
+                    let e =
+                        routine_name_counts.entry(r.name.as_str()).or_insert(0);
                     *e = e.saturating_add(1);
                 }
             }
@@ -457,7 +454,8 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                         })?;
                         let san = sanitize_ident(&v.name);
                         let g_name = format!("__sl_c_{mod_prefix}_{san}");
-                        let global_idx = linker.ensure_global(&g_name, vt, 0)?;
+                        let global_idx =
+                            linker.ensure_global(&g_name, vt, 0)?;
                         let entry = TopConstEntry {
                             global_idx,
                             ty: canon_ty,
@@ -497,8 +495,10 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                             may_fault: false,
                         };
                         let entry = TopRoutineEntry { func_idx, sig };
-                        top_routines_by_key
-                            .insert((mod_idx, vm.routine_key(r)), entry.clone());
+                        top_routines_by_key.insert(
+                            (mod_idx, vm.routine_key(r)),
+                            entry.clone(),
+                        );
                         if let Some(dc) = r.dc_id {
                             top_routines_by_dc.insert((mod_idx, dc), entry);
                         }
@@ -507,7 +507,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     TopDecl::BrandType(_)
                     | TopDecl::NamedStruct(_)
                     | TopDecl::Enum(_) => {
-                        bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented");
+                        bail!(
+                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                        );
                     }
                 }
             }
@@ -550,7 +552,10 @@ impl<'a> WorkspaceWasmCompiler<'a> {
     ) -> Result<(u32, Vec<(u32, u32, u32, StageLType)>)> {
         let slots: &[StageLType] = match canon_ty {
             StageLType::Tuple(elems) => elems.as_slice(),
-            StageLType::Struct(StructTypeRef::Canonical { namespace, name }) => {
+            StageLType::Struct(StructTypeRef::Canonical {
+                namespace,
+                name,
+            }) => {
                 let sdef = self
                     .struct_defs
                     .get(&(namespace.clone(), name.clone()))
@@ -562,7 +567,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 sdef.fields.as_slice()
             }
             other => {
-                bail!("Type '{other}' is not a positional struct or n-ary tuple")
+                bail!(
+                    "Type '{other}' is not a positional struct or n-ary tuple"
+                )
             }
         };
         if slots.is_empty() {
@@ -740,7 +747,8 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     control_depth: 0,
                     nested_counter: 0,
                 };
-                let expr_ty = self.emit_expr(&mut fctx, &val_decl.value, false)?;
+                let expr_ty =
+                    self.emit_expr(&mut fctx, &val_decl.value, false)?;
                 if expr_ty != StageLType::Never {
                     fctx.fb.global_set(entry.global_idx)?;
                 }
@@ -870,9 +878,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         let mut fb = WasmFuncBuilder::new(wasm_params, ret_vt);
 
         // Top-level routines ensure module constants are initialized on entry
-        if !is_nested
-            && let Some(init_fn) = self.init_func_idx
-        {
+        if !is_nested && let Some(init_fn) = self.init_func_idx {
             fb.call(init_fn)?;
         }
 
@@ -930,7 +936,10 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         self.linker.define_routine(func_idx, toks)
     }
 
-    fn emit_routine_shadow_pop(&self, fctx: &mut FuncEmitCtx<'_>) -> Result<()> {
+    fn emit_routine_shadow_pop(
+        &self,
+        fctx: &mut FuncEmitCtx<'_>,
+    ) -> Result<()> {
         let Some(ref srt) = self.shadow_rt else {
             return Ok(());
         };
@@ -1033,7 +1042,8 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         metas: &mut Vec<CompiledTestMeta>,
     ) -> Result<()> {
         let passed_global =
-            self.linker.ensure_global("__test_passed", WasmValType::I32, 0)?;
+            self.linker
+                .ensure_global("__test_passed", WasmValType::I32, 0)?;
         let mut case_funcs: Vec<u32> = Vec::new();
 
         for mod_idx in 0..self.workspace.modules.len() {
@@ -1152,9 +1162,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                                             fctx.fb.local_get(actual_loc)?;
                                             fctx.fb.local_get(exp_loc)?;
                                             self.emit_eq_op(
-                                                &mut fctx,
-                                                &canon_ret,
-                                                false,
+                                                &mut fctx, &canon_ret, false,
                                             )?;
                                             fctx.fb
                                                 .global_set(passed_global)?;
@@ -1239,8 +1247,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         sfb.end_op()?;
 
         for (cid, &fn_idx) in case_funcs.iter().enumerate() {
-            let cid_i32 =
-                i32::try_from(cid).context("case_id exceeds i32")?;
+            let cid_i32 = i32::try_from(cid).context("case_id exceeds i32")?;
             sfb.local_get(case_id_loc)?;
             sfb.i32_const(cid_i32)?;
             sfb.i32_eq()?;
@@ -1272,16 +1279,20 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     TypedIntLit::U8(v) => fctx.fb.i32_const(i32::from(*v))?,
                     TypedIntLit::I32(v) => fctx.fb.i32_const(*v)?,
                     TypedIntLit::U32(v) => {
-                        fctx.fb.i32_const(i32::from_le_bytes(v.to_le_bytes()))?;
+                        fctx.fb
+                            .i32_const(i32::from_le_bytes(v.to_le_bytes()))?;
                     }
                     TypedIntLit::I64(v) => fctx.fb.i64_const(*v)?,
                     TypedIntLit::U64(v) => {
-                        fctx.fb.i64_const(i64::from_le_bytes(v.to_le_bytes()))?;
+                        fctx.fb
+                            .i64_const(i64::from_le_bytes(v.to_le_bytes()))?;
                     }
                     TypedIntLit::I128(_)
                     | TypedIntLit::U128(_)
                     | TypedIntLit::Int(_) => {
-                        bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented")
+                        bail!(
+                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                        )
                     }
                 }
                 Ok(value.stage_l_type())
@@ -1308,10 +1319,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 self.emit_field_expr(fctx, base, *index)
             }
             Expr::With {
-                base,
-                index,
-                value,
-                ..
+                base, index, value, ..
             } => self.emit_with_expr(fctx, base, *index, value),
             Expr::BufNew {
                 elem_ty, capacity, ..
@@ -1360,7 +1368,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 then_branch,
                 else_branch,
                 ..
-            } => self.emit_if_expr(fctx, cond, then_branch, else_branch, in_tail),
+            } => {
+                self.emit_if_expr(fctx, cond, then_branch, else_branch, in_tail)
+            }
             Expr::While { cond, body, .. } => {
                 self.emit_while_expr(fctx, cond, body)
             }
@@ -1461,7 +1471,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             | Expr::UnwrapNominal { .. }
             | Expr::Match { .. }
             | Expr::Propagate { .. } => {
-                bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented")
+                bail!(
+                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                )
             }
         }
     }
@@ -1587,9 +1599,8 @@ impl<'a> WorkspaceWasmCompiler<'a> {
 
         for (idx, &el_loc) in elem_locals.iter().enumerate() {
             let idx_u64 = u64::try_from(idx)?;
-            let off = 16u64.saturating_add(
-                idx_u64.saturating_mul(u64::from(stride)),
-            );
+            let off =
+                16u64.saturating_add(idx_u64.saturating_mul(u64::from(stride)));
             fctx.fb.local_get(hdr_loc)?;
             fctx.fb.local_get(el_loc)?;
             match stride {
@@ -1617,8 +1628,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 return Ok(StageLType::Never);
             }
             let canon_ety = self.canon_type(fctx.mod_idx, &ety)?;
-            let vt = stagel_wasm_valtype(&canon_ety)
-                .with_context(|| format!("Invalid tuple slot type '{canon_ety}'"))?;
+            let vt = stagel_wasm_valtype(&canon_ety).with_context(|| {
+                format!("Invalid tuple slot type '{canon_ety}'")
+            })?;
             let loc = fctx.fb.alloc_local(vt)?;
             fctx.fb.local_set(loc)?;
             elem_locals.push(loc);
@@ -1646,8 +1658,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             if fty == StageLType::Never {
                 return Ok(StageLType::Never);
             }
-            let vt = stagel_wasm_valtype(&fty)
-                .with_context(|| format!("Invalid struct field type '{fty}'"))?;
+            let vt = stagel_wasm_valtype(&fty).with_context(|| {
+                format!("Invalid struct field type '{fty}'")
+            })?;
             let loc = fctx.fb.alloc_local(vt)?;
             fctx.fb.local_set(loc)?;
             field_locals.push(loc);
@@ -1719,7 +1732,8 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         }
         let canon_base = self.canon_type(fctx.mod_idx, &base_ty)?;
         let (_, layout) = self.composite_layout(&canon_base)?;
-        let idx = usize::try_from(index).context("Field index exceeds usize")?;
+        let idx =
+            usize::try_from(index).context("Field index exceeds usize")?;
         let (offset, stride, align_exp, slot_ty) = layout
             .get(idx)
             .cloned()
@@ -1751,8 +1765,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         if val_ty == StageLType::Never {
             return Ok(StageLType::Never);
         }
-        let val_vt = stagel_wasm_valtype(&val_ty)
-            .with_context(|| format!("Invalid 'with' slot value type '{val_ty}'"))?;
+        let val_vt = stagel_wasm_valtype(&val_ty).with_context(|| {
+            format!("Invalid 'with' slot value type '{val_ty}'")
+        })?;
         let val_loc = fctx.fb.alloc_local(val_vt)?;
         fctx.fb.local_set(val_loc)?;
 
@@ -1806,14 +1821,13 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     .modules
                     .get(fctx.mod_idx)
                     .context("Invalid module index")?;
-                if let Some(rv) =
-                    vm.resolved_values.get(&(span.line, span.col))
+                if let Some(rv) = vm.resolved_values.get(&(span.line, span.col))
                 {
                     let c = if let Some(namespace) = &rv.namespace {
-                        let cand_indices = self
-                            .ns_to_mods
-                            .get(namespace)
-                            .with_context(|| format!("Unknown namespace '{namespace}'"))?;
+                        let cand_indices =
+                            self.ns_to_mods.get(namespace).with_context(
+                                || format!("Unknown namespace '{namespace}'"),
+                            )?;
                         let vkey = rv.value_key();
                         cand_indices
                             .iter()
@@ -1840,11 +1854,12 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     fctx.fb.global_get(c.global_idx)?;
                     return Ok(c.ty.clone());
                 }
-                bail!("Unknown value reference '{name}' at {span} during WASM compilation")
+                bail!(
+                    "Unknown value reference '{name}' at {span} during WASM compilation"
+                )
             }
             SymbolTarget::Dc(dc) => {
-                if let Some(c) =
-                    self.top_consts_by_dc.get(&(fctx.mod_idx, *dc))
+                if let Some(c) = self.top_consts_by_dc.get(&(fctx.mod_idx, *dc))
                 {
                     fctx.fb.global_get(c.global_idx)?;
                     return Ok(c.ty.clone());
@@ -1861,10 +1876,10 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     ..
                 }) = vm.dc_imports.get(dc)
                 {
-                    let cand_indices = self
-                        .ns_to_mods
-                        .get(namespace)
-                        .with_context(|| format!("Unknown namespace '{namespace}'"))?;
+                    let cand_indices =
+                        self.ns_to_mods.get(namespace).with_context(|| {
+                            format!("Unknown namespace '{namespace}'")
+                        })?;
                     let vkey = ValueKey {
                         name: original_name.clone(),
                         ty: ty.clone(),
@@ -1886,7 +1901,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     fctx.fb.global_get(c.global_idx)?;
                     return Ok(c.ty.clone());
                 }
-                bail!("Unknown Dc value reference '{dc}' during WASM compilation")
+                bail!(
+                    "Unknown Dc value reference '{dc}' during WASM compilation"
+                )
             }
         }
     }
@@ -1909,8 +1926,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 fctx.fb.end_op()?;
 
                 fctx.fb.local_get(*ptr_local_idx)?;
-                let vt = stagel_wasm_valtype(ty)
-                    .context("Captured variable must have storable value type")?;
+                let vt = stagel_wasm_valtype(ty).context(
+                    "Captured variable must have storable value type",
+                )?;
                 match vt {
                     WasmValType::I32 => fctx.fb.i32_load(2, 8)?,
                     WasmValType::I64 => fctx.fb.i64_load(3, 8)?,
@@ -1948,8 +1966,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         init: Option<&Expr>,
     ) -> Result<StageLType> {
         let canon_ty = self.canon_type(fctx.mod_idx, ty)?;
-        let vt = stagel_wasm_valtype(&canon_ty)
-            .with_context(|| format!("Invalid 'let' variable type '{canon_ty}'"))?;
+        let vt = stagel_wasm_valtype(&canon_ty).with_context(|| {
+            format!("Invalid 'let' variable type '{canon_ty}'")
+        })?;
         // Check if pre-allocated as a captured `Cell` in the current block scope
         let pre_cell = fctx
             .scopes
@@ -2040,8 +2059,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 fctx.fb.local_set(local_idx)?;
             }
             VarBinding::Cell { ptr_local_idx, ty } => {
-                let vt = stagel_wasm_valtype(&ty)
-                    .context("Captured variable must have storable value type")?;
+                let vt = stagel_wasm_valtype(&ty).context(
+                    "Captured variable must have storable value type",
+                )?;
                 let tmp = fctx.fb.alloc_local(vt)?;
                 fctx.fb.local_set(tmp)?;
                 Self::emit_write_cell(fctx, ptr_local_idx, &ty, tmp)?;
@@ -2083,19 +2103,16 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         // Pre-allocate shadow cells for local `let` bindings in this block that
         // are captured AND (mutated anywhere via `set` OR declared uninitialized).
         for stmt in &exprs {
-            if let Expr::Let {
-                name, ty, init, ..
-            } = stmt
+            if let Expr::Let { name, ty, init, .. } = stmt
                 && plan.local_captured_vars.contains_key(name)
                 && (plan.mutated_locals.contains(name)
                     || set_targets_deep.contains(name)
                     || init.is_none())
             {
                 let canon_ty = self.canon_type(fctx.mod_idx, ty)?;
-                let srt = self
-                    .shadow_rt
-                    .as_ref()
-                    .context("Shadow stack required for captured mutable variable")?;
+                let srt = self.shadow_rt.as_ref().context(
+                    "Shadow stack required for captured mutable variable",
+                )?;
                 let ptr_loc = fctx.fb.alloc_local(WasmValType::I32)?;
                 fctx.fb.i32_const(SHADOW_CELL_BYTES)?;
                 fctx.fb.call(srt.push_func)?;
@@ -2111,8 +2128,10 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         }
 
         // Build visible binding types & modes (including locals declared in this block)
-        let mut block_var_modes: HashMap<String, (StageLType, CapturePassMode)> =
-            fctx.visible_capture_modes();
+        let mut block_var_modes: HashMap<
+            String,
+            (StageLType, CapturePassMode),
+        > = fctx.visible_capture_modes();
         for stmt in &exprs {
             match stmt {
                 Expr::Let { name, ty, .. } | Expr::Const { name, ty, .. } => {
@@ -2338,8 +2357,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         }
 
         let canon_elem = self.canon_type(fctx.mod_idx, elem_ty)?;
-        let elem_vt = stagel_wasm_valtype(&canon_elem)
-            .with_context(|| format!("Invalid foreach element type '{canon_elem}'"))?;
+        let elem_vt = stagel_wasm_valtype(&canon_elem).with_context(|| {
+            format!("Invalid foreach element type '{canon_elem}'")
+        })?;
         let (stride, align_exp) = elem_storage_info(&canon_elem)?;
         let stride_i32 =
             i32::try_from(stride).context("Element stride exceeds i32")?;
@@ -2453,12 +2473,13 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     .modules
                     .get(fctx.mod_idx)
                     .context("Invalid module index")?;
-                if let Some(rc) = vm.resolved_calls.get(&(span.line, span.col)) {
+                if let Some(rc) = vm.resolved_calls.get(&(span.line, span.col))
+                {
                     let tr = if let Some(namespace) = &rc.namespace {
-                        let cand_indices = self
-                            .ns_to_mods
-                            .get(namespace)
-                            .with_context(|| format!("Unknown namespace '{namespace}'"))?;
+                        let cand_indices =
+                            self.ns_to_mods.get(namespace).with_context(
+                                || format!("Unknown namespace '{namespace}'"),
+                            )?;
                         let rkey = rc.routine_key();
                         cand_indices
                             .iter()
@@ -2485,7 +2506,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     };
                     return Ok(ResolvedCallee::Top(tr.clone()));
                 }
-                bail!("Unknown routine '{name}' at {span} during WASM compilation")
+                bail!(
+                    "Unknown routine '{name}' at {span} during WASM compilation"
+                )
             }
             SymbolTarget::Dc(dc) => {
                 if let Some(tr) =
@@ -2512,10 +2535,10 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     sig,
                 }) = vm.dc_imports.get(dc)
                 {
-                    let cand_indices = self
-                        .ns_to_mods
-                        .get(namespace)
-                        .with_context(|| format!("Unknown namespace '{namespace}'"))?;
+                    let cand_indices =
+                        self.ns_to_mods.get(namespace).with_context(|| {
+                            format!("Unknown namespace '{namespace}'")
+                        })?;
                     let rkey = RoutineKey {
                         name: original_name.clone(),
                         params: sig.params.clone(),
@@ -2782,7 +2805,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             | UnaryOp::U128FromDc
             | UnaryOp::DcsFromS
             | UnaryOp::SFromDcs => {
-                bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented")
+                bail!(
+                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                )
             }
         }
     }
@@ -3023,7 +3048,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             | BinaryOp::MakeRat
             | BinaryOp::Explode
             | BinaryOp::Implode => {
-                bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented")
+                bail!(
+                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                )
             }
         }
     }
@@ -3093,7 +3120,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 Ok(StageLType::Void)
             }
             TernaryOp::TotalSlice | TernaryOp::TotalBufSet => {
-                bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented")
+                bail!(
+                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                )
             }
         }
     }
@@ -3391,14 +3420,18 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                         1 => fb.i32_load8_u(u64::from(offset))?,
                         4 => fb.i32_load(align_exp, u64::from(offset))?,
                         8 => fb.i64_load(align_exp, u64::from(offset))?,
-                        other => bail!("Unsupported composite eq stride {other}"),
+                        other => {
+                            bail!("Unsupported composite eq stride {other}")
+                        }
                     }
                     fb.local_get(b_loc)?;
                     match stride {
                         1 => fb.i32_load8_u(u64::from(offset))?,
                         4 => fb.i32_load(align_exp, u64::from(offset))?,
                         8 => fb.i64_load(align_exp, u64::from(offset))?,
-                        other => bail!("Unsupported composite eq stride {other}"),
+                        other => {
+                            bail!("Unsupported composite eq stride {other}")
+                        }
                     }
                     self.emit_inline_value_eq(&mut fb, &slot_ty)?;
                     fb.i32_eqz()?;
@@ -3460,8 +3493,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             op_dc.to_u128(),
             container_dc.to_u128()
         );
-        self.linker
-            .link_system_builtin(op_dc.to_u128(), &ctx, &key)
+        self.linker.link_system_builtin(op_dc.to_u128(), &ctx, &key)
     }
 
     fn infer_expr_type(
@@ -3472,12 +3504,12 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         match expr {
             Expr::Bool { .. } => Ok(StageLType::B),
             Expr::Int { value, .. } => Ok(value.stage_l_type()),
-            Expr::Bytes { .. } => Ok(StageLType::List(Box::new(StageLType::U8))),
-            Expr::List { elem_ty, .. } => {
-                Ok(StageLType::List(Box::new(
-                    self.canon_type(fctx.mod_idx, elem_ty)?,
-                )))
+            Expr::Bytes { .. } => {
+                Ok(StageLType::List(Box::new(StageLType::U8)))
             }
+            Expr::List { elem_ty, .. } => Ok(StageLType::List(Box::new(
+                self.canon_type(fctx.mod_idx, elem_ty)?,
+            ))),
             Expr::TupleNew { elements, .. } => {
                 let mut slot_tys = Vec::with_capacity(elements.len());
                 for el in elements {
@@ -3508,9 +3540,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     Ok(vm.canonicalize_type(ty))
                 } else {
                     let raw = match target {
-                        SymbolTarget::Ident(name) => {
-                            StageLType::Struct(StructTypeRef::Ident(name.clone()))
-                        }
+                        SymbolTarget::Ident(name) => StageLType::Struct(
+                            StructTypeRef::Ident(name.clone()),
+                        ),
                         SymbolTarget::Dc(dc) => {
                             StageLType::Struct(StructTypeRef::Dc(*dc))
                         }
@@ -3525,12 +3557,12 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 }
                 let canon_base = self.canon_type(fctx.mod_idx, &base_ty)?;
                 let (_, layout) = self.composite_layout(&canon_base)?;
-                let idx =
-                    usize::try_from(*index).context("Field index exceeds usize")?;
-                let (_, _, _, slot_ty) = layout
-                    .get(idx)
-                    .cloned()
-                    .with_context(|| format!("Field index {index} out of bounds"))?;
+                let idx = usize::try_from(*index)
+                    .context("Field index exceeds usize")?;
+                let (_, _, _, slot_ty) =
+                    layout.get(idx).cloned().with_context(|| {
+                        format!("Field index {index} out of bounds")
+                    })?;
                 Ok(slot_ty)
             }
             Expr::With { base, value, .. } => {
@@ -3542,11 +3574,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 }
                 self.canon_type(fctx.mod_idx, &base_ty)
             }
-            Expr::BufNew { elem_ty, .. } => {
-                Ok(StageLType::Buf(Box::new(
-                    self.canon_type(fctx.mod_idx, elem_ty)?,
-                )))
-            }
+            Expr::BufNew { elem_ty, .. } => Ok(StageLType::Buf(Box::new(
+                self.canon_type(fctx.mod_idx, elem_ty)?,
+            ))),
             Expr::ValueRef { ty, target, span } => {
                 if let Some(explicit_ty) = ty {
                     return self.canon_type(fctx.mod_idx, explicit_ty);
@@ -3605,9 +3635,11 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 let mut temp_routines = HashMap::new();
                 for e in &exprs {
                     if let Expr::RoutineDecl(r) = e {
-                        let mut canon_params = Vec::with_capacity(r.params.len());
+                        let mut canon_params =
+                            Vec::with_capacity(r.params.len());
                         for p in &r.params {
-                            canon_params.push(self.canon_type(fctx.mod_idx, &p.ty)?);
+                            canon_params
+                                .push(self.canon_type(fctx.mod_idx, &p.ty)?);
                         }
                         temp_routines.insert(
                             r.name.clone(),
@@ -3615,8 +3647,10 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                                 func_idx: 0,
                                 declaring_routine_id: fctx.routine_uid,
                                 sig: RoutineSig {
-                                    return_type: self
-                                        .canon_type(fctx.mod_idx, &r.return_type)?,
+                                    return_type: self.canon_type(
+                                        fctx.mod_idx,
+                                        &r.return_type,
+                                    )?,
                                     params: canon_params,
                                     is_pub: false,
                                     dc_id: r.dc_id,
@@ -3628,8 +3662,11 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     }
                 }
                 for e in exprs.iter().take(exprs.len().saturating_sub(1)) {
-                    if self.infer_expr_type_with_extra(fctx, e, &temp_routines)?
-                        == StageLType::Never
+                    if self.infer_expr_type_with_extra(
+                        fctx,
+                        e,
+                        &temp_routines,
+                    )? == StageLType::Never
                     {
                         return Ok(StageLType::Never);
                     }
@@ -3681,7 +3718,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     | UnaryOp::U128FromDc
                     | UnaryOp::DcsFromS
                     | UnaryOp::SFromDcs => {
-                        bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented")
+                        bail!(
+                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                        )
                     }
                 })
             }
@@ -3744,7 +3783,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     | BinaryOp::MakeRat
                     | BinaryOp::Explode
                     | BinaryOp::Implode => {
-                        bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented")
+                        bail!(
+                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                        )
                     }
                 })
             }
@@ -3766,7 +3807,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     TernaryOp::Slice => t1,
                     TernaryOp::BufSet => StageLType::Void,
                     TernaryOp::TotalSlice | TernaryOp::TotalBufSet => {
-                        bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented")
+                        bail!(
+                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                        )
                     }
                 })
             }
@@ -3802,7 +3845,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             | Expr::UnwrapNominal { .. }
             | Expr::Match { .. }
             | Expr::Propagate { .. } => {
-                bail!("Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented")
+                bail!(
+                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
+                )
             }
         }
     }

@@ -37,7 +37,9 @@ use crate::dc::{
     DC_TYPE_ANY, DC_TYPE_ROUTINE, DC_WASM_START,
 };
 use crate::dc_char::DcChar;
-use crate::dc_number_minimal::{dc_base64_digit_to_char, u128_to_dc_number_chars};
+use crate::dc_number_minimal::{
+    dc_base64_digit_to_char, u128_to_dc_number_chars,
+};
 use anyhow::anyhow;
 use ctb_storage_minimal::shorthand::DcShorthand;
 use std::collections::BTreeMap;
@@ -200,7 +202,9 @@ fn hex_nibble(b: u8) -> Option<u8> {
     }
 }
 
-fn parse_context_directive_comment(comment: &str) -> Result<Option<Vec<DcShorthand>>> {
+fn parse_context_directive_comment(
+    comment: &str,
+) -> Result<Option<Vec<DcShorthand>>> {
     let trimmed = comment.trim();
     let Some(rest) = trimmed.strip_prefix("@context(") else {
         return Ok(None);
@@ -216,7 +220,9 @@ fn parse_context_directive_comment(comment: &str) -> Result<Option<Vec<DcShortha
     let mut ctx_tokens = Vec::new();
     for tok_str in inner.split_whitespace() {
         let parsed = DcShorthand::parse(tok_str).map_err(|e| {
-            anyhow!("Invalid DcShorthand '{tok_str}' in `;; @context(...)`: {e}")
+            anyhow!(
+                "Invalid DcShorthand '{tok_str}' in `;; @context(...)`: {e}"
+            )
         })?;
         ctx_tokens.push(parsed);
     }
@@ -309,9 +315,9 @@ fn tokenize_wat_inner(
                     break;
                 }
                 if ch == b'\\' {
-                    let esc = *bytes
-                        .get(pos)
-                        .context("Truncated escape sequence in WAT string literal")?;
+                    let esc = *bytes.get(pos).context(
+                        "Truncated escape sequence in WAT string literal",
+                    )?;
                     pos = pos.saturating_add(1);
                     match esc {
                         b'n' => buf.push(b'\n'),
@@ -475,9 +481,8 @@ fn parse_wat_i64(raw: &str) -> Result<i64> {
     } else {
         (false, clean.as_str())
     };
-    let mag = if let Some(hex) = body
-        .strip_prefix("0x")
-        .or_else(|| body.strip_prefix("0X"))
+    let mag = if let Some(hex) =
+        body.strip_prefix("0x").or_else(|| body.strip_prefix("0X"))
     {
         u64::from_str_radix(hex, 16)
             .with_context(|| format!("Invalid hex integer '{raw}' in WAT"))?
@@ -508,12 +513,12 @@ fn parse_wat_i32(raw: &str) -> Result<i32> {
     } else {
         (false, clean.as_str())
     };
-    let mag = if let Some(hex) = body
-        .strip_prefix("0x")
-        .or_else(|| body.strip_prefix("0X"))
+    let mag = if let Some(hex) =
+        body.strip_prefix("0x").or_else(|| body.strip_prefix("0X"))
     {
-        u32::from_str_radix(hex, 16)
-            .with_context(|| format!("Invalid 32-bit hex integer '{raw}' in WAT"))?
+        u32::from_str_radix(hex, 16).with_context(|| {
+            format!("Invalid 32-bit hex integer '{raw}' in WAT")
+        })?
     } else {
         body.parse::<u32>()
             .with_context(|| format!("Invalid 32-bit integer '{raw}' in WAT"))?
@@ -589,29 +594,144 @@ fn lookup_wat_instruction(mnemonic: &str) -> Option<(u32, WatImmediateKind)> {
         "global.set" => (0x24, K::GlobalIdx),
         "table.get" => (0x25, K::TableIdx),
         "table.set" => (0x26, K::TableIdx),
-        "i32.load" => (0x28, K::MemArg { natural_align_exp: 2 }),
-        "i64.load" => (0x29, K::MemArg { natural_align_exp: 3 }),
-        "f32.load" => (0x2A, K::MemArg { natural_align_exp: 2 }),
-        "f64.load" => (0x2B, K::MemArg { natural_align_exp: 3 }),
-        "i32.load8_s" => (0x2C, K::MemArg { natural_align_exp: 0 }),
-        "i32.load8_u" => (0x2D, K::MemArg { natural_align_exp: 0 }),
-        "i32.load16_s" => (0x2E, K::MemArg { natural_align_exp: 1 }),
-        "i32.load16_u" => (0x2F, K::MemArg { natural_align_exp: 1 }),
-        "i64.load8_s" => (0x30, K::MemArg { natural_align_exp: 0 }),
-        "i64.load8_u" => (0x31, K::MemArg { natural_align_exp: 0 }),
-        "i64.load16_s" => (0x32, K::MemArg { natural_align_exp: 1 }),
-        "i64.load16_u" => (0x33, K::MemArg { natural_align_exp: 1 }),
-        "i64.load32_s" => (0x34, K::MemArg { natural_align_exp: 2 }),
-        "i64.load32_u" => (0x35, K::MemArg { natural_align_exp: 2 }),
-        "i32.store" => (0x36, K::MemArg { natural_align_exp: 2 }),
-        "i64.store" => (0x37, K::MemArg { natural_align_exp: 3 }),
-        "f32.store" => (0x38, K::MemArg { natural_align_exp: 2 }),
-        "f64.store" => (0x39, K::MemArg { natural_align_exp: 3 }),
-        "i32.store8" => (0x3A, K::MemArg { natural_align_exp: 0 }),
-        "i32.store16" => (0x3B, K::MemArg { natural_align_exp: 1 }),
-        "i64.store8" => (0x3C, K::MemArg { natural_align_exp: 0 }),
-        "i64.store16" => (0x3D, K::MemArg { natural_align_exp: 1 }),
-        "i64.store32" => (0x3E, K::MemArg { natural_align_exp: 2 }),
+        "i32.load" => (
+            0x28,
+            K::MemArg {
+                natural_align_exp: 2,
+            },
+        ),
+        "i64.load" => (
+            0x29,
+            K::MemArg {
+                natural_align_exp: 3,
+            },
+        ),
+        "f32.load" => (
+            0x2A,
+            K::MemArg {
+                natural_align_exp: 2,
+            },
+        ),
+        "f64.load" => (
+            0x2B,
+            K::MemArg {
+                natural_align_exp: 3,
+            },
+        ),
+        "i32.load8_s" => (
+            0x2C,
+            K::MemArg {
+                natural_align_exp: 0,
+            },
+        ),
+        "i32.load8_u" => (
+            0x2D,
+            K::MemArg {
+                natural_align_exp: 0,
+            },
+        ),
+        "i32.load16_s" => (
+            0x2E,
+            K::MemArg {
+                natural_align_exp: 1,
+            },
+        ),
+        "i32.load16_u" => (
+            0x2F,
+            K::MemArg {
+                natural_align_exp: 1,
+            },
+        ),
+        "i64.load8_s" => (
+            0x30,
+            K::MemArg {
+                natural_align_exp: 0,
+            },
+        ),
+        "i64.load8_u" => (
+            0x31,
+            K::MemArg {
+                natural_align_exp: 0,
+            },
+        ),
+        "i64.load16_s" => (
+            0x32,
+            K::MemArg {
+                natural_align_exp: 1,
+            },
+        ),
+        "i64.load16_u" => (
+            0x33,
+            K::MemArg {
+                natural_align_exp: 1,
+            },
+        ),
+        "i64.load32_s" => (
+            0x34,
+            K::MemArg {
+                natural_align_exp: 2,
+            },
+        ),
+        "i64.load32_u" => (
+            0x35,
+            K::MemArg {
+                natural_align_exp: 2,
+            },
+        ),
+        "i32.store" => (
+            0x36,
+            K::MemArg {
+                natural_align_exp: 2,
+            },
+        ),
+        "i64.store" => (
+            0x37,
+            K::MemArg {
+                natural_align_exp: 3,
+            },
+        ),
+        "f32.store" => (
+            0x38,
+            K::MemArg {
+                natural_align_exp: 2,
+            },
+        ),
+        "f64.store" => (
+            0x39,
+            K::MemArg {
+                natural_align_exp: 3,
+            },
+        ),
+        "i32.store8" => (
+            0x3A,
+            K::MemArg {
+                natural_align_exp: 0,
+            },
+        ),
+        "i32.store16" => (
+            0x3B,
+            K::MemArg {
+                natural_align_exp: 1,
+            },
+        ),
+        "i64.store8" => (
+            0x3C,
+            K::MemArg {
+                natural_align_exp: 0,
+            },
+        ),
+        "i64.store16" => (
+            0x3D,
+            K::MemArg {
+                natural_align_exp: 1,
+            },
+        ),
+        "i64.store32" => (
+            0x3E,
+            K::MemArg {
+                natural_align_exp: 2,
+            },
+        ),
         "memory.size" => (0x3F, K::MemIdx),
         "memory.grow" => (0x40, K::MemIdx),
         "i32.const" => (0x41, K::I32Const),
@@ -816,10 +936,9 @@ impl FuncCompileCtx {
 
     fn resolve_local(&self, tok: &str) -> Result<u32> {
         if tok.starts_with('$') {
-            self.local_indices
-                .get(tok)
-                .copied()
-                .with_context(|| format!("Unknown WAT local or parameter '{tok}'"))
+            self.local_indices.get(tok).copied().with_context(|| {
+                format!("Unknown WAT local or parameter '{tok}'")
+            })
         } else {
             parse_wat_u32(tok)
         }
@@ -918,8 +1037,9 @@ fn parse_result_type_list(list: &[SExpr]) -> Result<Option<WatValType>> {
         .get(1)
         .and_then(SExpr::as_atom)
         .context("Expected value type atom inside (result ...)")?;
-    let vt = WatValType::from_name(ty_name)
-        .with_context(|| format!("Unsupported WAT result value type '{ty_name}'"))?;
+    let vt = WatValType::from_name(ty_name).with_context(|| {
+        format!("Unsupported WAT result value type '{ty_name}'")
+    })?;
     Ok(Some(vt))
 }
 
@@ -1042,7 +1162,9 @@ fn compile_instr_sequence(
                 bail!("Unexpected string literal in WAT instruction stream");
             }
             SExpr::ContextDirective(_) => {
-                bail!("Unexpected `;; @context(...)` directive inside WAT instruction stream");
+                bail!(
+                    "Unexpected `;; @context(...)` directive inside WAT instruction stream"
+                );
             }
             SExpr::Atom(raw_mnemonic) => {
                 let mnemonic = normalize_wat_mnemonic(raw_mnemonic);
@@ -1110,13 +1232,7 @@ fn compile_instr_sequence(
                     }
                     _ => {
                         emit_non_control_instruction_with_immediates(
-                            mnemonic,
-                            short_dc,
-                            kind,
-                            items,
-                            &mut idx,
-                            ctx,
-                            out,
+                            mnemonic, short_dc, kind, items, &mut idx, ctx, out,
                         )?;
                     }
                 }
@@ -1171,11 +1287,8 @@ fn expected_folded_operand_valtype(
             }
             Ok(WatValType::I32)
         }
-        "i32.wrap_i64"
-        | "f32.convert_i64_s"
-        | "f32.convert_i64_u"
-        | "f64.convert_i64_s"
-        | "f64.convert_i64_u" => Ok(WatValType::I64),
+        "i32.wrap_i64" | "f32.convert_i64_s" | "f32.convert_i64_u"
+        | "f64.convert_i64_s" | "f64.convert_i64_u" => Ok(WatValType::I64),
         "i64.extend_i32_s" | "i64.extend_i32_u" => Ok(WatValType::I32),
         _ if mnemonic.starts_with("i64.load") => Ok(WatValType::I32),
         _ if mnemonic.starts_with("i64.store") => {
@@ -1202,7 +1315,9 @@ fn compile_folded_operand(
             bail!("Unexpected string literal operand in folded WAT instruction")
         }
         SExpr::ContextDirective(_) => {
-            bail!("Unexpected `;; @context(...)` directive in folded WAT operand")
+            bail!(
+                "Unexpected `;; @context(...)` directive in folded WAT operand"
+            )
         }
         SExpr::Atom(atom) => {
             if atom.starts_with('$') {
@@ -1310,7 +1425,8 @@ fn folded_immediate_end_index(
         }
         WatImmediateKind::MemCopy => {
             let expected_ops = 3usize;
-            let extra = list.len().saturating_sub(1).saturating_sub(expected_ops);
+            let extra =
+                list.len().saturating_sub(1).saturating_sub(expected_ops);
             1usize.saturating_add(extra.min(2)).min(list.len())
         }
         WatImmediateKind::MemArg { .. } => {
@@ -1358,16 +1474,16 @@ fn compile_folded_sexpr(
     ctx: &mut FuncCompileCtx,
     out: &mut Vec<DcShorthand>,
 ) -> Result<()> {
-    let raw_head = list
-        .first()
-        .and_then(SExpr::as_atom)
-        .context("WAT S-expression instruction must start with an opcode atom")?;
+    let raw_head = list.first().and_then(SExpr::as_atom).context(
+        "WAT S-expression instruction must start with an opcode atom",
+    )?;
     if raw_head == "when" {
         ensure!(
             list.len() >= 3,
             "Folded WAT (when <cond> <body>...) requires a condition and at least one body instruction"
         );
-        let cond_expr = list.get(1).context("Missing condition in (when ...)")?;
+        let cond_expr =
+            list.get(1).context("Missing condition in (when ...)")?;
         compile_folded_operand(cond_expr, WatValType::I32, ctx, out)?;
         let (if_dc, _) =
             lookup_wat_instruction("if").context("Missing 'if' opcode")?;
@@ -1509,8 +1625,9 @@ fn compile_folded_sexpr(
                 .get(imm_end..)
                 .context("Invalid folded instruction operand slice")?;
             for (op_idx, op_expr) in operand_exprs.iter().enumerate() {
-                let expected_vt =
-                    expected_folded_operand_valtype(head, imm_slice, op_idx, ctx)?;
+                let expected_vt = expected_folded_operand_valtype(
+                    head, imm_slice, op_idx, ctx,
+                )?;
                 compile_folded_operand(op_expr, expected_vt, ctx, out)?;
             }
             let mut imm_cursor = 1usize;
@@ -1553,7 +1670,9 @@ fn emit_non_control_instruction_with_immediates(
                 .get(*cursor)
                 .and_then(SExpr::as_atom)
                 .with_context(|| {
-                    format!("Expected label or depth immediate after '{mnemonic}'")
+                    format!(
+                        "Expected label or depth immediate after '{mnemonic}'"
+                    )
                 })?;
             *cursor = cursor.saturating_add(1);
             let depth = ctx.resolve_label(lbl_tok)?;
@@ -1592,19 +1711,19 @@ fn emit_non_control_instruction_with_immediates(
                 .get(*cursor)
                 .and_then(SExpr::as_atom)
                 .with_context(|| {
-                    format!("Expected function index or $name after '{mnemonic}'")
+                    format!(
+                        "Expected function index or $name after '{mnemonic}'"
+                    )
                 })?;
             *cursor = cursor.saturating_add(1);
             let fn_idx = ctx.resolve_func(fn_tok)?;
             ctx.emit_func_target(fn_idx, out);
         }
         WatImmediateKind::CallIndirect => {
-            let ty_tok = items
-                .get(*cursor)
-                .and_then(SExpr::as_atom)
-                .with_context(|| {
-                    format!("Expected type index after '{mnemonic}'")
-                })?;
+            let ty_tok =
+                items.get(*cursor).and_then(SExpr::as_atom).with_context(
+                    || format!("Expected type index after '{mnemonic}'"),
+                )?;
             *cursor = cursor.saturating_add(1);
             let type_idx = parse_wat_u32(ty_tok)?;
             let table_idx = if let Some(SExpr::Atom(a)) = items.get(*cursor)
@@ -1672,8 +1791,12 @@ fn emit_non_control_instruction_with_immediates(
             out.extend(encode_u128_dc_shorthands(u128::from(idx1)));
         }
         WatImmediateKind::MemArg { natural_align_exp } => {
-            let (memidx, align_exp, offset) =
-                consume_memarg_from_atoms(items, cursor, natural_align_exp, ctx)?;
+            let (memidx, align_exp, offset) = consume_memarg_from_atoms(
+                items,
+                cursor,
+                natural_align_exp,
+                ctx,
+            )?;
             emit_memarg_immediates(
                 natural_align_exp,
                 memidx,
@@ -1733,12 +1856,10 @@ fn emit_non_control_instruction_with_immediates(
             out.extend(encode_u128_dc_shorthands(u128::from(bits)));
         }
         WatImmediateKind::ValType => {
-            let ty_tok = items
-                .get(*cursor)
-                .and_then(SExpr::as_atom)
-                .with_context(|| {
-                    format!("Expected value type after '{mnemonic}'")
-                })?;
+            let ty_tok =
+                items.get(*cursor).and_then(SExpr::as_atom).with_context(
+                    || format!("Expected value type after '{mnemonic}'"),
+                )?;
             *cursor = cursor.saturating_add(1);
             let vt = WatValType::from_name(ty_tok).with_context(|| {
                 format!("Unsupported WAT value type '{ty_tok}'")
@@ -1807,7 +1928,9 @@ fn parse_func_decl(
         match tag {
             "export" => {
                 let Some(SExpr::StringLit(name_bytes)) = sub.get(1) else {
-                    bail!("WAT (export ...) in (func ...) requires a string name");
+                    bail!(
+                        "WAT (export ...) in (func ...) requires a string name"
+                    );
                 };
                 export_name = Some(
                     String::from_utf8(name_bytes.clone())
@@ -1828,9 +1951,10 @@ fn parse_func_decl(
                         .get(2)
                         .and_then(SExpr::as_atom)
                         .context("Expected type in (param $name <type>)")?;
-                    let vt = WatValType::from_name(tname).with_context(|| {
-                        format!("Unsupported WAT param type '{tname}'")
-                    })?;
+                    let vt =
+                        WatValType::from_name(tname).with_context(|| {
+                            format!("Unsupported WAT param type '{tname}'")
+                        })?;
                     params.push((Some(pname.clone()), vt));
                 } else {
                     for item in sub.iter().skip(1) {
@@ -1862,9 +1986,10 @@ fn parse_func_decl(
                         .get(2)
                         .and_then(SExpr::as_atom)
                         .context("Expected type in (local $name <type>)")?;
-                    let vt = WatValType::from_name(tname).with_context(|| {
-                        format!("Unsupported WAT local type '{tname}'")
-                    })?;
+                    let vt =
+                        WatValType::from_name(tname).with_context(|| {
+                            format!("Unsupported WAT local type '{tname}'")
+                        })?;
                     locals.push((Some(lname.clone()), vt));
                 } else {
                     for item in sub.iter().skip(1) {
@@ -1932,14 +2057,14 @@ fn parse_global_decl(
         pos = pos.saturating_add(1);
     }
 
-    let ty_expr = items
-        .get(pos)
-        .context("Missing type in WAT (global ...)")?;
+    let ty_expr = items.get(pos).context("Missing type in WAT (global ...)")?;
     pos = pos.saturating_add(1);
     let valtype = match ty_expr {
-        SExpr::Atom(tname) => WatValType::from_name(tname).with_context(|| {
-            format!("Unsupported WAT global type '{tname}'")
-        })?,
+        SExpr::Atom(tname) => {
+            WatValType::from_name(tname).with_context(|| {
+                format!("Unsupported WAT global type '{tname}'")
+            })?
+        }
         SExpr::List(sub) => {
             ensure!(
                 sub.first().and_then(SExpr::as_atom) == Some("mut")
@@ -2007,7 +2132,10 @@ fn parse_global_decl(
     })
 }
 
-fn parse_data_decl(items: &[SExpr], data_ordinal: usize) -> Result<ParsedWatData> {
+fn parse_data_decl(
+    items: &[SExpr],
+    data_ordinal: usize,
+) -> Result<ParsedWatData> {
     let mut pos = 1usize;
     let mut name = format!("data_{data_ordinal}");
     if let Some(SExpr::Atom(a)) = items.get(pos)
@@ -2174,7 +2302,10 @@ fn emit_wasm_routine_shorthands(
     Ok(())
 }
 
-fn collect_sexpr_block_labels(exprs: &[SExpr], labels: &mut std::collections::BTreeSet<String>) {
+fn collect_sexpr_block_labels(
+    exprs: &[SExpr],
+    labels: &mut std::collections::BTreeSet<String>,
+) {
     let mut idx = 0usize;
     while let Some(expr) = exprs.get(idx) {
         idx = idx.saturating_add(1);
@@ -2542,7 +2673,9 @@ fn compile_wat_entries_inner(
                     other => bail!("Unsupported WAT export kind '{other}'"),
                 }
             }
-            other => bail!("Unsupported WAT module declaration '({other} ...)'"),
+            other => {
+                bail!("Unsupported WAT module declaration '({other} ...)'")
+            }
         }
     }
 
@@ -2814,12 +2947,7 @@ impl ImplStage {
 
 /// Callback type used to compile higher-stage `.sl3` / `.sr3` implementation files using
 /// previously loaded lower-stage bootstrap compilers.
-pub type StagedSourceCompiler<'a> = dyn Fn(
-        ImplStage,
-        &str,
-        &str,
-        &[StagedDcImpl],
-    ) -> Result<Vec<DcShorthand>>
+pub type StagedSourceCompiler<'a> = dyn Fn(ImplStage, &str, &str, &[StagedDcImpl]) -> Result<Vec<DcShorthand>>
     + 'a;
 
 /// Parsed leading comment directives for a staged implementation file.
@@ -2866,8 +2994,11 @@ impl StagedDcImpl {
         if self.context_tokens.is_empty() {
             format!("<{}>{}", self.decomp_tag, joined.join(" "))
         } else {
-            let ctx_joined: Vec<String> =
-                self.context_tokens.iter().map(ToString::to_string).collect();
+            let ctx_joined: Vec<String> = self
+                .context_tokens
+                .iter()
+                .map(ToString::to_string)
+                .collect();
             format!(
                 "<{}@{}>{}",
                 self.decomp_tag,
@@ -2976,8 +3107,10 @@ pub(crate) fn parse_staged_header_directives(
                 parts.len() == 2,
                 "Invalid '@converts({inner})' at {rel_path}:{one_based}: expected exactly two Dc shorthands '@converts(<src> <dst>)'"
             );
-            let src_raw = parts.first().copied().context("Missing @converts src")?;
-            let dst_raw = parts.get(1).copied().context("Missing @converts dst")?;
+            let src_raw =
+                parts.first().copied().context("Missing @converts src")?;
+            let dst_raw =
+                parts.get(1).copied().context("Missing @converts dst")?;
             let src_sh = DcShorthand::parse(src_raw).map_err(|e| {
                 anyhow!(
                     "Invalid source shorthand '{src_raw}' in '@converts' at {rel_path}:{one_based}: {e}"
@@ -3028,10 +3161,8 @@ pub fn load_staged_dc_impls_with_compiler(
 ) -> Result<(Vec<StagedDcImpl>, BTreeMap<String, Vec<u8>>)> {
     let mut impls: Vec<StagedDcImpl> = Vec::new();
     let mut raw_files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let mut seen_targets: BTreeMap<
-        (String, String, Vec<DcShorthand>),
-        String,
-    > = BTreeMap::new();
+    let mut seen_targets: BTreeMap<(String, String, Vec<DcShorthand>), String> =
+        BTreeMap::new();
     let stagel3_sh = ctb_utilities::format_id::FormatId::StageL3.shorthand();
     let stager3_sh = ctb_utilities::format_id::FormatId::StageR3.shorthand();
     let sh_begin_module = dc_to_sh(DC_BEGIN_MODULE);
@@ -3046,9 +3177,10 @@ pub fn load_staged_dc_impls_with_compiler(
     > = BTreeMap::new();
     let has_formats_dir = data_dir.join("categories/formats").is_dir();
     if transformations_csv.is_file() {
-        let csv_bytes = std::fs::read(&transformations_csv).with_context(|| {
-            format!("Failed to read {}", transformations_csv.display())
-        })?;
+        let csv_bytes =
+            std::fs::read(&transformations_csv).with_context(|| {
+                format!("Failed to read {}", transformations_csv.display())
+            })?;
         let mut dummy_report = crate::report::ValidationReport::new();
         let valid_variants = std::collections::HashSet::new();
         let rows = crate::format::validate_formats_category_file(
@@ -3075,8 +3207,7 @@ pub fn load_staged_dc_impls_with_compiler(
                         }
                         _ => None,
                     });
-                transformation_converts
-                    .insert(DcShorthand::Format(fid), conv);
+                transformation_converts.insert(DcShorthand::Format(fid), conv);
             }
         }
     }
@@ -3182,7 +3313,9 @@ pub fn load_staged_dc_impls_with_compiler(
                         stage.dir_name()
                     );
                 }
-                (None, None) => (parse_target_from_stem(stem, &rel_path)?, None),
+                (None, None) => {
+                    (parse_target_from_stem(stem, &rel_path)?, None)
+                }
             };
             if has_formats_dir
                 && let DcShorthand::Format(fid) = target
@@ -3204,21 +3337,22 @@ pub fn load_staged_dc_impls_with_compiler(
 
             let compiled_entries: Vec<(Vec<DcShorthand>, Vec<DcShorthand>)> =
                 match ext {
-                    "wat" => wat_to_staged_dc_entries(src)
-                        .with_context(|| format!("Failed to compile {rel_path}"))?,
+                    "wat" => {
+                        wat_to_staged_dc_entries(src).with_context(|| {
+                            format!("Failed to compile {rel_path}")
+                        })?
+                    }
                     "dcsh" => vec![(
                         Vec::new(),
-                        parse_dcsh_impl_tokens(src)
-                            .with_context(|| format!("Failed to parse {rel_path}"))?,
+                        parse_dcsh_impl_tokens(src).with_context(|| {
+                            format!("Failed to parse {rel_path}")
+                        })?,
                     )],
                     "sl3" => {
                         let has_sl3_compiler = impls.iter().any(|prior| {
                             prior.stage == ImplStage::Stage0
                                 && (prior.converts
-                                    == Some((
-                                        sh_begin_module,
-                                        sh_begin_wasm,
-                                    ))
+                                    == Some((sh_begin_module, sh_begin_wasm))
                                     || prior.converts
                                         == Some((
                                             stagel3_fmt_sh,
@@ -3277,7 +3411,9 @@ pub fn load_staged_dc_impls_with_compiler(
                         )]
                     }
                     _ => {
-                        bail!("Unhandled staged implementation extension '.{ext}'")
+                        bail!(
+                            "Unhandled staged implementation extension '.{ext}'"
+                        )
                     }
                 };
 
@@ -3335,7 +3471,8 @@ mod tests {
     use super::*;
 
     #[crate::ctb_test]
-    fn test_wat_single_function_and_folded_sexprs_to_shorthands() -> Result<()> {
+    fn test_wat_single_function_and_folded_sexprs_to_shorthands() -> Result<()>
+    {
         let wat = r#"
             ;; Workspace supervisor echo step
             (module
@@ -3381,7 +3518,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_wat_readability_sugar_consts_inline_operands_and_when() -> Result<()> {
+    fn test_wat_readability_sugar_consts_inline_operands_and_when() -> Result<()>
+    {
         let verbose_wat = r#"
             (module
               (func (export "_start") (result i32)
@@ -3419,7 +3557,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_wat_folded_i64_operand_inference_and_memory_validation() -> Result<()> {
+    fn test_wat_folded_i64_operand_inference_and_memory_validation()
+    -> Result<()> {
         let explicit_wat = r#"
             (module
               (memory (export "memory") 1)
@@ -3460,7 +3599,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_load_staged_dc_impls_supports_format_stems_and_stage_gating() -> Result<()> {
+    fn test_load_staged_dc_impls_supports_format_stems_and_stage_gating()
+    -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let s0 = tmp.path().join("stage_0_impls");
         let s1 = tmp.path().join("stage_1_impls");
@@ -3493,7 +3633,10 @@ mod tests {
         assert!(
             load_staged_dc_impls_with_compiler(
                 tmp.path(),
-                Some(&|_, _, _, _| Ok(vec![DcShorthand::Short(1927), DcShorthand::Short(1928)]))
+                Some(&|_, _, _, _| Ok(vec![
+                    DcShorthand::Short(1927),
+                    DcShorthand::Short(1928)
+                ]))
             )
             .is_err()
         );
@@ -3503,7 +3646,10 @@ mod tests {
         assert!(
             load_staged_dc_impls_with_compiler(
                 tmp.path(),
-                Some(&|_, _, _, _| Ok(vec![DcShorthand::Short(1927), DcShorthand::Short(1928)]))
+                Some(&|_, _, _, _| Ok(vec![
+                    DcShorthand::Short(1927),
+                    DcShorthand::Short(1928)
+                ]))
             )
             .is_err()
         );
@@ -3512,7 +3658,10 @@ mod tests {
         // Adding `f1680_stagel3_to_wasm.wat` in stage_0_impls unlocks `.sl3` in stage_1_impls,
         // and `f1681_stager3_to_stagel3.sl3` in stage_1_impls unlocks `.sr3` in stage_2_impls/ and impls/.
         std::fs::write(s0.join("f1680_stagel3_to_wasm.wat"), minimal_wat)?;
-        std::fs::write(s2.join("258_stage2.sr3"), "v/void/stageTwo :: do ::.\n")?;
+        std::fs::write(
+            s2.join("258_stage2.sr3"),
+            "v/void/stageTwo :: do ::.\n",
+        )?;
         std::fs::write(imp.join("256_say.sr3"), "v/void/say :: do ::.\n")?;
 
         let (loaded, _raw) = load_staged_dc_impls_with_compiler(
@@ -3536,7 +3685,10 @@ mod tests {
         assert!(
             load_staged_dc_impls_with_compiler(
                 tmp.path(),
-                Some(&|_, _, _, _| Ok(vec![DcShorthand::Short(1927), DcShorthand::Short(1928)]))
+                Some(&|_, _, _, _| Ok(vec![
+                    DcShorthand::Short(1927),
+                    DcShorthand::Short(1928)
+                ]))
             )
             .is_err()
         );
@@ -3583,7 +3735,8 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_load_staged_dc_impls_supports_standalone_converter_routines() -> Result<()> {
+    fn test_load_staged_dc_impls_supports_standalone_converter_routines()
+    -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let s0 = tmp.path().join("stage_0_impls");
         let s1 = tmp.path().join("stage_1_impls");
@@ -3622,7 +3775,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_wat_multi_member_emits_symbolic_call_and_global_targets_immune_to_helper_insertion()
-     -> Result<()> {
+    -> Result<()> {
         let wat_v1 = r#"
             (module
               (memory (export "memory") 1)

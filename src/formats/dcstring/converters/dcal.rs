@@ -466,7 +466,8 @@ pub fn ctbnodes_to_dcmstring_with_options(
     };
 
     let framing = default_ctbnbdl_framing_dcs();
-    let mut raw_dcmm2 = Vec::with_capacity(DCMM_HEADER.len().saturating_add(bytes.len()));
+    let mut raw_dcmm2 =
+        Vec::with_capacity(DCMM_HEADER.len().saturating_add(bytes.len()));
     raw_dcmm2.extend_from_slice(&DCMM_HEADER);
     for (idx, line) in text_cow.lines().enumerate() {
         let line_no = idx.saturating_add(1);
@@ -497,7 +498,8 @@ pub fn ctbnodes_to_dcmstring_with_options(
     let opts = crate::DcmmStreamOptions {
         best_effort: permissive,
     };
-    let (doc, dcmm_log) = crate::dcmm2_to_dcmstring_with_options(&raw_dcmm2, &opts)?;
+    let (doc, dcmm_log) =
+        crate::dcmm2_to_dcmstring_with_options(&raw_dcmm2, &opts)?;
     for w in dcmm_log.get_warnings() {
         log.warn(&w);
     }
@@ -519,18 +521,17 @@ pub fn dcmstring_to_ctbnodes(
     bundle_bytes.extend_from_slice(doc.as_bytes());
     let framing = default_ctbnbdl_framing_dcs();
     let mut log = FormatLog::default();
-    let nodes = if ctb_utilities::invocation_settings::get_settings()
-        .recover_graph
-    {
-        let (_, recovered, warnings) =
-            decode_ctbnbdl_bundle_resilient_with(&bundle_bytes, framing)?;
-        for warning in &warnings {
-            log.warn(warning);
-        }
-        recovered
-    } else {
-        decode_nodes_from_ctbnbdl_bytes_with(&bundle_bytes, framing)?
-    };
+    let nodes =
+        if ctb_utilities::invocation_settings::get_settings().recover_graph {
+            let (_, recovered, warnings) =
+                decode_ctbnbdl_bundle_resilient_with(&bundle_bytes, framing)?;
+            for warning in &warnings {
+                log.warn(warning);
+            }
+            recovered
+        } else {
+            decode_nodes_from_ctbnbdl_bytes_with(&bundle_bytes, framing)?
+        };
     let mut out = String::new();
     for node in &nodes {
         out.push_str(&node.format_line());

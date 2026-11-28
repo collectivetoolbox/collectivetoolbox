@@ -649,9 +649,9 @@ pub async fn get_offline_tarball(
                     }
                 }
                 Err(err) => {
-                    let _ = futures::executor::block_on(tx.send(Err(
-                        std::io::Error::other(err.to_string()),
-                    )));
+                    let _ = futures::executor::block_on(
+                        tx.send(Err(std::io::Error::other(err.to_string()))),
+                    );
                     break;
                 }
             }
@@ -1059,7 +1059,8 @@ pub async fn calculate_download_sizes(
             let Ok(content) = std::fs::read_to_string(&manifest_path) else {
                 continue;
             };
-            let Ok(manifest) = serde_json::from_str::<ReleaseManifest>(&content)
+            let Ok(manifest) =
+                serde_json::from_str::<ReleaseManifest>(&content)
             else {
                 continue;
             };

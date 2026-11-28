@@ -797,11 +797,6 @@ mod tests {
         )
         .unwrap();
         assert!(!sum_tampered.success);
-        assert!(
-            sum_tampered
-                .errors
-                .iter()
-                .any(|e| e.contains("wrong size"))
-        );
+        assert!(sum_tampered.errors.iter().any(|e| e.contains("wrong size")));
     }
 }

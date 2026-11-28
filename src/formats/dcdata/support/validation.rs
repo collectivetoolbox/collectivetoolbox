@@ -1263,10 +1263,12 @@ pub fn validate_dc_category_file(
             .collect();
         let annotations = parsed_col.annotations;
 
-        let dc_syntax =
-            if matches!(script.as_str(), ".EM Routines" | ".EL Routines") {
-                if raw_dc_syntax.is_some() {
-                    report.add_error(
+        let dc_syntax = if matches!(
+            script.as_str(),
+            ".EM Routines" | ".EL Routines"
+        ) {
+            if raw_dc_syntax.is_some() {
+                report.add_error(
                     file_path,
                     Some(line_no),
                     Some("Aliases (syntax)"),
@@ -1274,21 +1276,21 @@ pub fn validate_dc_category_file(
                         .to_string(),
                     Some("Remove explicit ':...' syntax rule from Aliases and declare parameter types in Name"),
                 );
-                }
-                match derive_el_routine_syntax(&name) {
-                    Ok(rule) => rule,
-                    Err(e) => {
-                        report.add_error(
+            }
+            match derive_el_routine_syntax(&name) {
+                Ok(rule) => rule,
+                Err(e) => {
+                    report.add_error(
                         file_path,
                         Some(line_no),
                         Some("Name (!=deprecated)"),
                         format!("Failed to derive '.EM Routines' parameter syntax from Name '{name}': {e}"),
                         Some("Specify parameters in the form 'retType routine.name([type] paramName, ...)'"),
                     );
-                        None
-                    }
+                    None
                 }
-            } else if let Some(raw_syn) = &raw_dc_syntax {
+            }
+        } else if let Some(raw_syn) = &raw_dc_syntax {
             match parse_dc_syntax(raw_syn) {
                 Ok(rule) => Some(rule),
                 Err(e) => {
@@ -1670,7 +1672,9 @@ where
                         Some(row.line_number),
                         Some("Script"),
                         format!("Unknown script '{}'", row.script),
-                        Some("Ensure script is registered in README.scripts.csv"),
+                        Some(
+                            "Ensure script is registered in README.scripts.csv",
+                        ),
                     );
                 }
             }
@@ -1763,7 +1767,8 @@ where
 
     // Validate that Short Dc IDs in the legacy contiguous region form a contiguous sequence starting from 0 with no gaps/holes
     if let Some(&max_id) = known_dc_ids.iter().max() {
-        let legacy_limit = max_id.min(crate::updater::PREEXISTING_CONTIGUOUS_DC_MAX);
+        let legacy_limit =
+            max_id.min(crate::updater::PREEXISTING_CONTIGUOUS_DC_MAX);
         let mut missing_ids = Vec::new();
         for id in 0..=legacy_limit {
             if !known_dc_ids.contains(&id) {
@@ -2107,8 +2112,8 @@ where
                     }
                 }
             }
-            let enforce_deprecation =
-                ctx_raw_opt.is_none() && (tag_name == "equiv" || tag_name == "approx");
+            let enforce_deprecation = ctx_raw_opt.is_none()
+                && (tag_name == "equiv" || tag_name == "approx");
             let tag_opt = if enforce_deprecation {
                 Some(tag_name)
             } else {
@@ -2736,9 +2741,11 @@ pub fn attach_staged_dc_impls_to_defns_with_registry(
                     {
                         if !crate::syntax::is_transformation_format_category(
                             &fdefn.category,
-                        ) && !crate::syntax::is_transformation_format_category(
-                            &fdefn.script,
-                        ) {
+                        )
+                            && !crate::syntax::is_transformation_format_category(
+                                &fdefn.script,
+                            )
+                        {
                             report.add_error(
                                 &staged.rel_path,
                                 None,
@@ -4820,11 +4827,13 @@ mod tests {
 
         let repo_root = crate::find_repository_root().unwrap();
         let mut fmt_report = ValidationReport::default();
-        let mut format_rows = crate::format::validate_all_format_files_from_disk(
-            &repo_root.join("src/formats/dcdata/data-src/categories/formats"),
-            None,
-            &mut fmt_report,
-        );
+        let mut format_rows =
+            crate::format::validate_all_format_files_from_disk(
+                &repo_root
+                    .join("src/formats/dcdata/data-src/categories/formats"),
+                None,
+                &mut fmt_report,
+            );
         let registry = build_format_validation_registry(&format_rows);
         assert!(!registry.is_transformation_format(656));
         assert!(registry.is_transformation_format(1680));

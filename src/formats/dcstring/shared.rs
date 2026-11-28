@@ -321,8 +321,9 @@ pub fn decode_dc_identifier(
     ctx: &mut DcProjectionContext<'_, '_>,
     node_id: NodeId,
 ) -> Result<DcMstring> {
-    if let Some(name) =
-        ctx.arena.decode_identifier_with_resolver(node_id, ctx.resolver())
+    if let Some(name) = ctx
+        .arena
+        .decode_identifier_with_resolver(node_id, ctx.resolver())
     {
         ensure!(!name.is_empty(), "Identifiers must not be empty");
         Ok(name)
@@ -369,8 +370,9 @@ pub fn decode_shared_reference(
     ctx: &mut DcProjectionContext<'_, '_>,
     node_id: NodeId,
 ) -> Result<(DcMstring, DcMstring)> {
-    if let Some((ident, value)) =
-        ctx.arena.decode_assignment_with_resolver(node_id, ctx.resolver())
+    if let Some((ident, value)) = ctx
+        .arena
+        .decode_assignment_with_resolver(node_id, ctx.resolver())
     {
         let val_node = ctx.node(value)?;
         match &val_node.kind {

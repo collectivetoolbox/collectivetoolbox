@@ -1850,7 +1850,9 @@ pub fn parse_zip_central_directory<S: DetectionSource + ?Sized>(
     let len = eof_buf.len();
     let mut i = len.saturating_sub(22);
     loop {
-        if eof_buf.get(i..i.saturating_add(4)) == Some(ZIP_EOCD_MAGIC.as_slice()) {
+        if eof_buf.get(i..i.saturating_add(4))
+            == Some(ZIP_EOCD_MAGIC.as_slice())
+        {
             eocd_pos = Some(i);
             break;
         }

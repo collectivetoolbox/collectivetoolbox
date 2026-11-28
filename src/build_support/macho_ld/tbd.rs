@@ -110,14 +110,16 @@ fn parse_tbd_text(
         if let Some(rest) = line.strip_prefix("install-name:") {
             install_name = Some(unquote_yaml_scalar(rest.trim()));
         } else if let Some(rest) = line.strip_prefix("current-version:") {
-            current_version = parse_version_string(&unquote_yaml_scalar(rest.trim()))?;
+            current_version =
+                parse_version_string(&unquote_yaml_scalar(rest.trim()))?;
         } else if let Some(rest) = line.strip_prefix("compatibility-version:") {
             compatibility_version =
                 parse_version_string(&unquote_yaml_scalar(rest.trim()))?;
         } else if let Some((key, rest)) = split_list_field(line) {
             if key == "symbols" || key == "weak-symbols" {
                 if let Some(open_pos) = rest.find('[') {
-                    let after_open = rest.get(open_pos.saturating_add(1)..).unwrap_or("");
+                    let after_open =
+                        rest.get(open_pos.saturating_add(1)..).unwrap_or("");
                     if let Some(close_pos) = after_open.find(']') {
                         let inside = after_open.get(..close_pos).unwrap_or("");
                         collect_quoted_or_bare_tokens(inside, &mut symbols);
@@ -242,7 +244,10 @@ where
     let symtab = file.macho_symbol_table();
     let mut symbols = HashSet::new();
     for nlist in symtab.symbols() {
-        if nlist.is_definition() && nlist.n_type().is_ext() && !nlist.n_type().is_pext() {
+        if nlist.is_definition()
+            && nlist.n_type().is_ext()
+            && !nlist.n_type().is_pext()
+        {
             let name = symtab
                 .symbol_name(endian, nlist)
                 .context("invalid symbol name in dylib")?;

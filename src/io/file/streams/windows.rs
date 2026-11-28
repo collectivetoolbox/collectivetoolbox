@@ -564,14 +564,13 @@ fn write_windows_stream_to_name(
     stream_wide.extend(name.encode_wide());
     let stream_path = PathBuf::from(OsString::from_wide(&stream_wide));
 
-    let mut file =
-        std::fs::File::create(&stream_path).with_context(|| {
-            format!(
-                "Failed to create Windows alternate data stream {:?} on {}",
-                stream.to_string_lossy(),
-                dest.display()
-            )
-        })?;
+    let mut file = std::fs::File::create(&stream_path).with_context(|| {
+        format!(
+            "Failed to create Windows alternate data stream {:?} on {}",
+            stream.to_string_lossy(),
+            dest.display()
+        )
+    })?;
     let stream_identity = crate::identity::query_open_file_identity(&file).ok();
     if dest_identity != stream_identity && !has_any_named_stream(dest)? {
         drop(file);

@@ -431,7 +431,8 @@ v/b/shortCircuitOps i32/x
         let eval_rep = run_module_inline_tests(src)?;
         let eval_passed = eval_rep.ensure_all_passed()?;
 
-        let wasm_rep = run_sl3_inline_tests_wasm(src, WasmTestConfig::default())?;
+        let wasm_rep =
+            run_sl3_inline_tests_wasm(src, WasmTestConfig::default())?;
         let wasm_passed = wasm_rep.ensure_all_passed()?;
         ensure!(wasm_passed == eval_passed, "WASM passed count mismatch");
         Ok(())
@@ -481,7 +482,8 @@ v/b/nestedListEq
         let eval_rep = run_module_inline_tests(src)?;
         let eval_passed = eval_rep.ensure_all_passed()?;
 
-        let wasm_rep = run_sl3_inline_tests_wasm(src, WasmTestConfig::default())?;
+        let wasm_rep =
+            run_sl3_inline_tests_wasm(src, WasmTestConfig::default())?;
         let wasm_passed = wasm_rep.ensure_all_passed()?;
         ensure!(wasm_passed == eval_passed, "WASM passed count mismatch");
         Ok(())
@@ -529,7 +531,8 @@ v/i32/sharedMutableCapture i32/start
         let eval_rep = run_module_inline_tests(src)?;
         let eval_passed = eval_rep.ensure_all_passed()?;
 
-        let wasm_rep = run_sl3_inline_tests_wasm(src, WasmTestConfig::default())?;
+        let wasm_rep =
+            run_sl3_inline_tests_wasm(src, WasmTestConfig::default())?;
         let wasm_passed = wasm_rep.ensure_all_passed()?;
         ensure!(wasm_passed == eval_passed, "WASM passed count mismatch");
         Ok(())
@@ -568,7 +571,10 @@ v/u64/mutualOuter u64/n u64/acc
                 max_memory_pages: 64,
             },
         )?;
-        ensure!(wasm_rep.ensure_all_passed()? == 2, "Expected 2 passing tail cases");
+        ensure!(
+            wasm_rep.ensure_all_passed()? == 2,
+            "Expected 2 passing tail cases"
+        );
         Ok(())
     }
 
@@ -605,13 +611,15 @@ pub v/i32/compute i32/valIn
                 source: app_mod,
             },
         ])?;
-        let rep = run_workspace_inline_tests_wasm(&ws, WasmTestConfig::default())?;
+        let rep =
+            run_workspace_inline_tests_wasm(&ws, WasmTestConfig::default())?;
         ensure!(rep.ensure_all_passed()? == 2, "Expected 2 workspace tests");
         Ok(())
     }
 
     #[crate::ctb_test]
-    fn test_wasm_dc_tokens_roundtrip_and_pure_converter_session() -> Result<()> {
+    fn test_wasm_dc_tokens_roundtrip_and_pure_converter_session() -> Result<()>
+    {
         let token_src = r#"
 v/b/isEmpty l/u32/items
     test empty
@@ -655,8 +663,10 @@ v/u32/lexicalCapture u32/initial
 
         // Round-trip through StageL Token Dcs (`Dc 2192`..`Dc 2193`) -> `.WASM` -> WASM
         let tokens = sl3_to_dc_tokens(token_src)?;
-        let tok_rep =
-            run_dc_tokens_inline_tests_wasm(&tokens, WasmTestConfig::default())?;
+        let tok_rep = run_dc_tokens_inline_tests_wasm(
+            &tokens,
+            WasmTestConfig::default(),
+        )?;
         ensure!(
             tok_rep.ensure_all_passed()? == wasm_rep.passed_count,
             "Round-tripped Token Dc test count mismatch"
@@ -668,7 +678,8 @@ v/l/u8/step l/u8/input
     concat b"<<" concat l/u8/input b">>".
 "#;
         let in_doc = ascii_dcmstring("StageL");
-        let out_doc = compile_and_run_pure_converter_sl3(converter_src, &in_doc)?;
+        let out_doc =
+            compile_and_run_pure_converter_sl3(converter_src, &in_doc)?;
         ensure!(
             out_doc == ascii_dcmstring("<<StageL>>"),
             "Pure converter output mismatch"
@@ -747,7 +758,8 @@ v/u32/bufSetOobAndExplicitFault b/triggerFault u64/idx
     get buf/u32/buf32 u64/idx.
 "#;
         let eval_rep = run_module_inline_tests(src)?;
-        let wasm_rep = run_sl3_inline_tests_wasm(src, WasmTestConfig::default())?;
+        let wasm_rep =
+            run_sl3_inline_tests_wasm(src, WasmTestConfig::default())?;
         ensure!(
             wasm_rep.ensure_all_passed()? == eval_rep.ensure_all_passed()?,
             "Comparison/slice/buf test count mismatch"
@@ -766,8 +778,8 @@ v/u32/bufSetOobAndExplicitFault b/triggerFault u64/idx
         // in the StageR/StageL reference evaluator, and across `.sl3` modules in
         // the StageL Dc-WASM compiler/runtime. (`.sr3` modules execute via `f1681` +
         // `f1680` in `self_hosted_tests.rs`.)
-        let data_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../dcdata/data-src");
+        let data_dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../dcdata/data-src");
         let std_files = discover_stagel_namespace_files(&data_dir)?;
         ensure!(
             std_files.len() >= 3,
@@ -797,8 +809,8 @@ v/u32/bufSetOobAndExplicitFault b/triggerFault u64/idx
             })
             .collect();
         let s1_ws = parse_and_validate_workspace(&s1_inputs)?;
-        let s1_eval_passed =
-            run_validated_workspace_inline_tests(&s1_ws)?.ensure_all_passed()?;
+        let s1_eval_passed = run_validated_workspace_inline_tests(&s1_ws)?
+            .ensure_all_passed()?;
         let wasm_std_rep =
             run_workspace_inline_tests_wasm(&s1_ws, WasmTestConfig::default())?;
         let wasm_std_passed = wasm_std_rep.ensure_all_passed()?;
@@ -886,18 +898,22 @@ pub v/i32/calc i32/x :: modStageLInternal /x i32:3.
         );
         let eval_client =
             crate::stagel3::seed_linker::eval_sl3_inline_tests_with_seed_graph(
-                client_src,
-                shared_idx,
+                client_src, shared_idx,
             )?;
-        ensure!(eval_client.ensure_all_passed()? == 3, "Expected 3 client tests");
+        ensure!(
+            eval_client.ensure_all_passed()? == 3,
+            "Expected 3 client tests"
+        );
         let wasm_client =
             run_sl3_inline_tests_wasm(client_src, WasmTestConfig::default())?;
-        ensure!(wasm_client.ensure_all_passed()? == 3, "Expected 3 WASM client tests");
+        ensure!(
+            wasm_client.ensure_all_passed()? == 3,
+            "Expected 3 WASM client tests"
+        );
 
         let client_tokens =
             crate::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(
-                client_src,
-                shared_idx,
+                client_src, shared_idx,
             )?;
         let tok_client = run_dc_tokens_inline_tests_wasm(
             &client_tokens,
@@ -927,7 +943,9 @@ v/l/u8/step l/u8/input
         // 3. Historical asset-bundle pin prior to Stage 1 stdlib (`l8589978236`)
         // must not see `std/bytes`, while future pins beyond `HEAD` fail cleanly.
         let pre_std_idx =
-            SeedGraphIndex::load_at_most_recent_from_asset_bundle(8_589_978_236)?;
+            SeedGraphIndex::load_at_most_recent_from_asset_bundle(
+                8_589_978_236,
+            )?;
         ensure!(
             run_sl3_inline_tests_wasm_with_seed_graph(
                 client_src,
@@ -970,8 +988,9 @@ v/l/u8/step l/u8/input
         let mut files = vec![DiscoveredStagelFile {
             stage: ImplStage::Stage1,
             disk_path: PathBuf::from("demo/ver.sl3"),
-            repo_rel_path: "src/formats/dcdata/data-src/stage_1_impls/demo/ver.sl3"
-                .to_owned(),
+            repo_rel_path:
+                "src/formats/dcdata/data-src/stage_1_impls/demo/ver.sl3"
+                    .to_owned(),
             psr4_rel_path: "demo/ver.sl3".to_owned(),
             raw_bytes: v1_lib_src.as_bytes().to_vec(),
             source: v1_lib_src.to_owned(),
@@ -985,7 +1004,10 @@ v/l/u8/step l/u8/input
             &scripts,
             None,
         )?;
-        ensure!(alloc1.entities_allocated == 3, "Expected 3 allocated entities");
+        ensure!(
+            alloc1.entities_allocated == 3,
+            "Expected 3 allocated entities"
+        );
         let idx_v1 = SeedGraphIndex::from_nodes(nodes_v1.clone());
         let pin_v1 = idx_v1
             .system_block_most_recent_node_id()
@@ -1007,9 +1029,7 @@ v/l/u8/step l/u8/input
             kept_lines.push(lines[idx]);
             idx += 1;
         }
-        let v2_lib_src = kept_lines
-            .join("\n")
-            .replace("u32:10.", "u32:90.");
+        let v2_lib_src = kept_lines.join("\n").replace("u32:10.", "u32:90.");
         files[0].source = format!("{v2_lib_src}\n");
         files[0].raw_bytes = files[0].source.as_bytes().to_vec();
 
@@ -1021,12 +1041,17 @@ v/l/u8/step l/u8/input
             &scripts,
             None,
         )?;
-        ensure!(alloc2.entities_allocated == 0, "Expected 0 new allocations on edit");
+        ensure!(
+            alloc2.entities_allocated == 0,
+            "Expected 0 new allocations on edit"
+        );
         ensure!(stats2.nodes_superseded >= 1, "Expected Dc 591 supersession");
         ensure!(stats2.nodes_retracted >= 1, "Expected Dc 592 retraction");
 
-        let idx_pinned_at_v1 =
-            SeedGraphIndex::from_nodes_at_most_recent(nodes_head.clone(), pin_v1);
+        let idx_pinned_at_v1 = SeedGraphIndex::from_nodes_at_most_recent(
+            nodes_head.clone(),
+            pin_v1,
+        );
         let idx_head = SeedGraphIndex::from_nodes(nodes_head);
 
         let caller_v1_expect = r#"
@@ -1043,7 +1068,10 @@ v/u32/checkV1 u32/x
             &idx_pinned_at_v1,
             WasmTestConfig::default(),
         )?;
-        ensure!(rep_pinned.ensure_all_passed()? == 1, "Pinned v1 WASM test failed");
+        ensure!(
+            rep_pinned.ensure_all_passed()? == 1,
+            "Pinned v1 WASM test failed"
+        );
 
         let caller_v1_tokens =
             crate::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(
@@ -1086,7 +1114,10 @@ v/u32/checkV2 u32/x
             &idx_head,
             WasmTestConfig::default(),
         )?;
-        ensure!(rep_head.ensure_all_passed()? == 1, "HEAD v2 WASM test failed");
+        ensure!(
+            rep_head.ensure_all_passed()? == 1,
+            "HEAD v2 WASM test failed"
+        );
         Ok(())
     }
 
@@ -1126,8 +1157,9 @@ pub v/i64/sumTree tree/node
         let mut files = vec![DiscoveredStagelFile {
             stage: ImplStage::Stage1,
             disk_path: PathBuf::from("geo/shapes.sl3"),
-            repo_rel_path: "src/formats/dcdata/data-src/stage_1_impls/geo/shapes.sl3"
-                .to_owned(),
+            repo_rel_path:
+                "src/formats/dcdata/data-src/stage_1_impls/geo/shapes.sl3"
+                    .to_owned(),
             psr4_rel_path: "geo/shapes.sl3".to_owned(),
             raw_bytes: geo_src.as_bytes().to_vec(),
             source: geo_src.to_owned(),
@@ -1207,14 +1239,20 @@ v/b/checkTuplesStructsAndCaptures
             crate::stagel3::seed_linker::eval_sl3_inline_tests_with_seed_graph(
                 app_src, &idx,
             )?;
-        ensure!(eval_rep.ensure_all_passed()? == 1, "Eval tuple/struct test failed");
+        ensure!(
+            eval_rep.ensure_all_passed()? == 1,
+            "Eval tuple/struct test failed"
+        );
 
         let wasm_rep = run_sl3_inline_tests_wasm_with_seed_graph(
             app_src,
             &idx,
             WasmTestConfig::default(),
         )?;
-        ensure!(wasm_rep.ensure_all_passed()? == 1, "WASM tuple/struct test failed");
+        ensure!(
+            wasm_rep.ensure_all_passed()? == 1,
+            "WASM tuple/struct test failed"
+        );
 
         let dc_tokens =
             crate::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(

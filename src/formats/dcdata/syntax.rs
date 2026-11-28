@@ -87,12 +87,8 @@ static DEFAULT_RESOLVER: LazyLock<Arc<DatasetRuleResolver>> =
     LazyLock::new(|| Arc::new(DatasetRuleResolver::load()));
 
 static HISTORICAL_RESOLVER_CACHE: LazyLock<
-    std::sync::Mutex<
-        std::collections::HashMap<u128, Arc<DatasetRuleResolver>>,
-    >,
-> = LazyLock::new(|| {
-    std::sync::Mutex::new(std::collections::HashMap::new())
-});
+    std::sync::Mutex<std::collections::HashMap<u128, Arc<DatasetRuleResolver>>>,
+> = LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
 
 /// Returns the lazily loaded shared default syntax resolver instance.
 #[must_use]

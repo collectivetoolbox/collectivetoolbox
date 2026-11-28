@@ -233,8 +233,8 @@ mod tests {
             );
         }
 
-        let err =
-            parse_supported_dc_transformation("not_a_transformation").unwrap_err();
+        let err = parse_supported_dc_transformation("not_a_transformation")
+            .unwrap_err();
         assert!(err.contains("Document transformations:"));
         assert!(err.contains(
             "unicode_to_short_dc (UnicodeToShortDc): Unicode characters to equivalent short Dcs"

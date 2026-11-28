@@ -187,7 +187,8 @@ pub async fn post_setup_global_user(
         }
     } else {
         // Reason for fallback: when creating the global user for the first time, use new_password if supplied, otherwise password
-        let initial_password_bytes = new_password_bytes.unwrap_or(password_bytes);
+        let initial_password_bytes =
+            new_password_bytes.unwrap_or(password_bytes);
         match ctb_storage::user::create_user_and_session_async(
             &username,
             initial_password_bytes,
@@ -415,9 +416,10 @@ mod tests {
         let _ = ctb_storage::user::User::delete_by_name("global");
 
         // 1. Initial creation with old password
-        let init_bytes =
-            serde_json::to_vec(&serde_json::json!({ "password": "old_curl_k_password" }))
-                .unwrap();
+        let init_bytes = serde_json::to_vec(
+            &serde_json::json!({ "password": "old_curl_k_password" }),
+        )
+        .unwrap();
         let mut req_init = Request::builder()
             .method(Method::POST)
             .uri("/api/sync/setup-global-user")
@@ -430,13 +432,8 @@ mod tests {
         let resp_init = app.app.clone().oneshot(req_init).await.unwrap();
         assert_eq!(resp_init.status(), StatusCode::OK);
 
-        let initial_token = app
-            .state
-            .global_session_token
-            .lock()
-            .await
-            .clone()
-            .unwrap();
+        let initial_token =
+            app.state.global_session_token.lock().await.clone().unwrap();
         assert!(
             ctb_storage::user::validate_session(&initial_token)
                 .unwrap()
@@ -479,13 +476,8 @@ mod tests {
         let resp_rot = app.app.clone().oneshot(req_rot).await.unwrap();
         assert_eq!(resp_rot.status(), StatusCode::OK);
 
-        let rotated_token = app
-            .state
-            .global_session_token
-            .lock()
-            .await
-            .clone()
-            .unwrap();
+        let rotated_token =
+            app.state.global_session_token.lock().await.clone().unwrap();
         assert_ne!(initial_token, rotated_token);
         assert!(
             ctb_storage::user::validate_session(&initial_token)

@@ -69,7 +69,9 @@ pub fn parse_and_validate_stager_workspace(
 /// `2` for `stage_2_impls/`, `3` for `impls/`) when `source_path` resides in a
 /// staged implementation directory.
 #[must_use]
-pub(crate) fn stage_rank_for_source_path(source_path: Option<&str>) -> Option<u8> {
+pub(crate) fn stage_rank_for_source_path(
+    source_path: Option<&str>,
+) -> Option<u8> {
     let norm = source_path?.replace('\\', "/");
     for seg in norm.split('/') {
         match seg {
@@ -135,11 +137,15 @@ pub fn parse_and_validate_workspace_with_dialect(
                 let prev_rank = *stage_ranks
                     .get(prev_idx)
                     .context("Missing prior stage rank")?;
-                let prev_dialect = *dialects
-                    .get(prev_idx)
-                    .context("Missing prior dialect")?;
+                let prev_dialect =
+                    *dialects.get(prev_idx).context("Missing prior dialect")?;
                 ensure!(
-                    can_overlay_namespace(prev_rank, prev_dialect, rank, dialect),
+                    can_overlay_namespace(
+                        prev_rank,
+                        prev_dialect,
+                        rank,
+                        dialect
+                    ),
                     "Duplicate namespace declaration '{key}'"
                 );
             }
@@ -481,8 +487,7 @@ pub(crate) fn build_stager_import_context(
                 ctx.verb_arities.insert(dc_word, sig.params.len());
             }
             ImportedSymbol::NamedStruct { .. } => {
-                ctx.type_kinds_by_dc
-                    .insert(dc, StageRTypeKind::NamedStruct);
+                ctx.type_kinds_by_dc.insert(dc, StageRTypeKind::NamedStruct);
             }
             ImportedSymbol::BrandType { .. } => {
                 ctx.type_kinds_by_dc.insert(dc, StageRTypeKind::Nominal);
@@ -554,9 +559,7 @@ pub(crate) fn build_stager_import_context(
                 if let Some(sh) = item_w.strip_prefix("dc/") {
                     let dc = parse_dc_shorthand(sh)?;
                     let sym = exports.by_dc.get(&dc).with_context(|| {
-                        format!(
-                            "Namespace '{path}' does not export 'dc/{sh}'"
-                        )
+                        format!("Namespace '{path}' does not export 'dc/{sh}'")
                     })?;
                     let has_alias = words.get(wi) == Some(&"as");
                     let local_name = if has_alias {
@@ -571,9 +574,7 @@ pub(crate) fn build_stager_import_context(
                     };
                     match sym {
                         ImportedSymbol::Routine {
-                            original_name,
-                            sig,
-                            ..
+                            original_name, sig, ..
                         } => {
                             let new_arity = sig.params.len();
                             record_imported_verb_arity(
@@ -783,9 +784,7 @@ fn expr_uses_stager(expr: &Expr) -> bool {
         | Expr::Propagate { .. } => true,
         Expr::List {
             elem_ty, elements, ..
-        } => {
-            type_uses_stager(elem_ty) || elements.iter().any(expr_uses_stager)
-        }
+        } => type_uses_stager(elem_ty) || elements.iter().any(expr_uses_stager),
         Expr::TupleNew { elements, .. } => {
             elements.iter().any(expr_uses_stager)
         }
