@@ -356,6 +356,40 @@ struct ctb_sincos_f ctb_sincosf_stret(float x) {
     return r;
 }
 
+double ctb_exp10(double x) __asm__("___exp10");
+double ctb_exp10(double x) {
+    typedef double (*fn_t)(double);
+    static void *volatile s_exp10 = 0;
+    static void *volatile s_pow = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_exp10, "__exp10");
+    if (native != 0) {
+        return native(x);
+    }
+    typedef double (*pow_fn)(double, double);
+    pow_fn raw_pow = (pow_fn)ctb_lookup_libsystem(&s_pow, "pow");
+    if (raw_pow != 0) {
+        return raw_pow(10.0, x);
+    }
+    return exp(x * 2.30258509299404568402);
+}
+
+float ctb_exp10f(float x) __asm__("___exp10f");
+float ctb_exp10f(float x) {
+    typedef float (*fn_t)(float);
+    static void *volatile s_exp10f = 0;
+    static void *volatile s_powf = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_exp10f, "__exp10f");
+    if (native != 0) {
+        return native(x);
+    }
+    typedef float (*powf_fn)(float, float);
+    powf_fn raw_powf = (powf_fn)ctb_lookup_libsystem(&s_powf, "powf");
+    if (raw_powf != 0) {
+        return raw_powf(10.0f, x);
+    }
+    return expf(x * 2.30258509f);
+}
+
 /* ========================================================================== *
  * 4. `$UNIX2003` / `$DARWIN_EXTSN` Shims With Semantic Differences           *
  * ========================================================================== */

@@ -506,6 +506,17 @@ linker_synthesized_syms = {
     "_main",
 }
 
+# LLVM lowers `pow(10.0, x)` and `sin`/`cos` pairs on Darwin 10.9+ targets to
+# libSystem math intrinsics not declared in Rust `extern "C"` blocks.
+extra_libsystem_syms.update(
+    {
+        "___exp10",
+        "___exp10f",
+        "___sincos_stret",
+        "___sincosf_stret",
+    }
+)
+
 added_libsystem_syms = sorted(
     s
     for s in (extra_libsystem_syms - existing_libsystem_syms - linker_synthesized_syms)
