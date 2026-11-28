@@ -93,11 +93,14 @@ fn create_shm_anonymous(off_size: libc::off_t) -> Result<i32> {
         }
     }
 
-    // Generic POSIX shm_open with unique name + immediate shm_unlink
+    // XNU POSIX shm_open rejects names > PSHMNAMLEN (31 chars) and rejects
+    // ftruncate with length 0 (EINVAL); hex formatting keeps the name <= 30
+    // bytes and clamping to >= 1 byte keeps zero-sized blobs mappable.
+    let alloc_size = off_size.max(1);
     static SHM_ID: std::sync::atomic::AtomicU64 =
         std::sync::atomic::AtomicU64::new(0);
     let id = SHM_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let shm_name = format!("/ctb-shm-{}-{id}", std::process::id());
+    let shm_name = format!("/ctb-{:x}-{id:x}", std::process::id());
     let c_name = CString::new(shm_name).context("invalid shm name")?;
 
     // SAFETY: open shared memory object with O_CREAT | O_EXCL
@@ -116,7 +119,7 @@ fn create_shm_anonymous(off_size: libc::off_t) -> Result<i32> {
     unsafe { libc::shm_unlink(c_name.as_ptr()) };
 
     // SAFETY: ftruncate sizes the shared memory backing
-    let rc = unsafe { libc::ftruncate(fd, off_size) };
+    let rc = unsafe { libc::ftruncate(fd, alloc_size) };
     if rc != 0 {
         let err = std::io::Error::last_os_error();
         // SAFETY: fd is a valid descriptor returned by shm_open

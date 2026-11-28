@@ -39,6 +39,7 @@ BUILD_DEPS=(
     git
     jq
     lld
+    llvm
     make
     mingw-w64
     musl-dev:i386

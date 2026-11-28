@@ -64,7 +64,6 @@ fn nanos_since_boot() -> Result<u128> {
     ms_u.checked_mul(1_000_000u128).context("nanos overflow")
 }
 
-#[allow(unsafe_code)]
 #[cfg(all(unix, target_os = "macos"))]
 fn nanos_since_boot() -> Result<u128> {
     #[repr(C)]
@@ -73,26 +72,33 @@ fn nanos_since_boot() -> Result<u128> {
         denom: u32,
     }
 
-    extern "C" {
+    #[expect(
+        unsafe_code,
+        reason = "Mach monotonic clock FFI requires an unsafe extern block"
+    )]
+    unsafe extern "C" {
         fn mach_absolute_time() -> u64;
         fn mach_timebase_info(info: *mut MachTimebaseInfo) -> i32;
     }
 
+    // SAFETY: `mach_absolute_time` has no preconditions and returns a tick count.
+    #[expect(unsafe_code, reason = "calls Darwin mach_absolute_time")]
     let t = u128::from(unsafe { mach_absolute_time() });
 
     let mut info = MachTimebaseInfo { numer: 0, denom: 0 };
-    let rc = unsafe { mach_timebase_info(&mut info) };
+    // SAFETY: `info` points to a valid initialized `MachTimebaseInfo` on the stack.
+    #[expect(unsafe_code, reason = "calls Darwin mach_timebase_info")]
+    let rc = unsafe { mach_timebase_info(&raw mut info) };
     if rc != 0 {
         bail!("mach_timebase_info failed with code {rc}");
     }
 
     let numer = u128::from(info.numer);
     let denom = u128::from(info.denom);
-    if denom == 0 {
-        bail!("mach_timebase_info returned denom=0");
-    }
-
-    t.checked_mul(numer).context("nanos overflow")? / denom
+    let scaled = t.checked_mul(numer).context("nanos overflow")?;
+    scaled
+        .checked_div(denom)
+        .context("mach_timebase_info returned denom=0")
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]

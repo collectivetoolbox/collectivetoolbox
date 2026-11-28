@@ -446,7 +446,7 @@ pub fn start_webui_server() -> u16 {
             std::thread::sleep(Duration::from_millis(50));
         }
 
-        let result = webbrowser::open(url.as_str());
+        let result = crate::webview::open_browser_url(url.as_str());
         if let Err(e) = result {
             log!(format!("Failed to open web browser automatically: {e:?}"));
             log!(format!(

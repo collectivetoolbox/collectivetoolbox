@@ -512,7 +512,7 @@ tinywasm = { path = "vendor/tinywasm" }
 [target.'cfg(all(target_arch = "x86_64", target_os = "linux"))'.dependencies]
 ctb-nopersonality = { path = "src/nopersonality" }
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 ctb-workspace-x11-client = { path = "src/workspace/x11_client" }
 ctb-workspace-x11-client-egui = { path = "src/workspace/x11_client_egui" }
 xkbcommon-rs = "0.1.2"

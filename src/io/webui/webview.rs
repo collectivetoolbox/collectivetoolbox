@@ -19,8 +19,41 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Native desktop webview embedding and window integration.
 
+#[allow(
+    unused_imports,
+    clippy::wildcard_imports,
+    reason = "Standard workspace module prelude"
+)]
+use crate::utilities::*;
+
+/// Opens an `http://` or `https://` URL in the user's default web browser.
+pub fn open_browser_url(url: &str) -> Result<()> {
+    #[cfg(not(target_os = "macos"))]
+    {
+        webbrowser::open(url).map_err(|err| anyhow::anyhow!("{err}"))
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        anyhow::ensure!(
+            url.starts_with("http://") || url.starts_with("https://"),
+            "Refusing to open non-HTTP(S) URL: {url}"
+        );
+        let status = std::process::Command::new("/usr/bin/open")
+            .arg("--")
+            .arg(url)
+            .status()
+            .context("Failed to execute /usr/bin/open")?;
+        anyhow::ensure!(
+            status.success(),
+            "/usr/bin/open exited with status {status}"
+        );
+        Ok(())
+    }
+}
+
 pub fn start_webview(url: String) {
-    if webbrowser::open(&url).is_err() {
+    if open_browser_url(&url).is_err() {
         eprintln!("Failed to open web browser to URL: {url}");
     }
 }

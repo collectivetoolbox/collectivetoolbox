@@ -526,16 +526,17 @@ fn add_to_dock(config: &InstallConfig) -> Result<()> {
     let app_path_str = app_path.to_string_lossy().to_string();
     let escaped_path =
         ctb_formats_applescript::escape_string_fragment(&app_path_str);
-    let script = vec![
-        "tell application \"Dock\" to quit\n",
-        format!(
-            "set myapp to \"{escaped_path}\"\n\
+    let dock_entry = format!(
+        "set myapp to \"{escaped_path}\"\n\
 do shell script \"defaults write com.apple.dock persistent-apps -array-add '<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>\" & myapp & \"</string><key>_CFURLStringType</key><integer>0</integer></dict></dict></dict>'\"\n"
-        ),
+    );
+    let scripts = [
+        "tell application \"Dock\" to quit\n",
+        dock_entry.as_str(),
         "tell application \"Dock\" to activate\n",
     ];
 
-    script.each(|script_contents| {
+    for script_contents in scripts {
         let status = Command::new("osascript")
             .arg("-e")
             .arg(script_contents)
@@ -550,7 +551,7 @@ do shell script \"defaults write com.apple.dock persistent-apps -array-add '<dic
             };
             bail!("osascript failed with status {code}");
         }
-    });
+    }
 
     Ok(())
 }

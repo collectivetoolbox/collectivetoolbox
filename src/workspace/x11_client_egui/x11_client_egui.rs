@@ -19,6 +19,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Egui integration backend for the X11 client window.
 
+#![cfg(not(target_os = "macos"))]
+
 #[allow(
     unused_imports,
     clippy::wildcard_imports,

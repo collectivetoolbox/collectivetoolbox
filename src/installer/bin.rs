@@ -47,7 +47,7 @@ use ctb_utilities::anyhow;
 
 #[cfg(unix)]
 use nix::libc::{
-    MCL_CURRENT, MCL_FUTURE, RLIMIT_CORE, mlockall, rlimit, setrlimit, syscall,
+    MCL_CURRENT, MCL_FUTURE, RLIMIT_CORE, mlockall, rlimit, setrlimit,
 };
 
 #[cfg_attr(
@@ -63,7 +63,7 @@ fn main() -> anyhow::Result<()> {
         // Try to prevent the process from being swapped out (it still might if the computer is suspended or hibernated, if this is running in a VM, or perhaps if the process doesn't have permission to use this syscall).
         // SAFETY: Calling mlockall is standard Unix process lifecycle configuration and safe to execute.
         unsafe {
-            syscall(mlockall(MCL_CURRENT | MCL_FUTURE).into());
+            mlockall(MCL_CURRENT | MCL_FUTURE);
         }
 
         // Try to prevent core dumps

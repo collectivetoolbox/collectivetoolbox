@@ -1571,8 +1571,12 @@ mod macos_bundle {
     type CFTypeRef = *const std::ffi::c_void;
     type Boolean = std::ffi::c_uchar;
 
+    #[expect(
+        unsafe_code,
+        reason = "CoreFoundation FFI declarations require an unsafe extern block in Rust 2024"
+    )]
     #[link(name = "CoreFoundation", kind = "framework")]
-    extern "C" {
+    unsafe extern "C" {
         static kCFURLIsPackageKey: CFStringRef;
         static kCFBooleanTrue: CFTypeRef;
 

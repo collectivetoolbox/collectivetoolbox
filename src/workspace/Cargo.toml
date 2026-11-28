@@ -45,7 +45,7 @@ reqwest = "0.13.4"
 axum = { version = "0.8.8", features = [ "multipart", "macros" ] }
 axum-server = { version = "0.8.0", features = [ "tls-rustls" ] }
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 ctb-workspace-x11-client = { path = "x11_client" }
 ctb-workspace-x11-client-egui = { path = "x11_client_egui" }
 
