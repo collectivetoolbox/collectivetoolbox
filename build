@@ -137,6 +137,23 @@ detect_platform() {
         esac
     fi
 
+    if [[ "$os" == "Darwin" ]]; then
+        case "$arch" in
+            x86_64)
+                printf '%s' "mac-x64"
+                return 0
+                ;;
+            arm64|aarch64)
+                printf '%s' "mac-arm64"
+                return 0
+                ;;
+            *)
+                echo "Unsupported Darwin architecture for auto-detect: $arch" >&2
+                exit 1
+                ;;
+        esac
+    fi
+
     if [[ "$os" != "Linux" ]]; then
         echo "Unsupported host OS for auto-detect: $os" >&2
         echo "Pass an explicit platform (e.g. linux-x64) or extend ./build" >&2
@@ -627,6 +644,23 @@ for p in "${platforms[@]}"; do
         fi
     fi
 
+    if [[ "$target" == "x86_64-apple-darwin" ]]; then
+        if [[ "$(uname -s)" != "Darwin" && ! -f "built/macos-sysroot/usr/lib/libSystem.B.dylib" ]]; then
+            echo "=== Compiling macOS sysroot ==="
+            ./scripts/compile-macos-sysroot ${offline} || exit 1
+        fi
+    fi
+
+    workspace_exclude_flags=()
+    if [[ "$target" == *darwin* ]]; then
+        workspace_exclude_flags=(
+            --exclude egui_software_backend
+            --exclude ctb-workspace-x11-client
+            --exclude ctb-workspace-x11-client-egui
+            --exclude yaxi
+        )
+    fi
+
     # Try to set build concurrency to something reasonable
     export MAKEFLAGS="-j$(($(nproc)/2))"
 
@@ -645,18 +679,22 @@ for p in "${platforms[@]}"; do
             if [[ "$(uname -s)" != "FreeBSD" ]]; then
                 extra_test_args=(--no-run)
             fi
+        elif [[ "$target" == *darwin* ]]; then
+            if [[ "$(uname -s)" != "Darwin" ]]; then
+                extra_test_args=(--no-run)
+            fi
         fi
 
         # Build workspace examples so example-based integration tests (which
         # spawn standalone example binaries) have their targets available.
-        CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" --workspace --examples --target "$target"
+        CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" --examples --target "$target"
 
         # Run tests if RUST_LOG is set (to get more verbose output). By default
         # even debug tests are quiet.
         if [[ -n "${RUST_LOG-}" ]]; then
-            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$target" -- "${test_harness_args[@]}" --nocapture || exit 1
+            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$target" -- "${test_harness_args[@]}" --nocapture || exit 1
         else
-            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$target" -- "${test_harness_args[@]}" || exit 1
+            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$target" -- "${test_harness_args[@]}" || exit 1
         fi
 
         if [[ "$target" == *windows* ]]; then
@@ -672,6 +710,8 @@ for p in "${platforms[@]}"; do
             CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$target" "${cli_build_args[@]}" || exit 1
             if [[ "$target" == *windows* ]]; then
                 env -u DISPLAY bash scripts/test-compression-cli "$CARGO_TARGET_X86_64_WIN7_WINDOWS_GNU_RUNNER $PWD/target/$target/$release/ctoolbox.exe" || exit 1
+            elif [[ "$target" == *darwin* && "$(uname -s)" != "Darwin" ]]; then
+                echo "Skipping CLI compression runtime test on cross-compiled target $target"
             else
                 bash scripts/test-compression-cli "$PWD/target/$target/$release/ctoolbox" || exit 1
             fi

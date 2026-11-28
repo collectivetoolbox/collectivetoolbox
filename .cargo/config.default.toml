@@ -31,6 +31,9 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld"]
 linker = "scripts/x86_64-freebsd-clang"
 ar = "ar"
 
+[target.x86_64-apple-darwin]
+linker = "scripts/x86_64-darwin-clang"
+
 # Must have [env] table as last entry in config.toml so config.vendored.toml can append to it
 [env]
 # Resolves 'scripts/i586-musl-gcc' relative to this config file
@@ -51,6 +54,10 @@ RC_x86_64_win7_windows_gnu = { value = "x86_64-w64-mingw32-windres" }
 CC_x86_64_unknown_freebsd = { value = "scripts/x86_64-freebsd-clang", relative = true }
 CXX_x86_64_unknown_freebsd = { value = "scripts/x86_64-freebsd-clang++", relative = true }
 AR_x86_64_unknown_freebsd = { value = "scripts/cargo-ar", relative = true }
+
+CC_x86_64_apple_darwin = { value = "scripts/x86_64-darwin-clang", relative = true }
+CXX_x86_64_apple_darwin = { value = "scripts/x86_64-darwin-clang++", relative = true }
+AR_x86_64_apple_darwin = { value = "scripts/cargo-ar", relative = true }
 
 PKG_CONFIG_SYSROOT_DIR_i586_unknown_linux_musl = { value = "/usr/include/i386-linux-musl" }
 PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_musl = { value = "/usr/include/x86_64-linux-musl" }

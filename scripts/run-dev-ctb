@@ -82,6 +82,10 @@ ctb_run_dev() {
             platform=linux-x86; target=i586-unknown-linux-musl ;;
         FreeBSD:amd64|FreeBSD:x86_64)
             platform=freebsd-x64; target=x86_64-unknown-freebsd ;;
+        Darwin:x86_64)
+            platform=mac-x64; target=x86_64-apple-darwin ;;
+        Darwin:arm64|Darwin:aarch64)
+            platform=mac-arm64; target=aarch64-apple-darwin ;;
         MINGW*:x86_64|MSYS*:x86_64|CYGWIN*:x86_64|Windows_NT:AMD64)
             platform=windows-x64; target=x86_64-win7-windows-gnu; suffix=.exe ;;
         *)

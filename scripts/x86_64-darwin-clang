@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of Collective Toolbox, a database and document workspace and utilities.
+# Copyright (C) 2026 Collective Toolbox Developers
+# Contact: info@collectivetoolbox.com
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+# A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program.  If not, see <https://www.gnu.org/licenses/>.
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+workspace_root="$(pwd)"
+cd - >/dev/null || exit 1
+
+sysroot="${CTB_MACOS_SYSROOT:-}"
+if [ -z "$sysroot" ]; then
+    if [ -d "$workspace_root/built/macos-sysroot" ]; then
+        sysroot="$workspace_root/built/macos-sysroot"
+    fi
+fi
+
+if [ -z "$sysroot" ] || [ ! -d "$sysroot" ]; then
+    cat >&2 <<EOF
+error: macOS sysroot not found for x86_64-apple-darwin.
+Please build it from the vendored SDK first by running:
+  ./scripts/compile-macos-sysroot
+EOF
+    exit 1
+fi
+
+cmd="clang"
+if [[ "$(basename "$0")" == *"++"* ]] || [[ "${1:-}" == "--cxx" ]]; then
+    if [[ "${1:-}" == "--cxx" ]]; then
+        shift
+    fi
+    cmd="clang++"
+fi
+
+filtered_args=()
+for arg in "$@"; do
+    case "$arg" in
+        -Wl,--as-needed|--target=x86_64-apple-macosx|-mmacosx-version-min=*)
+            continue
+            ;;
+    esac
+    filtered_args+=("$arg")
+done
+
+exec "$cmd" \
+    --target=x86_64-apple-macos10.14 \
+    --sysroot="$sysroot" \
+    -F"$sysroot/System/Library/Frameworks" \
+    -L"$sysroot/usr/lib" \
+    -fuse-ld=lld \
+    -Qunused-arguments \
+    "${filtered_args[@]}"
