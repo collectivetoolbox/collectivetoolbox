@@ -360,7 +360,9 @@ struct ctb_sincos_f ctb_sincosf_stret(float x) {
  * 4. `$UNIX2003` / `$DARWIN_EXTSN` Shims With Semantic Differences           *
  * ========================================================================== */
 
+#define CTB_O_NOFOLLOW  0x00000100
 #define CTB_O_DIRECTORY 0x00100000
+#define CTB_O_SYMLINK   0x00200000
 #define CTB_O_CLOEXEC   0x01000000
 #define CTB_F_DUPFD_CLOEXEC 67
 #define CTB_F_GETPATH       50
@@ -399,6 +401,17 @@ static int ctb_raw_fstat32(int fd, struct ctb_darwin8_stat *out) {
     return raw_fn(fd, out);
 }
 
+static int ctb_raw_lstat32(const char *path, struct ctb_darwin8_stat *out) {
+    typedef int (*fn_t)(const char *, struct ctb_darwin8_stat *);
+    static void *volatile s_fn = 0;
+    fn_t raw_fn = (fn_t)ctb_lookup_libsystem(&s_fn, "lstat");
+    if (raw_fn == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    return raw_fn(path, out);
+}
+
 static int ctb_raw_fcntl(int fd, int cmd, intptr_t arg) {
     typedef int (*fn_t)(int, int, intptr_t);
     static void *volatile s_u2003 = 0;
@@ -419,14 +432,26 @@ static int ctb_open_common(const char *path, int oflag, mode_t mode) {
     static void *volatile s_u2003 = 0;
     static void *volatile s_base = 0;
 
-    /* Check if the running kernel natively supports O_CLOEXEC (10.7+) by
-     * testing whether libSystem exports `_tlv_bootstrap` (also added in 10.7). */
-    static int volatile s_has_10_7_open = 0;
-    int has_10_7 = __atomic_load_n(&s_has_10_7_open, __ATOMIC_ACQUIRE);
-    if (has_10_7 == 0) {
+    /* Progressive enhancement by kernel capability:
+     * - 10.7+ (`_tlv_bootstrap` present): native `O_CLOEXEC`, `O_DIRECTORY`,
+     *   `O_NOFOLLOW`, and `O_SYMLINK`.
+     * - 10.5–10.6 (`stat$INODE64` present): native `O_DIRECTORY`, `O_NOFOLLOW`,
+     *   and `O_SYMLINK`; only `O_CLOEXEC` needs `FD_CLOEXEC` post-setup.
+     * - 10.4 Tiger: emulate `O_NOFOLLOW`, `O_DIRECTORY`, and `O_CLOEXEC` in
+     *   user space, and reject `O_SYMLINK` with `ENOTSUP` rather than silently
+     *   opening the symlink target. */
+    static int volatile s_open_tier = 0;
+    int tier = __atomic_load_n(&s_open_tier, __ATOMIC_ACQUIRE);
+    if (tier == 0) {
         void *h = ctb_libsystem_handle();
-        has_10_7 = (h != 0 && dlsym(h, "_tlv_bootstrap") != 0) ? 1 : -1;
-        __atomic_store_n(&s_has_10_7_open, has_10_7, __ATOMIC_RELEASE);
+        if (h != 0 && dlsym(h, "_tlv_bootstrap") != 0) {
+            tier = 2; /* 10.7+ */
+        } else if (h != 0 && dlsym(h, "stat$INODE64") != 0) {
+            tier = 1; /* 10.5–10.6 */
+        } else {
+            tier = -1; /* 10.4 */
+        }
+        __atomic_store_n(&s_open_tier, tier, __ATOMIC_RELEASE);
     }
 
     fn_t raw_open = (fn_t)ctb_lookup_libsystem(&s_u2003, "open$UNIX2003");
@@ -438,36 +463,64 @@ static int ctb_open_common(const char *path, int oflag, mode_t mode) {
         return -1;
     }
 
-    if (has_10_7 > 0) {
+    if (tier >= 2) {
         return raw_open(path, oflag, (int)mode);
     }
 
     int want_cloexec = (oflag & CTB_O_CLOEXEC) != 0;
+    if (tier == 1) {
+        int fd = raw_open(path, oflag & ~CTB_O_CLOEXEC, (int)mode);
+        if (fd >= 0 && want_cloexec) {
+            int cur = ctb_raw_fcntl(fd, F_GETFD, 0);
+            if (cur >= 0) {
+                (void)ctb_raw_fcntl(fd, F_SETFD, cur | FD_CLOEXEC);
+            }
+        }
+        return fd;
+    }
+
+    if ((oflag & CTB_O_SYMLINK) != 0) {
+        errno = ENOTSUP;
+        return -1;
+    }
+
+    int want_nofollow = (oflag & CTB_O_NOFOLLOW) != 0;
+    struct ctb_darwin8_stat pre_st;
+    int have_pre_st = 0;
+    if (want_nofollow) {
+        if (ctb_raw_lstat32(path, &pre_st) == 0) {
+            if (S_ISLNK(pre_st.st_mode)) {
+                errno = ELOOP;
+                return -1;
+            }
+            have_pre_st = 1;
+        } else if (errno != ENOENT) {
+            return -1;
+        }
+    }
+
     int want_dir = (oflag & CTB_O_DIRECTORY) != 0;
-    int stripped = oflag & ~(CTB_O_CLOEXEC | CTB_O_DIRECTORY);
+    int stripped = oflag & ~(CTB_O_CLOEXEC | CTB_O_DIRECTORY | CTB_O_NOFOLLOW);
 
     int fd = raw_open(path, stripped, (int)mode);
     if (fd < 0) {
         return -1;
     }
-    if (want_dir) {
-        /* Verify opened descriptor is a directory (`O_DIRECTORY` arrived in 10.5). */
-        struct stat st64;
-        typedef int (*fstat64_fn)(int, struct stat *);
-        static void *volatile s_fstat64 = 0;
-        fstat64_fn fn64 = (fstat64_fn)ctb_lookup_libsystem(&s_fstat64, "fstat$INODE64");
-        int is_dir = 0;
-        if (fn64 != 0) {
-            if (fn64(fd, &st64) == 0 && S_ISDIR(st64.st_mode)) {
-                is_dir = 1;
-            }
-        } else {
-            struct ctb_darwin8_stat st32;
-            if (ctb_raw_fstat32(fd, &st32) == 0 && S_ISDIR(st32.st_mode)) {
-                is_dir = 1;
-            }
+    if (want_nofollow || want_dir) {
+        struct ctb_darwin8_stat post_st;
+        if (ctb_raw_fstat32(fd, &post_st) != 0) {
+            int saved = errno;
+            close(fd);
+            errno = saved;
+            return -1;
         }
-        if (!is_dir) {
+        if (want_nofollow && have_pre_st &&
+            (post_st.st_dev != pre_st.st_dev || post_st.st_ino != pre_st.st_ino)) {
+            close(fd);
+            errno = ELOOP;
+            return -1;
+        }
+        if (want_dir && !S_ISDIR(post_st.st_mode)) {
             close(fd);
             errno = ENOTDIR;
             return -1;
@@ -1608,21 +1661,8 @@ int fchmodat(int dirfd, const char *path, mode_t mode, int flag) {
         return -1;
     }
     if ((flag & CTB_AT_SYMLINK_NOFOLLOW) != 0) {
-        typedef int (*lchmod_fn)(const char *, mode_t);
-        static void *volatile s_lchmod = 0;
-        lchmod_fn lc = (lchmod_fn)ctb_lookup_libsystem(&s_lchmod, "lchmod");
-        if (lc != 0) {
-            return lc(resolved, mode);
-        }
-        int sfd = ctb_open_common(resolved, O_SYMLINK | O_RDONLY, 0);
-        if (sfd < 0) {
-            return -1;
-        }
-        int rc = fchmod(sfd, mode);
-        int saved = errno;
-        close(sfd);
-        errno = saved;
-        return rc;
+        extern int lchmod(const char *, mode_t);
+        return lchmod(resolved, mode);
     }
     return chmod(resolved, mode);
 }
@@ -1830,13 +1870,18 @@ int utimensat(
             if (lut != 0) {
                 return lut(resolved, 0);
             }
-            int sfd = ctb_open_common(resolved, O_SYMLINK | O_RDWR, 0);
-            if (sfd >= 0) {
-                int rc = futimes(sfd, 0);
-                int saved = errno;
-                close(sfd);
-                errno = saved;
-                return rc;
+            struct ctb_stat_inode64 lst;
+            if (ctb_lstat_inode64(resolved, &lst) != 0) {
+                return -1;
+            }
+            if (S_ISLNK(lst.st_mode)) {
+                struct timeval now0;
+                gettimeofday(&now0, 0);
+                struct timespec now_ts[2];
+                now_ts[0].tv_sec = now0.tv_sec;
+                now_ts[0].tv_nsec = (long)now0.tv_usec * 1000L;
+                now_ts[1] = now_ts[0];
+                return utimensat(CTB_AT_FDCWD, resolved, now_ts, CTB_AT_SYMLINK_NOFOLLOW);
             }
         }
         return utimes(resolved, 0);
@@ -1878,6 +1923,14 @@ int utimensat(
         if (lut != 0) {
             return lut(resolved, tv);
         }
+        if (!have_cur) {
+            if (ctb_lstat_inode64(resolved, &cur) != 0) {
+                return -1;
+            }
+        }
+        if (!S_ISLNK(cur.st_mode)) {
+            return utimes(resolved, tv);
+        }
         struct ctb_attrlist al;
         struct {
             struct timespec mod_ts;
@@ -1890,7 +1943,22 @@ int utimensat(
         tbuf.mod_ts.tv_nsec = tv[1].tv_usec * 1000;
         tbuf.acc_ts.tv_sec = tv[0].tv_sec;
         tbuf.acc_ts.tv_nsec = tv[0].tv_usec * 1000;
-        return setattrlist(resolved, &al, &tbuf, sizeof(tbuf), CTB_FSOPT_NOFOLLOW);
+        if (setattrlist(resolved, &al, &tbuf, sizeof(tbuf), CTB_FSOPT_NOFOLLOW) != 0) {
+            return -1;
+        }
+        /* Darwin 8 HFS+ `setattrlist(..., FSOPT_NOFOLLOW)` returns 0 on `VLNK`
+         * while ignoring `MODTIME`/`ACCTIME`; verify postcondition and report
+         * `ENOTSUP` rather than silently claiming symlink timestamps changed. */
+        struct ctb_stat_inode64 after;
+        if (ctb_lstat_inode64(resolved, &after) != 0) {
+            return -1;
+        }
+        if (after.st_mtime_sec != (int32_t)tv[1].tv_sec ||
+            after.st_atime_sec != (int32_t)tv[0].tv_sec) {
+            errno = ENOTSUP;
+            return -1;
+        }
+        return 0;
     }
     return utimes(resolved, tv);
 }
