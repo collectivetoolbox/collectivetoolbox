@@ -156,10 +156,17 @@ impl ProducerBlob {
             SharedBlobDescriptor::UnixFd(fd) => {
                 let dup = unix::dup_fd(*fd)?;
                 // SAFETY: dup is a valid descriptor cloned from the SCM_RIGHTS FD, taking ownership is safe
-                let mut file = unsafe { std::fs::File::from_raw_fd(dup) };
-                file.seek(SeekFrom::Start(0))?;
-                file.write_all(data)?;
-                file.flush()?;
+                let file = unsafe { std::fs::File::from_raw_fd(dup) };
+                if data.is_empty() {
+                    return Ok(());
+                }
+                // SAFETY: mapping a valid shared-memory file descriptor mutably is safe as size was validated above
+                let mut mmap = unsafe { memmap2::MmapMut::map_mut(&file)? };
+                let dst = mmap
+                    .get_mut(..data.len())
+                    .ok_or_else(|| anyhow::anyhow!("mmap smaller than write payload"))?;
+                dst.copy_from_slice(data);
+                mmap.flush()?;
                 Ok(())
             }
             #[cfg(windows)]

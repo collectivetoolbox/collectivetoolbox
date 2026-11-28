@@ -3756,3 +3756,832 @@ unsigned char SecTrustEvaluateWithError(const void *trust, void **error) {
     }
     return 0;
 }
+
+static void *ctb_lookup_security(void *volatile *cache, const char *sym_name) {
+    void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        void *h = ctb_security_handle();
+        fn = (h != 0) ? dlsym(h, sym_name) : 0;
+        if (fn == 0) {
+            fn = CTB_SENTINEL;
+        }
+        __atomic_store_n(cache, fn, __ATOMIC_RELEASE);
+    }
+    return (fn == CTB_SENTINEL) ? 0 : fn;
+}
+
+static void *ctb_lookup_cf(void *volatile *cache, const char *sym_name) {
+    void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        void *h = ctb_cf_handle();
+        fn = (h != 0) ? dlsym(h, sym_name) : 0;
+        if (fn == 0) {
+            fn = CTB_SENTINEL;
+        }
+        __atomic_store_n(cache, fn, __ATOMIC_RELEASE);
+    }
+    return (fn == CTB_SENTINEL) ? 0 : fn;
+}
+
+struct ctb_cssm_data {
+    size_t   length;
+    uint8_t *data;
+};
+
+const void *SecCertificateCreateWithData(const void *allocator, const void *cf_data) {
+    typedef const void *(*fn_t)(const void *, const void *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_security(&s_fn, "SecCertificateCreateWithData");
+    if (native != 0) {
+        return native(allocator, cf_data);
+    }
+    if (cf_data == 0) {
+        return 0;
+    }
+    typedef const uint8_t *(*cfdata_ptr_fn)(const void *);
+    typedef long (*cfdata_len_fn)(const void *);
+    typedef int32_t (*create_from_fn)(
+        const struct ctb_cssm_data *,
+        uint32_t,
+        uint32_t,
+        const void **
+    );
+    static void *volatile s_ptr = 0;
+    static void *volatile s_len = 0;
+    static void *volatile s_from = 0;
+    cfdata_ptr_fn get_ptr = (cfdata_ptr_fn)ctb_lookup_cf(&s_ptr, "CFDataGetBytePtr");
+    cfdata_len_fn get_len = (cfdata_len_fn)ctb_lookup_cf(&s_len, "CFDataGetLength");
+    create_from_fn create_from =
+        (create_from_fn)ctb_lookup_security(&s_from, "SecCertificateCreateFromData");
+    if (get_ptr == 0 || get_len == 0 || create_from == 0) {
+        return 0;
+    }
+    long len = get_len(cf_data);
+    const uint8_t *bytes = get_ptr(cf_data);
+    if (len <= 0 || bytes == 0) {
+        return 0;
+    }
+    struct ctb_cssm_data cd;
+    cd.length = (size_t)len;
+    cd.data = (uint8_t *)(uintptr_t)bytes;
+    const void *cert_out = 0;
+    /* CSSM_CERT_X_509v3 == 1, CSSM_CERT_ENCODING_DER == 3 */
+    if (create_from(&cd, 1, 3, &cert_out) == 0) {
+        return cert_out;
+    }
+    return 0;
+}
+
+const void *SecCertificateCopyData(const void *certificate) {
+    typedef const void *(*fn_t)(const void *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_security(&s_fn, "SecCertificateCopyData");
+    if (native != 0) {
+        return native(certificate);
+    }
+    if (certificate == 0) {
+        return 0;
+    }
+    typedef int32_t (*get_data_fn)(const void *, struct ctb_cssm_data *);
+    typedef const void *(*cfdata_create_fn)(const void *, const uint8_t *, long);
+    static void *volatile s_get = 0;
+    static void *volatile s_create = 0;
+    get_data_fn get_data =
+        (get_data_fn)ctb_lookup_security(&s_get, "SecCertificateGetData");
+    cfdata_create_fn cf_create =
+        (cfdata_create_fn)ctb_lookup_cf(&s_create, "CFDataCreate");
+    if (get_data == 0 || cf_create == 0) {
+        return 0;
+    }
+    struct ctb_cssm_data cd;
+    cd.length = 0;
+    cd.data = 0;
+    if (get_data(certificate, &cd) == 0 && cd.data != 0) {
+        return cf_create(0, cd.data, (long)cd.length);
+    }
+    return 0;
+}
+
+const void *SecCertificateCopySubjectSummary(const void *certificate) {
+    typedef const void *(*fn_t)(const void *);
+    static void *volatile s_fn = 0;
+    fn_t native =
+        (fn_t)ctb_lookup_security(&s_fn, "SecCertificateCopySubjectSummary");
+    if (native != 0) {
+        return native(certificate);
+    }
+    typedef const void *(*cfstr_c_fn)(const void *, const char *, uint32_t);
+    static void *volatile s_cfstr = 0;
+    cfstr_c_fn create_str =
+        (cfstr_c_fn)ctb_lookup_cf(&s_cfstr, "CFStringCreateWithCString");
+    if (create_str != 0) {
+        /* kCFStringEncodingUTF8 == 0x08000100 */
+        return create_str(0, "certificate", 0x08000100u);
+    }
+    return 0;
+}
+
+const void *SecPolicyCreateSSL(unsigned char server, const void *hostname) {
+    typedef const void *(*fn_t)(unsigned char, const void *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_security(&s_fn, "SecPolicyCreateSSL");
+    if (native != 0) {
+        return native(server, hostname);
+    }
+    /* Fallback to Mac OS X 10.3+ SecPolicySearchCreate(CSSM_CERT_X_509v3, &CSSMOID_APPLE_TP_SSL, 0, &search) */
+    typedef int32_t (*search_create_fn)(
+        uint32_t,
+        const struct ctb_cssm_data *,
+        const void *,
+        void **
+    );
+    typedef int32_t (*search_next_fn)(void *, const void **);
+    typedef void (*cfrelease_fn)(const void *);
+    static void *volatile s_sc = 0;
+    static void *volatile s_sn = 0;
+    static void *volatile s_oid = 0;
+    static void *volatile s_rel = 0;
+    search_create_fn sc =
+        (search_create_fn)ctb_lookup_security(&s_sc, "SecPolicySearchCreate");
+    search_next_fn sn =
+        (search_next_fn)ctb_lookup_security(&s_sn, "SecPolicySearchCopyNext");
+    const struct ctb_cssm_data *ssl_oid =
+        (const struct ctb_cssm_data *)ctb_lookup_security(&s_oid, "CSSMOID_APPLE_TP_SSL");
+    cfrelease_fn cf_rel = (cfrelease_fn)ctb_lookup_cf(&s_rel, "CFRelease");
+    if (sc != 0 && sn != 0 && ssl_oid != 0) {
+        void *search_ref = 0;
+        if (sc(1 /* CSSM_CERT_X_509v3 */, ssl_oid, 0, &search_ref) == 0 && search_ref != 0) {
+            const void *policy_ref = 0;
+            (void)sn(search_ref, &policy_ref);
+            if (cf_rel != 0) {
+                cf_rel(search_ref);
+            }
+            return policy_ref;
+        }
+    }
+    return 0;
+}
+
+int32_t SecTrustSetAnchorCertificatesOnly(
+    const void *trust,
+    unsigned char anchorCertificatesOnly
+) {
+    typedef int32_t (*fn_t)(const void *, unsigned char);
+    static void *volatile s_fn = 0;
+    fn_t native =
+        (fn_t)ctb_lookup_security(&s_fn, "SecTrustSetAnchorCertificatesOnly");
+    if (native != 0) {
+        return native(trust, anchorCertificatesOnly);
+    }
+    return 0;
+}
+
+int32_t SecTrustSetOCSPResponse(const void *trust, const void *responseData) {
+    typedef int32_t (*fn_t)(const void *, const void *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_security(&s_fn, "SecTrustSetOCSPResponse");
+    if (native != 0) {
+        return native(trust, responseData);
+    }
+    return 0;
+}
+
+int32_t SecTrustSettingsCopyCertificates(int domain, const void **certsOut) {
+    typedef int32_t (*fn_t)(int, const void **);
+    static void *volatile s_fn = 0;
+    fn_t native =
+        (fn_t)ctb_lookup_security(&s_fn, "SecTrustSettingsCopyCertificates");
+    if (native != 0) {
+        return native(domain, certsOut);
+    }
+    if (domain == 2 /* kSecTrustSettingsDomainSystem */) {
+        return SecTrustCopyAnchorCertificates(certsOut);
+    }
+    if (certsOut != 0) {
+        *certsOut = 0;
+    }
+    return -25300 /* errSecItemNotFound */;
+}
+
+int32_t SecTrustSettingsCopyTrustSettings(
+    const void *certRef,
+    int domain,
+    const void **trustSettings
+) {
+    typedef int32_t (*fn_t)(const void *, int, const void **);
+    static void *volatile s_fn = 0;
+    fn_t native =
+        (fn_t)ctb_lookup_security(&s_fn, "SecTrustSettingsCopyTrustSettings");
+    if (native != 0) {
+        return native(certRef, domain, trustSettings);
+    }
+    if (trustSettings != 0) {
+        *trustSettings = 0;
+    }
+    return -25300 /* errSecItemNotFound */;
+}
+
+/* ========================================================================== *
+ * 15. Remaining 10.5+ BSD Syscall & Fortify/SSP Helpers                      *
+ * ========================================================================== */
+
+int fsetattrlist(
+    int fd,
+    void *attrList,
+    void *attrBuf,
+    size_t attrBufSize,
+    unsigned long options
+) {
+    typedef int (*fn_t)(int, void *, void *, size_t, unsigned long);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "fsetattrlist");
+    if (native != 0) {
+        return native(fd, attrList, attrBuf, attrBufSize, options);
+    }
+    char pathbuf[PATH_MAX];
+    if (ctb_raw_fcntl(fd, CTB_F_GETPATH, (intptr_t)pathbuf) != 0) {
+        return -1;
+    }
+    return setattrlist(pathbuf, attrList, attrBuf, attrBufSize, options | CTB_FSOPT_NOFOLLOW);
+}
+
+int lchmod(const char *path, mode_t mode) {
+    typedef int (*fn_t)(const char *, mode_t);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "lchmod");
+    if (native != 0) {
+        return native(path, mode);
+    }
+    #define CTB_ATTR_CMN_ACCESSMASK 0x00020000u
+    struct ctb_attrlist al;
+    uint32_t mask = (uint32_t)mode;
+    memset(&al, 0, sizeof(al));
+    al.bitmapcount = CTB_ATTR_BIT_MAP_COUNT;
+    al.commonattr = CTB_ATTR_CMN_ACCESSMASK;
+    return setattrlist(path, &al, &mask, sizeof(mask), CTB_FSOPT_NOFOLLOW);
+}
+
+int lutimes(const char *path, const struct timeval tv[2]) {
+    typedef int (*fn_t)(const char *, const struct timeval[2]);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "lutimes");
+    if (native != 0) {
+        return native(path, tv);
+    }
+    if (tv == 0) {
+        return utimensat(CTB_AT_FDCWD, path, 0, CTB_AT_SYMLINK_NOFOLLOW);
+    }
+    struct timespec ts[2];
+    ts[0].tv_sec = tv[0].tv_sec;
+    ts[0].tv_nsec = (long)tv[0].tv_usec * 1000L;
+    ts[1].tv_sec = tv[1].tv_sec;
+    ts[1].tv_nsec = (long)tv[1].tv_usec * 1000L;
+    return utimensat(CTB_AT_FDCWD, path, ts, CTB_AT_SYMLINK_NOFOLLOW);
+}
+
+struct ctb_sf_hdtr {
+    struct iovec *headers;
+    int           hdr_cnt;
+    struct iovec *trailers;
+    int           trl_cnt;
+};
+
+int sendfile(int fd, int s, off_t offset, off_t *len, void *hdtr_ptr, int flags) {
+    typedef int (*fn_t)(int, int, off_t, off_t *, void *, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "sendfile");
+    if (native != 0) {
+        return native(fd, s, offset, len, hdtr_ptr, flags);
+    }
+    if (len == 0 || offset < 0) {
+        errno = (len == 0) ? EFAULT : EINVAL;
+        return -1;
+    }
+    off_t req_bytes = *len;
+    off_t sent_total = 0;
+    const struct ctb_sf_hdtr *hdtr = (const struct ctb_sf_hdtr *)hdtr_ptr;
+
+    if (hdtr != 0 && hdtr->headers != 0 && hdtr->hdr_cnt > 0) {
+        for (int i = 0; i < hdtr->hdr_cnt; i++) {
+            const uint8_t *p = (const uint8_t *)hdtr->headers[i].iov_base;
+            size_t rem = hdtr->headers[i].iov_len;
+            while (rem > 0) {
+                ssize_t nw = write(s, p, rem);
+                if (nw < 0) {
+                    if (errno == EINTR) {
+                        continue;
+                    }
+                    *len = sent_total;
+                    return -1;
+                }
+                p += nw;
+                rem -= (size_t)nw;
+                sent_total += (off_t)nw;
+            }
+        }
+    }
+
+    uint8_t buf[16384];
+    off_t file_off = offset;
+    off_t file_rem = req_bytes;
+    for (;;) {
+        size_t chunk = sizeof(buf);
+        if (req_bytes > 0) {
+            if (file_rem <= 0) {
+                break;
+            }
+            if ((off_t)chunk > file_rem) {
+                chunk = (size_t)file_rem;
+            }
+        }
+        ssize_t nr = pread(fd, buf, chunk, file_off);
+        if (nr < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            *len = sent_total;
+            return -1;
+        }
+        if (nr == 0) {
+            break;
+        }
+        size_t off_w = 0;
+        while (off_w < (size_t)nr) {
+            ssize_t nw = write(s, buf + off_w, (size_t)nr - off_w);
+            if (nw < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                *len = sent_total;
+                return -1;
+            }
+            off_w += (size_t)nw;
+            sent_total += (off_t)nw;
+        }
+        file_off += (off_t)nr;
+        if (req_bytes > 0) {
+            file_rem -= (off_t)nr;
+        }
+    }
+
+    if (hdtr != 0 && hdtr->trailers != 0 && hdtr->trl_cnt > 0) {
+        for (int i = 0; i < hdtr->trl_cnt; i++) {
+            const uint8_t *p = (const uint8_t *)hdtr->trailers[i].iov_base;
+            size_t rem = hdtr->trailers[i].iov_len;
+            while (rem > 0) {
+                ssize_t nw = write(s, p, rem);
+                if (nw < 0) {
+                    if (errno == EINTR) {
+                        continue;
+                    }
+                    *len = sent_total;
+                    return -1;
+                }
+                p += nw;
+                rem -= (size_t)nw;
+                sent_total += (off_t)nw;
+            }
+        }
+    }
+
+    *len = sent_total;
+    return 0;
+}
+
+uintptr_t __stack_chk_guard = 0x595e9fbdUL;
+
+void __stack_chk_fail(void) {
+    abort();
+}
+
+void *__memcpy_chk(void *dst, const void *src, size_t len, size_t dstlen) {
+    if (len > dstlen) {
+        abort();
+    }
+    return memcpy(dst, src, len);
+}
+
+void *__memmove_chk(void *dst, const void *src, size_t len, size_t dstlen) {
+    if (len > dstlen) {
+        abort();
+    }
+    return memmove(dst, src, len);
+}
+
+void *__memset_chk(void *dst, int val, size_t len, size_t dstlen) {
+    if (len > dstlen) {
+        abort();
+    }
+    return memset(dst, val, len);
+}
+
+int __vsnprintf_chk(
+    char *str,
+    size_t len,
+    int flags,
+    size_t slen,
+    const char *format,
+    va_list ap
+) {
+    (void)flags;
+    if (len > slen) {
+        abort();
+    }
+    return vsnprintf(str, len, format, ap);
+}
+
+int __snprintf_chk(
+    char *str,
+    size_t len,
+    int flags,
+    size_t slen,
+    const char *format,
+    ...
+) {
+    va_list ap;
+    va_start(ap, format);
+    int rc = __vsnprintf_chk(str, len, flags, slen, format, ap);
+    va_end(ap);
+    return rc;
+}
+
+/* ========================================================================== *
+ * 16. `kevent` (`EV_RECEIPT` + `EVFILT_USER` Self-Pipe for Tokio/mio, 10.6+) *
+ * ========================================================================== */
+
+struct ctb_kevent32 {
+    uintptr_t ident;
+    int16_t   filter;
+    uint16_t  flags;
+    uint32_t  fflags;
+    intptr_t  data;
+    void     *udata;
+};
+
+#define CTB_EVFILT_READ   (-1)
+#define CTB_EVFILT_USER   (-10)
+#define CTB_EV_ADD        0x0001u
+#define CTB_EV_DELETE     0x0002u
+#define CTB_EV_CLEAR      0x0020u
+#define CTB_EV_RECEIPT    0x0040u
+#define CTB_EV_ERROR      0x4000u
+#define CTB_NOTE_TRIGGER  0x01000000u
+
+#define CTB_MAX_KQ_WAKERS 256
+
+struct ctb_kq_waker_slot {
+    int       active;
+    int       waker_kq_fd;
+    uintptr_t user_ident;
+    void     *udata;
+    int       pipe_r;
+    int       pipe_w;
+};
+
+static pthread_mutex_t s_kq_mutex = PTHREAD_MUTEX_INITIALIZER;
+static struct ctb_kq_waker_slot s_kq_wakers[CTB_MAX_KQ_WAKERS];
+
+static int ctb_raw_close(int fd) {
+    typedef int (*fn_t)(int);
+    static void *volatile s_nc_u2003 = 0;
+    static void *volatile s_u2003 = 0;
+    static void *volatile s_base = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_nc_u2003, "close$NOCANCEL$UNIX2003");
+    if (fn == 0) {
+        fn = (fn_t)ctb_lookup_libsystem(&s_u2003, "close$UNIX2003");
+    }
+    if (fn == 0) {
+        fn = (fn_t)ctb_lookup_libsystem(&s_base, "close");
+    }
+    return (fn != 0) ? fn(fd) : -1;
+}
+
+static int ctb_raw_kqueue(void) {
+    typedef int (*fn_t)(void);
+    static void *volatile s_fn = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "kqueue");
+    if (fn == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    return fn();
+}
+
+static int ctb_raw_kevent(
+    int kq,
+    const struct ctb_kevent32 *changelist,
+    int nchanges,
+    struct ctb_kevent32 *eventlist,
+    int nevents,
+    const struct timespec *timeout
+) {
+    typedef int (*fn_t)(
+        int,
+        const struct ctb_kevent32 *,
+        int,
+        struct ctb_kevent32 *,
+        int,
+        const struct timespec *
+    );
+    static void *volatile s_fn = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "kevent");
+    if (fn == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    return fn(kq, changelist, nchanges, eventlist, nevents, timeout);
+}
+
+static int ctb_has_native_evfilt_user(void) {
+    static int volatile s_has = 0;
+    int v = __atomic_load_n(&s_has, __ATOMIC_ACQUIRE);
+    if (v != 0) {
+        return v > 0;
+    }
+    int kq = ctb_raw_kqueue();
+    int ok = 0;
+    if (kq >= 0) {
+        struct ctb_kevent32 ev;
+        struct timespec zts = { 0, 0 };
+        memset(&ev, 0, sizeof(ev));
+        ev.ident = 0;
+        ev.filter = CTB_EVFILT_USER;
+        ev.flags = CTB_EV_ADD | CTB_EV_CLEAR | CTB_EV_RECEIPT;
+        int rc = ctb_raw_kevent(kq, &ev, 1, &ev, 1, &zts);
+        if (rc == 1 && (ev.flags & CTB_EV_ERROR) != 0 && ev.data == 0) {
+            ok = 1;
+        }
+        (void)ctb_raw_close(kq);
+    }
+    v = ok ? 1 : -1;
+    __atomic_store_n(&s_has, v, __ATOMIC_RELEASE);
+    return v > 0;
+}
+
+static void ctb_cleanup_kq_waker_on_close(int fd) {
+    int r_to_close = -1;
+    int w_to_close = -1;
+    pthread_mutex_lock(&s_kq_mutex);
+    for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
+        if (s_kq_wakers[i].active && s_kq_wakers[i].waker_kq_fd == fd) {
+            r_to_close = s_kq_wakers[i].pipe_r;
+            w_to_close = s_kq_wakers[i].pipe_w;
+            s_kq_wakers[i].active = 0;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&s_kq_mutex);
+    if (r_to_close >= 0) {
+        (void)ctb_raw_close(r_to_close);
+    }
+    if (w_to_close >= 0) {
+        (void)ctb_raw_close(w_to_close);
+    }
+}
+
+int ctb_close_nocancel_u2003(int fd) __asm__("_close$NOCANCEL$UNIX2003");
+int ctb_close_nocancel_u2003(int fd) {
+    if (!ctb_has_native_evfilt_user() && fd >= 0) {
+        ctb_cleanup_kq_waker_on_close(fd);
+    }
+    return ctb_raw_close(fd);
+}
+
+int ctb_close_nocancel(int fd) __asm__("_close$NOCANCEL");
+int ctb_close_nocancel(int fd) {
+    if (!ctb_has_native_evfilt_user() && fd >= 0) {
+        ctb_cleanup_kq_waker_on_close(fd);
+    }
+    return ctb_raw_close(fd);
+}
+
+int ctb_close_u2003(int fd) __asm__("_close$UNIX2003");
+int ctb_close_u2003(int fd) {
+    if (!ctb_has_native_evfilt_user() && fd >= 0) {
+        ctb_cleanup_kq_waker_on_close(fd);
+    }
+    return ctb_raw_close(fd);
+}
+
+static int ctb_handle_evfilt_user_change(
+    int kq,
+    const struct ctb_kevent32 *chg
+) {
+    if ((chg->fflags & CTB_NOTE_TRIGGER) != 0) {
+        int target_w = -1;
+        pthread_mutex_lock(&s_kq_mutex);
+        for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
+            if (s_kq_wakers[i].active && s_kq_wakers[i].waker_kq_fd == kq) {
+                target_w = s_kq_wakers[i].pipe_w;
+                break;
+            }
+        }
+        if (target_w < 0) {
+            for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
+                if (s_kq_wakers[i].active
+                    && s_kq_wakers[i].user_ident == chg->ident
+                    && s_kq_wakers[i].udata == chg->udata) {
+                    target_w = s_kq_wakers[i].pipe_w;
+                    break;
+                }
+            }
+        }
+        pthread_mutex_unlock(&s_kq_mutex);
+        if (target_w < 0) {
+            return ENOENT;
+        }
+        uint8_t byte = 1;
+        ssize_t nw = write(target_w, &byte, 1);
+        if (nw < 0 && errno != EAGAIN && errno != EINTR) {
+            return errno;
+        }
+        return 0;
+    }
+
+    if ((chg->flags & CTB_EV_DELETE) != 0) {
+        ctb_cleanup_kq_waker_on_close(kq);
+        return 0;
+    }
+
+    if ((chg->flags & CTB_EV_ADD) != 0) {
+        int p[2];
+        if (pipe(p) != 0) {
+            return errno;
+        }
+        (void)ctb_raw_fcntl(p[0], F_SETFD, FD_CLOEXEC);
+        (void)ctb_raw_fcntl(p[1], F_SETFD, FD_CLOEXEC);
+        int fl0 = ctb_raw_fcntl(p[0], F_GETFL, 0);
+        if (fl0 >= 0) {
+            (void)ctb_raw_fcntl(p[0], F_SETFL, fl0 | O_NONBLOCK);
+        }
+        int fl1 = ctb_raw_fcntl(p[1], F_GETFL, 0);
+        if (fl1 >= 0) {
+            (void)ctb_raw_fcntl(p[1], F_SETFL, fl1 | O_NONBLOCK);
+        }
+
+        struct ctb_kevent32 reg;
+        struct timespec zts = { 0, 0 };
+        memset(&reg, 0, sizeof(reg));
+        reg.ident = (uintptr_t)p[0];
+        reg.filter = CTB_EVFILT_READ;
+        reg.flags = CTB_EV_ADD | CTB_EV_CLEAR;
+        reg.udata = chg->udata;
+        if (ctb_raw_kevent(kq, &reg, 1, 0, 0, &zts) < 0) {
+            int saved = errno;
+            (void)ctb_raw_close(p[0]);
+            (void)ctb_raw_close(p[1]);
+            return saved;
+        }
+
+        int placed = 0;
+        int old_r = -1;
+        int old_w = -1;
+        pthread_mutex_lock(&s_kq_mutex);
+        for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
+            if (s_kq_wakers[i].active && s_kq_wakers[i].waker_kq_fd == kq) {
+                old_r = s_kq_wakers[i].pipe_r;
+                old_w = s_kq_wakers[i].pipe_w;
+                s_kq_wakers[i].user_ident = chg->ident;
+                s_kq_wakers[i].udata = chg->udata;
+                s_kq_wakers[i].pipe_r = p[0];
+                s_kq_wakers[i].pipe_w = p[1];
+                placed = 1;
+                break;
+            }
+        }
+        if (!placed) {
+            for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
+                if (!s_kq_wakers[i].active) {
+                    s_kq_wakers[i].active = 1;
+                    s_kq_wakers[i].waker_kq_fd = kq;
+                    s_kq_wakers[i].user_ident = chg->ident;
+                    s_kq_wakers[i].udata = chg->udata;
+                    s_kq_wakers[i].pipe_r = p[0];
+                    s_kq_wakers[i].pipe_w = p[1];
+                    placed = 1;
+                    break;
+                }
+            }
+        }
+        pthread_mutex_unlock(&s_kq_mutex);
+
+        if (old_r >= 0) {
+            (void)ctb_raw_close(old_r);
+        }
+        if (old_w >= 0) {
+            (void)ctb_raw_close(old_w);
+        }
+        if (!placed) {
+            (void)ctb_raw_close(p[0]);
+            (void)ctb_raw_close(p[1]);
+            return ENOMEM;
+        }
+        return 0;
+    }
+
+    return 0;
+}
+
+int ctb_kevent_shim(
+    int kq,
+    const struct ctb_kevent32 *changelist,
+    int nchanges,
+    struct ctb_kevent32 *eventlist,
+    int nevents,
+    const struct timespec *timeout
+) __asm__("_kevent");
+int ctb_kevent_shim(
+    int kq,
+    const struct ctb_kevent32 *changelist,
+    int nchanges,
+    struct ctb_kevent32 *eventlist,
+    int nevents,
+    const struct timespec *timeout
+) {
+    if (ctb_has_native_evfilt_user()) {
+        return ctb_raw_kevent(kq, changelist, nchanges, eventlist, nevents, timeout);
+    }
+
+    int receipts_written = 0;
+    int all_changes_requested_receipt = (nchanges > 0);
+    struct timespec zts = { 0, 0 };
+
+    for (int i = 0; i < nchanges; i++) {
+        struct ctb_kevent32 chg = changelist[i];
+        int want_receipt = (chg.flags & CTB_EV_RECEIPT) != 0;
+        if (!want_receipt) {
+            all_changes_requested_receipt = 0;
+        }
+        int err_code = 0;
+        if (chg.filter == CTB_EVFILT_USER) {
+            err_code = ctb_handle_evfilt_user_change(kq, &chg);
+        } else {
+            struct ctb_kevent32 stripped = chg;
+            stripped.flags = (uint16_t)(chg.flags & ~CTB_EV_RECEIPT);
+            struct ctb_kevent32 err_ev;
+            memset(&err_ev, 0, sizeof(err_ev));
+            int rc = ctb_raw_kevent(kq, &stripped, 1, &err_ev, 1, &zts);
+            if (rc < 0) {
+                err_code = errno;
+            } else if (rc == 1 && (err_ev.flags & CTB_EV_ERROR) != 0) {
+                err_code = (int)err_ev.data;
+            }
+        }
+
+        if (want_receipt || err_code != 0) {
+            if (eventlist != 0 && receipts_written < nevents) {
+                struct ctb_kevent32 rec = chg;
+                rec.flags = (uint16_t)(chg.flags | CTB_EV_ERROR);
+                rec.data = (intptr_t)err_code;
+                eventlist[receipts_written++] = rec;
+            } else if (err_code != 0 && !want_receipt) {
+                errno = err_code;
+                return -1;
+            }
+        }
+    }
+
+    if (nchanges > 0 && (all_changes_requested_receipt || nevents <= receipts_written)) {
+        return receipts_written;
+    }
+
+    int rem_events = nevents - receipts_written;
+    struct ctb_kevent32 *out_ptr =
+        (eventlist != 0) ? (eventlist + receipts_written) : 0;
+    int got = ctb_raw_kevent(kq, 0, 0, out_ptr, rem_events, timeout);
+    if (got < 0) {
+        return (receipts_written > 0) ? receipts_written : -1;
+    }
+
+    /* Translate any woken self-pipe EVFILT_READ back to EVFILT_USER! */
+    if (got > 0 && out_ptr != 0) {
+        for (int j = 0; j < got; j++) {
+            if (out_ptr[j].filter == CTB_EVFILT_READ) {
+                int match_fd = -1;
+                uintptr_t u_ident = 0;
+                pthread_mutex_lock(&s_kq_mutex);
+                for (int k = 0; k < CTB_MAX_KQ_WAKERS; k++) {
+                    if (s_kq_wakers[k].active
+                        && (uintptr_t)s_kq_wakers[k].pipe_r == out_ptr[j].ident) {
+                        match_fd = s_kq_wakers[k].pipe_r;
+                        u_ident = s_kq_wakers[k].user_ident;
+                        break;
+                    }
+                }
+                pthread_mutex_unlock(&s_kq_mutex);
+                if (match_fd >= 0) {
+                    uint8_t drain[64];
+                    while (read(match_fd, drain, sizeof(drain)) > 0) {}
+                    out_ptr[j].ident = u_ident;
+                    out_ptr[j].filter = CTB_EVFILT_USER;
+                    out_ptr[j].fflags = 0;
+                    out_ptr[j].data = 0;
+                }
+            }
+        }
+    }
+
+    return receipts_written + got;
+}
+
+

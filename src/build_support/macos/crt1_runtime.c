@@ -28,9 +28,48 @@ char **NXArgv = 0;
 char **environ = 0;
 const char *__progname = "";
 
+/*
+ * Classic 28-byte (__DATA, __dyld) section recognized by Darwin 8's dyld:
+ * - dyld populates `func_lookup` (+4) at launch with its internal lookup entry
+ *   point, which our exported `_dyld_func_lookup` function delegates to when
+ *   called by `libSystem.B.dylib` (e.g., `NSVersionOfLinkTimeLibrary` inside
+ *   `CoreFoundation`'s `_CFExecutableLinkedOnOrAfter`).
+ * - Its presence also tells Darwin 8 dyld to defer framework initializers
+ *   (such as `CoreFoundation`'s `__CFInitialize`) until after
+ *   `mach_init_routine()` has initialized `mach_task_self_` and malloc's
+ *   default zone, at which point we invoke
+ *   `__dyld_make_delayed_module_initializer_calls`.
+ * - On Darwin 9+ (10.5–10.14), dyld continues to honor `(__DATA, __dyld)` for
+ *   full 10.4 `crt1.o` backwards compatibility.
+ */
+struct __ctb_dyld_section {
+    uintptr_t lazy_binder;
+    int (*func_lookup)(const char *dyld_func_name, void **address);
+    uintptr_t reserved[5];
+};
+
+__attribute__((section("__DATA,__dyld"), used))
+static volatile struct __ctb_dyld_section s_ctb_dyld_section = {
+    0, 0, { 0, 0, 0, 0, 0 }
+};
+
+int _dyld_func_lookup(const char *dyld_func_name, void **address);
+
+int _dyld_func_lookup(const char *dyld_func_name, void **address) {
+    int (*lookup_fn)(const char *, void **) = s_ctb_dyld_section.func_lookup;
+    if (lookup_fn != 0) {
+        return lookup_fn(dyld_func_name, address);
+    }
+    if (address != 0) {
+        *address = 0;
+    }
+    return 0;
+}
+
 extern int *_NSGetArgc(void);
 extern char ***_NSGetArgv(void);
 extern char ***_NSGetEnviron(void);
+extern char **_NSGetProgname(void);
 extern void (*mach_init_routine)(void) __attribute__((weak_import));
 extern int (*_cthread_init_routine)(void) __attribute__((weak_import));
 extern void __keymgr_dwarf2_register_sections(void) __attribute__((weak_import));
@@ -91,6 +130,10 @@ void __ctb_darwin_start(uintptr_t *initial_sp) {
     if (ns_env != 0) {
         *ns_env = envp;
     }
+    char **ns_prog = _NSGetProgname();
+    if (ns_prog != 0) {
+        *ns_prog = (char *)__progname;
+    }
 
     /*
      * Register (__TEXT, __eh_frame) unwind sections across loaded images with
@@ -98,6 +141,18 @@ void __ctb_darwin_start(uintptr_t *initial_sp) {
      */
     if (&__keymgr_dwarf2_register_sections != 0) {
         __keymgr_dwarf2_register_sections();
+    }
+
+    int (*lookup_fn)(const char *, void **) = s_ctb_dyld_section.func_lookup;
+    if (lookup_fn != 0) {
+        void (*run_delayed_inits)(void) = 0;
+        lookup_fn(
+            "__dyld_make_delayed_module_initializer_calls",
+            (void **)&run_delayed_inits
+        );
+        if (run_delayed_inits != 0) {
+            run_delayed_inits();
+        }
     }
 
     int rc = main(argc, argv, envp, apple);

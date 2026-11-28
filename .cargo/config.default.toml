@@ -65,6 +65,8 @@ AR_x86_64_apple_darwin = { value = "scripts/cargo-ar", relative = true }
 CC_i686_apple_darwin8 = { value = "scripts/i686-darwin-clang", relative = true }
 CXX_i686_apple_darwin8 = { value = "scripts/i686-darwin-clang++", relative = true }
 AR_i686_apple_darwin8 = { value = "scripts/cargo-ar", relative = true }
+CFLAGS_i686_apple_darwin8 = { value = "-DOPENSSL_NO_ASM=1" }
+CXXFLAGS_i686_apple_darwin8 = { value = "-DOPENSSL_NO_ASM=1" }
 
 PKG_CONFIG_SYSROOT_DIR_i586_unknown_linux_musl = { value = "/usr/include/i386-linux-musl" }
 PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_musl = { value = "/usr/include/x86_64-linux-musl" }

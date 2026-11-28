@@ -143,6 +143,10 @@ detect_platform() {
                 printf '%s' "mac-x64"
                 return 0
                 ;;
+            i386|i686)
+                printf '%s' "mac-x86"
+                return 0
+                ;;
             arm64|aarch64)
                 printf '%s' "mac-arm64"
                 return 0
@@ -593,6 +597,8 @@ for p in "${platforms[@]}"; do
         target="x86_64-win7-windows-gnu"
     elif [[ "$p" == "freebsd-x64" ]]; then
         target="x86_64-unknown-freebsd"
+    elif [[ "$p" == "mac-x86" ]]; then
+        target="i686-apple-darwin8"
     elif [[ "$p" == "mac-x64" ]]; then
         target="x86_64-apple-darwin"
     elif [[ "$p" == "mac-arm64" ]]; then
@@ -602,10 +608,15 @@ for p in "${platforms[@]}"; do
         exit 1
     fi
 
+    cargo_target="$target"
+    if [[ "$target" == "i686-apple-darwin8" ]]; then
+        cargo_target="$PWD/src/build_support/macos/i686-apple-darwin8.json"
+    fi
+
     if [[ "$clean_targets" != "true" && "$platform_count" -gt 1 ]]; then
         avail_kib="$(free_disk_kib)"
         if [[ "$avail_kib" =~ ^[0-9]+$ && "$avail_kib" -lt "$min_free_kib" ]]; then
-            for other_triple in x86_64-unknown-linux-musl i586-unknown-linux-musl x86_64-win7-windows-gnu x86_64-unknown-freebsd x86_64-unknown-linux-gnu i586-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin; do
+            for other_triple in x86_64-unknown-linux-musl i586-unknown-linux-musl x86_64-win7-windows-gnu x86_64-unknown-freebsd x86_64-unknown-linux-gnu i586-unknown-linux-gnu i686-apple-darwin8 x86_64-apple-darwin aarch64-apple-darwin; do
                 if [[ "$other_triple" != "$target" && -d "target/$other_triple" ]]; then
                     echo "Low free disk space ($((avail_kib / 1048576)) GiB available); cleaning stale target/$other_triple before building $p..."
                     clean_single_target_dir "$other_triple"
@@ -621,6 +632,7 @@ for p in "${platforms[@]}"; do
         target_rustflags="$target_rustflags -C target-feature=+crt-static"
     fi
 
+    unset __CARGO_TESTS_ONLY_SRC_ROOT
     extra_cargo_flags=()
     if [[ "$target" == *-win7-* ]]; then
         export RUSTC_BOOTSTRAP=1
@@ -649,6 +661,18 @@ for p in "${platforms[@]}"; do
             echo "=== Compiling macOS sysroot ==="
             ./scripts/compile-macos-sysroot ${offline} || exit 1
         fi
+    fi
+
+    if [[ "$target" == "i686-apple-darwin8" ]]; then
+        if [[ ! -f "built/macos-sysroot/usr/lib/libctb_darwin_legacy_shim.a" || ! -d "built/macos-sysroot/rust-src/library" ]]; then
+            echo "=== Compiling macOS sysroot and legacy Darwin 8 polyfill ==="
+            ./scripts/compile-macos-sysroot ${offline} || exit 1
+        fi
+        cargo build ${offline} --release -p ctb-build-support --bin ctb-macho-ld || exit 1
+        export RUSTC_BOOTSTRAP=1
+        export __CARGO_TESTS_ONLY_SRC_ROOT="$PWD/built/macos-sysroot/rust-src/library"
+        export CTB_HOST_WORKSPACE_ROOT="$PWD"
+        extra_cargo_flags=(-Z "build-std=std,panic_abort" ${CARGO_BUILD_JOBS:+--jobs "$CARGO_BUILD_JOBS"})
     fi
 
     workspace_exclude_flags=()
@@ -687,18 +711,18 @@ for p in "${platforms[@]}"; do
 
         # Build workspace examples so example-based integration tests (which
         # spawn standalone example binaries) have their targets available.
-        CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" --examples --target "$target"
+        CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" --examples --target "$cargo_target"
 
         # Run tests if RUST_LOG is set (to get more verbose output). By default
         # even debug tests are quiet.
         if [[ -n "${RUST_LOG-}" ]]; then
-            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$target" -- "${test_harness_args[@]}" --nocapture || exit 1
+            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$cargo_target" -- "${test_harness_args[@]}" --nocapture || exit 1
         else
-            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$target" -- "${test_harness_args[@]}" || exit 1
+            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$cargo_target" -- "${test_harness_args[@]}" || exit 1
         fi
 
         if [[ "$target" == *windows* ]]; then
-            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace --doc --no-fail-fast --target "$target" || exit 1
+            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace --doc --no-fail-fast --target "$cargo_target" || exit 1
         fi
 
         if [[ "$build_binaries" != "true" ]]; then
@@ -707,7 +731,7 @@ for p in "${platforms[@]}"; do
             if [[ "$release" == "release" ]]; then
                 cli_build_args=(--release)
             fi
-            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$target" "${cli_build_args[@]}" || exit 1
+            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" "${cli_build_args[@]}" || exit 1
             if [[ "$target" == *windows* ]]; then
                 env -u DISPLAY bash scripts/test-compression-cli "$CARGO_TARGET_X86_64_WIN7_WINDOWS_GNU_RUNNER $PWD/target/$target/$release/ctoolbox.exe" || exit 1
             elif [[ "$target" == *darwin* && "$(uname -s)" != "Darwin" ]]; then
@@ -725,16 +749,16 @@ for p in "${platforms[@]}"; do
 
     if [[ "$build_binaries" == "true" ]]; then
         if [[ "$release" == "release" ]]; then
-            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$target" --release
+            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --release
             if [[ "$build_installer" == "true" ]]; then
-                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$target" --release
+                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" --release
             fi
         else
             # Cargo errors if you pass --debug for some reason
             # SLOW builds - add to RUSTFLAGS only when needed: ` -C passes=ee-instrument<post-inline>`
-            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$target" --features debug
+            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --features debug
             if [[ "$build_installer" == "true" ]]; then
-                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$target" # --features debug
+                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" # --features debug
             fi
         fi
     fi

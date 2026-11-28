@@ -124,6 +124,7 @@ enum GlobalDef {
     Absolute {
         value: u32,
         weak: bool,
+        pext: bool,
     },
     Common {
         size: u32,
@@ -254,8 +255,18 @@ pub fn run_linker(config: &LinkerConfig) -> Result<()> {
     let mut undefined_globals: BTreeMap<Vec<u8>, bool> = BTreeMap::new();
 
     // Synthesize standard Mach-O executable header handles at __TEXT base.
+    // `__mh_execute_header` MUST be exported (`pext: false`) in `extdef_syms` so
+    // `libSystem.B.dylib` (`_NSGetMachExecuteHeader` / `NSVersionOfLinkTimeLibrary`)
+    // resolves `&__mh_execute_header` at runtime instead of NULL.
+    defined_globals.insert(
+        b"__mh_execute_header".to_vec(),
+        GlobalDef::Absolute {
+            value: TEXT_BASE_VA,
+            weak: false,
+            pext: false,
+        },
+    );
     for synth in [
-        &b"__mh_execute_header"[..],
         &b"___mh_execute_header"[..],
         &b"___dso_handle"[..],
         &b"__dso_handle"[..],
@@ -265,6 +276,7 @@ pub fn run_linker(config: &LinkerConfig) -> Result<()> {
             GlobalDef::Absolute {
                 value: TEXT_BASE_VA,
                 weak: true,
+                pext: true,
             },
         );
     }
@@ -1075,10 +1087,10 @@ fn build_executable(
                     .context("global symbol VA overflow")?;
                 resolved_globals.insert(name.clone(), (va, ord, pext, weak));
             }
-            GlobalDef::Absolute { value, weak } => {
+            GlobalDef::Absolute { value, weak, pext } => {
                 resolved_globals.insert(
                     name.clone(),
-                    (value, macho::NO_SECT, true, weak),
+                    (value, macho::NO_SECT, pext, weak),
                 );
             }
             GlobalDef::Common { .. } => {
@@ -1130,13 +1142,34 @@ fn build_executable(
 
     for (name, &(va, ord, pext, weak)) in &resolved_globals {
         if ord == macho::NO_SECT {
-            local_syms.push((
-                name.clone(),
-                macho::N_ABS.0,
-                macho::NO_SECT,
-                0,
-                va,
-            ));
+            if pext {
+                local_syms.push((
+                    name.clone(),
+                    macho::N_ABS.0,
+                    macho::NO_SECT,
+                    0,
+                    va,
+                ));
+            } else if name.as_slice() == b"__mh_execute_header"
+                && !text_sections.is_empty()
+            {
+                extdef_syms.push((
+                    name.clone(),
+                    macho::N_SECT.0 | macho::N_EXT.0,
+                    1,
+                    macho::REFERENCED_DYNAMICALLY.0,
+                    va,
+                ));
+            } else {
+                let desc = if weak { macho::N_WEAK_DEF.0 } else { 0 };
+                extdef_syms.push((
+                    name.clone(),
+                    macho::N_ABS.0 | macho::N_EXT.0,
+                    macho::NO_SECT,
+                    desc,
+                    va,
+                ));
+            }
         } else if pext {
             local_syms.push((
                 name.clone(),
@@ -2284,6 +2317,7 @@ fn register_object_symbols(
             let candidate = GlobalDef::Absolute {
                 value: sym.n_value,
                 weak: weak_desc,
+                pext,
             };
             merge_global_def(&sym.name, candidate, &obj.label, defined_globals)?;
             undefined_globals.remove(&sym.name);
@@ -2741,7 +2775,7 @@ fn write_slice_at(buf: &mut [u8], cursor: &mut usize, src: &[u8]) -> Result<()> 
 )]
 mod tests {
     use super::*;
-    use object::read::Object;
+    use object::read::{Object, ObjectSymbol};
 
     #[test]
     fn test_link_minimal_i386_executable() {
@@ -2967,6 +3001,12 @@ mod tests {
         assert_eq!(parsed.kind(), object::ObjectKind::Executable);
         assert!(parsed.section_by_name("__symbol_stub").is_some());
         assert!(parsed.section_by_name("__nl_symbol_ptr").is_some());
+        assert!(
+            parsed
+                .symbols()
+                .any(|sym| sym.name() == Ok("__mh_execute_header") && sym.is_global()),
+            "__mh_execute_header must be exported in extdef_syms for _NSGetMachExecuteHeader"
+        );
         let _ = fs::remove_dir_all(&tmp_dir);
     }
 }
