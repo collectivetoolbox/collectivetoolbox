@@ -34,6 +34,9 @@ ar = "ar"
 [target.x86_64-apple-darwin]
 linker = "scripts/x86_64-darwin-clang"
 
+[target.i686-apple-darwin8]
+linker = "scripts/i686-darwin-clang"
+
 # Must have [env] table as last entry in config.toml so config.vendored.toml can append to it
 [env]
 # Resolves 'scripts/i586-musl-gcc' relative to this config file
@@ -58,6 +61,10 @@ AR_x86_64_unknown_freebsd = { value = "scripts/cargo-ar", relative = true }
 CC_x86_64_apple_darwin = { value = "scripts/x86_64-darwin-clang", relative = true }
 CXX_x86_64_apple_darwin = { value = "scripts/x86_64-darwin-clang++", relative = true }
 AR_x86_64_apple_darwin = { value = "scripts/cargo-ar", relative = true }
+
+CC_i686_apple_darwin8 = { value = "scripts/i686-darwin-clang", relative = true }
+CXX_i686_apple_darwin8 = { value = "scripts/i686-darwin-clang++", relative = true }
+AR_i686_apple_darwin8 = { value = "scripts/cargo-ar", relative = true }
 
 PKG_CONFIG_SYSROOT_DIR_i586_unknown_linux_musl = { value = "/usr/include/i386-linux-musl" }
 PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_musl = { value = "/usr/include/x86_64-linux-musl" }

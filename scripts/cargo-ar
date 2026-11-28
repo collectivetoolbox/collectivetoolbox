@@ -33,7 +33,7 @@ case "${TARGET:-}" in
     *-windows-gnu)
         ar_bin="x86_64-w64-mingw32-gcc-ar"
         ;;
-    *-apple-darwin)
+    *-apple-darwin*)
         ar_bin="llvm-ar"
         ;;
     *)

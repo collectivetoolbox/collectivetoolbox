@@ -145,10 +145,16 @@ while [ "$idx" -le "$#" ]; do
             idx=$((idx + 1))
             compile_flags_for_inline_src+=("$arg" "$next_val")
             ;;
+        -Wl,--as-needed)
+            continue
+            ;;
+        -Wl,*)
+            ld_args+=("$arg")
+            ;;
         -I*|-D*|-U*|-O*|-std=*|-W*)
             compile_flags_for_inline_src+=("$arg")
             ;;
-        -Wl,--as-needed|--target=*|-mmacosx-version-min=*|-march=*|-mcpu=*|-msse*|-m32|-f*|-g|-g*|-nodefaultlibs|-nostartfiles|-pthread|-Qunused-arguments)
+        --target=*|-mmacosx-version-min=*|-march=*|-mcpu=*|-msse*|-m32|-f*|-g|-g*|-nodefaultlibs|-nostartfiles|-pthread|-Qunused-arguments)
             continue
             ;;
         *.c|*.cc|*.cpp|*.cxx|*.s|*.S)
@@ -164,6 +170,16 @@ while [ "$idx" -le "$#" ]; do
 done
 
 shim_archive="$sysroot/usr/lib/libctb_darwin_legacy_shim.a"
+shim_src="$workspace_root/src/build_support/macos/darwin_legacy_shim.c"
+if [ -f "$shim_src" ] && { [ ! -f "$shim_archive" ] || [ "$shim_src" -nt "$shim_archive" ]; }; then
+    shim_tmp_o="$(mktemp /tmp/ctb-darwin-shim-XXXXXX.o)"
+    tmp_objs+=("$shim_tmp_o")
+    clang "${common_cc_flags[@]}" -O2 -c "$shim_src" -o "$shim_tmp_o"
+    if [ -e "$shim_archive" ]; then
+        rm "$shim_archive"
+    fi
+    llvm-ar rcs "$shim_archive" "$shim_tmp_o"
+fi
 if [ -f "$shim_archive" ]; then
     ld_args+=("$shim_archive")
 fi

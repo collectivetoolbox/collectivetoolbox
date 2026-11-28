@@ -133,6 +133,19 @@ if os.path.isdir(patches_root):
     if os.path.isfile(netdb_patch):
         shutil.copy2(netdb_patch, os.path.join(inc_dir, "netdb.h"))
 
+# Ensure machine/_limits.h exists for !__DARWIN_UNIX03 (10.4 Tiger) builds
+machine_limits_priv = os.path.join(inc_dir, "machine", "_limits.h")
+if not os.path.exists(machine_limits_priv):
+    os.makedirs(os.path.dirname(machine_limits_priv), exist_ok=True)
+    with open(machine_limits_priv, "w", encoding="utf-8") as fp:
+        fp.write(
+            "// SPDX-License-Identifier: CC0-1.0\n"
+            "#ifndef _BSD_MACHINE__LIMITS_H_\n"
+            "#define _BSD_MACHINE__LIMITS_H_\n"
+            "#define __DARWIN_CLK_TCK 100\n"
+            "#endif\n"
+        )
+
 # Preserve all SDK & patch license/readme files inside built/macos-sysroot/licenses/
 for src_repo, label in [(sdk_root, "macos-minimal-sdk"), (patches_root, "macos-minimal-sdk-patches")]:
     if not os.path.isdir(src_repo):
@@ -737,5 +750,97 @@ for fw_name, install_name, crate_list, check_workspace, prefixes in framework_sp
         format_yaml_license_header(cdirs, include_workspace_notice=check_workspace),
     )
     print(f"  Generated {fw_name}.framework/{fw_name}.tbd ({len(fw_syms)} symbols)")
+
+print("5. Compiling 32-bit Darwin 8 startup stubs and legacy polyfill archive...")
+macos_support_dir = os.path.join(workspace_root, "src/build_support/macos")
+i386_cc_flags = [
+    "clang",
+    "--target=i386-apple-macosx10.4.0",
+    "-march=pentium-m",
+    "-msse2",
+    "-mdynamic-no-pic",
+    "-femulated-tls",
+    f"--sysroot={sysroot}",
+    "-Qunused-arguments",
+]
+subprocess.run(
+    i386_cc_flags
+    + [
+        "-c",
+        os.path.join(macos_support_dir, "crt1_i386.S"),
+        "-o",
+        os.path.join(lib_dir, "crt1_i386.o"),
+    ],
+    check=True,
+)
+subprocess.run(
+    i386_cc_flags
+    + [
+        "-O2",
+        "-c",
+        os.path.join(macos_support_dir, "crt1_runtime.c"),
+        "-o",
+        os.path.join(lib_dir, "crt1_runtime_i386.o"),
+    ],
+    check=True,
+)
+shim_obj = os.path.join(lib_dir, "darwin_legacy_shim.o")
+shim_a = os.path.join(lib_dir, "libctb_darwin_legacy_shim.a")
+subprocess.run(
+    i386_cc_flags
+    + [
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Wno-unused-parameter",
+        "-c",
+        os.path.join(macos_support_dir, "darwin_legacy_shim.c"),
+        "-o",
+        shim_obj,
+    ],
+    check=True,
+)
+subprocess.run(["llvm-ar", "rcs", shim_a, shim_obj], check=True)
+os.remove(shim_obj)
+print("  Compiled crt1_i386.o, crt1_runtime_i386.o, and libctb_darwin_legacy_shim.a")
+
+# Create lightweight symlink overlay of rust-src fixing Rust 1.92's 64-bit-only
+# `as i64` cast in `library/std/src/sys/pal/unix/sync/condvar.rs` on 32-bit Apple.
+if rust_src_dirs:
+    orig_rust_src = rust_src_dirs[0]
+    overlay_rust_src = os.path.join(sysroot, "rust-src")
+    patched_rel = "library/std/src/sys/pal/unix/sync/condvar.rs"
+    patched_parts = patched_rel.split("/")
+
+    def build_symlink_overlay(src_dir, dst_dir, depth):
+        os.makedirs(dst_dir, exist_ok=True)
+        branch_name = patched_parts[depth] if depth < len(patched_parts) else None
+        for entry in os.listdir(src_dir):
+            s_path = os.path.join(src_dir, entry)
+            d_path = os.path.join(dst_dir, entry)
+            if entry == branch_name:
+                if depth == len(patched_parts) - 1:
+                    with open(s_path, "r", encoding="utf-8") as rfp:
+                        src_text = rfp.read()
+                    patched_text = src_text.replace(
+                        "const MAX_DURATION: Duration = Duration::from_nanos(u64::MAX);",
+                        "const MAX_DURATION: Duration = if core::mem::size_of::<libc::time_t>() < 8 {\n"
+                        "            Duration::from_secs(i32::MAX as u64)\n"
+                        "        } else {\n"
+                        "            Duration::from_nanos(u64::MAX)\n"
+                        "        };",
+                    ).replace(
+                        "tv_sec: dur.as_secs() as i64,\n            tv_nsec: dur.subsec_nanos() as i64,",
+                        "tv_sec: dur.as_secs() as libc::time_t,\n            tv_nsec: dur.subsec_nanos() as libc::c_long,",
+                    )
+                    with open(d_path, "w", encoding="utf-8") as wfp:
+                        wfp.write(patched_text)
+                else:
+                    build_symlink_overlay(s_path, d_path, depth + 1)
+            else:
+                os.symlink(s_path, d_path)
+
+    build_symlink_overlay(orig_rust_src, overlay_rust_src, 0)
+    print(f"  Generated 32-bit Apple rust-src overlay at {overlay_rust_src}")
 
 print(f"macOS sysroot ready at {sysroot}")
