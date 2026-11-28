@@ -5,6 +5,7 @@ After=network.target
 [Service]
 Type=simple
 ExecStart=%h/deploy/ctoolbox
+KillMode=mixed
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal
