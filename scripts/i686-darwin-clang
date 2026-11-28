@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of Collective Toolbox, a database and document workspace and utilities.
+# Copyright (C) 2026 Collective Toolbox Developers
+# Contact: info@collectivetoolbox.com
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+# A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program.  If not, see <https://www.gnu.org/licenses/>.
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+workspace_root="$(pwd)"
+cd - >/dev/null || exit 1
+
+sysroot="${CTB_MACOS_SYSROOT:-}"
+if [ -z "$sysroot" ]; then
+    if [ -d "$workspace_root/built/macos-sysroot" ]; then
+        sysroot="$workspace_root/built/macos-sysroot"
+    fi
+fi
+
+if [ -z "$sysroot" ] || [ ! -d "$sysroot" ]; then
+    cat >&2 <<EOF
+error: macOS sysroot not found for i686-apple-darwin8.
+Please build it from the vendored SDK first by running:
+  ./scripts/compile-macos-sysroot
+EOF
+    exit 1
+fi
+
+cmd="clang"
+if [[ "$(basename "$0")" == *"++"* ]] || [[ "${1:-}" == "--cxx" ]]; then
+    if [[ "${1:-}" == "--cxx" ]]; then
+        shift
+    fi
+    cmd="clang++"
+fi
+
+common_cc_flags=(
+    --target=i386-apple-macosx10.4.0
+    -march=pentium-m
+    -msse2
+    -mdynamic-no-pic
+    -femulated-tls
+    "--sysroot=$sysroot"
+    "-F$sysroot/System/Library/Frameworks"
+    -Qunused-arguments
+)
+
+is_compile_only=false
+is_info_only=false
+for arg in "$@"; do
+    case "$arg" in
+        -c|-S|-E|-M|-MM)
+            is_compile_only=true
+            ;;
+        --version|-dumpversion|-dumpmachine|--print-*|-print-*)
+            is_info_only=true
+            ;;
+    esac
+done
+
+if [ "$#" -eq 0 ] || [ "$is_compile_only" = true ] || [ "$is_info_only" = true ]; then
+    filtered_cc_args=()
+    for arg in "$@"; do
+        case "$arg" in
+            --target=i686-apple-macosx*|--target=i386-apple-macosx*|-mmacosx-version-min=*)
+                continue
+                ;;
+        esac
+        filtered_cc_args+=("$arg")
+    done
+    exec "$cmd" "${common_cc_flags[@]}" "${filtered_cc_args[@]}"
+fi
+
+# Link mode (possibly with inline C/C++/asm source files passed directly).
+macho_ld="${CTB_MACHO_LD:-}"
+if [ -z "$macho_ld" ]; then
+    if [ -x "$workspace_root/target/release/ctb-macho-ld" ]; then
+        macho_ld="$workspace_root/target/release/ctb-macho-ld"
+    elif [ -x "$workspace_root/target/debug/ctb-macho-ld" ]; then
+        macho_ld="$workspace_root/target/debug/ctb-macho-ld"
+    else
+        cargo build --quiet --manifest-path "$workspace_root/src/build_support/Cargo.toml" --bin ctb-macho-ld
+        macho_ld="$workspace_root/target/debug/ctb-macho-ld"
+    fi
+fi
+
+crt_dir="$sysroot/usr/lib"
+crt_asm_obj="$crt_dir/crt1_i386.o"
+crt_c_obj="$crt_dir/crt1_runtime_i386.o"
+if [ ! -f "$crt_asm_obj" ] || [ ! -f "$crt_c_obj" ] || \
+   [ "$workspace_root/src/build_support/macos/crt1_i386.S" -nt "$crt_asm_obj" ] || \
+   [ "$workspace_root/src/build_support/macos/crt1_runtime.c" -nt "$crt_c_obj" ]; then
+    clang "${common_cc_flags[@]}" -c "$workspace_root/src/build_support/macos/crt1_i386.S" -o "$crt_asm_obj"
+    clang "${common_cc_flags[@]}" -O2 -c "$workspace_root/src/build_support/macos/crt1_runtime.c" -o "$crt_c_obj"
+fi
+
+tmp_objs=()
+cleanup_tmp_objs() {
+    for f in "${tmp_objs[@]}"; do
+        if [ -e "$f" ]; then
+            rm "$f"
+        fi
+    done
+}
+trap cleanup_tmp_objs EXIT
+
+ld_args=(
+    -arch i386
+    "--sysroot=$sysroot"
+    "-L$sysroot/usr/lib"
+    "-F$sysroot/System/Library/Frameworks"
+    "$crt_asm_obj"
+    "$crt_c_obj"
+)
+
+compile_flags_for_inline_src=()
+idx=1
+while [ "$idx" -le "$#" ]; do
+    arg="${!idx}"
+    idx=$((idx + 1))
+
+    case "$arg" in
+        -o|-arch|-L|-F|-l|-framework|-weak_framework|-needed_framework|-filelist|-e|-u|-exported_symbol|-exported_symbols_list|-headerpad|-syslibroot)
+            next_val="${!idx}"
+            idx=$((idx + 1))
+            if { [ "$arg" = "-framework" ] || [ "$arg" = "-weak_framework" ] || [ "$arg" = "-needed_framework" ]; } && [ "$next_val" = "Foundation" ]; then
+                continue
+            fi
+            ld_args+=("$arg" "$next_val")
+            ;;
+        -I|-isystem|-include|-D|-U|-x)
+            next_val="${!idx}"
+            idx=$((idx + 1))
+            compile_flags_for_inline_src+=("$arg" "$next_val")
+            ;;
+        -I*|-D*|-U*|-O*|-std=*|-W*)
+            compile_flags_for_inline_src+=("$arg")
+            ;;
+        -Wl,--as-needed|--target=*|-mmacosx-version-min=*|-march=*|-mcpu=*|-msse*|-m32|-f*|-g|-g*|-nodefaultlibs|-nostartfiles|-pthread|-Qunused-arguments)
+            continue
+            ;;
+        *.c|*.cc|*.cpp|*.cxx|*.s|*.S)
+            tmp_o="$(mktemp /tmp/ctb-i686-darwin-XXXXXX.o)"
+            tmp_objs+=("$tmp_o")
+            "$cmd" "${common_cc_flags[@]}" "${compile_flags_for_inline_src[@]}" -c "$arg" -o "$tmp_o"
+            ld_args+=("$tmp_o")
+            ;;
+        *)
+            ld_args+=("$arg")
+            ;;
+    esac
+done
+
+shim_archive="$sysroot/usr/lib/libctb_darwin_legacy_shim.a"
+if [ -f "$shim_archive" ]; then
+    ld_args+=("$shim_archive")
+fi
+
+if [ "$cmd" = "clang++" ] && [ -f "$sysroot/usr/lib/libc++.tbd" ]; then
+    ld_args+=("-lc++")
+fi
+
+ld_args+=("-lgcc_s.1" "-lSystem")
+
+"$macho_ld" "${ld_args[@]}"

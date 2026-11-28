@@ -47,6 +47,7 @@ pub mod graph_index;
 pub mod ipc_codegen;
 pub mod license_consts;
 pub mod lint;
+pub mod macho_ld;
 pub mod seabios_builder;
 pub mod standard_boilerplate;
 pub mod v86_generator;

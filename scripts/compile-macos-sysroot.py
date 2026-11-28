@@ -277,7 +277,7 @@ def format_yaml_license_header(crate_dirs, include_workspace_notice=False):
     return "\n".join(lines) + "\n"
 
 
-def write_tbd_v4(tbd_path, install_name, symbols, license_comment):
+def write_tbd_v4(tbd_path, install_name, symbols, license_comment, current_version=None):
     sorted_syms = sorted(s for s in symbols if s and VALID_MACHO_SYM_RE.match(s))
     os.makedirs(os.path.dirname(tbd_path), exist_ok=True)
     with open(tbd_path, "w", encoding="utf-8") as fp:
@@ -286,11 +286,13 @@ def write_tbd_v4(tbd_path, install_name, symbols, license_comment):
         fp.write("--- !tapi-tbd\n")
         fp.write(license_comment)
         fp.write("tbd-version:     4\n")
-        fp.write("targets:         [ x86_64-macos ]\n")
+        fp.write("targets:         [ i386-macos, x86_64-macos ]\n")
         fp.write(f"install-name:    '{install_name}'\n")
+        if current_version:
+            fp.write(f"current-version: {current_version}\n")
         if sorted_syms:
             fp.write("exports:\n")
-            fp.write("  - targets:         [ x86_64-macos ]\n")
+            fp.write("  - targets:         [ i386-macos, x86_64-macos ]\n")
             fp.write("    symbols:         [\n")
             for idx, sym in enumerate(sorted_syms):
                 comma = "," if idx + 1 < len(sorted_syms) else ""
@@ -361,11 +363,45 @@ if os.path.isdir(rustpython_vendor_dir):
 
 extra_libsystem_syms = {
     # C / compiler runtime symbols exported by libSystem.B.dylib (<assert.h> and
-    # libsystem_c atexit ABI) referenced by C crates such as aws-lc-sys.
+    # libsystem_c atexit ABI) referenced by C crates such as aws-lc-sys, plus
+    # base Darwin 8 (10.4 Tiger) unsuffixed POSIX/Mach symbols called by our
+    # legacy 32-bit compatibility shim and startup stub.
     "___assert_rtn",
     "___cxa_atexit",
     "___cxa_finalize",
     "___cxa_finalize_ranges",
+    "___keymgr_dwarf2_register_sections",
+    "_valloc",
+    "_stat",
+    "_lstat",
+    "_fstat",
+    "_statfs",
+    "_fstatfs",
+    "_getmntinfo",
+    "_getfsstat",
+    "_opendir",
+    "_readdir",
+    "_readdir_r",
+    "_rewinddir",
+    "_seekdir",
+    "_telldir",
+    "_semaphore_create",
+    "_semaphore_destroy",
+    "_semaphore_signal",
+    "_semaphore_wait",
+    "_semaphore_timedwait",
+    "_host_statistics",
+    "_getattrlist",
+    "_acl_get_file",
+    "_acl_set_file",
+    "_acl_delete_def_file",
+    "_mach_init_routine",
+    "__cthread_init_routine",
+    "_thread_get_state",
+    "_mach_thread_self",
+    "_mach_port_deallocate",
+    "_valloc",
+    "_arc4random",
 }
 for cdir in libsystem_crate_dirs:
     extra_libsystem_syms.update(
@@ -514,8 +550,58 @@ for alias in (
         os.unlink(alias_path)
     os.symlink("libSystem.B.dylib", alias_path)
 
+libsystem_license_header = format_yaml_license_header(
+    libsystem_crate_dirs + rust_src_dirs, include_workspace_notice=True
+)
+all_libsystem_syms = (existing_libsystem_syms | set(added_libsystem_syms)) - linker_synthesized_syms
+write_tbd_v4(
+    os.path.join(lib_dir, "libSystem.B.tbd"),
+    "/usr/lib/libSystem.B.dylib",
+    all_libsystem_syms,
+    libsystem_license_header,
+    current_version="1292.100.5",
+)
+for alias in (
+    "libSystem.tbd",
+    "libc.tbd",
+    "libm.tbd",
+    "libpthread.tbd",
+    "libdl.tbd",
+    "libinfo.tbd",
+    "libSystem_blocks.tbd",
+):
+    alias_path = os.path.join(lib_dir, alias)
+    if os.path.lexists(alias_path):
+        os.unlink(alias_path)
+    os.symlink("libSystem.B.tbd", alias_path)
+
+# On Mac OS X 10.4–10.5, DWARF `_Unwind_*` routines live in `/usr/lib/libgcc_s.1.dylib`
+# (and 10.6–10.14 keep `/usr/lib/libgcc_s.1.dylib` as a re-export stub to libSystem).
+gcc_s_syms = {
+    "__Unwind_RaiseException",
+    "__Unwind_Resume",
+    "__Unwind_DeleteException",
+    "__Unwind_GetIP",
+    "__Unwind_GetLanguageSpecificData",
+    "__Unwind_GetRegionStart",
+    "__Unwind_SetGR",
+    "__Unwind_SetIP",
+    "__Unwind_Backtrace",
+    "__Unwind_GetCFA",
+    "__Unwind_GetDataRelBase",
+    "__Unwind_GetTextRelBase",
+    "___register_frame",
+}
+write_tbd_v4(
+    os.path.join(lib_dir, "libgcc_s.1.tbd"),
+    "/usr/lib/libgcc_s.1.dylib",
+    gcc_s_syms,
+    format_yaml_license_header(rust_src_dirs, include_workspace_notice=True),
+)
+os.symlink("libgcc_s.1.tbd", os.path.join(lib_dir, "libgcc_s.tbd"))
+
 print(
-    f"Compiled libSystem.B.dylib ({len(existing_libsystem_syms)} SDK + {len(added_libsystem_syms)} FFI symbols)"
+    f"Compiled libSystem.B.dylib + .tbd ({len(existing_libsystem_syms)} SDK + {len(added_libsystem_syms)} FFI symbols)"
 )
 
 print("4. Generating .tbd v4 stubs for open-source macOS libraries and frameworks...")
