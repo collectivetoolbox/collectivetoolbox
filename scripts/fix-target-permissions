@@ -22,31 +22,43 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 workspace_root="$(pwd)"
 cd - >/dev/null || exit 1
 
-# Repairs restrictive permissions inside Cargo build-script output directories
-# (notably zstd-sys and aws-lc-sys, whose build.rs scripts call std::fs::copy on
-# 0644 source headers, stripping default ACL write bits when built as root in a
-# dev container and causing PermissionDenied when later rebuilt on the host).
+uid="$(id -u)"
+repo_owner="$(stat -c '%u:%g' "$workspace_root" 2>/dev/null || printf '0:0')"
+repo_uid="${repo_owner%%:*}"
+graph_ledger_dir="$workspace_root/built/graph-ledger"
+
+# Repairs ownership and restrictive permissions inside Cargo build-script output
+# directories (notably zstd-sys and aws-lc-sys, whose build.rs scripts call
+# std::fs::copy on headers: on Linux, std::fs::copy invokes fchmod() on the
+# destination fd, which fails with EPERM / Os { code: 1 } when an existing file
+# is owned by another UID even if its mode is already 0666).
+# Never touches built/graph-ledger (read-only 0444 append-only highwater ledger).
 fix_tree() {
     local dir="$1"
     [[ -d "$dir" ]] || return 0
 
-    local uid
-    uid="$(id -u)"
+    if [[ "$uid" -eq 0 ]]; then
+        if [[ "$repo_uid" != "0" ]]; then
+            find "$dir" -path "$graph_ledger_dir" -prune -o -user 0 -exec chown -h "$repo_owner" {} + 2>/dev/null || true
+        fi
+        find "$dir" -path "$graph_ledger_dir" -prune -o -type d ! -perm -0777 -exec chmod 0777 {} + 2>/dev/null || true
+        find "$dir" -path "$graph_ledger_dir" -prune -o -type f ! -perm -0666 -exec chmod a+rw {} + 2>/dev/null || true
+        return 0
+    fi
 
     # Ensure directories owned by the current user are world-writable/searchable
-    # so both host and dev-container UIDs can create and replace files inside them.
-    find "$dir" -type d -user "$uid" ! -perm -0777 -exec chmod a+rwx {} + 2>/dev/null || true
+    # (without sticky bit) so both host and dev-container UIDs can replace files.
+    find "$dir" -path "$graph_ledger_dir" -prune -o -type d -user "$uid" ! -perm -0777 -exec chmod 0777 {} + 2>/dev/null || true
 
     # Upgrade regular files owned by the current user (e.g. headers copied with
     # 0644 by std::fs::copy) to a+rw in bulk.
-    find "$dir" -type f -user "$uid" ! -perm -0666 -exec chmod a+rw {} + 2>/dev/null || true
+    find "$dir" -path "$graph_ledger_dir" -prune -o -type f -user "$uid" ! -perm -0666 -exec chmod a+rw {} + 2>/dev/null || true
 
-    # If any regular file owned by another UID (e.g. root from the dev container
-    # when building as a non-root user on the host) is not writable by us,
-    # atomically replace it inside its writable parent directory while preserving
-    # contents, executable bit, and modification timestamp.
+    # Atomically replace any regular file owned by another UID (even if already
+    # 0666/writable!) inside its writable parent directory so the current UID
+    # becomes the owner and fchmod()/utimensat() calls do not fail with EPERM.
     while IFS= read -r -d '' f; do
-        if [[ ! -w "$f" && -r "$f" ]]; then
+        if [[ -r "$f" ]]; then
             local parent_dir tmp
             parent_dir="$(dirname "$f")"
             if [[ -w "$parent_dir" ]]; then
@@ -56,15 +68,15 @@ fix_tree() {
                 fi
                 cat "$f" > "$tmp"
                 if [[ -x "$f" ]]; then
-                    chmod a+rwx "$tmp"
+                    chmod 0777 "$tmp"
                 else
-                    chmod a+rw "$tmp"
+                    chmod 0666 "$tmp"
                 fi
                 touch -r "$f" "$tmp"
-                mv "$tmp" "$f" </dev/null
+                mv -T "$tmp" "$f" </dev/null
             fi
         fi
-    done < <(find "$dir" -type f ! -perm -0666 -print0 2>/dev/null || true)
+    done < <(find "$dir" -path "$graph_ledger_dir" -prune -o -type f ! -user "$uid" -print0 2>/dev/null || true)
 }
 
 if [[ $# -gt 0 ]]; then
@@ -72,8 +84,16 @@ if [[ $# -gt 0 ]]; then
         fix_tree "$target_dir"
     done
 else
-    shopt -s nullglob
-    for build_dir in "$workspace_root"/target/*/build "$workspace_root"/target/*/*/build; do
-        fix_tree "$build_dir"
-    done
+    if [[ "$uid" -eq 0 && "$repo_uid" != "0" ]]; then
+        for top_dir in "$workspace_root/target" "$workspace_root/built"; do
+            if [[ -d "$top_dir" ]]; then
+                fix_tree "$top_dir"
+            fi
+        done
+    else
+        shopt -s nullglob
+        for build_dir in "$workspace_root"/target/*/build "$workspace_root"/target/*/*/build "$workspace_root"/built; do
+            fix_tree "$build_dir"
+        done
+    fi
 fi

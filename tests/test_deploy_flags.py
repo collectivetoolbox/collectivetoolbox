@@ -1123,6 +1123,56 @@ sys.exit(0)
             self.assertEqual(archive_path.stat().st_mode & 0o666, 0o666)
             self.assertEqual(include_dir.stat().st_mode & 0o777, 0o777)
 
+            # Also verify cross-UID case: a root-owned 0666 zstd.h MUST be replaced
+            # when cargo-ar runs as a non-root host UID so Rust std::fs::copy's
+            # fchmod() does not fail with EPERM (Os { code: 1 }).
+            if os.getuid() == 0 and shutil.which("setpriv") is not None:
+                pathlib.Path(tmpdir).chmod(0o777)
+                out_dir.chmod(0o777)
+                include_dir.chmod(0o777)
+                mock_bin.chmod(0o755)
+                os.chown(header, 0, 0)
+                header.chmod(0o666)
+                os.utime(header, (1700000000, 1700000000))
+                if archive_path.exists():
+                    archive_path.unlink()
+
+                res_nonroot = subprocess.run(
+                    [
+                        "setpriv",
+                        "--reuid=1000",
+                        "--regid=1000",
+                        "--groups=1000",
+                        str(REPO_ROOT / "scripts" / "cargo-ar"),
+                        "crs",
+                        str(archive_path),
+                    ],
+                    cwd=tmpdir,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(res_nonroot.returncode, 0, res_nonroot.stderr)
+                self.assertEqual(header.stat().st_uid, 1000)
+                self.assertEqual(int(header.stat().st_mtime), 1700000000)
+
+                fchmod_res = subprocess.run(
+                    [
+                        "setpriv",
+                        "--reuid=1000",
+                        "--regid=1000",
+                        "--groups=1000",
+                        "python3",
+                        "-c",
+                        f"import os; fd = os.open({str(header)!r}, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666); os.fchmod(fd, 0o644); os.close(fd)",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(fchmod_res.returncode, 0, fchmod_res.stderr)
+
     def test_deploy_packaging_order_preserves_reuse_built_and_recovers_from_connection_drops(
         self,
     ):
