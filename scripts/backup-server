@@ -26,6 +26,7 @@ set -euo pipefail
 
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 repository="$(pwd)"
+source "$repository/scripts/remote-server-helpers.sh"
 
 usage() {
 	cat <<'USAGE'
@@ -357,96 +358,21 @@ pull_rsync() {
 
 restart_and_unlock_service() {
 	echo "Restarting ctoolbox.service on ${server} and re-unlocking global graph user..."
-	local escaped_global_pass payload
+	local escaped_global_pass payload restart_script
 	escaped_global_pass="$(printf '%s' "$GLOBAL_GRAPH_PASS" | json_escape_stdin)" || return 1
 	payload="{\"password\":${escaped_global_pass}}"
 	unset escaped_global_pass
 
-	if ! printf '%s' "$payload" | remote_ssh "$server_user" bash -c '
+	read -r -d '' restart_script <<'REMOTE_RESTART_UNLOCK_BODY' || true
 set -euo pipefail
 server_user="$1"
-payload="$(cat)"
+systemctl --user daemon-reload || true
+systemctl --user restart ctoolbox
+ctb_unlock_global_user_from_stdin "$server_user" 1 "backup-server restart"
+echo "ctoolbox.service restarted and global graph user re-unlocked successfully."
+REMOTE_RESTART_UNLOCK_BODY
 
-systemctl --user start ctoolbox
-
-settings_file="/home/${server_user}/.local/share/collectivetoolbox/config/pc_settings.json"
-web_port=8080
-proto="http"
-domain_name=""
-bind_to_ip=""
-
-if [ -f "$settings_file" ]; then
-	tls_cert=$(/home/${server_user}/deploy/ctoolbox jq -r ".tls_certificate // empty" "$settings_file" 2>/dev/null || true)
-	https_port=$(/home/${server_user}/deploy/ctoolbox jq -r ".fixed_https_port // empty" "$settings_file" 2>/dev/null || true)
-	http_port=$(/home/${server_user}/deploy/ctoolbox jq -r ".fixed_http_port // empty" "$settings_file" 2>/dev/null || true)
-	domain_name=$(/home/${server_user}/deploy/ctoolbox jq -r ".domain_name // empty" "$settings_file" 2>/dev/null || true)
-	bind_to_ip=$(/home/${server_user}/deploy/ctoolbox jq -r ".bind_to_ip // empty" "$settings_file" 2>/dev/null || true)
-
-	if [ -n "$tls_cert" ]; then
-		proto="https"
-		web_port="${https_port:-8443}"
-	else
-		proto="http"
-		web_port="${http_port:-8080}"
-	fi
-fi
-
-if [ -z "$bind_to_ip" ] || [ "$bind_to_ip" = "0.0.0.0" ] || [ "$bind_to_ip" = "::" ] || [ "$bind_to_ip" = "127.0.0.1" ]; then
-	connect_ip="127.0.0.1"
-else
-	connect_ip="$bind_to_ip"
-fi
-
-curl_resolve_args=()
-if [ "$proto" = "https" ] && [ -n "$domain_name" ]; then
-	url="https://${domain_name}:${web_port}"
-	curl_resolve_args=(--resolve "${domain_name}:${web_port}:${connect_ip}")
-else
-	url="${proto}://${connect_ip}:${web_port}"
-fi
-
-responsive=0
-for _ in {1..60}; do
-	if curl -fsS "${curl_resolve_args[@]}" "${url}/api/update-status" >/dev/null 2>&1; then
-		responsive=1
-		break
-	fi
-	sleep 1
-done
-
-if [ "$responsive" -eq 0 ]; then
-	unset payload
-	echo "Error: ctoolbox.service did not become responsive on ${url} within 60s after restart." >&2
-	exit 1
-fi
-
-token_dir="/home/${server_user}/.local/share/collectivetoolbox"
-token_file="${token_dir}/setup_token"
-if [ -f "$token_file" ]; then
-	rm "$token_file"
-fi
-setup_token=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n")
-mkdir -p "$token_dir"
-printf "%s\n" "$setup_token" > "$token_file"
-chmod 600 "$token_file"
-
-resp_file="$(mktemp)"
-http_code=$(printf "%s" "$payload" | curl -sS -o "$resp_file" -w "%{http_code}" "${curl_resolve_args[@]}" -X POST -H "Content-Type: application/json" -H "X-Ctb-Setup-Token: $setup_token" --data-binary @- "${url}/api/sync/setup-global-user" || true)
-unset payload
-response="$(cat "$resp_file" 2>/dev/null || true)"
-rm "$resp_file"
-
-if [ -f "$token_file" ]; then
-	rm "$token_file"
-fi
-
-if [ "$http_code" = "200" ] && printf "%s" "$response" | grep -q "\"success\":true"; then
-	echo "ctoolbox.service restarted and global graph user re-unlocked successfully."
-else
-	echo "Error: Failed to re-unlock global graph user after restart (HTTP ${http_code:-error}): ${response}" >&2
-	exit 1
-fi
-' _ "$server_user"; then
+	if ! printf '%s' "$payload" | remote_ssh "$server_user" "$(build_remote_bash_c_cmd "${CTB_REMOTE_HTTP_HELPERS}"$'\n'"${restart_script}" "$server_user")"; then
 		unset payload
 		return 1
 	fi

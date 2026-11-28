@@ -24,6 +24,7 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 
 repository="$(pwd)"
 source "$repository/scripts/run-dev-ctb"
+source "$repository/scripts/remote-server-helpers.sh"
 exec {deploy_stdin_fd}<&0
 
 usage() {
@@ -436,6 +437,19 @@ remote_ssh() {
 	done
 }
 
+remote_bash_s() {
+	local target_user="$1"
+	shift
+	remote_ssh "$target_user" "$(build_remote_bash_s_cmd "$@")"
+}
+
+remote_bash_c() {
+	local target_user="$1"
+	local script_body="$2"
+	shift 2
+	remote_ssh "$target_user" "$(build_remote_bash_c_cmd "$script_body" "$@")"
+}
+
 remote_rsync() {
 	local target_user="$1"
 	local src="$2"
@@ -451,13 +465,13 @@ remote_rsync() {
 		rc=0
 		if [[ -n "${ssh_key:-}" && -f "${ssh_key:-}" ]]; then
 			local escaped_key="${ssh_key//\'/\'\\\'\'}"
-			rsync --partial-dir="$partial_dir" --timeout=60 \
+			rsync --partial-dir="$partial_dir" --timeout=60 --info=progress2 --human-readable \
 				-e "ssh -i '${escaped_key}' -p ${port} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o LogLevel=ERROR -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4" \
 				"$@" "$src" "${target_user}@${server}:$dst" || rc=$?
 		else
 			local ssh_pass
 			ssh_pass="$(password_for_user "$target_user")"
-			SSHPASS="$ssh_pass" sshpass -e rsync --partial-dir="$partial_dir" --timeout=60 \
+			SSHPASS="$ssh_pass" sshpass -e rsync --partial-dir="$partial_dir" --timeout=60 --info=progress2 --human-readable \
 				-e "ssh -p ${port} -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4" \
 				"$@" "$src" "${target_user}@${server}:$dst" || rc=$?
 		fi
@@ -962,10 +976,10 @@ rm "$base_input_dir/ctoolbox-src-$commitAndVersion.tar" || exit 1
 
 # Apply setup-permissions-groups BEFORE uploading releases and binaries so fresh servers have proper groups/dirs
 echo "Applying remote permissions and group configuration..."
-remote_rsync "$sudoer_user" "$repository/scripts/setup-permissions-groups" "/tmp/ctb-setup-permissions-groups" -avz
+remote_rsync "$sudoer_user" "$repository/scripts/setup-permissions-groups" "/tmp/ctb-setup-permissions-groups" -az
 remote_ssh "$sudoer_user" chmod 0700 /tmp/ctb-setup-permissions-groups
-remote_sudo "USER_SERVER='$server_user' USER_DEPLOYER='$user' /tmp/ctb-setup-permissions-groups"
-remote_ssh "$sudoer_user" bash -s "$sudoer_user" <<'REMOTE_TMP_CLEANUP'
+remote_sudo "USER_SERVER=$(sh_quote "$server_user") USER_DEPLOYER=$(sh_quote "$user") /tmp/ctb-setup-permissions-groups"
+remote_bash_s "$sudoer_user" "$sudoer_user" <<'REMOTE_TMP_CLEANUP'
 sudoer_user="$1"
 if [ -e /tmp/ctb-setup-permissions-groups ]; then
 	rm /tmp/ctb-setup-permissions-groups
@@ -980,13 +994,13 @@ remote_storage="/home/$server_user/$(storage_dir_linux)"
 remote_releases="$remote_storage/releases"
 
 echo "Creating remote release directory $remote_releases..."
-remote_ssh "$user" "mkdir -p '$remote_releases'" || exit 1
+remote_ssh "$user" "mkdir -p $(sh_quote "$remote_releases")" || exit 1
 
 # Preserve setgid (Dg=rxs) on all release directories so uploaded manifests and
 # chunk files inherit SERVER_PRIMARY_GROUP instead of the deployer's primary
 # group, and exclude top-level release symlinks until all chunks finish uploading.
 echo "Uploading release artifacts to $remote_releases..."
-remote_rsync "$user" "$output_dir/" "$remote_releases/" -rlptzv --no-o --no-g \
+remote_rsync "$user" "$output_dir/" "$remote_releases/" -rlptz --no-inc-recursive --no-o --no-g \
 	--chmod=Du=rwx,Dg=rxs,Do=,Fu=rw,Fg=r,Fo= \
 	--exclude='/ctb-*-latest.json' \
 	--exclude='/ctb-*-latest.json.sig' \
@@ -994,7 +1008,7 @@ remote_rsync "$user" "$output_dir/" "$remote_releases/" -rlptzv --no-o --no-g \
 	--exclude="/ctb-*-${version}.json.sig" || exit 1
 
 # Record previous latest release symlinks before flipping so rollback can restore them
-prev_manifest_lines="$(remote_ssh "$user" bash -s "$remote_releases" "${targets[@]}" <<'REMOTE_PREV_MANIFESTS'
+prev_manifest_lines="$(remote_bash_s "$user" "$remote_releases" "${targets[@]}" <<'REMOTE_PREV_MANIFESTS'
 releases_dir="$1"
 shift
 for target in "$@"; do
@@ -1022,7 +1036,7 @@ for target in "${targets[@]}"; do
 done
 
 echo "Updating and verifying server-side release symlinks..."
-remote_ssh "$user" bash -s "$remote_releases" "$version" "${manifest_pairs[@]}" <<'REMOTE_MANIFESTS'
+remote_bash_s "$user" "$remote_releases" "$version" "${manifest_pairs[@]}" <<'REMOTE_MANIFESTS'
 set -euo pipefail
 
 releases_dir="$1"
@@ -1061,14 +1075,16 @@ done
 REMOTE_MANIFESTS
 
 # Upload binary, matching resource bundles, and systemd service unit
-echo "Uploading ctoolbox binary and resources..."
-remote_rsync "$user" "$base_input_dir/linux-x64/ctoolbox" "/home/${server_user}/deploy/ctoolbox-${commit}" -avz --no-o --no-g --chmod=0750
-remote_rsync "$user" "$base_input_dir/linux-x64/ctoolbox.rsrc" "/home/${server_user}/deploy/ctoolbox-${commit}.rsrc" -avz --no-o --no-g --chmod=0640
+echo "Uploading ctoolbox server binary (ctoolbox-${commit})..."
+remote_rsync "$user" "$base_input_dir/linux-x64/ctoolbox" "/home/${server_user}/deploy/ctoolbox-${commit}" -az --no-o --no-g --chmod=0750
+echo "Uploading ctoolbox.rsrc resource bundle (ctoolbox-${commit}.rsrc)..."
+remote_rsync "$user" "$base_input_dir/linux-x64/ctoolbox.rsrc" "/home/${server_user}/deploy/ctoolbox-${commit}.rsrc" -az --no-o --no-g --chmod=0640
 has_history_rsrc=0
 if [[ -f "$base_input_dir/linux-x64/system_graph_history.rsrc" ]]; then
 	has_history_rsrc=1
+	echo "Uploading system_graph_history.rsrc resource bundle (system_graph_history-${commit}.rsrc)..."
 	remote_rsync "$user" "$base_input_dir/linux-x64/system_graph_history.rsrc" \
-		"/home/${server_user}/deploy/system_graph_history-${commit}.rsrc" -avz --no-o --no-g --chmod=0640
+		"/home/${server_user}/deploy/system_graph_history-${commit}.rsrc" -az --no-o --no-g --chmod=0640
 fi
 
 if [[ "$dry_run" -eq 0 && "$target_env" != "vm" ]]; then
@@ -1082,10 +1098,10 @@ if [[ "$dry_run" -eq 0 && "$target_env" != "vm" ]]; then
 fi
 
 echo "Uploading systemd unit file..."
-remote_rsync "$user" "$repository/scripts/ctoolbox.service" "/home/${server_user}/.config/systemd/user/ctoolbox.service" -avz --no-o --no-g --chmod=0640
+remote_rsync "$user" "$repository/scripts/ctoolbox.service" "/home/${server_user}/.config/systemd/user/ctoolbox.service" -az --no-o --no-g --chmod=0640
 
 # Record previous symlinks for rollback if verification or startup fails
-prev_links="$(remote_ssh "$user" bash -s "$server_user" <<'REMOTE_PREV'
+prev_links="$(remote_bash_s "$user" "$server_user" <<'REMOTE_PREV'
 server_user="$1"
 deploy_dir="/home/$server_user/deploy"
 prev_bin="$(readlink "$deploy_dir/ctoolbox" 2>/dev/null || true)"
@@ -1103,101 +1119,27 @@ REMOTE_PREV
 unlock_remote_global_user() {
 	local payload="$1"
 	local wait_responsive="${2:-0}"
-	printf '%s' "$payload" | remote_ssh "$server_user" bash -c '
+	local context_label="deploy"
+	if [[ "$wait_responsive" == "1" ]]; then
+		context_label="rollback"
+	fi
+	local unlock_script
+	read -r -d '' unlock_script <<'REMOTE_UNLOCK_BODY' || true
 set -euo pipefail
 server_user="$1"
 wait_responsive="$2"
-payload="$(cat)"
-
-settings_file="/home/${server_user}/.local/share/collectivetoolbox/config/pc_settings.json"
-web_port=8080
-proto="http"
-domain_name=""
-bind_to_ip=""
-
-if [ -f "$settings_file" ]; then
-	tls_cert=$(/home/${server_user}/deploy/ctoolbox jq -r ".tls_certificate // empty" "$settings_file" 2>/dev/null || true)
-	https_port=$(/home/${server_user}/deploy/ctoolbox jq -r ".fixed_https_port // empty" "$settings_file" 2>/dev/null || true)
-	http_port=$(/home/${server_user}/deploy/ctoolbox jq -r ".fixed_http_port // empty" "$settings_file" 2>/dev/null || true)
-	domain_name=$(/home/${server_user}/deploy/ctoolbox jq -r ".domain_name // empty" "$settings_file" 2>/dev/null || true)
-	bind_to_ip=$(/home/${server_user}/deploy/ctoolbox jq -r ".bind_to_ip // empty" "$settings_file" 2>/dev/null || true)
-
-	if [ -n "$tls_cert" ]; then
-		proto="https"
-		web_port="${https_port:-8443}"
-	else
-		proto="http"
-		web_port="${http_port:-8080}"
-	fi
-fi
-
-if [ -z "$bind_to_ip" ] || [ "$bind_to_ip" = "0.0.0.0" ] || [ "$bind_to_ip" = "::" ] || [ "$bind_to_ip" = "127.0.0.1" ]; then
-	connect_ip="127.0.0.1"
-else
-	connect_ip="$bind_to_ip"
-fi
-
-curl_resolve_args=()
-if [ "$proto" = "https" ] && [ -n "$domain_name" ]; then
-	url="https://${domain_name}:${web_port}"
-	curl_resolve_args=(--resolve "${domain_name}:${web_port}:${connect_ip}")
-else
-	url="${proto}://${connect_ip}:${web_port}"
-fi
-
-if [ "$wait_responsive" = "1" ]; then
-	responsive=0
-	for _ in {1..60}; do
-		if curl -fsS "${curl_resolve_args[@]}" "${url}/api/update-status" >/dev/null 2>&1; then
-			responsive=1
-			break
-		fi
-		sleep 1
-	done
-	if [ "$responsive" -eq 0 ]; then
-		unset payload
-		echo "Error: Server did not become responsive on ${url} within 60s during rollback." >&2
-		exit 1
-	fi
-fi
-
-token_dir="/home/${server_user}/.local/share/collectivetoolbox"
-token_file="${token_dir}/setup_token"
-
-if [ -f "$token_file" ]; then
-	rm "$token_file"
-fi
-
-setup_token=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n")
-mkdir -p "$token_dir"
-printf "%s\n" "$setup_token" > "$token_file"
-chmod 600 "$token_file"
-
-resp_file="$(mktemp)"
-http_code=$(printf "%s" "$payload" | curl -sS -o "$resp_file" -w "%{http_code}" "${curl_resolve_args[@]}" -X POST -H "Content-Type: application/json" -H "X-Ctb-Setup-Token: $setup_token" --data-binary @- "${url}/api/sync/setup-global-user" || true)
-unset payload
-response="$(cat "$resp_file" 2>/dev/null || true)"
-rm "$resp_file"
-
-if [ -f "$token_file" ]; then
-	rm "$token_file"
-fi
-
-if [ "$http_code" = "200" ] && printf "%s" "$response" | grep -q "\"success\":true"; then
-	echo "Global user setup successful!"
-else
-	echo "Global user setup failed (HTTP ${http_code:-error}): $response" >&2
-	exit 1
-fi
-
+context_label="$3"
+ctb_unlock_global_user_from_stdin "$server_user" "$wait_responsive" "$context_label"
+echo "Global user setup successful!"
 sleep 2
-systemctl --user status ctoolbox --no-pager
-' _ "$server_user" "$wait_responsive"
+systemctl --user status ctoolbox --no-pager || true
+REMOTE_UNLOCK_BODY
+	printf '%s' "$payload" | remote_bash_c "$server_user" "${CTB_REMOTE_HTTP_HELPERS}"$'\n'"${unlock_script}" "$server_user" "$wait_responsive" "$context_label"
 }
 
 rollback_previous_binary() {
 	if [[ "${#prev_manifest_triples[@]}" -gt 0 ]]; then
-		remote_ssh "$user" bash -s "$remote_releases" "${prev_manifest_triples[@]}" <<'REMOTE_MANIFEST_ROLLBACK' || true
+		remote_bash_s "$user" "$remote_releases" "${prev_manifest_triples[@]}" <<'REMOTE_MANIFEST_ROLLBACK' || true
 releases_dir="$1"
 shift
 
@@ -1232,11 +1174,11 @@ REMOTE_MANIFEST_ROLLBACK
 
 	if [[ -n "$prev_bin" && -n "$prev_rsrc" ]]; then
 		echo "Rolling back server binary symlinks to previous release ($prev_bin)..." >&2
-		remote_ssh "$user" bash -s "$server_user" "$prev_bin" "$prev_rsrc" "$prev_hist" <<'REMOTE_ROLLBACK' || true
+		remote_bash_s "$user" "$server_user" "$prev_bin" "$prev_rsrc" "$prev_hist" <<'REMOTE_ROLLBACK' || true
 server_user="$1"
 prev_bin="$2"
 prev_rsrc="$3"
-prev_hist="$4"
+prev_hist="${4:-}"
 deploy_dir="/home/$server_user/deploy"
 
 replace_symlink() {
@@ -1255,10 +1197,12 @@ if [[ -f "$prev_bin" && -f "$prev_rsrc" ]]; then
 	replace_symlink "$prev_rsrc" "$deploy_dir/ctoolbox.rsrc"
 	if [[ -n "$prev_hist" && -f "$prev_hist" ]]; then
 		replace_symlink "$prev_hist" "$deploy_dir/system_graph_history.rsrc"
+	elif [[ -L "$deploy_dir/system_graph_history.rsrc" ]]; then
+		rm "$deploy_dir/system_graph_history.rsrc"
 	fi
 fi
 REMOTE_ROLLBACK
-		remote_ssh "$server_user" "systemctl --user daemon-reload && systemctl --user start ctoolbox" || true
+		remote_ssh "$server_user" "systemctl --user daemon-reload && systemctl --user restart ctoolbox" || true
 		if [[ -n "${GLOBAL_GRAPH_PASS:-}" ]]; then
 			local escaped_rb_pass rollback_payload
 			escaped_rb_pass="$(printf '%s' "$GLOBAL_GRAPH_PASS" | "$devsign_bin" json-escape)"
@@ -1283,7 +1227,7 @@ fi
 REMOTE_STOP
 
 echo "Updating active binary symlinks..."
-remote_ssh "$user" bash -s "$commit" "$server_user" "$has_history_rsrc" <<'REMOTE_SYMLINKS'
+remote_bash_s "$user" "$commit" "$server_user" "$has_history_rsrc" <<'REMOTE_SYMLINKS'
 set -euo pipefail
 commit="$1"
 server_user="$2"
@@ -1305,16 +1249,18 @@ replace_symlink "/home/$server_user/deploy/ctoolbox-$commit.rsrc" "/home/$server
 if [[ "$has_history_rsrc" -eq 1 ]]; then
 	replace_symlink "/home/$server_user/deploy/system_graph_history-$commit.rsrc" \
 		"/home/$server_user/deploy/system_graph_history.rsrc"
+elif [[ -L "/home/$server_user/deploy/system_graph_history.rsrc" ]]; then
+	rm "/home/$server_user/deploy/system_graph_history.rsrc"
 fi
 REMOTE_SYMLINKS
 
 echo "Applying network binding capabilities..."
-remote_sudo "bash -c 'setcap '\''cap_net_bind_service=+ep'\'' \"\$(readlink /home/\"\$0\"/deploy/ctoolbox)\"' '$server_user'"
+remote_sudo "bash -c 'setcap '\''cap_net_bind_service=+ep'\'' \"\$(readlink /home/\"\$0\"/deploy/ctoolbox)\"' $(sh_quote "$server_user")"
 
 # Verify that server_user has read/traverse permissions on all uploaded manifests and chunks
 # (runs even when release_public_key is unset, such as in --target vm)
 echo "Verifying release artifact permissions for ${server_user}..."
-if ! remote_ssh "$server_user" bash -s "$remote_releases" "$version" "${targets[@]}" <<'REMOTE_RELEASE_PERMS'; then
+if ! remote_bash_s "$server_user" "$remote_releases" "$version" "${targets[@]}" <<'REMOTE_RELEASE_PERMS'; then
 set -euo pipefail
 releases_dir="$1"
 version="$2"
@@ -1352,11 +1298,11 @@ fi
 # Verify uploaded releases using a single deduplicated ctoolbox run across all deployed targets
 remote_verify_bin="/home/${server_user}/deploy/ctoolbox"
 remote_settings_file="/home/${server_user}/$(storage_dir_linux)/config/pc_settings.json"
-remote_pub_key="$(remote_ssh "$server_user" "'$remote_verify_bin' jq -r '.release_public_key // empty' '$remote_settings_file' 2>/dev/null || true")"
+remote_pub_key="$(remote_ssh "$server_user" "$(sh_quote "$remote_verify_bin") jq -r '.release_public_key // empty' $(sh_quote "$remote_settings_file") 2>/dev/null || true")"
 if [[ -n "$remote_pub_key" ]]; then
 	platforms_csv="$(IFS=,; printf '%s' "${targets[*]}")"
 	echo "Running deduplicated remote release verification for targets: ${platforms_csv}..."
-	if ! remote_ssh "$server_user" "'$remote_verify_bin' ctb-dev-release-check --platform '$platforms_csv'"; then
+	if ! remote_ssh "$server_user" "$(sh_quote "$remote_verify_bin") ctb-dev-release-check --platform $(sh_quote "$platforms_csv")"; then
 		echo "Error: Remote release verification failed for targets: ${platforms_csv}." >&2
 		rollback_previous_binary
 		unset GLOBAL_GRAPH_PASS NEW_GLOBAL_GRAPH_PASS PASS SERVER_USER_PASS SUDOER_USER_PASS SUDO_PASS
@@ -1370,7 +1316,7 @@ fi
 
 # Start service and poll health status (without passing secrets as CLI arguments)
 echo "Starting ctoolbox systemd user service..."
-if ! remote_ssh "$server_user" bash -s "${server_user@Q}" "${version@Q}" <<'REMOTE_START_POLL'; then
+read -r -d '' remote_start_poll_body <<'REMOTE_START_POLL_BODY' || true
 set -euo pipefail
 server_user="$1"
 version="$2"
@@ -1379,66 +1325,23 @@ systemctl --user daemon-reload
 systemctl --user start ctoolbox
 systemctl --user status ctoolbox --no-pager || true
 
-settings_file="/home/${server_user}/.local/share/collectivetoolbox/config/pc_settings.json"
-web_port=8080
-proto="http"
-domain_name=""
-bind_to_ip=""
+ctb_init_endpoint_strategies "$server_user"
 
-if [ -f "$settings_file" ]; then
-	tls_cert=$(/home/${server_user}/deploy/ctoolbox jq -r '.tls_certificate // empty' "$settings_file" 2>/dev/null || true)
-	https_port=$(/home/${server_user}/deploy/ctoolbox jq -r '.fixed_https_port // empty' "$settings_file" 2>/dev/null || true)
-	http_port=$(/home/${server_user}/deploy/ctoolbox jq -r '.fixed_http_port // empty' "$settings_file" 2>/dev/null || true)
-	domain_name=$(/home/${server_user}/deploy/ctoolbox jq -r '.domain_name // empty' "$settings_file" 2>/dev/null || true)
-	bind_to_ip=$(/home/${server_user}/deploy/ctoolbox jq -r '.bind_to_ip // empty' "$settings_file" 2>/dev/null || true)
-
-	if [ -n "$tls_cert" ]; then
-		proto="https"
-		web_port="${https_port:-8443}"
-	else
-		proto="http"
-		web_port="${http_port:-8080}"
-	fi
-fi
-
-if [ -z "$bind_to_ip" ] || [ "$bind_to_ip" = "0.0.0.0" ] || [ "$bind_to_ip" = "::" ] || [ "$bind_to_ip" = "127.0.0.1" ]; then
-	connect_ip="127.0.0.1"
+echo "Polling ${ctb_display_url}/api/update-status until server is responsive and reporting version ${version}..."
+if ctb_poll_update_status "$server_user" "$version" 60; then
+	echo "Server is responsive and reporting version ${version}!"
 else
-	connect_ip="$bind_to_ip"
-fi
-
-curl_resolve_args=()
-if [ "$proto" = "https" ] && [ -n "$domain_name" ]; then
-	url="https://${domain_name}:${web_port}"
-	curl_resolve_args=(--resolve "${domain_name}:${web_port}:${connect_ip}")
-else
-	url="${proto}://${connect_ip}:${web_port}"
-fi
-
-echo "Polling ${url}/api/update-status until server is responsive and reporting version ${version}..."
-responsive=0
-for _ in {1..60}; do
-	response=$(curl -fsS "${curl_resolve_args[@]}" "${url}/api/update-status" 2>/dev/null || true)
-	if [ -n "$response" ]; then
-		reported_version=$(printf '%s' "$response" | /home/${server_user}/deploy/ctoolbox jq -r '.server_version // empty' 2>/dev/null || true)
-		if [ "$reported_version" = "$version" ]; then
-			echo "Server is responsive and reporting version ${version}!"
-			responsive=1
-			break
-		fi
-	fi
-	sleep 1
-done
-
-if [[ "$responsive" -eq 0 ]]; then
-	echo "Error: Server failed to become responsive and report version ${version} on ${url} within 60 seconds." >&2
+	echo "Error: Server failed to become responsive and report version ${version} on ${ctb_display_url} within 60 seconds." >&2
+	echo "Last probe diagnostic: ${ctb_last_poll_diag}" >&2
 	echo "--- Systemd journal output for ctoolbox.service (last 50 lines) ---" >&2
 	journalctl --user -u ctoolbox -n 50 --no-pager 2>/dev/null || true
 	echo "--- Systemd service status ---" >&2
 	systemctl --user status ctoolbox --no-pager 2>/dev/null || true
 	exit 1
 fi
-REMOTE_START_POLL
+REMOTE_START_POLL_BODY
+
+if ! remote_bash_s "$server_user" "$server_user" "$version" <<< "${CTB_REMOTE_HTTP_HELPERS}"$'\n'"${remote_start_poll_body}"; then
 	rollback_previous_binary
 	unset GLOBAL_GRAPH_PASS NEW_GLOBAL_GRAPH_PASS PASS SERVER_USER_PASS SUDOER_USER_PASS SUDO_PASS
 	exit 1
@@ -1471,7 +1374,7 @@ unset global_setup_payload GLOBAL_GRAPH_PASS NEW_GLOBAL_GRAPH_PASS PASS SERVER_U
 
 # Clean up older deployed binaries, resource bundles, and any leftover rsync partial dirs ONLY after the new service is healthy
 echo "Cleaning up superseded deployed binaries..."
-remote_ssh "$user" bash -s "$commit" "$server_user" "$remote_releases" <<'REMOTE_CLEANUP'
+remote_bash_s "$user" "$commit" "$server_user" "$remote_releases" <<'REMOTE_CLEANUP'
 commit="$1"
 server_user="$2"
 releases_dir="$3"

@@ -785,6 +785,10 @@ sys.exit(subprocess.call([{real_rsync!r}] + args))
                 (REPO_ROOT / "scripts" / "run-dev-ctb").read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
+            (repo / "scripts" / "remote-server-helpers.sh").write_text(
+                (REPO_ROOT / "scripts" / "remote-server-helpers.sh").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
 
             # Seed stale/unversioned binaries in built/linux-x64 to verify no noise by default
             (repo / "built" / "linux-x64" / "ctoolbox").write_bytes(
@@ -1191,6 +1195,10 @@ sys.exit(0)
                 (REPO_ROOT / "scripts" / "run-dev-ctb").read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
+            (repo / "scripts" / "remote-server-helpers.sh").write_text(
+                (REPO_ROOT / "scripts" / "remote-server-helpers.sh").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
             setup_perm = repo / "scripts" / "setup-permissions-groups"
             setup_perm.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
             setup_perm.chmod(0o755)
@@ -1536,23 +1544,19 @@ if "mkdir -p " in joined:
             pathlib.Path({str(remote_root)!r} + rel).mkdir(parents=True, exist_ok=True)
     sys.exit(0)
 
-if remote_args and remote_args[0] == "bash" and "-s" in remote_args:
-    s_idx = remote_args.index("-s")
-    script_args = remote_args[s_idx + 1:]
-    # Rewrite absolute /home/server and /tmp paths inside remote root for symlink/cleanup scripts
+if joined.startswith("bash -s"):
+    # Rewrite absolute /home/server and /tmp paths inside remote root for symlink/cleanup scripts,
+    # and execute via POSIX /bin/sh -c just like OpenSSH sshd!
     rewritten = stdin_data.replace("/home/", {str(remote_root / "home")!r} + "/")
     rewritten = rewritten.replace("/tmp/ctb-setup", {str(remote_root / "tmp")!r} + "/ctb-setup")
     rewritten = rewritten.replace("/tmp/.rsync-partial", {str(remote_root / "tmp")!r} + "/.rsync-partial")
-    rewritten_args = [
-        (a.replace("/home/", {str(remote_root / "home")!r} + "/") if a.startswith("/home/") else a)
-        for a in script_args
-    ]
+    rewritten_cmd = joined.replace(" '/home/", " '" + {str(remote_root / "home")!r} + "/")
     if "Polling " in rewritten and "/api/update-status" in rewritten:
         if state.get("fail_start_poll"):
             sys.exit(1)
         print("Server is responsive and reporting version 0.1.50!")
         sys.exit(0)
-    res = subprocess.run(["bash", "-s", *rewritten_args], input=rewritten, text=True)
+    res = subprocess.run(["/bin/sh", "-c", rewritten_cmd], input=rewritten, text=True)
     sys.exit(res.returncode)
 
 sys.exit(0)
@@ -1692,6 +1696,8 @@ sys.exit(0)
                     any(a.startswith("--partial-dir=.rsync-partial-") for a in call), call
                 )
                 self.assertIn("--timeout=60", call)
+                self.assertIn("--info=progress2", call)
+                self.assertIn("--human-readable", call)
 
             # Post-deploy git commits & tag finalized cleanly only after full success
             self.assertEqual((repo / "VERSION").read_text(encoding="utf-8").strip(), "0.1.50")
@@ -1763,6 +1769,20 @@ sys.exit(0)
             ]
             self.assertEqual(len(unlock_calls), 1, run3_ssh_calls)
             self.assertEqual(json.loads(unlock_calls[0]["stdin"]), {"password": "pass123"})
+            # Rollback MUST use `systemctl --user restart ctoolbox` (not `start`) so an active
+            # unverified binary is replaced by the rolled-back binary, and unlock command must
+            # parse cleanly under POSIX `/bin/sh -c` without `bash: -c: option requires an argument`!
+            self.assertTrue(
+                any("systemctl --user restart ctoolbox" in " ".join(c["args"]) for c in run3_ssh_calls),
+                run3_ssh_calls,
+            )
+            sh_syntax_check = subprocess.run(
+                ["/bin/sh", "-n", "-c", " ".join(unlock_calls[0]["args"])],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(sh_syntax_check.returncode, 0, sh_syntax_check.stderr)
 
     def test_deploy_releases_rsync_preserves_setgid_and_server_group_read_access(self):
         deploy_txt = (REPO_ROOT / "deploy").read_text(encoding="utf-8")
@@ -1956,6 +1976,220 @@ sys.exit(0)
                 self.assertTrue((d / "ctoolbox" / "index.html").is_file(), d)
                 self.assertTrue((d / "src" / "ctoolbox" / "lib.rs.html").is_file(), d)
             self.assertTrue((built_doc / "workspace-dependencies.generated.svg").is_file())
+
+    def test_remote_server_helpers_posix_sh_quoting_cdn_mtls_and_local_cacert_fallback(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            remote_root = tmp / "remote"
+            srv_home = remote_root / "home" / "ctb"
+            (srv_home / "deploy").mkdir(parents=True)
+            cfg_dir = srv_home / ".local" / "share" / "collectivetoolbox" / "config"
+            cfg_dir.mkdir(parents=True)
+
+            # Mock ctoolbox supporting `jq -r <expr> [file]` using Python json
+            mock_ctb = srv_home / "deploy" / "ctoolbox"
+            mock_ctb.write_text(
+                """#!/usr/bin/env python3
+import json, sys
+args = sys.argv[1:]
+assert args[:2] == ["jq", "-r"], args
+expr = args[2]
+raw = pathlib.Path(args[3]).read_text(encoding="utf-8") if len(args) > 3 else sys.stdin.read()
+data = json.loads(raw) if raw.strip() else {}
+key = expr.split()[0].lstrip(".")
+val = data.get(key)
+if val is not None and val != "":
+    print(val)
+""".replace("pathlib.Path", "__import__('pathlib').Path"),
+                encoding="utf-8",
+            )
+            mock_ctb.chmod(0o755)
+
+            curl_log = tmp / "curl_calls.jsonl"
+            curl_mode_file = tmp / "curl_mode.txt"
+            bin_dir = tmp / "bin"
+            bin_dir.mkdir()
+
+            mock_systemctl = bin_dir / "systemctl"
+            mock_systemctl.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            mock_systemctl.chmod(0o755)
+
+            mock_curl = bin_dir / "curl"
+            mock_curl.write_text(
+                f"""#!/usr/bin/env python3
+import json, pathlib, sys
+args = sys.argv[1:]
+assert "-k" not in args and "--insecure" not in args, f"Insecure curl prohibited: {{args}}"
+mode = pathlib.Path({str(curl_mode_file)!r}).read_text(encoding="utf-8").strip()
+
+out_file = None
+write_fmt = None
+cacert_pem = None
+has_resolve = "--resolve" in args
+is_post = "-X" in args and args[args.index("-X") + 1] == "POST"
+setup_token_hdr = None
+url = args[-1]
+
+i = 0
+while i < len(args):
+    a = args[i]
+    if a == "-o":
+        out_file = args[i + 1]; i += 2; continue
+    if a == "-w":
+        write_fmt = args[i + 1]; i += 2; continue
+    if a == "--cacert":
+        cacert_pem = pathlib.Path(args[i + 1]).read_text(encoding="utf-8")
+        i += 2; continue
+    if a == "-H":
+        hdr = args[i + 1]
+        if hdr.startswith("X-Ctb-Setup-Token:"):
+            setup_token_hdr = hdr.split(":", 1)[1].strip()
+        i += 2; continue
+    i += 1
+
+stdin_body = sys.stdin.read() if is_post else ""
+with open({str(curl_log)!r}, "a", encoding="utf-8") as lf:
+    lf.write(json.dumps({{
+        "url": url,
+        "has_resolve": has_resolve,
+        "has_cacert": cacert_pem is not None,
+        "is_post": is_post,
+        "setup_token": setup_token_hdr,
+        "stdin": stdin_body,
+    }}) + "\\n")
+
+if mode == "cdn_mtls":
+    # Simulate Cloudflare Origin CA + Authenticated Origin Pulls mTLS:
+    # Direct --resolve 127.0.0.1 connections would fail TLS handshake (exit 35/60);
+    # public https://collectivetoolbox.com:443 without --resolve succeeds!
+    if has_resolve:
+        sys.stderr.write("SSL peer handshake failed: client certificate required\\n")
+        sys.exit(35)
+elif mode == "local_self_signed":
+    # Public DNS fails (no DNS / hairpin NAT); direct --resolve with --cacert succeeds!
+    if not has_resolve:
+        sys.stderr.write("Could not resolve host: staging.internal\\n")
+        sys.exit(6)
+    if cacert_pem is None or "BEGIN CERTIFICATE" not in cacert_pem:
+        sys.stderr.write("SSL certificate problem: self-signed certificate\\n")
+        sys.exit(60)
+
+if "/api/update-status" in url:
+    sys.stdout.write('{{"server_version":"0.1.56","available":false}}')
+    sys.exit(0)
+
+if "/api/sync/setup-global-user" in url:
+    token_file = pathlib.Path({str(srv_home / ".local/share/collectivetoolbox/setup_token")!r})
+    assert token_file.is_file(), "setup_token file must exist before POST"
+    assert token_file.read_text(encoding="utf-8").strip() == setup_token_hdr
+    # Server consumes single-use token
+    token_file.unlink()
+    resp = '{{"success":true,"session_token":"tok"}}'
+    if out_file:
+        pathlib.Path(out_file).write_text(resp, encoding="utf-8")
+    if write_fmt == "%{{http_code}}":
+        sys.stdout.write("200")
+    else:
+        sys.stdout.write(resp)
+    sys.exit(0)
+
+sys.exit(22)
+""",
+                encoding="utf-8",
+            )
+            mock_curl.chmod(0o755)
+
+            helpers_src = (REPO_ROOT / "scripts" / "remote-server-helpers.sh").read_text(
+                encoding="utf-8"
+            ).replace("/home/", f"{remote_root}/home/")
+            (tmp / "scripts").mkdir(exist_ok=True)
+            local_helpers = tmp / "scripts" / "remote-server-helpers.sh"
+            local_helpers.write_text(helpers_src, encoding="utf-8")
+
+            driver = tmp / "run_remote_flow.sh"
+            driver_src = """#!/usr/bin/env bash
+set -euo pipefail
+source __HELPERS_PATH__
+
+# Build exact remote commands and execute them via `/bin/sh -c` just like OpenSSH sshd!
+read -r -d '' poll_body <<'POLL_EOF' || true
+set -euo pipefail
+ctb_init_endpoint_strategies "$1"
+ctb_poll_update_status "$1" "$2" 2
+POLL_EOF
+poll_cmd="$(build_remote_bash_c_cmd "${CTB_REMOTE_HTTP_HELPERS}"$'\\n'"${poll_body}" "ctb" "0.1.56")"
+/bin/sh -c "$poll_cmd"
+
+read -r -d '' unlock_body <<'UNLOCK_EOF' || true
+set -euo pipefail
+ctb_unlock_global_user_from_stdin "$1" "$2" "$3"
+UNLOCK_EOF
+unlock_cmd="$(build_remote_bash_c_cmd "${CTB_REMOTE_HTTP_HELPERS}"$'\\n'"${unlock_body}" "ctb" "1" "rollback")"
+cat <<'PAYLOAD_EOF' | tr -d '\\n' | /bin/sh -c "$unlock_cmd"
+{"password":"s3cr3t$1'quote"}
+PAYLOAD_EOF
+""".replace("__HELPERS_PATH__", repr(str(local_helpers)))
+            driver.write_text(driver_src, encoding="utf-8")
+            driver.chmod(0o755)
+
+            env = os.environ.copy()
+            env["PATH"] = f"{bin_dir}:{env['PATH']}"
+
+            # --- Case 1: CDN + Origin CA + Authenticated Origin Pulls mTLS ---
+            (cfg_dir / "pc_settings.json").write_text(
+                json.dumps(
+                    {
+                        "domain_name": "collectivetoolbox.com",
+                        "fixed_https_port": 443,
+                        "bind_to_ip": "0.0.0.0",
+                        "tls_certificate": "-----BEGIN CERTIFICATE-----\nORIGIN\n-----END CERTIFICATE-----",
+                        "tls_client_verification_cert": "-----BEGIN CERTIFICATE-----\nCF_AOP_CA\n-----END CERTIFICATE-----",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            curl_mode_file.write_text("cdn_mtls\n", encoding="utf-8")
+            curl_log.write_text("", encoding="utf-8")
+
+            res_cdn = subprocess.run(
+                [str(driver)], env=env, capture_output=True, text=True, check=False
+            )
+            self.assertEqual(res_cdn.returncode, 0, f"stdout={res_cdn.stdout}\nstderr={res_cdn.stderr}")
+            cdn_calls = [json.loads(ln) for ln in curl_log.read_text(encoding="utf-8").splitlines()]
+            self.assertGreaterEqual(len(cdn_calls), 2, cdn_calls)
+            # With mTLS client CA set, --resolve MUST NOT even be attempted!
+            for call in cdn_calls:
+                self.assertFalse(call["has_resolve"], call)
+                self.assertTrue(call["url"].startswith("https://collectivetoolbox.com:443/api/"), call)
+            post_calls = [c for c in cdn_calls if c["is_post"]]
+            self.assertEqual(len(post_calls), 1)
+            self.assertEqual(json.loads(post_calls[0]["stdin"]), {"password": "s3cr3t$1'quote"})
+
+            # --- Case 2: Local/staging self-signed HTTPS without mTLS (fallback to --cacert --resolve) ---
+            (cfg_dir / "pc_settings.json").write_text(
+                json.dumps(
+                    {
+                        "domain_name": "staging.internal",
+                        "fixed_https_port": 8443,
+                        "bind_to_ip": "0.0.0.0",
+                        "tls_certificate": "-----BEGIN CERTIFICATE-----\nSELF_SIGNED\n-----END CERTIFICATE-----",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            curl_mode_file.write_text("local_self_signed\n", encoding="utf-8")
+            curl_log.write_text("", encoding="utf-8")
+
+            res_local = subprocess.run(
+                [str(driver)], env=env, capture_output=True, text=True, check=False
+            )
+            self.assertEqual(res_local.returncode, 0, f"stdout={res_local.stdout}\nstderr={res_local.stderr}")
+            local_calls = [json.loads(ln) for ln in curl_log.read_text(encoding="utf-8").splitlines()]
+            local_posts = [c for c in local_calls if c["is_post"]]
+            # Because ctb_poll_update_status selected resolve_cacert, POST immediately uses --cacert + --resolve!
+            self.assertEqual(len(local_posts), 1, local_calls)
+            self.assertTrue(local_posts[0]["has_resolve"])
+            self.assertTrue(local_posts[0]["has_cacert"])
 
 
 if __name__ == "__main__":
