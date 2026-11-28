@@ -253,28 +253,32 @@ pub fn run_linker(config: &LinkerConfig) -> Result<()> {
 
     let mut defined_globals: HashMap<Vec<u8>, GlobalDef> = HashMap::new();
     let mut undefined_globals: BTreeMap<Vec<u8>, bool> = BTreeMap::new();
+    let text_base_va = if config.dylib { 0 } else { TEXT_BASE_VA };
 
-    // Synthesize standard Mach-O executable header handles at __TEXT base.
-    // `__mh_execute_header` MUST be exported (`pext: false`) in `extdef_syms` so
-    // `libSystem.B.dylib` (`_NSGetMachExecuteHeader` / `NSVersionOfLinkTimeLibrary`)
-    // resolves `&__mh_execute_header` at runtime instead of NULL.
+    // Synthesize standard Mach-O header handles at `__TEXT` base.
+    let primary_hdr_sym: &[u8] = if config.dylib {
+        b"__mh_dylib_header"
+    } else {
+        b"__mh_execute_header"
+    };
     defined_globals.insert(
-        b"__mh_execute_header".to_vec(),
+        primary_hdr_sym.to_vec(),
         GlobalDef::Absolute {
-            value: TEXT_BASE_VA,
+            value: text_base_va,
             weak: false,
             pext: false,
         },
     );
     for synth in [
         &b"___mh_execute_header"[..],
+        &b"___mh_dylib_header"[..],
         &b"___dso_handle"[..],
         &b"__dso_handle"[..],
     ] {
         defined_globals.insert(
             synth.to_vec(),
             GlobalDef::Absolute {
-                value: TEXT_BASE_VA,
+                value: text_base_va,
                 weak: true,
                 pext: true,
             },
@@ -283,10 +287,12 @@ pub fn run_linker(config: &LinkerConfig) -> Result<()> {
 
     // Seed initial required symbols.
     let entry_candidates = entry_symbol_candidates(&config.entry_symbol);
-    for cand in &entry_candidates {
-        undefined_globals.insert(cand.clone(), true);
+    if !config.dylib {
+        for cand in &entry_candidates {
+            undefined_globals.insert(cand.clone(), true);
+        }
+        undefined_globals.insert(b"_main".to_vec(), false);
     }
-    undefined_globals.insert(b"_main".to_vec(), false);
     for sym in &config.forced_symbols {
         let bytes = sym.as_bytes().to_vec();
         if !defined_globals.contains_key(&bytes) {
@@ -333,19 +339,24 @@ pub fn run_linker(config: &LinkerConfig) -> Result<()> {
     }
 
     // Clean up optional entry alias (`start` vs `_start`) once at least one exists.
-    let resolved_entry_sym = entry_candidates
-        .iter()
-        .find(|cand| defined_globals.contains_key(*cand))
-        .cloned()
-        .with_context(|| {
-            format!(
-                "entry point '{}' (or '_{}') is not defined in linked objects",
-                config.entry_symbol, config.entry_symbol
-            )
-        })?;
-    for cand in &entry_candidates {
-        undefined_globals.remove(cand);
-    }
+    let resolved_entry_sym = if config.dylib {
+        Vec::new()
+    } else {
+        let found = entry_candidates
+            .iter()
+            .find(|cand| defined_globals.contains_key(*cand))
+            .cloned()
+            .with_context(|| {
+                format!(
+                    "entry point '{}' (or '_{}') is not defined in linked objects",
+                    config.entry_symbol, config.entry_symbol
+                )
+            })?;
+        for cand in &entry_candidates {
+            undefined_globals.remove(cand);
+        }
+        found
+    };
 
     // Resolve remaining undefined globals against dylib stubs (applying Darwin 8
     // suffix normalization for ABI-compatible $UNIX2003 / $NOCANCEL / $1050 names).
@@ -872,7 +883,8 @@ fn build_executable(
         u32::try_from(size_of::<macho::Section32<LittleEndian>>())
             .context("sect_hdr_size")?;
 
-    let pagezero_cmd_size = seg_cmd_hdr_size;
+    let text_base_va = if config.dylib { 0 } else { TEXT_BASE_VA };
+    let pagezero_cmd_size = if config.dylib { 0 } else { seg_cmd_hdr_size };
     let text_cmd_size = seg_cmd_hdr_size
         .checked_add(
             n_text_sects
@@ -892,8 +904,27 @@ fn build_executable(
         0
     };
     let linkedit_cmd_size = seg_cmd_hdr_size;
-    let dylinker_cmd_bytes = encode_dylinker_command("/usr/lib/dyld")?;
-    let unixthread_cmd_size: u32 = 80;
+    let dylinker_cmd_bytes = if config.dylib {
+        Vec::new()
+    } else {
+        encode_dylinker_command("/usr/lib/dyld")?
+    };
+    let id_dylib_bytes = if config.dylib {
+        let install_name = config.install_name.clone().unwrap_or_else(|| {
+            let fname = config
+                .output
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| String::from("libout.dylib"));
+            format!("@rpath/{fname}")
+        });
+        encode_id_dylib_command(&install_name)?
+    } else {
+        Vec::new()
+    };
+    let id_dylib_cmd_size =
+        u32::try_from(id_dylib_bytes.len()).context("id_dylib cmd len")?;
+    let unixthread_cmd_size: u32 = if config.dylib { 0 } else { 80 };
     let vermin_cmd_size: u32 = 16;
     let symtab_cmd_size: u32 = 24;
     let dysymtab_cmd_size: u32 = 80;
@@ -918,6 +949,7 @@ fn build_executable(
         .and_then(|s| s.checked_add(data_cmd_size))
         .and_then(|s| s.checked_add(linkedit_cmd_size))
         .and_then(|s| s.checked_add(dylinker_cmd_size))
+        .and_then(|s| s.checked_add(id_dylib_cmd_size))
         .and_then(|s| s.checked_add(unixthread_cmd_size))
         .and_then(|s| s.checked_add(vermin_cmd_size))
         .and_then(|s| s.checked_add(symtab_cmd_size))
@@ -952,7 +984,7 @@ fn build_executable(
         let align = pow2_u32(sect.align_pow2)?;
         cur_file_off = align_up_u32(cur_file_off, align)?;
         sect.file_offset = cur_file_off;
-        sect.va = TEXT_BASE_VA
+        sect.va = text_base_va
             .checked_add(cur_file_off)
             .context("__TEXT VA overflow")?;
         if sect.sectname == "__symbol_stub" {
@@ -974,7 +1006,7 @@ fn build_executable(
     let text_seg_vmsize = text_seg_filesize;
 
     let data_seg_fileoff = text_seg_filesize;
-    let data_seg_vmaddr = TEXT_BASE_VA
+    let data_seg_vmaddr = text_base_va
         .checked_add(text_seg_vmsize)
         .context("__DATA vmaddr overflow")?;
 
@@ -1107,10 +1139,14 @@ fn build_executable(
         }
     }
 
-    let entry_va = resolved_globals
-        .get(resolved_entry_sym)
-        .map(|&(va, _, _, _)| va)
-        .context("entry symbol missing from resolved globals")?;
+    let entry_va = if config.dylib {
+        0
+    } else {
+        resolved_globals
+            .get(resolved_entry_sym)
+            .map(|&(va, _, _, _)| va)
+            .context("entry symbol missing from resolved globals")?
+    };
 
     // Finalize deferred local/internal pointer slots in `nl_slots`.
     for (slot_idx, obj_idx, orig_ptr) in deferred_local_ptr_slots {
@@ -1150,7 +1186,8 @@ fn build_executable(
                     0,
                     va,
                 ));
-            } else if name.as_slice() == b"__mh_execute_header"
+            } else if (name.as_slice() == b"__mh_execute_header"
+                || name.as_slice() == b"__mh_dylib_header")
                 && !text_sections.is_empty()
             {
                 extdef_syms.push((
@@ -1464,7 +1501,8 @@ fn build_executable(
     .context("total file usize overflow")?;
     let mut out_file = vec![0u8; total_file_len];
 
-    let mut ncmds: u32 = 8; // PAGEZERO, TEXT, LINKEDIT, DYLINKER, UNIXTHREAD, VERMIN, SYMTAB, DYSYMTAB
+    // TEXT, LINKEDIT, VERMIN, SYMTAB, DYSYMTAB + (ID_DYLIB for dylib | PAGEZERO+DYLINKER+UNIXTHREAD for execute)
+    let mut ncmds: u32 = if config.dylib { 6 } else { 8 };
     if has_data_seg {
         ncmds = ncmds.checked_add(1).context("ncmds")?;
     }
@@ -1484,6 +1522,11 @@ fn build_executable(
         mh_flags |= macho::MH_WEAK_DEFINES;
     }
 
+    let filetype = if config.dylib {
+        macho::MH_DYLIB
+    } else {
+        macho::MH_EXECUTE
+    };
     let mach_hdr = macho::MachHeader32 {
         magic: U32::new(BigEndian, macho::MH_CIGAM),
         cputype: U32::new(LittleEndian, macho::CPU_TYPE_X86),
@@ -1491,7 +1534,7 @@ fn build_executable(
             LittleEndian,
             macho::CpuSubtype::from(macho::CPU_SUBTYPE_I386_ALL),
         ),
-        filetype: U32::new(LittleEndian, macho::MH_EXECUTE),
+        filetype: U32::new(LittleEndian, filetype),
         ncmds: U32::new(LittleEndian, ncmds),
         sizeofcmds: U32::new(LittleEndian, sizeofcmds),
         flags: U32::new(LittleEndian, mh_flags),
@@ -1500,28 +1543,30 @@ fn build_executable(
     let mut hdr_cursor: usize = 0;
     write_slice_at(&mut out_file, &mut hdr_cursor, bytes_of(&mach_hdr))?;
 
-    // LC_SEGMENT __PAGEZERO
-    let pagezero_cmd = macho::SegmentCommand32 {
-        cmd: U32::new(LittleEndian, macho::LC_SEGMENT),
-        cmdsize: U32::new(LittleEndian, pagezero_cmd_size),
-        segname: pad_name_16("__PAGEZERO"),
-        vmaddr: U32::new(LittleEndian, 0),
-        vmsize: U32::new(LittleEndian, PAGE_SIZE),
-        fileoff: U32::new(LittleEndian, 0),
-        filesize: U32::new(LittleEndian, 0),
-        maxprot: U32::new(LittleEndian, macho::VmProt(0)),
-        initprot: U32::new(LittleEndian, macho::VmProt(0)),
-        nsects: U32::new(LittleEndian, 0),
-        flags: U32::new(LittleEndian, macho::SegmentFlags(0)),
-    };
-    write_slice_at(&mut out_file, &mut hdr_cursor, bytes_of(&pagezero_cmd))?;
+    // LC_SEGMENT __PAGEZERO (executables only)
+    if !config.dylib {
+        let pagezero_cmd = macho::SegmentCommand32 {
+            cmd: U32::new(LittleEndian, macho::LC_SEGMENT),
+            cmdsize: U32::new(LittleEndian, pagezero_cmd_size),
+            segname: pad_name_16("__PAGEZERO"),
+            vmaddr: U32::new(LittleEndian, 0),
+            vmsize: U32::new(LittleEndian, PAGE_SIZE),
+            fileoff: U32::new(LittleEndian, 0),
+            filesize: U32::new(LittleEndian, 0),
+            maxprot: U32::new(LittleEndian, macho::VmProt(0)),
+            initprot: U32::new(LittleEndian, macho::VmProt(0)),
+            nsects: U32::new(LittleEndian, 0),
+            flags: U32::new(LittleEndian, macho::SegmentFlags(0)),
+        };
+        write_slice_at(&mut out_file, &mut hdr_cursor, bytes_of(&pagezero_cmd))?;
+    }
 
     // LC_SEGMENT __TEXT + sections
     let text_cmd = macho::SegmentCommand32 {
         cmd: U32::new(LittleEndian, macho::LC_SEGMENT),
         cmdsize: U32::new(LittleEndian, text_cmd_size),
         segname: pad_name_16("__TEXT"),
-        vmaddr: U32::new(LittleEndian, TEXT_BASE_VA),
+        vmaddr: U32::new(LittleEndian, text_base_va),
         vmsize: U32::new(LittleEndian, text_seg_vmsize),
         fileoff: U32::new(LittleEndian, 0),
         filesize: U32::new(LittleEndian, text_seg_filesize),
@@ -1595,53 +1640,58 @@ fn build_executable(
     };
     write_slice_at(&mut out_file, &mut hdr_cursor, bytes_of(&linkedit_cmd))?;
 
-    // LC_LOAD_DYLINKER
-    write_slice_at(&mut out_file, &mut hdr_cursor, &dylinker_cmd_bytes)?;
-
-    // LC_UNIXTHREAD (i386_thread_state_t: eip at register index 10)
-    let thread_flavor = if config.tiger_dtk_thread_state {
-        TIGER_DTK_THREAD_STATE_FLAVOR
+    if config.dylib {
+        // LC_ID_DYLIB
+        write_slice_at(&mut out_file, &mut hdr_cursor, &id_dylib_bytes)?;
     } else {
-        X86_THREAD_STATE32_FLAVOR
-    };
-    let thread_hdr = macho::ThreadCommand {
-        cmd: U32::new(LittleEndian, macho::LC_UNIXTHREAD),
-        cmdsize: U32::new(LittleEndian, unixthread_cmd_size),
-    };
-    write_slice_at(&mut out_file, &mut hdr_cursor, bytes_of(&thread_hdr))?;
-    write_slice_at(
-        &mut out_file,
-        &mut hdr_cursor,
-        &thread_flavor.to_le_bytes(),
-    )?;
-    write_slice_at(
-        &mut out_file,
-        &mut hdr_cursor,
-        &X86_THREAD_STATE32_COUNT.to_le_bytes(),
-    )?;
-    // i386_thread_state_t layout: eax(0), ebx(1), ecx(2), edx(3), edi(4),
-    // esi(5), ebp(6), esp(7), ss(8), eflags(9), eip(10), cs(11), ds(12),
-    // es(13), fs(14), gs(15).
-    let regs: [u32; 16] = [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        USER_DATA_SELECTOR,
-        0,
-        entry_va,
-        USER_CODE_SELECTOR,
-        USER_DATA_SELECTOR,
-        USER_DATA_SELECTOR,
-        0,
-        0,
-    ];
-    for reg in regs {
-        write_slice_at(&mut out_file, &mut hdr_cursor, &reg.to_le_bytes())?;
+        // LC_LOAD_DYLINKER
+        write_slice_at(&mut out_file, &mut hdr_cursor, &dylinker_cmd_bytes)?;
+
+        // LC_UNIXTHREAD (i386_thread_state_t: eip at register index 10)
+        let thread_flavor = if config.tiger_dtk_thread_state {
+            TIGER_DTK_THREAD_STATE_FLAVOR
+        } else {
+            X86_THREAD_STATE32_FLAVOR
+        };
+        let thread_hdr = macho::ThreadCommand {
+            cmd: U32::new(LittleEndian, macho::LC_UNIXTHREAD),
+            cmdsize: U32::new(LittleEndian, unixthread_cmd_size),
+        };
+        write_slice_at(&mut out_file, &mut hdr_cursor, bytes_of(&thread_hdr))?;
+        write_slice_at(
+            &mut out_file,
+            &mut hdr_cursor,
+            &thread_flavor.to_le_bytes(),
+        )?;
+        write_slice_at(
+            &mut out_file,
+            &mut hdr_cursor,
+            &X86_THREAD_STATE32_COUNT.to_le_bytes(),
+        )?;
+        // i386_thread_state_t layout: eax(0), ebx(1), ecx(2), edx(3), edi(4),
+        // esi(5), ebp(6), esp(7), ss(8), eflags(9), eip(10), cs(11), ds(12),
+        // es(13), fs(14), gs(15).
+        let regs: [u32; 16] = [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            USER_DATA_SELECTOR,
+            0,
+            entry_va,
+            USER_CODE_SELECTOR,
+            USER_DATA_SELECTOR,
+            USER_DATA_SELECTOR,
+            0,
+            0,
+        ];
+        for reg in regs {
+            write_slice_at(&mut out_file, &mut hdr_cursor, &reg.to_le_bytes())?;
+        }
     }
 
     // LC_VERSION_MIN_MACOSX (10.4.0)
@@ -2623,6 +2673,39 @@ fn encode_dylinker_command(path: &str) -> Result<Vec<u8>> {
     let mut pos = 0;
     write_slice_at(&mut buf, &mut pos, bytes_of(&cmd))?;
     write_slice_at(&mut buf, &mut pos, path.as_bytes())?;
+    Ok(buf)
+}
+
+fn encode_id_dylib_command(install_name: &str) -> Result<Vec<u8>> {
+    let hdr_size: usize = size_of::<macho::DylibCommand<LittleEndian>>();
+    let raw_len = hdr_size
+        .checked_add(install_name.len())
+        .and_then(|n| n.checked_add(1))
+        .context("id dylib command size overflow")?;
+    let cmdsize = align_up_usize(raw_len, 4)?;
+    let ver_1 = pack_macho_version(1, 0, 0);
+    let cmd = macho::DylibCommand {
+        cmd: U32::new(LittleEndian, macho::LC_ID_DYLIB),
+        cmdsize: U32::new(
+            LittleEndian,
+            u32::try_from(cmdsize).context("id dylib cmdsize")?,
+        ),
+        dylib: macho::Dylib {
+            name: macho::LcStr {
+                offset: U32::new(
+                    LittleEndian,
+                    u32::try_from(hdr_size).context("hdr_size")?,
+                ),
+            },
+            timestamp: U32::new(LittleEndian, 1),
+            current_version: U32::new(LittleEndian, macho::Version(ver_1)),
+            compatibility_version: U32::new(LittleEndian, macho::Version(ver_1)),
+        },
+    };
+    let mut buf = vec![0u8; cmdsize];
+    let mut pos = 0;
+    write_slice_at(&mut buf, &mut pos, bytes_of(&cmd))?;
+    write_slice_at(&mut buf, &mut pos, install_name.as_bytes())?;
     Ok(buf)
 }
 

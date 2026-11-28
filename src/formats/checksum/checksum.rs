@@ -876,4 +876,23 @@ mod tests {
         assert!(detect_checksum("").is_none());
         assert!(detect_checksum("not-a-hash").is_none());
     }
+
+    #[crate::ctb_test]
+    fn test_sha256_large_buffer_determinism() {
+        let mut buf = vec![0u8; 2 * 1024 * 1024];
+        for (i, b) in buf.iter_mut().enumerate() {
+            *b = u8::try_from(i.wrapping_mul(13).wrapping_add(7) & 0xff)
+                .unwrap();
+        }
+        let mut streaming = Sha256Digest::new();
+        for blk in buf.chunks_exact(64) {
+            streaming.update(blk);
+        }
+        let expected: [u8; 32] = streaming.finalize().into();
+
+        for trial in 0..3 {
+            let bulk: [u8; 32] = Sha256Digest::digest(&buf).into();
+            assert_eq!(bulk, expected, "bulk digest differed at trial {trial}");
+        }
+    }
 }

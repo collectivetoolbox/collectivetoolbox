@@ -116,14 +116,27 @@ cleanup_tmp_objs() {
 }
 trap cleanup_tmp_objs EXIT
 
+is_dylib=false
+for arg in "$@"; do
+    case "$arg" in
+        -dynamiclib|-dylib|-shared)
+            is_dylib=true
+            ;;
+    esac
+done
+
 ld_args=(
     -arch i386
     "--sysroot=$sysroot"
     "-L$sysroot/usr/lib"
     "-F$sysroot/System/Library/Frameworks"
-    "$crt_asm_obj"
-    "$crt_c_obj"
 )
+if [ "$is_dylib" = false ]; then
+    ld_args+=(
+        "$crt_asm_obj"
+        "$crt_c_obj"
+    )
+fi
 
 compile_flags_for_inline_src=()
 idx=1
@@ -135,7 +148,7 @@ while [ "$idx" -le "$#" ]; do
         -lSystem|-lc|-lm|-lpthread|-ldl|-lgcc_s*)
             continue
             ;;
-        -o|-arch|-L|-F|-l|-framework|-weak_framework|-needed_framework|-filelist|-e|-u|-exported_symbol|-exported_symbols_list|-headerpad|-syslibroot)
+        -o|-arch|-L|-F|-l|-framework|-weak_framework|-needed_framework|-filelist|-e|-u|-exported_symbol|-exported_symbols_list|-headerpad|-syslibroot|-install_name|-dylib_install_name|-current_version|-dylib_current_version|-compatibility_version|-dylib_compatibility_version)
             next_val="${!idx}"
             idx=$((idx + 1))
             if [ "$arg" = "-l" ]; then
