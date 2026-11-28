@@ -982,8 +982,38 @@ remote_releases="$remote_storage/releases"
 echo "Creating remote release directory $remote_releases..."
 remote_ssh "$user" "mkdir -p '$remote_releases'" || exit 1
 
+# Preserve setgid (Dg=rxs) on all release directories so uploaded manifests and
+# chunk files inherit SERVER_PRIMARY_GROUP instead of the deployer's primary
+# group, and exclude top-level release symlinks until all chunks finish uploading.
 echo "Uploading release artifacts to $remote_releases..."
-remote_rsync "$user" "$output_dir/" "$remote_releases/" -rlptzv --no-o --no-g --chmod=Du=rwx,Dg=rx,Do=,Fu=rw,Fg=r,Fo= || exit 1
+remote_rsync "$user" "$output_dir/" "$remote_releases/" -rlptzv --no-o --no-g \
+	--chmod=Du=rwx,Dg=rxs,Do=,Fu=rw,Fg=r,Fo= \
+	--exclude='/ctb-*-latest.json' \
+	--exclude='/ctb-*-latest.json.sig' \
+	--exclude="/ctb-*-${version}.json" \
+	--exclude="/ctb-*-${version}.json.sig" || exit 1
+
+# Record previous latest release symlinks before flipping so rollback can restore them
+prev_manifest_lines="$(remote_ssh "$user" bash -s "$remote_releases" "${targets[@]}" <<'REMOTE_PREV_MANIFESTS'
+releases_dir="$1"
+shift
+for target in "$@"; do
+	prev_json="$(readlink "$releases_dir/ctb-$target-latest.json" 2>/dev/null || true)"
+	prev_sig="$(readlink "$releases_dir/ctb-$target-latest.json.sig" 2>/dev/null || true)"
+	printf '%s\n%s\n%s\n' "$target" "$prev_json" "$prev_sig"
+done
+REMOTE_PREV_MANIFESTS
+)"
+prev_manifest_triples=()
+if [[ -n "$prev_manifest_lines" ]]; then
+	while IFS= read -r pm_target; do
+		IFS= read -r pm_json || pm_json=""
+		IFS= read -r pm_sig || pm_sig=""
+		if [[ -n "$pm_target" ]]; then
+			prev_manifest_triples+=("$pm_target" "$pm_json" "$pm_sig")
+		fi
+	done <<< "$prev_manifest_lines"
+fi
 
 # Update server-side latest and semver symlinks to exact manifests signed in this run and verify structure
 manifest_pairs=()
@@ -1070,7 +1100,136 @@ REMOTE_PREV
 	IFS= read -r prev_hist || true
 } <<< "$prev_links"
 
+unlock_remote_global_user() {
+	local payload="$1"
+	local wait_responsive="${2:-0}"
+	printf '%s' "$payload" | remote_ssh "$server_user" bash -c '
+set -euo pipefail
+server_user="$1"
+wait_responsive="$2"
+payload="$(cat)"
+
+settings_file="/home/${server_user}/.local/share/collectivetoolbox/config/pc_settings.json"
+web_port=8080
+proto="http"
+domain_name=""
+bind_to_ip=""
+
+if [ -f "$settings_file" ]; then
+	tls_cert=$(/home/${server_user}/deploy/ctoolbox jq -r ".tls_certificate // empty" "$settings_file" 2>/dev/null || true)
+	https_port=$(/home/${server_user}/deploy/ctoolbox jq -r ".fixed_https_port // empty" "$settings_file" 2>/dev/null || true)
+	http_port=$(/home/${server_user}/deploy/ctoolbox jq -r ".fixed_http_port // empty" "$settings_file" 2>/dev/null || true)
+	domain_name=$(/home/${server_user}/deploy/ctoolbox jq -r ".domain_name // empty" "$settings_file" 2>/dev/null || true)
+	bind_to_ip=$(/home/${server_user}/deploy/ctoolbox jq -r ".bind_to_ip // empty" "$settings_file" 2>/dev/null || true)
+
+	if [ -n "$tls_cert" ]; then
+		proto="https"
+		web_port="${https_port:-8443}"
+	else
+		proto="http"
+		web_port="${http_port:-8080}"
+	fi
+fi
+
+if [ -z "$bind_to_ip" ] || [ "$bind_to_ip" = "0.0.0.0" ] || [ "$bind_to_ip" = "::" ] || [ "$bind_to_ip" = "127.0.0.1" ]; then
+	connect_ip="127.0.0.1"
+else
+	connect_ip="$bind_to_ip"
+fi
+
+curl_resolve_args=()
+if [ "$proto" = "https" ] && [ -n "$domain_name" ]; then
+	url="https://${domain_name}:${web_port}"
+	curl_resolve_args=(--resolve "${domain_name}:${web_port}:${connect_ip}")
+else
+	url="${proto}://${connect_ip}:${web_port}"
+fi
+
+if [ "$wait_responsive" = "1" ]; then
+	responsive=0
+	for _ in {1..60}; do
+		if curl -fsS "${curl_resolve_args[@]}" "${url}/api/update-status" >/dev/null 2>&1; then
+			responsive=1
+			break
+		fi
+		sleep 1
+	done
+	if [ "$responsive" -eq 0 ]; then
+		unset payload
+		echo "Error: Server did not become responsive on ${url} within 60s during rollback." >&2
+		exit 1
+	fi
+fi
+
+token_dir="/home/${server_user}/.local/share/collectivetoolbox"
+token_file="${token_dir}/setup_token"
+
+if [ -f "$token_file" ]; then
+	rm "$token_file"
+fi
+
+setup_token=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n")
+mkdir -p "$token_dir"
+printf "%s\n" "$setup_token" > "$token_file"
+chmod 600 "$token_file"
+
+resp_file="$(mktemp)"
+http_code=$(printf "%s" "$payload" | curl -sS -o "$resp_file" -w "%{http_code}" "${curl_resolve_args[@]}" -X POST -H "Content-Type: application/json" -H "X-Ctb-Setup-Token: $setup_token" --data-binary @- "${url}/api/sync/setup-global-user" || true)
+unset payload
+response="$(cat "$resp_file" 2>/dev/null || true)"
+rm "$resp_file"
+
+if [ -f "$token_file" ]; then
+	rm "$token_file"
+fi
+
+if [ "$http_code" = "200" ] && printf "%s" "$response" | grep -q "\"success\":true"; then
+	echo "Global user setup successful!"
+else
+	echo "Global user setup failed (HTTP ${http_code:-error}): $response" >&2
+	exit 1
+fi
+
+sleep 2
+systemctl --user status ctoolbox --no-pager
+' _ "$server_user" "$wait_responsive"
+}
+
 rollback_previous_binary() {
+	if [[ "${#prev_manifest_triples[@]}" -gt 0 ]]; then
+		remote_ssh "$user" bash -s "$remote_releases" "${prev_manifest_triples[@]}" <<'REMOTE_MANIFEST_ROLLBACK' || true
+releases_dir="$1"
+shift
+
+replace_symlink() {
+	local link_target="$1"
+	local link_path="$2"
+	local tmp_link="${link_path}.tmp.$$"
+	if [[ -L "$tmp_link" || -e "$tmp_link" ]]; then
+		rm "$tmp_link"
+	fi
+	ln -s "$link_target" "$tmp_link"
+	mv -T "$tmp_link" "$link_path"
+}
+
+if [[ -d "$releases_dir" ]]; then
+	cd "$releases_dir" || exit 0
+	while [[ $# -ge 3 ]]; do
+		target="$1"
+		prev_json="$2"
+		prev_sig="$3"
+		shift 3
+		if [[ -n "$prev_json" && -f "$prev_json" ]]; then
+			replace_symlink "$prev_json" "ctb-$target-latest.json"
+		fi
+		if [[ -n "$prev_sig" && -f "$prev_sig" ]]; then
+			replace_symlink "$prev_sig" "ctb-$target-latest.json.sig"
+		fi
+	done
+fi
+REMOTE_MANIFEST_ROLLBACK
+	fi
+
 	if [[ -n "$prev_bin" && -n "$prev_rsrc" ]]; then
 		echo "Rolling back server binary symlinks to previous release ($prev_bin)..." >&2
 		remote_ssh "$user" bash -s "$server_user" "$prev_bin" "$prev_rsrc" "$prev_hist" <<'REMOTE_ROLLBACK' || true
@@ -1100,6 +1259,15 @@ if [[ -f "$prev_bin" && -f "$prev_rsrc" ]]; then
 fi
 REMOTE_ROLLBACK
 		remote_ssh "$server_user" "systemctl --user daemon-reload && systemctl --user start ctoolbox" || true
+		if [[ -n "${GLOBAL_GRAPH_PASS:-}" ]]; then
+			local escaped_rb_pass rollback_payload
+			escaped_rb_pass="$(printf '%s' "$GLOBAL_GRAPH_PASS" | "$devsign_bin" json-escape)"
+			rollback_payload="{\"password\":${escaped_rb_pass}}"
+			unset escaped_rb_pass
+			echo "Re-unlocking global graph user on rolled-back service..." >&2
+			unlock_remote_global_user "$rollback_payload" 1 || true
+			unset rollback_payload
+		fi
 	fi
 }
 
@@ -1143,6 +1311,44 @@ REMOTE_SYMLINKS
 echo "Applying network binding capabilities..."
 remote_sudo "bash -c 'setcap '\''cap_net_bind_service=+ep'\'' \"\$(readlink /home/\"\$0\"/deploy/ctoolbox)\"' '$server_user'"
 
+# Verify that server_user has read/traverse permissions on all uploaded manifests and chunks
+# (runs even when release_public_key is unset, such as in --target vm)
+echo "Verifying release artifact permissions for ${server_user}..."
+if ! remote_ssh "$server_user" bash -s "$remote_releases" "$version" "${targets[@]}" <<'REMOTE_RELEASE_PERMS'; then
+set -euo pipefail
+releases_dir="$1"
+version="$2"
+shift 2
+
+test -d "$releases_dir"
+test -r "$releases_dir"
+test -x "$releases_dir"
+
+for target in "$@"; do
+	for rel_file in \
+		"ctb-$target-latest.json" \
+		"ctb-$target-latest.json.sig" \
+		"ctb-$target-$version.json" \
+		"ctb-$target-$version.json.sig"; do
+		if [[ ! -r "$releases_dir/$rel_file" ]]; then
+			echo "Error: Release manifest '$releases_dir/$rel_file' is missing or unreadable by $(id -un)." >&2
+			exit 1
+		fi
+	done
+done
+
+unreadable_entry="$(find "$releases_dir" -name '.rsync-partial*' -prune -o \( -type d \( ! -readable -o ! -executable \) -o -type f ! -readable \) -print -quit)"
+if [[ -n "$unreadable_entry" ]]; then
+	echo "Error: Release artifact or directory '$unreadable_entry' is unreadable by $(id -un)." >&2
+	exit 1
+fi
+REMOTE_RELEASE_PERMS
+	echo "Error: Remote release permission check failed." >&2
+	rollback_previous_binary
+	unset GLOBAL_GRAPH_PASS NEW_GLOBAL_GRAPH_PASS PASS SERVER_USER_PASS SUDOER_USER_PASS SUDO_PASS
+	exit 1
+fi
+
 # Verify uploaded releases using a single deduplicated ctoolbox run across all deployed targets
 remote_verify_bin="/home/${server_user}/deploy/ctoolbox"
 remote_settings_file="/home/${server_user}/$(storage_dir_linux)/config/pc_settings.json"
@@ -1153,6 +1359,7 @@ if [[ -n "$remote_pub_key" ]]; then
 	if ! remote_ssh "$server_user" "'$remote_verify_bin' ctb-dev-release-check --platform '$platforms_csv'"; then
 		echo "Error: Remote release verification failed for targets: ${platforms_csv}." >&2
 		rollback_previous_binary
+		unset GLOBAL_GRAPH_PASS NEW_GLOBAL_GRAPH_PASS PASS SERVER_USER_PASS SUDOER_USER_PASS SUDO_PASS
 		exit 1
 	fi
 elif [[ "$target_env" == "vm" ]]; then
@@ -1233,6 +1440,7 @@ if [[ "$responsive" -eq 0 ]]; then
 fi
 REMOTE_START_POLL
 	rollback_previous_binary
+	unset GLOBAL_GRAPH_PASS NEW_GLOBAL_GRAPH_PASS PASS SERVER_USER_PASS SUDOER_USER_PASS SUDO_PASS
 	exit 1
 fi
 
@@ -1248,81 +1456,10 @@ else
 fi
 unset escaped_global_pass
 
-if ! printf '%s' "$global_setup_payload" | remote_ssh "$server_user" bash -c '
-set -euo pipefail
-server_user="$1"
-payload="$(cat)"
-
-settings_file="/home/${server_user}/.local/share/collectivetoolbox/config/pc_settings.json"
-web_port=8080
-proto="http"
-domain_name=""
-bind_to_ip=""
-
-if [ -f "$settings_file" ]; then
-	tls_cert=$(/home/${server_user}/deploy/ctoolbox jq -r ".tls_certificate // empty" "$settings_file" 2>/dev/null || true)
-	https_port=$(/home/${server_user}/deploy/ctoolbox jq -r ".fixed_https_port // empty" "$settings_file" 2>/dev/null || true)
-	http_port=$(/home/${server_user}/deploy/ctoolbox jq -r ".fixed_http_port // empty" "$settings_file" 2>/dev/null || true)
-	domain_name=$(/home/${server_user}/deploy/ctoolbox jq -r ".domain_name // empty" "$settings_file" 2>/dev/null || true)
-	bind_to_ip=$(/home/${server_user}/deploy/ctoolbox jq -r ".bind_to_ip // empty" "$settings_file" 2>/dev/null || true)
-
-	if [ -n "$tls_cert" ]; then
-		proto="https"
-		web_port="${https_port:-8443}"
-	else
-		proto="http"
-		web_port="${http_port:-8080}"
-	fi
-fi
-
-if [ -z "$bind_to_ip" ] || [ "$bind_to_ip" = "0.0.0.0" ] || [ "$bind_to_ip" = "::" ] || [ "$bind_to_ip" = "127.0.0.1" ]; then
-	connect_ip="127.0.0.1"
-else
-	connect_ip="$bind_to_ip"
-fi
-
-curl_resolve_args=()
-if [ "$proto" = "https" ] && [ -n "$domain_name" ]; then
-	url="https://${domain_name}:${web_port}"
-	curl_resolve_args=(--resolve "${domain_name}:${web_port}:${connect_ip}")
-else
-	url="${proto}://${connect_ip}:${web_port}"
-fi
-
-token_dir="/home/${server_user}/.local/share/collectivetoolbox"
-token_file="${token_dir}/setup_token"
-
-if [ -f "$token_file" ]; then
-	rm "$token_file"
-fi
-
-setup_token=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n")
-mkdir -p "$token_dir"
-printf "%s\n" "$setup_token" > "$token_file"
-chmod 600 "$token_file"
-
-resp_file="$(mktemp)"
-http_code=$(printf "%s" "$payload" | curl -sS -o "$resp_file" -w "%{http_code}" "${curl_resolve_args[@]}" -X POST -H "Content-Type: application/json" -H "X-Ctb-Setup-Token: $setup_token" --data-binary @- "${url}/api/sync/setup-global-user" || true)
-unset payload
-response="$(cat "$resp_file" 2>/dev/null || true)"
-rm "$resp_file"
-
-if [ -f "$token_file" ]; then
-	rm "$token_file"
-fi
-
-if [ "$http_code" = "200" ] && printf "%s" "$response" | grep -q "\"success\":true"; then
-	echo "Global user setup successful!"
-else
-	echo "Global user setup failed (HTTP ${http_code:-error}): $response" >&2
-	exit 1
-fi
-
-sleep 2
-systemctl --user status ctoolbox --no-pager
-' _ "$server_user"; then
-	unset global_setup_payload GLOBAL_GRAPH_PASS NEW_GLOBAL_GRAPH_PASS PASS SERVER_USER_PASS SUDOER_USER_PASS SUDO_PASS
+if ! unlock_remote_global_user "$global_setup_payload" 0; then
+	unset global_setup_payload
 	rollback_previous_binary
+	unset GLOBAL_GRAPH_PASS NEW_GLOBAL_GRAPH_PASS PASS SERVER_USER_PASS SUDOER_USER_PASS SUDO_PASS
 	exit 1
 fi
 

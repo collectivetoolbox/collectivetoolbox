@@ -177,7 +177,7 @@ chmod 750 "${HOME_SERVER}"
 #    Use setgid so new files/dirs inherit the directory group (server) and server keeps read access on new content.
 echo "Creating ${DEPLOYER_DIR} and setting owner to ${USER_DEPLOYER}, group to ${SERVER_PRIMARY_GROUP}."
 mkdir -p "${DEPLOYER_DIR}"
-chown "${USER_DEPLOYER}:${SERVER_PRIMARY_GROUP}" "${DEPLOYER_DIR}"
+chown -Rh "${USER_DEPLOYER}:${SERVER_PRIMARY_GROUP}" "${DEPLOYER_DIR}"
 # mode 2750: setgid + rwx (owner) + r-x (group) + --- (other)
 chmod 2750 "${DEPLOYER_DIR}"
 
@@ -223,7 +223,7 @@ chmod 750 "${HOME_SERVER}/.local/share"
 chown "${USER_SERVER}:${SERVER_PRIMARY_GROUP}" "${STORAGE_DIR}"
 chmod 750 "${STORAGE_DIR}"
 
-chown -R "${USER_DEPLOYER}:${SERVER_PRIMARY_GROUP}" "${RELEASES_DIR}"
+chown -Rh "${USER_DEPLOYER}:${SERVER_PRIMARY_GROUP}" "${RELEASES_DIR}"
 find "${RELEASES_DIR}" -type d -exec chmod 2750 {} +
 find "${RELEASES_DIR}" -type f -exec chmod 0640 {} +
 

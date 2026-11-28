@@ -20,6 +20,7 @@
 import json
 import os
 import pathlib
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -1252,7 +1253,7 @@ if args and args[0] == "ctb-dev-sign":
     plat = args[args.index("--platform") + 1]
     (out_dir / "bh").mkdir(parents=True, exist_ok=True)
     (out_dir / "bh" / "chunk01.br").write_bytes(b"CHUNK-DATA-" * 512)
-    mpath = out_dir / f"ctb-{plat}-20261127T050000Z.json"
+    mpath = out_dir / f"ctb-{plat}-__HEAD__-20261127T050000Z.json"
     mpath.write_text('{"version":"0.1.50"}', encoding="utf-8")
     (out_dir / f"{mpath.name}.sig").write_text("sig", encoding="utf-8")
     print("Dev-sign completed successfully:")
@@ -1497,6 +1498,8 @@ if remote_args and remote_args[0] == "bash" and "-s" in remote_args:
         for a in script_args
     ]
     if "Polling " in rewritten and "/api/update-status" in rewritten:
+        if state.get("fail_start_poll"):
+            sys.exit(1)
         print("Server is responsive and reporting version 0.1.50!")
         sys.exit(0)
     res = subprocess.run(["bash", "-s", *rewritten_args], input=rewritten, text=True)
@@ -1619,12 +1622,21 @@ sys.exit(0)
                 (remote_root / "home" / "server" / "deploy" / ".rsync-partial-deployer").exists()
             )
 
-            # Verify --partial-dir and --timeout=60 were passed on every rsync call
+            # Verify --partial-dir and --timeout=60 were passed on every rsync call,
+            # and setgid (Dg=rxs) + symlink exclusions were passed on /releases/ rsync
             rsync_calls = [
                 json.loads(ln)
                 for ln in rsync_log.read_text(encoding="utf-8").splitlines()
                 if ln.strip()
             ]
+            release_rsync_calls = [
+                c for c in rsync_calls if any(a.endswith("/releases/") for a in c)
+            ]
+            self.assertGreaterEqual(len(release_rsync_calls), 1, rsync_calls)
+            for call in release_rsync_calls:
+                self.assertIn("--chmod=Du=rwx,Dg=rxs,Do=,Fu=rw,Fg=r,Fo=", call)
+                self.assertIn("--exclude=/ctb-*-latest.json", call)
+                self.assertIn("--exclude=/ctb-*-latest.json.sig", call)
             for call in rsync_calls:
                 self.assertTrue(
                     any(a.startswith("--partial-dir=.rsync-partial-") for a in call), call
@@ -1651,6 +1663,136 @@ sys.exit(0)
                 check=False,
             )
             self.assertEqual(tag_check.returncode, 0)
+
+            # --- RUN 3: Simulate failed startup after flipping symlinks; verify rollback ---
+            ssh_log.write_text("", encoding="utf-8")
+            fault_state.write_text(
+                json.dumps(
+                    {
+                        "fail_rsrc_rsync_run1": False,
+                        "fail_release_rsync_once": False,
+                        "fail_setup_ssh_once": False,
+                        "fail_start_poll": True,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            res_run3 = subprocess.run(
+                ["./deploy", "quick", "--skip-clean", "--retries", "0", "--target", str(cfg)],
+                cwd=repo,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(res_run3.returncode, 0)
+            # Both binary symlink AND latest release manifest symlink must have rolled back to Run 2's commit
+            active_bin = os.readlink(remote_root / "home" / "server" / "deploy" / "ctoolbox")
+            self.assertTrue(active_bin.endswith(f"/ctoolbox-{head_after_run1}"), active_bin)
+            latest_manifest = os.readlink(
+                remote_root
+                / "home"
+                / "server"
+                / ".local"
+                / "share"
+                / "collectivetoolbox"
+                / "releases"
+                / "ctb-linux-x64-latest.json"
+            )
+            self.assertEqual(
+                latest_manifest, f"ctb-linux-x64-{head_after_run1}-20261127T050000Z.json"
+            )
+            # Rollback must also have re-unlocked the global graph user on the restarted previous service
+            run3_ssh_calls = [
+                json.loads(ln)
+                for ln in ssh_log.read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            unlock_calls = [
+                c for c in run3_ssh_calls if "setup-global-user" in " ".join(c["args"])
+            ]
+            self.assertEqual(len(unlock_calls), 1, run3_ssh_calls)
+            self.assertEqual(json.loads(unlock_calls[0]["stdin"]), {"password": "pass123"})
+
+    def test_deploy_releases_rsync_preserves_setgid_and_server_group_read_access(self):
+        deploy_txt = (REPO_ROOT / "deploy").read_text(encoding="utf-8")
+        self.assertIn("--chmod=Du=rwx,Dg=rxs,Do=,Fu=rw,Fg=r,Fo=", deploy_txt)
+        self.assertNotIn("--chmod=Du=rwx,Dg=rx,Do=", deploy_txt)
+
+        real_rsync = shutil.which("rsync")
+        self.assertIsNotNone(real_rsync, "rsync must be installed in test environment")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            tmp.chmod(0o755)
+            src = tmp / "output_dir"
+            dst = tmp / "remote_releases"
+            (src / "bh" / "ff" / "fd").mkdir(parents=True)
+            (src / "bh" / "ff" / "fd" / "chunk.br").write_bytes(b"compressed-chunk")
+            (src / "ctb-linux-x64-20261128T000000Z.json").write_text("{}", encoding="utf-8")
+            (src / "ctb-linux-x64-20261128T000000Z.json.sig").write_text("sig", encoding="utf-8")
+            (src / "ctb-linux-x64-latest.json").symlink_to("ctb-linux-x64-20261128T000000Z.json")
+
+            dst.mkdir()
+            use_multi_user = os.getuid() == 0 and shutil.which("setpriv") is not None
+            if use_multi_user:
+                os.chown(dst, 1001, 1002)
+            dst.chmod(0o2750)
+
+            rsync_cmd = [
+                real_rsync,
+                "--partial-dir=.rsync-partial-deployer",
+                "-rlptzv",
+                "--no-o",
+                "--no-g",
+                "--chmod=Du=rwx,Dg=rxs,Do=,Fu=rw,Fg=r,Fo=",
+                "--exclude=/ctb-*-latest.json",
+                "--exclude=/ctb-*-latest.json.sig",
+                f"{src}/",
+                f"{dst}/",
+            ]
+            if use_multi_user:
+                rsync_cmd = [
+                    "setpriv",
+                    "--reuid=1001",
+                    "--regid=1001",
+                    "--groups=1001,1002",
+                    *rsync_cmd,
+                ]
+            res = subprocess.run(rsync_cmd, capture_output=True, text=True, check=False)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertFalse((dst / "ctb-linux-x64-latest.json").exists())
+
+            for check_dir in (dst, dst / "bh", dst / "bh" / "ff", dst / "bh" / "ff" / "fd"):
+                st = check_dir.stat()
+                self.assertEqual(
+                    st.st_mode & 0o7777,
+                    0o2750,
+                    f"setgid (02750) stripped from {check_dir}: {oct(st.st_mode)}",
+                )
+                if use_multi_user:
+                    self.assertEqual(st.st_gid, 1002)
+
+            if use_multi_user:
+                for rel_file in (
+                    "ctb-linux-x64-20261128T000000Z.json",
+                    "ctb-linux-x64-20261128T000000Z.json.sig",
+                    "bh/ff/fd/chunk.br",
+                ):
+                    read_res = subprocess.run(
+                        [
+                            "setpriv",
+                            "--reuid=1002",
+                            "--regid=1002",
+                            "--groups=1002",
+                            "cat",
+                            str(dst / rel_file),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(read_res.returncode, 0, read_res.stderr)
 
     def test_build_docs_config_omits_search_index_kaitai_and_wasm_substitutes(self):
         kaitai_toml = (REPO_ROOT / "src" / "formats" / "kaitai" / "Cargo.toml").read_text(
