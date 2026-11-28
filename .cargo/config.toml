@@ -36,7 +36,6 @@ linker = "scripts/x86_64-darwin-clang"
 
 [target.i686-apple-darwin8]
 linker = "scripts/i686-darwin-clang"
-rustflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations", "--cfg", "sha2_backend=\"soft\""]
 
 # Must have [env] table as last entry in config.toml so config.vendored.toml can append to it
 [env]
