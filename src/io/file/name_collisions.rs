@@ -501,11 +501,44 @@ mod tests {
                 std::ffi::OsString::from("caf\u{e9}"),
                 std::ffi::OsString::from("cafe\u{301}"),
             ];
-            for name in &names {
-                fs::write(source.join(name), name.as_encoded_bytes())?;
-            }
+            let entries =
+                match fs::write(source.join(&names[0]), b"raw-probe") {
+                    Ok(()) => {
+                        for name in &names {
+                            fs::write(
+                                source.join(name),
+                                name.as_encoded_bytes(),
+                            )?;
+                        }
+                        read_dir_safe(&source, &TraversalOptions::new())?
+                    }
+                    Err(err)
+                        if matches!(
+                            err.raw_os_error(),
+                            Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                        ) =>
+                    {
+                        let sample = source.join("sample");
+                        fs::write(&sample, b"sample")?;
+                        let sample_meta = fs::symlink_metadata(&sample)?;
+                        fs::remove_file(&sample)?;
+                        names
+                            .iter()
+                            .map(|name| crate::traversal::DirEntryItem {
+                                path: source.join(name),
+                                relative_path: PathBuf::from(name),
+                                file_name: name.clone(),
+                                symlink_metadata: Some(sample_meta.clone()),
+                                is_dir: false,
+                                is_symlink: false,
+                                depth: 1,
+                                errors: Vec::new(),
+                            })
+                            .collect()
+                    }
+                    Err(err) => return Err(err.into()),
+                };
             fs::create_dir(destination.join("name\u{fffd}"))?;
-            let entries = read_dir_safe(&source, &TraversalOptions::new())?;
             let ordered = validate_and_order_directory_entries(
                 entries,
                 &source,
@@ -585,8 +618,21 @@ mod tests {
             let source = temp.path().join("source");
             let destination = temp.path().join("destination");
             fs::create_dir(&source)?;
-            let name = OsString::from_vec(b"name\xff".to_vec());
-            fs::write(source.join(&name), b"original")?;
+            let raw_name = OsString::from_vec(b"name\xff".to_vec());
+            let name = match fs::write(source.join(&raw_name), b"original") {
+                Ok(()) => raw_name,
+                Err(err)
+                    if matches!(
+                        err.raw_os_error(),
+                        Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                    ) =>
+                {
+                    let fallback = OsString::from("name-caf\u{301}e");
+                    fs::write(source.join(&fallback), b"original")?;
+                    fallback
+                }
+                Err(err) => return Err(err.into()),
+            };
             let entity = crate::entity::FileEntity::from_vec(b"encoded".to_vec());
             let archive = crate::apple_double::create_apple_archive_from_entity(
                 &entity,

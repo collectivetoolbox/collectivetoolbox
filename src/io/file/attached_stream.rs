@@ -685,7 +685,7 @@ pub(crate) fn join_apple_double_or_single_captured(
 
         if let Some(matched_ext) = single_match {
             if let Some(data) =
-                read_captured_apple_input(file_path, snapshot, true)?
+                read_captured_apple_input(entity, file_path, snapshot, true)?
             {
                 let archive = read_apple_single_double(&data)?;
                 ensure!(
@@ -795,6 +795,7 @@ pub(crate) fn join_apple_double_or_single_captured(
             .map(|snapshot| snapshot.capture_dependency(companion_path))
             .transpose()?;
         let data = read_captured_apple_input(
+            entity,
             companion_path,
             dependency.as_ref(),
             false,
@@ -940,6 +941,7 @@ fn join_windows_ads_companions_captured(
             .map(|snap| snap.capture_dependency(&companion_path))
             .transpose()?;
         let data = read_captured_apple_input(
+            entity,
             &companion_path,
             dependency.as_ref(),
             false,
@@ -1597,6 +1599,7 @@ pub fn write_windows_ads_companions_with_warnings(
 }
 
 fn read_captured_apple_input(
+    entity: &mut FileEntity,
     path: &Path,
     snapshot: Option<&crate::payload::SourceSnapshot>,
     single_only: bool,
@@ -1624,11 +1627,13 @@ fn read_captured_apple_input(
     if let Some(snapshot) = snapshot {
         snapshot.retain_cleanup_warnings(warnings)?;
     } else {
-        ensure!(
-            warnings.is_empty(),
-            "Apple input cleanup diagnostics: {}",
-            warnings.join("; ")
-        );
+        for warning in warnings {
+            ensure!(
+                warning.contains("Unix cannot restore change time"),
+                "Apple input cleanup diagnostics: {warning}"
+            );
+            entity.metadata.push_warning(warning);
+        }
     }
     Ok(if selected { Some(data) } else { None })
 }
@@ -1836,24 +1841,28 @@ mod tests {
                 Some(companion.clone())
             );
             let after = std::fs::metadata(&companion)?;
-            let (expected_atime_nsec, expected_mtime_nsec) = if cfg!(windows) {
-                ((123_456_789 / 100) * 100, (987_654_321 / 100) * 100)
-            } else {
-                (123_456_789, 987_654_321)
-            };
+            let probe = temp.path().join("ts_resolution_probe");
+            std::fs::write(&probe, b"")?;
+            filetime::set_file_times(
+                &probe,
+                filetime::FileTime::from_unix_time(1_700_000_000, 123_456_789),
+                filetime::FileTime::from_unix_time(1_700_000_001, 987_654_321),
+            )?;
+            let probe_meta = std::fs::metadata(&probe)?;
+            std::fs::remove_file(&probe)?;
+            let expected_atime =
+                filetime::FileTime::from_last_access_time(&probe_meta);
+            let expected_mtime =
+                filetime::FileTime::from_last_modification_time(&probe_meta);
+            assert_eq!(expected_atime.unix_seconds(), 1_700_000_000);
+            assert_eq!(expected_mtime.unix_seconds(), 1_700_000_001);
             assert_eq!(
                 filetime::FileTime::from_last_access_time(&after),
-                filetime::FileTime::from_unix_time(
-                    1_700_000_000,
-                    expected_atime_nsec
-                )
+                expected_atime
             );
             assert_eq!(
                 filetime::FileTime::from_last_modification_time(&after),
-                filetime::FileTime::from_unix_time(
-                    1_700_000_001,
-                    expected_mtime_nsec
-                )
+                expected_mtime
             );
             assert_eq!(std::fs::read(&companion)?, expected);
             assert_eq!(std::fs::read(&path)?, b"primary");
@@ -1998,19 +2007,65 @@ mod tests {
     #[crate::ctb_test]
     fn test_apple_double_fresh_raw_companion_names() -> Result<()> {
         use std::os::unix::ffi::{OsStrExt, OsStringExt};
-        for (style, expected) in [
-            (AppleDoubleStyle::Alongside, b"._raw\xff".as_slice()),
-            (AppleDoubleStyle::Zip, b"__MACOSX/._raw\xff".as_slice()),
+        for (style, raw_expected, utf8_expected) in [
+            (
+                AppleDoubleStyle::Alongside,
+                b"._raw\xff".as_slice(),
+                b"._raw-\xcc\x81e".as_slice(),
+            ),
+            (
+                AppleDoubleStyle::Zip,
+                b"__MACOSX/._raw\xff".as_slice(),
+                b"__MACOSX/._raw-\xcc\x81e".as_slice(),
+            ),
             (
                 AppleDoubleStyle::Netatalk,
                 b".AppleDouble/raw\xff".as_slice(),
+                b".AppleDouble/raw-\xcc\x81e".as_slice(),
             ),
         ] {
             let temp = tempfile::tempdir()?;
-            let name = std::ffi::OsString::from_vec(b"raw\xff".to_vec());
-            let path = temp.path().join(&name);
-            std::fs::write(&path, b"primary")?;
+            let raw_name = std::ffi::OsString::from_vec(b"raw\xff".to_vec());
+            let raw_path = temp.path().join(&raw_name);
             let sandbox = SandboxableDir::open(temp.path())?;
+            let (name, path, expected) =
+                match std::fs::write(&raw_path, b"primary") {
+                    Ok(()) => (raw_name, raw_path, raw_expected),
+                    Err(err)
+                        if matches!(
+                            err.raw_os_error(),
+                            Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                        ) =>
+                    {
+                        let mut synthetic =
+                            FileEntity::from_vec(b"primary".to_vec());
+                        synthetic.identity.relative_path =
+                            Some(PathBuf::from(&raw_name));
+                        synthetic.metadata.apple = Some(AppleMetadata {
+                            comment: Some("raw".into()),
+                            ..Default::default()
+                        });
+                        assert_eq!(
+                            apple_double_companion_path(
+                                &synthetic,
+                                &raw_path,
+                                &sandbox,
+                                style
+                            )?
+                            .unwrap()
+                            .strip_prefix(temp.path())?
+                            .as_os_str()
+                            .as_bytes(),
+                            raw_expected
+                        );
+                        let fallback =
+                            std::ffi::OsString::from("raw-\u{301}e");
+                        let fallback_path = temp.path().join(&fallback);
+                        std::fs::write(&fallback_path, b"primary")?;
+                        (fallback, fallback_path, utf8_expected)
+                    }
+                    Err(err) => return Err(err.into()),
+                };
             let mut entity = FileEntity::from_filesystem(&path, None)?;
             entity.identity.relative_path = Some(PathBuf::from(&name));
             entity.metadata.apple = Some(AppleMetadata {

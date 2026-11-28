@@ -1760,6 +1760,48 @@ pub fn materialize_entity_with_stream_source(
                 }
 
                 temp_file.set_len(initial_size)?;
+
+                #[cfg(unix)]
+                if extents.iter().any(Extent::is_hole) {
+                    let retained_sparse =
+                        match crate::payload::get_file_extents(
+                            &temp_file,
+                            initial_size,
+                        ) {
+                            Ok(actual_extents) => {
+                                actual_extents.iter().any(Extent::is_hole)
+                                    || crate::filesystem::query_filesystem_info(
+                                        dest_dir.root_path(),
+                                        &temp_file.metadata()?,
+                                    )
+                                    .supports_sparse()
+                                        != Some(false)
+                            }
+                            Err(err)
+                                if crate::payload::is_unsupported_extent_query_error(
+                                    &err,
+                                ) =>
+                            {
+                                false
+                            }
+                            Err(err) => return Err(err),
+                        };
+                    if !retained_sparse {
+                        if options.strict_lossless {
+                            anyhow::bail!(
+                                "Destination filesystem does not support sparse files for {}",
+                                dest_path.display()
+                            );
+                        }
+                        let msg = format!(
+                            "Destination filesystem did not retain sparse support for {}",
+                            dest_path.display()
+                        );
+                        warn_fmt!("Caveat: {msg}");
+                        sparse_warnings.push(msg);
+                        can_use_sparse = false;
+                    }
+                }
             } else {
                 source.seek(SeekFrom::Start(0))?;
                 let mut buf = vec![0_u8; 64 * 1024];

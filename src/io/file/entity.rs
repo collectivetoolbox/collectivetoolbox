@@ -1758,9 +1758,24 @@ mod tests {
         #[cfg(unix)]
         {
             use filetime::{FileTime, set_symlink_file_times};
+            let pre_meta = std::fs::symlink_metadata(&link).unwrap();
             let set_atime = FileTime::from_unix_time(1_700_000_000, 0);
             let set_mtime = FileTime::from_unix_time(1_700_000_100, 0);
-            set_symlink_file_times(&link, set_atime, set_mtime).unwrap();
+            let (expected_atime_sec, expected_mtime_sec) =
+                match set_symlink_file_times(&link, set_atime, set_mtime) {
+                    Ok(()) => (1_700_000_000, 1_700_000_100),
+                    Err(err)
+                        if err.raw_os_error() == Some(nix::libc::ENOTSUP) =>
+                    {
+                        (
+                            FileTime::from_last_access_time(&pre_meta)
+                                .unix_seconds(),
+                            FileTime::from_last_modification_time(&pre_meta)
+                                .unix_seconds(),
+                        )
+                    }
+                    Err(err) => panic!("set_symlink_file_times failed: {err}"),
+                };
 
             // Read entity from filesystem; it inspects the link target
             let entity = FileEntity::from_filesystem(&link, None).unwrap();
@@ -1768,10 +1783,10 @@ mod tests {
             // Verify that timestamps on disk were restored
             let post_meta = std::fs::symlink_metadata(&link).unwrap();
             let post_atime = FileTime::from_last_access_time(&post_meta);
-            assert_eq!(post_atime.unix_seconds(), 1_700_000_000);
+            assert_eq!(post_atime.unix_seconds(), expected_atime_sec);
             assert_eq!(
                 entity.metadata.timestamps.as_ref().map(|t| t.mtime_sec),
-                Some(1_700_000_100)
+                Some(expected_mtime_sec)
             );
         }
     }

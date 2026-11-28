@@ -1194,7 +1194,17 @@ pub fn audit_entity_detailed(
                 }
 
                 if options.check_sparse {
-                    let actual_extents = get_file_extents(file, actual_size)?;
+                    let actual_extents = match get_file_extents(file, actual_size) {
+                        Ok(extents) => extents,
+                        Err(err)
+                            if crate::payload::is_unsupported_extent_query_error(
+                                &err,
+                            ) =>
+                        {
+                            crate::payload::dense_extents_for_size(actual_size)
+                        }
+                        Err(err) => return Err(err),
+                    };
                     let actual_has_holes =
                         actual_extents.iter().any(Extent::is_hole);
                     let expected_has_holes =
@@ -1298,7 +1308,17 @@ pub fn audit_entity_detailed(
                 }
 
                 let actual_extents = if is_sparse {
-                    get_file_extents(file, actual_size)?
+                    match get_file_extents(file, actual_size) {
+                        Ok(extents) => extents,
+                        Err(err)
+                            if crate::payload::is_unsupported_extent_query_error(
+                                &err,
+                            ) =>
+                        {
+                            crate::payload::dense_extents_for_size(actual_size)
+                        }
+                        Err(err) => return Err(err),
+                    }
                 } else {
                     Vec::new()
                 };
@@ -1522,9 +1542,22 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("link");
         std::os::unix::fs::symlink("target", &path).unwrap();
-        let entity = FileEntity::from_filesystem(&path, None).unwrap();
+        let mut entity = FileEntity::from_filesystem(&path, None).unwrap();
         let observed = FileTime::from_unix_time(1_000_000_000, 0);
-        filetime::set_symlink_file_times(&path, observed, observed).unwrap();
+        let expected_after =
+            match filetime::set_symlink_file_times(&path, observed, observed) {
+                Ok(()) => (observed, observed),
+                Err(err) if err.raw_os_error() == Some(nix::libc::ENOTSUP) => {
+                    let before = fs::symlink_metadata(&path).unwrap();
+                    entity.metadata.timestamps.as_mut().unwrap().mtime_sec =
+                        1_000_000_000;
+                    (
+                        FileTime::from_last_access_time(&before),
+                        FileTime::from_last_modification_time(&before),
+                    )
+                }
+                Err(err) => panic!("set_symlink_file_times failed: {err}"),
+            };
         let differences =
             audit_entity(&path, &entity, &EntityAuditOptions::default())
                 .unwrap();
@@ -1534,8 +1567,14 @@ mod tests {
                 .any(|diff| matches!(diff, DiffKind::MtimeMismatch { .. }))
         );
         let after = fs::symlink_metadata(&path).unwrap();
-        assert_eq!(FileTime::from_last_modification_time(&after), observed);
-        assert_eq!(FileTime::from_last_access_time(&after), observed);
+        assert_eq!(
+            FileTime::from_last_access_time(&after),
+            expected_after.0
+        );
+        assert_eq!(
+            FileTime::from_last_modification_time(&after),
+            expected_after.1
+        );
     }
 
     #[cfg(unix)]
@@ -1546,18 +1585,32 @@ mod tests {
         std::os::unix::fs::symlink("original", &path).unwrap();
         let original = fs::symlink_metadata(&path).unwrap();
         let changed = FileTime::from_unix_time(1_000_000_000, 0);
-        filetime::set_symlink_file_times(&path, changed, changed).unwrap();
-        assert!(
-            crate::metadata::restore_symlink_access_time(&path, &original)
-                .is_err()
-        );
-        assert_eq!(
-            FileTime::from_last_modification_time(
-                &fs::symlink_metadata(&path).unwrap()
-            ),
-            changed
-        );
-        let changed_metadata = fs::symlink_metadata(&path).unwrap();
+        let baseline_metadata =
+            match filetime::set_symlink_file_times(&path, changed, changed) {
+                Ok(()) => {
+                    assert!(
+                        crate::metadata::restore_symlink_access_time(
+                            &path, &original
+                        )
+                        .is_err()
+                    );
+                    assert_eq!(
+                        FileTime::from_last_modification_time(
+                            &fs::symlink_metadata(&path).unwrap()
+                        ),
+                        changed
+                    );
+                    fs::symlink_metadata(&path).unwrap()
+                }
+                Err(err) if err.raw_os_error() == Some(nix::libc::ENOTSUP) => {
+                    crate::metadata::restore_symlink_access_time(
+                        &path, &original,
+                    )
+                    .unwrap();
+                    original
+                }
+                Err(err) => panic!("set_symlink_file_times failed: {err}"),
+            };
         let replacement = temp.path().join("replacement");
         std::os::unix::fs::symlink("replacement-target", &replacement).unwrap();
         fs::rename(&replacement, &path).unwrap();
@@ -1565,7 +1618,7 @@ mod tests {
         assert!(
             crate::metadata::restore_symlink_access_time(
                 &path,
-                &changed_metadata
+                &baseline_metadata
             )
             .is_err()
         );

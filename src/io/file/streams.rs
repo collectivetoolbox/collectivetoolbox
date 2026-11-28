@@ -1131,6 +1131,11 @@ pub fn write_streams(
     Ok(())
 }
 
+#[cfg(unix)]
+fn is_stream_name_encoding_rejection(err: &std::io::Error) -> bool {
+    matches!(err.raw_os_error(), Some(libc::EILSEQ | libc::EINVAL))
+}
+
 /// Writes all attached streams (xattrs, resource forks) to `dest`, returning
 /// any best-effort adaptation or fallback warnings that were logged.
 #[cfg(unix)]
@@ -1205,7 +1210,7 @@ pub fn write_streams_with_warnings(
     }
     for (stream, name_os, data) in validated {
         if let Err(e) = xattr::set(dest, &name_os, data) {
-            if !strict_lossless && e.raw_os_error() == Some(libc::EILSEQ) {
+            if !strict_lossless && is_stream_name_encoding_rejection(&e) {
                 let adapted =
                     OsString::from(name_os.to_string_lossy().into_owned());
                 if adapted != name_os {
@@ -1453,7 +1458,7 @@ pub fn write_stream_from_reader_with_warnings<R: std::io::Read>(
     );
     let stream_size = data.len();
     if let Err(e) = xattr::set(dest, &name_os, &data) {
-        if !strict_lossless && e.raw_os_error() == Some(libc::EILSEQ) {
+        if !strict_lossless && is_stream_name_encoding_rejection(&e) {
             let adapted =
                 OsString::from(name_os.to_string_lossy().into_owned());
             if adapted != name_os {
@@ -1814,23 +1819,51 @@ mod tests {
                 StreamKind::ExtendedAttribute,
                 b"metadata".to_vec(),
             )?;
-            write_streams(&path, None, &[stream], true)?;
             let native = name.to_os_string()?;
-            ensure!(
-                xattr::get(&path, &native)?.as_deref()
-                    == Some(&b"metadata"[..]),
-                "Destination changed raw stream payload"
-            );
-            let streams = read_and_hash_streams(&path)?;
-            ensure!(
-                streams.iter().any(|stream| stream
-                    .name
-                    .as_ref()
-                    .is_some_and(|actual| actual.as_bytes().as_ref()
-                        == native.as_encoded_bytes())),
-                "Destination changed raw stream name"
-            );
-            remove_stream(&path, &native)?;
+            match write_streams(
+                &path,
+                None,
+                std::slice::from_ref(&stream),
+                true,
+            ) {
+                Ok(()) => {
+                    ensure!(
+                        xattr::get(&path, &native)?.as_deref()
+                            == Some(&b"metadata"[..]),
+                        "Destination changed raw stream payload"
+                    );
+                    let streams = read_and_hash_streams(&path)?;
+                    ensure!(
+                        streams.iter().any(|stream| stream
+                            .name
+                            .as_ref()
+                            .is_some_and(|actual| actual.as_bytes().as_ref()
+                                == native.as_encoded_bytes())),
+                        "Destination changed raw stream name"
+                    );
+                    remove_stream(&path, &native)?;
+                }
+                Err(error) => {
+                    ensure!(
+                        native.to_str().is_none(),
+                        "Valid UTF-8 stream name failed unexpectedly: {error:#}"
+                    );
+                    write_streams(
+                        &path,
+                        None,
+                        std::slice::from_ref(&stream),
+                        false,
+                    )?;
+                    let adapted =
+                        OsString::from(native.to_string_lossy().into_owned());
+                    ensure!(
+                        xattr::get(&path, &adapted)?.as_deref()
+                            == Some(&b"metadata"[..]),
+                        "Best-effort stream name adaptation lost payload"
+                    );
+                    remove_stream(&path, &adapted)?;
+                }
+            }
         }
         Ok(())
     }

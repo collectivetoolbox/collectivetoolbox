@@ -327,7 +327,18 @@ pub fn get_file_extents<T>(_fd: &T, file_size: u64) -> Result<Vec<Extent>> {
     }])
 }
 
-fn is_unsupported_extent_query_error(error: &anyhow::Error) -> bool {
+pub(crate) fn dense_extents_for_size(file_size: u64) -> Vec<Extent> {
+    if file_size > 0 {
+        vec![Extent::Data {
+            offset: 0,
+            length: file_size,
+        }]
+    } else {
+        Vec::new()
+    }
+}
+
+pub(crate) fn is_unsupported_extent_query_error(error: &anyhow::Error) -> bool {
     let Some(io_err) = error.downcast_ref::<std::io::Error>() else {
         return false;
     };
@@ -775,16 +786,9 @@ impl DiskPayloadSource {
                 Ok(extents) => extents,
                 Err(err) if is_unsupported_extent_query_error(&err) => {
                     // Reason for fallback: Filesystems lacking sparse or SEEK_DATA/SEEK_HOLE
-                    // support (such as ISO-9660/cd9660, UDF, or FAT) fail with EINVAL, ENOTTY,
-                    // EOPNOTSUPP, or ENOSYS. Fall back to treating the payload as a single dense extent.
-                    if size > 0 {
-                        vec![Extent::Data {
-                            offset: 0,
-                            length: size,
-                        }]
-                    } else {
-                        Vec::new()
-                    }
+                    // support (such as HFS+, ISO-9660/cd9660, UDF, or FAT) fail with EINVAL,
+                    // ENOTTY, EOPNOTSUPP, or ENOSYS. Fall back to a single dense extent.
+                    dense_extents_for_size(size)
                 }
                 Err(err) => return Err(err),
             }
@@ -1281,13 +1285,17 @@ mod tests {
         let changed =
             filetime::FileTime::from_unix_time(1_234_567, 123_456_700);
         filetime::set_file_mtime(&path, changed).unwrap();
+        let stored_changed = filetime::FileTime::from_last_modification_time(
+            &std::fs::metadata(&path).unwrap(),
+        );
+        assert_eq!(stored_changed.unix_seconds(), changed.unix_seconds());
         source.finish().unwrap_err();
         drop(source);
         assert_eq!(
             filetime::FileTime::from_last_modification_time(
                 &std::fs::metadata(&path).unwrap()
             ),
-            changed
+            stored_changed
         );
     }
 
@@ -1333,11 +1341,15 @@ mod tests {
         std::os::unix::fs::symlink("target", &path)?;
         let observed = std::fs::symlink_metadata(&path)?;
         let old = FileTime::from_unix_time(1_234_567, 123);
-        filetime::set_symlink_file_times(
+        let can_set_symlink_times = match filetime::set_symlink_file_times(
             &path,
             old,
             FileTime::from_last_modification_time(&observed),
-        )?;
+        ) {
+            Ok(()) => true,
+            Err(err) if err.raw_os_error() == Some(nix::libc::ENOTSUP) => false,
+            Err(err) => return Err(err.into()),
+        };
         let snapshot = SourceSnapshot::capture(&path, false)?;
         let before = std::fs::symlink_metadata(&path)?;
         snapshot.restore_symlink_access_time(&observed)?;
@@ -1356,11 +1368,17 @@ mod tests {
         snapshot.restore_symlink_access_time(&observed)?;
         assert_eq!(snapshot.cleanup_warnings()?, warnings);
         assert!(snapshot.validate()?.is_empty());
-        filetime::set_symlink_file_times(
-            &path,
-            old,
-            FileTime::from_unix_time(1_234_568, 456),
-        )?;
+        if can_set_symlink_times {
+            filetime::set_symlink_file_times(
+                &path,
+                old,
+                FileTime::from_unix_time(1_234_568, 456),
+            )?;
+        } else {
+            let replacement = directory.path().join("link-replacement");
+            std::os::unix::fs::symlink("target-changed", &replacement)?;
+            std::fs::rename(&replacement, &path)?;
+        }
         snapshot.validate().unwrap_err();
         Ok(())
     }
@@ -1403,6 +1421,10 @@ mod tests {
         let changed = FileTime::from_unix_time(1_234_567, 123_456_700);
         filetime::set_file_atime(&moved, changed).unwrap();
         filetime::set_file_mtime(&path, changed).unwrap();
+        let stored_changed = FileTime::from_last_modification_time(
+            &std::fs::metadata(&path).unwrap(),
+        );
+        assert_eq!(stored_changed.unix_seconds(), changed.unix_seconds());
         source.finish().unwrap();
         assert_eq!(
             FileTime::from_last_access_time(
@@ -1414,7 +1436,7 @@ mod tests {
             FileTime::from_last_modification_time(
                 &std::fs::metadata(&path).unwrap()
             ),
-            changed
+            stored_changed
         );
         source.finish().unwrap();
     }

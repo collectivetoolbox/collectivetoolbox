@@ -671,14 +671,34 @@ mod tests {
     fn test_captured_native_identity_dc_roundtrip() -> Result<()> {
         let temp = tempfile::tempdir()?;
         #[cfg(unix)]
-        let name = {
+        let (name, path) = {
             use std::os::unix::ffi::OsStringExt;
-            std::ffi::OsString::from_vec(b"native-\xff\x80".to_vec())
+            let raw_name =
+                std::ffi::OsString::from_vec(b"native-\xff\x80".to_vec());
+            let raw_path = temp.path().join(&raw_name);
+            match std::fs::write(&raw_path, b"payload") {
+                Ok(()) => (raw_name, raw_path),
+                Err(err)
+                    if matches!(
+                        err.raw_os_error(),
+                        Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                    ) =>
+                {
+                    let fallback = std::ffi::OsString::from("native-caf\u{301}e");
+                    let fallback_path = temp.path().join(&fallback);
+                    std::fs::write(&fallback_path, b"payload")?;
+                    (fallback, fallback_path)
+                }
+                Err(err) => return Err(err.into()),
+            }
         };
         #[cfg(not(unix))]
-        let name = std::ffi::OsString::from("native-name");
-        let path = temp.path().join(&name);
-        std::fs::write(&path, b"payload")?;
+        let (name, path) = {
+            let name = std::ffi::OsString::from("native-name");
+            let path = temp.path().join(&name);
+            std::fs::write(&path, b"payload")?;
+            (name, path)
+        };
         let entity =
             crate::FileEntity::from_filesystem(&path, Some(temp.path()))?;
         assert_eq!(

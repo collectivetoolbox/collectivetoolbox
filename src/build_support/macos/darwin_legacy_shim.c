@@ -4066,8 +4066,64 @@ int fsetattrlist(
     if (native != 0) {
         return native(fd, attrList, attrBuf, attrBufSize, options);
     }
+    const struct ctb_attrlist *al = (const struct ctb_attrlist *)attrList;
+    if (al != 0 &&
+        al->volattr == 0 && al->dirattr == 0 &&
+        al->fileattr == 0 && al->forkattr == 0 &&
+        (al->commonattr & ~(CTB_ATTR_CMN_MODTIME | CTB_ATTR_CMN_ACCTIME)) == 0) {
+        if (al->commonattr == 0) {
+            return 0;
+        }
+        if (attrBuf == 0) {
+            errno = EFAULT;
+            return -1;
+        }
+        int has_mod = (al->commonattr & CTB_ATTR_CMN_MODTIME) != 0;
+        int has_acc = (al->commonattr & CTB_ATTR_CMN_ACCTIME) != 0;
+        size_t needed =
+            ((size_t)has_mod + (size_t)has_acc) * sizeof(struct timespec);
+        if (attrBufSize < needed) {
+            errno = EINVAL;
+            return -1;
+        }
+        struct ctb_stat_inode64 cur;
+        if (!has_mod || !has_acc) {
+            if (ctb_fstat_inode64(fd, &cur) != 0) {
+                return -1;
+            }
+        }
+        const struct timespec *ts = (const struct timespec *)attrBuf;
+        size_t idx = 0;
+        struct timeval tv[2];
+        if (has_mod) {
+            tv[1].tv_sec = ts[idx].tv_sec;
+            tv[1].tv_usec = (int32_t)(ts[idx].tv_nsec / 1000);
+            idx++;
+        } else {
+            tv[1].tv_sec = cur.st_mtime_sec;
+            tv[1].tv_usec = cur.st_mtime_nsec / 1000;
+        }
+        if (has_acc) {
+            tv[0].tv_sec = ts[idx].tv_sec;
+            tv[0].tv_usec = (int32_t)(ts[idx].tv_nsec / 1000);
+        } else {
+            tv[0].tv_sec = cur.st_atime_sec;
+            tv[0].tv_usec = cur.st_atime_nsec / 1000;
+        }
+        return futimes(fd, tv);
+    }
     char pathbuf[PATH_MAX];
     if (ctb_raw_fcntl(fd, CTB_F_GETPATH, (intptr_t)pathbuf) != 0) {
+        return -1;
+    }
+    struct ctb_stat_inode64 fd_st;
+    struct ctb_stat_inode64 path_st;
+    if (ctb_fstat_inode64(fd, &fd_st) != 0 ||
+        ctb_lstat_inode64(pathbuf, &path_st) != 0) {
+        return -1;
+    }
+    if (fd_st.st_dev != path_st.st_dev || fd_st.st_ino != path_st.st_ino) {
+        errno = ENOENT;
         return -1;
     }
     return setattrlist(pathbuf, attrList, attrBuf, attrBufSize, options | CTB_FSOPT_NOFOLLOW);
