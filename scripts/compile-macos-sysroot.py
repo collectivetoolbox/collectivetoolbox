@@ -89,8 +89,11 @@ def copy_tree_contents(src_sub, dst_sub):
         for f in files:
             src_f = os.path.join(root, f)
             dst_f = os.path.join(target_root, f)
+            # Do not overwrite headers already provided (and patched for standalone
+            # cross-compilation, such as machine/_types.h and sys/cdefs.h) by
+            # vendor/macos-minimal-sdk.
             if os.path.lexists(dst_f):
-                os.unlink(dst_f)
+                continue
             shutil.copy2(src_f, dst_f)
             count += 1
     return count
@@ -129,21 +132,6 @@ if os.path.isdir(patches_root):
     netdb_patch = os.path.join(patches_root, "Libinfo/lookup.subproj/netdb.h")
     if os.path.isfile(netdb_patch):
         shutil.copy2(netdb_patch, os.path.join(inc_dir, "netdb.h"))
-
-# Guard optional non-POSIX <sys/ttycom.h> sub-include in sys/termios.h with
-# __has_include so POSIX termios consumers (such as aws-lc console.c) compile
-# when legacy BSD tty ioctl headers are not present in the minimal SDK.
-sys_termios = os.path.join(inc_dir, "sys/termios.h")
-if os.path.isfile(sys_termios):
-    with open(sys_termios, "r", encoding="utf-8") as fp:
-        termios_txt = fp.read()
-    guarded_termios = termios_txt.replace(
-        "#include <sys/ttycom.h>",
-        "#if __has_include(<sys/ttycom.h>)\n#include <sys/ttycom.h>\n#endif",
-    )
-    if guarded_termios != termios_txt:
-        with open(sys_termios, "w", encoding="utf-8") as fp:
-            fp.write(guarded_termios)
 
 # Preserve all SDK & patch license/readme files inside built/macos-sysroot/licenses/
 for src_repo, label in [(sdk_root, "macos-minimal-sdk"), (patches_root, "macos-minimal-sdk-patches")]:
