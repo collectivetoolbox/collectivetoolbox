@@ -420,7 +420,10 @@ fn resolve_allowed_candidate(
                     let Some(resolved_parent) = resolved.parent() else {
                         return None;
                     };
-                    if resolved_parent == exe_dir {
+                    if resolved_parent == exe_dir
+                        || fs::canonicalize(exe_dir).ok().as_deref()
+                            == Some(resolved_parent)
+                    {
                         return Some(resolved);
                     }
                 }
@@ -430,6 +433,32 @@ fn resolve_allowed_candidate(
             }
         }
         Err(_) => None,
+    }
+}
+
+fn resolve_sibling_bundle_path(
+    main_bundle_path: &Path,
+    file_name: &str,
+) -> Result<Option<PathBuf>> {
+    let candidate = main_bundle_path.with_file_name(file_name);
+    match fs::symlink_metadata(&candidate) {
+        Ok(_) => {
+            let resolved = resolve_allowed_candidate(
+                &candidate,
+                main_bundle_path.parent(),
+            )
+            .with_context(|| {
+                format!(
+                    "Resource bundle path {} must be a regular file or a symlink to a regular file in the same directory",
+                    candidate.display()
+                )
+            })?;
+            Ok(Some(resolved))
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err).with_context(|| {
+            format!("Failed to inspect {}", candidate.display())
+        }),
     }
 }
 
@@ -573,11 +602,22 @@ impl ResourceBundle {
     fn history_bundle(&self) -> Option<&DirectSubBundle> {
         self.history
             .get_or_init(|| {
-                let history_path =
+                let candidate =
                     self.bundle_path.with_file_name("system_graph_history.rsrc");
-                if !history_path.is_file() {
-                    return None;
-                }
+                let history_path = match resolve_sibling_bundle_path(
+                    &self.bundle_path,
+                    "system_graph_history.rsrc",
+                ) {
+                    Ok(Some(path)) => path,
+                    Ok(None) => return None,
+                    Err(err) => {
+                        warn_fmt!(
+                            "system graph history resource bundle at {} could not be loaded: {err:#}",
+                            candidate.display()
+                        );
+                        return None;
+                    }
+                };
                 let load_result = (|| -> Result<DirectSubBundle> {
                     let history_file = open_resource_bundle_file(&history_path)?;
                     #[expect(unsafe_code, reason = "Mmap requires unsafe")]
@@ -637,14 +677,27 @@ impl ResourceBundle {
     fn v86_bundle(&self) -> Option<&ChunkedSubBundle> {
         self.v86
             .get_or_init(|| {
-                let v86_path = self.bundle_path.with_file_name("v86_images.rsrc");
-                if !v86_path.is_file() {
-                    warn!(
-                        "v86 resource bundle not found at {}; v86 VM assets will not be loaded",
-                        v86_path.display()
-                    );
-                    return None;
-                }
+                let candidate = self.bundle_path.with_file_name("v86_images.rsrc");
+                let v86_path = match resolve_sibling_bundle_path(
+                    &self.bundle_path,
+                    "v86_images.rsrc",
+                ) {
+                    Ok(Some(path)) => path,
+                    Ok(None) => {
+                        warn_fmt!(
+                            "v86 resource bundle not found at {}; v86 VM assets will not be loaded",
+                            candidate.display()
+                        );
+                        return None;
+                    }
+                    Err(err) => {
+                        warn_fmt!(
+                            "v86 resource bundle at {} could not be loaded: {err:#}; v86 VM assets will not be loaded",
+                            candidate.display()
+                        );
+                        return None;
+                    }
+                };
                 let load_result = (|| -> Result<ChunkedSubBundle> {
                     let (chunked, raw_entries) =
                         ChunkedResourceBundle::open(&v86_path)?;
@@ -1034,6 +1087,62 @@ mod tests {
                 resolve_allowed_candidate(&symlink_path, Some(other_dir));
             assert_eq!(resolved, None);
         }
+    }
+
+    #[cfg(unix)]
+    #[crate::ctb_test]
+    fn test_sibling_bundle_same_dir_symlink_opens_with_o_nofollow() {
+        use std::io::Read;
+        use tempfile::TempDir;
+
+        let deploy_dir = TempDir::new().expect("create deploy dir");
+        let outside_dir = TempDir::new().expect("create outside dir");
+
+        let main_real = deploy_dir.path().join("ctoolbox-abc123.rsrc");
+        let hist_real =
+            deploy_dir.path().join("system_graph_history-abc123.rsrc");
+        fs::write(&main_real, b"main-bundle").expect("write main bundle");
+        fs::write(&hist_real, b"history-bundle").expect("write history bundle");
+
+        let hist_symlink = deploy_dir.path().join("system_graph_history.rsrc");
+        std::os::unix::fs::symlink(&hist_real, &hist_symlink)
+            .expect("create same-dir history symlink");
+
+        // Raw O_NOFOLLOW open on the symlink itself fails with ELOOP (os error 40)
+        assert!(open_resource_bundle_file(&hist_symlink).is_err());
+
+        // Resolving sibling bundle canonicalizes same-directory symlinks first
+        let resolved_hist = resolve_sibling_bundle_path(
+            &main_real,
+            "system_graph_history.rsrc",
+        )
+        .expect("same-dir symlink must be allowed")
+        .expect("existing history bundle must resolve");
+        let mut opened = open_resource_bundle_file(&resolved_hist)
+            .expect("canonicalized regular file must open under O_NOFOLLOW");
+        let mut content = Vec::new();
+        opened.read_to_end(&mut content).expect("read bundle");
+        assert_eq!(content, b"history-bundle");
+
+        // Missing optional bundle returns Ok(None)
+        let missing_v86 =
+            resolve_sibling_bundle_path(&main_real, "v86_images.rsrc")
+                .expect("missing optional bundle should not error");
+        assert_eq!(missing_v86, None);
+
+        // Cross-directory symlink is rejected
+        let outside_v86 = outside_dir.path().join("v86_images-abc123.rsrc");
+        fs::write(&outside_v86, b"outside").expect("write outside bundle");
+        let v86_symlink = deploy_dir.path().join("v86_images.rsrc");
+        std::os::unix::fs::symlink(&outside_v86, &v86_symlink)
+            .expect("create cross-dir symlink");
+        let cross_err =
+            resolve_sibling_bundle_path(&main_real, "v86_images.rsrc")
+                .expect_err("cross-dir symlink must be rejected");
+        assert!(
+            format!("{cross_err:#}").contains("same directory"),
+            "unexpected error: {cross_err:#}"
+        );
     }
 
     #[crate::ctb_test]
