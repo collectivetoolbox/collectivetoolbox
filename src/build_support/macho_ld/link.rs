@@ -28,7 +28,6 @@ use crate::utilities::*;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use object::endian::{BigEndian, LittleEndian, U16, U32};
@@ -439,12 +438,16 @@ pub fn run_linker(config: &LinkerConfig) -> Result<()> {
     fs::write(&config.output, &exe_bytes).with_context(|| {
         format!("failed to write executable '{}'", config.output.display())
     })?;
-    let mut perms = fs::metadata(&config.output)
-        .context("failed to stat output executable")?
-        .permissions();
-    perms.set_mode(0o755);
-    fs::set_permissions(&config.output, perms)
-        .context("failed to chmod +x output executable")?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = fs::metadata(&config.output)
+            .context("failed to stat output executable")?
+            .permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&config.output, perms)
+            .context("failed to chmod +x output executable")?;
+    }
 
     Ok(())
 }
