@@ -227,3 +227,18 @@ Proposal: temporarily instrument all Dc routine invocations (maybe some special 
 - v86 .rsrc bundle should be hardlinked into ctb_release/input
 
 - Confirm that bundled certificates are default for TLS and OS certificate store is only as an option? (pros and cons: Pro - will work properly on old systems and avoids certificate stores that have sketchy certificates added; Con - if ctoolbox is outdated, it could accept certs that are disallowed by the OS store). Maybe it could strictly accept the *intersection* of OS and bundled certificates by default, and have both all-bundled-certs or all-OS-certs as options?
+
+- deploy script doesn't indicate progress:
+
+
+sent 442,047,617 bytes  received 187,203 bytes  174,486.02 bytes/sec
+total size is 14,042,546,056  speedup is 31.75
+Updating and verifying server-side release symlinks...
+Uploading ctoolbox binary and resources...
+sending incremental file list
+ctoolbox
+
+sent 86,266,274 bytes  received 147 bytes  98,986.14 bytes/sec
+total size is 226,604,976  speedup is 2.63
+sending incremental file list
+ctoolbox.rsrc
