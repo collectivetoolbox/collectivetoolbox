@@ -1080,7 +1080,9 @@ mod tests {
         #[cfg(unix)]
         {
             let resolved = resolve_allowed_candidate(&symlink_path, Some(dir));
-            assert_eq!(resolved, Some(file_path.clone()));
+            let canonical_file = fs::canonicalize(&file_path)
+                .expect("Failed to canonicalize test file");
+            assert_eq!(resolved, Some(canonical_file));
 
             // If candidate is a symlink, and exe_dir does not match resolved_parent, it should be rejected
             let other_dir = Path::new("/other/dir");
