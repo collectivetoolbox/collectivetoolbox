@@ -316,6 +316,7 @@ pub const LOCK_CANARY_REL_PATH: &str =
 pub struct LedgerWriteGuard {
     repo_root: PathBuf,
     file: File,
+    locked: bool,
 }
 
 /// Shared reader lock guard (`flock(LOCK_SH)`) on the permanent ledger lock.
@@ -323,6 +324,25 @@ pub struct LedgerWriteGuard {
 pub struct LedgerReadGuard {
     repo_root: PathBuf,
     file: File,
+    locked: bool,
+}
+
+fn is_readonly_fs_without_flock(
+    canary_path: &Path,
+    lock_err: &std::io::Error,
+) -> bool {
+    // On Darwin, ENOTSUP (45) is distinct from EOPNOTSUPP (102) and maps to
+    // Uncategorized rather than ErrorKind::Unsupported in std.
+    let is_flock_unsupported = lock_err.kind()
+        == std::io::ErrorKind::Unsupported
+        || (cfg!(target_os = "macos") && lock_err.raw_os_error() == Some(45));
+    if !is_flock_unsupported {
+        return false;
+    }
+    matches!(
+        OpenOptions::new().write(true).open(canary_path),
+        Err(ref write_err) if write_err.kind() == std::io::ErrorKind::ReadOnlyFilesystem
+    )
 }
 
 fn open_or_create_lock_canary(repo_root: &Path) -> Result<File> {
@@ -359,16 +379,36 @@ fn open_or_create_lock_canary(repo_root: &Path) -> Result<File> {
 impl LedgerWriteGuard {
     /// Acquires an exclusive lock on the repository's permanent ledger lock.
     pub fn acquire(repo_root: &Path) -> Result<Self> {
+        Self::acquire_internal(repo_root, false)
+    }
+
+    fn acquire_internal(
+        repo_root: &Path,
+        allow_readonly_media: bool,
+    ) -> Result<Self> {
+        let canary_path = repo_root.join(LOCK_CANARY_REL_PATH);
         let file = open_or_create_lock_canary(repo_root)?;
-        file.lock_exclusive().with_context(|| {
-            format!(
-                "Failed to acquire exclusive flock(LOCK_EX) on {}",
-                repo_root.join(LOCK_CANARY_REL_PATH).display()
-            )
-        })?;
+        let locked = match file.lock_exclusive() {
+            Ok(()) => true,
+            Err(err)
+                if allow_readonly_media
+                    && is_readonly_fs_without_flock(&canary_path, &err) =>
+            {
+                false
+            }
+            Err(err) => {
+                return Err(err).with_context(|| {
+                    format!(
+                        "Failed to acquire exclusive flock(LOCK_EX) on {}",
+                        canary_path.display()
+                    )
+                });
+            }
+        };
         Ok(Self {
             repo_root: repo_root.to_path_buf(),
             file,
+            locked,
         })
     }
 
@@ -381,23 +421,35 @@ impl LedgerWriteGuard {
 
 impl Drop for LedgerWriteGuard {
     fn drop(&mut self) {
-        let _ = FileExt::unlock(&self.file);
+        if self.locked {
+            let _ = FileExt::unlock(&self.file);
+        }
     }
 }
 
 impl LedgerReadGuard {
     /// Acquires a shared lock on the repository's permanent ledger lock.
     pub fn acquire(repo_root: &Path) -> Result<Self> {
+        let canary_path = repo_root.join(LOCK_CANARY_REL_PATH);
         let file = open_or_create_lock_canary(repo_root)?;
-        file.lock_shared().with_context(|| {
-            format!(
-                "Failed to acquire shared flock(LOCK_SH) on {}",
-                repo_root.join(LOCK_CANARY_REL_PATH).display()
-            )
-        })?;
+        let locked = match file.lock_shared() {
+            Ok(()) => true,
+            Err(err) if is_readonly_fs_without_flock(&canary_path, &err) => {
+                false
+            }
+            Err(err) => {
+                return Err(err).with_context(|| {
+                    format!(
+                        "Failed to acquire shared flock(LOCK_SH) on {}",
+                        canary_path.display()
+                    )
+                });
+            }
+        };
         Ok(Self {
             repo_root: repo_root.to_path_buf(),
             file,
+            locked,
         })
     }
 
@@ -410,7 +462,9 @@ impl LedgerReadGuard {
 
 impl Drop for LedgerReadGuard {
     fn drop(&mut self) {
-        let _ = FileExt::unlock(&self.file);
+        if self.locked {
+            let _ = FileExt::unlock(&self.file);
+        }
     }
 }
 
@@ -1949,7 +2003,7 @@ pub fn recover_pending_ledger_journal(
     required_manifest_path: Option<&Path>,
     dry_run: bool,
 ) -> Result<bool> {
-    let write_guard = LedgerWriteGuard::acquire(repo_root)?;
+    let write_guard = LedgerWriteGuard::acquire_internal(repo_root, dry_run)?;
     let loaded_manifest = if let Some(mpath) = required_manifest_path {
         let bytes = fs::read(mpath).with_context(|| {
             format!("Failed to read manifest {}", mpath.display())
@@ -2789,7 +2843,10 @@ where
     )
         -> Result<(Vec<PlannedLedgerItem>, BTreeMap<String, String>, T)>,
 {
-    let write_guard = LedgerWriteGuard::acquire(repo_root)?;
+    let write_guard = LedgerWriteGuard::acquire_internal(
+        repo_root,
+        dry_run && fault.is_none(),
+    )?;
     let journal_path = repo_root.join(LEDGER_JOURNAL_REL_PATH);
     ensure!(
         journal_path.is_file(),

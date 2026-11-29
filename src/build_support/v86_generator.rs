@@ -1647,7 +1647,21 @@ mod tests {
     }
 
     fn find_workspace_root() -> PathBuf {
-        if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
+        for env_key in ["CTB_HOST_WORKSPACE_ROOT", "CTB_WIN_TEST_ROOT"] {
+            if let Ok(test_root) = std::env::var(env_key) {
+                let p = PathBuf::from(test_root);
+                if p.join("vendor/v86").is_dir() {
+                    return p;
+                }
+            }
+        }
+        for manifest in [
+            std::env::var("CARGO_MANIFEST_DIR").ok(),
+            Some(env!("CARGO_MANIFEST_DIR").to_string()),
+        ]
+        .into_iter()
+        .flatten()
+        {
             let mut curr = PathBuf::from(manifest);
             loop {
                 if curr.join("vendor/v86").is_dir() {
@@ -1667,12 +1681,6 @@ mod tests {
                 if !curr.pop() {
                     break;
                 }
-            }
-        }
-        if let Ok(win_root) = std::env::var("CTB_WIN_TEST_ROOT") {
-            let p = PathBuf::from(win_root);
-            if p.join("vendor/v86").is_dir() {
-                return p;
             }
         }
         PathBuf::from(".")

@@ -1456,7 +1456,9 @@ fn test_challenge_zero_base64_allocation_projection() -> Result<()> {
     // 2. Push raw binary with SHA-256 encapsulation
     let mut mst = DcMstring::new();
     let bp = BinaryPayload::new(payload.clone());
+    let encode_t0 = std::time::Instant::now();
     bp.encode_dc_mixed(&mut mst)?;
+    let encode_elapsed = encode_t0.elapsed();
 
     // 3. Project directly into BinaryPayload using DcSyntaxArena
     let t0 = std::time::Instant::now();
@@ -1468,10 +1470,17 @@ fn test_challenge_zero_base64_allocation_projection() -> Result<()> {
     // If projection were converting the 5 MiB payload to Base64 text and then parsing,
     // it would allocate ~6.67 MiB of Base64 chars and take substantial CPU time.
     // Zero-allocation projection slices directly into the arena's byte span.
-    println!("Projected 5 MiB BinaryPayload in {elapsed:?}");
+    // Scale the ceiling by `encode_elapsed` so software-emulated TCG VMs (where a
+    // 5 MiB SHA-256 pass takes ~120ms) do not false-positive while native builds keep a 100ms cap.
+    let budget = encode_elapsed
+        .saturating_mul(4)
+        .max(Duration::from_millis(100));
+    println!(
+        "Encoded 5 MiB in {encode_elapsed:?}, projected in {elapsed:?} (budget {budget:?})"
+    );
     ensure!(
-        elapsed < Duration::from_millis(100),
-        "Projection of 5 MiB BinaryPayload took too long ({elapsed:?}); suspected Base64 conversion or extraneous copies!"
+        elapsed < budget,
+        "Projection of 5 MiB BinaryPayload took too long ({elapsed:?} >= {budget:?}); suspected Base64 conversion or extraneous copies!"
     );
 
     ensure!(

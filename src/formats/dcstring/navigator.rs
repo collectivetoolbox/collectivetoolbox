@@ -3352,38 +3352,82 @@ mod tests {
     fn file_binary_integrity_shallow_large_span_stays_lazy() -> Result<()> {
         use std::io::Write;
 
-        let payload_len = 8_589_934_592_u64;
-        let mut header = DcMstring::new().as_bytes().to_vec();
-        header.extend_from_slice(&crate::dc_mixed::DC_203_BYTES);
-        header.push(crate::dc_mixed::TYPE_BINARY_SHA256);
-        header.extend_from_slice(&u128::from(payload_len).to_be_bytes());
-        header.extend_from_slice(&[0; 32]);
-        let payload_start = u64::try_from(header.len())?;
-        let end = payload_start
-            .checked_add(payload_len)
-            .context("File length overflow")?;
-        let mut file = tempfile::tempfile()?;
-        ctb_utilities::files::try_set_sparse(&file)?;
-        file.write_all(&header)?;
-        file.set_len(end)?;
-        let mut nav = DcDocumentNavigator::from_dcmm_file(file, 0)?;
-        let stub = nav
-            .next_sibling_stub(&DcProjectionPolicy::strict())?
-            .context("Missing binary span")?;
-        let DcFrameHeaderInfo::Binary {
-            payload_span,
-            checksum,
-            ..
-        } = stub.header_info
-        else {
-            bail!("Expected binary header");
+        let check_lazy_binary_span = |payload_len: u64,
+                                      force_logical_len: bool|
+         -> Result<()> {
+            let mut header = DcMstring::new().as_bytes().to_vec();
+            header.extend_from_slice(&crate::dc_mixed::DC_203_BYTES);
+            header.push(crate::dc_mixed::TYPE_BINARY_SHA256);
+            header.extend_from_slice(&u128::from(payload_len).to_be_bytes());
+            header.extend_from_slice(&[0; 32]);
+            let payload_start = u64::try_from(header.len())?;
+            let end = payload_start
+                .checked_add(payload_len)
+                .context("File length overflow")?;
+            let mut file = tempfile::tempfile()?;
+            ctb_utilities::files::try_set_sparse(&file)?;
+            file.write_all(&header)?;
+            let mut nav = if force_logical_len {
+                let mut nav = DcDocumentNavigator::from_dcmm_file(file, 0)?;
+                if let NavBackend::SeekableFile { end_offset, .. } =
+                    &mut nav.backend
+                {
+                    *end_offset = end;
+                }
+                nav.active_span.end = end;
+                nav
+            } else {
+                file.set_len(end)?;
+                DcDocumentNavigator::from_dcmm_file(file, 0)?
+            };
+            let stub = nav
+                .next_sibling_stub(&DcProjectionPolicy::strict())?
+                .context("Missing binary span")?;
+            let DcFrameHeaderInfo::Binary {
+                payload_span,
+                checksum,
+                ..
+            } = stub.header_info
+            else {
+                bail!("Expected binary header");
+            };
+            ensure!(
+                payload_span == Some(DcByteSpan::new(payload_start, end)),
+                "Incorrect large span"
+            );
+            ensure!(checksum.is_some(), "Shallow scan discarded checksum");
+            ensure!(nav.position() == end, "Shallow scan did not skip payload");
+            Ok(())
         };
-        ensure!(
-            payload_span == Some(DcByteSpan::new(payload_start, end)),
-            "Incorrect large span"
-        );
-        ensure!(checksum.is_some(), "Shallow scan discarded checksum");
-        ensure!(nav.position() == end, "Shallow scan did not skip payload");
+
+        let supports_sparse_holes = {
+            let probe_file = tempfile::tempfile()?;
+            ctb_utilities::files::try_set_sparse(&probe_file)?;
+            let probe_len = 1_048_576_u64;
+            probe_file.set_len(probe_len)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                let allocated_bytes =
+                    probe_file.metadata()?.blocks().saturating_mul(512);
+                allocated_bytes < 262_144
+            }
+            #[cfg(not(unix))]
+            {
+                true
+            }
+        };
+
+        let large_payload_len = 8_589_934_592_u64;
+        if supports_sparse_holes {
+            check_lazy_binary_span(large_payload_len, false)?;
+        } else {
+            // Filesystems without sparse holes (such as HFS+) zero-fill physical
+            // blocks on `set_len`; verify real on-disk lazy non-hashing on 1 MiB
+            // (> INLINE_BINARY_THRESHOLD) and 64-bit > u32::MAX span bounds logically.
+            check_lazy_binary_span(1_048_576_u64, false)?;
+            check_lazy_binary_span(large_payload_len, true)?;
+        }
         Ok(())
     }
 

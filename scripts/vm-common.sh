@@ -353,6 +353,9 @@ vm_package_fixtures() {
 
     echo "Packaging repository fixtures..."
     (cd "$repo_root" && find src -type d -name "fixtures" -print0 | tar --null -cf - --files-from=-) | (cd "$exchange_dir" && tar -xf -)
+    while IFS= read -r -d '' manifest; do
+        mkdir -p "$exchange_dir/$(dirname "$manifest")"
+    done < <(cd "$repo_root" && find src -name "Cargo.toml" -print0)
 
     echo "Packaging workspace markers, dcdata, and kaitai fixtures..."
     touch "$exchange_dir/.ctoolbox_workspace_root"
