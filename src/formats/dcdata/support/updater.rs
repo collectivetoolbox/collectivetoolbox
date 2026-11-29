@@ -2120,6 +2120,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_codegen_from_system_graph() {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
         let repo_root = find_repository_root_from(manifest).unwrap();
         let graph_dir = repo_root.join("assets/data/graph");

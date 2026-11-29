@@ -5949,6 +5949,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_load_seed_graph_from_asset_bundle() -> Result<()> {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let index = SeedGraphIndex::shared()?;
         assert!(
             index.node_count() >= 14_310,
@@ -6239,6 +6240,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_all_live_syntax_rules_and_named_constructs_roundtrip_from_seed_graph()
     -> Result<()> {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let index = SeedGraphIndex::shared()?;
 
         // 1. Verify every named syntax construct in README-named-types.csv decodes identically
@@ -6461,6 +6463,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_ambiguity_recovery_prefix_invariants() -> Result<()> {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let full_index = SeedGraphIndex::load_with_history_from_asset_bundle()?;
         let full_index = SeedGraphIndex::from_nodes(
             full_index
@@ -6583,6 +6586,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_seed_graph_and_syntax_resolver_at_most_recent() -> Result<()> {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         use crate::syntax::{CharTarget, SyntaxRuleResolver};
 
         let scripts = BTreeSet::from([".Semantic".to_string()]);

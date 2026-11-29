@@ -2933,6 +2933,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_validate_all_data_tables_repository() {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let report = validate_all_data_tables();
         assert!(
             !report.has_errors(),
@@ -2943,6 +2944,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_math_format_metadata() -> Result<()> {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let repo_root = crate::find_repository_root()?;
         let report = validate_all_data_tables_from_repo(&repo_root);
         ensure!(

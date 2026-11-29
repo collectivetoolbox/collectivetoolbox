@@ -202,3 +202,22 @@ pub(crate) fn get_formats_categories_dir_path() -> std::path::PathBuf {
         .join("data-src")
         .join("categories/formats")
 }
+
+#[cfg(test)]
+pub(crate) fn lock_full_repo_graph_test()
+-> Option<std::sync::MutexGuard<'static, ()>> {
+    #[cfg(target_pointer_width = "32")]
+    {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        // Reason for fallback: test-only 32-bit VA-space guard must still
+        // serialize subsequent full-repo graph tests if an earlier test panicked.
+        Some(
+            LOCK.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+    }
+    #[cfg(not(target_pointer_width = "32"))]
+    {
+        None
+    }
+}

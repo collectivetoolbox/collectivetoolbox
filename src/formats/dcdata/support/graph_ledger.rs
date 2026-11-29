@@ -5568,6 +5568,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_compile_ctbnodes_dir_to_ctbnbdl_and_framing_resolution()
     -> Result<()> {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let repo_root = crate::updater::find_repository_root()?;
         let graph_dir = repo_root.join("assets/data/graph");
         let resolved_framing =
@@ -6059,6 +6060,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_live_system_graph_ledger_has_zero_drift() -> Result<()> {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let repo_root = crate::updater::find_repository_root()?;
         let stats = update_system_graph_ledger_with_options(
             &repo_root, None, true, None,
@@ -6287,6 +6289,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_idempotent_csv_reconciliation_retracts_duplicates_and_preserves_ambiguous_values()
     -> Result<()> {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let repo_root = manifest_dir
             .parent()

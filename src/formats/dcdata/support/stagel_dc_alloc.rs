@@ -3683,6 +3683,7 @@ pub v/result/u64/runCheck
 
     #[crate::ctb_test]
     fn test_full_repo_stagel_reconcile_and_gate4_in_memory() -> Result<()> {
+        let _full_repo_guard = crate::lock_full_repo_graph_test();
         let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let repo_root = manifest_dir
             .parent()
