@@ -1138,7 +1138,7 @@ fn parse_regex_char_class(chars: &[char]) -> Result<SyntaxTerm> {
 pub fn format_extension_regex_pattern(
     pattern: &SyntaxPattern,
 ) -> Option<String> {
-    let wildcard_short = crate::dc::DC_WILDCARD_PATTERN.to_short().ok()?;
+    let wildcard_short = crate::dc::DC_WILDCARD_PATTERN.to_short_dc()?;
     let is_wildcard_star = |elem: &SyntaxElement| -> bool {
         elem.quantifier == Quantifier::ZeroOrMore
             && elem.term == SyntaxTerm::CharRef(CharTarget::Dc(wildcard_short))

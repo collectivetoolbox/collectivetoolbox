@@ -891,8 +891,7 @@ impl Privilege {
         let mut ascii = String::new();
         if let Ok(dc_str) = request.to_dc_string() {
             for ch in dc_str.chars() {
-                if let Ok(code) = ch.to_unicode()
-                    && let Some(c) = char::from_u32(code)
+                if let Some(c) = ch.as_char()
                     && (c.is_ascii_alphanumeric() || c == '_' || c == ':')
                 {
                     ascii.push(c);

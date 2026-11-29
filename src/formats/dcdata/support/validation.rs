@@ -1892,7 +1892,7 @@ where
 
     let is_dep = |token: u128| -> bool {
         let dc = DcChar::from_u128(token);
-        if let Ok(sid) = dc.to_short() {
+        if let Some(sid) = dc.to_short_dc() {
             deprecated_dc_ids.contains(&sid)
         } else if let Some(fid) =
             ctb_utilities::format_id::FormatId::from_dc_id(token)
@@ -2036,7 +2036,9 @@ where
             if !opener_to_closer.contains_key(&short_id) {
                 opener_to_closer.insert(short_id, closer_u128);
             }
-            if let Ok(closer_sid) = DcChar::from_u128(closer_u128).to_short() {
+            if let Some(closer_sid) =
+                DcChar::from_u128(closer_u128).to_short_dc()
+            {
                 closing_delimiters
                     .entry(closer_sid)
                     .or_insert(crate::syntax::CharTarget::Dc(short_id));

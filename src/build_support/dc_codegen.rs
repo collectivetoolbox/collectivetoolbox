@@ -554,7 +554,7 @@ self.defining_short().map(DcChar::from_short)\n\
 /// directly matches this role.\n\
 #[must_use]\n\
 pub fn matches_canonical(self, token: u128) -> bool {\n\
-let short = DcChar::from_u128(token).to_short().ok();\n\
+let short = DcChar::from_u128(token).to_short_dc();\n\
 match self {\n"
     );
     for rec in &records {
@@ -578,7 +578,7 @@ matches!(short, Some({evaluable_starters_pat}))\n\
 /// (`64`) if `token` represents a Base64 encapsulation character.\n\
 #[must_use]\n\
 pub fn base64_digit_value(token: u128) -> Option<u8> {{\n\
-let short = DcChar::from_u128(token).to_short().ok()?;\n\
+let short = DcChar::from_u128(token).to_short_dc()?;\n\
 if short == {base64_padding} {{\n\
 Some(64)\n\
 }} else if ({base64_start}..={base64_end}).contains(&short) {{\n\

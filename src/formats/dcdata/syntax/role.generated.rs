@@ -1101,7 +1101,7 @@ self.defining_short().map(DcChar::from_short)
 /// directly matches this role.
 #[must_use]
 pub fn matches_canonical(self, token: u128) -> bool {
-let short = DcChar::from_u128(token).to_short().ok();
+let short = DcChar::from_u128(token).to_short_dc();
 match self {
             Self::Range => short == Some(4),
             Self::BeginNumber => short == Some(6),
@@ -1464,7 +1464,7 @@ matches!(short, Some(256 | 265 | 266 | 268 | 276 | 279 | 307 | 397 | 511 | 540 |
 /// (`64`) if `token` represents a Base64 encapsulation character.
 #[must_use]
 pub fn base64_digit_value(token: u128) -> Option<u8> {
-let short = DcChar::from_u128(token).to_short().ok()?;
+let short = DcChar::from_u128(token).to_short_dc()?;
 if short == 195 {
 Some(64)
 } else if (127..=190).contains(&short) {

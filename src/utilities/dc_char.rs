@@ -85,17 +85,12 @@ impl DcChar {
     /// Returns an error if this character is not in the short Document
     /// Character region (`SHORT_DC_REGION_START..=SHORT_DC_REGION_END`).
     pub fn to_short(self) -> Result<u32> {
-        if (SHORT_DC_REGION_START..=SHORT_DC_REGION_END).contains(&self.0) {
-            let diff = self.0.saturating_sub(SHORT_DC_REGION_START);
-            u32::try_from(diff).map_err(|e| {
-                anyhow!("Failed to convert short Dc offset to u32: {e}")
-            })
-        } else {
-            bail!(
+        self.to_short_dc().ok_or_else(|| {
+            anyhow!(
                 "DcChar(0x{:X}) is not in short Document Character range ({SHORT_DC_REGION_START}..={SHORT_DC_REGION_END})",
                 self.0
             )
-        }
+        })
     }
 
     /// Creates a `DcChar` from a short Format ID (`u32`).
@@ -158,15 +153,21 @@ impl DcChar {
     /// # Errors
     /// Returns an error if this character exceeds `0x10_FFFF`.
     pub fn to_unicode(self) -> Result<u32> {
-        if self.0 <= 0x10_FFFF {
-            u32::try_from(self.0).map_err(|e| {
-                anyhow!("Failed to convert Unicode codepoint to u32: {e}")
-            })
-        } else {
-            bail!(
+        self.to_unicode_codepoint().ok_or_else(|| {
+            anyhow!(
                 "DcChar(0x{:X}) is not a Unicode codepoint (0..=0x10FFFF)",
                 self.0
             )
+        })
+    }
+
+    /// Converts this character to a Unicode codepoint (`0..=0x10FFFF`) if in range.
+    #[must_use]
+    pub fn to_unicode_codepoint(self) -> Option<u32> {
+        if self.0 <= 0x10_FFFF {
+            u32::try_from(self.0).ok()
+        } else {
+            None
         }
     }
 
@@ -182,12 +183,7 @@ impl DcChar {
     /// (`0..=0x10FFFF`, excluding surrogate halves `0xD800..=0xDFFF`).
     #[must_use]
     pub fn as_char(self) -> Option<char> {
-        if self.0 <= 0x10_FFFF {
-            let cp = u32::try_from(self.0).ok()?;
-            char::from_u32(cp)
-        } else {
-            None
-        }
+        self.to_unicode_codepoint().and_then(char::from_u32)
     }
 
     /// Returns `true` if this codepoint is within the Unicode range
@@ -221,7 +217,11 @@ impl DcChar {
     /// Converts this character to a short Document Character number if in range.
     #[must_use]
     pub fn to_short_dc(self) -> Option<u32> {
-        self.to_short().ok()
+        if (SHORT_DC_REGION_START..=SHORT_DC_REGION_END).contains(&self.0) {
+            u32::try_from(self.0.saturating_sub(SHORT_DC_REGION_START)).ok()
+        } else {
+            None
+        }
     }
 }
 

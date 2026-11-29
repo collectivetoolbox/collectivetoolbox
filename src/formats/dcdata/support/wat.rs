@@ -568,7 +568,7 @@ enum WatImmediateKind {
 )]
 fn lookup_wat_instruction(mnemonic: &str) -> Option<(u32, WatImmediateKind)> {
     use WatImmediateKind as K;
-    let base = DC_WASM_START.to_short().ok()?;
+    let base = DC_WASM_START.to_short_dc()?;
     let (offset, kind) = match mnemonic {
         "unreachable" => (0x00, K::None),
         "nop" => (0x01, K::None),

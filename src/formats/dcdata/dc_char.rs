@@ -115,7 +115,7 @@ impl DcCharExt for DcChar {
             vec![escape, long_dc]
         } else if self == crate::dc::DC_ESCAPE {
             vec![escape, escape]
-        } else if let Ok(short_id) = self.to_short() {
+        } else if let Some(short_id) = self.to_short_dc() {
             vec![short_id]
         } else {
             let mut out = Vec::new();

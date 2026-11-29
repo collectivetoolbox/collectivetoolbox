@@ -1302,7 +1302,7 @@ pub(crate) fn encode_cdce(
         if resolver.token_fills_role(token, DcRole::StartEncapsulationUtf8) {
             encapsulated = true;
         }
-        if !encapsulated && let Ok(short) = ch.to_short() {
+        if !encapsulated && let Some(short) = ch.to_short_dc() {
             let mapped = u32::try_from(resolver.canonical_token(token))
                 .ok()
                 .and_then(char::from_u32)

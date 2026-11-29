@@ -468,7 +468,7 @@ pub fn decode_integer_value_tokens(tokens: &[DcShorthand]) -> Option<u128> {
     if digit_slice.is_empty() {
         return None;
     }
-    let base64_start_short = crate::dc::DC_BASE64_START.to_short().ok()?;
+    let base64_start_short = crate::dc::DC_BASE64_START.to_short_dc()?;
     let mut val: u128 = 0;
     for &tok in digit_slice {
         let DcShorthand::Short(short_id) = tok else {

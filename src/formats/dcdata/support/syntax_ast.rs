@@ -81,7 +81,7 @@ impl CharTarget {
     #[must_use]
     pub fn from_u128(val: u128) -> Option<Self> {
         let dc = DcChar::from_u128(val);
-        if let Ok(short) = dc.to_short() {
+        if let Some(short) = dc.to_short_dc() {
             Some(Self::Dc(short))
         } else if let Some(fid) =
             ctb_utilities::format_id::FormatId::from_dc_id(val)
@@ -91,7 +91,7 @@ impl CharTarget {
             == ctb_storage_minimal::global_graph_layout::FORMAT_REGION_END
         {
             Some(Self::FormatRegionEnd)
-        } else if let Ok(cp) = dc.to_unicode() {
+        } else if let Some(cp) = dc.to_unicode_codepoint() {
             Some(Self::Unicode(cp))
         } else {
             None

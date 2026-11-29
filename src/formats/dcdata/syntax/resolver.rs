@@ -1938,8 +1938,8 @@ impl DatasetRuleResolver {
                 .and_then(|key| self.rules.get(&key));
             let target_rule = self.rules.get(target);
 
-            let s_self = DcChar::from_u128(*source).to_short().ok();
-            let t_self = DcChar::from_u128(target_u128).to_short().ok();
+            let s_self = DcChar::from_u128(*source).to_short_dc();
+            let t_self = DcChar::from_u128(target_u128).to_short_dc();
 
             let s_norm_pattern = source_rule.map(|r| {
                 super::ast::normalize_syntax_pattern(
