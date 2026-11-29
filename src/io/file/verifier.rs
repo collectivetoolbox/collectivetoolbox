@@ -1193,6 +1193,9 @@ pub fn audit_entity_detailed(
                     evict_fd_cache(file);
                 }
 
+                let expected_has_holes = extents.iter().any(Extent::is_hole);
+                let expected_sparse = is_sparse || expected_has_holes;
+
                 if options.check_sparse {
                     let actual_extents = match get_file_extents(file, actual_size) {
                         Ok(extents) => extents,
@@ -1207,13 +1210,10 @@ pub fn audit_entity_detailed(
                     };
                     let actual_has_holes =
                         actual_extents.iter().any(Extent::is_hole);
-                    let expected_has_holes =
-                        extents.iter().any(Extent::is_hole);
                     #[cfg(windows)]
                     let actual_sparse_attr = dest_meta.file_attributes()
                         & windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_SPARSE_FILE != 0;
 
-                    let expected_sparse = is_sparse || expected_has_holes;
                     let actual_sparse = {
                         #[cfg(windows)]
                         {
@@ -1225,28 +1225,10 @@ pub fn audit_entity_detailed(
                         }
                     };
 
-                    let mut missing_holes = Vec::new();
-                    for extent in extents {
-                        if let Extent::Hole { offset, length } = extent {
-                            let is_covered = actual_extents.iter().any(
-                                |actual| match actual {
-                                    Extent::Hole {
-                                        offset: a_off,
-                                        length: a_len,
-                                    } => {
-                                        *a_off <= *offset
-                                            && a_off.saturating_add(*a_len)
-                                                >= offset
-                                                    .saturating_add(*length)
-                                    }
-                                    Extent::Data { .. } => false,
-                                },
-                            );
-                            if !is_covered {
-                                missing_holes.push((*offset, *length));
-                            }
-                        }
-                    }
+                    let missing_holes = crate::payload::missing_exact_holes(
+                        extents,
+                        &actual_extents,
+                    );
 
                     let sparse_mismatch = expected_sparse != actual_sparse
                         || !missing_holes.is_empty();
@@ -1260,13 +1242,15 @@ pub fn audit_entity_detailed(
                             let fs_supports_sparse =
                                 fs_info.supports_sparse() == Some(true);
 
-                            let sub_allocation_unit_only = {
+                            let granularity_limited_only = {
                                 #[cfg(windows)]
                                 {
                                     !missing_holes.is_empty()
-                                        && missing_holes
-                                            .iter()
-                                            .all(|(_, len)| *len < 65_536)
+                                        && !crate::payload::has_unpreserved_alignable_holes(
+                                            extents,
+                                            &actual_extents,
+                                            65_536,
+                                        )
                                 }
                                 #[cfg(not(windows))]
                                 {
@@ -1276,10 +1260,10 @@ pub fn audit_entity_detailed(
                                         let min_granularity =
                                             dest_meta.blksize().max(4096);
                                         !missing_holes.is_empty()
-                                            && missing_holes.iter().all(
-                                                |(_, len)| {
-                                                    *len < min_granularity
-                                                },
+                                            && !crate::payload::has_unpreserved_alignable_holes(
+                                                extents,
+                                                &actual_extents,
+                                                min_granularity,
                                             )
                                     }
                                     #[cfg(not(unix))]
@@ -1289,7 +1273,7 @@ pub fn audit_entity_detailed(
                                 }
                             };
 
-                            if !fs_supports_sparse || sub_allocation_unit_only {
+                            if !fs_supports_sparse || granularity_limited_only {
                                 tolerate = true;
                             }
                         }
@@ -1307,7 +1291,7 @@ pub fn audit_entity_detailed(
                     file.seek(SeekFrom::Start(0))?;
                 }
 
-                let actual_extents = if is_sparse {
+                let actual_extents = if expected_sparse {
                     match get_file_extents(file, actual_size) {
                         Ok(extents) => extents,
                         Err(err)
@@ -1325,7 +1309,7 @@ pub fn audit_entity_detailed(
                 let actual_sha256 = crate::payload::hash_payload_stream(
                     file,
                     &actual_extents,
-                    is_sparse,
+                    expected_sparse,
                     path,
                 )?;
 

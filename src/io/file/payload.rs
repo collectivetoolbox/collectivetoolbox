@@ -338,6 +338,88 @@ pub(crate) fn dense_extents_for_size(file_size: u64) -> Vec<Extent> {
     }
 }
 
+/// Returns `(offset, length)` pairs for every expected `Extent::Hole` that is
+/// not completely covered by a single `Extent::Hole` in `actual`.
+#[must_use]
+pub fn missing_exact_holes(
+    expected: &[Extent],
+    actual: &[Extent],
+) -> Vec<(u64, u64)> {
+    let mut missing = Vec::new();
+    for extent in expected {
+        if let Extent::Hole { offset, length } = extent {
+            let expected_end = offset.saturating_add(*length);
+            let is_covered = actual.iter().any(|cand| match cand {
+                Extent::Hole {
+                    offset: a_off,
+                    length: a_len,
+                } => {
+                    *a_off <= *offset
+                        && a_off.saturating_add(*a_len) >= expected_end
+                }
+                Extent::Data { .. } => false,
+            });
+            if !is_covered {
+                missing.push((*offset, *length));
+            }
+        }
+    }
+    missing
+}
+
+/// Checks whether any block-aligned interior sub-range of an expected
+/// `Extent::Hole` (under destination block size `granularity`) failed to
+/// materialize as a hole in `actual`.
+///
+/// When copying across filesystems with different allocation block sizes,
+/// partial boundary blocks overlapping adjacent `Extent::Data` cannot be
+/// physically deallocated, whereas full `granularity`-aligned interior blocks
+/// must still be preserved as holes on sparse-capable destinations.
+#[must_use]
+pub fn has_unpreserved_alignable_holes(
+    expected: &[Extent],
+    actual: &[Extent],
+    granularity: u64,
+) -> bool {
+    let gran = granularity.max(1);
+    for extent in expected {
+        if let Extent::Hole { offset, length } = extent {
+            let end = offset.saturating_add(*length);
+            let aligned_start = match offset.checked_rem(gran) {
+                Some(0) | None => *offset,
+                Some(rem) => {
+                    let Some(next) =
+                        offset.checked_add(gran.saturating_sub(rem))
+                    else {
+                        continue;
+                    };
+                    next
+                }
+            };
+            let aligned_end = match end.checked_rem(gran) {
+                Some(0) | None => end,
+                Some(rem) => end.saturating_sub(rem),
+            };
+            if aligned_start < aligned_end {
+                let is_covered = actual.iter().any(|cand| match cand {
+                    Extent::Hole {
+                        offset: a_off,
+                        length: a_len,
+                    } => {
+                        *a_off <= aligned_start
+                            && a_off.saturating_add(*a_len) >= aligned_end
+                    }
+                    Extent::Data { .. } => false,
+                });
+                if !is_covered {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 /// Returns true when an extent query error indicates the underlying filesystem
 /// or OS does not support sparse extent queries.
 pub fn is_unsupported_extent_query_error(error: &anyhow::Error) -> bool {
@@ -651,6 +733,50 @@ impl SourceSnapshot {
         crate::metadata::restore_symlink_access_time(&self.path, observed)?;
         let after = std::fs::symlink_metadata(&self.path)?;
         self.restored(&before, after)
+    }
+
+    /// Validates that an open FIFO handle and on-disk path still refer to the
+    /// same named pipe and permissions, then updates captured timestamps to the
+    /// post-read state (since POSIX pipe I/O updates `mtime`, `ctime`, and
+    /// `atime`).
+    #[cfg(unix)]
+    pub fn refresh_after_fifo_read(&self, open_fifo: &File) -> Result<()> {
+        let fd_meta = open_fifo.metadata()?;
+        let after = std::fs::symlink_metadata(&self.path)?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| anyhow::anyhow!("Source snapshot lock poisoned"))?;
+        let fd_identity =
+            crate::identity::extract_file_identity(&self.path, &fd_meta)?;
+        let after_identity =
+            crate::identity::extract_file_identity(&self.path, &after)?;
+        anyhow::ensure!(
+            fd_identity == self.identity
+                && after_identity == self.identity
+                && state.metadata.file_type() == fd_meta.file_type()
+                && state.metadata.file_type() == after.file_type(),
+            "Source FIFO identity or type changed during read: {}",
+            self.path.display()
+        );
+        if after.permissions() != state.metadata.permissions() {
+            anyhow::ensure!(
+                self.best_effort,
+                "Source FIFO permissions changed since capture: {}",
+                self.path.display()
+            );
+            drop(state);
+            self.retain_changes(vec![format!(
+                "Source file {} changed during copy; proceeding best-effort.",
+                self.path.display()
+            )])?;
+            state = self.state.lock().map_err(|_| {
+                anyhow::anyhow!("Source snapshot lock poisoned")
+            })?;
+        }
+        state.change_time = physical_change_time(&self.path, &after)?;
+        state.metadata = after;
+        Ok(())
     }
 
     fn validate_metadata(
@@ -1616,5 +1742,71 @@ mod tests {
         let mut out = [0u8; 4];
         source.read_exact(&mut out).unwrap();
         assert_eq!(&out, b"4567");
+    }
+
+    #[crate::ctb_test]
+    fn test_missing_exact_and_alignable_holes_cross_granularity() {
+        let expected = vec![
+            Extent::Data {
+                offset: 0,
+                length: 100,
+            },
+            Extent::Hole {
+                offset: 100,
+                length: 130_972,
+            },
+            Extent::Data {
+                offset: 131_072,
+                length: 4096,
+            },
+            Extent::Hole {
+                offset: 135_168,
+                length: 4096,
+            },
+        ];
+
+        // 64 KiB block destination preserves the aligned [65536, 131072) interior hole,
+        // while allocating [0, 65536) (shared with Data 0..100) and [131072, 139264) (< 64 KiB tail).
+        let actual_64k_preserved = vec![
+            Extent::Data {
+                offset: 0,
+                length: 65_536,
+            },
+            Extent::Hole {
+                offset: 65_536,
+                length: 65_536,
+            },
+            Extent::Data {
+                offset: 131_072,
+                length: 8192,
+            },
+        ];
+        assert_eq!(
+            missing_exact_holes(&expected, &actual_64k_preserved),
+            vec![(100, 130_972), (135_168, 4096)]
+        );
+        assert!(!has_unpreserved_alignable_holes(
+            &expected,
+            &actual_64k_preserved,
+            65_536
+        ));
+        // On a 4 KiB block destination, [4096, 131072) and [135168, 139264) ARE alignable,
+        // so losing them is flagged as unpreserved alignable holes!
+        assert!(has_unpreserved_alignable_holes(
+            &expected,
+            &actual_64k_preserved,
+            4096
+        ));
+
+        // Completely flattened dense file loses the 64 KiB aligned interior [65536, 131072) too.
+        let actual_dense = vec![Extent::Data {
+            offset: 0,
+            length: 139_264,
+        }];
+        assert!(has_unpreserved_alignable_holes(
+            &expected,
+            &actual_dense,
+            65_536
+        ));
     }
 }

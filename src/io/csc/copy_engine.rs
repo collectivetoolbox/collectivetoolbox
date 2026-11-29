@@ -1779,6 +1779,18 @@ fn copy_single_item(
                                 stats,
                             );
                         }
+                        if let Err(err) =
+                            snapshot.refresh_after_fifo_read(&fifo_file)
+                        {
+                            return handle_item_error(
+                                src_path,
+                                JournalErrorStage::PostCheck,
+                                err,
+                                args,
+                                journal,
+                                stats,
+                            );
+                        }
                         let Ok(size) = u64::try_from(data.len()) else {
                             let err = anyhow::anyhow!(
                                 "FIFO data length exceeds u64::MAX: {}",
@@ -3597,17 +3609,40 @@ mod tests {
         let dest_meta = fs::metadata(&dest_sparse).expect("dest meta");
         assert_eq!(dest_meta.len(), expected_len);
 
-        // Verify extents on dest contain a hole when supported by the filesystem
+        // Verify extents on dest independently of src so cross-FS behavior is checked faithfully
         let dest_file = fs::File::open(&dest_sparse).expect("open dest sparse");
-        if src_supports_holes {
-            let extents = get_file_extents(&dest_file, expected_len)
-                .expect("get extents");
-            let has_hole =
-                extents.iter().any(|e| matches!(e, FileExtent::Hole { .. }));
-            assert!(
-                has_hole,
-                "Expected destination file to preserve sparse hole"
-            );
+        let dest_fs_info = ctb_io::file::filesystem::query_filesystem_info(
+            &dest_sparse,
+            &dest_meta,
+        );
+        match get_file_extents(&dest_file, expected_len) {
+            Ok(extents) => {
+                let has_hole = extents
+                    .iter()
+                    .any(|e| matches!(e, FileExtent::Hole { .. }));
+                if src_supports_holes
+                    && dest_fs_info.supports_sparse() != Some(false)
+                {
+                    assert!(
+                        has_hole,
+                        "Expected destination file to preserve sparse hole"
+                    );
+                } else if !src_supports_holes {
+                    assert!(
+                        !has_hole,
+                        "Dense source file must remain dense on destination"
+                    );
+                }
+            }
+            Err(err)
+                if ctb_io::file::is_unsupported_extent_query_error(&err) =>
+            {
+                assert!(
+                    !src_supports_holes,
+                    "Strict copy from sparse source to non-sparse destination should have failed before post-check"
+                );
+            }
+            Err(err) => panic!("get dest extents: {err:#}"),
         }
 
         // Verify content integrity

@@ -50,10 +50,9 @@ impl FilesystemInfo {
     pub fn supports_sparse(&self) -> Option<bool> {
         match self.fs_type.as_str() {
             "ext4" | "xfs" | "btrfs" | "zfs" | "f2fs" | "tmpfs" | "apfs"
-            | "ntfs" | "refs" => Some(true),
-            "vfat" | "exfat" | "iso9660" | "udf" | "hfsplus" | "ramfs" => {
-                Some(false)
-            }
+            | "ufs" | "ntfs" | "refs" => Some(true),
+            "vfat" | "exfat" | "iso9660" | "cdfs" | "udf" | "hfsplus"
+            | "ramfs" => Some(false),
             _ => None,
         }
     }
@@ -631,12 +630,15 @@ mod tests {
             resolution_nsec: 1,
         };
         assert_eq!(ext4_info.supports_sparse(), Some(true));
+        assert_eq!(map_bsd_fstype("ffs").supports_sparse(), Some(true));
+        assert_eq!(map_bsd_fstype("hfs").supports_sparse(), Some(false));
 
         let vfat_info = FilesystemInfo {
             fs_type: "vfat".to_string(),
             resolution_nsec: 2_000_000_000,
         };
         assert_eq!(vfat_info.supports_sparse(), Some(false));
+        assert_eq!(map_windows_fstype("CDFS").supports_sparse(), Some(false));
 
         let unknown_info = FilesystemInfo {
             fs_type: "unknown".to_string(),

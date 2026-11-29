@@ -5230,4 +5230,141 @@ mod tests {
 
         Ok(())
     }
+
+    #[crate::ctb_test]
+    fn test_sparse_archive_extract_cross_fs_fidelity() -> Result<()> {
+        use ctb_io::file::{Extent, get_file_extents};
+
+        let temporary = tempfile::tempdir()?;
+        let archive_path = temporary.path().join("sparse_cross_fs.cscarchive");
+
+        // Build an archive containing a file with an unaligned 16-byte Data prefix,
+        // a ~256 KiB Hole (16..262_144), and a 4 KiB Data suffix (262_144..266_240).
+        let total_size = 266_240_u64;
+        let mut payload_bytes = vec![0_u8; usize::try_from(total_size)?];
+        if let Some(prefix) = payload_bytes.get_mut(..16) {
+            prefix.copy_from_slice(b"SPARSE_CROSS_FS!");
+        }
+        if let Some(suffix) = payload_bytes.get_mut(262_144..266_240) {
+            suffix.fill(0x7E);
+        }
+        let mut entity = FileEntity::from_vec(payload_bytes.clone());
+        entity.identity.relative_path = Some(PathBuf::from("sparse.bin"));
+        if let ctb_io::file::FileEntityKind::Regular {
+            ref mut is_sparse,
+            ref mut extents,
+            ..
+        } = entity.kind
+        {
+            *is_sparse = true;
+            *extents = vec![
+                Extent::Data {
+                    offset: 0,
+                    length: 16,
+                },
+                Extent::Hole {
+                    offset: 16,
+                    length: 262_128,
+                },
+                Extent::Data {
+                    offset: 262_144,
+                    length: 4096,
+                },
+            ];
+        }
+
+        let session = crate::journal::JournalSessionRecord {
+            sources: vec![PathBuf::from("source")],
+            destination: PathBuf::new(),
+            origin_platform: u32::from(crate::journal::current_platform()),
+            environment: None,
+        };
+        let mut writer = crate::journal::JournalWriter::new(
+            File::create(&archive_path)?,
+            &session,
+            crate::journal::JournalMagic::ArchiveV2,
+        )?;
+        let mut mem_payload =
+            ctb_io::file::MemoryPayloadSource::new(payload_bytes.clone())?;
+        writer.write_entity_checked(
+            &entity,
+            Some(&mut mem_payload),
+            ctb_io::file::encoding::BodyPolicy::Include,
+            || Ok(()),
+        )?;
+        writer.finish()?;
+
+        let reader = JournalReader::new(File::open(&archive_path)?)?;
+        reader.verify()?;
+
+        // 1. Strict extraction fails because no block-based or non-sparse destination can
+        // deallocate the unaligned 16..block_size boundary (or any hole on HFS+/FAT).
+        let strict_dest = temporary.path().join("strict_dest");
+        let strict_res = extract_archive(
+            &reader,
+            &strict_dest,
+            &MaterializeOptions::default(),
+            false,
+        );
+        ensure!(
+            strict_res.is_err(),
+            "Strict archive extract should reject unrepresentable sparse hole boundaries"
+        );
+
+        // 2. Best-effort extraction preserves as much sparseness as the destination filesystem
+        // supports, preserves exact logical bytes, and passes best-effort csc-verify.
+        let best_dest = temporary.path().join("best_dest");
+        let best_opts = MaterializeOptions {
+            strict_lossless: false,
+            ..MaterializeOptions::default()
+        };
+        extract_archive(&reader, &best_dest, &best_opts, false)?;
+        let extracted_file_path = best_dest.join("sparse.bin");
+        ensure!(
+            std::fs::read(&extracted_file_path)? == payload_bytes,
+            "Extracted logical payload bytes must match archive payload"
+        );
+
+        let extracted_file = File::open(&extracted_file_path)?;
+        let extracted_meta = extracted_file.metadata()?;
+        let fs_info = ctb_io::file::filesystem::query_filesystem_info(
+            &extracted_file_path,
+            &extracted_meta,
+        );
+        match get_file_extents(&extracted_file, total_size) {
+            Ok(actual_extents) => {
+                if fs_info.supports_sparse() == Some(true) {
+                    ensure!(
+                        actual_extents.iter().any(Extent::is_hole),
+                        "Expected aligned interior hole to remain sparse on {}",
+                        fs_info.fs_type
+                    );
+                }
+            }
+            Err(err)
+                if ctb_io::file::is_unsupported_extent_query_error(&err) =>
+            {
+                ensure!(fs_info.supports_sparse() != Some(true));
+            }
+            Err(err) => return Err(err),
+        }
+
+        let mut verify_args =
+            default_verify_args(archive_path, Some(best_dest));
+        verify_args.best_effort = true;
+        verify_args.strict = false;
+        let verify_res = run_csc_verify(&verify_args)?;
+        if let ToolResult::Immediate {
+            exit_code, stdout, ..
+        } = verify_res
+        {
+            ensure!(
+                exit_code == 0,
+                "Expected best-effort csc-verify to succeed, got exit {exit_code}:\n{}",
+                String::from_utf8_lossy(&stdout)
+            );
+        }
+
+        Ok(())
+    }
 }

@@ -1566,7 +1566,8 @@ pub fn materialize_entity_with_stream_source(
             let mut hasher = Sha256Stream::new();
             let initial_size = *size;
 
-            let mut can_use_sparse = *is_sparse;
+            let mut can_use_sparse =
+                *is_sparse || extents.iter().any(Extent::is_hole);
             let mut sparse_warnings = Vec::new();
             if can_use_sparse {
                 let mut extent_end = 0_u64;
@@ -1784,30 +1785,70 @@ pub fn materialize_entity_with_stream_source(
 
                 #[cfg(unix)]
                 if extents.iter().any(Extent::is_hole) {
-                    let retained_sparse =
-                        match crate::payload::get_file_extents(
-                            &temp_file,
-                            initial_size,
-                        ) {
-                            Ok(actual_extents) => {
-                                actual_extents.iter().any(Extent::is_hole)
-                                    || crate::filesystem::query_filesystem_info(
-                                        dest_dir.root_path(),
-                                        &temp_file.metadata()?,
-                                    )
-                                    .supports_sparse()
-                                        != Some(false)
+                    // Flush buffered writes so delayed-allocation filesystems materialize
+                    // hole/data boundaries before querying SEEK_DATA/SEEK_HOLE.
+                    temp_file.sync_data()?;
+                    let temp_meta = temp_file.metadata()?;
+                    let fs_info = crate::filesystem::query_filesystem_info(
+                        dest_dir.root_path(),
+                        &temp_meta,
+                    );
+                    let actual_extents = match crate::payload::get_file_extents(
+                        &temp_file,
+                        initial_size,
+                    ) {
+                        Ok(actual) => Some(actual),
+                        Err(err)
+                            if crate::payload::is_unsupported_extent_query_error(
+                                &err,
+                            ) =>
+                        {
+                            None
+                        }
+                        Err(err) => return Err(err),
+                    };
+                    if let Some(actual_extents) = actual_extents {
+                        let missing_holes = crate::payload::missing_exact_holes(
+                            extents,
+                            &actual_extents,
+                        );
+                        if !missing_holes.is_empty() {
+                            use std::os::unix::fs::MetadataExt;
+                            let min_granularity = temp_meta.blksize().max(4096);
+                            let unpreserved_alignable =
+                                crate::payload::has_unpreserved_alignable_holes(
+                                    extents,
+                                    &actual_extents,
+                                    min_granularity,
+                                );
+                            if options.strict_lossless {
+                                anyhow::bail!(
+                                    "Destination filesystem did not preserve exact sparse hole extents for {} (SparseHoleMismatch: missing {} hole range(s))",
+                                    dest_path.display(),
+                                    missing_holes.len()
+                                );
                             }
-                            Err(err)
-                                if crate::payload::is_unsupported_extent_query_error(
-                                    &err,
-                                ) =>
+                            let msg = if unpreserved_alignable
+                                && fs_info.supports_sparse() != Some(true)
                             {
-                                false
+                                format!(
+                                    "Destination filesystem did not retain sparse support for {}",
+                                    dest_path.display()
+                                )
+                            } else {
+                                format!(
+                                    "Destination filesystem block granularity ({min_granularity} bytes) could not deallocate {} sub-block or unaligned sparse hole range(s) for {}",
+                                    missing_holes.len(),
+                                    dest_path.display()
+                                )
+                            };
+                            warn_fmt!("Caveat: {msg}");
+                            sparse_warnings.push(msg);
+                            if !actual_extents.iter().any(Extent::is_hole) {
+                                can_use_sparse = false;
                             }
-                            Err(err) => return Err(err),
-                        };
-                    if !retained_sparse {
+                        }
+                    } else if fs_info.supports_sparse() != Some(true) {
                         if options.strict_lossless {
                             anyhow::bail!(
                                 "Destination filesystem does not support sparse files for {}",
@@ -4568,6 +4609,147 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[crate::ctb_test]
+    fn test_unaligned_hole_preserves_aligned_interior_best_effort() {
+        let temp = tempfile::tempdir().unwrap();
+        let file_name = "unaligned_sparse.bin";
+
+        // 100-byte Data prefix -> ~256 KiB Hole (100..262_144) -> 4 KiB Data suffix (262_144..266_240).
+        // Bytes 100..block_size share the first block with Data, whereas the block-aligned
+        // interior [block_size..262_144) can and must remain sparse on sparse-capable filesystems.
+        let total_size = 266_240_u64;
+        let extents = vec![
+            Extent::Data {
+                offset: 0,
+                length: 100,
+            },
+            Extent::Hole {
+                offset: 100,
+                length: 262_044,
+            },
+            Extent::Data {
+                offset: 262_144,
+                length: 4096,
+            },
+        ];
+
+        let mut payload_bytes =
+            vec![0_u8; usize::try_from(total_size).unwrap()];
+        if let Some(prefix) = payload_bytes.get_mut(..100) {
+            prefix.fill(0x5A);
+        }
+        if let Some(suffix) = payload_bytes.get_mut(262_144..266_240) {
+            suffix.fill(0xA5);
+        }
+        let mut hasher = ctb_formats_checksum::Sha256Stream::new();
+        hasher.update(&payload_bytes);
+        let sha256 = hasher.finalize();
+
+        let entity = FileEntity {
+            identity: FileIdentity {
+                origin: FileOrigin::Synthetic,
+                relative_path: Some(PathBuf::from(file_name)),
+                enclosing_path: None,
+                nlink: 1,
+                hardlink_group: None,
+            },
+            kind: FileEntityKind::Regular {
+                size: total_size,
+                sha256,
+                is_sparse: true,
+                extents,
+            },
+            metadata: FileMetadata::default(),
+            streams: Vec::new(),
+        };
+
+        // 1. Strict lossless mode must reject losing the unaligned 100..block_size hole boundary
+        // (or missing sparse support on non-sparse filesystems like HFS+).
+        let strict_dir =
+            SandboxableDir::create_or_open(temp.path().join("strict")).unwrap();
+        let mut strict_payload =
+            crate::MemoryPayloadSource::new(payload_bytes.clone()).unwrap();
+        let strict_err = materialize_entity(
+            &entity,
+            Some(&mut strict_payload),
+            &strict_dir,
+            &MaterializeOptions::default(),
+        )
+        .unwrap_err();
+        assert!(
+            format!("{strict_err:#}").contains("sparse")
+                || format!("{strict_err:#}").contains("SparseHoleMismatch"),
+            "Unexpected strict error: {strict_err:#}"
+        );
+
+        // 2. Best-effort mode ("as lossless as possible") succeeds, emits a caveat warning,
+        // preserves exact payload bytes, preserves the aligned interior hole when the destination
+        // filesystem supports sparse files, and passes best-effort verification.
+        let best_dir_path = temp.path().join("best_effort");
+        let best_dir = SandboxableDir::create_or_open(&best_dir_path).unwrap();
+        let mut best_payload =
+            crate::MemoryPayloadSource::new(payload_bytes.clone()).unwrap();
+        let best_opts = MaterializeOptions {
+            strict_lossless: false,
+            ..MaterializeOptions::default()
+        };
+        let receipt = materialize_entity(
+            &entity,
+            Some(&mut best_payload),
+            &best_dir,
+            &best_opts,
+        )
+        .unwrap();
+        let dest_path = best_dir_path.join(file_name);
+        assert_eq!(std::fs::read(&dest_path).unwrap(), payload_bytes);
+        assert!(
+            receipt
+                .warnings
+                .iter()
+                .any(|w| w.contains("sparse") || w.contains("hole")),
+            "Expected sparse caveat warning in best-effort mode, got: {:?}",
+            receipt.warnings
+        );
+
+        let dest_file = std::fs::File::open(&dest_path).unwrap();
+        let dest_meta = dest_file.metadata().unwrap();
+        let fs_info =
+            crate::filesystem::query_filesystem_info(&dest_path, &dest_meta);
+        match crate::payload::get_file_extents(&dest_file, total_size) {
+            Ok(actual_extents) => {
+                if fs_info.supports_sparse() == Some(true) {
+                    assert!(
+                        actual_extents.iter().any(Extent::is_hole),
+                        "Expected aligned interior hole to be preserved on sparse filesystem ({}), got: {actual_extents:?}",
+                        fs_info.fs_type
+                    );
+                }
+            }
+            Err(err)
+                if crate::payload::is_unsupported_extent_query_error(&err) =>
+            {
+                assert_ne!(fs_info.supports_sparse(), Some(true));
+            }
+            Err(err) => panic!("Unexpected extent query error: {err:#}"),
+        }
+
+        let (be_diffs, be_ignored) = audit_entity_detailed(
+            &dest_path,
+            &entity,
+            &EntityAuditOptions {
+                best_effort: true,
+                check_sparse: true,
+                ..EntityAuditOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            be_diffs.is_empty(),
+            "Best-effort audit must tolerate boundary-block alignment limits: {be_diffs:?}"
+        );
+        assert_eq!(be_ignored.sparseness, 1);
     }
 
     #[crate::ctb_test]
