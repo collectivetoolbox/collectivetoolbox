@@ -39,7 +39,8 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */";
 
-/// Standard AGPL-3.0-or-later header with ` * ` block-comment prefix for C and assembly files.
+/// Standard AGPL-3.0-or-later header with ` * ` block-comment prefix for C,
+/// assembly, JavaScript, TypeScript, and CSS files.
 pub const C_AGPL_HEADER: &str = r"/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -58,6 +59,34 @@ pub const C_AGPL_HEADER: &str = r"/* SPDX-License-Identifier: AGPL-3.0-or-later 
  * You should have received a copy of the GNU Affero General Public License along
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */";
+
+/// Standard AGPL-3.0-or-later header wrapped in `<!-- ... -->` for HTML files.
+pub const HTML_AGPL_HEADER: &str = r"<!--
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/*
+ * This file is part of Collective Toolbox, a database and document workspace and utilities.
+ * Copyright (C) 2026 Collective Toolbox Developers
+ * Contact: info@collectivetoolbox.com
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+ * A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License along
+ * with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+-->";
+
+/// LibreJS opening license magnet comment required at the top of JS files.
+pub const JS_LIBREJS_AGPL_START: &str = "// @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-v3-or-Later";
+
+/// LibreJS closing license comment required at the end of JS files.
+pub const JS_LIBREJS_END: &str = "// @license-end";
 
 /// AGPL-3.0-or-later + FreeBSD/LLVM header for C headers in `vendor/macos-minimal-sdk-additions/`.
 pub const C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT: &str = r"/* SPDX-License-Identifier: AGPL-3.0-or-later AND (Apache-2.0 WITH LLVM-exception) AND NCSA AND BSD-2-Clause AND LicenseRef-FreeBSD-former-4-clause */
@@ -123,6 +152,25 @@ A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more detail
 You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */";
+
+/// Standard copyright block comment with ` * ` block-comment prefix for AGPL.
+pub const C_AGPL_COPYRIGHT_BLOCK: &str = r"/*
+ * This file is part of Collective Toolbox, a database and document workspace and utilities.
+ * Copyright (C) 2026 Collective Toolbox Developers
+ * Contact: info@collectivetoolbox.com
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+ * A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License along
+ * with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */";
 
 /// The copyright block comment for AGPL-3.0-only SeaBIOS-derived files.
 pub const AGPL_3_0_ONLY_COPYRIGHT_BLOCK: &str = r"/*

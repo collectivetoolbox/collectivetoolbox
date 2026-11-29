@@ -18,17 +18,20 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! Lint tool to check license headers, module docblocks, and module file naming
-//! in Rust, Scheme, Dockerfile, Python, shell script, WAT, StageL, and C/assembly files.
+//! in Rust, Scheme, Dockerfile, Python, shell script, WAT, StageL, C/assembly,
+//! JavaScript, TypeScript, CSS, and HTML files.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::license_consts::{
-    AGPL_3_0_ONLY_COPYRIGHT_BLOCK, AGPL_COPYRIGHT_BLOCK, C_AGPL_HEADER,
+    AGPL_3_0_ONLY_COPYRIGHT_BLOCK, AGPL_COPYRIGHT_BLOCK,
+    C_AGPL_COPYRIGHT_BLOCK, C_AGPL_HEADER,
     C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT, DEFAULT_AGPL_HEADER,
     DESCRIPTION_DETECTION, DETECTION_LICENSES_OTHER, FILE_ADDITIONAL_LICENSES,
-    HASH_AGPL_HEADER, HASH_BSD_DARWIN_HEADER, LICENSES_ADDITIONAL_MAC_SYSROOT,
+    HASH_AGPL_HEADER, HASH_BSD_DARWIN_HEADER, HTML_AGPL_HEADER,
+    JS_LIBREJS_AGPL_START, JS_LIBREJS_END, LICENSES_ADDITIONAL_MAC_SYSROOT,
     PAN_MIT_HEADER, SCHEME_GPL_HEADER, SPDX_HEADERS_DETECTION,
     STAGEL_AGPL_HEADER, WAT_AGPL_HEADER,
 };
@@ -41,19 +44,41 @@ pub struct Violation {
     pub message: String,
 }
 
+/// Source files partitioned by language category for license and header linting.
+#[derive(Debug, Default)]
+pub struct DiscoveredFiles {
+    pub rs_files: Vec<PathBuf>,
+    pub scm_files: Vec<PathBuf>,
+    pub docker_files: Vec<PathBuf>,
+    pub shell_files: Vec<PathBuf>,
+    pub python_files: Vec<PathBuf>,
+    pub wat_files: Vec<PathBuf>,
+    pub stagel_files: Vec<PathBuf>,
+    pub c_asm_files: Vec<PathBuf>,
+    pub js_files: Vec<PathBuf>,
+    pub ts_files: Vec<PathBuf>,
+    pub css_files: Vec<PathBuf>,
+    pub html_files: Vec<PathBuf>,
+    pub violations: Vec<Violation>,
+}
+
 fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
     let name = path.file_name().and_then(|n| n.to_str());
 
     // "data" directories:
     // Excluding "data" directories in folders with a Cargo.toml wherever
-    // they are is fine, except for compression data fixtures which contains
-    // first-party test scripts that must have license headers.
+    // they are is fine, except for compression data fixtures and boa_host/data
+    // which contain first-party scripts that must have license headers.
     if name == Some("data") {
-        let is_compression_data = rel_str == "src/formats/compression/data"
+        let is_included_code_data = rel_str == "src/formats/compression/data"
             || rel_str == "compression/data"
             || path.ends_with("formats/compression/data")
-            || path.ends_with("compression/data");
-        if is_compression_data {
+            || path.ends_with("compression/data")
+            || rel_str == "src/formats/javascript/boa_host/data"
+            || rel_str == "javascript/boa_host/data"
+            || path.ends_with("formats/javascript/boa_host/data")
+            || path.ends_with("boa_host/data");
+        if is_included_code_data {
             return false;
         }
         let has_cargo_toml = path.join("Cargo.toml").is_file();
@@ -85,6 +110,7 @@ fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
         || rel_str == "built"
         || rel_str == "node_modules"
         || rel_str == "ci-logs"
+        || rel_str == "notes"
     {
         return true;
     }
@@ -105,55 +131,18 @@ fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
 }
 
 /// Recursively find all source files excluding target, vendor, old,
-/// built, generated, .git, data directories without code/Cargo.toml,
+/// built, notes, generated, .git, data directories without code/Cargo.toml,
 /// and third-party reference implementations.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "File discovery partitions workspace files by language category"
-)]
-pub fn find_files(
-    dir: &Path,
-    rs_files: &mut Vec<PathBuf>,
-    scm_files: &mut Vec<PathBuf>,
-    docker_files: &mut Vec<PathBuf>,
-    shell_files: &mut Vec<PathBuf>,
-    python_files: &mut Vec<PathBuf>,
-    wat_files: &mut Vec<PathBuf>,
-    stagel_files: &mut Vec<PathBuf>,
-    c_asm_files: &mut Vec<PathBuf>,
-    violations: &mut Vec<Violation>,
-) -> Result<()> {
-    find_files_internal(
-        dir,
-        dir,
-        rs_files,
-        scm_files,
-        docker_files,
-        shell_files,
-        python_files,
-        wat_files,
-        stagel_files,
-        c_asm_files,
-        violations,
-    )
+pub fn find_files(dir: &Path) -> Result<DiscoveredFiles> {
+    let mut out = DiscoveredFiles::default();
+    find_files_internal(dir, dir, &mut out)?;
+    Ok(out)
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "File discovery partitions workspace files by language category"
-)]
 fn find_files_internal(
     root: &Path,
     dir: &Path,
-    rs_files: &mut Vec<PathBuf>,
-    scm_files: &mut Vec<PathBuf>,
-    docker_files: &mut Vec<PathBuf>,
-    shell_files: &mut Vec<PathBuf>,
-    python_files: &mut Vec<PathBuf>,
-    wat_files: &mut Vec<PathBuf>,
-    stagel_files: &mut Vec<PathBuf>,
-    c_asm_files: &mut Vec<PathBuf>,
-    violations: &mut Vec<Violation>,
+    out: &mut DiscoveredFiles,
 ) -> Result<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
@@ -165,19 +154,7 @@ fn find_files_internal(
             if should_skip_dir(dir, &path, &rel_str) {
                 continue;
             }
-            find_files_internal(
-                root,
-                &path,
-                rs_files,
-                scm_files,
-                docker_files,
-                shell_files,
-                python_files,
-                wat_files,
-                stagel_files,
-                c_asm_files,
-                violations,
-            )?;
+            find_files_internal(root, &path, out)?;
         } else {
             let file_name = name.unwrap_or_default();
             if file_name.ends_with(".dockerignore") {
@@ -185,20 +162,35 @@ fn find_files_internal(
             }
 
             let ext = path.extension().and_then(|s| s.to_str());
+            let ext_lower = ext.map(str::to_ascii_lowercase);
             if ext == Some("rs") {
-                rs_files.push(path);
+                out.rs_files.push(path);
             } else if ext == Some("scm") {
-                scm_files.push(path);
+                out.scm_files.push(path);
             } else if ext == Some("py") {
-                python_files.push(path);
+                out.python_files.push(path);
             } else if ext == Some("sh") || ext == Some("bash") {
-                shell_files.push(path);
+                out.shell_files.push(path);
             } else if ext == Some("wat") {
-                wat_files.push(path);
+                out.wat_files.push(path);
             } else if ext == Some("sl3") || ext == Some("sr3") {
-                stagel_files.push(path);
+                out.stagel_files.push(path);
             } else if ext == Some("c") || ext == Some("S") {
-                c_asm_files.push(path);
+                out.c_asm_files.push(path);
+            } else if matches!(
+                ext_lower.as_deref(),
+                Some("js" | "mjs" | "cjs" | "jsx")
+            ) {
+                out.js_files.push(path);
+            } else if matches!(
+                ext_lower.as_deref(),
+                Some("ts" | "mts" | "cts" | "tsx")
+            ) {
+                out.ts_files.push(path);
+            } else if ext_lower.as_deref() == Some("css") {
+                out.css_files.push(path);
+            } else if matches!(ext_lower.as_deref(), Some("html" | "htm")) {
+                out.html_files.push(path);
             } else if ext == Some("dockerfile")
                 || file_name == "Dockerfile"
                 || file_name.starts_with("Dockerfile.")
@@ -207,7 +199,7 @@ fn find_files_internal(
                 || file_name.starts_with("Containerfile.")
                 || file_name.starts_with("Containerfile-")
             {
-                docker_files.push(path);
+                out.docker_files.push(path);
             } else if ext.is_none() {
                 // Check if it is an extensionless script by reading the first line
                 if let Ok(content) = fs::read_to_string(&path) {
@@ -217,16 +209,16 @@ fn find_files_internal(
                         && !first_line.starts_with("#![")
                     {
                         if first_line == "#!/usr/bin/env bash" {
-                            shell_files.push(path);
+                            out.shell_files.push(path);
                         } else {
-                            violations.push(Violation {
+                            out.violations.push(Violation {
                                 file: path.clone(),
                                 line: 1,
                                 message: format!(
                                     "Extensionless script shebang must be `#!/usr/bin/env bash`, found `{first_line}`"
                                 ),
                             });
-                            shell_files.push(path);
+                            out.shell_files.push(path);
                         }
                     }
                 }
