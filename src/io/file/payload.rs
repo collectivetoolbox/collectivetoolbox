@@ -338,7 +338,9 @@ pub(crate) fn dense_extents_for_size(file_size: u64) -> Vec<Extent> {
     }
 }
 
-pub(crate) fn is_unsupported_extent_query_error(error: &anyhow::Error) -> bool {
+/// Returns true when an extent query error indicates the underlying filesystem
+/// or OS does not support sparse extent queries.
+pub fn is_unsupported_extent_query_error(error: &anyhow::Error) -> bool {
     let Some(io_err) = error.downcast_ref::<std::io::Error>() else {
         return false;
     };
@@ -347,13 +349,11 @@ pub(crate) fn is_unsupported_extent_query_error(error: &anyhow::Error) -> bool {
     };
     #[cfg(unix)]
     {
-        matches!(
-            raw,
-            nix::libc::EINVAL
-                | nix::libc::ENOTTY
-                | nix::libc::EOPNOTSUPP
-                | nix::libc::ENOSYS
-        )
+        raw == nix::libc::EINVAL
+            || raw == nix::libc::ENOTTY
+            || raw == nix::libc::EOPNOTSUPP
+            || raw == nix::libc::ENOTSUP
+            || raw == nix::libc::ENOSYS
     }
     #[cfg(windows)]
     {
@@ -365,6 +365,12 @@ pub(crate) fn is_unsupported_extent_query_error(error: &anyhow::Error) -> bool {
         let _ = raw;
         false
     }
+}
+
+/// Returns true when a source cleanup diagnostic reports the inherent Unix
+/// inability to restore `ctime` after restoring `atime`.
+pub fn is_unix_ctime_restore_limit_warning(warning: &str) -> bool {
+    warning.contains("Unix cannot restore change time")
 }
 
 /// Abstract streaming provider for file payload data and extents.
@@ -394,6 +400,32 @@ pub trait PayloadSource: Read + Seek + Send {
     /// Callers must surface and retain warnings, or reject them in strict mode.
     fn finish(&mut self) -> Result<Vec<String>> {
         Ok(Vec::new())
+    }
+}
+
+impl<P: PayloadSource + ?Sized> PayloadSource for Box<P> {
+    fn bind_snapshot(&mut self, snapshot: &SourceSnapshot) -> Result<()> {
+        (**self).bind_snapshot(snapshot)
+    }
+
+    fn total_size(&self) -> u64 {
+        (**self).total_size()
+    }
+
+    fn extents(&self) -> &[Extent] {
+        (**self).extents()
+    }
+
+    fn is_sparse(&self) -> bool {
+        (**self).is_sparse()
+    }
+
+    fn opened_with_noatime(&self) -> bool {
+        (**self).opened_with_noatime()
+    }
+
+    fn finish(&mut self) -> Result<Vec<String>> {
+        (**self).finish()
     }
 }
 
@@ -487,6 +519,11 @@ impl SourceSnapshot {
             dependencies: std::sync::Arc::default(),
             interpreted_payload: std::sync::Arc::default(),
         })
+    }
+
+    /// Returns true when metadata drift is permitted under best-effort policy.
+    pub fn is_best_effort(&self) -> bool {
+        self.best_effort
     }
 
     /// Validates the current namespace entry against the captured physical state.

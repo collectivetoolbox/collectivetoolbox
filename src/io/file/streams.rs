@@ -775,6 +775,16 @@ impl AttachedStream {
     }
 }
 
+#[cfg(unix)]
+fn is_hfs_default_symlink_finder_info(name_bytes: &[u8], val: &[u8]) -> bool {
+    name_bytes == b"com.apple.FinderInfo"
+        && val.len() == 32
+        && val.get(..8) == Some(b"slnkrhap".as_slice())
+        && val
+            .get(8..)
+            .is_some_and(|rest| rest.iter().all(|&b| b == 0))
+}
+
 /// Reads all extended attributes, resource forks, and security labels from `path`.
 #[cfg(unix)]
 pub fn read_and_hash_streams(path: &Path) -> Result<Vec<AttachedStream>> {
@@ -788,11 +798,21 @@ pub fn read_and_hash_streams(path: &Path) -> Result<Vec<AttachedStream>> {
             {
                 return Ok(streams);
             }
+            if e.raw_os_error() == Some(nix::libc::EPERM)
+                && let Ok(meta) = std::fs::symlink_metadata(path)
+            {
+                let ft = meta.file_type();
+                if !ft.is_file() && !ft.is_dir() && !ft.is_symlink() {
+                    return Ok(streams);
+                }
+            }
             return Err(e).with_context(|| {
                 format!("Failed to list xattrs/streams for {}", path.display())
             });
         }
     };
+
+    let mut is_symlink_cached: Option<bool> = None;
 
     for name_os in xattr_names {
         let name_bytes = name_os.as_bytes().to_vec();
@@ -813,6 +833,21 @@ pub fn read_and_hash_streams(path: &Path) -> Result<Vec<AttachedStream>> {
                 });
             }
         };
+
+        if is_hfs_default_symlink_finder_info(&name_bytes, &val) {
+            let is_symlink = match is_symlink_cached {
+                Some(v) => v,
+                None => {
+                    let v = std::fs::symlink_metadata(path)
+                        .is_ok_and(|m| m.file_type().is_symlink());
+                    is_symlink_cached = Some(v);
+                    v
+                }
+            };
+            if is_symlink {
+                continue;
+            }
+        }
 
         let stream_name = StreamName::from_bytes(&name_bytes);
         let kind = StreamKind::infer_from_name(&name_bytes);
@@ -2318,5 +2353,26 @@ mod tests {
         assert_eq!(restored.data.as_deref(), Some(payload.as_slice()));
 
         Ok(())
+    }
+
+    #[cfg(unix)]
+    #[crate::ctb_test]
+    fn test_hfs_default_symlink_finder_info_detection() {
+        let mut default_finfo = [0_u8; 32];
+        default_finfo[..8].copy_from_slice(b"slnkrhap");
+        assert!(is_hfs_default_symlink_finder_info(
+            b"com.apple.FinderInfo",
+            &default_finfo,
+        ));
+        let mut custom_flags = default_finfo;
+        custom_flags[9] = 0x04;
+        assert!(!is_hfs_default_symlink_finder_info(
+            b"com.apple.FinderInfo",
+            &custom_flags,
+        ));
+        assert!(!is_hfs_default_symlink_finder_info(
+            b"user.other",
+            &default_finfo,
+        ));
     }
 }

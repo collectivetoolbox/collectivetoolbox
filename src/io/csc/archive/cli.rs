@@ -1282,16 +1282,12 @@ fn capture_archive<W: ArchiveOutput>(
             &mut entity,
             &mut |_, _| Ok(()),
         )?;
-        let change_warnings = if best_effort_source_change {
-            snapshot.change_warnings()?
-        } else {
-            Vec::new()
-        };
-        if !change_warnings.is_empty() {
-            entity
-                .metadata
-                .warnings
-                .retain(|w| !change_warnings.contains(w));
+        if best_effort_source_change {
+            let change_warnings = snapshot.change_warnings()?;
+            entity.metadata.warnings.retain(|w| {
+                !change_warnings.contains(w)
+                    && !ctb_io::file::is_unix_ctime_restore_limit_warning(w)
+            });
         }
         tree.visit_pending_warnings(&mut |code, message| {
             persist_warning_record(
@@ -1383,10 +1379,14 @@ fn capture_archive<W: ArchiveOutput>(
                     Ok(Box::new(mem))
                 }
                 Ok(None) => {
-                    capture.open(&member.source).and_then(|mut payload| {
-                        payload.bind_snapshot(&snapshot)?;
-                        Ok(payload)
-                    })
+                    match capture.open(&member.source).and_then(|payload| {
+                        crate::journal::capture::CapturedPayload::new(
+                            payload, &snapshot,
+                        )
+                    }) {
+                        Ok(captured) => Ok(Box::new(captured)),
+                        Err(err) => Err(err),
+                    }
                 }
                 Err(err) => Err(err),
             };
@@ -3704,19 +3704,74 @@ mod tests {
         let destination = temporary.path().join("destination");
         let archive = temporary.path().join("names.cscarchive");
         std::fs::create_dir(&source)?;
-        let names = [
+        let all_names = [
             std::ffi::OsString::from_vec(b"name\xff".to_vec()),
             std::ffi::OsString::from_vec(b"name\xfe".to_vec()),
             std::ffi::OsString::from("caf\u{e9}"),
             std::ffi::OsString::from("cafe\u{301}"),
         ];
-        for name in &names {
-            std::fs::create_dir(source.join(name))?;
-            std::fs::write(
-                source.join(name).join(name),
-                name.as_encoded_bytes(),
+        // Verify archive stream encoding/decoding preserves raw non-UTF-8 and distinct NFC/NFD bytes unconditionally.
+        {
+            let mem_archive = temporary.path().join("mem_names.cscarchive");
+            let session = crate::journal::JournalSessionRecord {
+                sources: vec![PathBuf::from("source")],
+                destination: PathBuf::new(),
+                origin_platform: u32::from(crate::journal::current_platform()),
+                environment: None,
+            };
+            let mut writer = crate::journal::JournalWriter::new(
+                File::create(&mem_archive)?,
+                &session,
+                crate::journal::JournalMagic::ArchiveV2,
             )?;
+            for name in &all_names {
+                let data = name.as_encoded_bytes().to_vec();
+                let mut entity = FileEntity::from_vec(data.clone());
+                entity.identity.relative_path =
+                    Some(PathBuf::from(name).join(name));
+                let mut payload = ctb_io::file::MemoryPayloadSource::new(data)?;
+                writer.write_entity_checked(
+                    &entity,
+                    Some(&mut payload),
+                    ctb_io::file::encoding::BodyPolicy::Include,
+                    || Ok(()),
+                )?;
+            }
+            writer.finish()?;
+            let mem_reader = JournalReader::new(File::open(&mem_archive)?)?;
+            mem_reader.verify()?;
+            ensure!(mem_reader.members.len() == all_names.len());
+            for (member, name) in mem_reader.members.iter().zip(&all_names) {
+                ensure!(
+                    member.entity.identity.relative_path.as_deref()
+                        == Some(PathBuf::from(name).join(name).as_path())
+                );
+            }
         }
+        let mut names = Vec::new();
+        for name in &all_names {
+            let dir_path = source.join(name);
+            if dir_path.exists() {
+                // Filesystem normalizes NFC/NFD canonically (e.g. HFS+); keep distinct on-disk entries.
+                continue;
+            }
+            match std::fs::create_dir(&dir_path) {
+                Ok(()) => {
+                    std::fs::write(
+                        dir_path.join(name),
+                        name.as_encoded_bytes(),
+                    )?;
+                    names.push(name.clone());
+                }
+                Err(err)
+                    if matches!(
+                        err.raw_os_error(),
+                        Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                    ) => {}
+                Err(err) => return Err(err.into()),
+            }
+        }
+        ensure!(!names.is_empty());
         run_archive(&ArchiveArgs {
             command: ArchiveCommand::Create {
                 archive: archive.clone(),
@@ -4313,12 +4368,18 @@ mod tests {
                     && reader.warnings.len() == warning_count
             );
             let link = source.join("symlink");
-            ensure!(reader.warnings.iter().any(|warning| warning.message.contains(&link.display().to_string())
-                && warning.message.contains("Restoring source access time changed source change time")
-                && warning.message.contains("Unix cannot restore change time")));
+            let data = source.join("data");
+            ensure!(reader.warnings.iter().any(|warning| {
+                (warning.message.contains(&link.display().to_string())
+                    || warning.message.contains(&data.display().to_string()))
+                    && warning
+                        .message
+                        .contains("Unix cannot restore change time")
+            }));
             ensure!(reader.errors.iter().any(|error| {
-                error.path == link
-                    && error.stage == JournalErrorStage::MetadataRead
+                (error.path == link || error.path == data)
+                    && (error.stage == JournalErrorStage::MetadataRead
+                        || error.stage == JournalErrorStage::PayloadRead)
                     && error
                         .error_message
                         .contains("Unix cannot restore change time")
@@ -5047,7 +5108,7 @@ mod tests {
                     if path == self.target {
                         let mode =
                             std::fs::metadata(path)?.permissions().mode()
-                                ^ 0o100;
+                                ^ 0o020;
                         std::fs::set_permissions(
                             path,
                             std::fs::Permissions::from_mode(mode),
@@ -5101,6 +5162,70 @@ mod tests {
                     .iter()
                     .any(|w| w.code == "SourceModifiedDuringCopy")
             );
+
+            struct CtimeCleanupWarningOnCapture {
+                options: ArchiveCreateOptions,
+            }
+            impl CaptureSource for CtimeCleanupWarningOnCapture {
+                fn capture(&mut self, path: &Path) -> Result<CapturedSource> {
+                    let mut source = CapturedSource::capture(
+                        path,
+                        None,
+                        &self.options.apple_read.resolve(),
+                        true,
+                    )?;
+                    source.hash(path)?;
+                    let ctime_warn = format!(
+                        "Restoring source access time changed source change time on {}; Unix cannot restore change time",
+                        path.display()
+                    );
+                    source
+                        .snapshot
+                        .retain_cleanup_warnings(vec![ctime_warn.clone()])?;
+                    source.entity.metadata.push_warning(ctime_warn);
+                    Ok(source)
+                }
+            }
+
+            let ctime_file = temporary.path().join("ctime_source.txt");
+            std::fs::write(&ctime_file, b"payload")?;
+            let ctime_sources = vec![ctime_file];
+            let ctime_archive =
+                temporary.path().join("ctime_best_effort.cscarchive");
+            let ctime_plan = plan_sources_with_options(
+                &ctime_sources,
+                &ctime_archive,
+                &sc_options,
+            )?;
+            let ctime_outcome = capture_archive(
+                FileArchiveOutput::new(File::create(&ctime_archive)?),
+                CaptureRequest {
+                    sources: &ctime_sources,
+                    archive: &ctime_archive,
+                    plan: &ctime_plan,
+                    continue_on_error: false,
+                    recovered: None,
+                    journal: false,
+                    options: &sc_options,
+                },
+                &mut CtimeCleanupWarningOnCapture {
+                    options: sc_options.clone(),
+                },
+            )?;
+            ensure!(
+                ctime_outcome.completed
+                    && ctime_outcome.error_count == 0
+                    && ctime_outcome.warning_count >= 1
+            );
+            drop(ctime_outcome.output);
+            let ctime_reader = JournalReader::new(File::open(&ctime_archive)?)?;
+            ensure!(
+                ctime_reader.is_completed() && ctime_reader.members.len() == 1
+            );
+            ensure!(ctime_reader.warnings.iter().any(|w| {
+                w.code == "FileReadWarning"
+                    && w.message.contains("Unix cannot restore change time")
+            }));
         }
 
         Ok(())

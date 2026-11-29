@@ -1629,7 +1629,7 @@ fn read_captured_apple_input(
     } else {
         for warning in warnings {
             ensure!(
-                warning.contains("Unix cannot restore change time"),
+                crate::payload::is_unix_ctime_restore_limit_warning(&warning),
                 "Apple input cleanup diagnostics: {warning}"
             );
             entity.metadata.push_warning(warning);

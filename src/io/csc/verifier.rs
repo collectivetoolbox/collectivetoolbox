@@ -2291,12 +2291,20 @@ mod tests {
         drop(journal);
 
         let file = fs::File::open(&dest_file_path).expect("open dest");
-        let actual_extents =
-            ctb_io::file::payload::get_file_extents(&file, size)
-                .expect("get extents");
-        let still_sparse = actual_extents
-            .iter()
-            .any(|e| matches!(e, ctb_io::file::Extent::Hole { .. }));
+        let still_sparse =
+            match ctb_io::file::payload::get_file_extents(&file, size) {
+                Ok(actual_extents) => actual_extents
+                    .iter()
+                    .any(|e| matches!(e, ctb_io::file::Extent::Hole { .. })),
+                Err(err)
+                    if ctb_io::file::is_unsupported_extent_query_error(
+                        &err,
+                    ) =>
+                {
+                    false
+                }
+                Err(err) => panic!("get extents: {err:#}"),
+            };
         assert!(
             !still_sparse,
             "Nonzero fixture must provide allocated logical data ranges"

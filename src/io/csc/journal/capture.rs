@@ -75,7 +75,18 @@ impl<P: PayloadSource> PayloadSource for CapturedPayload<P> {
     fn finish(&mut self) -> Result<Vec<String>> {
         let warnings = self.source.finish()?;
         self.snapshot.retain_changes(self.snapshot.validate()?)?;
-        Ok(warnings)
+        if self.snapshot.is_best_effort() {
+            Ok(warnings
+                .into_iter()
+                .filter(|w| {
+                    !ctb_io::file::payload::is_unix_ctime_restore_limit_warning(
+                        w,
+                    )
+                })
+                .collect())
+        } else {
+            Ok(warnings)
+        }
     }
 }
 
@@ -468,7 +479,7 @@ mod tests {
         let mut tree = CapturedTree::default();
         tree.retain(&source.snapshot);
         tree.validate()?;
-        let mode = std::fs::metadata(&path)?.permissions().mode() ^ 0o100;
+        let mode = std::fs::metadata(&path)?.permissions().mode() ^ 0o020;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))?;
         let cleanup = format!("late cleanup warning: {}", path.display());
         source
@@ -578,7 +589,7 @@ mod tests {
         std::fs::write(&path, b"original")?;
         let source =
             CapturedSource::capture(&path, None, &Default::default(), false)?;
-        let mode = std::fs::metadata(&path)?.permissions().mode() ^ 0o100;
+        let mode = std::fs::metadata(&path)?.permissions().mode() ^ 0o020;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))?;
         ensure!(
             source.open(&path).is_err(),
@@ -605,7 +616,7 @@ mod tests {
         std::fs::write(&path, b"original")?;
         let source =
             CapturedSource::capture(&path, None, &Default::default(), true)?;
-        let mode = std::fs::metadata(&path)?.permissions().mode() ^ 0o100;
+        let mode = std::fs::metadata(&path)?.permissions().mode() ^ 0o020;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))?;
         let mut payload = source.open(&path)?;
         ensure!(payload.finish()?.is_empty());

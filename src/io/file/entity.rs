@@ -51,17 +51,12 @@ fn capture_file_extents(
     match result {
         Ok(extents) => extents,
         Err(error) => {
-            metadata.push_warning(format!(
-                "Failed to query file extents: {error:#}; logical bytes are retained as dense data, but sparse layout fidelity is unknown"
-            ));
-            if size == 0 {
-                Vec::new()
-            } else {
-                vec![Extent::Data {
-                    offset: 0,
-                    length: size,
-                }]
+            if !crate::payload::is_unsupported_extent_query_error(&error) {
+                metadata.push_warning(format!(
+                    "Failed to query file extents: {error:#}; logical bytes are retained as dense data, but sparse layout fidelity is unknown"
+                ));
             }
+            crate::payload::dense_extents_for_size(size)
         }
     }
 }

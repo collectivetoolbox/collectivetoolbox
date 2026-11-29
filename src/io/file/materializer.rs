@@ -1355,7 +1355,11 @@ pub fn materialize_entity_with_stream_source(
                 );
                 let source_warnings = source.finish()?;
                 anyhow::ensure!(
-                    !options.strict_lossless || source_warnings.is_empty(),
+                    !options.strict_lossless
+                        || source_warnings.iter().all(|w| {
+                            !options.check_ctime
+                                && crate::payload::is_unix_ctime_restore_limit_warning(w)
+                        }),
                     "Payload source fidelity failed for {}: {:?}",
                     dest_path.display(),
                     source_warnings
@@ -1835,7 +1839,13 @@ pub fn materialize_entity_with_stream_source(
 
             let source_warnings = source.finish()?;
             anyhow::ensure!(
-                !options.strict_lossless || source_warnings.is_empty(),
+                !options.strict_lossless
+                    || source_warnings.iter().all(|w| {
+                        !options.check_ctime
+                        && crate::payload::is_unix_ctime_restore_limit_warning(
+                            w,
+                        )
+                    }),
                 "Payload source fidelity failed for {}: {:?}",
                 dest_path.display(),
                 source_warnings

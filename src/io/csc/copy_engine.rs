@@ -3127,13 +3127,14 @@ mod tests {
         let state = temp.path().join("state");
         std::fs::create_dir(&source)?;
         std::fs::create_dir(&state)?;
-        let names = [
+        let raw_names = [
             std::ffi::OsString::from_vec(b"name\xff".to_vec()),
             std::ffi::OsString::from_vec(b"name\xfe".to_vec()),
             std::ffi::OsString::from("caf\u{e9}"),
             std::ffi::OsString::from("cafe\u{301}"),
         ];
-        for name in &names {
+        let mut names = Vec::new();
+        for name in &raw_names {
             let data = name.as_encoded_bytes().to_vec();
             let entity = FileEntity::from_vec(data.clone());
             let archive = create_apple_archive_from_entity(
@@ -3143,11 +3144,25 @@ mod tests {
             )?;
             let mut encoded = name.clone();
             encoded.push(".As");
-            std::fs::write(
-                source.join(encoded),
+            let encoded_path = source.join(&encoded);
+            if encoded_path.exists() {
+                // Filesystem normalizes NFC/NFD canonically (e.g. HFS+); keep a distinct stem.
+                continue;
+            }
+            match std::fs::write(
+                &encoded_path,
                 write_apple_single_double(&archive)?,
-            )?;
+            ) {
+                Ok(()) => names.push(name.clone()),
+                Err(err)
+                    if matches!(
+                        err.raw_os_error(),
+                        Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                    ) => {}
+                Err(err) => return Err(err.into()),
+            }
         }
+        ensure!(!names.is_empty());
         let mut args = default_test_args(
             vec![source.join(""), destination.clone()],
             state.clone(),
@@ -3495,6 +3510,24 @@ mod tests {
         let src_meta = fs::metadata(&sparse_src).expect("src meta");
         let expected_len = src_meta.len();
 
+        let src_supports_holes = {
+            let src_file =
+                fs::File::open(&sparse_src).expect("open src sparse");
+            match get_file_extents(&src_file, expected_len) {
+                Ok(extents) => {
+                    extents.iter().any(|e| matches!(e, FileExtent::Hole { .. }))
+                }
+                Err(err)
+                    if ctb_io::file::is_unsupported_extent_query_error(
+                        &err,
+                    ) =>
+                {
+                    false
+                }
+                Err(err) => panic!("get src extents: {err:#}"),
+            }
+        };
+
         let args = default_test_args(
             vec![PathBuf::from(format!("{}/", src.display())), dest.clone()],
             state,
@@ -3506,16 +3539,18 @@ mod tests {
         let dest_meta = fs::metadata(&dest_sparse).expect("dest meta");
         assert_eq!(dest_meta.len(), expected_len);
 
-        // Verify extents on dest contain a hole
+        // Verify extents on dest contain a hole when supported by the filesystem
         let dest_file = fs::File::open(&dest_sparse).expect("open dest sparse");
-        let extents =
-            get_file_extents(&dest_file, expected_len).expect("get extents");
-        let has_hole =
-            extents.iter().any(|e| matches!(e, FileExtent::Hole { .. }));
-        assert!(
-            has_hole,
-            "Expected destination file to preserve sparse hole"
-        );
+        if src_supports_holes {
+            let extents = get_file_extents(&dest_file, expected_len)
+                .expect("get extents");
+            let has_hole =
+                extents.iter().any(|e| matches!(e, FileExtent::Hole { .. }));
+            assert!(
+                has_hole,
+                "Expected destination file to preserve sparse hole"
+            );
+        }
 
         // Verify content integrity
         let mut dest_f = dest_file;
