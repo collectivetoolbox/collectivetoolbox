@@ -17,16 +17,21 @@
 # You should have received a copy of the GNU Affero General Public License along
 # with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Assemble built/macos-sysroot strictly from vendored and workspace sources.
+"""Assemble a GPL-compatible macOS cross-compilation sysroot at built/macos-sysroot.
 
-Inputs (100% local repository / toolchain files, zero network or /tmp inputs):
-- vendor/macos-minimal-sdk/src/usr/include and src/x86_64/libSystem.s
-- vendor/macos-minimal-sdk-patches/ (upstream Apple open-source header additions)
+Inputs (100% local repository / toolchain files, zero APSL inputs, zero network):
+- vendor/freebsd-sysroot/ (BSD-2/3-Clause & Apache-2.0 WITH LLVM-exception C/POSIX/BSD headers)
+- vendor/macos-minimal-sdk-cleaned/ (GPL-compatible cleaned Darwin headers & compiler-rt stub list)
+- vendor/macos-minimal-sdk-patches/ (>6-line Darwin-adapted headers retaining full
+  upstream FreeBSD/LLVM/libc copyright and license headers, organized 1-to-1 by upstream root)
+- vendor/macos-minimal-sdk-additions/ (first-party AGPL-3.0-or-later Darwin glue headers)
 - vendor/ctb-vendored/vendor/ and src/ (and rustc's rust-src if installed) for
   extern "C" symbol names exported by dynamic library / framework link stubs,
-  retaining full original copyright and license notices from every source crate.
+  retaining full original copyright and license notices from every source.
+- src/build_support/macos/ (AGPL-3.0-or-later Darwin 8 i386 startup & compatibility shim)
 """
 
+import json
 import os
 import re
 import shutil
@@ -37,17 +42,265 @@ script_dir = os.path.dirname(os.path.realpath(__file__))
 workspace_root = os.path.realpath(os.path.join(script_dir, ".."))
 os.chdir(workspace_root)
 
-sdk_root = os.path.join(workspace_root, "vendor/macos-minimal-sdk")
-sdk_include = os.path.join(sdk_root, "src/usr/include")
-sdk_libsystem_s = os.path.join(sdk_root, "src/x86_64/libSystem.s")
+freebsd_root = os.path.join(workspace_root, "vendor/freebsd-sysroot")
+freebsd_include = os.path.join(freebsd_root, "usr/include")
+cleaned_sdk_root = os.path.join(workspace_root, "vendor/macos-minimal-sdk-cleaned")
+cleaned_sdk_src = os.path.join(cleaned_sdk_root, "src")
+cleaned_sdk_include = os.path.join(cleaned_sdk_src, "usr/include")
 patches_root = os.path.join(workspace_root, "vendor/macos-minimal-sdk-patches")
+patches_fbsd_include = os.path.join(patches_root, "freebsd-sysroot/usr/include")
+patches_cleaned_include = os.path.join(patches_root, "macos-minimal-sdk-cleaned/src/usr/include")
+additions_root = os.path.join(workspace_root, "vendor/macos-minimal-sdk-additions")
+additions_include = os.path.join(additions_root, "usr/include")
 vendor_crates = os.path.join(workspace_root, "vendor/ctb-vendored/vendor")
 sysroot = os.path.join(workspace_root, "built/macos-sysroot")
 
-if not os.path.isdir(sdk_include) or not os.path.isfile(sdk_libsystem_s):
-    sys.exit(
-        f"error: vendor/macos-minimal-sdk is missing expected files ({sdk_include}, {sdk_libsystem_s})"
-    )
+for req_dir in (
+    freebsd_include,
+    cleaned_sdk_include,
+    patches_fbsd_include,
+    patches_cleaned_include,
+    additions_include,
+):
+    if not os.path.isdir(req_dir):
+        sys.exit(f"error: required sysroot input directory missing: {req_dir}")
+
+PATCH_NOTICE = "/* Patched for Collective Toolbox (under this file's existing license). */\n"
+
+
+def split_provenance_and_active(text):
+    marker = "// End provenance source\n"
+    if marker in text:
+        prefix, active = text.rsplit(marker, 1)
+        return prefix + marker, active
+    return "", text
+
+
+def insert_patch_notice(prov_prefix, active):
+    if prov_prefix:
+        return prov_prefix + PATCH_NOTICE + active
+    stripped = active.lstrip("\n")
+    leading_newlines = active[: len(active) - len(stripped)]
+    if stripped.startswith("/*"):
+        end_idx = stripped.find("*/")
+        if end_idx != -1:
+            nl_idx = stripped.find("\n", end_idx)
+            if nl_idx != -1:
+                pos = nl_idx + 1
+                return leading_newlines + stripped[:pos] + PATCH_NOTICE + stripped[pos:]
+    if stripped.startswith("//"):
+        lines = stripped.splitlines(keepends=True)
+        idx = 0
+        while idx < len(lines) and lines[idx].lstrip().startswith("//"):
+            idx += 1
+        return (
+            leading_newlines
+            + "".join(lines[:idx])
+            + "// Patched for Collective Toolbox (under this file's existing license).\n"
+            + "".join(lines[idx:])
+        )
+    return PATCH_NOTICE + active
+
+
+def patch_header_file(path, label, replacements=(), regex_replacements=(), append_text=""):
+    with open(path, "r", encoding="utf-8") as fp:
+        raw = fp.read()
+    prov_prefix, active = split_provenance_and_active(raw)
+    for old, new in replacements:
+        if old not in active:
+            raise RuntimeError(
+                f"patch_header_file({label}): expected snippet not found:\n{old!r}"
+            )
+        active = active.replace(old, new, 1)
+    for pattern, repl in regex_replacements:
+        updated, count = re.subn(pattern, repl, active, flags=re.MULTILINE)
+        if count == 0:
+            raise RuntimeError(
+                f"patch_header_file({label}): expected regex not matched: {pattern!r}"
+            )
+        active = updated
+    if append_text:
+        if not active.endswith("\n"):
+            active += "\n"
+        active += append_text
+    with open(path, "w", encoding="utf-8") as fp:
+        fp.write(insert_patch_notice(prov_prefix, active))
+
+
+# Small (<=6-line) surgical Darwin ABI adjustments to FreeBSD/LLVM headers
+SURGICAL_FREEBSD_PATCHES = [
+    (
+        "assert.h",
+        [
+            ("__assert(__func__", "__assert_rtn(__func__"),
+            (
+                "void __assert(const char *, const char *, int, const char *) __dead2;",
+                "void __assert_rtn(const char *, const char *, int, const char *) __dead2;",
+            ),
+        ],
+        [],
+        "",
+    ),
+    (
+        "sys/_clock_id.h",
+        [
+            (
+                "#define CLOCK_MONOTONIC\t\t4\n"
+                "#define CLOCK_UPTIME_FAST\t8",
+                "#define CLOCK_MONOTONIC_RAW\t4\n"
+                "#define CLOCK_MONOTONIC\t\t6\n"
+                "#define CLOCK_UPTIME_RAW\t8\n"
+                "#define CLOCK_UPTIME_FAST\t8",
+            ),
+            (
+                "#define CLOCK_THREAD_CPUTIME_ID\t14\n"
+                "#define\tCLOCK_PROCESS_CPUTIME_ID 15",
+                "#define\tCLOCK_PROCESS_CPUTIME_ID 12\n"
+                "#define CLOCK_THREAD_CPUTIME_ID\t16",
+            ),
+        ],
+        [],
+        "",
+    ),
+    (
+        "sys/_sigset.h",
+        [
+            (
+                "typedef struct __sigset {\n"
+                "\t__uint32_t __bits[_SIG_WORDS];\n"
+                "} __sigset_t;",
+                "typedef __uint32_t __sigset_t;",
+            ),
+        ],
+        [],
+        "",
+    ),
+    (
+        "x86/_limits.h",
+        [("#define\t__MINSIGSTKSZ\t(512 * 4)", "#define\t__MINSIGSTKSZ\t32768")],
+        [],
+        "",
+    ),
+    (
+        "sys/syslimits.h",
+        [
+            ("#define\tNGROUPS_MAX\t \t 1023", "#define\tNGROUPS_MAX\t\t   16"),
+            ("#define\tOPEN_MAX\t\t   64", "#define\tOPEN_MAX\t\t10240"),
+        ],
+        [],
+        "",
+    ),
+    (
+        "wchar.h",
+        [
+            ("#include <_ctype.h>\n", ""),
+            ("#define\twcwidth(_c)\t__wcwidth(_c)\n", ""),
+        ],
+        [],
+        "",
+    ),
+    (
+        "x86/signal.h",
+        [
+            ("struct __sigset sc_mask;", "__sigset_t sc_mask;"),
+            ("typedef long sig_atomic_t;", "typedef int sig_atomic_t;"),
+            (
+                "struct __sigset sc_mask;\t/* signal mask to restore */",
+                "__sigset_t sc_mask;\t/* signal mask to restore */",
+            ),
+        ],
+        [],
+        "",
+    ),
+    (
+        "unistd.h",
+        [
+            ("#define\t_SC_XOPEN_XCU_VERSION\t117 /* user */", "#define\t_SC_XOPEN_XCU_VERSION\t121 /* user */"),
+            ("#define\t_SC_PHYS_PAGES\t\t121", "#define\t_SC_PHYS_PAGES\t\t200"),
+            (
+                "int\t getgrouplist(const char *, gid_t, gid_t *, int *);",
+                "int\t getgrouplist(const char *, int, int *, int *);",
+            ),
+            ("int\t initgroups(const char *, gid_t);", "int\t initgroups(const char *, int);"),
+        ],
+        [],
+        "",
+    ),
+    (
+        "sys/random.h",
+        [
+            (
+                "ssize_t getrandom(void *buf, size_t buflen, unsigned int flags);",
+                "ssize_t getrandom(void *buf, size_t buflen, unsigned int flags);\n"
+                "int getentropy(void *buf, size_t buflen);",
+            )
+        ],
+        [],
+        "",
+    ),
+    (
+        "x86/setjmp.h",
+        [("#define\t_JBLEN\t12", "#define\t_JBLEN\t20")],
+        [],
+        "",
+    ),
+    (
+        "sys/select.h",
+        [
+            ("typedef\tunsigned long\t__fd_mask;", "typedef\t__int32_t\t__fd_mask;"),
+            (
+                "#define\t__fdset_mask(n)\t((__fd_mask)1 << ((n) % _NFDBITS))",
+                "#define\t__fdset_mask(n)\t((__uint32_t)1 << ((n) % _NFDBITS))",
+            ),
+        ],
+        [],
+        "",
+    ),
+    (
+        "sys/socket.h",
+        [
+            ("#define\tSO_NOSIGPIPE\t0x00000800", "#define\tSO_NOSIGPIPE\t0x1022"),
+            ("#define\tAF_INET6\t28", "#define\tAF_INET6\t30"),
+            ("#define\tMSG_NOSIGNAL\t 0x00020000", "#define\tMSG_NOSIGNAL\t 0x00080000"),
+        ],
+        [],
+        "",
+    ),
+    (
+        "netdb.h",
+        [
+            ("#define\th_errno (*__h_errno())", "extern int h_errno;"),
+            ("#define\tAI_NUMERICSERV\t0x00000008", "#define\tAI_NUMERICSERV\t0x00001000"),
+            ("#define\tNI_NUMERICSCOPE\t0x00000020", "#define\tNI_NUMERICSCOPE\t0x00000100"),
+            (
+                "int\t\tgetnameinfo(const struct sockaddr *, socklen_t, char *,\n"
+                "\t\t\t    size_t, char *, size_t, int);",
+                "int\t\tgetnameinfo(const struct sockaddr *, socklen_t, char *,\n"
+                "\t\t\t    socklen_t, char *, socklen_t, int);",
+            ),
+        ],
+        [],
+        "",
+    ),
+    (
+        "llvm-libc-types/fenv_t.h",
+        [("#elif defined(__x86_64__)", "#elif defined(__x86_64__) || defined(__i386__)")],
+        [],
+        "",
+    ),
+]
+
+
+def apply_surgical_patches(target_inc_dir, patches_list):
+    for rel_path, repls, regex_repls, append_txt in patches_list:
+        patch_header_file(
+            os.path.join(target_inc_dir, rel_path),
+            rel_path,
+            replacements=repls,
+            regex_replacements=regex_repls,
+            append_text=append_txt,
+        )
+
 
 if os.path.lexists(sysroot):
     print(f"Cleaning existing macOS sysroot at {sysroot}...")
@@ -64,102 +317,253 @@ os.makedirs(lib_dir, exist_ok=True)
 os.makedirs(fw_dir, exist_ok=True)
 os.makedirs(lic_dir, exist_ok=True)
 
-print(f"1. Copying headers from {sdk_include} into {inc_dir}...")
-shutil.copytree(sdk_include, inc_dir, dirs_exist_ok=True, symlinks=True)
+print(f"1. Copying base BSD/POSIX headers from {freebsd_include} into {inc_dir}...")
+shutil.copytree(freebsd_include, inc_dir, dirs_exist_ok=True, symlinks=True)
 
-# pthread/sched.h in macos-minimal-sdk provides <sched.h> (_SCHED_H_); copy
-# verbatim so full original copyright/license header is preserved intact.
-pthread_sched = os.path.join(inc_dir, "pthread/sched.h")
-top_sched = os.path.join(inc_dir, "sched.h")
-if os.path.isfile(pthread_sched) and not os.path.lexists(top_sched):
-    shutil.copy2(pthread_sched, top_sched)
-
-
-def copy_tree_contents(src_sub, dst_sub):
-    if not os.path.isdir(src_sub):
-        return 0
-    os.makedirs(dst_sub, exist_ok=True)
-    count = 0
-    for root, dirs, files in os.walk(src_sub):
-        rel = os.path.relpath(root, src_sub)
-        target_root = dst_sub if rel == "." else os.path.join(dst_sub, rel)
-        os.makedirs(target_root, exist_ok=True)
-        for d in dirs:
-            os.makedirs(os.path.join(target_root, d), exist_ok=True)
-        for f in files:
-            src_f = os.path.join(root, f)
-            dst_f = os.path.join(target_root, f)
-            # Do not overwrite headers already provided (and patched for standalone
-            # cross-compilation, such as machine/_types.h and sys/cdefs.h) by
-            # vendor/macos-minimal-sdk.
-            if os.path.lexists(dst_f):
-                continue
-            shutil.copy2(src_f, dst_f)
-            count += 1
-    return count
+print("2. Copying licenses and provenance manifests into built/macos-sysroot/licenses/...")
+freebsd_lic_dst = os.path.join(lic_dir, "freebsd-sysroot")
+os.makedirs(freebsd_lic_dst, exist_ok=True)
+freebsd_share_lic = os.path.join(freebsd_root, "share/licenses")
+if os.path.isdir(freebsd_share_lic):
+    shutil.copytree(
+        freebsd_share_lic,
+        os.path.join(freebsd_lic_dst, "share/licenses"),
+        dirs_exist_ok=True,
+    )
+for manifest_name in ("header-provenance.json", "reviewed-manifest.json"):
+    m_src = os.path.join(freebsd_root, manifest_name)
+    if os.path.isfile(m_src):
+        shutil.copy2(m_src, os.path.join(freebsd_lic_dst, manifest_name))
 
 
-if os.path.isdir(patches_root):
-    print(f"2. Overlaying headers from {patches_root}...")
-    overlay_dir_mappings = [
-        ("xnu/osfmk/mach", "mach"),
-        ("xnu/osfmk/machine", "machine"),
-        ("xnu/osfmk/i386", "i386"),
-        ("xnu/bsd/sys", "sys"),
-        ("xnu/bsd/net", "net"),
-        ("xnu/bsd/netinet", "netinet"),
-        ("xnu/bsd/netinet6", "netinet6"),
-        ("xnu/bsd/arpa", "arpa"),
-        ("xnu/bsd/machine", "machine"),
-        ("xnu/bsd/i386", "i386"),
-        ("Libc/include", ""),
-        ("usr/include", ""),
+def extract_leading_notice(file_path):
+    with open(file_path, "r", encoding="utf-8", errors="replace") as fp:
+        lines = fp.readlines()
+    out = []
+    in_block = False
+    for ln in lines[:80]:
+        s = ln.strip()
+        if not out and not s:
+            continue
+        if in_block:
+            out.append(ln.rstrip("\n"))
+            if "*/" in s:
+                in_block = False
+            continue
+        if s.startswith("/*"):
+            out.append(ln.rstrip("\n"))
+            if "*/" not in s:
+                in_block = True
+            continue
+        if s.startswith("//") or s.startswith("#"):
+            out.append(ln.rstrip("\n"))
+            continue
+        break
+    return "\n".join(out).strip()
+
+
+cleaned_notices = [
+    "Copyright and license notices of files used from vendor/macos-minimal-sdk-cleaned/",
+    "====================================================================================",
+    "",
+]
+for root, dirs, files in os.walk(cleaned_sdk_root):
+    dirs.sort()
+    for f in sorted(files):
+        full = os.path.join(root, f)
+        if not os.path.isfile(full):
+            continue
+        rel = os.path.relpath(full, cleaned_sdk_root)
+        notice = extract_leading_notice(full)
+        cleaned_notices.append(f"--- {rel} ---")
+        cleaned_notices.append(notice if notice else "(no header comment)")
+        cleaned_notices.append("")
+
+with open(
+    os.path.join(lic_dir, "macos-minimal-sdk-cleaned-NOTICES.txt"),
+    "w",
+    encoding="utf-8",
+) as fp:
+    fp.write("\n".join(cleaned_notices))
+
+print("3. Overlaying cleaned Darwin headers, patches, and first-party additions...")
+
+cleaned_overlay_relpaths = [
+    "glob.h",
+    "langinfo.h",
+    "strhash.h",
+    "arm/_limits.h",
+    "arm/_param.h",
+    "arm/_types.h",
+    "bsm/audit.h",
+    "i386/_types.h",
+    "libkern/arm/OSByteOrder.h",
+    "sys/rbtree.h",
+]
+for sub_dir in ("dispatch", "os"):
+    sub_full = os.path.join(cleaned_sdk_include, sub_dir)
+    for root, _, files in os.walk(sub_full):
+        for f in sorted(files):
+            cleaned_overlay_relpaths.append(
+                os.path.relpath(os.path.join(root, f), cleaned_sdk_include)
+            )
+
+for rel in sorted(set(cleaned_overlay_relpaths)):
+    src_f = os.path.join(cleaned_sdk_include, rel)
+    dst_f = os.path.join(inc_dir, rel)
+    os.makedirs(os.path.dirname(dst_f), exist_ok=True)
+    shutil.copy2(src_f, dst_f)
+
+shutil.copy2(
+    os.path.join(cleaned_sdk_src, "availability.h"),
+    os.path.join(inc_dir, "Availability.h"),
+)
+
+# Overlay >6-line patched upstream headers from vendor/macos-minimal-sdk-patches/
+shutil.copytree(patches_fbsd_include, inc_dir, dirs_exist_ok=True, symlinks=True)
+shutil.copytree(patches_cleaned_include, inc_dir, dirs_exist_ok=True, symlinks=True)
+
+# Overlay first-party AGPL-3 headers from vendor/macos-minimal-sdk-additions/
+shutil.copytree(additions_include, inc_dir, dirs_exist_ok=True, symlinks=True)
+
+# Apply small (<=6-line) surgical Darwin ABI adjustments to remaining FreeBSD headers
+apply_surgical_patches(inc_dir, SURGICAL_FREEBSD_PATCHES)
+
+print("4. Validating sysroot headers with Clang AST dump on i386 & x86_64 and extracting C symbols...")
+
+VALIDATION_UMBRELLA_C = """\
+#include <TargetConditionals.h>
+#include <Availability.h>
+#include <AvailabilityMacros.h>
+#include <assert.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <fenv.h>
+#include <float.h>
+#include <fnmatch.h>
+#include <glob.h>
+#include <grp.h>
+#include <inttypes.h>
+#include <langinfo.h>
+#include <libgen.h>
+#include <limits.h>
+#include <locale.h>
+#include <math.h>
+#include <netdb.h>
+#include <poll.h>
+#include <pthread.h>
+#include <pwd.h>
+#include <regex.h>
+#include <sched.h>
+#include <semaphore.h>
+#include <setjmp.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <syslog.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+#include <utime.h>
+#include <wchar.h>
+#include <wctype.h>
+#include <arpa/inet.h>
+#include <bsm/audit.h>
+#include <crt_externs.h>
+#include <dispatch/dispatch.h>
+#include <mach/clock_types.h>
+#include <mach/mach_time.h>
+#include <mach/machine.h>
+#include <mach/message.h>
+#include <mach/port.h>
+#include <mach-o/dyld.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <sys/file.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <sys/mount.h>
+#include <sys/param.h>
+#include <sys/random.h>
+#include <sys/resource.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/sysctl.h>
+#include <sys/time.h>
+#include <sys/times.h>
+#include <sys/types.h>
+#include <sys/uio.h>
+#include <sys/un.h>
+#include <sys/utsname.h>
+#include <sys/wait.h>
+"""
+
+VALID_MACHO_SYM_RE = re.compile(r"^[A-Za-z_.$][A-Za-z0-9_.$]*$")
+
+
+def extract_c_ast_symbols(target_triple, extra_flags=()):
+    cmd = [
+        "clang",
+        f"--target={target_triple}",
+        f"--sysroot={sysroot}",
+        *extra_flags,
+        "-fsyntax-only",
+        "-Xclang",
+        "-ast-dump=json",
+        "-x",
+        "c",
+        "-",
     ]
-    for patch_sub, inc_sub in overlay_dir_mappings:
-        src_p = os.path.join(patches_root, patch_sub)
-        dst_p = inc_dir if not inc_sub else os.path.join(inc_dir, inc_sub)
-        copy_tree_contents(src_p, dst_p)
+    proc = subprocess.run(
+        cmd,
+        input=VALIDATION_UMBRELLA_C,
+        text=True,
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        sys.stderr.write(f"Header validation failed for {target_triple}:\n{proc.stderr}\n")
+        sys.exit(1)
+    ast_root = json.loads(proc.stdout)
+    syms = set()
+    for node in ast_root.get("inner", ()):
+        kind = node.get("kind")
+        if kind not in ("FunctionDecl", "VarDecl"):
+            continue
+        if node.get("storageClass") == "static":
+            continue
+        if node.get("isImplicit"):
+            continue
+        mangled = node.get("mangledName")
+        if mangled and VALID_MACHO_SYM_RE.match(mangled):
+            syms.add(mangled)
+    return syms
 
-    # Libm Intel fenv.h (prefer Source/Intel/fenv.h over PPC/i386 wrapper Source/fenv.h)
-    fenv_intel = os.path.join(patches_root, "Libm/Source/Intel/fenv.h")
-    fenv_generic = os.path.join(patches_root, "Libm/Source/fenv.h")
-    if os.path.isfile(fenv_intel):
-        shutil.copy2(fenv_intel, os.path.join(inc_dir, "fenv.h"))
-    elif os.path.isfile(fenv_generic):
-        shutil.copy2(fenv_generic, os.path.join(inc_dir, "fenv.h"))
 
-    # Libinfo netdb.h
-    netdb_patch = os.path.join(patches_root, "Libinfo/lookup.subproj/netdb.h")
-    if os.path.isfile(netdb_patch):
-        shutil.copy2(netdb_patch, os.path.join(inc_dir, "netdb.h"))
+header_c_syms = set()
+header_c_syms.update(
+    extract_c_ast_symbols(
+        "i386-apple-macosx10.4.0",
+        extra_flags=("-march=pentium-m", "-msse2", "-mdynamic-no-pic", "-femulated-tls"),
+    )
+)
+header_c_syms.update(extract_c_ast_symbols("x86_64-apple-macos10.14"))
+print(f"  Validated umbrella headers on i386 & x86_64 ({len(header_c_syms)} C header symbols)")
 
-# Ensure machine/_limits.h exists for !__DARWIN_UNIX03 (10.4 Tiger) builds
-machine_limits_priv = os.path.join(inc_dir, "machine", "_limits.h")
-if not os.path.exists(machine_limits_priv):
-    os.makedirs(os.path.dirname(machine_limits_priv), exist_ok=True)
-    with open(machine_limits_priv, "w", encoding="utf-8") as fp:
-        fp.write(
-            "// SPDX-License-Identifier: CC0-1.0\n"
-            "#ifndef _BSD_MACHINE__LIMITS_H_\n"
-            "#define _BSD_MACHINE__LIMITS_H_\n"
-            "#define __DARWIN_CLK_TCK 100\n"
-            "#endif\n"
-        )
-
-# Preserve all SDK & patch license/readme files inside built/macos-sysroot/licenses/
-for src_repo, label in [(sdk_root, "macos-minimal-sdk"), (patches_root, "macos-minimal-sdk-patches")]:
-    if not os.path.isdir(src_repo):
-        continue
-    for root, dirs, files in os.walk(src_repo):
-        dirs[:] = [d for d in dirs if d != ".git"]
-        for f in files:
-            upper = f.upper()
-            if "LICENSE" in upper or "COPYING" in upper or "README" in upper or "COPYRIGHT" in upper:
-                rel = os.path.relpath(os.path.join(root, f), src_repo)
-                dst_lic = os.path.join(lic_dir, label, rel)
-                os.makedirs(os.path.dirname(dst_lic), exist_ok=True)
-                shutil.copy2(os.path.join(root, f), dst_lic)
-
+with open(os.path.join(cleaned_sdk_root, "generate-stubs.py"), "r", encoding="utf-8") as fp:
+    gen_stubs_src = fp.read()
+compiler_rt_syms = set(re.findall(r"'([A-Za-z_.$][A-Za-z0-9_.$]*)'", gen_stubs_src))
 
 COMMENT_RE = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
 EXTERN_OPEN_RE = re.compile(r'(?:unsafe\s+)?extern\s+"(?:C(?:-unwind)?|system)"\s*\{')
@@ -167,7 +571,6 @@ LINK_NAME_RE = re.compile(r'link_name\s*=\s*"([^"]+)"')
 ITEM_DECL_RE = re.compile(
     r"\b(?:fn|static(?:\s+mut)?)\s+(?:r#)?([A-Za-z_][A-Za-z0-9_]*)\b"
 )
-VALID_MACHO_SYM_RE = re.compile(r"^[A-Za-z_.$][A-Za-z0-9_.$]*$")
 
 
 def to_macho_symbol(raw_name):
@@ -266,12 +669,23 @@ def read_crate_licenses(crate_dir):
     return notices
 
 
-def format_yaml_license_header(crate_dirs, include_workspace_notice=False):
+def format_yaml_license_header(
+    crate_dirs, include_sysroot_headers_notice=False, include_workspace_notice=False
+):
     lines = [
-        "# Generated at build time by scripts/compile-macos-sysroot.py from local vendored",
-        "# FFI declarations. Original copyright and license notices of the source crates:",
+        "# Generated at build time by scripts/compile-macos-sysroot.py from local GPL-compatible",
+        "# headers and vendored FFI declarations. Original copyright and license notices:",
         "#",
     ]
+    if include_sysroot_headers_notice:
+        lines.extend(
+            [
+                "# === FreeBSD / LLVM sysroot headers, macos-minimal-sdk-cleaned & patches ===",
+                "# BSD-2-Clause, BSD-3-Clause, Apache-2.0 WITH LLVM-exception, MIT OR Apache-2.0,",
+                "# Public Domain, and AGPL-3.0-or-later. See built/macos-sysroot/licenses/ for full texts.",
+                "#",
+            ]
+        )
     seen = set()
     for cdir in crate_dirs:
         for label, text in read_crate_licenses(cdir):
@@ -294,8 +708,6 @@ def write_tbd_v4(tbd_path, install_name, symbols, license_comment, current_versi
     sorted_syms = sorted(s for s in symbols if s and VALID_MACHO_SYM_RE.match(s))
     os.makedirs(os.path.dirname(tbd_path), exist_ok=True)
     with open(tbd_path, "w", encoding="utf-8") as fp:
-        # `--- !tapi-tbd` must appear at byte 0 for LLVM identify_magic() to
-        # classify the file as `file_magic::tapi_file`.
         fp.write("--- !tapi-tbd\n")
         fp.write(license_comment)
         fp.write("tbd-version:     4\n")
@@ -314,9 +726,9 @@ def write_tbd_v4(tbd_path, install_name, symbols, license_comment, current_versi
         fp.write("...\n")
 
 
-print("3. Extracting FFI symbols from vendored crates and compiling libSystem.B.dylib...")
+print("5. Extracting FFI symbols from vendored crates and compiling libSystem.B.dylib...")
 
-non_apple_os_Excludes = (
+non_apple_os_excludes = (
     "linux_like",
     "solarish",
     "aix",
@@ -374,16 +786,22 @@ rustpython_vendor_dir = os.path.join(
 if os.path.isdir(rustpython_vendor_dir):
     libsystem_crate_dirs.append(rustpython_vendor_dir)
 
-extra_libsystem_syms = {
-    # C / compiler runtime symbols exported by libSystem.B.dylib (<assert.h> and
-    # libsystem_c atexit ABI) referenced by C crates such as aws-lc-sys, plus
-    # base Darwin 8 (10.4 Tiger) unsuffixed POSIX/Mach symbols called by our
-    # legacy 32-bit compatibility shim and startup stub.
+libsystem_syms = set(header_c_syms) | set(compiler_rt_syms) | {
+    "dyld_stub_binder",
     "___assert_rtn",
     "___cxa_atexit",
     "___cxa_finalize",
     "___cxa_finalize_ranges",
     "___keymgr_dwarf2_register_sections",
+    "___exp10",
+    "___exp10f",
+    "___sincos_stret",
+    "___sincosf_stret",
+    "_environ",
+    "___stdinp",
+    "___stdoutp",
+    "___stderrp",
+    "__FE_DFL_ENV",
     "_valloc",
     "_stat",
     "_lstat",
@@ -405,6 +823,7 @@ extra_libsystem_syms = {
     "_semaphore_timedwait",
     "_host_statistics",
     "_getattrlist",
+    "_setattrlist",
     "_acl_get_file",
     "_acl_set_file",
     "_acl_delete_def_file",
@@ -413,22 +832,21 @@ extra_libsystem_syms = {
     "_thread_get_state",
     "_mach_thread_self",
     "_mach_port_deallocate",
-    "_valloc",
     "_arc4random",
     "_vsyslog",
 }
+
 for cdir in libsystem_crate_dirs:
-    extra_libsystem_syms.update(
-        extract_extern_symbols_from_tree(cdir, exclude_substrings=non_apple_os_Excludes)
+    libsystem_syms.update(
+        extract_extern_symbols_from_tree(cdir, exclude_substrings=non_apple_os_excludes)
     )
-extra_libsystem_syms.update(
+libsystem_syms.update(
     extract_extern_symbols_from_tree(
         os.path.join(workspace_root, "src"),
         exclude_substrings=("windows", "x11_client"),
     )
 )
 
-# Also scan rust-src standard library / unwind if installed in the active rustc sysroot
 rust_src_dirs = []
 try:
     rustc_sysroot = subprocess.check_output(
@@ -443,23 +861,14 @@ try:
     ):
         full_sub = os.path.join(rust_lib_root, sub)
         if os.path.isdir(full_sub):
-            extra_libsystem_syms.update(
-                extract_extern_symbols_from_tree(full_sub, exclude_substrings=non_apple_os_Excludes)
+            libsystem_syms.update(
+                extract_extern_symbols_from_tree(full_sub, exclude_substrings=non_apple_os_excludes)
             )
     if os.path.isdir(rust_lib_root):
         rust_src_dirs.append(rust_lib_root)
 except Exception:
     pass
 
-# Read existing symbols from vendor/macos-minimal-sdk/src/x86_64/libSystem.s
-with open(sdk_libsystem_s, "r", encoding="utf-8") as fp:
-    base_libsystem_asm = fp.read()
-
-existing_libsystem_syms = set(
-    re.findall(r"^\.global\s+([^\s]+)", base_libsystem_asm, flags=re.MULTILINE)
-)
-
-# Exclude symbols belonging to separate dylibs/frameworks so two-level namespace stays exact
 separate_prefixes = (
     "_CF",
     "_kCF",
@@ -506,40 +915,26 @@ linker_synthesized_syms = {
     "_main",
 }
 
-# LLVM lowers `pow(10.0, x)` and `sin`/`cos` pairs on Darwin 10.9+ targets to
-# libSystem math intrinsics not declared in Rust `extern "C"` blocks.
-extra_libsystem_syms.update(
-    {
-        "___exp10",
-        "___exp10f",
-        "___sincos_stret",
-        "___sincosf_stret",
-    }
-)
-
-added_libsystem_syms = sorted(
+filtered_libsystem_syms = sorted(
     s
-    for s in (extra_libsystem_syms - existing_libsystem_syms - linker_synthesized_syms)
-    if not s.startswith(separate_prefixes)
+    for s in (libsystem_syms - linker_synthesized_syms)
+    if VALID_MACHO_SYM_RE.match(s) and not s.startswith(separate_prefixes)
 )
 
-# Save full license attribution for libSystem stub additions into built/macos-sysroot/licenses/
-libsystem_notice_path = os.path.join(lic_dir, "libSystem-stub-sources-LICENSES.txt")
-with open(libsystem_notice_path, "w", encoding="utf-8") as fp:
-    fp.write(
-        format_yaml_license_header(
-            libsystem_crate_dirs + rust_src_dirs, include_workspace_notice=True
-        )
-    )
+libsystem_license_header = format_yaml_license_header(
+    libsystem_crate_dirs + rust_src_dirs,
+    include_sysroot_headers_notice=True,
+    include_workspace_notice=True,
+)
+with open(os.path.join(lic_dir, "libSystem-stub-sources-LICENSES.txt"), "w", encoding="utf-8") as fp:
+    fp.write(libsystem_license_header)
 
 combined_asm_path = os.path.join(lib_dir, "libSystem.combined.s")
 with open(combined_asm_path, "w", encoding="utf-8") as fp:
-    fp.write(base_libsystem_asm)
-    if not base_libsystem_asm.endswith("\n"):
-        fp.write("\n")
-    fp.write("\n// Additional libSystem symbol stubs extracted from vendored Rust crates\n")
-    fp.write("// (see licenses/libSystem-stub-sources-LICENSES.txt for full license texts)\n")
-    for sym in added_libsystem_syms:
+    fp.write("// GENERATED FILE - DO NOT EDIT\n")
+    fp.write("// Generated by scripts/compile-macos-sysroot.py from sysroot headers\n")
+    fp.write("// and local vendored FFI declarations (see licenses/libSystem-stub-sources-LICENSES.txt)\n")
+    for sym in filtered_libsystem_syms:
         fp.write(f".global {sym}\n{sym}:\n")
 
 libsystem_dylib = os.path.join(lib_dir, "libSystem.B.dylib")
@@ -575,14 +970,10 @@ for alias in (
         os.unlink(alias_path)
     os.symlink("libSystem.B.dylib", alias_path)
 
-libsystem_license_header = format_yaml_license_header(
-    libsystem_crate_dirs + rust_src_dirs, include_workspace_notice=True
-)
-all_libsystem_syms = (existing_libsystem_syms | set(added_libsystem_syms)) - linker_synthesized_syms
 write_tbd_v4(
     os.path.join(lib_dir, "libSystem.B.tbd"),
     "/usr/lib/libSystem.B.dylib",
-    all_libsystem_syms,
+    filtered_libsystem_syms,
     libsystem_license_header,
     current_version="1292.100.5",
 )
@@ -600,22 +991,82 @@ for alias in (
         os.unlink(alias_path)
     os.symlink("libSystem.B.tbd", alias_path)
 
-# On Mac OS X 10.4–10.5, DWARF `_Unwind_*` routines live in `/usr/lib/libgcc_s.1.dylib`
-# (and 10.6–10.14 keep `/usr/lib/libgcc_s.1.dylib` as a re-export stub to libSystem).
 gcc_s_syms = {
     "__Unwind_RaiseException",
     "__Unwind_Resume",
+    "__Unwind_Resume_or_Rethrow",
     "__Unwind_DeleteException",
     "__Unwind_GetIP",
+    "__Unwind_GetIPInfo",
     "__Unwind_GetLanguageSpecificData",
     "__Unwind_GetRegionStart",
+    "__Unwind_GetGR",
     "__Unwind_SetGR",
     "__Unwind_SetIP",
     "__Unwind_Backtrace",
+    "__Unwind_FindEnclosingFunction",
+    "__Unwind_Find_FDE",
     "__Unwind_GetCFA",
     "__Unwind_GetDataRelBase",
     "__Unwind_GetTextRelBase",
     "___register_frame",
+    "___deregister_frame",
+    "___gcc_personality_v0",
+    "___absvdi2",
+    "___absvsi2",
+    "___addvdi3",
+    "___addvsi3",
+    "___ashldi3",
+    "___ashrdi3",
+    "___clear_cache",
+    "___clzdi2",
+    "___clzsi2",
+    "___cmpdi2",
+    "___ctzdi2",
+    "___ctzsi2",
+    "___divdc3",
+    "___divdi3",
+    "___divsc3",
+    "___divxc3",
+    "___enable_execute_stack",
+    "___eprintf",
+    "___ffsdi2",
+    "___fixdfdi",
+    "___fixsfdi",
+    "___fixunsdfdi",
+    "___fixunsdfsi",
+    "___fixunssfdi",
+    "___fixunssfsi",
+    "___fixunsxfdi",
+    "___fixunsxfsi",
+    "___fixxfdi",
+    "___floatdidf",
+    "___floatdisf",
+    "___floatdixf",
+    "___lshrdi3",
+    "___moddi3",
+    "___muldc3",
+    "___muldi3",
+    "___mulsc3",
+    "___mulvdi3",
+    "___mulvsi3",
+    "___mulxc3",
+    "___negdi2",
+    "___negvdi2",
+    "___negvsi2",
+    "___paritydi2",
+    "___paritysi2",
+    "___popcountdi2",
+    "___popcountsi2",
+    "___powidf2",
+    "___powisf2",
+    "___powixf2",
+    "___subvdi3",
+    "___subvsi3",
+    "___ucmpdi2",
+    "___udivdi3",
+    "___udivmoddi4",
+    "___umoddi3",
 }
 write_tbd_v4(
     os.path.join(lib_dir, "libgcc_s.1.tbd"),
@@ -625,13 +1076,10 @@ write_tbd_v4(
 )
 os.symlink("libgcc_s.1.tbd", os.path.join(lib_dir, "libgcc_s.tbd"))
 
-print(
-    f"Compiled libSystem.B.dylib + .tbd ({len(existing_libsystem_syms)} SDK + {len(added_libsystem_syms)} FFI symbols)"
-)
+print(f"  Compiled libSystem.B.dylib + .tbd ({len(filtered_libsystem_syms)} symbols)")
 
-print("4. Generating .tbd v4 stubs for open-source macOS libraries and frameworks...")
+print("6. Generating .tbd v4 stubs for open-source macOS libraries and frameworks...")
 
-# 4a. /usr/lib/{libobjc.A, libiconv.2, libbsm.0, libresolv.9}.tbd
 objc_crate_dirs = [
     os.path.join(vendor_crates, c)
     for c in ("objc2",)
@@ -672,11 +1120,9 @@ nix_dir = os.path.join(vendor_crates, "nix")
 libc_apple_syms = extract_extern_symbols_from_tree(
     os.path.join(libc_dir, "src/unix/bsd/apple")
 )
-nix_syms = extract_extern_symbols_from_tree(nix_dir, exclude_substrings=non_apple_os_Excludes)
+nix_syms = extract_extern_symbols_from_tree(nix_dir, exclude_substrings=non_apple_os_excludes)
 
-iconv_syms = {
-    s for s in libc_apple_syms if s.startswith(("_iconv", "_libiconv"))
-}
+iconv_syms = {s for s in libc_apple_syms if s.startswith(("_iconv", "_libiconv"))}
 for base in list(iconv_syms):
     if base.startswith("_iconv"):
         iconv_syms.add("_lib" + base[1:])
@@ -689,19 +1135,17 @@ write_tbd_v4(
 os.symlink("libiconv.2.tbd", os.path.join(lib_dir, "libiconv.tbd"))
 
 bsm_syms = {
-    s for s in (libc_apple_syms | nix_syms) if s.startswith(("_audit_", "_au_"))
+    s for s in (libc_apple_syms | nix_syms | header_c_syms) if s.startswith(("_audit_", "_au_"))
 }
 write_tbd_v4(
     os.path.join(lib_dir, "libbsm.0.tbd"),
     "/usr/lib/libbsm.0.dylib",
     bsm_syms,
-    format_yaml_license_header([libc_dir, nix_dir]),
+    format_yaml_license_header([libc_dir, nix_dir], include_sysroot_headers_notice=True),
 )
 os.symlink("libbsm.0.tbd", os.path.join(lib_dir, "libbsm.tbd"))
 
-resolv_syms = {
-    s for s in libc_apple_syms if s.startswith(("_res_", "_dn_"))
-}
+resolv_syms = {s for s in libc_apple_syms if s.startswith(("_res_", "_dn_"))}
 write_tbd_v4(
     os.path.join(lib_dir, "libresolv.9.tbd"),
     "/usr/lib/libresolv.9.dylib",
@@ -710,7 +1154,6 @@ write_tbd_v4(
 )
 os.symlink("libresolv.9.tbd", os.path.join(lib_dir, "libresolv.tbd"))
 
-# 4b. System/Library/Frameworks/*.framework/*.tbd (all open-source Apple frameworks)
 framework_specs = [
     (
         "CoreFoundation",
@@ -769,7 +1212,9 @@ for fw_name, install_name, crate_list, check_workspace, prefixes in framework_sp
     ]
     raw_syms = set()
     for cdir in cdirs:
-        raw_syms.update(extract_extern_symbols_from_tree(cdir, exclude_substrings=non_apple_os_Excludes))
+        raw_syms.update(
+            extract_extern_symbols_from_tree(cdir, exclude_substrings=non_apple_os_excludes)
+        )
     if check_workspace:
         raw_syms.update(src_macos_syms)
     fw_syms = {s for s in raw_syms if s.startswith(prefixes)}
@@ -782,7 +1227,7 @@ for fw_name, install_name, crate_list, check_workspace, prefixes in framework_sp
     )
     print(f"  Generated {fw_name}.framework/{fw_name}.tbd ({len(fw_syms)} symbols)")
 
-print("5. Compiling 32-bit Darwin 8 startup stubs and legacy polyfill archive...")
+print("7. Compiling 32-bit Darwin 8 startup stubs and legacy polyfill archive...")
 macos_support_dir = os.path.join(workspace_root, "src/build_support/macos")
 i386_cc_flags = [
     "clang",
@@ -875,3 +1320,1195 @@ if rust_src_dirs:
     print(f"  Generated 32-bit Apple rust-src overlay at {overlay_rust_src}")
 
 print(f"macOS sysroot ready at {sysroot}")
+
+# From llvm/LICENSE.TXT:
+#
+# ```
+# ==============================================================================
+# The LLVM Project is under the Apache License v2.0 with LLVM Exceptions:
+# ==============================================================================
+#
+#                                  Apache License
+#                            Version 2.0, January 2004
+#                         http://www.apache.org/licenses/
+#
+#     TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+#
+#     1. Definitions.
+#
+#       "License" shall mean the terms and conditions for use, reproduction,
+#       and distribution as defined by Sections 1 through 9 of this document.
+#
+#       "Licensor" shall mean the copyright owner or entity authorized by
+#       the copyright owner that is granting the License.
+#
+#       "Legal Entity" shall mean the union of the acting entity and all
+#       other entities that control, are controlled by, or are under common
+#       control with that entity. For the purposes of this definition,
+#       "control" means (i) the power, direct or indirect, to cause the
+#       direction or management of such entity, whether by contract or
+#       otherwise, or (ii) ownership of fifty percent (50%) or more of the
+#       outstanding shares, or (iii) beneficial ownership of such entity.
+#
+#       "You" (or "Your") shall mean an individual or Legal Entity
+#       exercising permissions granted by this License.
+#
+#       "Source" form shall mean the preferred form for making modifications,
+#       including but not limited to software source code, documentation
+#       source, and configuration files.
+#
+#       "Object" form shall mean any form resulting from mechanical
+#       transformation or translation of a Source form, including but
+#       not limited to compiled object code, generated documentation,
+#       and conversions to other media types.
+#
+#       "Work" shall mean the work of authorship, whether in Source or
+#       Object form, made available under the License, as indicated by a
+#       copyright notice that is included in or attached to the work
+#       (an example is provided in the Appendix below).
+#
+#       "Derivative Works" shall mean any work, whether in Source or Object
+#       form, that is based on (or derived from) the Work and for which the
+#       editorial revisions, annotations, elaborations, or other modifications
+#       represent, as a whole, an original work of authorship. For the purposes
+#       of this License, Derivative Works shall not include works that remain
+#       separable from, or merely link (or bind by name) to the interfaces of,
+#       the Work and Derivative Works thereof.
+#
+#       "Contribution" shall mean any work of authorship, including
+#       the original version of the Work and any modifications or additions
+#       to that Work or Derivative Works thereof, that is intentionally
+#       submitted to Licensor for inclusion in the Work by the copyright owner
+#       or by an individual or Legal Entity authorized to submit on behalf of
+#       the copyright owner. For the purposes of this definition, "submitted"
+#       means any form of electronic, verbal, or written communication sent
+#       to the Licensor or its representatives, including but not limited to
+#       communication on electronic mailing lists, source code control systems,
+#       and issue tracking systems that are managed by, or on behalf of, the
+#       Licensor for the purpose of discussing and improving the Work, but
+#       excluding communication that is conspicuously marked or otherwise
+#       designated in writing by the copyright owner as "Not a Contribution."
+#
+#       "Contributor" shall mean Licensor and any individual or Legal Entity
+#       on behalf of whom a Contribution has been received by Licensor and
+#       subsequently incorporated within the Work.
+#
+#     2. Grant of Copyright License. Subject to the terms and conditions of
+#       this License, each Contributor hereby grants to You a perpetual,
+#       worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+#       copyright license to reproduce, prepare Derivative Works of,
+#       publicly display, publicly perform, sublicense, and distribute the
+#       Work and such Derivative Works in Source or Object form.
+#
+#     3. Grant of Patent License. Subject to the terms and conditions of
+#       this License, each Contributor hereby grants to You a perpetual,
+#       worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+#       (except as stated in this section) patent license to make, have made,
+#       use, offer to sell, sell, import, and otherwise transfer the Work,
+#       where such license applies only to those patent claims licensable
+#       by such Contributor that are necessarily infringed by their
+#       Contribution(s) alone or by combination of their Contribution(s)
+#       with the Work to which such Contribution(s) was submitted. If You
+#       institute patent litigation against any entity (including a
+#       cross-claim or counterclaim in a lawsuit) alleging that the Work
+#       or a Contribution incorporated within the Work constitutes direct
+#       or contributory patent infringement, then any patent licenses
+#       granted to You under this License for that Work shall terminate
+#       as of the date such litigation is filed.
+#
+#     4. Redistribution. You may reproduce and distribute copies of the
+#       Work or Derivative Works thereof in any medium, with or without
+#       modifications, and in Source or Object form, provided that You
+#       meet the following conditions:
+#
+#       (a) You must give any other recipients of the Work or
+#           Derivative Works a copy of this License; and
+#
+#       (b) You must cause any modified files to carry prominent notices
+#           stating that You changed the files; and
+#
+#       (c) You must retain, in the Source form of any Derivative Works
+#           that You distribute, all copyright, patent, trademark, and
+#           attribution notices from the Source form of the Work,
+#           excluding those notices that do not pertain to any part of
+#           the Derivative Works; and
+#
+#       (d) If the Work includes a "NOTICE" text file as part of its
+#           distribution, then any Derivative Works that You distribute must
+#           include a readable copy of the attribution notices contained
+#           within such NOTICE file, excluding those notices that do not
+#           pertain to any part of the Derivative Works, in at least one
+#           of the following places: within a NOTICE text file distributed
+#           as part of the Derivative Works; within the Source form or
+#           documentation, if provided along with the Derivative Works; or,
+#           within a display generated by the Derivative Works, if and
+#           wherever such third-party notices normally appear. The contents
+#           of the NOTICE file are for informational purposes only and
+#           do not modify the License. You may add Your own attribution
+#           notices within Derivative Works that You distribute, alongside
+#           or as an addendum to the NOTICE text from the Work, provided
+#           that such additional attribution notices cannot be construed
+#           as modifying the License.
+#
+#       You may add Your own copyright statement to Your modifications and
+#       may provide additional or different license terms and conditions
+#       for use, reproduction, or distribution of Your modifications, or
+#       for any such Derivative Works as a whole, provided Your use,
+#       reproduction, and distribution of the Work otherwise complies with
+#       the conditions stated in this License.
+#
+#     5. Submission of Contributions. Unless You explicitly state otherwise,
+#       any Contribution intentionally submitted for inclusion in the Work
+#       by You to the Licensor shall be under the terms and conditions of
+#       this License, without any additional terms or conditions.
+#       Notwithstanding the above, nothing herein shall supersede or modify
+#       the terms of any separate license agreement you may have executed
+#       with Licensor regarding such Contributions.
+#
+#     6. Trademarks. This License does not grant permission to use the trade
+#       names, trademarks, service marks, or product names of the Licensor,
+#       except as required for reasonable and customary use in describing the
+#       origin of the Work and reproducing the content of the NOTICE file.
+#
+#     7. Disclaimer of Warranty. Unless required by applicable law or
+#       agreed to in writing, Licensor provides the Work (and each
+#       Contributor provides its Contributions) on an "AS IS" BASIS,
+#       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+#       implied, including, without limitation, any warranties or conditions
+#       of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+#       PARTICULAR PURPOSE. You are solely responsible for determining the
+#       appropriateness of using or redistributing the Work and assume any
+#       risks associated with Your exercise of permissions under this License.
+#
+#     8. Limitation of Liability. In no event and under no legal theory,
+#       whether in tort (including negligence), contract, or otherwise,
+#       unless required by applicable law (such as deliberate and grossly
+#       negligent acts) or agreed to in writing, shall any Contributor be
+#       liable to You for damages, including any direct, indirect, special,
+#       incidental, or consequential damages of any character arising as a
+#       result of this License or out of the use or inability to use the
+#       Work (including but not limited to damages for loss of goodwill,
+#       work stoppage, computer failure or malfunction, or any and all
+#       other commercial damages or losses), even if such Contributor
+#       has been advised of the possibility of such damages.
+#
+#     9. Accepting Warranty or Additional Liability. While redistributing
+#       the Work or Derivative Works thereof, You may choose to offer,
+#       and charge a fee for, acceptance of support, warranty, indemnity,
+#       or other liability obligations and/or rights consistent with this
+#       License. However, in accepting such obligations, You may act only
+#       on Your own behalf and on Your sole responsibility, not on behalf
+#       of any other Contributor, and only if You agree to indemnify,
+#       defend, and hold each Contributor harmless for any liability
+#       incurred by, or claims asserted against, such Contributor by reason
+#       of your accepting any such warranty or additional liability.
+#
+#     END OF TERMS AND CONDITIONS
+#
+#     APPENDIX: How to apply the Apache License to your work.
+#
+#       To apply the Apache License to your work, attach the following
+#       boilerplate notice, with the fields enclosed by brackets "[]"
+#       replaced with your own identifying information. (Don't include
+#       the brackets!)  The text should be enclosed in the appropriate
+#       comment syntax for the file format. We also recommend that a
+#       file or class name and description of purpose be included on the
+#       same "printed page" as the copyright notice for easier
+#       identification within third-party archives.
+#
+#     Copyright [yyyy] [name of copyright owner]
+#
+#     Licensed under the Apache License, Version 2.0 (the "License");
+#     you may not use this file except in compliance with the License.
+#     You may obtain a copy of the License at
+#
+#        http://www.apache.org/licenses/LICENSE-2.0
+#
+#     Unless required by applicable law or agreed to in writing, software
+#     distributed under the License is distributed on an "AS IS" BASIS,
+#     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#     See the License for the specific language governing permissions and
+#     limitations under the License.
+#
+#
+# ---- LLVM Exceptions to the Apache 2.0 License ----
+#
+# As an exception, if, as a result of your compiling your source code, portions
+# of this Software are embedded into an Object form of such source code, you
+# may redistribute such embedded portions in such Object form without complying
+# with the conditions of Sections 4(a), 4(b) and 4(d) of the License.
+#
+# In addition, if you combine or link compiled forms of this Software with
+# software that is licensed under the GPLv2 ("Combined Software") and if a
+# court of competent jurisdiction determines that the patent provision (Section
+# 3), the indemnity provision (Section 9) or other Section of the License
+# conflicts with the conditions of the GPLv2, you may retroactively and
+# prospectively choose to deem waived or otherwise exclude such Section(s) of
+# the License, but only in their entirety and only with respect to the Combined
+# Software.
+#
+# ==============================================================================
+# Software from third parties included in the LLVM Project:
+# ==============================================================================
+# The LLVM Project contains third party software which is under different license
+# terms. All such code will be identified clearly using at least one of two
+# mechanisms:
+# 1) It will be in a separate directory tree with its own `LICENSE.txt` or
+#    `LICENSE` file at the top containing the specific license and restrictions
+#    which apply to that software, or
+# 2) It will contain specific license and restriction terms at the top of every
+#    file.
+#
+# ==============================================================================
+# Legacy LLVM License (https://llvm.org/docs/DeveloperPolicy.html#legacy):
+# ==============================================================================
+# University of Illinois/NCSA
+# Open Source License
+#
+# Copyright (c) 2003-2019 University of Illinois at Urbana-Champaign.
+# All rights reserved.
+#
+# Developed by:
+#
+#     LLVM Team
+#
+#     University of Illinois at Urbana-Champaign
+#
+#     http://llvm.org
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of
+# this software and associated documentation files (the "Software"), to deal with
+# the Software without restriction, including without limitation the rights to
+# use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+# of the Software, and to permit persons to whom the Software is furnished to do
+# so, subject to the following conditions:
+#
+#     * Redistributions of source code must retain the above copyright notice,
+#       this list of conditions and the following disclaimers.
+#
+#     * Redistributions in binary form must reproduce the above copyright notice,
+#       this list of conditions and the following disclaimers in the
+#       documentation and/or other materials provided with the distribution.
+#
+#     * Neither the names of the LLVM Team, University of Illinois at
+#       Urbana-Champaign, nor the names of its contributors may be used to
+#       endorse or promote products derived from this Software without specific
+#       prior written permission.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+# FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+# CONTRIBUTORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
+# SOFTWARE.
+#
+# ```
+#
+# From llvm/libc/LICENSE.TXT:
+#
+# ```
+# ==============================================================================
+# The LLVM Project is under the Apache License v2.0 with LLVM Exceptions:
+# ==============================================================================
+#
+#                                  Apache License
+#                            Version 2.0, January 2004
+#                         http://www.apache.org/licenses/
+#
+#     TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+#
+#     1. Definitions.
+#
+#       "License" shall mean the terms and conditions for use, reproduction,
+#       and distribution as defined by Sections 1 through 9 of this document.
+#
+#       "Licensor" shall mean the copyright owner or entity authorized by
+#       the copyright owner that is granting the License.
+#
+#       "Legal Entity" shall mean the union of the acting entity and all
+#       other entities that control, are controlled by, or are under common
+#       control with that entity. For the purposes of this definition,
+#       "control" means (i) the power, direct or indirect, to cause the
+#       direction or management of such entity, whether by contract or
+#       otherwise, or (ii) ownership of fifty percent (50%) or more of the
+#       outstanding shares, or (iii) beneficial ownership of such entity.
+#
+#       "You" (or "Your") shall mean an individual or Legal Entity
+#       exercising permissions granted by this License.
+#
+#       "Source" form shall mean the preferred form for making modifications,
+#       including but not limited to software source code, documentation
+#       source, and configuration files.
+#
+#       "Object" form shall mean any form resulting from mechanical
+#       transformation or translation of a Source form, including but
+#       not limited to compiled object code, generated documentation,
+#       and conversions to other media types.
+#
+#       "Work" shall mean the work of authorship, whether in Source or
+#       Object form, made available under the License, as indicated by a
+#       copyright notice that is included in or attached to the work
+#       (an example is provided in the Appendix below).
+#
+#       "Derivative Works" shall mean any work, whether in Source or Object
+#       form, that is based on (or derived from) the Work and for which the
+#       editorial revisions, annotations, elaborations, or other modifications
+#       represent, as a whole, an original work of authorship. For the purposes
+#       of this License, Derivative Works shall not include works that remain
+#       separable from, or merely link (or bind by name) to the interfaces of,
+#       the Work and Derivative Works thereof.
+#
+#       "Contribution" shall mean any work of authorship, including
+#       the original version of the Work and any modifications or additions
+#       to that Work or Derivative Works thereof, that is intentionally
+#       submitted to Licensor for inclusion in the Work by the copyright owner
+#       or by an individual or Legal Entity authorized to submit on behalf of
+#       the copyright owner. For the purposes of this definition, "submitted"
+#       means any form of electronic, verbal, or written communication sent
+#       to the Licensor or its representatives, including but not limited to
+#       communication on electronic mailing lists, source code control systems,
+#       and issue tracking systems that are managed by, or on behalf of, the
+#       Licensor for the purpose of discussing and improving the Work, but
+#       excluding communication that is conspicuously marked or otherwise
+#       designated in writing by the copyright owner as "Not a Contribution."
+#
+#       "Contributor" shall mean Licensor and any individual or Legal Entity
+#       on behalf of whom a Contribution has been received by Licensor and
+#       subsequently incorporated within the Work.
+#
+#     2. Grant of Copyright License. Subject to the terms and conditions of
+#       this License, each Contributor hereby grants to You a perpetual,
+#       worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+#       copyright license to reproduce, prepare Derivative Works of,
+#       publicly display, publicly perform, sublicense, and distribute the
+#       Work and such Derivative Works in Source or Object form.
+#
+#     3. Grant of Patent License. Subject to the terms and conditions of
+#       this License, each Contributor hereby grants to You a perpetual,
+#       worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+#       (except as stated in this section) patent license to make, have made,
+#       use, offer to sell, sell, import, and otherwise transfer the Work,
+#       where such license applies only to those patent claims licensable
+#       by such Contributor that are necessarily infringed by their
+#       Contribution(s) alone or by combination of their Contribution(s)
+#       with the Work to which such Contribution(s) was submitted. If You
+#       institute patent litigation against any entity (including a
+#       cross-claim or counterclaim in a lawsuit) alleging that the Work
+#       or a Contribution incorporated within the Work constitutes direct
+#       or contributory patent infringement, then any patent licenses
+#       granted to You under this License for that Work shall terminate
+#       as of the date such litigation is filed.
+#
+#     4. Redistribution. You may reproduce and distribute copies of the
+#       Work or Derivative Works thereof in any medium, with or without
+#       modifications, and in Source or Object form, provided that You
+#       meet the following conditions:
+#
+#       (a) You must give any other recipients of the Work or
+#           Derivative Works a copy of this License; and
+#
+#       (b) You must cause any modified files to carry prominent notices
+#           stating that You changed the files; and
+#
+#       (c) You must retain, in the Source form of any Derivative Works
+#           that You distribute, all copyright, patent, trademark, and
+#           attribution notices from the Source form of the Work,
+#           excluding those notices that do not pertain to any part of
+#           the Derivative Works; and
+#
+#       (d) If the Work includes a "NOTICE" text file as part of its
+#           distribution, then any Derivative Works that You distribute must
+#           include a readable copy of the attribution notices contained
+#           within such NOTICE file, excluding those notices that do not
+#           pertain to any part of the Derivative Works, in at least one
+#           of the following places: within a NOTICE text file distributed
+#           as part of the Derivative Works; within the Source form or
+#           documentation, if provided along with the Derivative Works; or,
+#           within a display generated by the Derivative Works, if and
+#           wherever such third-party notices normally appear. The contents
+#           of the NOTICE file are for informational purposes only and
+#           do not modify the License. You may add Your own attribution
+#           notices within Derivative Works that You distribute, alongside
+#           or as an addendum to the NOTICE text from the Work, provided
+#           that such additional attribution notices cannot be construed
+#           as modifying the License.
+#
+#       You may add Your own copyright statement to Your modifications and
+#       may provide additional or different license terms and conditions
+#       for use, reproduction, or distribution of Your modifications, or
+#       for any such Derivative Works as a whole, provided Your use,
+#       reproduction, and distribution of the Work otherwise complies with
+#       the conditions stated in this License.
+#
+#     5. Submission of Contributions. Unless You explicitly state otherwise,
+#       any Contribution intentionally submitted for inclusion in the Work
+#       by You to the Licensor shall be under the terms and conditions of
+#       this License, without any additional terms or conditions.
+#       Notwithstanding the above, nothing herein shall supersede or modify
+#       the terms of any separate license agreement you may have executed
+#       with Licensor regarding such Contributions.
+#
+#     6. Trademarks. This License does not grant permission to use the trade
+#       names, trademarks, service marks, or product names of the Licensor,
+#       except as required for reasonable and customary use in describing the
+#       origin of the Work and reproducing the content of the NOTICE file.
+#
+#     7. Disclaimer of Warranty. Unless required by applicable law or
+#       agreed to in writing, Licensor provides the Work (and each
+#       Contributor provides its Contributions) on an "AS IS" BASIS,
+#       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+#       implied, including, without limitation, any warranties or conditions
+#       of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+#       PARTICULAR PURPOSE. You are solely responsible for determining the
+#       appropriateness of using or redistributing the Work and assume any
+#       risks associated with Your exercise of permissions under this License.
+#
+#     8. Limitation of Liability. In no event and under no legal theory,
+#       whether in tort (including negligence), contract, or otherwise,
+#       unless required by applicable law (such as deliberate and grossly
+#       negligent acts) or agreed to in writing, shall any Contributor be
+#       liable to You for damages, including any direct, indirect, special,
+#       incidental, or consequential damages of any character arising as a
+#       result of this License or out of the use or inability to use the
+#       Work (including but not limited to damages for loss of goodwill,
+#       work stoppage, computer failure or malfunction, or any and all
+#       other commercial damages or losses), even if such Contributor
+#       has been advised of the possibility of such damages.
+#
+#     9. Accepting Warranty or Additional Liability. While redistributing
+#       the Work or Derivative Works thereof, You may choose to offer,
+#       and charge a fee for, acceptance of support, warranty, indemnity,
+#       or other liability obligations and/or rights consistent with this
+#       License. However, in accepting such obligations, You may act only
+#       on Your own behalf and on Your sole responsibility, not on behalf
+#       of any other Contributor, and only if You agree to indemnify,
+#       defend, and hold each Contributor harmless for any liability
+#       incurred by, or claims asserted against, such Contributor by reason
+#       of your accepting any such warranty or additional liability.
+#
+#     END OF TERMS AND CONDITIONS
+#
+#     APPENDIX: How to apply the Apache License to your work.
+#
+#       To apply the Apache License to your work, attach the following
+#       boilerplate notice, with the fields enclosed by brackets "[]"
+#       replaced with your own identifying information. (Don't include
+#       the brackets!)  The text should be enclosed in the appropriate
+#       comment syntax for the file format. We also recommend that a
+#       file or class name and description of purpose be included on the
+#       same "printed page" as the copyright notice for easier
+#       identification within third-party archives.
+#
+#     Copyright [yyyy] [name of copyright owner]
+#
+#     Licensed under the Apache License, Version 2.0 (the "License");
+#     you may not use this file except in compliance with the License.
+#     You may obtain a copy of the License at
+#
+#        http://www.apache.org/licenses/LICENSE-2.0
+#
+#     Unless required by applicable law or agreed to in writing, software
+#     distributed under the License is distributed on an "AS IS" BASIS,
+#     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#     See the License for the specific language governing permissions and
+#     limitations under the License.
+#
+#
+# ---- LLVM Exceptions to the Apache 2.0 License ----
+#
+# As an exception, if, as a result of your compiling your source code, portions
+# of this Software are embedded into an Object form of such source code, you
+# may redistribute such embedded portions in such Object form without complying
+# with the conditions of Sections 4(a), 4(b) and 4(d) of the License.
+#
+# In addition, if you combine or link compiled forms of this Software with
+# software that is licensed under the GPLv2 ("Combined Software") and if a
+# court of competent jurisdiction determines that the patent provision (Section
+# 3), the indemnity provision (Section 9) or other Section of the License
+# conflicts with the conditions of the GPLv2, you may retroactively and
+# prospectively choose to deem waived or otherwise exclude such Section(s) of
+# the License, but only in their entirety and only with respect to the Combined
+# Software.
+#
+# ==============================================================================
+# Software from third parties included in the LLVM Project:
+# ==============================================================================
+# The LLVM Project contains third party software which is under different license
+# terms. All such code will be identified clearly using at least one of two
+# mechanisms:
+# 1) It will be in a separate directory tree with its own `LICENSE.txt` or
+#    `LICENSE` file at the top containing the specific license and restrictions
+#    which apply to that software, or
+# 2) It will contain specific license and restriction terms at the top of every
+#    file.
+#
+# ==============================================================================
+# Legacy LLVM License (https://llvm.org/docs/DeveloperPolicy.html#legacy):
+# ==============================================================================
+# University of Illinois/NCSA
+# Open Source License
+#
+# Copyright (c) 2007-2019 University of Illinois at Urbana-Champaign.
+# All rights reserved.
+#
+# Developed by:
+#
+#     LLVM Team
+#
+#     University of Illinois at Urbana-Champaign
+#
+#     http://llvm.org
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of
+# this software and associated documentation files (the "Software"), to deal with
+# the Software without restriction, including without limitation the rights to
+# use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+# of the Software, and to permit persons to whom the Software is furnished to do
+# so, subject to the following conditions:
+#
+#     * Redistributions of source code must retain the above copyright notice,
+#       this list of conditions and the following disclaimers.
+#
+#     * Redistributions in binary form must reproduce the above copyright notice,
+#       this list of conditions and the following disclaimers in the
+#       documentation and/or other materials provided with the distribution.
+#
+#     * Neither the names of the LLVM Team, University of Illinois at
+#       Urbana-Champaign, nor the names of its contributors may be used to
+#       endorse or promote products derived from this Software without specific
+#       prior written permission.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+# FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+# CONTRIBUTORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
+# SOFTWARE.
+# ```
+#
+# From llvm/clang/LICENSE.TXT:
+#
+# ```
+# ==============================================================================
+# The LLVM Project is under the Apache License v2.0 with LLVM Exceptions:
+# ==============================================================================
+#
+#                                  Apache License
+#                            Version 2.0, January 2004
+#                         http://www.apache.org/licenses/
+#
+#     TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+#
+#     1. Definitions.
+#
+#       "License" shall mean the terms and conditions for use, reproduction,
+#       and distribution as defined by Sections 1 through 9 of this document.
+#
+#       "Licensor" shall mean the copyright owner or entity authorized by
+#       the copyright owner that is granting the License.
+#
+#       "Legal Entity" shall mean the union of the acting entity and all
+#       other entities that control, are controlled by, or are under common
+#       control with that entity. For the purposes of this definition,
+#       "control" means (i) the power, direct or indirect, to cause the
+#       direction or management of such entity, whether by contract or
+#       otherwise, or (ii) ownership of fifty percent (50%) or more of the
+#       outstanding shares, or (iii) beneficial ownership of such entity.
+#
+#       "You" (or "Your") shall mean an individual or Legal Entity
+#       exercising permissions granted by this License.
+#
+#       "Source" form shall mean the preferred form for making modifications,
+#       including but not limited to software source code, documentation
+#       source, and configuration files.
+#
+#       "Object" form shall mean any form resulting from mechanical
+#       transformation or translation of a Source form, including but
+#       not limited to compiled object code, generated documentation,
+#       and conversions to other media types.
+#
+#       "Work" shall mean the work of authorship, whether in Source or
+#       Object form, made available under the License, as indicated by a
+#       copyright notice that is included in or attached to the work
+#       (an example is provided in the Appendix below).
+#
+#       "Derivative Works" shall mean any work, whether in Source or Object
+#       form, that is based on (or derived from) the Work and for which the
+#       editorial revisions, annotations, elaborations, or other modifications
+#       represent, as a whole, an original work of authorship. For the purposes
+#       of this License, Derivative Works shall not include works that remain
+#       separable from, or merely link (or bind by name) to the interfaces of,
+#       the Work and Derivative Works thereof.
+#
+#       "Contribution" shall mean any work of authorship, including
+#       the original version of the Work and any modifications or additions
+#       to that Work or Derivative Works thereof, that is intentionally
+#       submitted to Licensor for inclusion in the Work by the copyright owner
+#       or by an individual or Legal Entity authorized to submit on behalf of
+#       the copyright owner. For the purposes of this definition, "submitted"
+#       means any form of electronic, verbal, or written communication sent
+#       to the Licensor or its representatives, including but not limited to
+#       communication on electronic mailing lists, source code control systems,
+#       and issue tracking systems that are managed by, or on behalf of, the
+#       Licensor for the purpose of discussing and improving the Work, but
+#       excluding communication that is conspicuously marked or otherwise
+#       designated in writing by the copyright owner as "Not a Contribution."
+#
+#       "Contributor" shall mean Licensor and any individual or Legal Entity
+#       on behalf of whom a Contribution has been received by Licensor and
+#       subsequently incorporated within the Work.
+#
+#     2. Grant of Copyright License. Subject to the terms and conditions of
+#       this License, each Contributor hereby grants to You a perpetual,
+#       worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+#       copyright license to reproduce, prepare Derivative Works of,
+#       publicly display, publicly perform, sublicense, and distribute the
+#       Work and such Derivative Works in Source or Object form.
+#
+#     3. Grant of Patent License. Subject to the terms and conditions of
+#       this License, each Contributor hereby grants to You a perpetual,
+#       worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+#       (except as stated in this section) patent license to make, have made,
+#       use, offer to sell, sell, import, and otherwise transfer the Work,
+#       where such license applies only to those patent claims licensable
+#       by such Contributor that are necessarily infringed by their
+#       Contribution(s) alone or by combination of their Contribution(s)
+#       with the Work to which such Contribution(s) was submitted. If You
+#       institute patent litigation against any entity (including a
+#       cross-claim or counterclaim in a lawsuit) alleging that the Work
+#       or a Contribution incorporated within the Work constitutes direct
+#       or contributory patent infringement, then any patent licenses
+#       granted to You under this License for that Work shall terminate
+#       as of the date such litigation is filed.
+#
+#     4. Redistribution. You may reproduce and distribute copies of the
+#       Work or Derivative Works thereof in any medium, with or without
+#       modifications, and in Source or Object form, provided that You
+#       meet the following conditions:
+#
+#       (a) You must give any other recipients of the Work or
+#           Derivative Works a copy of this License; and
+#
+#       (b) You must cause any modified files to carry prominent notices
+#           stating that You changed the files; and
+#
+#       (c) You must retain, in the Source form of any Derivative Works
+#           that You distribute, all copyright, patent, trademark, and
+#           attribution notices from the Source form of the Work,
+#           excluding those notices that do not pertain to any part of
+#           the Derivative Works; and
+#
+#       (d) If the Work includes a "NOTICE" text file as part of its
+#           distribution, then any Derivative Works that You distribute must
+#           include a readable copy of the attribution notices contained
+#           within such NOTICE file, excluding those notices that do not
+#           pertain to any part of the Derivative Works, in at least one
+#           of the following places: within a NOTICE text file distributed
+#           as part of the Derivative Works; within the Source form or
+#           documentation, if provided along with the Derivative Works; or,
+#           within a display generated by the Derivative Works, if and
+#           wherever such third-party notices normally appear. The contents
+#           of the NOTICE file are for informational purposes only and
+#           do not modify the License. You may add Your own attribution
+#           notices within Derivative Works that You distribute, alongside
+#           or as an addendum to the NOTICE text from the Work, provided
+#           that such additional attribution notices cannot be construed
+#           as modifying the License.
+#
+#       You may add Your own copyright statement to Your modifications and
+#       may provide additional or different license terms and conditions
+#       for use, reproduction, or distribution of Your modifications, or
+#       for any such Derivative Works as a whole, provided Your use,
+#       reproduction, and distribution of the Work otherwise complies with
+#       the conditions stated in this License.
+#
+#     5. Submission of Contributions. Unless You explicitly state otherwise,
+#       any Contribution intentionally submitted for inclusion in the Work
+#       by You to the Licensor shall be under the terms and conditions of
+#       this License, without any additional terms or conditions.
+#       Notwithstanding the above, nothing herein shall supersede or modify
+#       the terms of any separate license agreement you may have executed
+#       with Licensor regarding such Contributions.
+#
+#     6. Trademarks. This License does not grant permission to use the trade
+#       names, trademarks, service marks, or product names of the Licensor,
+#       except as required for reasonable and customary use in describing the
+#       origin of the Work and reproducing the content of the NOTICE file.
+#
+#     7. Disclaimer of Warranty. Unless required by applicable law or
+#       agreed to in writing, Licensor provides the Work (and each
+#       Contributor provides its Contributions) on an "AS IS" BASIS,
+#       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+#       implied, including, without limitation, any warranties or conditions
+#       of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+#       PARTICULAR PURPOSE. You are solely responsible for determining the
+#       appropriateness of using or redistributing the Work and assume any
+#       risks associated with Your exercise of permissions under this License.
+#
+#     8. Limitation of Liability. In no event and under no legal theory,
+#       whether in tort (including negligence), contract, or otherwise,
+#       unless required by applicable law (such as deliberate and grossly
+#       negligent acts) or agreed to in writing, shall any Contributor be
+#       liable to You for damages, including any direct, indirect, special,
+#       incidental, or consequential damages of any character arising as a
+#       result of this License or out of the use or inability to use the
+#       Work (including but not limited to damages for loss of goodwill,
+#       work stoppage, computer failure or malfunction, or any and all
+#       other commercial damages or losses), even if such Contributor
+#       has been advised of the possibility of such damages.
+#
+#     9. Accepting Warranty or Additional Liability. While redistributing
+#       the Work or Derivative Works thereof, You may choose to offer,
+#       and charge a fee for, acceptance of support, warranty, indemnity,
+#       or other liability obligations and/or rights consistent with this
+#       License. However, in accepting such obligations, You may act only
+#       on Your own behalf and on Your sole responsibility, not on behalf
+#       of any other Contributor, and only if You agree to indemnify,
+#       defend, and hold each Contributor harmless for any liability
+#       incurred by, or claims asserted against, such Contributor by reason
+#       of your accepting any such warranty or additional liability.
+#
+#     END OF TERMS AND CONDITIONS
+#
+#     APPENDIX: How to apply the Apache License to your work.
+#
+#       To apply the Apache License to your work, attach the following
+#       boilerplate notice, with the fields enclosed by brackets "[]"
+#       replaced with your own identifying information. (Don't include
+#       the brackets!)  The text should be enclosed in the appropriate
+#       comment syntax for the file format. We also recommend that a
+#       file or class name and description of purpose be included on the
+#       same "printed page" as the copyright notice for easier
+#       identification within third-party archives.
+#
+#     Copyright [yyyy] [name of copyright owner]
+#
+#     Licensed under the Apache License, Version 2.0 (the "License");
+#     you may not use this file except in compliance with the License.
+#     You may obtain a copy of the License at
+#
+#        http://www.apache.org/licenses/LICENSE-2.0
+#
+#     Unless required by applicable law or agreed to in writing, software
+#     distributed under the License is distributed on an "AS IS" BASIS,
+#     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#     See the License for the specific language governing permissions and
+#     limitations under the License.
+#
+#
+# ---- LLVM Exceptions to the Apache 2.0 License ----
+#
+# As an exception, if, as a result of your compiling your source code, portions
+# of this Software are embedded into an Object form of such source code, you
+# may redistribute such embedded portions in such Object form without complying
+# with the conditions of Sections 4(a), 4(b) and 4(d) of the License.
+#
+# In addition, if you combine or link compiled forms of this Software with
+# software that is licensed under the GPLv2 ("Combined Software") and if a
+# court of competent jurisdiction determines that the patent provision (Section
+# 3), the indemnity provision (Section 9) or other Section of the License
+# conflicts with the conditions of the GPLv2, you may retroactively and
+# prospectively choose to deem waived or otherwise exclude such Section(s) of
+# the License, but only in their entirety and only with respect to the Combined
+# Software.
+#
+# ==============================================================================
+# Software from third parties included in the LLVM Project:
+# ==============================================================================
+# The LLVM Project contains third party software which is under different license
+# terms. All such code will be identified clearly using at least one of two
+# mechanisms:
+# 1) It will be in a separate directory tree with its own `LICENSE.txt` or
+#    `LICENSE` file at the top containing the specific license and restrictions
+#    which apply to that software, or
+# 2) It will contain specific license and restriction terms at the top of every
+#    file.
+#
+# ==============================================================================
+# Legacy LLVM License (https://llvm.org/docs/DeveloperPolicy.html#legacy):
+# ==============================================================================
+# University of Illinois/NCSA
+# Open Source License
+#
+# Copyright (c) 2007-2019 University of Illinois at Urbana-Champaign.
+# All rights reserved.
+#
+# Developed by:
+#
+#     LLVM Team
+#
+#     University of Illinois at Urbana-Champaign
+#
+#     http://llvm.org
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of
+# this software and associated documentation files (the "Software"), to deal with
+# the Software without restriction, including without limitation the rights to
+# use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+# of the Software, and to permit persons to whom the Software is furnished to do
+# so, subject to the following conditions:
+#
+#     * Redistributions of source code must retain the above copyright notice,
+#       this list of conditions and the following disclaimers.
+#
+#     * Redistributions in binary form must reproduce the above copyright notice,
+#       this list of conditions and the following disclaimers in the
+#       documentation and/or other materials provided with the distribution.
+#
+#     * Neither the names of the LLVM Team, University of Illinois at
+#       Urbana-Champaign, nor the names of its contributors may be used to
+#       endorse or promote products derived from this Software without specific
+#       prior written permission.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+# FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+# CONTRIBUTORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
+# SOFTWARE.
+# ```
+#
+# From freebsd/COPYRIGHT:
+#
+# ```
+# #	@(#)COPYRIGHT	8.2 (Berkeley) 3/21/94
+#
+# The compilation of software known as FreeBSD is distributed under the
+# following terms:
+#
+# Copyright (c) 1992-2021 The FreeBSD Project.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1. Redistributions of source code must retain the above copyright
+#    notice, this list of conditions and the following disclaimer.
+# 2. Redistributions in binary form must reproduce the above copyright
+#    notice, this list of conditions and the following disclaimer in the
+#    documentation and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+# ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+# FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+# OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+# HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+# OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+# SUCH DAMAGE.
+#
+# The 4.4BSD and 4.4BSD-Lite software is distributed under the following
+# terms:
+#
+# All of the documentation and software included in the 4.4BSD and 4.4BSD-Lite
+# Releases is copyrighted by The Regents of the University of California.
+#
+# Copyright 1979, 1980, 1983, 1986, 1988, 1989, 1991, 1992, 1993, 1994
+# 	The Regents of the University of California.  All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1. Redistributions of source code must retain the above copyright
+#    notice, this list of conditions and the following disclaimer.
+# 2. Redistributions in binary form must reproduce the above copyright
+#    notice, this list of conditions and the following disclaimer in the
+#    documentation and/or other materials provided with the distribution.
+# 3. All advertising materials mentioning features or use of this software
+#    must display the following acknowledgement:
+# This product includes software developed by the University of
+# California, Berkeley and its contributors.
+# 4. Neither the name of the University nor the names of its contributors
+#    may be used to endorse or promote products derived from this software
+#    without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+# ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+# FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+# OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+# HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+# OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+# SUCH DAMAGE.
+#
+# The Institute of Electrical and Electronics Engineers and the American
+# National Standards Committee X3, on Information Processing Systems have
+# given us permission to reprint portions of their documentation.
+#
+# In the following statement, the phrase ``this text'' refers to portions
+# of the system documentation.
+#
+# Portions of this text are reprinted and reproduced in electronic form in
+# the second BSD Networking Software Release, from IEEE Std 1003.1-1988, IEEE
+# Standard Portable Operating System Interface for Computer Environments
+# (POSIX), copyright C 1988 by the Institute of Electrical and Electronics
+# Engineers, Inc.  In the event of any discrepancy between these versions
+# and the original IEEE Standard, the original IEEE Standard is the referee
+# document.
+#
+# In the following statement, the phrase ``This material'' refers to portions
+# of the system documentation.
+#
+# This material is reproduced with permission from American National
+# Standards Committee X3, on Information Processing Systems.  Computer and
+# Business Equipment Manufacturers Association (CBEMA), 311 First St., NW,
+# Suite 500, Washington, DC 20001-2178.  The developmental work of
+# Programming Language C was completed by the X3J11 Technical Committee.
+#
+# The views and conclusions contained in the software and documentation are
+# those of the authors and should not be interpreted as representing official
+# policies, either expressed or implied, of the Regents of the University
+# of California.
+#
+#
+# NOTE: The copyright of UC Berkeley's Berkeley Software Distribution ("BSD")
+# source has been updated.  The copyright addendum may be found at
+# ftp://ftp.cs.berkeley.edu/pub/4bsd/README.Impt.License.Change and is
+# included below.
+#
+# July 22, 1999
+#
+# To All Licensees, Distributors of Any Version of BSD:
+#
+# As you know, certain of the Berkeley Software Distribution ("BSD") source
+# code files require that further distributions of products containing all or
+# portions of the software, acknowledge within their advertising materials
+# that such products contain software developed by UC Berkeley and its
+# contributors.
+#
+# Specifically, the provision reads:
+#
+# "     * 3. All advertising materials mentioning features or use of this software
+#       *    must display the following acknowledgement:
+#       *    This product includes software developed by the University of
+#       *    California, Berkeley and its contributors."
+#
+# Effective immediately, licensees and distributors are no longer required to
+# include the acknowledgement within advertising materials.  Accordingly, the
+# foregoing paragraph of those BSD Unix files containing it is hereby deleted
+# in its entirety.
+#
+# William Hoskins
+# Director, Office of Technology Licensing
+# University of California, Berkeley
+# ```
+#
+# From libc 0.2.186 libc/LICENSE-MIT:
+#
+# ```
+# Copyright (c) The Rust Project Developers
+#
+# Permission is hereby granted, free of charge, to any
+# person obtaining a copy of this software and associated
+# documentation files (the "Software"), to deal in the
+# Software without restriction, including without
+# limitation the rights to use, copy, modify, merge,
+# publish, distribute, sublicense, and/or sell copies of
+# the Software, and to permit persons to whom the Software
+# is furnished to do so, subject to the following
+# conditions:
+#
+# The above copyright notice and this permission notice
+# shall be included in all copies or substantial portions
+# of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+# ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+# TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+# PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+# SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+# CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+# OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+# IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+# DEALINGS IN THE SOFTWARE.
+# ```
+#
+#
+# From libc 0.2.186 libc/LICENSE-APACHE:
+#
+# ```
+#                               Apache License
+#                         Version 2.0, January 2004
+#                      http://www.apache.org/licenses/
+#
+# TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+#
+# 1. Definitions.
+#
+#    "License" shall mean the terms and conditions for use, reproduction,
+#    and distribution as defined by Sections 1 through 9 of this document.
+#
+#    "Licensor" shall mean the copyright owner or entity authorized by
+#    the copyright owner that is granting the License.
+#
+#    "Legal Entity" shall mean the union of the acting entity and all
+#    other entities that control, are controlled by, or are under common
+#    control with that entity. For the purposes of this definition,
+#    "control" means (i) the power, direct or indirect, to cause the
+#    direction or management of such entity, whether by contract or
+#    otherwise, or (ii) ownership of fifty percent (50%) or more of the
+#    outstanding shares, or (iii) beneficial ownership of such entity.
+#
+#    "You" (or "Your") shall mean an individual or Legal Entity
+#    exercising permissions granted by this License.
+#
+#    "Source" form shall mean the preferred form for making modifications,
+#    including but not limited to software source code, documentation
+#    source, and configuration files.
+#
+#    "Object" form shall mean any form resulting from mechanical
+#    transformation or translation of a Source form, including but
+#    not limited to compiled object code, generated documentation,
+#    and conversions to other media types.
+#
+#    "Work" shall mean the work of authorship, whether in Source or
+#    Object form, made available under the License, as indicated by a
+#    copyright notice that is included in or attached to the work
+#    (an example is provided in the Appendix below).
+#
+#    "Derivative Works" shall mean any work, whether in Source or Object
+#    form, that is based on (or derived from) the Work and for which the
+#    editorial revisions, annotations, elaborations, or other modifications
+#    represent, as a whole, an original work of authorship. For the purposes
+#    of this License, Derivative Works shall not include works that remain
+#    separable from, or merely link (or bind by name) to the interfaces of,
+#    the Work and Derivative Works thereof.
+#
+#    "Contribution" shall mean any work of authorship, including
+#    the original version of the Work and any modifications or additions
+#    to that Work or Derivative Works thereof, that is intentionally
+#    submitted to Licensor for inclusion in the Work by the copyright owner
+#    or by an individual or Legal Entity authorized to submit on behalf of
+#    the copyright owner. For the purposes of this definition, "submitted"
+#    means any form of electronic, verbal, or written communication sent
+#    to the Licensor or its representatives, including but not limited to
+#    communication on electronic mailing lists, source code control systems,
+#    and issue tracking systems that are managed by, or on behalf of, the
+#    Licensor for the purpose of discussing and improving the Work, but
+#    excluding communication that is conspicuously marked or otherwise
+#    designated in writing by the copyright owner as "Not a Contribution."
+#
+#    "Contributor" shall mean Licensor and any individual or Legal Entity
+#    on behalf of whom a Contribution has been received by Licensor and
+#    subsequently incorporated within the Work.
+#
+# 2. Grant of Copyright License. Subject to the terms and conditions of
+#    this License, each Contributor hereby grants to You a perpetual,
+#    worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+#    copyright license to reproduce, prepare Derivative Works of,
+#    publicly display, publicly perform, sublicense, and distribute the
+#    Work and such Derivative Works in Source or Object form.
+#
+# 3. Grant of Patent License. Subject to the terms and conditions of
+#    this License, each Contributor hereby grants to You a perpetual,
+#    worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+#    (except as stated in this section) patent license to make, have made,
+#    use, offer to sell, sell, import, and otherwise transfer the Work,
+#    where such license applies only to those patent claims licensable
+#    by such Contributor that are necessarily infringed by their
+#    Contribution(s) alone or by combination of their Contribution(s)
+#    with the Work to which such Contribution(s) was submitted. If You
+#    institute patent litigation against any entity (including a
+#    cross-claim or counterclaim in a lawsuit) alleging that the Work
+#    or a Contribution incorporated within the Work constitutes direct
+#    or contributory patent infringement, then any patent licenses
+#    granted to You under this License for that Work shall terminate
+#    as of the date such litigation is filed.
+#
+# 4. Redistribution. You may reproduce and distribute copies of the
+#    Work or Derivative Works thereof in any medium, with or without
+#    modifications, and in Source or Object form, provided that You
+#    meet the following conditions:
+#
+#    (a) You must give any other recipients of the Work or
+#        Derivative Works a copy of this License; and
+#
+#    (b) You must cause any modified files to carry prominent notices
+#        stating that You changed the files; and
+#
+#    (c) You must retain, in the Source form of any Derivative Works
+#        that You distribute, all copyright, patent, trademark, and
+#        attribution notices from the Source form of the Work,
+#        excluding those notices that do not pertain to any part of
+#        the Derivative Works; and
+#
+#    (d) If the Work includes a "NOTICE" text file as part of its
+#        distribution, then any Derivative Works that You distribute must
+#        include a readable copy of the attribution notices contained
+#        within such NOTICE file, excluding those notices that do not
+#        pertain to any part of the Derivative Works, in at least one
+#        of the following places: within a NOTICE text file distributed
+#        as part of the Derivative Works; within the Source form or
+#        documentation, if provided along with the Derivative Works; or,
+#        within a display generated by the Derivative Works, if and
+#        wherever such third-party notices normally appear. The contents
+#        of the NOTICE file are for informational purposes only and
+#        do not modify the License. You may add Your own attribution
+#        notices within Derivative Works that You distribute, alongside
+#        or as an addendum to the NOTICE text from the Work, provided
+#        that such additional attribution notices cannot be construed
+#        as modifying the License.
+#
+#    You may add Your own copyright statement to Your modifications and
+#    may provide additional or different license terms and conditions
+#    for use, reproduction, or distribution of Your modifications, or
+#    for any such Derivative Works as a whole, provided Your use,
+#    reproduction, and distribution of the Work otherwise complies with
+#    the conditions stated in this License.
+#
+# 5. Submission of Contributions. Unless You explicitly state otherwise,
+#    any Contribution intentionally submitted for inclusion in the Work
+#    by You to the Licensor shall be under the terms and conditions of
+#    this License, without any additional terms or conditions.
+#    Notwithstanding the above, nothing herein shall supersede or modify
+#    the terms of any separate license agreement you may have executed
+#    with Licensor regarding such Contributions.
+#
+# 6. Trademarks. This License does not grant permission to use the trade
+#    names, trademarks, service marks, or product names of the Licensor,
+#    except as required for reasonable and customary use in describing the
+#    origin of the Work and reproducing the content of the NOTICE file.
+#
+# 7. Disclaimer of Warranty. Unless required by applicable law or
+#    agreed to in writing, Licensor provides the Work (and each
+#    Contributor provides its Contributions) on an "AS IS" BASIS,
+#    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+#    implied, including, without limitation, any warranties or conditions
+#    of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+#    PARTICULAR PURPOSE. You are solely responsible for determining the
+#    appropriateness of using or redistributing the Work and assume any
+#    risks associated with Your exercise of permissions under this License.
+#
+# 8. Limitation of Liability. In no event and under no legal theory,
+#    whether in tort (including negligence), contract, or otherwise,
+#    unless required by applicable law (such as deliberate and grossly
+#    negligent acts) or agreed to in writing, shall any Contributor be
+#    liable to You for damages, including any direct, indirect, special,
+#    incidental, or consequential damages of any character arising as a
+#    result of this License or out of the use or inability to use the
+#    Work (including but not limited to damages for loss of goodwill,
+#    work stoppage, computer failure or malfunction, or any and all
+#    other commercial damages or losses), even if such Contributor
+#    has been advised of the possibility of such damages.
+#
+# 9. Accepting Warranty or Additional Liability. While redistributing
+#    the Work or Derivative Works thereof, You may choose to offer,
+#    and charge a fee for, acceptance of support, warranty, indemnity,
+#    or other liability obligations and/or rights consistent with this
+#    License. However, in accepting such obligations, You may act only
+#    on Your own behalf and on Your sole responsibility, not on behalf
+#    of any other Contributor, and only if You agree to indemnify,
+#    defend, and hold each Contributor harmless for any liability
+#    incurred by, or claims asserted against, such Contributor by reason
+#    of your accepting any such warranty or additional liability.
+#
+# END OF TERMS AND CONDITIONS
+# ```

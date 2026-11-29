@@ -149,6 +149,7 @@ exceptions = [
         "HPND-sell-variant",
         "LicenseRef-MIT-ModernStyle-ANU",
         "LicenseRef-MIT-CMU-Delaware",
+        "LicenseRef-FreeBSD-former-4-clause",
     ], crate = "ctoolbox" },
 ]
 

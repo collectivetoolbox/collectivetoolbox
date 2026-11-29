@@ -26,8 +26,9 @@ use std::path::{Path, PathBuf};
 
 use crate::license_consts::{
     AGPL_3_0_ONLY_COPYRIGHT_BLOCK, AGPL_COPYRIGHT_BLOCK, C_AGPL_HEADER,
-    DEFAULT_AGPL_HEADER, DESCRIPTION_DETECTION, DETECTION_LICENSES_OTHER,
-    FILE_ADDITIONAL_LICENSES, HASH_AGPL_HEADER, HASH_BSD_DARWIN_HEADER,
+    C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT, DEFAULT_AGPL_HEADER,
+    DESCRIPTION_DETECTION, DETECTION_LICENSES_OTHER, FILE_ADDITIONAL_LICENSES,
+    HASH_AGPL_HEADER, HASH_BSD_DARWIN_HEADER, LICENSES_ADDITIONAL_MAC_SYSROOT,
     PAN_MIT_HEADER, SCHEME_GPL_HEADER, SPDX_HEADERS_DETECTION,
     STAGEL_AGPL_HEADER, WAT_AGPL_HEADER,
 };
@@ -413,6 +414,98 @@ struct ParsedHeader {
 /// Normalize line endings to LF.
 fn normalize_newlines(s: &str) -> String {
     s.replace("\r\n", "\n")
+}
+
+/// Determine whether a file is `scripts/compile-macos-sysroot.py`.
+fn is_compile_macos_sysroot_py(file_path: &Path) -> bool {
+    let normalized = file_path.to_string_lossy().replace('\\', "/");
+    let trimmed = normalized.strip_prefix("./").unwrap_or(&normalized);
+    trimmed == "scripts/compile-macos-sysroot.py"
+        || trimmed.ends_with("/scripts/compile-macos-sysroot.py")
+}
+
+/// Format a C block-comment license bundle (`/* ... */`) as `#`-prefixed
+/// comment lines suitable for Python scripts.
+fn format_hash_license_footer(c_block: &str) -> String {
+    let trimmed = c_block.trim();
+    let without_open = trimmed.strip_prefix("/*").unwrap_or(trimmed);
+    let inner = without_open.strip_suffix("*/").unwrap_or(without_open).trim();
+    let mut out = String::new();
+    for line in inner.lines() {
+        if line.trim_end().is_empty() {
+            out.push('#');
+        } else {
+            out.push_str("# ");
+            out.push_str(line);
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// Check whether `normalized_content` ends with `expected_block` (ignoring
+/// trailing empty lines and trailing end-of-line whitespace).
+fn has_trailing_block(normalized_content: &str, expected_block: &str) -> bool {
+    let lines: Vec<&str> = normalized_content.lines().collect();
+    let expected_lines: Vec<&str> = expected_block.trim().lines().collect();
+    if expected_lines.is_empty() {
+        return true;
+    }
+
+    let mut end_idx = lines.len();
+    while end_idx > 0
+        && lines
+            .get(end_idx.saturating_sub(1))
+            .is_some_and(|l| l.trim().is_empty())
+    {
+        end_idx = end_idx.saturating_sub(1);
+    }
+
+    let Some(start_idx) = end_idx.checked_sub(expected_lines.len()) else {
+        return false;
+    };
+
+    let tail = lines.get(start_idx..end_idx).unwrap_or_default();
+    matches_line_block(tail, &expected_lines)
+}
+
+/// Append `footer_block` cleanly to the end of `normalized_content`.
+fn append_trailing_block(normalized_content: &str, footer_block: &str) -> String {
+    let trimmed_body = normalized_content.trim_end();
+    let trimmed_footer = footer_block.trim();
+    if trimmed_body.is_empty() {
+        format!("{trimmed_footer}\n")
+    } else {
+        format!("{trimmed_body}\n\n{trimmed_footer}\n")
+    }
+}
+
+/// Recursively collect non-hidden regular files under `dir` in sorted order.
+fn find_regular_files_sorted(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+    if !dir.is_dir() {
+        return Ok(());
+    }
+    let mut entries = Vec::new();
+    for entry in fs::read_dir(dir)
+        .with_context(|| format!("failed to read directory {}", dir.display()))?
+    {
+        entries.push(entry?.path());
+    }
+    entries.sort();
+    for path in entries {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if name.starts_with('.') {
+            continue;
+        }
+        if path.is_dir() {
+            find_regular_files_sorted(&path, out)?;
+        } else if path.is_file() {
+            out.push(path);
+        }
+    }
+    Ok(())
 }
 
 /// Try parsing a header that permits non-AGPL licensing via directive.
@@ -1335,6 +1428,18 @@ pub fn lint_python_file(
         }
     }
 
+    if is_compile_macos_sysroot_py(file_path) {
+        let expected_py_footer =
+            format_hash_license_footer(LICENSES_ADDITIONAL_MAC_SYSROOT);
+        if !has_trailing_block(&normalized, &expected_py_footer) {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: normalized.lines().count().max(1),
+                message: "scripts/compile-macos-sysroot.py missing expected #-commented LICENSES_ADDITIONAL_MAC_SYSROOT block at end of file".to_string(),
+            });
+        }
+    }
+
     Ok(())
 }
 
@@ -1604,6 +1709,202 @@ pub fn lint_c_or_asm_file(
     Ok(())
 }
 
+/// Lint a file in `vendor/macos-minimal-sdk-additions/` for the required
+/// `C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT` header and trailing
+/// `LICENSES_ADDITIONAL_MAC_SYSROOT` block.
+pub fn lint_mac_sysroot_addition_file(
+    file_path: &Path,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    let normalized = normalize_newlines(&content);
+    if normalized.trim_start().is_empty() {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "File is empty".to_string(),
+        });
+        return Ok(());
+    }
+
+    if !normalized.starts_with(C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT) {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "Missing or invalid C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT license header at top of macos-minimal-sdk-additions file".to_string(),
+        });
+    } else if let Some(first_line) =
+        C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT.lines().next()
+    {
+        if let Some((_, expr)) = first_line.split_once(':') {
+            let cleaned_expr = expr.trim().trim_end_matches("*/").trim();
+            for license in parse_spdx_licenses(cleaned_expr) {
+                if !allowed_licenses.contains(&license) {
+                    violations.push(Violation {
+                        file: file_path.to_path_buf(),
+                        line: 1,
+                        message: format!(
+                            "License `{license}` is not listed in Cargo.toml `license` field"
+                        ),
+                    });
+                }
+            }
+        }
+    }
+
+    if !has_trailing_block(&normalized, LICENSES_ADDITIONAL_MAC_SYSROOT) {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: normalized.lines().count().max(1),
+            message: "macos-minimal-sdk-additions file missing expected LICENSES_ADDITIONAL_MAC_SYSROOT block at end of file".to_string(),
+        });
+    }
+
+    Ok(())
+}
+
+/// Lint a file in `vendor/macos-minimal-sdk-patches/` for the required trailing
+/// `LICENSES_ADDITIONAL_MAC_SYSROOT` block.
+pub fn lint_mac_sysroot_patch_file(
+    file_path: &Path,
+    violations: &mut Vec<Violation>,
+) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    let normalized = normalize_newlines(&content);
+    if normalized.trim_start().is_empty() {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "File is empty".to_string(),
+        });
+        return Ok(());
+    }
+
+    if !has_trailing_block(&normalized, LICENSES_ADDITIONAL_MAC_SYSROOT) {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: normalized.lines().count().max(1),
+            message: "macos-minimal-sdk-patches file missing expected LICENSES_ADDITIONAL_MAC_SYSROOT block at end of file".to_string(),
+        });
+    }
+
+    Ok(())
+}
+
+/// Add or upgrade `C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT` and trailing
+/// `LICENSES_ADDITIONAL_MAC_SYSROOT` on files in
+/// `vendor/macos-minimal-sdk-additions/`.
+fn add_mac_sysroot_additions_headers(
+    files: &[PathBuf],
+    workspace_root: &Path,
+) -> Result<(usize, usize)> {
+    let mut modified_count: usize = 0;
+    let mut already_valid_count: usize = 0;
+
+    for file_path in files {
+        let content = fs::read_to_string(file_path).with_context(|| {
+            format!("failed to read {}", file_path.display())
+        })?;
+        let normalized = normalize_newlines(&content);
+        let has_header =
+            normalized.starts_with(C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT);
+        let has_footer =
+            has_trailing_block(&normalized, LICENSES_ADDITIONAL_MAC_SYSROOT);
+        if has_header && has_footer {
+            already_valid_count = already_valid_count.saturating_add(1);
+            continue;
+        }
+
+        let mut updated = if has_header {
+            normalized
+        } else {
+            let rest = if let Some(after_c_agpl) =
+                normalized.strip_prefix(C_AGPL_HEADER)
+            {
+                after_c_agpl.trim_start_matches('\n')
+            } else if normalized.starts_with("/* SPDX-License-Identifier:") {
+                if let Some(pos) = normalized.find('\n') {
+                    normalized
+                        .get(pos.saturating_add(1)..)
+                        .unwrap_or("")
+                        .trim_start_matches('\n')
+                } else {
+                    ""
+                }
+            } else {
+                normalized.trim_start_matches('\n')
+            };
+
+            let mut buf = String::from(C_AGPL_HEADER_FOR_ADDITIONS_MAC_SYSROOT);
+            buf.push('\n');
+            if !rest.is_empty() {
+                buf.push('\n');
+                buf.push_str(rest);
+            }
+            buf
+        };
+
+        if !has_trailing_block(&updated, LICENSES_ADDITIONAL_MAC_SYSROOT) {
+            updated =
+                append_trailing_block(&updated, LICENSES_ADDITIONAL_MAC_SYSROOT);
+        }
+
+        fs::write(file_path, updated).with_context(|| {
+            format!("failed to write {}", file_path.display())
+        })?;
+
+        let relative =
+            file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+        println!(
+            "Updated macOS sysroot addition header/footer on {}",
+            relative.display()
+        );
+        modified_count = modified_count.saturating_add(1);
+    }
+
+    Ok((modified_count, already_valid_count))
+}
+
+/// Append `LICENSES_ADDITIONAL_MAC_SYSROOT` to files in
+/// `vendor/macos-minimal-sdk-patches/` when missing.
+fn add_mac_sysroot_patches_footers(
+    files: &[PathBuf],
+    workspace_root: &Path,
+) -> Result<(usize, usize)> {
+    let mut modified_count: usize = 0;
+    let mut already_valid_count: usize = 0;
+
+    for file_path in files {
+        let content = fs::read_to_string(file_path).with_context(|| {
+            format!("failed to read {}", file_path.display())
+        })?;
+        let normalized = normalize_newlines(&content);
+        if has_trailing_block(&normalized, LICENSES_ADDITIONAL_MAC_SYSROOT) {
+            already_valid_count = already_valid_count.saturating_add(1);
+            continue;
+        }
+
+        let updated =
+            append_trailing_block(&normalized, LICENSES_ADDITIONAL_MAC_SYSROOT);
+        fs::write(file_path, updated).with_context(|| {
+            format!("failed to write {}", file_path.display())
+        })?;
+
+        let relative =
+            file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+        println!(
+            "Added LICENSES_ADDITIONAL_MAC_SYSROOT footer to {}",
+            relative.display()
+        );
+        modified_count = modified_count.saturating_add(1);
+    }
+
+    Ok((modified_count, already_valid_count))
+}
+
 /// Add AGPL headers to files using a shared prefixed header constant.
 fn add_prefixed_agpl_headers(
     files: &[PathBuf],
@@ -1821,6 +2122,8 @@ fn add_python_headers(
 ) -> Result<(usize, usize)> {
     let mut modified_count: usize = 0;
     let mut already_valid_count: usize = 0;
+    let mac_sysroot_py_footer =
+        format_hash_license_footer(LICENSES_ADDITIONAL_MAC_SYSROOT);
 
     for file_path in python_files {
         let content = fs::read_to_string(file_path).with_context(|| {
@@ -1839,18 +2142,32 @@ fn add_python_headers(
             (String::new(), normalized.as_str())
         };
 
-        if rest.trim_start_matches('\n').starts_with(HASH_AGPL_HEADER) {
+        let has_header = rest.trim_start_matches('\n').starts_with(HASH_AGPL_HEADER);
+        let needs_mac_footer = is_compile_macos_sysroot_py(file_path)
+            && !has_trailing_block(&normalized, &mac_sysroot_py_footer);
+
+        if has_header && !needs_mac_footer {
             already_valid_count = already_valid_count.saturating_add(1);
             continue;
         }
 
-        let mut new_content = shebang_prefix;
-        new_content.push_str(HASH_AGPL_HEADER);
-        new_content.push('\n');
-        if !rest.starts_with('\n') && !rest.is_empty() {
-            new_content.push('\n');
+        let mut new_content = if has_header {
+            normalized
+        } else {
+            let mut buf = shebang_prefix;
+            buf.push_str(HASH_AGPL_HEADER);
+            buf.push('\n');
+            if !rest.starts_with('\n') && !rest.is_empty() {
+                buf.push('\n');
+            }
+            buf.push_str(rest.trim_start_matches('\n'));
+            buf
+        };
+
+        if needs_mac_footer {
+            new_content =
+                append_trailing_block(&new_content, &mac_sysroot_py_footer);
         }
-        new_content.push_str(rest.trim_start_matches('\n'));
 
         fs::write(file_path, new_content).with_context(|| {
             format!("failed to write {}", file_path.display())
@@ -1858,7 +2175,7 @@ fn add_python_headers(
 
         let relative =
             file_path.strip_prefix(workspace_root).unwrap_or(file_path);
-        println!("Added Python header to {}", relative.display());
+        println!("Added Python header/footer to {}", relative.display());
         modified_count = modified_count.saturating_add(1);
     }
 
@@ -1924,6 +2241,8 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     let mut wat_files = Vec::new();
     let mut stagel_files = Vec::new();
     let mut c_asm_files = Vec::new();
+    let mut mac_additions_files = Vec::new();
+    let mut mac_patches_files = Vec::new();
     let mut violations = Vec::new();
 
     find_files(
@@ -1937,6 +2256,14 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         &mut stagel_files,
         &mut c_asm_files,
         &mut violations,
+    )?;
+    find_regular_files_sorted(
+        &workspace_root.join("vendor/macos-minimal-sdk-additions"),
+        &mut mac_additions_files,
+    )?;
+    find_regular_files_sorted(
+        &workspace_root.join("vendor/macos-minimal-sdk-patches"),
+        &mut mac_patches_files,
     )?;
 
     if do_add_headers {
@@ -1997,6 +2324,21 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         println!("\nC/assembly header addition summary:");
         println!("  Modified: {c_asm_modified}");
         println!("  Already valid: {c_asm_valid}");
+
+        let (mac_add_modified, mac_add_valid) =
+            add_mac_sysroot_additions_headers(
+                &mac_additions_files,
+                workspace_root,
+            )?;
+        println!("\nmacOS sysroot additions header/footer summary:");
+        println!("  Modified: {mac_add_modified}");
+        println!("  Already valid: {mac_add_valid}");
+
+        let (mac_patch_modified, mac_patch_valid) =
+            add_mac_sysroot_patches_footers(&mac_patches_files, workspace_root)?;
+        println!("\nmacOS sysroot patches footer summary:");
+        println!("  Modified: {mac_patch_modified}");
+        println!("  Already valid: {mac_patch_valid}");
         return Ok(());
     }
 
@@ -2034,6 +2376,16 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     for file_path in &c_asm_files {
         lint_c_or_asm_file(file_path, &allowed_licenses, &mut violations)?;
     }
+    for file_path in &mac_additions_files {
+        lint_mac_sysroot_addition_file(
+            file_path,
+            &allowed_licenses,
+            &mut violations,
+        )?;
+    }
+    for file_path in &mac_patches_files {
+        lint_mac_sysroot_patch_file(file_path, &mut violations)?;
+    }
 
     let total_files = rs_files
         .len()
@@ -2043,11 +2395,13 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         .saturating_add(shell_files.len())
         .saturating_add(wat_files.len())
         .saturating_add(stagel_files.len())
-        .saturating_add(c_asm_files.len());
+        .saturating_add(c_asm_files.len())
+        .saturating_add(mac_additions_files.len())
+        .saturating_add(mac_patches_files.len());
 
     if violations.is_empty() {
         println!(
-            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly)",
+            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly, {} MacSDKAdditions, {} MacSDKPatches)",
             total_files,
             rs_files.len(),
             scm_files.len(),
@@ -2056,7 +2410,9 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
             shell_files.len(),
             wat_files.len(),
             stagel_files.len(),
-            c_asm_files.len()
+            c_asm_files.len(),
+            mac_additions_files.len(),
+            mac_patches_files.len()
         );
         return Ok(());
     }
@@ -2933,6 +3289,75 @@ mod tests {
         )
         .unwrap();
         assert_eq!(c_asm_files.len(), 5);
+
+        fs::remove_dir_all(&temp_dir).ok();
+    }
+
+    #[test]
+    fn test_mac_sysroot_additions_patches_and_script_lint_and_add() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "test_mac_sysroot_headers_{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        fs::write(
+            temp_dir.join("Cargo.toml"),
+            r#"[package]
+name = "dummy"
+version = "0.1.0"
+license = "AGPL-3.0-or-later AND (Apache-2.0 WITH LLVM-exception) AND NCSA AND BSD-2-Clause AND LicenseRef-FreeBSD-former-4-clause"
+"#,
+        )
+        .unwrap();
+
+        let add_dir =
+            temp_dir.join("vendor/macos-minimal-sdk-additions/usr/include");
+        let patch_dir = temp_dir.join(
+            "vendor/macos-minimal-sdk-patches/freebsd-sysroot/usr/include",
+        );
+        let scripts_dir = temp_dir.join("scripts");
+        fs::create_dir_all(&add_dir).unwrap();
+        fs::create_dir_all(&patch_dir).unwrap();
+        fs::create_dir_all(&scripts_dir).unwrap();
+
+        let add_h = add_dir.join("port.h");
+        fs::write(&add_h, format!("{C_AGPL_HEADER}\n\n#pragma once\n"))
+            .unwrap();
+
+        let patch_h = patch_dir.join("errno.h");
+        fs::write(
+            &patch_h,
+            "/* SPDX-License-Identifier: BSD-3-Clause */\n#define ENOTSUP 45\n",
+        )
+        .unwrap();
+
+        let script_py = scripts_dir.join("compile-macos-sysroot.py");
+        fs::write(
+            &script_py,
+            format!(
+                "#!/usr/bin/env python3\n{HASH_AGPL_HEADER}\n\nimport os\nos.chdir('.')\n"
+            ),
+        )
+        .unwrap();
+
+        // Initial lint must fail on all 3 files
+        assert!(run(&temp_dir, false).is_err());
+
+        // --add-headers must upgrade/populate all 3 files
+        run(&temp_dir, true).unwrap();
+
+        // Subsequent lint must pass cleanly
+        run(&temp_dir, false).unwrap();
+
+        // Re-running --add-headers must be idempotent (0 modified)
+        let before_add = fs::read_to_string(&add_h).unwrap();
+        let before_patch = fs::read_to_string(&patch_h).unwrap();
+        let before_py = fs::read_to_string(&script_py).unwrap();
+        run(&temp_dir, true).unwrap();
+        assert_eq!(before_add, fs::read_to_string(&add_h).unwrap());
+        assert_eq!(before_patch, fs::read_to_string(&patch_h).unwrap());
+        assert_eq!(before_py, fs::read_to_string(&script_py).unwrap());
 
         fs::remove_dir_all(&temp_dir).ok();
     }
