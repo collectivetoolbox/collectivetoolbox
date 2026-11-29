@@ -1422,6 +1422,10 @@ fn complete_audit_read(
     );
     let atime = FileTime::from_last_access_time(original);
     if FileTime::from_last_access_time(&current) != atime {
+        #[cfg(unix)]
+        crate::metadata::restore_open_file_access_time(file, atime, original)
+            .context("Failed to restore audit access time")?;
+        #[cfg(not(unix))]
         filetime::set_file_handle_times(file, Some(atime), None)
             .context("Failed to restore audit access time")?;
     }

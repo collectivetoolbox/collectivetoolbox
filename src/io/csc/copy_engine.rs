@@ -1188,13 +1188,6 @@ pub fn execute_copy_pipeline(
         progress.finish_task(copy_task, Some(&detail));
     }
 
-    validate_captured_tree_before_verify(
-        &captured_tree,
-        args,
-        journal,
-        &mut stats,
-    )?;
-
     // =========================================================================
     // PASS 4: Post-flush independent verification pass
     // =========================================================================
@@ -1310,7 +1303,7 @@ pub fn execute_copy_pipeline(
     Ok(stats)
 }
 
-fn validate_captured_tree_before_verify(
+fn finalize_copy_pipeline(
     captured_tree: &crate::journal::capture::CapturedTree,
     args: &CscArgs,
     journal: &mut StateJournal,
@@ -1327,26 +1320,6 @@ fn validate_captured_tree_before_verify(
             stats,
         )?;
     }
-    captured_tree.visit_pending_warnings(&mut |code, warning| {
-        if !journal
-            .warnings()
-            .iter()
-            .any(|record| record.message == warning)
-        {
-            journal.record_warning(code, warning)?;
-            warn_fmt!("{warning}");
-        }
-        Ok(())
-    })?;
-    Ok(())
-}
-
-fn finalize_copy_pipeline(
-    captured_tree: &crate::journal::capture::CapturedTree,
-    args: &CscArgs,
-    journal: &mut StateJournal,
-    _stats: &mut CopyStats,
-) -> Result<()> {
     captured_tree.visit_pending_warnings(&mut |code, warning| {
         if !journal
             .warnings()

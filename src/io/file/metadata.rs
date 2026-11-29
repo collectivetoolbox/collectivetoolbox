@@ -83,6 +83,115 @@ pub fn restore_symlink_access_time(
     Ok(())
 }
 
+/// Restores `atime` on an open file handle without altering `mtime`, and on
+/// macOS preserves `ctime` atomically via `fsetattrlist` (`ATTR_CMN_CHGTIME |
+/// ATTR_CMN_ACCTIME`) when supported by the underlying filesystem.
+#[cfg(unix)]
+pub(crate) fn restore_open_file_access_time(
+    file: &std::fs::File,
+    atime: filetime::FileTime,
+    preserve_ctime: &std::fs::Metadata,
+) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    if try_restore_macos_atime_and_ctime(file, atime, preserve_ctime).is_ok() {
+        return Ok(());
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = preserve_ctime;
+    filetime::set_file_handle_times(file, Some(atime), None)
+}
+
+#[cfg(target_os = "macos")]
+#[expect(
+    unsafe_code,
+    reason = "macOS fsetattrlist FFI requires C-ABI attrlist and timespec buffers on a live file descriptor"
+)]
+fn try_restore_macos_atime_and_ctime(
+    file: &std::fs::File,
+    atime: filetime::FileTime,
+    preserve_ctime: &std::fs::Metadata,
+) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+    use std::os::unix::fs::MetadataExt;
+
+    #[repr(C)]
+    struct MacAttrList {
+        bitmapcount: u16,
+        reserved: u16,
+        commonattr: u32,
+        volattr: u32,
+        dirattr: u32,
+        fileattr: u32,
+        forkattr: u32,
+    }
+
+    #[repr(C)]
+    struct ChgAccTimes {
+        chg: nix::libc::timespec,
+        acc: nix::libc::timespec,
+    }
+
+    unsafe extern "C" {
+        fn fsetattrlist(
+            fd: nix::libc::c_int,
+            attr_list: *const nix::libc::c_void,
+            attr_buf: *const nix::libc::c_void,
+            attr_buf_size: nix::libc::size_t,
+            options: nix::libc::c_ulong,
+        ) -> nix::libc::c_int;
+    }
+
+    const ATTR_BIT_MAP_COUNT: u16 = 5;
+    const ATTR_CMN_CHGTIME: u32 = 0x0000_0800;
+    const ATTR_CMN_ACCTIME: u32 = 0x0000_1000;
+
+    let chg_sec = nix::libc::time_t::try_from(preserve_ctime.ctime())
+        .map_err(|_| std::io::Error::from_raw_os_error(nix::libc::EINVAL))?;
+    let chg_nsec = nix::libc::c_long::try_from(preserve_ctime.ctime_nsec())
+        .map_err(|_| std::io::Error::from_raw_os_error(nix::libc::EINVAL))?;
+    let acc_sec = nix::libc::time_t::try_from(atime.unix_seconds())
+        .map_err(|_| std::io::Error::from_raw_os_error(nix::libc::EINVAL))?;
+    let acc_nsec = nix::libc::c_long::try_from(atime.nanoseconds())
+        .map_err(|_| std::io::Error::from_raw_os_error(nix::libc::EINVAL))?;
+
+    let attr_list = MacAttrList {
+        bitmapcount: ATTR_BIT_MAP_COUNT,
+        reserved: 0,
+        commonattr: ATTR_CMN_CHGTIME | ATTR_CMN_ACCTIME,
+        volattr: 0,
+        dirattr: 0,
+        fileattr: 0,
+        forkattr: 0,
+    };
+    let times = ChgAccTimes {
+        chg: nix::libc::timespec {
+            tv_sec: chg_sec,
+            tv_nsec: chg_nsec,
+        },
+        acc: nix::libc::timespec {
+            tv_sec: acc_sec,
+            tv_nsec: acc_nsec,
+        },
+    };
+
+    // SAFETY: `file` is an open file descriptor, and `attr_list` / `times`
+    // are initialized stack structs matching XNU `fsetattrlist` layout.
+    let rc = unsafe {
+        fsetattrlist(
+            file.as_raw_fd(),
+            (&raw const attr_list).cast(),
+            (&raw const times).cast(),
+            std::mem::size_of::<ChgAccTimes>(),
+            0,
+        )
+    };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
 /// Reads a symlink target and completes timestamp cleanup even on read errors.
 /// Unix cleanup has the pathname-race limits of `restore_symlink_access_time`.
 pub fn read_symlink_target(

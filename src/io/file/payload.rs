@@ -549,11 +549,15 @@ impl SourceSnapshot {
 
     /// Registers physical input before reading a logically merged companion.
     pub fn capture_dependency(&self, path: &Path) -> Result<SourceSnapshot> {
-        let dependency = Self::capture(path, false)?;
-        self.dependencies
+        let mut deps = self
+            .dependencies
             .lock()
-            .map_err(|_| anyhow::anyhow!("Source dependency lock poisoned"))?
-            .push(dependency.clone());
+            .map_err(|_| anyhow::anyhow!("Source dependency lock poisoned"))?;
+        if let Some(existing) = deps.iter().find(|d| d.path == path) {
+            return Ok(existing.clone());
+        }
+        let dependency = Self::capture(path, false)?;
+        deps.push(dependency.clone());
         Ok(dependency)
     }
 
@@ -936,11 +940,11 @@ impl PayloadSource for DiskPayloadSource {
         #[cfg(unix)]
         if let Some((atime, _mtime)) = self.orig_times {
             if FileTime::from_last_access_time(&current) != atime {
-                if let Err(error) = filetime::set_file_handle_times(
-                    &self.file,
-                    Some(atime),
-                    None,
-                ) {
+                if let Err(error) =
+                    crate::metadata::restore_open_file_access_time(
+                        &self.file, atime, &current,
+                    )
+                {
                     self.warnings.push(format!("Failed to restore payload source timestamps for {}: {error}; reading may have changed source metadata", self.path.display()));
                 } else {
                     let restored = self.file.metadata()?;
