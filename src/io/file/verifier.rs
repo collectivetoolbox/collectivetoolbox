@@ -1448,6 +1448,26 @@ pub fn verify_materialized_entity(
     )
 }
 
+#[cfg(unix)]
+fn unix_kernel_lacks_symlink_utimes() -> bool {
+    static LACKS_LUTIMES: std::sync::OnceLock<bool> =
+        std::sync::OnceLock::new();
+    *LACKS_LUTIMES.get_or_init(|| {
+        let Ok(info) = nix::sys::utsname::uname() else {
+            return false;
+        };
+        if info.sysname().to_string_lossy() != "Darwin" {
+            return false;
+        }
+        let release = info.release().to_string_lossy();
+        release
+            .split('.')
+            .next()
+            .and_then(|maj| maj.parse::<u32>().ok())
+            .is_some_and(|maj| maj < 9)
+    })
+}
+
 /// Verifies a materialized entity with opt-in control over access time (atime) and change time (ctime) checking.
 pub fn verify_materialized_entity_ext(
     dest_path: &Path,
@@ -1468,6 +1488,32 @@ pub fn verify_materialized_entity_ext(
     let diffs = audit_entity(dest_path, entity, &options)?;
     for difference in &diffs {
         if strict_lossless {
+            let symlink_ts_unmodifiable = entity.is_symlink()
+                && !(check_atime && check_ctime)
+                && matches!(
+                    difference,
+                    DiffKind::MtimeMismatch { .. }
+                        | DiffKind::AtimeMismatch { .. }
+                )
+                && (entity.metadata.warnings.iter().any(|w| {
+                    crate::payload::is_unsupported_symlink_timestamp_warning(w)
+                }) || {
+                    #[cfg(unix)]
+                    {
+                        unix_kernel_lacks_symlink_utimes()
+                    }
+                    #[cfg(not(unix))]
+                    {
+                        false
+                    }
+                });
+            if symlink_ts_unmodifiable {
+                warn_fmt!(
+                    "Verification metadata warning on {}: {difference}",
+                    dest_path.display()
+                );
+                continue;
+            }
             anyhow::bail!(
                 "Verification failure on {}: {difference}",
                 dest_path.display()

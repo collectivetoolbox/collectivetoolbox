@@ -262,6 +262,48 @@ impl CommittedHardlinks {
         Ok(Some(&definition.relative))
     }
 
+    pub fn validate_existing_before_read(
+        &self,
+        entity: &FileEntity,
+        relative: &Path,
+    ) -> Result<()> {
+        let FileOrigin::Filesystem { key, .. } = &entity.identity.origin else {
+            return Ok(());
+        };
+        let Some(definition) = self.entries.get(key) else {
+            return Ok(());
+        };
+        if definition.relative == relative {
+            return Ok(());
+        }
+        if let Some(snapshot) = &definition.snapshot {
+            ensure!(
+                snapshot.validate()?.is_empty(),
+                "Hardlink defining source version changed: {}",
+                definition.relative.display()
+            );
+        }
+        Ok(())
+    }
+
+    pub fn refresh_snapshot(
+        &mut self,
+        entity: &FileEntity,
+        snapshot: &SourceSnapshot,
+    ) {
+        if !entity.is_regular() {
+            return;
+        }
+        let FileOrigin::Filesystem { key, .. } = &entity.identity.origin else {
+            return;
+        };
+        if let Some(definition) = self.entries.get_mut(key) {
+            if entity.kind == definition.kind && definition.snapshot.is_some() {
+                definition.snapshot = Some(snapshot.clone());
+            }
+        }
+    }
+
     pub fn commit(
         &mut self,
         entity: &FileEntity,

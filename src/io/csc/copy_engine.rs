@@ -1188,6 +1188,13 @@ pub fn execute_copy_pipeline(
         progress.finish_task(copy_task, Some(&detail));
     }
 
+    validate_captured_tree_before_verify(
+        &captured_tree,
+        args,
+        journal,
+        &mut stats,
+    )?;
+
     // =========================================================================
     // PASS 4: Post-flush independent verification pass
     // =========================================================================
@@ -1303,7 +1310,7 @@ pub fn execute_copy_pipeline(
     Ok(stats)
 }
 
-fn finalize_copy_pipeline(
+fn validate_captured_tree_before_verify(
     captured_tree: &crate::journal::capture::CapturedTree,
     args: &CscArgs,
     journal: &mut StateJournal,
@@ -1320,6 +1327,26 @@ fn finalize_copy_pipeline(
             stats,
         )?;
     }
+    captured_tree.visit_pending_warnings(&mut |code, warning| {
+        if !journal
+            .warnings()
+            .iter()
+            .any(|record| record.message == warning)
+        {
+            journal.record_warning(code, warning)?;
+            warn_fmt!("{warning}");
+        }
+        Ok(())
+    })?;
+    Ok(())
+}
+
+fn finalize_copy_pipeline(
+    captured_tree: &crate::journal::capture::CapturedTree,
+    args: &CscArgs,
+    journal: &mut StateJournal,
+    _stats: &mut CopyStats,
+) -> Result<()> {
     captured_tree.visit_pending_warnings(&mut |code, warning| {
         if !journal
             .warnings()
@@ -1443,6 +1470,20 @@ fn copy_single_item(
 
     if let FileEntityKind::Regular { size, sha256, .. } = &entity.kind {
         if *sha256 == [0_u8; 32] {
+            if entity.identity.nlink > 1 {
+                if let Err(error) = hardlink_map
+                    .validate_existing_before_read(&entity, dest_rel_path)
+                {
+                    return handle_item_error(
+                        src_path,
+                        JournalErrorStage::PostCheck,
+                        error,
+                        args,
+                        journal,
+                        stats,
+                    );
+                }
+            }
             let size = *size;
             let payload = match open_payload(src_path, &snapshot) {
                 Ok(payload) => payload,
@@ -1484,6 +1525,9 @@ fn copy_single_item(
                         eprintln!("WARNING: {warning}");
                         journal.record_warning("FileReadWarning", &warning)?;
                         entity.metadata.push_warning(warning);
+                    }
+                    if entity.identity.nlink > 1 {
+                        hardlink_map.refresh_snapshot(&entity, &snapshot);
                     }
                 }
                 Err(error) => {
@@ -3130,8 +3174,8 @@ mod tests {
         let raw_names = [
             std::ffi::OsString::from_vec(b"name\xff".to_vec()),
             std::ffi::OsString::from_vec(b"name\xfe".to_vec()),
-            std::ffi::OsString::from("caf\u{e9}"),
             std::ffi::OsString::from("cafe\u{301}"),
+            std::ffi::OsString::from("caf\u{e9}"),
         ];
         let mut names = Vec::new();
         for name in &raw_names {
@@ -3372,7 +3416,7 @@ mod tests {
     #[cfg(unix)]
     #[crate::ctb_test]
     fn test_unusual_filenames_and_stream_names() {
-        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::ffi::OsStringExt;
 
         let temp = tempdir().expect("create tempdir");
         let src = temp.path().join("src_unusual");
@@ -3390,18 +3434,59 @@ mod tests {
         let punc_file = src.join("special !@#$%^&*()_+-=[]{}|;',.<>?~.txt");
         fs::write(&punc_file, b"Punctuation content").expect("write punc_file");
 
-        // 3. Misencoded non-UTF-8 raw byte filename
-        let misencoded_name =
-            std::ffi::OsStr::from_bytes(b"misencoded_\xFF\xFE_\x80_junk.dat");
-        let mis_file = src.join(misencoded_name);
-        fs::write(&mis_file, b"Misencoded filename payload")
-            .expect("write mis_file");
+        // 3. Misencoded non-UTF-8 raw byte filename (falling back to unusual NFD Unicode on UTF-8-enforcing filesystems like HFS+)
+        let raw_mis_name = std::ffi::OsString::from_vec(
+            b"misencoded_\xFF\xFE_\x80_junk.dat".to_vec(),
+        );
+        let raw_mis_file = src.join(&raw_mis_name);
+        let (misencoded_name, mis_file) =
+            match fs::write(&raw_mis_file, b"Misencoded filename payload") {
+                Ok(()) => (raw_mis_name, raw_mis_file),
+                Err(err)
+                    if matches!(
+                        err.raw_os_error(),
+                        Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                    ) =>
+                {
+                    let fallback = std::ffi::OsString::from(
+                        "unicode_\u{2603}_cafe\u{301}_junk.dat",
+                    );
+                    let fallback_file = src.join(&fallback);
+                    fs::write(&fallback_file, b"Misencoded filename payload")
+                        .expect("write fallback mis_file");
+                    (fallback, fallback_file)
+                }
+                Err(err) => panic!("write mis_file: {err:?}"),
+            };
 
-        // 4. Stream name with binary junk
-        let misencoded_stream =
-            std::ffi::OsStr::from_bytes(b"user.stream_\xFF\xFE_\x80_junk");
-        xattr::set(&mis_file, misencoded_stream, b"Stream with binary name")
-            .expect("set binary stream");
+        // 4. Stream name with binary junk (falling back to valid UTF-8 unusual stream name if kernel enforces UTF-8 xattr names)
+        let raw_stream = std::ffi::OsString::from_vec(
+            b"user.stream_\xFF\xFE_\x80_junk".to_vec(),
+        );
+        let misencoded_stream = match xattr::set(
+            &mis_file,
+            &raw_stream,
+            b"Stream with binary name",
+        ) {
+            Ok(()) => raw_stream,
+            Err(err)
+                if matches!(
+                    err.raw_os_error(),
+                    Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                ) =>
+            {
+                let fallback_stream =
+                    std::ffi::OsString::from("user.stream_\u{2603}_junk");
+                xattr::set(
+                    &mis_file,
+                    &fallback_stream,
+                    b"Stream with binary name",
+                )
+                .expect("set fallback stream");
+                fallback_stream
+            }
+            Err(err) => panic!("set binary stream: {err:?}"),
+        };
 
         let args = default_test_args(
             vec![PathBuf::from(format!("{}/", src.display())), dest.clone()],
@@ -3420,13 +3505,13 @@ mod tests {
             b"Punctuation content"
         );
 
-        let dest_mis = dest.join(misencoded_name);
+        let dest_mis = dest.join(&misencoded_name);
         assert_eq!(
             fs::read(&dest_mis).expect("read mis"),
             b"Misencoded filename payload"
         );
 
-        let stream_val = xattr::get(&dest_mis, misencoded_stream)
+        let stream_val = xattr::get(&dest_mis, &misencoded_stream)
             .expect("get binary stream")
             .expect("stream exists");
         assert_eq!(stream_val, b"Stream with binary name");

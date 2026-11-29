@@ -373,6 +373,12 @@ pub fn is_unix_ctime_restore_limit_warning(warning: &str) -> bool {
     warning.contains("Unix cannot restore change time")
 }
 
+/// Returns true when a materialization diagnostic reports that the host OS
+/// kernel does not support modifying symlink timestamps.
+pub fn is_unsupported_symlink_timestamp_warning(warning: &str) -> bool {
+    warning.contains("Symlink timestamps are not modifiable on this platform")
+}
+
 /// Abstract streaming provider for file payload data and extents.
 pub trait PayloadSource: Read + Seek + Send {
     /// Binds this reader to the physical state observed before metadata capture.

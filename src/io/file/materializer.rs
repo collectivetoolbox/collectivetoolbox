@@ -347,20 +347,36 @@ pub fn apply_entity_metadata_ext(
             Ok(())
         })();
         if let Err(e) = time_res {
-            if strict_lossless {
+            #[cfg(unix)]
+            let symlink_times_unsupported = is_symlink
+                && e.downcast_ref::<std::io::Error>().is_some_and(|io_err| {
+                    io_err.raw_os_error() == Some(nix::libc::ENOTSUP)
+                        || io_err.raw_os_error() == Some(nix::libc::EOPNOTSUPP)
+                });
+            #[cfg(not(unix))]
+            let symlink_times_unsupported = false;
+            if symlink_times_unsupported {
+                let warning = format!(
+                    "Symlink timestamps are not modifiable on this platform for {}: {e}",
+                    display_target.display()
+                );
+                warn_fmt!("{warning}");
+                warnings.push(warning);
+            } else if strict_lossless {
                 return Err(e).with_context(|| {
                     format!(
                         "Failed to set file timestamps on {}",
                         display_target.display()
                     )
                 });
+            } else {
+                let warning = format!(
+                    "Failed to set file timestamps on {}: {e} (proceeding best-effort)",
+                    display_target.display()
+                );
+                warn_fmt!("{warning}");
+                warnings.push(warning);
             }
-            let warning = format!(
-                "Failed to set file timestamps on {}: {e} (proceeding best-effort)",
-                display_target.display()
-            );
-            warn_fmt!("{warning}");
-            warnings.push(warning);
         }
     }
 

@@ -303,6 +303,7 @@ pub use payload::{
     DiskPayloadSource, Extent, MemoryPayloadSource, PayloadSource,
     ReaderPayloadSource, get_file_extents, hash_payload_stream,
     is_unix_ctime_restore_limit_warning, is_unsupported_extent_query_error,
+    is_unsupported_symlink_timestamp_warning,
 };
 pub use sandboxable_dir::{ExistingEntryPolicy, SandboxableDir, SandboxedDir};
 pub use streams::{
