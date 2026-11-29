@@ -1946,6 +1946,7 @@ pub fn lint_js_file(
     allowed_licenses: &BTreeSet<String>,
     violations: &mut Vec<Violation>,
 ) -> Result<()> {
+    /* Note on comment placement: LibreJS's `removeJsComments` (`common/pattern_utils.js`) uses `/\/\*.*?(\*\/)/g` without the `s` flag, so any multi-line `/* ... */` comment *before* `@license` causes external scripts to be rejected as nontrivial outside the license block. Placing `// @license ...` on line 1 (after stripping any optional UTF-8 BOM) and `// @license-end` at EOF avoids that parser quirk completely, and none of the 1,252 `.js`/`.mjs` assets contain internal `@license-end` strings that would prematurely close the block. */
     let content = fs::read_to_string(file_path)
         .with_context(|| format!("failed to read {}", file_path.display()))?;
     let normalized = normalize_newlines(&content);

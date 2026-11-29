@@ -138,7 +138,7 @@
     width: calc(100vw - 2rem);
     position: fixed;
     z-index: 9999;
-    filter: drop-shadow(0rem 0rem 0.625rem #f7f7f7);
+    box-shadow: 0rem 0rem 0.625rem #f7f7f7;
     overflow: hidden;
     left: 0;
     top: 0;

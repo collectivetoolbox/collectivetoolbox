@@ -19,249 +19,619 @@
  */
 
 /**
- * Backdrop Filter Polyfill for Blink browsers.
- * Bypasses the strict W3C backdrop root boundary specification in Chromium.
- * Moves backdrop-filter and background styles to absolute-positioned child helper elements.
+ * Backdrop Filter Stacking Polyfill.
+ *
+ * Under the W3C Filter Effects Module Level 2 specification (enforced by Blink
+ * and newer Firefox/WebRender), any element with a `backdrop-filter` forms an
+ * isolated "Backdrop Root" surface. When an ancestor container has both a
+ * semi-transparent background and `backdrop-filter`, descendant glass elements
+ * (such as `<ctb-button>`, `<ctb-menu>`, `<input>`, or nested `.modal-box-glass`
+ * dialogs) can only sample that ancestor's isolated offscreen surface rather
+ * than the page backdrop behind it, causing double-composited opaque tints and
+ * missing blurs.
+ *
+ * Moving container `backdrop-filter` and background styles onto an out-of-flow
+ * `.backdrop-filter-helper` child (`z-index: -1` inside an `isolation: isolate`
+ * stacking context) prevents the container itself from acting as a Backdrop
+ * Root while leaving leaf glass elements untouched so their native `:hover`,
+ * `:active`, Shadow DOM, and transition styles work natively.
  */
 
-// Detect Blink engine (Chrome, Edge, Opera, etc. excluding iOS Chrome which uses WebKit)
-const isBlink = /Chrome|Chromium|Edg|OPR/.test(navigator.userAgent) && !/CriOS/.test(navigator.userAgent);
+const HELPER_CLASS = "backdrop-filter-helper";
+const POLYFILL_ATTR = "data-backdrop-filter-polyfill-applied";
+const STYLE_ELEMENT_ID = "ctb-backdrop-filter-polyfill-styles";
 
-if (isBlink) {
-    document.documentElement.setAttribute('data-is-blink', 'true');
-    // At the moment the issues seem to just be cosmetic, so not bothering to warn visibly for now.
-    // ctb.warn("There are some known issues with Blink browsers.")
+/**
+ * Void, replaced, and interactive leaf tags that never wrap nested
+ * `backdrop-filter` elements and must keep native browser styling untouched.
+ */
+const EXCLUDED_TAGS = new Set([
+    "A",
+    "AUDIO",
+    "BR",
+    "BUTTON",
+    "CANVAS",
+    "CTB-BUTTON",
+    "EMBED",
+    "HR",
+    "IFRAME",
+    "IMG",
+    "INPUT",
+    "LABEL",
+    "LINK",
+    "META",
+    "NOSCRIPT",
+    "OBJECT",
+    "OPTION",
+    "PICTURE",
+    "SCRIPT",
+    "SELECT",
+    "SOURCE",
+    "STYLE",
+    "SUMMARY",
+    "SVG",
+    "TEMPLATE",
+    "TEXTAREA",
+    "TRACK",
+    "VIDEO",
+    "WBR",
+]);
+
+/**
+ * @typedef {{
+ *   hadStyleAttr: boolean,
+ *   backdropFilter: string,
+ *   webkitBackdropFilter: string,
+ *   backgroundColor: string,
+ *   backgroundImage: string,
+ * }} SavedInlineStyle
+ */
+
+/** @type {WeakMap<HTMLElement, SavedInlineStyle>} */
+const savedStyles = new WeakMap();
+
+/** @type {ResizeObserver | null} */
+let scrollResizeObserver = null;
+
+/**
+ * Returns true if the current browser supports CSS `backdrop-filter`.
+ *
+ * @returns {boolean}
+ */
+function supportsBackdropFilter() {
+    if (typeof window === "undefined" || typeof document === "undefined") {
+        return false;
+    }
+    if (typeof CSS !== "undefined" && typeof CSS.supports === "function") {
+        return (
+            CSS.supports("backdrop-filter", "blur(1px)") ||
+            CSS.supports("-webkit-backdrop-filter", "blur(1px)")
+        );
+    }
+    return true;
 }
 
-// /**
-//  * Synchronize backdrop-filter and background styling from element to a child helper element.
-//  *
-//  * @param {HTMLElement} el
-//  * @returns {void}
-//  */
-// export function syncElement(el) {
-//     /** @type {HTMLDivElement | null} */
-//     const helper = el.querySelector(':scope > .backdrop-filter-helper');
-//     const elStyle = /** @type {any} */ (el.style);
+/**
+ * Injects the zero-specificity host positioning/isolation rule and helper layer
+ * rule once into the document. Using `:where(...)` ensures author rules such as
+ * `position: fixed`, `position: absolute`, or dynamic `.full-viewport` classes
+ * always win without inline `position` or `z-index` overrides.
+ *
+ * @returns {void}
+ */
+function ensurePolyfillStyles() {
+    if (document.getElementById(STYLE_ELEMENT_ID)) {
+        return;
+    }
+    const styleEl = document.createElement("style");
+    styleEl.id = STYLE_ELEMENT_ID;
+    styleEl.textContent = `
+:where([${POLYFILL_ATTR}]) {
+    position: relative;
+    isolation: isolate;
+}
+.${HELPER_CLASS} {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    box-sizing: border-box;
+}
+`;
+    const target = document.head || document.documentElement;
+    if (target) {
+        target.appendChild(styleEl);
+    }
+}
 
-//     // Temporarily remove the inline overrides if they exist so we can read the stylesheet computed style
-//     const hasInlineOverride = elStyle.backdropFilter === 'none';
-//     if (hasInlineOverride) {
-//         elStyle.backdropFilter = '';
-//         elStyle.webkitBackdropFilter = '';
-//         elStyle.background = '';
-//     }
+/**
+ * Sets or removes an inline CSS property cleanly.
+ *
+ * @param {CSSStyleDeclaration} style
+ * @param {string} prop
+ * @param {string} value
+ * @returns {void}
+ */
+function setOrRemoveProperty(style, prop, value) {
+    if (value) {
+        style.setProperty(prop, value);
+    } else {
+        style.removeProperty(prop);
+    }
+}
 
-//     const style = /** @type {any} */ (window.getComputedStyle(el));
-//     const backdropFilter = style.backdropFilter || style.webkitBackdropFilter;
+/**
+ * Finds a direct `.backdrop-filter-helper` child of `el`, if any.
+ *
+ * @param {HTMLElement} el
+ * @returns {HTMLDivElement | null}
+ */
+function getDirectHelper(el) {
+    for (const child of el.children) {
+        if (child instanceof HTMLDivElement && child.classList.contains(HELPER_CLASS)) {
+            return child;
+        }
+    }
+    return null;
+}
 
-//     if (backdropFilter && backdropFilter !== 'none') {
-//         let activeHelper = helper;
-//         if (!activeHelper) {
-//             activeHelper = document.createElement('div');
-//             activeHelper.className = 'backdrop-filter-helper';
+/**
+ * Returns true if `el` has at least one non-helper element child.
+ * Containers without element children cannot enclose descendant `backdrop-filter`
+ * elements, so leaving them untouched avoids unnecessary DOM work.
+ *
+ * @param {HTMLElement} el
+ * @returns {boolean}
+ */
+function hasContentChildren(el) {
+    for (const child of el.children) {
+        if (!child.classList.contains(HELPER_CLASS)) {
+            return true;
+        }
+    }
+    return false;
+}
 
-//             const helperStyle = /** @type {any} */ (activeHelper.style);
+/**
+ * Checks whether `el` is an eligible container element for backdrop-filter
+ * helper extraction.
+ *
+ * @param {HTMLElement} el
+ * @returns {boolean}
+ */
+function isEligibleContainer(el) {
+    if (
+        el === document.documentElement ||
+        el === document.body ||
+        el.classList.contains(HELPER_CLASS)
+    ) {
+        return false;
+    }
+    if (EXCLUDED_TAGS.has(el.tagName.toUpperCase())) {
+        return false;
+    }
+    if (el.closest("template, ctb-button")) {
+        return false;
+    }
+    return true;
+}
 
-//             // Set styles to absolutely position helper to cover parent
-//             helperStyle.position = 'absolute';
-//             helperStyle.top = '0';
-//             helperStyle.left = '0';
-//             helperStyle.right = '0';
-//             helperStyle.bottom = '0';
-//             helperStyle.zIndex = '-1';
-//             helperStyle.pointerEvents = 'none';
+/**
+ * Ensures the shared ResizeObserver for scrollable polyfilled containers exists.
+ *
+ * @returns {ResizeObserver | null}
+ */
+function getScrollResizeObserver() {
+    if (!scrollResizeObserver && typeof ResizeObserver !== "undefined") {
+        scrollResizeObserver = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                if (entry.target instanceof HTMLElement) {
+                    refreshScrollBounds(entry.target);
+                }
+            }
+        });
+    }
+    return scrollResizeObserver;
+}
 
-//             // Ensure parent has a positioning context and creates a stacking context (without isolation: isolate)
-//             if (style.position === 'static') {
-//                 el.dataset.originalPosition = 'static';
-//                 elStyle.position = 'relative';
-//             }
-//             if (style.zIndex === 'auto') {
-//                 el.dataset.originalZIndex = 'auto';
-//                 elStyle.zIndex = '0';
-//             }
+/**
+ * Updates `.backdrop-filter-helper` dimensions on scrollable containers so the
+ * backdrop layer covers the full scrollable range without scrolling out of view
+ * or creating phantom scrollbars when content shrinks.
+ *
+ * @param {HTMLElement} el
+ * @returns {void}
+ */
+export function refreshScrollBounds(el) {
+    const helper = getDirectHelper(el);
+    if (!helper) {
+        return;
+    }
+    const style = window.getComputedStyle(el);
+    const overflowX = style.overflowX;
+    const overflowY = style.overflowY;
+    const isScrollable =
+        overflowX === "auto" ||
+        overflowX === "scroll" ||
+        overflowY === "auto" ||
+        overflowY === "scroll";
 
-//             el.insertBefore(activeHelper, el.firstChild);
-//         }
+    if (!isScrollable) {
+        helper.style.removeProperty("width");
+        helper.style.removeProperty("height");
+        helper.style.removeProperty("right");
+        helper.style.removeProperty("bottom");
+        return;
+    }
 
-//         const activeHelperStyle = /** @type {any} */ (activeHelper.style);
+    // Collapse helper momentarily so it never inflates el.scrollWidth / el.scrollHeight
+    helper.style.width = "0px";
+    helper.style.height = "0px";
+    helper.style.right = "auto";
+    helper.style.bottom = "auto";
 
-//         // Sync backdrop filter styles
-//         activeHelperStyle.backdropFilter = style.backdropFilter;
-//         activeHelperStyle.webkitBackdropFilter = style.webkitBackdropFilter;
+    const clientW = el.clientWidth;
+    const scrollW = el.scrollWidth;
+    const clientH = el.clientHeight;
+    const scrollH = el.scrollHeight;
 
-//         // Sync parent background to helper so it is layered ON TOP of the filter
-//         activeHelperStyle.backgroundColor = style.backgroundColor;
-//         activeHelperStyle.backgroundImage = style.backgroundImage;
-//         activeHelperStyle.backgroundPosition = style.backgroundPosition;
-//         activeHelperStyle.backgroundSize = style.backgroundSize;
-//         activeHelperStyle.backgroundRepeat = style.backgroundRepeat;
-//         activeHelperStyle.backgroundOrigin = style.backgroundOrigin;
-//         activeHelperStyle.backgroundClip = style.backgroundClip;
-//         activeHelperStyle.backgroundAttachment = style.backgroundAttachment;
+    if (scrollW > clientW) {
+        helper.style.width = `${scrollW}px`;
+        helper.style.right = "auto";
+    } else {
+        helper.style.removeProperty("width");
+        helper.style.removeProperty("right");
+    }
 
-//         // Sync border radius and overflow to clip correctly
-//         activeHelperStyle.borderTopLeftRadius = style.borderTopLeftRadius;
-//         activeHelperStyle.borderTopRightRadius = style.borderTopRightRadius;
-//         activeHelperStyle.borderBottomLeftRadius = style.borderBottomLeftRadius;
-//         activeHelperStyle.borderBottomRightRadius = style.borderBottomRightRadius;
-//         activeHelperStyle.overflow = style.overflow;
+    if (scrollH > clientH) {
+        helper.style.height = `${scrollH}px`;
+        helper.style.bottom = "auto";
+    } else {
+        helper.style.removeProperty("height");
+        helper.style.removeProperty("bottom");
+    }
+}
 
-//         // Clean up legacy isolation attribute from previous polyfill versions if present
-//         if (el.dataset.originalIsolation) {
-//             elStyle.isolation = el.dataset.originalIsolation === 'auto' ? '' : el.dataset.originalIsolation;
-//             el.removeAttribute('data-original-isolation');
-//         }
+/**
+ * Removes the polyfill helper and restores original inline styles on `el`.
+ *
+ * @param {HTMLElement} el
+ * @param {boolean} [stylesAlreadyRestored=false]
+ * @returns {void}
+ */
+function teardownElement(el, stylesAlreadyRestored = false) {
+    const helper = getDirectHelper(el);
+    if (helper) {
+        helper.remove();
+    }
+    const saved = savedStyles.get(el);
+    if (saved) {
+        if (!stylesAlreadyRestored) {
+            setOrRemoveProperty(el.style, "backdrop-filter", saved.backdropFilter);
+            setOrRemoveProperty(el.style, "-webkit-backdrop-filter", saved.webkitBackdropFilter);
+            setOrRemoveProperty(el.style, "background-color", saved.backgroundColor);
+            setOrRemoveProperty(el.style, "background-image", saved.backgroundImage);
+        }
+        if (!saved.hadStyleAttr && el.getAttribute("style") === "") {
+            el.removeAttribute("style");
+        }
+        savedStyles.delete(el);
+    }
+    el.removeAttribute(POLYFILL_ATTR);
+    if (scrollResizeObserver) {
+        scrollResizeObserver.unobserve(el);
+    }
+}
 
-//         // Set inline overrides on the parent to remove its backdrop root status and background
-//         elStyle.backdropFilter = 'none';
-//         elStyle.webkitBackdropFilter = 'none';
-//         elStyle.background = 'transparent';
-//         el.dataset.backdropFilterPolyfillApplied = 'true';
-//     } else {
-//         // No longer has backdrop filter, clean up helper if it exists
-//         if (helper) {
-//             helper.remove();
-//         }
-//         if (el.dataset.originalPosition === 'static') {
-//             elStyle.position = '';
-//             el.removeAttribute('data-original-position');
-//         }
-//         if (el.dataset.originalZIndex === 'auto') {
-//             elStyle.zIndex = '';
-//             el.removeAttribute('data-original-z-index');
-//         }
-//         if (el.dataset.originalIsolation) {
-//             elStyle.isolation = el.dataset.originalIsolation === 'auto' ? '' : el.dataset.originalIsolation;
-//             el.removeAttribute('data-original-isolation');
-//         }
-//         el.removeAttribute('data-backdrop-filter-polyfill-applied');
-//     }
-// }
+/**
+ * Synchronizes `backdrop-filter` and background styling from a container
+ * element to its `.backdrop-filter-helper` child element.
+ *
+ * @param {HTMLElement} el
+ * @returns {void}
+ */
+export function syncElement(el) {
+    const existingSaved = savedStyles.get(el);
+    const existingHelper = getDirectHelper(el);
 
-// /**
-//  * Scan all descendants of a root element and sync their polyfill state.
-//  *
-//  * @param {HTMLElement} root
-//  * @returns {void}
-//  */
-// export function scanAndSync(root) {
-//     if (!isBlink) return;
+    if (!isEligibleContainer(el) || !hasContentChildren(el)) {
+        if (existingSaved || existingHelper) {
+            teardownElement(el);
+        }
+        return;
+    }
 
-//     const elements = root.querySelectorAll('*');
-//     const allElements = [root, ...elements];
+    ensurePolyfillStyles();
 
-//     for (const el of allElements) {
-//         if (!(el instanceof HTMLElement)) continue;
-//         if (el.classList.contains('backdrop-filter-helper')) continue;
-//         if (el.tagName.toLowerCase().includes('-')) continue;
-//         if (el.closest('ctb-button')) continue;
+    const prevTransition = el.style.getPropertyValue("transition");
+    const prevTransitionPriority = el.style.getPropertyPriority("transition");
 
-//         /** @type {HTMLDivElement | null} */
-//         const hasHelper = el.querySelector(':scope > .backdrop-filter-helper');
+    if (existingSaved) {
+        // Suppress CSS transitions while lifting inline overrides so getComputedStyle
+        // reads the target stylesheet colors rather than a t=0 transition frame.
+        el.style.setProperty("transition", "none");
+        setOrRemoveProperty(el.style, "backdrop-filter", existingSaved.backdropFilter);
+        setOrRemoveProperty(el.style, "-webkit-backdrop-filter", existingSaved.webkitBackdropFilter);
+        setOrRemoveProperty(el.style, "background-color", existingSaved.backgroundColor);
+        setOrRemoveProperty(el.style, "background-image", existingSaved.backgroundImage);
+    }
 
-//         const elStyle = /** @type {any} */ (el.style);
-//         const hasInlineOverride = elStyle.backdropFilter === 'none';
-//         if (hasInlineOverride) {
-//             elStyle.backdropFilter = '';
-//             elStyle.webkitBackdropFilter = '';
-//             elStyle.background = '';
-//         }
+    const computed = window.getComputedStyle(el);
+    const rawBackdrop = computed.getPropertyValue("backdrop-filter");
+    const rawWebkitBackdrop = computed.getPropertyValue("-webkit-backdrop-filter");
+    const activeBackdrop =
+        rawBackdrop && rawBackdrop !== "none"
+            ? rawBackdrop
+            : rawWebkitBackdrop && rawWebkitBackdrop !== "none"
+              ? rawWebkitBackdrop
+              : "";
 
-//         const style = /** @type {any} */ (window.getComputedStyle(el));
-//         const hasFilterVal = (style.backdropFilter && style.backdropFilter !== 'none') ||
-//                              (style.webkitBackdropFilter && style.webkitBackdropFilter !== 'none');
+    if (!activeBackdrop) {
+        if (existingSaved) {
+            if (prevTransition) {
+                el.style.setProperty("transition", prevTransition, prevTransitionPriority);
+            } else {
+                el.style.removeProperty("transition");
+            }
+            teardownElement(el, true);
+        } else if (existingHelper) {
+            teardownElement(el, false);
+        }
+        return;
+    }
 
-//         if (hasFilterVal || hasHelper) {
-//             syncElement(el);
-//         } else if (hasInlineOverride) {
-//             elStyle.backdropFilter = '';
-//             elStyle.webkitBackdropFilter = '';
-//             elStyle.background = '';
-//         }
-//     }
-// }
+    if (!existingSaved) {
+        savedStyles.set(el, {
+            hadStyleAttr: el.hasAttribute("style"),
+            backdropFilter: el.style.getPropertyValue("backdrop-filter"),
+            webkitBackdropFilter: el.style.getPropertyValue("-webkit-backdrop-filter"),
+            backgroundColor: el.style.getPropertyValue("background-color"),
+            backgroundImage: el.style.getPropertyValue("background-image"),
+        });
+    }
 
-// // Set up MutationObserver to sync elements dynamically as the page changes (SPA navigation/modals)
-// const observerConfig = {
-//     childList: true,
-//     subtree: true,
-//     attributes: true,
-//     attributeFilter: ['class', 'style']
-// };
+    const bgColor = computed.backgroundColor;
+    const bgImage = computed.backgroundImage;
+    const bgPosition = computed.backgroundPosition;
+    const bgSize = computed.backgroundSize;
+    const bgRepeat = computed.backgroundRepeat;
+    const bgOrigin = computed.backgroundOrigin;
+    const bgClip = computed.backgroundClip;
+    const bgAttachment = computed.backgroundAttachment;
+    const bgBlendMode = computed.backgroundBlendMode;
 
-// const observer = new MutationObserver((mutations) => {
-//     if (!isBlink) return;
+    let helper = existingHelper;
+    if (!helper) {
+        helper = document.createElement("div");
+        helper.className = HELPER_CLASS;
+        helper.setAttribute("aria-hidden", "true");
+        // Append at end so el.firstElementChild and :first-child selectors remain intact;
+        // z-index: -1 inside isolation: isolate still paints behind all children.
+        el.appendChild(helper);
+    }
 
-//     observer.disconnect();
-//     try {
-//         /** @type {Set<HTMLElement>} */
-//         const elementsToCheck = new Set();
+    helper.style.setProperty("backdrop-filter", activeBackdrop);
+    helper.style.setProperty(
+        "-webkit-backdrop-filter",
+        rawWebkitBackdrop && rawWebkitBackdrop !== "none" ? rawWebkitBackdrop : activeBackdrop
+    );
+    helper.style.backgroundColor = bgColor;
+    helper.style.backgroundImage = bgImage;
+    helper.style.backgroundPosition = bgPosition;
+    helper.style.backgroundSize = bgSize;
+    helper.style.backgroundRepeat = bgRepeat;
+    helper.style.backgroundOrigin = bgOrigin;
+    helper.style.backgroundClip = bgClip;
+    helper.style.backgroundAttachment = bgAttachment;
+    helper.style.backgroundBlendMode = bgBlendMode;
 
-//         for (const mutation of mutations) {
-//             if (mutation.type === 'childList') {
-//                 for (const node of mutation.addedNodes) {
-//                     if (node.nodeType === Node.ELEMENT_NODE) {
-//                         const el = /** @type {HTMLElement} */ (node);
-//                         elementsToCheck.add(el);
-//                         const descendants = el.querySelectorAll('*');
-//                         for (const desc of descendants) {
-//                             if (desc instanceof HTMLElement) {
-//                                 elementsToCheck.add(desc);
-//                             }
-//                         }
-//                     }
-//                 }
-//             } else if (mutation.type === 'attributes' && mutation.target instanceof HTMLElement) {
-//                 elementsToCheck.add(mutation.target);
-//             }
-//         }
+    el.setAttribute(POLYFILL_ATTR, "true");
+    el.style.setProperty("backdrop-filter", "none");
+    el.style.setProperty("-webkit-backdrop-filter", "none");
+    el.style.setProperty("background-color", "transparent");
+    el.style.setProperty("background-image", "none");
 
-//         for (const el of elementsToCheck) {
-//             if (el.classList.contains('backdrop-filter-helper')) continue;
-//             if (el.tagName.toLowerCase().includes('-')) continue;
-//             if (el.closest('ctb-button')) continue;
+    if (existingSaved) {
+        if (prevTransition) {
+            el.style.setProperty("transition", prevTransition, prevTransitionPriority);
+        } else {
+            el.style.removeProperty("transition");
+        }
+    }
 
-//             /** @type {HTMLDivElement | null} */
-//             const hasHelper = el.querySelector(':scope > .backdrop-filter-helper');
+    refreshScrollBounds(el);
+    const ro = getScrollResizeObserver();
+    if (ro) {
+        ro.observe(el);
+    }
+}
 
-//             const elStyle = /** @type {any} */ (el.style);
-//             const hasInlineOverride = elStyle.backdropFilter === 'none';
-//             if (hasInlineOverride) {
-//                 elStyle.backdropFilter = '';
-//                 elStyle.webkitBackdropFilter = '';
-//                 elStyle.background = '';
-//             }
+/**
+ * Scans `root` and all of its descendants to synchronize their backdrop-filter
+ * helper elements.
+ *
+ * @param {HTMLElement} root
+ * @returns {void}
+ */
+export function scanAndSync(root) {
+    if (!supportsBackdropFilter()) {
+        return;
+    }
 
-//             const style = /** @type {any} */ (window.getComputedStyle(el));
-//             const hasFilterVal = (style.backdropFilter && style.backdropFilter !== 'none') ||
-//                                  (style.webkitBackdropFilter && style.webkitBackdropFilter !== 'none');
+    syncElement(root);
+    const descendants = root.querySelectorAll("*");
+    for (const node of descendants) {
+        if (node instanceof HTMLElement) {
+            syncElement(node);
+        }
+    }
+}
 
-//             if (hasFilterVal || hasHelper) {
-//                 syncElement(el);
-//             } else if (hasInlineOverride) {
-//                 elStyle.backdropFilter = '';
-//                 elStyle.webkitBackdropFilter = '';
-//                 elStyle.background = '';
-//             }
-//         }
-//     } finally {
-//         observer.observe(document.body, observerConfig);
-//     }
-// });
+/**
+ * Refreshes scrollable helper bounds on any polyfilled ancestors of `node`.
+ *
+ * @param {Node | null} node
+ * @returns {void}
+ */
+function refreshAncestorScrollBounds(node) {
+    let curr = node instanceof HTMLElement ? node : node ? node.parentElement : null;
+    while (curr) {
+        if (curr.hasAttribute(POLYFILL_ATTR)) {
+            refreshScrollBounds(curr);
+        }
+        curr = curr.parentElement;
+    }
+}
 
-// // Initialize polyfill when DOM is ready
-// if (isBlink) {
-//     if (document.readyState === 'loading') {
-//         document.addEventListener('DOMContentLoaded', () => {
-//             scanAndSync(document.body);
-//             observer.observe(document.body, observerConfig);
-//         });
-//     } else {
-//         scanAndSync(document.body);
-//         observer.observe(document.body, observerConfig);
-//     }
-// }
+const bodyObserverConfig = {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class", "style", "theme", "open"],
+};
+
+const rootObserverConfig = {
+    attributes: true,
+    attributeFilter: ["class", "style", "data-ctb-ui-theme"],
+};
+
+/** @type {MutationObserver | null} */
+let bodyObserver = null;
+
+/** @type {MutationObserver | null} */
+let rootObserver = null;
+
+/**
+ * Runs `fn` with DOM mutation observers paused so internal style/helper writes
+ * do not trigger recursive mutation callbacks.
+ *
+ * @param {() => void} fn
+ * @returns {void}
+ */
+function withPausedObservers(fn) {
+    if (bodyObserver) {
+        bodyObserver.disconnect();
+    }
+    if (rootObserver) {
+        rootObserver.disconnect();
+    }
+    try {
+        fn();
+    } finally {
+        if (bodyObserver && document.body) {
+            bodyObserver.observe(document.body, bodyObserverConfig);
+        }
+        if (rootObserver && document.documentElement) {
+            rootObserver.observe(document.documentElement, rootObserverConfig);
+        }
+    }
+}
+
+/**
+ * Initializes DOM, theme, and color-scheme observers for automatic polyfill
+ * synchronization across SPA navigations, modals, and theme switches.
+ *
+ * @returns {void}
+ */
+function initBackdropFilterPolyfill() {
+    if (!supportsBackdropFilter() || !document.body) {
+        return;
+    }
+
+    bodyObserver = new MutationObserver((mutations) => {
+        withPausedObservers(() => {
+            /** @type {Set<HTMLElement>} */
+            const elementsToCheck = new Set();
+            /** @type {Set<Node>} */
+            const scrollAncestorsToCheck = new Set();
+
+            for (const mutation of mutations) {
+                if (mutation.type === "childList") {
+                    if (mutation.target instanceof HTMLElement) {
+                        elementsToCheck.add(mutation.target);
+                        scrollAncestorsToCheck.add(mutation.target);
+                    }
+                    for (const added of mutation.addedNodes) {
+                        if (added instanceof HTMLElement) {
+                            elementsToCheck.add(added);
+                            const descendants = added.querySelectorAll("*");
+                            for (const desc of descendants) {
+                                if (desc instanceof HTMLElement) {
+                                    elementsToCheck.add(desc);
+                                }
+                            }
+                        }
+                    }
+                } else if (
+                    mutation.type === "attributes" &&
+                    mutation.target instanceof HTMLElement
+                ) {
+                    const target = mutation.target;
+                    if (!target.classList.contains(HELPER_CLASS)) {
+                        elementsToCheck.add(target);
+                        scrollAncestorsToCheck.add(target);
+                    }
+                }
+            }
+
+            for (const el of elementsToCheck) {
+                if (el.isConnected) {
+                    syncElement(el);
+                }
+            }
+            for (const node of scrollAncestorsToCheck) {
+                refreshAncestorScrollBounds(node);
+            }
+        });
+    });
+
+    rootObserver = new MutationObserver(() => {
+        if (!document.body) return;
+        withPausedObservers(() => {
+            scanAndSync(document.body);
+        });
+    });
+
+    withPausedObservers(() => {
+        scanAndSync(document.body);
+    });
+
+    // Re-sync resolved light-dark(...) colors when color-scheme radio inputs or OS preference change
+    document.addEventListener("change", (event) => {
+        const target = event.target;
+        if (
+            target instanceof HTMLInputElement &&
+            (target.name === "color-theme-setting" || target.name === "btn-theme-setting")
+        ) {
+            requestAnimationFrame(() => {
+                if (!document.body) return;
+                withPausedObservers(() => {
+                    scanAndSync(document.body);
+                });
+            });
+        }
+    });
+
+    if (typeof window.matchMedia === "function") {
+        const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+        if (typeof darkQuery.addEventListener === "function") {
+            darkQuery.addEventListener("change", () => {
+                if (!document.body) return;
+                withPausedObservers(() => {
+                    scanAndSync(document.body);
+                });
+            });
+        }
+    }
+}
+
+if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initBackdropFilterPolyfill);
+    } else {
+        initBackdropFilterPolyfill();
+    }
+}
 
 // @license-end
