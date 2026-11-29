@@ -231,3 +231,53 @@ Proposal: temporarily instrument all Dc routine invocations (maybe some special 
 - --recover-graph is documented for all subcommands, rather than just being a global flag like --use-bundled-tls-validator or being only shown on relevant commands
 
 - CLI breadcrumbs links to nonexistent file /docs/cli
+
+
+CSC:
+
+```
+a@pc:~$ rsync -av --checksum --progress ./ct
+./ctb-deploy.address            ./ctb-deploy.check-username     ./ctb-deploy.port               ./ctb-deploy.server-username    ./ctb-deploy.username           ./ctb_release/                  ./ctb-vendored/                 ./ctoolbox/
+./ctb-deploy.branding-enabled   ./ctb-deploy.ip                 ./ctb-deploys/                  ./ctb-deploy.sudoer-username    ./ctb-graph-baseline/           ./ctb-server-backup2026nov25/   ./cteboeotum
+a@pc:~$ csc ./ctoolbox/.git ./ctb-git-rsync-csced-2026nov29/
+WARNING: Running without root / CAP_SYS_ADMIN privileges.
+         Global kernel drop_caches (/proc/sys/vm/drop_caches) is unavailable.
+         csc will use per-file POSIX_FADV_DONTNEED for cache eviction.
+State journal: /home/a/csc_state_1795933332_200234346_2724999.cscjournal
+Notice: Special files (FIFOs, device nodes, sockets) will be skipped by default. Pass --copy-specials-as-specials to preserve them.
+[Copying] 852 files, 6.5 MB | elapsed: 18s
+Error: copying './ctoolbox/.git/objects/pack/pack-39a39b13eb58e04b9ce7dca61971584d4b079123.idx' -> './ctb-git-rsync-csced-2026nov29/.git/objects/pack/pack-39a39b13eb58e04b9ce7dca61971584d4b079123.idx'
+
+Caused by:
+    Failed to set file flags via ioctl for /home/a/ctb-git-rsync-csced-2026nov29/.git/objects/pack/pack-39a39b13eb58e04b9ce7dca61971584d4b079123.idx: Operation not permitted (os error 1)
+a@pc:~$ sudo rsync -av --progress --cecksum ./ctoolbox/.git ./ctb-git-rsync-csced-2026nov29/
+[sudo] password for a:
+sudo: a password is required
+a@pc:~$ sudo csc ./ctoolbox/.git ./ctb-git-rsync-csced-2026nov29/
+[sudo] password for a:
+sudo: csc: command not found
+a@pc:~$ sudo ~/.local/bin/ct ./ctoolbox/.git ./ctb-git-rsync-csced-2026nov29/
+ctb                        ctoolbox                   ctoolbox.moved-2026m10d29  ctoolbox.moved2026m10d30   ctoolbox.moved2026m11d2    ctoolbox.moved2026nov25
+a@pc:~$ sudo ~/.local/bin/ctoolbox csc ./ctoolbox/.git ./ctb-git-rsync-csced-2026nov29/
+State journal: /root/csc_state_1795933391_981623295_2725683.cscjournal
+Notice: Special files (FIFOs, device nodes, sockets) will be skipped by default. Pass --copy-specials-as-specials to preserve them.
+[Copying] 0 files | elapsed: 0s
+Error: Restoring directory metadata requires --overwrite for existing destination ./ctb-git-rsync-csced-2026nov29/.git/; resume does not grant permission
+a@pc:~$ sudo ~/.local/bin/ctoolbox csc --overwrite ./ctoolbox/.git ./ctb-git-rsync-csced-2026nov29/
+State journal: /root/csc_state_1795933414_467702716_2725905.cscjournal
+Notice: Special files (FIFOs, device nodes, sockets) will be skipped by default. Pass --copy-specials-as-specials to preserve them.
+[Copying] 3428 files, 1.5 GB | elapsed: 1m 59s^C
+a@pc:~$ sudo rsync -av --checksum ./ctoolbox/.git ./ctb-git-rsync-csced-2026nov29/
+sending incremental file list
+.git/
+.git/branches/
+
+
+- No progress indication of specific files
+- Progress refresh seems faster than expected (is it not using the progress API we just were working on?)
+- Small files copy very slowly; no multithreading option
+- No estimated end times (e.g. based on breadth-first progress, or based on optionally counting files in a second thread which should be opt-in only)
+- "Restoring directory metadata requires --overwrite for existing destination ./ctb-git-rsync-csced-2026nov29/.git/; resume does not grant permission" is LLM-speak and took me about 30 seconds to parse. Suggest something like: "The directory /whatever/ already exists. If you want to update its metadata, pass --overwrite. Note that resuming a transfer does not automatically overwrite directory metadata."
+- If it can't set file flags because its not running as root, maybe it should show a warning and allow it to continue? Like put it in big bold letters, at least. Not sure about that though. It's probably fine the way it is already. A clearer note like "It appears to be impossible to replicate this file without root permissions. Error: 'Failed to set file flags...'"
+
+```
