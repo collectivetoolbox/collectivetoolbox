@@ -7821,6 +7821,27 @@ pub fn compile_graph_substitute_snapshot_wasm_bytes_with_cache(
             };
         match resolver_res {
             Ok(r) => {
+                const MAX_LIVE_CACHED_RESOLVERS: usize =
+                    if cfg!(target_pointer_width = "32") {
+                        1
+                    } else {
+                        2
+                    };
+                while resolver_cache.values().filter(|v| v.is_some()).count()
+                    >= MAX_LIVE_CACHED_RESOLVERS
+                {
+                    let evict_key = resolver_cache
+                        .iter()
+                        .filter(|&(&k, v)| {
+                            v.is_some() && k != snapshot.pin_node_id
+                        })
+                        .max_by_key(|&(&k, _)| k.abs_diff(snapshot.pin_node_id))
+                        .map(|(&k, _)| k);
+                    let Some(key) = evict_key else {
+                        break;
+                    };
+                    resolver_cache.remove(&key);
+                }
                 let arc = std::sync::Arc::new(r);
                 resolver_cache.insert(
                     snapshot.pin_node_id,
