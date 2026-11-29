@@ -172,89 +172,92 @@ fn run_python_inner(args: PythonArgs) -> Result<i32> {
     }
     settings.argv = argv;
 
-    let builder = InterpreterBuilder::new().settings(settings).init_stdlib();
-    let interp = builder.build();
+    let exit_code = crate::with_python_vm_lock(move || {
+        let builder =
+            InterpreterBuilder::new().settings(settings).init_stdlib();
+        let interp = builder.build();
 
-    let exit_code = interp.run(move |vm| {
-        let scope = vm.new_scope_with_main()?;
+        interp.run(move |vm| {
+            let scope = vm.new_scope_with_main()?;
 
-        if vm.import("warnings", 0).is_err() {
-            warn!("Failed to import warnings module");
-        }
-
-        if vm.state.config.settings.import_site {
-            let site_result = vm.import("site", 0);
-            if site_result.is_err() {
-                warn!(
-                    "Failed to import site, consider adding the Lib directory to your RUSTPYTHONPATH environment variable"
-                );
+            if vm.import("warnings", 0).is_err() {
+                warn!("Failed to import warnings module");
             }
-        }
 
-        match &run_mode {
-            PythonRunMode::Command(command) => {
-                if !vm.state.config.settings.safe_path {
-                    vm.insert_sys_path(vm.new_pyobj(""))?;
+            if vm.state.config.settings.import_site {
+                let site_result = vm.import("site", 0);
+                if site_result.is_err() {
+                    warn!(
+                        "Failed to import site, consider adding the Lib directory to your RUSTPYTHONPATH environment variable"
+                    );
                 }
-                vm.run_string(scope.clone(), command, "<string>".to_owned())
-                    .map(drop)?;
             }
-            PythonRunMode::Module(module) => {
-                if !vm.state.config.settings.safe_path {
-                    // Reason for fallback: module execution mode prepends current working directory to sys.path, falling back to empty string if directory cannot be determined or is non-UTF-8
-                    let cwd = std::env::current_dir()
-                        .ok()
-                        .and_then(|p| p.to_str().map(std::borrow::ToOwned::to_owned))
-                        .unwrap_or_default();
-                    vm.insert_sys_path(vm.new_pyobj(cwd))?;
-                }
-                vm.run_module(module)?;
-            }
-            PythonRunMode::Script(path) => {
-                if path == "-" {
+
+            match &run_mode {
+                PythonRunMode::Command(command) => {
                     if !vm.state.config.settings.safe_path {
                         vm.insert_sys_path(vm.new_pyobj(""))?;
                     }
-                    let mut source = String::new();
-                    std::io::stdin()
-                        .read_to_string(&mut source)
-                        .map_err(|err| vm.new_os_error(err.to_string()))?;
-                    vm.run_string(scope.clone(), &source, "<stdin>".to_owned())
+                    vm.run_string(scope.clone(), command, "<string>".to_owned())
                         .map(drop)?;
-                } else {
+                }
+                PythonRunMode::Module(module) => {
                     if !vm.state.config.settings.safe_path {
-                        // Reason for fallback: script execution prepends the script directory to sys.path, falling back to empty string when script has no parent directory or is non-UTF-8
-                        let dir = Path::new(path)
-                            .parent()
-                            .and_then(|p| p.to_str())
-                            .unwrap_or("");
-                        vm.insert_sys_path(vm.new_pyobj(dir))?;
+                        // Reason for fallback: module execution mode prepends current working directory to sys.path, falling back to empty string if directory cannot be determined or is non-UTF-8
+                        let cwd = std::env::current_dir()
+                            .ok()
+                            .and_then(|p| p.to_str().map(std::borrow::ToOwned::to_owned))
+                            .unwrap_or_default();
+                        vm.insert_sys_path(vm.new_pyobj(cwd))?;
                     }
-                    vm.run_script(scope.clone(), path)?;
+                    vm.run_module(module)?;
+                }
+                PythonRunMode::Script(path) => {
+                    if path == "-" {
+                        if !vm.state.config.settings.safe_path {
+                            vm.insert_sys_path(vm.new_pyobj(""))?;
+                        }
+                        let mut source = String::new();
+                        std::io::stdin()
+                            .read_to_string(&mut source)
+                            .map_err(|err| vm.new_os_error(err.to_string()))?;
+                        vm.run_string(scope.clone(), &source, "<stdin>".to_owned())
+                            .map(drop)?;
+                    } else {
+                        if !vm.state.config.settings.safe_path {
+                            // Reason for fallback: script execution prepends the script directory to sys.path, falling back to empty string when script has no parent directory or is non-UTF-8
+                            let dir = Path::new(path)
+                                .parent()
+                                .and_then(|p| p.to_str())
+                                .unwrap_or("");
+                            vm.insert_sys_path(vm.new_pyobj(dir))?;
+                        }
+                        vm.run_script(scope.clone(), path)?;
+                    }
+                }
+                PythonRunMode::Repl => {
+                    if !vm.state.config.settings.safe_path {
+                        vm.insert_sys_path(vm.new_pyobj(""))?;
+                    }
+                    if std::io::stdin().is_terminal() {
+                        rustpython::run_shell(vm, scope.clone())?;
+                    } else {
+                        let mut source = String::new();
+                        std::io::stdin()
+                            .read_to_string(&mut source)
+                            .map_err(|err| vm.new_os_error(err.to_string()))?;
+                        vm.run_string(scope.clone(), &source, "<stdin>".to_owned())
+                            .map(drop)?;
+                    }
                 }
             }
-            PythonRunMode::Repl => {
-                if !vm.state.config.settings.safe_path {
-                    vm.insert_sys_path(vm.new_pyobj(""))?;
-                }
-                if std::io::stdin().is_terminal() {
-                    rustpython::run_shell(vm, scope.clone())?;
-                } else {
-                    let mut source = String::new();
-                    std::io::stdin()
-                        .read_to_string(&mut source)
-                        .map_err(|err| vm.new_os_error(err.to_string()))?;
-                    vm.run_string(scope.clone(), &source, "<stdin>".to_owned())
-                        .map(drop)?;
-                }
+
+            if vm.state.config.settings.inspect {
+                rustpython::run_shell(vm, scope)?;
             }
-        }
 
-        if vm.state.config.settings.inspect {
-            rustpython::run_shell(vm, scope)?;
-        }
-
-        Ok(())
+            Ok(())
+        })
     });
 
     // Reason for fallback: exit code from Python VM exceeding i32 range defaults to exit status 1

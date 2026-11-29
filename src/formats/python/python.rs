@@ -40,8 +40,23 @@ pub(crate) fn get_python_data(key: &str) -> Option<Vec<u8>> {
     get_embedded_asset(&PYTHON_DATA_DIR, key)
 }
 
+/// Serializes embedded interpreter lifecycles within a process, because
+/// `rustpython_vm::gc_state()` is process-global and concurrent `Interpreter`
+/// execution or finalization races on shared GC lists.
+static PYTHON_VM_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub(crate) fn with_python_vm_lock<T>(f: impl FnOnce() -> T) -> T {
+    // Reason for fallback: a panic inside a prior Python call leaves the unit
+    // guard `()` unchanged; recovering the mutex avoids cascading poison across
+    // independent callers while preserving exclusive VM execution.
+    let _guard = PYTHON_VM_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    f()
+}
+
 /// Create a newly initialized Python interpreter with standard library modules.
-pub fn create_interpreter() -> Interpreter {
+fn create_interpreter() -> Interpreter {
     let mut settings = rustpython_vm::Settings::default();
     settings.stdio_encoding = Some("utf-8".to_string());
     settings.utf8_mode = 1;
@@ -67,24 +82,29 @@ fn py_err_to_anyhow(
 
 /// Run a snippet of Python code.
 pub fn run_python_code(code: &str) -> Result<()> {
-    let interp = create_interpreter();
-    interp.enter(|vm| {
-        vm.run_simple_string(code)
-            .map_err(|exc| py_err_to_anyhow(vm, exc))?;
-        Ok(())
+    with_python_vm_lock(|| {
+        let interp = create_interpreter();
+        interp.enter(|vm| {
+            vm.run_simple_string(code)
+                .map_err(|exc| py_err_to_anyhow(vm, exc))?;
+            Ok(())
+        })
     })
 }
 
 /// Evaluate a Python expression and return its string representation.
 pub fn eval_python_expression(expr: &str) -> Result<String> {
-    let interp = create_interpreter();
-    interp.enter(|vm| {
-        let scope = vm.new_scope_with_builtins();
-        let result = vm
-            .run_block_expr(scope, expr)
-            .map_err(|exc| py_err_to_anyhow(vm, exc))?;
-        let repr = result.str(vm).map_err(|exc| py_err_to_anyhow(vm, exc))?;
-        Ok(repr.to_string_lossy().into_owned())
+    with_python_vm_lock(|| {
+        let interp = create_interpreter();
+        interp.enter(|vm| {
+            let scope = vm.new_scope_with_builtins();
+            let result = vm
+                .run_block_expr(scope, expr)
+                .map_err(|exc| py_err_to_anyhow(vm, exc))?;
+            let repr =
+                result.str(vm).map_err(|exc| py_err_to_anyhow(vm, exc))?;
+            Ok(repr.to_string_lossy().into_owned())
+        })
     })
 }
 
@@ -94,21 +114,23 @@ pub fn run_python_script(script_path: &Path, args: &[&str]) -> Result<()> {
         .to_str()
         .ok_or_else(|| anyhow::anyhow!("Invalid script path"))?;
 
-    let interp = create_interpreter();
-    interp.enter(|vm| {
-        let scope = vm.new_scope_with_builtins();
-        let mut argv_list = vec![vm.ctx.new_str(script_str).into()];
-        for arg in args {
-            argv_list.push(vm.ctx.new_str(*arg).into());
-        }
-        let sys_argv = vm.ctx.new_list(argv_list);
-        vm.sys_module
-            .set_attr("argv", sys_argv, vm)
-            .map_err(|exc| py_err_to_anyhow(vm, exc))?;
+    with_python_vm_lock(|| {
+        let interp = create_interpreter();
+        interp.enter(|vm| {
+            let scope = vm.new_scope_with_builtins();
+            let mut argv_list = vec![vm.ctx.new_str(script_str).into()];
+            for arg in args {
+                argv_list.push(vm.ctx.new_str(*arg).into());
+            }
+            let sys_argv = vm.ctx.new_list(argv_list);
+            vm.sys_module
+                .set_attr("argv", sys_argv, vm)
+                .map_err(|exc| py_err_to_anyhow(vm, exc))?;
 
-        vm.run_script(scope, script_str)
-            .map_err(|exc| py_err_to_anyhow(vm, exc))?;
-        Ok(())
+            vm.run_script(scope, script_str)
+                .map_err(|exc| py_err_to_anyhow(vm, exc))?;
+            Ok(())
+        })
     })
 }
 
@@ -188,5 +210,35 @@ assert lzma.is_check_supported(lzma.CHECK_SHA256)
             })
             .expect("Failed to spawn thread");
         handle.join().expect("Thread panicked")
+    }
+
+    #[crate::ctb_test]
+    fn test_concurrent_python_interpreters() -> Result<()> {
+        let mut handles = Vec::new();
+        for idx in 0..4usize {
+            handles.push(
+                std::thread::Builder::new()
+                    .name(format!("python-concurrent-{idx}"))
+                    .stack_size(8 * 1024 * 1024)
+                    .spawn(move || -> Result<()> {
+                        let code = format!(
+                            r#"
+import json, re, shutil
+payload = json.dumps({{"worker": {idx}, "items": [1, 2, 3]}})
+parsed = json.loads(payload)
+assert parsed["worker"] == {idx}
+assert re.match(r"^\d+$", str(parsed["worker"])) is not None
+assert hasattr(shutil, "copytree")
+"#
+                        );
+                        run_python_code(&code)
+                    })
+                    .expect("Failed to spawn concurrent Python worker"),
+            );
+        }
+        for handle in handles {
+            handle.join().expect("Concurrent Python worker panicked")?;
+        }
+        Ok(())
     }
 }
