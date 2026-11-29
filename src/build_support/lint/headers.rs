@@ -540,21 +540,43 @@ fn find_regular_files_sorted(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
     Ok(())
 }
 
+fn is_spdx_comment_line(line: &str, allow_line_comments: bool) -> bool {
+    let trimmed = line.trim();
+    if trimmed.starts_with("/* SPDX-License-Identifier")
+        && trimmed.ends_with("*/")
+    {
+        return true;
+    }
+    allow_line_comments && trimmed.starts_with("// SPDX-License-Identifier")
+}
+
+fn is_allow_non_agpl_directive(line: &str, allow_line_comments: bool) -> bool {
+    let trimmed = line.trim();
+    if trimmed == "/* license-linter:allow-non-AGPL */" {
+        return true;
+    }
+    allow_line_comments && trimmed == "// license-linter:allow-non-AGPL"
+}
+
 /// Try parsing a header that permits non-AGPL licensing via directive.
 fn parse_allow_non_agpl_header(lines: &[&str]) -> Option<ParsedHeader> {
-    let first_line = lines.first()?;
-    let is_spdx_line = first_line.starts_with("// SPDX-License-Identifier:")
-        || (first_line.starts_with("/* SPDX-License-Identifier:")
-            && first_line.contains("*/"));
+    parse_allow_non_agpl_header_with_mode(lines, true)
+}
 
-    if !is_spdx_line {
+fn parse_allow_non_agpl_header_with_mode(
+    lines: &[&str],
+    allow_line_comments: bool,
+) -> Option<ParsedHeader> {
+    let first_line = lines.first()?;
+    if !is_spdx_comment_line(first_line, allow_line_comments)
+        || !first_line.contains("SPDX-License-Identifier:")
+    {
         return None;
     }
 
     let mut idx = 1;
     while let Some(line) = lines.get(idx) {
-        let trimmed = line.trim();
-        if trimmed.starts_with("// SPDX-License-Identifier") {
+        if is_spdx_comment_line(line, allow_line_comments) {
             idx = idx.saturating_add(1);
         } else {
             break;
@@ -571,7 +593,7 @@ fn parse_allow_non_agpl_header(lines: &[&str]) -> Option<ParsedHeader> {
     }
 
     if let Some(line) = lines.get(check_idx) {
-        if line.trim() == "// license-linter:allow-non-AGPL" {
+        if is_allow_non_agpl_directive(line, allow_line_comments) {
             return Some(ParsedHeader {
                 kind: HeaderKind::AllowNonAgpl,
                 header_end_line: check_idx.saturating_add(1),
@@ -583,23 +605,65 @@ fn parse_allow_non_agpl_header(lines: &[&str]) -> Option<ParsedHeader> {
     None
 }
 
+fn parse_derived_spdx_top_line(
+    line: &str,
+    allow_line_comments: bool,
+) -> Option<bool> {
+    let trimmed = line.trim();
+    if trimmed.ends_with("*/") {
+        if trimmed.starts_with("/* SPDX-License-Identifier: AGPL-3.0-or-later AND ") {
+            return Some(false);
+        }
+        if trimmed.starts_with("/* SPDX-License-Identifier: AGPL-3.0-only AND ") {
+            return Some(true);
+        }
+    }
+    if allow_line_comments {
+        if line.starts_with("// SPDX-License-Identifier: AGPL-3.0-or-later AND ") {
+            return Some(false);
+        }
+        if line.starts_with("// SPDX-License-Identifier: AGPL-3.0-only AND ") {
+            return Some(true);
+        }
+    }
+    None
+}
+
+fn is_derived_parts_spdx_line(line: &str, allow_line_comments: bool) -> bool {
+    let trimmed = line.trim();
+    if trimmed.starts_with("/* SPDX-License-Identifier for parts derived from ")
+        && trimmed.ends_with("*/")
+        && trimmed.contains(':')
+    {
+        return true;
+    }
+    allow_line_comments
+        && line.starts_with("// SPDX-License-Identifier for parts derived from ")
+        && line.contains(':')
+}
+
 /// Try parsing a derived third-party AGPL license header.
 fn parse_derived_third_party_header(
     lines: &[&str],
     file_path: &Path,
 ) -> Result<Option<ParsedHeader>, String> {
+    parse_derived_third_party_header_with_mode(lines, file_path, true)
+}
+
+fn parse_derived_third_party_header_with_mode(
+    lines: &[&str],
+    file_path: &Path,
+    allow_line_comments: bool,
+) -> Result<Option<ParsedHeader>, String> {
     let Some(first_line) = lines.first() else {
         return Ok(None);
     };
 
-    let is_agpl_or_later = first_line
-        .starts_with("// SPDX-License-Identifier: AGPL-3.0-or-later AND ");
-    let is_agpl_only = first_line
-        .starts_with("// SPDX-License-Identifier: AGPL-3.0-only AND ");
-
-    if !is_agpl_or_later && !is_agpl_only {
+    let Some(is_agpl_only) =
+        parse_derived_spdx_top_line(first_line, allow_line_comments)
+    else {
         return Ok(None);
-    }
+    };
 
     if is_agpl_only && !is_allowed_agpl_only_file(file_path) {
         return Err(
@@ -611,11 +675,9 @@ fn parse_derived_third_party_header(
     let mut idx = 1;
     let mut found_derived_clause = false;
 
-    // Lines 2+ should have one or more lines starting with `// SPDX-License-Identifier for parts derived from `
+    // Lines 2+ should have one or more `SPDX-License-Identifier for parts derived from ...` lines
     while let Some(line) = lines.get(idx) {
-        if line
-            .starts_with("// SPDX-License-Identifier for parts derived from ")
-        {
+        if is_derived_parts_spdx_line(line, allow_line_comments) {
             found_derived_clause = true;
             idx = idx.saturating_add(1);
         } else {
@@ -624,22 +686,30 @@ fn parse_derived_third_party_header(
     }
 
     if !found_derived_clause {
-        return Err("Derived header missing `// SPDX-License-Identifier for parts derived from ...` line(s)".to_string());
+        return Err("Derived header missing `SPDX-License-Identifier for parts derived from ...` line(s)".to_string());
     }
 
     // Must be followed by the Collective Toolbox Developers AGPL copyright block
-    let remaining_from_block =
-        lines.get(idx..).map(|s| s.join("\n")).unwrap_or_default();
+    let remaining_lines = lines.get(idx..).unwrap_or_default();
+    let agpl_lines: Vec<&str> = AGPL_COPYRIGHT_BLOCK.lines().collect();
+    let c_agpl_lines: Vec<&str> = C_AGPL_COPYRIGHT_BLOCK.lines().collect();
+    let agpl_only_lines: Vec<&str> =
+        AGPL_3_0_ONLY_COPYRIGHT_BLOCK.lines().collect();
+
     let (matched_block_lines, block_ok) = if is_agpl_only {
-        if remaining_from_block.starts_with(AGPL_3_0_ONLY_COPYRIGHT_BLOCK) {
-            (AGPL_3_0_ONLY_COPYRIGHT_BLOCK.lines().count(), true)
-        } else if remaining_from_block.starts_with(AGPL_COPYRIGHT_BLOCK) {
-            (AGPL_COPYRIGHT_BLOCK.lines().count(), true)
+        if matches_line_block(remaining_lines, &agpl_only_lines) {
+            (agpl_only_lines.len(), true)
+        } else if matches_line_block(remaining_lines, &agpl_lines) {
+            (agpl_lines.len(), true)
+        } else if matches_line_block(remaining_lines, &c_agpl_lines) {
+            (c_agpl_lines.len(), true)
         } else {
             (0, false)
         }
-    } else if remaining_from_block.starts_with(AGPL_COPYRIGHT_BLOCK) {
-        (AGPL_COPYRIGHT_BLOCK.lines().count(), true)
+    } else if matches_line_block(remaining_lines, &agpl_lines) {
+        (agpl_lines.len(), true)
+    } else if matches_line_block(remaining_lines, &c_agpl_lines) {
+        (c_agpl_lines.len(), true)
     } else {
         (0, false)
     };
@@ -655,6 +725,120 @@ fn parse_derived_third_party_header(
         header_end_line: idx,
         has_darwin_header: false,
     }))
+}
+
+/// Parse a license header from `lines` for C/assembly, JS, TS, CSS, or HTML inner comments.
+fn parse_c_or_line_header(
+    lines: &[&str],
+    file_path: &Path,
+    allow_line_comments: bool,
+) -> Result<ParsedHeader, (usize, String)> {
+    if lines.is_empty() || lines.iter().all(|l| l.trim().is_empty()) {
+        return Err((1, "File is empty".to_string()));
+    }
+
+    if is_pan_file(file_path) {
+        let pan_lines: Vec<&str> = PAN_MIT_HEADER.lines().collect();
+        if matches_line_block(lines, &pan_lines) {
+            return Ok(ParsedHeader {
+                kind: HeaderKind::PanMit,
+                header_end_line: pan_lines.len(),
+                has_darwin_header: false,
+            });
+        }
+        return Err((
+            1,
+            "File in src/formats/pan/ does not have expected PAN MIT license header"
+                .to_string(),
+        ));
+    }
+
+    let c_agpl_lines: Vec<&str> = C_AGPL_HEADER.lines().collect();
+    if matches_line_block(lines, &c_agpl_lines) {
+        return Ok(ParsedHeader {
+            kind: HeaderKind::DefaultAgpl,
+            header_end_line: c_agpl_lines.len(),
+            has_darwin_header: false,
+        });
+    }
+
+    let default_agpl_lines: Vec<&str> = DEFAULT_AGPL_HEADER.lines().collect();
+    if allow_line_comments && matches_line_block(lines, &default_agpl_lines) {
+        return Ok(ParsedHeader {
+            kind: HeaderKind::DefaultAgpl,
+            header_end_line: default_agpl_lines.len(),
+            has_darwin_header: false,
+        });
+    }
+
+    let darwin_lines: Vec<&str> = HASH_BSD_DARWIN_HEADER
+        .trim_end_matches('\n')
+        .lines()
+        .collect();
+    let (darwin_prefix_lines, has_darwin_header) =
+        if matches_line_block(lines, &darwin_lines) {
+            let mut idx = darwin_lines.len();
+            while let Some(line) = lines.get(idx) {
+                if line.trim().is_empty() {
+                    idx = idx.saturating_add(1);
+                } else {
+                    break;
+                }
+            }
+            (idx, true)
+        } else {
+            (0, false)
+        };
+
+    let remaining_lines = lines.get(darwin_prefix_lines..).unwrap_or_default();
+
+    if has_darwin_header {
+        if matches_line_block(remaining_lines, &c_agpl_lines) {
+            return Ok(ParsedHeader {
+                kind: HeaderKind::DefaultAgpl,
+                header_end_line: darwin_prefix_lines
+                    .saturating_add(c_agpl_lines.len()),
+                has_darwin_header,
+            });
+        }
+        if allow_line_comments
+            && matches_line_block(remaining_lines, &default_agpl_lines)
+        {
+            return Ok(ParsedHeader {
+                kind: HeaderKind::DefaultAgpl,
+                header_end_line: darwin_prefix_lines
+                    .saturating_add(default_agpl_lines.len()),
+                has_darwin_header,
+            });
+        }
+    }
+
+    if let Some(mut header) =
+        parse_allow_non_agpl_header_with_mode(remaining_lines, allow_line_comments)
+    {
+        header.header_end_line =
+            darwin_prefix_lines.saturating_add(header.header_end_line);
+        header.has_darwin_header = has_darwin_header;
+        return Ok(header);
+    }
+
+    if let Some(mut header) = parse_derived_third_party_header_with_mode(
+        remaining_lines,
+        file_path,
+        allow_line_comments,
+    )
+    .map_err(|err| (1, err))?
+    {
+        header.header_end_line =
+            darwin_prefix_lines.saturating_add(header.header_end_line);
+        header.has_darwin_header = has_darwin_header;
+        return Ok(header);
+    }
+
+    Err((
+        1,
+        "Missing or invalid license header at top of file".to_string(),
+    ))
 }
 
 /// Check if the initial lines of `lines` match `expected` line by line,
@@ -1114,26 +1298,28 @@ pub fn load_allowed_licenses(
     Ok(parse_spdx_licenses(license_str))
 }
 
-/// Check that all license identifiers in the header are in the allowed licenses
-/// set.
-fn check_header_licenses(
+/// Check that all `SPDX-License-Identifier` expressions within a slice of lines
+/// are listed in the allowed licenses set.
+fn check_spdx_in_lines(
     file_path: &Path,
-    content: &str,
-    header_info: &ParsedHeader,
+    lines: &[&str],
+    line_offset: usize,
+    header_end_line: usize,
     allowed_licenses: &BTreeSet<String>,
     violations: &mut Vec<Violation>,
 ) {
-    let normalized = normalize_newlines(content);
-    for (idx, line) in normalized
-        .lines()
-        .enumerate()
-        .take(header_info.header_end_line)
-    {
-        let line_num = idx.saturating_add(1);
+    for (idx, line) in lines.iter().enumerate().take(header_end_line) {
+        let line_num = line_offset.saturating_add(idx).saturating_add(1);
         let trimmed = line.trim();
         if trimmed.contains("SPDX-License-Identifier") {
             if let Some((_, expr)) = trimmed.split_once(':') {
-                for license in parse_spdx_licenses(expr) {
+                let cleaned_expr = expr
+                    .trim()
+                    .trim_end_matches("-->")
+                    .trim()
+                    .trim_end_matches("*/")
+                    .trim();
+                for license in parse_spdx_licenses(cleaned_expr) {
                     if !allowed_licenses.contains(&license) {
                         violations.push(Violation {
                             file: file_path.to_path_buf(),
@@ -1147,6 +1333,27 @@ fn check_header_licenses(
             }
         }
     }
+}
+
+/// Check that all license identifiers in the header are in the allowed licenses
+/// set.
+fn check_header_licenses(
+    file_path: &Path,
+    content: &str,
+    header_info: &ParsedHeader,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) {
+    let normalized = normalize_newlines(content);
+    let lines: Vec<&str> = normalized.lines().collect();
+    check_spdx_in_lines(
+        file_path,
+        &lines,
+        0,
+        header_info.header_end_line,
+        allowed_licenses,
+        violations,
+    );
 }
 
 /// Lint a single file and record violations.
@@ -1709,23 +1916,13 @@ pub fn lint_c_or_asm_file(
         return Ok(());
     }
 
-    if normalized.starts_with(C_AGPL_HEADER) {
-        if !allowed_licenses.contains("AGPL-3.0-or-later") {
-            violations.push(Violation {
-                file: file_path.to_path_buf(),
-                line: 1,
-                message: "License `AGPL-3.0-or-later` is not listed in Cargo.toml `license` field"
-                    .to_string(),
-            });
-        }
-        return Ok(());
-    }
-
-    if let Ok(parsed_header) = parse_license_header(&content, file_path) {
-        check_header_licenses(
+    let lines: Vec<&str> = normalized.lines().collect();
+    if let Ok(parsed_header) = parse_c_or_line_header(&lines, file_path, true) {
+        check_spdx_in_lines(
             file_path,
-            &content,
-            &parsed_header,
+            &lines,
+            0,
+            parsed_header.header_end_line,
             allowed_licenses,
             violations,
         );
@@ -1738,6 +1935,393 @@ pub fn lint_c_or_asm_file(
         message: "Missing or invalid AGPL license header in C/assembly file"
             .to_string(),
     });
+    Ok(())
+}
+
+/// Lint a single JavaScript file for the required LibreJS `@license` / `@license-end`
+/// comments and a valid AGPL (or derived / `allow-non-AGPL`) license header.
+pub fn lint_js_file(
+    file_path: &Path,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    let normalized = normalize_newlines(&content);
+    if normalized.trim_start().is_empty() {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "File is empty".to_string(),
+        });
+        return Ok(());
+    }
+
+    let lines: Vec<&str> = normalized.lines().collect();
+    let mut idx = if lines.first().is_some_and(|l| l.starts_with("#!")) {
+        1usize
+    } else {
+        0usize
+    };
+
+    let after_shebang = lines.get(idx..).unwrap_or_default();
+    if let Some(non_agpl) =
+        parse_allow_non_agpl_header_with_mode(after_shebang, true)
+    {
+        check_spdx_in_lines(
+            file_path,
+            after_shebang,
+            idx,
+            non_agpl.header_end_line,
+            allowed_licenses,
+            violations,
+        );
+        return Ok(());
+    }
+
+    if lines
+        .get(idx)
+        .is_some_and(|l| l.trim_start().starts_with("// @license magnet:"))
+    {
+        let mut after_magnet_idx = idx.saturating_add(1);
+        while lines
+            .get(after_magnet_idx)
+            .is_some_and(|l| l.trim().is_empty())
+        {
+            after_magnet_idx = after_magnet_idx.saturating_add(1);
+        }
+        let after_magnet = lines.get(after_magnet_idx..).unwrap_or_default();
+        if let Some(non_agpl) =
+            parse_allow_non_agpl_header_with_mode(after_magnet, true)
+        {
+            check_spdx_in_lines(
+                file_path,
+                after_magnet,
+                after_magnet_idx,
+                non_agpl.header_end_line,
+                allowed_licenses,
+                violations,
+            );
+            if !has_trailing_block(&normalized, JS_LIBREJS_END) {
+                violations.push(Violation {
+                    file: file_path.to_path_buf(),
+                    line: lines.len().max(1),
+                    message: format!(
+                        "JavaScript file missing `{JS_LIBREJS_END}` at end of file"
+                    ),
+                });
+            }
+            return Ok(());
+        }
+    }
+
+    let first_line = lines.get(idx).copied().unwrap_or("");
+    if first_line.trim_end() != JS_LIBREJS_AGPL_START {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: idx.saturating_add(1),
+            message: format!(
+                "Missing or invalid LibreJS license header `{JS_LIBREJS_AGPL_START}` at top of JavaScript file"
+            ),
+        });
+        if first_line.trim_start().starts_with("// @license") {
+            idx = idx.saturating_add(1);
+        }
+    } else {
+        idx = idx.saturating_add(1);
+    }
+
+    while lines.get(idx).is_some_and(|l| l.trim().is_empty()) {
+        idx = idx.saturating_add(1);
+    }
+
+    let header_slice = lines.get(idx..).unwrap_or_default();
+    match parse_c_or_line_header(header_slice, file_path, true) {
+        Ok(parsed_header) => {
+            check_spdx_in_lines(
+                file_path,
+                header_slice,
+                idx,
+                parsed_header.header_end_line,
+                allowed_licenses,
+                violations,
+            );
+        }
+        Err((rel_line, msg)) => {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: idx.saturating_add(rel_line),
+                message: format!(
+                    "Missing or invalid AGPL license header in JavaScript file: {msg}"
+                ),
+            });
+        }
+    }
+
+    if !has_trailing_block(&normalized, JS_LIBREJS_END) {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: lines.len().max(1),
+            message: format!(
+                "JavaScript file missing `{JS_LIBREJS_END}` at end of file"
+            ),
+        });
+    }
+
+    Ok(())
+}
+
+/// Lint a single TypeScript file for a valid license header.
+pub fn lint_ts_file(
+    file_path: &Path,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    let normalized = normalize_newlines(&content);
+    if normalized.trim_start().is_empty() {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "File is empty".to_string(),
+        });
+        return Ok(());
+    }
+
+    let lines: Vec<&str> = normalized.lines().collect();
+    let mut idx = if lines.first().is_some_and(|l| l.starts_with("#!")) {
+        1usize
+    } else {
+        0usize
+    };
+    while lines.get(idx).is_some_and(|l| l.trim().is_empty()) {
+        idx = idx.saturating_add(1);
+    }
+
+    let header_slice = lines.get(idx..).unwrap_or_default();
+    match parse_c_or_line_header(header_slice, file_path, true) {
+        Ok(parsed_header) => {
+            check_spdx_in_lines(
+                file_path,
+                header_slice,
+                idx,
+                parsed_header.header_end_line,
+                allowed_licenses,
+                violations,
+            );
+        }
+        Err((rel_line, msg)) => {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: idx.saturating_add(rel_line),
+                message: format!(
+                    "Missing or invalid AGPL license header in TypeScript file: {msg}"
+                ),
+            });
+        }
+    }
+
+    Ok(())
+}
+
+/// Check if a CSS line is an `@charset` declaration.
+fn is_css_charset_line(line: &str) -> bool {
+    let trimmed = line.trim();
+    trimmed.to_ascii_lowercase().starts_with("@charset ")
+        && trimmed.ends_with(';')
+}
+
+/// Lint a single CSS file for a valid block-comment license header.
+pub fn lint_css_file(
+    file_path: &Path,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    let normalized = normalize_newlines(&content);
+    if normalized.trim_start().is_empty() {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "File is empty".to_string(),
+        });
+        return Ok(());
+    }
+
+    let lines: Vec<&str> = normalized.lines().collect();
+    let mut idx = if lines.first().is_some_and(|l| is_css_charset_line(l)) {
+        1usize
+    } else {
+        0usize
+    };
+    while lines.get(idx).is_some_and(|l| l.trim().is_empty()) {
+        idx = idx.saturating_add(1);
+    }
+
+    let header_slice = lines.get(idx..).unwrap_or_default();
+    match parse_c_or_line_header(header_slice, file_path, false) {
+        Ok(parsed_header) => {
+            check_spdx_in_lines(
+                file_path,
+                header_slice,
+                idx,
+                parsed_header.header_end_line,
+                allowed_licenses,
+                violations,
+            );
+        }
+        Err((rel_line, msg)) => {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: idx.saturating_add(rel_line),
+                message: format!(
+                    "Missing or invalid AGPL license header in CSS file: {msg}"
+                ),
+            });
+        }
+    }
+
+    Ok(())
+}
+
+/// Check if an HTML line is a leading `<!DOCTYPE ...>` or `<?xml ...?>` preamble.
+fn is_html_preamble_line(line: &str) -> bool {
+    let trimmed = line.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    (lower.starts_with("<!doctype") && lower.ends_with('>'))
+        || (lower.starts_with("<?xml") && lower.ends_with("?>"))
+}
+
+/// Lint a single HTML file for a valid `<!-- ... -->`-wrapped license header.
+pub fn lint_html_file(
+    file_path: &Path,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    let normalized = normalize_newlines(&content);
+    if normalized.trim_start().is_empty() {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "File is empty".to_string(),
+        });
+        return Ok(());
+    }
+
+    let lines: Vec<&str> = normalized.lines().collect();
+    let mut idx = 0usize;
+    while lines.get(idx).is_some_and(|l| l.trim().is_empty()) {
+        idx = idx.saturating_add(1);
+    }
+    if lines.get(idx).is_some_and(|l| is_html_preamble_line(l)) {
+        idx = idx.saturating_add(1);
+        while lines.get(idx).is_some_and(|l| l.trim().is_empty()) {
+            idx = idx.saturating_add(1);
+        }
+    }
+
+    let Some(first_comment_line) = lines.get(idx) else {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: idx.saturating_add(1),
+            message:
+                "Missing `<!-- ... -->` AGPL license header at top of HTML file"
+                    .to_string(),
+        });
+        return Ok(());
+    };
+
+    let Some(after_open) = first_comment_line.trim_start().strip_prefix("<!--")
+    else {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: idx.saturating_add(1),
+            message:
+                "Missing `<!-- ... -->` AGPL license header at top of HTML file"
+                    .to_string(),
+        });
+        return Ok(());
+    };
+
+    let mut inner_lines: Vec<(&str, usize)> = Vec::new();
+    let mut closed = false;
+
+    if let Some(close_pos) = after_open.find("-->") {
+        let before_close = after_open.get(..close_pos).unwrap_or("");
+        inner_lines.push((before_close, idx));
+        closed = true;
+    } else {
+        inner_lines.push((after_open, idx));
+        let mut scan_idx = idx.saturating_add(1);
+        while let Some(line) = lines.get(scan_idx) {
+            if let Some(close_pos) = line.find("-->") {
+                let before_close = line.get(..close_pos).unwrap_or("");
+                inner_lines.push((before_close, scan_idx));
+                closed = true;
+                break;
+            }
+            inner_lines.push((line, scan_idx));
+            scan_idx = scan_idx.saturating_add(1);
+        }
+    }
+
+    if !closed {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: idx.saturating_add(1),
+            message: "Unclosed HTML license comment (`<!--` without `-->`)"
+                .to_string(),
+        });
+        return Ok(());
+    }
+
+    for (text, line_idx) in &inner_lines {
+        if text.contains("--") {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: line_idx.saturating_add(1),
+                message: "Invalid `--` inside HTML license comment".to_string(),
+            });
+            return Ok(());
+        }
+    }
+
+    while inner_lines.first().is_some_and(|(t, _)| t.trim().is_empty()) {
+        inner_lines.remove(0);
+    }
+    while inner_lines.last().is_some_and(|(t, _)| t.trim().is_empty()) {
+        let _ = inner_lines.pop();
+    }
+
+    let inner_line_offset = inner_lines.first().map_or(idx, |(_, l)| *l);
+    let inner_strs: Vec<&str> = inner_lines.iter().map(|(t, _)| *t).collect();
+
+    match parse_c_or_line_header(&inner_strs, file_path, false) {
+        Ok(parsed_header) => {
+            check_spdx_in_lines(
+                file_path,
+                &inner_strs,
+                inner_line_offset,
+                parsed_header.header_end_line,
+                allowed_licenses,
+                violations,
+            );
+        }
+        Err((rel_line, msg)) => {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: inner_line_offset.saturating_add(rel_line),
+                message: format!(
+                    "Missing or invalid AGPL license header in HTML file: {msg}"
+                ),
+            });
+        }
+    }
+
     Ok(())
 }
 
@@ -2262,6 +2846,365 @@ fn add_shell_headers(
     Ok((modified_count, already_valid_count))
 }
 
+#[derive(Debug, Clone, Copy)]
+enum BlockHeaderTarget {
+    COrAsm,
+    TypeScript,
+    Css,
+}
+
+impl BlockHeaderTarget {
+    fn allow_line_comments(self) -> bool {
+        match self {
+            Self::COrAsm | Self::TypeScript => true,
+            Self::Css => false,
+        }
+    }
+
+    fn allow_shebang(self) -> bool {
+        matches!(self, Self::TypeScript)
+    }
+
+    fn allow_css_charset(self) -> bool {
+        matches!(self, Self::Css)
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::COrAsm => "C/assembly",
+            Self::TypeScript => "TypeScript",
+            Self::Css => "CSS",
+        }
+    }
+}
+
+/// Add AGPL headers to C/assembly, TypeScript, or CSS files while preserving
+/// valid existing headers, optional leading directives, and skipping files with
+/// third-party licensing keywords in comments.
+fn add_block_comment_headers(
+    files: &[PathBuf],
+    workspace_root: &Path,
+    allowed_licenses: &BTreeSet<String>,
+    target: BlockHeaderTarget,
+) -> Result<(usize, usize, usize)> {
+    let mut modified_count: usize = 0;
+    let mut skipped_keyword_count: usize = 0;
+    let mut already_valid_count: usize = 0;
+    let allow_line_comments = target.allow_line_comments();
+    let allow_shebang = target.allow_shebang();
+    let allow_css_charset = target.allow_css_charset();
+    let kind_label = target.label();
+
+    for file_path in files {
+        let mut current_violations = Vec::new();
+        match target {
+            BlockHeaderTarget::Css => {
+                lint_css_file(
+                    file_path,
+                    allowed_licenses,
+                    &mut current_violations,
+                )?;
+            }
+            BlockHeaderTarget::TypeScript => {
+                lint_ts_file(
+                    file_path,
+                    allowed_licenses,
+                    &mut current_violations,
+                )?;
+            }
+            BlockHeaderTarget::COrAsm => {
+                lint_c_or_asm_file(
+                    file_path,
+                    allowed_licenses,
+                    &mut current_violations,
+                )?;
+            }
+        }
+        if current_violations.is_empty() {
+            already_valid_count = already_valid_count.saturating_add(1);
+            continue;
+        }
+
+        let content = fs::read_to_string(file_path).with_context(|| {
+            format!("failed to read {}", file_path.display())
+        })?;
+        let normalized = normalize_newlines(&content);
+
+        if comment_contains_licensing_keywords(&normalized, allow_line_comments)
+        {
+            let first_trimmed = normalized.trim_start_matches('\n');
+            if !first_trimmed
+                .starts_with("/* SPDX-License-Identifier: AGPL-3.0-or-later */")
+                && !(allow_line_comments
+                    && first_trimmed.starts_with(
+                        "// SPDX-License-Identifier: AGPL-3.0-or-later\n",
+                    ))
+            {
+                let relative =
+                    file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+                println!(
+                    "Skipping automated edits for {}: contains licensing keywords in comments",
+                    relative.display()
+                );
+                skipped_keyword_count = skipped_keyword_count.saturating_add(1);
+                continue;
+            }
+        }
+
+        let first_line = normalized.lines().next().unwrap_or("");
+        let (directive_prefix, rest_after_directive) =
+            if (allow_shebang && first_line.starts_with("#!"))
+                || (allow_css_charset && is_css_charset_line(first_line))
+            {
+                let pos = normalized.find('\n').unwrap_or(normalized.len());
+                let line = normalized.get(..pos).unwrap_or("");
+                let remaining =
+                    normalized.get(pos.saturating_add(1)..).unwrap_or("");
+                (format!("{line}\n"), remaining)
+            } else {
+                (String::new(), normalized.as_str())
+            };
+
+        let rest = rest_after_directive
+            .trim_start_matches('\n')
+            .strip_prefix("/* SPDX-License-Identifier: AGPL-3.0-or-later */")
+            .map_or_else(
+                || rest_after_directive.trim_start_matches('\n'),
+                |after_spdx| after_spdx.trim_start_matches('\n'),
+            );
+
+        let header = if is_pan_file(file_path) {
+            PAN_MIT_HEADER
+        } else {
+            C_AGPL_HEADER
+        };
+
+        let mut new_content = directive_prefix;
+        new_content.push_str(header);
+        new_content.push('\n');
+        if !rest.is_empty() {
+            new_content.push('\n');
+            new_content.push_str(rest);
+        }
+
+        fs::write(file_path, new_content).with_context(|| {
+            format!("failed to write {}", file_path.display())
+        })?;
+
+        let relative =
+            file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+        println!("Added {kind_label} header to {}", relative.display());
+        modified_count = modified_count.saturating_add(1);
+    }
+
+    Ok((modified_count, skipped_keyword_count, already_valid_count))
+}
+
+/// Add LibreJS `@license` / `@license-end` comments and `C_AGPL_HEADER` to
+/// JavaScript files without overwriting existing third-party license headers.
+fn add_js_headers(
+    js_files: &[PathBuf],
+    workspace_root: &Path,
+    allowed_licenses: &BTreeSet<String>,
+) -> Result<(usize, usize, usize)> {
+    let mut modified_count: usize = 0;
+    let mut skipped_keyword_count: usize = 0;
+    let mut already_valid_count: usize = 0;
+
+    for file_path in js_files {
+        let mut current_violations = Vec::new();
+        lint_js_file(file_path, allowed_licenses, &mut current_violations)?;
+        if current_violations.is_empty() {
+            already_valid_count = already_valid_count.saturating_add(1);
+            continue;
+        }
+
+        let content = fs::read_to_string(file_path).with_context(|| {
+            format!("failed to read {}", file_path.display())
+        })?;
+        let normalized = normalize_newlines(&content);
+
+        let first_line = normalized.lines().next().unwrap_or("");
+        let (shebang_prefix, after_shebang) = if first_line.starts_with("#!") {
+            let pos = normalized.find('\n').unwrap_or(normalized.len());
+            let line = normalized.get(..pos).unwrap_or("");
+            let remaining =
+                normalized.get(pos.saturating_add(1)..).unwrap_or("");
+            (format!("{line}\n"), remaining)
+        } else {
+            (String::new(), normalized.as_str())
+        };
+
+        let trimmed_after_shebang = after_shebang.trim_start_matches('\n');
+        let next_first_line =
+            trimmed_after_shebang.lines().next().unwrap_or("");
+        let after_agpl_magnet = if next_first_line.starts_with(
+            "// @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt",
+        ) {
+            let pos = trimmed_after_shebang
+                .find('\n')
+                .unwrap_or(trimmed_after_shebang.len());
+            trimmed_after_shebang
+                .get(pos.saturating_add(1)..)
+                .unwrap_or("")
+                .trim_start_matches('\n')
+        } else {
+            trimmed_after_shebang
+        };
+
+        let candidate_lines: Vec<&str> = after_agpl_magnet.lines().collect();
+        let has_valid_inner_header =
+            if let Ok(parsed) =
+                parse_c_or_line_header(&candidate_lines, file_path, true)
+            {
+                let mut spdx_violations = Vec::new();
+                check_spdx_in_lines(
+                    file_path,
+                    &candidate_lines,
+                    0,
+                    parsed.header_end_line,
+                    allowed_licenses,
+                    &mut spdx_violations,
+                );
+                spdx_violations.is_empty()
+                    && !matches!(parsed.kind, HeaderKind::AllowNonAgpl)
+            } else {
+                false
+            };
+
+        let mut new_content = if has_valid_inner_header {
+            let mut buf = shebang_prefix;
+            buf.push_str(JS_LIBREJS_AGPL_START);
+            buf.push('\n');
+            buf.push_str(after_agpl_magnet);
+            buf
+        } else {
+            if comment_contains_licensing_keywords(&normalized, true) {
+                let relative =
+                    file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+                println!(
+                    "Skipping automated edits for {}: contains licensing keywords in comments",
+                    relative.display()
+                );
+                skipped_keyword_count = skipped_keyword_count.saturating_add(1);
+                continue;
+            }
+
+            let header = if is_pan_file(file_path) {
+                PAN_MIT_HEADER
+            } else {
+                C_AGPL_HEADER
+            };
+
+            let mut buf = shebang_prefix;
+            buf.push_str(JS_LIBREJS_AGPL_START);
+            buf.push('\n');
+            buf.push_str(header);
+            buf.push('\n');
+            if !after_agpl_magnet.is_empty() {
+                buf.push('\n');
+                buf.push_str(after_agpl_magnet);
+            }
+            buf
+        };
+
+        if !has_trailing_block(&new_content, JS_LIBREJS_END) {
+            new_content = append_trailing_block(&new_content, JS_LIBREJS_END);
+        } else if !new_content.ends_with('\n') {
+            new_content.push('\n');
+        }
+
+        fs::write(file_path, new_content).with_context(|| {
+            format!("failed to write {}", file_path.display())
+        })?;
+
+        let relative =
+            file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+        println!("Added JavaScript header to {}", relative.display());
+        modified_count = modified_count.saturating_add(1);
+    }
+
+    Ok((modified_count, skipped_keyword_count, already_valid_count))
+}
+
+/// Add `HTML_AGPL_HEADER` (`<!-- ... -->`) to HTML files while preserving
+/// leading `<!DOCTYPE ...>` / `<?xml ...?>` declarations and skipping files
+/// that already contain licensing keywords in HTML comments.
+fn add_html_headers(
+    html_files: &[PathBuf],
+    workspace_root: &Path,
+    allowed_licenses: &BTreeSet<String>,
+) -> Result<(usize, usize, usize)> {
+    let mut modified_count: usize = 0;
+    let mut skipped_keyword_count: usize = 0;
+    let mut already_valid_count: usize = 0;
+
+    for file_path in html_files {
+        let mut current_violations = Vec::new();
+        lint_html_file(file_path, allowed_licenses, &mut current_violations)?;
+        if current_violations.is_empty() {
+            already_valid_count = already_valid_count.saturating_add(1);
+            continue;
+        }
+
+        let content = fs::read_to_string(file_path).with_context(|| {
+            format!("failed to read {}", file_path.display())
+        })?;
+        let normalized = normalize_newlines(&content);
+
+        if html_comment_contains_licensing_keywords(&normalized) {
+            let relative =
+                file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+            println!(
+                "Skipping automated edits for {}: contains licensing keywords in comments",
+                relative.display()
+            );
+            skipped_keyword_count = skipped_keyword_count.saturating_add(1);
+            continue;
+        }
+
+        let trimmed_leading = normalized.trim_start_matches('\n');
+        let first_line = trimmed_leading.lines().next().unwrap_or("");
+        let (preamble_prefix, rest) = if is_html_preamble_line(first_line) {
+            let pos =
+                trimmed_leading.find('\n').unwrap_or(trimmed_leading.len());
+            let line = trimmed_leading.get(..pos).unwrap_or("");
+            let remaining = trimmed_leading
+                .get(pos.saturating_add(1)..)
+                .unwrap_or("")
+                .trim_start_matches('\n');
+            (format!("{line}\n"), remaining)
+        } else {
+            (String::new(), trimmed_leading)
+        };
+
+        let mut new_content = preamble_prefix;
+        if is_pan_file(file_path) {
+            new_content.push_str("<!--\n");
+            new_content.push_str(PAN_MIT_HEADER);
+            new_content.push_str("\n-->\n");
+        } else {
+            new_content.push_str(HTML_AGPL_HEADER);
+            new_content.push('\n');
+        }
+        if !rest.is_empty() {
+            new_content.push('\n');
+            new_content.push_str(rest);
+        }
+
+        fs::write(file_path, new_content).with_context(|| {
+            format!("failed to write {}", file_path.display())
+        })?;
+
+        let relative =
+            file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+        println!("Added HTML header to {}", relative.display());
+        modified_count = modified_count.saturating_add(1);
+    }
+
+    Ok((modified_count, skipped_keyword_count, already_valid_count))
+}
+
 pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     let allowed_licenses = load_allowed_licenses(workspace_root)?;
 
@@ -2274,8 +3217,11 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         wat_files,
         stagel_files,
         c_asm_files,
+        js_files,
+        ts_files,
+        css_files,
+        html_files,
         mut violations,
-        ..
     } = find_files(workspace_root)?;
     let mut mac_additions_files = Vec::new();
     let mut mac_patches_files = Vec::new();
@@ -2336,16 +3282,53 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         println!("  Modified: {stagel_modified}");
         println!("  Already valid: {stagel_valid}");
 
-        let (c_asm_modified, c_asm_valid) = add_prefixed_agpl_headers(
-            &c_asm_files,
-            workspace_root,
-            C_AGPL_HEADER,
-            "/* SPDX-License-Identifier: AGPL-3.0-or-later */",
-            "C/assembly",
-        )?;
+        let (c_asm_modified, c_asm_skipped, c_asm_valid) =
+            add_block_comment_headers(
+                &c_asm_files,
+                workspace_root,
+                &allowed_licenses,
+                BlockHeaderTarget::COrAsm,
+            )?;
         println!("\nC/assembly header addition summary:");
         println!("  Modified: {c_asm_modified}");
+        println!("  Skipped (licensing keywords): {c_asm_skipped}");
         println!("  Already valid: {c_asm_valid}");
+
+        let (js_modified, js_skipped, js_valid) =
+            add_js_headers(&js_files, workspace_root, &allowed_licenses)?;
+        println!("\nJavaScript header addition summary:");
+        println!("  Modified: {js_modified}");
+        println!("  Skipped (licensing keywords): {js_skipped}");
+        println!("  Already valid: {js_valid}");
+
+        let (ts_modified, ts_skipped, ts_valid) = add_block_comment_headers(
+            &ts_files,
+            workspace_root,
+            &allowed_licenses,
+            BlockHeaderTarget::TypeScript,
+        )?;
+        println!("\nTypeScript header addition summary:");
+        println!("  Modified: {ts_modified}");
+        println!("  Skipped (licensing keywords): {ts_skipped}");
+        println!("  Already valid: {ts_valid}");
+
+        let (css_modified, css_skipped, css_valid) = add_block_comment_headers(
+            &css_files,
+            workspace_root,
+            &allowed_licenses,
+            BlockHeaderTarget::Css,
+        )?;
+        println!("\nCSS header addition summary:");
+        println!("  Modified: {css_modified}");
+        println!("  Skipped (licensing keywords): {css_skipped}");
+        println!("  Already valid: {css_valid}");
+
+        let (html_modified, html_skipped, html_valid) =
+            add_html_headers(&html_files, workspace_root, &allowed_licenses)?;
+        println!("\nHTML header addition summary:");
+        println!("  Modified: {html_modified}");
+        println!("  Skipped (licensing keywords): {html_skipped}");
+        println!("  Already valid: {html_valid}");
 
         let (mac_add_modified, mac_add_valid) =
             add_mac_sysroot_additions_headers(
@@ -2398,6 +3381,18 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     for file_path in &c_asm_files {
         lint_c_or_asm_file(file_path, &allowed_licenses, &mut violations)?;
     }
+    for file_path in &js_files {
+        lint_js_file(file_path, &allowed_licenses, &mut violations)?;
+    }
+    for file_path in &ts_files {
+        lint_ts_file(file_path, &allowed_licenses, &mut violations)?;
+    }
+    for file_path in &css_files {
+        lint_css_file(file_path, &allowed_licenses, &mut violations)?;
+    }
+    for file_path in &html_files {
+        lint_html_file(file_path, &allowed_licenses, &mut violations)?;
+    }
     for file_path in &mac_additions_files {
         lint_mac_sysroot_addition_file(
             file_path,
@@ -2418,12 +3413,16 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         .saturating_add(wat_files.len())
         .saturating_add(stagel_files.len())
         .saturating_add(c_asm_files.len())
+        .saturating_add(js_files.len())
+        .saturating_add(ts_files.len())
+        .saturating_add(css_files.len())
+        .saturating_add(html_files.len())
         .saturating_add(mac_additions_files.len())
         .saturating_add(mac_patches_files.len());
 
     if violations.is_empty() {
         println!(
-            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly, {} MacSDKAdditions, {} MacSDKPatches)",
+            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly, {} JS, {} TS, {} CSS, {} HTML, {} MacSDKAdditions, {} MacSDKPatches)",
             total_files,
             rs_files.len(),
             scm_files.len(),
@@ -2433,6 +3432,10 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
             wat_files.len(),
             stagel_files.len(),
             c_asm_files.len(),
+            js_files.len(),
+            ts_files.len(),
+            css_files.len(),
+            html_files.len(),
             mac_additions_files.len(),
             mac_patches_files.len()
         );
@@ -3309,6 +4312,211 @@ license = "AGPL-3.0-or-later AND (Apache-2.0 WITH LLVM-exception) AND NCSA AND B
         assert_eq!(before_add, fs::read_to_string(&add_h).unwrap());
         assert_eq!(before_patch, fs::read_to_string(&patch_h).unwrap());
         assert_eq!(before_py, fs::read_to_string(&script_py).unwrap());
+
+        fs::remove_dir_all(&temp_dir).ok();
+    }
+
+    #[test]
+    fn test_js_ts_css_html_lint_and_derived_spdx_headers() {
+        let temp_dir = std::env::temp_dir()
+            .join(format!("test_web_headers_{}", std::process::id()));
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let mut allowed = BTreeSet::new();
+        allowed.insert("AGPL-3.0-or-later".to_string());
+        allowed.insert("MIT".to_string());
+
+        // 1. JavaScript: standard LibreJS + C_AGPL_HEADER + @license-end
+        let js_valid = temp_dir.join("app.js");
+        fs::write(
+            &js_valid,
+            format!("{JS_LIBREJS_AGPL_START}\n{C_AGPL_HEADER}\n\nexport const x = 1;\n\n{JS_LIBREJS_END}\n"),
+        )
+        .unwrap();
+        let mut v = Vec::new();
+        lint_js_file(&js_valid, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "valid JS should pass: {v:?}");
+
+        // JavaScript: missing @license-end fails
+        let js_no_end = temp_dir.join("no_end.js");
+        fs::write(
+            &js_no_end,
+            format!("{JS_LIBREJS_AGPL_START}\n{C_AGPL_HEADER}\n\nexport const x = 1;\n"),
+        )
+        .unwrap();
+        v.clear();
+        lint_js_file(&js_no_end, &allowed, &mut v).unwrap();
+        assert_eq!(v.len(), 1);
+        assert!(v[0].message.contains(JS_LIBREJS_END));
+
+        // JavaScript: derived merged SPDX header passes when allowed, fails when unlisted
+        let js_derived = temp_dir.join("derived.js");
+        let derived_c_header = format!(
+            "/* SPDX-License-Identifier: AGPL-3.0-or-later AND MIT */\n/* SPDX-License-Identifier for parts derived from widget-lib: MIT */\n{C_AGPL_COPYRIGHT_BLOCK}"
+        );
+        fs::write(
+            &js_derived,
+            format!("{JS_LIBREJS_AGPL_START}\n{derived_c_header}\n\nexport const y = 2;\n\n{JS_LIBREJS_END}\n"),
+        )
+        .unwrap();
+        v.clear();
+        lint_js_file(&js_derived, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "derived JS should pass: {v:?}");
+
+        let mut agpl_only_allowed = BTreeSet::new();
+        agpl_only_allowed.insert("AGPL-3.0-or-later".to_string());
+        v.clear();
+        lint_js_file(&js_derived, &agpl_only_allowed, &mut v).unwrap();
+        assert!(
+            v.iter().any(|err| err.message.contains("`MIT`")),
+            "unlisted MIT in derived JS must fail: {v:?}"
+        );
+
+        // 2. TypeScript: .d.ts and derived SPDX
+        let dts_valid = temp_dir.join("globals.d.ts");
+        fs::write(&dts_valid, format!("{C_AGPL_HEADER}\n\ntype Foo = string;\n"))
+            .unwrap();
+        v.clear();
+        lint_ts_file(&dts_valid, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "valid .d.ts should pass: {v:?}");
+
+        // 3. CSS: C_AGPL_HEADER and @charset valid; // line comments rejected
+        let css_valid = temp_dir.join("style.css");
+        fs::write(
+            &css_valid,
+            format!("@charset \"UTF-8\";\n{derived_c_header}\n\nbody {{ margin: 0; }}\n"),
+        )
+        .unwrap();
+        v.clear();
+        lint_css_file(&css_valid, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "valid CSS should pass: {v:?}");
+
+        let css_bad_line_comment = temp_dir.join("bad_comment.css");
+        fs::write(
+            &css_bad_line_comment,
+            format!("{DEFAULT_AGPL_HEADER}\n\nbody {{ margin: 0; }}\n"),
+        )
+        .unwrap();
+        v.clear();
+        lint_css_file(&css_bad_line_comment, &allowed, &mut v).unwrap();
+        assert_eq!(
+            v.len(),
+            1,
+            "CSS must reject // line comments in DEFAULT_AGPL_HEADER"
+        );
+
+        // 4. HTML: HTML_AGPL_HEADER, <!DOCTYPE html>, and derived SPDX inside <!-- -->
+        let html_valid = temp_dir.join("page.html");
+        fs::write(
+            &html_valid,
+            format!("<!DOCTYPE html>\n{HTML_AGPL_HEADER}\n\n<p>Hello</p>\n"),
+        )
+        .unwrap();
+        v.clear();
+        lint_html_file(&html_valid, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "valid HTML should pass: {v:?}");
+
+        let html_derived = temp_dir.join("derived.html");
+        fs::write(
+            &html_derived,
+            format!("<!--\n{derived_c_header}\n-->\n<p>Derived</p>\n"),
+        )
+        .unwrap();
+        v.clear();
+        lint_html_file(&html_derived, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "derived HTML should pass: {v:?}");
+
+        v.clear();
+        lint_html_file(&html_derived, &agpl_only_allowed, &mut v).unwrap();
+        assert!(
+            v.iter()
+                .any(|err| err.line == 2 && err.message.contains("`MIT`")),
+            "unlisted MIT in derived HTML must report line 2: {v:?}"
+        );
+
+        fs::remove_dir_all(&temp_dir).ok();
+    }
+
+    #[test]
+    fn test_add_headers_preserves_existing_licenses_and_skips_notes() {
+        let temp_dir = std::env::temp_dir()
+            .join(format!("test_web_add_headers_{}", std::process::id()));
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        fs::write(
+            temp_dir.join("Cargo.toml"),
+            "[package]\nname = \"dummy\"\nversion = \"0.1.0\"\nlicense = \"AGPL-3.0-or-later AND MIT\"\n",
+        )
+        .unwrap();
+
+        // notes/ directory must be skipped entirely
+        let notes_dir = temp_dir.join("notes");
+        fs::create_dir_all(&notes_dir).unwrap();
+        fs::write(notes_dir.join("ref.js"), "var ref = 1;\n").unwrap();
+
+        // boa_host/data must NOT be skipped even though boa_host has Cargo.toml
+        let boa_dir = temp_dir.join("src/formats/javascript/boa_host");
+        let boa_data = boa_dir.join("data");
+        fs::create_dir_all(&boa_data).unwrap();
+        fs::write(boa_dir.join("Cargo.toml"), "[package]\nname = \"boa\"\n")
+            .unwrap();
+        let setup_js = boa_data.join("setup.js");
+        fs::write(&setup_js, "globalThis.x = 1;\n").unwrap();
+
+        // JS file with legacy AGPL-3.0 LibreJS tag should be upgraded cleanly without duplicating
+        let legacy_magnet_js = temp_dir.join("tool.js");
+        fs::write(
+            &legacy_magnet_js,
+            "// @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-3.0\n\nexport function f() {}\n\n// @license-end\n",
+        )
+        .unwrap();
+
+        // Files with existing third-party MIT/SPDX comments must NOT be overwritten by --add-headers
+        let third_party_css = temp_dir.join("glass.css");
+        let original_css = "/* MIT License\n * Copyright (c) 2023 Example\n */\n.btn { color: red; }\n";
+        fs::write(&third_party_css, original_css).unwrap();
+
+        let third_party_js = temp_dir.join("proxy.js");
+        let original_js = "// SPDX-License-Identifier for parts derived from Foo: MIT\nconsole.log(1);\n";
+        fs::write(&third_party_js, original_js).unwrap();
+
+        let plain_ts = temp_dir.join("types.d.ts");
+        fs::write(&plain_ts, "export type Id = string;\n").unwrap();
+
+        let plain_html = temp_dir.join("intro.html");
+        fs::write(&plain_html, "<p>Intro</p>\n").unwrap();
+
+        let discovered = find_files(&temp_dir).unwrap();
+        assert!(
+            !discovered.js_files.iter().any(|p| p.ends_with("ref.js")),
+            "notes/ref.js must be skipped"
+        );
+        assert!(
+            discovered.js_files.contains(&setup_js),
+            "boa_host/data/setup.js must be discovered"
+        );
+        assert_eq!(discovered.ts_files, vec![plain_ts.clone()]);
+        assert_eq!(discovered.css_files, vec![third_party_css.clone()]);
+        assert_eq!(discovered.html_files, vec![plain_html.clone()]);
+
+        run(&temp_dir, true).unwrap();
+
+        // Third-party files must remain completely untouched until manually merged
+        assert_eq!(fs::read_to_string(&third_party_css).unwrap(), original_css);
+        assert_eq!(fs::read_to_string(&third_party_js).unwrap(), original_js);
+
+        // Plain / legacy-magnet files must now pass linting and have no duplicate @license-end
+        let allowed = load_allowed_licenses(&temp_dir).unwrap();
+        let mut v = Vec::new();
+        lint_js_file(&setup_js, &allowed, &mut v).unwrap();
+        lint_js_file(&legacy_magnet_js, &allowed, &mut v).unwrap();
+        lint_ts_file(&plain_ts, &allowed, &mut v).unwrap();
+        lint_html_file(&plain_html, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "auto-populated files must pass: {v:?}");
+
+        let upgraded_tool = fs::read_to_string(&legacy_magnet_js).unwrap();
+        assert_eq!(upgraded_tool.matches("// @license-end").count(), 1);
+        assert_eq!(upgraded_tool.matches("// @license magnet:").count(), 1);
 
         fs::remove_dir_all(&temp_dir).ok();
     }

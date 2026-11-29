@@ -104,8 +104,11 @@ pub fn run_all(
         wat_files,
         stagel_files,
         c_asm_files,
+        js_files,
+        ts_files,
+        css_files,
+        html_files,
         violations: discovery_header_violations,
-        ..
     } = headers::find_files(workspace_root)?;
 
     // AST linter files (all .rs files in workspace, preserving scope across generated/):
@@ -278,6 +281,94 @@ pub fn run_all(
                 if let Ok(mut lock) = parallel_io_errors.lock() {
                     lock.push(format!(
                         "failed to check C/assembly file {}: {:#}",
+                        f.display(),
+                        e
+                    ));
+                }
+            }
+        }
+    });
+
+    js_files.par_iter().for_each(|f| {
+        let mut v = Vec::new();
+        match headers::lint_js_file(f, &allowed_licenses, &mut v) {
+            Ok(()) => {
+                if !v.is_empty() {
+                    if let Ok(mut lock) = non_rs_violations.lock() {
+                        lock.extend(v);
+                    }
+                }
+            }
+            Err(e) => {
+                if let Ok(mut lock) = parallel_io_errors.lock() {
+                    lock.push(format!(
+                        "failed to check JavaScript file {}: {:#}",
+                        f.display(),
+                        e
+                    ));
+                }
+            }
+        }
+    });
+
+    ts_files.par_iter().for_each(|f| {
+        let mut v = Vec::new();
+        match headers::lint_ts_file(f, &allowed_licenses, &mut v) {
+            Ok(()) => {
+                if !v.is_empty() {
+                    if let Ok(mut lock) = non_rs_violations.lock() {
+                        lock.extend(v);
+                    }
+                }
+            }
+            Err(e) => {
+                if let Ok(mut lock) = parallel_io_errors.lock() {
+                    lock.push(format!(
+                        "failed to check TypeScript file {}: {:#}",
+                        f.display(),
+                        e
+                    ));
+                }
+            }
+        }
+    });
+
+    css_files.par_iter().for_each(|f| {
+        let mut v = Vec::new();
+        match headers::lint_css_file(f, &allowed_licenses, &mut v) {
+            Ok(()) => {
+                if !v.is_empty() {
+                    if let Ok(mut lock) = non_rs_violations.lock() {
+                        lock.extend(v);
+                    }
+                }
+            }
+            Err(e) => {
+                if let Ok(mut lock) = parallel_io_errors.lock() {
+                    lock.push(format!(
+                        "failed to check CSS file {}: {:#}",
+                        f.display(),
+                        e
+                    ));
+                }
+            }
+        }
+    });
+
+    html_files.par_iter().for_each(|f| {
+        let mut v = Vec::new();
+        match headers::lint_html_file(f, &allowed_licenses, &mut v) {
+            Ok(()) => {
+                if !v.is_empty() {
+                    if let Ok(mut lock) = non_rs_violations.lock() {
+                        lock.extend(v);
+                    }
+                }
+            }
+            Err(e) => {
+                if let Ok(mut lock) = parallel_io_errors.lock() {
+                    lock.push(format!(
+                        "failed to check HTML file {}: {:#}",
                         f.display(),
                         e
                     ));
@@ -531,11 +622,15 @@ If you don't understand why that diff is missing the point of this lint, re-read
         .saturating_add(shell_files.len())
         .saturating_add(wat_files.len())
         .saturating_add(stagel_files.len())
-        .saturating_add(c_asm_files.len());
+        .saturating_add(c_asm_files.len())
+        .saturating_add(js_files.len())
+        .saturating_add(ts_files.len())
+        .saturating_add(css_files.len())
+        .saturating_add(html_files.len());
 
     if ast_results.header_violations.is_empty() {
         println!(
-            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly)",
+            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly, {} JS, {} TS, {} CSS, {} HTML)",
             total_header_files,
             header_rs_files.len(),
             scm_files.len(),
@@ -544,7 +639,11 @@ If you don't understand why that diff is missing the point of this lint, re-read
             shell_files.len(),
             wat_files.len(),
             stagel_files.len(),
-            c_asm_files.len()
+            c_asm_files.len(),
+            js_files.len(),
+            ts_files.len(),
+            css_files.len(),
+            html_files.len()
         );
     } else {
         any_failure = true;
