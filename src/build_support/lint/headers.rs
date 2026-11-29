@@ -301,23 +301,49 @@ fn contains_keyword(text: &str, keyword: &str) -> bool {
     false
 }
 
-/// Check if any non-doc comment in the file contains MIT, APACHE, GPL, or SPDX.
-fn comment_contains_licensing_keywords(content: &str) -> bool {
-    let keywords = ["MIT", "APACHE", "GPL", "SPDX"];
+const LICENSING_COMMENT_KEYWORDS: &[&str] = &[
+    "MIT",
+    "APACHE",
+    "GPL",
+    "LGPL",
+    "MPL",
+    "BSD",
+    "CC0",
+    "ISC",
+    "UNLICENSE",
+    "WTFPL",
+    "OFL",
+    "ARTISTIC",
+    "ZLIB",
+    "NCSA",
+    "SPDX",
+    "COPYRIGHT",
+];
 
+fn text_has_licensing_keywords(text: &str) -> bool {
+    LICENSING_COMMENT_KEYWORDS
+        .iter()
+        .any(|kw| contains_keyword(text, kw))
+}
+
+/// Check if any non-doc comment in a C/Rust/JS/TS file contains licensing keywords.
+fn comment_contains_licensing_keywords(
+    content: &str,
+    allow_line_comments: bool,
+) -> bool {
     let mut chars = content.chars().peekable();
     let mut in_line_comment = false;
     let mut in_block_comment = false;
-    let mut in_string = false;
+    let mut active_quote: Option<char> = None;
     let mut is_doc_comment = false;
     let mut current_comment = String::new();
 
     while let Some(ch) = chars.next() {
-        if in_string {
+        if let Some(q) = active_quote {
             if ch == '\\' {
                 let _ = chars.next(); // skip escaped char
-            } else if ch == '"' {
-                in_string = false;
+            } else if ch == q {
+                active_quote = None;
             }
             continue;
         }
@@ -325,12 +351,10 @@ fn comment_contains_licensing_keywords(content: &str) -> bool {
         if in_line_comment {
             if ch == '\n' {
                 in_line_comment = false;
-                if !is_doc_comment {
-                    for kw in &keywords {
-                        if contains_keyword(&current_comment, kw) {
-                            return true;
-                        }
-                    }
+                if !is_doc_comment
+                    && text_has_licensing_keywords(&current_comment)
+                {
+                    return true;
                 }
                 current_comment.clear();
                 is_doc_comment = false;
@@ -344,12 +368,10 @@ fn comment_contains_licensing_keywords(content: &str) -> bool {
             if ch == '*' && chars.peek() == Some(&'/') {
                 let _ = chars.next();
                 in_block_comment = false;
-                if !is_doc_comment {
-                    for kw in &keywords {
-                        if contains_keyword(&current_comment, kw) {
-                            return true;
-                        }
-                    }
+                if !is_doc_comment
+                    && text_has_licensing_keywords(&current_comment)
+                {
+                    return true;
                 }
                 current_comment.clear();
                 is_doc_comment = false;
@@ -359,9 +381,10 @@ fn comment_contains_licensing_keywords(content: &str) -> bool {
             continue;
         }
 
-        if ch == '"' {
-            in_string = true;
-        } else if ch == '/' && chars.peek() == Some(&'/') {
+        if ch == '"' || ch == '\'' || (allow_line_comments && ch == '`') {
+            active_quote = Some(ch);
+        } else if allow_line_comments && ch == '/' && chars.peek() == Some(&'/')
+        {
             let _ = chars.next();
             in_line_comment = true;
             if chars.peek() == Some(&'!') {
@@ -376,14 +399,31 @@ fn comment_contains_licensing_keywords(content: &str) -> bool {
         }
     }
 
-    if in_line_comment && !is_doc_comment {
-        for kw in &keywords {
-            if contains_keyword(&current_comment, kw) {
-                return true;
-            }
-        }
+    if (in_line_comment || in_block_comment)
+        && !is_doc_comment
+        && text_has_licensing_keywords(&current_comment)
+    {
+        return true;
     }
 
+    false
+}
+
+/// Check if any HTML `<!-- ... -->` comment contains licensing keywords.
+fn html_comment_contains_licensing_keywords(content: &str) -> bool {
+    let mut rest = content;
+    while let Some(start) = rest.find("<!--") {
+        let after_open = rest.get(start.saturating_add(4)..).unwrap_or("");
+        if let Some(end) = after_open.find("-->") {
+            let comment = after_open.get(..end).unwrap_or("");
+            if text_has_licensing_keywords(comment) {
+                return true;
+            }
+            rest = after_open.get(end.saturating_add(3)..).unwrap_or("");
+        } else {
+            return text_has_licensing_keywords(after_open);
+        }
+    }
     false
 }
 
