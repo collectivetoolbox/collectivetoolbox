@@ -241,4 +241,24 @@ assert hasattr(shutil, "copytree")
         }
         Ok(())
     }
+
+    #[crate::ctb_test]
+    fn test_python_refcount_exceeds_15bit_limit() -> Result<()> {
+        let handle = std::thread::Builder::new()
+            .name("python-refcount-32bit".to_owned())
+            .stack_size(8 * 1024 * 1024)
+            .spawn(|| {
+                // Allocate > 32,768 simultaneous int/str objects sharing built-in
+                // type refcounts to guard against 15-bit 32-bit RefCount overflow.
+                let code = r#"
+items = [f"item-{i}" for i in range(40000)]
+assert len(items) == 40000
+assert items[0] == "item-0"
+assert items[-1] == "item-39999"
+"#;
+                run_python_code(code)
+            })
+            .expect("Failed to spawn thread");
+        handle.join().expect("Thread panicked")
+    }
 }
