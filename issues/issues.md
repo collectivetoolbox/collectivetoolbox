@@ -231,5 +231,3 @@ Proposal: temporarily instrument all Dc routine invocations (maybe some special 
 - --recover-graph is documented for all subcommands, rather than just being a global flag like --use-bundled-tls-validator or being only shown on relevant commands
 
 - CLI breadcrumbs links to nonexistent file /docs/cli
-
-- No license headers on JS files (and TS?)

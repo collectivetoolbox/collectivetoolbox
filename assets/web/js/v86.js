@@ -1,12 +1,31 @@
+// @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-v3-or-Later
+/* SPDX-License-Identifier: AGPL-3.0-or-later AND BSD-2-Clause AND MIT */
+/* SPDX-License-Identifier for parts derived from v86: BSD-2-Clause AND MIT */
+/*
+ * This file is part of Collective Toolbox, a database and document workspace and utilities.
+ * Copyright (C) 2026 Collective Toolbox Developers
+ * Contact: info@collectivetoolbox.com
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+ * A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License along
+ * with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+// See full license text at end of file.
+
 /**
  * v86 Emulator WebUI Integration
  *
  * Handles v86 emulator instantiation, state loading/saving, disk image
  * mounting, canvas/terminal layout switching, and statistics monitoring.
  */
-
-// SPDX-License-Identifier for parts derived from v86: BSD-2-Clause AND MIT
-// See full license text at end of file.
 
 // @ts-nocheck: Third-party v86 module types are dynamically loaded at runtime
 import { V86 } from "/vendor/v86/src/browser/starter.js?v=1";
@@ -755,3 +774,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 */
+
+// @license-end
