@@ -4662,7 +4662,6 @@ int ctb_kevent_shim(
 
     int receipts_written = 0;
     int all_changes_requested_receipt = (nchanges > 0);
-    struct timespec zts = { 0, 0 };
 
     for (int i = 0; i < nchanges; i++) {
         struct ctb_kevent32 chg = changelist[i];
@@ -4676,13 +4675,11 @@ int ctb_kevent_shim(
         } else {
             struct ctb_kevent32 stripped = chg;
             stripped.flags = (uint16_t)(chg.flags & ~CTB_EV_RECEIPT);
-            struct ctb_kevent32 err_ev;
-            memset(&err_ev, 0, sizeof(err_ev));
-            int rc = ctb_raw_kevent(kq, &stripped, 1, &err_ev, 1, &zts);
-            if (rc < 0) {
+            /* Pass `nevents = 0` so XNU registers/modifies/deletes the knote
+             * and returns any registration error via `errno` without calling
+             * `kqueue_scan` and consuming ready `EV_CLEAR` edge events. */
+            if (ctb_raw_kevent(kq, &stripped, 1, 0, 0, 0) < 0) {
                 err_code = errno;
-            } else if (rc == 1 && (err_ev.flags & CTB_EV_ERROR) != 0) {
-                err_code = (int)err_ev.data;
             }
         }
 
