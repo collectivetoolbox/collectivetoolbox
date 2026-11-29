@@ -95,28 +95,18 @@ pub fn run_all(
 
     // 2. Discover files:
     // Header linter files (with standard header exclusions such as generated directories):
-    let mut header_rs_files = Vec::new();
-    let mut scm_files = Vec::new();
-    let mut docker_files = Vec::new();
-    let mut shell_files = Vec::new();
-    let mut python_files = Vec::new();
-    let mut wat_files = Vec::new();
-    let mut stagel_files = Vec::new();
-    let mut c_asm_files = Vec::new();
-    let mut discovery_header_violations = Vec::new();
-
-    headers::find_files(
-        workspace_root,
-        &mut header_rs_files,
-        &mut scm_files,
-        &mut docker_files,
-        &mut shell_files,
-        &mut python_files,
-        &mut wat_files,
-        &mut stagel_files,
-        &mut c_asm_files,
-        &mut discovery_header_violations,
-    )?;
+    let headers::DiscoveredFiles {
+        rs_files: header_rs_files,
+        scm_files,
+        docker_files,
+        shell_files,
+        python_files,
+        wat_files,
+        stagel_files,
+        c_asm_files,
+        violations: discovery_header_violations,
+        ..
+    } = headers::find_files(workspace_root)?;
 
     // AST linter files (all .rs files in workspace, preserving scope across generated/):
     let mut ast_rs_files = Vec::new();

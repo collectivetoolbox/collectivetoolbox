@@ -2042,7 +2042,7 @@ fn add_headers(rs_files: &[PathBuf], workspace_root: &Path) -> Result<()> {
         }
 
         // If contains MIT, APACHE, GPL, or SPDX in any comment, skip automated edits
-        if comment_contains_licensing_keywords(&content) {
+        if comment_contains_licensing_keywords(&content, true) {
             let relative =
                 file_path.strip_prefix(workspace_root).unwrap_or(file_path);
             println!(
@@ -2265,30 +2265,20 @@ fn add_shell_headers(
 pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     let allowed_licenses = load_allowed_licenses(workspace_root)?;
 
-    let mut rs_files = Vec::new();
-    let mut scm_files = Vec::new();
-    let mut docker_files = Vec::new();
-    let mut shell_files = Vec::new();
-    let mut python_files = Vec::new();
-    let mut wat_files = Vec::new();
-    let mut stagel_files = Vec::new();
-    let mut c_asm_files = Vec::new();
+    let DiscoveredFiles {
+        rs_files,
+        scm_files,
+        docker_files,
+        shell_files,
+        python_files,
+        wat_files,
+        stagel_files,
+        c_asm_files,
+        mut violations,
+        ..
+    } = find_files(workspace_root)?;
     let mut mac_additions_files = Vec::new();
     let mut mac_patches_files = Vec::new();
-    let mut violations = Vec::new();
-
-    find_files(
-        workspace_root,
-        &mut rs_files,
-        &mut scm_files,
-        &mut docker_files,
-        &mut shell_files,
-        &mut python_files,
-        &mut wat_files,
-        &mut stagel_files,
-        &mut c_asm_files,
-        &mut violations,
-    )?;
     find_regular_files_sorted(
         &workspace_root.join("vendor/macos-minimal-sdk-additions"),
         &mut mac_additions_files,
@@ -2965,29 +2955,13 @@ mod tests {
         let vendor_file = vendor_dir.join("lib.rs");
         fs::write(&vendor_file, "fn vendor() {}\n").unwrap();
 
-        let mut rs_files = Vec::new();
-        let mut scm_files = Vec::new();
-        let mut docker_files = Vec::new();
-        let mut shell_files = Vec::new();
-        let mut python_files = Vec::new();
-        let mut wat_files = Vec::new();
-        let mut stagel_files = Vec::new();
-        let mut c_asm_files = Vec::new();
-        let mut violations = Vec::new();
-
-        find_files(
-            &temp_dir,
-            &mut rs_files,
-            &mut scm_files,
-            &mut docker_files,
-            &mut shell_files,
-            &mut python_files,
-            &mut wat_files,
-            &mut stagel_files,
-            &mut c_asm_files,
-            &mut violations,
-        )
-        .unwrap();
+        let DiscoveredFiles {
+            rs_files,
+            scm_files,
+            shell_files,
+            python_files,
+            ..
+        } = find_files(&temp_dir).unwrap();
 
         assert_eq!(scm_files, vec![patch_file]);
         assert_eq!(shell_files, vec![test_compressors]);
@@ -3017,29 +2991,11 @@ mod tests {
             return;
         };
 
-        let mut rs_files = Vec::new();
-        let mut scm_files = Vec::new();
-        let mut docker_files = Vec::new();
-        let mut shell_files = Vec::new();
-        let mut python_files = Vec::new();
-        let mut wat_files = Vec::new();
-        let mut stagel_files = Vec::new();
-        let mut c_asm_files = Vec::new();
-        let mut violations = Vec::new();
-
-        find_files(
-            &repo_root,
-            &mut rs_files,
-            &mut scm_files,
-            &mut docker_files,
-            &mut shell_files,
-            &mut python_files,
-            &mut wat_files,
-            &mut stagel_files,
-            &mut c_asm_files,
-            &mut violations,
-        )
-        .unwrap();
+        let DiscoveredFiles {
+            scm_files,
+            shell_files,
+            ..
+        } = find_files(&repo_root).unwrap();
 
         let has_test_compressors = shell_files.iter().any(|p| {
             p.ends_with("src/formats/compression/fixtures/test-compressors")
@@ -3136,29 +3092,12 @@ mod tests {
         fs::create_dir_all(&crate_data).unwrap();
         fs::write(crate_data.join("sample.rs"), "fn sample() {}\n").unwrap();
 
-        let mut rs_files = Vec::new();
-        let mut scm_files = Vec::new();
-        let mut docker_files = Vec::new();
-        let mut shell_files = Vec::new();
-        let mut python_files = Vec::new();
-        let mut wat_files = Vec::new();
-        let mut stagel_files = Vec::new();
-        let mut c_asm_files = Vec::new();
-        let mut violations = Vec::new();
-
-        find_files(
-            &temp_dir,
-            &mut rs_files,
-            &mut scm_files,
-            &mut docker_files,
-            &mut shell_files,
-            &mut python_files,
-            &mut wat_files,
-            &mut stagel_files,
-            &mut c_asm_files,
-            &mut violations,
-        )
-        .unwrap();
+        let DiscoveredFiles {
+            rs_files,
+            scm_files,
+            shell_files,
+            ..
+        } = find_files(&temp_dir).unwrap();
 
         // Verify nested vendor, nested generated, and kaitai generated rs files are included
         assert!(
@@ -3298,28 +3237,8 @@ mod tests {
             .unwrap();
         assert_eq!(bad_asm_violations.len(), 1);
 
-        let mut rs_files = Vec::new();
-        let mut scm_files = Vec::new();
-        let mut docker_files = Vec::new();
-        let mut shell_files = Vec::new();
-        let mut python_files = Vec::new();
-        let mut wat_files = Vec::new();
-        let mut stagel_files = Vec::new();
-        let mut c_asm_files = Vec::new();
-        let mut violations = Vec::new();
-        find_files(
-            &temp_dir,
-            &mut rs_files,
-            &mut scm_files,
-            &mut docker_files,
-            &mut shell_files,
-            &mut python_files,
-            &mut wat_files,
-            &mut stagel_files,
-            &mut c_asm_files,
-            &mut violations,
-        )
-        .unwrap();
+        let DiscoveredFiles { c_asm_files, .. } =
+            find_files(&temp_dir).unwrap();
         assert_eq!(c_asm_files.len(), 5);
 
         fs::remove_dir_all(&temp_dir).ok();

@@ -1222,28 +1222,12 @@ pub fn check_discovered_files(
 pub fn check_workspace(
     workspace_root: &Path,
 ) -> Result<(usize, Vec<InsecureCurlViolation>)> {
-    let mut rs_files = Vec::new();
-    let mut scm_files = Vec::new();
-    let mut docker_files = Vec::new();
-    let mut shell_files = Vec::new();
-    let mut python_files = Vec::new();
-    let mut wat_files = Vec::new();
-    let mut stagel_files = Vec::new();
-    let mut c_asm_files = Vec::new();
-    let mut unused_header_violations = Vec::new();
-
-    headers::find_files(
-        workspace_root,
-        &mut rs_files,
-        &mut scm_files,
-        &mut docker_files,
-        &mut shell_files,
-        &mut python_files,
-        &mut wat_files,
-        &mut stagel_files,
-        &mut c_asm_files,
-        &mut unused_header_violations,
-    )?;
+    let headers::DiscoveredFiles {
+        docker_files,
+        shell_files,
+        python_files,
+        ..
+    } = headers::find_files(workspace_root)?;
 
     check_discovered_files(
         workspace_root,
