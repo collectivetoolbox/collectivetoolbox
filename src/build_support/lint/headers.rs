@@ -111,6 +111,7 @@ fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
         || rel_str == "node_modules"
         || rel_str == "ci-logs"
         || rel_str == "notes"
+        || (!rel_str.contains('/') && rel_str.starts_with("librejs-"))
     {
         return true;
     }

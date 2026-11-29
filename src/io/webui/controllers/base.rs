@@ -1016,6 +1016,7 @@ fn asset_or_404(state: &AppState, req: RequestState, path: &str) -> Response {
     }
 
     if let Some(bytes) = asset {
+        let bytes = wrap_js_asset_with_librejs_tags(path, bytes);
         let mime_guess = mime_guess::from_path(path).first();
         let mime_guess_str: Cow<'static, str> = match mime_guess {
             Some(mime) => Cow::Owned(mime.essence_str().to_string()),
@@ -1039,6 +1040,87 @@ fn asset_or_404(state: &AppState, req: RequestState, path: &str) -> Response {
         &req,
         format!("The requested URL '{path}' was not found."),
     )
+}
+
+/// Determine the LibreJS opening `@license` tag for vendored or build-generated
+/// JavaScript assets that do not store LibreJS tags on disk.
+fn librejs_opening_tag_for_asset_path(path: &str) -> Option<&'static str> {
+    use ctb_build_support::license_consts::{
+        JS_LIBREJS_AGPL_START, JS_LIBREJS_BSD_2_CLAUSE_START,
+        JS_LIBREJS_EXPAT_START,
+    };
+
+    let is_js = std::path::Path::new(path)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| {
+            ext.eq_ignore_ascii_case("js") || ext.eq_ignore_ascii_case("mjs")
+        });
+    if !is_js {
+        return None;
+    }
+
+    let clean_path: String = path
+        .split('/')
+        .filter(|seg| !seg.is_empty())
+        .collect::<Vec<_>>()
+        .join("/");
+    // Reason for fallback: asset URLs requested without a leading "web/" prefix (such as "/vendor/...") are already relative to the web root
+    let web_rel = clean_path.strip_prefix("web/").unwrap_or(&clean_path);
+
+    if web_rel.starts_with("vendor/coi-serviceworker/")
+        || web_rel.starts_with("vendor/jquery/")
+        || web_rel.starts_with("vendor/sync-message/")
+        || web_rel.starts_with("vendor/worker-webrtc/")
+        || clean_path.starts_with("docs/lib/static.files/")
+    {
+        Some(JS_LIBREJS_EXPAT_START)
+    } else if web_rel.starts_with("vendor/v86/") {
+        Some(JS_LIBREJS_BSD_2_CLAUSE_START)
+    } else if clean_path.starts_with("docs/lib/")
+        || web_rel.starts_with("lib/ctoolbox/")
+    {
+        Some(JS_LIBREJS_AGPL_START)
+    } else {
+        None
+    }
+}
+
+/// Wrap vendored or build-generated JavaScript payloads with LibreJS
+/// `@license` and `@license-end` comments on the fly when served over HTTP.
+fn wrap_js_asset_with_librejs_tags(path: &str, bytes: Vec<u8>) -> Vec<u8> {
+    use ctb_build_support::license_consts::JS_LIBREJS_END;
+
+    let Some(opening_line) = librejs_opening_tag_for_asset_path(path) else {
+        return bytes;
+    };
+
+    // Reason for fallback: JavaScript files without an optional UTF-8 BOM prefix use the full byte slice directly
+    let body_without_bom = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+    let trimmed = body_without_bom.trim_ascii_start();
+    if trimmed.starts_with(b"// @license")
+        || trimmed.starts_with(b"/* @license")
+    {
+        return bytes;
+    }
+
+    let mut out = Vec::with_capacity(
+        opening_line
+            .len()
+            .saturating_add(body_without_bom.len())
+            .saturating_add(JS_LIBREJS_END.len())
+            .saturating_add(4),
+    );
+    out.extend_from_slice(opening_line.as_bytes());
+    out.push(b'\n');
+    out.extend_from_slice(body_without_bom);
+    if !body_without_bom.ends_with(b"\n") {
+        out.push(b'\n');
+    }
+    out.push(b'\n');
+    out.extend_from_slice(JS_LIBREJS_END.as_bytes());
+    out.push(b'\n');
+    out
 }
 
 #[cfg(test)]
@@ -1377,5 +1459,131 @@ mod tests {
 
         // Ensure serving /installer-* streams directly from bh/ without writing duplicate files to downloads_cache
         assert!(!storage_dir.join("downloads_cache").exists());
+    }
+
+    #[crate::ctb_test]
+    fn test_wrap_js_asset_with_librejs_tags_unit() {
+        use ctb_build_support::license_consts::{
+            JS_LIBREJS_AGPL_START, JS_LIBREJS_BSD_2_CLAUSE_START,
+            JS_LIBREJS_END, JS_LIBREJS_EXPAT_START,
+        };
+
+        let sample = b"const x = 1;".to_vec();
+
+        // Expat (MIT) vendored packages and rustdoc static UI scripts
+        for path in [
+            "vendor/coi-serviceworker/coi-serviceworker.js",
+            "web/vendor/jquery/src/jquery.js",
+            "vendor/sync-message/index.js",
+            "vendor/worker-webrtc/window.js",
+            "docs/lib/static.files/main-abc.js",
+        ] {
+            let wrapped = wrap_js_asset_with_librejs_tags(path, sample.clone());
+            let s = String::from_utf8(wrapped).unwrap();
+            assert!(
+                s.starts_with(&format!("{JS_LIBREJS_EXPAT_START}\nconst x = 1;\n")),
+                "unexpected Expat header for {path}: {s}"
+            );
+            assert!(
+                s.ends_with(&format!("\n{JS_LIBREJS_END}\n")),
+                "missing @license-end for {path}: {s}"
+            );
+        }
+
+        // BSD-2-Clause for v86
+        let v86_wrapped = wrap_js_asset_with_librejs_tags(
+            "vendor/v86/src/browser/starter.js",
+            sample.clone(),
+        );
+        let v86_str = String::from_utf8(v86_wrapped).unwrap();
+        assert!(v86_str.starts_with(JS_LIBREJS_BSD_2_CLAUSE_START));
+        assert!(v86_str.ends_with(&format!("{JS_LIBREJS_END}\n")));
+
+        // AGPL-3.0-or-later for rustdoc crate items and wasm-bindgen glue
+        for path in [
+            "docs/lib/ctoolbox/sidebar-items.js",
+            "lib/ctoolbox/ctoolbox.js",
+        ] {
+            let agpl_wrapped =
+                wrap_js_asset_with_librejs_tags(path, sample.clone());
+            let agpl_str = String::from_utf8(agpl_wrapped).unwrap();
+            assert!(agpl_str.starts_with(JS_LIBREJS_AGPL_START));
+            assert!(agpl_str.ends_with(&format!("{JS_LIBREJS_END}\n")));
+        }
+
+        // Idempotent if already tagged, and untouched for non-JS files
+        let once = wrap_js_asset_with_librejs_tags(
+            "vendor/jquery/src/jquery.js",
+            sample.clone(),
+        );
+        let twice = wrap_js_asset_with_librejs_tags(
+            "vendor/jquery/src/jquery.js",
+            once.clone(),
+        );
+        assert_eq!(once, twice);
+
+        let non_js = b"MIT License".to_vec();
+        assert_eq!(
+            wrap_js_asset_with_librejs_tags(
+                "vendor/sync-message/LICENSE",
+                non_js.clone()
+            ),
+            non_js
+        );
+    }
+
+    #[crate::ctb_test("tokio")]
+    async fn test_vendored_js_routes_include_librejs_headers_and_footers() {
+        use ctb_build_support::license_consts::{
+            JS_LIBREJS_AGPL_START, JS_LIBREJS_BSD_2_CLAUSE_START,
+            JS_LIBREJS_END, JS_LIBREJS_EXPAT_START,
+        };
+
+        for url in [
+            "/vendor/coi-serviceworker/coi-serviceworker.js",
+            "/vendor/jquery/src/jquery.js",
+            "/vendor/sync-message/index.js",
+            "/vendor/worker-webrtc/window.js",
+        ] {
+            let (status, body) = test_get_no_login(url).await;
+            assert_eq!(status, 200, "failed GET {url}");
+            assert!(
+                body.starts_with(&format!("{JS_LIBREJS_EXPAT_START}\n")),
+                "{url} missing Expat LibreJS opening comment"
+            );
+            assert!(
+                body.trim_end().ends_with(JS_LIBREJS_END),
+                "{url} missing LibreJS @license-end comment"
+            );
+        }
+
+        for url in [
+            "/vendor/v86/src/browser/starter.js?v=1",
+            "/vendor/v86/src/floppy.js",
+        ] {
+            let (status, body) = test_get_no_login(url).await;
+            assert_eq!(status, 200, "failed GET {url}");
+            assert!(
+                body.starts_with(&format!("{JS_LIBREJS_BSD_2_CLAUSE_START}\n")),
+                "{url} missing BSD-2-Clause LibreJS opening comment"
+            );
+            assert!(
+                body.trim_end().ends_with(JS_LIBREJS_END),
+                "{url} missing LibreJS @license-end comment"
+            );
+        }
+
+        // Non-JS vendor assets must remain unmodified
+        let (lic_status, lic_body) =
+            test_get_no_login("/vendor/sync-message/LICENSE").await;
+        assert_eq!(lic_status, 200);
+        assert!(!lic_body.contains("@license"));
+
+        // First-party JS assets must carry exactly one @license and @license-end
+        let (app_status, app_body) = test_get_no_login("/app.js").await;
+        assert_eq!(app_status, 200);
+        assert!(app_body.starts_with(&format!("{JS_LIBREJS_AGPL_START}\n")));
+        assert_eq!(app_body.matches("// @license magnet:").count(), 1);
+        assert_eq!(app_body.matches(JS_LIBREJS_END).count(), 1);
     }
 }

@@ -85,6 +85,12 @@ pub const HTML_AGPL_HEADER: &str = r"<!--
 /// LibreJS opening license magnet comment required at the top of JS files.
 pub const JS_LIBREJS_AGPL_START: &str = "// @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-v3-or-Later";
 
+/// LibreJS opening license magnet comment for Expat (MIT) JS files.
+pub const JS_LIBREJS_EXPAT_START: &str = "// @license magnet:?xt=urn:btih:d3d9a9a6595521f9666a5e94cc830dab83b65699&dn=expat.txt Expat";
+
+/// LibreJS opening license magnet comment for BSD-2-Clause JS files.
+pub const JS_LIBREJS_BSD_2_CLAUSE_START: &str = "// @license magnet:?xt=urn:btih:87f119ba0b429ba17a44b4bffcab33165ebdacc0&dn=freebsd.txt BSD-2-Clause";
+
 /// LibreJS closing license comment required at the end of JS files.
 pub const JS_LIBREJS_END: &str = "// @license-end";
 
