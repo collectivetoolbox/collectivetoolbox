@@ -282,3 +282,5 @@ sending incremental file list
 - Keep a json or text file in ctoolbox user local data folder with a list of csc transfer journal paths, and ther CLI flags and paths. When starting a csc, if there is a matching transfer in that list and its journal was *not* cleanly closed and `--no-resume` was not passed, ask the user "Would you like to resume the previous transfer from [DATE] of this/these file/files, with options [command-line]? Y/N" or something ilke that.
 
 ```
+
+Installer: icon should be set for exe; test should also confirm OS language and keyboard layout is used for localization.
