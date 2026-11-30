@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of Collective Toolbox, a database and document workspace and utilities.
+# Copyright (C) 2026 Collective Toolbox Developers
+# Contact: info@collectivetoolbox.com
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+# A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# Provisioning script for the Alpine Linux 3.0 (x86) test VM using the local ISO
+# and pre-cached APK repository, creating an offline 'base-state' snapshot.
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+
+SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+REPO_ROOT="$(pwd)"
+
+source "$SCRIPT_DIR/vm-common"
+
+VM_DIR="$REPO_ROOT/ci-logs/VMs/Linux/Alpine"
+ISO_PATH="$VM_DIR/alpine-mini-3.0.0-x86.iso"
+APK_CACHE_DIR="$VM_DIR/apk-cache"
+TARGET_IMAGE="$VM_DIR/alpine.qcow2"
+WIP_IMAGE="$VM_DIR/alpine-provisioning.qcow2"
+SSH_KEY="$VM_DIR/id_ed25519"
+SSH_PUB="$VM_DIR/id_ed25519.pub"
+
+force=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --force)
+            force=1
+            ;;
+        -h|--help)
+            cat <<EOF
+Usage: ./scripts/setup-alpine-vm-image [--force]
+
+Provision ci-logs/VMs/Linux/Alpine/alpine.qcow2 from alpine-mini-3.0.0-x86.iso
+with OpenSSH and X11, disable external networking, and save 'base-state' snapshot.
+EOF
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+if [[ -f "$TARGET_IMAGE" && "$force" -ne 1 ]]; then
+    echo "Alpine VM image already exists at $TARGET_IMAGE (use --force to reprovision)."
+    exit 0
+fi
+
+if [[ ! -f "$ISO_PATH" ]]; then
+    echo "Error: Alpine ISO not found at $ISO_PATH" >&2
+    exit 1
+fi
+
+mkdir -p "$VM_DIR" "$APK_CACHE_DIR"
+
+if [[ ! -f "$SSH_KEY" ]]; then
+    ssh-keygen -t ed25519 -N "" -f "$SSH_KEY" -C "ctb-alpine-vm-test" >/dev/null
+    chmod 0600 "$SSH_KEY"
+    chmod 0644 "$SSH_PUB"
+fi
+PUB_KEY="$(cat "$SSH_PUB")"
+
+remove_if_exists "$WIP_IMAGE"
+qemu-img create -f qcow2 "$WIP_IMAGE" 6G >/dev/null
+
+TMP_SEED_DIR="/tmp/ctb-alpine-seed-$$"
+SEED_ISO="/tmp/ctb-alpine-seed-$$.iso"
+INIT_SOCKET_DIR="/tmp/ctb-alpine-init-$$"
+remove_if_exists "$TMP_SEED_DIR" "$SEED_ISO" "$INIT_SOCKET_DIR"
+mkdir -p "$TMP_SEED_DIR" "$INIT_SOCKET_DIR"
+
+cat <<EOF > "$TMP_SEED_DIR/install.sh"
+#!/bin/sh
+set -ex
+
+# Partition /dev/sda (single bootable Linux ext4 root partition, no swap)
+printf ",,L,*\n" | sfdisk -uM /dev/sda
+mdev -s
+sleep 1
+mkfs.ext4 -q /dev/sda1
+
+mkdir -p /mnt/target
+mount -t ext4 /dev/sda1 /mnt/target
+
+# Copy Alpine signing keys so offline apk cache verifies cleanly
+mkdir -p /mnt/target/etc/apk/keys
+cp -a /etc/apk/keys/* /mnt/target/etc/apk/keys/
+
+# Install base + OpenSSH + udev + X11 + Openbox + compiler from local ISO repo + cached APKs
+REPO_ARGS="--repository /media/cdrom/apks --repository /mnt/seed/repo"
+apk --root /mnt/target --initdb \$REPO_ARGS --update-cache add \
+    alpine-base syslinux e2fsprogs openssh openssh-sftp-server udev paxctl \
+    xorg-server xf86-video-vesa xf86-video-fbdev \
+    xf86-input-evdev xf86-input-mouse xf86-input-keyboard \
+    openbox xauth xdpyinfo xprop xwininfo \
+    setxkbmap xkbcomp xkeyboard-config \
+    gcc musl-dev libx11-dev libxft-dev pkgconf ttf-dejavu
+
+# Copy kernel, initramfs, and modloop directly from the boot ISO
+mkdir -p /mnt/target/boot /mnt/target/lib/modules
+cp /media/cdrom/boot/grsec /mnt/target/boot/vmlinuz-grsec
+cp /media/cdrom/boot/System.map-grsec /mnt/target/boot/System.map-grsec 2>/dev/null || true
+cp /media/cdrom/boot/config-grsec /mnt/target/boot/config-grsec 2>/dev/null || true
+
+# Unsquash modloop modules directly into /lib/modules so /dev/sda1 boots standalone
+mkdir -p /tmp/modloop_mnt
+mount -t squashfs -o loop /media/cdrom/boot/grsec.modloop.squashfs /tmp/modloop_mnt
+cp -a /tmp/modloop_mnt/modules/* /mnt/target/lib/modules/
+umount /tmp/modloop_mnt
+
+ROOT_UUID=\$(blkid -s UUID -o value /dev/sda1)
+cat <<FSTAB > /mnt/target/etc/fstab
+UUID=\$ROOT_UUID / ext4 rw,relatime 0 1
+proc /proc proc defaults 0 0
+sysfs /sys sysfs defaults 0 0
+devpts /dev/pts devpts gid=5,mode=620 0 0
+tmpfs /tmp tmpfs nosuid,nodev 0 0
+FSTAB
+
+# Build initramfs for /dev/sda1 ext4 boot and install syslinux bootloader
+mount -t proc proc /mnt/target/proc
+mount -t sysfs sys /mnt/target/sys
+mount --bind /dev /mnt/target/dev
+KVER=\$(ls /mnt/target/lib/modules | head -n 1)
+chroot /mnt/target mkinitfs -o /boot/initramfs-grsec "\$KVER"
+
+mkdir -p /mnt/target/boot/extlinux
+cat <<EXTLINUX > /mnt/target/boot/extlinux/extlinux.conf
+DEFAULT grsec
+PROMPT 0
+TIMEOUT 5
+LABEL grsec
+  KERNEL /boot/vmlinuz-grsec
+  INITRD /boot/initramfs-grsec
+  APPEND root=UUID=\$ROOT_UUID modules=sd-mod,usb-storage,ext4 quiet
+EXTLINUX
+chroot /mnt/target extlinux --install /boot/extlinux
+dd if=/mnt/target/usr/share/syslinux/mbr.bin of=/dev/sda bs=440 count=1 conv=notrunc
+
+# Configure hostname, loopback networking + eth0 DHCP (for QEMU user-mode hostfwd with restrict=on), and offline APK repos
+echo "alpine-ctb" > /mnt/target/etc/hostname
+cat <<HOSTS > /mnt/target/etc/hosts
+127.0.0.1 localhost alpine-ctb
+::1 localhost alpine-ctb
+HOSTS
+
+cat <<INTERFACES > /mnt/target/etc/network/interfaces
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp
+INTERFACES
+
+# Keep APK repositories strictly offline in the snapshot
+printf "# Offline VM snapshot: external APK repositories disabled\n" > /mnt/target/etc/apk/repositories
+
+# Configure root SSH key and sshd
+mkdir -p /mnt/target/root/.ssh
+chmod 0700 /mnt/target/root/.ssh
+printf '%s\n' '$PUB_KEY' > /mnt/target/root/.ssh/authorized_keys
+chmod 0600 /mnt/target/root/.ssh/authorized_keys
+chroot /mnt/target passwd -u root 2>/dev/null || sed -i 's/^root:!:/root:*:/' /mnt/target/etc/shadow
+cat <<SSHD_CFG >> /mnt/target/etc/ssh/sshd_config
+
+PermitRootLogin without-password
+PubkeyAuthentication yes
+PasswordAuthentication no
+UseDNS no
+SSHD_CFG
+
+# Configure X11 default resolution (1280x1024) and udev/evdev input
+mkdir -p /mnt/target/etc/X11/xorg.conf.d
+cat <<'XORG_CFG' > /mnt/target/etc/X11/xorg.conf.d/10-vesa-screen.conf
+Section "Screen"
+    Identifier "DefaultScreen"
+    SubSection "Display"
+        Depth 24
+        Modes "1280x1024" "1024x768"
+    EndSubSection
+EndSection
+XORG_CFG
+
+# Enable OpenRC boot/default services (no external network daemons)
+chroot /mnt/target rc-update add devfs sysinit
+chroot /mnt/target rc-update add dmesg sysinit
+chroot /mnt/target rc-update add mdev sysinit
+chroot /mnt/target rc-update add hwdrivers sysinit || true
+chroot /mnt/target rc-update add modules boot
+chroot /mnt/target rc-update add sysctl boot
+chroot /mnt/target rc-update add hostname boot
+chroot /mnt/target rc-update add bootmisc boot
+chroot /mnt/target rc-update add networking boot
+chroot /mnt/target rc-update add udev sysinit || true
+chroot /mnt/target rc-update add udev-postmount default || true
+chroot /mnt/target rc-update add sshd default
+chroot /mnt/target rc-update add local default
+
+umount /mnt/target/dev /mnt/target/sys /mnt/target/proc
+umount /mnt/target
+sync
+poweroff
+EOF
+chmod 0755 "$TMP_SEED_DIR/install.sh"
+
+genisoimage -output "$SEED_ISO" -volid ctbseed -iso-level 3 -joliet -joliet-long -rock -graft-points \
+    "$TMP_SEED_DIR/install.sh" \
+    "repo/x86=$APK_CACHE_DIR" >/dev/null 2>&1
+remove_if_exists "$TMP_SEED_DIR"
+
+MONITOR_SOCK="$INIT_SOCKET_DIR/monitor.sock"
+PID_FILE="$INIT_SOCKET_DIR/qemu.pid"
+
+echo "Booting Alpine 3.0 installer ISO (100% offline with restrict=on)..."
+qemu-system-x86_64 \
+    -nodefaults \
+    -accel tcg,thread=multi \
+    -M pc \
+    -cpu max \
+    -m 2048 \
+    -smp 2,cores=2,sockets=1 \
+    -drive "file=$WIP_IMAGE,if=none,id=drive0,format=qcow2" \
+    -device "ide-hd,bus=ide.0,unit=0,drive=drive0" \
+    -drive "file=$ISO_PATH,if=none,id=cdrom0,media=cdrom,readonly=on" \
+    -device "ide-cd,bus=ide.1,unit=0,drive=cdrom0" \
+    -drive "file=$SEED_ISO,if=none,id=cdrom1,media=cdrom,readonly=on" \
+    -device "ide-cd,bus=ide.1,unit=1,drive=cdrom1" \
+    -boot d \
+    -vga std \
+    -display none \
+    -monitor "unix:$MONITOR_SOCK,server,nowait" \
+    -pidfile "$PID_FILE" \
+    -netdev "user,id=net0,restrict=on" \
+    -device "e1000,netdev=net0" \
+    -daemonize
+
+echo -n "Waiting for Alpine ISO login prompt..."
+logged_in=0
+for i in $(seq 1 40); do
+    sleep 2
+    echo -n "."
+    probe_png="$INIT_SOCKET_DIR/boot.png"
+    if [[ "$logged_in" -eq 0 ]] && vm_cmd_screenshot "$MONITOR_SOCK" "$probe_png" >/dev/null 2>&1; then
+        ocr="$(tesseract "$probe_png" stdout 2>/dev/null || true)"
+        if printf '%s' "$ocr" | grep -iq "login:"; then
+            logged_in=1
+            echo ""
+            echo "Detected Alpine login prompt; running offline installation to /dev/sda..."
+            vm_cmd_type "$MONITOR_SOCK" "root
+"
+            sleep 1.5
+            vm_cmd_type "$MONITOR_SOCK" "mkdir -p /mnt/seed && mount -t iso9660 /dev/sr1 /mnt/seed && sh /mnt/seed/install.sh >/tmp/install.log 2>&1 || poweroff
+"
+            break
+        fi
+    fi
+done
+
+if [[ "$logged_in" -ne 1 ]]; then
+    echo "Error: Timed out waiting for Alpine ISO login prompt." >&2
+    vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "" "true" "Alpine Init VM" || true
+    remove_if_exists "$SEED_ISO" "$INIT_SOCKET_DIR"
+    exit 1
+fi
+
+echo -n "Waiting for installation to complete and power off..."
+for i in $(seq 1 120); do
+    if ! vm_is_running "$PID_FILE"; then
+        break
+    fi
+    sleep 2
+    echo -n "."
+done
+echo ""
+
+if vm_is_running "$PID_FILE"; then
+    echo "Error: Alpine installation timed out." >&2
+    vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "" "true" "Alpine Init VM" || true
+    remove_if_exists "$SEED_ISO" "$INIT_SOCKET_DIR"
+    exit 1
+fi
+
+remove_if_exists "$SEED_ISO" "$INIT_SOCKET_DIR"
+mv "$WIP_IMAGE" "$TARGET_IMAGE"
+qemu-img snapshot -c base-state "$TARGET_IMAGE"
+chmod 0755 "$SCRIPT_DIR/setup-alpine-vm-image" 2>/dev/null || true
+echo "Alpine 3.0 VM provisioning complete!"
+qemu-img snapshot -l "$TARGET_IMAGE"

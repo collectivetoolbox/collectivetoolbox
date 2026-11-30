@@ -699,6 +699,7 @@ print(d["field1"][0], d["field1"][1], d["field2"][0], d["field2"][1], d["row1_y"
         vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace"
         sleep 0.2
         vm_cmd_type "$MONITOR_SOCK" "$token_type"
+        vm_cmd_send_keys "$MONITOR_SOCK" "spc"
         sleep 0.4
 
         local typed_png="$shot_dir/04-after-typing.png"
@@ -717,6 +718,7 @@ print(d["field1"][0], d["field1"][1], d["field2"][0], d["field2"][1], d["row1_y"
         vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace"
         sleep 0.2
         vm_cmd_type "$MONITOR_SOCK" "$token_tab"
+        vm_cmd_send_keys "$MONITOR_SOCK" "spc"
         sleep 0.4
 
         local tab_png="$shot_dir/05-after-tabbing.png"
@@ -741,7 +743,7 @@ print(d["field1"][0], d["field1"][1], d["field2"][0], d["field2"][1], d["row1_y"
 
         vm_cmd_mouse_click "$VNC_SOCK" "$f2_x" "$f2_y" 1 1 "$MONITOR_SOCK"
         sleep 0.4
-        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace" "${mod}-v"
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace" "${mod}-v" "spc"
         sleep 0.5
 
         local intra_png="$shot_dir/06-intra-copy-paste.png"
@@ -754,7 +756,7 @@ print(d["field1"][0], d["field1"][1], d["field2"][0], d["field2"][1], d["row1_y"
         # 7. Test copying from an external window into the installer
         # ------------------------------------------------------------------
         echo "[7/8] Verifying copy from an external window into the installer..."
-        local token_ext_in="ExtPaste529"
+        local token_ext_in="ExtPaste429"
         local before_ext1="$shot_dir/07a-before-ext.png"
         local after_ext1="$shot_dir/07b-external-open.png"
         _vm_gui_open_and_focus_external_window "$before_ext1" "$after_ext1"
@@ -773,7 +775,7 @@ print(d["field1"][0], d["field1"][1], d["field2"][0], d["field2"][1], d["row1_y"
         # Activate installer window and focus Field 1, then paste
         vm_cmd_mouse_click "$VNC_SOCK" "$f1_x" "$f1_y" 1 1 "$MONITOR_SOCK"
         sleep 0.4
-        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace" "${mod}-v"
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace" "${mod}-v" "spc"
         sleep 0.5
 
         local ext_to_inst_png="$shot_dir/07d-pasted-in-installer.png"

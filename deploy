@@ -831,10 +831,12 @@ for target in "${targets[@]}"; do
 	elif [[ -f "$repository/built/system_graph_history.rsrc" ]]; then
 		link_or_copy "$repository/built/system_graph_history.rsrc" "$input_dir/system_graph_history.rsrc"
 	fi
-	if [[ -f "$repository/built/$target/v86_images.rsrc" ]]; then
-		link_or_copy "$repository/built/$target/v86_images.rsrc" "$input_dir/v86_images.rsrc"
-	elif [[ -f "$repository/built/v86_images.rsrc" ]]; then
-		link_or_copy "$repository/built/v86_images.rsrc" "$input_dir/v86_images.rsrc"
+	if [[ "$mock_artifacts" -eq 0 ]]; then
+		if [[ -f "$repository/built/$target/v86_images.rsrc" ]]; then
+			link_or_copy "$repository/built/$target/v86_images.rsrc" "$input_dir/v86_images.rsrc"
+		elif [[ -f "$repository/built/v86_images.rsrc" ]]; then
+			link_or_copy "$repository/built/v86_images.rsrc" "$input_dir/v86_images.rsrc"
+		fi
 	fi
 	if [[ ! -f "built/$target/ctoolbox-installer${exe_suffix}" ]]; then
 		echo "Error: Missing ctoolbox-installer${exe_suffix} for target '$target'." >&2
@@ -940,9 +942,21 @@ if [[ "$dry_run" -ne 0 ]]; then
 	fi
 fi
 
+devsign_env=()
+if [[ "$target_env" == "vm" ]]; then
+	host_pc_settings="${XDG_DATA_HOME:-$HOME/.local/share}/collectivetoolbox/config/pc_settings.json"
+	if [[ ! -f "$host_pc_settings" ]] || ! grep -q '"dev_signing_private_key"' "$host_pc_settings" 2>/dev/null; then
+		vm_sign_home="$repository/../ctb_release/vm-sign-home"
+		mkdir -p "$vm_sign_home/.local/share"
+		echo "Note: Generating ephemeral dev signing keypair for --target vm test run..."
+		HOME="$vm_sign_home" XDG_DATA_HOME="$vm_sign_home/.local/share" "$devsign_bin" ctb-dev-key-create --write >/dev/null
+		devsign_env=(env "HOME=$vm_sign_home" "XDG_DATA_HOME=$vm_sign_home/.local/share")
+	fi
+fi
+
 declare -A target_manifests=()
 for target in "${targets[@]}"; do
-	sign_output="$("$devsign_bin" ctb-dev-sign \
+	sign_output="$("${devsign_env[@]}" "$devsign_bin" ctb-dev-sign \
 		--input-dir "$base_input_dir/$target" \
 		--output-dir "$output_dir" \
 		--platform "$target")"

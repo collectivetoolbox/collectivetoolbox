@@ -457,9 +457,14 @@ sync_all_home() {
 				continue
 			fi
 			synced_users["$acct"]=1
-			if ! remote_ssh "$acct" "test -d '/home/${acct}'" >/dev/null 2>&1; then
+			local probe_rc=0
+			remote_ssh "$acct" "test -d '/home/${acct}'" >/dev/null 2>&1 || probe_rc=$?
+			if [[ "$probe_rc" -eq 1 ]]; then
 				echo "Skipping /home/${acct} (directory not present on ${server})."
 				continue
+			elif [[ "$probe_rc" -ne 0 ]]; then
+				echo "Error: SSH probe for ${acct}@${server}:${port} failed (exit ${probe_rc})." >&2
+				return "$probe_rc"
 			fi
 			echo "Syncing /home/${acct}..."
 			if [[ "$dry_run" -eq 0 ]]; then

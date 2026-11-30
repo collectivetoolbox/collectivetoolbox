@@ -31,6 +31,8 @@ source "$SCRIPT_DIR/vm-common"
 
 VM_DIR="$REPO_ROOT/ci-logs/VMs/Linux"
 TARGET_IMAGE="$VM_DIR/linux.qcow2"
+WIP_IMAGE="$VM_DIR/linux-provisioning.qcow2"
+HOST_PKG_CACHE="$VM_DIR/pkg-cache"
 SSH_KEY="$VM_DIR/id_ed25519"
 SSH_PUB="$VM_DIR/id_ed25519.pub"
 DEFAULT_URL="https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2"
@@ -43,6 +45,7 @@ Options:
   --image PATH      Path to an existing Arch Linux or Debian cloud qcow2 image
   --url URL         Download URL for the cloud image (default: Arch Linux basic cloud image)
   --force           Overwrite existing image in ci-logs/VMs/Linux/linux.qcow2
+  --fresh-base      Discard any unfinished linux-provisioning.qcow2 work-in-progress image
   -h, --help        Show this help message
 EOF
 }
@@ -50,6 +53,7 @@ EOF
 custom_image=""
 download_url="$DEFAULT_URL"
 force=0
+fresh_base=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -64,6 +68,9 @@ while [[ $# -gt 0 ]]; do
         --force)
             force=1
             ;;
+        --fresh-base)
+            fresh_base=1
+            ;;
         -h|--help)
             usage
             exit 0
@@ -77,7 +84,7 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-mkdir -p "$VM_DIR"
+mkdir -p "$VM_DIR" "$HOST_PKG_CACHE/pacman" "$HOST_PKG_CACHE/xlibre"
 
 if [[ -f "$TARGET_IMAGE" && "$force" -ne 1 ]]; then
     echo "Linux VM image already exists at $TARGET_IMAGE."
@@ -105,10 +112,14 @@ fi
 
 PUB_KEY="$(cat "$SSH_PUB")"
 
-TMP_BASE="/tmp/ctb-linux-base-$$.qcow2"
-remove_if_exists "$TMP_BASE"
+TMP_BASE="$WIP_IMAGE"
+if [[ "$fresh_base" -eq 1 ]]; then
+    remove_if_exists "$TMP_BASE"
+fi
 
-if [[ -n "$custom_image" ]]; then
+if [[ -f "$TMP_BASE" ]]; then
+    echo "Resuming from existing provisioning image (preserving downloaded packages): $TMP_BASE"
+elif [[ -n "$custom_image" ]]; then
     if [[ ! -f "$custom_image" ]]; then
         echo "Error: Specified image file not found: $custom_image" >&2
         exit 1
@@ -177,8 +188,11 @@ chmod 0755 "$TMP_CLOUD_DIR/bootstrap.sh"
 
 SEED_ISO="/tmp/ctb-cidata-$$.iso"
 remove_if_exists "$SEED_ISO"
-genisoimage -output "$SEED_ISO" -volid cidata -joliet -rock \
-    "$TMP_CLOUD_DIR/user-data" "$TMP_CLOUD_DIR/meta-data" "$TMP_CLOUD_DIR/bootstrap.sh" >/dev/null 2>&1
+genisoimage -output "$SEED_ISO" -volid cidata -iso-level 3 -joliet -joliet-long -rock -graft-points \
+    "$TMP_CLOUD_DIR/user-data" \
+    "$TMP_CLOUD_DIR/meta-data" \
+    "$TMP_CLOUD_DIR/bootstrap.sh" \
+    "pkg-cache=$HOST_PKG_CACHE" >/dev/null 2>&1
 remove_if_exists "$TMP_CLOUD_DIR"
 
 INIT_SOCKET_DIR="/tmp/ctb-linux-init-$$"
@@ -191,20 +205,32 @@ SERIAL_SOCK="$INIT_SOCKET_DIR/serial.sock"
 PID_FILE="$INIT_SOCKET_DIR/qemu.pid"
 INIT_SSH_PORT="22240"
 
+sync_guest_pkg_cache_to_host() {
+    scp -q -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+        -o BatchMode=yes -P "$INIT_SSH_PORT" \
+        "root@127.0.0.1:/var/cache/pacman/pkg/*.pkg.tar.*" "$HOST_PKG_CACHE/pacman/" 2>/dev/null || true
+    scp -q -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+        -o BatchMode=yes -P "$INIT_SSH_PORT" \
+        "root@127.0.0.1:/var/cache/ctb-xlibre/*.pkg.tar.*" "$HOST_PKG_CACHE/xlibre/" 2>/dev/null || true
+}
+
 cleanup_init_vm() {
+    # Sync any downloaded packages back to host cache and shut down cleanly without deleting $TMP_BASE
+    sync_guest_pkg_cache_to_host || true
     if [[ -f "$PID_FILE" ]]; then
-        vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "" "true" "Init VM" || true
+        vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "" "false" "Init VM" || true
     fi
-    remove_if_exists "$TMP_BASE" "$SEED_ISO" "$INIT_SOCKET_DIR"
+    remove_if_exists "$SEED_ISO" "$INIT_SOCKET_DIR"
 }
 
 echo "Booting VM for initial provisioning (SSH port $INIT_SSH_PORT)..."
 qemu-system-x86_64 \
     -nodefaults \
+    -accel tcg,thread=multi \
     -M pc \
     -cpu max \
     -m 4096 \
-    -smp 4 \
+    -smp 4,cores=4,sockets=1 \
     -device ahci,id=ahci0 \
     -drive "file=$TMP_BASE,if=none,id=drive0,format=qcow2" \
     -device ide-hd,bus=ahci0.0,drive=drive0 \
@@ -223,24 +249,36 @@ qemu-system-x86_64 \
 echo -n "Waiting for SSH readiness..."
 ssh_up=0
 console_bootstrapped=0
-for probe_idx in $(seq 1 90); do
+for probe_idx in $(seq 1 120); do
     if ssh -n -q -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
         -o BatchMode=yes -o ConnectTimeout=3 -p "$INIT_SSH_PORT" root@127.0.0.1 \
         "test -f /var/log/ctb-cloud-ssh-ready" 2>/dev/null; then
         ssh_up=1
         break
     fi
-    # Fallback for non-cloud-init Arch-Linux-*-basic images (default arch/arch console login)
-    if [[ "$probe_idx" -eq 10 && "$console_bootstrapped" -eq 0 ]]; then
-        console_bootstrapped=1
-        vm_cmd_type "$MONITOR_SOCK" "arch
+    # Fallback for non-cloud-init Arch-Linux-*-basic images (default arch/arch console login):
+    # poll VGA OCR every 5 probes once past 25s until the tty1 'login:' prompt appears.
+    if [[ "$console_bootstrapped" -eq 0 && "$probe_idx" -ge 12 && $((probe_idx % 5)) -eq 0 ]]; then
+        boot_png="$INIT_SOCKET_DIR/boot-probe.png"
+        if vm_cmd_screenshot "$MONITOR_SOCK" "$boot_png" >/dev/null 2>&1; then
+            boot_ocr="$(tesseract "$boot_png" stdout 2>/dev/null || true)"
+            if printf '%s' "$boot_ocr" | grep -iq "login:"; then
+                console_bootstrapped=1
+                echo ""
+                echo "Detected console login prompt; bootstrapping SSH from seed ISO..."
+                vm_cmd_type "$MONITOR_SOCK" "arch
 "
-        sleep 1.5
-        vm_cmd_type "$MONITOR_SOCK" "arch
+                sleep 2.0
+                vm_cmd_type "$MONITOR_SOCK" "arch
 "
-        sleep 2.0
-        vm_cmd_type "$MONITOR_SOCK" "sudo sh -c 'mkdir -p /mnt/seed && mount /dev/sr0 /mnt/seed && sh /mnt/seed/bootstrap.sh'
+                sleep 3.0
+                vm_cmd_type "$MONITOR_SOCK" "sudo sh -c 'mkdir -p /mnt/seed && mount /dev/sr0 /mnt/seed && sh /mnt/seed/bootstrap.sh'
 "
+                sleep 2.0
+                vm_cmd_type "$MONITOR_SOCK" "arch
+"
+            fi
+        fi
     fi
     sleep 2
     echo -n "."
@@ -267,54 +305,116 @@ if [ -f /etc/ssh/sshd_config ] && ! grep -q "^UseDNS no" /etc/ssh/sshd_config; t
     printf "\nUseDNS no\n" >> /etc/ssh/sshd_config
 fi
 
+# Expand root partition and filesystem to fill the resized 20G virtual disk
+ROOT_SRC="$(findmnt -n -o SOURCE / | sed 's/\[.*\]//')"
+case "$ROOT_SRC" in
+    /dev/*[0-9])
+        DISK_DEV="$(printf '%s' "$ROOT_SRC" | sed -E 's/p?[0-9]+$//')"
+        PART_NUM="$(printf '%s' "$ROOT_SRC" | grep -oE '[0-9]+$')"
+        if [ -b "$DISK_DEV" ] && [ -n "$PART_NUM" ] && command -v sfdisk >/dev/null 2>&1; then
+            echo ", +" | sfdisk --no-reread --force -N "$PART_NUM" "$DISK_DEV" >/dev/null 2>&1 || true
+            partprobe "$DISK_DEV" >/dev/null 2>&1 || partx -u "$DISK_DEV" >/dev/null 2>&1 || true
+        fi
+        ROOT_FSTYPE="$(findmnt -n -o FSTYPE /)"
+        if [ "$ROOT_FSTYPE" = "btrfs" ] && command -v btrfs >/dev/null 2>&1; then
+            btrfs filesystem resize max / >/dev/null 2>&1 || true
+        elif command -v resize2fs >/dev/null 2>&1; then
+            resize2fs "$ROOT_SRC" >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+df -h /
+
 if command -v pacman >/dev/null 2>&1; then
     echo "=== Detected Arch Linux: installing deploy & GUI display server packages ==="
+    mkdir -p /mnt/seed
+    mountpoint -q /mnt/seed || mount /dev/sr0 /mnt/seed || true
+    [ ! -e /var/lib/pacman/db.lck ] || rm /var/lib/pacman/db.lck
+
+    printf 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n' > /etc/pacman.d/mirrorlist
     pacman-key --init
     pacman-key --populate archlinux
-    pacman -Syu --noconfirm
 
-    pacman -S --noconfirm --needed \
-        rsync curl libcap sudo openssh \
+    PACMAN_CACHE_ARGS=(--cachedir /var/cache/pacman/pkg)
+    if [ -d /mnt/seed/pkg-cache/pacman ] && ls /mnt/seed/pkg-cache/pacman/*.pkg.tar.zst >/dev/null 2>&1; then
+        echo "Using pre-downloaded host package cache mounted at /mnt/seed/pkg-cache/pacman..."
+        PACMAN_CACHE_ARGS=(--cachedir /mnt/seed/pkg-cache/pacman --cachedir /var/cache/pacman/pkg)
+    fi
+
+    if [ -s /mnt/seed/pkg-cache/sync/core.db ] && [ -s /mnt/seed/pkg-cache/sync/extra.db ]; then
+        mkdir -p /var/lib/pacman/sync
+        cp /mnt/seed/pkg-cache/sync/core.db /mnt/seed/pkg-cache/sync/extra.db /var/lib/pacman/sync/
+        pacman -Su --noconfirm "${PACMAN_CACHE_ARGS[@]}"
+    else
+        pacman -Syu --noconfirm "${PACMAN_CACHE_ARGS[@]}"
+    fi
+
+    pacman -S --noconfirm --needed "${PACMAN_CACHE_ARGS[@]}" \
+        rsync curl libcap libbsd sudo openssh \
         gcc pkgconf make \
-        xorg-server xorg-xinit xorg-xauth xorg-xdpyinfo xorg-xwininfo xorg-xrandr \
+        xorg-server xorg-xinit xorg-xauth xorg-xdpyinfo xorg-xprop xorg-xwininfo xorg-xrandr \
         xf86-video-vesa xf86-video-fbdev xf86-input-libinput \
         openbox libx11 libxft ttf-dejavu \
-        seatd labwc wl-clipboard gtk3 python python-gobject
+        seatd labwc wl-clipboard gtk3 python python-gobject \
+        xkeyboard-config xorg-setxkbmap xorg-xkbcomp
 
     echo "=== Pre-caching XLibre packages into /var/cache/ctb-xlibre ==="
-    pacman-key --keyserver keyserver.ubuntu.com --recv-keys 73580DE2EDDFA6D6 \
-        || pacman-key --recv-keys 73580DE2EDDFA6D6
-    pacman-key --lsign-key 73580DE2EDDFA6D6
-    if ! grep -q "^\[xlibre-stable\]" /etc/pacman.conf; then
-        cat <<'PACMAN_XLIBRE' >> /etc/pacman.conf
+    mkdir -p /var/cache/ctb-xlibre
+    if [ -s /mnt/seed/pkg-cache/xlibre/xlibre-archlinux.asc ] && ls /mnt/seed/pkg-cache/xlibre/*.pkg.tar.zst >/dev/null 2>&1; then
+        echo "Using pre-downloaded XLibre cache from /mnt/seed/pkg-cache/xlibre..."
+        pacman-key --add /mnt/seed/pkg-cache/xlibre/xlibre-archlinux.asc
+        XLIBRE_FPR="$(gpg --with-colons --show-keys /mnt/seed/pkg-cache/xlibre/xlibre-archlinux.asc | awk -F: '/^fpr:/ {print $10; exit}')"
+        pacman-key --lsign-key "$XLIBRE_FPR"
+        cp /mnt/seed/pkg-cache/xlibre/*.pkg.tar.zst* /var/cache/ctb-xlibre/
+    else
+        curl -fsSL https://packages.xlibre.net/arch/xlibre-archlinux.asc -o /tmp/xlibre-archlinux.asc
+        pacman-key --add /tmp/xlibre-archlinux.asc
+        XLIBRE_FPR="$(gpg --with-colons --show-keys /tmp/xlibre-archlinux.asc | awk -F: '/^fpr:/ {print $10; exit}')"
+        rm /tmp/xlibre-archlinux.asc
+        pacman-key --lsign-key "$XLIBRE_FPR"
+        if ! grep -q "^\[xlibre-stable\]" /etc/pacman.conf; then
+            cat <<'PACMAN_XLIBRE' >> /etc/pacman.conf
 
 [xlibre-stable]
 Server = https://packages.xlibre.net/arch/stable/$arch
 PACMAN_XLIBRE
-    fi
-    pacman -Sy
-    mkdir -p /var/cache/ctb-xlibre
-    XLIBRE_PKGS=()
-    for cand in xlibre-xserver xlibre-xserver-common xlibre-input-libinput xlibre-video-vesa xlibre-video-fbdev xlibre-xf86-input-libinput xlibre-xf86-video-vesa xlibre-xf86-video-fbdev; do
-        if pacman -Si "xlibre-stable/$cand" >/dev/null 2>&1; then
-            XLIBRE_PKGS+=("xlibre-stable/$cand")
         fi
-    done
-    if [ "${#XLIBRE_PKGS[@]}" -eq 0 ]; then
-        echo "Error: Could not resolve XLibre packages from xlibre-stable repository." >&2
-        pacman -Sl xlibre-stable >&2 || true
-        exit 1
+        pacman -Sy
+        XLIBRE_PKGS=()
+        for cand in xlibre-xserver xlibre-xserver-common xlibre-input-libinput xlibre-video-vesa xlibre-video-fbdev; do
+            if pacman -Si "xlibre-stable/$cand" >/dev/null 2>&1; then
+                XLIBRE_PKGS+=("xlibre-stable/$cand")
+            fi
+        done
+        if [ "${#XLIBRE_PKGS[@]}" -eq 0 ]; then
+            echo "Error: Could not resolve XLibre packages from xlibre-stable repository." >&2
+            pacman -Sl xlibre-stable >&2 || true
+            exit 1
+        fi
+        echo "Downloading XLibre packages (${XLIBRE_PKGS[*]}) to /var/cache/ctb-xlibre..."
+        pacman -Sw --noconfirm --cachedir /var/cache/ctb-xlibre "${XLIBRE_PKGS[@]}"
     fi
-    echo "Downloading XLibre packages (${XLIBRE_PKGS[*]}) to /var/cache/ctb-xlibre..."
-    pacman -Sw --noconfirm --cachedir /var/cache/ctb-xlibre "${XLIBRE_PKGS[@]}"
     ls -lh /var/cache/ctb-xlibre/
+    umount /mnt/seed >/dev/null 2>&1 || true
 
-    # Remove external repository block and disable internet-polling timers so
-    # snapshots run strictly offline.
+    # Remove external repository blocks and disable internet-polling timers so
+    # snapshots run strictly offline (while keeping /var/cache/pacman/pkg intact).
     cp /etc/pacman.conf /etc/pacman.conf.bak
     awk '/^\[xlibre-stable\]/{skip=1; next} /^\[/{skip=0} !skip' /etc/pacman.conf.bak > /etc/pacman.conf
     rm /etc/pacman.conf.bak
-    systemctl disable --now systemd-timesyncd.service reflector.service reflector.timer 2>/dev/null || true
+    printf '# Offline VM snapshot: external mirrors disabled\n' > /etc/pacman.d/mirrorlist
+    systemctl disable --now \
+        systemd-timesyncd.service \
+        systemd-time-wait-sync.service \
+        pacman-init.service \
+        archlinux-keyring-wkd-sync.timer \
+        archlinux-keyring-wkd-sync.service \
+        reflector.service \
+        reflector.timer 2>/dev/null || true
+    systemctl disable systemd-networkd-wait-online.service 2>/dev/null || true
+    if ! grep -q "archlinux" /etc/hosts 2>/dev/null; then
+        printf '127.0.0.1 localhost archlinux ctb-linux-vm\n::1 localhost archlinux ctb-linux-vm\n' >> /etc/hosts
+    fi
 
     systemctl enable sshd.service
     systemctl enable seatd.service || true
@@ -334,6 +434,8 @@ for acct in ctb-sudoer ctb-deployer ctb-server; do
     if ! id "$acct" >/dev/null 2>&1; then
         useradd -m -s /bin/bash "$acct"
     fi
+    # Unlock account for SSH public-key authentication while keeping password login disabled
+    usermod -p '*' "$acct"
     acct_home="/home/$acct"
     mkdir -p "$acct_home/.ssh"
     printf '%s\n' "$PUB_KEY" > "$acct_home/.ssh/authorized_keys"
@@ -360,7 +462,8 @@ GUEST_PROVISION_EOF
     exit 1
 fi
 
-echo "Provisioning succeeded! Shutting down VM cleanly..."
+echo "Provisioning succeeded! Syncing package caches to host and shutting down VM cleanly..."
+sync_guest_pkg_cache_to_host
 vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "" "false" "Init VM"
 remove_if_exists "$SEED_ISO" "$INIT_SOCKET_DIR"
 
