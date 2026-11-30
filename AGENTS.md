@@ -17,6 +17,7 @@
 - **Tests** are usually run using cargo. For testing that can't be done on the host, you can use the ci-logs/vm script. Helpful options include "screenshot", "screentext" (screenshot + OCR), and "serve" if you can't read one directly.
 - **CI failures** - Logs are in ci-logs/ folder. Gate completion of requests to resolve CI failures on `./lint --quick` and `./test-quick`. Requests other than for CI/linting fixes can use narrowly scoped tests and linting. Don't run lints or tests when only Markdown files are changed. Requests to fix or check lints and tests refer to the first of those and both of those commands, respectively, and resolving issues.
 - **Performance** - if asked to work on performance improvements, see notes/skills/perf.md for performance tools.
+- **Save outcomes of expensive operations** - e.g. if interacting with network services like installing packages in a VM, keep a copy on the host so they won't get downloaded twice.
 
 ### Dependencies & `vendor/`
 - **`vendor/ctb-vendored/`**: Auto-updated from crates.io. May be referenced, never edited.

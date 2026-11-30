@@ -284,3 +284,28 @@ sending incremental file list
 ```
 
 Installer: icon should be set for exe; test should also confirm OS language and keyboard layout is used for localization.
+
+
+ctb file could probably refine this to Alpine package (.apk) by the .apk extension. (Android also uses .apk; but as long as those aren't a TarGz it would avoid ambiguity)
+
+Outcome:          Matched (3 candidates) | Bytes Evaluated: 123409
+
+Top Detection:
+  Format:         TarGz [f291]
+  Dc ID:          2228515
+  MIME Type:      application/x-gtar
+  Confidence:     HighestConfidence (Score: 95/100)
+  Description:    TAR, Gzip
+
+Candidates Ranked by Likelihood:
+  1. TarGz (f291) (Confidence: HighestConfidence, Score: 95/100, MIME: application/x-gtar)
+     Evidence:
+       • ContainerStructure: Decompressed payload identified as compound format TarGz [f291] (score: 95)
+  2. @chain(f161 > f35) (Confidence: Strong, Score: 94/100, MIME: application/x-gtar compressed-encoding=application/gzip)
+     Evidence:
+       • ContainerStructure: Decompressed format chain @chain(f161 > f35) validated (score: 94)
+  3. Gzip (f35) (Confidence: Weak, Score: 55/100, MIME: application/gzip)
+     Evidence:
+       • Pronom (DROID): x-fmt/266 (score: 90)
+       • DualAnchored: BOF=0, EOF=None (score: 90)
+       • FileMagic (upstream Magdir): gzip compressed data, last modified: Tue Mar 17 07:33:36 2015, max compression, from Unix, original size modulo 2^32 303616 (score: 105)
