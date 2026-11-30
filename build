@@ -98,6 +98,8 @@ supported_platforms=(
     # "linux-x64-gnu"
     # "linux-x86-gnu"
     # Future:
+    # "mac-x86"
+    # "mac-x86-dtk"
     # "mac-x64"
     # "mac-arm64"
 )
@@ -144,7 +146,14 @@ detect_platform() {
                 return 0
                 ;;
             i386|i686)
-                printf '%s' "mac-x86"
+                case "$(uname -r)" in
+                    8.[0-3].*)
+                        printf '%s' "mac-x86-dtk"
+                        ;;
+                    *)
+                        printf '%s' "mac-x86"
+                        ;;
+                esac
                 return 0
                 ;;
             arm64|aarch64)
@@ -597,7 +606,7 @@ for p in "${platforms[@]}"; do
         target="x86_64-win7-windows-gnu"
     elif [[ "$p" == "freebsd-x64" ]]; then
         target="x86_64-unknown-freebsd"
-    elif [[ "$p" == "mac-x86" ]]; then
+    elif [[ "$p" == "mac-x86" || "$p" == "mac-x86-dtk" ]]; then
         target="i686-apple-darwin8"
     elif [[ "$p" == "mac-x64" ]]; then
         target="x86_64-apple-darwin"
@@ -673,6 +682,10 @@ for p in "${platforms[@]}"; do
         export __CARGO_TESTS_ONLY_SRC_ROOT="$PWD/built/macos-sysroot/rust-src/library"
         export CTB_HOST_WORKSPACE_ROOT="$PWD"
         extra_cargo_flags=(-Z "build-std=std,panic_abort" ${CARGO_BUILD_JOBS:+--jobs "$CARGO_BUILD_JOBS"})
+        if [[ "$p" == "mac-x86-dtk" ]]; then
+            target_rustflags="$target_rustflags -C link-arg=-Wl,-tiger_dtk_thread_state"
+            target_rustdocflags="$target_rustdocflags -C link-arg=-Wl,-tiger_dtk_thread_state"
+        fi
     fi
 
     workspace_exclude_flags=()
