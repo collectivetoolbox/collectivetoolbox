@@ -70,6 +70,7 @@ pub fn run_app_with_x11_client_backend<T: App>(
         yaxi::proto::EventMask::ButtonPress,
         yaxi::proto::EventMask::ButtonRelease,
         yaxi::proto::EventMask::PointerMotion,
+        yaxi::proto::EventMask::Exposure,
         yaxi::proto::EventMask::StructureNotify,
         yaxi::proto::EventMask::KeyPress,
         yaxi::proto::EventMask::KeyRelease,
@@ -83,6 +84,8 @@ pub fn run_app_with_x11_client_backend<T: App>(
 
     let mut pixels =
         vec![[0u8; 4]; usize::from(width).saturating_mul(usize::from(height))];
+    let mut last_uploaded_pixels: Vec<[u8; 4]> = Vec::new();
+    let mut force_upload = true;
     let mut last_pointer_pos = Pos2::ZERO;
     let start_time = Instant::now();
     let frame_interval = Duration::from_millis(16);
@@ -102,6 +105,7 @@ pub fn run_app_with_x11_client_backend<T: App>(
                 &mut window,
                 &mut last_pointer_pos,
                 &mut current_modifiers,
+                &mut force_upload,
                 wm_delete_window,
                 event,
                 &mut input_events,
@@ -187,7 +191,12 @@ pub fn run_app_with_x11_client_backend<T: App>(
             &full_output.textures_delta,
             full_output.pixels_per_point,
         );
-        window.upload_bgra(buffer_ref.data)?;
+        if force_upload || buffer_ref.data != last_uploaded_pixels.as_slice() {
+            window.upload_bgra(buffer_ref.data)?;
+            last_uploaded_pixels.clear();
+            last_uploaded_pixels.extend_from_slice(buffer_ref.data);
+            force_upload = false;
+        }
 
         if close_requested {
             break;
@@ -252,6 +261,7 @@ fn handle_event(
     window: &mut WindowHandle,
     last_pointer_pos: &mut Pos2,
     current_modifiers: &mut egui::Modifiers,
+    force_upload: &mut bool,
     wm_delete_window: yaxi::display::Atom,
     event: yaxi::proto::Event,
     output: &mut Vec<egui::Event>,
@@ -356,7 +366,9 @@ fn handle_event(
             ..
         } if event_window == window.id() => {
             let pressed = kind == yaxi::proto::EventKind::Press;
-            if let Ok(keysym) = display.keysym_from_keycode(keycode) {
+            if let Ok(keysym) =
+                display.keysym_from_keycode_with_state(keycode, state)
+            {
                 *current_modifiers =
                     modifiers_from_key_event(state, keysym.raw(), pressed);
 
@@ -403,6 +415,15 @@ fn handle_event(
                 }
             }
         }
+        yaxi::proto::Event::Expose {
+            window: event_window,
+            count,
+            ..
+        } if event_window == window.id() => {
+            if count == 0 {
+                *force_upload = true;
+            }
+        }
         yaxi::proto::Event::ConfigureNotify {
             window: event_window,
             width,
@@ -410,6 +431,7 @@ fn handle_event(
             ..
         } if event_window == window.id() => {
             window.resize_surface(width, height);
+            *force_upload = true;
         }
         yaxi::proto::Event::MappingNotify { .. } => {
             display.invalidate_keyboard_map()?;

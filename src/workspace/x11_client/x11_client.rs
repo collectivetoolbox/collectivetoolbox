@@ -222,6 +222,14 @@ impl DisplayHandle {
         &self,
         keycode: u8,
     ) -> Result<yaxi::keyboard::Keysym> {
+        self.keysym_from_keycode_with_state(keycode, 0)
+    }
+
+    pub fn keysym_from_keycode_with_state(
+        &self,
+        keycode: u8,
+        state: u16,
+    ) -> Result<yaxi::keyboard::Keysym> {
         self.populate_keyboard_map()?;
 
         let keymap_guard = self.keyboard_map.lock().map_err(|lock_error| {
@@ -232,18 +240,7 @@ impl DisplayHandle {
             bail!("X11 keyboard map cache was not initialized");
         };
 
-        ensure!(
-            keycode >= keymap.min_keycode,
-            "X11 keycode {} below minimum {}",
-            keycode,
-            keymap.min_keycode
-        );
-
-        let offset = usize::from(keycode.saturating_sub(keymap.min_keycode))
-            .saturating_mul(usize::from(keymap.keysyms_per_keycode));
-        keymap.keysyms.get(offset).copied().ok_or_else(|| {
-            anyhow!("X11 keycode {keycode} missing from cached keymap")
-        })
+        lookup_keysym_in_map(keymap, keycode, state)
     }
 
     pub fn invalidate_keyboard_map(&self) -> Result<()> {
@@ -501,6 +498,36 @@ impl WindowHandle {
     }
 }
 
+fn lookup_keysym_in_map(
+    keymap: &KeyboardMap,
+    keycode: u8,
+    state: u16,
+) -> Result<yaxi::keyboard::Keysym> {
+    ensure!(
+        keycode >= keymap.min_keycode,
+        "X11 keycode {} below minimum {}",
+        keycode,
+        keymap.min_keycode
+    );
+
+    let offset = usize::from(keycode.saturating_sub(keymap.min_keycode))
+        .saturating_mul(usize::from(keymap.keysyms_per_keycode));
+    let shift_active = state & 0x0001 != 0;
+    if shift_active && keymap.keysyms_per_keycode >= 2 {
+        if let Some(shifted) =
+            keymap.keysyms.get(offset.saturating_add(1)).copied()
+        {
+            if shifted.raw() != 0 {
+                return Ok(shifted);
+            }
+        }
+    }
+
+    keymap.keysyms.get(offset).copied().ok_or_else(|| {
+        anyhow!("X11 keycode {keycode} missing from cached keymap")
+    })
+}
+
 pub fn unsupported<T>(capability: X11Capability) -> Result<T> {
     bail!("x11_client {capability} is not wired yet")
 }
@@ -550,5 +577,28 @@ mod tests {
             .expect_err("surface presentation should still be stubbed");
 
         assert!(error.to_string().contains("surface presentation"));
+    }
+
+    #[crate::ctb_test]
+    fn test_lookup_keysym_in_map_supports_shift_and_fallback() {
+        let keymap = KeyboardMap {
+            min_keycode: 8,
+            keysyms_per_keycode: 4,
+            keysyms: vec![
+                yaxi::keyboard::Keysym::new(0x0061),
+                yaxi::keyboard::Keysym::new(0x0041),
+                yaxi::keyboard::Keysym::new(0),
+                yaxi::keyboard::Keysym::new(0),
+                yaxi::keyboard::Keysym::new(0xff09),
+                yaxi::keyboard::Keysym::new(0),
+                yaxi::keyboard::Keysym::new(0),
+                yaxi::keyboard::Keysym::new(0),
+            ],
+        };
+
+        assert_eq!(lookup_keysym_in_map(&keymap, 8, 0).unwrap().raw(), 0x0061);
+        assert_eq!(lookup_keysym_in_map(&keymap, 8, 1).unwrap().raw(), 0x0041);
+        assert_eq!(lookup_keysym_in_map(&keymap, 9, 1).unwrap().raw(), 0xff09);
+        assert!(lookup_keysym_in_map(&keymap, 7, 0).is_err());
     }
 }
