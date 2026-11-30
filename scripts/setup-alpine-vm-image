@@ -91,24 +91,37 @@ cat <<EOF > "$TMP_SEED_DIR/install.sh"
 #!/bin/sh
 set -ex
 
+# Ensure kernel modules from ISO modloop are linked at /lib/modules
+if [ ! -d /lib/modules ]; then
+    if [ -d /.modloop/modules ]; then
+        ln -sf /.modloop/modules /lib/modules
+    else
+        mkdir -p /.modloop
+        mount -t squashfs -o loop,ro /media/cdrom/boot/grsec.modloop.squashfs /.modloop
+        ln -sf /.modloop/modules /lib/modules
+    fi
+fi
+
+# Install partitioning/ext4/bootloader tools into the live RAM rootfs from local seed cache
+REPO_ARGS="--repository /media/cdrom/apks --repository /mnt/seed/repo --allow-untrusted"
+apk \$REPO_ARGS --update-cache add e2fsprogs util-linux blkid syslinux
+
 # Partition /dev/sda (single bootable Linux ext4 root partition, no swap)
-printf ",,L,*\n" | sfdisk -uM /dev/sda
+modprobe ext4
+printf "o\nn\np\n1\n\n\na\nw\n" | fdisk /dev/sda
 mdev -s
 sleep 1
 mkfs.ext4 -q /dev/sda1
 
 mkdir -p /mnt/target
 mount -t ext4 /dev/sda1 /mnt/target
-
-# Copy Alpine signing keys so offline apk cache verifies cleanly
 mkdir -p /mnt/target/etc/apk/keys
 cp -a /etc/apk/keys/* /mnt/target/etc/apk/keys/
 
 # Install base + OpenSSH + udev + X11 + Openbox + compiler from local ISO repo + cached APKs
-REPO_ARGS="--repository /media/cdrom/apks --repository /mnt/seed/repo"
 apk --root /mnt/target --initdb \$REPO_ARGS --update-cache add \
-    alpine-base syslinux e2fsprogs openssh openssh-sftp-server udev paxctl \
-    xorg-server xf86-video-vesa xf86-video-fbdev \
+    alpine-base syslinux e2fsprogs util-linux blkid openssh udev paxctl \
+    xorg-server xf86-video-modesetting xf86-video-fbdev xf86-video-vesa \
     xf86-input-evdev xf86-input-mouse xf86-input-keyboard \
     openbox xauth xdpyinfo xprop xwininfo \
     setxkbmap xkbcomp xkeyboard-config \
@@ -120,11 +133,8 @@ cp /media/cdrom/boot/grsec /mnt/target/boot/vmlinuz-grsec
 cp /media/cdrom/boot/System.map-grsec /mnt/target/boot/System.map-grsec 2>/dev/null || true
 cp /media/cdrom/boot/config-grsec /mnt/target/boot/config-grsec 2>/dev/null || true
 
-# Unsquash modloop modules directly into /lib/modules so /dev/sda1 boots standalone
-mkdir -p /tmp/modloop_mnt
-mount -t squashfs -o loop /media/cdrom/boot/grsec.modloop.squashfs /tmp/modloop_mnt
-cp -a /tmp/modloop_mnt/modules/* /mnt/target/lib/modules/
-umount /tmp/modloop_mnt
+# Copy kernel modules from mounted modloop so /dev/sda1 boots standalone
+cp -a /lib/modules/. /mnt/target/lib/modules/
 
 ROOT_UUID=\$(blkid -s UUID -o value /dev/sda1)
 cat <<FSTAB > /mnt/target/etc/fstab
@@ -140,6 +150,9 @@ mount -t proc proc /mnt/target/proc
 mount -t sysfs sys /mnt/target/sys
 mount --bind /dev /mnt/target/dev
 KVER=\$(ls /mnt/target/lib/modules | head -n 1)
+mkdir -p /mnt/target/etc/mkinitfs
+printf 'features="ata base ide scsi usb virtio ext4"\n' > /mnt/target/etc/mkinitfs/mkinitfs.conf
+chroot /mnt/target depmod -a "\$KVER"
 chroot /mnt/target mkinitfs -o /boot/initramfs-grsec "\$KVER"
 
 mkdir -p /mnt/target/boot/extlinux
@@ -150,10 +163,19 @@ TIMEOUT 5
 LABEL grsec
   KERNEL /boot/vmlinuz-grsec
   INITRD /boot/initramfs-grsec
-  APPEND root=UUID=\$ROOT_UUID modules=sd-mod,usb-storage,ext4 quiet
+  APPEND root=UUID=\$ROOT_UUID modules=sd-mod,usb-storage,ext4 video=1280x1024-32 console=tty0 console=ttyS0,115200
 EXTLINUX
-chroot /mnt/target extlinux --install /boot/extlinux
+# Run extlinux outside chroot because CONFIG_GRKERNSEC_CHROOT_CAPS drops CAP_SYS_RAWIO
+extlinux --install /mnt/target/boot/extlinux
 dd if=/mnt/target/usr/share/syslinux/mbr.bin of=/dev/sda bs=440 count=1 conv=notrunc
+
+# Load framebuffer, USB tablet HID, evdev input, and NIC drivers on boot
+cat <<MODULES >> /mnt/target/etc/modules
+bochs-drm
+evdev
+usbhid
+e1000
+MODULES
 
 # Configure hostname, loopback networking + eth0 DHCP (for QEMU user-mode hostfwd with restrict=on), and offline APK repos
 echo "alpine-ctb" > /mnt/target/etc/hostname
@@ -167,7 +189,10 @@ auto lo
 iface lo inet loopback
 
 auto eth0
-iface eth0 inet dhcp
+iface eth0 inet static
+    address 10.0.2.15
+    netmask 255.255.255.0
+    gateway 10.0.2.2
 INTERFACES
 
 # Keep APK repositories strictly offline in the snapshot
@@ -179,6 +204,7 @@ chmod 0700 /mnt/target/root/.ssh
 printf '%s\n' '$PUB_KEY' > /mnt/target/root/.ssh/authorized_keys
 chmod 0600 /mnt/target/root/.ssh/authorized_keys
 chroot /mnt/target passwd -u root 2>/dev/null || sed -i 's/^root:!:/root:*:/' /mnt/target/etc/shadow
+chroot /mnt/target ssh-keygen -A
 cat <<SSHD_CFG >> /mnt/target/etc/ssh/sshd_config
 
 PermitRootLogin without-password
@@ -187,11 +213,28 @@ PasswordAuthentication no
 UseDNS no
 SSHD_CFG
 
-# Configure X11 default resolution (1280x1024) and udev/evdev input
+# Preload Xorg submodules required by musl's eager dlopen (no RTLD_LAZY) and use KMS modesetting
 mkdir -p /mnt/target/etc/X11/xorg.conf.d
-cat <<'XORG_CFG' > /mnt/target/etc/X11/xorg.conf.d/10-vesa-screen.conf
+cat <<'XORG_MODS' > /mnt/target/etc/X11/xorg.conf.d/00-modules.conf
+Section "Module"
+    Load "fb"
+    Load "shadow"
+    Load "fbdevhw"
+    Load "vgahw"
+    Load "vbe"
+    Load "int10"
+EndSection
+XORG_MODS
+
+cat <<'XORG_CFG' > /mnt/target/etc/X11/xorg.conf.d/10-modesetting-screen.conf
+Section "Device"
+    Identifier "BochsModesetting"
+    Driver "modesetting"
+EndSection
+
 Section "Screen"
     Identifier "DefaultScreen"
+    Device "BochsModesetting"
     SubSection "Display"
         Depth 24
         Modes "1280x1024" "1024x768"
@@ -211,6 +254,7 @@ chroot /mnt/target rc-update add bootmisc boot
 chroot /mnt/target rc-update add networking boot
 chroot /mnt/target rc-update add udev sysinit || true
 chroot /mnt/target rc-update add udev-postmount default || true
+chroot /mnt/target rc-update add acpid default || true
 chroot /mnt/target rc-update add sshd default
 chroot /mnt/target rc-update add local default
 
@@ -227,23 +271,34 @@ genisoimage -output "$SEED_ISO" -volid ctbseed -iso-level 3 -joliet -joliet-long
 remove_if_exists "$TMP_SEED_DIR"
 
 MONITOR_SOCK="$INIT_SOCKET_DIR/monitor.sock"
+SERIAL_SOCK="$INIT_SOCKET_DIR/serial.sock"
+SERIAL_LOG="$INIT_SOCKET_DIR/serial.log"
 PID_FILE="$INIT_SOCKET_DIR/qemu.pid"
+BOOT_KERNEL="$INIT_SOCKET_DIR/grsec"
+BOOT_INITRD="$INIT_SOCKET_DIR/grsec.gz"
 
-echo "Booting Alpine 3.0 installer ISO (100% offline with restrict=on)..."
-qemu-system-x86_64 \
+isoinfo -R -x /boot/grsec -i "$ISO_PATH" > "$BOOT_KERNEL"
+isoinfo -R -x /boot/grsec.gz -i "$ISO_PATH" > "$BOOT_INITRD"
+
+echo "Booting Alpine 3.0 installer ISO (32-bit i386, 100% offline with restrict=on)..."
+qemu-system-i386 \
     -nodefaults \
     -accel tcg,thread=multi \
     -M pc \
-    -cpu max \
+    -cpu pentium3 \
     -m 2048 \
     -smp 2,cores=2,sockets=1 \
-    -drive "file=$WIP_IMAGE,if=none,id=drive0,format=qcow2" \
+    -kernel "$BOOT_KERNEL" \
+    -initrd "$BOOT_INITRD" \
+    -append "BOOT_IMAGE=/boot/grsec alpine_dev=cdrom:iso9660 modules=loop,squashfs,sd-mod,usb-storage,sr-mod,ext4 console=tty0 console=ttyS0,115200" \
+    -drive "file=$WIP_IMAGE,if=none,id=drive0,format=qcow2,cache=unsafe" \
     -device "ide-hd,bus=ide.0,unit=0,drive=drive0" \
     -drive "file=$ISO_PATH,if=none,id=cdrom0,media=cdrom,readonly=on" \
     -device "ide-cd,bus=ide.1,unit=0,drive=cdrom0" \
     -drive "file=$SEED_ISO,if=none,id=cdrom1,media=cdrom,readonly=on" \
     -device "ide-cd,bus=ide.1,unit=1,drive=cdrom1" \
-    -boot d \
+    -chardev "socket,id=serial0,path=$SERIAL_SOCK,server=on,wait=off,logfile=$SERIAL_LOG" \
+    -serial "chardev:serial0" \
     -vga std \
     -display none \
     -monitor "unix:$MONITOR_SOCK,server,nowait" \
@@ -254,28 +309,52 @@ qemu-system-x86_64 \
 
 echo -n "Waiting for Alpine ISO login prompt..."
 logged_in=0
+login_via_serial=0
 for i in $(seq 1 40); do
     sleep 2
     echo -n "."
-    probe_png="$INIT_SOCKET_DIR/boot.png"
-    if [[ "$logged_in" -eq 0 ]] && vm_cmd_screenshot "$MONITOR_SOCK" "$probe_png" >/dev/null 2>&1; then
-        ocr="$(tesseract "$probe_png" stdout 2>/dev/null || true)"
-        if printf '%s' "$ocr" | grep -iq "login:"; then
-            logged_in=1
-            echo ""
-            echo "Detected Alpine login prompt; running offline installation to /dev/sda..."
+    if [[ "$logged_in" -eq 0 && -f "$SERIAL_LOG" ]] && grep -iq "login:" "$SERIAL_LOG" 2>/dev/null; then
+        logged_in=1
+        login_via_serial=1
+    elif [[ "$logged_in" -eq 0 ]]; then
+        probe_png="$INIT_SOCKET_DIR/boot.png"
+        if vm_cmd_screenshot "$MONITOR_SOCK" "$probe_png" >/dev/null 2>&1; then
+            ocr="$(tesseract "$probe_png" stdout 2>/dev/null || true)"
+            if printf '%s' "$ocr" | grep -iq "login:"; then
+                logged_in=1
+            fi
+        fi
+    fi
+    if [[ "$logged_in" -eq 1 ]]; then
+        echo ""
+        echo "Detected Alpine login prompt; running offline installation to /dev/sda..."
+        if [[ "$login_via_serial" -eq 1 && -S "$SERIAL_SOCK" ]]; then
+            python3 - "$SERIAL_SOCK" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sys.argv[1])
+s.sendall(b"root\n")
+time.sleep(1.2)
+s.sendall(b"mkdir -p /mnt/seed && mount -t iso9660 /dev/sr1 /mnt/seed && (sh /mnt/seed/install.sh || echo CTB_INSTALL_\"\"FAILED)\n")
+time.sleep(0.5)
+s.close()
+PY
+        else
             vm_cmd_type "$MONITOR_SOCK" "root
 "
             sleep 1.5
-            vm_cmd_type "$MONITOR_SOCK" "mkdir -p /mnt/seed && mount -t iso9660 /dev/sr1 /mnt/seed && sh /mnt/seed/install.sh >/tmp/install.log 2>&1 || poweroff
+            vm_cmd_type "$MONITOR_SOCK" "mkdir -p /mnt/seed && mount -t iso9660 /dev/sr1 /mnt/seed && (sh /mnt/seed/install.sh || echo CTB_INSTALL_\"\"FAILED > /dev/ttyS0)
 "
-            break
         fi
+        break
     fi
 done
 
 if [[ "$logged_in" -ne 1 ]]; then
     echo "Error: Timed out waiting for Alpine ISO login prompt." >&2
+    if [[ -f "$SERIAL_LOG" ]]; then
+        tail -n 40 "$SERIAL_LOG" >&2 || true
+    fi
     vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "" "true" "Alpine Init VM" || true
     remove_if_exists "$SEED_ISO" "$INIT_SOCKET_DIR"
     exit 1
@@ -286,6 +365,14 @@ for i in $(seq 1 120); do
     if ! vm_is_running "$PID_FILE"; then
         break
     fi
+    if [[ -f "$SERIAL_LOG" ]] && grep -q "^CTB_INSTALL_FAILED" "$SERIAL_LOG" 2>/dev/null; then
+        echo ""
+        echo "Error: Alpine install.sh failed inside guest:" >&2
+        tail -n 60 "$SERIAL_LOG" >&2 || true
+        vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "" "true" "Alpine Init VM" || true
+        remove_if_exists "$SEED_ISO" "$INIT_SOCKET_DIR"
+        exit 1
+    fi
     sleep 2
     echo -n "."
 done
@@ -293,6 +380,9 @@ echo ""
 
 if vm_is_running "$PID_FILE"; then
     echo "Error: Alpine installation timed out." >&2
+    if [[ -f "$SERIAL_LOG" ]]; then
+        tail -n 60 "$SERIAL_LOG" >&2 || true
+    fi
     vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "" "true" "Alpine Init VM" || true
     remove_if_exists "$SEED_ISO" "$INIT_SOCKET_DIR"
     exit 1

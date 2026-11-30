@@ -1198,7 +1198,7 @@ _vm_build_qemu_cmd() {
     local extra_display_or_net=("$@")
 
     _out_cmd=(
-        qemu-system-x86_64
+        "qemu-system-${QEMU_ARCH:-x86_64}"
         -nodefaults
     )
     if [[ "$mode" == "background" ]]; then
