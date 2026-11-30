@@ -1,0 +1,2190 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of Collective Toolbox, a database and document workspace and utilities.
+# Copyright (C) 2026 Collective Toolbox Developers
+# Contact: info@collectivetoolbox.com
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+# A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# Platform-neutral VM lifecycle, QEMU device construction, VNC/monitor control,
+# snapshot management, fixture/ISO packaging, suite output streaming, and
+# dynamic delegation to per-platform definitions in ci-logs/vm-scripts/*.
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+
+VM_COMMON_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+REPO_ROOT="$(pwd)"
+
+VM_SCRIPTS_DIR="${VM_SCRIPTS_DIR:-$REPO_ROOT/ci-logs/vm-scripts}"
+
+# ==============================================================================
+# Low-Level Utilities & QEMU Monitor / VNC Control
+# ==============================================================================
+
+remove_if_exists() {
+    for path in "$@"; do
+        if [[ -e "$path" || -L "$path" || -S "$path" ]]; then
+            rm -r "$path"
+        fi
+    done
+}
+
+vm_is_running() {
+    local pid_file="$1"
+    if [[ -f "$pid_file" ]]; then
+        local pid
+        pid="$(cat "$pid_file")"
+        if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
+vm_cmd_monitor() {
+    local monitor_sock="$1"
+    shift
+    local cmd="$*"
+
+    if [[ ! -S "$monitor_sock" ]]; then
+        echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
+        return 1
+    fi
+
+    python3 -c "
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sys.argv[1])
+s.recv(1024)
+s.sendall(sys.argv[2].encode() + b'\n')
+time.sleep(0.3)
+print(s.recv(4096).decode(errors='replace').strip())
+s.close()
+" "$monitor_sock" "$cmd"
+}
+
+vm_cmd_stop() {
+    local pid_file="$1"
+    local monitor_sock="$2"
+    local vnc_sock="$3"
+    local force="${4:-false}"
+    local vm_name="${5:-VM}"
+
+    if ! vm_is_running "$pid_file"; then
+        echo "$vm_name is not running."
+        remove_if_exists "$pid_file" "$monitor_sock" "$vnc_sock"
+        return 0
+    fi
+
+    local pid
+    pid="$(cat "$pid_file")"
+
+    if [[ "$force" == "true" ]]; then
+        echo "Terminating $vm_name (PID $pid)..."
+        kill -9 "$pid" 2>/dev/null || true
+        while kill -0 "$pid" 2>/dev/null; do
+            sleep 0.2
+        done
+    else
+        echo "Sending ACPI shutdown to $vm_name (PID $pid)..."
+        vm_cmd_monitor "$monitor_sock" "system_powerdown" >/dev/null 2>&1 || kill -15 "$pid" 2>/dev/null || true
+        for _ in $(seq 1 15); do
+            if ! kill -0 "$pid" 2>/dev/null; then
+                break
+            fi
+            sleep 1
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "$vm_name did not shut down gracefully; stopping forcefully..."
+            kill -9 "$pid" 2>/dev/null || true
+            while kill -0 "$pid" 2>/dev/null; do
+                sleep 0.2
+            done
+            sleep 1
+        fi
+    fi
+
+    remove_if_exists "$pid_file" "$monitor_sock" "$vnc_sock"
+    echo "$vm_name stopped."
+}
+
+vm_cmd_status() {
+    local pid_file="$1"
+    local vm_name="${2:-VM}"
+    if vm_is_running "$pid_file"; then
+        local pid
+        pid="$(cat "$pid_file")"
+        echo "$vm_name is running (PID: $pid)"
+        ps -o pid,user,%cpu,%mem,rss,cmd -p "$pid"
+    else
+        echo "$vm_name is not running."
+    fi
+}
+
+vm_cmd_screenshot() {
+    local monitor_sock="$1"
+    local out_path="$2"
+    local tmp_ppm="/tmp/vm-screen-tmp-$$.ppm"
+
+    if [[ ! -S "$monitor_sock" ]]; then
+        echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
+        return 1
+    fi
+
+    mkdir -p "$(dirname "$out_path")"
+    vm_cmd_monitor "$monitor_sock" "screendump $tmp_ppm" >/dev/null
+    sleep 0.5
+
+    if [[ -f "$tmp_ppm" ]]; then
+        ffmpeg -y -i "$tmp_ppm" "$out_path" 2>/dev/null || convert "$tmp_ppm" "$out_path"
+        remove_if_exists "$tmp_ppm"
+        echo "Screenshot saved to $out_path"
+    else
+        echo "Error: Failed to capture screen dump." >&2
+        return 1
+    fi
+}
+
+vm_cmd_screentext() {
+    local monitor_sock="$1"
+    shift
+    local out_path=""
+    local extra_args=()
+
+    if [[ $# -gt 0 ]]; then
+        if [[ "$1" != -* ]]; then
+            out_path="$1"
+            shift
+        fi
+        extra_args=("$@")
+    fi
+
+    local is_temp="false"
+    local tmp_png=""
+
+    if [[ -z "$out_path" ]]; then
+        is_temp="true"
+        tmp_png="/tmp/vm-screentext-$$.png"
+        out_path="$tmp_png"
+    fi
+
+    if [[ ! -S "$monitor_sock" ]]; then
+        echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
+        return 1
+    fi
+
+    if ! command -v tesseract >/dev/null 2>&1; then
+        echo "Error: tesseract not found in PATH." >&2
+        return 1
+    fi
+
+    if ! vm_cmd_screenshot "$monitor_sock" "$out_path" >/dev/null; then
+        if [[ "$is_temp" == "true" ]]; then
+            remove_if_exists "$tmp_png"
+        fi
+        return 1
+    fi
+
+    tesseract "$out_path" stdout "${extra_args[@]}" 2>/dev/null || {
+        local status=$?
+        if [[ "$is_temp" == "true" ]]; then
+            remove_if_exists "$tmp_png"
+        fi
+        return $status
+    }
+
+    if [[ "$is_temp" == "true" ]]; then
+        remove_if_exists "$tmp_png"
+    fi
+}
+
+vm_cmd_send_keys() {
+    local monitor_sock="$1"
+    shift
+    for key in "$@"; do
+        vm_cmd_monitor "$monitor_sock" "sendkey $key" >/dev/null
+        sleep 0.2
+    done
+}
+
+vm_cmd_type() {
+    local monitor_sock="$1"
+    local text="$2"
+
+    if [[ ! -S "$monitor_sock" ]]; then
+        echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
+        return 1
+    fi
+
+    python3 -c "
+import socket, sys, time
+
+monitor_sock = sys.argv[1]
+text = sys.argv[2]
+
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(monitor_sock)
+s.recv(1024)
+
+def send(key):
+    s.sendall(f'sendkey {key} 20\n'.encode())
+    time.sleep(0.04)
+
+key_map = {
+    ':': 'shift-semicolon',
+    ';': 'semicolon',
+    '\\\\': 'backslash',
+    '/': 'slash',
+    '.': 'dot',
+    ',': 'comma',
+    '-': 'minus',
+    '_': 'shift-minus',
+    '=': 'equal',
+    '+': 'shift-equal',
+    ' ': 'spc',
+    '>': 'shift-dot',
+    '<': 'shift-comma',
+    '*': 'shift-8',
+    '\"': 'shift-apostrophe',
+    \"'\": 'apostrophe',
+    '|': 'shift-backslash',
+    '[': 'bracket_left',
+    ']': 'bracket_right',
+    '{': 'shift-bracket_left',
+    '}': 'shift-bracket_right',
+    '(': 'shift-9',
+    ')': 'shift-0',
+    '&': 'shift-7',
+    '%': 'shift-5',
+    '$': 'shift-4',
+    '#': 'shift-3',
+    '@': 'shift-2',
+    '!': 'shift-1',
+    '?': 'shift-slash',
+    '~': 'shift-grave_accent',
+    '\`': 'grave_accent',
+    '\n': 'ret',
+}
+
+for ch in text:
+    if ch in key_map:
+        send(key_map[ch])
+    elif ch.isupper():
+        send(f'shift-{ch.lower()}')
+    elif ch.isdigit() or ch.islower():
+        send(ch)
+    else:
+        send(ch)
+
+s.close()
+" "$monitor_sock" "$text"
+}
+
+# Send exact pixel-coordinate pointer move/click events via QEMU's VNC UNIX
+# socket using RFB PointerTypeChange (-257) absolute pointer negotiation.
+_vm_vnc_pointer() {
+    local vnc_sock="$1"
+    local x="$2"
+    local y="$3"
+    local button="${4:-0}"
+    local clicks="${5:-0}"
+    local park_after="${6:-false}"
+
+    python3 - "$vnc_sock" "$x" "$y" "$button" "$clicks" "$park_after" <<'PY'
+import socket
+import struct
+import sys
+import time
+
+vnc_sock = sys.argv[1]
+target_x = int(sys.argv[2])
+target_y = int(sys.argv[3])
+button_id = int(sys.argv[4])
+clicks = int(sys.argv[5])
+park_after = sys.argv[6] == "true"
+
+# RFB button bitmask: bit 0 = left (1), bit 1 = middle (2), bit 2 = right (4)
+btn_mask = 1 if button_id == 1 else (2 if button_id == 2 else (4 if button_id >= 3 else 0))
+
+
+def recv_exact(sock, n):
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise RuntimeError("VNC socket closed unexpectedly during handshake")
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(10.0)
+s.connect(vnc_sock)
+
+recv_exact(s, 12)
+s.sendall(b"RFB 003.008\n")
+nsec = recv_exact(s, 1)[0]
+if nsec == 0:
+    err_len = struct.unpack(">I", recv_exact(s, 4))[0]
+    err_msg = recv_exact(s, err_len).decode(errors="replace")
+    raise RuntimeError(f"VNC security handshake failed: {err_msg}")
+recv_exact(s, nsec)
+s.sendall(b"\x01")  # SecurityType = None
+if struct.unpack(">I", recv_exact(s, 4))[0] != 0:
+    raise RuntimeError("VNC SecurityResult rejected")
+
+s.sendall(b"\x01")  # SharedFlag = 1
+init = recv_exact(s, 24)
+width, height = struct.unpack(">HH", init[:4])
+bytes_per_pixel = max(1, init[4] // 8)
+name_len = struct.unpack(">I", init[20:24])[0]
+recv_exact(s, name_len)
+
+# Negotiate Raw (0) + PointerTypeChange (-257) and read 1x1 update so QEMU
+# activates absolute pointer coordinates (vs->absolute = 1) synchronously.
+s.sendall(struct.pack(">BBHii", 2, 0, 2, 0, -257))
+s.sendall(struct.pack(">BBHHHH", 3, 0, 0, 0, 1, 1))
+
+while True:
+    msg_type = recv_exact(s, 1)[0]
+    if msg_type == 0:  # FramebufferUpdate
+        _, n_rects = struct.unpack(">BH", recv_exact(s, 3))
+        for _ in range(n_rects):
+            _rx, _ry, rw, rh, enc = struct.unpack(">HHHHi", recv_exact(s, 12))
+            if enc == 0:
+                recv_exact(s, rw * rh * bytes_per_pixel)
+        break
+    elif msg_type == 2:  # Bell
+        continue
+    elif msg_type == 3:  # ServerCutText
+        _, cut_len = struct.unpack(">3sI", recv_exact(s, 7))
+        recv_exact(s, cut_len)
+    else:
+        break
+
+px = max(0, min(max(0, width - 1), target_x))
+py = max(0, min(max(0, height - 1), target_y))
+
+# When clicking after the pointer was parked outside the window (Event::PointerGone),
+# send a 2-step entry (px - 4 -> px) so winit/egui first restores window hover
+# tracking and then processes an in-window move before Press and Release land on
+# separate software-rendered frames.
+if clicks > 0:
+    s.sendall(struct.pack(">BBHH", 5, 0, max(0, px - 4), py))
+    time.sleep(0.30)
+s.sendall(struct.pack(">BBHH", 5, 0, px, py))
+time.sleep(0.30 if clicks > 0 else 0.20)
+
+for _ in range(clicks):
+    s.sendall(struct.pack(">BBHH", 5, btn_mask, px, py))
+    time.sleep(0.22)
+    s.sendall(struct.pack(">BBHH", 5, 0, px, py))
+    time.sleep(0.30)
+
+if park_after:
+    s.sendall(struct.pack(">BBHH", 5, 0, 4, 4))
+    time.sleep(0.10)
+
+s.close()
+PY
+}
+
+vm_cmd_mouse_move() {
+    local vnc_sock="$1"
+    local x="$2"
+    local y="$3"
+    local monitor_sock="${4:-}"
+
+    if [[ -S "$vnc_sock" ]]; then
+        _vm_vnc_pointer "$vnc_sock" "$x" "$y" 0 0 "false"
+    elif [[ -n "$monitor_sock" && -S "$monitor_sock" ]]; then
+        vm_cmd_monitor "$monitor_sock" "mouse_move $x $y" >/dev/null
+    else
+        echo "Error: Neither VNC socket ($vnc_sock) nor monitor socket available." >&2
+        return 1
+    fi
+}
+
+vm_cmd_mouse_click() {
+    local vnc_sock="$1"
+    local x="$2"
+    local y="$3"
+    local button="${4:-1}"
+    local clicks="${5:-1}"
+    local monitor_sock="${6:-}"
+
+    if [[ -S "$vnc_sock" ]]; then
+        _vm_vnc_pointer "$vnc_sock" "$x" "$y" "$button" "$clicks" "false"
+    elif [[ -n "$monitor_sock" && -S "$monitor_sock" ]]; then
+        vm_cmd_monitor "$monitor_sock" "mouse_move $x $y" >/dev/null
+        sleep 0.15
+        local i
+        for ((i = 0; i < clicks; i++)); do
+            vm_cmd_monitor "$monitor_sock" "mouse_button $button" >/dev/null
+            sleep 0.1
+            vm_cmd_monitor "$monitor_sock" "mouse_button 0" >/dev/null
+            sleep 0.2
+        done
+    else
+        echo "Error: Neither VNC socket ($vnc_sock) nor monitor socket available." >&2
+        return 1
+    fi
+}
+
+vm_cmd_snapshot() {
+    local monitor_sock="$1"
+    local pid_file="$2"
+    local image="$3"
+    local subcmd="${4:-list}"
+    local name="${5:-}"
+
+    case "$subcmd" in
+        list)
+            qemu-img snapshot -l "$image"
+            ;;
+        create)
+            if [[ -z "$name" ]]; then
+                echo "Usage: snapshot create <name>" >&2
+                return 1
+            fi
+            if vm_is_running "$pid_file"; then
+                echo "VM is currently running. Creating live snapshot '$name'..."
+                vm_cmd_monitor "$monitor_sock" "savevm $name"
+            else
+                echo "Creating disk snapshot '$name' on $image..."
+                qemu-img snapshot -c "$name" "$image"
+            fi
+            echo "Snapshot '$name' created."
+            ;;
+        revert)
+            if [[ -z "$name" ]]; then
+                echo "Usage: snapshot revert <name>" >&2
+                return 1
+            fi
+            if [[ ! -f "$image" ]]; then
+                echo "Error: VM disk image not found at $image" >&2
+                return 1
+            fi
+            if ! qemu-img snapshot -l "$image" 2>/dev/null | awk 'NR>2 {print $2}' | grep -Fxq "$name"; then
+                echo "Error: Snapshot '$name' not found on $image." >&2
+                echo "Available snapshots:" >&2
+                qemu-img snapshot -l "$image" >&2 || true
+                return 1
+            fi
+            if vm_is_running "$pid_file"; then
+                echo "Force-stopping running VM before reverting snapshot..."
+                vm_cmd_stop "$pid_file" "$monitor_sock" "${VNC_SOCK:-}" "true" "VM"
+            fi
+            echo "Reverting $image to snapshot '$name'..."
+            qemu-img snapshot -a "$name" "$image"
+            echo "Successfully reverted to snapshot '$name'."
+            ;;
+        delete)
+            if [[ -z "$name" ]]; then
+                echo "Usage: snapshot delete <name>" >&2
+                return 1
+            fi
+            echo "Deleting snapshot '$name' from $image..."
+            qemu-img snapshot -d "$name" "$image"
+            echo "Snapshot '$name' deleted."
+            ;;
+        *)
+            echo "Unknown snapshot subcommand: $subcmd" >&2
+            echo "Supported: list, create, revert, delete" >&2
+            return 1
+            ;;
+    esac
+}
+
+# ==============================================================================
+# Fixtures, ISOs, Binaries & Output Streaming
+# ==============================================================================
+
+vm_package_fixtures() {
+    local exchange_dir="$1"
+    local repo_root="$2"
+
+    echo "Packaging repository fixtures..."
+    (cd "$repo_root" && find src -type d -name "fixtures" -print0 | tar --null -cf - --files-from=-) | (cd "$exchange_dir" && tar -xf -)
+    while IFS= read -r -d '' manifest; do
+        mkdir -p "$exchange_dir/$(dirname "$manifest")"
+    done < <(cd "$repo_root" && find src -name "Cargo.toml" -print0)
+
+    echo "Packaging workspace markers, dcdata, and kaitai fixtures..."
+    touch "$exchange_dir/.ctoolbox_workspace_root"
+    cp "$repo_root/Cargo.toml" "$exchange_dir/Cargo.toml"
+    cp "$repo_root/deny.toml" "$exchange_dir/deny.toml"
+    mkdir -p "$exchange_dir/src/formats/dcdata"
+    cp -r "$repo_root/src/formats/dcdata/data-src" "$exchange_dir/src/formats/dcdata/"
+    cp -r "$repo_root/src/formats/dcdata/format_spec" "$exchange_dir/src/formats/dcdata/"
+    cp "$repo_root/src/formats/dcdata/dc.generated.rs" "$exchange_dir/src/formats/dcdata/"
+    mkdir -p "$exchange_dir/assets/data"
+    cp -r "$repo_root/assets/data/graph" "$exchange_dir/assets/data/"
+    if [[ -d "$repo_root/assets/data/graph-bundles" ]]; then
+        mkdir -p "$exchange_dir/assets/data/graph-bundles"
+        for bdl in "$repo_root/assets/data/graph-bundles"/*.ctbnbdl; do
+            if [[ -f "$bdl" ]]; then
+                cp "$bdl" "$exchange_dir/assets/data/graph-bundles/"
+            fi
+        done
+    fi
+    cp -r "$repo_root/assets/data/character_descriptions" "$exchange_dir/assets/data/"
+    cp -r "$repo_root/assets/data/detection" "$exchange_dir/assets/data/"
+    mkdir -p "$exchange_dir/src/formats/kaitai"
+    cp -r "$repo_root/src/formats/kaitai/kaitai_struct_tests" "$exchange_dir/src/formats/kaitai/"
+    mkdir -p "$exchange_dir/scripts/guix"
+    cp -r "$repo_root/scripts/guix/patches" "$exchange_dir/scripts/guix/"
+    mkdir -p "$exchange_dir/src/storage/minimal" "$exchange_dir/storage/minimal"
+    cp -r "$repo_root/src/storage/minimal/data" "$exchange_dir/src/storage/minimal/"
+    cp -r "$repo_root/src/storage/minimal/data" "$exchange_dir/storage/minimal/"
+    mkdir -p "$exchange_dir/src/utilities"
+    cp "$repo_root/src/utilities/format_id.generated.rs" "$exchange_dir/src/utilities/"
+    cp -r "$repo_root/src/utilities/https" "$exchange_dir/src/utilities/"
+
+    echo "Packaging TypeScript bootstrap inputs..."
+    mkdir -p "$exchange_dir/vendor/TypeScript" "$exchange_dir/vendor/DefinitelyTyped-partial" "$exchange_dir/vendor/undici"
+    cp -r "$repo_root/vendor/TypeScript/src" "$repo_root/vendor/TypeScript/scripts" "$exchange_dir/vendor/TypeScript/"
+    cp -r "$repo_root/vendor/DefinitelyTyped-partial/node" "$repo_root/vendor/DefinitelyTyped-partial/deno" "$exchange_dir/vendor/DefinitelyTyped-partial/"
+    cp -r "$repo_root/vendor/undici/types" "$exchange_dir/vendor/undici/"
+
+    if [[ -f "$repo_root/built/ctoolbox.rsrc" ]]; then
+        echo "Packaging runtime resource bundle (built/ctoolbox.rsrc)..."
+        mkdir -p "$exchange_dir/built" "$exchange_dir/tests"
+        cp "$repo_root/built/ctoolbox.rsrc" "$exchange_dir/built/ctoolbox.rsrc"
+        ln "$exchange_dir/built/ctoolbox.rsrc" "$exchange_dir/tests/ctoolbox.rsrc"
+        ln "$exchange_dir/built/ctoolbox.rsrc" "$exchange_dir/ctoolbox.rsrc"
+    fi
+
+    if [[ -f "$repo_root/built/system_graph_history.rsrc" ]]; then
+        echo "Packaging historical graph bundle (built/system_graph_history.rsrc)..."
+        mkdir -p "$exchange_dir/built" "$exchange_dir/tests"
+        cp "$repo_root/built/system_graph_history.rsrc" "$exchange_dir/built/system_graph_history.rsrc"
+        ln "$exchange_dir/built/system_graph_history.rsrc" "$exchange_dir/tests/system_graph_history.rsrc"
+        ln "$exchange_dir/built/system_graph_history.rsrc" "$exchange_dir/system_graph_history.rsrc"
+    fi
+
+    if [[ -f "$repo_root/vendor/v86_images/guix/guix-fs.json" ]]; then
+        echo "Packaging vendor/v86_images/guix/guix-fs.json for v86 tests..."
+        mkdir -p "$exchange_dir/vendor/v86_images/guix"
+        cp "$repo_root/vendor/v86_images/guix/guix-fs.json" "$exchange_dir/vendor/v86_images/guix/"
+    fi
+
+    if [[ -d "$repo_root/vendor/v86/gen" ]]; then
+        echo "Packaging vendor/v86/gen for v86 tests..."
+        mkdir -p "$exchange_dir/vendor/v86"
+        cp -r "$repo_root/vendor/v86/gen" "$exchange_dir/vendor/v86/"
+    fi
+}
+
+vm_wait_for_marker() {
+    python3 -c '
+import sys, time
+
+deadline = time.monotonic() + float(sys.argv[4])
+pending = ""
+with open(sys.argv[1], "r", errors="replace") as serial:
+    serial.seek(int(sys.argv[2]))
+    while True:
+        line = serial.readline()
+        if line:
+            pending += line
+            if pending.endswith("\n"):
+                if pending.strip() == sys.argv[3]:
+                    sys.exit(0)
+                pending = ""
+        elif time.monotonic() >= deadline:
+            sys.exit(1)
+        else:
+            time.sleep(0.2)
+' "$1" "$2" "$3" "$4"
+}
+
+vm_stream_command_output() {
+    local log_path="$1"
+    local start_offset="$2"
+    local timeout="${3:-180}"
+    local require_start="${4:-false}"
+
+    python3 - "$log_path" "$start_offset" "$timeout" "$require_start" <<'PY'
+import sys
+import time
+
+log_path = sys.argv[1]
+start_offset = int(sys.argv[2])
+timeout = float(sys.argv[3])
+require_start = sys.argv[4] == "true"
+
+start_time = time.monotonic()
+started = not require_start
+exit_code = None
+pending = ""
+
+with open(log_path, "r", errors="replace") as f:
+    f.seek(start_offset)
+    while True:
+        chunk = f.readline()
+        if chunk:
+            pending += chunk
+            if not pending.endswith("\n"):
+                continue
+            line = pending
+            pending = ""
+            clean = line.strip()
+            if "---CTB_START---" in clean:
+                started = True
+                continue
+            if "---CTB_EXIT:" in clean:
+                part = clean.split("---CTB_EXIT:")[1].split("---")[0]
+                try:
+                    exit_code = int(part)
+                except ValueError:
+                    exit_code = 1
+                break
+            if started:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+        else:
+            if time.monotonic() - start_time >= timeout:
+                sys.stderr.write("Timeout waiting for command to finish in VM.\n")
+                sys.exit(124)
+            time.sleep(0.2)
+
+sys.exit(exit_code if exit_code is not None else 1)
+PY
+}
+
+vm_stream_suite_output() {
+    local log_path="$1"
+    local start_offset="$2"
+    local timeout="$3"
+    local suite_log_path="$4"
+    local os_title="$5"
+
+    python3 -c "
+import sys, time, re
+
+log_path = sys.argv[1]
+start_offset = int(sys.argv[2])
+timeout = int(sys.argv[3])
+suite_log_path = sys.argv[4] if len(sys.argv) > 4 else None
+os_title = sys.argv[5] if len(sys.argv) > 5 else 'VM'
+expected_total = int(sys.argv[6]) if len(sys.argv) > 6 and sys.argv[6] else None
+
+suite_log_file = None
+if suite_log_path:
+    try:
+        suite_log_file = open(suite_log_path, 'w', errors='replace', buffering=1)
+    except Exception as e:
+        sys.stderr.write(f'Warning: Could not open {suite_log_path}: {e}\n')
+
+start_time = time.time()
+last_output_time = start_time
+last_heartbeat_time = start_time
+started = False
+suite_total = 0
+suite_passed = 0
+suite_failed = 0
+failing_binaries = []
+passing_binaries = []
+current_binary = ''
+pending_line = ''
+
+def write_out(text):
+    sys.stdout.write(text)
+    sys.stdout.flush()
+    if suite_log_file:
+        suite_log_file.write(text)
+        suite_log_file.flush()
+
+with open(log_path, 'r', errors='replace') as f:
+    f.seek(start_offset)
+    while True:
+        line = f.readline()
+        if line:
+            last_output_time = time.time()
+            pending_line += line
+            if not pending_line.endswith('\n'):
+                continue
+            line = pending_line
+            pending_line = ''
+            clean = line.strip()
+            if clean == '---SUITE_START---':
+                started = True
+                write_out(f'>>> {os_title} VM Test Suite Started <<<\n')
+                continue
+            if '---SUITE_END:' in clean:
+                m = re.fullmatch(r'---SUITE_END:TOTAL=(\d+),PASSED=(\d+),FAILED=(\d+)---', clean)
+                if not started or not m:
+                    write_out('\n[ERROR] Invalid VM suite completion marker or missing startup marker.\n')
+                    sys.exit(1)
+                suite_total = int(m.group(1))
+                suite_passed = int(m.group(2))
+                suite_failed = int(m.group(3))
+                if (suite_total <= 0 or suite_total != suite_passed + suite_failed
+                    or suite_passed != len(passing_binaries)
+                    or suite_failed != len(failing_binaries)
+                    or (expected_total is not None and suite_total != expected_total)):
+                    write_out('\n[ERROR] VM suite counts do not match executed or packaged binaries.\n')
+                    sys.exit(1)
+                break
+            if started:
+                m_run = re.search(r'=== RUN (\S+) ===', clean)
+                if m_run:
+                    current_binary = m_run.group(1)
+                m_pass = re.search(r'=== PASS (\S+) ===', clean)
+                if m_pass:
+                    passing_binaries.append(m_pass.group(1))
+                m_fail = re.search(r'=== FAIL (\S+)(?: \[EXIT:(-?\d+)\])?', clean)
+                if m_fail:
+                    failing_binaries.append((m_fail.group(1), m_fail.group(2) or 'unknown'))
+
+                write_out(line)
+        else:
+            now = time.time()
+            if not started and now - start_time > min(timeout, 300):
+                write_out('\n[TIMEOUT] VM launcher did not produce the suite startup marker.\n')
+                sys.exit(124)
+            if now - start_time > timeout:
+                msg = f'\n[TIMEOUT] Test suite exceeded {timeout} seconds in {os_title} VM.\n'
+                write_out(msg)
+                if suite_log_file:
+                    suite_log_file.close()
+                sys.exit(124)
+            if started and now - last_heartbeat_time >= 30:
+                elapsed_min = int((now - start_time) / 60)
+                elapsed_sec = int((now - start_time) % 60)
+                silence_sec = int(now - last_output_time)
+                hb = f'[Heartbeat {elapsed_min:02d}:{elapsed_sec:02d}] Active: {current_binary} (no output for {silence_sec}s | passed: {len(passing_binaries)}, failed: {len(failing_binaries)})\n'
+                write_out(hb)
+                last_heartbeat_time = now
+            time.sleep(0.2)
+
+summary = []
+summary.append('\n' + '=' * 60 + '\n')
+summary.append(f'             {os_title.upper()} VM TEST SUITE SUMMARY\n')
+summary.append('=' * 60 + '\n')
+if failing_binaries:
+    summary.append(f'FAILED TEST BINARIES ({len(failing_binaries)}):\n')
+    for name, code in failing_binaries:
+        summary.append(f'  [X] {name} (exit code: {code})\n')
+else:
+    summary.append('NO TEST FAILURES DETECTED!\n')
+
+summary.append(f'PASSED TEST BINARIES: {len(passing_binaries)}\n')
+summary.append(f'TOTAL: {suite_total} | PASSED: {suite_passed} | FAILED: {suite_failed}\n')
+summary.append('=' * 60 + '\n')
+
+for line in summary:
+    write_out(line)
+
+if suite_log_file:
+    suite_log_file.close()
+
+sys.exit(0 if suite_failed == 0 and len(failing_binaries) == 0 else 1)
+" "$log_path" "$start_offset" "$timeout" "$suite_log_path" "$os_title" "${6:-}"
+}
+
+vm_capture_failure_artifacts() {
+    local monitor_sock="$1"
+    local serial_log="$2"
+    local out_dir="$3"
+    local os_title="${4:-VM}"
+
+    mkdir -p "$out_dir"
+    local ts
+    ts="$(date +%Y%m%d-%H%M%S)"
+    local screen_path="$out_dir/vm-timeout-${ts}.png"
+    echo "Capturing $os_title VM screen before shutdown to $screen_path..."
+    vm_cmd_screenshot "$monitor_sock" "$screen_path" 2>/dev/null || true
+    if [[ -f "$screen_path" ]]; then
+        cp "$screen_path" "$out_dir/vm-timeout-latest.png" 2>/dev/null || true
+    fi
+    if [[ -n "$serial_log" && -f "$serial_log" ]]; then
+        echo "Exporting serial error log to $out_dir/vm-timeout-serial.log..."
+        tail -n 1000 "$serial_log" > "$out_dir/vm-timeout-serial.log" 2>/dev/null || true
+    fi
+}
+
+vm_ssh() {
+    local key="$1"
+    local port="$2"
+    local user="$3"
+    shift 3
+    local ssh_opts=(
+        -i "$key"
+        -o StrictHostKeyChecking=no
+        -o UserKnownHostsFile=/dev/null
+        -o BatchMode=yes
+        -o LogLevel=ERROR
+        -p "$port"
+    )
+    if [[ -n "${SSH_LEGACY_OPTS:-}" ]]; then
+        local opt
+        for opt in $SSH_LEGACY_OPTS; do
+            ssh_opts+=("$opt")
+        done
+    fi
+    if [[ $# -gt 0 ]]; then
+        ssh "${ssh_opts[@]}" "${user}@127.0.0.1" "$@"
+    else
+        ssh "${ssh_opts[@]}" "${user}@127.0.0.1"
+    fi
+}
+
+vm_is_ssh_available() {
+    local key="$1"
+    local port="$2"
+    local user="${3:-root}"
+    local timeout="${4:-2}"
+    vm_ssh "$key" "$port" "$user" -o "ConnectTimeout=$timeout" -q "true" >/dev/null 2>&1
+}
+
+vm_wait_for_ssh() {
+    local key="$1"
+    local port="$2"
+    local user="${3:-root}"
+    local max_wait="${4:-45}"
+    local os_title="${5:-VM}"
+    local probe_timeout="${6:-2}"
+    local deadline=$((SECONDS + max_wait))
+    echo -n "Waiting for $os_title SSH on port $port ($user)..."
+    while ((SECONDS < deadline)); do
+        if vm_is_ssh_available "$key" "$port" "$user" "$probe_timeout"; then
+            echo " ready."
+            return 0
+        fi
+        sleep 2
+        echo -n "."
+    done
+    echo " timed out waiting for SSH."
+    return 1
+}
+
+vm_swap_iso() {
+    local monitor_sock="$1"
+    local iso_path="$2"
+    local sleep_after="${3:-1.5}"
+    vm_cmd_monitor "$monitor_sock" "eject -f cdrom0" >/dev/null 2>&1 || true
+    sleep 0.5
+    vm_cmd_monitor "$monitor_sock" "change cdrom0 $iso_path raw" >/dev/null 2>&1 || true
+    sleep "$sleep_after"
+}
+
+vm_ensure_empty_iso() {
+    local iso_path="$1"
+    if [[ ! -f "$iso_path" ]]; then
+        local empty_dir
+        empty_dir="$(mktemp -d /tmp/ctb-empty-iso-XXXXXX)"
+        genisoimage -J -r -o "$iso_path" "$empty_dir" >/dev/null 2>&1 || true
+        remove_if_exists "$empty_dir"
+    fi
+}
+
+vm_build_exchange_iso() {
+    local iso_path="$1"
+    local exchange_dir="$2"
+    local use_udf="${3:-true}"
+    if [[ "$use_udf" == "true" ]]; then
+        genisoimage -udf -cache-inodes -iso-level 3 -J -joliet-long -r -o "$iso_path" "$exchange_dir" >/dev/null 2>&1
+    else
+        genisoimage -cache-inodes -iso-level 3 -J -joliet-long -r -o "$iso_path" "$exchange_dir" >/dev/null 2>&1
+    fi
+}
+
+vm_append_crate_or_workspace_args() {
+    local -n _arr_ref="$1"
+    local crate_filter="$2"
+    shift 2
+    if [[ -n "$crate_filter" ]]; then
+        local crate_list=()
+        IFS=',' read -r -a crate_list <<< "$crate_filter"
+        local c
+        for c in "${crate_list[@]}"; do
+            [[ -n "$c" ]] && _arr_ref+=(-p "$c")
+        done
+    else
+        _arr_ref+=(--workspace "$@")
+    fi
+}
+
+vm_collect_test_binaries() {
+    local rust_target="$1"
+    local build_profile="$2"
+    local crate_filter="$3"
+    local dest_dir="$4"
+    local strip_tool="${5:-}"
+    local exe_suffix="${EXE_SUFFIX:-}"
+    local mixed_rel_prefixes="${MIXED_RELEASE_PREFIXES:-}"
+
+    python3 - "$rust_target" "$build_profile" "$crate_filter" "$dest_dir" "$strip_tool" "$exe_suffix" "$mixed_rel_prefixes" <<'PY'
+import concurrent.futures
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+target, build_profile, crate_filter, exchange_dir, strip_tool, exe_suffix, mixed_rel = sys.argv[1:8]
+opt_prefixes = tuple(p for p in mixed_rel.split(",") if p)
+
+allowed_bases = None
+if crate_filter:
+    wanted_pkgs = {c.strip() for c in crate_filter.split(",") if c.strip()}
+    allowed_bases = {c.replace("-", "_") for c in wanted_pkgs}
+    try:
+        meta = json.loads(
+            subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1"])
+        )
+        for pkg in meta.get("packages", []):
+            if pkg.get("name") in wanted_pkgs:
+                for tgt in pkg.get("targets", []):
+                    allowed_bases.add(tgt["name"].replace("-", "_"))
+    except Exception:
+        pass
+
+
+def get_test_hashes(profile):
+    hashes = set()
+    for fp in glob.glob(f"target/{target}/{profile}/.fingerprint/*"):
+        m = re.search(r"-([0-9a-f]{16})$", fp)
+        if not m or not os.path.isdir(fp):
+            continue
+        for fname in os.listdir(fp):
+            if fname.startswith("test-") and not fname.endswith(".json"):
+                hashes.add(m.group(1))
+                break
+    return hashes
+
+
+candidates = []
+if opt_prefixes and build_profile == "debug":
+    dbg_hashes = get_test_hashes("debug")
+    rel_hashes = get_test_hashes("release")
+    for exe in glob.glob(f"target/{target}/debug/deps/*{exe_suffix}"):
+        bname = os.path.basename(exe)
+        if not any(bname.startswith(p) for p in opt_prefixes):
+            candidates.append((exe, dbg_hashes))
+    for exe in glob.glob(f"target/{target}/release/deps/*{exe_suffix}"):
+        bname = os.path.basename(exe)
+        if any(bname.startswith(p) for p in opt_prefixes):
+            candidates.append((exe, rel_hashes))
+else:
+    hashes = get_test_hashes(build_profile)
+    for exe in glob.glob(f"target/{target}/{build_profile}/deps/*{exe_suffix}"):
+        if exe.endswith((".d", ".rlib", ".rmeta", ".so", ".dylib", ".o")) or not os.path.isfile(exe):
+            continue
+        candidates.append((exe, hashes))
+
+escaped_suffix = re.escape(exe_suffix)
+exe_pattern = re.compile(rf"^(.*)-([0-9a-f]{{16}}){escaped_suffix}$")
+valid_exes = {}
+for exe, hashes in sorted(candidates):
+    bname = os.path.basename(exe)
+    m = exe_pattern.match(bname)
+    if not m or m.group(2) not in hashes:
+        continue
+    base = m.group(1)
+    if allowed_bases is not None and base not in allowed_bases:
+        continue
+    mtime = os.path.getmtime(exe)
+    if base not in valid_exes or mtime > valid_exes[base][1]:
+        valid_exes[base] = (exe, mtime)
+
+
+def process_exe(item):
+    _base, (exe, _mtime) = item
+    dest = os.path.join(exchange_dir, os.path.basename(exe))
+    shutil.copyfile(exe, dest)
+    shutil.copymode(exe, dest)
+    if strip_tool:
+        subprocess.run([strip_tool, dest], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
+
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
+    count = sum(1 for ok in executor.map(process_exe, sorted(valid_exes.items())) if ok)
+
+print(count)
+PY
+}
+
+# ==============================================================================
+# Dynamic Platform Discovery, Profile Loading & Delegation
+# ==============================================================================
+
+vm_list_platforms() {
+    if [[ ! -d "$VM_SCRIPTS_DIR" ]]; then
+        return 0
+    fi
+    local f
+    for f in "$VM_SCRIPTS_DIR"/*; do
+        if [[ -f "$f" ]]; then
+            basename "$f"
+        fi
+    done
+}
+
+vm_is_valid_platform() {
+    local candidate="${1:-}"
+    [[ -n "$candidate" && "$candidate" != */* && "$candidate" != .* && -f "$VM_SCRIPTS_DIR/$candidate" ]]
+}
+
+vm_has_hook() {
+    declare -F "$1" >/dev/null 2>&1
+}
+
+vm_load_platform() {
+    local platform="$1"
+    if ! vm_is_valid_platform "$platform"; then
+        echo "Error: Unknown VM platform '$platform'." >&2
+        local known
+        known="$(vm_list_platforms | tr '\n' ' ' | sed 's/ $//')"
+        echo "Available VM platforms (from ci-logs/vm-scripts/*): $known" >&2
+        return 1
+    fi
+
+    # Clear any hook functions from a previously loaded platform
+    local fn
+    while IFS= read -r fn; do
+        [[ -n "$fn" ]] && unset -f "$fn"
+    done < <(compgen -A function platform_ || true)
+
+    TARGET="$platform"
+    OS_TITLE="$platform"
+    PLATFORM_SUMMARY="$platform VM"
+    DEFAULT_IMAGE=""
+    SSH_KEY=""
+    SOCKET_DIR="/tmp/ctb-${platform}-vm"
+    LOG_DIR="$REPO_ROOT/ci-logs/$platform"
+    EXCHANGE_DIR=""
+    EXCHANGE_ISO=""
+    SCREENSHOT_DEFAULT="/tmp/${platform}-screen.png"
+    DEFAULT_SSH_PORT=""
+    DEFAULT_WEB_PORT=""
+    DEFAULT_VNC_PORT="1"
+    DEFAULT_MEM="2048"
+    DEFAULT_SMP="2"
+    DEFAULT_SSH_USER="root"
+    DEFAULT_BIOS=""
+    DEFAULT_BOOT_WAIT="0"
+    SERIAL_MODE="chardev"
+    USE_ISO="false"
+    ISO_UDF="true"
+    ISO_SWAP_SLEEP="1.5"
+    CAN_SSH="false"
+    SSH_LEGACY_OPTS=""
+    SSH_BOOT_WAIT="45"
+    SSH_PROBE_TIMEOUT="2"
+    QEMU_ARCH="x86_64"
+    QEMU_CPU="max"
+    DISK_BUS="ahci"
+    GUI_SHORTCUT_MOD="ctrl"
+    PLATFORM_RUST_TARGET=""
+    PLATFORM_BUILT_DIR=""
+    PLATFORM_BINARIES=()
+    PACKAGE_FIXTURES_ON_SYNC="false"
+    CLEAN_EXCHANGE_ON_SYNC="false"
+    STRIP_TOOL=""
+    EXE_SUFFIX=""
+    MIXED_RELEASE_PREFIXES=""
+    MISSING_IMAGE_HINT=""
+
+    # shellcheck source=/dev/null
+    source "$VM_SCRIPTS_DIR/$platform"
+
+    MONITOR_SOCK="$SOCKET_DIR/monitor.sock"
+    VNC_SOCK="$SOCKET_DIR/vnc.sock"
+    PID_FILE="$SOCKET_DIR/qemu.pid"
+    SERIAL_LOG="$SOCKET_DIR/serial.log"
+    SERIAL_SOCK="$SOCKET_DIR/serial.sock"
+
+    mkdir -p "$SOCKET_DIR"
+}
+
+# Dispatch an operation for the loaded platform: delegate to `platform_<op>` if
+# defined by ci-logs/vm-scripts/$TARGET, else run `vm_default_<op>`.
+vm_dispatch() {
+    local raw_op="$1"
+    shift
+    local op_fn="${raw_op//-/_}"
+
+    if vm_has_hook "platform_${op_fn}"; then
+        "platform_${op_fn}" "$@"
+    elif vm_has_hook "vm_default_${op_fn}"; then
+        "vm_default_${op_fn}" "$@"
+    else
+        echo "Error: Command '$raw_op' is not supported for $OS_TITLE ($TARGET)." >&2
+        return 1
+    fi
+}
+
+# ==============================================================================
+# Platform-Neutral Default Command Implementations
+# ==============================================================================
+
+vm_reset_to_snapshot() {
+    local snap_name="${1:-base-state}"
+    echo "Resetting $OS_TITLE VM to '$snap_name' snapshot..."
+    vm_dispatch snapshot revert "$snap_name"
+}
+
+_vm_make_net_flags() {
+    local -n _net_out="$1"
+    local ssh_port="$2"
+    local web_port="$3"
+    _net_out=()
+    if [[ -z "$ssh_port" ]]; then
+        return 0
+    fi
+    local fwd="hostfwd=tcp:127.0.0.1:${ssh_port}-:22"
+    if [[ -n "$web_port" ]]; then
+        fwd="${fwd},hostfwd=tcp:127.0.0.1:${web_port}-:8080"
+    fi
+    _net_out=(
+        "-netdev" "user,id=net0,restrict=on,${fwd}"
+        "-device" "e1000,netdev=net0"
+    )
+}
+
+_vm_check_image_exists() {
+    local image="$1"
+    if [[ ! -f "$image" ]]; then
+        echo "Error: VM disk image not found at $image" >&2
+        if [[ -n "${MISSING_IMAGE_HINT:-}" ]]; then
+            echo "$MISSING_IMAGE_HINT" >&2
+        fi
+        return 1
+    fi
+}
+
+_vm_build_qemu_cmd() {
+    if vm_has_hook platform_build_qemu_cmd; then
+        platform_build_qemu_cmd "$@"
+        return $?
+    fi
+    local -n _out_cmd="$1"
+    local mode="$2" # "background" or "gui"
+    local image="$3"
+    local iso="$4"
+    local mem="$5"
+    local smp="$6"
+    local bios="$7"
+    local snapshot_flag="$8"
+    local boot_args="$9"
+    local display_arg="${10}"
+    shift 10
+    local extra_display_or_net=("$@")
+
+    _out_cmd=(
+        qemu-system-x86_64
+        -nodefaults
+    )
+    if [[ "$mode" == "background" ]]; then
+        _out_cmd+=(-accel "tcg,thread=multi")
+    fi
+    _out_cmd+=(
+        -M pc
+        -cpu "$QEMU_CPU"
+        -m "$mem"
+        -smp "${smp},cores=${smp},sockets=1"
+    )
+    if [[ -n "$bios" ]]; then
+        _out_cmd+=(-bios "$bios")
+    fi
+
+    local drive_cache=""
+    if [[ -n "$snapshot_flag" ]]; then
+        drive_cache=",cache=unsafe"
+    fi
+    if [[ "$DISK_BUS" == "ide" ]]; then
+        _out_cmd+=(
+            -drive "file=$image,if=none,id=drive0,format=qcow2${drive_cache}"
+            -device "ide-hd,bus=ide.0,unit=0,drive=drive0"
+        )
+    else
+        _out_cmd+=(
+            -device "ahci,id=ahci0"
+            -drive "file=$image,if=none,id=drive0,format=qcow2${drive_cache}"
+            -device "ide-hd,bus=ahci0.0,drive=drive0"
+        )
+    fi
+
+    if [[ "$USE_ISO" == "true" && -n "$iso" ]]; then
+        local cd_bus="ahci0.1"
+        local cd_extra=""
+        if [[ "$DISK_BUS" == "ide" ]]; then
+            cd_bus="ide.1"
+            cd_extra=",unit=0"
+        fi
+        _out_cmd+=(
+            -drive "file=$iso,if=none,id=cdrom0,media=cdrom,readonly=on"
+            -device "ide-cd,bus=${cd_bus}${cd_extra},drive=cdrom0"
+        )
+    fi
+
+    if [[ "$SERIAL_MODE" == "chardev" ]]; then
+        _out_cmd+=(
+            -chardev "socket,id=serial0,path=$SERIAL_SOCK,server=on,wait=off,logfile=$SERIAL_LOG"
+            -serial "chardev:serial0"
+        )
+    elif [[ "$SERIAL_MODE" == "file" ]]; then
+        _out_cmd+=(-serial "file:$SERIAL_LOG")
+    fi
+
+    _out_cmd+=(
+        -vga std
+        -usb
+        -device "usb-tablet"
+        -monitor "unix:$MONITOR_SOCK,server,nowait"
+        -pidfile "$PID_FILE"
+    )
+    if [[ "$mode" == "gui" ]]; then
+        [[ -n "$display_arg" ]] && _out_cmd+=(-display "$display_arg")
+    else
+        _out_cmd+=(-daemonize)
+    fi
+    if [[ -n "$snapshot_flag" ]]; then
+        _out_cmd+=("$snapshot_flag")
+    fi
+    if [[ ${#extra_display_or_net[@]} -gt 0 ]]; then
+        _out_cmd+=("${extra_display_or_net[@]}")
+    fi
+}
+
+vm_default_usage() {
+    cat <<EOF
+Usage: ./scripts/vm $TARGET <command> [options]
+
+Platform: $OS_TITLE — $PLATFORM_SUMMARY
+
+VM Lifecycle:
+  start [options]          Start the $OS_TITLE VM in the background (QEMU)
+                           Options: --persist, --net, --ssh-port P (${DEFAULT_SSH_PORT:-n/a}),
+                                    --web-port P (${DEFAULT_WEB_PORT:-n/a}), --vnc-port P,
+                                    --image PATH, --iso PATH, --mem MB ($DEFAULT_MEM),
+                                    --smp CORES ($DEFAULT_SMP), --bios PATH, --console
+  gui [options]            Revert to snapshot and open interactive QEMU GUI on host
+                           Options: --snap NAME (default: base-state), --no-restore,
+                                    --persist, --safe, --net, --display TYPE
+  stop [--force]           Stop the running VM (graceful ACPI shutdown, or --force)
+  status                   Check if the VM is running and display resource usage
+
+Snapshot Management:
+  snapshot list            List snapshots present in the qcow2 disk image
+  snapshot create <name>   Create a snapshot (live if running, offline if stopped)
+  snapshot revert <name>   Revert disk image to a snapshot (stops VM if running)
+  snapshot delete <name>   Delete a snapshot from the qcow2 disk image
+
+Connectivity & Execution:
+  run <command...>         Execute a command in the VM and stream output
+EOF
+    if [[ "$CAN_SSH" == "true" ]]; then
+        echo "  ssh [--user U] [cmd]     Connect directly to the VM via SSH or run remote command"
+    fi
+    if vm_has_hook platform_console; then
+        echo "  console                  Interactive mailbox console shell"
+    fi
+    if [[ "$USE_ISO" == "true" ]]; then
+        echo "  sync-binaries            Package binaries into exchange ISO and hot-swap"
+    fi
+    cat <<EOF
+
+Testing:
+  test [options]           Run platform smoke / validation tests (--release, --debug, --no-reset)
+EOF
+    if vm_has_hook platform_build_test_suite; then
+        echo "  test-suite [options]     Compile, package, and execute Rust test suite in VM"
+        echo "                           Options: --release, --debug, --reset, --no-reset,"
+        echo "                                    --crate <name>, --filter <pat>, --no-build, --timeout <sec>"
+    fi
+    if vm_has_hook platform_test_deploy; then
+        echo "  test-deploy [options]    Test deployment pipeline against $OS_TITLE VM"
+        echo "                           Options: --no-build, --reuse-built, --mock-artifacts, --no-reset"
+    fi
+    if vm_has_hook platform_gui_prepare; then
+        echo "  test-installer-gui       Run end-to-end graphical installer UI & clipboard test suite"
+    fi
+    cat <<EOF
+
+Inspection & Input Control:
+  screenshot [path]        Capture the VM display buffer to a PNG (default: $SCREENSHOT_DEFAULT)
+  screentext [path]        Capture screenshot, OCR with tesseract, and return text
+  wait-stable [sec]        Poll screenshots until display framebuffer stabilizes
+  send-keys <key>...       Send QEMU monitor keys (ret, tab, ctrl-c, meta_l-r, etc.)
+  type <text>              Type arbitrary text into the VM via simulated key events
+  mouse-move <x> <y>       Move guest pointer to pixel coordinates (x, y)
+  click <x> <y> [btn]      Click mouse button (1=left, 2=middle, 3=right) at pixel (x, y)
+  monitor <cmd>            Execute an arbitrary command on the QEMU monitor
+EOF
+}
+
+vm_default_start() {
+    if vm_is_running "$PID_FILE"; then
+        echo "$OS_TITLE VM is already running with PID $(cat "$PID_FILE")."
+        return 0
+    fi
+
+    local snapshot_flag="-snapshot"
+    local want_net="false"
+    local vnc_args=("-vnc" "unix:$VNC_SOCK")
+    local image="$DEFAULT_IMAGE"
+    local iso="$EXCHANGE_ISO"
+    local mem="$DEFAULT_MEM"
+    local smp="$DEFAULT_SMP"
+    local ssh_port="$DEFAULT_SSH_PORT"
+    local web_port="$DEFAULT_WEB_PORT"
+    local bios="$DEFAULT_BIOS"
+    local boot_args="-v"
+    local want_console="false"
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --persist)
+                snapshot_flag=""
+                ;;
+            --net)
+                want_net="true"
+                ;;
+            --ssh-port)
+                shift
+                ssh_port="${1:-$DEFAULT_SSH_PORT}"
+                want_net="true"
+                ;;
+            --web-port)
+                shift
+                web_port="${1:-$DEFAULT_WEB_PORT}"
+                want_net="true"
+                ;;
+            --vnc-port)
+                shift
+                vnc_args=("-vnc" "127.0.0.1:${1:-$DEFAULT_VNC_PORT}")
+                ;;
+            --image)
+                shift
+                image="$1"
+                ;;
+            --iso)
+                shift
+                iso="$1"
+                ;;
+            --mem)
+                shift
+                mem="$1"
+                ;;
+            --smp)
+                shift
+                smp="$1"
+                ;;
+            --bios)
+                shift
+                bios="$1"
+                ;;
+            --boot-args)
+                shift
+                boot_args="$1"
+                ;;
+            --console)
+                want_console="true"
+                ;;
+            -h|--help)
+                vm_dispatch usage
+                return 0
+                ;;
+            *)
+                echo "Unknown option: $1" >&2
+                return 1
+                ;;
+        esac
+        shift
+    done
+
+    if vm_has_hook platform_prepare_boot_args; then
+        boot_args="$(platform_prepare_boot_args "$boot_args" "$want_console")"
+    fi
+
+    local net_flags=()
+    if [[ "$want_net" == "true" ]]; then
+        _vm_make_net_flags net_flags "$ssh_port" "$web_port"
+    fi
+
+    _vm_check_image_exists "$image" || return 1
+
+    if [[ "$USE_ISO" == "true" && -n "$iso" ]]; then
+        vm_ensure_empty_iso "$iso"
+    fi
+
+    remove_if_exists "$MONITOR_SOCK" "$VNC_SOCK" "$PID_FILE" "$SERIAL_SOCK"
+    if vm_has_hook platform_before_start; then
+        platform_before_start
+    fi
+
+    echo "Starting $OS_TITLE VM..."
+    echo "  Image:    $image"
+    [[ "$USE_ISO" == "true" && -n "$iso" ]] && echo "  ISO:      $iso"
+    echo "  Memory:   ${mem}MB | SMP: $smp"
+    [[ -n "$bios" ]] && echo "  Firmware: $bios"
+    echo "  Snapshot: $(if [[ -n "$snapshot_flag" ]]; then echo "Enabled (read-only mode)"; else echo "Disabled (writes persist)"; fi)"
+    if [[ -n "$DEFAULT_SSH_PORT" ]]; then
+        if [[ ${#net_flags[@]} -gt 0 ]]; then
+            echo "  Network:  Isolated loopback port-forward (SSH 127.0.0.1:${ssh_port}${web_port:+, Web 127.0.0.1:${web_port}})"
+        else
+            echo "  Network:  Air-gapped (no NIC)"
+        fi
+    fi
+
+    local extra_args=("${vnc_args[@]}" "${net_flags[@]}")
+    local qemu_cmd=()
+    _vm_build_qemu_cmd qemu_cmd "background" "$image" "$iso" "$mem" "$smp" "$bios" "$snapshot_flag" "$boot_args" "" "${extra_args[@]}"
+
+    "${qemu_cmd[@]}"
+    sleep 1
+
+    if vm_is_running "$PID_FILE"; then
+        echo "$OS_TITLE VM successfully started (PID: $(cat "$PID_FILE"))."
+        if vm_has_hook platform_after_start; then
+            platform_after_start "$want_console"
+        fi
+    else
+        echo "Failed to start $OS_TITLE VM. Check logs or permissions." >&2
+        return 1
+    fi
+}
+
+vm_default_gui() {
+    local snap_name="base-state"
+    local skip_restore="false"
+    local snapshot_flag=""
+    local want_net="false"
+    local display_arg=""
+    local image="$DEFAULT_IMAGE"
+    local iso="$EXCHANGE_ISO"
+    local mem="$DEFAULT_MEM"
+    local smp="$DEFAULT_SMP"
+    local ssh_port="$DEFAULT_SSH_PORT"
+    local web_port="$DEFAULT_WEB_PORT"
+    local bios="$DEFAULT_BIOS"
+    local boot_args="-v"
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --snap|--snapshot-name)
+                shift
+                snap_name="${1:-base-state}"
+                ;;
+            --no-restore|--no-revert)
+                skip_restore="true"
+                ;;
+            --persist)
+                snapshot_flag=""
+                ;;
+            --safe|--overlay)
+                snapshot_flag="-snapshot"
+                ;;
+            --snapshot)
+                if [[ $# -gt 1 && "${2:-}" != -* ]]; then
+                    shift
+                    snap_name="$1"
+                else
+                    snapshot_flag="-snapshot"
+                fi
+                ;;
+            --net)
+                want_net="true"
+                ;;
+            --ssh-port)
+                shift
+                ssh_port="${1:-$DEFAULT_SSH_PORT}"
+                want_net="true"
+                ;;
+            --web-port)
+                shift
+                web_port="${1:-$DEFAULT_WEB_PORT}"
+                want_net="true"
+                ;;
+            --display)
+                shift
+                display_arg="$1"
+                ;;
+            --image)
+                shift
+                image="$1"
+                ;;
+            --iso)
+                shift
+                iso="$1"
+                ;;
+            --mem)
+                shift
+                mem="$1"
+                ;;
+            --smp)
+                shift
+                smp="$1"
+                ;;
+            --bios)
+                shift
+                bios="$1"
+                ;;
+            --boot-args)
+                shift
+                boot_args="$1"
+                ;;
+            -h|--help)
+                cat <<EOF
+Usage: ./scripts/vm $TARGET gui [options]
+Options:
+  --snap <name>      Snapshot to restore before launch (default: base-state)
+  --no-restore       Skip restoring snapshot
+  --persist          Write changes directly to image (default)
+  --safe             Run with -snapshot (discard changes upon exit)
+  --net              Attach local loopback network
+  --ssh-port PORT    Forward SSH port (default: $DEFAULT_SSH_PORT)
+  --display BACKEND  Display backend (gtk, sdl, cocoa, default)
+  --mem MB           Memory in MB (default: $DEFAULT_MEM)
+  --smp CORES        CPU cores (default: $DEFAULT_SMP)
+EOF
+                return 0
+                ;;
+            *)
+                echo "Unknown option for gui: $1" >&2
+                return 1
+                ;;
+        esac
+        shift
+    done
+
+    _vm_check_image_exists "$image" || return 1
+
+    if vm_is_running "$PID_FILE"; then
+        echo "Stopping running $OS_TITLE VM before reverting snapshot..."
+        vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "$VNC_SOCK" "false" "$OS_TITLE VM"
+    fi
+
+    if [[ "$skip_restore" != "true" ]]; then
+        if qemu-img snapshot -l "$image" 2>/dev/null | awk 'NR>2 {print $2}' | grep -Fxq "$snap_name"; then
+            echo "Reverting $OS_TITLE VM disk image to snapshot '$snap_name'..."
+            qemu-img snapshot -a "$snap_name" "$image"
+            echo "Successfully reverted $image to snapshot '$snap_name'."
+        elif [[ "$snap_name" != "base-state" ]]; then
+            echo "Error: Specified snapshot '$snap_name' not found on $image." >&2
+            qemu-img snapshot -l "$image" >&2 || true
+            return 1
+        else
+            echo "Notice: Snapshot '$snap_name' not found on $image; launching without reverting."
+        fi
+    fi
+
+    if [[ "$USE_ISO" == "true" && -n "$iso" ]]; then
+        vm_ensure_empty_iso "$iso"
+    fi
+
+    remove_if_exists "$MONITOR_SOCK" "$VNC_SOCK" "$PID_FILE" "$SERIAL_SOCK"
+
+    local net_flags=()
+    if [[ "$want_net" == "true" ]]; then
+        _vm_make_net_flags net_flags "$ssh_port" "$web_port"
+    fi
+
+    echo "=================================================="
+    echo "Opening $OS_TITLE in interactive QEMU GUI..."
+    echo "  Image:    $image"
+    [[ "$USE_ISO" == "true" && -n "$iso" ]] && echo "  ISO:      $iso"
+    echo "  Memory:   ${mem}MB | SMP: $smp"
+    [[ -n "$bios" ]] && echo "  Firmware: $bios"
+    echo "  Mode:     $(if [[ -n "$snapshot_flag" ]]; then echo "Safe snapshot overlay (-snapshot)"; else echo "Persistent writes to image"; fi)"
+    echo "=================================================="
+
+    local qemu_cmd=()
+    _vm_build_qemu_cmd qemu_cmd "gui" "$image" "$iso" "$mem" "$smp" "$bios" "$snapshot_flag" "$boot_args" "$display_arg" "${net_flags[@]}"
+
+    trap 'remove_if_exists "$MONITOR_SOCK" "$VNC_SOCK" "$PID_FILE" "$SERIAL_SOCK"' EXIT INT TERM
+    local exit_status=0
+    "${qemu_cmd[@]}" || exit_status=$?
+    echo "$OS_TITLE QEMU GUI exited (status: $exit_status)."
+    remove_if_exists "$MONITOR_SOCK" "$VNC_SOCK" "$PID_FILE" "$SERIAL_SOCK"
+    trap - EXIT INT TERM
+    return "$exit_status"
+}
+
+vm_default_stop() {
+    local force="false"
+    if [[ "${1:-}" == "--force" ]]; then
+        force="true"
+    fi
+    vm_cmd_stop "$PID_FILE" "$MONITOR_SOCK" "$VNC_SOCK" "$force" "$OS_TITLE VM"
+}
+
+vm_default_status() {
+    vm_cmd_status "$PID_FILE" "$OS_TITLE VM"
+}
+
+vm_default_monitor() {
+    vm_cmd_monitor "$MONITOR_SOCK" "$@"
+}
+
+vm_default_screenshot() {
+    local out_path="${1:-$SCREENSHOT_DEFAULT}"
+    vm_cmd_screenshot "$MONITOR_SOCK" "$out_path"
+}
+
+vm_default_screentext() {
+    if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+        echo "Usage: ./scripts/vm $TARGET screentext [path] [tesseract-options...]"
+        echo "Capture screenshot of $OS_TITLE VM, OCR with tesseract, and return the text."
+        return 0
+    fi
+    local out_path="$SCREENSHOT_DEFAULT"
+    local extra_args=()
+    if [[ $# -gt 0 ]]; then
+        if [[ "$1" != -* ]]; then
+            out_path="$1"
+            shift
+        fi
+        extra_args=("$@")
+    fi
+    vm_cmd_screentext "$MONITOR_SOCK" "$out_path" "${extra_args[@]}"
+}
+
+vm_default_send_keys() {
+    vm_cmd_send_keys "$MONITOR_SOCK" "$@"
+}
+
+vm_default_type() {
+    vm_cmd_type "$MONITOR_SOCK" "$*"
+}
+
+vm_default_mouse_move() {
+    if [[ $# -lt 2 ]]; then
+        echo "Usage: ./scripts/vm $TARGET mouse-move <x> <y>" >&2
+        return 1
+    fi
+    vm_cmd_mouse_move "$VNC_SOCK" "$1" "$2" "$MONITOR_SOCK"
+}
+
+vm_default_click() {
+    if [[ $# -lt 2 ]]; then
+        echo "Usage: ./scripts/vm $TARGET click <x> <y> [button] [clicks]" >&2
+        return 1
+    fi
+    vm_cmd_mouse_click "$VNC_SOCK" "$1" "$2" "${3:-1}" "${4:-1}" "$MONITOR_SOCK"
+}
+
+vm_default_snapshot() {
+    local subcmd="${1:-list}"
+    shift || true
+    local image="$DEFAULT_IMAGE"
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --image)
+                shift
+                image="$1"
+                ;;
+            *)
+                break
+                ;;
+        esac
+        shift || true
+    done
+    vm_cmd_snapshot "$MONITOR_SOCK" "$PID_FILE" "$image" "$subcmd" "$@"
+}
+
+vm_default_wait_stable() {
+    local timeout="${1:-1800}"
+    mkdir -p "$LOG_DIR"
+    local stable_count=0
+    local last_hash=""
+    local elapsed=0
+    local tmp_ppm="/tmp/vm-stable-$$.ppm"
+    local cur_png="$SCREENSHOT_DEFAULT"
+
+    echo "Waiting for $OS_TITLE display to stabilize (timeout: ${timeout}s)..."
+    while [[ $elapsed -lt $timeout ]]; do
+        if ! vm_is_running "$PID_FILE"; then
+            echo "VM stopped unexpectedly." >&2
+            return 1
+        fi
+        vm_cmd_monitor "$MONITOR_SOCK" "screendump $tmp_ppm" >/dev/null 2>&1 || true
+        if [[ -f "$tmp_ppm" ]]; then
+            local cur_hash
+            cur_hash="$(sha256sum "$tmp_ppm" | cut -d' ' -f1)"
+            convert "$tmp_ppm" "$cur_png" 2>/dev/null || true
+            remove_if_exists "$tmp_ppm"
+            if [[ "$cur_hash" == "$last_hash" ]]; then
+                stable_count=$((stable_count + 1))
+                if [[ $stable_count -ge 3 ]]; then
+                    echo "Display stabilized after ${elapsed}s."
+                    return 0
+                fi
+            else
+                stable_count=0
+                last_hash="$cur_hash"
+            fi
+        fi
+        sleep 5
+        elapsed=$((elapsed + 5))
+    done
+    echo "Timeout waiting for display stability." >&2
+    return 1
+}
+
+vm_ensure_ssh_ready() {
+    local ssh_port="${1:-$DEFAULT_SSH_PORT}"
+    local ssh_user="${2:-$DEFAULT_SSH_USER}"
+    if ! vm_is_running "$PID_FILE"; then
+        echo "VM is not running. Starting with network..."
+        vm_dispatch start --net --ssh-port "$ssh_port"
+        vm_wait_for_ssh "$SSH_KEY" "$ssh_port" "$ssh_user" "$SSH_BOOT_WAIT" "$OS_TITLE" "$SSH_PROBE_TIMEOUT"
+    elif ! vm_is_ssh_available "$SSH_KEY" "$ssh_port" "$ssh_user" "$SSH_PROBE_TIMEOUT"; then
+        if vm_has_hook platform_wake_guest; then
+            platform_wake_guest
+        fi
+        vm_wait_for_ssh "$SSH_KEY" "$ssh_port" "$ssh_user" "$SSH_BOOT_WAIT" "$OS_TITLE" "$SSH_PROBE_TIMEOUT" || true
+    fi
+}
+
+vm_default_ssh() {
+    if [[ "$CAN_SSH" != "true" || -z "$SSH_KEY" ]]; then
+        echo "Error: SSH is not supported or configured on $OS_TITLE VM." >&2
+        return 1
+    fi
+
+    local ssh_user="$DEFAULT_SSH_USER"
+    local ssh_port="$DEFAULT_SSH_PORT"
+    local remaining_args=()
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --user)
+                shift
+                ssh_user="${1:-$DEFAULT_SSH_USER}"
+                ;;
+            --port)
+                shift
+                ssh_port="${1:-$DEFAULT_SSH_PORT}"
+                ;;
+            *)
+                remaining_args+=("$1")
+                ;;
+        esac
+        shift
+    done
+
+    vm_ensure_ssh_ready "$ssh_port" "$ssh_user"
+    vm_ssh "$SSH_KEY" "$ssh_port" "$ssh_user" "${remaining_args[@]}"
+}
+
+vm_default_run() {
+    local user_cmd="$*"
+    if [[ -z "$user_cmd" ]]; then
+        echo "Usage: ./scripts/vm $TARGET run <command...>" >&2
+        return 1
+    fi
+
+    if [[ "$CAN_SSH" == "true" && -n "$SSH_KEY" ]]; then
+        vm_ensure_ssh_ready "$DEFAULT_SSH_PORT" "$DEFAULT_SSH_USER"
+        if vm_is_ssh_available "$SSH_KEY" "$DEFAULT_SSH_PORT" "$DEFAULT_SSH_USER" "$SSH_PROBE_TIMEOUT" || [[ "$SERIAL_MODE" == "none" ]]; then
+            vm_ssh "$SSH_KEY" "$DEFAULT_SSH_PORT" "$DEFAULT_SSH_USER" "$user_cmd"
+            return $?
+        fi
+    fi
+
+    if [[ "$SERIAL_MODE" != "none" ]]; then
+        local start_offset=0
+        if [[ -f "$SERIAL_LOG" ]]; then
+            start_offset=$(stat -c%s "$SERIAL_LOG")
+        else
+            touch "$SERIAL_LOG"
+        fi
+        vm_cmd_type "$MONITOR_SOCK" "$user_cmd; echo ---CTB_EXIT:\$?---\n"
+        vm_stream_command_output "$SERIAL_LOG" "$start_offset" 180 "false"
+        return $?
+    fi
+
+    echo "Error: run is not supported for $OS_TITLE VM." >&2
+    return 1
+}
+
+vm_resolve_guest_binary() {
+    local bin_name="$1"
+    local preferred_profile="${2:-release}"
+    local candidates=()
+
+    if [[ -n "$PLATFORM_RUST_TARGET" ]]; then
+        candidates+=("target/$PLATFORM_RUST_TARGET/$preferred_profile/$bin_name")
+    fi
+    if [[ -n "$PLATFORM_BUILT_DIR" ]]; then
+        candidates+=("$PLATFORM_BUILT_DIR/$bin_name")
+    fi
+    if [[ -n "$PLATFORM_RUST_TARGET" ]]; then
+        candidates+=(
+            "target/$PLATFORM_RUST_TARGET/release/$bin_name"
+            "target/$PLATFORM_RUST_TARGET/debug/$bin_name"
+        )
+    fi
+
+    local cand
+    for cand in "${candidates[@]}"; do
+        if [[ -f "$cand" ]]; then
+            printf '%s\n' "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+vm_default_sync_binaries() {
+    local build_profile="release"
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --release)
+                build_profile="release"
+                ;;
+            --debug)
+                build_profile="debug"
+                ;;
+            *)
+                ;;
+        esac
+        shift
+    done
+
+    if [[ "$USE_ISO" != "true" || -z "$EXCHANGE_DIR" || -z "$EXCHANGE_ISO" ]]; then
+        echo "Error: sync-binaries is not applicable to $OS_TITLE VM." >&2
+        return 1
+    fi
+
+    if [[ "$CLEAN_EXCHANGE_ON_SYNC" == "true" ]]; then
+        remove_if_exists "$EXCHANGE_DIR"
+    fi
+    mkdir -p "$EXCHANGE_DIR"
+
+    local bin_name src_bin
+    for bin_name in "${PLATFORM_BINARIES[@]}"; do
+        if src_bin="$(vm_resolve_guest_binary "$bin_name" "$build_profile")"; then
+            echo "Copying $src_bin to $OS_TITLE exchange image..."
+            cp "$src_bin" "$EXCHANGE_DIR/$bin_name"
+            if [[ "$bin_name" != *.exe ]]; then
+                chmod +x "$EXCHANGE_DIR/$bin_name"
+            fi
+        fi
+    done
+
+    if [[ "$PACKAGE_FIXTURES_ON_SYNC" == "true" ]]; then
+        vm_package_fixtures "$EXCHANGE_DIR" "$REPO_ROOT"
+    fi
+
+    vm_build_exchange_iso "$EXCHANGE_ISO" "$EXCHANGE_DIR" "$ISO_UDF"
+
+    if vm_is_running "$PID_FILE"; then
+        if vm_has_hook platform_before_iso_swap; then
+            platform_before_iso_swap
+        fi
+        vm_swap_iso "$MONITOR_SOCK" "$EXCHANGE_ISO" "$ISO_SWAP_SLEEP"
+    fi
+    echo "Synchronized binaries to $EXCHANGE_ISO."
+}
+
+vm_default_test() {
+    if ! vm_has_hook platform_smoke_test; then
+        echo "Error: test command is not supported for $OS_TITLE VM." >&2
+        return 1
+    fi
+
+    local reset="true"
+    local build_profile="release"
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --release)
+                build_profile="release"
+                ;;
+            --debug)
+                build_profile="debug"
+                ;;
+            --reset)
+                reset="true"
+                ;;
+            --no-reset)
+                reset="false"
+                ;;
+            *)
+                ;;
+        esac
+        shift
+    done
+
+    mkdir -p "$LOG_DIR"
+    local log_ts
+    log_ts="$(date +%Y%m%d-%H%M%S)"
+    local test_log="$LOG_DIR/${OS_TITLE// /-}-${log_ts}.log"
+
+    if [[ "$reset" == "true" ]]; then
+        vm_reset_to_snapshot "base-state"
+    fi
+
+    if [[ "$CAN_SSH" == "true" ]]; then
+        vm_ensure_ssh_ready "$DEFAULT_SSH_PORT" "$DEFAULT_SSH_USER"
+    fi
+
+    local test_exit=0
+    set +e
+    (
+        set -euo pipefail
+        platform_smoke_test "$build_profile"
+    ) 2>&1 | tee -a "$test_log"
+    test_exit="${PIPESTATUS[0]}"
+    set -e
+
+    if [[ "$test_exit" -ne 0 ]]; then
+        vm_capture_failure_artifacts "$MONITOR_SOCK" "$SERIAL_LOG" "$LOG_DIR" "$OS_TITLE"
+    fi
+    return "$test_exit"
+}
+
+vm_default_write_unix_suite_runner() {
+    local filter_arg="$1"
+    local setup_snippet=""
+    if vm_has_hook platform_suite_setup_snippet; then
+        setup_snippet="$(platform_suite_setup_snippet)"
+    else
+        setup_snippet='TEST_ROOT="$(dirname "$0")"
+[ -d "$TEST_ROOT/tests" ] || TEST_ROOT="/mnt"
+mkdir -p /workspaces
+ln -sfn "$TEST_ROOT" /workspaces/ctoolbox
+mount -t tmpfs tmpfs /tmp 2>/dev/null || true
+SUITE_EXTRA_ARGS=""'
+    fi
+
+    cat <<EOF > "$EXCHANGE_DIR/run_suite.sh"
+#!/bin/sh
+set -u
+$setup_snippet
+cd /tmp
+export CTB_HOST_WORKSPACE_ROOT="\$TEST_ROOT"
+export RUST_BACKTRACE=1
+echo "---SUITE_START---"
+TOTAL=0
+PASSED=0
+FAILED=0
+for f in "\$TEST_ROOT"/tests/*; do
+    [ -f "\$f" ] && [ -x "\$f" ] || continue
+    bname="\$(basename "\$f")"
+    TOTAL=\$((TOTAL + 1))
+    echo "=== RUN \$bname ==="
+    if "\$f" ${filter_arg}--nocapture \${SUITE_EXTRA_ARGS:-}; then
+        PASSED=\$((PASSED + 1))
+        echo "=== PASS \$bname ==="
+    else
+        code=\$?
+        FAILED=\$((FAILED + 1))
+        echo "=== FAIL \$bname [EXIT:\$code] ==="
+    fi
+    echo ""
+done
+echo "---SUITE_END:TOTAL=\$TOTAL,PASSED=\$PASSED,FAILED=\$FAILED---"
+EOF
+    chmod +x "$EXCHANGE_DIR/run_suite.sh"
+}
+
+vm_default_test_suite() {
+    if ! vm_has_hook platform_build_test_suite; then
+        echo "Error: test-suite is not supported on $OS_TITLE ($TARGET)." >&2
+        return 1
+    fi
+
+    local reset="true"
+    local build_profile="release"
+    local crate_filter=""
+    local test_filter=""
+    local no_build="false"
+    local standalone_tests_dir=""
+    local timeout="14400"
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --release)
+                build_profile="release"
+                ;;
+            --debug)
+                build_profile="debug"
+                ;;
+            --reset)
+                reset="true"
+                ;;
+            --no-reset)
+                reset="false"
+                ;;
+            --crate)
+                shift
+                if [[ -n "$crate_filter" ]]; then
+                    crate_filter="${crate_filter},${1:-}"
+                else
+                    crate_filter="${1:-}"
+                fi
+                ;;
+            --filter)
+                shift
+                test_filter="${1:-}"
+                ;;
+            --no-build)
+                no_build="true"
+                ;;
+            --standalone-tests-dir)
+                shift
+                standalone_tests_dir="${1:-}"
+                if [[ ! -d "$standalone_tests_dir" ]]; then
+                    echo "Missing standalone test directory: $standalone_tests_dir" >&2
+                    return 1
+                fi
+                ;;
+            --timeout)
+                shift
+                timeout="${1:-14400}"
+                ;;
+            *)
+                echo "Unknown option for test-suite: $1" >&2
+                return 1
+                ;;
+        esac
+        shift
+    done
+
+    local was_already_running="false"
+    if vm_is_running "$PID_FILE"; then
+        was_already_running="true"
+    fi
+    local stop_on_finish="true"
+    if [[ "$was_already_running" == "true" && "$reset" == "false" ]]; then
+        stop_on_finish="false"
+    fi
+
+    if [[ "$stop_on_finish" == "true" ]]; then
+        trap 'if vm_is_running "$PID_FILE"; then vm_dispatch stop; fi' EXIT INT TERM
+    fi
+
+    if [[ "$reset" == "true" ]]; then
+        vm_reset_to_snapshot "base-state"
+    fi
+
+    if [[ "$no_build" != "true" ]]; then
+        platform_build_test_suite "$build_profile" "$crate_filter"
+    fi
+
+    if [[ "$CAN_SSH" == "true" ]]; then
+        vm_ensure_ssh_ready "$DEFAULT_SSH_PORT" "$DEFAULT_SSH_USER"
+    fi
+
+    echo "=== Packaging Tests and Fixtures for $OS_TITLE VM Exchange ==="
+    remove_if_exists "$EXCHANGE_DIR"
+    mkdir -p "$EXCHANGE_DIR/tests"
+
+    local binary_count=0
+    binary_count="$(vm_collect_test_binaries "$PLATFORM_RUST_TARGET" "$build_profile" "$crate_filter" "$EXCHANGE_DIR/tests" "$STRIP_TOOL")"
+
+    if [[ -n "$standalone_tests_dir" ]]; then
+        local standalone_count=0
+        local executable
+        while IFS= read -r -d '' executable; do
+            local name="standalone_$(basename "$(dirname "$executable")").exe"
+            if [[ -e "$EXCHANGE_DIR/tests/$name" ]]; then
+                echo "Duplicate standalone test executable: $name" >&2
+                return 1
+            fi
+            cp "$executable" "$EXCHANGE_DIR/tests/$name"
+            standalone_count=$((standalone_count + 1))
+        done < <(find "$standalone_tests_dir" -type f -name '*.exe' -print0)
+        if [[ "$standalone_count" -eq 0 ]]; then
+            echo "No standalone test executables found in $standalone_tests_dir" >&2
+            return 1
+        fi
+        binary_count=$((binary_count + standalone_count))
+    fi
+
+    if [[ "$binary_count" -eq 0 ]]; then
+        echo "No test binaries found in target/$PLATFORM_RUST_TARGET/$build_profile/deps/!" >&2
+        return 1
+    fi
+
+    vm_package_fixtures "$EXCHANGE_DIR" "$REPO_ROOT"
+
+    echo "Generating in-VM test runner script..."
+    local filter_arg=""
+    if [[ -n "$test_filter" ]]; then
+        filter_arg="$test_filter "
+    fi
+    if vm_has_hook platform_write_suite_runner; then
+        platform_write_suite_runner "$filter_arg"
+    else
+        vm_default_write_unix_suite_runner "$filter_arg"
+    fi
+
+    echo "Creating exchange ISO with $binary_count test binaries and fixtures..."
+    vm_build_exchange_iso "$EXCHANGE_ISO" "$EXCHANGE_DIR" "$ISO_UDF"
+
+    if vm_is_running "$PID_FILE"; then
+        if vm_has_hook platform_before_iso_swap; then
+            platform_before_iso_swap
+        fi
+        vm_swap_iso "$MONITOR_SOCK" "$EXCHANGE_ISO" "$ISO_SWAP_SLEEP"
+    elif [[ "$CAN_SSH" != "true" ]]; then
+        vm_dispatch start
+        echo "Waiting for $OS_TITLE VM to reach desktop..."
+        sleep "$DEFAULT_BOOT_WAIT"
+    fi
+
+    mkdir -p "$LOG_DIR"
+    local log_ts
+    log_ts="$(date +%Y%m%d-%H%M%S)"
+    local suite_log="$LOG_DIR/${OS_TITLE// /-}-${log_ts}.log"
+
+    echo "=== Executing Test Suite in $OS_TITLE VM ==="
+    echo "Streaming VM test output to $suite_log..."
+
+    SUITE_STREAM_FILE="$SERIAL_LOG"
+    SUITE_START_OFFSET=0
+    SUITE_BG_PID=""
+    if [[ -n "$SERIAL_LOG" ]]; then
+        if [[ -f "$SERIAL_LOG" ]]; then
+            SUITE_START_OFFSET="$(stat -c%s "$SERIAL_LOG")"
+        else
+            touch "$SERIAL_LOG"
+        fi
+    fi
+
+    platform_trigger_suite "$SOCKET_DIR/suite-stream.log"
+
+    local py_exit=0
+    vm_stream_suite_output "$SUITE_STREAM_FILE" "$SUITE_START_OFFSET" "$timeout" "$suite_log" "$OS_TITLE" "$binary_count" || py_exit=$?
+    if [[ -n "$SUITE_BG_PID" ]]; then
+        wait "$SUITE_BG_PID" 2>/dev/null || true
+    fi
+
+    trap - EXIT INT TERM
+    if vm_is_running "$PID_FILE"; then
+        if [[ "${py_exit:-0}" -ne 0 ]]; then
+            vm_capture_failure_artifacts "$MONITOR_SOCK" "$SUITE_STREAM_FILE" "$LOG_DIR" "$OS_TITLE"
+        fi
+        if [[ "$stop_on_finish" == "true" ]]; then
+            echo "Stopping $OS_TITLE VM..."
+            vm_dispatch stop
+        fi
+    fi
+    return "${py_exit:-0}"
+}
+
+# Load platform-neutral graphical installer test helper
+# shellcheck source=/dev/null
+source "$VM_COMMON_DIR/vm-gui-test"

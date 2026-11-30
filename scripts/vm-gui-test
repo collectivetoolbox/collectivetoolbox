@@ -1,0 +1,776 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of Collective Toolbox, a database and document workspace and utilities.
+# Copyright (C) 2026 Collective Toolbox Developers
+# Contact: info@collectivetoolbox.com
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+# A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# Platform-neutral graphical installer integration test suite for QEMU VMs.
+# Sourced by scripts/vm-common; interacts with the guest exclusively through
+# QEMU monitor/VNC input, framebuffer screenshots, OCR bounding-box analysis,
+# and minimal platform window-lifecycle hooks (platform_gui_*).
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+
+# Python helper providing image diffing, drawing validation, and 2x-upscaled
+# Tesseract TSV word/row analysis without external Python package dependencies.
+vm_gui_vision() {
+    python3 - "$@" <<'PY'
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+
+
+def to_ppm(img_path):
+    fd, ppm_path = tempfile.mkstemp(prefix="ctb-vision-", suffix=".ppm")
+    os.close(fd)
+    subprocess.run(
+        ["convert", img_path, "-colorspace", "sRGB", "-alpha", "off", "-depth", "8", f"ppm:{ppm_path}"],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        with open(ppm_path, "rb") as f:
+            magic = f.readline().strip()
+            if magic != b"P6":
+                raise RuntimeError(f"Expected P6 PPM, got {magic!r}")
+            dims = b""
+            while True:
+                line = f.readline()
+                if not line:
+                    raise RuntimeError("Truncated PPM header")
+                line = line.strip()
+                if not line.startswith(b"#") and line:
+                    dims = line
+                    break
+            w, h = [int(x) for x in dims.split()]
+            maxval = int(f.readline().strip())
+            if maxval != 255:
+                raise RuntimeError(f"Unsupported PPM maxval {maxval}")
+            raw = f.read(w * h * 3)
+        return w, h, raw
+    finally:
+        if os.path.exists(ppm_path):
+            os.remove(ppm_path)
+
+
+def ocr_words(img_path, psm="6"):
+    fd, up_path = tempfile.mkstemp(prefix="ctb-ocr2x-", suffix=".png")
+    os.close(fd)
+    try:
+        subprocess.run(["convert", img_path, "-resize", "200%", up_path],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        tsv = subprocess.check_output(
+            ["tesseract", up_path, "stdout", "--psm", str(psm), "tsv"],
+            text=True, stderr=subprocess.DEVNULL,
+        )
+    finally:
+        if os.path.exists(up_path):
+            os.remove(up_path)
+
+    words = []
+    for line in tsv.splitlines()[1:]:
+        parts = line.split("\t")
+        if len(parts) < 12:
+            continue
+        txt = parts[11].strip()
+        if not txt:
+            continue
+        x, y, w, h = [int(v) // 2 for v in parts[6:10]]
+        try:
+            conf = float(parts[10])
+        except ValueError:
+            conf = -1.0
+        words.append({
+            "text": txt,
+            "x": x,
+            "y": y,
+            "w": w,
+            "h": h,
+            "cx": x + w // 2,
+            "cy": y + h // 2,
+            "conf": conf,
+            "line_key": (parts[1], parts[2], parts[3], parts[4]),
+        })
+    return words
+
+
+def cmd_diff_window(before_path, after_path):
+    w1, h1, buf1 = to_ppm(before_path)
+    w2, h2, buf2 = to_ppm(after_path)
+    if (w1, h1) != (w2, h2):
+        # Resolution changed: treat full screen as changed region
+        print(json.dumps({"changed_pixels": w2 * h2, "bbox": [0, 0, w2, h2]}))
+        return
+
+    # Ignore bottom 48px (OS clock / tray notifications) and group changed
+    # samples into 16x16 cells so sparse 1px focus-border / caret changes do not
+    # masquerade as or merge with a newly opened window.
+    scan_h = max(1, h1 - 48)
+    cell = 16
+    gw = (w1 + cell - 1) // cell
+    gh = (scan_h + cell - 1) // cell
+    cell_counts = [[0] * gw for _ in range(gh)]
+    changed_pts = []
+    stride = w1 * 3
+    for y in range(0, scan_h, 2):
+        row_off = y * stride
+        cy = y // cell
+        for x in range(0, w1, 2):
+            idx = row_off + x * 3
+            dr = abs(buf1[idx] - buf2[idx])
+            dg = abs(buf1[idx + 1] - buf2[idx + 1])
+            db = abs(buf1[idx + 2] - buf2[idx + 2])
+            if dr + dg + db > 36:
+                cell_counts[cy][x // cell] += 1
+                changed_pts.append((x, y))
+
+    # Each 16x16 cell has up to 64 (8x8) 2px-strided samples; require >= 14 (~22%)
+    dense = {
+        (cx, cy)
+        for cy in range(gh)
+        for cx in range(gw)
+        if cell_counts[cy][cx] >= 14
+    }
+    if not dense:
+        print(json.dumps({"changed_pixels": 0, "bbox": None}))
+        return
+
+    visited = set()
+    best_comp = []
+    for start in dense:
+        if start in visited:
+            continue
+        comp = []
+        stack = [start]
+        visited.add(start)
+        while stack:
+            ux, uy = stack.pop()
+            comp.append((ux, uy))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    nb = (ux + dx, uy + dy)
+                    if nb in dense and nb not in visited:
+                        visited.add(nb)
+                        stack.append(nb)
+        if len(comp) > len(best_comp):
+            best_comp = comp
+
+    c_min_x = max(0, (min(c[0] for c in best_comp) - 1) * cell)
+    c_max_x = min(w1, (max(c[0] for c in best_comp) + 2) * cell)
+    c_min_y = max(0, (min(c[1] for c in best_comp) - 1) * cell)
+    c_max_y = min(scan_h, (max(c[1] for c in best_comp) + 2) * cell)
+
+    min_x, min_y = w1, scan_h
+    max_x, max_y = -1, -1
+    changed = 0
+    for x, y in changed_pts:
+        if c_min_x <= x < c_max_x and c_min_y <= y < c_max_y:
+            changed += 4
+            if x < min_x:
+                min_x = x
+            if x > max_x:
+                max_x = x
+            if y < min_y:
+                min_y = y
+            if y > max_y:
+                max_y = y
+
+    if max_x < min_x or max_y < min_y:
+        print(json.dumps({"changed_pixels": 0, "bbox": None}))
+    else:
+        print(json.dumps({
+            "changed_pixels": changed,
+            "bbox": [min_x, min_y, max_x - min_x + 2, max_y - min_y + 2],
+        }))
+
+
+def cmd_check_drawn(img_path, bx, by, bw, bh):
+    w, h, buf = to_ppm(img_path)
+    # Inset slightly to inspect client interior rather than OS window border
+    ix = max(0, bx + 20)
+    iy = max(0, by + 40)
+    iw = max(1, min(w - ix, bw - 40))
+    ih = max(1, min(h - iy, bh - 60))
+
+    lum_values = []
+    buckets = set()
+    band_edges = [0, 0, 0]
+    stride = w * 3
+    for y in range(iy, iy + ih, 2):
+        band = min(2, (y - iy) * 3 // ih)
+        row_off = y * stride
+        prev_lum = None
+        for x in range(ix, ix + iw, 2):
+            idx = row_off + x * 3
+            r, g, b = buf[idx], buf[idx + 1], buf[idx + 2]
+            lum = (r * 299 + g * 587 + b * 114) // 1000
+            lum_values.append(lum)
+            buckets.add((r >> 4, g >> 4, b >> 4))
+            if prev_lum is not None and abs(lum - prev_lum) > 35:
+                band_edges[band] += 1
+            prev_lum = lum
+
+    mean = sum(lum_values) / max(1, len(lum_values))
+    variance = sum((v - mean) ** 2 for v in lum_values) / max(1, len(lum_values))
+    stddev = math.sqrt(variance)
+    ok = (
+        stddev >= 12.0
+        and len(buckets) >= 6
+        and all(edges >= 15 for edges in band_edges)
+    )
+    print(json.dumps({
+        "ok": ok,
+        "stddev": round(stddev, 2),
+        "color_buckets": len(buckets),
+        "band_edges": band_edges,
+    }))
+
+
+def cmd_find_word(img_path, needle):
+    needle_low = needle.lower()
+    for psm in ("6", "11"):
+        words = ocr_words(img_path, psm=psm)
+        for w in words:
+            if needle_low in w["text"].lower():
+                print(json.dumps(w))
+                return
+    sys.exit(1)
+
+
+def cmd_locate_options_fields(img_path):
+    words = ocr_words(img_path, psm="6")
+    # Find "Installation" (not the heading "Installation Options", which has "Options" on same y)
+    # and "Storage" labels, plus "Browse" buttons and widest left-column label.
+    install_lbl = None
+    storage_lbl = None
+    browses = []
+    for w in words:
+        tl = w["text"].lower().rstrip(":")
+        if tl == "installation":
+            # Check if "directory" is nearby on the same row
+            has_dir = any(
+                "directory" in o["text"].lower() and abs(o["cy"] - w["cy"]) <= 12
+                for o in words
+            )
+            if has_dir and install_lbl is None:
+                install_lbl = w
+        elif tl == "storage":
+            has_dir = any(
+                "directory" in o["text"].lower() and abs(o["cy"] - w["cy"]) <= 12
+                for o in words
+            )
+            if has_dir and storage_lbl is None:
+                storage_lbl = w
+        elif "browse" in tl:
+            browses.append(w)
+
+    if not install_lbl or not storage_lbl:
+        sys.exit(1)
+
+    # Find right-most label word in column 1 across the form rows (y between install_lbl and storage_lbl + 120)
+    col1_right = install_lbl["x"] + install_lbl["w"]
+    for w in words:
+        if install_lbl["y"] - 6 <= w["cy"] <= storage_lbl["cy"] + 120:
+            if w["x"] < install_lbl["x"] + 180 and w["text"].endswith(":"):
+                col1_right = max(col1_right, w["x"] + w["w"])
+
+    browse_x = min((b["x"] for b in browses), default=col1_right + 300)
+    field_x = col1_right + max(45, min(110, (browse_x - col1_right) // 3))
+
+    print(json.dumps({
+        "field1": [field_x, install_lbl["cy"]],
+        "field2": [field_x, storage_lbl["cy"]],
+        "row1_y": install_lbl["cy"],
+        "row2_y": storage_lbl["cy"],
+    }))
+
+
+def cmd_ocr_rows(img_path):
+    words6 = ocr_words(img_path, psm="6")
+    words11 = ocr_words(img_path, psm="11")
+    full_text = " ".join(w["text"] for w in words6) + " " + " ".join(w["text"] for w in words11)
+    # Merge words11 entries that do not duplicate an existing word at the same (cx, cy)
+    merged = list(words6)
+    for w in words11:
+        if not any(abs(m["cx"] - w["cx"]) <= 8 and abs(m["cy"] - w["cy"]) <= 8 and m["text"].lower() == w["text"].lower() for m in merged):
+            merged.append(w)
+    print(json.dumps({"full_text": full_text, "words": merged}))
+
+
+mode = sys.argv[1]
+if mode == "diff-window":
+    cmd_diff_window(sys.argv[2], sys.argv[3])
+elif mode == "check-drawn":
+    cmd_check_drawn(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]))
+elif mode == "find-word":
+    cmd_find_word(sys.argv[2], sys.argv[3])
+elif mode == "locate-options-fields":
+    cmd_locate_options_fields(sys.argv[2])
+elif mode == "ocr-rows":
+    cmd_ocr_rows(sys.argv[2])
+else:
+    raise SystemExit(f"Unknown vision mode: {mode}")
+PY
+}
+
+_vm_gui_capture_parked() {
+    local out_png="$1"
+    vm_cmd_mouse_move "$VNC_SOCK" 4 4 "$MONITOR_SOCK"
+    sleep 0.15
+    vm_cmd_screenshot "$MONITOR_SOCK" "$out_png" >/dev/null
+}
+
+_vm_gui_assert_row_contains() {
+    local png_path="$1"
+    local target_y="$2"
+    local expected="$3"
+    local tolerance="${4:-16}"
+    local ocr_json
+    ocr_json="$(vm_gui_vision ocr-rows "$png_path")"
+
+    python3 - "$ocr_json" "$target_y" "$expected" "$tolerance" <<'PY'
+import json, sys
+
+data = json.loads(sys.argv[1])
+target_y = int(sys.argv[2])
+expected = sys.argv[3].lower()
+tol = int(sys.argv[4])
+
+row_words = [w["text"] for w in data["words"] if abs(w["cy"] - target_y) <= tol]
+joined = " ".join(row_words).lower()
+joined_nosp = "".join(row_words).lower()
+if expected in joined or (" " not in expected and expected in joined_nosp):
+    sys.exit(0)
+sys.stderr.write(
+    f"Row at y={target_y}+/-{tol} had {row_words!r}; expected {sys.argv[3]!r}\n"
+)
+sys.exit(1)
+PY
+}
+
+_vm_gui_assert_screen_contains() {
+    local png_path="$1"
+    shift
+    local ocr_json
+    ocr_json="$(vm_gui_vision ocr-rows "$png_path")"
+
+    python3 - "$ocr_json" "$@" <<'PY'
+import json, sys
+
+data = json.loads(sys.argv[1])
+full_low = data["full_text"].lower()
+full_nosp = full_low.replace(" ", "")
+missing = [
+    needle for needle in sys.argv[2:]
+    if needle.lower() not in full_low
+    and not (" " not in needle and needle.lower() in full_nosp)
+]
+if missing:
+    sys.stderr.write(f"Missing expected screen text {missing!r} in OCR: {data['full_text']!r}\n")
+    sys.exit(1)
+PY
+}
+
+_vm_gui_open_and_focus_external_window() {
+    local before_png="$1"
+    local after_png="$2"
+    _vm_gui_capture_parked "$before_png"
+    platform_gui_open_external_editor
+
+    local ext_cx="" ext_cy="" attempt
+    for attempt in $(seq 1 15); do
+        _vm_gui_capture_parked "$after_png"
+        local ext_diff
+        ext_diff="$(vm_gui_vision diff-window "$before_png" "$after_png")"
+        if read -r ext_cx ext_cy < <(python3 -c '
+import json, sys
+d = json.loads(sys.argv[1])
+b = d.get("bbox")
+if b and b[2] >= 80 and b[3] >= 60 and d.get("changed_pixels", 0) >= 15000:
+    print(b[0] + b[2] // 2, b[1] + b[3] // 2)
+else:
+    sys.exit(1)
+' "$ext_diff" 2>/dev/null); then
+            vm_cmd_mouse_click "$VNC_SOCK" "$ext_cx" "$ext_cy" 1 1 "$MONITOR_SOCK"
+            sleep 0.25
+            return 0
+        fi
+        sleep 0.6
+    done
+
+    echo "External editor window did not appear on screen (saved $after_png)." >&2
+    return 1
+}
+
+# Execute the full 8-step graphical installer test against the active platform.
+vm_default_test_installer_gui() {
+    local reset="true"
+    local release="true"
+    local keep_running="false"
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --release)
+                release="true"
+                ;;
+            --debug)
+                release="false"
+                ;;
+            --reset)
+                reset="true"
+                ;;
+            --no-reset)
+                reset="false"
+                ;;
+            --keep-running)
+                keep_running="true"
+                ;;
+            -h|--help)
+                cat <<EOF
+Usage: ./scripts/vm $TARGET test-installer-gui [options]
+
+Run the end-to-end graphical installer verification suite in the $OS_TITLE VM:
+  1. Window opens
+  2. Contents are drawn (pixel variance/edge density + UI text verification)
+  3. Clicking interactive elements (button & text field) works
+  4. Typing in a text field works
+  5. Tabbing between controls works
+  6. Copying and pasting within the installer works
+  7. Copying from an external window into the installer works
+  8. Copying from the installer into an external window works
+
+Options:
+  --release        Use release installer binary (default)
+  --debug          Use debug installer binary
+  --reset          Revert VM to base-state snapshot first (default)
+  --no-reset       Reuse current VM state without reverting snapshot
+  --keep-running   Leave VM running after test finishes
+EOF
+                return 0
+                ;;
+            *)
+                echo "Unknown option for test-installer-gui: $1" >&2
+                return 1
+                ;;
+        esac
+        shift
+    done
+
+    for req_fn in platform_gui_prepare platform_gui_launch_installer \
+                  platform_gui_open_external_editor platform_gui_close_external_editor \
+                  platform_gui_cleanup; do
+        if ! vm_has_hook "$req_fn"; then
+            echo "Error: Graphical installer test hook '$req_fn' is not implemented for $OS_TITLE ($TARGET)." >&2
+            return 1
+        fi
+    done
+
+    for host_tool in convert tesseract python3; do
+        if ! command -v "$host_tool" >/dev/null 2>&1; then
+            echo "Error: Required host tool '$host_tool' not found in PATH." >&2
+            return 1
+        fi
+    done
+
+    local was_running="false"
+    if vm_is_running "$PID_FILE"; then
+        was_running="true"
+    fi
+    local stop_after="true"
+    if [[ "$keep_running" == "true" ]] || [[ "$was_running" == "true" && "$reset" == "false" ]]; then
+        stop_after="false"
+    fi
+
+    local shot_dir="$LOG_DIR/gui-installer-latest"
+    remove_if_exists "$shot_dir"
+    mkdir -p "$shot_dir"
+
+    local mod="${GUI_SHORTCUT_MOD:-ctrl}"
+
+    echo "============================================================"
+    echo "   GRAPHICAL INSTALLER TEST SUITE: $OS_TITLE ($TARGET)"
+    echo "============================================================"
+
+    if [[ "$reset" == "true" ]]; then
+        vm_reset_to_snapshot "base-state"
+    fi
+
+    local test_rc=0
+    set +e
+    (
+        set -euo pipefail
+
+        echo "[Setup] Preparing $OS_TITLE GUI environment and staging installer..."
+        platform_gui_prepare "$release"
+
+        local baseline_png="$shot_dir/01-baseline.png"
+        _vm_gui_capture_parked "$baseline_png"
+
+        # ------------------------------------------------------------------
+        # 1. Test that the window opens
+        # ------------------------------------------------------------------
+        echo "[1/8] Verifying graphical installer window opens..."
+        platform_gui_launch_installer
+
+        local intro_png="$shot_dir/02-window-opened.png"
+        local win_bbox=""
+        local opened="false"
+        local attempt
+        for attempt in $(seq 1 20); do
+            sleep 1.5
+            _vm_gui_capture_parked "$intro_png"
+            local diff_json
+            diff_json="$(vm_gui_vision diff-window "$baseline_png" "$intro_png")"
+            win_bbox="$(python3 -c '
+import json, sys
+d = json.loads(sys.argv[1])
+b = d.get("bbox")
+if b and b[2] >= 420 and b[3] >= 320 and d.get("changed_pixels", 0) >= 80000:
+    print(f"{b[0]} {b[1]} {b[2]} {b[3]}")
+' "$diff_json")"
+            if [[ -n "$win_bbox" ]] && _vm_gui_assert_screen_contains "$intro_png" "Welcome to the installation wizard" "Customize" 2>/dev/null; then
+                opened="true"
+                break
+            fi
+        done
+
+        if [[ "$opened" != "true" ]]; then
+            echo "[FAIL 1/8] Installer window did not open on screen (saved $intro_png)." >&2
+            exit 1
+        fi
+        local bx by bw bh
+        read -r bx by bw bh <<< "$win_bbox"
+        # Focus the newly opened installer window (also dismisses any OS tray balloons)
+        vm_cmd_mouse_click "$VNC_SOCK" "$((bx + bw / 2))" "$((by + 65))" 1 1 "$MONITOR_SOCK"
+        sleep 0.35
+        _vm_gui_capture_parked "$intro_png"
+        echo "  PASS: Window opened at (${bx},${by}) size ${bw}x${bh}."
+
+        # ------------------------------------------------------------------
+        # 2. Test that contents are drawn
+        # ------------------------------------------------------------------
+        echo "[2/8] Verifying window contents are drawn..."
+        local draw_json
+        draw_json="$(vm_gui_vision check-drawn "$intro_png" "$bx" "$by" "$bw" "$bh")"
+        python3 - "$draw_json" <<'PY'
+import json, sys
+d = json.loads(sys.argv[1])
+if not d["ok"]:
+    sys.stderr.write(f"Window interior failed drawing check: {d}\n")
+    sys.exit(1)
+print(f"  Pixel stats: stddev={d['stddev']}, color_buckets={d['color_buckets']}, band_edges={d['band_edges']}")
+PY
+        _vm_gui_assert_screen_contains "$intro_png" \
+            "Collective Toolbox" \
+            "Welcome to the installation wizard" \
+            "Theme" \
+            "Language" \
+            "English" \
+            "Customize" \
+            "Quick Install" \
+            "license text"
+        echo "  PASS: Window contents and controls are drawn."
+
+        # ------------------------------------------------------------------
+        # 3. Test that clicking an interactive element (button & text field) works
+        # ------------------------------------------------------------------
+        echo "[3/8] Verifying clicking interactive elements (button & text field)..."
+        # Ensure the installer window has OS focus before clicking controls (on
+        # Windows/macOS/click-to-focus WMs, the first click on an unfocused window
+        # may be consumed by window activation).
+        vm_cmd_mouse_click "$VNC_SOCK" "$((bx + bw / 2))" "$((by + 65))" 1 1 "$MONITOR_SOCK"
+        sleep 0.3
+        _vm_gui_capture_parked "$intro_png"
+
+        local cust_json cust_x cust_y
+        cust_json="$(vm_gui_vision find-word "$intro_png" "Customize")"
+        read -r cust_x cust_y < <(python3 -c 'import json, sys; d=json.loads(sys.argv[1]); print(d["cx"], d["cy"])' "$cust_json")
+        vm_cmd_mouse_click "$VNC_SOCK" "$cust_x" "$cust_y" 1 1 "$MONITOR_SOCK"
+
+        local options_png="$shot_dir/03-after-button-click.png"
+        local options_ready="false"
+        for attempt in $(seq 1 10); do
+            sleep 0.5
+            _vm_gui_capture_parked "$options_png"
+            if _vm_gui_assert_screen_contains "$options_png" "Installation Options" "Installation" "Storage" "Browse" 2>/dev/null; then
+                options_ready="true"
+                break
+            fi
+        done
+        if [[ "$options_ready" != "true" ]]; then
+            echo "[FAIL 3/8] Clicking Customize button at ($cust_x,$cust_y) did not open Installation Options." >&2
+            exit 1
+        fi
+
+        local fields_json f1_x f1_y f2_x f2_y row1_y row2_y
+        fields_json="$(vm_gui_vision locate-options-fields "$options_png")"
+        read -r f1_x f1_y f2_x f2_y row1_y row2_y < <(python3 -c '
+import json, sys
+d = json.loads(sys.argv[1])
+print(d["field1"][0], d["field1"][1], d["field2"][0], d["field2"][1], d["row1_y"], d["row2_y"])
+' "$fields_json")
+
+        # Click Text Field 1 (Installation directory)
+        vm_cmd_mouse_click "$VNC_SOCK" "$f1_x" "$f1_y" 1 1 "$MONITOR_SOCK"
+        echo "  PASS: Button click navigated to Options; clicked text field 1 at ($f1_x,$f1_y)."
+
+        # ------------------------------------------------------------------
+        # 4. Test that typing in a text field works
+        # ------------------------------------------------------------------
+        echo "[4/8] Verifying typing in a text field..."
+        local token_type="TypedPath482"
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace"
+        sleep 0.2
+        vm_cmd_type "$MONITOR_SOCK" "$token_type"
+        sleep 0.4
+
+        local typed_png="$shot_dir/04-after-typing.png"
+        _vm_gui_capture_parked "$typed_png"
+        _vm_gui_assert_row_contains "$typed_png" "$row1_y" "$token_type"
+        echo "  PASS: Typed '$token_type' into Installation directory text field."
+
+        # ------------------------------------------------------------------
+        # 5. Test that tabbing between controls works
+        # ------------------------------------------------------------------
+        echo "[5/8] Verifying Tab navigation between controls..."
+        # Focus is currently in Text Field 1 -> Tab 1 focuses Browse... #1 -> Tab 2 focuses Text Field 2
+        local token_tab="TabTarget935"
+        vm_cmd_send_keys "$MONITOR_SOCK" "tab" "tab"
+        sleep 0.2
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace"
+        sleep 0.2
+        vm_cmd_type "$MONITOR_SOCK" "$token_tab"
+        sleep 0.4
+
+        local tab_png="$shot_dir/05-after-tabbing.png"
+        _vm_gui_capture_parked "$tab_png"
+        _vm_gui_assert_row_contains "$tab_png" "$row1_y" "$token_type"
+        _vm_gui_assert_row_contains "$tab_png" "$row2_y" "$token_tab"
+        echo "  PASS: Tab moved focus to Storage directory ('$token_tab') while preserving '$token_type' in Field 1."
+
+        # ------------------------------------------------------------------
+        # 6. Test that copying and pasting within the installer works
+        # ------------------------------------------------------------------
+        echo "[6/8] Verifying copy and paste within the installer..."
+        local token_intra="SameApp647"
+        vm_cmd_mouse_click "$VNC_SOCK" "$f1_x" "$f1_y" 1 1 "$MONITOR_SOCK"
+        sleep 0.4
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace"
+        sleep 0.25
+        vm_cmd_type "$MONITOR_SOCK" "$token_intra"
+        sleep 0.3
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "${mod}-c"
+        sleep 0.35
+
+        vm_cmd_mouse_click "$VNC_SOCK" "$f2_x" "$f2_y" 1 1 "$MONITOR_SOCK"
+        sleep 0.4
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace" "${mod}-v"
+        sleep 0.5
+
+        local intra_png="$shot_dir/06-intra-copy-paste.png"
+        _vm_gui_capture_parked "$intra_png"
+        _vm_gui_assert_row_contains "$intra_png" "$row1_y" "$token_intra"
+        _vm_gui_assert_row_contains "$intra_png" "$row2_y" "$token_intra"
+        echo "  PASS: Copied '$token_intra' from Field 1 and pasted into Field 2."
+
+        # ------------------------------------------------------------------
+        # 7. Test copying from an external window into the installer
+        # ------------------------------------------------------------------
+        echo "[7/8] Verifying copy from an external window into the installer..."
+        local token_ext_in="ExtPaste529"
+        local before_ext1="$shot_dir/07a-before-ext.png"
+        local after_ext1="$shot_dir/07b-external-open.png"
+        _vm_gui_open_and_focus_external_window "$before_ext1" "$after_ext1"
+
+        vm_cmd_type "$MONITOR_SOCK" "$token_ext_in"
+        vm_cmd_send_keys "$MONITOR_SOCK" "spc"
+        sleep 0.3
+        local ext_typed_png="$shot_dir/07c-external-typed.png"
+        _vm_gui_capture_parked "$ext_typed_png"
+        _vm_gui_assert_screen_contains "$ext_typed_png" "$token_ext_in"
+
+        vm_cmd_send_keys "$MONITOR_SOCK" "backspace" "${mod}-a" "${mod}-c"
+        sleep 0.4
+        platform_gui_close_external_editor
+
+        # Activate installer window and focus Field 1, then paste
+        vm_cmd_mouse_click "$VNC_SOCK" "$f1_x" "$f1_y" 1 1 "$MONITOR_SOCK"
+        sleep 0.4
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace" "${mod}-v"
+        sleep 0.5
+
+        local ext_to_inst_png="$shot_dir/07d-pasted-in-installer.png"
+        _vm_gui_capture_parked "$ext_to_inst_png"
+        _vm_gui_assert_row_contains "$ext_to_inst_png" "$row1_y" "$token_ext_in"
+        echo "  PASS: Copied '$token_ext_in' from external window and pasted into installer."
+
+        # ------------------------------------------------------------------
+        # 8. Test copying from the installer into an external window
+        # ------------------------------------------------------------------
+        echo "[8/8] Verifying copy from the installer into an external window..."
+        local token_inst_out="AppExport863"
+        vm_cmd_mouse_click "$VNC_SOCK" "$f2_x" "$f2_y" 1 1 "$MONITOR_SOCK"
+        sleep 0.4
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "backspace"
+        sleep 0.25
+        vm_cmd_type "$MONITOR_SOCK" "$token_inst_out"
+        sleep 0.35
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-a" "${mod}-c"
+        sleep 0.4
+
+        # Clear Field 2 before opening external editor so token_inst_out is NOT
+        # visible in the background installer window — proving any match on
+        # screen comes exclusively from pasting into the external window!
+        vm_cmd_send_keys "$MONITOR_SOCK" "backspace"
+        sleep 0.3
+
+        local before_ext2="$shot_dir/08a-before-ext.png"
+        local after_ext2="$shot_dir/08b-external-open.png"
+        _vm_gui_open_and_focus_external_window "$before_ext2" "$after_ext2"
+
+        vm_cmd_send_keys "$MONITOR_SOCK" "${mod}-v" "spc"
+        sleep 0.4
+
+        local inst_to_ext_png="$shot_dir/08c-pasted-in-external.png"
+        _vm_gui_capture_parked "$inst_to_ext_png"
+        _vm_gui_assert_screen_contains "$inst_to_ext_png" "$token_inst_out"
+        echo "  PASS: Copied '$token_inst_out' from installer and pasted into external window."
+
+        platform_gui_cleanup
+    )
+    test_rc=$?
+    set -e
+
+    if [[ "$test_rc" -ne 0 ]]; then
+        echo "=== GRAPHICAL INSTALLER TEST FAILED on $OS_TITLE (exit $test_rc) ===" >&2
+        echo "Diagnostic screenshots saved in: $shot_dir" >&2
+        vm_capture_failure_artifacts "$MONITOR_SOCK" "$SERIAL_LOG" "$LOG_DIR" "$OS_TITLE"
+        platform_gui_cleanup || true
+    else
+        echo "============================================================"
+        echo "   ALL 8 GRAPHICAL INSTALLER CHECKS PASSED ($OS_TITLE)"
+        echo "============================================================"
+    fi
+
+    if [[ "$stop_after" == "true" ]] && vm_is_running "$PID_FILE"; then
+        vm_dispatch stop
+    fi
+
+    return "$test_rc"
+}

@@ -17,9 +17,318 @@
 # You should have received a copy of the GNU Affero General Public License along
 # with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
-# Helper script to manage, snapshot, and run tests/commands in the Windows (7 / 11) VM in QEMU.
+# Unified CLI entry point for managing, snapshotting, and testing Collective
+# Toolbox QEMU VMs. Available platforms are discovered dynamically from
+# ci-logs/vm-scripts/*.
 set -euo pipefail
 
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 
-exec ci-logs/vm "$@"
+SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+REPO_ROOT="$(pwd)"
+
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/vm-common"
+
+usage_global() {
+    cat <<'EOF'
+Usage: ./scripts/vm <platform> <command> [options]
+       ./scripts/vm <command> [platform] [options]
+       ./scripts/vm <global-command>
+
+VM Platforms (discovered dynamically from ci-logs/vm-scripts/*):
+EOF
+    local p
+    while IFS= read -r p; do
+        [[ -n "$p" ]] || continue
+        (
+            vm_load_platform "$p"
+            printf "  %-14s %s\n" "$p" "$PLATFORM_SUMMARY"
+        )
+    done < <(vm_list_platforms)
+
+    cat <<'EOF'
+
+Global Commands:
+  list                   List all configured VMs and their running status
+  status                 Display status of all VMs (or specified platform VM)
+  stop --all             Stop all running VMs gracefully (or --force)
+  serve [options]        Start a local HTTP server serving files in ci-logs
+
+Common Lifecycle Commands:
+  start [options]        Start the specified VM in the background (QEMU)
+  gui [options]          Revert to snapshot and open interactive QEMU GUI on host
+  stop [--force]         Stop the running VM (graceful ACPI shutdown, or --force)
+  status                 Check if VM is running and display resource usage
+  snapshot <subcmd>      Manage snapshots (list, create <name>, revert <name>, delete <name>)
+
+Inspection & Input Control:
+  screenshot [path]      Capture the VM display buffer to a PNG image
+  screentext [path]      Capture screenshot, OCR with tesseract, and return text
+  wait-stable [sec]      Poll screenshots until the framebuffer stabilizes
+  send-keys <key>...     Send QEMU monitor keys (ret, tab, ctrl-c, meta_l-r, etc.)
+  type <text>            Type arbitrary text into the VM
+  mouse-move <x> <y>     Move guest pointer to pixel coordinates (x, y)
+  click <x> <y> [btn]    Click mouse button at pixel coordinates (x, y)
+  monitor <cmd>          Execute an arbitrary command on the QEMU monitor
+
+Connectivity & Execution:
+  ssh [options] [cmd]    Connect directly to the VM via SSH or run remote command
+  run <command...>       Execute a command in the VM and stream output
+  console                Interactive mailbox console shell when ssh unavailable
+  sync-binaries          Package binaries into exchange ISO and hot-swap
+
+Testing:
+  test [options]         Run platform smoke / validation tests
+  test-suite [options]   Compile, package, and execute full Rust test suite
+  test-deploy [options]  Test deployment pipeline (only supported on Linux)
+  test-installer-gui     Run graphical installer UI & clipboard verification suite
+EOF
+}
+
+cmd_list() {
+    printf "%-12s %-20s %-20s %s\n" "PLATFORM" "VM TITLE" "STATUS" "IMAGE"
+    printf "%-12s %-20s %-20s %s\n" "--------" "--------" "------" "-----"
+    local p
+    while IFS= read -r p; do
+        [[ -n "$p" ]] || continue
+        (
+            vm_load_platform "$p"
+            local st="STOPPED"
+            if vm_is_running "$PID_FILE"; then
+                st="RUNNING (PID $(cat "$PID_FILE"))"
+            fi
+            local img_info="$DEFAULT_IMAGE"
+            if [[ ! -f "$DEFAULT_IMAGE" ]]; then
+                img_info="$DEFAULT_IMAGE [NOT FOUND]"
+            fi
+            printf "%-12s %-20s %-20s %s\n" "$TARGET" "$OS_TITLE" "$st" "$img_info"
+        )
+    done < <(vm_list_platforms)
+}
+
+cmd_status_all() {
+    local p
+    while IFS= read -r p; do
+        [[ -n "$p" ]] || continue
+        (
+            vm_load_platform "$p"
+            echo "=== $OS_TITLE VM ($TARGET) ==="
+            vm_dispatch status
+            echo ""
+        )
+    done < <(vm_list_platforms)
+}
+
+cmd_stop_all() {
+    local force="false"
+    if [[ "${1:-}" == "--force" ]]; then
+        force="true"
+    fi
+    local p
+    while IFS= read -r p; do
+        [[ -n "$p" ]] || continue
+        (
+            vm_load_platform "$p"
+            if vm_is_running "$PID_FILE"; then
+                if [[ "$force" == "true" ]]; then
+                    vm_dispatch stop --force
+                else
+                    vm_dispatch stop
+                fi
+            fi
+        )
+    done < <(vm_list_platforms)
+}
+
+find_running_platforms() {
+    local p
+    while IFS= read -r p; do
+        [[ -n "$p" ]] || continue
+        (
+            vm_load_platform "$p"
+            if vm_is_running "$PID_FILE"; then
+                echo "$p"
+            fi
+        )
+    done < <(vm_list_platforms)
+}
+
+cmd_serve() {
+    local port="${PORT:-8000}"
+    local bind_addr=""
+    local serve_dir="$REPO_ROOT/ci-logs"
+    local remaining=()
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --port|-p)
+                shift
+                port="$1"
+                ;;
+            --bind|-b)
+                shift
+                bind_addr="$1"
+                ;;
+            --directory|-d)
+                shift
+                serve_dir="$1"
+                ;;
+            -h|--help)
+                echo "Usage: ./scripts/vm serve [port] [--bind ADDRESS] [--directory DIRECTORY]"
+                echo "Start a local HTTP server serving files in ci-logs (default port: 8000)."
+                return 0
+                ;;
+            *)
+                if [[ "$1" =~ ^[0-9]+$ ]]; then
+                    port="$1"
+                else
+                    remaining+=("$1")
+                fi
+                ;;
+        esac
+        shift || true
+    done
+
+    if [[ ! -d "$serve_dir" ]]; then
+        echo "Error: Directory $serve_dir does not exist." >&2
+        return 1
+    fi
+
+    echo "Serving files in $serve_dir on port $port..."
+    if [[ -n "$bind_addr" ]]; then
+        echo "URL: http://$bind_addr:$port/"
+        exec python3 -m http.server "$port" --bind "$bind_addr" --directory "$serve_dir" "${remaining[@]}"
+    else
+        echo "URL: http://localhost:$port/ (all interfaces)"
+        exec python3 -m http.server "$port" --directory "$serve_dir" "${remaining[@]}"
+    fi
+}
+
+# ==============================================================================
+# Argument Parsing & Dispatch
+# ==============================================================================
+
+RAW_ARGS=("$@")
+PARSED_PLATFORM=""
+PARSED_CMD=""
+REMAINING_ARGS=()
+
+i=0
+while [[ $i -lt ${#RAW_ARGS[@]} ]]; do
+    arg="${RAW_ARGS[$i]}"
+    case "$arg" in
+        --vm|-v)
+            i=$((i + 1))
+            if [[ $i -lt ${#RAW_ARGS[@]} ]]; then
+                PARSED_PLATFORM="${RAW_ARGS[$i]}"
+            else
+                echo "Error: $arg requires a platform name." >&2
+                exit 1
+            fi
+            ;;
+        *)
+            REMAINING_ARGS+=("$arg")
+            ;;
+    esac
+    i=$((i + 1))
+done
+
+if [[ ${#REMAINING_ARGS[@]} -gt 0 ]]; then
+    first_arg="${REMAINING_ARGS[0]}"
+    if vm_is_valid_platform "$first_arg"; then
+        if [[ -z "$PARSED_PLATFORM" ]]; then
+            PARSED_PLATFORM="$first_arg"
+        fi
+        REMAINING_ARGS=("${REMAINING_ARGS[@]:1}")
+    elif [[ "$first_arg" == "list" ]]; then
+        cmd_list
+        exit 0
+    elif [[ "$first_arg" == "serve" ]]; then
+        cmd_serve "${REMAINING_ARGS[@]:1}"
+        exit 0
+    elif [[ "$first_arg" == "screentext" ]]; then
+        for a in "${REMAINING_ARGS[@]}"; do
+            if [[ "$a" == "-h" || "$a" == "--help" || "$a" == "help" ]]; then
+                echo "Usage: ./scripts/vm [platform] screentext [path] [tesseract-options...]"
+                echo "Capture screenshot of a VM, OCR with tesseract, and return the text."
+                echo "If platform is omitted and a single VM is running, that VM is used."
+                exit 0
+            fi
+        done
+        if [[ ${#REMAINING_ARGS[@]} -gt 1 ]] && vm_is_valid_platform "${REMAINING_ARGS[1]}"; then
+            PARSED_CMD="screentext"
+            PARSED_PLATFORM="${REMAINING_ARGS[1]}"
+            REMAINING_ARGS=("${REMAINING_ARGS[@]:2}")
+        fi
+    elif [[ "$first_arg" == "stop-all" || ("$first_arg" == "stop" && "${REMAINING_ARGS[1]:-}" == "--all") ]]; then
+        shift_count=1
+        if [[ "${REMAINING_ARGS[1]:-}" == "--all" ]]; then
+            shift_count=2
+        fi
+        cmd_stop_all "${REMAINING_ARGS[@]:$shift_count}"
+        exit 0
+    elif [[ "$first_arg" == "status" && -z "$PARSED_PLATFORM" ]]; then
+        if [[ ${#REMAINING_ARGS[@]} -gt 1 ]] && vm_is_valid_platform "${REMAINING_ARGS[1]}"; then
+            PARSED_CMD="status"
+            PARSED_PLATFORM="${REMAINING_ARGS[1]}"
+            REMAINING_ARGS=("${REMAINING_ARGS[@]:2}")
+        else
+            cmd_status_all
+            exit 0
+        fi
+    elif [[ -z "$PARSED_PLATFORM" && ${#REMAINING_ARGS[@]} -gt 1 ]] && vm_is_valid_platform "${REMAINING_ARGS[1]}"; then
+        PARSED_CMD="$first_arg"
+        PARSED_PLATFORM="${REMAINING_ARGS[1]}"
+        REMAINING_ARGS=("${REMAINING_ARGS[@]:2}")
+    fi
+fi
+
+running_platforms=()
+if [[ -z "$PARSED_PLATFORM" ]]; then
+    while IFS= read -r rp; do
+        [[ -n "$rp" ]] && running_platforms+=("$rp")
+    done < <(find_running_platforms)
+
+    if [[ ${#running_platforms[@]} -eq 1 ]]; then
+        PARSED_PLATFORM="${running_platforms[0]}"
+    fi
+fi
+
+if [[ -z "$PARSED_PLATFORM" ]]; then
+    if [[ ${#REMAINING_ARGS[@]} -eq 0 || "${REMAINING_ARGS[0]}" == "-h" || "${REMAINING_ARGS[0]}" == "--help" || "${REMAINING_ARGS[0]}" == "help" ]]; then
+        usage_global
+        exit 0
+    fi
+    known_list="$(vm_list_platforms | tr '\n' ' ' | sed 's/ $//')"
+    if [[ ${#running_platforms[@]} -gt 1 ]]; then
+        echo "Error: Multiple VMs are currently running (${running_platforms[*]}). Please specify a platform: $known_list" >&2
+        exit 1
+    fi
+    echo "Error: No VM platform specified and no VM is currently running." >&2
+    echo "Available platforms: $known_list" >&2
+    exit 1
+fi
+
+vm_load_platform "$PARSED_PLATFORM"
+
+if [[ -z "$PARSED_CMD" ]]; then
+    if [[ ${#REMAINING_ARGS[@]} -eq 0 ]]; then
+        vm_dispatch usage
+        exit 0
+    fi
+    PARSED_CMD="${REMAINING_ARGS[0]}"
+    REMAINING_ARGS=("${REMAINING_ARGS[@]:1}")
+fi
+
+case "$PARSED_CMD" in
+    -h|--help|help)
+        vm_dispatch usage
+        ;;
+    serve)
+        cmd_serve "${REMAINING_ARGS[@]}"
+        ;;
+    *)
+        vm_dispatch "$PARSED_CMD" "${REMAINING_ARGS[@]}"
+        ;;
+esac

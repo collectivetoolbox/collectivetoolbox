@@ -25,7 +25,7 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 REPO_ROOT="$(pwd)"
 
-source "$SCRIPT_DIR/vm-common.sh"
+source "$SCRIPT_DIR/vm-common"
 
 VM_DIR="$REPO_ROOT/ci-logs/VMs/Linux"
 TARGET_IMAGE="$VM_DIR/linux.qcow2"
