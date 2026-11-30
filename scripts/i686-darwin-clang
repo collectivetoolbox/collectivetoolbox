@@ -158,9 +158,6 @@ while [ "$idx" -le "$#" ]; do
                         ;;
                 esac
             fi
-            if { [ "$arg" = "-framework" ] || [ "$arg" = "-weak_framework" ] || [ "$arg" = "-needed_framework" ]; } && [ "$next_val" = "Foundation" ]; then
-                continue
-            fi
             ld_args+=("$arg" "$next_val")
             ;;
         -I|-isystem|-include|-D|-U|-x)

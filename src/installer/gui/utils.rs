@@ -39,11 +39,9 @@ pub use crate::gui::access_key::{
 
 #[derive(Clone)]
 pub struct GuiState {
-    /// Cached system theme detection result.
-    ///
-    /// When `None`, the theme could not be determined (or we have not tried
-    /// yet). In that case, we fall back to the light theme.
-    pub(crate) system_theme: Arc<Mutex<Option<dark_light::Mode>>>,
+    /// Cached system dark-mode detection result (`Some(true)` for dark,
+    /// `Some(false)` for light, `None` when unspecified or not yet queried).
+    pub(crate) system_dark_mode: Arc<Mutex<Option<bool>>>,
     /// Whether we've attempted to detect the system theme.
     pub(crate) system_theme_detection_attempted: Arc<Mutex<bool>>,
     pub(crate) theme_preference: Arc<Mutex<ThemePreference>>,
@@ -53,7 +51,7 @@ pub struct GuiState {
 impl Default for GuiState {
     fn default() -> Self {
         Self {
-            system_theme: Arc::new(Mutex::new(None)),
+            system_dark_mode: Arc::new(Mutex::new(None)),
             system_theme_detection_attempted: Arc::new(Mutex::new(false)),
             theme_preference: Arc::new(Mutex::new(ThemePreference::default())),
             modals_open: Arc::new(Mutex::new(Vec::new())),
@@ -121,20 +119,20 @@ impl GuiState {
             .unwrap_or_else(PoisonError::into_inner) = attempted;
     }
 
-    pub fn system_theme(&self) -> Option<dark_light::Mode> {
+    pub fn system_dark_mode(&self) -> Option<bool> {
         // Reason for fallback: if a mutex was poisoned by a panic in a prior frame, recover the inner data rather than crashing the UI thread
         *self
-            .system_theme
+            .system_dark_mode
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub fn set_system_theme(&self, theme: Option<dark_light::Mode>) {
+    pub fn set_system_dark_mode(&self, is_dark: Option<bool>) {
         // Reason for fallback: if a mutex was poisoned by a panic in a prior frame, recover the inner data rather than crashing the UI thread
         *self
-            .system_theme
+            .system_dark_mode
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = theme;
+            .unwrap_or_else(PoisonError::into_inner) = is_dark;
     }
 }
 

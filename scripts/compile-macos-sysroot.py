@@ -872,6 +872,12 @@ except Exception:
 separate_prefixes = (
     "_CF",
     "_kCF",
+    "_CG",
+    "_kCG",
+    "_GetCurrentProcess",
+    "_TransformProcessType",
+    "_SetFrontProcess",
+    "_NS",
     "_SC",
     "_kSC",
     "_Sec",
@@ -1080,6 +1086,11 @@ print(f"  Compiled libSystem.B.dylib + .tbd ({len(filtered_libsystem_syms)} symb
 
 print("6. Generating .tbd v4 stubs for open-source macOS libraries and frameworks...")
 
+src_macos_syms = extract_extern_symbols_from_tree(
+    os.path.join(workspace_root, "src"),
+    exclude_substrings=("windows", "x11_client"),
+)
+
 objc_crate_dirs = [
     os.path.join(vendor_crates, c)
     for c in ("objc2",)
@@ -1098,7 +1109,7 @@ objc_prefixes = (
     "_OBJC_",
     "__objc_",
 )
-objc_syms = set()
+objc_syms = {s for s in src_macos_syms if s.startswith(objc_prefixes)}
 for cdir in objc_crate_dirs:
     objc_syms.update(
         s
@@ -1111,7 +1122,7 @@ write_tbd_v4(
     os.path.join(lib_dir, "libobjc.A.tbd"),
     "/usr/lib/libobjc.A.dylib",
     objc_syms,
-    format_yaml_license_header(objc_crate_dirs),
+    format_yaml_license_header(objc_crate_dirs, include_workspace_notice=True),
 )
 os.symlink("libobjc.A.tbd", os.path.join(lib_dir, "libobjc.tbd"))
 
@@ -1170,6 +1181,27 @@ framework_specs = [
         ("_CF", "_kCF"),
     ),
     (
+        "ApplicationServices",
+        "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+        [],
+        True,
+        ("_CG", "_kCG", "_GetCurrentProcess", "_TransformProcessType", "_SetFrontProcess"),
+    ),
+    (
+        "Foundation",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+        [],
+        True,
+        ("_NSGetUncaughtExceptionHandler", "_NSSetUncaughtExceptionHandler", "_NSLog"),
+    ),
+    (
+        "AppKit",
+        "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+        [],
+        True,
+        ("_NSApplicationLoad", "_NSApplicationMain", "_NSBeep"),
+    ),
+    (
         "IOKit",
         "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
         ["objc2-io-kit", "sysinfo"],
@@ -1198,11 +1230,6 @@ framework_specs = [
         ("_SC", "_kSC", "_CN"),
     ),
 ]
-
-src_macos_syms = extract_extern_symbols_from_tree(
-    os.path.join(workspace_root, "src"),
-    exclude_substrings=("windows", "x11_client"),
-)
 
 for fw_name, install_name, crate_list, check_workspace, prefixes in framework_specs:
     cdirs = [

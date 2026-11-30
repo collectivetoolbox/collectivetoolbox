@@ -31,29 +31,7 @@ pub mod common;
 pub mod dev_sign;
 pub mod download;
 pub mod feature;
-#[cfg(not(target_os = "macos"))]
 pub mod gui;
-#[cfg(target_os = "macos")]
-pub mod gui {
-    //! CLI/TUI installer entry points on macOS where native GUI is disabled.
-
-    use crate::utilities::Result;
-
-    /// Runs the installer in TUI mode on macOS.
-    pub fn run_installer() -> Result<()> {
-        crate::tui::run_installer(false)
-    }
-
-    /// Runs the repair wizard in TUI mode on macOS.
-    pub fn run_repair() -> Result<()> {
-        crate::tui::run_repair()
-    }
-
-    /// Runs the uninstaller in TUI mode on macOS.
-    pub fn run_uninstall() -> Result<()> {
-        crate::tui::run_uninstall()
-    }
-}
 pub mod i18n;
 pub mod install;
 pub mod manifest;

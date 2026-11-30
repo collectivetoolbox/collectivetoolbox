@@ -65,18 +65,18 @@ use crate::install::{
 };
 use crate::manifest::ReleaseManifest;
 use crate::workflow;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 use ctb_workspace_x11_client_egui::run_app_with_x11_client_backend;
 
-use egui_software_backend::{
-    SoftwareBackend, SoftwareBackendAppConfiguration,
-    run_app_with_software_backend,
-};
+#[cfg(not(target_os = "macos"))]
+use egui_software_backend::run_app_with_software_backend;
+use egui_software_backend::{SoftwareBackend, SoftwareBackendAppConfiguration};
 use include_dir::{Dir, include_dir};
 
 pub mod access_key;
 pub mod file_picker;
 pub mod focus_scope;
+pub mod macos_backend;
 pub mod modal;
 pub mod theme;
 pub mod utils;
@@ -1468,7 +1468,7 @@ impl egui_software_backend::App for InstallerApp {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn should_preflight_x11() -> bool {
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         return false;
@@ -1483,6 +1483,29 @@ fn should_preflight_x11() -> bool {
     std::env::var_os("DISPLAY").is_some()
 }
 
+fn dispatch_gui_backend(
+    settings: SoftwareBackendAppConfiguration,
+    factory: impl FnMut(egui::Context) -> InstallerApp,
+    label: &str,
+) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        return macos_backend::run_app_with_macos_backend(&settings, factory)
+            .map_err(|e| anyhow::anyhow!("Failed to run {label}: {e}"));
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        #[cfg(unix)]
+        if should_preflight_x11() {
+            return run_app_with_x11_client_backend(&settings, factory)
+                .map_err(|e| anyhow::anyhow!("Failed to run {label}: {e}"));
+        }
+        run_app_with_software_backend(settings, factory)
+            .map_err(|e| anyhow::anyhow!("Failed to run {label}: {e}"))
+    }
+}
+
 /// Runs the GUI installer.
 ///
 /// # Errors
@@ -1491,17 +1514,11 @@ pub fn run_installer() -> Result<()> {
     let title = window_title_installer();
 
     let settings = SoftwareBackendAppConfiguration::default()
-        .title(Some(title.clone()))
+        .title(Some(title))
         .inner_size(Some(egui::Vec2::new(600.0, 500.0)))
         .min_inner_size(Some(egui::Vec2::new(320.0, 320.0)));
 
-    #[cfg(unix)]
-    if should_preflight_x11() {
-        return run_app_with_x11_client_backend(&settings, InstallerApp::new)
-            .map_err(|e| anyhow::anyhow!("Failed to run installer: {e}"));
-    }
-    run_app_with_software_backend(settings, InstallerApp::new)
-        .map_err(|e| anyhow::anyhow!("Failed to run installer: {e}"))
+    dispatch_gui_backend(settings, InstallerApp::new, "installer")
 }
 
 /// Runs the GUI installer in repair mode.
@@ -1512,20 +1529,11 @@ pub fn run_repair() -> Result<()> {
     let title = window_title_repair();
 
     let settings = SoftwareBackendAppConfiguration::default()
-        .title(Some(title.clone()))
+        .title(Some(title))
         .inner_size(Some(egui::Vec2::new(600.0, 500.0)))
         .min_inner_size(Some(egui::Vec2::new(320.0, 320.0)));
 
-    #[cfg(unix)]
-    if should_preflight_x11() {
-        return run_app_with_x11_client_backend(
-            &settings,
-            InstallerApp::new_repair,
-        )
-        .map_err(|e| anyhow::anyhow!("Failed to run repair: {e}"));
-    }
-    run_app_with_software_backend(settings, InstallerApp::new_repair)
-        .map_err(|e| anyhow::anyhow!("Failed to run repair: {e}"))
+    dispatch_gui_backend(settings, InstallerApp::new_repair, "repair")
 }
 
 /// Runs the GUI installer in uninstall mode.
@@ -1536,20 +1544,11 @@ pub fn run_uninstall() -> Result<()> {
     let title = window_title_uninstall();
 
     let settings = SoftwareBackendAppConfiguration::default()
-        .title(Some(title.clone()))
+        .title(Some(title))
         .inner_size(Some(egui::Vec2::new(600.0, 500.0)))
         .min_inner_size(Some(egui::Vec2::new(320.0, 320.0)));
 
-    #[cfg(unix)]
-    if should_preflight_x11() {
-        return run_app_with_x11_client_backend(
-            &settings,
-            InstallerApp::new_uninstall,
-        )
-        .map_err(|e| anyhow::anyhow!("Failed to run uninstaller: {e}"));
-    }
-    run_app_with_software_backend(settings, InstallerApp::new_uninstall)
-        .map_err(|e| anyhow::anyhow!("Failed to run uninstaller: {e}"))
+    dispatch_gui_backend(settings, InstallerApp::new_uninstall, "uninstaller")
 }
 
 #[cfg(test)]
@@ -1577,7 +1576,7 @@ mod tests {
         assert!(core.unwrap().required);
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[crate::ctb_test]
     fn test_should_preflight_x11_without_display() {
         let previous_display = std::env::var_os("DISPLAY");

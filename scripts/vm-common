@@ -1097,6 +1097,7 @@ vm_load_platform() {
     SSH_PROBE_TIMEOUT="2"
     QEMU_ARCH="x86_64"
     QEMU_CPU="max"
+    QEMU_USB_KBD="false"
     DISK_BUS="ahci"
     GUI_SHORTCUT_MOD="ctrl"
     GUI_DISPLAY_SERVER=""
@@ -1257,6 +1258,14 @@ _vm_build_qemu_cmd() {
         -vga std
         -usb
         -device "usb-tablet"
+    )
+    if [[ "${QEMU_USB_KBD:-false}" == "true" ]]; then
+        _out_cmd+=(
+            -device "pci-ohci,id=usbkbd0"
+            -device "usb-kbd,bus=usbkbd0.0"
+        )
+    fi
+    _out_cmd+=(
         -monitor "unix:$MONITOR_SOCK,server,nowait"
         -pidfile "$PID_FILE"
     )

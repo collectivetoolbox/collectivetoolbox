@@ -152,30 +152,24 @@ impl LinkerConfig {
                 }
                 "-framework" => {
                     let val = next_arg(&flat, &mut idx, "-framework")?;
-                    if val != "Foundation" {
-                        inputs.push(LinkInput::Framework {
-                            name: val.to_owned(),
-                            weak: false,
-                        });
-                    }
+                    inputs.push(LinkInput::Framework {
+                        name: val.to_owned(),
+                        weak: false,
+                    });
                 }
                 "-weak_framework" => {
                     let val = next_arg(&flat, &mut idx, "-weak_framework")?;
-                    if val != "Foundation" {
-                        inputs.push(LinkInput::Framework {
-                            name: val.to_owned(),
-                            weak: true,
-                        });
-                    }
+                    inputs.push(LinkInput::Framework {
+                        name: val.to_owned(),
+                        weak: true,
+                    });
                 }
                 "-needed_framework" => {
                     let val = next_arg(&flat, &mut idx, "-needed_framework")?;
-                    if val != "Foundation" {
-                        inputs.push(LinkInput::Framework {
-                            name: val.to_owned(),
-                            weak: false,
-                        });
-                    }
+                    inputs.push(LinkInput::Framework {
+                        name: val.to_owned(),
+                        weak: false,
+                    });
                 }
                 "-weak_library" | "-needed_library" | "-force_load" => {
                     let val = next_arg(&flat, &mut idx, arg)?;

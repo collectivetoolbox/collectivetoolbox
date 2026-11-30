@@ -50,10 +50,11 @@ rustls = "0.23"
 
 # Note, if commenting out the GUI, it's much easier to comment out the GUI than to comment out the entire installer module.
 
-[target.'cfg(not(target_os = "macos"))'.dependencies]
 # Default-features false: Otherwise, it drags in epaint_default_fonts, which uses a nonfree license.
 egui = { version = "0.33.3", features = ["accesskit"], default-features = false }
 egui_extras = "0.33.3"
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
 dark-light = { git = "https://github.com/rust-dark-light/dark-light.git", rev = "0f18d2fbcaa5d1c175db8aae7d53428988d7e961" }
 # Note: Linking will fail without setting this for egui-winit.
 egui-winit = { version = "0.33.3", features = ["accesskit", "clipboard", "links", "wayland"], default-features = false }
@@ -61,6 +62,9 @@ egui-winit = { version = "0.33.3", features = ["accesskit", "clipboard", "links"
 # FOR STATIC BUILD; comment out for dynamic:
 egui_software_backend = { path = "../../vendor/egui_software_backend", features = [ "accesskit" ], default-features = true }
 #constify = { path = "../../vendor/egui_software_backend/constify" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+egui_software_backend = { path = "../../vendor/egui_software_backend", default-features = false, features = ["std"] }
 
 # UPSTREAM:
 # FOR DYNAMIC BUILD; comment out for static:

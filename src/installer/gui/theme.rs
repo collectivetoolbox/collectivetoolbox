@@ -33,6 +33,20 @@ use std::collections::HashMap;
 
 use egui::{Color32, Context, FontData, FontDefinitions, FontFamily, Visuals};
 
+#[cfg(not(target_os = "macos"))]
+fn query_os_dark_mode() -> Option<bool> {
+    match dark_light::detect().ok()? {
+        dark_light::Mode::Dark => Some(true),
+        dark_light::Mode::Light => Some(false),
+        dark_light::Mode::Unspecified => None,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn query_os_dark_mode() -> Option<bool> {
+    crate::gui::macos_backend::detect_macos_dark_mode()
+}
+
 /// Detects and caches the system theme, if it has not already been detected.
 pub(crate) fn detect_system_theme_if_needed(state: &mut GuiState) {
     if state.system_theme_detection_attempted() {
@@ -40,7 +54,7 @@ pub(crate) fn detect_system_theme_if_needed(state: &mut GuiState) {
     }
 
     state.set_system_theme_detection_attempted(true);
-    state.set_system_theme(dark_light::detect().ok());
+    state.set_system_dark_mode(query_os_dark_mode());
 }
 
 /// Updates the egui visuals and accessibility styles based on the current
@@ -54,11 +68,8 @@ pub(crate) fn update_theme(gui_state: &mut GuiState, ctx: &Context) {
     let use_dark = match theme_preference {
         ThemePreference::Light => false,
         ThemePreference::Dark => true,
-        ThemePreference::Auto => match gui_state.system_theme() {
-            Some(dark_light::Mode::Dark) => true,
-            Some(dark_light::Mode::Light) => false,
-            Some(dark_light::Mode::Unspecified) | None => false,
-        },
+        // Reason for fallback: when OS theme detection is unavailable or unspecified, default to the standard high-contrast light theme
+        ThemePreference::Auto => gui_state.system_dark_mode().unwrap_or(false),
     };
 
     if use_dark {
