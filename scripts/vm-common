@@ -830,6 +830,12 @@ vm_ssh() {
         -o LogLevel=ERROR
         -p "$port"
     )
+    if [[ -n "${SSH_CONNECT_TIMEOUT:-}" ]]; then
+        ssh_opts+=(-o "ConnectTimeout=${SSH_CONNECT_TIMEOUT}")
+    fi
+    if [[ "${SSH_STDIN_NULL:-0}" == "1" ]]; then
+        ssh_opts+=(-n)
+    fi
     if [[ -n "${SSH_LEGACY_OPTS:-}" ]]; then
         local opt
         for opt in $SSH_LEGACY_OPTS; do
@@ -848,7 +854,7 @@ vm_is_ssh_available() {
     local port="$2"
     local user="${3:-root}"
     local timeout="${4:-2}"
-    vm_ssh "$key" "$port" "$user" -o "ConnectTimeout=$timeout" -q "true" >/dev/null 2>&1
+    SSH_STDIN_NULL=1 SSH_CONNECT_TIMEOUT="$timeout" vm_ssh "$key" "$port" "$user" "true" >/dev/null 2>&1
 }
 
 vm_wait_for_ssh() {
@@ -1093,6 +1099,8 @@ vm_load_platform() {
     QEMU_CPU="max"
     DISK_BUS="ahci"
     GUI_SHORTCUT_MOD="ctrl"
+    GUI_DISPLAY_SERVER=""
+    PLATFORM_GUI_DISPLAYS=()
     PLATFORM_RUST_TARGET=""
     PLATFORM_BUILT_DIR=""
     PLATFORM_BINARIES=()

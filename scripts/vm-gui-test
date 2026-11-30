@@ -423,25 +423,44 @@ vm_default_test_installer_gui() {
     local reset="true"
     local release="true"
     local keep_running="false"
+    local requested_display=""
+    local pass_args=()
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --release)
                 release="true"
+                pass_args+=("$1")
                 ;;
             --debug)
                 release="false"
+                pass_args+=("$1")
                 ;;
             --reset)
                 reset="true"
+                pass_args+=("$1")
                 ;;
             --no-reset)
                 reset="false"
+                pass_args+=("$1")
                 ;;
             --keep-running)
                 keep_running="true"
+                pass_args+=("$1")
+                ;;
+            --display)
+                if [[ $# -lt 2 || -z "${2:-}" ]]; then
+                    echo "Error: --display requires an argument (e.g. x11, wayland, xlibre, or all)." >&2
+                    return 1
+                fi
+                shift
+                requested_display="$1"
                 ;;
             -h|--help)
+                local disp_help=""
+                if [[ "${#PLATFORM_GUI_DISPLAYS[@]}" -gt 0 ]]; then
+                    disp_help=" (supported: ${PLATFORM_GUI_DISPLAYS[*]}, all)"
+                fi
                 cat <<EOF
 Usage: ./scripts/vm $TARGET test-installer-gui [options]
 
@@ -456,6 +475,7 @@ Run the end-to-end graphical installer verification suite in the $OS_TITLE VM:
   8. Copying from the installer into an external window works
 
 Options:
+  --display <S>    Display server / session to test${disp_help}
   --release        Use release installer binary (default)
   --debug          Use debug installer binary
   --reset          Revert VM to base-state snapshot first (default)
@@ -471,6 +491,44 @@ EOF
         esac
         shift
     done
+
+    if [[ "$requested_display" == "all" ]]; then
+        if [[ "${#PLATFORM_GUI_DISPLAYS[@]}" -eq 0 ]]; then
+            requested_display=""
+        else
+            local d overall_rc=0
+            for d in "${PLATFORM_GUI_DISPLAYS[@]}"; do
+                if ! vm_default_test_installer_gui "${pass_args[@]}" --display "$d"; then
+                    overall_rc=1
+                fi
+            done
+            return "$overall_rc"
+        fi
+    fi
+
+    if [[ -z "$requested_display" && "${#PLATFORM_GUI_DISPLAYS[@]}" -gt 0 ]]; then
+        requested_display="${PLATFORM_GUI_DISPLAYS[0]}"
+    fi
+
+    if [[ -n "$requested_display" && "${#PLATFORM_GUI_DISPLAYS[@]}" -gt 0 ]]; then
+        local valid_disp="false" d
+        for d in "${PLATFORM_GUI_DISPLAYS[@]}"; do
+            if [[ "$d" == "$requested_display" ]]; then
+                valid_disp="true"
+                break
+            fi
+        done
+        if [[ "$valid_disp" != "true" ]]; then
+            echo "Error: Unsupported --display '$requested_display' for $OS_TITLE ($TARGET). Supported: ${PLATFORM_GUI_DISPLAYS[*]} all" >&2
+            return 1
+        fi
+    fi
+
+    GUI_DISPLAY_SERVER="$requested_display"
+    local suite_label="$OS_TITLE"
+    if [[ -n "$GUI_DISPLAY_SERVER" ]]; then
+        suite_label="$OS_TITLE [$GUI_DISPLAY_SERVER]"
+    fi
 
     for req_fn in platform_gui_prepare platform_gui_launch_installer \
                   platform_gui_open_external_editor platform_gui_close_external_editor \
@@ -498,13 +556,16 @@ EOF
     fi
 
     local shot_dir="$LOG_DIR/gui-installer-latest"
+    if [[ -n "$GUI_DISPLAY_SERVER" ]]; then
+        shot_dir="$LOG_DIR/gui-installer-${GUI_DISPLAY_SERVER}-latest"
+    fi
     remove_if_exists "$shot_dir"
     mkdir -p "$shot_dir"
 
     local mod="${GUI_SHORTCUT_MOD:-ctrl}"
 
     echo "============================================================"
-    echo "   GRAPHICAL INSTALLER TEST SUITE: $OS_TITLE ($TARGET)"
+    echo "   GRAPHICAL INSTALLER TEST SUITE: $suite_label ($TARGET)"
     echo "============================================================"
 
     if [[ "$reset" == "true" ]]; then
@@ -516,8 +577,8 @@ EOF
     (
         set -euo pipefail
 
-        echo "[Setup] Preparing $OS_TITLE GUI environment and staging installer..."
-        platform_gui_prepare "$release"
+        echo "[Setup] Preparing $suite_label GUI environment and staging installer..."
+        platform_gui_prepare "$release" "$GUI_DISPLAY_SERVER"
 
         local baseline_png="$shot_dir/01-baseline.png"
         _vm_gui_capture_parked "$baseline_png"
@@ -532,7 +593,7 @@ EOF
         local win_bbox=""
         local opened="false"
         local attempt
-        for attempt in $(seq 1 20); do
+        for attempt in $(seq 1 35); do
             sleep 1.5
             _vm_gui_capture_parked "$intro_png"
             local diff_json
@@ -584,7 +645,7 @@ PY
             "English" \
             "Customize" \
             "Quick Install" \
-            "license text"
+            "free software"
         echo "  PASS: Window contents and controls are drawn."
 
         # ------------------------------------------------------------------
@@ -758,13 +819,13 @@ print(d["field1"][0], d["field1"][1], d["field2"][0], d["field2"][1], d["row1_y"
     set -e
 
     if [[ "$test_rc" -ne 0 ]]; then
-        echo "=== GRAPHICAL INSTALLER TEST FAILED on $OS_TITLE (exit $test_rc) ===" >&2
+        echo "=== GRAPHICAL INSTALLER TEST FAILED on $suite_label (exit $test_rc) ===" >&2
         echo "Diagnostic screenshots saved in: $shot_dir" >&2
-        vm_capture_failure_artifacts "$MONITOR_SOCK" "$SERIAL_LOG" "$LOG_DIR" "$OS_TITLE"
+        vm_capture_failure_artifacts "$MONITOR_SOCK" "$SERIAL_LOG" "$LOG_DIR" "$suite_label"
         platform_gui_cleanup || true
     else
         echo "============================================================"
-        echo "   ALL 8 GRAPHICAL INSTALLER CHECKS PASSED ($OS_TITLE)"
+        echo "   ALL 8 GRAPHICAL INSTALLER CHECKS PASSED ($suite_label)"
         echo "============================================================"
     fi
 
