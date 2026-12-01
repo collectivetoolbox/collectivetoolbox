@@ -17,15 +17,28 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! 32-bit IA-32 classic Mach-O (`MH_EXECUTE`) static linker for Mac OS X 10.4+.
+//! 32-bit IA-32 and PowerPC classic Mach-O (`MH_EXECUTE`) linker for Mac OS X 10.4+.
 
 pub mod cli;
 pub mod eh_frame;
 pub mod link;
+pub mod ppc_abi;
+pub mod ppc_link;
 pub mod tbd;
 
-pub use cli::{LinkInput, LinkerConfig};
-pub use link::run_linker;
+pub use cli::{LinkInput, LinkerConfig, TargetArch};
+
+/// Dispatches Mach-O linking according to `config.arch` (`i386` or `ppc`).
+///
+/// # Errors
+/// Returns an error if input resolution, ABI signature validation, relocation
+/// processing, or output emission fails.
+pub fn run_linker(config: &LinkerConfig) -> anyhow::Result<()> {
+    match config.arch {
+        TargetArch::I386 => link::run_linker(config),
+        TargetArch::Ppc => ppc_link::run_ppc_linker(config),
+    }
+}
 
 #[cfg(test)]
 #[allow(
@@ -73,11 +86,11 @@ mod tests {
         let sample = b"--- !tapi-tbd\n\
 # comment\n\
 tbd-version:     4\n\
-targets:         [ i386-macos, x86_64-macos ]\n\
+targets:         [ i386-macos, ppc-macos, x86_64-macos ]\n\
 install-name:    '/usr/lib/libSystem.B.dylib'\n\
 current-version: 1292.100.5\n\
 exports:\n\
-  - targets:         [ i386-macos, x86_64-macos ]\n\
+  - targets:         [ i386-macos, ppc-macos, x86_64-macos ]\n\
     symbols:         [\n\
       '_printf',\n\
       '_exit'\n\
@@ -99,7 +112,7 @@ exports:\n\
     fn test_cli_wl_splitting_and_flags() {
         let args = vec![
             String::from("-arch"),
-            String::from("i386"),
+            String::from("ppc"),
             String::from("-Wl,-no_pie,-dead_strip"),
             String::from("-L/tmp/lib"),
             String::from("-lSystem"),
@@ -112,6 +125,7 @@ exports:\n\
             String::from("foo.o"),
         ];
         let cfg = LinkerConfig::parse_args(&args).unwrap();
+        assert_eq!(cfg.arch, TargetArch::Ppc);
         assert_eq!(cfg.output, Path::new("/tmp/out_bin"));
         assert_eq!(cfg.lib_dirs, vec![Path::new("/tmp/lib")]);
         assert_eq!(
@@ -119,6 +133,10 @@ exports:\n\
             vec![
                 LinkInput::Library {
                     name: String::from("System"),
+                    weak: false,
+                },
+                LinkInput::Framework {
+                    name: String::from("Foundation"),
                     weak: false,
                 },
                 LinkInput::Framework {

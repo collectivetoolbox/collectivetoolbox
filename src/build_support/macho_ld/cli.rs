@@ -50,9 +50,20 @@ pub enum LinkInput {
     },
 }
 
+/// Target CPU architecture for Mach-O output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TargetArch {
+    /// 32-bit IA-32 little-endian Mach-O (`CPU_TYPE_X86`).
+    I386,
+    /// 32-bit PowerPC big-endian Mach-O (`CPU_TYPE_POWERPC`).
+    Ppc,
+}
+
 /// Parsed linker invocation configuration.
 #[derive(Debug, Clone)]
 pub struct LinkerConfig {
+    /// Target Mach-O architecture (`-arch`).
+    pub arch: TargetArch,
     /// Output `MH_EXECUTE` file path (`-o`).
     pub output: PathBuf,
     /// Optional sysroot path (`-syslibroot` / `--sysroot`).
@@ -103,6 +114,7 @@ impl LinkerConfig {
             }
         }
 
+        let mut arch = TargetArch::I386;
         let mut output = PathBuf::from("a.out");
         let mut sysroot: Option<PathBuf> = None;
         let mut lib_dirs = Vec::new();
@@ -125,11 +137,16 @@ impl LinkerConfig {
                     output = PathBuf::from(val);
                 }
                 "-arch" => {
-                    let arch = next_arg(&flat, &mut idx, "-arch")?;
-                    ensure!(
-                        arch == "i386",
-                        "ctb-macho-ld currently supports only -arch i386, got '{arch}'"
-                    );
+                    let arch_str = next_arg(&flat, &mut idx, "-arch")?;
+                    arch = match arch_str {
+                        "i386" => TargetArch::I386,
+                        "ppc" | "ppc750" | "ppc7400" | "ppc7450" => {
+                            TargetArch::Ppc
+                        }
+                        _ => bail!(
+                            "ctb-macho-ld supports only -arch i386 or -arch ppc, got '{arch_str}'"
+                        ),
+                    };
                 }
                 "-syslibroot" | "--sysroot" => {
                     let val = next_arg(&flat, &mut idx, arg)?;
@@ -327,6 +344,7 @@ impl LinkerConfig {
         }
 
         Ok(Self {
+            arch,
             output,
             sysroot,
             lib_dirs,

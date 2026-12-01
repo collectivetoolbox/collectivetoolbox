@@ -27,7 +27,7 @@ path = "bin/ctb_macho_ld.rs"
 anyhow = "1.0.100"
 ctb-formats-ctb-asset-bundle = { path = "../formats/ctb_asset_bundle" }
 fs2 = "0.4.3"
-object = { version = "0.40.0", default-features = false, features = ["read_core", "archive", "macho", "std"] }
+object = { version = "0.40.0", default-features = false, features = ["read_core", "archive", "elf", "macho", "std"] }
 syn = { version = "2.0.114", features = ["full", "extra-traits", "visit"] }
 cargo_metadata = "0.23.1"
 quote = "1.0"
