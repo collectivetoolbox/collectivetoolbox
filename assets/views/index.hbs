@@ -221,7 +221,7 @@
                             <li><strong>Linux</strong> (kernel 3.2 or later): <code>x86_64</code> or 32-bit <code>x86</code> (<code>i586</code> Pentium or later) (<code>glibc</code> is <em>not</em> required; it should work regardless of libc)</li>
                             <li><strong>Windows</strong> (Windows 7 SP1 or later): <code>x86_64</code></li>
                             <li><strong>FreeBSD</strong> (FreeBSD 14 or later): <code>x86_64</code></li>
-                            <li><strong>macOS / Mac OS X</strong>: <code>x86_64</code> (untested - macOS 10.14 Mojave or later, or Rosetta&nbsp;2; native <code>arm64</code> planned) and legacy 32-bit <code>x86</code> (Mac OS X 10.4 Tiger–10.14 Mojave)</li>
+                            <li><strong>macOS / Mac OS X</strong>: Apple Silicon <code>arm64</code> (untested - macOS 11.0 Big Sur or later), Intel <code>x86_64</code> (untested - macOS 10.14 Mojave or later), and legacy 32-bit <code>x86</code> (Mac OS X 10.4 Tiger–10.14 Mojave)</li>
                         </ul>
                     </li>
                     <li>For the graphical interface (WIP, may not work): Wayland or X11 display server on Linux and FreeBSD, GUI on macOS / Mac OS X, native desktop support on Windows, or any modern web browser via the local web interface. Actively tested configurations:
@@ -332,23 +332,42 @@
 
                     <details class="p-4 {{macos_class}}" {{macos_expanded}}>
                         <summary class="cursor-pointer">macOS</summary>
-                        <p class="mt-3 mb-4">Choose the build matching your Mac, then either the small online installer or the self-contained offline bundle. Native Apple Silicon (<code>arm64</code>) builds are planned; Apple Silicon Macs can try the <code>x86_64</code> build via Rosetta&nbsp;2.</p>
-                        <div class="p-4">
-                            <h3 class="mb-2">macOS x86_64 (untested)</h3>
-                            <p class="mb-3">For 64-bit Intel Macs (macOS 10.14 Mojave or later) and Apple Silicon Macs with Rosetta&nbsp;2. <strong>Untested:</strong> cross-compiled without live hardware verification yet, and may not work.</p>
-                            <p class="mb-2">
-                                <a href="/installer-mac-x64" class="link-download">Download online installer{{#if sizes.mac_x64_installer}} ({{sizes.mac_x64_installer}}){{/if}}</a>
-                            </p>
-                            <small class="block mb-3">Small download. Requires internet access during installation.</small>
-                            <p class="mb-2">
-                                <a href="/releases/mac-x64/latest.tar" class="link-download">Download offline bundle{{#if sizes.mac_x64_offline}} ({{sizes.mac_x64_offline}}){{/if}}</a>
-                            </p>
-                            <small class="block">Self-contained tarball with the installer binary, release manifest, and chunk data. Supports resumable downloads.</small>
+                        <p class="mt-3 mb-4">Choose the build matching your Mac, then either the small online installer or the self-contained offline bundle.</p>
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div class="p-4">
+                                <h3 class="mb-2">macOS arm64 — Apple Silicon (untested)</h3>
+                                <p class="mb-3">For Apple Silicon Macs (M1, M2, M3, M4, or later; macOS 11.0 Big Sur or later). <strong>Untested:</strong> cross-compiled without live hardware verification yet, and may not work.</p>
+                                <p class="mb-2">
+                                    <a href="/installer-mac-arm64" class="link-download">Download online installer{{#if sizes.mac_arm64_installer}} ({{sizes.mac_arm64_installer}}){{/if}}</a>
+                                </p>
+                                <small class="block mb-3">Small download. Requires internet access during installation.</small>
+                                <p class="mb-2">
+                                    <a href="/releases/mac-arm64/latest.tar" class="link-download">Download offline bundle{{#if sizes.mac_arm64_offline}} ({{sizes.mac_arm64_offline}}){{/if}}</a>
+                                </p>
+                                <small class="block">Self-contained tarball with the installer binary, release manifest, and chunk data. Supports resumable downloads.</small>
 
-                            {{#if sizes.mac_x64_installer_checksum}}
+                                {{#if sizes.mac_arm64_installer_checksum}}
+{{!-- This includes code tags, so it needs to be un-indented. --}}
+{{> layouts._installer-checksum checksum=sizes.mac_arm64_installer_checksum platform="mac-arm64" installer_filename="ctoolbox-installer-mac-arm64.bin" server_url=server_url }}
+                                {{/if}}
+                            </div>
+                            <div class="p-4">
+                                <h3 class="mb-2">macOS x86_64 (untested)</h3>
+                                <p class="mb-3">For 64-bit Intel Macs (macOS 10.14 Mojave or later). <strong>Untested:</strong> cross-compiled without live hardware verification yet, and may not work.</p>
+                                <p class="mb-2">
+                                    <a href="/installer-mac-x64" class="link-download">Download online installer{{#if sizes.mac_x64_installer}} ({{sizes.mac_x64_installer}}){{/if}}</a>
+                                </p>
+                                <small class="block mb-3">Small download. Requires internet access during installation.</small>
+                                <p class="mb-2">
+                                    <a href="/releases/mac-x64/latest.tar" class="link-download">Download offline bundle{{#if sizes.mac_x64_offline}} ({{sizes.mac_x64_offline}}){{/if}}</a>
+                                </p>
+                                <small class="block">Self-contained tarball with the installer binary, release manifest, and chunk data. Supports resumable downloads.</small>
+
+                                {{#if sizes.mac_x64_installer_checksum}}
 {{!-- This includes code tags, so it needs to be un-indented. --}}
 {{> layouts._installer-checksum checksum=sizes.mac_x64_installer_checksum platform="mac-x64" installer_filename="ctoolbox-installer-mac-x64.bin" server_url=server_url }}
-                            {{/if}}
+                                {{/if}}
+                            </div>
                         </div>
 
                         <div class="card card-warning mt-4 mb-4">

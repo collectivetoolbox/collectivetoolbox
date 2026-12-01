@@ -1426,6 +1426,11 @@ mod tests {
 
         for (platform, slug, payload) in [
             (Platform::MacX64, "mac-x64", b"macho64-installer-bytes".as_slice()),
+            (
+                Platform::MacArm64,
+                "mac-arm64",
+                b"macho64-arm64-installer-bytes".as_slice(),
+            ),
             (Platform::MacX86, "mac-x86", b"macho32-retail-installer".as_slice()),
             (
                 Platform::MacX86Dtk,
@@ -1498,6 +1503,8 @@ mod tests {
         let sizes = calculate_download_sizes(Some(storage_dir)).await;
         assert!(sizes.contains_key("mac_x64_installer"));
         assert!(sizes.contains_key("mac_x64_installer_checksum"));
+        assert!(sizes.contains_key("mac_arm64_installer"));
+        assert!(sizes.contains_key("mac_arm64_installer_checksum"));
         assert!(sizes.contains_key("mac_x86_installer"));
         assert!(sizes.contains_key("mac_x86_installer_checksum"));
         assert!(sizes.contains_key("mac_x86_dtk_installer"));
@@ -1508,10 +1515,13 @@ mod tests {
             .await;
         assert_eq!(index_resp.status(), StatusCode::OK);
         let index_html = crate::test_helpers::body_to_text(index_resp).await;
+        assert!(index_html.contains("/installer-mac-arm64"));
         assert!(index_html.contains("/installer-mac-x64"));
         assert!(index_html.contains("/installer-mac-x86-dtk"));
         assert!(index_html.contains("/installer-mac-x86"));
+        assert!(index_html.contains("/releases/mac-arm64/latest.tar"));
         assert!(index_html.contains("/releases/mac-x86-dtk/latest.tar"));
+        assert!(index_html.contains(&sizes["mac_arm64_installer_checksum"]));
         assert!(index_html.contains(&sizes["mac_x86_dtk_installer_checksum"]));
     }
 }

@@ -126,6 +126,14 @@ jobs:
               built/mac-x64/ctoolbox-installer
               built/mac-x64/ctoolbox.rsrc
               built/mac-x64/system_graph_history.rsrc
+          - label: mac-arm64
+            platform: mac-arm64
+            artifact: mac-arm64
+            upload_path: |
+              built/mac-arm64/ctoolbox
+              built/mac-arm64/ctoolbox-installer
+              built/mac-arm64/ctoolbox.rsrc
+              built/mac-arm64/system_graph_history.rsrc
           - label: mac-x86 + mac-x86-dtk
             platform: mac-x86,mac-x86-dtk
             artifact: mac-x86

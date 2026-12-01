@@ -704,7 +704,7 @@ pub enum Command {
         #[arg(long)]
         chunks_dir: Option<PathBuf>,
 
-        /// Target(s) to verify (e.g. `linux-x64,linux-x86,windows-x64,freebsd-x64,mac-x64,mac-x86,mac-x86-dtk`).
+        /// Target(s) to verify (e.g. `linux-x64,linux-x86,windows-x64,freebsd-x64,mac-x64,mac-arm64,mac-x86,mac-x86-dtk`).
         /// May be specified multiple times or comma-separated; defaults to the
         /// current platform.
         #[arg(long, value_delimiter = ',')]

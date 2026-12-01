@@ -95,13 +95,12 @@ supported_platforms=(
     "linux-x64"
     "freebsd-x64"
     "mac-x64"
+    "mac-arm64"
     "mac-x86"
     "mac-x86-dtk"
     # Should work in principle, but not actively tested and not built in CI:
     # "linux-x64-gnu"
     # "linux-x86-gnu"
-    # Future:
-    # "mac-arm64"
 )
 
 list_platforms() {
@@ -359,6 +358,9 @@ while [[ $# -gt 0 ]]; do
             ;;
         mac-amd64)
             requested_platforms+=("mac-x64")
+            ;;
+        mac-aarch64)
+            requested_platforms+=("mac-arm64")
             ;;
         *)
             requested_platforms+=("$1")
@@ -690,10 +692,13 @@ for p in "${platforms[@]}"; do
         fi
     fi
 
-    if [[ "$target" == "x86_64-apple-darwin" ]]; then
-        if [[ "$(uname -s)" != "Darwin" && ! -f "built/macos-sysroot/usr/lib/libSystem.B.dylib" ]]; then
-            echo "=== Compiling macOS sysroot ==="
-            ./scripts/compile-macos-sysroot ${offline} || exit 1
+    if [[ "$target" == "x86_64-apple-darwin" || "$target" == "aarch64-apple-darwin" ]]; then
+        if [[ "$(uname -s)" != "Darwin" ]]; then
+            if [[ ! -f "built/macos-sysroot/usr/lib/libSystem.B.dylib" ]] \
+                || ! grep -q 'arm64-macos' "built/macos-sysroot/usr/lib/libSystem.B.tbd" 2>/dev/null; then
+                echo "=== Compiling macOS sysroot ==="
+                ./scripts/compile-macos-sysroot ${offline} || exit 1
+            fi
         fi
     fi
 

@@ -34,6 +34,9 @@ ar = "ar"
 [target.x86_64-apple-darwin]
 linker = "scripts/x86_64-darwin-clang"
 
+[target.aarch64-apple-darwin]
+linker = "scripts/aarch64-darwin-clang"
+
 [target.i686-apple-darwin8]
 linker = "scripts/i686-darwin-clang"
 
@@ -64,6 +67,10 @@ AR_x86_64_unknown_freebsd = { value = "scripts/cargo-ar", relative = true }
 CC_x86_64_apple_darwin = { value = "scripts/x86_64-darwin-clang", relative = true }
 CXX_x86_64_apple_darwin = { value = "scripts/x86_64-darwin-clang++", relative = true }
 AR_x86_64_apple_darwin = { value = "scripts/cargo-ar", relative = true }
+
+CC_aarch64_apple_darwin = { value = "scripts/aarch64-darwin-clang", relative = true }
+CXX_aarch64_apple_darwin = { value = "scripts/aarch64-darwin-clang++", relative = true }
+AR_aarch64_apple_darwin = { value = "scripts/cargo-ar", relative = true }
 
 CC_i686_apple_darwin8 = { value = "scripts/i686-darwin-clang", relative = true }
 CXX_i686_apple_darwin8 = { value = "scripts/i686-darwin-clang++", relative = true }

@@ -35,6 +35,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -210,6 +211,47 @@ SURGICAL_FREEBSD_PATCHES = [
             ),
         ],
         [],
+        "#if defined(__aarch64__) || defined(__arm64__)\ntypedef int sig_atomic_t;\n#endif\n",
+    ),
+    (
+        "x86/ucontext.h",
+        [],
+        [],
+        "/* Apple arm64 mcontext_t pointer typedef (matching vendored libc crate, MIT OR Apache-2.0). */\n"
+        "#if defined(__aarch64__) || defined(__arm64__)\n"
+        "struct __darwin_mcontext64;\n"
+        "typedef struct __darwin_mcontext64 *mcontext_t;\n"
+        "#endif\n",
+    ),
+    (
+        "x86/float.h",
+        [
+            (
+                "#define LDBL_MANT_DIG\t64",
+                "#if defined(__aarch64__) || defined(__arm64__)\n"
+                "#define LDBL_MANT_DIG\t__LDBL_MANT_DIG__\n"
+                "#define LDBL_EPSILON\t__LDBL_EPSILON__\n"
+                "#define LDBL_DIG\t__LDBL_DIG__\n"
+                "#define LDBL_MIN_EXP\t__LDBL_MIN_EXP__\n"
+                "#define LDBL_MIN\t__LDBL_MIN__\n"
+                "#define LDBL_MIN_10_EXP\t__LDBL_MIN_10_EXP__\n"
+                "#define LDBL_MAX_EXP\t__LDBL_MAX_EXP__\n"
+                "#define LDBL_MAX\t__LDBL_MAX__\n"
+                "#define LDBL_MAX_10_EXP\t__LDBL_MAX_10_EXP__\n"
+                "#if __ISO_C_VISIBLE >= 2011\n"
+                "#define\tLDBL_TRUE_MIN\t__LDBL_DENORM_MIN__\n"
+                "#define\tLDBL_DECIMAL_DIG __LDBL_DECIMAL_DIG__\n"
+                "#define\tLDBL_HAS_SUBNORM __LDBL_HAS_DENORM__\n"
+                "#endif\n"
+                "#else\n"
+                "#define LDBL_MANT_DIG\t64",
+            ),
+            (
+                "#define\tLDBL_HAS_SUBNORM 1\n#endif /* __ISO_C_VISIBLE >= 2011 */",
+                "#define\tLDBL_HAS_SUBNORM 1\n#endif /* __ISO_C_VISIBLE >= 2011 */\n#endif",
+            ),
+        ],
+        [],
         "",
     ),
     (
@@ -240,7 +282,45 @@ SURGICAL_FREEBSD_PATCHES = [
     ),
     (
         "x86/setjmp.h",
-        [("#define\t_JBLEN\t12", "#define\t_JBLEN\t20")],
+        [
+            (
+                "#define\t_JBLEN\t12",
+                "#if defined(__aarch64__) || defined(__arm64__)\n"
+                "#define\t_JBLEN\t28\n"
+                "#else\n"
+                "#define\t_JBLEN\t20\n"
+                "#endif",
+            )
+        ],
+        [],
+        "",
+    ),
+    (
+        "sys/cdefs.h",
+        [
+            (
+                '#define __DARWIN_SUF_64_BIT_INO_T "$INODE64"',
+                "#if defined(__aarch64__) || defined(__arm64__)\n"
+                '#define __DARWIN_SUF_64_BIT_INO_T ""\n'
+                '#define __DARWIN_SUF_1050 ""\n'
+                "#else\n"
+                '#define __DARWIN_SUF_64_BIT_INO_T "$INODE64"\n'
+                '#define __DARWIN_SUF_1050 "$1050"\n'
+                "#endif",
+            ),
+            (
+                '#define __DARWIN_1050(sym) __asm("_" __STRING(sym) "$1050")\n'
+                '#define __DARWIN_1050ALIAS(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_1050ALIAS_C(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_1050ALIAS_I(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_64_BIT_INO_T __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_1050INODE64(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_64_BIT_INO_T)',
+                '#define __DARWIN_1050(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050)\n'
+                '#define __DARWIN_1050ALIAS(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_1050ALIAS_C(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_1050ALIAS_I(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_64_BIT_INO_T __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_1050INODE64(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_64_BIT_INO_T)',
+            ),
+        ],
         [],
         "",
     ),
@@ -285,6 +365,23 @@ SURGICAL_FREEBSD_PATCHES = [
     (
         "llvm-libc-types/fenv_t.h",
         [("#elif defined(__x86_64__)", "#elif defined(__x86_64__) || defined(__i386__)")],
+        [],
+        "",
+    ),
+    (
+        "fenv.h",
+        [
+            (
+                "extern const fenv_t _FE_DFL_ENV;\n"
+                "#undef FE_DFL_ENV\n"
+                "#define FE_DFL_ENV (&_FE_DFL_ENV)",
+                "extern const fenv_t _FE_DFL_ENV;\n"
+                "#undef FE_DFL_ENV\n"
+                "#define FE_DFL_ENV (&_FE_DFL_ENV)\n"
+                "extern const fenv_t _FE_DFL_DISABLE_DENORMS_ENV;\n"
+                "#define FE_DFL_DISABLE_DENORMS_ENV (&_FE_DFL_DISABLE_DENORMS_ENV)",
+            )
+        ],
         [],
         "",
     ),
@@ -559,7 +656,8 @@ header_c_syms.update(
     )
 )
 header_c_syms.update(extract_c_ast_symbols("x86_64-apple-macos10.14"))
-print(f"  Validated umbrella headers on i386 & x86_64 ({len(header_c_syms)} C header symbols)")
+header_c_syms.update(extract_c_ast_symbols("arm64-apple-macos11.0"))
+print(f"  Validated umbrella headers on i386, x86_64 & arm64 ({len(header_c_syms)} C header symbols)")
 
 with open(os.path.join(cleaned_sdk_root, "generate-stubs.py"), "r", encoding="utf-8") as fp:
     gen_stubs_src = fp.read()
@@ -711,13 +809,13 @@ def write_tbd_v4(tbd_path, install_name, symbols, license_comment, current_versi
         fp.write("--- !tapi-tbd\n")
         fp.write(license_comment)
         fp.write("tbd-version:     4\n")
-        fp.write("targets:         [ i386-macos, x86_64-macos ]\n")
+        fp.write("targets:         [ i386-macos, x86_64-macos, arm64-macos ]\n")
         fp.write(f"install-name:    '{install_name}'\n")
         if current_version:
             fp.write(f"current-version: {current_version}\n")
         if sorted_syms:
             fp.write("exports:\n")
-            fp.write("  - targets:         [ i386-macos, x86_64-macos ]\n")
+            fp.write("  - targets:         [ i386-macos, x86_64-macos, arm64-macos ]\n")
             fp.write("    symbols:         [\n")
             for idx, sym in enumerate(sorted_syms):
                 comma = "," if idx + 1 < len(sorted_syms) else ""
@@ -802,6 +900,7 @@ libsystem_syms = set(header_c_syms) | set(compiler_rt_syms) | {
     "___stdoutp",
     "___stderrp",
     "__FE_DFL_ENV",
+    "__FE_DFL_DISABLE_DENORMS_ENV",
     "_valloc",
     "_stat",
     "_lstat",
@@ -943,23 +1042,66 @@ with open(combined_asm_path, "w", encoding="utf-8") as fp:
     for sym in filtered_libsystem_syms:
         fp.write(f".global {sym}\n{sym}:\n")
 
+def write_universal_macho(output_path, slice_paths):
+    """Combine little-endian Mach-O slices into a FAT_MAGIC (0xcafebabe) universal binary."""
+    align_pow2 = 14  # 16 KiB page alignment (required for arm64 Mach-O slices)
+    align_bytes = 1 << align_pow2
+    slices = []
+    for sp in slice_paths:
+        with open(sp, "rb") as sfp:
+            data = sfp.read()
+        magic, cputype, cpusubtype = struct.unpack("<Iii", data[:12])
+        if magic not in (0xFEEDFACE, 0xFEEDFACF):
+            raise RuntimeError(f"Unexpected Mach-O magic {magic:#x} in {sp}")
+        slices.append((cputype, cpusubtype, data))
+
+    header_len = 8 + 20 * len(slices)
+    cursor = (header_len + align_bytes - 1) & ~(align_bytes - 1)
+    fat_header = bytearray(struct.pack(">II", 0xCAFEBABE, len(slices)))
+    placed = []
+    for cputype, cpusubtype, data in slices:
+        fat_header.extend(
+            struct.pack(">iiIII", cputype, cpusubtype, cursor, len(data), align_pow2)
+        )
+        placed.append((cursor, data))
+        cursor = (cursor + len(data) + align_bytes - 1) & ~(align_bytes - 1)
+
+    with open(output_path, "wb") as out_fp:
+        out_fp.write(fat_header)
+        pos = len(fat_header)
+        for offset, data in placed:
+            if offset > pos:
+                out_fp.write(b"\x00" * (offset - pos))
+            out_fp.write(data)
+            pos = offset + len(data)
+
+
 libsystem_dylib = os.path.join(lib_dir, "libSystem.B.dylib")
-subprocess.run(
-    [
-        "clang",
-        "-dynamiclib",
-        "--target=x86_64-apple-macos10.14",
-        "-fuse-ld=lld",
-        "-nostdlib",
-        "-Wl,-install_name,/usr/lib/libSystem.B.dylib",
-        "-Wl,-compatibility_version,1.0.0",
-        "-Wl,-current_version,1292.100.5",
-        "-o",
-        libsystem_dylib,
-        combined_asm_path,
-    ],
-    check=True,
-)
+libsystem_x64 = os.path.join(lib_dir, "libSystem.B.x86_64.dylib")
+libsystem_arm64 = os.path.join(lib_dir, "libSystem.B.arm64.dylib")
+for slice_target, slice_out in (
+    ("x86_64-apple-macos10.14", libsystem_x64),
+    ("arm64-apple-macos11.0", libsystem_arm64),
+):
+    subprocess.run(
+        [
+            "clang",
+            "-dynamiclib",
+            f"--target={slice_target}",
+            "-fuse-ld=lld",
+            "-nostdlib",
+            "-Wl,-install_name,/usr/lib/libSystem.B.dylib",
+            "-Wl,-compatibility_version,1.0.0",
+            "-Wl,-current_version,1292.100.5",
+            "-o",
+            slice_out,
+            combined_asm_path,
+        ],
+        check=True,
+    )
+write_universal_macho(libsystem_dylib, [libsystem_x64, libsystem_arm64])
+os.remove(libsystem_x64)
+os.remove(libsystem_arm64)
 os.remove(combined_asm_path)
 
 for alias in (

@@ -22,62 +22,92 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 workspace_root="$(pwd)"
 cd - >/dev/null || exit 1
 
+darwin_arch="x86_64"
+cmd="clang"
+if [[ "$(basename "$0")" == *"aarch64"* || "$(basename "$0")" == *"arm64"* ]]; then
+    darwin_arch="arm64"
+fi
+if [[ "$(basename "$0")" == *"++"* ]]; then
+    cmd="clang++"
+fi
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --arch)
+            darwin_arch="$2"
+            shift 2
+            ;;
+        --cxx)
+            cmd="clang++"
+            shift
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
+target_triple="x86_64-apple-macos10.14"
+rust_triple_label="x86_64-apple-darwin"
+if [ "$darwin_arch" = "arm64" ] || [ "$darwin_arch" = "aarch64" ]; then
+    target_triple="arm64-apple-macos11.0"
+    rust_triple_label="aarch64-apple-darwin"
+fi
+
 sysroot="${CTB_MACOS_SYSROOT:-}"
+use_lld=true
 if [ -z "$sysroot" ]; then
     if [ -d "$workspace_root/built/macos-sysroot" ]; then
         sysroot="$workspace_root/built/macos-sysroot"
+    elif [ "$(uname -s)" = "Darwin" ] && command -v xcrun >/dev/null 2>&1; then
+        sysroot="$(xcrun --show-sdk-path 2>/dev/null || true)"
+        use_lld=false
     fi
 fi
 
 if [ -z "$sysroot" ] || [ ! -d "$sysroot" ]; then
     cat >&2 <<EOF
-error: macOS sysroot not found for x86_64-apple-darwin.
+error: macOS sysroot not found for ${rust_triple_label}.
 Please build it from the vendored SDK first by running:
   ./scripts/compile-macos-sysroot
 EOF
     exit 1
 fi
 
-cmd="clang"
-if [[ "$(basename "$0")" == *"++"* ]] || [[ "${1:-}" == "--cxx" ]]; then
-    if [[ "${1:-}" == "--cxx" ]]; then
-        shift
-    fi
-    cmd="clang++"
-fi
-
 filtered_args=()
-skip_next=false
-for idx in $(seq 1 $#); do
-    if [ "$skip_next" = true ]; then
-        skip_next=false
-        continue
-    fi
-    arg="${!idx}"
-    if [ "$arg" = "-framework" ] && [ "$idx" -lt "$#" ]; then
-        next_idx=$((idx + 1))
-        next_arg="${!next_idx}"
-        # `objc2` unconditionally emits an empty `#[link(name = "Foundation", kind = "framework")]`
-        # block even when only C libdispatch (`ctrlc` -> `dispatch2`) is used. Omit `-framework Foundation`
-        # so CLI Mach-O binaries do not record an `LC_LOAD_DYLIB` dependency on proprietary Foundation.
-        if [ "$next_arg" = "Foundation" ]; then
-            skip_next=true
-            continue
-        fi
-    fi
+for arg in "$@"; do
     case "$arg" in
-        -Wl,--as-needed|--target=x86_64-apple-macosx|-mmacosx-version-min=*)
+        -Wl,--as-needed|--target=x86_64-apple-macosx*|--target=aarch64-apple-macosx*|--target=arm64-apple-macosx*|-mmacosx-version-min=*)
             continue
             ;;
     esac
     filtered_args+=("$arg")
 done
 
+ld_flags=()
+is_compile_or_info=false
+for arg in "${filtered_args[@]}"; do
+    case "$arg" in
+        -c|-S|-E|-M|-MM|--version|-dumpversion|-dumpmachine|--print-*|-print-*)
+            is_compile_or_info=true
+            break
+            ;;
+    esac
+done
+if [ "$is_compile_or_info" = false ] && [ "${#filtered_args[@]}" -gt 0 ]; then
+    if [ "$use_lld" = true ]; then
+        ld_flags=(-fuse-ld=lld -Wl,-dead_strip_dylibs)
+    else
+        ld_flags=(-Wl,-dead_strip_dylibs)
+    fi
+elif [ "$use_lld" = true ]; then
+    ld_flags=(-fuse-ld=lld)
+fi
+
 exec "$cmd" \
-    --target=x86_64-apple-macos10.14 \
+    --target="$target_triple" \
     --sysroot="$sysroot" \
     -F"$sysroot/System/Library/Frameworks" \
     -L"$sysroot/usr/lib" \
-    -fuse-ld=lld \
+    "${ld_flags[@]}" \
     -Qunused-arguments \
     "${filtered_args[@]}"

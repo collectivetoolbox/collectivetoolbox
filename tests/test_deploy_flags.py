@@ -48,6 +48,7 @@ class DeployFlagsTests(unittest.TestCase):
         self.assertIn("windows-x64", res.stdout)
         self.assertIn("freebsd-x64", res.stdout)
         self.assertIn("mac-x64", res.stdout)
+        self.assertIn("mac-arm64", res.stdout)
         self.assertIn("mac-x86", res.stdout)
         self.assertIn("mac-x86-dtk", res.stdout)
         self.assertIn("--rotate-global-pass", res.stdout)
@@ -63,7 +64,7 @@ class DeployFlagsTests(unittest.TestCase):
         )
         self.assertEqual(plat_res.returncode, 0)
         listed = set(plat_res.stdout.splitlines())
-        for expected in ("linux-x64", "linux-x86", "windows-x64", "freebsd-x64", "mac-x64", "mac-x86", "mac-x86-dtk"):
+        for expected in ("linux-x64", "linux-x86", "windows-x64", "freebsd-x64", "mac-x64", "mac-arm64", "mac-x86", "mac-x86-dtk"):
             self.assertIn(expected, listed)
 
     def test_linux_vm_help(self):
@@ -1106,6 +1107,7 @@ sys.exit(0)
             cargo_log.unlink()
             (repo / "built" / "macos-sysroot" / "usr" / "lib").mkdir(parents=True)
             (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libSystem.B.dylib").write_bytes(b"stub")
+            (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libSystem.B.tbd").write_text("targets: [ i386-macos, x86_64-macos, arm64-macos ]\n", encoding="utf-8")
             (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libctb_darwin_legacy_shim.a").write_bytes(b"shim")
             (repo / "built" / "macos-sysroot" / "rust-src" / "library").mkdir(parents=True)
             (repo / "src" / "build_support" / "macos").mkdir(parents=True)
@@ -1121,6 +1123,7 @@ sys.exit(0)
                     "--no-tests",
                     "--clean-targets",
                     "mac-amd64",
+                    "mac-aarch64",
                     "mac-x86",
                     "mac-x86-dtk",
                 ],
@@ -1142,6 +1145,7 @@ sys.exit(0)
                 clean_calls3,
                 [
                     ["clean", "--target", "x86_64-apple-darwin"],
+                    ["clean", "--target", "aarch64-apple-darwin"],
                     ["clean", "--target", "i686-apple-darwin8"],
                     ["clean"],
                 ],
@@ -1152,6 +1156,7 @@ sys.exit(0)
                 self.assertIn("-C", rc)
                 self.assertIn("link-arg=-Wl,-tiger_dtk_thread_state", rc)
             self.assertTrue((repo / "built" / "mac-x64" / "ctoolbox").is_file())
+            self.assertTrue((repo / "built" / "mac-arm64" / "ctoolbox").is_file())
             self.assertTrue((repo / "built" / "mac-x86" / "ctoolbox").is_file())
             self.assertTrue((repo / "built" / "mac-x86-dtk" / "ctoolbox").is_file())
 

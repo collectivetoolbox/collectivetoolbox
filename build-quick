@@ -37,6 +37,8 @@ for arg in "$@"; do
         platform="freebsd-x64"
     elif [[ "$arg" == "mac-amd64" ]]; then
         platform="mac-x64"
+    elif [[ "$arg" == "mac-aarch64" ]]; then
+        platform="mac-arm64"
     else
         platform="$arg"
     fi
