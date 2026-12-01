@@ -29,8 +29,14 @@ for arg in "$@"; do
         profile="--release"
     elif [[ "$arg" == "--debug" ]]; then
         profile="--debug"
+    elif [[ "$arg" == "linux-amd64" ]]; then
+        platform="linux-x64"
     elif [[ "$arg" == "windows-amd64" ]]; then
         platform="windows-x64"
+    elif [[ "$arg" == "freebsd-amd64" ]]; then
+        platform="freebsd-x64"
+    elif [[ "$arg" == "mac-amd64" ]]; then
+        platform="mac-x64"
     else
         platform="$arg"
     fi

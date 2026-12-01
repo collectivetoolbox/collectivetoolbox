@@ -47,7 +47,7 @@ echo "nameserver 1.1.1.1" >> /etc/resolv.conf
 
 mode="dev"
 ci_stage="all"
-ci_platform=""
+ci_platforms=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --deploy)
@@ -73,7 +73,16 @@ while [[ $# -gt 0 ]]; do
                 exit 1
             fi
             ci_stage="platform"
-            ci_platform="$2"
+            IFS=',' read -r -a split_platforms <<< "$2"
+            for plat in "${split_platforms[@]}"; do
+                if [[ -n "$plat" ]]; then
+                    ci_platforms+=("$plat")
+                fi
+            done
+            if [[ "${#ci_platforms[@]}" -eq 0 ]]; then
+                echo "Error: --platform requires at least one non-empty platform name." >&2
+                exit 1
+            fi
             shift
             ;;
         *)
@@ -94,8 +103,15 @@ if command -v npm >/dev/null 2>&1; then
 fi
 
 apt_deps_args=(--no-test-deps)
-if [[ "$ci_stage" == "all" || "$ci_platform" == windows-* ]]; then
+if [[ "$ci_stage" == "all" ]]; then
     apt_deps_args=()
+else
+    for plat in "${ci_platforms[@]}"; do
+        if [[ "$plat" == windows-* ]]; then
+            apt_deps_args=()
+            break
+        fi
+    done
 fi
 "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/apt-install-build-deps" "${apt_deps_args[@]}"
 
@@ -379,7 +395,7 @@ if [[ "$ci_stage" == "prep" ]]; then
     echo "Regenerating CLI command documentation..."
     cargo test --offline --target x86_64-unknown-linux-musl -p ctb-cli --lib -- test_all_cli_commands_help_and_generate_docs
 elif [[ "$ci_stage" == "platform" ]]; then
-    ./build --release --offline --skip-codegen --no-lints --no-docs --no-js-tests --clean-targets "$ci_platform"
+    ./build --release --offline --skip-codegen --no-lints --no-docs --no-js-tests --clean-targets "${ci_platforms[@]}"
 else
     ./build --release --offline --clean-targets all
 fi

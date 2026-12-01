@@ -35,8 +35,8 @@ Usage:
 Modes:
 	quick     Build + sign + deploy the server & release target (linux-x64).
 	all       Build + sign + deploy all release targets (linux-x64, linux-x86,
-	          windows-x64, and freebsd-x64) plus update the server binary
-	          (linux-x64). This is the default.
+	          windows-x64, freebsd-x64, mac-x64, mac-x86, and mac-x86-dtk) plus
+	          update the server binary (linux-x64). This is the default.
 
 Build Options:
 	--clean           Run cargo clean before building and clean each target after staging.
@@ -644,7 +644,7 @@ release_targets() {
 	if [[ "$mode_quick" -eq 1 ]]; then
 		printf '%s\n' "linux-x64"
 	else
-		printf '%s\n' "linux-x64" "linux-x86" "windows-x64" "freebsd-x64"
+		printf '%s\n' "linux-x64" "linux-x86" "windows-x64" "freebsd-x64" "mac-x64" "mac-x86" "mac-x86-dtk"
 	fi
 }
 
@@ -920,9 +920,10 @@ class Ctoolbox < Formula
       rm "./vendor/TypeScript-built.tar"
     end
 
-    system "./build", "--release", "--offline", "--no-lints", "--no-tests", "--no-docs", "linux-x64"
+    target = OS.mac? ? "mac-x64" : "linux-x64"
+    system "./build", "--release", "--offline", "--no-lints", "--no-tests", "--no-docs", target
 
-    bin.install "built/linux-x64/ctoolbox"
+    bin.install "built/#{target}/ctoolbox"
     bin.install "built/ctoolbox.rsrc"
     if File.exist?("built/system_graph_history.rsrc")
       bin.install "built/system_graph_history.rsrc"

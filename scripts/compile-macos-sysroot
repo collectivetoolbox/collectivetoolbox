@@ -31,7 +31,7 @@ for arg in "$@"; do
     fi
 done
 
-if command -v python3 >/dev/null 2>&1; then
+if command -v python3 >/dev/null 2>&1 && python3 -c "" >/dev/null 2>&1; then
     exec python3 "$workspace_root/scripts/compile-macos-sysroot.py" "${py_args[@]}"
 fi
 

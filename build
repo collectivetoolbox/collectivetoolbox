@@ -94,13 +94,13 @@ supported_platforms=(
     "windows-x64"
     "linux-x64"
     "freebsd-x64"
+    "mac-x64"
+    "mac-x86"
+    "mac-x86-dtk"
     # Should work in principle, but not actively tested and not built in CI:
     # "linux-x64-gnu"
     # "linux-x86-gnu"
     # Future:
-    # "mac-x86"
-    # "mac-x86-dtk"
-    # "mac-x64"
     # "mac-arm64"
 )
 
@@ -348,11 +348,17 @@ while [[ $# -gt 0 ]]; do
             echo "Unknown option: $1" >&2
             exit 1
             ;;
+        linux-amd64)
+            requested_platforms+=("linux-x64")
+            ;;
         windows-amd64)
             requested_platforms+=("windows-x64")
             ;;
         freebsd-amd64)
             requested_platforms+=("freebsd-x64")
+            ;;
+        mac-amd64)
+            requested_platforms+=("mac-x64")
             ;;
         *)
             requested_platforms+=("$1")
@@ -586,33 +592,51 @@ clean_single_target_dir() {
     }
 }
 
+target_triple_for_platform() {
+    case "$1" in
+        linux-x64)
+            printf '%s' "x86_64-unknown-linux-musl"
+            ;;
+        linux-x86)
+            printf '%s' "i586-unknown-linux-musl"
+            ;;
+        linux-x64-gnu)
+            printf '%s' "x86_64-unknown-linux-gnu"
+            ;;
+        linux-x86-gnu)
+            printf '%s' "i586-unknown-linux-gnu"
+            ;;
+        windows-x64)
+            # target="x86_64-pc-windows-gnu"
+            printf '%s' "x86_64-win7-windows-gnu"
+            ;;
+        freebsd-x64)
+            printf '%s' "x86_64-unknown-freebsd"
+            ;;
+        mac-x86|mac-x86-dtk)
+            printf '%s' "i686-apple-darwin8"
+            ;;
+        mac-x64)
+            printf '%s' "x86_64-apple-darwin"
+            ;;
+        mac-arm64)
+            printf '%s' "aarch64-apple-darwin"
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
 min_free_kib="${CTB_MIN_FREE_KIB:-52428800}"
 platform_count="${#platforms[@]}"
 platform_idx=0
+declare -A cross_no_run_tested_triples=()
 
 for p in "${platforms[@]}"; do
     platform_idx=$((platform_idx + 1))
     echo "Building for platform $p with release profile $release..."
-    if [[ "$p" == "linux-x64" ]]; then
-        target=x86_64-unknown-linux-musl
-    elif [[ "$p" == "linux-x86" ]]; then
-        target="i586-unknown-linux-musl"
-    elif [[ "$p" == "linux-x64-gnu" ]]; then
-        target="x86_64-unknown-linux-gnu"
-    elif [[ "$p" == "linux-x86-gnu" ]]; then
-        target="i586-unknown-linux-gnu"
-    elif [[ "$p" == "windows-x64" ]]; then
-        # target="x86_64-pc-windows-gnu"
-        target="x86_64-win7-windows-gnu"
-    elif [[ "$p" == "freebsd-x64" ]]; then
-        target="x86_64-unknown-freebsd"
-    elif [[ "$p" == "mac-x86" || "$p" == "mac-x86-dtk" ]]; then
-        target="i686-apple-darwin8"
-    elif [[ "$p" == "mac-x64" ]]; then
-        target="x86_64-apple-darwin"
-    elif [[ "$p" == "mac-arm64" ]]; then
-        target="aarch64-apple-darwin"
-    else
+    if ! target="$(target_triple_for_platform "$p")"; then
         echo "Unknown or unimplemented target $p."
         exit 1
     fi
@@ -643,6 +667,7 @@ for p in "${platforms[@]}"; do
 
     unset __CARGO_TESTS_ONLY_SRC_ROOT
     extra_cargo_flags=()
+    target_bin_rustc_args=()
     if [[ "$target" == *-win7-* ]]; then
         export RUSTC_BOOTSTRAP=1
         export CTB_HOST_WORKSPACE_ROOT="$PWD"
@@ -683,8 +708,16 @@ for p in "${platforms[@]}"; do
         export CTB_HOST_WORKSPACE_ROOT="$PWD"
         extra_cargo_flags=(-Z "build-std=std,panic_abort" ${CARGO_BUILD_JOBS:+--jobs "$CARGO_BUILD_JOBS"})
         if [[ "$p" == "mac-x86-dtk" ]]; then
-            target_rustflags="$target_rustflags -C link-arg=-Wl,-tiger_dtk_thread_state"
-            target_rustdocflags="$target_rustdocflags -C link-arg=-Wl,-tiger_dtk_thread_state"
+            # Pass -tiger_dtk_thread_state only to final binary links when cross-building
+            # so mac-x86 and mac-x86-dtk share identical RUSTFLAGS and reuse all .rlib
+            # and build-std artifacts. On native Darwin DTK test runs, test executables
+            # also need the DTK LC_UNIXTHREAD flavor in order to exec on the host kernel.
+            if [[ "$(uname -s)" == "Darwin" && "$run_tests" == "true" ]]; then
+                target_rustflags="$target_rustflags -C link-arg=-Wl,-tiger_dtk_thread_state"
+                target_rustdocflags="$target_rustdocflags -C link-arg=-Wl,-tiger_dtk_thread_state"
+            else
+                target_bin_rustc_args=(-C link-arg=-Wl,-tiger_dtk_thread_state)
+            fi
         fi
     fi
 
@@ -701,7 +734,17 @@ for p in "${platforms[@]}"; do
     # Try to set build concurrency to something reasonable
     export MAKEFLAGS="-j$(($(nproc)/2))"
 
-    if [[ "$run_tests" == "true" ]]; then
+    run_tests_this_iter="$run_tests"
+    if [[ "$run_tests_this_iter" == "true" && "$target" == *darwin* && "$(uname -s)" != "Darwin" ]]; then
+        if [[ -n "${cross_no_run_tested_triples[$target]:-}" ]]; then
+            echo "Reusing prior cross-target test compilation check for $target ($p shares crate graph)."
+            run_tests_this_iter="false"
+        else
+            cross_no_run_tested_triples["$target"]=1
+        fi
+    fi
+
+    if [[ "$run_tests_this_iter" == "true" ]]; then
         extra_test_args=()
         test_env_prefix=()
         test_harness_args=()
@@ -755,23 +798,37 @@ for p in "${platforms[@]}"; do
         fi
     fi
 
-    if [[ "$run_tests" == "true" && "$release" == "release" && "$clean_targets" == "true" ]]; then
+    if [[ "$run_tests_this_iter" == "true" && "$release" == "release" && "$clean_targets" == "true" ]]; then
         echo "Cleaning test debug artifacts for $target to conserve disk space..."
         rm -rf "target/$target/debug"
     fi
 
     if [[ "$build_binaries" == "true" ]]; then
         if [[ "$release" == "release" ]]; then
-            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --release
-            if [[ "$build_installer" == "true" ]]; then
-                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" --release
+            if [[ "${#target_bin_rustc_args[@]}" -gt 0 ]]; then
+                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --release -- "${target_bin_rustc_args[@]}"
+                if [[ "$build_installer" == "true" ]]; then
+                    CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" --release -- "${target_bin_rustc_args[@]}"
+                fi
+            else
+                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --release
+                if [[ "$build_installer" == "true" ]]; then
+                    CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" --release
+                fi
             fi
         else
             # Cargo errors if you pass --debug for some reason
             # SLOW builds - add to RUSTFLAGS only when needed: ` -C passes=ee-instrument<post-inline>`
-            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --features debug
-            if [[ "$build_installer" == "true" ]]; then
-                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" # --features debug
+            if [[ "${#target_bin_rustc_args[@]}" -gt 0 ]]; then
+                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --features debug -- "${target_bin_rustc_args[@]}"
+                if [[ "$build_installer" == "true" ]]; then
+                    CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" -- "${target_bin_rustc_args[@]}"
+                fi
+            else
+                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --features debug
+                if [[ "$build_installer" == "true" ]]; then
+                    CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" # --features debug
+                fi
             fi
         fi
     fi
@@ -902,7 +959,14 @@ for p in "${platforms[@]}"; do
         fi
     fi
 
-    if [[ "$clean_targets" == "true" ]]; then
+    next_target=""
+    if [[ "$platform_idx" -lt "$platform_count" ]]; then
+        next_target="$(target_triple_for_platform "${platforms[$platform_idx]}" || true)"
+    fi
+
+    if [[ "$target" == "$next_target" ]]; then
+        echo "Retaining target/$target artifacts for subsequent platform ${platforms[$platform_idx]}..."
+    elif [[ "$clean_targets" == "true" ]]; then
         echo "Cleaning target artifacts for $target..."
         clean_single_target_dir "$target"
     elif [[ "$platform_idx" -lt "$platform_count" ]]; then

@@ -84,6 +84,12 @@ ctb_run_dev() {
             platform=freebsd-x64; target=x86_64-unknown-freebsd ;;
         Darwin:x86_64)
             platform=mac-x64; target=x86_64-apple-darwin ;;
+        Darwin:i386|Darwin:i686)
+            target=i686-apple-darwin8
+            case "$(uname -r)" in
+                8.[0-3].*) platform=mac-x86-dtk ;;
+                *) platform=mac-x86 ;;
+            esac ;;
         Darwin:arm64|Darwin:aarch64)
             platform=mac-arm64; target=aarch64-apple-darwin ;;
         MINGW*:x86_64|MSYS*:x86_64|CYGWIN*:x86_64|Windows_NT:AMD64)

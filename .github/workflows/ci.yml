@@ -77,14 +77,67 @@ jobs:
           retention-days: 1
 
   build-platform:
-    name: Build (${{ matrix.platform }})
+    name: Build (${{ matrix.label }})
     needs: lint-and-prep
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        platform: [linux-x64, linux-x86, windows-x64, freebsd-x64]
+        include:
+          - label: linux-x64
+            platform: linux-x64
+            artifact: linux-x64
+            upload_path: |
+              built/linux-x64/ctoolbox
+              built/linux-x64/ctoolbox-installer
+              built/linux-x64/ctoolbox.rsrc
+              built/linux-x64/system_graph_history.rsrc
+              built/linux-x64/refresh-asset-bundle
+          - label: linux-x86
+            platform: linux-x86
+            artifact: linux-x86
+            upload_path: |
+              built/linux-x86/ctoolbox
+              built/linux-x86/ctoolbox-installer
+              built/linux-x86/ctoolbox.rsrc
+              built/linux-x86/system_graph_history.rsrc
+          - label: windows-x64
+            platform: windows-x64
+            artifact: windows-x64
+            upload_path: |
+              built/windows-x64/ctoolbox.exe
+              built/windows-x64/ctoolbox-installer.exe
+              built/windows-x64/ctoolbox.rsrc
+              built/windows-x64/system_graph_history.rsrc
+          - label: freebsd-x64
+            platform: freebsd-x64
+            artifact: freebsd-x64
+            upload_path: |
+              built/freebsd-x64/ctoolbox
+              built/freebsd-x64/ctoolbox-installer
+              built/freebsd-x64/ctoolbox.rsrc
+              built/freebsd-x64/system_graph_history.rsrc
+          - label: mac-x64
+            platform: mac-x64
+            artifact: mac-x64
+            upload_path: |
+              built/mac-x64/ctoolbox
+              built/mac-x64/ctoolbox-installer
+              built/mac-x64/ctoolbox.rsrc
+              built/mac-x64/system_graph_history.rsrc
+          - label: mac-x86 + mac-x86-dtk
+            platform: mac-x86,mac-x86-dtk
+            artifact: mac-x86
+            upload_path: |
+              built/mac-x86/ctoolbox
+              built/mac-x86/ctoolbox-installer
+              built/mac-x86/ctoolbox.rsrc
+              built/mac-x86/system_graph_history.rsrc
+              built/mac-x86-dtk/ctoolbox
+              built/mac-x86-dtk/ctoolbox-installer
+              built/mac-x86-dtk/ctoolbox.rsrc
+              built/mac-x86-dtk/system_graph_history.rsrc
 
     steps:
       - name: Free unused host runner disk space
@@ -114,7 +167,7 @@ jobs:
           name: ci-shared-assets
           path: built
 
-      - name: Build and test ${{ matrix.platform }}
+      - name: Build and test ${{ matrix.label }}
         run: |
           docker pull ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5-2:latest
           docker run --rm --init --shm-size=2g \
@@ -135,13 +188,8 @@ jobs:
       - name: Upload platform build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ctoolbox-built-${{ matrix.platform }}
-          path: |
-            built/${{ matrix.platform }}/ctoolbox
-            built/${{ matrix.platform }}/ctoolbox.exe
-            built/${{ matrix.platform }}/ctoolbox.rsrc
-            built/${{ matrix.platform }}/system_graph_history.rsrc
-            built/${{ matrix.platform }}/refresh-asset-bundle
+          name: ctoolbox-built-${{ matrix.artifact }}
+          path: ${{ matrix.upload_path }}
           retention-days: 7
 
   browser-tests:

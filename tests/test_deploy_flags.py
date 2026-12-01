@@ -47,9 +47,24 @@ class DeployFlagsTests(unittest.TestCase):
         self.assertIn("--allow-dirty", res.stdout)
         self.assertIn("windows-x64", res.stdout)
         self.assertIn("freebsd-x64", res.stdout)
+        self.assertIn("mac-x64", res.stdout)
+        self.assertIn("mac-x86", res.stdout)
+        self.assertIn("mac-x86-dtk", res.stdout)
         self.assertIn("--rotate-global-pass", res.stdout)
         self.assertIn("--new-global-pass-file", res.stdout)
         self.assertIn("--retries", res.stdout)
+
+        plat_res = subprocess.run(
+            ["./build", "--list-platforms"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(plat_res.returncode, 0)
+        listed = set(plat_res.stdout.splitlines())
+        for expected in ("linux-x64", "linux-x86", "windows-x64", "freebsd-x64", "mac-x64", "mac-x86", "mac-x86-dtk"):
+            self.assertIn(expected, listed)
 
     def test_linux_vm_help(self):
         res = subprocess.run(
@@ -966,10 +981,14 @@ import json, pathlib, shutil, sys
 args = sys.argv[1:]
 with open({str(cargo_log)!r}, "a", encoding="utf-8") as f:
     f.write(json.dumps(args) + "\\n")
-if args and args[0] == "build":
-    target = args[args.index("--target") + 1]
+if args and args[0] in ("build", "rustc"):
     bin_name = args[args.index("--bin") + 1]
-    out_dir = pathlib.Path("target") / target / "release"
+    if "--target" in args:
+        raw_target = args[args.index("--target") + 1]
+        target = pathlib.Path(raw_target).stem if raw_target.endswith(".json") else raw_target
+        out_dir = pathlib.Path("target") / target / "release"
+    else:
+        out_dir = pathlib.Path("target") / "release"
     out_dir.mkdir(parents=True, exist_ok=True)
     # Also create shared host build dir to verify per-target clean preserves it!
     (pathlib.Path("target") / "release" / "build").mkdir(parents=True, exist_ok=True)
@@ -1080,6 +1099,61 @@ sys.exit(0)
             self.assertIn(
                 ["clean", "--target", "x86_64-unknown-linux-musl"], clean_calls2
             )
+
+            # Case 3: mac-amd64 normalizes to mac-x64, and consecutive mac-x86 + mac-x86-dtk
+            # retain target/i686-apple-darwin8 between them even under --clean-targets, passing
+            # -Wl,-tiger_dtk_thread_state via cargo rustc only for mac-x86-dtk!
+            cargo_log.unlink()
+            (repo / "built" / "macos-sysroot" / "usr" / "lib").mkdir(parents=True)
+            (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libSystem.B.dylib").write_bytes(b"stub")
+            (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libctb_darwin_legacy_shim.a").write_bytes(b"shim")
+            (repo / "built" / "macos-sysroot" / "rust-src" / "library").mkdir(parents=True)
+            (repo / "src" / "build_support" / "macos").mkdir(parents=True)
+            (repo / "src" / "build_support" / "macos" / "i686-apple-darwin8.json").write_text("{}", encoding="utf-8")
+
+            res3 = subprocess.run(
+                [
+                    "./build",
+                    "--release",
+                    "--no-docs",
+                    "--skip-codegen",
+                    "--no-lints",
+                    "--no-tests",
+                    "--clean-targets",
+                    "mac-amd64",
+                    "mac-x86",
+                    "mac-x86-dtk",
+                ],
+                cwd=repo,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res3.returncode, 0, res3.stderr)
+            calls3 = [
+                json.loads(ln)
+                for ln in cargo_log.read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            clean_calls3 = [c for c in calls3 if c[0] == "clean"]
+            # i686-apple-darwin8 must be cleaned ONCE (after mac-x86-dtk), NOT between mac-x86 and mac-x86-dtk!
+            self.assertEqual(
+                clean_calls3,
+                [
+                    ["clean", "--target", "x86_64-apple-darwin"],
+                    ["clean", "--target", "i686-apple-darwin8"],
+                    ["clean"],
+                ],
+            )
+            rustc_calls3 = [c for c in calls3 if c[0] == "rustc"]
+            self.assertEqual(len(rustc_calls3), 2, rustc_calls3)
+            for rc in rustc_calls3:
+                self.assertIn("-C", rc)
+                self.assertIn("link-arg=-Wl,-tiger_dtk_thread_state", rc)
+            self.assertTrue((repo / "built" / "mac-x64" / "ctoolbox").is_file())
+            self.assertTrue((repo / "built" / "mac-x86" / "ctoolbox").is_file())
+            self.assertTrue((repo / "built" / "mac-x86-dtk" / "ctoolbox").is_file())
 
     def test_fix_target_permissions_and_cargo_ar_repair_readonly_headers(self):
         with tempfile.TemporaryDirectory() as tmpdir:

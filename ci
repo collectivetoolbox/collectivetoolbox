@@ -50,7 +50,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --deploy                Deploy Mode: Verifies uploaded release tarballs based on VERSION and COMMIT files"
             echo "  --browser-tests         Also run Playwright browser verification tests after successful build"
             echo "  --prep                  Run only shared prep, docs, lints, JS tests, and generated-file check"
-            echo "  --platform <platform>   Run only a single platform build/test (skips docs, lints, JS tests)"
+            echo "  --platform <platform>   Run one or more platform builds/tests (comma-separated or repeated; skips docs, lints, JS tests)"
             exit 0
             ;;
         *)

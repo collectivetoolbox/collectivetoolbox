@@ -105,8 +105,9 @@ Search for "FOR STATIC BUILD" and "FOR DYNAMIC BUILD" to find sections of Cargo 
 - Build a specific target:
   - Linux x86-64: `cd ~/ctoolbox || exit 1; ./build linux-x64 --release` or `cd ~/ctoolbox || exit 1; ./build linux-x64 --debug`
   - Linux x86: `cd ~/ctoolbox || exit 1; ./build linux-x86 --release` or `cd ~/ctoolbox || exit 1; ./build linux-x86 --debug`
-  - macOS x86 (32-bit Intel, Mac OS X 10.4 Tiger–10.14 Mojave, **not secure on legacy OSes**): `cd ~/ctoolbox || exit 1; ./build mac-x86 --release`
-  - macOS x86-64 (64-bit Intel, macOS 10.14 Mojave+ / Rosetta 2): `cd ~/ctoolbox || exit 1; ./build mac-x64 --release`
+  - macOS x86 (32-bit Intel, retail Mac OS X 10.4.4 Tiger–10.14 Mojave, **not secure on legacy OSes**): `cd ~/ctoolbox || exit 1; ./build mac-x86 --release`
+  - macOS x86 DTK (32-bit Intel, 2005 Apple Developer Transition Kit Mac OS X 10.4.1–10.4.3 / Darwin 8.0–8.3, **not secure on legacy OSes**): `cd ~/ctoolbox || exit 1; ./build mac-x86-dtk --release`
+  - macOS x86-64 (64-bit Intel, macOS 10.14 Mojave+ / Rosetta 2): `cd ~/ctoolbox || exit 1; ./build mac-x64 --release` (or `mac-amd64`)
 - Build all supported targets: `cd ~/ctoolbox || exit 1; ./build all --release`
 
 Build outputs land in `built/<target>/` and include:
@@ -149,8 +150,8 @@ Signing keys (developer flow):
 
 Deployment script (`./deploy` skips lints and tests during compilation, as CI runs those):
 
-- `./deploy [all] --skip-clean` (or `--clean`): default `all` mode bumps the patch version, builds `linux-x64`, `linux-x86`, `windows-x64`, and `freebsd-x64` release binaries + docs, archives source & vendored dependencies, updates Guix/Homebrew packaging, signs and chunks releases (`ctb-dev-sign`, reusing shared artifact chunks across targets), uploads releases, deploys the `linux-x64` server binary and `.rsrc` bundles, restarts the `systemd --user` service, verifies release signatures and unique chunks once across all targets (`ctb-dev-release-check`) and `/api/update-status`, logs in/initializes (or rotates) the `global` graph user, and tags `v<version>`.
-- `./deploy quick --skip-clean` (or `--clean`): runs the same pipeline for `linux-x64` only (skipping `linux-x86`, `windows-x64`, and `freebsd-x64` cross-compilation).
+- `./deploy [all] --skip-clean` (or `--clean`): default `all` mode bumps the patch version, builds `linux-x64`, `linux-x86`, `windows-x64`, `freebsd-x64`, `mac-x64`, `mac-x86`, and `mac-x86-dtk` release binaries + docs, archives source & vendored dependencies, updates Guix/Homebrew packaging, signs and chunks releases (`ctb-dev-sign`, reusing shared artifact chunks across targets), uploads releases, deploys the `linux-x64` server binary and `.rsrc` bundles, restarts the `systemd --user` service, verifies release signatures and unique chunks once across all targets (`ctb-dev-release-check`) and `/api/update-status`, logs in/initializes (or rotates) the `global` graph user, and tags `v<version>`.
+- `./deploy quick --skip-clean` (or `--clean`): runs the same pipeline for `linux-x64` only (skipping `linux-x86`, `windows-x64`, `freebsd-x64`, `mac-x64`, `mac-x86`, and `mac-x86-dtk` cross-compilation).
 - Useful options:
   - `--clean` / `--skip-clean`: required when building unless `--reuse-built`, `--no-build`, or `--target vm` is used.
   - `--reuse-built`: reuse existing `built/<target>/ctoolbox[.exe]` binaries whose embedded commit matches `HEAD`; rebuild only missing/stale targets.
