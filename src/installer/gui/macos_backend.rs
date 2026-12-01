@@ -119,7 +119,8 @@ mod ffi {
 
     unsafe extern "C" {
         pub fn dlopen(path: *const c_char, mode: i32) -> *mut c_void;
-        pub fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+        pub fn dlsym(handle: *mut c_void, symbol: *const c_char)
+        -> *mut c_void;
         #[cfg(target_arch = "powerpc")]
         pub fn __ctb_ppc_objc_msgSend_id_f64(
             obj: *mut c_void,
@@ -183,7 +184,10 @@ mod ffi {
         pub fn sel_registerName(name: *const c_char) -> *mut c_void;
         pub fn objc_msgSend();
         #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-        #[allow(dead_code, reason = "exported in libobjc.A.tbd for struct-returning selectors")]
+        #[allow(
+            dead_code,
+            reason = "exported in libobjc.A.tbd for struct-returning selectors"
+        )]
         pub fn objc_msgSend_stret();
     }
 
@@ -258,8 +262,12 @@ mod runtime {
         unsafe { ffi::sel_registerName(name.as_ptr()) }
     }
 
-    pub unsafe fn msg_id_0(obj: *mut c_void, selector: *mut c_void) -> *mut c_void {
-        type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void;
+    pub unsafe fn msg_id_0(
+        obj: *mut c_void,
+        selector: *mut c_void,
+    ) -> *mut c_void {
+        type FnType =
+            unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void;
         // SAFETY: Caller guarantees `selector` takes 0 args and returns an object pointer.
         let f: FnType = unsafe {
             std::mem::transmute::<unsafe extern "C" fn(), FnType>(
@@ -327,7 +335,8 @@ mod runtime {
     }
 
     pub unsafe fn msg_bool_0(obj: *mut c_void, selector: *mut c_void) -> bool {
-        type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void) -> ObjCBool;
+        type FnType =
+            unsafe extern "C" fn(*mut c_void, *mut c_void) -> ObjCBool;
         // SAFETY: Caller guarantees `selector` takes 0 args and returns BOOL.
         let f: FnType = unsafe {
             std::mem::transmute::<unsafe extern "C" fn(), FnType>(
@@ -337,7 +346,10 @@ mod runtime {
         unsafe { f(obj, selector) != OBJC_NO }
     }
 
-    pub unsafe fn msg_usize_0(obj: *mut c_void, selector: *mut c_void) -> usize {
+    pub unsafe fn msg_usize_0(
+        obj: *mut c_void,
+        selector: *mut c_void,
+    ) -> usize {
         type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void) -> usize;
         // SAFETY: Caller guarantees `selector` takes 0 args and returns NSUInteger.
         let f: FnType = unsafe {
@@ -374,7 +386,10 @@ mod runtime {
         unsafe { f(obj, selector) }
     }
 
-    pub unsafe fn msg_u8ptr_0(obj: *mut c_void, selector: *mut c_void) -> *mut u8 {
+    pub unsafe fn msg_u8ptr_0(
+        obj: *mut c_void,
+        selector: *mut c_void,
+    ) -> *mut u8 {
         type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut u8;
         // SAFETY: Caller guarantees `selector` takes 0 args and returns `unsigned char *`.
         let f: FnType = unsafe {
@@ -687,7 +702,10 @@ mod runtime {
         unsafe { f(pb, selector, ns_str, pb_type) != OBJC_NO }
     }
 
-    pub unsafe fn msg_point_0(obj: *mut c_void, selector: *mut c_void) -> NSPoint {
+    pub unsafe fn msg_point_0(
+        obj: *mut c_void,
+        selector: *mut c_void,
+    ) -> NSPoint {
         #[cfg(target_arch = "powerpc")]
         {
             let mut out = NSPoint { x: 0.0, y: 0.0 };
@@ -743,8 +761,10 @@ mod runtime {
         // exported `NSString * const` symbol is present, dereferencing it yields
         // the process-lifetime constant `NSString*`.
         unsafe {
-            let handle =
-                ffi::dlopen(framework_dylib_path.as_ptr(), RTLD_LAZY | RTLD_LOCAL);
+            let handle = ffi::dlopen(
+                framework_dylib_path.as_ptr(),
+                RTLD_LAZY | RTLD_LOCAL,
+            );
             if !handle.is_null() {
                 let sym = ffi::dlsym(handle, symbol.as_ptr());
                 if !sym.is_null() {
@@ -765,7 +785,8 @@ mod runtime {
 #[allow(unsafe_code, reason = "CoreFoundation CFPreferences FFI lookup")]
 pub(crate) fn detect_macos_dark_mode() -> Option<bool> {
     let key = runtime::cfstring_from_str("AppleInterfaceStyle").ok()?;
-    let domain = runtime::cfstring_from_str("kCFPreferencesAnyApplication").ok()?;
+    let domain =
+        runtime::cfstring_from_str("kCFPreferencesAnyApplication").ok()?;
     // SAFETY: `key` and `domain` are non-null `CFStringRef`s released below.
     let val = unsafe { ffi::CFPreferencesCopyAppValue(key, domain) };
     // SAFETY: Releasing owned `CFStringRef`s created by `CFStringCreateWithBytes`.
@@ -955,7 +976,10 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
             low_long_of_psn: 2,
         };
         let _ = ffi::GetCurrentProcess(&raw mut psn);
-        let _ = ffi::TransformProcessType(&raw const psn, PROCESS_TRANSFORM_FOREGROUND);
+        let _ = ffi::TransformProcessType(
+            &raw const psn,
+            PROCESS_TRANSFORM_FOREGROUND,
+        );
         let _ = ffi::SetFrontProcess(&raw const psn);
     }
 
@@ -999,9 +1023,7 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
     // the right do not overlap it.
     // SAFETY: CoreGraphics main display dimension queries are side-effect free.
     let screen_h = unsafe { ffi::CGDisplayPixelsHigh(ffi::CGMainDisplayID()) };
-    let cocoa_origin_y = screen_h
-        .saturating_sub(height)
-        .saturating_sub(68);
+    let cocoa_origin_y = screen_h.saturating_sub(height).saturating_sub(68);
     let win_w_cg = CGFloat::from(width_u16);
     let win_h_cg = CGFloat::from(height_u16);
     // Reason for fallback: if CGDisplayPixelsHigh reports an oversized virtual display height exceeding u16::MAX, place the window at a safe visible y=120 offset
@@ -1020,8 +1042,12 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
     // SAFETY: Initializes `NSApp`, creates buffered `NSWindow` + `NSImageView`,
     // sets window title, and orders window front with keyboard focus.
     let (ns_app, ns_window, image_view) = unsafe {
-        let app = runtime::msg_id_0(classes.ns_application, sels.shared_application);
-        ensure!(!app.is_null(), "NSApplication sharedApplication returned null");
+        let app =
+            runtime::msg_id_0(classes.ns_application, sels.shared_application);
+        ensure!(
+            !app.is_null(),
+            "NSApplication sharedApplication returned null"
+        );
         runtime::msg_void_0(app, sels.finish_launching);
 
         let style = NS_WINDOW_STYLE_TITLED
@@ -1055,15 +1081,24 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
             },
         };
         let iv_alloc = runtime::msg_id_0(classes.ns_image_view, sels.alloc);
-        let iv = runtime::msg_id_rect(iv_alloc, sels.init_with_frame, view_frame);
+        let iv =
+            runtime::msg_id_rect(iv_alloc, sels.init_with_frame, view_frame);
         ensure!(!iv.is_null(), "Failed to create NSImageView");
         runtime::msg_void_usize(iv, sels.set_image_scaling, 0);
         runtime::msg_void_bool(iv, sels.set_editable, OBJC_NO);
         runtime::msg_void_bool(iv, sels.set_animates, OBJC_NO);
         runtime::msg_void_id(win, sels.set_content_view, iv);
 
-        runtime::msg_void_id(win, sels.make_key_and_order_front, ptr::null_mut());
-        runtime::msg_void_bool(app, sels.activate_ignoring_other_apps, OBJC_YES);
+        runtime::msg_void_id(
+            win,
+            sels.make_key_and_order_front,
+            ptr::null_mut(),
+        );
+        runtime::msg_void_bool(
+            app,
+            sels.activate_ignoring_other_apps,
+            OBJC_YES,
+        );
         (app, win, iv)
     };
 
@@ -1097,7 +1132,8 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
         // SAFETY: Per-frame `NSAutoreleasePool` prevents Cocoa temporary objects
         // (`NSEvent`, `NSDate`, `NSString`) from accumulating across frames.
         let frame_pool = unsafe {
-            let raw = runtime::msg_id_0(classes.ns_autorelease_pool, sels.alloc);
+            let raw =
+                runtime::msg_id_0(classes.ns_autorelease_pool, sels.alloc);
             runtime::msg_id_0(raw, sels.init)
         };
 
@@ -1144,7 +1180,9 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
 
         // Check if the user closed the window via the Aqua red close button.
         // SAFETY: `ns_window` is valid until loop exit (`releasedWhenClosed == NO`).
-        if !should_quit && unsafe { !runtime::msg_bool_0(ns_window, sels.is_visible) } {
+        if !should_quit
+            && unsafe { !runtime::msg_bool_0(ns_window, sels.is_visible) }
+        {
             should_quit = true;
         }
 
@@ -1163,20 +1201,33 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
 
             for cmd in &full_output.platform_output.commands {
                 if let egui::OutputCommand::CopyText(text) = cmd {
-                    write_pasteboard_string(&classes, &sels, pboard_string_type, text);
+                    write_pasteboard_string(
+                        &classes,
+                        &sels,
+                        pboard_string_type,
+                        text,
+                    );
                 }
             }
 
             let mut close_requested = false;
-            if let Some(vp_out) = full_output.viewport_output.get(&ViewportId::ROOT) {
+            if let Some(vp_out) =
+                full_output.viewport_output.get(&ViewportId::ROOT)
+            {
                 for command in &vp_out.commands {
                     match command {
                         egui::ViewportCommand::Close => close_requested = true,
                         egui::ViewportCommand::Title(title) => {
-                            if let Ok(cf_title) = runtime::cfstring_from_str(title) {
+                            if let Ok(cf_title) =
+                                runtime::cfstring_from_str(title)
+                            {
                                 // SAFETY: Sets NSWindow title and releases owned CFString.
                                 unsafe {
-                                    runtime::msg_void_id(ns_window, sels.set_title, cf_title);
+                                    runtime::msg_void_id(
+                                        ns_window,
+                                        sels.set_title,
+                                        cf_title,
+                                    );
                                     ffi::CFRelease(cf_title);
                                 }
                             }
@@ -1188,9 +1239,11 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
                             deferred_input_events.push(egui::Event::Copy);
                         }
                         egui::ViewportCommand::RequestPaste => {
-                            if let Some(text) =
-                                read_pasteboard_string(&classes, &sels, pboard_string_type)
-                            {
+                            if let Some(text) = read_pasteboard_string(
+                                &classes,
+                                &sels,
+                                pboard_string_type,
+                            ) {
                                 let normalized = text.replace("\r\n", "\n");
                                 if !normalized.is_empty() {
                                     deferred_input_events
@@ -1218,7 +1271,9 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
                 px[3] = 255;
             }
 
-            if force_upload || buffer_ref.data != last_uploaded_pixels.as_slice() {
+            if force_upload
+                || buffer_ref.data != last_uploaded_pixels.as_slice()
+            {
                 present_rgba_frame(
                     &classes,
                     &sels,
@@ -1247,7 +1302,8 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
         }
 
         if !should_quit {
-            if let Some(rem) = frame_interval.checked_sub(frame_start.elapsed()) {
+            if let Some(rem) = frame_interval.checked_sub(frame_start.elapsed())
+            {
                 std::thread::sleep(rem);
             }
         }
@@ -1282,9 +1338,11 @@ fn present_rgba_frame(
     let width = usize::from(width_u16);
     let height = usize::from(height_u16);
     let w_isize = isize::try_from(width_u16).context("width exceeds isize")?;
-    let h_isize = isize::try_from(height_u16).context("height exceeds isize")?;
+    let h_isize =
+        isize::try_from(height_u16).context("height exceeds isize")?;
     let row_bytes = width.checked_mul(4).context("row stride overflow")?;
-    let row_isize = isize::try_from(row_bytes).context("row stride exceeds isize")?;
+    let row_isize =
+        isize::try_from(row_bytes).context("row stride exceeds isize")?;
     let total_bytes = row_bytes
         .checked_mul(height)
         .context("frame byte length overflow")?;
@@ -1292,7 +1350,8 @@ fn present_rgba_frame(
     // SAFETY: Passing `planes = null` tells `NSBitmapImageRep` to allocate and
     // own its internal pixel buffer; we copy `total_bytes` of opaque RGBA into it.
     unsafe {
-        let rep_alloc = runtime::msg_id_0(classes.ns_bitmap_image_rep, sels.alloc);
+        let rep_alloc =
+            runtime::msg_id_0(classes.ns_bitmap_image_rep, sels.alloc);
         let rep = runtime::msg_init_bitmap_rep(
             rep_alloc,
             sels.init_bitmap_rep,
@@ -1310,14 +1369,19 @@ fn present_rgba_frame(
         ensure!(!rep.is_null(), "NSBitmapImageRep allocation failed");
         let dst = runtime::msg_u8ptr_0(rep, sels.bitmap_data);
         ensure!(!dst.is_null(), "NSBitmapImageRep bitmapData is null");
-        ptr::copy_nonoverlapping(pixels.as_ptr().cast::<u8>(), dst, total_bytes);
+        ptr::copy_nonoverlapping(
+            pixels.as_ptr().cast::<u8>(),
+            dst,
+            total_bytes,
+        );
 
         let img_size = NSSize {
             width: CGFloat::from(width_u16),
             height: CGFloat::from(height_u16),
         };
         let img_alloc = runtime::msg_id_0(classes.ns_image, sels.alloc);
-        let img = runtime::msg_id_size(img_alloc, sels.init_with_size, img_size);
+        let img =
+            runtime::msg_id_size(img_alloc, sels.init_with_size, img_size);
         ensure!(!img.is_null(), "NSImage allocation failed");
         runtime::msg_void_id(img, sels.add_representation, rep);
         runtime::msg_void_id(image_view, sels.set_image, img);
@@ -1370,10 +1434,12 @@ fn dispatch_cocoa_event(
                 return false;
             }
 
-            let flags = unsafe { runtime::msg_usize_0(ev, sels.ev_modifier_flags) };
+            let flags =
+                unsafe { runtime::msg_usize_0(ev, sels.ev_modifier_flags) };
             *current_modifiers = modifiers_from_cocoa_flags(flags);
 
-            let loc = unsafe { runtime::msg_point_0(ev, sels.ev_location_in_window) };
+            let loc =
+                unsafe { runtime::msg_point_0(ev, sels.ev_location_in_window) };
             let Some(pos) = cocoa_point_to_egui_pos(loc, view_size) else {
                 // Click/drag in the Aqua title bar (e.g. close/minimize/move):
                 // hand directly to NSApp so standard window chrome works.
@@ -1446,14 +1512,16 @@ fn dispatch_cocoa_event(
         }
         NS_EVENT_FLAGS_CHANGED => {
             // SAFETY: Query modifier flags from `NSEvent`.
-            let flags = unsafe { runtime::msg_usize_0(ev, sels.ev_modifier_flags) };
+            let flags =
+                unsafe { runtime::msg_usize_0(ev, sels.ev_modifier_flags) };
             *current_modifiers = modifiers_from_cocoa_flags(flags);
             false
         }
         NS_EVENT_KEY_DOWN | NS_EVENT_KEY_UP => {
             let pressed = ev_type == NS_EVENT_KEY_DOWN;
             // SAFETY: Query modifier flags, virtual keyCode, repeat flag, and characters.
-            let flags = unsafe { runtime::msg_usize_0(ev, sels.ev_modifier_flags) };
+            let flags =
+                unsafe { runtime::msg_usize_0(ev, sels.ev_modifier_flags) };
             *current_modifiers = modifiers_from_cocoa_flags(flags);
             let keycode = unsafe { runtime::msg_u16_0(ev, sels.ev_key_code) };
             let repeat = if pressed {
@@ -1507,7 +1575,8 @@ fn dispatch_cocoa_event(
 
             if pressed && !shortcut_active {
                 // SAFETY: `[ev characters]` returns an autoreleased `NSString*`.
-                let ns_chars = unsafe { runtime::msg_id_0(ev, sels.ev_characters) };
+                let ns_chars =
+                    unsafe { runtime::msg_id_0(ev, sels.ev_characters) };
                 if let Some(raw_text) = nsstring_to_rust(sels, ns_chars) {
                     let clean = sanitize_cocoa_text_input(&raw_text);
                     if !clean.is_empty() {
@@ -1541,7 +1610,9 @@ fn nsstring_to_rust(sels: &Selectors, ns_str: *mut c_void) -> Option<String> {
         return None;
     }
     // SAFETY: `c_ptr` is valid for the duration of the active autorelease pool.
-    let text = unsafe { CStr::from_ptr(c_ptr) }.to_string_lossy().into_owned();
+    let text = unsafe { CStr::from_ptr(c_ptr) }
+        .to_string_lossy()
+        .into_owned();
     Some(text)
 }
 
@@ -1559,7 +1630,8 @@ fn read_pasteboard_string(
         if pb.is_null() {
             return None;
         }
-        let ns_str = runtime::msg_id_id(pb, sels.string_for_type, pboard_string_type);
+        let ns_str =
+            runtime::msg_id_id(pb, sels.string_for_type, pboard_string_type);
         nsstring_to_rust(sels, ns_str)
     }
 }
@@ -1611,7 +1683,8 @@ fn build_macos_raw_input(
     modifiers: egui::Modifiers,
     events: Vec<egui::Event>,
 ) -> RawInput {
-    let screen_rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(width, height));
+    let screen_rect =
+        Rect::from_min_size(Pos2::ZERO, egui::vec2(width, height));
     let mut viewports = ViewportIdMap::default();
     viewports.insert(
         ViewportId::ROOT,
@@ -1792,7 +1865,10 @@ mod tests {
             width: 600.0,
             height: 500.0,
         };
-        assert_eq!(cocoa_point_to_egui_pos(pt, sz), Some(Pos2::new(120.0, 100.0)));
+        assert_eq!(
+            cocoa_point_to_egui_pos(pt, sz),
+            Some(Pos2::new(120.0, 100.0))
+        );
 
         let titlebar_pt = NSPoint { x: 120.0, y: 505.0 };
         assert_eq!(cocoa_point_to_egui_pos(titlebar_pt, sz), None);

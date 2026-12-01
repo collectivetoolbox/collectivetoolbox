@@ -1136,7 +1136,8 @@ fn wrap_js_asset_with_librejs_tags(path: &str, bytes: Vec<u8>) -> Vec<u8> {
     };
 
     // Reason for fallback: JavaScript files without an optional UTF-8 BOM prefix use the full byte slice directly
-    let body_without_bom = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+    let body_without_bom =
+        bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
     let trimmed = body_without_bom.trim_ascii_start();
     if trimmed.starts_with(b"// @license")
         || trimmed.starts_with(b"/* @license")
@@ -1521,7 +1522,9 @@ mod tests {
             let wrapped = wrap_js_asset_with_librejs_tags(path, sample.clone());
             let s = String::from_utf8(wrapped).unwrap();
             assert!(
-                s.starts_with(&format!("{JS_LIBREJS_EXPAT_START}\nconst x = 1;\n")),
+                s.starts_with(&format!(
+                    "{JS_LIBREJS_EXPAT_START}\nconst x = 1;\n"
+                )),
                 "unexpected Expat header for {path}: {s}"
             );
             assert!(

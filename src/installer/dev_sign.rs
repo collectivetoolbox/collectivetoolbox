@@ -709,10 +709,7 @@ mod tests {
         assert_eq!(parse_platform("mac-x64").unwrap(), Platform::MacX64);
         assert_eq!(parse_platform("mac-amd64").unwrap(), Platform::MacX64);
         assert_eq!(parse_platform("mac-x86").unwrap(), Platform::MacX86);
-        assert_eq!(
-            parse_platform("mac-x86-dtk").unwrap(),
-            Platform::MacX86Dtk
-        );
+        assert_eq!(parse_platform("mac-x86-dtk").unwrap(), Platform::MacX86Dtk);
         assert_eq!(parse_platform("mac-ppc").unwrap(), Platform::MacPpc);
         assert_eq!(parse_platform("mac-powerpc").unwrap(), Platform::MacPpc);
         assert_eq!(parse_platform("mac-arm64").unwrap(), Platform::MacArm64);

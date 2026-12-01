@@ -81,8 +81,8 @@ impl TempDirGuard {
     fn create() -> Result<Self> {
         let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
         let pid = std::process::id();
-        let dir = std::env::temp_dir()
-            .join(format!("ctb-ppc-macho-ld-{pid}-{seq}"));
+        let dir =
+            std::env::temp_dir().join(format!("ctb-ppc-macho-ld-{pid}-{seq}"));
         fs::create_dir_all(&dir).with_context(|| {
             format!("failed to create temp dir '{}'", dir.display())
         })?;
@@ -134,7 +134,9 @@ fn pad_name_16(name: &str) -> [u8; 16] {
     let mut out = [0u8; 16];
     let bytes = name.as_bytes();
     let copy_len = bytes.len().min(16);
-    if let (Some(dst), Some(src)) = (out.get_mut(..copy_len), bytes.get(..copy_len)) {
+    if let (Some(dst), Some(src)) =
+        (out.get_mut(..copy_len), bytes.get(..copy_len))
+    {
         dst.copy_from_slice(src);
     }
     out
@@ -200,7 +202,8 @@ fn collect_defined_internal_elf_symbols(
                     defined.insert(sym.name().to_vec());
                 }
             }
-        } else if let Ok(elf_obj) = ElfFile32::<BigEndian>::parse(data.as_slice())
+        } else if let Ok(elf_obj) =
+            ElfFile32::<BigEndian>::parse(data.as_slice())
         {
             for sym in elf_obj.symbols() {
                 if sym.is_definition()
@@ -314,10 +317,8 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
         );
     fs::create_dir_all(&lto_cache_dir)
         .context("failed to create ThinLTO cache directory")?;
-    let lto_cache_arg = format!(
-        "--thinlto-cache-dir={}",
-        lto_cache_dir.display()
-    );
+    let lto_cache_arg =
+        format!("--thinlto-cache-dir={}", lto_cache_dir.display());
     let lto_policy_arg = "--thinlto-cache-policy=cache_size_bytes=2g";
 
     let defined_internal_syms =
@@ -369,9 +370,8 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
 
         let pass1_bytes = fs::read(&pass1_elf_path)
             .context("failed to read Pass 1 ELF output")?;
-        let pass1_elf =
-            ElfFile32::<BigEndian>::parse(pass1_bytes.as_slice())
-                .context("failed to parse Pass 1 ELF32 output")?;
+        let pass1_elf = ElfFile32::<BigEndian>::parse(pass1_bytes.as_slice())
+            .context("failed to parse Pass 1 ELF32 output")?;
 
         live_undef_elf_syms.clear();
         let mut added_alias = false;
@@ -433,7 +433,8 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
     let mut weak_null_syms: Vec<String> = Vec::new();
 
     for (elf_name, is_weak_ref) in &live_undef_elf_syms {
-        let mut macho_raw = Vec::with_capacity(elf_name.len().saturating_add(1));
+        let mut macho_raw =
+            Vec::with_capacity(elf_name.len().saturating_add(1));
         macho_raw.push(b'_');
         macho_raw.extend_from_slice(elf_name);
         let canonical = strip_darwin_compat_suffixes(&macho_raw);
@@ -469,21 +470,20 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
             continue;
         };
 
-        let ordinal = if let Some(&existing_ord) =
-            dylib_idx_to_ordinal.get(&d_idx)
-        {
-            existing_ord
-        } else {
-            used_dylib_indices.push(d_idx);
-            let ord = u8::try_from(used_dylib_indices.len())
-                .context("exceeded maximum Mach-O dylib ordinal (253)")?;
-            ensure!(
-                ord <= macho::MAX_LIBRARY_ORDINAL,
-                "exceeded MAX_LIBRARY_ORDINAL"
-            );
-            dylib_idx_to_ordinal.insert(d_idx, ord);
-            ord
-        };
+        let ordinal =
+            if let Some(&existing_ord) = dylib_idx_to_ordinal.get(&d_idx) {
+                existing_ord
+            } else {
+                used_dylib_indices.push(d_idx);
+                let ord = u8::try_from(used_dylib_indices.len())
+                    .context("exceeded maximum Mach-O dylib ordinal (253)")?;
+                ensure!(
+                    ord <= macho::MAX_LIBRARY_ORDINAL,
+                    "exceeded MAX_LIBRARY_ORDINAL"
+                );
+                dylib_idx_to_ordinal.insert(d_idx, ord);
+                ord
+            };
 
         ext_imports_map
             .entry(canonical.clone())
@@ -571,9 +571,8 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
                 let nl_label = canonical_to_nl_label
                     .get(canon)
                     .context("missing nl_ptr label")?;
-                let thunk = emit_svr4_to_poweropen_thunk_asm(
-                    elf_str, nl_label, &sig,
-                )?;
+                let thunk =
+                    emit_svr4_to_poweropen_thunk_asm(elf_str, nl_label, &sig)?;
                 thunks_asm.push_str(&thunk);
                 thunks_asm.push('\n');
             }
@@ -601,13 +600,9 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
             "--target=powerpc-unknown-linux-gnu",
             "-mcpu=750",
             "-c",
-            thunks_s_path
-                .to_str()
-                .context("non-UTF-8 thunks.S path")?,
+            thunks_s_path.to_str().context("non-UTF-8 thunks.S path")?,
             "-o",
-            thunks_o_path
-                .to_str()
-                .context("non-UTF-8 thunks.o path")?,
+            thunks_o_path.to_str().context("non-UTF-8 thunks.o path")?,
         ])
         .output()
         .context("failed to assemble thunks.S with clang")?;
@@ -669,18 +664,19 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
     let mut dylib_cmd_blobs: Vec<Vec<u8>> =
         Vec::with_capacity(used_dylib_indices.len());
     for &d_idx in &used_dylib_indices {
-        let stub = dylib_stubs
-            .get(d_idx)
-            .context("invalid dylib stub index")?;
+        let stub =
+            dylib_stubs.get(d_idx).context("invalid dylib stub index")?;
         dylib_cmd_blobs.push(encode_dylib_cmd_be(stub)?);
     }
 
-    let seg_hdr_sz = u32::try_from(size_of::<macho::SegmentCommand32<BigEndian>>())
-        .context("SegmentCommand32 size")?;
+    let seg_hdr_sz =
+        u32::try_from(size_of::<macho::SegmentCommand32<BigEndian>>())
+            .context("SegmentCommand32 size")?;
     let sect_hdr_sz = u32::try_from(size_of::<macho::Section32<BigEndian>>())
         .context("Section32 size")?;
-    let mach_hdr_sz = u32::try_from(size_of::<macho::MachHeader32<BigEndian>>())
-        .context("MachHeader32 size")?;
+    let mach_hdr_sz =
+        u32::try_from(size_of::<macho::MachHeader32<BigEndian>>())
+            .context("MachHeader32 size")?;
     let unixthread_cmd_sz: u32 = 16u32
         .checked_add(
             PPC_THREAD_STATE_COUNT
@@ -922,13 +918,20 @@ SECTIONS {{\n\
                 .0,
         ),
         (".rodata", "__const", u32::from(macho::S_REGULAR.0)),
-        (".eh_frame_hdr", "__eh_frame_hdr", u32::from(macho::S_REGULAR.0)),
+        (
+            ".eh_frame_hdr",
+            "__eh_frame_hdr",
+            u32::from(macho::S_REGULAR.0),
+        ),
         (".eh_frame", "__eh_frame", u32::from(macho::S_REGULAR.0)),
     ];
 
     let mut text_end_va = first_text_va;
-    let mut found_text_sects: Vec<(ElfSection32<'_, '_, BigEndian>, &'static str, u32)> =
-        Vec::new();
+    let mut found_text_sects: Vec<(
+        ElfSection32<'_, '_, BigEndian>,
+        &'static str,
+        u32,
+    )> = Vec::new();
     for (elf_sname, macho_sname, flags) in text_specs {
         if let Some(sec) = pass2_elf.section_by_name(elf_sname) {
             let sz = u32::try_from(sec.size()).context("section size")?;
@@ -949,7 +952,8 @@ SECTIONS {{\n\
     let text_seg_filesize = text_seg_vmsize;
     let mut text_segment_bytes = vec![
         0u8;
-        usize::try_from(text_seg_filesize).context("text_seg_filesize")?
+        usize::try_from(text_seg_filesize)
+            .context("text_seg_filesize")?
     ];
 
     let mut macho_text_sects: Vec<OutSectionData> =
@@ -998,8 +1002,11 @@ SECTIONS {{\n\
     ];
 
     let mut data_file_end_va = data_seg_vmaddr;
-    let mut found_data_sects: Vec<(ElfSection32<'_, '_, BigEndian>, &'static str, u32)> =
-        Vec::new();
+    let mut found_data_sects: Vec<(
+        ElfSection32<'_, '_, BigEndian>,
+        &'static str,
+        u32,
+    )> = Vec::new();
     for (elf_sname, macho_sname, flags) in data_progbits_specs {
         if let Some(sec) = pass2_elf.section_by_name(elf_sname) {
             let sz = u32::try_from(sec.size()).context("data sec size")?;
@@ -1016,9 +1023,8 @@ SECTIONS {{\n\
         }
     }
 
-    let bss_sec_opt = pass2_elf
-        .section_by_name(".bss")
-        .filter(|s| s.size() > 0);
+    let bss_sec_opt =
+        pass2_elf.section_by_name(".bss").filter(|s| s.size() > 0);
     let mut data_mem_end_va = data_file_end_va;
     if let Some(bss_sec) = &bss_sec_opt {
         let b_addr = u32::try_from(bss_sec.address()).context("bss addr")?;
@@ -1047,16 +1053,16 @@ SECTIONS {{\n\
 
     let mut data_segment_bytes = vec![
         0u8;
-        usize::try_from(data_seg_filesize).context("data_seg_filesize")?
+        usize::try_from(data_seg_filesize)
+            .context("data_seg_filesize")?
     ];
 
     let mut macho_data_sects: Vec<OutSectionData> = Vec::new();
     for (sec, macho_sname, flags) in &found_data_sects {
         let addr = u32::try_from(sec.address()).context("data addr")?;
         let sz = u32::try_from(sec.size()).context("data size")?;
-        let rel_off = addr
-            .checked_sub(data_seg_vmaddr)
-            .context("data rel_off")?;
+        let rel_off =
+            addr.checked_sub(data_seg_vmaddr).context("data rel_off")?;
         let file_off = data_seg_fileoff
             .checked_add(rel_off)
             .context("data file_off")?;
@@ -1214,12 +1220,16 @@ SECTIONS {{\n\
                 }
                 elf::R_PPC_ADDR32 => {
                     let RelocationTarget::Symbol(sym_idx) = rel.target() else {
-                        bail!("R_PPC_ADDR32 without symbol target at 0x{r_offset:x}");
+                        bail!(
+                            "R_PPC_ADDR32 without symbol target at 0x{r_offset:x}"
+                        );
                     };
                     let dsym = dyn_syms
                         .iter()
                         .find(|s| s.index() == sym_idx)
-                        .context("R_PPC_ADDR32 references unknown dynsym")?;
+                        .context(
+                        "R_PPC_ADDR32 references unknown dynsym",
+                    )?;
                     let dname = dsym.name_bytes()?;
                     let (canon, _) = elf_undef_to_canonical
                         .get(dname)
@@ -1229,9 +1239,9 @@ SECTIONS {{\n\
                                 String::from_utf8_lossy(dname)
                             )
                         })?;
-                    let imp = ext_imports_map
-                        .get(canon)
-                        .context("missing ExternalPpcImport for R_PPC_ADDR32")?;
+                    let imp = ext_imports_map.get(canon).context(
+                        "missing ExternalPpcImport for R_PPC_ADDR32",
+                    )?;
                     slot_bytes.copy_from_slice(&addend_u32.to_be_bytes());
 
                     // Encode big-endian Mach-O `relocation_info` directly
@@ -1283,7 +1293,8 @@ SECTIONS {{\n\
     );
     for group in [&local_syms, &extdef_syms, &undef_syms] {
         for (name, n_type, n_sect, n_desc, n_value) in group {
-            let n_strx = u32::try_from(strtab.len()).context("strtab > 4GiB")?;
+            let n_strx =
+                u32::try_from(strtab.len()).context("strtab > 4GiB")?;
             strtab.extend_from_slice(name);
             strtab.push(0);
             all_nlists.push(macho::Nlist32 {
@@ -1315,7 +1326,9 @@ SECTIONS {{\n\
         u32::try_from(indirect_sym_entries.len()).context("nindirectsyms")?;
     let indirectsymoff = if nindirectsyms > 0 {
         let cur = u32::try_from(linkedit_buf.len()).context("cur")?;
-        let off = linkedit_fileoff.checked_add(cur).context("indirectsymoff")?;
+        let off = linkedit_fileoff
+            .checked_add(cur)
+            .context("indirectsymoff")?;
         for &entry in &indirect_sym_entries {
             linkedit_buf.extend_from_slice(&entry.to_be_bytes());
         }
@@ -1825,7 +1838,9 @@ fn find_library_ppc(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
 
 fn find_framework_ppc(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     for dir in dirs {
-        let tbd = dir.join(format!("{name}.framework")).join(format!("{name}.tbd"));
+        let tbd = dir
+            .join(format!("{name}.framework"))
+            .join(format!("{name}.tbd"));
         if tbd.is_file() {
             return Some(tbd);
         }
@@ -1912,9 +1927,16 @@ void start(void) {\n\
 
         let macho_bytes = fs::read(&out_bin).unwrap();
         assert_eq!(&macho_bytes[..4], &[0xfe, 0xed, 0xfa, 0xce]);
-        let parsed = MachOFile32::<BigEndian>::parse(macho_bytes.as_slice()).unwrap();
-        assert_eq!(parsed.macho_header().cputype(BigEndian), macho::CPU_TYPE_POWERPC);
-        assert_eq!(parsed.macho_header().filetype(BigEndian), macho::MH_EXECUTE);
+        let parsed =
+            MachOFile32::<BigEndian>::parse(macho_bytes.as_slice()).unwrap();
+        assert_eq!(
+            parsed.macho_header().cputype(BigEndian),
+            macho::CPU_TYPE_POWERPC
+        );
+        assert_eq!(
+            parsed.macho_header().filetype(BigEndian),
+            macho::MH_EXECUTE
+        );
         assert!(parsed.section_by_name("__nl_symbol_ptr").is_some());
 
         // Verify external data relocation (`___stdoutp`) decodes with exact non-zero symbol index!
@@ -1976,6 +1998,9 @@ void start(void) { (void)mystery_unaudited_fn(1); }\n",
         .unwrap();
         let err = run_ppc_linker(&bad_cfg).unwrap_err();
         let msg = format!("{err:#}");
-        assert!(msg.contains("mystery_unaudited_fn"), "unexpected err: {msg}");
+        assert!(
+            msg.contains("mystery_unaudited_fn"),
+            "unexpected err: {msg}"
+        );
     }
 }

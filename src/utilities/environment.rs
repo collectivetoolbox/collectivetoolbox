@@ -220,7 +220,8 @@ pub(crate) fn macho32_has_tiger_dtk_thread_state(bytes: &[u8]) -> Option<bool> {
             return None;
         }
         let cmd = read_u32_le(offset)?;
-        let cmdsize = usize::try_from(read_u32_le(offset.checked_add(4)?)?).ok()?;
+        let cmdsize =
+            usize::try_from(read_u32_le(offset.checked_add(4)?)?).ok()?;
         if cmdsize < 8 {
             return None;
         }

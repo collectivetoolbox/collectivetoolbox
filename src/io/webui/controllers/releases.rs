@@ -1425,13 +1425,21 @@ mod tests {
         fs::create_dir_all(&chunks_dir).unwrap();
 
         for (platform, slug, payload) in [
-            (Platform::MacX64, "mac-x64", b"macho64-installer-bytes".as_slice()),
+            (
+                Platform::MacX64,
+                "mac-x64",
+                b"macho64-installer-bytes".as_slice(),
+            ),
             (
                 Platform::MacArm64,
                 "mac-arm64",
                 b"macho64-arm64-installer-bytes".as_slice(),
             ),
-            (Platform::MacX86, "mac-x86", b"macho32-retail-installer".as_slice()),
+            (
+                Platform::MacX86,
+                "mac-x86",
+                b"macho32-retail-installer".as_slice(),
+            ),
             (
                 Platform::MacX86Dtk,
                 "mac-x86-dtk",
@@ -1487,7 +1495,9 @@ mod tests {
             assert_eq!(resp.status(), StatusCode::OK);
             assert_eq!(
                 resp.headers().get(header::CONTENT_DISPOSITION).unwrap(),
-                &format!("attachment; filename=\"ctoolbox-installer-{slug}.bin\"")
+                &format!(
+                    "attachment; filename=\"ctoolbox-installer-{slug}.bin\""
+                )
             );
             let dl_bytes = crate::test_helpers::body_to_bytes(resp).await;
             assert_eq!(&dl_bytes[..], payload);
@@ -1518,7 +1528,14 @@ mod tests {
         assert!(sizes.contains_key("mac_ppc_installer_checksum"));
 
         let index_resp = test_app
-            .request_get_response::<()>(Method::GET, "/", None, None, None, None)
+            .request_get_response::<()>(
+                Method::GET,
+                "/",
+                None,
+                None,
+                None,
+                None,
+            )
             .await;
         assert_eq!(index_resp.status(), StatusCode::OK);
         let index_html = crate::test_helpers::body_to_text(index_resp).await;

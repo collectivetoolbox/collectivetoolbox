@@ -362,11 +362,7 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
         }
         b"_remquo" => {
             return Some(PpcSymbolSpec::Func(PpcFnSig {
-                params: &[
-                    PpcArgKind::F64,
-                    PpcArgKind::F64,
-                    PpcArgKind::Gpr32,
-                ],
+                params: &[PpcArgKind::F64, PpcArgKind::F64, PpcArgKind::Gpr32],
                 ret: PpcRetKind::F64,
             }));
         }
@@ -411,11 +407,7 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
         }
         b"_remquof" => {
             return Some(PpcSymbolSpec::Func(PpcFnSig {
-                params: &[
-                    PpcArgKind::F32,
-                    PpcArgKind::F32,
-                    PpcArgKind::Gpr32,
-                ],
+                params: &[PpcArgKind::F32, PpcArgKind::F32, PpcArgKind::Gpr32],
                 ret: PpcRetKind::F32,
             }));
         }
@@ -1018,9 +1010,7 @@ pub fn emit_svr4_to_poweropen_thunk_asm(
     let r2_save_off = 24usize
         .checked_add(param_area_bytes)
         .context("r2_save_off overflow")?;
-    let spill_off = r2_save_off
-        .checked_add(4)
-        .context("spill_off overflow")?;
+    let spill_off = r2_save_off.checked_add(4).context("spill_off overflow")?;
     let raw_frame = spill_off.checked_add(32).context("frame size overflow")?;
     let frame_size = align_up_usize(raw_frame, 16)?;
     let neg_frame = i32::try_from(frame_size)
@@ -1102,8 +1092,7 @@ pub fn emit_svr4_to_poweropen_thunk_asm(
                 if svr4_fpr < 8 {
                     // Already in f(1 + svr4_fpr) == f(1 + po_fpr_idx) since both
                     // ABIs assign FP args sequentially from f1.
-                    let fpr_reg =
-                        svr4_fpr.checked_add(1).context("fpr reg")?;
+                    let fpr_reg = svr4_fpr.checked_add(1).context("fpr reg")?;
                     svr4_fpr = svr4_fpr.checked_add(1).context("svr4_fpr")?;
                     if po_word_idx >= 8 {
                         let dst_off = 24usize
@@ -1133,8 +1122,7 @@ pub fn emit_svr4_to_poweropen_thunk_asm(
             }
             PpcArgKind::F64 => {
                 if svr4_fpr < 8 {
-                    let fpr_reg =
-                        svr4_fpr.checked_add(1).context("fpr reg")?;
+                    let fpr_reg = svr4_fpr.checked_add(1).context("fpr reg")?;
                     svr4_fpr = svr4_fpr.checked_add(1).context("svr4_fpr")?;
                     if po_word_idx >= 7 {
                         let dst_off = 24usize
@@ -1257,17 +1245,26 @@ mod tests {
     #[test]
     fn test_fail_closed_unknown_symbol_returns_none() {
         assert_eq!(lookup_ppc_darwin_symbol(b"_completely_unknown_fn"), None);
-        assert_eq!(lookup_ppc_darwin_symbol(b"_kCFAllocatorDefault"), Some(PpcSymbolSpec::Data));
-        assert_eq!(lookup_ppc_darwin_symbol(b"___stderrp"), Some(PpcSymbolSpec::Data));
+        assert_eq!(
+            lookup_ppc_darwin_symbol(b"_kCFAllocatorDefault"),
+            Some(PpcSymbolSpec::Data)
+        );
+        assert_eq!(
+            lookup_ppc_darwin_symbol(b"___stderrp"),
+            Some(PpcSymbolSpec::Data)
+        );
     }
 
     #[test]
     fn test_lseek_thunk_packs_odd_even_i64_and_whence() {
-        let Some(PpcSymbolSpec::Func(sig)) = lookup_ppc_darwin_symbol(b"_lseek") else {
+        let Some(PpcSymbolSpec::Func(sig)) =
+            lookup_ppc_darwin_symbol(b"_lseek")
+        else {
             panic!("missing _lseek");
         };
         assert!(sig_needs_arg_shuffle(&sig));
-        let asm = emit_svr4_to_poweropen_thunk_asm("lseek", ".Lnl_lseek", &sig).unwrap();
+        let asm = emit_svr4_to_poweropen_thunk_asm("lseek", ".Lnl_lseek", &sig)
+            .unwrap();
         // SVR4: fd=r3 (spill+0), r4 skipped, off=(r5,r6) (spill+8, spill+12), whence=r7 (spill+16)
         // PowerOpen: r3=fd, r4=off_hi, r5=off_lo, r6=whence!
         assert!(asm.contains("lwz 3, 60(1)"), "{asm}");
@@ -1278,27 +1275,45 @@ mod tests {
 
     #[test]
     fn test_ldexp_and_scalbnf_fp_gpr_shadow_slots() {
-        let Some(PpcSymbolSpec::Func(ldexp_sig)) = lookup_ppc_darwin_symbol(b"_ldexp") else {
+        let Some(PpcSymbolSpec::Func(ldexp_sig)) =
+            lookup_ppc_darwin_symbol(b"_ldexp")
+        else {
             panic!("missing _ldexp");
         };
-        let ldexp_asm = emit_svr4_to_poweropen_thunk_asm("ldexp", ".Lnl_ldexp", &ldexp_sig).unwrap();
+        let ldexp_asm =
+            emit_svr4_to_poweropen_thunk_asm("ldexp", ".Lnl_ldexp", &ldexp_sig)
+                .unwrap();
         // double in f1 shadows r3,r4 -> SVR4 int in r3 (spill 60(1)) moves to PowerOpen r5!
         assert!(ldexp_asm.contains("lwz 5, 60(1)"), "{ldexp_asm}");
 
-        let Some(PpcSymbolSpec::Func(scalbnf_sig)) = lookup_ppc_darwin_symbol(b"_scalbnf") else {
+        let Some(PpcSymbolSpec::Func(scalbnf_sig)) =
+            lookup_ppc_darwin_symbol(b"_scalbnf")
+        else {
             panic!("missing _scalbnf");
         };
-        let scalbnf_asm = emit_svr4_to_poweropen_thunk_asm("scalbnf", ".Lnl_scalbnf", &scalbnf_sig).unwrap();
+        let scalbnf_asm = emit_svr4_to_poweropen_thunk_asm(
+            "scalbnf",
+            ".Lnl_scalbnf",
+            &scalbnf_sig,
+        )
+        .unwrap();
         // float in f1 shadows r3 -> SVR4 int in r3 (spill 60(1)) moves to PowerOpen r4!
         assert!(scalbnf_asm.contains("lwz 4, 60(1)"), "{scalbnf_asm}");
     }
 
     #[test]
     fn test_cfstring_get_bytes_struct_deref_and_9th_word_spill() {
-        let Some(PpcSymbolSpec::Func(sig)) = lookup_ppc_darwin_symbol(b"_CFStringGetBytes") else {
+        let Some(PpcSymbolSpec::Func(sig)) =
+            lookup_ppc_darwin_symbol(b"_CFStringGetBytes")
+        else {
             panic!("missing _CFStringGetBytes");
         };
-        let asm = emit_svr4_to_poweropen_thunk_asm("CFStringGetBytes", ".Lnl_cf", &sig).unwrap();
+        let asm = emit_svr4_to_poweropen_thunk_asm(
+            "CFStringGetBytes",
+            ".Lnl_cf",
+            &sig,
+        )
+        .unwrap();
         // CFRange pointer in SVR4 r4 -> dereferenced into PowerOpen r4 (0(11)) and r5 (4(11)),
         // pushing 8th C parameter (`usedBufLen`, SVR4 r10) to PowerOpen stack word 8 (`24 + 32 = 56(1)`).
         assert!(asm.contains("lwz 4, 0(11)"), "{asm}");

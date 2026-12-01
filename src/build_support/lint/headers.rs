@@ -462,7 +462,10 @@ fn is_compile_macos_sysroot_py(file_path: &Path) -> bool {
 fn format_hash_license_footer(c_block: &str) -> String {
     let trimmed = c_block.trim();
     let without_open = trimmed.strip_prefix("/*").unwrap_or(trimmed);
-    let inner = without_open.strip_suffix("*/").unwrap_or(without_open).trim();
+    let inner = without_open
+        .strip_suffix("*/")
+        .unwrap_or(without_open)
+        .trim();
     let mut out = String::new();
     for line in inner.lines() {
         if line.trim_end().is_empty() {
@@ -503,7 +506,10 @@ fn has_trailing_block(normalized_content: &str, expected_block: &str) -> bool {
 }
 
 /// Append `footer_block` cleanly to the end of `normalized_content`.
-fn append_trailing_block(normalized_content: &str, footer_block: &str) -> String {
+fn append_trailing_block(
+    normalized_content: &str,
+    footer_block: &str,
+) -> String {
     let trimmed_body = normalized_content.trim_end();
     let trimmed_footer = footer_block.trim();
     if trimmed_body.is_empty() {
@@ -519,9 +525,9 @@ fn find_regular_files_sorted(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
         return Ok(());
     }
     let mut entries = Vec::new();
-    for entry in fs::read_dir(dir)
-        .with_context(|| format!("failed to read directory {}", dir.display()))?
-    {
+    for entry in fs::read_dir(dir).with_context(|| {
+        format!("failed to read directory {}", dir.display())
+    })? {
         entries.push(entry?.path());
     }
     entries.sort();
@@ -612,15 +618,20 @@ fn parse_derived_spdx_top_line(
 ) -> Option<bool> {
     let trimmed = line.trim();
     if trimmed.ends_with("*/") {
-        if trimmed.starts_with("/* SPDX-License-Identifier: AGPL-3.0-or-later AND ") {
+        if trimmed
+            .starts_with("/* SPDX-License-Identifier: AGPL-3.0-or-later AND ")
+        {
             return Some(false);
         }
-        if trimmed.starts_with("/* SPDX-License-Identifier: AGPL-3.0-only AND ") {
+        if trimmed.starts_with("/* SPDX-License-Identifier: AGPL-3.0-only AND ")
+        {
             return Some(true);
         }
     }
     if allow_line_comments {
-        if line.starts_with("// SPDX-License-Identifier: AGPL-3.0-or-later AND ") {
+        if line
+            .starts_with("// SPDX-License-Identifier: AGPL-3.0-or-later AND ")
+        {
             return Some(false);
         }
         if line.starts_with("// SPDX-License-Identifier: AGPL-3.0-only AND ") {
@@ -639,7 +650,8 @@ fn is_derived_parts_spdx_line(line: &str, allow_line_comments: bool) -> bool {
         return true;
     }
     allow_line_comments
-        && line.starts_with("// SPDX-License-Identifier for parts derived from ")
+        && line
+            .starts_with("// SPDX-License-Identifier for parts derived from ")
         && line.contains(':')
 }
 
@@ -814,9 +826,10 @@ fn parse_c_or_line_header(
         }
     }
 
-    if let Some(mut header) =
-        parse_allow_non_agpl_header_with_mode(remaining_lines, allow_line_comments)
-    {
+    if let Some(mut header) = parse_allow_non_agpl_header_with_mode(
+        remaining_lines,
+        allow_line_comments,
+    ) {
         header.header_end_line =
             darwin_prefix_lines.saturating_add(header.header_end_line);
         header.has_darwin_header = has_darwin_header;
@@ -2292,7 +2305,10 @@ pub fn lint_html_file(
         }
     }
 
-    while inner_lines.first().is_some_and(|(t, _)| t.trim().is_empty()) {
+    while inner_lines
+        .first()
+        .is_some_and(|(t, _)| t.trim().is_empty())
+    {
         inner_lines.remove(0);
     }
     while inner_lines.last().is_some_and(|(t, _)| t.trim().is_empty()) {
@@ -2466,8 +2482,10 @@ fn add_mac_sysroot_additions_headers(
         };
 
         if !has_trailing_block(&updated, LICENSES_ADDITIONAL_MAC_SYSROOT) {
-            updated =
-                append_trailing_block(&updated, LICENSES_ADDITIONAL_MAC_SYSROOT);
+            updated = append_trailing_block(
+                &updated,
+                LICENSES_ADDITIONAL_MAC_SYSROOT,
+            );
         }
 
         fs::write(file_path, updated).with_context(|| {
@@ -2760,7 +2778,8 @@ fn add_python_headers(
             (String::new(), normalized.as_str())
         };
 
-        let has_header = rest.trim_start_matches('\n').starts_with(HASH_AGPL_HEADER);
+        let has_header =
+            rest.trim_start_matches('\n').starts_with(HASH_AGPL_HEADER);
         let needs_mac_footer = is_compile_macos_sysroot_py(file_path)
             && !has_trailing_block(&normalized, &mac_sysroot_py_footer);
 
@@ -2954,18 +2973,18 @@ fn add_block_comment_headers(
         }
 
         let first_line = normalized.lines().next().unwrap_or("");
-        let (directive_prefix, rest_after_directive) =
-            if (allow_shebang && first_line.starts_with("#!"))
-                || (allow_css_charset && is_css_charset_line(first_line))
-            {
-                let pos = normalized.find('\n').unwrap_or(normalized.len());
-                let line = normalized.get(..pos).unwrap_or("");
-                let remaining =
-                    normalized.get(pos.saturating_add(1)..).unwrap_or("");
-                (format!("{line}\n"), remaining)
-            } else {
-                (String::new(), normalized.as_str())
-            };
+        let (directive_prefix, rest_after_directive) = if (allow_shebang
+            && first_line.starts_with("#!"))
+            || (allow_css_charset && is_css_charset_line(first_line))
+        {
+            let pos = normalized.find('\n').unwrap_or(normalized.len());
+            let line = normalized.get(..pos).unwrap_or("");
+            let remaining =
+                normalized.get(pos.saturating_add(1)..).unwrap_or("");
+            (format!("{line}\n"), remaining)
+        } else {
+            (String::new(), normalized.as_str())
+        };
 
         let rest = rest_after_directive
             .trim_start_matches('\n')
@@ -3055,24 +3074,23 @@ fn add_js_headers(
         };
 
         let candidate_lines: Vec<&str> = after_agpl_magnet.lines().collect();
-        let has_valid_inner_header =
-            if let Ok(parsed) =
-                parse_c_or_line_header(&candidate_lines, file_path, true)
-            {
-                let mut spdx_violations = Vec::new();
-                check_spdx_in_lines(
-                    file_path,
-                    &candidate_lines,
-                    0,
-                    parsed.header_end_line,
-                    allowed_licenses,
-                    &mut spdx_violations,
-                );
-                spdx_violations.is_empty()
-                    && !matches!(parsed.kind, HeaderKind::AllowNonAgpl)
-            } else {
-                false
-            };
+        let has_valid_inner_header = if let Ok(parsed) =
+            parse_c_or_line_header(&candidate_lines, file_path, true)
+        {
+            let mut spdx_violations = Vec::new();
+            check_spdx_in_lines(
+                file_path,
+                &candidate_lines,
+                0,
+                parsed.header_end_line,
+                allowed_licenses,
+                &mut spdx_violations,
+            );
+            spdx_violations.is_empty()
+                && !matches!(parsed.kind, HeaderKind::AllowNonAgpl)
+        } else {
+            false
+        };
 
         let mut new_content = if has_valid_inner_header {
             let mut buf = shebang_prefix;
@@ -3342,7 +3360,10 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         println!("  Already valid: {mac_add_valid}");
 
         let (mac_patch_modified, mac_patch_valid) =
-            add_mac_sysroot_patches_footers(&mac_patches_files, workspace_root)?;
+            add_mac_sysroot_patches_footers(
+                &mac_patches_files,
+                workspace_root,
+            )?;
         println!("\nmacOS sysroot patches footer summary:");
         println!("  Modified: {mac_patch_modified}");
         println!("  Already valid: {mac_patch_valid}");
@@ -4251,10 +4272,8 @@ mod tests {
 
     #[test]
     fn test_mac_sysroot_additions_patches_and_script_lint_and_add() {
-        let temp_dir = std::env::temp_dir().join(format!(
-            "test_mac_sysroot_headers_{}",
-            std::process::id()
-        ));
+        let temp_dir = std::env::temp_dir()
+            .join(format!("test_mac_sysroot_headers_{}", std::process::id()));
         fs::create_dir_all(&temp_dir).unwrap();
 
         fs::write(
@@ -4376,8 +4395,11 @@ license = "AGPL-3.0-or-later AND (Apache-2.0 WITH LLVM-exception) AND NCSA AND B
 
         // 2. TypeScript: .d.ts and derived SPDX
         let dts_valid = temp_dir.join("globals.d.ts");
-        fs::write(&dts_valid, format!("{C_AGPL_HEADER}\n\ntype Foo = string;\n"))
-            .unwrap();
+        fs::write(
+            &dts_valid,
+            format!("{C_AGPL_HEADER}\n\ntype Foo = string;\n"),
+        )
+        .unwrap();
         v.clear();
         lint_ts_file(&dts_valid, &allowed, &mut v).unwrap();
         assert!(v.is_empty(), "valid .d.ts should pass: {v:?}");
