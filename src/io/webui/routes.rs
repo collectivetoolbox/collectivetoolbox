@@ -195,6 +195,7 @@ pub fn build_routes(state: AppState) -> Router {
             "/installer-mac-x86-dtk",
             get(base::get_installer_mac_x86_dtk),
         )
+        .route("/installer-mac-ppc", get(base::get_installer_mac_ppc))
         .route("/installer-mac-arm64", get(base::get_installer_mac_arm64))
         // static files or 404 page fallback
         .fallback(get(base::static_or_404))

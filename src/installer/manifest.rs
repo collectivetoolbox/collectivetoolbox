@@ -57,13 +57,15 @@ pub enum Platform {
     MacX86,
     #[serde(rename = "mac-x86-dtk")]
     MacX86Dtk,
+    #[serde(rename = "mac-ppc")]
+    MacPpc,
     #[serde(rename = "mac-arm64")]
     MacArm64,
 }
 
 impl Platform {
     /// All canonical release target platforms.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::LinuxX64,
         Self::LinuxX86,
         Self::WindowsX64,
@@ -71,6 +73,7 @@ impl Platform {
         Self::MacX64,
         Self::MacX86,
         Self::MacX86Dtk,
+        Self::MacPpc,
         Self::MacArm64,
     ];
 
@@ -85,6 +88,7 @@ impl Platform {
             Self::MacX64 => "mac-x64",
             Self::MacX86 => "mac-x86",
             Self::MacX86Dtk => "mac-x86-dtk",
+            Self::MacPpc => "mac-ppc",
             Self::MacArm64 => "mac-arm64",
         }
     }
@@ -100,6 +104,7 @@ impl Platform {
             "mac-x64" => Some(Self::MacX64),
             "mac-x86" => Some(Self::MacX86),
             "mac-x86-dtk" => Some(Self::MacX86Dtk),
+            "mac-ppc" => Some(Self::MacPpc),
             "mac-arm64" => Some(Self::MacArm64),
             _ => None,
         }
@@ -117,6 +122,7 @@ impl Platform {
             | Platform::MacX64
             | Platform::MacX86
             | Platform::MacX86Dtk
+            | Platform::MacPpc
             | Platform::MacArm64 => "ctoolbox-installer",
         }
     }
@@ -680,6 +686,10 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&Platform::MacX86Dtk).unwrap(),
             "\"mac-x86-dtk\""
+        );
+        assert_eq!(
+            serde_json::to_string(&Platform::MacPpc).unwrap(),
+            "\"mac-ppc\""
         );
         assert_eq!(
             serde_json::to_string(&Platform::MacArm64).unwrap(),

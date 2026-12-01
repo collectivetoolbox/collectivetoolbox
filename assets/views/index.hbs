@@ -221,7 +221,7 @@
                             <li><strong>Linux</strong> (kernel 3.2 or later): <code>x86_64</code> or 32-bit <code>x86</code> (<code>i586</code> Pentium or later) (<code>glibc</code> is <em>not</em> required; it should work regardless of libc)</li>
                             <li><strong>Windows</strong> (Windows 7 SP1 or later): <code>x86_64</code></li>
                             <li><strong>FreeBSD</strong> (FreeBSD 14 or later): <code>x86_64</code></li>
-                            <li><strong>macOS / Mac OS X</strong>: Apple Silicon <code>arm64</code> (untested - macOS 11.0 Big Sur or later), Intel <code>x86_64</code> (untested - macOS 10.14 Mojave or later), and legacy 32-bit <code>x86</code> (Mac OS X 10.4 Tiger–10.14 Mojave)</li>
+                            <li><strong>macOS / Mac OS X</strong>: Apple Silicon <code>arm64</code> (untested - macOS 11.0 Big Sur or later), Intel <code>x86_64</code> (untested - macOS 10.14 Mojave or later), legacy 32-bit Intel <code>x86</code> (Mac OS X 10.4 Tiger–10.14 Mojave), and legacy 32-bit PowerPC <code>ppc</code> (untested - Mac OS X 10.4 Tiger–10.5 Leopard, G3/G4/G5)</li>
                         </ul>
                     </li>
                     <li>For the graphical interface (WIP, may not work): Wayland or X11 display server on Linux and FreeBSD, GUI on macOS / Mac OS X, native desktop support on Windows, or any modern web browser via the local web interface. Actively tested configurations:
@@ -372,7 +372,7 @@
 
                         <div class="card card-warning mt-4 mb-4">
                             <div class="p-4 leading-relaxed">
-                                <strong>Security warning for legacy Mac OS X builds (<code>mac-x86</code> and <code>mac-x86-dtk</code>):</strong>
+                                <strong>Security warning for legacy Mac OS X builds (<code>mac-x86</code>, <code>mac-x86-dtk</code>, and <code>mac-ppc</code>):</strong>
                                 Builds targeting end-of-life operating systems (Mac OS X 10.4 Tiger through 10.14 Mojave) rely on user-space compatibility shims—including <code>/dev/urandom</code> fallbacks, <code>fcntl(F_GETPATH)</code> path-based <code>*at</code> polyfills subject to TOCTOU races, and legacy OS certificate handling when not using bundled certificates—on unpatched kernels. While {{site_name}} itself is experimental and not yet secure, <strong>these legacy-OS builds are particularly and likely permanently not secure</strong> and must never be exposed to untrusted networks, untrusted files, or sensitive data.
                             </div>
                         </div>
@@ -410,6 +410,23 @@
                                 {{#if sizes.mac_x86_installer_checksum}}
 {{!-- This includes code tags, so it needs to be un-indented. --}}
 {{> layouts._installer-checksum checksum=sizes.mac_x86_installer_checksum platform="mac-x86" installer_filename="ctoolbox-installer-mac-x86.bin" server_url=server_url }}
+                                {{/if}}
+                            </div>
+                            <div class="p-4">
+                                <h3 class="mb-2">Mac OS X PowerPC — G3 / G4 / G5 (untested)</h3>
+                                <p class="mb-3">For 32-bit PowerPC Macs (PowerPC 750 G3, G4, or G5; Mac OS X 10.4 Tiger–10.5 Leopard). <strong>Untested:</strong> cross-compiled without live hardware verification yet, and may not work.</p>
+                                <p class="mb-2">
+                                    <a href="/installer-mac-ppc" class="link-download">Download online installer{{#if sizes.mac_ppc_installer}} ({{sizes.mac_ppc_installer}}){{/if}}</a>
+                                </p>
+                                <small class="block mb-3">Small download. Requires internet access during installation.</small>
+                                <p class="mb-2">
+                                    <a href="/releases/mac-ppc/latest.tar" class="link-download">Download offline bundle{{#if sizes.mac_ppc_offline}} ({{sizes.mac_ppc_offline}}){{/if}}</a>
+                                </p>
+                                <small class="block">Self-contained tarball with the installer binary, release manifest, and chunk data. Supports resumable downloads.</small>
+
+                                {{#if sizes.mac_ppc_installer_checksum}}
+{{!-- This includes code tags, so it needs to be un-indented. --}}
+{{> layouts._installer-checksum checksum=sizes.mac_ppc_installer_checksum platform="mac-ppc" installer_filename="ctoolbox-installer-mac-ppc.bin" server_url=server_url }}
                                 {{/if}}
                             </div>
                         </div>

@@ -284,7 +284,7 @@ fn is_macos_x86_dtk_runtime() -> bool {
 
 /// Returns the canonical release target slug for the running binary (e.g.
 /// `"linux-x64"`, `"linux-x86"`, `"windows-x64"`, `"freebsd-x64"`, `"mac-x64"`,
-/// `"mac-x86"`, `"mac-x86-dtk"`, or `"mac-arm64"`).
+/// `"mac-x86"`, `"mac-x86-dtk"`, `"mac-ppc"`, or `"mac-arm64"`).
 #[must_use]
 pub fn current_platform_str() -> &'static str {
     #[cfg(target_os = "linux")]
@@ -305,6 +305,10 @@ pub fn current_platform_str() -> &'static str {
         {
             "mac-arm64"
         }
+        #[cfg(target_arch = "powerpc")]
+        {
+            "mac-ppc"
+        }
         #[cfg(target_arch = "x86")]
         {
             if is_macos_x86_dtk_runtime() {
@@ -313,7 +317,11 @@ pub fn current_platform_str() -> &'static str {
                 "mac-x86"
             }
         }
-        #[cfg(not(any(target_arch = "aarch64", target_arch = "x86")))]
+        #[cfg(not(any(
+            target_arch = "aarch64",
+            target_arch = "powerpc",
+            target_arch = "x86"
+        )))]
         {
             "mac-x64"
         }

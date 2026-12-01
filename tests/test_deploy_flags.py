@@ -51,6 +51,7 @@ class DeployFlagsTests(unittest.TestCase):
         self.assertIn("mac-arm64", res.stdout)
         self.assertIn("mac-x86", res.stdout)
         self.assertIn("mac-x86-dtk", res.stdout)
+        self.assertIn("mac-ppc", res.stdout)
         self.assertIn("--rotate-global-pass", res.stdout)
         self.assertIn("--new-global-pass-file", res.stdout)
         self.assertIn("--retries", res.stdout)
@@ -64,7 +65,7 @@ class DeployFlagsTests(unittest.TestCase):
         )
         self.assertEqual(plat_res.returncode, 0)
         listed = set(plat_res.stdout.splitlines())
-        for expected in ("linux-x64", "linux-x86", "windows-x64", "freebsd-x64", "mac-x64", "mac-arm64", "mac-x86", "mac-x86-dtk"):
+        for expected in ("linux-x64", "linux-x86", "windows-x64", "freebsd-x64", "mac-x64", "mac-arm64", "mac-x86", "mac-x86-dtk", "mac-ppc"):
             self.assertIn(expected, listed)
 
     def test_linux_vm_help(self):
@@ -1107,11 +1108,13 @@ sys.exit(0)
             cargo_log.unlink()
             (repo / "built" / "macos-sysroot" / "usr" / "lib").mkdir(parents=True)
             (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libSystem.B.dylib").write_bytes(b"stub")
-            (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libSystem.B.tbd").write_text("targets: [ i386-macos, x86_64-macos, arm64-macos ]\n", encoding="utf-8")
+            (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libSystem.B.tbd").write_text("targets: [ i386-macos, ppc-macos, x86_64-macos, arm64-macos ]\n", encoding="utf-8")
             (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libctb_darwin_legacy_shim.a").write_bytes(b"shim")
+            (repo / "built" / "macos-sysroot" / "usr" / "lib" / "libctb_darwin_legacy_shim_ppc.a").write_bytes(b"ppcshim")
             (repo / "built" / "macos-sysroot" / "rust-src" / "library").mkdir(parents=True)
             (repo / "src" / "build_support" / "macos").mkdir(parents=True)
             (repo / "src" / "build_support" / "macos" / "i686-apple-darwin8.json").write_text("{}", encoding="utf-8")
+            (repo / "src" / "build_support" / "macos" / "powerpc-apple-darwin8.json").write_text("{}", encoding="utf-8")
 
             res3 = subprocess.run(
                 [
@@ -1126,6 +1129,7 @@ sys.exit(0)
                     "mac-aarch64",
                     "mac-x86",
                     "mac-x86-dtk",
+                    "mac-powerpc",
                 ],
                 cwd=repo,
                 env=env,
@@ -1147,6 +1151,7 @@ sys.exit(0)
                     ["clean", "--target", "x86_64-apple-darwin"],
                     ["clean", "--target", "aarch64-apple-darwin"],
                     ["clean", "--target", "i686-apple-darwin8"],
+                    ["clean", "--target", "powerpc-apple-darwin8"],
                     ["clean"],
                 ],
             )
@@ -1159,6 +1164,7 @@ sys.exit(0)
             self.assertTrue((repo / "built" / "mac-arm64" / "ctoolbox").is_file())
             self.assertTrue((repo / "built" / "mac-x86" / "ctoolbox").is_file())
             self.assertTrue((repo / "built" / "mac-x86-dtk" / "ctoolbox").is_file())
+            self.assertTrue((repo / "built" / "mac-ppc" / "ctoolbox").is_file())
 
     def test_fix_target_permissions_and_cargo_ar_repair_readonly_headers(self):
         with tempfile.TemporaryDirectory() as tmpdir:

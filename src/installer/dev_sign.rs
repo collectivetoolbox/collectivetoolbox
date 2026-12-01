@@ -92,12 +92,13 @@ fn parse_platform(s: &str) -> Result<Platform> {
             Ok(Platform::MacX86)
         }
         "macos-x86-dtk" | "darwin-x86-dtk" => Ok(Platform::MacX86Dtk),
+        "macos-ppc" | "darwin-ppc" | "mac-powerpc" => Ok(Platform::MacPpc),
         "macos-arm64" | "darwin-arm64" | "mac-aarch64" => {
             Ok(Platform::MacArm64)
         }
         _ => {
             bail!(
-                "Unknown platform: '{s}'. Use e.g. 'linux-x64', 'linux-x86', 'windows-x64', 'freebsd-x64', 'mac-x64', 'mac-x86', 'mac-x86-dtk', or 'mac-arm64'."
+                "Unknown platform: '{s}'. Use e.g. 'linux-x64', 'linux-x86', 'windows-x64', 'freebsd-x64', 'mac-x64', 'mac-x86', 'mac-x86-dtk', 'mac-ppc', or 'mac-arm64'."
             )
         }
     }
@@ -712,6 +713,8 @@ mod tests {
             parse_platform("mac-x86-dtk").unwrap(),
             Platform::MacX86Dtk
         );
+        assert_eq!(parse_platform("mac-ppc").unwrap(), Platform::MacPpc);
+        assert_eq!(parse_platform("mac-powerpc").unwrap(), Platform::MacPpc);
         assert_eq!(parse_platform("mac-arm64").unwrap(), Platform::MacArm64);
 
         // Convenience aliases.

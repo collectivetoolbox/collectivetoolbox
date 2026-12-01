@@ -98,6 +98,7 @@ supported_platforms=(
     "mac-arm64"
     "mac-x86"
     "mac-x86-dtk"
+    "mac-ppc"
     # Should work in principle, but not actively tested and not built in CI:
     # "linux-x64-gnu"
     # "linux-x86-gnu"
@@ -157,6 +158,10 @@ detect_platform() {
                 ;;
             arm64|aarch64)
                 printf '%s' "mac-arm64"
+                return 0
+                ;;
+            ppc|"Power Macintosh")
+                printf '%s' "mac-ppc"
                 return 0
                 ;;
             *)
@@ -361,6 +366,9 @@ while [[ $# -gt 0 ]]; do
             ;;
         mac-aarch64)
             requested_platforms+=("mac-arm64")
+            ;;
+        mac-powerpc)
+            requested_platforms+=("mac-ppc")
             ;;
         *)
             requested_platforms+=("$1")
@@ -618,6 +626,9 @@ target_triple_for_platform() {
         mac-x86|mac-x86-dtk)
             printf '%s' "i686-apple-darwin8"
             ;;
+        mac-ppc)
+            printf '%s' "powerpc-apple-darwin8"
+            ;;
         mac-x64)
             printf '%s' "x86_64-apple-darwin"
             ;;
@@ -646,12 +657,14 @@ for p in "${platforms[@]}"; do
     cargo_target="$target"
     if [[ "$target" == "i686-apple-darwin8" ]]; then
         cargo_target="$PWD/src/build_support/macos/i686-apple-darwin8.json"
+    elif [[ "$target" == "powerpc-apple-darwin8" ]]; then
+        cargo_target="$PWD/src/build_support/macos/powerpc-apple-darwin8.json"
     fi
 
     if [[ "$clean_targets" != "true" && "$platform_count" -gt 1 ]]; then
         avail_kib="$(free_disk_kib)"
         if [[ "$avail_kib" =~ ^[0-9]+$ && "$avail_kib" -lt "$min_free_kib" ]]; then
-            for other_triple in x86_64-unknown-linux-musl i586-unknown-linux-musl x86_64-win7-windows-gnu x86_64-unknown-freebsd x86_64-unknown-linux-gnu i586-unknown-linux-gnu i686-apple-darwin8 x86_64-apple-darwin aarch64-apple-darwin; do
+            for other_triple in x86_64-unknown-linux-musl i586-unknown-linux-musl x86_64-win7-windows-gnu x86_64-unknown-freebsd x86_64-unknown-linux-gnu i586-unknown-linux-gnu i686-apple-darwin8 powerpc-apple-darwin8 x86_64-apple-darwin aarch64-apple-darwin; do
                 if [[ "$other_triple" != "$target" && -d "target/$other_triple" ]]; then
                     echo "Low free disk space ($((avail_kib / 1048576)) GiB available); cleaning stale target/$other_triple before building $p..."
                     clean_single_target_dir "$other_triple"
@@ -702,8 +715,8 @@ for p in "${platforms[@]}"; do
         fi
     fi
 
-    if [[ "$target" == "i686-apple-darwin8" ]]; then
-        if [[ ! -f "built/macos-sysroot/usr/lib/libctb_darwin_legacy_shim.a" || ! -d "built/macos-sysroot/rust-src/library" ]]; then
+    if [[ "$target" == "i686-apple-darwin8" || "$target" == "powerpc-apple-darwin8" ]]; then
+        if [[ ! -f "built/macos-sysroot/usr/lib/libctb_darwin_legacy_shim.a" || ! -f "built/macos-sysroot/usr/lib/libctb_darwin_legacy_shim_ppc.a" || ! -d "built/macos-sysroot/rust-src/library" ]]; then
             echo "=== Compiling macOS sysroot and legacy Darwin 8 polyfill ==="
             ./scripts/compile-macos-sysroot ${offline} || exit 1
         fi

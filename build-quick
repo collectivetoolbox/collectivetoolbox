@@ -39,6 +39,8 @@ for arg in "$@"; do
         platform="mac-x64"
     elif [[ "$arg" == "mac-aarch64" ]]; then
         platform="mac-arm64"
+    elif [[ "$arg" == "mac-powerpc" ]]; then
+        platform="mac-ppc"
     else
         platform="$arg"
     fi

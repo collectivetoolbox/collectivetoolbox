@@ -190,6 +190,14 @@ pub async fn get_installer_mac_x86_dtk(
     serve_latest_installer_release(&state, &req, &headers, "mac-x86-dtk").await
 }
 
+pub async fn get_installer_mac_ppc(
+    State(state): State<AppState>,
+    req: RequestState,
+    headers: HeaderMap,
+) -> Response {
+    serve_latest_installer_release(&state, &req, &headers, "mac-ppc").await
+}
+
 pub async fn get_installer_mac_arm64(
     State(state): State<AppState>,
     req: RequestState,

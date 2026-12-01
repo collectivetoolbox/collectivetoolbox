@@ -57,7 +57,7 @@ const FILE_CHUNK_DOWNLOAD_PARALLELISM: usize = 4;
 /// Returns the current target string for use in URLs.
 ///
 /// Examples: "linux-x64", "linux-x86", "windows-x64", "freebsd-x64", "mac-x64",
-/// "mac-x86", "mac-x86-dtk", "mac-arm64".
+/// "mac-x86", "mac-x86-dtk", "mac-ppc", "mac-arm64".
 #[must_use]
 pub fn current_platform() -> String {
     ctb_utilities::environment::current_platform_str().to_string()

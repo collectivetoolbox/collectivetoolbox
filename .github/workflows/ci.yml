@@ -146,6 +146,14 @@ jobs:
               built/mac-x86-dtk/ctoolbox-installer
               built/mac-x86-dtk/ctoolbox.rsrc
               built/mac-x86-dtk/system_graph_history.rsrc
+          - label: mac-ppc
+            platform: mac-ppc
+            artifact: mac-ppc
+            upload_path: |
+              built/mac-ppc/ctoolbox
+              built/mac-ppc/ctoolbox-installer
+              built/mac-ppc/ctoolbox.rsrc
+              built/mac-ppc/system_graph_history.rsrc
 
     steps:
       - name: Free unused host runner disk space

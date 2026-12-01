@@ -289,7 +289,7 @@ pub async fn get_latest_manifest(
             &state,
             &req,
             anyhow!(
-                "Invalid platform: {platform}. Use e.g. linux-x64, linux-x86, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, or mac-arm64."
+                "Invalid platform: {platform}. Use e.g. linux-x64, linux-x86, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, mac-ppc, or mac-arm64."
             ),
         );
     }
@@ -321,7 +321,7 @@ pub async fn get_manifest_by_version(
             &state,
             &req,
             anyhow!(
-                "Invalid platform: {platform}. Use e.g. linux-x64, linux-x86, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, or mac-arm64."
+                "Invalid platform: {platform}. Use e.g. linux-x64, linux-x86, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, mac-ppc, or mac-arm64."
             ),
         );
     }
@@ -705,7 +705,7 @@ fn load_tarball_for_version(
     let platform_lower = platform.to_lowercase();
     if !is_supported_release_platform(&platform_lower) {
         return Err(TarballLoadError::BadRequest(format!(
-            "Invalid platform: {platform}. Use linux-x86, linux-x64, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, or mac-arm64."
+            "Invalid platform: {platform}. Use linux-x86, linux-x64, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, mac-ppc, or mac-arm64."
         )));
     }
 
@@ -1437,6 +1437,11 @@ mod tests {
                 "mac-x86-dtk",
                 b"macho32-dtk-installer-bytes".as_slice(),
             ),
+            (
+                Platform::MacPpc,
+                "mac-ppc",
+                b"macho32-ppc-installer-bytes".as_slice(),
+            ),
         ] {
             let tmp_bin = releases_dir.join(format!("tmp-{slug}.bin"));
             fs::write(&tmp_bin, payload).unwrap();
@@ -1509,6 +1514,8 @@ mod tests {
         assert!(sizes.contains_key("mac_x86_installer_checksum"));
         assert!(sizes.contains_key("mac_x86_dtk_installer"));
         assert!(sizes.contains_key("mac_x86_dtk_installer_checksum"));
+        assert!(sizes.contains_key("mac_ppc_installer"));
+        assert!(sizes.contains_key("mac_ppc_installer_checksum"));
 
         let index_resp = test_app
             .request_get_response::<()>(Method::GET, "/", None, None, None, None)
@@ -1519,9 +1526,12 @@ mod tests {
         assert!(index_html.contains("/installer-mac-x64"));
         assert!(index_html.contains("/installer-mac-x86-dtk"));
         assert!(index_html.contains("/installer-mac-x86"));
+        assert!(index_html.contains("/installer-mac-ppc"));
         assert!(index_html.contains("/releases/mac-arm64/latest.tar"));
         assert!(index_html.contains("/releases/mac-x86-dtk/latest.tar"));
+        assert!(index_html.contains("/releases/mac-ppc/latest.tar"));
         assert!(index_html.contains(&sizes["mac_arm64_installer_checksum"]));
         assert!(index_html.contains(&sizes["mac_x86_dtk_installer_checksum"]));
+        assert!(index_html.contains(&sizes["mac_ppc_installer_checksum"]));
     }
 }
