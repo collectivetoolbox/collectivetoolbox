@@ -362,6 +362,21 @@ struct ctb_sincos_f ctb_sincosf_stret(float x) {
     return r;
 }
 
+#ifdef __powerpc__
+/* SVR4 PowerPC LLVM lowers adjacent sin/cos calls to glibc-style sincos/sincosf. */
+void sincos(double x, double *s, double *c);
+void sincos(double x, double *s, double *c) {
+    *s = sin(x);
+    *c = cos(x);
+}
+
+void sincosf(float x, float *s, float *c);
+void sincosf(float x, float *s, float *c) {
+    *s = sinf(x);
+    *c = cosf(x);
+}
+#endif
+
 double ctb_exp10(double x) CTB_ASM_SYM("__exp10");
 double ctb_exp10(double x) {
     typedef double (*fn_t)(double);
@@ -395,6 +410,18 @@ float ctb_exp10f(float x) {
     }
     return expf(x * 2.30258509f);
 }
+
+#ifdef __powerpc__
+double exp10(double x);
+double exp10(double x) {
+    return ctb_exp10(x);
+}
+
+float exp10f(float x);
+float exp10f(float x) {
+    return ctb_exp10f(x);
+}
+#endif
 
 /* ========================================================================== *
  * 4. `$UNIX2003` / `$DARWIN_EXTSN` Shims With Semantic Differences           *
@@ -1475,6 +1502,35 @@ long ctb_telldir_inode64_u2003(void *dirp)
 long ctb_telldir_inode64_u2003(void *dirp) {
     return ctb_telldir_impl(dirp);
 }
+
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+/*
+ * Rust's `libc` omits `$INODE64` on `opendir` / `rewinddir` / `seekdir` /
+ * `telldir` and `$UNIX2003` on `closedir` for `target_arch = "powerpc"`, while
+ * still routing `readdir` / `readdir_r` to `*$INODE64`. Forward the un-suffixed
+ * entry points to our `ctb_dir_wrap`-aware implementations so `DIR*` handles
+ * stay consistent on both Mac OS X 10.4 Tiger and 10.5 Leopard.
+ */
+void *opendir(const char *path) {
+    return ctb_opendir_impl(path);
+}
+
+int closedir(void *dirp) {
+    return ctb_closedir_u2003(dirp);
+}
+
+void rewinddir(void *dirp) {
+    ctb_rewinddir_impl(dirp);
+}
+
+void seekdir(void *dirp, long loc) {
+    ctb_seekdir_impl(dirp, loc);
+}
+
+long telldir(void *dirp) {
+    return ctb_telldir_impl(dirp);
+}
+#endif
 
 int dirfd(void *dirp) {
     if (dirp == 0) {

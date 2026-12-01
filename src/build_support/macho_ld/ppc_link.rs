@@ -42,7 +42,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -51,6 +51,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use object::endian::{BigEndian, U16, U32};
 use object::pod::bytes_of;
+use object::read::archive::ArchiveFile;
 use object::read::elf::{ElfFile32, ElfSection32};
 use object::{
     Object, ObjectSection, ObjectSymbol, RelocationTarget, elf, macho,
@@ -158,6 +159,63 @@ fn is_linker_provided_elf_symbol(name: &[u8]) -> bool {
     )
 }
 
+/// Locates the `ld.lld` binary matching the active `rustc` toolchain's LLVM
+/// version (so ThinLTO bitcode produced by `rustc` is always readable), falling
+/// back to `ld.lld` on `PATH`.
+fn find_lld_binary() -> PathBuf {
+    let rustc_bin = std::env::var_os("RUSTC")
+        .map_or_else(|| PathBuf::from("rustc"), PathBuf::from);
+    if let Ok(out) = Command::new(&rustc_bin)
+        .args(["--print", "target-libdir"])
+        .output()
+        && out.status.success()
+        && let Ok(libdir_str) = std::str::from_utf8(&out.stdout)
+    {
+        let libdir = Path::new(libdir_str.trim());
+        if let Some(target_dir) = libdir.parent() {
+            let gcc_lld = target_dir.join("bin/gcc-ld/ld.lld");
+            if gcc_lld.is_file() {
+                return gcc_lld;
+            }
+        }
+    }
+    PathBuf::from("ld.lld")
+}
+
+/// Collects all global symbol names defined in static `.a`/`.rlib` archive
+/// symbol indices and `.o` ELF inputs so `\x01_`-prefixed macOS `bindgen`
+/// externs (e.g. `_aws_lc_*`) can be aliased to internal ELF C definitions
+/// (`aws_lc_*`) rather than misclassified as external Darwin dylib imports.
+fn collect_defined_internal_elf_symbols(
+    elf_inputs: &[PathBuf],
+) -> Result<HashSet<Vec<u8>>> {
+    let mut defined = HashSet::new();
+    for path in elf_inputs {
+        let data = fs::read(path).with_context(|| {
+            format!("failed to read ELF input {}", path.display())
+        })?;
+        if let Ok(archive) = ArchiveFile::parse(data.as_slice()) {
+            if let Ok(Some(syms)) = archive.symbols() {
+                for sym in syms.flatten() {
+                    defined.insert(sym.name().to_vec());
+                }
+            }
+        } else if let Ok(elf_obj) = ElfFile32::<BigEndian>::parse(data.as_slice())
+        {
+            for sym in elf_obj.symbols() {
+                if sym.is_definition()
+                    && sym.is_global()
+                    && let Ok(name) = sym.name_bytes()
+                    && !name.is_empty()
+                {
+                    defined.insert(name.to_vec());
+                }
+            }
+        }
+    }
+    Ok(defined)
+}
+
 /// Executes the 32-bit big-endian PowerPC ELF-to-Mach-O link pipeline.
 ///
 /// # Errors
@@ -245,58 +303,112 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
     let tmp_dir = &tmp_guard.path;
 
     let entry_elf_sym = config.entry_symbol.as_str();
+    let lld_bin = find_lld_binary();
+    let lto_cache_dir = std::env::var_os("CTB_HOST_WORKSPACE_ROOT")
+        .map_or_else(
+            || tmp_dir.join("lto-cache"),
+            |ws| {
+                PathBuf::from(ws)
+                    .join("target/powerpc-apple-darwin8/thinlto-cache")
+            },
+        );
+    fs::create_dir_all(&lto_cache_dir)
+        .context("failed to create ThinLTO cache directory")?;
+    let lto_cache_arg = format!(
+        "--thinlto-cache-dir={}",
+        lto_cache_dir.display()
+    );
+    let lto_policy_arg = "--thinlto-cache-policy=cache_size_bytes=2g";
+
+    let defined_internal_syms =
+        collect_defined_internal_elf_symbols(&elf_inputs)?;
 
     // 2. Pass 1: run `ld.lld --gc-sections --unresolved-symbols=ignore-all` to
-    //    discover the exact live undefined external symbols.
+    //    discover the exact live undefined external symbols, resolving any
+    //    `\x01_<sym>` bindgen Mach-O-prefixed references against internal ELF C
+    //    archive definitions (`<sym>`).
     let pass1_elf_path = tmp_dir.join("pass1.elf");
-    let mut pass1_cmd = Command::new("ld.lld");
-    pass1_cmd
-        .arg("-m")
-        .arg("elf32ppc")
-        .arg("--gc-sections")
-        .arg("--unresolved-symbols=ignore-all")
-        .arg("--no-pie")
-        .arg("-e")
-        .arg(entry_elf_sym);
-    for sym in &config.forced_symbols {
-        let trimmed = sym.strip_prefix('_').unwrap_or(sym.as_str());
-        pass1_cmd.arg("-u").arg(trimmed);
-    }
-    for inp in &elf_inputs {
-        pass1_cmd.arg(inp);
-    }
-    pass1_cmd.arg("-o").arg(&pass1_elf_path);
-
-    let pass1_out = pass1_cmd
-        .output()
-        .context("failed to execute ld.lld for PowerPC Pass 1")?;
-    if !pass1_out.status.success() {
-        bail!(
-            "ctb-macho-ld (-arch ppc): ld.lld Pass 1 failed:\n{}",
-            String::from_utf8_lossy(&pass1_out.stderr)
-        );
-    }
-
-    let pass1_bytes = fs::read(&pass1_elf_path)
-        .context("failed to read Pass 1 ELF output")?;
-    let pass1_elf = ElfFile32::<BigEndian>::parse(pass1_bytes.as_slice())
-        .context("failed to parse Pass 1 ELF32 output")?;
-
-    // Collect live undefined ELF symbols: `(elf_name, is_weak)`.
+    let mut bindgen_aliases: BTreeMap<String, String> = BTreeMap::new();
     let mut live_undef_elf_syms: BTreeMap<Vec<u8>, bool> = BTreeMap::new();
-    for sym in pass1_elf.symbols() {
-        if !sym.is_undefined() {
-            continue;
+
+    for _iter in 0_u8..4_u8 {
+        let mut pass1_cmd = Command::new(&lld_bin);
+        pass1_cmd
+            .arg("-m")
+            .arg("elf32ppc")
+            .arg("--gc-sections")
+            .arg("--unresolved-symbols=ignore-all")
+            .arg("--no-pie")
+            .arg("--mllvm=-relocation-model=pic")
+            .arg(&lto_cache_arg)
+            .arg(lto_policy_arg)
+            .arg("-e")
+            .arg(entry_elf_sym);
+        for sym in &config.forced_symbols {
+            let trimmed = sym.strip_prefix('_').unwrap_or(sym.as_str());
+            pass1_cmd.arg("-u").arg(trimmed);
         }
-        let name = sym.name_bytes()?;
-        if name.is_empty() || is_linker_provided_elf_symbol(name) {
-            continue;
+        for (prefixed, unprefixed) in &bindgen_aliases {
+            pass1_cmd.arg("-u").arg(unprefixed);
+            pass1_cmd.arg(format!("--defsym={prefixed}={unprefixed}"));
         }
-        let is_weak = sym.is_weak();
-        live_undef_elf_syms
-            .entry(name.to_vec())
-            .and_modify(|prev_weak| *prev_weak = *prev_weak && is_weak)
-            .or_insert(is_weak);
+        for inp in &elf_inputs {
+            pass1_cmd.arg(inp);
+        }
+        pass1_cmd.arg("-o").arg(&pass1_elf_path);
+
+        let pass1_out = pass1_cmd
+            .output()
+            .context("failed to execute ld.lld for PowerPC Pass 1")?;
+        if !pass1_out.status.success() {
+            bail!(
+                "ctb-macho-ld (-arch ppc): ld.lld Pass 1 failed:\n{}",
+                String::from_utf8_lossy(&pass1_out.stderr)
+            );
+        }
+
+        let pass1_bytes = fs::read(&pass1_elf_path)
+            .context("failed to read Pass 1 ELF output")?;
+        let pass1_elf =
+            ElfFile32::<BigEndian>::parse(pass1_bytes.as_slice())
+                .context("failed to parse Pass 1 ELF32 output")?;
+
+        live_undef_elf_syms.clear();
+        let mut added_alias = false;
+        for sym in pass1_elf.symbols() {
+            if !sym.is_undefined() {
+                continue;
+            }
+            let name = sym.name_bytes()?;
+            if name.is_empty() || is_linker_provided_elf_symbol(name) {
+                continue;
+            }
+            if name.first() == Some(&b'_')
+                && !defined_internal_syms.contains(name)
+                && let Some(stripped) = name.get(1..)
+                && !stripped.is_empty()
+                && defined_internal_syms.contains(stripped)
+                && let (Ok(pref_str), Ok(unpref_str)) =
+                    (std::str::from_utf8(name), std::str::from_utf8(stripped))
+            {
+                if bindgen_aliases
+                    .insert(pref_str.to_owned(), unpref_str.to_owned())
+                    .is_none()
+                {
+                    added_alias = true;
+                }
+                continue;
+            }
+            let is_weak = sym.is_weak();
+            live_undef_elf_syms
+                .entry(name.to_vec())
+                .and_modify(|prev_weak| *prev_weak = *prev_weak && is_weak)
+                .or_insert(is_weak);
+        }
+
+        if !added_alias {
+            break;
+        }
     }
 
     // 3. Resolve every live undefined symbol to its `.tbd` dylib and fail-closed
@@ -316,46 +428,61 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
     let mut elf_undef_to_canonical: BTreeMap<Vec<u8>, (Vec<u8>, bool)> =
         BTreeMap::new();
 
+    let mut missing_abi_syms: Vec<String> = Vec::new();
+    let mut missing_stub_syms: Vec<String> = Vec::new();
+    let mut weak_null_syms: Vec<String> = Vec::new();
+
     for (elf_name, is_weak_ref) in &live_undef_elf_syms {
         let mut macho_raw = Vec::with_capacity(elf_name.len().saturating_add(1));
         macho_raw.push(b'_');
         macho_raw.extend_from_slice(elf_name);
         let canonical = strip_darwin_compat_suffixes(&macho_raw);
 
-        let spec = lookup_ppc_darwin_symbol(&canonical).with_context(|| {
-            format!(
-                "ctb-macho-ld (-arch ppc): external Darwin symbol '{}' (Mach-O '{}') is missing an audited PowerOpen ABI signature in src/build_support/macho_ld/ppc_abi.rs",
-                String::from_utf8_lossy(elf_name),
-                String::from_utf8_lossy(&canonical),
-            )
-        })?;
-
         let matched_dylib = dylib_stubs.iter().position(|stub| {
             stub.symbols.contains(&canonical)
                 || stub.symbols.contains(&macho_raw)
         });
-        let ordinal = if let Some(d_idx) = matched_dylib {
-            if let Some(&existing_ord) = dylib_idx_to_ordinal.get(&d_idx) {
-                existing_ord
-            } else {
-                used_dylib_indices.push(d_idx);
-                let ord = u8::try_from(used_dylib_indices.len())
-                    .context("exceeded maximum Mach-O dylib ordinal (253)")?;
-                ensure!(
-                    ord <= macho::MAX_LIBRARY_ORDINAL,
-                    "exceeded MAX_LIBRARY_ORDINAL"
-                );
-                dylib_idx_to_ordinal.insert(d_idx, ord);
-                ord
+        let Some(d_idx) = matched_dylib else {
+            if *is_weak_ref {
+                // Weak optional C hooks not exported by any Darwin `.tbd` stub
+                // (e.g. BoringSSL/AWS-LC `OPENSSL_memory_*` and `sdallocx`)
+                // must resolve to NULL (`0`) rather than a non-NULL thunk!
+                let elf_str = std::str::from_utf8(elf_name)
+                    .context("non-UTF-8 weak ELF symbol name")?;
+                weak_null_syms.push(elf_str.to_owned());
+                continue;
             }
-        } else if *is_weak_ref {
-            macho::DYNAMIC_LOOKUP_ORDINAL.0
-        } else {
-            bail!(
-                "ctb-macho-ld (-arch ppc): undefined symbol '{}' (Mach-O '{}') not exported by any supplied .tbd stub",
+            missing_stub_syms.push(format!(
+                "{} (Mach-O {})",
                 String::from_utf8_lossy(elf_name),
                 String::from_utf8_lossy(&canonical),
+            ));
+            continue;
+        };
+
+        let Some(spec) = lookup_ppc_darwin_symbol(&canonical) else {
+            missing_abi_syms.push(format!(
+                "{} (Mach-O {})",
+                String::from_utf8_lossy(elf_name),
+                String::from_utf8_lossy(&canonical),
+            ));
+            continue;
+        };
+
+        let ordinal = if let Some(&existing_ord) =
+            dylib_idx_to_ordinal.get(&d_idx)
+        {
+            existing_ord
+        } else {
+            used_dylib_indices.push(d_idx);
+            let ord = u8::try_from(used_dylib_indices.len())
+                .context("exceeded maximum Mach-O dylib ordinal (253)")?;
+            ensure!(
+                ord <= macho::MAX_LIBRARY_ORDINAL,
+                "exceeded MAX_LIBRARY_ORDINAL"
             );
+            dylib_idx_to_ordinal.insert(d_idx, ord);
+            ord
         };
 
         ext_imports_map
@@ -378,6 +505,31 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
 
         elf_undef_to_canonical
             .insert(elf_name.clone(), (canonical, *is_weak_ref));
+    }
+
+    if !missing_abi_syms.is_empty() || !missing_stub_syms.is_empty() {
+        let mut msg = String::new();
+        if !missing_abi_syms.is_empty() {
+            msg.push_str(
+                "ctb-macho-ld (-arch ppc): external Darwin symbols missing audited PowerOpen ABI signatures in src/build_support/macho_ld/ppc_abi.rs:\n",
+            );
+            for s in &missing_abi_syms {
+                msg.push_str("  - ");
+                msg.push_str(s);
+                msg.push('\n');
+            }
+        }
+        if !missing_stub_syms.is_empty() {
+            msg.push_str(
+                "ctb-macho-ld (-arch ppc): undefined symbols not exported by any supplied .tbd stub:\n",
+            );
+            for s in &missing_stub_syms {
+                msg.push_str("  - ");
+                msg.push_str(s);
+                msg.push('\n');
+            }
+        }
+        bail!("{msg}");
     }
 
     // 4. Generate `thunks.S` (`.ctb_nl_ptrs` + SVR4->PowerOpen function thunks)
@@ -489,7 +641,7 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
                 String::from_utf8_lossy(&clang_ext.stderr)
             );
         }
-        let lld_so = Command::new("ld.lld")
+        let lld_so = Command::new(&lld_bin)
             .args([
                 "-m",
                 "elf32ppc",
@@ -601,10 +753,10 @@ SECTIONS {{\n\
     PROVIDE_HIDDEN(_dso_handle = 0x{TEXT_BASE_VA:x});\n\
     .text : ALIGN(16) {{\n\
         *(\"__TEXT,__text*\")\n\
-        *(.text .text.*)\n\
+        *(.text .text.* .stub .gnu.linkonce.t.*)\n\
     }}\n\
     .rodata : ALIGN(16) {{\n\
-        *(.rodata .rodata.* .sdata2 .sdata2.* .gcc_except_table .gcc_except_table.*)\n\
+        *(.rodata .rodata.* .sdata2 .sdata2.* .gcc_except_table .gcc_except_table.* .gnu.linkonce.r.*)\n\
         *(\"__TEXT,*\")\n\
     }}\n\
     .eh_frame_hdr : ALIGN(4) {{\n\
@@ -614,7 +766,7 @@ SECTIONS {{\n\
     }}\n\
     .eh_frame : ALIGN(4) {{\n\
         PROVIDE_HIDDEN(__eh_frame_start = .);\n\
-        KEEP(*(.eh_frame))\n\
+        KEEP(*(.eh_frame .eh_frame.*))\n\
         PROVIDE_HIDDEN(__eh_frame_end = .);\n\
     }}\n\
     . = ALIGN(0x{PAGE_SIZE:x});\n\
@@ -627,20 +779,25 @@ SECTIONS {{\n\
     .data : ALIGN(16) {{\n\
         PROVIDE_HIDDEN(__init_array_start = .);\n\
         KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*) .init_array))\n\
+        KEEP(*(SORT_BY_INIT_PRIORITY(.ctors.*) .ctors))\n\
         KEEP(*(\"__DATA,__mod_init_func*\"))\n\
         PROVIDE_HIDDEN(__init_array_end = .);\n\
-        *(.data .data.* .data.rel.ro .data.rel.ro.* .sdata .sdata.* .got2 .got .plt)\n\
+        KEEP(*(SORT_BY_INIT_PRIORITY(.fini_array.*) .fini_array))\n\
+        KEEP(*(SORT_BY_INIT_PRIORITY(.dtors.*) .dtors))\n\
+        *(.data .data.* .data.rel.ro .data.rel.ro.* .sdata .sdata.* .got2 .got2.* .got .got.* .got.plt .plt .iplt .branch_lt .tdata .tdata.* .gnu.linkonce.d.*)\n\
         *(\"__DATA,*\")\n\
         *(\"__DATA_CONST,*\")\n\
     }}\n\
     .bss : ALIGN(16) {{\n\
-        *(.sbss .sbss.* .bss .bss.* COMMON)\n\
+        *(.tbss .tbss.* .sbss .sbss.* .bss .bss.* .dynbss COMMON)\n\
     }}\n\
     . = ALIGN(0x{PAGE_SIZE:x}) + 0x100000;\n\
     .dynsym : {{ *(.dynsym) }}\n\
     .dynstr : {{ *(.dynstr) }}\n\
     .gnu.hash : {{ *(.gnu.hash) }}\n\
     .hash : {{ *(.hash) }}\n\
+    .gnu.version : {{ *(.gnu.version) }}\n\
+    .gnu.version_r : {{ *(.gnu.version_r) }}\n\
     .rela.dyn : {{ *(.rela.dyn) }}\n\
     .rela.plt : {{ *(.rela.plt) }}\n\
     .dynamic : {{ *(.dynamic) }}\n\
@@ -653,14 +810,19 @@ SECTIONS {{\n\
         .context("failed to write layout.ld")?;
 
     let pass2_elf_path = tmp_dir.join("pass2.elf");
-    let mut pass2_cmd = Command::new("ld.lld");
+    let mut pass2_cmd = Command::new(&lld_bin);
     pass2_cmd
         .arg("-m")
         .arg("elf32ppc")
         .arg("--gc-sections")
         .arg("--eh-frame-hdr")
+        .arg(&lto_cache_arg)
+        .arg(lto_policy_arg)
         .arg("--no-pie")
+        .arg("--mllvm=-relocation-model=pic")
         .arg("-Bdynamic")
+        .arg("-z")
+        .arg("nocopyreloc")
         .arg("-z")
         .arg("norelro")
         .arg("-z")
@@ -670,6 +832,13 @@ SECTIONS {{\n\
     for sym in &config.forced_symbols {
         let trimmed = sym.strip_prefix('_').unwrap_or(sym.as_str());
         pass2_cmd.arg("-u").arg(trimmed);
+    }
+    for (prefixed, unprefixed) in &bindgen_aliases {
+        pass2_cmd.arg("-u").arg(unprefixed);
+        pass2_cmd.arg(format!("--defsym={prefixed}={unprefixed}"));
+    }
+    for weak_sym in &weak_null_syms {
+        pass2_cmd.arg(format!("--defsym={weak_sym}=0"));
     }
     for inp in &elf_inputs {
         pass2_cmd.arg(inp);
@@ -702,6 +871,46 @@ SECTIONS {{\n\
         entry_va >= first_text_va,
         "ctb-macho-ld (-arch ppc): invalid entry address 0x{entry_va:x} (< 0x{first_text_va:x})"
     );
+
+    // Fail-closed check that `ld.lld` did not emit any unanticipated orphan
+    // `SHF_ALLOC` section outside our mapped Mach-O segments / metadata tables.
+    const KNOWN_ALLOC_SECTIONS: &[&str] = &[
+        ".text",
+        ".rodata",
+        ".eh_frame_hdr",
+        ".eh_frame",
+        ".ctb_nl_ptrs",
+        ".dyld_data",
+        ".data",
+        ".bss",
+        ".dynsym",
+        ".dynstr",
+        ".gnu.hash",
+        ".hash",
+        ".gnu.version",
+        ".gnu.version_r",
+        ".rela.dyn",
+        ".rela.plt",
+        ".dynamic",
+    ];
+    for sec in pass2_elf.sections() {
+        if sec.size() == 0 {
+            continue;
+        }
+        let object::SectionFlags::Elf { sh_flags, .. } = sec.flags() else {
+            continue;
+        };
+        if (sh_flags.0 & u64::from(elf::SHF_ALLOC.0)) != 0 {
+            let sname = sec.name().unwrap_or("<non-utf8>");
+            ensure!(
+                KNOWN_ALLOC_SECTIONS.contains(&sname),
+                "ctb-macho-ld (-arch ppc): unmapped orphan SHF_ALLOC ELF section '{sname}' at 0x{:x} ({} bytes, flags 0x{:x})",
+                sec.address(),
+                sec.size(),
+                sh_flags.0,
+            );
+        }
+    }
 
     let text_specs: [(&str, &str, u32); 4] = [
         (
@@ -976,7 +1185,7 @@ SECTIONS {{\n\
             }
             ensure!(
                 r_offset >= data_seg_vmaddr && r_offset < data_file_end_va,
-                "ctb-macho-ld (-arch ppc): dynamic relocation at 0x{r_offset:x} lies outside writable __DATA (0x{data_seg_vmaddr:x}..0x{data_file_end_va:x})"
+                "ctb-macho-ld (-arch ppc): dynamic relocation (type {r_type}) at 0x{r_offset:x} lies outside writable __DATA (0x{data_seg_vmaddr:x}..0x{data_file_end_va:x})"
             );
             let data_rel = usize::try_from(
                 r_offset

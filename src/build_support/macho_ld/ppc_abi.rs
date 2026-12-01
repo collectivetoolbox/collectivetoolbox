@@ -627,6 +627,8 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
         | b"_CFGetTypeID"
         | b"_CFRetain"
         | b"_CFStringGetLength"
+        | b"_ffs"
+        | b"_fls"
         | b"_CFTimeZoneGetName"
         | b"_IOIteratorNext"
         | b"_IOObjectRelease"
@@ -639,9 +641,15 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
         | b"_sel_registerName" => Some(fn_gpr(GPR1)),
 
         // 2-arg void
-        b"_arc4random_buf" | b"_openlog" | b"_seekdir" | b"_setbuf" => {
-            Some(fn_void(GPR2))
-        }
+        b"_arc4random_buf"
+        | b"___bzero"
+        | b"_bzero"
+        | b"_openlog"
+        | b"_seekdir"
+        | b"_setbuf" => Some(fn_void(GPR2)),
+
+        // 3-arg void
+        b"_bcopy" => Some(fn_void(GPR3)),
 
         // 2-arg GPR32
         b"_access"
@@ -738,10 +746,17 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
         | b"_statfs"
         | b"_statfs$INODE64"
         | b"_statvfs"
+        | b"_index"
+        | b"_rindex"
+        | b"_stpcpy"
+        | b"_strcasecmp"
+        | b"_strcasestr"
         | b"_strchr"
         | b"_strcmp"
         | b"_strcoll"
+        | b"_strnlen"
         | b"_strrchr"
+        | b"_strsep"
         | b"_strstr"
         | b"_symlink"
         | b"_tcflow"
@@ -766,6 +781,7 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
         b"_accept"
         | b"_acl_copy_ext"
         | b"_acl_set_file"
+        | b"_bcmp"
         | b"_bind"
         | b"_chown"
         | b"_confstr"
@@ -806,11 +822,15 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
         | b"_sigprocmask"
         | b"_socket"
         | b"_strerror_r"
-        | b"_ strncmp"
+        | b"_stpncpy"
+        | b"_strlcat"
+        | b"_strlcpy"
+        | b"_strncasecmp"
         | b"_strncmp"
         | b"_strtol"
         | b"_strtoul"
         | b"_strxfrm"
+        | b"_timingsafe_bcmp"
         | b"_tcsetattr"
         | b"_task_for_pid"
         | b"_task_threads"
@@ -837,6 +857,7 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
         | b"_getaddrinfo"
         | b"_host_statistics"
         | b"_listxattr"
+        | b"_memmem"
         | b"_recv"
         | b"_semaphore_create"
         | b"_send"

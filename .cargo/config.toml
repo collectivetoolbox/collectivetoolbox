@@ -40,6 +40,9 @@ linker = "scripts/aarch64-darwin-clang"
 [target.i686-apple-darwin8]
 linker = "scripts/i686-darwin-clang"
 
+[target.powerpc-apple-darwin8]
+linker = "scripts/powerpc-darwin-clang"
+
 # Must have [env] table as last entry in config.toml so config.vendored.toml can append to it
 [env]
 # Resolves 'scripts/i586-musl-gcc' relative to this config file
@@ -77,6 +80,12 @@ CXX_i686_apple_darwin8 = { value = "scripts/i686-darwin-clang++", relative = tru
 AR_i686_apple_darwin8 = { value = "scripts/cargo-ar", relative = true }
 CFLAGS_i686_apple_darwin8 = { value = "-DOPENSSL_NO_ASM=1" }
 CXXFLAGS_i686_apple_darwin8 = { value = "-DOPENSSL_NO_ASM=1" }
+
+CC_powerpc_apple_darwin8 = { value = "scripts/powerpc-darwin-clang", relative = true }
+CXX_powerpc_apple_darwin8 = { value = "scripts/powerpc-darwin-clang++", relative = true }
+AR_powerpc_apple_darwin8 = { value = "scripts/cargo-ar", relative = true }
+CFLAGS_powerpc_apple_darwin8 = { value = "-DOPENSSL_NO_ASM=1" }
+CXXFLAGS_powerpc_apple_darwin8 = { value = "-DOPENSSL_NO_ASM=1" }
 
 PKG_CONFIG_SYSROOT_DIR_i586_unknown_linux_musl = { value = "/usr/include/i386-linux-musl" }
 PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_musl = { value = "/usr/include/x86_64-linux-musl" }

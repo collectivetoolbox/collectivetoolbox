@@ -7,7 +7,7 @@
   "data-layout": "E-m:e-p:32:32-Fn32-i64:64-n32",
   "debuginfo-kind": "dwarf",
   "dll-suffix": ".dylib",
-  "dynamic-linking": true,
+  "dynamic-linking": false,
   "eh-frame-header": false,
   "emit-debug-gdb-scripts": false,
   "frame-pointer": "always",

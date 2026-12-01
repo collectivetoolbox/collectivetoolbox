@@ -725,6 +725,9 @@ for p in "${platforms[@]}"; do
         export __CARGO_TESTS_ONLY_SRC_ROOT="$PWD/built/macos-sysroot/rust-src/library"
         export CTB_HOST_WORKSPACE_ROOT="$PWD"
         extra_cargo_flags=(-Z "build-std=std,panic_abort" ${CARGO_BUILD_JOBS:+--jobs "$CARGO_BUILD_JOBS"})
+        if [[ "$target" == "powerpc-apple-darwin8" ]]; then
+            extra_cargo_flags+=(--config "build.rustc-wrapper='$PWD/scripts/powerpc-darwin-rustc'")
+        fi
         if [[ "$p" == "mac-x86-dtk" ]]; then
             # Pass -tiger_dtk_thread_state only to final binary links when cross-building
             # so mac-x86 and mac-x86-dtk share identical RUSTFLAGS and reuse all .rlib

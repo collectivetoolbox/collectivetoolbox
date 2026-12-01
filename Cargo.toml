@@ -511,6 +511,14 @@ tinywasm = { path = "vendor/tinywasm" }
 # FIXME: Temporary patches to remove yanked `hipstr` 0.6.0 dependency (`0.5.0`–`0.8.0` yanked; `0.9.0` sets MSRV 1.100).
 capacity_builder = { path = "vendor/capacity_builder" }
 deno_semver = { path = "vendor/deno_semver" }
+# PowerPC Darwin opaque mcontext_t pointer typedef in libc 0.2.186 xnu::_mcontext
+libc = { path = "vendor/libc" }
+# PowerPC Darwin component fallback in sysinfo 0.37.2
+sysinfo = { path = "vendor/sysinfo" }
+# Big-endian support (little-endian Hasher::write_* overrides) in datasketches 0.2.0
+datasketches = { path = "vendor/datasketches" }
+# PowerPC Darwin direct dispatch_semaphore_* FFI in ctrlc 3.5.2 (avoids ObjC 2.0 `objc2`)
+ctrlc = { path = "vendor/ctrlc" }
 
 [target.'cfg(all(target_arch = "x86_64", target_os = "linux"))'.dependencies]
 ctb-nopersonality = { path = "src/nopersonality" }
