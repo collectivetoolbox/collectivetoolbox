@@ -219,11 +219,11 @@
                             <li><strong>Linux</strong> (kernel 3.2 or later): <code>x86_64</code> or 32-bit <code>x86</code> (SSE2) (<code>glibc</code> is <em>not</em> required; it should work regardless of libc)</li>
                             <li><strong>Windows</strong> (Windows 7 SP1 or later): <code>x86_64</code></li>
                             <li><strong>FreeBSD</strong> (FreeBSD 14 or later): <code>x86_64</code></li>
-                            <li><strong>macOS</strong> (<code>x86_64</code> and Apple Silicon <code>arm64</code>): planned</li>
+                            <li><strong>macOS / Mac OS X</strong>: <code>x86_64</code> (macOS 10.14 Mojave or later, untested; also usable via Rosetta&nbsp;2 on Apple Silicon, with native <code>arm64</code> planned) and legacy 32-bit <code>x86</code> (Mac OS X 10.4 Tiger–10.14 Mojave and 2005 Intel Developer Transition Kit; <strong>not secure on legacy OSes</strong>—see warning below)</li>
                         </ul>
                     </li>
-                    <li>For the graphical interface (WIP, may not work): native Wayland or X11 display server on Linux and FreeBSD, native desktop support on Windows (untested and may not work!), or any modern web browser via the local web interface.</li>
-                    <li><small>I'd love to add support for older CPUs and OSes eventually, but I'm currently not pursuing that: it would be a lot of work (requiring patched dependencies), and there would be security implications that would warrant making it a separate build with an extra-big scary warning.</small></li>
+                    <li>For the graphical interface (WIP, may not work): native Wayland or X11 display server on Linux and FreeBSD, native AppKit GUI on macOS / Mac OS X, native desktop support on Windows (untested and may not work!), or any modern web browser via the local web interface.</li>
+                    <li><small>Legacy end-of-life OS builds (such as Windows 7 and 32-bit Intel Mac OS X 10.4+) are provided as separate or compatibility-shimmed builds with serious security caveats; pre-SSE2 <code>x86</code> and PowerPC CPUs are not currently supported.</small></li>
                 </ul>
                 <div class="flex flex-col gap-4">
                     {{! compiled-css-helper: order-first order-1 order-2 order-3 order-4 }}
@@ -324,7 +324,69 @@
 
                     <details class="p-4 {{macos_class}}" {{macos_expanded}}>
                         <summary class="cursor-pointer">macOS</summary>
-                        <p class="mt-3">Planned. macOS installer builds (<code>x86_64</code> and Apple Silicon <code>arm64</code>) are not yet published on this page.</p>
+                        <p class="mt-3 mb-4">Choose the build matching your Mac, then either the small online installer or the self-contained offline bundle. Native Apple Silicon (<code>arm64</code>) builds are planned; Apple Silicon Macs can try the <code>x86_64</code> build via Rosetta&nbsp;2.</p>
+                        <div class="p-4">
+                            <h3 class="mb-2">macOS x86_64 (untested)</h3>
+                            <p class="mb-3">For 64-bit Intel Macs (macOS 10.14 Mojave or later) and Apple Silicon Macs with Rosetta&nbsp;2. <strong>Untested:</strong> cross-compiled without live hardware verification yet, and may not work.</p>
+                            <p class="mb-2">
+                                <a href="/installer-mac-x64" class="link-download">Download online installer{{#if sizes.mac_x64_installer}} ({{sizes.mac_x64_installer}}){{/if}}</a>
+                            </p>
+                            <small class="block mb-3">Small download. Requires internet access during installation.</small>
+                            <p class="mb-2">
+                                <a href="/releases/mac-x64/latest.tar" class="link-download">Download offline bundle{{#if sizes.mac_x64_offline}} ({{sizes.mac_x64_offline}}){{/if}}</a>
+                            </p>
+                            <small class="block">Self-contained tarball with the installer binary, release manifest, and chunk data. Supports resumable downloads.</small>
+
+                            {{#if sizes.mac_x64_installer_checksum}}
+{{!-- This includes code tags, so it needs to be un-indented. --}}
+{{> layouts._installer-checksum checksum=sizes.mac_x64_installer_checksum platform="mac-x64" installer_filename="ctoolbox-installer-mac-x64.bin" server_url=server_url }}
+                            {{/if}}
+                        </div>
+
+                        <div class="card card-warning mt-4 mb-4">
+                            <div class="p-4 leading-relaxed">
+                                <strong>Security warning for legacy Mac OS X builds (<code>mac-x86</code> and <code>mac-x86-dtk</code>):</strong>
+                                Builds targeting end-of-life operating systems (Mac OS X 10.4 Tiger through 10.14 Mojave) rely on user-space compatibility shims—including <code>/dev/urandom</code> fallbacks, <code>fcntl(F_GETPATH)</code> path-based <code>*at</code> polyfills subject to TOCTOU races, and legacy OS certificate handling when not using bundled certificates—on unpatched kernels. While {{site_name}} itself is experimental and not yet secure, <strong>these legacy-OS builds are particularly and likely permanently not secure</strong> and must never be exposed to untrusted networks, untrusted files, or sensitive data.
+                            </div>
+                        </div>
+
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div class="p-4">
+                                <h3 class="mb-2">Mac OS X x86 — Developer Transition Kit</h3>
+                                <p class="mb-3">For 2005 Intel Developer Transition Kit systems running Mac OS X 10.4.1–10.4.3 (Darwin 8.0–8.3, using the pre-release <code>LC_UNIXTHREAD</code> flavor). Tested and working.</p>
+                                <p class="mb-2">
+                                    <a href="/installer-mac-x86-dtk" class="link-download">Download online installer{{#if sizes.mac_x86_dtk_installer}} ({{sizes.mac_x86_dtk_installer}}){{/if}}</a>
+                                </p>
+                                <small class="block mb-3">Small download. Requires internet access during installation.</small>
+                                <p class="mb-2">
+                                    <a href="/releases/mac-x86-dtk/latest.tar" class="link-download">Download offline bundle{{#if sizes.mac_x86_dtk_offline}} ({{sizes.mac_x86_dtk_offline}}){{/if}}</a>
+                                </p>
+                                <small class="block">Self-contained tarball with the installer binary, release manifest, and chunk data. Supports resumable downloads.</small>
+
+                                {{#if sizes.mac_x86_dtk_installer_checksum}}
+{{!-- This includes code tags, so it needs to be un-indented. --}}
+{{> layouts._installer-checksum checksum=sizes.mac_x86_dtk_installer_checksum platform="mac-x86-dtk" installer_filename="ctoolbox-installer-mac-x86-dtk.bin" server_url=server_url }}
+                                {{/if}}
+                            </div>
+                            <div class="p-4">
+                                <h3 class="mb-2">Mac OS X x86 (retail, untested)</h3>
+                                <p class="mb-3">For retail 32-bit Intel Mac OS X 10.4.4 Tiger through 10.14 Mojave (SSE2). <strong>Untested</strong> on retail kernels (uses standard <code>x86_THREAD_STATE32</code>).</p>
+                                <p class="mb-2">
+                                    <a href="/installer-mac-x86" class="link-download">Download online installer{{#if sizes.mac_x86_installer}} ({{sizes.mac_x86_installer}}){{/if}}</a>
+                                </p>
+                                <small class="block mb-3">Small download. Requires internet access during installation.</small>
+                                <p class="mb-2">
+                                    <a href="/releases/mac-x86/latest.tar" class="link-download">Download offline bundle{{#if sizes.mac_x86_offline}} ({{sizes.mac_x86_offline}}){{/if}}</a>
+                                </p>
+                                <small class="block">Self-contained tarball with the installer binary, release manifest, and chunk data. Supports resumable downloads.</small>
+
+                                {{#if sizes.mac_x86_installer_checksum}}
+{{!-- This includes code tags, so it needs to be un-indented. --}}
+{{> layouts._installer-checksum checksum=sizes.mac_x86_installer_checksum platform="mac-x86" installer_filename="ctoolbox-installer-mac-x86.bin" server_url=server_url }}
+                                {{/if}}
+                            </div>
+                        </div>
+                        <small class="block mt-4">Run <code>chmod +x /path/to/installer-file</code> on the command line before launching the installer.</small>
                     </details>
                 </div>
             </div>

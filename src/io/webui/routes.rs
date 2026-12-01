@@ -189,6 +189,13 @@ pub fn build_routes(state: AppState) -> Router {
             "/installer-freebsd-x64",
             get(base::get_installer_freebsd_x64),
         )
+        .route("/installer-mac-x64", get(base::get_installer_mac_x64))
+        .route("/installer-mac-x86", get(base::get_installer_mac_x86))
+        .route(
+            "/installer-mac-x86-dtk",
+            get(base::get_installer_mac_x86_dtk),
+        )
+        .route("/installer-mac-arm64", get(base::get_installer_mac_arm64))
         // static files or 404 page fallback
         .fallback(get(base::static_or_404))
         .with_state(state)

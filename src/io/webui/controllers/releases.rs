@@ -262,15 +262,7 @@ fn assemble_release_file_bytes(
 
 /// Returns whether `platform` (lowercased) is a supported release target slug.
 pub(crate) fn is_supported_release_platform(platform: &str) -> bool {
-    matches!(
-        platform,
-        "linux-x64"
-            | "linux-x86"
-            | "windows-x64"
-            | "freebsd-x64"
-            | "mac-x64"
-            | "mac-arm64"
-    )
+    ctb_installer::manifest::Platform::from_slug(platform).is_some()
 }
 
 /// Computes the path to a compressed chunk using two-level prefix.
@@ -297,7 +289,7 @@ pub async fn get_latest_manifest(
             &state,
             &req,
             anyhow!(
-                "Invalid platform: {platform}. Use e.g. linux-x64, linux-x86, windows-x64, freebsd-x64, mac-x64, or mac-arm64."
+                "Invalid platform: {platform}. Use e.g. linux-x64, linux-x86, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, or mac-arm64."
             ),
         );
     }
@@ -329,7 +321,7 @@ pub async fn get_manifest_by_version(
             &state,
             &req,
             anyhow!(
-                "Invalid platform: {platform}. Use e.g. linux-x64, linux-x86, windows-x64, freebsd-x64, mac-x64, or mac-arm64."
+                "Invalid platform: {platform}. Use e.g. linux-x64, linux-x86, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, or mac-arm64."
             ),
         );
     }
@@ -713,7 +705,7 @@ fn load_tarball_for_version(
     let platform_lower = platform.to_lowercase();
     if !is_supported_release_platform(&platform_lower) {
         return Err(TarballLoadError::BadRequest(format!(
-            "Invalid platform: {platform}. Use linux-x86, linux-x64, windows-x64, freebsd-x64, mac-x64, or mac-arm64."
+            "Invalid platform: {platform}. Use linux-x86, linux-x64, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, or mac-arm64."
         )));
     }
 
@@ -1048,12 +1040,9 @@ pub async fn calculate_download_sizes(
             Err(_) => return sizes,
         };
 
-        for (platform_slug, key_prefix) in [
-            ("linux-x64", "linux_x64"),
-            ("linux-x86", "linux_x86"),
-            ("windows-x64", "windows_x64"),
-            ("freebsd-x64", "freebsd_x64"),
-        ] {
+        for platform in ctb_installer::manifest::Platform::ALL {
+            let platform_slug = platform.as_str();
+            let key_prefix = platform_slug.replace('-', "_");
             let manifest_path =
                 releases_dir.join(format!("ctb-{platform_slug}-latest.json"));
             let Ok(content) = std::fs::read_to_string(&manifest_path) else {
@@ -1413,5 +1402,116 @@ mod tests {
         let range_body = crate::test_helpers::body_to_bytes(resp_range).await;
         assert_eq!(range_body.len(), 11);
         assert_eq!(&range_body[..], &full_body[10..21]);
+    }
+
+    #[crate::ctb_test("tokio")]
+    async fn test_macos_installer_routes_tarballs_and_index_sizes() {
+        //bypass-tempdir-lint
+        use crate::test_helpers::TestApp;
+        use axum::http::{Method, StatusCode};
+        use ctb_installer::chunking::stream_chunk_file_to_directory_compressed;
+        use ctb_installer::manifest::{FileEntry, Platform};
+        use std::fs;
+
+        let test_app = TestApp::new();
+        let storage_dir = test_app
+            .state
+            .storage_dir_override
+            .as_ref()
+            .unwrap()
+            .clone();
+        let releases_dir = storage_dir.join("releases");
+        let chunks_dir = releases_dir.join("bh");
+        fs::create_dir_all(&chunks_dir).unwrap();
+
+        for (platform, slug, payload) in [
+            (Platform::MacX64, "mac-x64", b"macho64-installer-bytes".as_slice()),
+            (Platform::MacX86, "mac-x86", b"macho32-retail-installer".as_slice()),
+            (
+                Platform::MacX86Dtk,
+                "mac-x86-dtk",
+                b"macho32-dtk-installer-bytes".as_slice(),
+            ),
+        ] {
+            let tmp_bin = releases_dir.join(format!("tmp-{slug}.bin"));
+            fs::write(&tmp_bin, payload).unwrap();
+            let (checksum, chunks) = stream_chunk_file_to_directory_compressed(
+                &tmp_bin,
+                &chunks_dir,
+            )
+            .unwrap();
+            fs::remove_file(&tmp_bin).unwrap();
+
+            let mut entry = FileEntry::new(
+                "ctoolbox-installer".to_string(),
+                checksum,
+                "installer".to_string(),
+            );
+            for ci in chunks {
+                entry.add_chunk(ci);
+            }
+            entry.compute_file_size();
+
+            let mut manifest = ReleaseManifest::new(
+                semver::Version::new(0, 1, 57),
+                platform,
+                jiff::Timestamp::from_second(1_780_000_000).unwrap(),
+            );
+            manifest.add_file(entry);
+            fs::write(
+                releases_dir.join(format!("ctb-{slug}-latest.json")),
+                serde_json::to_vec(&manifest).unwrap(),
+            )
+            .unwrap();
+
+            let resp = test_app
+                .request_get_response::<()>(
+                    Method::GET,
+                    &format!("/installer-{slug}"),
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .await;
+            assert_eq!(resp.status(), StatusCode::OK);
+            assert_eq!(
+                resp.headers().get(header::CONTENT_DISPOSITION).unwrap(),
+                &format!("attachment; filename=\"ctoolbox-installer-{slug}.bin\"")
+            );
+            let dl_bytes = crate::test_helpers::body_to_bytes(resp).await;
+            assert_eq!(&dl_bytes[..], payload);
+
+            let tar_resp = test_app
+                .request_get_response::<()>(
+                    Method::GET,
+                    &format!("/releases/{slug}/latest.tar"),
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .await;
+            assert_eq!(tar_resp.status(), StatusCode::OK);
+        }
+
+        let sizes = calculate_download_sizes(Some(storage_dir)).await;
+        assert!(sizes.contains_key("mac_x64_installer"));
+        assert!(sizes.contains_key("mac_x64_installer_checksum"));
+        assert!(sizes.contains_key("mac_x86_installer"));
+        assert!(sizes.contains_key("mac_x86_installer_checksum"));
+        assert!(sizes.contains_key("mac_x86_dtk_installer"));
+        assert!(sizes.contains_key("mac_x86_dtk_installer_checksum"));
+
+        let index_resp = test_app
+            .request_get_response::<()>(Method::GET, "/", None, None, None, None)
+            .await;
+        assert_eq!(index_resp.status(), StatusCode::OK);
+        let index_html = crate::test_helpers::body_to_text(index_resp).await;
+        assert!(index_html.contains("/installer-mac-x64"));
+        assert!(index_html.contains("/installer-mac-x86-dtk"));
+        assert!(index_html.contains("/installer-mac-x86"));
+        assert!(index_html.contains("/releases/mac-x86-dtk/latest.tar"));
+        assert!(index_html.contains(&sizes["mac_x86_dtk_installer_checksum"]));
     }
 }

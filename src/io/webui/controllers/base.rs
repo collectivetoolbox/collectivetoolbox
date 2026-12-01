@@ -166,6 +166,38 @@ pub async fn get_installer_freebsd_x64(
     serve_latest_installer_release(&state, &req, &headers, "freebsd-x64").await
 }
 
+pub async fn get_installer_mac_x64(
+    State(state): State<AppState>,
+    req: RequestState,
+    headers: HeaderMap,
+) -> Response {
+    serve_latest_installer_release(&state, &req, &headers, "mac-x64").await
+}
+
+pub async fn get_installer_mac_x86(
+    State(state): State<AppState>,
+    req: RequestState,
+    headers: HeaderMap,
+) -> Response {
+    serve_latest_installer_release(&state, &req, &headers, "mac-x86").await
+}
+
+pub async fn get_installer_mac_x86_dtk(
+    State(state): State<AppState>,
+    req: RequestState,
+    headers: HeaderMap,
+) -> Response {
+    serve_latest_installer_release(&state, &req, &headers, "mac-x86-dtk").await
+}
+
+pub async fn get_installer_mac_arm64(
+    State(state): State<AppState>,
+    req: RequestState,
+    headers: HeaderMap,
+) -> Response {
+    serve_latest_installer_release(&state, &req, &headers, "mac-arm64").await
+}
+
 fn get_releases_dir(storage_dir_override: &Option<PathBuf>) -> Result<PathBuf> {
     let base = if let Some(path) = storage_dir_override {
         path.clone()
