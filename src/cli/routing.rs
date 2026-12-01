@@ -668,7 +668,7 @@ pub enum Command {
         #[arg(long)]
         output_dir: Option<PathBuf>,
         /// Target for this release (e.g. linux-x64, linux-x86, windows-x64,
-        /// mac-x64, mac-arm64).
+        /// freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, mac-arm64).
         /// Defaults to current platform if not specified.
         #[arg(long)]
         platform: Option<String>,
@@ -704,7 +704,7 @@ pub enum Command {
         #[arg(long)]
         chunks_dir: Option<PathBuf>,
 
-        /// Target(s) to verify (e.g. `linux-x64,linux-x86,windows-x64,freebsd-x64`).
+        /// Target(s) to verify (e.g. `linux-x64,linux-x86,windows-x64,freebsd-x64,mac-x64,mac-x86,mac-x86-dtk`).
         /// May be specified multiple times or comma-separated; defaults to the
         /// current platform.
         #[arg(long, value_delimiter = ',')]

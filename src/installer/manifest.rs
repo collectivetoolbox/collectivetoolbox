@@ -53,11 +53,58 @@ pub enum Platform {
     FreebsdX64,
     #[serde(rename = "mac-x64")]
     MacX64,
+    #[serde(rename = "mac-x86")]
+    MacX86,
+    #[serde(rename = "mac-x86-dtk")]
+    MacX86Dtk,
     #[serde(rename = "mac-arm64")]
     MacArm64,
 }
 
 impl Platform {
+    /// All canonical release target platforms.
+    pub const ALL: [Self; 8] = [
+        Self::LinuxX64,
+        Self::LinuxX86,
+        Self::WindowsX64,
+        Self::FreebsdX64,
+        Self::MacX64,
+        Self::MacX86,
+        Self::MacX86Dtk,
+        Self::MacArm64,
+    ];
+
+    /// Canonical lowercase slug for URLs and manifest filenames.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::LinuxX64 => "linux-x64",
+            Self::LinuxX86 => "linux-x86",
+            Self::WindowsX64 => "windows-x64",
+            Self::FreebsdX64 => "freebsd-x64",
+            Self::MacX64 => "mac-x64",
+            Self::MacX86 => "mac-x86",
+            Self::MacX86Dtk => "mac-x86-dtk",
+            Self::MacArm64 => "mac-arm64",
+        }
+    }
+
+    /// Parses an exact canonical lowercase platform slug.
+    #[must_use]
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        match slug {
+            "linux-x64" => Some(Self::LinuxX64),
+            "linux-x86" => Some(Self::LinuxX86),
+            "windows-x64" => Some(Self::WindowsX64),
+            "freebsd-x64" => Some(Self::FreebsdX64),
+            "mac-x64" => Some(Self::MacX64),
+            "mac-x86" => Some(Self::MacX86),
+            "mac-x86-dtk" => Some(Self::MacX86Dtk),
+            "mac-arm64" => Some(Self::MacArm64),
+            _ => None,
+        }
+    }
+
     /// Returns the canonical installer binary filename in manifests and offline
     /// tarballs for this platform.
     #[must_use]
@@ -68,6 +115,8 @@ impl Platform {
             | Platform::LinuxX86
             | Platform::FreebsdX64
             | Platform::MacX64
+            | Platform::MacX86
+            | Platform::MacX86Dtk
             | Platform::MacArm64 => "ctoolbox-installer",
         }
     }
@@ -75,14 +124,7 @@ impl Platform {
 
 impl std::fmt::Display for Platform {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Platform::LinuxX64 => write!(f, "linux-x64"),
-            Platform::LinuxX86 => write!(f, "linux-x86"),
-            Platform::WindowsX64 => write!(f, "windows-x64"),
-            Platform::FreebsdX64 => write!(f, "freebsd-x64"),
-            Platform::MacX64 => write!(f, "mac-x64"),
-            Platform::MacArm64 => write!(f, "mac-arm64"),
-        }
+        f.write_str(self.as_str())
     }
 }
 
@@ -632,9 +674,20 @@ mod tests {
             "\"mac-x64\""
         );
         assert_eq!(
+            serde_json::to_string(&Platform::MacX86).unwrap(),
+            "\"mac-x86\""
+        );
+        assert_eq!(
+            serde_json::to_string(&Platform::MacX86Dtk).unwrap(),
+            "\"mac-x86-dtk\""
+        );
+        assert_eq!(
             serde_json::to_string(&Platform::MacArm64).unwrap(),
             "\"mac-arm64\""
         );
+        for platform in Platform::ALL {
+            assert_eq!(Platform::from_slug(platform.as_str()), Some(platform));
+        }
     }
 
     #[crate::ctb_test]

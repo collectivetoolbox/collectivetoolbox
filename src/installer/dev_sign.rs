@@ -68,58 +68,36 @@ fn default_output_dir() -> PathBuf {
 
 /// Detects the current target.
 fn current_platform() -> Platform {
-    #[cfg(target_os = "linux")]
-    {
-        if std::env::consts::ARCH == "x86" {
-            Platform::LinuxX86
-        } else {
-            Platform::LinuxX64
-        }
-    }
-    #[cfg(target_os = "windows")]
-    {
-        Platform::WindowsX64
-    }
-    #[cfg(target_os = "macos")]
-    {
-        match std::env::consts::ARCH {
-            "aarch64" => Platform::MacArm64,
-            _ => Platform::MacX64,
-        }
-    }
-    #[cfg(target_os = "freebsd")]
-    {
-        Platform::FreebsdX64
-    }
-    #[cfg(not(any(
-        target_os = "linux",
-        target_os = "windows",
-        target_os = "macos",
-        target_os = "freebsd"
-    )))]
-    {
-        Platform::LinuxX64 // Fallback
-    }
+    // Reason for fallback: current_platform_str() only returns canonical Platform slugs, defaulting to LinuxX64 on unknown hosts
+    Platform::from_slug(ctb_utilities::environment::current_platform_str())
+        .unwrap_or(Platform::LinuxX64)
 }
 
 /// Parses a platform string into a Platform enum.
 fn parse_platform(s: &str) -> Result<Platform> {
-    match s.to_lowercase().as_str() {
-        "linux" | "linux-x64" | "linux-amd64" => Ok(Platform::LinuxX64),
-        "linux-x86" | "linux-i386" | "linux-i686" => Ok(Platform::LinuxX86),
-        "windows" | "win" | "windows-x64" | "win-x64" | "windows-amd64" => {
+    let lower = s.to_lowercase();
+    if let Some(exact) = Platform::from_slug(&lower) {
+        return Ok(exact);
+    }
+    match lower.as_str() {
+        "linux" | "linux-amd64" => Ok(Platform::LinuxX64),
+        "linux-i386" | "linux-i686" => Ok(Platform::LinuxX86),
+        "windows" | "win" | "win-x64" | "windows-amd64" => {
             Ok(Platform::WindowsX64)
         }
-        "freebsd" | "freebsd-x64" | "freebsd-amd64" => Ok(Platform::FreebsdX64),
-        "mac" | "macos" | "darwin" | "mac-x64" | "macos-x64" | "darwin-x64" => {
-            Ok(Platform::MacX64)
+        "freebsd" | "freebsd-amd64" => Ok(Platform::FreebsdX64),
+        "mac" | "macos" | "darwin" | "mac-amd64" | "macos-x64"
+        | "macos-amd64" | "darwin-x64" | "darwin-amd64" => Ok(Platform::MacX64),
+        "macos-x86" | "darwin-x86" | "mac-i386" | "mac-i686" => {
+            Ok(Platform::MacX86)
         }
-        "mac-arm64" | "macos-arm64" | "darwin-arm64" | "mac-aarch64" => {
+        "macos-x86-dtk" | "darwin-x86-dtk" => Ok(Platform::MacX86Dtk),
+        "macos-arm64" | "darwin-arm64" | "mac-aarch64" => {
             Ok(Platform::MacArm64)
         }
         _ => {
             bail!(
-                "Unknown platform: '{s}'. Use e.g. 'linux-x64', 'linux-x86', 'windows-x64', 'freebsd-x64', 'mac-x64', or 'mac-arm64'."
+                "Unknown platform: '{s}'. Use e.g. 'linux-x64', 'linux-x86', 'windows-x64', 'freebsd-x64', 'mac-x64', 'mac-x86', 'mac-x86-dtk', or 'mac-arm64'."
             )
         }
     }
@@ -728,6 +706,12 @@ mod tests {
         );
         assert_eq!(parse_platform("freebsd").unwrap(), Platform::FreebsdX64);
         assert_eq!(parse_platform("mac-x64").unwrap(), Platform::MacX64);
+        assert_eq!(parse_platform("mac-amd64").unwrap(), Platform::MacX64);
+        assert_eq!(parse_platform("mac-x86").unwrap(), Platform::MacX86);
+        assert_eq!(
+            parse_platform("mac-x86-dtk").unwrap(),
+            Platform::MacX86Dtk
+        );
         assert_eq!(parse_platform("mac-arm64").unwrap(), Platform::MacArm64);
 
         // Convenience aliases.

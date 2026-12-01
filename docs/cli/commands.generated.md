@@ -1137,7 +1137,7 @@ Usage: ctoolbox ctb-dev-release-check [OPTIONS]
 Options:
       --manifest <MANIFEST>      Path to the manifest file to verify. Defaults to `{storage_dir}/releases/ctb-{platform}-latest.json` if not specified
       --chunks-dir <CHUNKS_DIR>  Path to the chunks directory. Defaults to `{storage_dir}/releases/bh/` if not specified
-      --platform <PLATFORM>      Target(s) to verify (e.g. `linux-x64,linux-x86,windows-x64,freebsd-x64`). May be specified multiple times or comma-separated; defaults to the current platform
+      --platform <PLATFORM>      Target(s) to verify (e.g. `linux-x64,linux-x86,windows-x64,freebsd-x64,mac-x64,mac-x86,mac-x86-dtk`). May be specified multiple times or comma-separated; defaults to the current platform
       --recover-graph            Recover valid graph nodes and warn instead of failing on corrupted or inconsistent graph data
   -h, --help                     Print help
 ```
@@ -1166,7 +1166,7 @@ Usage: ctoolbox ctb-dev-sign [OPTIONS]
 Options:
       --input-dir <INPUT_DIR>    Directory containing release artifacts to sign. Defaults to ~/ctb_release/input if not specified
       --output-dir <OUTPUT_DIR>  Directory to write signed chunks and manifest. Defaults to ~/ctb_release/releases if not specified
-      --platform <PLATFORM>      Target for this release (e.g. linux-x64, linux-x86, windows-x64, mac-x64, mac-arm64). Defaults to current platform if not specified
+      --platform <PLATFORM>      Target for this release (e.g. linux-x64, linux-x86, windows-x64, freebsd-x64, mac-x64, mac-x86, mac-x86-dtk, mac-arm64). Defaults to current platform if not specified
       --recover-graph            Recover valid graph nodes and warn instead of failing on corrupted or inconsistent graph data
   -h, --help                     Print help
 ```

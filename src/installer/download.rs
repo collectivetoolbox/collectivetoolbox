@@ -57,41 +57,10 @@ const FILE_CHUNK_DOWNLOAD_PARALLELISM: usize = 4;
 /// Returns the current target string for use in URLs.
 ///
 /// Examples: "linux-x64", "linux-x86", "windows-x64", "freebsd-x64", "mac-x64",
-/// "mac-arm64".
+/// "mac-x86", "mac-x86-dtk", "mac-arm64".
 #[must_use]
 pub fn current_platform() -> String {
-    #[cfg(target_os = "linux")]
-    {
-        if std::env::consts::ARCH == "x86" {
-            "linux-x86".to_string()
-        } else {
-            "linux-x64".to_string()
-        }
-    }
-    #[cfg(target_os = "windows")]
-    {
-        "windows-x64".to_string()
-    }
-    #[cfg(target_os = "macos")]
-    {
-        match std::env::consts::ARCH {
-            "aarch64" => "mac-arm64".to_string(),
-            _ => "mac-x64".to_string(),
-        }
-    }
-    #[cfg(target_os = "freebsd")]
-    {
-        "freebsd-x64".to_string()
-    }
-    #[cfg(not(any(
-        target_os = "linux",
-        target_os = "windows",
-        target_os = "macos",
-        target_os = "freebsd"
-    )))]
-    {
-        "linux-x64".to_string()
-    }
+    ctb_utilities::environment::current_platform_str().to_string()
 }
 
 /// Events emitted during download for progress tracking.

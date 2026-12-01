@@ -183,7 +183,110 @@ fn verify_official_signature_impl() -> bool {
     handle.join().unwrap_or(false)
 }
 
-fn current_platform_str() -> &'static str {
+/// Inspects the leading bytes of a 32-bit little-endian Mach-O executable and
+/// returns `Some(true)` if its `LC_UNIXTHREAD` load command uses the pre-retail
+/// Apple Developer Transition Kit thread flavor (`0xffff_ffff`), `Some(false)`
+/// if it is a valid 32-bit Mach-O without that flavor, or `None` if `bytes` is
+/// not a readable 32-bit little-endian Mach-O header.
+#[cfg(any(all(target_os = "macos", target_arch = "x86"), test))]
+pub(crate) fn macho32_has_tiger_dtk_thread_state(bytes: &[u8]) -> Option<bool> {
+    const MH_MAGIC_32_LE: u32 = 0xfeed_face;
+    const LC_UNIXTHREAD: u32 = 0x5;
+    const TIGER_DTK_THREAD_STATE_FLAVOR: u32 = 0xffff_ffff;
+    const MACHO32_HEADER_LEN: usize = 28;
+
+    let read_u32_le = |offset: usize| -> Option<u32> {
+        let end = offset.checked_add(4)?;
+        let slice = bytes.get(offset..end)?;
+        let arr = <[u8; 4]>::try_from(slice).ok()?;
+        Some(u32::from_le_bytes(arr))
+    };
+
+    if read_u32_le(0)? != MH_MAGIC_32_LE {
+        return None;
+    }
+    let ncmds = usize::try_from(read_u32_le(16)?).ok()?;
+    let sizeofcmds = usize::try_from(read_u32_le(20)?).ok()?;
+    let cmds_end = MACHO32_HEADER_LEN.checked_add(sizeofcmds)?;
+    if bytes.len() < MACHO32_HEADER_LEN {
+        return None;
+    }
+    let limit = cmds_end.min(bytes.len());
+
+    let mut offset = MACHO32_HEADER_LEN;
+    for _ in 0..ncmds {
+        let cmd_header_end = offset.checked_add(8)?;
+        if cmd_header_end > limit {
+            return None;
+        }
+        let cmd = read_u32_le(offset)?;
+        let cmdsize = usize::try_from(read_u32_le(offset.checked_add(4)?)?).ok()?;
+        if cmdsize < 8 {
+            return None;
+        }
+        let next_offset = offset.checked_add(cmdsize)?;
+        if next_offset > limit {
+            return None;
+        }
+        if cmd == LC_UNIXTHREAD {
+            if cmdsize < 16 {
+                return None;
+            }
+            let flavor = read_u32_le(offset.checked_add(8)?)?;
+            return Some(flavor == TIGER_DTK_THREAD_STATE_FLAVOR);
+        }
+        offset = next_offset;
+    }
+    Some(false)
+}
+
+/// Checks whether a Darwin `uname -r` kernel release string belongs to the
+/// 2005 Intel Developer Transition Kit (`8.0.*` through `8.3.*`).
+#[cfg(any(all(target_os = "macos", target_arch = "x86"), test))]
+pub(crate) fn is_darwin_dtk_kernel_release(release: &str) -> bool {
+    let trimmed = release.trim();
+    trimmed.starts_with("8.0.")
+        || trimmed.starts_with("8.1.")
+        || trimmed.starts_with("8.2.")
+        || trimmed.starts_with("8.3.")
+        || matches!(trimmed, "8.0" | "8.1" | "8.2" | "8.3")
+}
+
+#[cfg(all(target_os = "macos", target_arch = "x86"))]
+fn is_macos_x86_dtk_runtime() -> bool {
+    use std::io::Read as _;
+    static IS_DTK_CACHE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *IS_DTK_CACHE.get_or_init(|| {
+        if let Ok(exe_path) = std::env::current_exe()
+            && let Ok(file) = std::fs::File::open(exe_path)
+        {
+            let mut header_buf = Vec::with_capacity(4096);
+            if std::io::Read::take(file, 4096)
+                .read_to_end(&mut header_buf)
+                .is_ok()
+                && let Some(is_dtk) =
+                    macho32_has_tiger_dtk_thread_state(&header_buf)
+            {
+                return is_dtk;
+            }
+        }
+        if let Ok(out) = std::process::Command::new("/usr/bin/uname")
+            .arg("-r")
+            .output()
+            && out.status.success()
+            && let Ok(release) = std::str::from_utf8(&out.stdout)
+        {
+            return is_darwin_dtk_kernel_release(release);
+        }
+        false
+    })
+}
+
+/// Returns the canonical release target slug for the running binary (e.g.
+/// `"linux-x64"`, `"linux-x86"`, `"windows-x64"`, `"freebsd-x64"`, `"mac-x64"`,
+/// `"mac-x86"`, `"mac-x86-dtk"`, or `"mac-arm64"`).
+#[must_use]
+pub fn current_platform_str() -> &'static str {
     #[cfg(target_os = "linux")]
     {
         if cfg!(target_arch = "x86") {
@@ -198,9 +301,20 @@ fn current_platform_str() -> &'static str {
     }
     #[cfg(target_os = "macos")]
     {
-        if cfg!(target_arch = "aarch64") {
+        #[cfg(target_arch = "aarch64")]
+        {
             "mac-arm64"
-        } else {
+        }
+        #[cfg(target_arch = "x86")]
+        {
+            if is_macos_x86_dtk_runtime() {
+                "mac-x86-dtk"
+            } else {
+                "mac-x86"
+            }
+        }
+        #[cfg(not(any(target_arch = "aarch64", target_arch = "x86")))]
+        {
             "mac-x64"
         }
     }
@@ -383,4 +497,65 @@ fn verify_official_signature_in_thread() -> bool {
                 | "ctoolbox-installer.exe"
         ) && entry.checksum == exe_hash
     })
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard test module overrides"
+)]
+mod tests {
+    use super::*;
+
+    fn synthetic_macho32_with_unixthread(flavor: u32) -> Vec<u8> {
+        let mut buf = Vec::new();
+        // Dummy LC_SEGMENT (cmd = 1, cmdsize = 56) + LC_UNIXTHREAD (cmd = 5, cmdsize = 80)
+        let sizeofcmds: u32 = 56 + 80;
+        buf.extend_from_slice(&0xfeed_face_u32.to_le_bytes()); // magic
+        buf.extend_from_slice(&7_u32.to_le_bytes()); // CPU_TYPE_X86
+        buf.extend_from_slice(&3_u32.to_le_bytes()); // CPU_SUBTYPE_I386_ALL
+        buf.extend_from_slice(&2_u32.to_le_bytes()); // MH_EXECUTE
+        buf.extend_from_slice(&2_u32.to_le_bytes()); // ncmds
+        buf.extend_from_slice(&sizeofcmds.to_le_bytes()); // sizeofcmds
+        buf.extend_from_slice(&0_u32.to_le_bytes()); // flags
+
+        // Command 0: LC_SEGMENT (56 bytes)
+        buf.extend_from_slice(&1_u32.to_le_bytes());
+        buf.extend_from_slice(&56_u32.to_le_bytes());
+        buf.extend_from_slice(&[0_u8; 48]);
+
+        // Command 1: LC_UNIXTHREAD (80 bytes: cmd, cmdsize, flavor, count=16, 16x u32 regs)
+        buf.extend_from_slice(&5_u32.to_le_bytes());
+        buf.extend_from_slice(&80_u32.to_le_bytes());
+        buf.extend_from_slice(&flavor.to_le_bytes());
+        buf.extend_from_slice(&16_u32.to_le_bytes());
+        buf.extend_from_slice(&[0_u8; 64]);
+        buf
+    }
+
+    #[crate::ctb_test]
+    fn test_macho32_dtk_thread_state_detection() {
+        let dtk = synthetic_macho32_with_unixthread(0xffff_ffff);
+        assert_eq!(macho32_has_tiger_dtk_thread_state(&dtk), Some(true));
+
+        let retail = synthetic_macho32_with_unixthread(1);
+        assert_eq!(macho32_has_tiger_dtk_thread_state(&retail), Some(false));
+
+        // ELF / truncated inputs return None
+        assert_eq!(macho32_has_tiger_dtk_thread_state(b"\x7fELF"), None);
+        assert_eq!(macho32_has_tiger_dtk_thread_state(&dtk[..32]), None);
+    }
+
+    #[crate::ctb_test]
+    fn test_darwin_dtk_kernel_release_classification() {
+        assert!(is_darwin_dtk_kernel_release("8.1.0\n"));
+        assert!(is_darwin_dtk_kernel_release("8.3.0"));
+        assert!(!is_darwin_dtk_kernel_release("8.4.1"));
+        assert!(!is_darwin_dtk_kernel_release("8.11.1"));
+        assert!(!is_darwin_dtk_kernel_release("18.7.0"));
+    }
 }

@@ -304,14 +304,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_all_platforms_serialize() {
-        for platform in [
-            Platform::LinuxX64,
-            Platform::LinuxX86,
-            Platform::WindowsX64,
-            Platform::FreebsdX64,
-            Platform::MacX64,
-            Platform::MacArm64,
-        ] {
+        for platform in Platform::ALL {
             let manifest = ReleaseManifest::new(
                 semver::Version::new(1, 0, 0),
                 platform,
