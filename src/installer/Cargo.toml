@@ -24,7 +24,7 @@ ctb-storage-minimal = { path = "../storage/minimal" }
 include_dir = { version = "0.7.4", features = ["glob"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
-ed25519-dalek = { version = "2.2.0", features = ["serde", "rand_core", "zeroize"] }
+ed25519-dalek = { version = "3.0.0", features = ["serde", "zeroize"] }
 fastcdc = "3.2.1"
 sha2 = "0.10.9"
 semver = { version = "1.0", features = ["serde"] }
@@ -39,8 +39,6 @@ fluent = "0.17"
 intl-memoizer = "0.5"  # Thread-safe memoizer for fluent bundles
 unic-langid = "0.9"  # Language ID parsing for i18n
 brotli = "8.0.2"
-# FIXME: Temporary dependency override to use rand_core 0.6 for ed25519-dalek until it upgrades to rand_core 0.9
-rand_core06 = { package = "rand_core", version = "0.6.4" }
 sys-locale = "0.3.2"
 clap = { version = "4.5.54", features = ["cargo", "derive", "unicode"] }
 rustls = "0.23"

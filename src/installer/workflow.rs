@@ -420,7 +420,7 @@ mod tests {
 
     #[crate::ctb_test("tokio")]
     async fn mocked_verification_key_checks_manifest_signature() -> Result<()> {
-        let (private_key, public_key) = crate::signing::generate_keypair();
+        let (private_key, public_key) = crate::signing::generate_keypair()?;
         let payload = serde_json::json!({
             "public_key": crate::signing::public_key_to_base64(&public_key),
             "key_id": crate::signing::KeyId::from_public_key(&public_key).to_hex(),

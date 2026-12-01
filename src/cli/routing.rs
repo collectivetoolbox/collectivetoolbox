@@ -1399,7 +1399,7 @@ pub async fn run_lightweight_command(cmd: &Command) -> Result<ToolResult> {
                 public_key_to_base64,
             };
 
-            let (private_key, public_key) = generate_keypair();
+            let (private_key, public_key) = generate_keypair()?;
             let private_b64 = private_key_to_base64(&private_key);
             let public_b64 = public_key_to_base64(&public_key);
             let key_id = KeyId::from_public_key(&public_key);

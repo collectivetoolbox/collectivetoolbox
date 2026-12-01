@@ -41,8 +41,6 @@ use ed25519_dalek::{Signature, Signer, Verifier, VerifyingKey};
 use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-use rand_core06::OsRng as RandCore06OsRng;
-
 use crate::manifest::ReleaseManifest;
 
 /// The length of an Ed25519 private key in bytes.
@@ -195,8 +193,14 @@ impl std::fmt::Display for KeyId {
 /// Generates a new Ed25519 signing key pair using secure random bytes.
 ///
 /// Returns a tuple of (`private_key`, `public_key`).
-pub fn generate_keypair() -> (SigningPrivateKey, SigningPublicKey) {
-    let signing_key = ed25519_dalek::SigningKey::generate(&mut RandCore06OsRng);
+///
+/// # Errors
+/// Returns an error if the operating system CSPRNG fails.
+pub fn generate_keypair() -> Result<(SigningPrivateKey, SigningPublicKey)> {
+    let mut secret = [0u8; PRIVATE_KEY_LENGTH];
+    rand_fill(&mut secret)?;
+    let signing_key = ed25519_dalek::SigningKey::from_bytes(&secret);
+    secret.zeroize();
     let verifying_key = signing_key.verifying_key();
 
     let private_key = SigningPrivateKey {
@@ -206,7 +210,7 @@ pub fn generate_keypair() -> (SigningPrivateKey, SigningPublicKey) {
         inner: verifying_key,
     };
 
-    (private_key, public_key)
+    Ok((private_key, public_key))
 }
 
 /// Signs a release manifest with the given private key.
@@ -338,7 +342,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_generate_keypair() {
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
 
         // Keys should have correct lengths
         assert_eq!(private_key.to_bytes().len(), PRIVATE_KEY_LENGTH);
@@ -351,8 +355,8 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_keypair_uniqueness() {
-        let (private1, _) = generate_keypair();
-        let (private2, _) = generate_keypair();
+        let (private1, _) = generate_keypair().unwrap();
+        let (private2, _) = generate_keypair().unwrap();
 
         // Each generation should produce unique keys
         assert_ne!(private1.to_bytes(), private2.to_bytes());
@@ -360,7 +364,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_key_id_from_public_key() {
-        let (_, public_key) = generate_keypair();
+        let (_, public_key) = generate_keypair().unwrap();
         let key_id = KeyId::from_public_key(&public_key);
 
         // Key ID should be correct length
@@ -373,7 +377,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_key_id_hex_roundtrip() {
-        let (_, public_key) = generate_keypair();
+        let (_, public_key) = generate_keypair().unwrap();
         let key_id = KeyId::from_public_key(&public_key);
 
         let hex = key_id.to_hex();
@@ -385,7 +389,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_sign_and_verify_manifest() {
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::new(1, 2, 3),
@@ -404,8 +408,8 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_verify_with_wrong_key_fails() {
-        let (private_key, _) = generate_keypair();
-        let (_, other_public_key) = generate_keypair();
+        let (private_key, _) = generate_keypair().unwrap();
+        let (_, other_public_key) = generate_keypair().unwrap();
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::new(1, 0, 0),
@@ -423,7 +427,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_tampered_manifest_fails_verification() {
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::new(1, 0, 0),
@@ -444,7 +448,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_missing_signature_errors() {
-        let (_, public_key) = generate_keypair();
+        let (_, public_key) = generate_keypair().unwrap();
 
         let manifest = ReleaseManifest::new(
             semver::Version::new(1, 0, 0),
@@ -459,7 +463,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_private_key_base64_roundtrip() {
-        let (private_key, _) = generate_keypair();
+        let (private_key, _) = generate_keypair().unwrap();
 
         let encoded = private_key_to_base64(&private_key);
         let decoded = private_key_from_base64(&encoded).unwrap();
@@ -469,7 +473,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_public_key_base64_roundtrip() {
-        let (_, public_key) = generate_keypair();
+        let (_, public_key) = generate_keypair().unwrap();
 
         let encoded = public_key_to_base64(&public_key);
         let decoded = public_key_from_base64(&encoded).unwrap();
@@ -507,7 +511,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_key_id_display() {
-        let (_, public_key) = generate_keypair();
+        let (_, public_key) = generate_keypair().unwrap();
         let key_id = KeyId::from_public_key(&public_key);
 
         let display = format!("{key_id}");
@@ -518,7 +522,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_derived_public_key_can_verify() {
-        let (private_key, _) = generate_keypair();
+        let (private_key, _) = generate_keypair().unwrap();
         let derived_public = private_key.public_key();
 
         let mut manifest = ReleaseManifest::new(

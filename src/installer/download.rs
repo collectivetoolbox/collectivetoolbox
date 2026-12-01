@@ -1085,7 +1085,7 @@ pub(crate) mod tests {
 
     #[crate::ctb_test("tokio")]
     async fn test_download_manifest() {
-        let (private_key, _public_key) = generate_keypair();
+        let (private_key, _public_key) = generate_keypair().unwrap();
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::new(1, 0, 0),

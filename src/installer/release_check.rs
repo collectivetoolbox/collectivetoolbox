@@ -462,7 +462,7 @@ mod tests {
         fs::create_dir_all(&chunks_dir).unwrap();
 
         // Generate keypair
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
         let public_key_b64 = public_key_to_base64(&public_key);
 
         // Create a test chunk
@@ -520,7 +520,7 @@ mod tests {
         let chunks_dir = releases_dir.join("bh");
         fs::create_dir_all(&chunks_dir).unwrap();
 
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
         let public_key_b64 = public_key_to_base64(&public_key);
 
         // Create manifest with a reference to a non-existent chunk
@@ -571,8 +571,8 @@ mod tests {
         fs::create_dir_all(&chunks_dir).unwrap();
 
         // Generate two keypairs - sign with one, verify with other
-        let (private_key, _) = generate_keypair();
-        let (_, wrong_public_key) = generate_keypair();
+        let (private_key, _) = generate_keypair().unwrap();
+        let (_, wrong_public_key) = generate_keypair().unwrap();
         let wrong_public_key_b64 = public_key_to_base64(&wrong_public_key);
 
         let mut manifest = ReleaseManifest::new(
@@ -614,8 +614,8 @@ mod tests {
         let chunks_dir = releases_dir.join("bh");
         fs::create_dir_all(&chunks_dir).unwrap();
 
-        let (private_key, _) = generate_keypair();
-        let (_, wrong_public_key) = generate_keypair();
+        let (private_key, _) = generate_keypair().unwrap();
+        let (_, wrong_public_key) = generate_keypair().unwrap();
         let wrong_public_key_b64 = public_key_to_base64(&wrong_public_key);
 
         PcSettings::apply_patch(PcSettings {
@@ -659,7 +659,7 @@ mod tests {
         let chunks_dir = releases_dir.join("bh");
         fs::create_dir_all(&chunks_dir).unwrap();
 
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
         let public_key_b64 = public_key_to_base64(&public_key);
 
         let shared_data = b"shared v86_images.rsrc content across all targets";

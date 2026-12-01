@@ -556,7 +556,7 @@ mod tests {
         date: Timestamp,
         chunk_hashes: &[&str],
     ) -> Result<()> {
-        let (private_key, _) = generate_keypair();
+        let (private_key, _) = generate_keypair()?;
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::new(1, 0, 0),

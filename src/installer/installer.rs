@@ -283,7 +283,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_manifest_with_signature_roundtrip() {
-        let (private_key, _) = generate_keypair();
+        let (private_key, _) = generate_keypair().unwrap();
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::parse("0.1.0-alpha.1").unwrap(),
@@ -323,7 +323,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_signing_full_workflow() {
         // Generate a new keypair
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
 
         // Create a manifest
         let mut manifest = ReleaseManifest::new(
@@ -355,7 +355,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_tampered_version_fails_verification() {
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::new(1, 0, 0),
@@ -376,7 +376,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_tampered_files_fails_verification() {
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::new(1, 0, 0),
@@ -401,7 +401,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_key_id_derivation_consistent() {
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
         let derived_public = private_key.public_key();
 
         let key_id1 = KeyId::from_public_key(&public_key);
@@ -412,7 +412,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_public_key_base64_roundtrip() {
-        let (_, public_key) = generate_keypair();
+        let (_, public_key) = generate_keypair().unwrap();
 
         let encoded = public_key_to_base64(&public_key);
         let decoded = public_key_from_base64(&encoded).unwrap();
@@ -549,7 +549,7 @@ mod tests {
         fs::create_dir_all(&chunks_dir).unwrap();
 
         // Generate keypair
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
         let public_key_b64 = public_key_to_base64(&public_key);
 
         // Create test file content
@@ -647,7 +647,7 @@ mod tests {
         let chunks_dir = releases_dir.join("bh");
         fs::create_dir_all(&chunks_dir).unwrap();
 
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
         let public_key_b64 = public_key_to_base64(&public_key);
 
         let file_content = b"Original content";
@@ -768,7 +768,7 @@ mod tests {
             file1_entry.add_chunk(c.to_chunk_info());
         }
         manifest.add_file(file1_entry);
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
         manifest.signature =
             Some(sign_manifest(&manifest, &private_key).unwrap());
         let key_response = serde_json::json!({

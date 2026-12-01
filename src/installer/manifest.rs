@@ -567,7 +567,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_signature_verification() {
-        let (private_key, public_key) = generate_keypair();
+        let (private_key, public_key) = generate_keypair().unwrap();
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::new(1, 2, 3),
@@ -591,7 +591,7 @@ mod tests {
     fn test_invalid_signature() {
         use base64::Engine;
 
-        let (_private_key, public_key) = generate_keypair();
+        let (_private_key, public_key) = generate_keypair().unwrap();
 
         let mut manifest = ReleaseManifest::new(
             semver::Version::new(1, 0, 0),
@@ -613,7 +613,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_missing_signature() {
-        let (_private_key, public_key) = generate_keypair();
+        let (_private_key, public_key) = generate_keypair().unwrap();
 
         let manifest = ReleaseManifest::new(
             semver::Version::new(1, 0, 0),
