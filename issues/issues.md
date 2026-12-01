@@ -309,3 +309,6 @@ Candidates Ranked by Likelihood:
        • Pronom (DROID): x-fmt/266 (score: 90)
        • DualAnchored: BOF=0, EOF=None (score: 90)
        • FileMagic (upstream Magdir): gzip compressed data, last modified: Tue Mar 17 07:33:36 2015, max compression, from Unix, original size modulo 2^32 303616 (score: 105)
+
+- **macOS HiDPI / Retina backing scale**: [macos_backend.rs](file:///workspaces/ctoolbox/src/installer/gui/macos_backend.rs#L1450-L1458) currently renders at `1.0` point-to-pixel scale for compatibility back to Mac OS X 10.4 Tiger (`Darwin 8`, prior to 10.7's `backingScaleFactor`), so Retina displays on modern macOS scale the buffered `NSImage` at 1x rather than 2x physical pixels.
+- **`yaxi` Kerberos / `XDM-AUTHORIZATION-1` schemes**: [auth.rs](file:///workspaces/ctoolbox/vendor/yaxi/src/display/auth.rs) ranks and selects `MIT-MAGIC-COOKIE-1` entries (with fallback to other cookie records and empty-auth `SetupRequest` for `xhost +local:` / `SI:localuser:` / `-ac` servers), but does not implement DES cryptographic challenge-response for legacy `XDM-AUTHORIZATION-1`.
