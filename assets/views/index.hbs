@@ -216,14 +216,22 @@
                     <li>Approximately 1&nbsp;GB free RAM (16+ GB recommended)</li>
                     <li>Supported operating systems and CPU architectures:
                         <ul class="list-disc pl-5 mt-1">
+                            <li><em>Note: I try to support older operating systems in Collective Toolbox. While Collective Toolbox is in a preliminary state and should not be used for anything requiring security at this time, note that it cannot offer any more security than the underlying operating system, and so older operating systems will not be secure even if using a current Collective Toolbox version.</em></li>
+                            <li>Online demo: Currently requires WASM.</li>
                             <li><strong>Linux</strong> (kernel 3.2 or later): <code>x86_64</code> or 32-bit <code>x86</code> (SSE2) (<code>glibc</code> is <em>not</em> required; it should work regardless of libc)</li>
                             <li><strong>Windows</strong> (Windows 7 SP1 or later): <code>x86_64</code></li>
                             <li><strong>FreeBSD</strong> (FreeBSD 14 or later): <code>x86_64</code></li>
-                            <li><strong>macOS / Mac OS X</strong>: <code>x86_64</code> (macOS 10.14 Mojave or later, untested; also usable via Rosetta&nbsp;2 on Apple Silicon, with native <code>arm64</code> planned) and legacy 32-bit <code>x86</code> (Mac OS X 10.4 Tiger–10.14 Mojave and 2005 Intel Developer Transition Kit; <strong>not secure on legacy OSes</strong>—see warning below)</li>
+                            <li><strong>macOS / Mac OS X</strong>: <code>x86_64</code> (untested - macOS 10.14 Mojave or later, or Rosetta&nbsp;2; native <code>arm64</code> planned) and legacy 32-bit <code>x86</code> (Mac OS X 10.4 Tiger–10.14 Mojave)</li>
                         </ul>
                     </li>
-                    <li>For the graphical interface (WIP, may not work): native Wayland or X11 display server on Linux and FreeBSD, native AppKit GUI on macOS / Mac OS X, native desktop support on Windows (untested and may not work!), or any modern web browser via the local web interface.</li>
-                    <li><small>Legacy end-of-life OS builds (such as Windows 7 and 32-bit Intel Mac OS X 10.4+) are provided as separate or compatibility-shimmed builds with serious security caveats; pre-SSE2 <code>x86</code> and PowerPC CPUs are not currently supported.</small></li>
+                    <li>For the graphical interface (WIP, may not work): Wayland or X11 display server on Linux and FreeBSD, GUI on macOS / Mac OS X, native desktop support on Windows, or any modern web browser via the local web interface. Actively tested configurations:
+                        <ul class="list-disc pl-5 mt-1">
+                            <li>Linux: Wayland, X.Org, and XLibre on Arch; X.Org on Alpine 3.0</li>
+                            <li>Windows 7 and 11</li>
+                            <li>macOS / Mac OS X: 10.4</li>
+                            <li>FreeBSD: X.Org</li>
+                        </ul>
+                    </li>
                 </ul>
                 <div class="flex flex-col gap-4">
                     {{! compiled-css-helper: order-first order-1 order-2 order-3 order-4 }}
