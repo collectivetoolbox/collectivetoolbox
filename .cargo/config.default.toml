@@ -41,6 +41,9 @@ linker = "scripts/i686-darwin-clang"
 [env]
 # Resolves 'scripts/i586-musl-gcc' relative to this config file
 CC_i586_unknown_linux_musl = { value = "scripts/i586-musl-gcc", relative = true }
+CXX_i586_unknown_linux_musl = { value = "scripts/i586-musl-gcc", relative = true }
+CFLAGS_i586_unknown_linux_musl = { value = "-DOPENSSL_NO_ASM=1" }
+CXXFLAGS_i586_unknown_linux_musl = { value = "-DOPENSSL_NO_ASM=1" }
 CC_x86_64_unknown_linux_musl = { value = "scripts/x86_64-musl-gcc", relative = true }
 CC_x86_64_win7_windows_gnu = { value = "x86_64-w64-mingw32-gcc" }
 CXX_x86_64_win7_windows_gnu = { value = "x86_64-w64-mingw32-g++" }

@@ -202,6 +202,27 @@ if [ -n "$includedir" ]; then
     set -- -isystem "$includedir" "$@"
 fi
 
+# For i586 (pre-MMX / pre-SSE / pre-CMOV Pentium baseline), reject compiler
+# feature probes for x86 SIMD extensions (e.g. aws-lc-sys probing `-msse2`) and
+# force `-march=i586` instead of Debian GCC's default `-march=i686`.
+if [ "$arch" = "i586" ]; then
+    has_explicit_march=false
+    for arg in "$@"; do
+        case "$arg" in
+            -mmmx|-msse|-msse2|-msse3|-mssse3|-msse4|-msse4.1|-msse4.2|-msse4a|-mavx*|-mfma*|-mf16c|-maes|-mpclmul|-msha)
+                echo "error: SIMD flag '$arg' is disabled for i586 target builds" >&2
+                exit 1
+                ;;
+            -march=*)
+                has_explicit_march=true
+                ;;
+        esac
+    done
+    if [ "$has_explicit_march" = false ]; then
+        set -- -march=i586 -mno-mmx -mno-sse -mno-sse2 "$@"
+    fi
+fi
+
 # Only add -m32/-m64 if caller didn't already specify one.
 if ! has_arg "-m32" "$@" && ! has_arg "-m64" "$@"; then
     set -- -m"$width" "$@"

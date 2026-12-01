@@ -218,7 +218,7 @@
                         <ul class="list-disc pl-5 mt-1">
                             <li><em>Note: I try to support older operating systems in Collective Toolbox. While Collective Toolbox is in a preliminary state and should not be used for anything requiring security at this time, note that it cannot offer any more security than the underlying operating system, and so older operating systems will not be secure even if using a current Collective Toolbox version.</em></li>
                             <li>Online demo: Currently requires WASM.</li>
-                            <li><strong>Linux</strong> (kernel 3.2 or later): <code>x86_64</code> or 32-bit <code>x86</code> (SSE2) (<code>glibc</code> is <em>not</em> required; it should work regardless of libc)</li>
+                            <li><strong>Linux</strong> (kernel 3.2 or later): <code>x86_64</code> or 32-bit <code>x86</code> (<code>i586</code> Pentium or later) (<code>glibc</code> is <em>not</em> required; it should work regardless of libc)</li>
                             <li><strong>Windows</strong> (Windows 7 SP1 or later): <code>x86_64</code></li>
                             <li><strong>FreeBSD</strong> (FreeBSD 14 or later): <code>x86_64</code></li>
                             <li><strong>macOS / Mac OS X</strong>: <code>x86_64</code> (untested - macOS 10.14 Mojave or later, or Rosetta&nbsp;2; native <code>arm64</code> planned) and legacy 32-bit <code>x86</code> (Mac OS X 10.4 Tiger–10.14 Mojave)</li>
@@ -263,7 +263,7 @@
                             </div>
                             <div class="p-4">
                                 <h3 class="mb-2">Linux x86</h3>
-                                <p class="mb-3">For 32-bit Linux systems with SSE2 support.</p>
+                                <p class="mb-3">For 32-bit Linux systems (Pentium <code>i586</code> or later; SSE2 is not required).</p>
                                 <p class="mb-2">
                                      <a href="/installer-linux-x86" class="link-download">Download online installer{{#if sizes.linux_x86_installer}} ({{sizes.linux_x86_installer}}){{/if}}</a>
                                 </p>
