@@ -18,6 +18,7 @@
  */
 
 #include <stdint.h>
+#include "ppc_darwin_abi.h"
 
 /*
  * Process-wide argument/environment globals expected in classic pre-10.8
@@ -48,7 +49,13 @@ struct __ctb_dyld_section {
     uintptr_t reserved[5];
 };
 
-__attribute__((section("__DATA,__dyld"), used))
+#ifdef __ELF__
+#define CTB_DYLD_SECTION_ATTR __attribute__((section(".dyld_data"), used))
+#else
+#define CTB_DYLD_SECTION_ATTR __attribute__((section("__DATA,__dyld"), used))
+#endif
+
+CTB_DYLD_SECTION_ATTR
 static volatile struct __ctb_dyld_section s_ctb_dyld_section = {
     0, 0, { 0, 0, 0, 0, 0 }
 };
@@ -58,7 +65,7 @@ int _dyld_func_lookup(const char *dyld_func_name, void **address);
 int _dyld_func_lookup(const char *dyld_func_name, void **address) {
     int (*lookup_fn)(const char *, void **) = s_ctb_dyld_section.func_lookup;
     if (lookup_fn != 0) {
-        return lookup_fn(dyld_func_name, address);
+        return CTB_DARWIN_CALL2(int, lookup_fn, dyld_func_name, address);
     }
     if (address != 0) {
         *address = 0;
@@ -66,19 +73,38 @@ int _dyld_func_lookup(const char *dyld_func_name, void **address) {
     return 0;
 }
 
+#ifdef __ELF__
+#define CTB_WEAK_IMPORT __attribute__((weak))
+#else
+#define CTB_WEAK_IMPORT __attribute__((weak_import))
+#endif
+
 extern int *_NSGetArgc(void);
 extern char ***_NSGetArgv(void);
 extern char ***_NSGetEnviron(void);
 extern char **_NSGetProgname(void);
-extern void (*mach_init_routine)(void) __attribute__((weak_import));
-extern int (*_cthread_init_routine)(void) __attribute__((weak_import));
-extern void __keymgr_dwarf2_register_sections(void) __attribute__((weak_import));
-extern int main(int argc, char **argv, char **envp, char **apple);
+extern void (*mach_init_routine)(void) CTB_WEAK_IMPORT;
+extern int (*_cthread_init_routine)(void) CTB_WEAK_IMPORT;
+#ifndef __ELF__
+extern void __keymgr_dwarf2_register_sections(void) CTB_WEAK_IMPORT;
+#endif
+#ifdef __ELF__
+typedef void (*ctb_init_fn_t)(void);
+extern ctb_init_fn_t __init_array_start[] __attribute__((visibility("hidden")));
+extern ctb_init_fn_t __init_array_end[] __attribute__((visibility("hidden")));
+#endif
+extern int ctb_user_main(int argc, char **argv, char **envp, char **apple)
+    CTB_ASM_SYM("main");
 extern void exit(int status) __attribute__((noreturn));
 
 void __ctb_darwin_start(uintptr_t *initial_sp) __attribute__((noreturn));
 
 void __ctb_darwin_start(uintptr_t *initial_sp) {
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+    if (initial_sp[0] == 0 && initial_sp[1] != 0 && initial_sp[1] < 0x100000u) {
+        initial_sp++;
+    }
+#endif
     int argc = (int)initial_sp[0];
     char **argv = (char **)&initial_sp[1];
     char **envp = &argv[argc + 1];
@@ -112,10 +138,10 @@ void __ctb_darwin_start(uintptr_t *initial_sp) {
      * handled via weak_import).
      */
     if (&mach_init_routine != 0 && mach_init_routine != 0) {
-        mach_init_routine();
+        CTB_DARWIN_CALL0_VOID(mach_init_routine);
     }
     if (&_cthread_init_routine != 0 && _cthread_init_routine != 0) {
-        (*_cthread_init_routine)();
+        (void)CTB_DARWIN_CALL0(int, _cthread_init_routine);
     }
 
     int *ns_argc = _NSGetArgc();
@@ -135,6 +161,7 @@ void __ctb_darwin_start(uintptr_t *initial_sp) {
         *ns_prog = (char *)__progname;
     }
 
+#ifndef __ELF__
     /*
      * Register (__TEXT, __eh_frame) unwind sections across loaded images with
      * Darwin 8/9's keymgr list so libgcc_s.1.dylib can unwind frames.
@@ -142,19 +169,30 @@ void __ctb_darwin_start(uintptr_t *initial_sp) {
     if (&__keymgr_dwarf2_register_sections != 0) {
         __keymgr_dwarf2_register_sections();
     }
+#endif
 
     int (*lookup_fn)(const char *, void **) = s_ctb_dyld_section.func_lookup;
     if (lookup_fn != 0) {
         void (*run_delayed_inits)(void) = 0;
-        lookup_fn(
+        (void)CTB_DARWIN_CALL2(
+            int,
+            lookup_fn,
             "__dyld_make_delayed_module_initializer_calls",
             (void **)&run_delayed_inits
         );
         if (run_delayed_inits != 0) {
-            run_delayed_inits();
+            CTB_DARWIN_CALL0_VOID(run_delayed_inits);
         }
     }
 
-    int rc = main(argc, argv, envp, apple);
+#ifdef __ELF__
+    for (ctb_init_fn_t *fn = __init_array_start; fn < __init_array_end; fn++) {
+        if (*fn != 0 && *fn != (ctb_init_fn_t)(uintptr_t)-1) {
+            (*fn)();
+        }
+    }
+#endif
+
+    int rc = ctb_user_main(argc, argv, envp, apple);
     exit(rc);
 }

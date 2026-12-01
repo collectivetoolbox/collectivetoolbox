@@ -209,18 +209,28 @@ SURGICAL_FREEBSD_PATCHES = [
                 "struct __sigset sc_mask;\t/* signal mask to restore */",
                 "__sigset_t sc_mask;\t/* signal mask to restore */",
             ),
+            (
+                "#endif /* __amd64__ */",
+                "#endif /* __amd64__ */\n\n"
+                "#if defined(__aarch64__) || defined(__arm64__) || defined(__ppc__) || defined(__powerpc__) || defined(__POWERPC__)\n"
+                "typedef int sig_atomic_t;\n"
+                "#endif",
+            ),
         ],
         [],
-        "#if defined(__aarch64__) || defined(__arm64__)\ntypedef int sig_atomic_t;\n#endif\n",
+        "",
     ),
     (
         "x86/ucontext.h",
         [],
         [],
-        "/* Apple arm64 mcontext_t pointer typedef (matching vendored libc crate, MIT OR Apache-2.0). */\n"
+        "/* Apple arm64 & ppc mcontext_t pointer typedefs (matching vendored libc crate, MIT OR Apache-2.0). */\n"
         "#if defined(__aarch64__) || defined(__arm64__)\n"
         "struct __darwin_mcontext64;\n"
         "typedef struct __darwin_mcontext64 *mcontext_t;\n"
+        "#elif defined(__ppc__) || defined(__powerpc__) || defined(__POWERPC__)\n"
+        "struct __darwin_mcontext;\n"
+        "typedef struct __darwin_mcontext *mcontext_t;\n"
         "#endif\n",
     ),
     (
@@ -228,7 +238,7 @@ SURGICAL_FREEBSD_PATCHES = [
         [
             (
                 "#define LDBL_MANT_DIG\t64",
-                "#if defined(__aarch64__) || defined(__arm64__)\n"
+                "#if defined(__aarch64__) || defined(__arm64__) || defined(__ppc__) || defined(__powerpc__) || defined(__POWERPC__)\n"
                 "#define LDBL_MANT_DIG\t__LDBL_MANT_DIG__\n"
                 "#define LDBL_EPSILON\t__LDBL_EPSILON__\n"
                 "#define LDBL_DIG\t__LDBL_DIG__\n"
@@ -287,6 +297,8 @@ SURGICAL_FREEBSD_PATCHES = [
                 "#define\t_JBLEN\t12",
                 "#if defined(__aarch64__) || defined(__arm64__)\n"
                 "#define\t_JBLEN\t28\n"
+                "#elif defined(__ppc__) || defined(__powerpc__) || defined(__POWERPC__)\n"
+                "#define\t_JBLEN\t192\n"
                 "#else\n"
                 "#define\t_JBLEN\t20\n"
                 "#endif",
@@ -299,26 +311,53 @@ SURGICAL_FREEBSD_PATCHES = [
         "sys/cdefs.h",
         [
             (
-                '#define __DARWIN_SUF_64_BIT_INO_T "$INODE64"',
+                '#define __DARWIN_SUF_64_BIT_INO_T "$INODE64"\n'
+                "#if defined(__i386__) && __DARWIN_UNIX03",
+                "#ifdef __ELF__\n"
+                '#define __DARWIN_SYM_PREFIX ""\n'
+                "#else\n"
+                '#define __DARWIN_SYM_PREFIX "_"\n'
+                "#endif\n"
                 "#if defined(__aarch64__) || defined(__arm64__)\n"
                 '#define __DARWIN_SUF_64_BIT_INO_T ""\n'
                 '#define __DARWIN_SUF_1050 ""\n'
                 "#else\n"
                 '#define __DARWIN_SUF_64_BIT_INO_T "$INODE64"\n'
                 '#define __DARWIN_SUF_1050 "$1050"\n'
-                "#endif",
+                "#endif\n"
+                "#if (defined(__i386__) || defined(__ppc__) || defined(__powerpc__) || defined(__POWERPC__)) && __DARWIN_UNIX03",
             ),
             (
+                '#define __DARWIN_ALIAS(sym) __asm("_" __STRING(sym) __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_ALIAS_C(sym) __asm("_" __STRING(sym) __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_ALIAS_I(sym) __asm("_" __STRING(sym) __DARWIN_SUF_64_BIT_INO_T __DARWIN_SUF_UNIX03)\n'
+                "#if defined(__i386__) || defined(__x86_64__)\n"
+                '#define __DARWIN_INODE64(sym) __asm("_" __STRING(sym) __DARWIN_SUF_64_BIT_INO_T)\n'
+                "#else\n"
+                "#define __DARWIN_INODE64(sym)\n"
+                "#endif\n"
                 '#define __DARWIN_1050(sym) __asm("_" __STRING(sym) "$1050")\n'
                 '#define __DARWIN_1050ALIAS(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_UNIX03)\n'
                 '#define __DARWIN_1050ALIAS_C(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_UNIX03)\n'
                 '#define __DARWIN_1050ALIAS_I(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_64_BIT_INO_T __DARWIN_SUF_UNIX03)\n'
-                '#define __DARWIN_1050INODE64(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_64_BIT_INO_T)',
-                '#define __DARWIN_1050(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050)\n'
-                '#define __DARWIN_1050ALIAS(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_UNIX03)\n'
-                '#define __DARWIN_1050ALIAS_C(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_UNIX03)\n'
-                '#define __DARWIN_1050ALIAS_I(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_64_BIT_INO_T __DARWIN_SUF_UNIX03)\n'
-                '#define __DARWIN_1050INODE64(sym) __asm("_" __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_64_BIT_INO_T)',
+                '#define __DARWIN_1050INODE64(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_64_BIT_INO_T)\n'
+                '#define __DARWIN_EXTSN(sym) __asm("_" __STRING(sym) "$DARWIN_EXTSN")\n'
+                '#define __DARWIN_EXTSN_C(sym) __asm("_" __STRING(sym) "$DARWIN_EXTSN")',
+                '#define __DARWIN_ALIAS(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_ALIAS_C(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_ALIAS_I(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) __DARWIN_SUF_64_BIT_INO_T __DARWIN_SUF_UNIX03)\n'
+                "#if defined(__i386__) || defined(__x86_64__) || defined(__ppc__) || defined(__powerpc__) || defined(__POWERPC__)\n"
+                '#define __DARWIN_INODE64(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) __DARWIN_SUF_64_BIT_INO_T)\n'
+                "#else\n"
+                "#define __DARWIN_INODE64(sym)\n"
+                "#endif\n"
+                '#define __DARWIN_1050(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) __DARWIN_SUF_1050)\n'
+                '#define __DARWIN_1050ALIAS(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_1050ALIAS_C(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_1050ALIAS_I(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_64_BIT_INO_T __DARWIN_SUF_UNIX03)\n'
+                '#define __DARWIN_1050INODE64(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) __DARWIN_SUF_1050 __DARWIN_SUF_64_BIT_INO_T)\n'
+                '#define __DARWIN_EXTSN(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) "$DARWIN_EXTSN")\n'
+                '#define __DARWIN_EXTSN_C(sym) __asm(__DARWIN_SYM_PREFIX __STRING(sym) "$DARWIN_EXTSN")',
             ),
         ],
         [],
@@ -363,8 +402,36 @@ SURGICAL_FREEBSD_PATCHES = [
         "",
     ),
     (
+        "TargetConditionals.h",
+        [
+            (
+                "#define TARGET_CPU_PPC          0",
+                "#define TARGET_CPU_PPC          (defined(__ppc__) || defined(__powerpc__) || defined(__POWERPC__))",
+            ),
+            (
+                "#define TARGET_RT_LITTLE_ENDIAN 1\n"
+                "#define TARGET_RT_BIG_ENDIAN    0",
+                "#ifdef __BIG_ENDIAN__\n"
+                "#define TARGET_RT_LITTLE_ENDIAN 0\n"
+                "#define TARGET_RT_BIG_ENDIAN    1\n"
+                "#else\n"
+                "#define TARGET_RT_LITTLE_ENDIAN 1\n"
+                "#define TARGET_RT_BIG_ENDIAN    0\n"
+                "#endif",
+            ),
+        ],
+        [],
+        "",
+    ),
+    (
         "llvm-libc-types/fenv_t.h",
-        [("#elif defined(__x86_64__)", "#elif defined(__x86_64__) || defined(__i386__)")],
+        [
+            ("#elif defined(__x86_64__)", "#elif defined(__x86_64__) || defined(__i386__)"),
+            (
+                "#elif defined(__riscv)",
+                "#elif defined(__riscv) || defined(__ppc__) || defined(__powerpc__) || defined(__POWERPC__)",
+            ),
+        ],
         [],
         "",
     ),
@@ -610,7 +677,7 @@ VALIDATION_UMBRELLA_C = """\
 VALID_MACHO_SYM_RE = re.compile(r"^[A-Za-z_.$][A-Za-z0-9_.$]*$")
 
 
-def extract_c_ast_symbols(target_triple, extra_flags=()):
+def extract_c_ast_symbols(target_triple, extra_flags=(), add_macho_underscore=False):
     cmd = [
         "clang",
         f"--target={target_triple}",
@@ -643,10 +710,35 @@ def extract_c_ast_symbols(target_triple, extra_flags=()):
         if node.get("isImplicit"):
             continue
         mangled = node.get("mangledName")
-        if mangled and VALID_MACHO_SYM_RE.match(mangled):
-            syms.add(mangled)
+        if mangled:
+            if add_macho_underscore:
+                mangled = "_" + mangled
+            if VALID_MACHO_SYM_RE.match(mangled):
+                syms.add(mangled)
     return syms
 
+
+PPC_DARWIN_CC_FLAGS = (
+    "-mcpu=750",
+    "-fsigned-char",
+    "-fPIC",
+    "-femulated-tls",
+    "-mlong-double-128",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-U__linux__",
+    "-U__linux",
+    "-Ulinux",
+    "-U__gnu_linux__",
+    "-U__WINT_TYPE__",
+    "-D__WINT_TYPE__=int",
+    "-D__APPLE__=1",
+    "-D__MACH__=1",
+    "-D__ppc__=1",
+    "-D__POWERPC__=1",
+    "-D__MAC_OS_X_VERSION_MIN_REQUIRED=1040",
+    "-D__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__=1040",
+)
 
 header_c_syms = set()
 header_c_syms.update(
@@ -655,9 +747,18 @@ header_c_syms.update(
         extra_flags=("-march=pentium-m", "-msse2", "-mdynamic-no-pic", "-femulated-tls"),
     )
 )
+header_c_syms.update(
+    extract_c_ast_symbols(
+        "powerpc-unknown-linux-gnu",
+        extra_flags=PPC_DARWIN_CC_FLAGS,
+        add_macho_underscore=True,
+    )
+)
 header_c_syms.update(extract_c_ast_symbols("x86_64-apple-macos10.14"))
 header_c_syms.update(extract_c_ast_symbols("arm64-apple-macos11.0"))
-print(f"  Validated umbrella headers on i386, x86_64 & arm64 ({len(header_c_syms)} C header symbols)")
+print(
+    f"  Validated umbrella headers on i386, ppc, x86_64 & arm64 ({len(header_c_syms)} C header symbols)"
+)
 
 with open(os.path.join(cleaned_sdk_root, "generate-stubs.py"), "r", encoding="utf-8") as fp:
     gen_stubs_src = fp.read()
@@ -809,13 +910,13 @@ def write_tbd_v4(tbd_path, install_name, symbols, license_comment, current_versi
         fp.write("--- !tapi-tbd\n")
         fp.write(license_comment)
         fp.write("tbd-version:     4\n")
-        fp.write("targets:         [ i386-macos, x86_64-macos, arm64-macos ]\n")
+        fp.write("targets:         [ i386-macos, ppc-macos, x86_64-macos, arm64-macos ]\n")
         fp.write(f"install-name:    '{install_name}'\n")
         if current_version:
             fp.write(f"current-version: {current_version}\n")
         if sorted_syms:
             fp.write("exports:\n")
-            fp.write("  - targets:         [ i386-macos, x86_64-macos, arm64-macos ]\n")
+            fp.write("  - targets:         [ i386-macos, ppc-macos, x86_64-macos, arm64-macos ]\n")
             fp.write("    symbols:         [\n")
             for idx, sym in enumerate(sorted_syms):
                 comma = "," if idx + 1 < len(sorted_syms) else ""
@@ -1448,6 +1549,136 @@ subprocess.run(
 subprocess.run(["llvm-ar", "rcs", shim_a, shim_obj], check=True)
 os.remove(shim_obj)
 print("  Compiled crt1_i386.o, crt1_runtime_i386.o, and libctb_darwin_legacy_shim.a")
+
+ppc_cc_flags = [
+    "clang",
+    "--target=powerpc-unknown-linux-gnu",
+    *PPC_DARWIN_CC_FLAGS,
+    f"--sysroot={sysroot}",
+    "-Qunused-arguments",
+]
+subprocess.run(
+    ppc_cc_flags
+    + [
+        "-c",
+        os.path.join(macos_support_dir, "crt1_ppc.S"),
+        "-o",
+        os.path.join(lib_dir, "crt1_ppc.o"),
+    ],
+    check=True,
+)
+subprocess.run(
+    ppc_cc_flags
+    + [
+        "-O2",
+        "-c",
+        os.path.join(macos_support_dir, "crt1_runtime.c"),
+        "-o",
+        os.path.join(lib_dir, "crt1_runtime_ppc.o"),
+    ],
+    check=True,
+)
+ppc_shim_objs = []
+for src_name, obj_name in (
+    ("darwin_legacy_shim.c", "darwin_legacy_shim_ppc.o"),
+    ("ppc_darwin_callbacks.c", "ppc_darwin_callbacks_ppc.o"),
+):
+    out_obj = os.path.join(lib_dir, obj_name)
+    subprocess.run(
+        ppc_cc_flags
+        + [
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Wno-unused-parameter",
+            "-c",
+            os.path.join(macos_support_dir, src_name),
+            "-o",
+            out_obj,
+        ],
+        check=True,
+    )
+    ppc_shim_objs.append(out_obj)
+
+if rust_src_dirs:
+    libunwind_root = os.path.join(rust_src_dirs[0], "src/llvm-project/libunwind")
+    libunwind_src = os.path.join(libunwind_root, "src")
+    libunwind_inc = os.path.join(libunwind_root, "include")
+    libunwind_lic = os.path.join(libunwind_root, "LICENSE.TXT")
+    if os.path.isdir(libunwind_src) and os.path.isdir(libunwind_inc):
+        if os.path.isfile(libunwind_lic):
+            shutil.copy2(
+                libunwind_lic,
+                os.path.join(lic_dir, "llvm-libunwind-LICENSE.txt"),
+            )
+        prefix_hdr = os.path.join(macos_support_dir, "ppc_libunwind_prefix.h")
+        common_unw = [
+            f"-I{libunwind_inc}",
+            f"-I{libunwind_src}",
+            "-include",
+            prefix_hdr,
+            "-DNDEBUG",
+            "-O2",
+        ]
+        cxx_unw_obj = os.path.join(lib_dir, "ppc_libunwind_cxx.o")
+        subprocess.run(
+            [
+                "clang++",
+                "--target=powerpc-unknown-linux-gnu",
+                *PPC_DARWIN_CC_FLAGS,
+                f"--sysroot={sysroot}",
+                "-Qunused-arguments",
+                "-nostdinc++",
+                "-std=c++17",
+                "-fno-exceptions",
+                "-fno-rtti",
+                "-funwind-tables",
+                *common_unw,
+                "-c",
+                os.path.join(libunwind_src, "libunwind.cpp"),
+                "-o",
+                cxx_unw_obj,
+            ],
+            check=True,
+        )
+        ppc_shim_objs.append(cxx_unw_obj)
+        for c_unw in ("UnwindLevel1.c", "UnwindLevel1-gcc-ext.c"):
+            c_unw_obj = os.path.join(lib_dir, f"ppc_{c_unw}.o")
+            subprocess.run(
+                ppc_cc_flags
+                + [
+                    "-std=c99",
+                    "-fexceptions",
+                    "-funwind-tables",
+                    *common_unw,
+                    "-c",
+                    os.path.join(libunwind_src, c_unw),
+                    "-o",
+                    c_unw_obj,
+                ],
+                check=True,
+            )
+            ppc_shim_objs.append(c_unw_obj)
+        for s_unw in ("UnwindRegistersRestore.S", "UnwindRegistersSave.S"):
+            s_unw_obj = os.path.join(lib_dir, f"ppc_{s_unw}.o")
+            subprocess.run(
+                ppc_cc_flags
+                + [
+                    *common_unw,
+                    "-c",
+                    os.path.join(libunwind_src, s_unw),
+                    "-o",
+                    s_unw_obj,
+                ],
+                check=True,
+            )
+            ppc_shim_objs.append(s_unw_obj)
+
+ppc_shim_a = os.path.join(lib_dir, "libctb_darwin_legacy_shim_ppc.a")
+subprocess.run(["llvm-ar", "rcs", ppc_shim_a, *ppc_shim_objs], check=True)
+for obj_p in ppc_shim_objs:
+    os.remove(obj_p)
+print("  Compiled crt1_ppc.o, crt1_runtime_ppc.o, and libctb_darwin_legacy_shim_ppc.a")
 
 # Create lightweight symlink overlay of rust-src fixing Rust 1.92's 64-bit-only
 # `as i64` cast in `library/std/src/sys/pal/unix/sync/condvar.rs` on 32-bit Apple.

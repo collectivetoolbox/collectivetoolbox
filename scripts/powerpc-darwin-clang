@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of Collective Toolbox, a database and document workspace and utilities.
+# Copyright (C) 2026 Collective Toolbox Developers
+# Contact: info@collectivetoolbox.com
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+# A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program.  If not, see <https://www.gnu.org/licenses/>.
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+workspace_root="$(pwd)"
+cd - >/dev/null || exit 1
+
+sysroot="$workspace_root/built/macos-sysroot"
+
+compiler="clang"
+filtered_args=()
+is_compile_only=false
+
+skip_next=""
+for arg in "$@"; do
+    if [[ -n "$skip_next" ]]; then
+        skip_next=""
+        continue
+    fi
+    case "$arg" in
+        --cxx)
+            compiler="clang++"
+            ;;
+        # Reject AltiVec/VSX feature probes so C crates stay PowerPC 750 (G3+) compatible.
+        -maltivec*|-mabi=altivec|-mvsx*|-mpower8*|-mpower9*|-mcrypto)
+            echo "powerpc-darwin-clang: rejecting unsupported PowerPC 750 SIMD flag: $arg" >&2
+            exit 1
+            ;;
+        # Strip Mach-O / Apple target flags rejected by Clang's ELF PowerPC driver.
+        --target=*|-mmacosx-version-min=*|-miphoneos-version-min=*)
+            ;;
+        -target|-arch|-mmacosx-version-min)
+            skip_next="1"
+            ;;
+        -c|-S|-E|-M|-MM)
+            is_compile_only=true
+            filtered_args+=("$arg")
+            ;;
+        -v|--version|-dumpmachine|-dumpversion|-print-*)
+            is_compile_only=true
+            filtered_args+=("$arg")
+            ;;
+        *)
+            filtered_args+=("$arg")
+            ;;
+    esac
+done
+
+if [[ ! -d "$sysroot/usr/include" || ! -f "$sysroot/usr/lib/libSystem.B.tbd" || ! -f "$sysroot/usr/lib/libctb_darwin_legacy_shim_ppc.a" ]]; then
+    echo "error: macOS PowerPC sysroot missing at $sysroot; run ./scripts/compile-macos-sysroot first." >&2
+    exit 1
+fi
+
+if [[ "$is_compile_only" == true ]]; then
+    exec "$compiler" \
+        --target=powerpc-unknown-linux-gnu \
+        -mcpu=750 \
+        -fsigned-char \
+        -fPIC \
+        -femulated-tls \
+        -mlong-double-128 \
+        -ffunction-sections \
+        -fdata-sections \
+        -U__linux__ \
+        -U__linux \
+        -Ulinux \
+        -U__gnu_linux__ \
+        -U__WINT_TYPE__ \
+        -D__WINT_TYPE__=int \
+        -D__APPLE__=1 \
+        -D__MACH__=1 \
+        -D__ppc__=1 \
+        -D__POWERPC__=1 \
+        -D__MAC_OS_X_VERSION_MIN_REQUIRED=1040 \
+        -D__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__=1040 \
+        --sysroot="$sysroot" \
+        -Qunused-arguments \
+        "${filtered_args[@]}"
+fi
+
+# Link step: convert any raw C/C++/asm source inputs to ELF .o files first,
+# then invoke our native ELF->ld.lld->Mach-O 32-bit PowerPC linker (`ctb-macho-ld -arch ppc`).
+macho_ld="${CTB_MACHO_LD:-}"
+if [[ -z "$macho_ld" ]]; then
+    for candidate in \
+        "$workspace_root/built/tools/ctb-macho-ld" \
+        "$workspace_root/target/release/ctb-macho-ld" \
+        "$workspace_root/target/debug/ctb-macho-ld"; do
+        if [[ -x "$candidate" ]]; then
+            macho_ld="$candidate"
+            break
+        fi
+    done
+fi
+
+if [[ -z "$macho_ld" || ! -x "$macho_ld" ]]; then
+    echo "error: ctb-macho-ld binary not found; build ctb-build-support --bin ctb-macho-ld first." >&2
+    exit 1
+fi
+
+tmp_objs=()
+cleanup_tmp() {
+    local f
+    for f in "${tmp_objs[@]+"${tmp_objs[@]}"}"; do
+        if [[ -e "$f" ]]; then
+            rm "$f"
+        fi
+    done
+}
+trap cleanup_tmp EXIT
+
+ld_args=(
+    -arch ppc
+    -syslibroot "$sysroot"
+    -L"$sysroot/usr/lib"
+    -F"$sysroot/System/Library/Frameworks"
+    "$sysroot/usr/lib/crt1_ppc.o"
+    "$sysroot/usr/lib/crt1_runtime_ppc.o"
+)
+
+expect_arg_for=""
+compile_flags=()
+
+for ((i = 0; i < ${#filtered_args[@]}; i++)); do
+    arg="${filtered_args[$i]}"
+    if [[ -n "$expect_arg_for" ]]; then
+        case "$expect_arg_for" in
+            -o|-L|-F|-l|-framework|-syslibroot|-macos_version_min|-macosx_version_min|-undefined|-U|-exported_symbol|-exported_symbols_list|-unexported_symbol|-unexported_symbols_list|-rpath|-install_name|-compatibility_version|-current_version|-sectcreate|-segprot|-pagezero_size|-headerpad|-filelist)
+                ld_args+=("$expect_arg_for" "$arg")
+                ;;
+            -isysroot)
+                compile_flags+=("-isysroot" "$arg")
+                ;;
+            -x)
+                compile_flags+=("-x" "$arg")
+                ;;
+            *)
+                ;;
+        esac
+        expect_arg_for=""
+        continue
+    fi
+
+    case "$arg" in
+        -o|-L|-F|-l|-framework|-syslibroot|-macos_version_min|-macosx_version_min|-undefined|-U|-exported_symbol|-exported_symbols_list|-unexported_symbol|-unexported_symbols_list|-rpath|-install_name|-compatibility_version|-current_version|-filelist)
+            expect_arg_for="$arg"
+            ;;
+        -isysroot|-x)
+            expect_arg_for="$arg"
+            ;;
+        -Wl,*)
+            wl_body="${arg#-Wl,}"
+            IFS=',' read -r -a wl_parts <<< "$wl_body"
+            for wp in "${wl_parts[@]}"; do
+                if [[ -n "$wp" ]]; then
+                    ld_args+=("$wp")
+                fi
+            done
+            ;;
+        -L*|-F*|-l*|-dead_strip|-no_dead_strip_inits_and_terms|-search_paths_first|-headerpad_max_install_names|-pie|-no_pie|-dynamic|-execute)
+            ld_args+=("$arg")
+            ;;
+        -D*|-I*|-O*|-g*|-f*|-m*|-W*|-std=*|-ansi|-pedantic|-pthread)
+            compile_flags+=("$arg")
+            ;;
+        -nodefaultlibs|-nostdlib|-unwindlib=*|-rtlib=*|-stdlib=*|-rdynamic|-shared-libgcc|-static-libgcc)
+            ;;
+        @*)
+            ld_args+=("$arg")
+            ;;
+        *.c|*.cc|*.cpp|*.cxx|*.s|*.S|*.m|*.mm)
+            tmp_o="$(mktemp "${TMPDIR:-/tmp}/ctb-ppc-cc-XXXXXX.o")"
+            tmp_objs+=("$tmp_o")
+            "$compiler" \
+                --target=powerpc-unknown-linux-gnu \
+                -mcpu=750 \
+                -fsigned-char \
+                -fPIC \
+                -femulated-tls \
+                -mlong-double-128 \
+                -ffunction-sections \
+                -fdata-sections \
+                -U__linux__ \
+                -U__linux \
+                -Ulinux \
+                -U__gnu_linux__ \
+                -U__WINT_TYPE__ \
+                -D__WINT_TYPE__=int \
+                -D__APPLE__=1 \
+                -D__MACH__=1 \
+                -D__ppc__=1 \
+                -D__POWERPC__=1 \
+                -D__MAC_OS_X_VERSION_MIN_REQUIRED=1040 \
+                -D__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__=1040 \
+                --sysroot="$sysroot" \
+                -Qunused-arguments \
+                "${compile_flags[@]+"${compile_flags[@]}"}" \
+                -c "$arg" -o "$tmp_o"
+            ld_args+=("$tmp_o")
+            ;;
+        *)
+            ld_args+=("$arg")
+            ;;
+    esac
+done
+
+ld_args+=(
+    "$sysroot/usr/lib/libctb_darwin_legacy_shim_ppc.a"
+    "-lSystem"
+)
+
+"$macho_ld" "${ld_args[@]}"

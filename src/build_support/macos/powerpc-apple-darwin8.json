@@ -1,0 +1,44 @@
+{
+  "arch": "powerpc",
+  "archive-format": "gnu",
+  "binary-format": "elf",
+  "cpu": "750",
+  "crt-objects-fallback": "false",
+  "data-layout": "E-m:e-p:32:32-Fn32-i64:64-n32",
+  "debuginfo-kind": "dwarf",
+  "dll-suffix": ".dylib",
+  "dynamic-linking": true,
+  "eh-frame-header": false,
+  "emit-debug-gdb-scripts": false,
+  "frame-pointer": "always",
+  "function-sections": true,
+  "has-rpath": false,
+  "has-thread-local": false,
+  "is-like-darwin": true,
+  "link-env": [
+    "ZERO_AR_DATE=1"
+  ],
+  "link-env-remove": [
+    "IPHONEOS_DEPLOYMENT_TARGET",
+    "TVOS_DEPLOYMENT_TARGET",
+    "XROS_DEPLOYMENT_TARGET"
+  ],
+  "linker": "scripts/powerpc-darwin-clang",
+  "linker-flavor": "darwin-cc",
+  "linker-is-gnu": false,
+  "llvm-floatabi": "hard",
+  "llvm-target": "powerpc-unknown-linux-gnu",
+  "max-atomic-width": 64,
+  "os": "macos",
+  "relocation-model": "pic",
+  "split-debuginfo": "off",
+  "supported-split-debuginfo": [
+    "off"
+  ],
+  "target-endian": "big",
+  "target-family": [
+    "unix"
+  ],
+  "target-pointer-width": 32,
+  "vendor": "apple"
+}
