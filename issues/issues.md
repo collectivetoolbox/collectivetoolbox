@@ -327,3 +327,5 @@ Candidates Ranked by Likelihood:
 - Panorama apparently spurious(?) dates stored as 65 AE DA (blank = 64 AE DA)? Pan exports as 01/03/00; ctb exports as 12/23/91. Bug, probably?
 
 - Cli help should use Branding switch for  name
+
+- :Zone.Identifier I'm looking at from Windows is basically an INI file but uses CRLF between lines, and after the last line there's no CRLF, but there is a null byte.
