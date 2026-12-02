@@ -1,6 +1,7 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace and utilities.
+: This file is part of Collective Toolbox, a database and document workspace
+: and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
@@ -9,21 +10,31 @@
 : Software Foundation, either version 3 of the License, or (at your option) any
 : later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT ANY
-: WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
-: A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+: This program is distributed in the hope that it will be useful, but WITHOUT
+: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
+: details.
 :
-: You should have received a copy of the GNU Affero General Public License along
-: with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public License
+: along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-: Stage 1 arbitrary-precision signed integer (`bigInt`) arithmetic, GCD, and conversion primitives.
+: Stage 1 arbitrary-precision signed integer (`bigInt`) arithmetic, GCD, and
+: conversion primitives.
 ns std/bigint.
-use std/u128: u128Val errOverflow errDivisionByZero u128Zero u128New tryToU64 as u128ToU64 tryToU32 as u128ToU32 tryToU8 as u128ToU8 ::.
-use std/i128: i128Val i128Zero i128Min isNeg as i128IsNeg absU128 as i128AbsU128 tryFromU128 as i128FromU128 tryNeg as i128Neg tryToI64 as i128ToI64 tryToI32 as i128ToI32 ::.
+use std/u128:
+    u128Val errOverflow errDivisionByZero u128Zero u128New
+    tryToU64 as u128ToU64 tryToU32 as u128ToU32 tryToU8 as u128ToU8
+::.
+use std/i128:
+    i128Val i128Zero i128Min isNeg as i128IsNeg absU128 as i128AbsU128
+    tryFromU128 as i128FromU128 tryNeg as i128Neg tryToI64 as i128ToI64
+    tryToI32 as i128ToI32
+::.
 
 : Canonical arbitrary-precision signed integer:
 : slot 0 = `isNeg` (`false` when `>= 0`, `true` when `< 0`),
-: slot 1 = little-endian base-`2^32` limbs with no trailing `u32:0` (`0` is `false` + `[]`).
+: slot 1 = little-endian base-`2^32` limbs with no trailing `u32:0` (`0` is
+: `false` + `[]`).
 : @dc l8589982082
 pub struct bigInt :: b l/u32.
 
@@ -46,31 +57,27 @@ v/l/u32/normLimbs l/u32/raw
     while and gt /n u64:0 eq get /raw sub /n u64:1 u32:0 do
         set /n sub /n u64:1.
     ::.
-    if eq /n len /raw
-        /raw
-        slice /raw u64:0 /n.
+    if eq /n len /raw /raw slice /raw u64:0 /n.
 
 : Builds a canonical `bigInt` from `isNeg` and `raw` little-endian `u32` limbs.
 : @dc l8589982091
 pub v/bigInt/makeBigInt b/isNeg l/u32/raw
     test
         in true l/u32: u32:0 u32:0 ::
-        out structNew bigInt: false l/u32: :: ::.
+        out structNew bigInt: false l/u32: :: ::
         in true l/u32: u32:7 u32:0 ::
-        out structNew bigInt: true l/u32: u32:7 :: ::.
+        out structNew bigInt: true l/u32: u32:7 :: ::
     const l/u32/limbs normLimbs /raw.
-    if eq len /limbs u64:0
-        /intZero
-        structNew bigInt: /isNeg /limbs ::.
+    if eq len /limbs u64:0 /intZero structNew bigInt: /isNeg /limbs ::.
 
 : Returns true iff `x == 0`.
 : @dc l8589982092
 pub v/b/isZero bigInt/x
     test
         in structNew bigInt: false l/u32: :: ::
-        out true.
+        out true
         in structNew bigInt: false l/u32: u32:1 :: ::
-        out false.
+        out false
     eq len field /x u32:1 u64:0.
 
 : Infallible widening `u64 -> bigInt`.
@@ -78,9 +85,9 @@ pub v/b/isZero bigInt/x
 pub v/bigInt/from u64/x
     test
         in u64:0
-        out structNew bigInt: false l/u32: :: ::.
+        out structNew bigInt: false l/u32: :: ::
         in u64:4294967297
-        out structNew bigInt: false l/u32: u32:1 u32:1 :: ::.
+        out structNew bigInt: false l/u32: u32:1 u32:1 :: ::
     if eq /x u64:0
         /intZero
         do
@@ -96,17 +103,15 @@ pub v/bigInt/from u64/x
 pub v/bigInt/from u32/x
     test
         in u32:42
-        out structNew bigInt: false l/u32: u32:42 :: ::.
-    if eq /x u32:0
-        /intZero
-        structNew bigInt: false l/u32: /x :: ::.
+        out structNew bigInt: false l/u32: u32:42 :: ::
+    if eq /x u32:0 /intZero structNew bigInt: false l/u32: /x :: ::.
 
 : Infallible widening `u8 -> bigInt`.
 : @dc l8589982095
 pub v/bigInt/from u8/x
     test
         in u8:255
-        out structNew bigInt: false l/u32: u32:255 :: ::.
+        out structNew bigInt: false l/u32: u32:255 :: ::
     from conv /x u32.
 
 : Infallible widening `u128Val -> bigInt`.
@@ -114,22 +119,24 @@ pub v/bigInt/from u8/x
 pub v/bigInt/from u128Val/x
     test
         in structNew u128Val: u64:0 u64:1 ::
-        out structNew bigInt: false l/u32: u32:0 u32:0 u32:1 :: ::.
+        out structNew bigInt: false l/u32: u32:0 u32:0 u32:1 :: ::
     const u64/lo field /x u32:0.
     const u64/hi field /x u32:1.
-    makeBigInt false l/u32:
-        conv bitAnd /lo u64:4294967295 u32
-        conv shr /lo u32:32 u32
-        conv bitAnd /hi u64:4294967295 u32
-        conv shr /hi u32:32 u32
-    ::.
+    makeBigInt false
+        l/u32:
+            conv bitAnd /lo u64:4294967295 u32 conv shr /lo u32:32 u32
+            conv bitAnd /hi u64:4294967295 u32 conv shr /hi u32:32 u32
+        ::.
 
 : Infallible widening `i128Val -> bigInt`.
 : @dc l8589982097
 pub v/bigInt/from i128Val/x
     test
-        in structNew i128Val: u64:18446744073709551615 u64:18446744073709551615 ::
-        out structNew bigInt: true l/u32: u32:1 :: ::.
+        in
+            structNew i128Val:
+                u64:18446744073709551615 u64:18446744073709551615
+            ::
+        out structNew bigInt: true l/u32: u32:1 :: ::
     const u128Val/mag i128AbsU128 /x.
     const bigInt/pos from /mag.
     makeBigInt i128IsNeg /x field /pos u32:1.
@@ -139,7 +146,7 @@ pub v/bigInt/from i128Val/x
 pub v/bigInt/from i64/x
     test
         in i64:-9223372036854775808
-        out structNew bigInt: true l/u32: u32:0 u32:2147483648 :: ::.
+        out structNew bigInt: true l/u32: u32:0 u32:2147483648 :: ::
     if lt /x i64:0
         do
             const u64/mag wrapSub u64:0 bitcast /x u64.
@@ -153,16 +160,14 @@ pub v/bigInt/from i64/x
 pub v/bigInt/from i32/x
     test
         in i32:-42
-        out structNew bigInt: true l/u32: u32:42 :: ::.
+        out structNew bigInt: true l/u32: u32:42 :: ::
     from conv /x i64.
 
 : Extracts unsigned `u128Val` magnitude if `len limbs <= 4` (`(ok, u128Val)`).
 : @dc l8589982100
 v/tup: b u128Val ::/limbsToU128 l/u32/limbs
     const u64/n len /limbs.
-    if gt /n u64:4
-        return tupNew: false /u128Zero ::
-        nop.
+    if gt /n u64:4 return tupNew: false /u128Zero :: nop.
     const u64/w0 if gt /n u64:0 conv get /limbs u64:0 u64 u64:0.
     const u64/w1 if gt /n u64:1 conv get /limbs u64:1 u64 u64:0.
     const u64/w2 if gt /n u64:2 conv get /limbs u64:2 u64 u64:0.
@@ -174,12 +179,10 @@ v/tup: b u128Val ::/limbsToU128 l/u32/limbs
 pub v/tup: b u128Val u8 ::/tryToU128 bigInt/x
     test
         in structNew bigInt: true l/u32: u32:1 :: ::
-        out tupNew: false structNew u128Val: u64:0 u64:0 :: u8:0 ::.
+        out tupNew: false structNew u128Val: u64:0 u64:0 :: u8:0 ::
         in structNew bigInt: false l/u32: u32:5 :: ::
-        out tupNew: true structNew u128Val: u64:5 u64:0 :: u8:0 ::.
-    if field /x u32:0
-        return tupNew: false /u128Zero /errOverflow ::
-        nop.
+        out tupNew: true structNew u128Val: u64:5 u64:0 :: u8:0 ::
+    if field /x u32:0 return tupNew: false /u128Zero /errOverflow :: nop.
     const tup: b u128Val ::/m limbsToU128 field /x u32:1.
     if field /m u32:0
         tupNew: true field /m u32:1 u8:0 ::
@@ -190,13 +193,17 @@ pub v/tup: b u128Val u8 ::/tryToU128 bigInt/x
 pub v/tup: b i128Val u8 ::/tryToI128 bigInt/x
     test
         in structNew bigInt: true l/u32: u32:0 u32:0 u32:0 u32:2147483648 :: ::
-        out tupNew: true structNew i128Val: u64:0 u64:9223372036854775808 :: u8:0 ::.
-        in structNew bigInt: false l/u32: u32:0 u32:0 u32:0 u32:2147483648 :: ::
-        out tupNew: false structNew i128Val: u64:0 u64:0 :: u8:0 ::.
+        out
+            tupNew:
+                true structNew i128Val: u64:0 u64:9223372036854775808 :: u8:0
+            ::
+        in
+            structNew bigInt:
+                false l/u32: u32:0 u32:0 u32:0 u32:2147483648 ::
+            ::
+        out tupNew: false structNew i128Val: u64:0 u64:0 :: u8:0 ::
     const tup: b u128Val ::/m limbsToU128 field /x u32:1.
-    if not field /m u32:0
-        return tupNew: false /i128Zero /errOverflow ::
-        nop.
+    if not field /m u32:0 return tupNew: false /i128Zero /errOverflow :: nop.
     const u128Val/mag field /m u32:1.
     if field /x u32:0
         if eq /mag u128New u64:0 u64:9223372036854775808
@@ -230,9 +237,9 @@ pub v/tup: b u32 u8 ::/tryToU32 bigInt/x
 pub v/tup: b u8 u8 ::/tryToU8 bigInt/x
     test
         in structNew bigInt: false l/u32: u32:255 :: ::
-        out tupNew: true u8:255 u8:0 ::.
+        out tupNew: true u8:255 u8:0 ::
         in structNew bigInt: false l/u32: u32:256 :: ::
-        out tupNew: false u8:0 u8:0 ::.
+        out tupNew: false u8:0 u8:0 ::
     const tup: b u128Val u8 ::/u tryToU128 /x.
     if not field /u u32:0
         tupNew: false u8:0 /errOverflow ::
@@ -254,14 +261,15 @@ pub v/tup: b i32 u8 ::/tryToI32 bigInt/x
         tupNew: false i32:0 /errOverflow ::
         i128ToI32 field /s u32:1.
 
-: Decodes MSB-first 6-bit Base64 digits (`0..=63`, from `Dc 6 f199 ... Dc 7`) into a canonical `bigInt`.
+: Decodes MSB-first 6-bit Base64 digits (`0..=63`, from `Dc 6 f199 ... Dc 7`)
+: into a canonical `bigInt`.
 : @dc l8589982108
 pub v/bigInt/intFromBase64Digits b/isNeg l/u8/digits
     test
-        in false b"/x00"
-        out structNew bigInt: false l/u32: :: ::.
-        in true b"/x01/x00"
-        out structNew bigInt: true l/u32: u32:64 :: ::.
+        in false b"/0"
+        out structNew bigInt: false l/u32: :: ::
+        in true b"/x01/0"
+        out structNew bigInt: true l/u32: u32:64 :: ::
     const buf/u32/limbs bufNew u32 add div len /digits u64:5 u64:2.
     foreach u8/dig /digits do
         let u64/carry conv /dig u64.
@@ -273,9 +281,7 @@ pub v/bigInt/intFromBase64Digits b/isNeg l/u8/digits
             set /carry shr /prod u32:32.
             set /i add /i u64:1.
         ::.
-        if ne /carry u64:0
-            bufPush /limbs conv /carry u32
-            nop.
+        if ne /carry u64:0 bufPush /limbs conv /carry u32 nop.
     ::.
     makeBigInt /isNeg bufFreeze /limbs.
 
@@ -284,23 +290,15 @@ pub v/bigInt/intFromBase64Digits b/isNeg l/u8/digits
 v/i32/cmpMag l/u32/a l/u32/b
     const u64/la len /a.
     const u64/lb len /b.
-    if lt /la /lb
-        return i32:-1
-        nop.
-    if gt /la /lb
-        return i32:1
-        nop.
+    if lt /la /lb return i32:-1 nop.
+    if gt /la /lb return i32:1 nop.
     let u64/i /la.
     while gt /i u64:0 do
         set /i sub /i u64:1.
         const u32/wa get /a /i.
         const u32/wb get /b /i.
-        if lt /wa /wb
-            return i32:-1
-            nop.
-        if gt /wa /wb
-            return i32:1
-            nop.
+        if lt /wa /wb return i32:-1 nop.
+        if gt /wa /wb return i32:1 nop.
     ::.
     i32:0.
 
@@ -308,10 +306,12 @@ v/i32/cmpMag l/u32/a l/u32/b
 : @dc l8589982110
 pub v/i32/cmp bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:2 :: :: structNew bigInt: false l/u32: u32:1 :: ::
-        out i32:-1.
-        in structNew bigInt: true l/u32: u32:2 :: :: structNew bigInt: true l/u32: u32:5 :: ::
-        out i32:1.
+        in structNew bigInt: true l/u32: u32:2 :: ::
+            structNew bigInt: false l/u32: u32:1 :: ::
+        out i32:-1
+        in structNew bigInt: true l/u32: u32:2 :: ::
+            structNew bigInt: true l/u32: u32:5 :: ::
+        out i32:1
     const b/na field /a u32:0.
     const b/nb field /b u32:0.
     if ne /na /nb
@@ -356,9 +356,9 @@ pub v/b/ge bigInt/a bigInt/b
 pub v/bigInt/neg bigInt/a
     test
         in structNew bigInt: false l/u32: :: ::
-        out structNew bigInt: false l/u32: :: ::.
+        out structNew bigInt: false l/u32: :: ::
         in structNew bigInt: false l/u32: u32:9 :: ::
-        out structNew bigInt: true l/u32: u32:9 :: ::.
+        out structNew bigInt: true l/u32: u32:9 :: ::
     if isZero /a
         /intZero
         structNew bigInt: not field /a u32:0 field /a u32:1 ::.
@@ -385,9 +385,7 @@ v/l/u32/addMag l/u32/a l/u32/b
         set /carry shr /sum u32:32.
         set /i add /i u64:1.
     ::.
-    if ne /carry u64:0
-        bufPush /out conv /carry u32
-        nop.
+    if ne /carry u64:0 bufPush /out conv /carry u32 nop.
     bufFreeze /out.
 
 : Unsigned magnitude subtraction (`a >= b`).
@@ -419,9 +417,7 @@ v/l/u32/subMag l/u32/a l/u32/b
 v/l/u32/mulMag l/u32/a l/u32/b
     const u64/la len /a.
     const u64/lb len /b.
-    if or eq /la u64:0 eq /lb u64:0
-        return l/u32: ::
-        nop.
+    if or eq /la u64:0 eq /lb u64:0 return l/u32: :: nop.
     const buf/u32/out bufFill u32:0 add /la /lb.
     let u64/i u64:0.
     while lt /i /la do
@@ -446,10 +442,12 @@ v/l/u32/mulMag l/u32/a l/u32/b
 : @dc l8589982122
 pub v/bigInt/add bigInt/a bigInt/b
     test
-        in structNew bigInt: false l/u32: u32:4294967295 :: :: structNew bigInt: false l/u32: u32:2 :: ::
-        out structNew bigInt: false l/u32: u32:1 u32:1 :: ::.
-        in structNew bigInt: true l/u32: u32:10 :: :: structNew bigInt: false l/u32: u32:3 :: ::
-        out structNew bigInt: true l/u32: u32:7 :: ::.
+        in structNew bigInt: false l/u32: u32:4294967295 :: ::
+            structNew bigInt: false l/u32: u32:2 :: ::
+        out structNew bigInt: false l/u32: u32:1 u32:1 :: ::
+        in structNew bigInt: true l/u32: u32:10 :: ::
+            structNew bigInt: false l/u32: u32:3 :: ::
+        out structNew bigInt: true l/u32: u32:7 :: ::
     const b/na field /a u32:0.
     const b/nb field /b u32:0.
     const l/u32/la field /a u32:1.
@@ -474,41 +472,35 @@ pub v/bigInt/sub bigInt/a bigInt/b
 : @dc l8589982124
 pub v/bigInt/mul bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:6 :: :: structNew bigInt: false l/u32: u32:7 :: ::
-        out structNew bigInt: true l/u32: u32:42 :: ::.
-    makeBigInt ne field /a u32:0 field /b u32:0 mulMag field /a u32:1 field /b u32:1.
+        in structNew bigInt: true l/u32: u32:6 :: ::
+            structNew bigInt: false l/u32: u32:7 :: ::
+        out structNew bigInt: true l/u32: u32:42 :: ::
+    makeBigInt
+        ne field /a u32:0 field /b u32:0
+        mulMag field /a u32:1 field /b u32:1.
 
 : In-place comparison of `remBuf` (`len == len b + 1`) against `b`.
 : @dc l8589982125
 v/b/remGeDivisor buf/u32/remBuf l/u32/b
     const u64/lb len /b.
-    if ne get /remBuf /lb u32:0
-        return true
-        nop.
+    if ne get /remBuf /lb u32:0 return true nop.
     let u64/i /lb.
     while gt /i u64:0 do
         set /i sub /i u64:1.
         const u32/rw get /remBuf /i.
         const u32/bw get /b /i.
-        if gt /rw /bw
-            return true
-            nop.
-        if lt /rw /bw
-            return false
-            nop.
+        if gt /rw /bw return true nop.
+        if lt /rw /bw return false nop.
     ::.
     true.
 
-: Unsigned magnitude division and remainder `(quotLimbs, remLimbs)` for `len b > 0`.
+: Unsigned magnitude division and remainder `(quotLimbs, remLimbs)` for `len b
+: > 0`.
 : @dc l8589982126
 v/tup: l/u32 l/u32 ::/divModMag l/u32/a l/u32/b
     const i32/mc cmpMag /a /b.
-    if lt /mc i32:0
-        return tupNew: l/u32: :: /a ::
-        nop.
-    if eq /mc i32:0
-        return tupNew: l/u32: u32:1 :: l/u32: :: ::
-        nop.
+    if lt /mc i32:0 return tupNew: l/u32: :: /a :: nop.
+    if eq /mc i32:0 return tupNew: l/u32: u32:1 :: l/u32: :: :: nop.
     const u64/la len /a.
     const u64/lb len /b.
     if eq /lb u64:1
@@ -523,7 +515,8 @@ v/tup: l/u32 l/u32 ::/divModMag l/u32/a l/u32/b
                 bufSet /qBuf /idx conv div /cur /divWord u32.
                 set /remWord rem /cur /divWord.
             ::.
-            const l/u32/rOut if eq /remWord u64:0 l/u32: :: l/u32: conv /remWord u32 ::.
+            const l/u32/rOut
+                if eq /remWord u64:0 l/u32: :: l/u32: conv /remWord u32 ::.
             return tupNew: normLimbs bufFreeze /qBuf /rOut ::.
         ::
         nop.
@@ -542,7 +535,9 @@ v/tup: l/u32 l/u32 ::/divModMag l/u32/a l/u32/b
         while le /k /lb do
             const u32/cur get /remBuf /k.
             const u32/nextCarry shr /cur u32:31.
-            bufSet /remBuf /k bitOr shl bitAnd /cur u32:2147483647 u32:1 /carry.
+            bufSet /remBuf
+                /k
+                bitOr shl bitAnd /cur u32:2147483647 u32:1 /carry.
             set /carry /nextCarry.
             set /k add /k u64:1.
         ::.
@@ -559,13 +554,19 @@ v/tup: l/u32 l/u32 ::/divModMag l/u32/a l/u32/b
                             set /borrow u64:0.
                         ::
                         do
-                            bufSet /remBuf /m conv sub add /rw u64:4294967296 /bw u32.
+                            bufSet /remBuf
+                                /m
+                                conv sub add /rw u64:4294967296 /bw u32.
                             set /borrow u64:1.
                         ::.
                     set /m add /m u64:1.
                 ::.
-                bufSet /remBuf /lb conv sub conv get /remBuf /lb u64 /borrow u32.
-                bufSet /qBuf /wordIdx bitOr get /qBuf /wordIdx shl u32:1 /bitOff.
+                bufSet /remBuf
+                    /lb
+                    conv sub conv get /remBuf /lb u64 /borrow u32.
+                bufSet /qBuf
+                    /wordIdx
+                    bitOr get /qBuf /wordIdx shl u32:1 /bitOff.
             ::
             nop.
     ::.
@@ -575,25 +576,26 @@ v/tup: l/u32 l/u32 ::/divModMag l/u32/a l/u32/b
 : @dc l8589982127
 pub v/tup: b bigInt u8 ::/tryDiv bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:7 :: :: structNew bigInt: false l/u32: u32:3 :: ::
-        out tupNew: true structNew bigInt: true l/u32: u32:2 :: :: u8:0 ::.
-        in structNew bigInt: false l/u32: u32:5 :: :: structNew bigInt: false l/u32: :: ::
-        out tupNew: false structNew bigInt: false l/u32: :: :: u8:1 ::.
-    if isZero /b
-        return tupNew: false /intZero /errDivisionByZero ::
-        nop.
+        in structNew bigInt: true l/u32: u32:7 :: ::
+            structNew bigInt: false l/u32: u32:3 :: ::
+        out tupNew: true structNew bigInt: true l/u32: u32:2 :: :: u8:0 ::
+        in structNew bigInt: false l/u32: u32:5 :: ::
+            structNew bigInt: false l/u32: :: ::
+        out tupNew: false structNew bigInt: false l/u32: :: :: u8:1 ::
+    if isZero /b return tupNew: false /intZero /errDivisionByZero :: nop.
     const tup: l/u32 l/u32 ::/dm divModMag field /a u32:1 field /b u32:1.
-    tupNew: true makeBigInt ne field /a u32:0 field /b u32:0 field /dm u32:0 u8:0 ::.
+    tupNew:
+        true makeBigInt ne field /a u32:0 field /b u32:0 field /dm u32:0 u8:0
+    ::.
 
 : Total `truncRem` on `bigInt` (`tup: b bigInt u8 ::`).
 : @dc l8589982128
 pub v/tup: b bigInt u8 ::/tryTruncRem bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:7 :: :: structNew bigInt: false l/u32: u32:3 :: ::
-        out tupNew: true structNew bigInt: true l/u32: u32:1 :: :: u8:0 ::.
-    if isZero /b
-        return tupNew: false /intZero /errDivisionByZero ::
-        nop.
+        in structNew bigInt: true l/u32: u32:7 :: ::
+            structNew bigInt: false l/u32: u32:3 :: ::
+        out tupNew: true structNew bigInt: true l/u32: u32:1 :: :: u8:0 ::
+    if isZero /b return tupNew: false /intZero /errDivisionByZero :: nop.
     const tup: l/u32 l/u32 ::/dm divModMag field /a u32:1 field /b u32:1.
     tupNew: true makeBigInt field /a u32:0 field /dm u32:1 u8:0 ::.
 
@@ -601,27 +603,30 @@ pub v/tup: b bigInt u8 ::/tryTruncRem bigInt/a bigInt/b
 : @dc l8589982129
 pub v/tup: b bigInt u8 ::/tryMod bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:7 :: :: structNew bigInt: false l/u32: u32:3 :: ::
-        out tupNew: true structNew bigInt: false l/u32: u32:2 :: :: u8:0 ::.
-        in structNew bigInt: true l/u32: u32:7 :: :: structNew bigInt: true l/u32: u32:3 :: ::
-        out tupNew: true structNew bigInt: false l/u32: u32:2 :: :: u8:0 ::.
+        in structNew bigInt: true l/u32: u32:7 :: ::
+            structNew bigInt: false l/u32: u32:3 :: ::
+        out tupNew: true structNew bigInt: false l/u32: u32:2 :: :: u8:0 ::
+        in structNew bigInt: true l/u32: u32:7 :: ::
+            structNew bigInt: true l/u32: u32:3 :: ::
+        out tupNew: true structNew bigInt: false l/u32: u32:2 :: :: u8:0 ::
     const tup: b bigInt u8 ::/trRes tryTruncRem /a /b.
-    if not field /trRes u32:0
-        return /trRes
-        nop.
+    if not field /trRes u32:0 return /trRes nop.
     const bigInt/tr field /trRes u32:1.
     if field /tr u32:0
         tupNew: true add /tr abs /b u8:0 ::
         tupNew: true /tr u8:0 ::.
 
-: Unsigned Euclidean greatest common divisor `gcd(|a|, |b|) >= 0` (`gcd(0, 0) == 0`).
+: Unsigned Euclidean greatest common divisor `gcd(|a|, |b|) >= 0` (`gcd(0, 0)
+: == 0`).
 : @dc l8589982130
 pub v/bigInt/gcd bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:6 :: :: structNew bigInt: true l/u32: u32:4 :: ::
-        out structNew bigInt: false l/u32: u32:2 :: ::.
-        in structNew bigInt: false l/u32: :: :: structNew bigInt: true l/u32: u32:9 :: ::
-        out structNew bigInt: false l/u32: u32:9 :: ::.
+        in structNew bigInt: true l/u32: u32:6 :: ::
+            structNew bigInt: true l/u32: u32:4 :: ::
+        out structNew bigInt: false l/u32: u32:2 :: ::
+        in structNew bigInt: false l/u32: :: ::
+            structNew bigInt: true l/u32: u32:9 :: ::
+        out structNew bigInt: false l/u32: u32:9 :: ::
     let l/u32/x field /a u32:1.
     let l/u32/y field /b u32:1.
     while gt len /y u64:0 do
@@ -635,95 +640,103 @@ pub v/bigInt/gcd bigInt/a bigInt/b
 : @dc l8589982131
 v/b/checkMultiLimbBigInt
     test
-        in.
-        out true.
-    const bigInt/p1 mul from u64:18446744073709551615 from u64:18446744073709551615.
+        in
+        out true
+    const bigInt/p1
+        mul from u64:18446744073709551615 from u64:18446744073709551615.
     const bigInt/p2 mul /p1 from i64:-1000000007.
     const tup: b bigInt u8 ::/q tryDiv /p2 /p1.
     const tup: b bigInt u8 ::/r tryMod /p2 from u64:97.
     and field /q u32:0
         and eq field /q u32:1 from i64:-1000000007
-            and field /r u32:0
-                ge cmp field /r u32:1 /intZero i32:0.
+        and field /r u32:0
+        ge cmp field /r u32:1 /intZero i32:0.
 
-: Predicate returning true iff `add a b` succeeds (always `true` for arbitrary-precision `bigInt`).
+: Predicate returning true iff `add a b` succeeds (always `true` for
+: arbitrary-precision `bigInt`).
 : @dc l8589984698
 pub v/b/canAdd bigInt/a bigInt/b
     true.
 
-: Predicate returning true iff `sub a b` succeeds (always `true` for arbitrary-precision `bigInt`).
+: Predicate returning true iff `sub a b` succeeds (always `true` for
+: arbitrary-precision `bigInt`).
 : @dc l8589984699
 pub v/b/canSub bigInt/a bigInt/b
     true.
 
-: Predicate returning true iff `mul a b` succeeds (always `true` for arbitrary-precision `bigInt`).
+: Predicate returning true iff `mul a b` succeeds (always `true` for
+: arbitrary-precision `bigInt`).
 : @dc l8589984700
 pub v/b/canMul bigInt/a bigInt/b
     true.
 
-: Predicate returning true iff `neg a` succeeds (always `true` for arbitrary-precision `bigInt`).
+: Predicate returning true iff `neg a` succeeds (always `true` for
+: arbitrary-precision `bigInt`).
 : @dc l8589984701
 pub v/b/canNeg bigInt/a
     true.
 
-: Predicate returning true iff `div`/`rem`/`truncRem`/`mod` succeeds (`b != 0`).
+: Predicate returning true iff `div`/`rem`/`truncRem`/`mod` succeeds (`b !=
+: 0`).
 : @dc l8589984702
 pub v/b/canDiv bigInt/a bigInt/b
     test
-        in structNew bigInt: false l/u32: u32:1 :: :: structNew bigInt: false l/u32: :: ::
-        out false.
-        in structNew bigInt: false l/u32: u32:1 :: :: structNew bigInt: false l/u32: u32:2 :: ::
-        out true.
+        in structNew bigInt: false l/u32: u32:1 :: ::
+            structNew bigInt: false l/u32: :: ::
+        out false
+        in structNew bigInt: false l/u32: u32:1 :: ::
+            structNew bigInt: false l/u32: u32:2 :: ::
+        out true
     not isZero /b.
 
 : Checked StageL `div` on `bigInt`, faulting on division by zero.
 : @dc l8589984703
 pub v/bigInt/div bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:7 :: :: structNew bigInt: false l/u32: u32:3 :: ::
-        out structNew bigInt: true l/u32: u32:2 :: ::.
-        in structNew bigInt: false l/u32: u32:5 :: :: structNew bigInt: false l/u32: :: ::
-        out fault.
+        in structNew bigInt: true l/u32: u32:7 :: ::
+            structNew bigInt: false l/u32: u32:3 :: ::
+        out structNew bigInt: true l/u32: u32:2 :: ::
+        in structNew bigInt: false l/u32: u32:5 :: ::
+            structNew bigInt: false l/u32: :: ::
+        out fault
     const tup: b bigInt u8 ::/r tryDiv /a /b.
-    if not field /r u32:0
-        fault
-        field /r u32:1.
+    if not field /r u32:0 fault field /r u32:1.
 
 : Checked StageL `rem` on `bigInt`, faulting on division by zero.
 : @dc l8589984704
 pub v/bigInt/rem bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:7 :: :: structNew bigInt: false l/u32: u32:3 :: ::
-        out structNew bigInt: true l/u32: u32:1 :: ::.
-        in structNew bigInt: false l/u32: u32:5 :: :: structNew bigInt: false l/u32: :: ::
-        out fault.
+        in structNew bigInt: true l/u32: u32:7 :: ::
+            structNew bigInt: false l/u32: u32:3 :: ::
+        out structNew bigInt: true l/u32: u32:1 :: ::
+        in structNew bigInt: false l/u32: u32:5 :: ::
+            structNew bigInt: false l/u32: :: ::
+        out fault
     const tup: b bigInt u8 ::/r tryTruncRem /a /b.
-    if not field /r u32:0
-        fault
-        field /r u32:1.
+    if not field /r u32:0 fault field /r u32:1.
 
 : Checked StageL `truncRem` on `bigInt`, faulting on division by zero.
 : @dc l8589984705
 pub v/bigInt/truncRem bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:7 :: :: structNew bigInt: false l/u32: u32:3 :: ::
-        out structNew bigInt: true l/u32: u32:1 :: ::.
-        in structNew bigInt: false l/u32: u32:5 :: :: structNew bigInt: false l/u32: :: ::
-        out fault.
+        in structNew bigInt: true l/u32: u32:7 :: ::
+            structNew bigInt: false l/u32: u32:3 :: ::
+        out structNew bigInt: true l/u32: u32:1 :: ::
+        in structNew bigInt: false l/u32: u32:5 :: ::
+            structNew bigInt: false l/u32: :: ::
+        out fault
     const tup: b bigInt u8 ::/r tryTruncRem /a /b.
-    if not field /r u32:0
-        fault
-        field /r u32:1.
+    if not field /r u32:0 fault field /r u32:1.
 
 : Checked StageL `mod` on `bigInt`, faulting on division by zero.
 : @dc l8589984706
 pub v/bigInt/mod bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:7 :: :: structNew bigInt: false l/u32: u32:3 :: ::
-        out structNew bigInt: false l/u32: u32:2 :: ::.
-        in structNew bigInt: false l/u32: u32:5 :: :: structNew bigInt: false l/u32: :: ::
-        out fault.
+        in structNew bigInt: true l/u32: u32:7 :: ::
+            structNew bigInt: false l/u32: u32:3 :: ::
+        out structNew bigInt: false l/u32: u32:2 :: ::
+        in structNew bigInt: false l/u32: u32:5 :: ::
+            structNew bigInt: false l/u32: :: ::
+        out fault
     const tup: b bigInt u8 ::/r tryMod /a /b.
-    if not field /r u32:0
-        fault
-        field /r u32:1.
+    if not field /r u32:0 fault field /r u32:1.

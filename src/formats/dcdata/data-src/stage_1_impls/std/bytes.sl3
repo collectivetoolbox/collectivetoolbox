@@ -1,6 +1,7 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace and utilities.
+: This file is part of Collective Toolbox, a database and document workspace
+: and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
@@ -9,14 +10,16 @@
 : Software Foundation, either version 3 of the License, or (at your option) any
 : later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT ANY
-: WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
-: A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+: This program is distributed in the hope that it will be useful, but WITHOUT
+: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
+: details.
 :
-: You should have received a copy of the GNU Affero General Public License along
-: with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public License
+: along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-: Stage 1 byte-sequence splitting (`explode`) and joining (`implode`) primitives.
+: Stage 1 byte-sequence splitting (`explode`) and joining (`implode`)
+: primitives.
 ns std/bytes.
 
 : Private helper checking whether `sep` matches `input` starting at `pos`.
@@ -25,34 +28,35 @@ v/b/matchesAt l/u8/input u64/pos l/u8/sep
     const u64/sepLen len /sep.
     let u64/k u64:0.
     while lt /k /sepLen do
-        if ne get /input add /pos /k get /sep /k
-            return false
-            nop.
+        if ne get /input add /pos /k get /sep /k return false nop.
         set /k add /k u64:1.
     ::.
     true.
 
 : Splits `input` at each non-overlapping left-to-right occurrence of `sep`.
-: When `sep` is non-empty, preserves leading, trailing, and adjacent empty slices so
-: `implode sep (explode sep x) == x`. When `sep` is empty (`b""`), splits `input` into
-: individual 1-byte slices (`explode b"" b"" == []` and `explode b"" b"abc" == [b"a", b"b", b"c"]`).
+: When `sep` is non-empty, preserves leading, trailing, and adjacent empty
+: slices so
+: `implode sep (explode sep x) == x`. When `sep` is empty (`b""`), splits
+: `input` into
+: individual 1-byte slices (`explode b"" b"" == []` and `explode b"" b"abc" ==
+: [b"a", b"b", b"c"]`).
 : @dc l8589978239
 pub v/l/l/u8/explode l/u8/sep l/u8/input
     test
         in b"," b"a,b,c"
-        out l/l/u8: b"a" b"b" b"c" ::.
+        out l/l/u8: b"a" b"b" b"c" ::
         in b"," b",a,,b,"
-        out l/l/u8: b"" b"a" b"" b"b" b"" ::.
+        out l/l/u8: b"" b"a" b"" b"b" b"" ::
         in b"," b""
-        out l/l/u8: b"" ::.
+        out l/l/u8: b"" ::
         in b"--" b"a---b"
-        out l/l/u8: b"a" b"-b" ::.
+        out l/l/u8: b"a" b"-b" ::
         in b"xyz" b"ab"
-        out l/l/u8: b"ab" ::.
+        out l/l/u8: b"ab" ::
         in b"" b""
-        out l/l/u8: ::.
+        out l/l/u8: ::
         in b"" b"abc"
-        out l/l/u8: b"a" b"b" b"c" ::.
+        out l/l/u8: b"a" b"b" b"c" ::
     const u64/sepLen len /sep.
     const u64/inLen len /input.
     if eq /sepLen u64:0
@@ -86,26 +90,25 @@ pub v/l/l/u8/explode l/u8/sep l/u8/input
     bufPush /outBuf slice /input /segStart /inLen.
     bufFreeze /outBuf.
 
-: Concatenates `parts` in linear `O(N)` time inserting `sep` between adjacent slices.
+: Concatenates `parts` in linear `O(N)` time inserting `sep` between adjacent
+: slices.
 : @dc l8589978240
 pub v/l/u8/implode l/u8/sep l/l/u8/parts
     test
         in b"," l/l/u8: b"a" b"b" b"c" ::
-        out b"a,b,c".
+        out b"a,b,c"
         in b"," l/l/u8: b"" b"a" b"" b"b" b"" ::
-        out b",a,,b,".
+        out b",a,,b,"
         in b"," l/l/u8: b"" ::
-        out b"".
+        out b""
         in b"," l/l/u8: ::
-        out b"".
+        out b""
         in b"" l/l/u8: b"ab" b"cd" ::
-        out b"abcd".
+        out b"abcd"
         in b"--" l/l/u8: b"a" b"-b" ::
-        out b"a---b".
+        out b"a---b"
     const u64/count len /parts.
-    if eq /count u64:0
-        return b""
-        nop.
+    if eq /count u64:0 return b"" nop.
     let u64/total mul sub /count u64:1 len /sep.
     let u64/i u64:0.
     while lt /i /count do
@@ -115,9 +118,7 @@ pub v/l/u8/implode l/u8/sep l/l/u8/parts
     const buf/u8/outBuf bufNew u8 /total.
     set /i u64:0.
     while lt /i /count do
-        if gt /i u64:0
-            bufExtend /outBuf /sep
-            nop.
+        if gt /i u64:0 bufExtend /outBuf /sep nop.
         bufExtend /outBuf get /parts /i.
         set /i add /i u64:1.
     ::.

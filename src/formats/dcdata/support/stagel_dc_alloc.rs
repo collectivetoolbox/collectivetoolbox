@@ -950,8 +950,11 @@ pub fn format_all_stagel_files_in_repo(
         .collect();
     let workspace = parse_and_validate_workspace(&inputs)?;
 
-    let mut formatted_sources = Vec::with_capacity(files.len());
-    for (f, vm) in files.iter().zip(workspace.modules.iter()) {
+    let mut formatted_sources = vec![String::new(); files.len()];
+    for vm in &workspace.modules {
+        let f = files
+            .get(vm.input_index)
+            .context("Invalid module input_index")?;
         let formatted = match vm.module.dialect {
             StageDialect::StageL3 => {
                 format_module_to_sl3_strict(&vm.module).with_context(|| {
@@ -964,7 +967,10 @@ pub fn format_all_stagel_files_in_repo(
                 })?
             }
         };
-        formatted_sources.push(formatted);
+        let slot = formatted_sources
+            .get_mut(vm.input_index)
+            .context("Invalid module input_index")?;
+        *slot = formatted;
     }
 
     // Re-parse, re-validate, and run inline tests across the formatted workspace
@@ -983,11 +989,13 @@ pub fn format_all_stagel_files_in_repo(
         .context("Running inline tests on formatted workspace failed")?;
     test_rep.ensure_all_passed()?;
 
-    for ((f, first_fmt), vm2) in files
-        .iter()
-        .zip(formatted_sources.iter())
-        .zip(fmt_workspace.modules.iter())
-    {
+    for vm2 in &fmt_workspace.modules {
+        let f = files
+            .get(vm2.input_index)
+            .context("Invalid module input_index")?;
+        let first_fmt = formatted_sources
+            .get(vm2.input_index)
+            .context("Invalid module input_index")?;
         let second_fmt = match vm2.module.dialect {
             StageDialect::StageL3 => format_module_to_sl3_strict(&vm2.module)?,
             StageDialect::StageR3 => format_module_to_sr3_strict(&vm2.module)?,
