@@ -66,7 +66,7 @@ pub const fn newsletter_url() -> &'static str {
     }
 }
 
-pub fn application_name() -> &'static str {
+pub const fn application_name() -> &'static str {
     if is_branded_build() {
         official_application_name()
     } else {

@@ -197,7 +197,7 @@ pub fn parse_invocation(args: Option<Vec<String>>) -> Result<Invocation> {
 #[command(
     name = "ctoolbox",
     version = ctb_build_info::ctb_version_display(),
-    about = "Collective Toolbox",
+    about = branding::application_name(),
     disable_help_subcommand = true
 )]
 pub struct Cli {
@@ -234,7 +234,6 @@ pub struct Cli {
 
     #[arg(
         long,
-        global = true,
         help = "Recover valid graph nodes and warn instead of failing on corrupted or inconsistent graph data"
     )]
     pub recover_graph: bool,
@@ -385,13 +384,13 @@ pub fn generate_cli_markdown_docs() -> String {
     use std::fmt::Write as _;
 
     let mut doc = String::new();
-    let _ = writeln!(doc, "# Collective Toolbox CLI Reference\n");
+    let _ = writeln!(doc, "# $SiteName CLI Reference\n");
     let _ = writeln!(
         doc,
         "This document is automatically generated from the `ctoolbox` CLI command definitions.\n"
     );
 
-    let mut root_cmd = Cli::command_with_help();
+    let mut root_cmd = Cli::command_with_help().about("$SiteName");
     root_cmd.build();
 
     let mut root_help = Vec::new();
@@ -475,7 +474,29 @@ mod tests {
     fn test_all_cli_commands_help_and_generate_docs() {
         //bypass-tempdir-lint
         // Assert that all clap options, subcommands, and flags are valid without panics
-        Cli::command_with_help().debug_assert();
+        let mut live_root_cmd = Cli::command_with_help();
+        live_root_cmd.clone().debug_assert();
+        let mut live_help = Vec::new();
+        live_root_cmd
+            .write_help(&mut live_help)
+            .expect("write root help");
+        let live_help_str = String::from_utf8_lossy(&live_help);
+        assert!(
+            live_help_str.starts_with(branding::application_name()),
+            "CLI help must start with branded/unbranded application_name(), got: {live_help_str}"
+        );
+        assert!(live_help_str.contains("--recover-graph"));
+        let adduser_sub = live_root_cmd
+            .find_subcommand_mut("adduser")
+            .expect("adduser subcommand");
+        let mut adduser_help = Vec::new();
+        adduser_sub
+            .write_help(&mut adduser_help)
+            .expect("write adduser help");
+        assert!(
+            !String::from_utf8_lossy(&adduser_help).contains("--recover-graph"),
+            "--recover-graph should only appear on root CLI options, not every subcommand"
+        );
 
         let docs = generate_cli_markdown_docs();
         assert!(docs.contains("ctoolbox adduser"));

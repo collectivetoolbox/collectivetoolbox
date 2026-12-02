@@ -928,6 +928,15 @@ pub async fn get_doc_page(
         return redirect_permanent(req.is_js_request, "/docs/lib");
     }
 
+    if path == "cli" || path == "cli/" {
+        let target = if req.is_embedded {
+            "/docs/cli/commands.md?embed=1"
+        } else {
+            "/docs/cli/commands.md"
+        };
+        return redirect_temporary(req.is_js_request, target);
+    }
+
     if path == "cli/commands.md" {
         return respond_markdown_unsafe(
             &state,
@@ -1237,9 +1246,16 @@ mod tests {
         assert_eq!(status, 308);
         assert_eq!(location, "/docs/lib");
 
+        let (status, location) = test_get_redirect_no_login("/docs/cli").await;
+        assert_eq!(status, 303);
+        assert_eq!(location, "/docs/cli/commands.md");
+
         let (status, body) = test_get_no_login("/docs/cli/commands.md").await;
         assert_eq!(status, 200);
-        assert!(body.contains("Collective Toolbox CLI Reference"));
+        assert!(body.contains(&format!(
+            "{} CLI Reference",
+            branding::application_name()
+        )));
     }
 
     #[crate::ctb_test("tokio")]

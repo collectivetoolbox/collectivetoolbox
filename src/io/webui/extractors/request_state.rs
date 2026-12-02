@@ -325,6 +325,29 @@ pub fn generate_breadcrumbs(route: &str) -> Option<Vec<BreadcrumbItem>> {
         ]);
     }
 
+    if matches!(
+        route,
+        "/docs/cli"
+            | "/docs/cli/"
+            | "/docs/cli/commands.md"
+            | "/docs/cli/commands.generated.md"
+    ) {
+        return Some(vec![
+            BreadcrumbItem {
+                label: "Home".to_string(),
+                url: Some("/home".to_string()),
+            },
+            BreadcrumbItem {
+                label: "Documentation".to_string(),
+                url: Some("/docs".to_string()),
+            },
+            BreadcrumbItem {
+                label: "CLI Reference".to_string(),
+                url: None,
+            },
+        ]);
+    }
+
     if let Some(doc_path) = route.strip_prefix("/docs/") {
         if !doc_path.is_empty() {
             let mut items = vec![
@@ -543,6 +566,22 @@ mod tests {
         assert_eq!(nested_index[1].label, "Documentation");
         assert_eq!(nested_index[2].label, "Some Dir");
         assert_eq!(nested_index[2].url, None);
+
+        // 6. CLI reference route omits intermediate nonexistent `/docs/cli` link
+        for cli_route in [
+            "/docs/cli/commands.md",
+            "/docs/cli/commands.generated.md",
+            "/docs/cli",
+        ] {
+            let cli_crumbs = generate_breadcrumbs(cli_route).unwrap();
+            assert_eq!(cli_crumbs.len(), 3);
+            assert_eq!(cli_crumbs[0].label, "Home");
+            assert_eq!(cli_crumbs[0].url, Some("/home".to_string()));
+            assert_eq!(cli_crumbs[1].label, "Documentation");
+            assert_eq!(cli_crumbs[1].url, Some("/docs".to_string()));
+            assert_eq!(cli_crumbs[2].label, "CLI Reference");
+            assert_eq!(cli_crumbs[2].url, None);
+        }
     }
 
     #[crate::ctb_test]

@@ -75,6 +75,26 @@ if [[ -x ./scripts/fix-target-permissions ]]; then
     ./scripts/fix-target-permissions
 fi
 
+echo "=== Running cargo deny ==="
+deny_flags=""
+if [[ -n "$offline" ]]; then
+    deny_flags="--offline"
+fi
+if ! cargo deny $deny_flags --workspace check -A index-failure; then
+    if [[ -z "$offline" ]]; then
+        echo "cargo-deny failed online (possibly offline environment), retrying with --offline..."
+        if cargo deny --offline --workspace check -A index-failure; then
+            echo "cargo-deny passed offline."
+        else
+            echo "cargo-deny reported errors."
+            exit 1
+        fi
+    else
+        echo "cargo-deny reported errors."
+        exit 1
+    fi
+fi
+
 echo "=== Running Rust linters ==="
 # This includes checks for:
 # - unwrap_or domain fallbacks
@@ -173,26 +193,6 @@ echo "=== Running cargo clippy ==="
 if ! RUSTFLAGS="-A warnings -A unfulfilled_lint_expectations" cargo clippy --workspace --all-targets $offline; then
     echo "Clippy reported errors."
     exit 1
-fi
-
-echo "=== Running cargo deny ==="
-deny_flags=""
-if [[ -n "$offline" ]]; then
-    deny_flags="--offline"
-fi
-if ! cargo deny $deny_flags --workspace check -A index-failure; then
-    if [[ -z "$offline" ]]; then
-        echo "cargo-deny failed online (possibly offline environment), retrying with --offline..."
-        if cargo deny --offline --workspace check -A index-failure; then
-            echo "cargo-deny passed offline."
-        else
-            echo "cargo-deny reported errors."
-            exit 1
-        fi
-    else
-        echo "cargo-deny reported errors."
-        exit 1
-    fi
 fi
 
 if [[ ! -f "vendor/TypeScript-built.tar" ]]; then

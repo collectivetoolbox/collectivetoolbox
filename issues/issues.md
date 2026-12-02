@@ -228,10 +228,6 @@ Proposal: temporarily instrument all Dc routine invocations (maybe some special 
 
 - Confirm that bundled certificates are default for TLS and OS certificate store is only as an option? (pros and cons: Pro - will work properly on old systems and avoids certificate stores that have sketchy certificates added; Con - if ctoolbox is outdated, it could accept certs that are disallowed by the OS store). Maybe it could strictly accept the *intersection* of OS and bundled certificates by default, and have both all-bundled-certs or all-OS-certs as options?
 
-- --recover-graph is documented for all subcommands, rather than just being a global flag like --use-bundled-tls-validator or being only shown on relevant commands
-
-- CLI breadcrumbs links to nonexistent file /docs/cli
-
 
 CSC:
 
@@ -320,13 +316,9 @@ Candidates Ranked by Likelihood:
 
 - Panorama procedures extraction can fail with error about character in procedure name not being valid UTF-8
 
-- Move cargo deny to beginning of linter
-
 - Mir display server is not tested
 
 - Panorama apparently spurious(?) dates stored as 65 AE DA (blank = 64 AE DA)? Pan exports as 01/03/00; ctb exports as 12/23/91. Bug, probably?
-
-- Cli help should use Branding switch for  name
 
 - :Zone.Identifier I'm looking at from Windows is basically an INI file but uses CRLF between lines, and after the last line there's no CRLF, but there is a null byte.
 
