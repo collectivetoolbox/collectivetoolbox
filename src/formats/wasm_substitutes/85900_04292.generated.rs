@@ -62,6 +62,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 impl ChunkFns {
@@ -8141,6 +8142,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 pub(crate) mod desc_0 {
@@ -8568,6 +8570,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32] = &[
@@ -8596,6 +8599,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_I64_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_i64_ret_i32] = &[
@@ -8624,6 +8628,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_ret_i32] = &[
@@ -8653,6 +8658,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_ret_i32] = &[
@@ -8687,6 +8693,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I64_RET_I32: &[crate::Bound_p_i32_i32_i64_ret_i32] = &[
@@ -8715,6 +8722,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_ret_i32] = &[
@@ -8885,6 +8893,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_I64: &[crate::Bound_p_i32_i32_ret_i64] = &[
@@ -8913,6 +8922,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_VOID: &[crate::Bound_p_i32_i32_ret_void] = &[
@@ -8946,6 +8956,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I32: &[crate::Bound_p_i32_i64_i32_i32_ret_i32] = &[
@@ -8974,6 +8985,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_RET_I32: &[crate::Bound_p_i32_i64_i32_ret_i32] = &[
@@ -9004,6 +9016,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_RET_VOID: &[crate::Bound_p_i32_i64_i32_ret_void] = &[
@@ -9033,6 +9046,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_RET_I32: &[crate::Bound_p_i32_i64_i64_ret_i32] = &[
@@ -9065,6 +9079,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_RET_I64: &[crate::Bound_p_i32_i64_i64_ret_i64] = &[
@@ -9093,6 +9108,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_RET_I32: &[crate::Bound_p_i32_i64_ret_i32] = &[
@@ -9140,6 +9156,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_RET_I64: &[crate::Bound_p_i32_i64_ret_i64] = &[
@@ -9170,6 +9187,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_RET_I32: &[crate::Bound_p_i32_ret_i32] = &[
@@ -9327,6 +9345,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_RET_I64: &[crate::Bound_p_i32_ret_i64] = &[
@@ -9359,6 +9378,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I32_RET_I64: &[crate::Bound_p_i64_i32_ret_i64] = &[
@@ -9389,6 +9409,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I64_RET_I32: &[crate::Bound_p_i64_i64_ret_i32] = &[
@@ -9420,6 +9441,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I64_RET_I64: &[crate::Bound_p_i64_i64_ret_i64] = &[
@@ -9450,6 +9472,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_RET_I32: &[crate::Bound_p_i64_ret_i32] = &[
@@ -9491,6 +9514,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_RET_I64: &[crate::Bound_p_i64_ret_i64] = &[
@@ -9520,6 +9544,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_UNIT_RET_I32: &[crate::Bound_p_unit_ret_i32] = &[
@@ -9550,6 +9575,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_UNIT_RET_VOID: &[crate::Bound_p_unit_ret_void] = &[
@@ -9578,75 +9604,35 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static DISPATCH: crate::ModuleDispatch = crate::ModuleDispatch {
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
     sig_p_i32_i32_i32_i32_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_ret_void: &[],
     sig_p_i32_i32_i32_i32_i64_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_I64_RET_I32,
     sig_p_i32_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_ret_void: &[],
     sig_p_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i64_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i64_i64_i32_ret_i32: &[],
     sig_p_i32_i32_i64_ret_i32: BOUND_SIG_P_I32_I32_I64_RET_I32,
-    sig_p_i32_i32_i64_ret_void: &[],
     sig_p_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_RET_I32,
     sig_p_i32_i32_ret_i64: BOUND_SIG_P_I32_I32_RET_I64,
     sig_p_i32_i32_ret_void: BOUND_SIG_P_I32_I32_RET_VOID,
-    sig_p_i32_i64_i32_i32_i32_i32_i32_i32_ret_i64: &[],
-    sig_p_i32_i64_i32_i32_i32_i32_ret_i64: &[],
     sig_p_i32_i64_i32_i32_ret_i32: BOUND_SIG_P_I32_I64_I32_I32_RET_I32,
-    sig_p_i32_i64_i32_i32_ret_i64: &[],
-    sig_p_i32_i64_i32_i64_ret_i32: &[],
     sig_p_i32_i64_i32_ret_i32: BOUND_SIG_P_I32_I64_I32_RET_I32,
-    sig_p_i32_i64_i32_ret_i64: &[],
     sig_p_i32_i64_i32_ret_void: BOUND_SIG_P_I32_I64_I32_RET_VOID,
-    sig_p_i32_i64_i64_i32_ret_i64: &[],
-    sig_p_i32_i64_i64_i64_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i64_i64_i64_ret_i64: &[],
     sig_p_i32_i64_i64_ret_i32: BOUND_SIG_P_I32_I64_I64_RET_I32,
     sig_p_i32_i64_i64_ret_i64: BOUND_SIG_P_I32_I64_I64_RET_I64,
-    sig_p_i32_i64_i64_ret_void: &[],
     sig_p_i32_i64_ret_i32: BOUND_SIG_P_I32_I64_RET_I32,
     sig_p_i32_i64_ret_i64: BOUND_SIG_P_I32_I64_RET_I64,
-    sig_p_i32_i64_ret_void: &[],
     sig_p_i32_ret_i32: BOUND_SIG_P_I32_RET_I32,
     sig_p_i32_ret_i64: BOUND_SIG_P_I32_RET_I64,
-    sig_p_i32_ret_void: &[],
     sig_p_i64_i32_ret_i64: BOUND_SIG_P_I64_I32_RET_I64,
-    sig_p_i64_i64_i32_i32_ret_i32: &[],
     sig_p_i64_i64_ret_i32: BOUND_SIG_P_I64_I64_RET_I32,
     sig_p_i64_i64_ret_i64: BOUND_SIG_P_I64_I64_RET_I64,
     sig_p_i64_ret_i32: BOUND_SIG_P_I64_RET_I32,
     sig_p_i64_ret_i64: BOUND_SIG_P_I64_RET_I64,
     sig_p_unit_ret_i32: BOUND_SIG_P_UNIT_RET_I32,
     sig_p_unit_ret_void: BOUND_SIG_P_UNIT_RET_VOID,
+    ..crate::ModuleDispatch::EMPTY
 };
 
 #[allow(
@@ -9671,6 +9657,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 struct SubstituteInstance {
@@ -9718,6 +9705,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 fn instantiate_substitute() -> Box<dyn WasmSubstituteInstance> {
@@ -9793,6 +9781,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 impl WasmSubstituteInstance for SubstituteInstance {
@@ -9910,6 +9899,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 pub(crate) mod desc_1 {
@@ -10337,6 +10327,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32] = &[
@@ -10365,6 +10356,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_I64_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_i64_ret_i32] = &[
@@ -10393,6 +10385,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_ret_i32] = &[
@@ -10422,6 +10415,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_ret_i32] = &[
@@ -10456,6 +10450,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I64_RET_I32: &[crate::Bound_p_i32_i32_i64_ret_i32] = &[
@@ -10484,6 +10479,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_ret_i32] = &[
@@ -10654,6 +10650,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_I64: &[crate::Bound_p_i32_i32_ret_i64] = &[
@@ -10682,6 +10679,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_VOID: &[crate::Bound_p_i32_i32_ret_void] = &[
@@ -10715,6 +10713,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I32: &[crate::Bound_p_i32_i64_i32_i32_ret_i32] = &[
@@ -10743,6 +10742,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_RET_I32: &[crate::Bound_p_i32_i64_i32_ret_i32] = &[
@@ -10773,6 +10773,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_RET_VOID: &[crate::Bound_p_i32_i64_i32_ret_void] = &[
@@ -10802,6 +10803,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_RET_I32: &[crate::Bound_p_i32_i64_i64_ret_i32] = &[
@@ -10834,6 +10836,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_RET_I64: &[crate::Bound_p_i32_i64_i64_ret_i64] = &[
@@ -10862,6 +10865,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_RET_I32: &[crate::Bound_p_i32_i64_ret_i32] = &[
@@ -10909,6 +10913,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_RET_I64: &[crate::Bound_p_i32_i64_ret_i64] = &[
@@ -10939,6 +10944,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_RET_I32: &[crate::Bound_p_i32_ret_i32] = &[
@@ -11096,6 +11102,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_RET_I64: &[crate::Bound_p_i32_ret_i64] = &[
@@ -11128,6 +11135,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I32_RET_I64: &[crate::Bound_p_i64_i32_ret_i64] = &[
@@ -11158,6 +11166,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I64_RET_I32: &[crate::Bound_p_i64_i64_ret_i32] = &[
@@ -11189,6 +11198,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I64_RET_I64: &[crate::Bound_p_i64_i64_ret_i64] = &[
@@ -11219,6 +11229,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_RET_I32: &[crate::Bound_p_i64_ret_i32] = &[
@@ -11260,6 +11271,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_RET_I64: &[crate::Bound_p_i64_ret_i64] = &[
@@ -11289,6 +11301,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_UNIT_RET_I32: &[crate::Bound_p_unit_ret_i32] = &[
@@ -11319,6 +11332,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_UNIT_RET_VOID: &[crate::Bound_p_unit_ret_void] = &[
@@ -11347,75 +11361,35 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static DISPATCH: crate::ModuleDispatch = crate::ModuleDispatch {
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
     sig_p_i32_i32_i32_i32_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_ret_void: &[],
     sig_p_i32_i32_i32_i32_i64_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_I64_RET_I32,
     sig_p_i32_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_ret_void: &[],
     sig_p_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i64_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i64_i64_i32_ret_i32: &[],
     sig_p_i32_i32_i64_ret_i32: BOUND_SIG_P_I32_I32_I64_RET_I32,
-    sig_p_i32_i32_i64_ret_void: &[],
     sig_p_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_RET_I32,
     sig_p_i32_i32_ret_i64: BOUND_SIG_P_I32_I32_RET_I64,
     sig_p_i32_i32_ret_void: BOUND_SIG_P_I32_I32_RET_VOID,
-    sig_p_i32_i64_i32_i32_i32_i32_i32_i32_ret_i64: &[],
-    sig_p_i32_i64_i32_i32_i32_i32_ret_i64: &[],
     sig_p_i32_i64_i32_i32_ret_i32: BOUND_SIG_P_I32_I64_I32_I32_RET_I32,
-    sig_p_i32_i64_i32_i32_ret_i64: &[],
-    sig_p_i32_i64_i32_i64_ret_i32: &[],
     sig_p_i32_i64_i32_ret_i32: BOUND_SIG_P_I32_I64_I32_RET_I32,
-    sig_p_i32_i64_i32_ret_i64: &[],
     sig_p_i32_i64_i32_ret_void: BOUND_SIG_P_I32_I64_I32_RET_VOID,
-    sig_p_i32_i64_i64_i32_ret_i64: &[],
-    sig_p_i32_i64_i64_i64_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i64_i64_i64_ret_i64: &[],
     sig_p_i32_i64_i64_ret_i32: BOUND_SIG_P_I32_I64_I64_RET_I32,
     sig_p_i32_i64_i64_ret_i64: BOUND_SIG_P_I32_I64_I64_RET_I64,
-    sig_p_i32_i64_i64_ret_void: &[],
     sig_p_i32_i64_ret_i32: BOUND_SIG_P_I32_I64_RET_I32,
     sig_p_i32_i64_ret_i64: BOUND_SIG_P_I32_I64_RET_I64,
-    sig_p_i32_i64_ret_void: &[],
     sig_p_i32_ret_i32: BOUND_SIG_P_I32_RET_I32,
     sig_p_i32_ret_i64: BOUND_SIG_P_I32_RET_I64,
-    sig_p_i32_ret_void: &[],
     sig_p_i64_i32_ret_i64: BOUND_SIG_P_I64_I32_RET_I64,
-    sig_p_i64_i64_i32_i32_ret_i32: &[],
     sig_p_i64_i64_ret_i32: BOUND_SIG_P_I64_I64_RET_I32,
     sig_p_i64_i64_ret_i64: BOUND_SIG_P_I64_I64_RET_I64,
     sig_p_i64_ret_i32: BOUND_SIG_P_I64_RET_I32,
     sig_p_i64_ret_i64: BOUND_SIG_P_I64_RET_I64,
     sig_p_unit_ret_i32: BOUND_SIG_P_UNIT_RET_I32,
     sig_p_unit_ret_void: BOUND_SIG_P_UNIT_RET_VOID,
+    ..crate::ModuleDispatch::EMPTY
 };
 
 #[allow(
@@ -11440,6 +11414,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 struct SubstituteInstance {
@@ -11487,6 +11462,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 fn instantiate_substitute() -> Box<dyn WasmSubstituteInstance> {
@@ -11562,6 +11538,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 impl WasmSubstituteInstance for SubstituteInstance {
@@ -11679,6 +11656,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 pub(crate) mod desc_2 {
@@ -12106,6 +12084,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32] = &[
@@ -12134,6 +12113,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_I64_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_i64_ret_i32] = &[
@@ -12162,6 +12142,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_ret_i32] = &[
@@ -12191,6 +12172,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_ret_i32] = &[
@@ -12225,6 +12207,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I64_RET_I32: &[crate::Bound_p_i32_i32_i64_ret_i32] = &[
@@ -12253,6 +12236,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_ret_i32] = &[
@@ -12423,6 +12407,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_I64: &[crate::Bound_p_i32_i32_ret_i64] = &[
@@ -12451,6 +12436,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_VOID: &[crate::Bound_p_i32_i32_ret_void] = &[
@@ -12484,6 +12470,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I32: &[crate::Bound_p_i32_i64_i32_i32_ret_i32] = &[
@@ -12512,6 +12499,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_RET_I32: &[crate::Bound_p_i32_i64_i32_ret_i32] = &[
@@ -12542,6 +12530,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_RET_VOID: &[crate::Bound_p_i32_i64_i32_ret_void] = &[
@@ -12571,6 +12560,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_RET_I32: &[crate::Bound_p_i32_i64_i64_ret_i32] = &[
@@ -12603,6 +12593,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_RET_I64: &[crate::Bound_p_i32_i64_i64_ret_i64] = &[
@@ -12631,6 +12622,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_RET_I32: &[crate::Bound_p_i32_i64_ret_i32] = &[
@@ -12678,6 +12670,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_RET_I64: &[crate::Bound_p_i32_i64_ret_i64] = &[
@@ -12708,6 +12701,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_RET_I32: &[crate::Bound_p_i32_ret_i32] = &[
@@ -12865,6 +12859,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_RET_I64: &[crate::Bound_p_i32_ret_i64] = &[
@@ -12897,6 +12892,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I32_RET_I64: &[crate::Bound_p_i64_i32_ret_i64] = &[
@@ -12927,6 +12923,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I64_RET_I32: &[crate::Bound_p_i64_i64_ret_i32] = &[
@@ -12958,6 +12955,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I64_RET_I64: &[crate::Bound_p_i64_i64_ret_i64] = &[
@@ -12988,6 +12986,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_RET_I32: &[crate::Bound_p_i64_ret_i32] = &[
@@ -13029,6 +13028,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_RET_I64: &[crate::Bound_p_i64_ret_i64] = &[
@@ -13058,6 +13058,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_UNIT_RET_I32: &[crate::Bound_p_unit_ret_i32] = &[
@@ -13088,6 +13089,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_UNIT_RET_VOID: &[crate::Bound_p_unit_ret_void] = &[
@@ -13116,75 +13118,35 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static DISPATCH: crate::ModuleDispatch = crate::ModuleDispatch {
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
     sig_p_i32_i32_i32_i32_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_ret_void: &[],
     sig_p_i32_i32_i32_i32_i64_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_I64_RET_I32,
     sig_p_i32_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_ret_void: &[],
     sig_p_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i64_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i64_i64_i32_ret_i32: &[],
     sig_p_i32_i32_i64_ret_i32: BOUND_SIG_P_I32_I32_I64_RET_I32,
-    sig_p_i32_i32_i64_ret_void: &[],
     sig_p_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_RET_I32,
     sig_p_i32_i32_ret_i64: BOUND_SIG_P_I32_I32_RET_I64,
     sig_p_i32_i32_ret_void: BOUND_SIG_P_I32_I32_RET_VOID,
-    sig_p_i32_i64_i32_i32_i32_i32_i32_i32_ret_i64: &[],
-    sig_p_i32_i64_i32_i32_i32_i32_ret_i64: &[],
     sig_p_i32_i64_i32_i32_ret_i32: BOUND_SIG_P_I32_I64_I32_I32_RET_I32,
-    sig_p_i32_i64_i32_i32_ret_i64: &[],
-    sig_p_i32_i64_i32_i64_ret_i32: &[],
     sig_p_i32_i64_i32_ret_i32: BOUND_SIG_P_I32_I64_I32_RET_I32,
-    sig_p_i32_i64_i32_ret_i64: &[],
     sig_p_i32_i64_i32_ret_void: BOUND_SIG_P_I32_I64_I32_RET_VOID,
-    sig_p_i32_i64_i64_i32_ret_i64: &[],
-    sig_p_i32_i64_i64_i64_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i64_i64_i64_ret_i64: &[],
     sig_p_i32_i64_i64_ret_i32: BOUND_SIG_P_I32_I64_I64_RET_I32,
     sig_p_i32_i64_i64_ret_i64: BOUND_SIG_P_I32_I64_I64_RET_I64,
-    sig_p_i32_i64_i64_ret_void: &[],
     sig_p_i32_i64_ret_i32: BOUND_SIG_P_I32_I64_RET_I32,
     sig_p_i32_i64_ret_i64: BOUND_SIG_P_I32_I64_RET_I64,
-    sig_p_i32_i64_ret_void: &[],
     sig_p_i32_ret_i32: BOUND_SIG_P_I32_RET_I32,
     sig_p_i32_ret_i64: BOUND_SIG_P_I32_RET_I64,
-    sig_p_i32_ret_void: &[],
     sig_p_i64_i32_ret_i64: BOUND_SIG_P_I64_I32_RET_I64,
-    sig_p_i64_i64_i32_i32_ret_i32: &[],
     sig_p_i64_i64_ret_i32: BOUND_SIG_P_I64_I64_RET_I32,
     sig_p_i64_i64_ret_i64: BOUND_SIG_P_I64_I64_RET_I64,
     sig_p_i64_ret_i32: BOUND_SIG_P_I64_RET_I32,
     sig_p_i64_ret_i64: BOUND_SIG_P_I64_RET_I64,
     sig_p_unit_ret_i32: BOUND_SIG_P_UNIT_RET_I32,
     sig_p_unit_ret_void: BOUND_SIG_P_UNIT_RET_VOID,
+    ..crate::ModuleDispatch::EMPTY
 };
 
 #[allow(
@@ -13209,6 +13171,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 struct SubstituteInstance {
@@ -13256,6 +13219,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 fn instantiate_substitute() -> Box<dyn WasmSubstituteInstance> {
@@ -13331,6 +13295,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 impl WasmSubstituteInstance for SubstituteInstance {
@@ -13448,6 +13413,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 pub(crate) mod desc_3 {
@@ -13830,6 +13796,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 fn bound_adapter_280(vm: &mut SubstituteVm, _dispatch: &'static crate::ModuleDispatch, _g_map: &'static [usize], _c_map: &'static [usize], p0: i32, p1: i32, p2: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
@@ -13880,6 +13847,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 fn bound_adapter_293(vm: &mut SubstituteVm, _dispatch: &'static crate::ModuleDispatch, _g_map: &'static [usize], _c_map: &'static [usize], p0: i32, p1: i32, p2: i32, p3: i32, p4: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
@@ -13948,6 +13916,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32] = &[
@@ -13976,6 +13945,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_i32_ret_i32] = &[
@@ -14006,6 +13976,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_I64_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_i64_ret_i32] = &[
@@ -14034,6 +14005,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_i32_ret_i32] = &[
@@ -14065,6 +14037,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_i32_ret_i32] = &[
@@ -14101,6 +14074,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_I64_RET_I32: &[crate::Bound_p_i32_i32_i64_ret_i32] = &[
@@ -14130,6 +14104,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_I32: &[crate::Bound_p_i32_i32_ret_i32] = &[
@@ -14301,6 +14276,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_I64: &[crate::Bound_p_i32_i32_ret_i64] = &[
@@ -14329,6 +14305,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I32_RET_VOID: &[crate::Bound_p_i32_i32_ret_void] = &[
@@ -14362,6 +14339,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I32: &[crate::Bound_p_i32_i64_i32_i32_ret_i32] = &[
@@ -14390,6 +14368,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_RET_I32: &[crate::Bound_p_i32_i64_i32_ret_i32] = &[
@@ -14420,6 +14399,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I32_RET_VOID: &[crate::Bound_p_i32_i64_i32_ret_void] = &[
@@ -14449,6 +14429,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_I32_RET_I64: &[crate::Bound_p_i32_i64_i64_i32_ret_i64] = &[
@@ -14477,6 +14458,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_I64_RET_I64: &[crate::Bound_p_i32_i64_i64_i64_ret_i64] = &[
@@ -14505,6 +14487,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_RET_I32: &[crate::Bound_p_i32_i64_i64_ret_i32] = &[
@@ -14539,6 +14522,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_I64_RET_I64: &[crate::Bound_p_i32_i64_i64_ret_i64] = &[
@@ -14567,6 +14551,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_RET_I32: &[crate::Bound_p_i32_i64_ret_i32] = &[
@@ -14614,6 +14599,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_I64_RET_I64: &[crate::Bound_p_i32_i64_ret_i64] = &[
@@ -14644,6 +14630,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_RET_I32: &[crate::Bound_p_i32_ret_i32] = &[
@@ -14801,6 +14788,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I32_RET_I64: &[crate::Bound_p_i32_ret_i64] = &[
@@ -14833,6 +14821,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I32_RET_I64: &[crate::Bound_p_i64_i32_ret_i64] = &[
@@ -14863,6 +14852,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I64_RET_I32: &[crate::Bound_p_i64_i64_ret_i32] = &[
@@ -14894,6 +14884,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_I64_RET_I64: &[crate::Bound_p_i64_i64_ret_i64] = &[
@@ -14924,6 +14915,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_RET_I32: &[crate::Bound_p_i64_ret_i32] = &[
@@ -14965,6 +14957,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_I64_RET_I64: &[crate::Bound_p_i64_ret_i64] = &[
@@ -14994,6 +14987,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_UNIT_RET_I32: &[crate::Bound_p_unit_ret_i32] = &[
@@ -15024,6 +15018,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static BOUND_SIG_P_UNIT_RET_VOID: &[crate::Bound_p_unit_ret_void] = &[
@@ -15052,75 +15047,38 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 static DISPATCH: crate::ModuleDispatch = crate::ModuleDispatch {
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
     sig_p_i32_i32_i32_i32_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i32_i32_i64_ret_void: &[],
     sig_p_i32_i32_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_i32_i32_ret_void: &[],
     sig_p_i32_i32_i32_i32_i64_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_I64_RET_I32,
     sig_p_i32_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i32_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i32_i64_ret_void: &[],
     sig_p_i32_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_I32_RET_I32,
-    sig_p_i32_i32_i32_ret_void: &[],
-    sig_p_i32_i32_i64_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i64_i32_i32_ret_i32: &[],
-    sig_p_i32_i32_i64_i64_i64_i32_ret_i32: &[],
     sig_p_i32_i32_i64_ret_i32: BOUND_SIG_P_I32_I32_I64_RET_I32,
-    sig_p_i32_i32_i64_ret_void: &[],
     sig_p_i32_i32_ret_i32: BOUND_SIG_P_I32_I32_RET_I32,
     sig_p_i32_i32_ret_i64: BOUND_SIG_P_I32_I32_RET_I64,
     sig_p_i32_i32_ret_void: BOUND_SIG_P_I32_I32_RET_VOID,
-    sig_p_i32_i64_i32_i32_i32_i32_i32_i32_ret_i64: &[],
-    sig_p_i32_i64_i32_i32_i32_i32_ret_i64: &[],
     sig_p_i32_i64_i32_i32_ret_i32: BOUND_SIG_P_I32_I64_I32_I32_RET_I32,
-    sig_p_i32_i64_i32_i32_ret_i64: &[],
-    sig_p_i32_i64_i32_i64_ret_i32: &[],
     sig_p_i32_i64_i32_ret_i32: BOUND_SIG_P_I32_I64_I32_RET_I32,
-    sig_p_i32_i64_i32_ret_i64: &[],
     sig_p_i32_i64_i32_ret_void: BOUND_SIG_P_I32_I64_I32_RET_VOID,
     sig_p_i32_i64_i64_i32_ret_i64: BOUND_SIG_P_I32_I64_I64_I32_RET_I64,
-    sig_p_i32_i64_i64_i64_i32_i32_i32_ret_i32: &[],
     sig_p_i32_i64_i64_i64_ret_i64: BOUND_SIG_P_I32_I64_I64_I64_RET_I64,
     sig_p_i32_i64_i64_ret_i32: BOUND_SIG_P_I32_I64_I64_RET_I32,
     sig_p_i32_i64_i64_ret_i64: BOUND_SIG_P_I32_I64_I64_RET_I64,
-    sig_p_i32_i64_i64_ret_void: &[],
     sig_p_i32_i64_ret_i32: BOUND_SIG_P_I32_I64_RET_I32,
     sig_p_i32_i64_ret_i64: BOUND_SIG_P_I32_I64_RET_I64,
-    sig_p_i32_i64_ret_void: &[],
     sig_p_i32_ret_i32: BOUND_SIG_P_I32_RET_I32,
     sig_p_i32_ret_i64: BOUND_SIG_P_I32_RET_I64,
-    sig_p_i32_ret_void: &[],
     sig_p_i64_i32_ret_i64: BOUND_SIG_P_I64_I32_RET_I64,
-    sig_p_i64_i64_i32_i32_ret_i32: &[],
     sig_p_i64_i64_ret_i32: BOUND_SIG_P_I64_I64_RET_I32,
     sig_p_i64_i64_ret_i64: BOUND_SIG_P_I64_I64_RET_I64,
     sig_p_i64_ret_i32: BOUND_SIG_P_I64_RET_I32,
     sig_p_i64_ret_i64: BOUND_SIG_P_I64_RET_I64,
     sig_p_unit_ret_i32: BOUND_SIG_P_UNIT_RET_I32,
     sig_p_unit_ret_void: BOUND_SIG_P_UNIT_RET_VOID,
+    ..crate::ModuleDispatch::EMPTY
 };
 
 #[allow(
@@ -15145,6 +15103,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 struct SubstituteInstance {
@@ -15192,6 +15151,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 fn instantiate_substitute() -> Box<dyn WasmSubstituteInstance> {
@@ -15267,6 +15227,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 enum TailTarget_i32 {
@@ -15295,6 +15256,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 enum TailStep_i32 {
@@ -15324,6 +15286,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 impl SubstituteInstance {
@@ -15363,6 +15326,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 impl SubstituteInstance {
@@ -16854,6 +16818,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 impl WasmSubstituteInstance for SubstituteInstance {

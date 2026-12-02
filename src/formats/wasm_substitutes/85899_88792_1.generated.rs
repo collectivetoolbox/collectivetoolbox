@@ -62,6 +62,7 @@ clippy::manual_let_else,
 clippy::shadow_unrelated,
 clippy::type_complexity,
 clippy::almost_swapped,
+clippy::needless_update,
 reason = "Generated WASM-to-Rust substitute function"
 )]
 impl ChunkFns {
