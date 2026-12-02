@@ -1,6 +1,7 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace and utilities.
+: This file is part of Collective Toolbox, a database and document workspace
+: and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
@@ -9,15 +10,17 @@
 : Software Foundation, either version 3 of the License, or (at your option) any
 : later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT ANY
-: WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
-: A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+: This program is distributed in the hope that it will be useful, but WITHOUT
+: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
+: details.
 :
-: You should have received a copy of the GNU Affero General Public License along
-: with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public License
+: along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-: StageL 3 core fixture (see src/formats/stagel/docs/sl3.md for full specification).
-: Exercises comments, "." / ";" terminators, "}" -> "::", let/set/const, literals, lexical capture, and mutual tail calls.
+: StageL 3 core fixture (see src/formats/stagel/docs/sl3.md for full
+: specification). Exercises comments, "." / ";" terminators, "}" -> "::",
+: let/set/const, literals, lexical capture, and mutual tail calls.
 
 use std/bytes: explode implode ::.
 use std/math: modStageLInternal truncRem ::.
@@ -32,7 +35,9 @@ v/b/isEmpty l/u32/items
     eq u64:0 len l/u32/items.
 
 v/b/nne i64/a i64/b :: ne i64/a i64/b.
+
 v/b/nneSemicolon i64/a i64/b :: ne i64/a i64/b;
+
 v/u32/braceBlock u32/x :: do u32/x. }.
 
 v/u32/modStep u32/a u32/b
@@ -60,7 +65,8 @@ v/l/u8/roundTripBytes l/u8/sep l/u8/input
     const l/l/u8/parts explode l/u8/sep l/u8/input.
     implode l/u8/sep l/l/u8/parts.
 
-: Uninitialized let must be definitely assigned via set before any read; const is immutable.
+: Uninitialized let must be definitely assigned via set before any read; const
+: is immutable.
 v/u32/definiteInit b/pickFirst u32/a u32/b
     test initializes in both branches before reading
         in false u32:3 u32:8
@@ -72,7 +78,8 @@ v/u32/definiteInit b/pickFirst u32/a u32/b
         set /chosen /b.
     add /chosen /bonus.
 
-: Nested verb captures definition-site mutable let binding even when called from a sibling verb.
+: Nested verb captures definition-site mutable let binding even when called
+: from a sibling verb.
 v/u32/lexicalCapture u32/initial
     test reads shared binding after mutation
         in u32:7
@@ -85,15 +92,18 @@ v/u32/lexicalCapture u32/initial
     set u32/captured u32:9.
     callFromSibling.
 
-: Both directions of this mutual recursion are tail calls, including through if branches.
+: Both directions of this mutual recursion are tail calls, including through if
+: branches.
 v/b/tailFirst b/stop
     test takes mutual tail call
         in false
         out false
     if b/stop true tailSecond true.
+
 v/b/tailSecond b/stop :: if b/stop false tailFirst true.
 
-: let, set, and foreach return unit of type void; the final expression returns the copied list.
+: let, set, and foreach return unit of type void; the final expression returns
+: the copied list.
 v/l/u32/copyList l/u32/items
     test copies list snapshot
         in l/u32: u32:2 u32:3 ::
@@ -106,4 +116,3 @@ v/l/u32/copyList l/u32/items
 
 : nop and empty do blocks return unit of type void.
 v/void/unitChoice b/condition :: if /condition nop do ::.
-
