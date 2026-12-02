@@ -212,9 +212,9 @@ Proposal: temporarily instrument all Dc routine invocations (maybe some special 
 
 # SL3/SR3/EM3 linters
 
-- Line length lint to limit to 79 chars (SL3/SR3 only, not for EM3)
-- Function length lint to limit to 300? 500? lines
-- Version of the unwrap-or linter (I wish this weren't needed, but I'm not sure how else to prevent agents avoiding implementing correct edge case handling than making them annotate every case and then reviewing them in separate passes - if there's some better way to actually structurally prevent illogical unwrap-or I'd prefer that, but since it's ultimately a type of logic error I'm not sure that's possible since there's not really a clear heuristic for when it's used appropriately or not).
+- Line length lint + strict auto-formatter enforcement to limit to 79 chars (SL3/SR3 only, not for EM3): mandatory 4 spaces per indentation level, mandatory blank line before top-level verb definitions, overlong string/byte literals split and concatenated, and deeply nested code refactored to stay `<= 79` columns.
+- Function length lint to limit to 300 lines across SL3/SR3/EM3 (caps per-edit append-only graph growth in the absence of delta compression; split existing overlong `.sl3`/`.sr3` routines immediately so the lint is enforced globally).
+- Version of the unwrap-or linter across SL3/SR3/EM3 (requiring an explicit rationale comment on every `unwrapOr`).
 
 # Runtime and renderer architecture
 
