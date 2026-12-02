@@ -20,7 +20,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Minimal runtime and OS environment helpers needed by utilities foundation.
 
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use crate::bin2hex;
 use crate::pc_settings::{self, PcSettingBoolKey, get_bool_setting};
@@ -70,6 +70,24 @@ pub fn set_process_role(role: ProcessRole) {
 /// Reset the process role (primarily used for unit testing).
 pub fn reset_process_role_for_testing() {
     PROCESS_ROLE.store(0, Ordering::Release);
+}
+
+static WEBUI_MODE: AtomicBool = AtomicBool::new(false);
+
+/// Set whether the current process is running in Web UI server mode.
+pub fn set_webui_mode(active: bool) {
+    WEBUI_MODE.store(active, Ordering::Release);
+}
+
+/// Return whether the current process is running in Web UI server mode.
+#[must_use]
+pub fn is_webui_mode() -> bool {
+    WEBUI_MODE.load(Ordering::Acquire)
+}
+
+/// Reset Web UI mode (primarily used for unit testing).
+pub fn reset_webui_mode_for_testing() {
+    WEBUI_MODE.store(false, Ordering::Release);
 }
 
 /// Get the current process role.

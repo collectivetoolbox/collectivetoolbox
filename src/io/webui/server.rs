@@ -243,6 +243,7 @@ pub fn build_app_router(state: AppState) -> Router {
     reason = "webui startup setup function is naturally long"
 )]
 pub fn start_webui_server() -> u16 {
+    ctb_utilities::environment::set_webui_mode(true);
     log!("Starting local web UI server");
     // Reason for fallback: unreadable settings file defaults web UI server configuration to initial settings
     let current_settings = pc_settings::PcSettings::load().unwrap_or_default();

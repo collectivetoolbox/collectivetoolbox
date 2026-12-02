@@ -10,6 +10,7 @@ Collective Toolbox
 Usage: ctoolbox [OPTIONS] [COMMAND]
 
 Commands:
+  webui                      Start the Web UI HTTP/HTTPS server
   adduser                    Register a new non-administrator local user
   waitshutdown               Wait for the provided PID to shutdown, then clean up
   waitrestart                Wait for the provided PID to shutdown, then start ctoolbox with the given port
@@ -1182,6 +1183,7 @@ Options:
       --backup-path <BACKUP_PATH>  Path to the backup copy of the previous binary
       --target-path <TARGET_PATH>  Path to the installed binary location
       --port <PORT>                Optional port to restart ctoolbox with after successful validation
+      --webui                      Restart in Web UI server mode (`ctoolbox webui`) when `--port` is set
       --recover-graph              Recover valid graph nodes and warn instead of failing on corrupted or inconsistent graph data
   -h, --help                       Print help (see more with '--help')
 ```
@@ -2579,6 +2581,7 @@ Usage: ctoolbox waitrestart [OPTIONS] --pid <PID> --port <PORT>
 Options:
       --pid <PID>      Process ID to wait for
       --port <PORT>    Port to pass to the new ctoolbox instance
+      --webui          Restart in Web UI server mode (`ctoolbox webui`)
       --recover-graph  Recover valid graph nodes and warn instead of failing on corrupted or inconsistent graph data
   -h, --help           Print help
 ```
@@ -2608,6 +2611,7 @@ Options:
       --temp-path <TEMP_PATH>      Path to the temporary file holding the new ctoolbox executable
       --target-path <TARGET_PATH>  Path to the installed ctoolbox executable
       --port <PORT>                Port to pass to the new ctoolbox instance
+      --webui                      Restart in Web UI server mode (`ctoolbox webui`)
       --recover-graph              Recover valid graph nodes and warn instead of failing on corrupted or inconsistent graph data
   -h, --help                       Print help
 ```
@@ -2827,6 +2831,18 @@ Options:
       --exclude-check <EXCLUDE_CHECK>  Do not perform check [possible values: mandatory-fields, known-record-type, content-type, concurrent-to, block-digest, payload-digest, ip-address, refers-to, refers-to-target-uri, refers-to-date, target-uri, truncated, warcinfo-id, filename, profile, segment, record-at-time-compression]
       --database <DATABASE>            Database filename for storing temporary intermediate data
   -h, --help                           Print help (see more with '--help')
+```
+
+### `ctoolbox webui`
+
+```text
+Start the Web UI HTTP/HTTPS server
+
+Usage: ctoolbox webui [OPTIONS]
+
+Options:
+      --recover-graph  Recover valid graph nodes and warn instead of failing on corrupted or inconsistent graph data
+  -h, --help           Print help
 ```
 
 ### `ctoolbox wfparser`

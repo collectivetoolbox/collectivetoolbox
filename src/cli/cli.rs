@@ -180,10 +180,11 @@ pub fn parse_invocation(args: Option<Vec<String>>) -> Result<Invocation> {
             }
         }
     };
-    if cli.command.is_some() {
-        environment::set_process_role(environment::ProcessRole::LightweightCli);
-    } else {
+    environment::set_webui_mode(cli.is_webui_invocation());
+    if cli.is_workspace_invocation() {
         environment::set_process_role(environment::ProcessRole::WorkspaceMain);
+    } else {
+        environment::set_process_role(environment::ProcessRole::LightweightCli);
     }
     Ok(Invocation::User(cli))
 }
@@ -252,6 +253,24 @@ impl Cli {
     pub fn command_with_help() -> clap::Command {
         routing::attach_dynamic_after_help(Self::command())
     }
+
+    /// Returns `true` when this CLI invocation boots the full workspace
+    /// supervisor (default workspace document or `ctoolbox webui`)
+    /// rather than running a lightweight CLI tool or `--version-json`.
+    #[must_use]
+    pub fn is_workspace_invocation(&self) -> bool {
+        !self.version_json
+            && self
+                .command
+                .as_ref()
+                .is_none_or(Command::needs_workspace)
+    }
+
+    /// Returns `true` when explicitly invoked with the `webui` subcommand.
+    #[must_use]
+    pub fn is_webui_invocation(&self) -> bool {
+        matches!(self.command, Some(Command::Webui))
+    }
 }
 
 // ---------------------------
@@ -268,6 +287,10 @@ pub async fn maybe_run_lightweight(cli: &Cli) -> Result<Option<i32>> {
         let formatted = serde_json::to_string_pretty(&info)?;
         println!("{formatted}");
         return Ok(Some(0));
+    }
+
+    if cli.is_workspace_invocation() {
+        return Ok(None); // workspace command => proceed to full app
     }
 
     let Some(cmd) = &cli.command else {
@@ -456,6 +479,7 @@ mod tests {
 
         let docs = generate_cli_markdown_docs();
         assert!(docs.contains("ctoolbox adduser"));
+        assert!(docs.contains("ctoolbox webui"));
         assert!(docs.contains("ctoolbox base2base"));
         assert!(docs.contains("ctoolbox range_gen"));
         assert!(docs.contains("ctoolbox ia"));
@@ -534,6 +558,42 @@ mod tests {
             .expect("maybe_run_lightweight")
             .expect("should return exit code for --version-json");
         assert_eq!(exit_code, 0);
+    }
+
+    #[crate::ctb_test("tokio")]
+    async fn test_default_vs_webui_workspace_invocations() {
+        let default_inv =
+            parse_invocation(Some(vec!["ctoolbox".to_string()]))
+                .expect("parse default invocation");
+        let default_cli = default_inv.expect_cli().expect("expect cli");
+        assert!(default_cli.is_workspace_invocation());
+        assert!(!default_cli.is_webui_invocation());
+        assert!(!environment::is_webui_mode());
+        assert_eq!(
+            maybe_run_lightweight(default_cli)
+                .await
+                .expect("maybe_run_lightweight default"),
+            None
+        );
+
+        let webui_inv = parse_invocation(Some(vec![
+            "ctoolbox".to_string(),
+            "--no-update".to_string(),
+            "webui".to_string(),
+        ]))
+        .expect("parse webui invocation");
+        let webui_cli = webui_inv.expect_cli().expect("expect cli");
+        assert!(webui_cli.no_update);
+        assert!(webui_cli.is_workspace_invocation());
+        assert!(webui_cli.is_webui_invocation());
+        assert!(environment::is_webui_mode());
+        assert_eq!(
+            maybe_run_lightweight(webui_cli)
+                .await
+                .expect("maybe_run_lightweight webui"),
+            None
+        );
+        environment::reset_webui_mode_for_testing();
     }
 
     // Don't add command-specific tests here! Any nontrivial logic should go in the associated crate, rather than this file and crate.

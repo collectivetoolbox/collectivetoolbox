@@ -121,8 +121,8 @@ Build outputs land in `built/<target>/` and include:
 
 See index page at https://collectivetoolbox.com or in `assets/views/index.hbs` for system requirements.
 
-- Running with some extra debug information: `RUST_LOG="warn,ctoolbox=debug,tower_http=debug,hyper=warn,axum::rejection=trace" ctoolbox`
-- Running with lots of extra debug information (every HTTP request): `RUST_LOG="debug,ctoolbox=debug,tower_http=debug" ./deploy/ctoolbox`
+- Running the Web UI with some extra debug information: `RUST_LOG="warn,ctoolbox=debug,tower_http=debug,hyper=warn,axum::rejection=trace" ctoolbox webui`
+- Running the Web UI with lots of extra debug information (every HTTP request): `RUST_LOG="debug,ctoolbox=debug,tower_http=debug" ./deploy/ctoolbox webui`
 
 ### Deploying
 

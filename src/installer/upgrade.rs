@@ -179,6 +179,7 @@ impl Drop for WindowsErrorModeGuard {
 /// - `new_binary_path`: Path to the downloaded new binary
 /// - `target_path`: Path where the installed binary lives
 /// - `port`: Optional port to restart ctoolbox with after validation
+/// - `webui`: Whether to pass the `webui` subcommand when restarting
 ///
 /// # Errors
 /// Returns an error if the upgrade cannot be started.
@@ -186,6 +187,7 @@ pub fn start_atomic_upgrade(
     new_binary_path: &Path,
     target_path: &Path,
     port: Option<u16>,
+    webui: bool,
 ) -> Result<()> {
     // Create backup path next to the target
     let backup_path = target_path.with_extension("backup");
@@ -223,6 +225,9 @@ pub fn start_atomic_upgrade(
     if let Some(p) = port {
         args.push(std::ffi::OsString::from("--port"));
         args.push(std::ffi::OsString::from(p.to_string()));
+    }
+    if webui {
+        args.push(std::ffi::OsString::from("--webui"));
     }
 
     let spawn_result = {
@@ -361,11 +366,13 @@ pub fn run_canary_validation(
     backup_path: &Path,
     target_path: &Path,
     port: Option<u16>,
+    webui: bool,
 ) -> Result<()> {
     run_canary_validation_with_delay(
         backup_path,
         target_path,
         port,
+        webui,
         Duration::from_secs(CANARY_WAIT_SECS),
     )
 }
@@ -374,6 +381,7 @@ fn run_canary_validation_with_delay(
     backup_path: &Path,
     target_path: &Path,
     port: Option<u16>,
+    webui: bool,
     wait: Duration,
 ) -> Result<()> {
     log_fmt!("Starting canary validation, waiting {}s...", wait.as_secs());
@@ -399,7 +407,7 @@ fn run_canary_validation_with_delay(
     // Optionally restart ctoolbox normally
     if let Some(p) = port {
         log_fmt!("Restarting ctoolbox on port {}", p);
-        restart_ctoolbox(target_path, p)?;
+        restart_ctoolbox(target_path, p, webui)?;
     }
 
     Ok(())
@@ -446,12 +454,13 @@ pub fn restore_from_backup(
 }
 
 /// Restarts ctoolbox with the given port.
-fn restart_ctoolbox(binary_path: &Path, port: u16) -> Result<()> {
+fn restart_ctoolbox(binary_path: &Path, port: u16, webui: bool) -> Result<()> {
     let port_str = port.to_string();
-    ctb_utilities::spawn_detached(
-        binary_path,
-        ["--ctoolbox-ipc-port", port_str.as_str()],
-    )
+    let mut args = vec!["--ctoolbox-ipc-port", port_str.as_str()];
+    if webui {
+        args.push("webui");
+    }
+    ctb_utilities::spawn_detached(binary_path, args)
 }
 
 /// Downloads the new binary for an update.
@@ -734,6 +743,7 @@ mod tests {
                 Path::new(&backup_path),
                 Path::new(&target_path),
                 None,
+                false,
                 Duration::from_millis(100),
             )
             .unwrap();
@@ -830,6 +840,7 @@ mod tests {
                 Path::new(&new_binary_os),
                 &current_exe,
                 None,
+                false,
             )
             .expect_err("Unexecutable replacement should fail to spawn");
             let err_msg = format!("{err:#}");

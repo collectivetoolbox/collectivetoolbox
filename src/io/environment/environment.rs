@@ -38,7 +38,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use ctb_utilities::pc_settings::{PcSettingU16Key, get_u16_setting};
 use serde::{Deserialize, Serialize};
 
 pub mod detection;
@@ -51,9 +50,9 @@ pub use detection::{
 pub use ctb_utilities::environment::{
     ProcessRole, ctb_version, ctb_version_semver, get_process_role,
     is_cargo_target_binary, is_debug_build, is_official_public_website,
-    is_official_signed_build, is_public_website,
-    reset_process_role_for_testing, set_process_role,
-    verify_official_signed_build,
+    is_official_signed_build, is_public_website, is_webui_mode,
+    reset_process_role_for_testing, reset_webui_mode_for_testing,
+    set_process_role, set_webui_mode, verify_official_signed_build,
 };
 
 /// Is a lightweight CLI command running (without workspace boot)?
@@ -675,8 +674,7 @@ pub fn is_local() -> bool {
 /// Is the workspace running with the prototype web UI? (Page-oriented, not
 /// frame-oriented).
 pub fn is_webui() -> bool {
-    get_u16_setting(PcSettingU16Key::FixedHttpPort).is_some()
-        || get_u16_setting(PcSettingU16Key::FixedHttpsPort).is_some()
+    is_webui_mode()
 }
 
 /// Is this a prototype web UI running in the system browser?

@@ -93,13 +93,16 @@ pub async fn entry() -> anyhow::Result<()> {
             Ok(())
         }
         cli::Invocation::User(cli_args) => {
-            if cli_args.command.is_some() {
+            crate::utilities::environment::set_webui_mode(
+                cli_args.is_webui_invocation(),
+            );
+            if cli_args.is_workspace_invocation() {
                 crate::utilities::environment::set_process_role(
-                    crate::utilities::environment::ProcessRole::LightweightCli,
+                    crate::utilities::environment::ProcessRole::WorkspaceMain,
                 );
             } else {
                 crate::utilities::environment::set_process_role(
-                    crate::utilities::environment::ProcessRole::WorkspaceMain,
+                    crate::utilities::environment::ProcessRole::LightweightCli,
                 );
             }
             // Skip for subprocesses to avoid race.
@@ -290,6 +293,13 @@ impl Workspace for CtbWorkspace {
 
         let _storage_dir = get_storage_dir()?;
         // let _renderer = ipc!(renderer)?;
+
+        if !self.args().is_webui_invocation() {
+            rt.request_shutdown(Some("workspace cli completed".to_string()))
+                .await?;
+            rt.wait_for_shutdown().await;
+            return Ok(());
+        }
 
         ipc!(io).start_local_webui().await?;
 

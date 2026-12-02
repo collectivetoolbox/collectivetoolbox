@@ -1320,7 +1320,12 @@ fn apply_update(
 
     // Start the atomic upgrade dance
     // Note: We don't pass a port here since we're running as a CLI command
-    crate::upgrade::start_atomic_upgrade(&new_binary, &current_exe, None)?;
+    crate::upgrade::start_atomic_upgrade(
+        &new_binary,
+        &current_exe,
+        None,
+        false,
+    )?;
 
     // Clean up update cache
     let _ = fs::remove_dir_all(&cache_dir);

@@ -587,6 +587,7 @@ pub fn apply_pending_startup_update() -> StartupUpdateResult {
                 &pending.binary_path,
                 &current_exe,
                 None,
+                environment::is_webui_mode(),
             ) {
                 // Clear the pending update since it failed
                 let _ = PendingUpdate::clear();

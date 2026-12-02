@@ -137,6 +137,9 @@ macro_rules! note_stdin {
 
 #[derive(Subcommand, Debug)]
 pub enum Command {
+    /// Start the Web UI HTTP/HTTPS server
+    #[command(name = "webui")]
+    Webui,
     /// Register a new non-administrator local user
     #[command(name = "adduser")]
     AddUser {
@@ -163,6 +166,9 @@ pub enum Command {
         /// Port to pass to the new ctoolbox instance
         #[arg(long)]
         port: u16,
+        /// Restart in Web UI server mode (`ctoolbox webui`)
+        #[arg(long)]
+        webui: bool,
     },
     /// Wait for the provided PID to shutdown, then upgrade the ctoolbox
     /// instance in place, then restart it. (Will need to copy the executable
@@ -181,6 +187,9 @@ pub enum Command {
         /// Port to pass to the new ctoolbox instance
         #[arg(long)]
         port: u16,
+        /// Restart in Web UI server mode (`ctoolbox webui`)
+        #[arg(long)]
+        webui: bool,
     },
     /// Convert delimited numbers between positional radix numeral systems
     /// (bases 1..=36, or up to 64 with `--output-alphabet base64_standard`).
@@ -795,6 +804,9 @@ pub enum Command {
         /// Optional port to restart ctoolbox with after successful validation.
         #[arg(long)]
         port: Option<u16>,
+        /// Restart in Web UI server mode (`ctoolbox webui`) when `--port` is set.
+        #[arg(long)]
+        webui: bool,
     },
     /// Lightweight JQ implementation
     #[command(name = "jq")]
@@ -817,6 +829,15 @@ pub enum Command {
     /// Compile, execute, and render a Document Character (Dc) document or StageL 3 / StageR 3 program.
     #[command(name = "run")]
     Run(ctb_runtime::cli::RunArgs),
+}
+
+impl Command {
+    /// Returns `true` if this subcommand requires booting the full workspace
+    /// supervisor rather than running through the lightweight CLI fast path.
+    #[must_use]
+    pub const fn needs_workspace(&self) -> bool {
+        matches!(self, Self::Webui)
+    }
 }
 
 /// Attaches dynamically generated format-table `after_help` strings on demand
@@ -895,6 +916,9 @@ fn check_overwrite_prompt(path: &std::path::Path, force: bool) -> Result<bool> {
 )]
 pub async fn run_lightweight_command(cmd: &Command) -> Result<ToolResult> {
     match cmd {
+        Command::Webui => Err(anyhow!(
+            "Webui should not be run as lightweight command; it needs the full workspace"
+        )),
         Command::AddUser {
             username,
             password_stdin,
@@ -903,12 +927,14 @@ pub async fn run_lightweight_command(cmd: &Command) -> Result<ToolResult> {
             wait_for_ctoolbox_exit_and_clean_up(*pid);
             Ok(ToolResult::immediate_ok(Vec::new()))
         }
-        Command::WaitRestart { pid, port } => {
+        Command::WaitRestart { pid, port, webui } => {
             wait_for_ctoolbox_exit_and_clean_up(*pid);
-            spawn_detached(
-                &get_this_executable()?,
-                ["--ctoolbox-ipc-port", port.to_string().as_str()],
-            )?;
+            let port_str = port.to_string();
+            let mut args = vec!["--ctoolbox-ipc-port", port_str.as_str()];
+            if *webui {
+                args.push("webui");
+            }
+            spawn_detached(&get_this_executable()?, args)?;
             Ok(ToolResult::immediate_ok(Vec::new()))
         }
         Command::WaitUpgrade {
@@ -916,13 +942,16 @@ pub async fn run_lightweight_command(cmd: &Command) -> Result<ToolResult> {
             temp_path,
             target_path,
             port,
+            webui,
         } => {
             wait_for_ctoolbox_exit_and_clean_up(*pid);
             upgrade_in_place(temp_path, target_path)?;
-            spawn_detached(
-                target_path,
-                ["--ctoolbox-ipc-port", port.to_string().as_str()],
-            )?;
+            let port_str = port.to_string();
+            let mut args = vec!["--ctoolbox-ipc-port", port_str.as_str()];
+            if *webui {
+                args.push("webui");
+            }
+            spawn_detached(target_path, args)?;
             Ok(ToolResult::immediate_ok(Vec::new()))
         }
         Command::Base2Base { args, base_args } => {
@@ -1508,11 +1537,13 @@ pub async fn run_lightweight_command(cmd: &Command) -> Result<ToolResult> {
             backup_path,
             target_path,
             port,
+            webui,
         } => {
             ctb_installer::upgrade::run_canary_validation(
                 backup_path,
                 target_path,
                 *port,
+                *webui,
             )?;
             Ok(ToolResult::immediate_ok(Vec::new()))
         }
@@ -1603,7 +1634,7 @@ mod tests {
         }
 
         let non_lightweight_commands =
-            ["nonexistent-subcommand-12345", "server", "start", ""];
+            ["nonexistent-subcommand-12345", "server", "start", "webui", ""];
         for cmd_name in non_lightweight_commands {
             assert!(
                 !is_lightweight_command(cmd_name),

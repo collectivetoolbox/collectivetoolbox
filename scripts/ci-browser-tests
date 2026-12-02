@@ -115,7 +115,7 @@ echo "Launching ctoolbox server from $binary_dir in background (storage: $test_s
     CTB_TEST_STORAGE_DIR="$test_storage_dir" \
     BROWSER=/bin/true \
     RUST_BACKTRACE=1 \
-    ./ctoolbox --no-update
+    ./ctoolbox --no-update webui
 ) > "$log_file" 2>&1 &
 CTOOLBOX_PID=$!
 
