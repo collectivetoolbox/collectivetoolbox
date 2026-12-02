@@ -329,3 +329,5 @@ Candidates Ranked by Likelihood:
 - Cli help should use Branding switch for  name
 
 - :Zone.Identifier I'm looking at from Windows is basically an INI file but uses CRLF between lines, and after the last line there's no CRLF, but there is a null byte.
+
+- StageL/StageR/EM3 lint that all top-level declarations must have a preceding docblock (comment) line (that's not a @dc line).
