@@ -305,55 +305,6 @@ fn emit_format_log(log: &ctb_formats_utilities::FormatLog) {
     }
 }
 
-fn render_trace_output_with_resolver(
-    trace: &crate::WasmExecutionTrace,
-    settings: &RenderSettings,
-    render_resolver: &dyn SyntaxRuleResolver,
-) -> Result<Vec<u8>> {
-    ensure!(
-        !trace.result.broke_out_early,
-        "Dc document execution terminated early due to resource or permission denial: {:?}",
-        trace.events
-    );
-
-    let mut combined_output = DcMstring::new();
-    for frame in &trace.result.frames {
-        for chunk in frame.chunks() {
-            combined_output.push_chunk(&chunk)?;
-        }
-    }
-    for chunk in trace.result.output.chunks() {
-        combined_output.push_chunk(&chunk)?;
-    }
-
-    render_dc_document_with_resolver(&combined_output, settings, render_resolver)
-}
-
-/// Executes the System-graph `Dc 1937` (`Collective Toolbox Workspace`)
-/// document with `env_doc` (`Dc 340`..`Dc 341` execution environment
-/// description) in its input mailbox and renders the resulting semantic
-/// [`DcMstring`] output with `settings`.
-///
-/// # Errors
-/// Returns an error if supervisor admission, execution, resource limits, or
-/// rendering fail.
-pub fn run_workspace_dc_document_to_rendered_bytes(
-    env_doc: &DcMstr,
-    settings: &RenderSettings,
-) -> Result<Vec<u8>> {
-    ctb_wasm_substitutes::ensure_registered();
-    let default_resolver =
-        ctb_formats_dcstring::syntax::default_syntax_resolver();
-    let adm = SystemSupervisorAdmission::admit_cli_workspace_supervisor()?;
-    let mut ctx =
-        ExecutionContext::new(false).with_system_supervisor_admission(adm);
-    let trace = ctx.execute_workspace_dc_document_with_trace(
-        env_doc,
-        default_resolver.as_ref(),
-    )?;
-    render_trace_output_with_resolver(&trace, settings, default_resolver.as_ref())
-}
-
 /// Executes an already-loaded [`DcMstr`] document through the `Dc 1936` execution
 /// kernel and renders its combined yielded frames and completion output with
 /// `settings`.
@@ -376,6 +327,21 @@ pub fn run_dc_document_to_rendered_bytes(
         program_input,
         default_resolver.as_ref(),
     )?;
+    ensure!(
+        !trace.result.broke_out_early,
+        "Dc document execution terminated early due to resource or permission denial: {:?}",
+        trace.events
+    );
+
+    let mut combined_output = DcMstring::new();
+    for frame in &trace.result.frames {
+        for chunk in frame.chunks() {
+            combined_output.push_chunk(&chunk)?;
+        }
+    }
+    for chunk in trace.result.output.chunks() {
+        combined_output.push_chunk(&chunk)?;
+    }
 
     let opt_pin = SystemSupervisorAdmission::scan_first_pin_description(
         ordinary_doc,
@@ -397,7 +363,11 @@ pub fn run_dc_document_to_rendered_bytes(
             default_resolver.as_ref()
         };
 
-    render_trace_output_with_resolver(&trace, settings, render_resolver)
+    render_dc_document_with_resolver(
+        &combined_output,
+        settings,
+        render_resolver,
+    )
 }
 
 /// Executes the `ctoolbox run` CLI subcommand.
@@ -624,76 +594,5 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.to_string().contains("Videoterminal"));
-    }
-
-    #[crate::ctb_test]
-    fn runs_workspace_dc_document_for_interactive_and_teleprinter_envs()
-    -> Result<()> {
-        let vterm_dcsh = concat!(
-            "340 ",
-            "343 260 262 264 263 u30 u2e u32 u2e u30 261 ",
-            "310 275 f9 312 f271 312 f274 312 f590 311 ",
-            "341"
-        );
-        let vterm_env = load_executable_dc_document(
-            vterm_dcsh.as_bytes(),
-            None,
-            Some(RunInputFormat::Format(FormatId::Dcsh)),
-            false,
-        )?;
-        let settings = RenderSettings {
-            mode: RenderMode::Immediate,
-            target: RenderTarget::Teletype,
-        };
-        let vterm_bytes =
-            run_workspace_dc_document_to_rendered_bytes(&vterm_env, &settings)?;
-        let vterm_txt = String::from_utf8(vterm_bytes)?;
-        assert_eq!(
-            vterm_txt,
-            concat!(
-                "Collective Toolbox Workspace v0.2.0\n",
-                "Environment: CLI (interactive terminal; teletype output) [raster display available]\n",
-                "Commands: 'ctoolbox help' (CLI tools), 'ctoolbox run' (execute Dc), 'ctoolbox webui' (Web UI server).\n",
-            )
-        );
-
-        let tty_dcsh = concat!(
-            "340 ",
-            "343 260 262 264 263 u30 u2e u32 u2e u30 261 ",
-            "310 275 f10 311 ",
-            "341"
-        );
-        let tty_env = load_executable_dc_document(
-            tty_dcsh.as_bytes(),
-            None,
-            Some(RunInputFormat::Format(FormatId::Dcsh)),
-            false,
-        )?;
-        let tty_bytes =
-            run_workspace_dc_document_to_rendered_bytes(&tty_env, &settings)?;
-        let tty_txt = String::from_utf8(tty_bytes)?;
-        assert_eq!(
-            tty_txt,
-            concat!(
-                "Collective Toolbox Workspace v0.2.0\n",
-                "Environment: CLI (teleprinter output)\n",
-                "Commands: 'ctoolbox help' (CLI tools), 'ctoolbox run' (execute Dc), 'ctoolbox webui' (Web UI server).\n",
-            )
-        );
-
-        let direct_run = execute_cli_run(
-            RunArgs {
-                input: Some("1937".to_string()),
-                from: Some(RunInputFormat::Format(FormatId::Dcsh)),
-                ..Default::default()
-            },
-            |_| Ok(Vec::new()),
-        )?
-        .unwrap();
-        assert!(
-            String::from_utf8(direct_run)?
-                .starts_with("Collective Toolbox Workspace\nEnvironment: CLI (teletype output)\n")
-        );
-        Ok(())
     }
 }

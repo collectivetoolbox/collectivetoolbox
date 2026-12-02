@@ -760,25 +760,6 @@ impl SystemSupervisorAdmission {
         Self::admit_execution_kernel(limits, watchdog)
     }
 
-    /// Admits the `Dc 1937` (`Collective Toolbox Workspace`) supervisor with
-    /// bounded CLI compilation and execution quotas.
-    ///
-    /// # Errors
-    /// Returns an error if resolving or executing the `Dc 1937` supervisor
-    /// quota definition fails.
-    pub fn admit_cli_workspace_supervisor() -> Result<Self> {
-        let limits = DcWasmResourceLimits::default()
-            .with_max_instructions_per_step(4_000_000_000)
-            .with_max_memory_pages(8192)
-            .with_max_step_output_bytes(32 * 1024 * 1024)
-            .with_max_session_output_bytes(64 * 1024 * 1024)
-            .with_max_capability_payload_bytes(32 * 1024 * 1024);
-        let watchdog = DcWasmWatchdogLimits::default()
-            .with_physical_max_memory_pages(8192)
-            .with_hard_max_instructions_per_step(4_000_000_000);
-        Self::admit_workspace_supervisor(limits, watchdog)
-    }
-
     /// Compiles an arbitrary executable Dc document `doc` into a `Dc 1927`..`Dc 1928` Dc-WASM
     /// program by evaluating `[Dc 1938 <pin_description> [Dc 2608 <quoted_doc>]]` (or unpinned
     /// `[Dc 2608 <quoted_doc>]`) under `shared_quota`, ensuring compilation runs under the
@@ -1935,52 +1916,6 @@ impl ExecutionContext {
         )
     }
 
-    /// Executes the System-graph `Dc 1937` (`Collective Toolbox Workspace`)
-    /// StageR 3 document with `env_input` (`Dc 340`..`Dc 341` execution
-    /// environment description) in its input mailbox under the admitted
-    /// workspace supervisor quota.
-    ///
-    /// # Errors
-    /// Returns an error if `Dc 1937` is missing from `resolver`, fails
-    /// compilation/instantiation, or encounters a session error.
-    pub fn execute_workspace_dc_document_with_trace(
-        &mut self,
-        env_input: &DcMstr,
-        resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
-    ) -> Result<WasmExecutionTrace> {
-        use ctb_formats_dcstring::converters::wasm::{
-            SharedWasmTaskQuota,
-            instantiate_graph_stager_dcs_routine_session_with_limits,
-        };
-
-        let adm = if let Some(existing) = &self.supervisor_admission {
-            existing.clone()
-        } else {
-            let default_adm =
-                SystemSupervisorAdmission::admit_cli_workspace_supervisor()?;
-            self.supervisor_admission = Some(default_adm.clone());
-            default_adm
-        };
-        let active_limits = adm.compiled_limits;
-        let shared_quota = SharedWasmTaskQuota::new(active_limits);
-        let mut session =
-            instantiate_graph_stager_dcs_routine_session_with_limits(
-                dc::DC_COLLECTIVE_TOOLBOX_WORKSPACE,
-                env_input,
-                resolver,
-                active_limits,
-            )?
-            .context(
-                "Dc 1937 Collective Toolbox Workspace has no active StageR 3 decomposition in System graph",
-            )?
-            .with_shared_task_quota(shared_quota)?;
-        self.execute_wasm_session_default_with_resolver_and_trace(
-            &mut session,
-            env_input,
-            resolver,
-        )
-    }
-
     /// Compiles and executes an arbitrary ordinary Dc document `ordinary_doc` through the
     /// `Dc 1936` execution kernel pipeline (`[Dc 1938 <pin> [Dc 2608 <quoted_doc>]]`), sharing
     /// one [`ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota`] across both
@@ -2008,32 +1943,6 @@ impl ExecutionContext {
         let mut active_limits = adm.compiled_limits;
         let mut compile_events = Vec::new();
         let mut compile_trace_bytes = 0usize;
-
-        if let Ok(doc_str) = ordinary_doc.to_dc_string() {
-            let doc_chars: Vec<DcChar> = doc_str.chars().collect();
-            if doc_chars.as_slice() == [dc::DC_COLLECTIVE_TOOLBOX_WORKSPACE] {
-                SystemSupervisorAdmission::verify_ordinary_dc_document_cannot_elevate(
-                    ordinary_doc,
-                    adm.entry_dc,
-                )?;
-                let shared_quota = SharedWasmTaskQuota::new(active_limits);
-                if let Some(session_raw) = ctb_formats_dcstring::converters::wasm::instantiate_graph_stager_dcs_routine_session_with_limits(
-                    dc::DC_COLLECTIVE_TOOLBOX_WORKSPACE,
-                    input,
-                    resolver,
-                    active_limits,
-                )? {
-                    let mut session =
-                        session_raw.with_shared_task_quota(shared_quota)?;
-                    return self
-                        .execute_wasm_session_default_with_resolver_and_trace(
-                            &mut session,
-                            input,
-                            resolver,
-                        );
-                }
-            }
-        }
 
         let (wasm_doc, opt_pin_id, shared_quota) = loop {
             let shared_quota = SharedWasmTaskQuota::new(active_limits);

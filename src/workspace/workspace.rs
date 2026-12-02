@@ -295,23 +295,6 @@ impl Workspace for CtbWorkspace {
         // let _renderer = ipc!(renderer)?;
 
         if !self.args().is_webui_invocation() {
-            let env = ctb_io_environment::capture_quick();
-            let env_doc = ctb_formats::dcstring::to_dc_mixed(&env)?;
-            let render_settings = ctb_renderer::RenderSettings {
-                mode: ctb_renderer::RenderMode::Immediate,
-                target: ctb_renderer::RenderTarget::Teletype,
-            };
-            let rendered =
-                ctb_runtime::cli::run_workspace_dc_document_to_rendered_bytes(
-                    &env_doc,
-                    &render_settings,
-                )?;
-            {
-                use std::io::Write as _;
-                let mut stdout = std::io::stdout().lock();
-                stdout.write_all(&rendered)?;
-                stdout.flush()?;
-            }
             rt.request_shutdown(Some("workspace cli completed".to_string()))
                 .await?;
             rt.wait_for_shutdown().await;
