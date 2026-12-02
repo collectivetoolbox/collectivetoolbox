@@ -1484,6 +1484,7 @@ v/b/isEntityIdPrefixDc dc/c
 
 : Expands System-region tokens inside a bare interned child sequence via
 : `[string]` framing.
+: @dc l8590005215
 v/capOptNodeRes/expandBareChildSysTokens capClient/cli l/dc/child
         l/u128/nextVis
     if not hasAnySysRegionToken /child
@@ -1542,6 +1543,7 @@ v/capOptNodeRes/expandBareChildSysTokens capClient/cli l/dc/child
 
 : Formats `expChild` tokens with escapes for `frameCloseSid` and any leading
 : identifier type.
+: @dc l8590005216
 v/l/dc/formatBareChildInFrame l/dc/expChild u32/frameCloseSid b/escLeadType
     const u64/elen len /expChild.
     let buf/dc/out bufNew dc /elen.
@@ -1603,6 +1605,7 @@ v/l/dc/formatBareChildInFrame l/dc/expChild u32/frameCloseSid b/escLeadType
 
 : Tries to expand a System-region token `tok` inside a comment, identifier, or
 : string literal frame.
+: @dc l8590005217
 v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok l/u128/visIds
         u32/frameCloseSid b/escLeadType
     const u128/u u128FromDc /tok.
@@ -1661,6 +1664,7 @@ v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok l/u128/visIds
 
 : Scans from `start` for an unescaped `closeSid`, returning `n` if none is
 : found.
+: @dc l8590005218
 v/u64/scanUnescapedFrameClose l/dc/tokens u64/start u64/n u32/closeSid
     let u64/si /start.
     while lt /si /n do
@@ -1673,6 +1677,7 @@ v/u64/scanUnescapedFrameClose l/dc/tokens u64/start u64/n u32/closeSid
 
 : Scans a balanced `Dc 262 .. Dc 263` type block ending before `scanEnd`,
 : returning `n` if unclosed.
+: @dc l8590005219
 v/u64/scanTypeDefCloseBefore l/dc/tokens u64/afterOpen u64/scanEnd u64/n
     let u64/td u64:1.
     let u64/ti /afterOpen.
@@ -1696,6 +1701,7 @@ v/u64/scanTypeDefCloseBefore l/dc/tokens u64/afterOpen u64/scanEnd u64/n
 
 : Finds an optional leading format or `262..263` type inside `Dc 270`,
 : returning `(found, prevSid, nextIdx)`.
+: @dc l8590005220
 v/tup: b u32 u64 ::/findIdentLeadTypeEnd l/dc/tokens u64/i u64/n
     const u64/scanEnd
         scanUnescapedFrameClose /tokens wrapAdd /i u64:1 /n u32:271.
@@ -1713,6 +1719,7 @@ v/tup: b u32 u64 ::/findIdentLeadTypeEnd l/dc/tokens u64/i u64/n
 
 : Finds a leading `262..263` type inside `Dc 260`, returning `(found,
 : nextIdx)`.
+: @dc l8590005221
 v/tup: b u64 ::/findLitLeadTypeEnd l/dc/tokens u64/i u64/n
     const u64/scanEnd
         scanUnescapedFrameClose /tokens wrapAdd /i u64:1 /n u32:261.
@@ -1723,6 +1730,7 @@ v/tup: b u64 ::/findLitLeadTypeEnd l/dc/tokens u64/i u64/n
 
 : Tries to expand a top-level closed literal/comment/identifier/unicode-run
 : System-region node.
+: @dc l8590005222
 v/capOptNodeRes/tryTopExpandInternedSysToken capClient/cli dc/tok l/u128/visIds
         b/hasPrev u32/prevSid
     const u128/u u128FromDc /tok.
@@ -2391,6 +2399,7 @@ v/capBoolRes/hasEntityClassDef capClient/cli u128/nodeId dc/optExpectedClass
 
 : Explores forward and reverse `Dc 585` (`Is equal to`) edges from `cur` for
 : BFS equivalence.
+: @dc l8590005223
 v/tup: capBoolRes l/u128 ::/stepEquiv585Edges capClient/cli dc/cur
         b/checkTarget u128/target
     let capClient/curCli /cli.
@@ -2469,6 +2478,7 @@ v/tup: capBoolRes l/u128 ::/stepEquiv585Edges capClient/cli dc/cur
 
 : Explores forward 1-token `Dc 611` (`Canonical decomposition`) edges from
 : `cur` for BFS equivalence.
+: @dc l8590005224
 v/tup: capBoolRes l/u128 ::/stepEquivFwd611Edges capClient/cli dc/cur
         b/checkTarget u128/target
     let capClient/curCli /cli.
@@ -2553,6 +2563,7 @@ v/tup: capBoolRes l/u128 ::/stepEquivFwd611Edges capClient/cli dc/cur
 
 : Explores reverse 1-token `Dc 611` edges (`610 <- hasA[584 subj 611]`) into
 : `cur` for BFS equivalence.
+: @dc l8590005225
 v/tup: capBoolRes l/u128 ::/stepEquivRev611Edges capClient/cli u128/curU dc/cur
         b/checkTarget u128/target
     let capClient/curCli /cli.
@@ -2972,6 +2983,7 @@ v/capOptNodeRes/resolveStageLOrRDecomp capClient/cli dc/subj b/allowStager
 
 : Inspects a System-region decomposition target `ou` for an active WASM helper
 : payload.
+: @dc l8590005226
 v/wasmDecompRes/inspectWasmDecompSysObj capClient/cli u128/ou l/u128/nextVis
     let capClient/curCli /cli.
     const nodeRawBytesRes/rawBr queryNodeRawBytes /curCli /ou.
@@ -3226,6 +3238,7 @@ v/l/dc/stripNestedWasmProgramDelims l/dc/tokens u64/depth
 
 : Tries to expand a non-built-in WASM shorthand token `tok` (`tag=0` absent,
 : `1` expanded, `2` err).
+: @dc l8590005227
 v/capOptNodeRes/tryExpandWasmShorthand capClient/cli dc/tok u128/u u64/depth
         l/u128/visNodes l/u128/visShs
     if listContainsU128 /visShs /u
@@ -3261,6 +3274,7 @@ v/capOptNodeRes/tryExpandWasmShorthand capClient/cli dc/tok u128/u u64/depth
     ::.
 
 : Expands a System-region WASM node or entity shorthand token `tok` (`u`).
+: @dc l8590005228
 v/capCallRes/expandSysWasmNodeToken capClient/cli dc/tok u128/u u64/depth
         l/u128/visNodes l/u128/visShs
     if listContainsU128 /visNodes /u
@@ -6689,6 +6703,7 @@ v/l/dc/renderDeclListBody l/graphDeclItem/items l/l/u128/extRefSet
 
 : Resolves one referenced `refU` into either a namespace key or synthetic
 : `$graph_dc_*` modules.
+: @dc l8590005229
 v/tup: capClient b l/dc b l/u8 l/bundledMod ::/resolveRefDcDep capClient/cli
         u128/refU b/allowStager l/l/u128/knownLocalSet
     let capClient/curCli /cli.
@@ -6813,6 +6828,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod ::/resolveRefDcDep capClient/cli
 
 : Collects all transitive StageL/StageR namespace and synthetic Dc dependencies
 : for `callerMods`.
+: @dc l8590005230
 v/tup: loadNsRes l/l/u128 ::/collectTransitiveDepMods capClient/cli
         l/bundledMod/callerMods b/allowStager
     let capClient/curCli /cli.
@@ -6960,6 +6976,7 @@ v/tup: loadNsRes l/l/u128 ::/collectTransitiveDepMods capClient/cli
 
 : Computes which private `$graph_dc_*` helper modules in `depList` are directly
 : or transitively reached by `callerMods`.
+: @dc l8590005231
 v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
         l/l/u128/callerLocalSet l/bundledMod/depList l/l/u64/p1Adj
     const u64/nd len /depList.
@@ -7038,6 +7055,7 @@ v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
 
 : Lists private helper indices in `depList` reachable from anchor `ai` without
 : crossing other anchors.
+: @dc l8590005232
 v/l/u64/findAnchorReachableHelpers u64/ai u64/nd l/bundledMod/depList
         l/l/u64/p1Adj
     let buf/b/hSeen bufFill false /nd.
@@ -7105,6 +7123,7 @@ v/l/u64/findAnchorReachableHelpers u64/ai u64/nd l/bundledMod/depList
 
 : Phase 1: Absorbs private `$graph_dc_*` helpers that belong to a unique
 : same-dialect anchor module.
+: @dc l8590005233
 v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
         l/l/u128/callerLocalSet l/bundledMod/depList
     const u64/nd len /depList.
@@ -7240,6 +7259,7 @@ v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
     bufFreeze /postModsBuf.
 
 : Computes the transitive reachability matrix (`pn x pn`) across `postMods`.
+: @dc l8590005234
 v/l/l/b/computeModReachMatrix l/bundledMod/postMods
     const u64/pn len /postMods.
     const l/l/u64/p2Adj buildModDepAdj /postMods.
@@ -7289,6 +7309,7 @@ v/l/l/b/computeModReachMatrix l/bundledMod/postMods
 
 : Phase 2: Condenses strongly connected components on surviving modules (`<= 1`
 : real namespace per SCC).
+: @dc l8590005235
 v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
     const u64/pn len /postMods.
     const l/l/b/reachMat computeModReachMatrix /postMods.
@@ -7423,6 +7444,7 @@ v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
 
 : Adds external symbol references from `mod` (`refDcs \ localDcs`) into
 : `extRefSetIn`.
+: @dc l8590005236
 v/l/l/u128/recordModExternalRefs bundledMod/m l/l/u128/extRefSetIn
     let l/l/u128/extRefSet /extRefSetIn.
     const l/u128/locs field /m localDcs.
@@ -7447,6 +7469,7 @@ v/l/l/u128/recordModExternalRefs bundledMod/m l/l/u128/extRefSetIn
 
 : Phases 3 & 4: Renders `finalMods` with external visibility promotion and
 : emits them in topological order ahead of `callerTokens`.
+: @dc l8590005237
 v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         l/bundledMod/finalMods l/dc/callerTokens
     let l/l/u128/extRefSet emptyU128Set.
@@ -8723,6 +8746,7 @@ v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
     ::.
 
 : Evaluates a `Dc 540` or `Dc 276` bound identifier reference at `p`.
+: @dc l8590005238
 v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos u64/p
         b/allowOuterType l/docBinding/env
     let u64/ip skipAllComments /tokens wrapAdd /p u64:1.
@@ -8802,6 +8826,7 @@ v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos u64/p
 
 : Evaluates a `Dc 397` or `Dc 561` representation-set `[list]` expression at
 : `p`.
+: @dc l8590005239
 v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos u64/p
         l/docBinding/env b/wantString
     let capClient/curCli /cli.
@@ -9120,6 +9145,7 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
 
 : Evaluates an infix `[identifier] Dc 269 [value]` assignment or standalone
 : `[identifier]` in stream position.
+: @dc l8590005240
 v/docStreamRes/evalInfixIdentOrAssignAt capClient/cli l/dc/tokens u64/pos u64/n
         u64/scopeDepth l/docBinding/env
     let capClient/curCli /cli.
@@ -9214,6 +9240,7 @@ v/docStreamRes/evalInfixIdentOrAssignAt capClient/cli l/dc/tokens u64/pos u64/n
 
 : Evaluates prefix `Dc 268` (`lang.assign([identifier], [value])`) in stream
 : position.
+: @dc l8590005241
 v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens u64/pos u64/n
         u64/scopeDepth l/docBinding/env
     let capClient/curCli /cli.
@@ -9319,6 +9346,7 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens u64/pos u64/n
 
 : Evaluates `Dc 256` (`lang.say`) in stream position (preferring any active
 : graph WASM definition).
+: @dc l8590005242
 v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok u64/pos
         l/docBinding/env
     let capClient/curCli /cli.
@@ -9395,6 +9423,7 @@ v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok u64/pos
 
 : Checks whether `tok` matches any stream-level value expression role (`540`,
 : `276`, `397`, `561`).
+: @dc l8590005243
 v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
     let capClient/curCli /cli.
     const l/dc/roles l/dc: dc:540 dc:276 dc:397 dc:561 ::.
@@ -9406,6 +9435,7 @@ v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
     structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
 
 : Builds a failed `docStreamRes` at `pos` with `errTokens`.
+: @dc l8590005244
 v/docStreamRes/docStreamFail capClient/cli l/docBinding/env u64/pos
         l/dc/errTokens
     structNew docStreamRes:
@@ -9418,6 +9448,7 @@ v/docStreamRes/docStreamFail capClient/cli l/docBinding/env u64/pos
     ::.
 
 : Steps an escape sequence (`Dc 255` or `Dc 2239`) in `tokens` at `pos`.
+: @dc l8590005245
 v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens u32/sid u64/pos
         u64/n l/docBinding/env
     const u64/p1 wrapAdd /pos u64:1.
@@ -9461,6 +9492,7 @@ v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens u32/sid u64/pos
     ::.
 
 : Rejects unmatched `Dc 236` or `Dc 542` scope closers (`ok = false` on error).
+: @dc l8590005246
 v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
     let capClient/curCli /cli.
     const capBoolRes/unexp236 docTokMatchesRole /curCli /tok dc:236.
@@ -9726,6 +9758,7 @@ v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens u64/startPos
 
 : Parses the `[Dc 2608 <parameter?> [string]]` call prefix and expands interned
 : target nodes.
+: @dc l8590005247
 v/capCallRes/parseConvertInvocationTarget capClient/cliIn l/dc/inputTokens
     let capClient/cli /cliIn.
     let u64/pos skipAllComments /inputTokens u64:0.
@@ -9897,6 +9930,7 @@ v/capCallRes/parseConvertInvocationTarget capClient/cliIn l/dc/inputTokens
 
 : Strips leading comments and validates/strips any inner leading `Dc 641` pin
 : description.
+: @dc l8590005248
 v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
     let capClient/cli /cliIn.
     let l/dc/body stripLeadingComments /rawTarget.
@@ -10000,6 +10034,7 @@ v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
 
 : Compiles a StageL converter `step` via the active `2192 -> 1927` WASM
 : converter and runs it on `hopInput`.
+: @dc l8590005249
 v/tup: capCallRes l/convStep ::/execStageLConverterStep capClient/cliIn
         convStep/step l/dc/hopInput l/convStep/chain l/convStep/poolIn
     let capClient/cli /cliIn.
@@ -10119,6 +10154,7 @@ v/tup: capCallRes l/convStep ::/execStageLConverterStep capClient/cliIn
     tupNew: /runRes /allStepsPool ::.
 
 : Executes each converter step in `chain` sequentially via `Dc 1940`.
+: @dc l8590005250
 v/capCallRes/execConverterChain capClient/cliIn l/dc/body l/convStep/chain
         l/convStep/poolIn
     let capClient/cli /cliIn.

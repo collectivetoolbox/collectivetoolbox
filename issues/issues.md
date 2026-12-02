@@ -210,12 +210,6 @@ or something like that. Does that seem like a good idea?
 
 Proposal: temporarily instrument all Dc routine invocations (maybe some special runner so it can be updated periodically?). Run some sample documents, etc, recording function call counts, parameter values, execution times, and return values. Create a bundle of the most frequently occurring and most expensive calls and their return values, and ship that with the application as part of the runtime (maybe in a separate .ctbnbdl file so it can be omitted as an optional installation component to save disk space).
 
-# SL3/SR3/EM3 linters
-
-- Line length lint + strict auto-formatter enforcement to limit to 79 chars (SL3/SR3 only, not for EM3): mandatory 4 spaces per indentation level, mandatory blank line before top-level verb definitions, overlong string/byte literals split and concatenated, and deeply nested code refactored to stay `<= 79` columns.
-- Function length lint to limit to 300 lines across SL3/SR3/EM3 (caps per-edit append-only graph growth in the absence of delta compression; split existing overlong `.sl3`/`.sr3` routines immediately so the lint is enforced globally).
-- Version of the unwrap-or linter across SL3/SR3/EM3 (requiring an explicit rationale comment on every `unwrapOr`).
-
 # Runtime and renderer architecture
 
 - This needs to be moved into EM3/StageR code. Rendering logic also needs some work - most notably it relies on semantic-to-text transformation *in* the renderer, instead of constructing the UI in the runtime and then rendering that. It should reject Dcs in frames coming out of the runtime that are not actually drawable objects - at the moment, that means graphical characters and relevant control sequences, and later, drawing primitives, etc for GUI.

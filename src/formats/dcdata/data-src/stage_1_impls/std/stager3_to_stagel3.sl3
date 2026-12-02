@@ -729,6 +729,7 @@ v/b/isStageRTernarySid u32/sid
     or eq /sid u32:2564 eq /sid u32:2565.
 
 : Parses an anonymous inline StageR 3 routine call (`Dc 2211 Dc 2240 ...`).
+: @dc l8590005177
 v/tup: exprNode u64 ::/readStageRInlineCall l/dcVal/tokens u64/headPos
     const tup: rawType u64 ::/rtr readRawType /tokens add /headPos u64:1.
     let u64/pcur field /rtr u32:1.
@@ -814,6 +815,7 @@ v/tup: exprNode u64 ::/readStageRInlineCall l/dcVal/tokens u64/headPos
     ::.
 
 : Parses a StageR 3 routine call (`Dc 2211 ... Dc 2212`).
+: @dc l8590005178
 v/tup: exprNode u64 ::/readStageRCallExpr l/dcVal/tokens u64/next
     const u64/headPos skipComments /tokens /next.
     if and lt /headPos len /tokens eq dcShortId get /tokens /headPos u32:2240
@@ -853,6 +855,7 @@ v/tup: exprNode u64 ::/readStageRCallExpr l/dcVal/tokens u64/next
     ::.
 
 : Parses a StageR 3 `match` expression (`Dc 2456 ... Dc 2457`).
+: @dc l8590005179
 v/tup: exprNode u64 ::/readStageRMatchExpr l/dcVal/tokens u64/next
     const tup: exprNode u64 ::/scr readStageRExpr /tokens /next.
     let u64/cur field /scr u32:1.
@@ -920,6 +923,7 @@ v/tup: exprNode u64 ::/readStageRMatchExpr l/dcVal/tokens u64/next
 
 : Tries to parse atomic literals, sequence/tuple constructors, tuple access,
 : `bufNew`, or `ValueRef`.
+: @dc l8590005180
 v/tup: b exprNode u64 ::/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p u32/sid
         u64/next
     if eq /sid u32:517
@@ -1184,6 +1188,7 @@ v/tup: b exprNode u64 ::/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p u32/sid
 
 : Tries to parse bindings (`let`/`const`/`set`/routine), calls, blocks, and
 : control flow.
+: @dc l8590005181
 v/tup: b exprNode u64 ::/readStageRBindingOrControlExpr l/dcVal/tokens u64/p
         u32/sid u64/next
     if eq /sid u32:2198
@@ -1421,6 +1426,7 @@ v/tup: b exprNode u64 ::/readStageRBindingOrControlExpr l/dcVal/tokens u64/p
 
 : Parses StageR 3 operators, nominal/struct/enum/sum constructors, `match`, and
 : `?`.
+: @dc l8590005182
 v/tup: exprNode u64 ::/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
         u64/next
     if isStageRUnarySid /sid
@@ -2162,6 +2168,7 @@ v/u64/skipStageLAnonRoutineFromOpen l/dcVal/tokens u64/pos
 
 : Advances one token inside `scanStageLRoutineTail`, returning `(nextPos,
 : depth, testDepth, hasFault)`.
+: @dc l8590005183
 v/tup: u64 u64 u64 b ::/stepStageLRoutineTailToken l/dcVal/tokens u64/cur
         u64/depth u64/testDepth b/hasFault symRef/selfSym buf/exprNode/calls
     const u32/sid dcShortId get /tokens /cur.
@@ -2436,6 +2443,7 @@ v/tup: b l/l/dcVal l/u8 l/useItem u64 ::/readModHeader l/dcVal/tokens
     tupNew: /hasNs /nsSegs /nsKey bufFreeze /uses /cur ::.
 
 : Parses one top-level declaration in a StageL 3 (`Dc 2192..2193`) module.
+: @dc l8590005184
 v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid buf/rawStruct/s1Structs
         buf/rawConst/consts buf/rawRoutine/routs
     if eq /sid u32:2217
@@ -2567,6 +2575,7 @@ v/tup: parsedMod u64 ::/parseStage1Module l/dcVal/tokens u64/startPos
     ::.
 
 : Parses one top-level declaration in a StageR 3 (`Dc 2221..2222`) module.
+: @dc l8590005185
 v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid buf/rawStruct/nStructs
         buf/rawBrand/brands buf/rawEnum/enums buf/rawConst/consts
         buf/rawRoutine/routs
@@ -3757,6 +3766,7 @@ v/void/checkAllTypeCycles compEnv/env
 
 : Collects uncanonicalized type definition stubs across all modules and
 : validates strata order.
+: @dc l8590005186
 v/compEnv/collectCompEnvStubs l/parsedMod/mods
     const u64/mCount len /mods.
     const buf/b/isSrBuf bufNew b /mCount.
@@ -3845,6 +3855,7 @@ v/compEnv/collectCompEnvStubs l/parsedMod/mods
 
 : Appends imported type aliases from `depMod` matching `(ts, alRaw)` into
 : `als`.
+: @dc l8590005187
 v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv u32/depMod
         symRef/ts l/u8/alRaw
     const l/s1StructDef/s1StubList field /stubEnv u32:3.
@@ -3962,6 +3973,7 @@ v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv u32/depMod
     ::.
 
 : Resolves imported type aliases per module before type canonicalization.
+: @dc l8590005188
 v/l/l/aliasEntry/resolveModuleTypeAliases l/parsedMod/mods compEnv/stubEnv
     const u64/mCount len /mods.
     const buf/l/aliasEntry/typeAliasesPerMod bufNew l/aliasEntry /mCount.
@@ -3998,6 +4010,7 @@ v/l/l/aliasEntry/resolveModuleTypeAliases l/parsedMod/mods compEnv/stubEnv
 
 : Canonicalizes all struct, brand, and enum definitions, checks cycles, and
 : rejects duplicate `pub` type names.
+: @dc l8590005189
 v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
         l/l/aliasEntry/typeAliasLists
     const u64/mCount len /mods.
@@ -4157,6 +4170,7 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
 
 : Canonicalizes top-level constants and routines across all modules (with
 : StageL overload disambiguation).
+: @dc l8590005190
 v/void/registerModuleConstsAndRoutines l/parsedMod/mods compEnv/typedEnv
         l/l/aliasEntry/typeAliasLists buf/valDef/vFull buf/routDef/rFull
         buf/b/s1Fault buf/l/exprNode/s1Calls
@@ -4293,6 +4307,7 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods compEnv/typedEnv
 
 : Checks whether an imported `useItem` (`ts`, `alRaw`) from `depMod` matches
 : `cname` and faults.
+: @dc l8590005191
 v/b/depModExportMayFault l/routDef/rRawList buf/b/s1Fault u32/depMod symRef/ts
         l/u8/alRaw l/u8/cname
     const u64/rCount len /rRawList.
@@ -4334,6 +4349,7 @@ v/b/depModExportMayFault l/routDef/rRawList buf/b/s1Fault u32/depMod symRef/ts
 
 : Checks whether a StageL 3 call target `csym` in module `cMod` resolves to any
 : faulting StageL routine.
+: @dc l8590005192
 v/b/calleeMayFault l/parsedMod/mods l/b/isSrList l/routDef/rRawList
         buf/b/s1Fault u32/cMod parsedMod/cpm symRef/csym
     const u64/rCount len /rRawList.
@@ -4389,6 +4405,7 @@ v/b/calleeMayFault l/parsedMod/mods l/b/isSrList l/routDef/rRawList
 
 : Propagates transitive StageL 3 `fault` reachability and marks faulting
 : routines non-callable from StageR 3.
+: @dc l8590005193
 v/l/routDef/propagateStageLFaults l/parsedMod/mods l/b/isSrList
         l/routDef/rRawList buf/b/s1Fault buf/l/exprNode/s1Calls
     const u64/rCount len /rRawList.
@@ -4449,6 +4466,7 @@ v/l/routDef/propagateStageLFaults l/parsedMod/mods l/b/isSrList
 
 : Appends imported value and routine aliases from `depMod` matching `(ts,
 : alRaw)` into `als`.
+: @dc l8590005194
 v/void/pushDepModSymAliases buf/aliasEntry/als l/valDef/vList l/routDef/rList
         u32/depMod symRef/ts l/u8/alRaw
     if field /ts u32:0
@@ -4513,6 +4531,7 @@ v/void/pushDepModSymAliases buf/aliasEntry/als l/valDef/vList l/routDef/rList
 
 : Builds the per-module `modScope` list combining type, value, and routine
 : aliases.
+: @dc l8590005195
 v/l/modScope/buildModuleScopes l/parsedMod/mods l/l/aliasEntry/typeAliasLists
         l/valDef/vList l/routDef/rList
     const u64/mCount len /mods.
@@ -4790,6 +4809,7 @@ v/rType/typedIntFormatRType u32/fmtId
     fault.
 
 : Infers the StageR `rType` of a `do ... ::` block (`exprNode` kind 17).
+: @dc l8590005196
 v/rType/inferBlockExprType compEnv/env modScope/mScope fnCtx/fctx
         l/exprNode/args
     let l/localVar/vars field /fctx u32:1.
@@ -4854,6 +4874,7 @@ v/rType/inferBlockExprType compEnv/env modScope/mScope fnCtx/fctx
     if /terminated return primType u8:1 return /lastTy.
 
 : Infers the StageR `rType` of a unary operator (`exprNode` kind 25).
+: @dc l8590005197
 v/rType/inferUnaryOpType compEnv/env modScope/mScope fnCtx/fctx u32/aux
         exprNode/arg
     const rType/xt inferExprType /env /mScope /fctx /arg.
@@ -4875,6 +4896,7 @@ v/rType/inferUnaryOpType compEnv/env modScope/mScope fnCtx/fctx u32/aux
     fault.
 
 : Infers the StageR `rType` of a binary operator (`exprNode` kind 26).
+: @dc l8590005198
 v/rType/inferBinaryOpType compEnv/env modScope/mScope fnCtx/fctx u32/aux
         exprNode/lhs exprNode/rhs
     const rType/lt inferExprType /env /mScope /fctx /lhs.
@@ -4925,6 +4947,7 @@ v/rType/inferBinaryOpType compEnv/env modScope/mScope fnCtx/fctx u32/aux
     fault.
 
 : Infers the StageR `rType` of a `match` expression (`exprNode` kind 39).
+: @dc l8590005199
 v/rType/inferMatchExprType compEnv/env modScope/mScope fnCtx/fctx u32/aux
         l/exprNode/args l/matchArm/arms
     const rType/st inferExprType /env /mScope /fctx get /args u64:0.
@@ -6184,6 +6207,7 @@ v/void/lowerUnaryOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
 
 : Lowers fixed-width signed `add`/`sub`/`mul` (`i32`, `i64` add/sub) into
 : checked `result/T`.
+: @dc l8590005200
 v/void/lowerTotalSignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op u8/lk
         u32/fid l/u8/ta l/u8/tb
     if or eq /op u32:2553 eq /op u32:2554
@@ -6249,6 +6273,7 @@ v/void/lowerTotalSignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op u8/lk
 
 : Lowers fixed-width unsigned `add`/`sub`/`mul` (`u8`, `u32`, `u64`) into
 : checked `result/T`.
+: @dc l8590005201
 v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op u8/lk
         u32/fid l/u8/ta l/u8/tb
     if eq /op u32:2553
@@ -6358,6 +6383,7 @@ v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op u8/lk
     ::.
 
 : Lowers StageR 3 total `add`/`sub`/`mul` (`2553..2555`).
+: @dc l8590005202
 v/void/lowerTotalAddSubMulOp buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal ::/stdImports buf/tup: l/l/dcVal dcVal ::/crossDcs
@@ -6523,6 +6549,7 @@ v/void/lowerTotalAddSubMulOp buf/dcVal/out compEnv/env modScope/mScope
     ::.
 
 : Lowers StageR 3 total `div`/`mod`/`rem` (`2556..2558`).
+: @dc l8590005203
 v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal ::/stdImports
         buf/tup: l/l/dcVal dcVal ::/crossDcs buf/synthImport/synths
@@ -6752,6 +6779,7 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
     ::.
 
 : Lowers StageR 3 `get` (`2563`), `unwrapOr` (`2570`), and `okOr` (`2571`).
+: @dc l8590005204
 v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal ::/stdImports
         buf/tup: l/l/dcVal dcVal ::/crossDcs buf/synthImport/synths
@@ -7058,6 +7086,7 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
     ::.
 
 : Lowers StageR 3 `explode` (`2614`).
+: @dc l8590005205
 v/void/lowerExplodeOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal ::/stdImports
         buf/tup: l/l/dcVal dcVal ::/crossDcs buf/synthImport/synths
@@ -7294,6 +7323,7 @@ v/void/lowerExplodeOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
     ::.
 
 : Lowers StageR 3 `implode` (`2615`).
+: @dc l8590005206
 v/void/lowerImplodeOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal ::/stdImports
         buf/tup: l/l/dcVal dcVal ::/crossDcs buf/synthImport/synths
@@ -8694,6 +8724,7 @@ v/void/emitMatchArmBody buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
         ::.
 
 : Lowers a StageR 3 routine call (`exprNode` kind 16).
+: @dc l8590005207
 v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal ::/stdImports
         buf/tup: l/l/dcVal dcVal ::/crossDcs buf/synthImport/synths
@@ -8763,6 +8794,7 @@ v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
     emitShort /out u32:2212.
 
 : Lowers a StageR 3 `do ... ::` block (`exprNode` kind 17).
+: @dc l8590005208
 v/void/lowerBlockExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal ::/stdImports
         buf/tup: l/l/dcVal dcVal ::/crossDcs buf/synthImport/synths
@@ -8834,6 +8866,7 @@ v/void/lowerBlockExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
     emitShort /out u32:2214.
 
 : Lowers a StageR 3 named `structNew` expression (`exprNode` kind 29).
+: @dc l8590005209
 v/void/lowerNamedStructNewExpr buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal ::/stdImports buf/tup: l/l/dcVal dcVal ::/crossDcs
@@ -8974,6 +9007,7 @@ v/void/lowerNamedStructNewExpr buf/dcVal/out compEnv/env modScope/mScope
     emitShort /out u32:2214.
 
 : Lowers a StageR 3 enum variant constructor (`exprNode` kind 32).
+: @dc l8590005210
 v/void/lowerEnumVariantExpr buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal ::/stdImports buf/tup: l/l/dcVal dcVal ::/crossDcs
@@ -9041,6 +9075,7 @@ v/void/lowerEnumVariantExpr buf/dcVal/out compEnv/env modScope/mScope
 
 : Lowers StageR 3 `none`/`some`/`ok`/`err`/`wrap`/`unwrap` (`exprNode` kinds
 : `33..38`).
+: @dc l8590005211
 v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal ::/stdImports buf/tup: l/l/dcVal dcVal ::/crossDcs
@@ -9338,6 +9373,7 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
     emitDcNumU64 /out u64:0.
 
 : Lowers a StageR 3 `match` expression (`exprNode` kind 39).
+: @dc l8590005212
 v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal ::/stdImports
         buf/tup: l/l/dcVal dcVal ::/crossDcs buf/synthImport/synths
@@ -9492,6 +9528,7 @@ v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
     emitShort /out u32:2214.
 
 : Lowers StageR 3 `?` propagation (`exprNode` kind 40).
+: @dc l8590005213
 v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal ::/stdImports
         buf/tup: l/l/dcVal dcVal ::/crossDcs buf/synthImport/synths
@@ -9687,6 +9724,7 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
 
 : Lowers StageR 3 atomic, sequence, tuple, ref, binding, and nested-routine
 : expressions (`0..=15`).
+: @dc l8590005214
 v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal ::/stdImports buf/tup: l/l/dcVal dcVal ::/crossDcs

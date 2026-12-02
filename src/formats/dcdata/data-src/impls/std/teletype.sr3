@@ -288,6 +288,7 @@ v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
 
 : Resolves a System-region decomposition node `valId` into Unicode scalar `dc`
 : code points.
+: @dc l8590005251
 v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId u64/depth
     let ttState/curSt /st.
     const capOptNodeRes/nr queryNodeExpanded field /curSt cli /valId.
@@ -704,6 +705,7 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
     bufFreeze /out.
 
 : Masks the low 8 bits of `v` into `u8` for UTF-8 byte assembly.
+: @dc l8590005252
 v/u8/lowByteU8 u32/v
     : Reason for fallback: bitAnd with 255 masks the operand to 0..=255, which
     : always fits in u8.
@@ -711,6 +713,7 @@ v/u8/lowByteU8 u32/v
 
 : Logical right shift of `cp` by a fixed UTF-8 shift count (`6`, `12`, or
 : `18`).
+: @dc l8590005253
 v/u32/utf8Shr u32/cp u32/bits
     : Reason for fallback: UTF-8 shift counts are fixed constants < 32, so
     : total shr never fails.
