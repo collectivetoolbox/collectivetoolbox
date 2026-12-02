@@ -446,6 +446,19 @@ fn ensure_blank_lines(out: &mut String, count: usize) {
     }
 }
 
+fn is_hidden_element(attrs: &[Attribute]) -> bool {
+    if attrs.iter().any(|a| a.name.local.as_ref() == "hidden") {
+        return true;
+    }
+    if get_attr(attrs, "aria-hidden")
+        .is_some_and(|v| v.eq_ignore_ascii_case("true"))
+    {
+        return true;
+    }
+    get_attr(attrs, "class")
+        .is_some_and(|cls| cls.split_whitespace().any(|c| c == "hidden"))
+}
+
 fn render_element(
     node: &Rc<Node>,
     tag: &str,
@@ -453,9 +466,12 @@ fn render_element(
     out: &mut String,
     ctx: &RenderContext,
 ) -> Result<()> {
+    if is_hidden_element(attrs) {
+        return Ok(());
+    }
     match tag {
         "head" | "script" | "style" | "meta" | "link" | "noscript"
-        | "template" => {
+        | "template" | "svg" | "iframe" => {
             // Ignored elements
         }
         "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
@@ -993,6 +1009,19 @@ mod tests {
         assert!(md_str.contains("| First | Second |"));
         assert!(md_str.contains("| --- | --- |"));
         assert!(md_str.contains("| 1 | 2 |"));
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_html2md_skips_hidden_svg_and_iframe_elements() -> Result<()> {
+        let html = b"<div class=\"hidden card\"><button>Close</button><iframe src=\"about:blank\"></iframe></div>\
+            <div hidden>Secret</div>\
+            <span aria-hidden=\"true\">Decorative</span>\
+            <svg><text>Icon</text></svg>\
+            <h1>Visible Heading</h1>";
+        let md = html2md(html.to_vec())?;
+        let md_str = String::from_utf8(md)?;
+        assert_eq!(md_str.trim(), "# Visible Heading");
         Ok(())
     }
 }

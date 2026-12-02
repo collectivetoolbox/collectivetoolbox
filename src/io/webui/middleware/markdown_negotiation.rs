@@ -58,6 +58,9 @@ fn parse_qvalue(params: &str) -> Option<f32> {
 pub fn prefers_markdown(headers: &HeaderMap) -> bool {
     let mut markdown_q: Option<f32> = None;
     let mut html_q: Option<f32> = None;
+    let mut markdown_first_pos: Option<usize> = None;
+    let mut html_first_pos: Option<usize> = None;
+    let mut item_index = 0usize;
 
     for hval in headers.get_all(header::ACCEPT) {
         let Ok(s) = hval.to_str() else {
@@ -68,6 +71,9 @@ pub fn prefers_markdown(headers: &HeaderMap) -> bool {
             if item.is_empty() {
                 continue;
             }
+            let current_pos = item_index;
+            item_index = item_index.saturating_add(1);
+
             let (mime, params) = match item.split_once(';') {
                 Some((m, p)) => (m.trim().to_ascii_lowercase(), p),
                 None => (item.trim().to_ascii_lowercase(), ""),
@@ -76,11 +82,17 @@ pub fn prefers_markdown(headers: &HeaderMap) -> bool {
             let q = parse_qvalue(params).unwrap_or(1.0);
 
             if mime == "text/markdown" || mime == "text/x-markdown" {
+                if q > 0.0 && markdown_first_pos.is_none() {
+                    markdown_first_pos = Some(current_pos);
+                }
                 markdown_q = Some(match markdown_q {
                     Some(curr) => curr.max(q),
                     None => q,
                 });
             } else if mime == "text/html" {
+                if q > 0.0 && html_first_pos.is_none() {
+                    html_first_pos = Some(current_pos);
+                }
                 html_q = Some(match html_q {
                     Some(curr) => curr.max(q),
                     None => q,
@@ -92,7 +104,16 @@ pub fn prefers_markdown(headers: &HeaderMap) -> bool {
     if let Some(mq) = markdown_q {
         if mq > 0.0 {
             return match html_q {
-                Some(hq) => mq >= hq,
+                Some(hq) => {
+                    if (mq - hq).abs() <= f32::EPSILON {
+                        match (markdown_first_pos, html_first_pos) {
+                            (Some(mp), Some(hp)) => mp < hp,
+                            _ => true,
+                        }
+                    } else {
+                        mq > hq
+                    }
+                }
                 None => true,
             };
         }
@@ -113,28 +134,7 @@ fn is_html_response(headers: &HeaderMap) -> bool {
     false
 }
 
-fn build_markdown_response(
-    status: StatusCode,
-    original_headers: &HeaderMap,
-    body: Vec<u8>,
-) -> Response {
-    // Reason for fallback: Response builder returns default response on the rare event of header/status failure.
-    let mut response = Response::builder()
-        .status(status)
-        .body(axum::body::Body::from(body))
-        .unwrap_or_else(|_| Response::default());
-
-    let headers = response.headers_mut();
-    for (key, value) in original_headers {
-        if key != header::CONTENT_TYPE && key != header::CONTENT_LENGTH {
-            headers.append(key.clone(), value.clone());
-        }
-    }
-    headers.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/markdown; charset=utf-8"),
-    );
-
+fn ensure_vary_accept(headers: &mut HeaderMap) {
     let mut vary_has_accept = false;
     for vary_val in headers.get_all(header::VARY) {
         if let Ok(v) = vary_val.to_str() {
@@ -149,6 +149,34 @@ fn build_markdown_response(
     if !vary_has_accept {
         headers.append(header::VARY, HeaderValue::from_static("Accept"));
     }
+}
+
+fn build_markdown_response(
+    status: StatusCode,
+    original_headers: &HeaderMap,
+    body: Vec<u8>,
+) -> Response {
+    // Reason for fallback: Response builder returns default response on the rare event of header/status failure.
+    let mut response = Response::builder()
+        .status(status)
+        .body(axum::body::Body::from(body))
+        .unwrap_or_else(|_| Response::default());
+
+    let headers = response.headers_mut();
+    for (key, value) in original_headers {
+        if key != header::CONTENT_TYPE
+            && key != header::CONTENT_LENGTH
+            && key != header::CONTENT_ENCODING
+            && key != header::ETAG
+        {
+            headers.append(key.clone(), value.clone());
+        }
+    }
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/markdown; charset=utf-8"),
+    );
+    ensure_vary_accept(headers);
 
     response
 }
@@ -158,11 +186,25 @@ pub async fn markdown_negotiation_middleware(
     req: axum::http::Request<axum::body::Body>,
     next: Next,
 ) -> Response {
+    let is_head = req.method() == ::http::Method::HEAD;
     let markdown_requested = prefers_markdown(req.headers());
-    let resp = next.run(req).await;
+    let mut resp = next.run(req).await;
 
-    if !markdown_requested || !is_html_response(resp.headers()) {
+    if !is_html_response(resp.headers()) {
         return resp;
+    }
+
+    if !markdown_requested {
+        ensure_vary_accept(resp.headers_mut());
+        return resp;
+    }
+
+    if is_head {
+        return build_markdown_response(
+            resp.status(),
+            resp.headers(),
+            Vec::new(),
+        );
     }
 
     if let Some(original_md) =
@@ -259,6 +301,18 @@ mod tests {
             HeaderValue::from_static("text/markdown;q=0.0"),
         );
         assert!(!prefers_markdown(&h));
+
+        h.insert(
+            header::ACCEPT,
+            HeaderValue::from_static("text/markdown, text/html"),
+        );
+        assert!(prefers_markdown(&h));
+
+        h.insert(
+            header::ACCEPT,
+            HeaderValue::from_static("text/html, text/markdown"),
+        );
+        assert!(!prefers_markdown(&h));
     }
 
     async fn html_endpoint() -> Html<&'static str> {
@@ -307,6 +361,13 @@ mod tests {
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
             "text/html; charset=utf-8"
+        );
+        assert!(
+            resp.headers()
+                .get_all(header::VARY)
+                .iter()
+                .any(|v| v.to_str().unwrap().contains("Accept")),
+            "HTML responses must carry Vary: Accept so CDNs do not serve cached HTML to text/markdown clients"
         );
         let body = axum::body::to_bytes(resp.into_body(), 1024).await.unwrap();
         let text = String::from_utf8(body.to_vec()).unwrap();
@@ -380,5 +441,102 @@ mod tests {
         let body = axum::body::to_bytes(resp.into_body(), 1024).await.unwrap();
         let text = String::from_utf8(body.to_vec()).unwrap();
         assert_eq!(text, r#"{"status":"ok"}"#);
+    }
+
+    #[crate::ctb_test("tokio")]
+    async fn test_full_router_markdown_negotiation_with_compression_and_vary() {
+        use std::io::Read as _;
+
+        let test_app = crate::test_helpers::TestApp::default();
+
+        // 1. Normal browser GET / with Accept: text/html must include Vary: Accept.
+        let html_req = Request::builder()
+            .uri("/")
+            .header(header::ACCEPT, "text/html,application/xhtml+xml")
+            .body(Body::empty())
+            .unwrap();
+        let html_resp = test_app.app.clone().oneshot(html_req).await.unwrap();
+        assert_eq!(html_resp.status(), StatusCode::OK);
+        assert_eq!(
+            html_resp.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/html; charset=utf-8"
+        );
+        assert!(
+            html_resp.headers().get_all(header::VARY).iter().any(|v| {
+                v.to_str().unwrap().split(',').any(|p| {
+                    p.trim().eq_ignore_ascii_case("accept")
+                })
+            }),
+            "GET / HTML response must advertise Vary: Accept"
+        );
+
+        // 2. Cloudflare / AI agent GET / with Accept: text/markdown AND Accept-Encoding: gzip.
+        let md_req = Request::builder()
+            .uri("/")
+            .header(header::ACCEPT, "text/markdown")
+            .header(header::ACCEPT_ENCODING, "gzip")
+            .body(Body::empty())
+            .unwrap();
+        let md_resp = test_app.app.clone().oneshot(md_req).await.unwrap();
+        assert_eq!(md_resp.status(), StatusCode::OK);
+        assert_eq!(
+            md_resp.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/markdown; charset=utf-8"
+        );
+        assert_eq!(
+            md_resp.headers().get(header::CONTENT_ENCODING).unwrap(),
+            "gzip"
+        );
+        assert!(
+            md_resp.headers().get_all(header::VARY).iter().any(|v| {
+                v.to_str().unwrap().split(',').any(|p| {
+                    p.trim().eq_ignore_ascii_case("accept")
+                })
+            }),
+            "GET / Markdown response must advertise Vary: Accept"
+        );
+        let compressed_index =
+            axum::body::to_bytes(md_resp.into_body(), MAX_HTML_BODY_BYTES)
+                .await
+                .unwrap();
+        let mut decoded_index = String::new();
+        flate2::read::GzDecoder::new(compressed_index.as_ref())
+            .read_to_string(&mut decoded_index)
+            .expect("gzip body on GET / must decompress to valid UTF-8 Markdown");
+        assert!(
+            decoded_index.contains(&format!("# {}", branding::application_name())),
+            "Expected top-level Markdown heading in GET / response, got:\n{decoded_index}"
+        );
+        assert!(!decoded_index.contains("<!DOCTYPE html>"));
+        assert!(!decoded_index.contains("Open in new window"));
+
+        // 3. Markdown-origin endpoint (/privacy-policy) with Accept: text/markdown + gzip
+        // must substitute $SiteName and compress cleanly without double/mismatched encoding.
+        let priv_req = Request::builder()
+            .uri("/privacy-policy")
+            .header(header::ACCEPT, "text/markdown")
+            .header(header::ACCEPT_ENCODING, "gzip")
+            .body(Body::empty())
+            .unwrap();
+        let priv_resp = test_app.app.clone().oneshot(priv_req).await.unwrap();
+        assert_eq!(priv_resp.status(), StatusCode::OK);
+        assert_eq!(
+            priv_resp.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/markdown; charset=utf-8"
+        );
+        assert_eq!(
+            priv_resp.headers().get(header::CONTENT_ENCODING).unwrap(),
+            "gzip"
+        );
+        let compressed_priv =
+            axum::body::to_bytes(priv_resp.into_body(), MAX_HTML_BODY_BYTES)
+                .await
+                .unwrap();
+        let mut decoded_priv = String::new();
+        flate2::read::GzDecoder::new(compressed_priv.as_ref())
+            .read_to_string(&mut decoded_priv)
+            .expect("gzip body on /privacy-policy must decompress to valid UTF-8 Markdown");
+        assert!(!decoded_priv.contains("$SiteName"));
+        assert!(decoded_priv.contains(branding::application_name()));
     }
 }

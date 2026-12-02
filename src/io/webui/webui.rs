@@ -207,12 +207,15 @@ fn _respond_markdown(
     let md = get_asset(asset_path);
 
     if let Some(md) = md {
-        let md_bytes = md.clone();
+        let md_bytes =
+            branding::replace_magic_strings(&String::from_utf8_lossy(&md))
+                .into_bytes();
         let page = if allow_unsafe {
             // Reason for fallback: markdown parsing error on asset contents falls back to empty byte buffer
-            markdown2html_unsafe(md).unwrap_or_else(|_| Vec::new())
+            markdown2html_unsafe(md_bytes.clone())
+                .unwrap_or_else(|_| Vec::new())
         } else {
-            markdown2html(md)
+            markdown2html(md_bytes.clone())
         };
 
         let mut resp = respond_page_literal(
