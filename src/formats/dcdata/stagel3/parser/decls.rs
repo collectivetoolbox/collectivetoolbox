@@ -982,9 +982,12 @@ impl Parser {
 
         let expected_param_cont_col = decl_col.saturating_add(8);
         let mut header_line = self
-            .tokens
-            .get(self.pos.saturating_sub(1))
-            .map_or(sig_span.line, |t| t.span.line);
+            .pos
+            .checked_sub(1)
+            .and_then(|idx| self.tokens.get(idx))
+            .context("Consumed routine signature token missing")?
+            .span
+            .line;
         let mut params = Vec::new();
         while let Some(tok) = self.peek().cloned() {
             if tok.span.line != header_line {
@@ -1002,9 +1005,12 @@ impl Parser {
             let (ty, pname, pspan) =
                 self.parse_typed_name_from_tokens("on routine header")?;
             header_line = self
-                .tokens
-                .get(self.pos.saturating_sub(1))
-                .map_or(pspan.line, |t| t.span.line);
+                .pos
+                .checked_sub(1)
+                .and_then(|idx| self.tokens.get(idx))
+                .context("Consumed routine parameter token missing")?
+                .span
+                .line;
             params.push(Param {
                 ty,
                 name: pname,
@@ -1679,13 +1685,15 @@ impl Parser {
     ) -> Result<(String, usize, usize)> {
         let ctx = self.type_ctx();
         let mut j = sig_idx;
-        let (_ret, name, sig_span) =
+        let (_ret, name, _sig_span) =
             parse_routine_sig_from_tokens_with_ctx(&self.tokens, &mut j, &ctx)?;
         let expected_param_cont_col = decl_col.saturating_add(8);
-        let mut header_line = self
-            .tokens
-            .get(j.saturating_sub(1))
-            .map_or(sig_span.line, |t| t.span.line);
+        let mut header_line = j
+            .checked_sub(1)
+            .and_then(|idx| self.tokens.get(idx))
+            .context("Consumed routine signature token missing")?
+            .span
+            .line;
         let mut arity = 0usize;
         while let Some(tok) = self.tokens.get(j) {
             if tok.span.line != header_line {
@@ -1700,16 +1708,18 @@ impl Parser {
             if matches!(tok.kind, LexKind::DoubleColon) {
                 break;
             }
-            let (_, _, pspan) = parse_typed_name_from_tokens_with_ctx(
+            let (_, _, _pspan) = parse_typed_name_from_tokens_with_ctx(
                 &self.tokens,
                 &mut j,
                 "on routine header",
                 &ctx,
             )?;
-            header_line = self
-                .tokens
-                .get(j.saturating_sub(1))
-                .map_or(pspan.line, |t| t.span.line);
+            header_line = j
+                .checked_sub(1)
+                .and_then(|idx| self.tokens.get(idx))
+                .context("Consumed routine parameter token missing")?
+                .span
+                .line;
             arity = arity.saturating_add(1);
         }
         Ok((name, arity, j))

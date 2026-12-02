@@ -34,12 +34,15 @@ base_packages=(
 # Developer utilities and convenience tools (purged in CI via --remove)
 dev_packages=(
     brotli
+    cmake
     genisoimage
     hyperfine
     iputils-ping
     libbz2-dev
     liblzo2-dev
     librsvg2-bin
+    libasound2-dev
+    libsdl2-dev
     linux-perf
     lld
     lz4
