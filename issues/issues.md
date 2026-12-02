@@ -313,3 +313,15 @@ Candidates Ranked by Likelihood:
 - **macOS HiDPI / Retina backing scale**: [macos_backend.rs](file:///workspaces/ctoolbox/src/installer/gui/macos_backend.rs#L1450-L1458) currently renders at `1.0` point-to-pixel scale for compatibility back to Mac OS X 10.4 Tiger (`Darwin 8`, prior to 10.7's `backingScaleFactor`), so Retina displays on modern macOS scale the buffered `NSImage` at 1x rather than 2x physical pixels.
 
 - "panic-strategy": "abort" is used some places but probably shouldn't be.
+
+- Packaging conventions: .app; .exe; .desktop; icons work
+
+- Fix BiDi markers around Collective Toolbox name in window title causing glitches
+
+- Panorama procedures extraction can fail with error about character in procedure name not being valid UTF-8
+
+- Move cargo deny to beginning of linter
+
+- Mir display server is not tested
+
+- Panorama apparently spurious(?) dates stored as 65 AE DA (blank = 64 AE DA)? Pan exports as 01/03/00; ctb exports as 12/23/91. Bug, probably?
