@@ -71,6 +71,22 @@ pub fn register_substitute(descriptor: WasmSubstituteDescriptor) {
     }
 }
 
+/// Registers an additional `(meta.accounting_version, target_global_id, revision_sha256)`
+/// graph-target alias pointing to an already-emitted [`WasmSubstituteDescriptor`]
+/// without modifying the defining chunk's `GRAPH_TARGETS` slice.
+pub fn register_substitute_graph_target_alias(
+    descriptor: WasmSubstituteDescriptor,
+    target_global_id: u128,
+    revision_sha256: [u8; 32],
+) {
+    let ver = descriptor.meta.accounting_version;
+    if let Ok(mut guard) = registry_lock().write() {
+        guard
+            .by_graph_target
+            .insert((ver, target_global_id, revision_sha256), descriptor);
+    }
+}
+
 /// Looks up a registered native substitute for `(accounting_version, wasm_sha256)`.
 pub fn lookup_substitute(
     accounting_version: u32,

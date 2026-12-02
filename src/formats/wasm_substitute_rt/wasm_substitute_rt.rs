@@ -36,6 +36,7 @@ use std::fmt;
 pub use registry::{
     WasmSubstituteDescriptor, lookup_substitute,
     lookup_substitute_by_graph_revision, register_substitute,
+    register_substitute_graph_target_alias,
 };
 pub use vm::{
     InitFnPtr, MAX_CALL_DEPTH, SubstituteVm, WASM_PAGE_BYTES, WasmLinearMemory,

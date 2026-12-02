@@ -5657,6 +5657,21 @@ impl SeedGraphIndex {
 pub fn discover_graph_wasm_substitute_snapshots(
     nodes: &[LedgerNode],
 ) -> Result<Vec<GraphWasmSubstituteSnapshot>> {
+    discover_graph_wasm_substitute_snapshots_since(nodes, None)
+}
+
+/// Discovers runnable WebAssembly snapshots across code-touching batch watermarks
+/// strictly greater than `after_watermark_node_id` (or across all watermarks when
+/// `None`), avoiding reconstructing `SeedGraphIndex` prefixes for already-converted
+/// historical watermarks.
+///
+/// # Errors
+/// Returns an error if `nodes` contains duplicate node IDs or if any target active
+/// at the final watermark of `nodes` fails inspection or closure hashing.
+pub fn discover_graph_wasm_substitute_snapshots_since(
+    nodes: &[LedgerNode],
+    after_watermark_node_id: Option<u128>,
+) -> Result<Vec<GraphWasmSubstituteSnapshot>> {
     if nodes.is_empty() {
         return Ok(Vec::new());
     }
@@ -5676,6 +5691,9 @@ pub fn discover_graph_wasm_substitute_snapshots(
         .last()
         .map(|n| n.id)
         .context("Non-empty ordered slice missing last node")?;
+    if after_watermark_node_id.is_some_and(|prev_wm| head_id <= prev_wm) {
+        return Ok(Vec::new());
+    }
 
     // Identify code-bearing value nodes and code-touching batch watermarks in O(N).
     let sh_wasm_begin = sh(DC_BEGIN_WASM_PROGRAM);
@@ -5815,6 +5833,9 @@ pub fn discover_graph_wasm_substitute_snapshots(
     > = BTreeMap::new();
 
     for wm_id in watermarks {
+        if after_watermark_node_id.is_some_and(|prev_wm| wm_id <= prev_wm) {
+            continue;
+        }
         let is_head = wm_id == head_id;
         let prefix_end = ordered.partition_point(|n| n.id <= wm_id);
         let prefix_nodes = ordered
@@ -7497,6 +7518,24 @@ mod tests {
         assert_eq!(snaps[2].target.subject, DcShorthand::Long(base + 205));
         assert_eq!(snaps[2].target.chunk_prefix, "85899_34792");
         assert!(snaps[2].is_head);
+
+        let inc_snaps = discover_graph_wasm_substitute_snapshots_since(
+            &slice,
+            Some(snaps[0].pin_node_id),
+        )?;
+        assert_eq!(inc_snaps.len(), 2);
+        assert!(
+            inc_snaps
+                .iter()
+                .all(|s| s.pin_node_id > snaps[0].pin_node_id)
+        );
+        assert!(
+            discover_graph_wasm_substitute_snapshots_since(
+                &slice,
+                Some(base + 205),
+            )?
+            .is_empty()
+        );
         Ok(())
     }
 
