@@ -325,3 +325,5 @@ Candidates Ranked by Likelihood:
 - Mir display server is not tested
 
 - Panorama apparently spurious(?) dates stored as 65 AE DA (blank = 64 AE DA)? Pan exports as 01/03/00; ctb exports as 12/23/91. Bug, probably?
+
+- Cli help should use Branding switch for  name
