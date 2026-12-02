@@ -307,7 +307,7 @@ pub v/u32/gcd u32/a u32/b
     let u32/curA /a.
     let u32/curB /b.
     while ne /curB u32:0 do
-        : `/curB` is non-zero by the loop condition, so `mod` cannot divide by zero.
+        : Reason for fallback: /curB is non-zero by the while guard, so total mod never returns divideByZero.
         const u32/r unwrapOr mod /curA /curB u32:0.
         set /curA /curB.
         set /curB /r.
@@ -325,7 +325,7 @@ pub v/u64/gcd u64/a u64/b
     let u64/curA /a.
     let u64/curB /b.
     while ne /curB u64:0 do
-        : `/curB` is non-zero by the loop condition, so `mod` cannot divide by zero.
+        : Reason for fallback: /curB is non-zero by the while guard, so total mod never returns divideByZero.
         const u64/r unwrapOr mod /curA /curB u64:0.
         set /curA /curB.
         set /curB /r.
@@ -343,7 +343,7 @@ pub v/u128/gcd u128/a u128/b
     let u128/curA /a.
     let u128/curB /b.
     while ne /curB u128:0 do
-        : `/curB` is non-zero by the loop condition, so `mod` cannot divide by zero.
+        : Reason for fallback: /curB is non-zero by the while guard, so total mod never returns divideByZero.
         const u128/r unwrapOr mod /curA /curB u128:0.
         set /curA /curB.
         set /curB /r.
@@ -361,7 +361,7 @@ pub v/int/gcd int/a int/b
     let int/curA abs /a.
     let int/curB abs /b.
     while ne /curB int:0 do
-        : `/curB` is non-zero by the loop condition, so `mod` cannot divide by zero.
+        : Reason for fallback: /curB is non-zero by the while guard, so total mod never returns divideByZero.
         const int/r unwrapOr mod /curA /curB int:0.
         set /curA /curB.
         set /curB /r.
@@ -424,7 +424,7 @@ pub v/int/lcm int/a int/b
             const int/absA abs /a.
             const int/absB abs /b.
             const int/g gcd /absA /absB.
-            : Both `/a` and `/b` are non-zero here, so `gcd` is strictly positive.
+            : Reason for fallback: both /a and /b are non-zero here, so gcd is strictly positive and div never fails.
             const int/q unwrapOr div /absA /g int:0.
             mul /q /absB.
         ::.

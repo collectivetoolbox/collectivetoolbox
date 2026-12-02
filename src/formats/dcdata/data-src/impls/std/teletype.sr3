@@ -241,6 +241,29 @@ v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
     ::.
     structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
 
+: Resolves a System-region decomposition node `valId` into Unicode scalar `dc` code points.
+v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId u64/depth
+    let ttState/curSt /st.
+    const capOptNodeRes/nr queryNodeExpanded field /curSt cli /valId.
+    set /curSt with /curSt cli field /nr cli.
+    if or ne field /nr tag u8:1 isNonTextDecompPayload field /nr payload
+        return structNew ttLookupRes: st /curSt found false kind u8:2 chars l/dc: :: ::
+        nop.
+    let buf/dc/seqOut bufNew dc len field /nr payload.
+    foreach dc/dtok field /nr payload do
+        const ttLookupRes/sub resolveDcForTeletype /curSt /dtok wrapAdd /depth u64:1.
+        set /curSt field /sub st.
+        if not and field /sub found eq field /sub kind u8:0
+            return structNew ttLookupRes: st /curSt found false kind u8:2 chars l/dc: :: ::
+            nop.
+        bufExtend /seqOut field /sub chars.
+    ::.
+    const l/dc/frozen bufFreeze /seqOut.
+    if eq len /frozen u64:0
+        return structNew ttLookupRes: st /curSt found false kind u8:2 chars l/dc: :: ::
+        nop.
+    structNew ttLookupRes: st /curSt found true kind u8:0 chars /frozen ::.
+
 : @dc l8590004247
 v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds dc/propDc b/_isReplacementAtom u64/depth
     let ttState/curSt /st.
@@ -256,42 +279,16 @@ v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds dc/propDc b/_is
             if not field /qc ok
                 return structNew ttLookupRes: st /curSt found false kind u8:2 chars l/dc: :: ::
                 nop.
-            if not field /qc val
-                do
-                    const u128/valId u128FromDc field /pe val.
-                    if isSysRegionId /valId
-                        do
-                            const capOptNodeRes/nr queryNodeExpanded field /curSt cli /valId.
-                            set /curSt with /curSt cli field /nr cli.
-                            if and eq field /nr tag u8:1 not isNonTextDecompPayload field /nr payload
-                                do
-                                    let buf/dc/seqOut bufNew dc len field /nr payload.
-                                    let b/allOk true.
-                                    foreach dc/dtok field /nr payload do
-                                        const ttLookupRes/sub resolveDcForTeletype /curSt /dtok wrapAdd /depth u64:1.
-                                        set /curSt field /sub st.
-                                        if and field /sub found eq field /sub kind u8:0
-                                            bufExtend /seqOut field /sub chars
-                                            do
-                                                set /allOk false.
-                                                break.
-                                            ::.
-                                    ::.
-                                    const l/dc/frozen bufFreeze /seqOut.
-                                    if and /allOk gt len /frozen u64:0
-                                        return structNew ttLookupRes: st /curSt found true kind u8:0 chars /frozen ::
-                                        nop.
-                                ::
-                                nop.
-                        ::
-                        do
-                            const ttLookupRes/sub resolveDcForTeletype /curSt field /pe val wrapAdd /depth u64:1.
-                            set /curSt field /sub st.
-                            if and field /sub found eq field /sub kind u8:0
-                                return /sub
-                                nop.
-                        ::.
-                ::
+            if field /qc val
+                continue
+                nop.
+            const u128/valId u128FromDc field /pe val.
+            const ttLookupRes/sub if isSysRegionId /valId
+                resolveSysDecompNodeToUnicode /curSt /valId /depth
+                resolveDcForTeletype /curSt field /pe val wrapAdd /depth u64:1.
+            set /curSt field /sub st.
+            if and field /sub found eq field /sub kind u8:0
+                return /sub
                 nop.
         ::.
     ::.
@@ -531,6 +528,16 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
     ::.
     bufFreeze /out.
 
+: Masks the low 8 bits of `v` into `u8` for UTF-8 byte assembly.
+v/u8/lowByteU8 u32/v
+    : Reason for fallback: bitAnd with 255 masks the operand to 0..=255, which always fits in u8.
+    unwrapOr conv bitAnd /v u32:255 u8 u8:0.
+
+: Logical right shift of `cp` by a fixed UTF-8 shift count (`6`, `12`, or `18`).
+v/u32/utf8Shr u32/cp u32/bits
+    : Reason for fallback: UTF-8 shift counts are fixed constants < 32, so total shr never fails.
+    unwrapOr shr /cp /bits u32:0.
+
 : Encodes a sequence of Unicode scalar `dc` code points into UTF-8 bytes,
 : replacing unpaired surrogates (`0xD800..=0xDFFF`) and non-Unicode Dcs with `U+FFFD`.
 : @dc l8590004250
@@ -554,34 +561,26 @@ pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
                 bufPush /out u8:189.
             ::
             do
+                : Reason for fallback: isUnicodeScalarU128 restricts /gid to <= 0x10FFFF, fitting in u32.
                 const u32/cp unwrapOr conv /gid u32 u32:65533.
                 if le /cp u32:127
-                    bufPush /out unwrapOr conv /cp u8 u8:0
+                    bufPush /out lowByteU8 /cp
                     if le /cp u32:2047
                         do
-                            const u32/b0 bitOr u32:192 unwrapOr shr /cp u32:6 u32:0.
-                            const u32/b1 bitOr u32:128 bitAnd /cp u32:63.
-                            bufPush /out unwrapOr conv /b0 u8 u8:0.
-                            bufPush /out unwrapOr conv /b1 u8 u8:0.
+                            bufPush /out lowByteU8 bitOr u32:192 utf8Shr /cp u32:6.
+                            bufPush /out lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
                         ::
                         if le /cp u32:65535
                             do
-                                const u32/b0 bitOr u32:224 unwrapOr shr /cp u32:12 u32:0.
-                                const u32/b1 bitOr u32:128 bitAnd unwrapOr shr /cp u32:6 u32:0 u32:63.
-                                const u32/b2 bitOr u32:128 bitAnd /cp u32:63.
-                                bufPush /out unwrapOr conv /b0 u8 u8:0.
-                                bufPush /out unwrapOr conv /b1 u8 u8:0.
-                                bufPush /out unwrapOr conv /b2 u8 u8:0.
+                                bufPush /out lowByteU8 bitOr u32:224 utf8Shr /cp u32:12.
+                                bufPush /out lowByteU8 bitOr u32:128 bitAnd utf8Shr /cp u32:6 u32:63.
+                                bufPush /out lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
                             ::
                             do
-                                const u32/b0 bitOr u32:240 unwrapOr shr /cp u32:18 u32:0.
-                                const u32/b1 bitOr u32:128 bitAnd unwrapOr shr /cp u32:12 u32:0 u32:63.
-                                const u32/b2 bitOr u32:128 bitAnd unwrapOr shr /cp u32:6 u32:0 u32:63.
-                                const u32/b3 bitOr u32:128 bitAnd /cp u32:63.
-                                bufPush /out unwrapOr conv /b0 u8 u8:0.
-                                bufPush /out unwrapOr conv /b1 u8 u8:0.
-                                bufPush /out unwrapOr conv /b2 u8 u8:0.
-                                bufPush /out unwrapOr conv /b3 u8 u8:0.
+                                bufPush /out lowByteU8 bitOr u32:240 utf8Shr /cp u32:18.
+                                bufPush /out lowByteU8 bitOr u32:128 bitAnd utf8Shr /cp u32:12 u32:63.
+                                bufPush /out lowByteU8 bitOr u32:128 bitAnd utf8Shr /cp u32:6 u32:63.
+                                bufPush /out lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
                             ::.
             ::.
     ::.

@@ -316,7 +316,7 @@ Candidates Ranked by Likelihood:
 
 - Packaging conventions: .app; .exe; .desktop; icons work
 
-- Fix BiDi markers around Collective Toolbox name in window title causing glitches
+- Fix BiDi markers around Collective Toolbox name in window title causing glitches (maybe? May be overcomplicated as I suspect they serve a useful purpose on OS that support them, so it would need detection that may not be worth it)
 
 - Panorama procedures extraction can fail with error about character in procedure name not being valid UTF-8
 
