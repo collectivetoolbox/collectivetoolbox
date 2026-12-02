@@ -1,0 +1,455 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify it under
+: the terms of the GNU Affero General Public License as published by the Free
+: Software Foundation, either version 3 of the License, or (at your option) any
+: later version.
+:
+: This program is distributed in the hope that it will be useful, but WITHOUT ANY
+: WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+: A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public License along
+: with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+: Graph-resident StageR 3 (Dc f657) implementation of Dc 1937
+: "Collective Toolbox Workspace".
+:
+: Accepts an execution environment description (Dc 340..Dc 341) in its input
+: mailbox and deterministically produces the semantic Dc document for the
+: active workspace view without host-specific presentation branching outside
+: the graph document.
+
+ns std/workspace/workspace.
+
+use std/dcs:
+    dcsToList dcsFromList
+::.
+
+struct strStep
+    b/ok.
+    l/dc/chars.
+    u64/nextPos.
+
+struct envInfo
+    b/hasEnv.
+    l/dc/version.
+    b/hasVideoterminal.
+    b/hasTeleprinter.
+    b/hasRaster.
+    b/hasWebUi.
+    b/isInteractive.
+    b/isStdoutTty.
+
+struct envScanStep
+    envInfo/info.
+    u64/nextPos.
+
+v/envInfo/emptyEnvInfo
+    structNew envInfo:
+        hasEnv false
+        version l/dc: ::
+        hasVideoterminal false
+        hasTeleprinter false
+        hasRaster false
+        hasWebUi false
+        isInteractive false
+        isStdoutTty false
+    ::.
+
+v/dc/dcAtOrZero l/dc/toks u64/idx
+    test
+        in l/dc: dc:u41 dc:u42 :: u64:1
+        out dc:u42.
+        in l/dc: dc:u41 :: u64:4
+        out dc:u0.
+    match get /toks /idx
+        case some dc/ch /ch.
+        case none dc:u0.
+    ::.
+
+v/l/dc/asciiToDcs l/u8/bytes
+    test
+        in b"Hi"
+        out l/dc: dc:u48 dc:u69 ::.
+    let buf/dc/out bufNew dc len /bytes.
+    foreach u8/b /bytes do
+        bufPush /out dcFromU128 conv /b u128.
+    ::.
+    bufFreeze /out.
+
+v/b/isEscapeDc dc/tok
+    test
+        in dc:255
+        out true.
+        in dc:2239
+        out true.
+        in dc:260
+        out false.
+    or eq /tok dc:255 eq /tok dc:2239.
+
+v/u64/skipLiteralBody l/dc/toks u64/start
+    test
+        in l/dc: dc:u41 dc:255 dc:261 dc:261 dc:341 :: u64:0
+        out u64:4.
+    const u64/n len /toks.
+    let u64/i /start.
+    while lt /i /n do
+        const dc/cur dcAtOrZero /toks /i.
+        if isEscapeDc /cur
+            set /i wrapAdd /i u64:2
+            if eq /cur dc:261
+                return wrapAdd /i u64:1
+                set /i wrapAdd /i u64:1.
+    ::.
+    /n.
+
+v/u64/skipBinaryFrame l/dc/toks u64/start
+    const u64/n len /toks.
+    let u64/i /start.
+    while lt /i /n do
+        const dc/cur dcAtOrZero /toks /i.
+        set /i wrapAdd /i u64:1.
+        if eq /cur dc:204
+            return /i
+            nop.
+    ::.
+    /n.
+
+v/strStep/readTypedStringAt l/dc/toks u64/pos
+    test
+        in l/dc:
+            dc:260 dc:262 dc:264 dc:263 dc:u30 dc:u2e dc:u31 dc:261
+        :: u64:0
+        out structNew strStep:
+            ok true
+            chars l/dc: dc:u30 dc:u2e dc:u31 ::
+            nextPos u64:8
+        ::.
+    const u64/n len /toks.
+    const u64/hdrEnd wrapAdd /pos u64:4.
+    if gt /hdrEnd /n
+        return structNew strStep: ok false chars l/dc: :: nextPos /pos ::
+        nop.
+    const b/ok0 eq dcAtOrZero /toks /pos dc:260.
+    const b/ok1 eq dcAtOrZero /toks wrapAdd /pos u64:1 dc:262.
+    const b/ok2 eq dcAtOrZero /toks wrapAdd /pos u64:2 dc:264.
+    const b/ok3 eq dcAtOrZero /toks wrapAdd /pos u64:3 dc:263.
+    if not and and /ok0 /ok1 and /ok2 /ok3
+        return structNew strStep: ok false chars l/dc: :: nextPos /pos ::
+        nop.
+    let buf/dc/out bufNew dc u64:16.
+    let u64/i /hdrEnd.
+    let b/closed false.
+    while and lt /i /n not /closed do
+        const dc/cur dcAtOrZero /toks /i.
+        if isEscapeDc /cur
+            do
+                const u64/escIdx wrapAdd /i u64:1.
+                if lt /escIdx /n
+                    bufPush /out dcAtOrZero /toks /escIdx
+                    nop.
+                set /i wrapAdd /i u64:2.
+            ::
+            if eq /cur dc:261
+                do
+                    set /closed true.
+                    set /i wrapAdd /i u64:1.
+                ::
+                do
+                    bufPush /out /cur.
+                    set /i wrapAdd /i u64:1.
+                ::.
+    ::.
+    const l/dc/chars bufFreeze /out.
+    if /closed
+        structNew strStep: ok true chars /chars nextPos /i ::
+        structNew strStep: ok false chars l/dc: :: nextPos /n ::.
+
+v/envInfo/applyFormatFlag envInfo/info dc/tok
+    if eq /tok dc:f9
+        return structNew envInfo:
+            hasEnv field /info hasEnv
+            version field /info version
+            hasVideoterminal true
+            hasTeleprinter field /info hasTeleprinter
+            hasRaster field /info hasRaster
+            hasWebUi field /info hasWebUi
+            isInteractive field /info isInteractive
+            isStdoutTty field /info isStdoutTty
+        ::
+        nop.
+    if eq /tok dc:f10
+        return structNew envInfo:
+            hasEnv field /info hasEnv
+            version field /info version
+            hasVideoterminal field /info hasVideoterminal
+            hasTeleprinter true
+            hasRaster field /info hasRaster
+            hasWebUi field /info hasWebUi
+            isInteractive field /info isInteractive
+            isStdoutTty field /info isStdoutTty
+        ::
+        nop.
+    if eq /tok dc:f271
+        return structNew envInfo:
+            hasEnv field /info hasEnv
+            version field /info version
+            hasVideoterminal field /info hasVideoterminal
+            hasTeleprinter field /info hasTeleprinter
+            hasRaster true
+            hasWebUi field /info hasWebUi
+            isInteractive field /info isInteractive
+            isStdoutTty field /info isStdoutTty
+        ::
+        nop.
+    applyFormatFlagTail /info /tok.
+
+v/envInfo/applyFormatFlagTail envInfo/info dc/tok
+    if eq /tok dc:f274
+        return structNew envInfo:
+            hasEnv field /info hasEnv
+            version field /info version
+            hasVideoterminal field /info hasVideoterminal
+            hasTeleprinter field /info hasTeleprinter
+            hasRaster field /info hasRaster
+            hasWebUi field /info hasWebUi
+            isInteractive true
+            isStdoutTty field /info isStdoutTty
+        ::
+        nop.
+    if eq /tok dc:f499
+        return structNew envInfo:
+            hasEnv field /info hasEnv
+            version field /info version
+            hasVideoterminal field /info hasVideoterminal
+            hasTeleprinter field /info hasTeleprinter
+            hasRaster field /info hasRaster
+            hasWebUi true
+            isInteractive field /info isInteractive
+            isStdoutTty field /info isStdoutTty
+        ::
+        nop.
+    if eq /tok dc:f590
+        return structNew envInfo:
+            hasEnv field /info hasEnv
+            version field /info version
+            hasVideoterminal field /info hasVideoterminal
+            hasTeleprinter field /info hasTeleprinter
+            hasRaster field /info hasRaster
+            hasWebUi field /info hasWebUi
+            isInteractive field /info isInteractive
+            isStdoutTty true
+        ::
+        nop.
+    /info.
+
+v/u64/skipBalancedList l/dc/toks u64/start
+    const u64/n len /toks.
+    let u64/i /start.
+    let u64/depth u64:1.
+    while and lt /i /n gt /depth u64:0 do
+        const dc/cur dcAtOrZero /toks /i.
+        if isEscapeDc /cur
+            set /i wrapAdd /i u64:2
+            if eq /cur dc:260
+                set /i skipLiteralBody /toks wrapAdd /i u64:1
+                if eq /cur dc:203
+                    set /i skipBinaryFrame /toks wrapAdd /i u64:1
+                    do
+                        if eq /cur dc:310
+                            set /depth wrapAdd /depth u64:1
+                            if eq /cur dc:311
+                                set /depth match sub /depth u64:1
+                                    case ok u64/d /d.
+                                    case err error/_e u64:0.
+                                ::
+                                nop.
+                        set /i wrapAdd /i u64:1.
+                    ::.
+    ::.
+    /i.
+
+v/envScanStep/scanFormatList l/dc/toks u64/start envInfo/initInfo
+    const u64/n len /toks.
+    let u64/i /start.
+    let envInfo/curInfo /initInfo.
+    while lt /i /n do
+        const dc/cur dcAtOrZero /toks /i.
+        if isEscapeDc /cur
+            set /i wrapAdd /i u64:2
+            if eq /cur dc:260
+                set /i skipLiteralBody /toks wrapAdd /i u64:1
+                if eq /cur dc:203
+                    set /i skipBinaryFrame /toks wrapAdd /i u64:1
+                    if eq /cur dc:310
+                        set /i skipBalancedList /toks wrapAdd /i u64:1
+                        if eq /cur dc:311
+                            return structNew envScanStep:
+                                info /curInfo
+                                nextPos wrapAdd /i u64:1
+                            ::
+                            do
+                                set /curInfo applyFormatFlag /curInfo /cur.
+                                set /i wrapAdd /i u64:1.
+                            ::.
+    ::.
+    structNew envScanStep: info /curInfo nextPos /n ::.
+
+v/envInfo/withVersion envInfo/info l/dc/ver
+    structNew envInfo:
+        hasEnv field /info hasEnv
+        version /ver
+        hasVideoterminal field /info hasVideoterminal
+        hasTeleprinter field /info hasTeleprinter
+        hasRaster field /info hasRaster
+        hasWebUi field /info hasWebUi
+        isInteractive field /info isInteractive
+        isStdoutTty field /info isStdoutTty
+    ::.
+
+v/envScanStep/stepEnvToken l/dc/toks u64/i envInfo/info
+    const dc/cur dcAtOrZero /toks /i.
+    if isEscapeDc /cur
+        return structNew envScanStep: info /info nextPos wrapAdd /i u64:2 ::
+        nop.
+    if eq /cur dc:260
+        return structNew envScanStep:
+            info /info
+            nextPos skipLiteralBody /toks wrapAdd /i u64:1
+        ::
+        nop.
+    if eq /cur dc:203
+        return structNew envScanStep:
+            info /info
+            nextPos skipBinaryFrame /toks wrapAdd /i u64:1
+        ::
+        nop.
+    if eq /cur dc:343
+        do
+            const strStep/verStep readTypedStringAt /toks wrapAdd /i u64:1.
+            if field /verStep ok
+                return structNew envScanStep:
+                    info withVersion /info field /verStep chars
+                    nextPos field /verStep nextPos
+                ::
+                return structNew envScanStep:
+                    info /info
+                    nextPos wrapAdd /i u64:1
+                ::.
+        ::
+        nop.
+    if eq /cur dc:310
+        if eq dcAtOrZero /toks wrapAdd /i u64:1 dc:275
+            return scanFormatList /toks wrapAdd /i u64:2 /info
+            return structNew envScanStep:
+                info /info
+                nextPos skipBalancedList /toks wrapAdd /i u64:1
+            ::
+        nop.
+    structNew envScanStep: info /info nextPos wrapAdd /i u64:1 ::.
+
+v/envInfo/parseEnvBody l/dc/toks u64/start
+    const u64/n len /toks.
+    let u64/i /start.
+    let envInfo/info structNew envInfo:
+        hasEnv true
+        version l/dc: ::
+        hasVideoterminal false
+        hasTeleprinter false
+        hasRaster false
+        hasWebUi false
+        isInteractive false
+        isStdoutTty false
+    ::.
+    while lt /i /n do
+        if eq dcAtOrZero /toks /i dc:341
+            return /info
+            nop.
+        const envScanStep/step stepEnvToken /toks /i /info.
+        set /info field /step info.
+        set /i field /step nextPos.
+    ::.
+    /info.
+
+v/envInfo/parseEnvDescription l/dc/toks
+    const u64/n len /toks.
+    let u64/i u64:0.
+    while lt /i /n do
+        const dc/cur dcAtOrZero /toks /i.
+        if isEscapeDc /cur
+            set /i wrapAdd /i u64:2
+            if eq /cur dc:260
+                set /i skipLiteralBody /toks wrapAdd /i u64:1
+                if eq /cur dc:203
+                    set /i skipBinaryFrame /toks wrapAdd /i u64:1
+                    if eq /cur dc:340
+                        return parseEnvBody /toks wrapAdd /i u64:1
+                        set /i wrapAdd /i u64:1.
+    ::.
+    emptyEnvInfo.
+
+v/l/dc/describeEnvMode envInfo/info
+    if not field /info hasEnv
+        return asciiToDcs b"CLI (teletype output)"
+        nop.
+    if field /info hasWebUi
+        return asciiToDcs b"Web UI"
+        nop.
+    const b/ttyInteractive
+        and field /info isStdoutTty field /info isInteractive.
+    const b/isVterm or field /info hasVideoterminal /ttyInteractive.
+    if /isVterm
+        return asciiToDcs b"CLI (interactive terminal; teletype output)"
+        nop.
+    if or field /info hasTeleprinter not field /info isStdoutTty
+        return asciiToDcs b"CLI (teleprinter output)"
+        nop.
+    asciiToDcs b"CLI (teletype output)".
+
+pub dc/1937 v/dcs/collectiveToolboxWorkspace dcs/envInput
+    test
+        in conv l/dc:
+            dc:340
+            dc:343 dc:260 dc:262 dc:264 dc:263 dc:u30 dc:u2e dc:u31 dc:261
+            dc:310 dc:275 dc:f9 dc:312 dc:f271 dc:312 dc:f590 dc:311
+            dc:341
+        :: dcs
+        out match dcsFromS concat
+            concat
+                "Collective Toolbox Workspace v0.1@u0a@"
+                concat
+                    "Environment: CLI (interactive terminal; "
+                    "teletype output) [raster display available]@u0a@"
+            concat
+                "Commands: 'ctoolbox help' (CLI tools), "
+                concat
+                    "'ctoolbox run' (execute Dc), "
+                    "'ctoolbox webui' (Web UI server).@u0a@"
+            case ok dcs/d /d.
+            case err error/_e conv l/dc: :: dcs.
+        ::.
+    const envInfo/info parseEnvDescription dcsToList /envInput.
+    let buf/dc/out bufNew dc u64:256.
+    bufExtend /out asciiToDcs b"Collective Toolbox Workspace".
+    if gt len field /info version u64:0
+        do
+            bufExtend /out asciiToDcs b" v".
+            bufExtend /out field /info version.
+        ::
+        nop.
+    bufPush /out dc:u0a.
+    bufExtend /out asciiToDcs b"Environment: ".
+    bufExtend /out describeEnvMode /info.
+    if field /info hasRaster
+        bufExtend /out asciiToDcs b" [raster display available]"
+        nop.
+    bufPush /out dc:u0a.
+    bufExtend /out asciiToDcs b"Commands: 'ctoolbox help' (CLI tools), ".
+    bufExtend /out asciiToDcs b"'ctoolbox run' (execute Dc), ".
+    bufExtend /out asciiToDcs b"'ctoolbox webui' (Web UI server)./n".
+    dcsFromList bufFreeze /out.

@@ -7317,6 +7317,69 @@ pub fn record_dc_routine_invocation_profile(
     }
 }
 
+/// Instantiates a [`DcWasmSession`] for a System-graph StageR 3 `(dcs -> dcs)`
+/// routine (`routine_dc`, such as `Dc 1937 "Collective Toolbox Workspace"` or
+/// `Dc 2608 "Convert Dc string to WASM"`), preferring the registered
+/// precompiled substitute when available and falling back to pure-graph WASM
+/// compilation.
+///
+/// Returns `Ok(None)` when `resolver` carries no [`SeedGraphIndex`] snapshot or
+/// the snapshot predates `routine_dc` having an active StageL/StageR
+/// decomposition.
+///
+/// # Errors
+/// Returns an error if compiling or instantiating `routine_dc` fails.
+pub fn instantiate_graph_stager_dcs_routine_session_with_limits(
+    routine_dc: DcChar,
+    input_doc: &DcMstr,
+    resolver: &dyn SyntaxRuleResolver,
+    limits: DcWasmResourceLimits,
+) -> Result<Option<DcWasmSession>> {
+    use ctb_storage_minimal::shorthand::DcShorthand;
+
+    let Some(sg) = resolver.seed_graph() else {
+        return Ok(None);
+    };
+    let routine_sh = DcShorthand::from_global_id(routine_dc.to_u128());
+    if sg
+        .resolve_stagel_decomposition_tokens(routine_sh)?
+        .is_none()
+    {
+        return Ok(None);
+    }
+    let most_recent = sg.system_block_most_recent_node_id();
+    let graph_target =
+        ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
+            subject: routine_sh,
+            global_id: routine_dc.to_u128(),
+            defining_node_id: 0,
+            chunk_prefix: String::new(),
+            kind: ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind::StageRRoutineDcs,
+        };
+    if let Ok(Some(desc)) = lookup_cached_graph_target_substitute(sg, &graph_target)
+    {
+        return Ok(Some(DcWasmSession::from_substitute_descriptor_with_limits(
+            desc,
+            input_doc,
+            most_recent,
+            limits,
+        )?));
+    }
+    let Some(wasm_bytes) =
+        compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
+            routine_dc, sg, resolver,
+        )?
+    else {
+        return Ok(None);
+    };
+    Ok(Some(DcWasmSession::from_wasm_bytes_with_limits(
+        wasm_bytes.as_slice(),
+        input_doc,
+        most_recent,
+        limits,
+    )?))
+}
+
 /// Executes a System-graph StageR 3 `(dcs -> dcs)` routine (`routine_dc`, such as
 /// `Dc 2608 "Convert Dc string to WASM"` or `f19 "Semantic Dcs to text"`) via
 /// [`DcWasmSession`] with Option B capability support (`Dc 1939` / `Dc 1940`),
@@ -7455,36 +7518,12 @@ pub fn run_graph_stager_dcs_routine_with_quota(
         }
     }
 
-    let graph_target = ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
-        subject: routine_sh,
-        global_id: routine_dc.to_u128(),
-        defining_node_id: 0,
-        chunk_prefix: String::new(),
-        kind: ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind::StageRRoutineDcs,
-    };
-    let mut session = if let Ok(Some(desc)) =
-        lookup_cached_graph_target_substitute(sg, &graph_target)
-    {
-        DcWasmSession::from_substitute_descriptor_with_limits(
-            desc,
-            &input_doc,
-            most_recent,
-            limits,
+    let Some(mut session) =
+        instantiate_graph_stager_dcs_routine_session_with_limits(
+            routine_dc, &input_doc, resolver, limits,
         )?
-    } else {
-        let Some(wasm_bytes) =
-            compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
-                routine_dc, sg, resolver,
-            )?
-        else {
-            return Ok(None);
-        };
-        DcWasmSession::from_wasm_bytes_with_limits(
-            wasm_bytes.as_slice(),
-            &input_doc,
-            most_recent,
-            limits,
-        )?
+    else {
+        return Ok(None);
     };
     session.set_shared_task_quota(active_quota.clone())?;
     let output = super::run_wasm_session_pure_with_graph_capabilities(
