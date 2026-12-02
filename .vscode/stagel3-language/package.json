@@ -1,7 +1,7 @@
 {
   "name": "stagel3-language",
   "displayName": "StageL3 Language Support",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "engines": {
     "vscode": "^1.85.0"
   },

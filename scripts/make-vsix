@@ -22,12 +22,23 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 
 cd .vscode/stagel3-language || exit 1
 
-if [[ -e ../stagel3-language-0.0.1.vsix ]]; then
-    rm ../stagel3-language-0.0.1.vsix
+version="$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json)"
+if [[ -z "${version}" ]]; then
+    echo "Error: failed to read version from .vscode/stagel3-language/package.json" >&2
+    exit 1
 fi
 
-mkdir -p extension
+shopt -s nullglob
+for old_vsix in ../stagel3-language-*.vsix; do
+    rm "${old_vsix}"
+done
+shopt -u nullglob
+
+if [[ -e extension ]]; then
+    rm -r extension
+fi
+mkdir extension
 cp package.json extension/
 cp -R syntaxes extension/
-zip -r ../stagel3-language-0.0.1.vsix extension
+zip -r "../stagel3-language-${version}.vsix" extension
 rm -r extension
