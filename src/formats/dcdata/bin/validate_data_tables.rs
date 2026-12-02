@@ -24,8 +24,9 @@ use ctb_formats_dcdata::{
     assign_and_update_dc_categories, assign_and_update_format_categories,
     assign_and_update_stagel_dc_ids, check_category_csvs_need_no_id_updates,
     check_stagel_files_need_no_dc_updates, find_repository_root,
-    generate_merged_csvs, validate_all_data_tables,
-    validate_all_data_tables_from_repo, validate_category_allocations,
+    format_all_stagel_files_in_repo, generate_merged_csvs,
+    validate_all_data_tables, validate_all_data_tables_from_repo,
+    validate_category_allocations,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -35,6 +36,8 @@ fn main() -> ExitCode {
     let mut write_mode = false;
     let mut process_inbox = false;
     let mut dry_run = false;
+    let mut format_stagel = false;
+    let mut check_stagel_format = false;
     let mut plan_reconciliation_manifest: Option<PathBuf> = None;
     let mut require_manifest: Option<PathBuf> = None;
 
@@ -52,6 +55,12 @@ fn main() -> ExitCode {
             }
             "--dry-run" => {
                 dry_run = true;
+            }
+            "--format-stagel" => {
+                format_stagel = true;
+            }
+            "--check-stagel-format" => {
+                check_stagel_format = true;
             }
             "--plan-reconciliation-manifest" => {
                 i = i.saturating_add(1);
@@ -79,6 +88,32 @@ fn main() -> ExitCode {
             }
         }
         i = i.saturating_add(1);
+    }
+
+    if format_stagel || check_stagel_format {
+        let repo_root = match find_repository_root() {
+            Ok(path) => path,
+            Err(e) => {
+                eprintln!(
+                    "Error: Could not determine repository root for StageL/StageR formatting ({e})"
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+        match format_all_stagel_files_in_repo(&repo_root, check_stagel_format) {
+            Ok(updated) => {
+                if check_stagel_format {
+                    println!("All StageL 3 / StageR 3 namespace files satisfy strict <=79-col formatting.");
+                } else {
+                    println!("Formatted {updated} StageL 3 / StageR 3 namespace file(s).");
+                }
+                return ExitCode::SUCCESS;
+            }
+            Err(e) => {
+                eprintln!("Error formatting StageL 3 / StageR 3 files: {e:#}");
+                return ExitCode::FAILURE;
+            }
+        }
     }
 
     if let Some(manifest_out_path) = plan_reconciliation_manifest {

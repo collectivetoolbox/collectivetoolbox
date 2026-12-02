@@ -26,6 +26,7 @@ pub mod helper;
 pub mod insecure_curl;
 pub mod patches;
 pub mod runner;
+pub mod stagel;
 pub mod test_boilerplate;
 pub mod unwrap_or;
 pub mod vendor_versions;

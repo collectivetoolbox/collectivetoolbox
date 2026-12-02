@@ -62,9 +62,10 @@ use crate::stagel3::dc_tokens::{
     decode_test_suite_from_dc_tokens_at_line, decode_top_decl_from_dc_tokens,
     encode_filepath_dc_tokens, encode_routine_decomp_to_dc_tokens,
     encode_stagel_type_dc_tokens, encode_test_suite_to_dc_tokens,
-    encode_top_decl_to_dc_tokens, format_module_to_sl3, format_module_to_sr3,
-    format_top_decl_to_sl3, format_top_decl_to_sr3,
-    restore_outer_self_refs_in_expr,
+    encode_top_decl_to_dc_tokens, format_module_to_sl3,
+    format_module_to_sl3_strict, format_module_to_sr3,
+    format_module_to_sr3_strict, format_top_decl_to_sl3,
+    format_top_decl_to_sr3, restore_outer_self_refs_in_expr,
 };
 use crate::stagel3::eval::run_validated_workspace_inline_tests;
 use crate::stagel3::validator::{
@@ -889,6 +890,132 @@ pub fn check_stagel_files_need_no_dc_updates(repo_root: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+const LEGACY_UNWRAPPED_STAGEL_AGPL_HEADER: &str = r": SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify it under
+: the terms of the GNU Affero General Public License as published by the Free
+: Software Foundation, either version 3 of the License, or (at your option) any
+: later version.
+:
+: This program is distributed in the hope that it will be useful, but WITHOUT ANY
+: WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+: A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public License along
+: with this program.  If not, see <https://www.gnu.org/licenses/>.";
+
+fn upgrade_legacy_stagel_header(src: &str) -> String {
+    let norm = src.replace("\r\n", "\n");
+    if let Some(rest) = norm.strip_prefix(LEGACY_UNWRAPPED_STAGEL_AGPL_HEADER) {
+        format!(
+            "{}{rest}",
+            ctb_build_support::license_consts::STAGEL_AGPL_HEADER
+        )
+    } else {
+        norm
+    }
+}
+
+/// Strictly auto-formats (or checks formatting of) all `.sl3` and `.sr3`
+/// namespace files in `src/formats/dcdata/data-src/` to `<= 79` columns,
+/// re-validating and running all inline tests before writing any changes.
+pub fn format_all_stagel_files_in_repo(
+    repo_root: &Path,
+    check_only: bool,
+) -> Result<usize> {
+    let data_dir = repo_root.join("src/formats/dcdata/data-src");
+    let mut files = discover_stagel_namespace_files(&data_dir)?;
+    if files.is_empty() {
+        return Ok(0);
+    }
+
+    let upgraded_sources: Vec<String> = files
+        .iter()
+        .map(|f| upgrade_legacy_stagel_header(&f.source))
+        .collect();
+
+    let inputs: Vec<ModuleInput<'_>> = files
+        .iter()
+        .zip(upgraded_sources.iter())
+        .map(|(f, s)| ModuleInput {
+            source: s.as_str(),
+            source_path: Some(f.repo_rel_path.as_str()),
+        })
+        .collect();
+    let workspace = parse_and_validate_workspace(&inputs)?;
+
+    let mut formatted_sources = Vec::with_capacity(files.len());
+    for (f, vm) in files.iter().zip(workspace.modules.iter()) {
+        let formatted = match vm.module.dialect {
+            StageDialect::StageL3 => {
+                format_module_to_sl3_strict(&vm.module).with_context(|| {
+                    format!("Strict <=79-col formatting failed in {}", f.repo_rel_path)
+                })?
+            }
+            StageDialect::StageR3 => {
+                format_module_to_sr3_strict(&vm.module).with_context(|| {
+                    format!("Strict <=79-col formatting failed in {}", f.repo_rel_path)
+                })?
+            }
+        };
+        formatted_sources.push(formatted);
+    }
+
+    // Re-parse, re-validate, and run inline tests across the formatted workspace
+    // AND verify second-pass formatting idempotency before writing to disk.
+    let fmt_inputs: Vec<ModuleInput<'_>> = files
+        .iter()
+        .zip(formatted_sources.iter())
+        .map(|(f, s)| ModuleInput {
+            source: s.as_str(),
+            source_path: Some(f.repo_rel_path.as_str()),
+        })
+        .collect();
+    let fmt_workspace = parse_and_validate_workspace(&fmt_inputs)
+        .context("Re-validating formatted StageL/StageR workspace failed")?;
+    let test_rep = run_validated_workspace_inline_tests(&fmt_workspace)
+        .context("Running inline tests on formatted workspace failed")?;
+    test_rep.ensure_all_passed()?;
+
+    for ((f, first_fmt), vm2) in files
+        .iter()
+        .zip(formatted_sources.iter())
+        .zip(fmt_workspace.modules.iter())
+    {
+        let second_fmt = match vm2.module.dialect {
+            StageDialect::StageL3 => format_module_to_sl3_strict(&vm2.module)?,
+            StageDialect::StageR3 => format_module_to_sr3_strict(&vm2.module)?,
+        };
+        ensure!(
+            first_fmt == &second_fmt,
+            "Auto-formatter is not idempotent on {}",
+            f.repo_rel_path
+        );
+    }
+
+    let mut changed = 0usize;
+    for (f, formatted) in files.iter_mut().zip(formatted_sources.into_iter()) {
+        if f.source != formatted {
+            changed = changed.saturating_add(1);
+            if check_only {
+                bail!(
+                    "{} is not formatted according to strict <=79-col SL3/SR3 rules (run validate-data-tables --format-stagel)",
+                    f.repo_rel_path
+                );
+            }
+            std::fs::write(&f.disk_path, formatted.as_bytes()).with_context(
+                || format!("Failed to write formatted {}", f.repo_rel_path),
+            )?;
+            f.source = formatted;
+        }
+    }
+    Ok(changed)
 }
 
 /// Allocates permanent System-block `l<id>` entity nodes (`586 615 <class>`) for any

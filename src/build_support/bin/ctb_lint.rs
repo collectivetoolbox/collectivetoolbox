@@ -27,7 +27,7 @@ use ctb_build_support::ctbnbdl::recover_pending_ledger_journal;
 use ctb_build_support::find_repository_root;
 use ctb_build_support::lint::{
     deny_config, format_log, headers, helper, insecure_curl, patches, runner,
-    test_boilerplate, unwrap_or, vendor_versions,
+    stagel, test_boilerplate, unwrap_or, vendor_versions,
 };
 
 fn print_usage() {
@@ -42,6 +42,7 @@ Subcommands:
   helper            Check test tempdirs and workspace crates
   insecure-curl     Check that scripts and Python never invoke curl -k or --insecure
   patches           Check vendor patch crates usage
+  stagel            Check SL3/SR3/EM3 line length, function length, and unwrapOr rules
   test-boilerplate  Check standard repository test boilerplate
   unwrap-or         Check unwrap_or domain fallback comments
   vendor-versions   Check for newer versions of vendored crates
@@ -75,6 +76,7 @@ fn main() -> Result<()> {
             ("insecure-curl", args.get(1..).unwrap_or(&[]))
         }
         Some("patches") => ("patches", args.get(1..).unwrap_or(&[])),
+        Some("stagel") => ("stagel", args.get(1..).unwrap_or(&[])),
         Some("test-boilerplate") => {
             ("test-boilerplate", args.get(1..).unwrap_or(&[]))
         }
@@ -148,6 +150,7 @@ fn main() -> Result<()> {
         "helper" => helper::run(&root),
         "insecure-curl" => insecure_curl::run(&root),
         "patches" => patches::run(&root),
+        "stagel" => stagel::run(&root),
         "test-boilerplate" => test_boilerplate::run(&root, fix),
         "unwrap-or" => unwrap_or::run(&root),
         "vendor-versions" => vendor_versions::run(&root, offline),

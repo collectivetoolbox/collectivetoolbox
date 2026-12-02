@@ -39,7 +39,7 @@ use anyhow::{Context, Result, bail};
 use rayon::prelude::*;
 
 use super::{
-    deny_config, format_log, headers, helper, insecure_curl, patches,
+    deny_config, format_log, headers, helper, insecure_curl, patches, stagel,
     test_boilerplate, unwrap_or, vendor_versions, workspace_crates,
 };
 
@@ -490,9 +490,22 @@ pub fn run_all(
         ast_results.io_errors.extend(io_errs);
     }
 
-    // 6. Check workspace crates declaration
+    // 6. Check workspace crates declaration & SL3/SR3/EM3 source lints
     let ws_crates_violations =
         workspace_crates::check_workspace_crates(workspace_root)?;
+    let stagel_report = stagel::check_workspace(workspace_root)?;
+    ast_results.unwrap_or_total = ast_results
+        .unwrap_or_total
+        .saturating_add(stagel_report.unwrap_or_total);
+    ast_results.unwrap_or_verified = ast_results
+        .unwrap_or_verified
+        .saturating_add(stagel_report.unwrap_or_verified);
+    ast_results
+        .unwrap_or_unverified
+        .extend(stagel_report.unwrap_or_unverified);
+    ast_results
+        .unwrap_or_warnings
+        .extend(stagel_report.unwrap_or_warnings);
 
     // 7. Join metadata thread and check patches
     let metadata = metadata_thread
@@ -743,7 +756,26 @@ If you don't understand why that diff is missing the point of this lint, re-read
         }
     }
 
-    // --- Section 10: Append-Only Graph Ledger Integrity ---
+    // --- Section 10: StageL 3 / StageR 3 / EM3 Source Lints ---
+    println!("\n=== Checking StageL 3 / StageR 3 / EM3 source lints ===");
+    if stagel_report.style_and_fn_violations.is_empty() {
+        println!(
+            "SL3/SR3/EM3 lint passed ({} file(s) checked: <=79 cols on SL3/SR3, <=300 lines/routine across SL3/SR3/EM3).",
+            stagel_report.files_checked
+        );
+    } else {
+        any_failure = true;
+        eprintln!(
+            "SL3/SR3/EM3 lint failed: found {} violation(s) across {} file(s):",
+            stagel_report.style_and_fn_violations.len(),
+            stagel_report.files_checked
+        );
+        for v in &stagel_report.style_and_fn_violations {
+            eprintln!("  {}:{}: {}", v.file, v.line, v.message);
+        }
+    }
+
+    // --- Section 11: Append-Only Graph Ledger Integrity ---
     println!("\n=== Checking append-only graph ledger integrity ===");
     let graph_dir = workspace_root.join("assets").join("data").join("graph");
     if graph_dir.is_dir() {

@@ -187,10 +187,6 @@ impl Parser {
                     .is_some_and(|s| s.eq_ignore_ascii_case("std"));
             namespace = Some(parsed_ns);
             self.expect_dot("after 'ns' declaration")?;
-
-            let pc_next = self.consume_comments(true)?;
-            leading_comments.extend(pc_next.comments);
-            pending_dc = pc_next.dc_directive;
         }
 
         let mut uses = Vec::new();
@@ -219,7 +215,7 @@ impl Parser {
                 continue;
             }
             if !pc_use.comments.is_empty() {
-                if uses.is_empty() {
+                if uses.is_empty() && namespace.is_none() {
                     leading_comments.extend(pc_use.comments);
                 } else {
                     // Attach comments right before the first item on that item.
@@ -984,16 +980,31 @@ impl Parser {
         let (return_type, name, sig_span) =
             self.parse_routine_sig_from_tokens()?;
 
+        let expected_param_cont_col = decl_col.saturating_add(8);
+        let mut header_line = self
+            .tokens
+            .get(self.pos.saturating_sub(1))
+            .map_or(sig_span.line, |t| t.span.line);
         let mut params = Vec::new();
         while let Some(tok) = self.peek().cloned() {
-            if matches!(tok.kind, LexKind::DoubleColon) {
-                break;
+            if tok.span.line != header_line {
+                if tok.span.col == expected_param_cont_col
+                    && !matches!(tok.kind, LexKind::Comment { .. })
+                {
+                    header_line = tok.span.line;
+                } else {
+                    break;
+                }
             }
-            if tok.span.line != sig_span.line {
+            if matches!(tok.kind, LexKind::DoubleColon) {
                 break;
             }
             let (ty, pname, pspan) =
                 self.parse_typed_name_from_tokens("on routine header")?;
+            header_line = self
+                .tokens
+                .get(self.pos.saturating_sub(1))
+                .map_or(pspan.line, |t| t.span.line);
             params.push(Param {
                 ty,
                 name: pname,
@@ -1393,7 +1404,7 @@ impl Parser {
 
             if kw.starts_with("v/") {
                 let (name, arity, after) =
-                    self.scan_routine_header(decl_kw_idx)?;
+                    self.scan_routine_header(decl_kw_idx, tok.span.col)?;
                 out.push((name, arity));
                 i = self.skip_routine_body(after, tok.span.col)?;
                 continue;
@@ -1554,7 +1565,7 @@ impl Parser {
                             self.detect_nested_routine_const_at(i)
                         {
                             let (name, arity, after) =
-                                self.scan_routine_header(sig_idx)?;
+                                self.scan_routine_header(sig_idx, body_col)?;
                             out.push((name, arity));
                             i = self.skip_routine_body(after, body_col)?;
                             continue;
@@ -1590,7 +1601,7 @@ impl Parser {
                     {
                         let sig_idx = i.saturating_add(1);
                         let (name, arity, after) =
-                            self.scan_routine_header(sig_idx)?;
+                            self.scan_routine_header(sig_idx, tok.span.col)?;
                         if block_depth == 0 {
                             out.push((name, arity));
                         }
@@ -1664,24 +1675,41 @@ impl Parser {
     fn scan_routine_header(
         &self,
         sig_idx: usize,
+        decl_col: usize,
     ) -> Result<(String, usize, usize)> {
         let ctx = self.type_ctx();
         let mut j = sig_idx;
         let (_ret, name, sig_span) =
             parse_routine_sig_from_tokens_with_ctx(&self.tokens, &mut j, &ctx)?;
+        let expected_param_cont_col = decl_col.saturating_add(8);
+        let mut header_line = self
+            .tokens
+            .get(j.saturating_sub(1))
+            .map_or(sig_span.line, |t| t.span.line);
         let mut arity = 0usize;
         while let Some(tok) = self.tokens.get(j) {
-            if matches!(tok.kind, LexKind::DoubleColon)
-                || tok.span.line != sig_span.line
-            {
+            if tok.span.line != header_line {
+                if tok.span.col == expected_param_cont_col
+                    && !matches!(tok.kind, LexKind::Comment { .. })
+                {
+                    header_line = tok.span.line;
+                } else {
+                    break;
+                }
+            }
+            if matches!(tok.kind, LexKind::DoubleColon) {
                 break;
             }
-            let _ = parse_typed_name_from_tokens_with_ctx(
+            let (_, _, pspan) = parse_typed_name_from_tokens_with_ctx(
                 &self.tokens,
                 &mut j,
                 "on routine header",
                 &ctx,
             )?;
+            header_line = self
+                .tokens
+                .get(j.saturating_sub(1))
+                .map_or(pspan.line, |t| t.span.line);
             arity = arity.saturating_add(1);
         }
         Ok((name, arity, j))
@@ -1715,8 +1743,8 @@ impl Parser {
                     LexKind::Word(_)
                         if self.detect_nested_routine_const_at(i).is_some() =>
                     {
-                        let (_, _, after) =
-                            self.scan_routine_header(i.saturating_add(1))?;
+                        let (_, _, after) = self
+                            .scan_routine_header(i.saturating_add(1), t.span.col)?;
                         if matches!(
                             self.tokens.get(after).map(|x| &x.kind),
                             Some(LexKind::DoubleColon)

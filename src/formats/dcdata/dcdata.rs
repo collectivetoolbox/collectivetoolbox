@@ -155,7 +155,7 @@ pub use shared::{
 };
 pub use stagel_dc_alloc::{
     StagelAllocStats, assign_and_update_stagel_dc_ids,
-    check_stagel_files_need_no_dc_updates,
+    check_stagel_files_need_no_dc_updates, format_all_stagel_files_in_repo,
 };
 pub use syntax::{
     ActionArg, CharTarget, DcSyntaxExpr, DcSyntaxRule, Quantifier,

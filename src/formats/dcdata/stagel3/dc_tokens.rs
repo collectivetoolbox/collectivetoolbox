@@ -391,6 +391,8 @@ pub fn decode_stagel_type_dc_tokens(tokens: &[DcChar]) -> Result<StageLType> {
     decode::decode_stagel_type_dc_tokens(tokens)
 }
 
+pub use format::MAX_STAGEL_LINE_COLS;
+
 /// Renders a StageL 3 `Module` AST into canonical `.sl3` source text,
 /// reconstructing comments, `: @dc <shorthand>` / `pub dc/<shorthand>`,
 /// camelCase identifiers, and `test` blocks.
@@ -398,9 +400,35 @@ pub fn format_module_to_sl3(module: &Module) -> Result<String> {
     format::format_module_to_sl3(module)
 }
 
+/// Renders a StageL 3 `Module` AST and strictly enforces the `<= 79`-column,
+/// 4-space-indent, and mandatory-blank-line-before-verb formatting rules.
+pub fn format_module_to_sl3_strict(module: &Module) -> Result<String> {
+    format::format_module_to_sl3_strict(module)
+}
+
+/// Parses and strictly formats standalone StageL 3 `.sl3` source to `<= 79`
+/// columns (splitting overlong byte literals into `concat` chains).
+pub fn format_sl3_source_strict(source: &str) -> Result<String> {
+    let module = parse_module(source)?;
+    format::format_module_to_sl3_strict(&module)
+}
+
 /// Renders a StageR 3 `Module` AST into canonical `.sr3` source text.
 pub fn format_module_to_sr3(module: &Module) -> Result<String> {
     format::format_module_to_sr3(module)
+}
+
+/// Renders a StageR 3 `Module` AST and strictly enforces the `<= 79`-column,
+/// 4-space-indent, and mandatory-blank-line-before-verb formatting rules.
+pub fn format_module_to_sr3_strict(module: &Module) -> Result<String> {
+    format::format_module_to_sr3_strict(module)
+}
+
+/// Parses and strictly formats standalone StageR 3 `.sr3` source to `<= 79`
+/// columns (splitting overlong string and byte literals into `concat` chains).
+pub fn format_sr3_source_strict(source: &str) -> Result<String> {
+    let module = parse_sr3_module(source)?;
+    format::format_module_to_sr3_strict(&module)
 }
 
 /// Formats a single top-level declaration (`TopDecl`) back into canonical
@@ -1164,5 +1192,76 @@ pub v/u32/recur u32/n
         let recon_fmt =
             format_module_to_sr3(&reconstructed).expect("fmt reconstructed");
         assert_eq!(canonical_orig, recon_fmt);
+    }
+
+    #[crate::ctb_test]
+    fn test_strict_79_col_formatter_splits_overlong_literals_and_wraps_headers()
+    {
+        use super::super::eval::{
+            run_module_inline_tests, run_sr3_module_inline_tests,
+        };
+
+        let sl3_src = r#"ns demo/wrap_sl3.
+
+pub v/l/u8/longMsg u32/firstParam u32/secondParam u32/thirdParam u32/fourthParam u32/fifthParam
+    test splits overlong byte literal losslessly
+        in u32:1 u32:2 u32:3 u32:4 u32:5
+        out b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-extra-tail-bytes!/n".
+    const u32/sum wrapAdd /firstParam wrapAdd /secondParam wrapAdd /thirdParam wrapAdd /fourthParam /fifthParam.
+    if eq /sum u32:15
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-extra-tail-bytes!/n"
+        b"short".
+"#;
+        let formatted_sl3 =
+            format_sl3_source_strict(sl3_src).expect("strict format .sl3");
+        for (idx, line) in formatted_sl3.lines().enumerate() {
+            assert!(
+                line.chars().count() <= MAX_STAGEL_LINE_COLS,
+                "Line {} exceeded 79 cols ({}): {line}",
+                idx + 1,
+                line.chars().count()
+            );
+        }
+        assert!(
+            formatted_sl3.contains("concat b\""),
+            "Expected overlong byte literal to split into concat chain:\n{formatted_sl3}"
+        );
+        let formatted_sl3_2 = format_sl3_source_strict(&formatted_sl3)
+            .expect("second strict format .sl3");
+        assert_eq!(formatted_sl3, formatted_sl3_2, "Strict .sl3 format must be idempotent");
+        let rep_sl3 =
+            run_module_inline_tests(&formatted_sl3).expect("eval formatted .sl3");
+        assert_eq!(rep_sl3.ensure_all_passed().expect("sl3 tests pass"), 1);
+
+        let sr3_src = r#"ns demo/wrap_sr3.
+
+pub v/s/longDcts u64/alphaParam u64/betaParam u64/gammaParam u64/deltaParam u64/epsilonParam
+    test splits overlong dcts literal losslessly
+        in u64:1 u64:2 u64:3 u64:4 u64:5
+        out "Prefix @256@ middle text that is intentionally well over seventy-nine columns long with /n and /" quotes @f657@ end!".
+    if eq wrapAdd /alphaParam /betaParam u64:3
+        "Prefix @256@ middle text that is intentionally well over seventy-nine columns long with /n and /" quotes @f657@ end!"
+        "fallback".
+"#;
+        let formatted_sr3 =
+            format_sr3_source_strict(sr3_src).expect("strict format .sr3");
+        for (idx, line) in formatted_sr3.lines().enumerate() {
+            assert!(
+                line.chars().count() <= MAX_STAGEL_LINE_COLS,
+                "Line {} exceeded 79 cols ({}): {line}",
+                idx + 1,
+                line.chars().count()
+            );
+        }
+        assert!(
+            formatted_sr3.contains("concat \""),
+            "Expected overlong Dcts literal to split into concat chain:\n{formatted_sr3}"
+        );
+        let formatted_sr3_2 = format_sr3_source_strict(&formatted_sr3)
+            .expect("second strict format .sr3");
+        assert_eq!(formatted_sr3, formatted_sr3_2, "Strict .sr3 format must be idempotent");
+        let rep_sr3 = run_sr3_module_inline_tests(&formatted_sr3)
+            .expect("eval formatted .sr3");
+        assert_eq!(rep_sr3.ensure_all_passed().expect("sr3 tests pass"), 1);
     }
 }
