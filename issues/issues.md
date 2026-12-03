@@ -318,6 +318,4 @@ Candidates Ranked by Likelihood:
 
 - StageL/StageR/EM3 lint that all top-level declarations must have a preceding docblock (comment) line (that's not a @dc line).
 
-- Split WASM substitutes into individual crates so they can compile in parallel
-- Reduse Clippy noise in WASM substitutes .rs files - allow the repetitive lints globally for those crates?
 - Remove unused cooldown & supply-chain dependencies? Rust 100 will provide cooldown when it is available.

@@ -39,12 +39,14 @@ pub enum dcKind
     formatId/format.
     u128/long.
 
+: Outcome of parsing an unsigned ASCII decimal integer from a `dcs` slice.
 : @dc l8589987640
 enum decParse
     badSyntax.
     overflowed.
     u128/okVal.
 
+: Outcome of parsing a lowercase ASCII hexadecimal `u32` from a `dcs` slice.
 : @dc l8589987641
 enum hexU32Parse
     badSyntax.
@@ -205,6 +207,7 @@ pub v/dc/dcFromFormat formatId/fid
         out dc:f657
     dcFromU128 wrapAdd u128:2228224 conv unwrap /fid u128.
 
+: Parses an unsigned ASCII decimal `u128` starting at `start` in `chars`.
 : @dc l8589987658
 v/decParse/parseAsciiDecDcs dcs/chars u64/start
     const u64/total len /chars.
@@ -246,6 +249,7 @@ v/decParse/parseAsciiDecDcs dcs/chars u64/start
     ::.
     decParse:okVal /acc.
 
+: Parses a lowercase ASCII hexadecimal `u32` starting at `start` in `chars`.
 : @dc l8589987659
 v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
     const u64/total len /chars.
@@ -293,6 +297,7 @@ v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
     ::.
     hexU32Parse:okVal /acc.
 
+: Returns a new list with the elements of `xs` in reverse order.
 : @dc l8589987660
 v/l/dc/reverseDcList l/dc/xs
     const u64/n len /xs.
@@ -307,6 +312,7 @@ v/l/dc/reverseDcList l/dc/xs
     ::.
     bufFreeze /out.
 
+: Formats `val` as a list of ASCII decimal digit Document Characters.
 : @dc l8589987661
 v/l/dc/u128ToDecDcs u128/val
     if eq /val u128:0 return l/dc: dcFromU128 u128:48 :: nop.
@@ -323,6 +329,7 @@ v/l/dc/u128ToDecDcs u128/val
     ::.
     reverseDcList bufFreeze /rev.
 
+: Formats `val` as a list of lowercase ASCII hexadecimal Document Characters.
 : @dc l8589987662
 v/l/dc/u32ToLowerHexDcs u32/val
     if eq /val u32:0 return l/dc: dcFromU128 u128:48 :: nop.
@@ -338,6 +345,7 @@ v/l/dc/u32ToLowerHexDcs u32/val
     ::.
     reverseDcList bufFreeze /rev.
 
+: Parses a `"f<decimal>"` format ID shorthand from a pure `dcs` sequence.
 : @dc l8589987663
 v/result/formatId/parseFormatIdDcs dcs/chars
     const option/dc/first get /chars u64:0.
@@ -391,6 +399,8 @@ pub v/s/formatIdShorthand formatId/fid
     const l/dc/digits u128ToDecDcs conv unwrap /fid u128.
     sFromDcs conv concat /prefix /digits dcs.
 
+: Parses a canonical Dc shorthand (`f<dec>`, `u<hex>`, `l<dec>`, or `<dec>`)
+: from a pure `dcs` sequence.
 : @dc l8589987666
 v/result/dc/parseDcDcs dcs/chars
     match get /chars u64:0

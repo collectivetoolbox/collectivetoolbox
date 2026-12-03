@@ -5313,8 +5313,8 @@ mod tests {
     fn assert_clean_rust_common(src: &str) {
         assert!(!src.contains("#![allow"), "Unexpected crate-level allow");
         let after_header = src
-            .split_once("use crate::utilities::*;")
-            .expect("Generated file missing standard prelude")
+            .split_once("use ctb_wasm_substitute_rt::{")
+            .expect("Generated file missing ctb_wasm_substitute_rt import")
             .1;
         let code_lines: String = after_header
             .lines()

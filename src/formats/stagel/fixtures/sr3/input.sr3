@@ -23,6 +23,7 @@
 : option/T, result/T), bare "..." Dcts literals, and inline anonymous routine
 : calls.
 
+: Returns true when `in` has zero byte length.
 v/b/zl s/in
     test works with zero length string
         in ""
@@ -32,20 +33,26 @@ v/b/zl s/in
         out false
     eq u64:0 byteLen /in.
 
+: Adds two `i64` values with checked overflow.
 v/result/i64/addChecked i64/a i64/b :: add /a /b.
 
+: Adds three `i64` values propagating checked overflow via `?`.
 v/result/i64/addThree i64/a i64/b i64/c :: add add? /a /b /c.
 
+: Returns the first element of `parts` wrapped in `option/s`.
 v/option/s/firstPart l/s/parts :: option/s:some get? /parts u64:0.
 
+: Returns `b` if `a` is empty, otherwise `a`.
 v/s/default s/a s/b :: if zl /a /b /a.
 
+: Returns a signed 128-bit integer unchanged.
 v/i128/passWide i128/x
     test preserves negative wide integer
         in i128:-42
         out i128:-42
     /x.
 
+: Wraps a non-zero `u32` in `some`, or returns `none` for zero.
 v/option/u32/nonZeroOrNone u32/x
     test wraps nonzero value
         in u32:5
@@ -54,8 +61,10 @@ v/option/u32/nonZeroOrNone u32/x
         option/u32:none
         option/u32:some /x.
 
+: Exercises `nop` in both branches of a `void` conditional.
 v/void/skipIfEmpty s/in :: if zl /in nop nop.
 
+: Splits a mixed-mode `s` string by `sep`.
 v/l/s/splitDcts s/sep s/input
     test splits mixed mode string with embedded Dc token
         in ":" "alpha:@256@:beta"

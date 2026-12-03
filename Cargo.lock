@@ -4139,6 +4139,311 @@ name = "ctb-v86-posix-init"
 version = "0.1.0"
 
 [[package]]
+name = "ctb-wasm-sub-85899-75792"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-79092"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-79292"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-79292-1"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-79292",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-83092"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-83092-1"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-83092-2"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-84192"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-87792"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-79292",
+ "ctb-wasm-sub-85899-79292-1",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-88792"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-sub-85899-84192",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-88792-1"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-88792-2"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-sub-85899-84192",
+ "ctb-wasm-sub-85899-88792",
+ "ctb-wasm-sub-85899-88792-1",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-92692"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-79292",
+ "ctb-wasm-sub-85899-79292-1",
+ "ctb-wasm-sub-85899-87792",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-92792"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-92792-1"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-sub-85899-84192",
+ "ctb-wasm-sub-85899-88792",
+ "ctb-wasm-sub-85899-92792",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-92792-2"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-sub-85899-84192",
+ "ctb-wasm-sub-85899-88792",
+ "ctb-wasm-sub-85899-92792",
+ "ctb-wasm-sub-85899-92792-1",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-92792-3"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-sub-85899-84192",
+ "ctb-wasm-sub-85899-88792",
+ "ctb-wasm-sub-85899-88792-1",
+ "ctb-wasm-sub-85899-88792-2",
+ "ctb-wasm-sub-85899-92792",
+ "ctb-wasm-sub-85899-92792-1",
+ "ctb-wasm-sub-85899-92792-2",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-93892"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-79292",
+ "ctb-wasm-sub-85899-79292-1",
+ "ctb-wasm-sub-85899-87792",
+ "ctb-wasm-sub-85899-92692",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-93992"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-97792"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-79292",
+ "ctb-wasm-sub-85899-79292-1",
+ "ctb-wasm-sub-85899-87792",
+ "ctb-wasm-sub-85899-92692",
+ "ctb-wasm-sub-85899-93892",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-98092"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-79292",
+ "ctb-wasm-sub-85899-79292-1",
+ "ctb-wasm-sub-85899-87792",
+ "ctb-wasm-sub-85899-92692",
+ "ctb-wasm-sub-85899-93892",
+ "ctb-wasm-sub-85899-97792",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-99792"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-79292",
+ "ctb-wasm-sub-85899-79292-1",
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-sub-85899-84192",
+ "ctb-wasm-sub-85899-87792",
+ "ctb-wasm-sub-85899-88792",
+ "ctb-wasm-sub-85899-88792-1",
+ "ctb-wasm-sub-85899-88792-2",
+ "ctb-wasm-sub-85899-92692",
+ "ctb-wasm-sub-85899-92792",
+ "ctb-wasm-sub-85899-92792-1",
+ "ctb-wasm-sub-85899-92792-2",
+ "ctb-wasm-sub-85899-92792-3",
+ "ctb-wasm-sub-85899-93892",
+ "ctb-wasm-sub-85899-97792",
+ "ctb-wasm-sub-85899-98092",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85899-99792-1"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-sub-85899-84192",
+ "ctb-wasm-sub-85899-88792",
+ "ctb-wasm-sub-85899-88792-1",
+ "ctb-wasm-sub-85899-88792-2",
+ "ctb-wasm-sub-85899-99792",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85900-04092"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-79292",
+ "ctb-wasm-sub-85899-79292-1",
+ "ctb-wasm-sub-85899-87792",
+ "ctb-wasm-sub-85899-92692",
+ "ctb-wasm-sub-85899-93892",
+ "ctb-wasm-sub-85899-97792",
+ "ctb-wasm-sub-85899-98092",
+ "ctb-wasm-sub-85899-99792",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-sub-85900-04292"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-sub-85899-84192",
+ "ctb-wasm-sub-85899-88792",
+ "ctb-wasm-sub-85899-88792-1",
+ "ctb-wasm-sub-85899-88792-2",
+ "ctb-wasm-sub-85899-92792",
+ "ctb-wasm-sub-85899-92792-1",
+ "ctb-wasm-sub-85899-92792-2",
+ "ctb-wasm-sub-85899-92792-3",
+ "ctb-wasm-sub-85899-99792",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
 name = "ctb-wasm-substitute-rt"
 version = "0.0.0"
 dependencies = [
@@ -4150,6 +4455,39 @@ name = "ctb-wasm-substitutes"
 version = "0.0.0"
 dependencies = [
  "ctb-utilities",
+ "ctb-wasm-sub-85899-75792",
+ "ctb-wasm-sub-85899-79092",
+ "ctb-wasm-sub-85899-79292",
+ "ctb-wasm-sub-85899-79292-1",
+ "ctb-wasm-sub-85899-83092",
+ "ctb-wasm-sub-85899-83092-1",
+ "ctb-wasm-sub-85899-83092-2",
+ "ctb-wasm-sub-85899-84192",
+ "ctb-wasm-sub-85899-87792",
+ "ctb-wasm-sub-85899-88792",
+ "ctb-wasm-sub-85899-88792-1",
+ "ctb-wasm-sub-85899-88792-2",
+ "ctb-wasm-sub-85899-92692",
+ "ctb-wasm-sub-85899-92792",
+ "ctb-wasm-sub-85899-92792-1",
+ "ctb-wasm-sub-85899-92792-2",
+ "ctb-wasm-sub-85899-92792-3",
+ "ctb-wasm-sub-85899-93892",
+ "ctb-wasm-sub-85899-93992",
+ "ctb-wasm-sub-85899-97792",
+ "ctb-wasm-sub-85899-98092",
+ "ctb-wasm-sub-85899-99792",
+ "ctb-wasm-sub-85899-99792-1",
+ "ctb-wasm-sub-85900-04092",
+ "ctb-wasm-sub-85900-04292",
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
+name = "ctb-wasm-substitutes-dispatch"
+version = "0.0.0"
+dependencies = [
  "ctb-wasm-substitute-rt",
 ]
 

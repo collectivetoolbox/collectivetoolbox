@@ -36,36 +36,47 @@ use std/dctf:
 ::.
 use std/u128: u128Lo ::.
 
+: Sentinel `u32` indicating a Dc is outside short/format regions.
 : @dc l8589993545
 const u32/noRegionId u32:4294967295.
 
+: Zero Document Character (`dc:0`).
 : @dc l8589993546
 const dc/dcZero dc:0.
 
+: Zero constant as `u128`.
 : @dc l8589993547
 const u128/u128Zero u128:0.
 
+: First global node ID of the System graph region (`2^33`).
 : @dc l8589993548
 const u128/u128SysStart u128:8589934592.
 
+: Last global node ID of the System graph region.
 : @dc l8589993549
 const u128/u128SysEnd u128:12884901887.
 
+: Maximum `u64` value represented as `u128`.
 : @dc l8589993550
 const u128/u128U64Max u128:18446744073709551615.
 
+: Base global ID of the short Document Character region.
 : @dc l8589993551
 const u128/u128ShortBase u128:1114112.
 
+: Base global ID of the format Document Character region.
 : @dc l8589993552
 const u128/u128FmtBase u128:2228224.
 
+: Base global ID of the long Document Character region.
 : @dc l8589993553
 const u128/u128LongBase u128:3342336.
 
+: Global ID of `Dc 1927` (`Begin WASM program`).
 : @dc l8589993554
 const u128/u128Dc1927 u128:1116039.
 
+: Bitmask `0xF` as `u128`.
 : @dc l8589993555
 const u128/u128Mask15 u128:15.
 
@@ -77,39 +88,46 @@ enum dcRes
     l/dc/ok.
     l/dc/err.
 
+: Parsed string payload paired with the next token cursor index.
 : @dc l8589992765
 struct strStep
     l/dc/payload.
     u64/nextPos.
 
+: Result of reading a string or identifier literal at a token index.
 : @dc l8589992766
 enum strStepRes
     strStep/ok.
     l/dc/err.
 
+: Parsed `u128` value paired with the next token cursor index.
 : @dc l8589992767
 pub struct u128Step
     u128/val.
     u64/nextPos.
 
+: Optional parsed `u128` step result (found, absent, or error).
 : @dc l8589992768
 pub enum optU128Step
     u128Step/some.
     none.
     l/dc/err.
 
+: Parsed capability atom Dc paired with the next token cursor index.
 : @dc l8589992769
 struct capAtomStep
     dc/ch.
     b/escaped.
     u64/nextPos.
 
+: Parsed top-level declaration token slice and next cursor index.
 : @dc l8589992770
 struct declSliceStep
     l/dc/tokens.
     u64/nextPos.
     b/ok.
 
+: Extracted `use` import statements and remaining body tokens.
 : @dc l8589992771
 struct useExtractRes
     l/u8/key.
@@ -117,12 +135,14 @@ struct useExtractRes
     u64/nextPos.
     b/ok.
 
+: Cached capability query request/response entry.
 : @dc l8589992772
 pub struct capEntry
     u64/reqHash.
     l/dc/req.
     l/dc/resp.
 
+: Graph triple record `(stmtId, verb, subject, object)`.
 : @dc l8589992773
 pub struct tripleRec
     u128/stmtId.
@@ -130,18 +150,21 @@ pub struct tripleRec
     dc/subj.
     dc/obj.
 
+: Capability client holding a 64-bucket query cache and watermark.
 : @dc l8589992774
 pub struct capClient
     l/l/capEntry/buckets.
     b/hasWatermark.
     u128/watermark.
 
+: Result of a host capability call returning Dc tokens.
 : @dc l8589992775
 struct capCallRes
     capClient/cli.
     b/ok.
     l/dc/payload.
 
+: Result of a host capability call returning raw bytes.
 : @dc l8589993915
 struct capRawBytesRes
     capClient/cli.
@@ -149,6 +172,7 @@ struct capRawBytesRes
     l/u8/rawBytes.
     l/dc/errTokens.
 
+: Result of querying an optional graph node token list.
 : @dc l8589993758
 pub struct capOptNodeRes
     capClient/cli.
@@ -157,6 +181,7 @@ pub struct capOptNodeRes
     u8/tag.
     l/dc/payload.
 
+: Result of querying a graph node as raw DcTF bytes.
 : @dc l8589993759
 struct nodeRawBytesRes
     capClient/cli.
@@ -166,6 +191,7 @@ struct nodeRawBytesRes
     l/u8/rawBytes.
     l/dc/errTokens.
 
+: Result of resolving a subject's WASM decomposition payload.
 : @dc l8589993760
 struct wasmDecompRes
     capClient/cli.
@@ -176,6 +202,7 @@ struct wasmDecompRes
     l/dc/payload.
     l/u8/rawWasmBytes.
 
+: Result of a host capability call returning a `u128` list.
 : @dc l8589992777
 pub struct capU128ListRes
     capClient/cli.
@@ -183,6 +210,7 @@ pub struct capU128ListRes
     l/u128/ids.
     l/dc/errTokens.
 
+: Result of a host capability call returning graph triples.
 : @dc l8589992778
 pub struct capTripleListRes
     capClient/cli.
@@ -190,6 +218,7 @@ pub struct capTripleListRes
     l/tripleRec/triples.
     l/dc/errTokens.
 
+: Result of a host capability call returning a boolean.
 : @dc l8589992779
 pub struct capBoolRes
     capClient/cli.
@@ -197,11 +226,13 @@ pub struct capBoolRes
     b/val.
     l/dc/errTokens.
 
+: Single graph property entry `(stmtId, valueTokens)`.
 : @dc l8589992780
 pub struct propEntry
     u128/hasAId.
     dc/val.
 
+: Result of querying multi-valued properties on a graph subject.
 : @dc l8589992781
 pub struct capPropListRes
     capClient/cli.
@@ -209,6 +240,7 @@ pub struct capPropListRes
     l/propEntry/props.
     l/dc/errTokens.
 
+: Single converter step `(src, dst, routineDc, isStageL, ...)`.
 : @dc l8589992782
 struct convStep
     dc/subj.
@@ -223,6 +255,7 @@ struct convStep
     l/dc/bodyTokens.
     l/u8/rawWasmBytes.
 
+: Result of listing or searching converter steps.
 : @dc l8589992783
 struct convListRes
     capClient/cli.
@@ -230,6 +263,7 @@ struct convListRes
     l/convStep/steps.
     l/dc/errTokens.
 
+: Result of resolving an optional converter step body.
 : @dc l8589993362
 struct convStepOptRes
     capClient/cli.
@@ -238,6 +272,7 @@ struct convStepOptRes
     convStep/step.
     l/dc/errTokens.
 
+: Single graph-resident StageL/StageR declaration item.
 : @dc l8589992784
 struct graphDeclItem
     dc/subj.
@@ -253,6 +288,7 @@ struct graphDeclItem
     l/u128/refDcs.
     l/dc/declTokens.
 
+: Bundled StageL/StageR module with namespace, uses, and items.
 : @dc l8589992785
 struct bundledMod
     b/isStager.
@@ -271,11 +307,13 @@ struct bundledMod
     l/graphDeclItem/items.
     l/dc/tokens.
 
+: Result of scanning a caller module token stream.
 : @dc l8589992786
 struct scanModRes
     b/ok.
     l/bundledMod/mods.
 
+: Mapping from a defined Dc ID to its owning module index.
 : @dc l8589994024
 struct dcOwner
     u128/id.
@@ -299,6 +337,7 @@ pub v/capClient/emptyClient
         watermark /u128Zero
     ::.
 
+: Computes a 64-bit hash of a Document Character list.
 : @dc l8589993410
 v/u64/hashDcList l/dc/xs
     let u64/h u64:14695981039346656037.
@@ -308,6 +347,7 @@ v/u64/hashDcList l/dc/xs
     ::.
     /h.
 
+: Returns `xs[idx]` or `fallback` when `idx` is out of bounds.
 : @dc l8589992792
 pub v/dc/dcAtOr l/dc/xs u64/idx dc/fallback
     match get /xs /idx
@@ -315,6 +355,7 @@ pub v/dc/dcAtOr l/dc/xs u64/idx dc/fallback
         case none /fallback.
     ::.
 
+: Returns `xs[idx]` or `fallback` when `idx` is out of bounds.
 : @dc l8589992793
 pub v/u8/u8AtOr l/u8/xs u64/idx u8/fallback
     match get /xs /idx
@@ -322,6 +363,7 @@ pub v/u8/u8AtOr l/u8/xs u64/idx u8/fallback
         case none /fallback.
     ::.
 
+: Converts a byte list into Unicode Document Characters.
 : @dc l8589992794
 pub v/l/dc/u8sToUnicodeDcs l/u8/bytes
     test
@@ -336,6 +378,7 @@ pub v/l/dc/u8sToUnicodeDcs l/u8/bytes
     ::.
     bufFreeze /out.
 
+: Constructs a structured Dc error record from an ASCII message.
 : @dc l8589992795
 pub v/l/dc/errRecord l/u8/msg
     test
@@ -351,10 +394,12 @@ pub v/l/dc/errRecord l/u8/msg
     bufPush /out dc:553.
     bufFreeze /out.
 
+: Returns a `dcRes:err` wrapping an ASCII error message.
 : @dc l8589992796
 v/dcRes/failMsg l/u8/msg
     dcRes:err errRecord /msg.
 
+: Returns true iff `tokens` begins with an error record marker.
 : @dc l8589992797
 pub v/b/isErrorRecord l/dc/tokens
     test
@@ -366,6 +411,7 @@ pub v/b/isErrorRecord l/dc/tokens
     if lt len /tokens u64:2 return false nop.
     eq dcAtOr /tokens u64:0 dc:0 dc:552.
 
+: Returns true iff two `l/dc` lists have identical elements.
 : @dc l8589992798
 pub v/b/dcListEq l/dc/a l/dc/b
     const u64/n len /a.
@@ -377,6 +423,7 @@ pub v/b/dcListEq l/dc/a l/dc/b
     ::.
     true.
 
+: Returns true iff two `l/u8` byte lists are identical.
 : @dc l8589992799
 pub v/b/u8ListEq l/u8/a l/u8/b
     const u64/n len /a.
@@ -388,11 +435,13 @@ pub v/b/u8ListEq l/u8/a l/u8/b
     ::.
     true.
 
+: Returns true iff `target` appears in `xs`.
 : @dc l8589992800
 pub v/b/listContainsU128 l/u128/xs u128/target
     foreach u128/x /xs do if eq /x /target return true nop ::.
     false.
 
+: Appends `x` to `xs` if not already present.
 : @dc l8589992801
 v/l/u128/appendUniqueU128 l/u128/xs u128/x
     if listContainsU128 /xs /x return /xs nop.
@@ -401,20 +450,24 @@ v/l/u128/appendUniqueU128 l/u128/xs u128/x
     bufPush /out /x.
     bufFreeze /out.
 
+: Returns true iff `target` appears in `xs`.
 : @dc l8589992802
 v/b/listContainsDc l/dc/xs dc/target
     foreach dc/c /xs do if eq /c /target return true nop ::.
     false.
 
+: Returns true iff byte sequence `target` appears in `xs`.
 : @dc l8589992803
 v/b/listContainsU8Seq l/l/u8/xs l/u8/target
     foreach l/u8/item /xs do if u8ListEq /item /target return true nop ::.
     false.
 
+: Maps a `u128` key to a 64-bucket hash table index.
 : @dc l8589993411
 v/u64/u128Bucket64 u128/x
     bitAnd u128Lo /x u64:63.
 
+: Constructs an empty 64-bucket `u128` hash set.
 : @dc l8589993412
 v/l/l/u128/emptyU128Set
     const l/u128/empty l/u128: ::.
@@ -426,6 +479,7 @@ v/l/l/u128/emptyU128Set
     ::.
     bufFreeze /bs.
 
+: Returns true iff `x` is present in the 64-bucket `u128` set.
 : @dc l8589993413
 v/b/u128SetContains l/l/u128/bs u128/x
     const l/u128/b
@@ -435,6 +489,7 @@ v/b/u128SetContains l/l/u128/bs u128/x
         ::.
     listContainsU128 /b /x.
 
+: Inserts `x` into the 64-bucket `u128` set if absent.
 : @dc l8589993414
 v/l/l/u128/u128SetInsert l/l/u128/bs u128/x
     const u64/bIdx u128Bucket64 /x.
@@ -455,6 +510,7 @@ v/l/l/u128/u128SetInsert l/l/u128/bs u128/x
     ::.
     bufFreeze /out.
 
+: Appends byte sequence `x` to `xs` if not already present.
 : @dc l8589993415
 v/l/l/u8/appendUniqueU8Seq l/l/u8/xs l/u8/x
     if listContainsU8Seq /xs /x return /xs nop.
@@ -463,6 +519,7 @@ v/l/l/u8/appendUniqueU8Seq l/l/u8/xs l/u8/x
     bufPush /out /x.
     bufFreeze /out.
 
+: Returns true iff `tokens` is a KV-map WASM program.
 : @dc l8589993416
 v/b/isKvMapWasmProgram l/dc/tokens
     const u64/n len /tokens.
@@ -472,6 +529,7 @@ v/b/isKvMapWasmProgram l/dc/tokens
         and eq dcShortId dcAtOr /tokens wrapSub /n u64:2 /dcZero u32:560
         eq dcShortId dcAtOr /tokens wrapSub /n u64:1 /dcZero u32:1928.
 
+: Returns true iff `bs` is a KV-map WASM binary.
 : @dc l8589993766
 v/b/isKvMapWasmBytes l/u8/bs
     const u64/n len /bs.
@@ -487,16 +545,19 @@ v/b/isKvMapWasmBytes l/u8/bs
         case none false.
     ::.
 
+: Returns true iff `id` lies within the System graph node range.
 : @dc l8589992804
 pub v/b/isSysRegionId u128/id
     and ge /id /u128SysStart le /id /u128SysEnd.
 
+: Returns true iff `c` is a System-region graph node Dc.
 : @dc l8589993556
 pub v/b/isSysRegionDc dc/c
     if ne dcShortId /c /noRegionId return false nop.
     if ne dcFormatId /c /noRegionId return false nop.
     isSysRegionId u128FromDc /c.
 
+: Returns true iff `tokens` contains any System-region Dc.
 : @dc l8589993557
 v/b/hasAnySysRegionToken l/dc/tokens
     foreach dc/tok /tokens do
@@ -505,11 +566,13 @@ v/b/hasAnySysRegionToken l/dc/tokens
     ::.
     false.
 
+: Returns true iff `c` opens a single-line comment token.
 : @dc l8589992805
 v/b/isSingleLineCommentOpener dc/c
     const u32/sid dcShortId /c.
     or eq /sid u32:246 eq /sid u32:247.
 
+: Returns true iff `c` opens a block comment token.
 : @dc l8589992806
 v/b/isBlockCommentOpener dc/c
     const u32/sid dcShortId /c.
@@ -570,6 +633,7 @@ pub v/l/dc/stripLeadingComments l/dc/tokens
         case none l/dc: ::.
     ::.
 
+: Case-insensitive ASCII equality check for two bytes.
 : @dc l8589992809
 pub v/b/isAsciiLowerEq u8/a u8/b
     let u8/la /a.
@@ -673,6 +737,7 @@ v/b/isTransformationCategoryDcs l/dc/chars
     ::.
     true.
 
+: Reads a framed string literal starting at `pos`.
 : @dc l8589992811
 v/strStepRes/readStringLiteralAt l/dc/tokens u64/pos
     test
@@ -788,6 +853,7 @@ v/strStepRes/readStringLiteralAt l/dc/tokens u64/pos
         nop.
     strStepRes:ok structNew strStep: payload bufFreeze /out nextPos /i ::.
 
+: Returns true iff `tokens` is a closed string literal node.
 : @dc l8589992812
 v/b/isClosedStringLiteralNode l/dc/tokens
     test
@@ -813,6 +879,7 @@ v/b/isClosedStringLiteralNode l/dc/tokens
     ::.
     false.
 
+: Returns true iff `tokens` is a closed comment node.
 : @dc l8589994094
 v/b/isClosedCommentNode l/dc/tokens
     test
@@ -846,6 +913,7 @@ v/b/isClosedCommentNode l/dc/tokens
     ::.
     false.
 
+: Returns true iff `tokens` is a closed identifier node.
 : @dc l8589994095
 v/b/isClosedIdentifierNode l/dc/tokens
     test
@@ -871,6 +939,7 @@ v/b/isClosedIdentifierNode l/dc/tokens
     ::.
     false.
 
+: Returns true iff `tokens` is a legacy Unicode run node.
 : @dc l8589992813
 v/b/isLegacyUnicodeRunNode l/dc/tokens
     if eq len /tokens u64:0 return false nop.
@@ -882,6 +951,7 @@ v/b/isLegacyUnicodeRunNode l/dc/tokens
     ::.
     true.
 
+: Returns true iff `tokens` is a named routine construct.
 : @dc l8589992814
 v/b/isRoutineNamedConstruct l/dc/tokens
     const u64/n len /tokens.
@@ -904,6 +974,7 @@ v/b/isRoutineNamedConstruct l/dc/tokens
     ::.
     false.
 
+: Returns true iff short Dc `sid` is built-in WASM or syntax.
 : @dc l8589993558
 v/b/isBuiltInWasmOrSyntaxShortU32 u32/sid
     if and ge /sid u32:647 le /sid u32:1928 return true nop.
@@ -936,6 +1007,7 @@ v/b/isBuiltInWasmOrSyntaxShortU32 u32/sid
         nop.
     or eq /sid u32:616 or eq /sid u32:638 eq /sid u32:2239.
 
+: Returns true iff format Dc `fid` is built-in WASM or syntax.
 : @dc l8589993559
 v/b/isBuiltInWasmOrSyntaxFormatU32 u32/fid
     if
@@ -950,17 +1022,20 @@ v/b/isBuiltInWasmOrSyntaxFormatU32 u32/fid
         or eq /fid u32:1425
         eq /fid u32:1426.
 
+: Returns true iff short Dc `sid` is an entity-ID prefix token.
 : @dc l8589993560
 v/b/isEntityIdPrefixShortU32 u32/sid
     if or eq /sid u32:517 or eq /sid u32:518 eq /sid u32:584 return true nop.
     or eq /sid u32:586 or eq /sid u32:610 eq /sid u32:646.
 
+: Returns true iff short Dc `sid` is a StageL built-in operator.
 : @dc l8589993561
 v/b/isStageLBuiltinShortU32 u32/sid
     or and ge /sid u32:2512 le /sid u32:2546
         or and ge /sid u32:2580 le /sid u32:2585
         eq /sid u32:2616.
 
+: Returns true iff short Dc `sid` is a StageR-only token.
 : @dc l8589993562
 v/b/isStageRShortU32 u32/sid b/treatLit260AsStageR
     if and ge /sid u32:2221 le /sid u32:2238 return true nop.
@@ -971,6 +1046,7 @@ v/b/isStageRShortU32 u32/sid b/treatLit260AsStageR
     if or eq /sid u32:264 eq /sid u32:640 return true nop.
     and /treatLit260AsStageR eq /sid u32:260.
 
+: Returns true iff format Dc `fid` is a StageR-only type token.
 : @dc l8589993563
 v/b/isStageRFormatU32 u32/fid b/prevWasDc6
     if or eq /fid u32:211 or eq /fid u32:212 or eq /fid u32:345 eq /fid u32:484
@@ -978,6 +1054,7 @@ v/b/isStageRFormatU32 u32/fid b/prevWasDc6
         nop.
     and not /prevWasDc6 eq /fid u32:199.
 
+: Returns true iff raw `tokens` contain any StageR-only marker.
 : @dc l8589993564
 v/b/rawTokensHaveStageRMarker l/dc/tokens
     const u64/n len /tokens.
@@ -1051,6 +1128,7 @@ v/b/rawTokensHaveStageRMarker l/dc/tokens
     ::.
     false.
 
+: Returns true iff `u128` short ID `sid` is built-in WASM/syntax.
 : @dc l8589992815
 v/b/isBuiltInWasmOrSyntaxShortId u128/sid
     match conv /sid u32
@@ -1058,6 +1136,7 @@ v/b/isBuiltInWasmOrSyntaxShortId u128/sid
         case err error/_e false.
     ::.
 
+: Returns true iff `u128` format ID `fid` is built-in WASM/syntax.
 : @dc l8589993365
 v/b/isBuiltInWasmOrSyntaxFormatId u128/fid
     match conv /fid u32
@@ -1065,12 +1144,14 @@ v/b/isBuiltInWasmOrSyntaxFormatId u128/fid
         case err error/_e false.
     ::.
 
+: Returns true iff `c` is a StageL built-in operator Dc.
 : @dc l8589992816
 v/b/isStageLBuiltinOpDc dc/c
     const u32/sid dcShortId /c.
     if eq /sid /noRegionId return false nop.
     isStageLBuiltinShortU32 /sid.
 
+: Parses a snapshot pin description (`Dc 1938`) at `pos`.
 : @dc l8589992817
 pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
     test
@@ -1150,6 +1231,7 @@ v/l/dc/encodeCapAtom l/dc/outPrefix dc/c b/escapeWildcard
     bufPush /out /c.
     bufFreeze /out.
 
+: Reads one capability protocol atom starting at `pos`.
 : @dc l8589992819
 v/capAtomStep/consumeCapAtom l/dc/tokens u64/pos
     const dc/first dcAtOr /tokens /pos dc:0.
@@ -1198,6 +1280,7 @@ v/capAtomStep/consumeCapAtom l/dc/tokens u64/pos
         nextPos wrapAdd /pos u64:1
     ::.
 
+: Looks up a cached capability response by hash and request.
 : @dc l8589992820
 v/option/l/dc/lookupCapCache l/l/capEntry/buckets u64/reqHash l/dc/req
     const u64/bIdx bitAnd /reqHash u64:63.
@@ -1213,6 +1296,7 @@ v/option/l/dc/lookupCapCache l/l/capEntry/buckets u64/reqHash l/dc/req
     ::.
     option/l/dc:none.
 
+: Inserts a capability request/response pair into the cache.
 : @dc l8589992821
 v/l/l/capEntry/insertCapCache l/l/capEntry/buckets u64/reqHash l/dc/req
         l/dc/resp
@@ -1234,6 +1318,7 @@ v/l/l/capEntry/insertCapCache l/l/capEntry/buckets u64/reqHash l/dc/req
     ::.
     bufFreeze /out.
 
+: Executes a capability request using `cli`'s query cache.
 : @dc l8589992822
 v/capCallRes/capCallCached capClient/cli l/dc/req
     const u64/reqHash hashDcList /req.
@@ -1270,6 +1355,7 @@ v/capCallRes/capCallCached capClient/cli l/dc/req
         ::.
     ::.
 
+: Executes a capability request directly without caching.
 : @dc l8589992823
 v/capCallRes/capCallUncached capClient/cli l/dc/req
     const l/u8/respBytes requestCapabilityBytes encodeDcStream /req.
@@ -1296,6 +1382,7 @@ v/capCallRes/capCallUncached capClient/cli l/dc/req
         nop.
     structNew capCallRes: cli /cli ok true payload /resp ::.
 
+: Queries the System graph's current watermark node ID.
 : @dc l8589992824
 v/capU128ListRes/queryWatermark capClient/cli
     if field /cli hasWatermark
@@ -1347,6 +1434,7 @@ v/capU128ListRes/queryWatermark capClient/cli
         errTokens l/dc: ::
     ::.
 
+: Queries raw (unexpanded) tokens for graph node `nodeId`.
 : @dc l8589992825
 pub v/capOptNodeRes/queryNodeRaw capClient/cli u128/nodeId
     let buf/dc/reqBuf bufNew dc u64:5.
@@ -1395,6 +1483,7 @@ pub v/capOptNodeRes/queryNodeRaw capClient/cli u128/nodeId
         payload field /lit u32:2
     ::.
 
+: Queries raw DcTF bytes for graph node `nodeId`.
 : @dc l8589993767
 v/nodeRawBytesRes/queryNodeRawBytes capClient/cli u128/nodeId
     let buf/dc/reqBuf bufNew dc u64:6.
@@ -1476,6 +1565,7 @@ v/nodeRawBytesRes/queryNodeRawBytes capClient/cli u128/nodeId
         errTokens l/dc: ::
     ::.
 
+: Returns true iff `c` is an entity-ID prefix Document Character.
 : @dc l8589993417
 v/b/isEntityIdPrefixDc dc/c
     const u32/sid dcShortId /c.
@@ -1757,6 +1847,7 @@ v/capOptNodeRes/tryTopExpandInternedSysToken capClient/cli dc/tok l/u128/visIds
         nop.
     expandInternedNodesInner /curCli /child appendUniqueU128 /visIds /u.
 
+: Recursively expands interned System-region node references.
 : @dc l8589992826
 v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
         l/u128/visIds
@@ -1985,6 +2076,7 @@ v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
     ::.
     structNew capOptNodeRes: cli /curCli tag u8:1 payload bufFreeze /out ::.
 
+: Queries and recursively expands tokens for graph node `nodeId`.
 : @dc l8589992827
 pub v/capOptNodeRes/queryNodeExpanded capClient/cli u128/nodeId
     const capOptNodeRes/raw queryNodeRaw /cli /nodeId.
@@ -1994,6 +2086,7 @@ pub v/capOptNodeRes/queryNodeExpanded capClient/cli u128/nodeId
         field /raw payload
         l/u128: /nodeId ::.
 
+: Queries all graph node IDs matching `targetTokens` exactly.
 : @dc l8589992828
 pub v/capU128ListRes/queryNodesByExactTokens capClient/cli l/dc/targetTokens
     if eq len /targetTokens u64:0
@@ -2083,6 +2176,7 @@ pub v/capU128ListRes/queryNodesByExactTokens capClient/cli l/dc/targetTokens
         errTokens l/dc: ::
     ::.
 
+: Queries active graph triples matching optional verb/subj/obj.
 : @dc l8589992829
 pub v/capTripleListRes/queryTriples capClient/cli b/hasVerb dc/verb b/hasSubj
         dc/subj b/hasObj dc/obj
@@ -2210,6 +2304,7 @@ pub v/capTripleListRes/queryTriples capClient/cli b/hasVerb dc/verb b/hasSubj
         errTokens l/dc: ::
     ::.
 
+: Returns true iff statement `stmtId` has any context qualifier.
 : @dc l8589992830
 pub v/capBoolRes/hasAnyContextQualifier capClient/cli u128/stmtId
     const capTripleListRes/tr
@@ -2230,6 +2325,7 @@ pub v/capBoolRes/hasAnyContextQualifier capClient/cli u128/stmtId
         errTokens l/dc: ::
     ::.
 
+: Returns true iff direct triple `(verb, subj, obj)` is active.
 : @dc l8589992831
 pub v/capBoolRes/isDirectStatementPresent capClient/cli dc/verb dc/subj dc/obj
     const capTripleListRes/tr
@@ -2299,6 +2395,7 @@ pub v/capPropListRes/queryMultiProperty capClient/cli dc/subj dc/propDc
         errTokens l/dc: ::
     ::.
 
+: Returns true iff `nodeId` has an entity class definition.
 : @dc l8589992833
 v/capBoolRes/hasEntityClassDef capClient/cli u128/nodeId dc/optExpectedClass
         b/checkExpectedClass
@@ -2830,6 +2927,7 @@ v/b/tokensStartWasmDefinition l/dc/tokens
     if eq dcShortId dcAtOr /tokens u64:0 /dcZero u32:1927 return true nop.
     isRoutineNamedConstruct /tokens.
 
+: Returns true iff `tokens` begins a StageL or StageR module.
 : @dc l8589992837
 v/b/tokensStartStageLOrR l/dc/tokens
     const l/dc/stripped stripLeadingComments /tokens.
@@ -2847,6 +2945,7 @@ v/b/tokensStartStageLOrR l/dc/tokens
         nop.
     or eq /sid u32:2230 or eq /sid u32:2199 eq /sid u32:2200.
 
+: Returns true iff `tokens` contains short Dcs in `647..=1928`.
 : @dc l8589992838
 v/b/tokensContainShortRange647To1928 l/dc/tokens
     foreach dc/c /tokens do
@@ -3182,10 +3281,12 @@ v/wasmDecompRes/resolveWasmDecompInner capClient/cli dc/subj l/u128/visSubj
         rawWasmBytes b""
     ::.
 
+: Resolves the active WASM decomposition for graph subject `subj`.
 : @dc l8589992841
 v/wasmDecompRes/resolveWasmDecomp capClient/cli dc/subj
     resolveWasmDecompInner /cli /subj l/u128: ::.
 
+: Decodes a resolved WASM decomposition into Dc tokens.
 : @dc l8589993768
 v/capOptNodeRes/decodeWasmDecompTokens wasmDecompRes/wr
     if ne field /wr tag u8:1
@@ -3366,6 +3467,7 @@ v/capCallRes/expandSysWasmNodeToken capClient/cli dc/tok u128/u u64/depth
     const l/dc/trimmed stripNestedWasmProgramDelims /childTokens /depth.
     expandWasmTokensInner /curCli /trimmed /depth /nextVisN /nextVisS.
 
+: Recursively expands embedded WASM helper references in `tokens`.
 : @dc l8589992843
 v/capCallRes/expandWasmTokensInner capClient/cli l/dc/tokens u64/wasmDepth
         l/u128/visNodes l/u128/visShs
@@ -3554,6 +3656,7 @@ v/capCallRes/expandWasmTokensInner capClient/cli l/dc/tokens u64/wasmDepth
     ::.
     structNew capCallRes: cli /curCli ok true payload bufFreeze /out ::.
 
+: Returns true iff `tokens` requires WASM helper expansion.
 : @dc l8589993366
 v/b/needsWasmTokenExpansion l/dc/tokens
     const u64/n len /tokens.
@@ -3630,6 +3733,7 @@ v/b/needsWasmTokenExpansion l/dc/tokens
     ::.
     false.
 
+: Expands all WASM helper references in `tokens`.
 : @dc l8589992844
 v/capCallRes/expandWasmTokens capClient/cli l/dc/tokens
     if not needsWasmTokenExpansion /tokens
@@ -3754,6 +3858,7 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
     ::.
     structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
 
+: Returns true iff converter `subj` is marked preferred.
 : @dc l8589992846
 v/capBoolRes/isConverterPreferred capClient/cli dc/subj
     const capBoolRes/ep isDirectStatementPresent /cli dc:584 /subj dc:570.
@@ -3783,10 +3888,12 @@ v/capBoolRes/isConverterPreferred capClient/cli dc/subj
     ::.
     structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
 
+: Returns true iff statement `stmtId` carries preference metadata.
 : @dc l8589992847
 v/capBoolRes/hasAnyPreferenceOrPrefCheck capClient/cli u128/stmtId
     isDirectStatementPresent /cli dc:584 dcFromU128 /stmtId dc:570.
 
+: Deterministically sorts converter steps by priority and ID.
 : @dc l8589992848
 v/l/convStep/sortConverterSteps l/convStep/steps
     const u64/n len /steps.
@@ -3829,6 +3936,7 @@ v/l/convStep/sortConverterSteps l/convStep/steps
     ::.
     bufFreeze /arr.
 
+: Lists all active format converter steps from the graph.
 : @dc l8589992849
 v/convListRes/listAllActiveConverterSteps capClient/cli
     const capTripleListRes/fmtHasA
@@ -3933,6 +4041,7 @@ v/convListRes/listAllActiveConverterSteps capClient/cli
         errTokens l/dc: ::
     ::.
 
+: Resolves the executable body of a converter step.
 : @dc l8589993367
 v/convStepOptRes/resolveConverterStepBody capClient/cli convStep/st
     if field /st bodyLoaded
@@ -4007,6 +4116,7 @@ v/convStepOptRes/resolveConverterStepBody capClient/cli convStep/st
         errTokens l/dc: ::
     ::.
 
+: Finds the shortest converter chain between source and target.
 : @dc l8589992850
 v/convListRes/findShortestConverterChain capClient/cli l/convStep/allSteps
         l/u128/srcEqIds dc/dst
@@ -4267,6 +4377,7 @@ v/l/u8/joinNsSegs l/l/u8/segs
     ::.
     bufFreeze /out.
 
+: Splits a slash-delimited ASCII namespace key into segments.
 : @dc l8589992852
 v/l/l/u8/splitNsKey l/u8/nsKey
     test
@@ -4291,6 +4402,7 @@ v/l/l/u8/splitNsKey l/u8/nsKey
     ::.
     bufFreeze /out.
 
+: Reads slash-delimited file/namespace path segments at `pos`.
 : @dc l8589992853
 v/tup: b l/l/u8 u64 ::/readFilePathSegs l/dc/tokens u64/pos
     const u64/n len /tokens.
@@ -4588,6 +4700,7 @@ v/option/u128Step/readTokAtom l/dc/tokens u64/pos
     option/u128Step:some
         structNew u128Step: val u128FromDc /tok nextPos wrapAdd /pos u64:1 ::.
 
+: Reads an optional escaped atom token at `pos`.
 : @dc l8589992857
 v/option/u128Step/readTokOptAtom l/dc/tokens u64/pos
     if and lt /pos len /tokens eq dcAtOr /tokens /pos dc:0 dc:316
@@ -4597,6 +4710,7 @@ v/option/u128Step/readTokOptAtom l/dc/tokens u64/pos
         nop.
     readTokAtom /tokens /pos.
 
+: Skips a balanced `openTok..closeTok` token frame from `pos`.
 : @dc l8589992858
 v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
     const u64/n len /tokens.
@@ -4639,6 +4753,7 @@ v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
     ::.
     /i.
 
+: Skips a Token-Dc type expression starting at `pos`.
 : @dc l8589992859
 v/u64/skipTokenDcType l/dc/tokens u64/pos
     const u64/n len /tokens.
@@ -4942,6 +5057,7 @@ v/tup: b b u8 u128 l/u8 l/dc u64 ::/inspectTopDeclMeta l/dc/tokens u64/pos
         nop.
     tupNew: false false u8:2 u128:0 l/u8: :: l/dc: :: /pos ::.
 
+: Returns true iff `tokens[start..end]` contains `Dc 2577`.
 : @dc l8589993738
 v/b/tokensRawRangeHas2577 l/dc/tokens u64/start u64/end
     let u64/i /start.
@@ -4991,6 +5107,7 @@ v/b/tokensRawRangeHas2577 l/dc/tokens u64/start u64/end
     ::.
     false.
 
+: Returns true iff `tokens[start..end]` uses a StageL buffer type.
 : @dc l8589992862
 v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
     let u64/i skipAllComments /tokens /start.
@@ -5584,6 +5701,7 @@ v/tup: b bundledMod u64 ::/parseModuleAt l/dc/tokens u64/pos b/isCaller
         /modEnd
     ::.
 
+: Scans a caller StageL/StageR module token stream.
 : @dc l8589992866
 v/scanModRes/parseCallerModuleStream l/dc/tokens
     let buf/bundledMod/mods bufNew bundledMod u64:4.
@@ -5744,6 +5862,7 @@ v/l/dc/flipDeclTokensPub l/dc/tokens
         nop.
     /tokens.
 
+: Wraps namespace, imports, and declarations into a synthetic module.
 : @dc l8589992869
 v/l/dc/buildSyntheticModuleTokens b/isStager b/hasNs l/l/u8/nsSegs l/dc/useToks
         l/dc/bodyToks
@@ -5760,6 +5879,7 @@ v/l/dc/buildSyntheticModuleTokens b/isStager b/hasNs l/l/u8/nsSegs l/dc/useToks
     bufPush /out if /isStager dc:2222 dc:2193.
     bufFreeze /out.
 
+: Deterministically sorts graph declaration items by ID.
 : @dc l8589992871
 v/l/graphDeclItem/sortGraphDeclItems l/graphDeclItem/items
     const u64/n len /items.
@@ -5800,6 +5920,7 @@ v/l/graphDeclItem/sortGraphDeclItems l/graphDeclItem/items
     ::.
     bufFreeze /arr.
 
+: Extracts top-level `use` imports excluding `excludeNsKey`.
 : @dc l8589992872
 v/l/dc/extractTopUseItems l/dc/useTokens l/u8/excludeNsKey
     let buf/l/dc/seen bufNew l/dc u64:4.
@@ -5882,6 +6003,7 @@ v/l/u8/extractAsciiStringFromNodeTokens l/dc/strToks
     ::.
     bufFreeze /out.
 
+: Returns true iff `ident` is a valid ASCII routine identifier.
 : @dc l8589998203
 v/b/isValidRoutineIdentAscii l/u8/ident
     const u64/n len /ident.
@@ -5901,6 +6023,7 @@ v/b/isValidRoutineIdentAscii l/u8/ident
     ::.
     true.
 
+: Resolves an ASCII string property value from a `has-a` node.
 : @dc l8589998204
 v/capRawBytesRes/resolveHasAValueAscii capClient/cli u128/hasAId
     let capClient/curCli /cli.
@@ -5956,6 +6079,7 @@ v/capRawBytesRes/resolveHasAValueAscii capClient/cli u128/hasAId
         errTokens l/dc: ::
     ::.
 
+: Resolves an entity's `Dc 574` programmatic identifier as ASCII.
 : @dc l8589998205
 v/capRawBytesRes/resolveEntityProgIdentAscii capClient/cli dc/subj
     let capClient/curCli /cli.
@@ -6062,6 +6186,7 @@ struct loadNsRes
     l/bundledMod/mods.
     l/dc/errTokens.
 
+: Loads all graph-resident StageL/StageR modules for a namespace.
 : @dc l8589992873
 v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs b/allowStager
     let capClient/curCli /cli.
@@ -6314,6 +6439,7 @@ v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs b/allowStager
         errTokens l/dc: ::
     ::.
 
+: Result of resolving an entity's namespace path segments.
 : @dc l8589992788
 struct resolveNsSegsRes
     capClient/cli.
@@ -6322,6 +6448,7 @@ struct resolveNsSegsRes
     l/l/u8/segs.
     l/dc/errTokens.
 
+: Resolves the declaring namespace path segments for `subj`.
 : @dc l8589992874
 v/resolveNsSegsRes/resolveEntityNamespace capClient/cli dc/subj
     let capClient/curCli /cli.
@@ -6403,6 +6530,7 @@ v/resolveNsSegsRes/resolveEntityNamespace capClient/cli dc/subj
         errTokens l/dc: ::
     ::.
 
+: Formats a `u128` as ASCII decimal bytes.
 : @dc l8589992875
 v/l/u8/formatDecimalU128 u128/val
     if eq /val u128:0 return b"0" nop.
@@ -6435,6 +6563,7 @@ v/l/u8/formatDecimalU128 u128/val
     ::.
     bufFreeze /out.
 
+: Formats a Document Character as canonical ASCII shorthand bytes.
 : @dc l8589992876
 v/l/u8/formatDcShorthandAscii dc/c
     const u128/u u128FromDc /c.
@@ -6460,10 +6589,12 @@ v/l/u8/formatDcShorthandAscii dc/c
     bufExtend /out formatDecimalU128 /u.
     bufFreeze /out.
 
+: Returns true iff bundled module `m` defines `target`.
 : @dc l8589992877
 v/b/modDefinesAnyDc bundledMod/m u128/target
     listContainsU128 field /m localDcs /target.
 
+: Returns true iff `mods` already contains a StageL stratum for `nsKey`.
 : @dc l8589993418
 v/b/hasSlStratumForNs l/bundledMod/mods l/u8/nsKey
     foreach bundledMod/m /mods do
@@ -6473,6 +6604,7 @@ v/b/hasSlStratumForNs l/bundledMod/mods l/u8/nsKey
     ::.
     false.
 
+: Builds the inter-module dependency adjacency list for `mods`.
 : @dc l8589993419
 v/l/l/u64/buildModDepAdj l/bundledMod/mods
     const u64/n len /mods.
@@ -6622,6 +6754,7 @@ v/l/l/u64/buildModDepAdj l/bundledMod/mods
     ::.
     bufFreeze /adj.
 
+: Merges overlay modules `extras` into `base` module.
 : @dc l8589993420
 v/bundledMod/mergeBundledModGroup bundledMod/base l/bundledMod/extras
     let buf/graphDeclItem/itemsBuf bufNew graphDeclItem len field /base items.
@@ -6684,6 +6817,7 @@ v/bundledMod/mergeBundledModGroup bundledMod/base l/bundledMod/extras
         tokens l/dc: ::
     ::.
 
+: Renders sorted declaration items into a module body token list.
 : @dc l8589993421
 v/l/dc/renderDeclListBody l/graphDeclItem/items l/l/u128/extRefSet
     const l/graphDeclItem/sorted sortGraphDeclItems /items.
@@ -7931,6 +8065,7 @@ v/capRawBytesRes/callDc1940RawBytes capClient/cli l/u8/reqBytes
         errTokens l/dc: ::
     ::.
 
+: Decodes raw DcTF bytes from a capability response into tokens.
 : @dc l8589993919
 v/capCallRes/decodeCapRawBytes capRawBytesRes/rawRes
     if not field /rawRes ok
@@ -7956,10 +8091,12 @@ v/capCallRes/decodeCapRawBytes capRawBytesRes/rawRes
         payload field /dec u32:1
     ::.
 
+: Invokes `Dc 1940` (`Execute pure WASM program`) with raw bytes.
 : @dc l8589993769
 v/capCallRes/callDc1940Bytes capClient/cli l/u8/reqBytes
     decodeCapRawBytes callDc1940RawBytes /cli /reqBytes.
 
+: Executes pure WASM bytes and returns raw output bytes.
 : @dc l8589993920
 v/capRawBytesRes/execPureWasmBytesToRawBytes capClient/cli l/u8/rawWasmBytes
         l/dc/childInput
@@ -7971,6 +8108,7 @@ v/capRawBytesRes/execPureWasmBytesToRawBytes capClient/cli l/u8/rawWasmBytes
     bufExtend /reqBuf /litBytes.
     callDc1940RawBytes /cli bufFreeze /reqBuf.
 
+: Executes a WASM program Dc token list and returns raw bytes.
 : @dc l8589993921
 v/capRawBytesRes/execPureWasmToRawBytes capClient/cli l/dc/wasmProg
         l/dc/childInput
@@ -7995,16 +8133,19 @@ v/capRawBytesRes/execPureWasmToRawBytes capClient/cli l/dc/wasmProg
     const l/u8/wasmBytes encodeDcStream /expandedWasm.
     execPureWasmBytesToRawBytes /nextCli /wasmBytes /childInput.
 
+: Executes pure WASM bytes and decodes the output Dc tokens.
 : @dc l8589993770
 v/capCallRes/execPureWasmBytesStep capClient/cli l/u8/rawWasmBytes
         l/dc/childInput
     decodeCapRawBytes
         execPureWasmBytesToRawBytes /cli /rawWasmBytes /childInput.
 
+: Executes a WASM program Dc token list on `childInput`.
 : @dc l8589992881
 v/capCallRes/execPureWasmStep capClient/cli l/dc/wasmProg l/dc/childInput
     decodeCapRawBytes execPureWasmToRawBytes /cli /wasmProg /childInput.
 
+: Finds a direct one-hop converter from `srcEqIds` to `dst`.
 : @dc l8589993565
 v/convListRes/findDirectOneHopConverter capClient/cli l/u128/srcEqIds dc/dst
     let capClient/curCli /cli.
@@ -8194,12 +8335,14 @@ v/convListRes/findDirectOneHopConverter capClient/cli l/u128/srcEqIds dc/dst
         errTokens l/dc: ::
     ::.
 
+: Declarative document evaluation variable binding `(name, value)`.
 : @dc l8590004216
 struct docBinding
     u64/scopeDepth.
     l/dc/identName.
     l/dc/valTokens.
 
+: Result of evaluating a declarative document value expression.
 : @dc l8590004217
 struct docValStepRes
     capClient/cli.
@@ -8208,6 +8351,7 @@ struct docValStepRes
     u64/nextPos.
     l/dc/errTokens.
 
+: Result of evaluating a declarative document token range.
 : @dc l8590004218
 struct docStreamRes
     capClient/cli.
@@ -8217,6 +8361,7 @@ struct docStreamRes
     u64/nextPos.
     l/dc/errTokens.
 
+: Escapes Dc tokens for embedding in mixed-mode document output.
 : @dc l8590004224
 v/l/dc/escapeDcsForMixedOutput l/dc/chars
     test
@@ -8232,6 +8377,7 @@ v/l/dc/escapeDcsForMixedOutput l/dc/chars
     ::.
     bufFreeze /out.
 
+: Builds a minimal WASM program that emits static `outDcs`.
 : @dc l8590004225
 v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
     test
@@ -8285,6 +8431,7 @@ v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
     bufPush /out dc:1928.
     bufFreeze /out.
 
+: Returns true iff `c` is an uncompiled code/expression token.
 : @dc l8590004226
 v/b/isUncompiledCodeToken dc/c
     const u32/sid dcShortId /c.
@@ -8295,6 +8442,7 @@ v/b/isUncompiledCodeToken dc/c
     if and ge /sid u32:2448 le /sid u32:2585 return true nop.
     and ge /sid u32:2609 le /sid u32:2679.
 
+: Returns true iff `tok` is equivalent to `canonRoleDc`.
 : @dc l8590004227
 v/capBoolRes/docTokMatchesRole capClient/cli dc/tok dc/canonRoleDc
     if eq /tok /canonRoleDc
@@ -8326,6 +8474,7 @@ v/capBoolRes/docTokMatchesRole capClient/cli dc/tok dc/canonRoleDc
         nop.
     dcIsEquiv /cli /tok /canonRoleDc.
 
+: Reads an identifier name token sequence starting at `pos`.
 : @dc l8590004228
 v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
     test
@@ -8438,6 +8587,7 @@ v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
         nop.
     strStepRes:ok structNew strStep: payload /identName nextPos /i ::.
 
+: Looks up a declarative document variable binding by name.
 : @dc l8590004229
 v/option/l/dc/lookupDocBinding l/docBinding/env l/dc/identName
     let u64/ri len /env.
@@ -8453,6 +8603,7 @@ v/option/l/dc/lookupDocBinding l/docBinding/env l/dc/identName
     ::.
     option/l/dc:none.
 
+: Prunes declarative document bindings deeper than `maxDepth`.
 : @dc l8590004230
 v/l/docBinding/pruneDocEnv l/docBinding/env u64/maxDepth
     let buf/docBinding/out bufNew docBinding len /env.
@@ -8461,6 +8612,7 @@ v/l/docBinding/pruneDocEnv l/docBinding/env u64/maxDepth
     ::.
     bufFreeze /out.
 
+: Scans to the closing token of a framed value expression.
 : @dc l8590004231
 v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
     const u64/n len /tokens.
@@ -8602,6 +8754,7 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
         nop.
     optU128Step:some structNew u128Step: val u128:0 nextPos /i ::.
 
+: Evaluates a declarative language `say`/call expression at `pos`.
 : @dc l8590004232
 v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
         l/docBinding/env
@@ -8990,6 +9143,7 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos u64/p
                 b"No matching representation found in Dc 397 or Dc 561 list"
     ::.
 
+: Evaluates a declarative document value expression at `pos`.
 : @dc l8590004233
 v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
         l/docBinding/env b/wantString
@@ -9529,6 +9683,7 @@ v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
         nop.
     structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
 
+: Evaluates a declarative document token range to output tokens.
 : @dc l8590004234
 v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens u64/startPos
         b/expectCloser dc/closerRoleDc u64/scopeDepth l/docBinding/initEnv
@@ -10216,6 +10371,7 @@ v/capCallRes/execConverterChain capClient/cliIn l/dc/body l/convStep/chain
     ::.
     structNew capCallRes: cli /cli ok true payload /curTokens ::.
 
+: Core driver for `Dc 2608` (`Convert Dc string to WASM`).
 : @dc l8589992882
 v/dcRes/runConvertDcStringToWasm l/dc/inputTokens
     let capClient/cli emptyClient.
@@ -10352,6 +10508,7 @@ v/dcRes/runConvertDcStringToWasm l/dc/inputTokens
     if not field /finalExp ok return dcRes:err field /finalExp payload nop.
     dcRes:ok field /finalExp payload.
 
+: Graph-resident `Dc 2608` (`Convert Dc string to WASM`) entry point.
 pub dc/2608 v/dcs/convertDcStringToWasm dcs/input
     match runConvertDcStringToWasm dcsToList /input
         case ok l/dc/toks dcsFromList /toks.

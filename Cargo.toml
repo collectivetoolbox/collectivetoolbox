@@ -76,6 +76,109 @@ opt-level = 2
 debug = 0
 
 # @generated-wasm-substitutes-dev-profiles-begin
+[profile.dev.package.ctb-wasm-substitutes-dispatch]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-75792]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-79092]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-79292]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-79292-1]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-83092]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-83092-1]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-83092-2]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-84192]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-87792]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-88792]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-88792-1]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-88792-2]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-92692]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-92792]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-92792-1]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-92792-2]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-92792-3]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-93892]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-93992]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-97792]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-98092]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-99792]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-99792-1]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85900-04092]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85900-04292]
+opt-level = 2
+debug = 0
 # @generated-wasm-substitutes-dev-profiles-end
 
 [profile.dev.package.cpufeatures]
@@ -198,6 +301,109 @@ opt-level = 2
 debug = 0
 
 # @generated-wasm-substitutes-test-profiles-begin
+[profile.test.package.ctb-wasm-substitutes-dispatch]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-75792]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-79092]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-79292]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-79292-1]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-83092]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-83092-1]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-83092-2]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-84192]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-87792]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-88792]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-88792-1]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-88792-2]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-92692]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-92792]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-92792-1]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-92792-2]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-92792-3]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-93892]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-93992]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-97792]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-98092]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-99792]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-99792-1]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85900-04092]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85900-04292]
+opt-level = 2
+debug = 0
 # @generated-wasm-substitutes-test-profiles-end
 
 [profile.test.package.cpufeatures]

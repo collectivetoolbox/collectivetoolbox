@@ -29,6 +29,9 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! 3. **`unwrapOr` domain fallback rationale linter (`.sl3`, `.sr3`, and `.em3`)**:
 //!    - Requires an explicit `: Reason for fallback: <why>` comment on every
 //!      non-test `unwrapOr` occurrence, mirroring `super::unwrap_or`.
+//! 4. **Top-level declaration docblock requirement (`.sl3`, `.sr3`, and `.em3`)**:
+//!    - Every top-level declaration must have at least one preceding contiguous
+//!      column-0 comment line that is non-empty and is not a `@dc` directive.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -163,6 +166,64 @@ fn is_comment_trimmed(trimmed: &str) -> bool {
         return true;
     }
     trimmed.starts_with("//")
+}
+
+/// Returns the comment body text after stripping a leading `:` or `//`.
+fn comment_body_trimmed(trimmed: &str) -> Option<&str> {
+    if trimmed == ":" {
+        return Some("");
+    }
+    if let Some(rest) = trimmed.strip_prefix(": ") {
+        return Some(rest.trim());
+    }
+    if let Some(rest) = trimmed.strip_prefix("//") {
+        return Some(rest.trim());
+    }
+    None
+}
+
+/// Returns `true` if `line` (at column 0) begins a top-level declaration
+/// (excluding module headers `ns`/`use` and closing delimiters).
+fn is_top_level_decl_line(line: &str) -> bool {
+    if line.is_empty() || line.starts_with([' ', '\t']) {
+        return false;
+    }
+    let trimmed = line.trim();
+    if trimmed.is_empty() || is_comment_trimmed(trimmed) {
+        return false;
+    }
+    if trimmed.starts_with("ns ")
+        || trimmed.starts_with("use ")
+        || trimmed.starts_with("::")
+        || trimmed.starts_with('}')
+        || trimmed.starts_with(')')
+    {
+        return false;
+    }
+    true
+}
+
+/// Returns `true` if `lines[decl_idx]` has at least one contiguous preceding
+/// column-0 comment line that is non-empty and is not a `@dc` directive.
+fn has_preceding_docblock_comment(lines: &[&str], decl_idx: usize) -> bool {
+    let mut idx = decl_idx;
+    while let Some(prev_idx) = idx.checked_sub(1) {
+        let Some(&prev_line) = lines.get(prev_idx) else {
+            break;
+        };
+        if prev_line.starts_with([' ', '\t']) {
+            break;
+        }
+        let prev_trimmed = prev_line.trim();
+        let Some(body) = comment_body_trimmed(prev_trimmed) else {
+            break;
+        };
+        if !body.is_empty() && !body.starts_with("@dc") {
+            return true;
+        }
+        idx = prev_idx;
+    }
+    false
 }
 
 fn is_top_level_verb_line(line: &str) -> Option<&str> {
@@ -671,7 +732,22 @@ pub fn lint_lang_source(
         }
     }
 
-    // 2. Function length limit (`<= 300` lines across `.sl3`, `.sr3`, and `.em3`).
+    // 2. Top-level declaration docblock requirement across `.sl3`, `.sr3`, and `.em3`.
+    for (idx, &line) in lines.iter().enumerate() {
+        if is_top_level_decl_line(line)
+            && !has_preceding_docblock_comment(&lines, idx)
+        {
+            report.style_and_fn_violations.push(StagelLintViolation {
+                file: rel_path.to_string(),
+                line: idx.saturating_add(1),
+                message: String::from(
+                    "top-level declaration is missing a preceding docblock comment (non-@dc comment line)",
+                ),
+            });
+        }
+    }
+
+    // 3. Function length limit (`<= 300` lines across `.sl3`, `.sr3`, and `.em3`).
     for (idx, &line) in lines.iter().enumerate() {
         let trimmed = line.trim();
         if trimmed.is_empty() || is_comment_trimmed(trimmed) {
@@ -845,7 +921,7 @@ mod tests {
     fn test_79_col_and_blank_line_enforced_on_sr3_not_em3() {
         let overlong_line = format!("const s/msg \"{}\".", "x".repeat(75));
         let src = format!(
-            "ns demo/lint.\n\n{overlong_line}\npub v/u32/f u32/x\n    /x.\n"
+            "ns demo/lint.\n\n: Doc.\n{overlong_line}\n: Doc.\npub v/u32/f u32/x\n    /x.\n"
         );
         let sr3_rep = lint_lang_source("demo.sr3", LangFileKind::StageR3, &src);
         assert_eq!(sr3_rep.style_and_fn_violations.len(), 2);
@@ -867,7 +943,8 @@ mod tests {
 
     #[test]
     fn test_300_line_function_limit_across_sl3_sr3_and_em3() {
-        let mut body = String::from("ns demo/big.\n\npub v/u32/huge u32/x\n");
+        let mut body =
+            String::from("ns demo/big.\n\n: Oversized routine.\npub v/u32/huge u32/x\n");
         for _ in 0..300 {
             body.push_str("    const u32/tmp /x.\n");
         }
@@ -885,6 +962,41 @@ mod tests {
                     .contains("exceeds 300-line limit")
             );
         }
+    }
+
+    #[test]
+    fn test_top_level_decl_docblock_required_across_sl3_sr3_and_em3() {
+        let src = concat!(
+            "ns demo/docs.\n",
+            "use std/math: add ::.\n\n",
+            ": Valid docblock before @dc.\n",
+            ": @dc l100\n",
+            "pub v/u32/good u32/x :: /x.\n\n",
+            ": @dc l101\n",
+            "pub v/u32/onlyDc u32/x :: /x.\n\n",
+            ": Detached comment separated by blank line.\n\n",
+            "struct detached\n",
+            "    u32/val.\n\n",
+            "const u32/bareConst u32:1.\n",
+        );
+        for kind in [
+            LangFileKind::StageL3,
+            LangFileKind::StageR3,
+            LangFileKind::Em3,
+        ] {
+            let rep = lint_lang_source("docs.sr3", kind, src);
+            assert_eq!(rep.style_and_fn_violations.len(), 3);
+            assert!(
+                rep.style_and_fn_violations
+                    .iter()
+                    .all(|v| v.message.contains("missing a preceding docblock"))
+            );
+        }
+
+        // `//` comments also satisfy the docblock rule in EM3.
+        let em3_src = "// EM3 docblock.\n// @dc l200\npub v/u32/ok u32/x :: /x.\n";
+        let em3_rep = lint_lang_source("ok.em3", LangFileKind::Em3, em3_src);
+        assert!(em3_rep.style_and_fn_violations.is_empty());
     }
 
     #[test]

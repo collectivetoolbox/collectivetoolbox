@@ -25,6 +25,7 @@
 use std/bytes: explode implode ::.
 use std/math: modStageLInternal truncRem ::.
 
+: Returns true when `items` has length zero.
 v/b/isEmpty l/u32/items
     test works with empty list
         in l/u32: ::
@@ -34,30 +35,37 @@ v/b/isEmpty l/u32/items
         out false
     eq u64:0 len l/u32/items.
 
+: Inline inequality check terminated by a period.
 v/b/nne i64/a i64/b :: ne i64/a i64/b.
 
+: Inline inequality check terminated by a semicolon.
 v/b/nneSemicolon i64/a i64/b :: ne i64/a i64/b;
 
+: Exercises `}` normalization into `::` closing a `do` block.
 v/u32/braceBlock u32/x :: do u32/x. }.
 
+: Computes unsigned Euclidean modulus via `std/math:modStageLInternal`.
 v/u32/modStep u32/a u32/b
     test computes unsigned modulus
         in u32:17 u32:5
         out u32:2
     modStageLInternal /a /b.
 
+: Computes signed truncating remainder via `std/math:truncRem`.
 v/i32/remStep i32/a i32/b
     test computes signed truncated remainder
         in i32:-7 i32:3
         out i32:-1
     truncRem i32/a i32/b.
 
+: Concatenates two `u32` lists.
 v/l/u32/appendU32 l/u32/a l/u32/b
     test concatenates two lists
         in l/u32: u32:0 u32:1 :: l/u32: u32:2 u32:3 ::
         out l/u32: u32:0 u32:1 u32:2 u32:3 ::
     concat l/u32/a l/u32/b.
 
+: Splits and rejoins byte slices around `sep`.
 v/l/u8/roundTripBytes l/u8/sep l/u8/input
     test splits and rejoins case preserving byte slices
         in b"//" b"Abc//def/x5c/n"
@@ -100,6 +108,7 @@ v/b/tailFirst b/stop
         out false
     if b/stop true tailSecond true.
 
+: Mutual tail-call partner for `tailFirst`.
 v/b/tailSecond b/stop :: if b/stop false tailFirst true.
 
 : let, set, and foreach return unit of type void; the final expression returns

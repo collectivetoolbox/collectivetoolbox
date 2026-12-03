@@ -40,15 +40,19 @@ use std/convert_dc_string_to_wasm:
     hasAnyContextQualifier collectEquivClass dcIsEquiv
 ::.
 
+: Maximum Unicode code point (`U+10FFFF`) as `u128`.
 : @dc l8590004235
 const u128/maxUnicodeU128 u128:1114111.
 
+: First UTF-16 surrogate code point (`U+D800`) as `u128`.
 : @dc l8590004236
 const u128/surrogateStartU128 u128:55296.
 
+: Last UTF-16 surrogate code point (`U+DFFF`) as `u128`.
 : @dc l8590004237
 const u128/surrogateEndU128 u128:57343.
 
+: Cached teletype resolution entry for a single Document Character global ID.
 : @dc l8590004219
 struct ttCacheEntry
     u128/id.
@@ -57,11 +61,13 @@ struct ttCacheEntry
     u8/kind.
     l/dc/chars.
 
+: Threaded capability client and 64-bucket cache for teletype rendering.
 : @dc l8590004220
 struct ttState
     capClient/cli.
     l/l/ttCacheEntry/buckets.
 
+: Result of resolving a Document Character for teletype output.
 : @dc l8590004221
 struct ttLookupRes
     ttState/st.
@@ -69,6 +75,8 @@ struct ttLookupRes
     u8/kind.
     l/dc/chars.
 
+: Returns `true` iff `gid` is a valid Unicode scalar value (excluding
+: surrogates).
 : @dc l8590004238
 v/b/isUnicodeScalarU128 u128/gid
     test
@@ -83,6 +91,7 @@ v/b/isUnicodeScalarU128 u128/gid
     if gt /gid /maxUnicodeU128 return false nop.
     not and ge /gid /surrogateStartU128 le /gid /surrogateEndU128.
 
+: Constructs an empty [`ttState`] with 64 empty hash buckets.
 : @dc l8590004239
 v/ttState/emptyTtState
     const l/ttCacheEntry/emptyBucket l/ttCacheEntry: ::.
@@ -94,6 +103,7 @@ v/ttState/emptyTtState
     ::.
     structNew ttState: cli emptyClient buckets bufFreeze /bs ::.
 
+: Looks up a cached teletype resolution entry by global Dc ID.
 : @dc l8590004240
 v/option/ttCacheEntry/lookupTtCache l/l/ttCacheEntry/buckets u128/id
     const u64/bIdx bitAnd u128Lo /id u64:63.
@@ -107,6 +117,7 @@ v/option/ttCacheEntry/lookupTtCache l/l/ttCacheEntry/buckets u128/id
     ::.
     option/ttCacheEntry:none.
 
+: Inserts a teletype resolution entry into `st`'s cache if not already present.
 : @dc l8590004241
 v/ttState/insertTtCache ttState/st u128/id u8/kind l/dc/chars
     const u64/bIdx bitAnd u128Lo /id u64:63.
@@ -129,6 +140,8 @@ v/ttState/insertTtCache ttState/st u128/id u8/kind l/dc/chars
     ::.
     with /st buckets bufFreeze /out.
 
+: Returns `true` when a decomposition payload represents non-text structured
+: data (WASM, StageL, graph statements, or typed literals).
 : @dc l8590004242
 v/b/isNonTextDecompPayload l/dc/tokens
     if eq len /tokens u64:0 return true nop.
@@ -153,6 +166,7 @@ v/b/isNonTextDecompPayload l/dc/tokens
         and ge len /tokens u64:3
         eq dcShortId dcAtOr /tokens u64:2 dc:0 u32:280.
 
+: Converts a `dcs` list to ASCII bytes, returning `none` if any scalar > 127.
 : @dc l8590004243
 v/option/l/u8/asciiBytesOfDcs l/dc/chars
     let buf/u8/out bufNew u8 len /chars.
@@ -166,6 +180,7 @@ v/option/l/u8/asciiBytesOfDcs l/dc/chars
     ::.
     option/l/u8:some bufFreeze /out.
 
+: Checks whether `entityId` carries a canonical name matching `wantAscii`.
 : @dc l8590004244
 v/capBoolRes/entityHasCanonicalName capClient/cli u128/entityId l/u8/wantAscii
     const capPropListRes/pr
@@ -215,6 +230,8 @@ v/capBoolRes/entityHasCanonicalName capClient/cli u128/entityId l/u8/wantAscii
     ::.
     structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
 
+: Checks whether `ch` belongs to a script whose canonical name matches
+: `scriptName`.
 : @dc l8590004245
 v/capBoolRes/dcInScriptNamed capClient/cli dc/ch l/u8/scriptName
     const capTripleListRes/tr
@@ -251,6 +268,8 @@ v/capBoolRes/dcInScriptNamed capClient/cli dc/ch l/u8/scriptName
     ::.
     structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
 
+: Returns `true` when `ch` is a non-printing control or styling character in
+: teletype text rendering.
 : @dc l8590004246
 v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
     let capClient/curCli /cli.
@@ -330,6 +349,8 @@ v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId u64/depth
         nop.
     structNew ttLookupRes: st /curSt found true kind u8:0 chars /frozen ::.
 
+: Resolves a decomposition property (`propDc`) across equivalence class `eqIds`
+: into printable Unicode Document Characters.
 : @dc l8590004247
 v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds dc/propDc
         b/_isReplacementAtom u64/depth
@@ -374,6 +395,8 @@ v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds dc/propDc
     ::.
     structNew ttLookupRes: st /curSt found false kind u8:2 chars l/dc: :: ::.
 
+: Resolves a single Document Character `ch` to its teletype Unicode rendering,
+: caching results in `st` up to `depth`.
 : @dc l8590004248
 v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
     const u128/gid u128FromDc /ch.
@@ -561,6 +584,8 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
     set /curSt insertTtCache /curSt /gid u8:2 /repl.
     structNew ttLookupRes: st /curSt found true kind u8:2 chars /repl ::.
 
+: Lowers a sequence of semantic Document Characters into plain Unicode text
+: tokens for teletype output.
 : @dc l8590004249
 v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
     let ttState/st emptyTtState.

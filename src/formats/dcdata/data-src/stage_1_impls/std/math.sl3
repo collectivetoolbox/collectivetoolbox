@@ -709,214 +709,267 @@ pub v/b/canDiv ratVal/a ratVal/b
 pub v/b/eq u8/a u8/b
     eq /a /b.
 
+: Returns true iff two `u8` values are not equal.
 : @dc l8589984746
 pub v/b/ne u8/a u8/b
     ne /a /b.
 
+: Returns true iff `a < b` for `u8` values.
 : @dc l8589984747
 pub v/b/lt u8/a u8/b
     lt /a /b.
 
+: Returns true iff `a <= b` for `u8` values.
 : @dc l8589984748
 pub v/b/le u8/a u8/b
     le /a /b.
 
+: Returns true iff `a > b` for `u8` values.
 : @dc l8589984749
 pub v/b/gt u8/a u8/b
     gt /a /b.
 
+: Returns true iff `a >= b` for `u8` values.
 : @dc l8589984750
 pub v/b/ge u8/a u8/b
     ge /a /b.
 
+: Returns true iff two `i32` values are equal.
 : @dc l8589984751
 pub v/b/eq i32/a i32/b
     eq /a /b.
 
+: Returns true iff two `i32` values are not equal.
 : @dc l8589984752
 pub v/b/ne i32/a i32/b
     ne /a /b.
 
+: Returns true iff `a < b` for `i32` values.
 : @dc l8589984753
 pub v/b/lt i32/a i32/b
     lt /a /b.
 
+: Returns true iff `a <= b` for `i32` values.
 : @dc l8589984754
 pub v/b/le i32/a i32/b
     le /a /b.
 
+: Returns true iff `a > b` for `i32` values.
 : @dc l8589984755
 pub v/b/gt i32/a i32/b
     gt /a /b.
 
+: Returns true iff `a >= b` for `i32` values.
 : @dc l8589984756
 pub v/b/ge i32/a i32/b
     ge /a /b.
 
+: Returns true iff two `u32` values are equal.
 : @dc l8589984757
 pub v/b/eq u32/a u32/b
     eq /a /b.
 
+: Returns true iff two `u32` values are not equal.
 : @dc l8589984758
 pub v/b/ne u32/a u32/b
     ne /a /b.
 
+: Returns true iff `a < b` for `u32` values.
 : @dc l8589984759
 pub v/b/lt u32/a u32/b
     lt /a /b.
 
+: Returns true iff `a <= b` for `u32` values.
 : @dc l8589984760
 pub v/b/le u32/a u32/b
     le /a /b.
 
+: Returns true iff `a > b` for `u32` values.
 : @dc l8589984761
 pub v/b/gt u32/a u32/b
     gt /a /b.
 
+: Returns true iff `a >= b` for `u32` values.
 : @dc l8589984762
 pub v/b/ge u32/a u32/b
     ge /a /b.
 
+: Returns true iff two `i64` values are equal.
 : @dc l8589984763
 pub v/b/eq i64/a i64/b
     eq /a /b.
 
+: Returns true iff two `i64` values are not equal.
 : @dc l8589984764
 pub v/b/ne i64/a i64/b
     ne /a /b.
 
+: Returns true iff `a < b` for `i64` values.
 : @dc l8589984765
 pub v/b/lt i64/a i64/b
     lt /a /b.
 
+: Returns true iff `a <= b` for `i64` values.
 : @dc l8589984766
 pub v/b/le i64/a i64/b
     le /a /b.
 
+: Returns true iff `a > b` for `i64` values.
 : @dc l8589984767
 pub v/b/gt i64/a i64/b
     gt /a /b.
 
+: Returns true iff `a >= b` for `i64` values.
 : @dc l8589984768
 pub v/b/ge i64/a i64/b
     ge /a /b.
 
+: Returns true iff two `u64` values are equal.
 : @dc l8589984769
 pub v/b/eq u64/a u64/b
     eq /a /b.
 
+: Returns true iff two `u64` values are not equal.
 : @dc l8589984770
 pub v/b/ne u64/a u64/b
     ne /a /b.
 
+: Returns true iff `a < b` for `u64` values.
 : @dc l8589984771
 pub v/b/lt u64/a u64/b
     lt /a /b.
 
+: Returns true iff `a <= b` for `u64` values.
 : @dc l8589984772
 pub v/b/le u64/a u64/b
     le /a /b.
 
+: Returns true iff `a > b` for `u64` values.
 : @dc l8589984773
 pub v/b/gt u64/a u64/b
     gt /a /b.
 
+: Returns true iff `a >= b` for `u64` values.
 : @dc l8589984774
 pub v/b/ge u64/a u64/b
     ge /a /b.
 
+: Returns true iff two `i128Val` values are equal.
 : @dc l8589984775
 pub v/b/eq i128Val/a i128Val/b
     i128Eq /a /b.
 
+: Returns true iff two `i128Val` values are not equal.
 : @dc l8589984776
 pub v/b/ne i128Val/a i128Val/b
     i128Ne /a /b.
 
+: Returns true iff `a < b` for `i128Val` values.
 : @dc l8589984777
 pub v/b/lt i128Val/a i128Val/b
     i128Lt /a /b.
 
+: Returns true iff `a <= b` for `i128Val` values.
 : @dc l8589984778
 pub v/b/le i128Val/a i128Val/b
     i128Le /a /b.
 
+: Returns true iff `a > b` for `i128Val` values.
 : @dc l8589984779
 pub v/b/gt i128Val/a i128Val/b
     i128Gt /a /b.
 
+: Returns true iff `a >= b` for `i128Val` values.
 : @dc l8589984780
 pub v/b/ge i128Val/a i128Val/b
     i128Ge /a /b.
 
+: Returns true iff two `u128Val` values are equal.
 : @dc l8589984781
 pub v/b/eq u128Val/a u128Val/b
     u128Eq /a /b.
 
+: Returns true iff two `u128Val` values are not equal.
 : @dc l8589984782
 pub v/b/ne u128Val/a u128Val/b
     u128Ne /a /b.
 
+: Returns true iff `a < b` for `u128Val` values.
 : @dc l8589984783
 pub v/b/lt u128Val/a u128Val/b
     u128Lt /a /b.
 
+: Returns true iff `a <= b` for `u128Val` values.
 : @dc l8589984784
 pub v/b/le u128Val/a u128Val/b
     u128Le /a /b.
 
+: Returns true iff `a > b` for `u128Val` values.
 : @dc l8589984785
 pub v/b/gt u128Val/a u128Val/b
     u128Gt /a /b.
 
+: Returns true iff `a >= b` for `u128Val` values.
 : @dc l8589984786
 pub v/b/ge u128Val/a u128Val/b
     u128Ge /a /b.
 
+: Returns true iff two `bigInt` values are equal.
 : @dc l8589984787
 pub v/b/eq bigInt/a bigInt/b
     bigIntEq /a /b.
 
+: Returns true iff two `bigInt` values are not equal.
 : @dc l8589984788
 pub v/b/ne bigInt/a bigInt/b
     bigIntNe /a /b.
 
+: Returns true iff `a < b` for `bigInt` values.
 : @dc l8589984789
 pub v/b/lt bigInt/a bigInt/b
     bigIntLt /a /b.
 
+: Returns true iff `a <= b` for `bigInt` values.
 : @dc l8589984790
 pub v/b/le bigInt/a bigInt/b
     bigIntLe /a /b.
 
+: Returns true iff `a > b` for `bigInt` values.
 : @dc l8589984791
 pub v/b/gt bigInt/a bigInt/b
     bigIntGt /a /b.
 
+: Returns true iff `a >= b` for `bigInt` values.
 : @dc l8589984792
 pub v/b/ge bigInt/a bigInt/b
     bigIntGe /a /b.
 
+: Returns true iff two `ratVal` values are equal.
 : @dc l8589984793
 pub v/b/eq ratVal/a ratVal/b
     ratEq /a /b.
 
+: Returns true iff two `ratVal` values are not equal.
 : @dc l8589984794
 pub v/b/ne ratVal/a ratVal/b
     ratNe /a /b.
 
+: Returns true iff `a < b` for `ratVal` values.
 : @dc l8589984795
 pub v/b/lt ratVal/a ratVal/b
     ratLt /a /b.
 
+: Returns true iff `a <= b` for `ratVal` values.
 : @dc l8589984796
 pub v/b/le ratVal/a ratVal/b
     ratLe /a /b.
 
+: Returns true iff `a > b` for `ratVal` values.
 : @dc l8589984797
 pub v/b/gt ratVal/a ratVal/b
     ratGt /a /b.
 
+: Returns true iff `a >= b` for `ratVal` values.
 : @dc l8589984798
 pub v/b/ge ratVal/a ratVal/b
     ratGe /a /b.
@@ -928,26 +981,32 @@ pub v/b/ge ratVal/a ratVal/b
 pub v/u8/wrapAdd u8/a u8/b
     wrapAdd /a /b.
 
+: Wrapping two's-complement `u8` subtraction.
 : @dc l8589984800
 pub v/u8/wrapSub u8/a u8/b
     wrapSub /a /b.
 
+: Wrapping two's-complement `u8` multiplication.
 : @dc l8589984801
 pub v/u8/wrapMul u8/a u8/b
     wrapMul /a /b.
 
+: Wrapping two's-complement `i32` addition.
 : @dc l8589984802
 pub v/i32/wrapAdd i32/a i32/b
     wrapAdd /a /b.
 
+: Wrapping two's-complement `i32` subtraction.
 : @dc l8589984803
 pub v/i32/wrapSub i32/a i32/b
     wrapSub /a /b.
 
+: Wrapping two's-complement `i32` multiplication.
 : @dc l8589984804
 pub v/i32/wrapMul i32/a i32/b
     wrapMul /a /b.
 
+: Wrapping two's-complement `i32` negation.
 : @dc l8589984805
 pub v/i32/wrapNeg i32/a
     test
@@ -955,30 +1014,37 @@ pub v/i32/wrapNeg i32/a
         out i32:-2147483648
     wrapSub i32:0 /a.
 
+: Wrapping two's-complement `u32` addition.
 : @dc l8589984806
 pub v/u32/wrapAdd u32/a u32/b
     wrapAdd /a /b.
 
+: Wrapping two's-complement `u32` subtraction.
 : @dc l8589984807
 pub v/u32/wrapSub u32/a u32/b
     wrapSub /a /b.
 
+: Wrapping two's-complement `u32` multiplication.
 : @dc l8589984808
 pub v/u32/wrapMul u32/a u32/b
     wrapMul /a /b.
 
+: Wrapping two's-complement `i64` addition.
 : @dc l8589984809
 pub v/i64/wrapAdd i64/a i64/b
     wrapAdd /a /b.
 
+: Wrapping two's-complement `i64` subtraction.
 : @dc l8589984810
 pub v/i64/wrapSub i64/a i64/b
     wrapSub /a /b.
 
+: Wrapping two's-complement `i64` multiplication.
 : @dc l8589984811
 pub v/i64/wrapMul i64/a i64/b
     wrapMul /a /b.
 
+: Wrapping two's-complement `i64` negation.
 : @dc l8589984812
 pub v/i64/wrapNeg i64/a
     test
@@ -986,42 +1052,52 @@ pub v/i64/wrapNeg i64/a
         out i64:-9223372036854775808
     wrapSub i64:0 /a.
 
+: Wrapping two's-complement `u64` addition.
 : @dc l8589984813
 pub v/u64/wrapAdd u64/a u64/b
     wrapAdd /a /b.
 
+: Wrapping two's-complement `u64` subtraction.
 : @dc l8589984814
 pub v/u64/wrapSub u64/a u64/b
     wrapSub /a /b.
 
+: Wrapping two's-complement `u64` multiplication.
 : @dc l8589984815
 pub v/u64/wrapMul u64/a u64/b
     wrapMul /a /b.
 
+: Wrapping two's-complement `i128Val` addition.
 : @dc l8589984816
 pub v/i128Val/wrapAdd i128Val/a i128Val/b
     i128WrapAdd /a /b.
 
+: Wrapping two's-complement `i128Val` subtraction.
 : @dc l8589984817
 pub v/i128Val/wrapSub i128Val/a i128Val/b
     i128WrapSub /a /b.
 
+: Wrapping two's-complement `i128Val` multiplication.
 : @dc l8589984818
 pub v/i128Val/wrapMul i128Val/a i128Val/b
     i128WrapMul /a /b.
 
+: Wrapping two's-complement `i128Val` negation.
 : @dc l8589984819
 pub v/i128Val/wrapNeg i128Val/a
     i128WrapNeg /a.
 
+: Wrapping two's-complement `u128Val` addition.
 : @dc l8589984820
 pub v/u128Val/wrapAdd u128Val/a u128Val/b
     u128WrapAdd /a /b.
 
+: Wrapping two's-complement `u128Val` subtraction.
 : @dc l8589984821
 pub v/u128Val/wrapSub u128Val/a u128Val/b
     u128WrapSub /a /b.
 
+: Wrapping two's-complement `u128Val` multiplication.
 : @dc l8589984822
 pub v/u128Val/wrapMul u128Val/a u128Val/b
     u128WrapMul /a /b.
@@ -1033,26 +1109,32 @@ pub v/u128Val/wrapMul u128Val/a u128Val/b
 pub v/u8/bitAnd u8/a u8/b
     bitAnd /a /b.
 
+: Bitwise OR of two `u8` values.
 : @dc l8589984824
 pub v/u8/bitOr u8/a u8/b
     bitOr /a /b.
 
+: Bitwise XOR of two `u8` values.
 : @dc l8589984825
 pub v/u8/bitXor u8/a u8/b
     bitXor /a /b.
 
+: Bitwise NOT of a `u8` value.
 : @dc l8589984826
 pub v/u8/bitNot u8/a
     bitNot /a.
 
+: Rotates a `u8` value left by the given bit count.
 : @dc l8589984827
 pub v/u8/rotl u8/a u32/cnt
     rotl /a /cnt.
 
+: Rotates a `u8` value right by the given bit count.
 : @dc l8589984828
 pub v/u8/rotr u8/a u32/cnt
     rotr /a /cnt.
 
+: Counts leading zero bits in a `u8` value.
 : @dc l8589984829
 pub v/u32/clz u8/a
     test
@@ -1060,202 +1142,252 @@ pub v/u32/clz u8/a
         out u32:7
     clz /a.
 
+: Counts trailing zero bits in a `u8` value.
 : @dc l8589984830
 pub v/u32/ctz u8/a
     ctz /a.
 
+: Counts set (1) bits in a `u8` value.
 : @dc l8589984831
 pub v/u32/popcnt u8/a
     popcnt /a.
 
+: Bitwise AND of two `i32` values.
 : @dc l8589984832
 pub v/i32/bitAnd i32/a i32/b
     bitAnd /a /b.
 
+: Bitwise OR of two `i32` values.
 : @dc l8589984833
 pub v/i32/bitOr i32/a i32/b
     bitOr /a /b.
 
+: Bitwise XOR of two `i32` values.
 : @dc l8589984834
 pub v/i32/bitXor i32/a i32/b
     bitXor /a /b.
 
+: Bitwise NOT of a `i32` value.
 : @dc l8589984835
 pub v/i32/bitNot i32/a
     bitNot /a.
 
+: Counts leading zero bits in a `i32` value.
 : @dc l8589984836
 pub v/u32/clz i32/a
     clz /a.
 
+: Counts trailing zero bits in a `i32` value.
 : @dc l8589984837
 pub v/u32/ctz i32/a
     ctz /a.
 
+: Counts set (1) bits in a `i32` value.
 : @dc l8589984838
 pub v/u32/popcnt i32/a
     popcnt /a.
 
+: Bitwise AND of two `u32` values.
 : @dc l8589984839
 pub v/u32/bitAnd u32/a u32/b
     bitAnd /a /b.
 
+: Bitwise OR of two `u32` values.
 : @dc l8589984840
 pub v/u32/bitOr u32/a u32/b
     bitOr /a /b.
 
+: Bitwise XOR of two `u32` values.
 : @dc l8589984841
 pub v/u32/bitXor u32/a u32/b
     bitXor /a /b.
 
+: Bitwise NOT of a `u32` value.
 : @dc l8589984842
 pub v/u32/bitNot u32/a
     bitNot /a.
 
+: Rotates a `u32` value left by the given bit count.
 : @dc l8589984843
 pub v/u32/rotl u32/a u32/cnt
     rotl /a /cnt.
 
+: Rotates a `u32` value right by the given bit count.
 : @dc l8589984844
 pub v/u32/rotr u32/a u32/cnt
     rotr /a /cnt.
 
+: Counts leading zero bits in a `u32` value.
 : @dc l8589984845
 pub v/u32/clz u32/a
     clz /a.
 
+: Counts trailing zero bits in a `u32` value.
 : @dc l8589984846
 pub v/u32/ctz u32/a
     ctz /a.
 
+: Counts set (1) bits in a `u32` value.
 : @dc l8589984847
 pub v/u32/popcnt u32/a
     popcnt /a.
 
+: Bitwise AND of two `i64` values.
 : @dc l8589984848
 pub v/i64/bitAnd i64/a i64/b
     bitAnd /a /b.
 
+: Bitwise OR of two `i64` values.
 : @dc l8589984849
 pub v/i64/bitOr i64/a i64/b
     bitOr /a /b.
 
+: Bitwise XOR of two `i64` values.
 : @dc l8589984850
 pub v/i64/bitXor i64/a i64/b
     bitXor /a /b.
 
+: Bitwise NOT of a `i64` value.
 : @dc l8589984851
 pub v/i64/bitNot i64/a
     bitNot /a.
 
+: Counts leading zero bits in a `i64` value.
 : @dc l8589984852
 pub v/u32/clz i64/a
     clz /a.
 
+: Counts trailing zero bits in a `i64` value.
 : @dc l8589984853
 pub v/u32/ctz i64/a
     ctz /a.
 
+: Counts set (1) bits in a `i64` value.
 : @dc l8589984854
 pub v/u32/popcnt i64/a
     popcnt /a.
 
+: Bitwise AND of two `u64` values.
 : @dc l8589984855
 pub v/u64/bitAnd u64/a u64/b
     bitAnd /a /b.
 
+: Bitwise OR of two `u64` values.
 : @dc l8589984856
 pub v/u64/bitOr u64/a u64/b
     bitOr /a /b.
 
+: Bitwise XOR of two `u64` values.
 : @dc l8589984857
 pub v/u64/bitXor u64/a u64/b
     bitXor /a /b.
 
+: Bitwise NOT of a `u64` value.
 : @dc l8589984858
 pub v/u64/bitNot u64/a
     bitNot /a.
 
+: Rotates a `u64` value left by the given bit count.
 : @dc l8589984859
 pub v/u64/rotl u64/a u32/cnt
     rotl /a /cnt.
 
+: Rotates a `u64` value right by the given bit count.
 : @dc l8589984860
 pub v/u64/rotr u64/a u32/cnt
     rotr /a /cnt.
 
+: Counts leading zero bits in a `u64` value.
 : @dc l8589984861
 pub v/u32/clz u64/a
     clz /a.
 
+: Counts trailing zero bits in a `u64` value.
 : @dc l8589984862
 pub v/u32/ctz u64/a
     ctz /a.
 
+: Counts set (1) bits in a `u64` value.
 : @dc l8589984863
 pub v/u32/popcnt u64/a
     popcnt /a.
 
+: Bitwise AND of two `i128Val` values.
 : @dc l8589984864
 pub v/i128Val/bitAnd i128Val/a i128Val/b
     i128BitAnd /a /b.
 
+: Bitwise OR of two `i128Val` values.
 : @dc l8589984865
 pub v/i128Val/bitOr i128Val/a i128Val/b
     i128BitOr /a /b.
 
+: Bitwise XOR of two `i128Val` values.
 : @dc l8589984866
 pub v/i128Val/bitXor i128Val/a i128Val/b
     i128BitXor /a /b.
 
+: Bitwise NOT of a `i128Val` value.
 : @dc l8589984867
 pub v/i128Val/bitNot i128Val/a
     i128BitNot /a.
 
+: Counts leading zero bits in a `i128Val` value.
 : @dc l8589984868
 pub v/u32/clz i128Val/a
     i128Clz /a.
 
+: Counts trailing zero bits in a `i128Val` value.
 : @dc l8589984869
 pub v/u32/ctz i128Val/a
     i128Ctz /a.
 
+: Counts set (1) bits in a `i128Val` value.
 : @dc l8589984870
 pub v/u32/popcnt i128Val/a
     i128Popcnt /a.
 
+: Bitwise AND of two `u128Val` values.
 : @dc l8589984871
 pub v/u128Val/bitAnd u128Val/a u128Val/b
     u128BitAnd /a /b.
 
+: Bitwise OR of two `u128Val` values.
 : @dc l8589984872
 pub v/u128Val/bitOr u128Val/a u128Val/b
     u128BitOr /a /b.
 
+: Bitwise XOR of two `u128Val` values.
 : @dc l8589984873
 pub v/u128Val/bitXor u128Val/a u128Val/b
     u128BitXor /a /b.
 
+: Bitwise NOT of a `u128Val` value.
 : @dc l8589984874
 pub v/u128Val/bitNot u128Val/a
     u128BitNot /a.
 
+: Rotates a `u128Val` value left by the given bit count.
 : @dc l8589984875
 pub v/u128Val/rotl u128Val/a u32/cnt
     u128Rotl /a /cnt.
 
+: Rotates a `u128Val` value right by the given bit count.
 : @dc l8589984876
 pub v/u128Val/rotr u128Val/a u32/cnt
     u128Rotr /a /cnt.
 
+: Counts leading zero bits in a `u128Val` value.
 : @dc l8589984877
 pub v/u32/clz u128Val/a
     u128Clz /a.
 
+: Counts trailing zero bits in a `u128Val` value.
 : @dc l8589984878
 pub v/u32/ctz u128Val/a
     u128Ctz /a.
 
+: Counts set (1) bits in a `u128Val` value.
 : @dc l8589984879
 pub v/u32/popcnt u128Val/a
     u128Popcnt /a.
@@ -1271,6 +1403,7 @@ pub v/bigInt/add bigInt/a bigInt/b
         out structNew bigInt: false l/u32: u32:7 :: ::
     bigIntAdd /a /b.
 
+: Checked `bigInt` subtraction; faults on overflow or underflow.
 : @dc l8589984881
 pub v/bigInt/sub bigInt/a bigInt/b
     test
@@ -1279,6 +1412,7 @@ pub v/bigInt/sub bigInt/a bigInt/b
         out structNew bigInt: false l/u32: u32:7 :: ::
     bigIntSub /a /b.
 
+: Checked `bigInt` multiplication; faults on overflow.
 : @dc l8589984882
 pub v/bigInt/mul bigInt/a bigInt/b
     test
@@ -1287,6 +1421,7 @@ pub v/bigInt/mul bigInt/a bigInt/b
         out structNew bigInt: true l/u32: u32:42 :: ::
     bigIntMul /a /b.
 
+: Checked `bigInt` negation; faults on overflow.
 : @dc l8589984883
 pub v/bigInt/neg bigInt/a
     test
@@ -1294,6 +1429,7 @@ pub v/bigInt/neg bigInt/a
         out structNew bigInt: true l/u32: u32:5 :: ::
     bigIntNeg /a.
 
+: Checked `ratVal` addition; faults on overflow.
 : @dc l8589984884
 pub v/ratVal/add ratVal/a ratVal/b
     test
@@ -1313,6 +1449,7 @@ pub v/ratVal/add ratVal/a ratVal/b
             ::
     ratAdd /a /b.
 
+: Checked `ratVal` subtraction; faults on overflow or underflow.
 : @dc l8589984885
 pub v/ratVal/sub ratVal/a ratVal/b
     test
@@ -1332,6 +1469,7 @@ pub v/ratVal/sub ratVal/a ratVal/b
             ::
     ratSub /a /b.
 
+: Checked `ratVal` multiplication; faults on overflow.
 : @dc l8589984886
 pub v/ratVal/mul ratVal/a ratVal/b
     test
@@ -1351,6 +1489,7 @@ pub v/ratVal/mul ratVal/a ratVal/b
             ::
     ratMul /a /b.
 
+: Checked `ratVal` negation; faults on overflow.
 : @dc l8589984887
 pub v/ratVal/neg ratVal/a
     test
@@ -1378,6 +1517,7 @@ pub v/u8/add u8/lhs u8/rhs
         out fault
     if not canAdd /lhs /rhs fault add /lhs /rhs.
 
+: Checked `u8` subtraction; faults on overflow or underflow.
 : @dc l8589984889
 pub v/u8/sub u8/lhs u8/rhs
     test
@@ -1387,6 +1527,7 @@ pub v/u8/sub u8/lhs u8/rhs
         out fault
     if not canSub /lhs /rhs fault sub /lhs /rhs.
 
+: Checked `u8` multiplication; faults on overflow.
 : @dc l8589984890
 pub v/u8/mul u8/lhs u8/rhs
     test
@@ -1396,6 +1537,7 @@ pub v/u8/mul u8/lhs u8/rhs
         out fault
     if not canMul /lhs /rhs fault mul /lhs /rhs.
 
+: Checked `u8` division; faults on division by zero or overflow.
 : @dc l8589984891
 pub v/u8/div u8/lhs u8/rhs
     test
@@ -1405,6 +1547,7 @@ pub v/u8/div u8/lhs u8/rhs
         out fault
     if not canDiv /lhs /rhs fault div /lhs /rhs.
 
+: Checked `u8` remainder; faults on division by zero.
 : @dc l8589984892
 pub v/u8/rem u8/lhs u8/rhs
     test
@@ -1414,6 +1557,7 @@ pub v/u8/rem u8/lhs u8/rhs
         out fault
     if not canDiv /lhs /rhs fault rem /lhs /rhs.
 
+: Checked `u8` truncating remainder; faults on division by zero.
 : @dc l8589984893
 pub v/u8/truncRem u8/lhs u8/rhs
     test
@@ -1423,6 +1567,7 @@ pub v/u8/truncRem u8/lhs u8/rhs
         out fault
     if eq /rhs u8:0 fault rem /lhs /rhs.
 
+: Checked `u8` Euclidean modulus; faults on division by zero.
 : @dc l8589984894
 pub v/u8/mod u8/lhs u8/rhs
     test
@@ -1432,6 +1577,7 @@ pub v/u8/mod u8/lhs u8/rhs
         out fault
     if eq /rhs u8:0 fault modStageLInternal /lhs /rhs.
 
+: Checked `u8` left shift; faults if shift count is out of range.
 : @dc l8589984895
 pub v/u8/shl u8/lhs u32/cnt
     test
@@ -1441,6 +1587,7 @@ pub v/u8/shl u8/lhs u32/cnt
         out fault
     if ge /cnt u32:8 fault shl /lhs /cnt.
 
+: Checked `u8` right shift; faults if shift count is out of range.
 : @dc l8589984896
 pub v/u8/shr u8/lhs u32/cnt
     test
@@ -1450,6 +1597,7 @@ pub v/u8/shr u8/lhs u32/cnt
         out fault
     if ge /cnt u32:8 fault shr /lhs /cnt.
 
+: Checked `i32` negation; faults on overflow.
 : @dc l8589984897
 pub v/i32/neg i32/a
     test
@@ -1459,6 +1607,7 @@ pub v/i32/neg i32/a
         out fault
     if not canNeg /a fault neg /a.
 
+: Checked `i32` addition; faults on overflow.
 : @dc l8589984898
 pub v/i32/add i32/lhs i32/rhs
     test
@@ -1468,6 +1617,7 @@ pub v/i32/add i32/lhs i32/rhs
         out fault
     if not canAdd /lhs /rhs fault add /lhs /rhs.
 
+: Checked `i32` subtraction; faults on overflow or underflow.
 : @dc l8589984899
 pub v/i32/sub i32/lhs i32/rhs
     test
@@ -1477,6 +1627,7 @@ pub v/i32/sub i32/lhs i32/rhs
         out fault
     if not canSub /lhs /rhs fault sub /lhs /rhs.
 
+: Checked `i32` multiplication; faults on overflow.
 : @dc l8589984900
 pub v/i32/mul i32/lhs i32/rhs
     test
@@ -1486,6 +1637,7 @@ pub v/i32/mul i32/lhs i32/rhs
         out fault
     if not canMul /lhs /rhs fault mul /lhs /rhs.
 
+: Checked `i32` division; faults on division by zero or overflow.
 : @dc l8589984901
 pub v/i32/div i32/lhs i32/rhs
     test
@@ -1497,6 +1649,7 @@ pub v/i32/div i32/lhs i32/rhs
         out fault
     if not canDiv /lhs /rhs fault div /lhs /rhs.
 
+: Checked `i32` remainder; faults on division by zero.
 : @dc l8589984902
 pub v/i32/rem i32/lhs i32/rhs
     test
@@ -1508,6 +1661,7 @@ pub v/i32/rem i32/lhs i32/rhs
         out fault
     if not canDiv /lhs /rhs fault rem /lhs /rhs.
 
+: Checked `i32` truncating remainder; faults on division by zero.
 : @dc l8589984903
 pub v/i32/truncRem i32/lhs i32/rhs
     test
@@ -1521,6 +1675,7 @@ pub v/i32/truncRem i32/lhs i32/rhs
         fault
         if and eq /lhs /i32Min eq /rhs i32:-1 i32:0 rem /lhs /rhs.
 
+: Checked `i32` Euclidean modulus; faults on division by zero.
 : @dc l8589984904
 pub v/i32/mod i32/lhs i32/rhs
     test
@@ -1532,6 +1687,7 @@ pub v/i32/mod i32/lhs i32/rhs
         out fault
     if eq /rhs i32:0 fault modStageLInternal /lhs /rhs.
 
+: Checked `i32` left shift; faults if shift count is out of range.
 : @dc l8589984905
 pub v/i32/shl i32/lhs u32/cnt
     test
@@ -1541,6 +1697,7 @@ pub v/i32/shl i32/lhs u32/cnt
         out fault
     if ge /cnt u32:32 fault shl /lhs /cnt.
 
+: Checked `i32` right shift; faults if shift count is out of range.
 : @dc l8589984906
 pub v/i32/shr i32/lhs u32/cnt
     test
@@ -1550,6 +1707,7 @@ pub v/i32/shr i32/lhs u32/cnt
         out fault
     if ge /cnt u32:32 fault shr /lhs /cnt.
 
+: Checked `u32` addition; faults on overflow.
 : @dc l8589984907
 pub v/u32/add u32/lhs u32/rhs
     test
@@ -1559,6 +1717,7 @@ pub v/u32/add u32/lhs u32/rhs
         out fault
     if not canAdd /lhs /rhs fault add /lhs /rhs.
 
+: Checked `u32` subtraction; faults on overflow or underflow.
 : @dc l8589984908
 pub v/u32/sub u32/lhs u32/rhs
     test
@@ -1568,6 +1727,7 @@ pub v/u32/sub u32/lhs u32/rhs
         out fault
     if not canSub /lhs /rhs fault sub /lhs /rhs.
 
+: Checked `u32` multiplication; faults on overflow.
 : @dc l8589984909
 pub v/u32/mul u32/lhs u32/rhs
     test
@@ -1577,6 +1737,7 @@ pub v/u32/mul u32/lhs u32/rhs
         out fault
     if not canMul /lhs /rhs fault mul /lhs /rhs.
 
+: Checked `u32` division; faults on division by zero or overflow.
 : @dc l8589984910
 pub v/u32/div u32/lhs u32/rhs
     test
@@ -1586,6 +1747,7 @@ pub v/u32/div u32/lhs u32/rhs
         out fault
     if not canDiv /lhs /rhs fault div /lhs /rhs.
 
+: Checked `u32` remainder; faults on division by zero.
 : @dc l8589984911
 pub v/u32/rem u32/lhs u32/rhs
     test
@@ -1595,6 +1757,7 @@ pub v/u32/rem u32/lhs u32/rhs
         out fault
     if not canDiv /lhs /rhs fault rem /lhs /rhs.
 
+: Checked `u32` truncating remainder; faults on division by zero.
 : @dc l8589984912
 pub v/u32/truncRem u32/lhs u32/rhs
     test
@@ -1604,6 +1767,7 @@ pub v/u32/truncRem u32/lhs u32/rhs
         out fault
     if eq /rhs u32:0 fault rem /lhs /rhs.
 
+: Checked `u32` Euclidean modulus; faults on division by zero.
 : @dc l8589984913
 pub v/u32/mod u32/lhs u32/rhs
     test
@@ -1613,6 +1777,7 @@ pub v/u32/mod u32/lhs u32/rhs
         out fault
     if eq /rhs u32:0 fault modStageLInternal /lhs /rhs.
 
+: Checked `u32` left shift; faults if shift count is out of range.
 : @dc l8589984914
 pub v/u32/shl u32/lhs u32/cnt
     test
@@ -1622,6 +1787,7 @@ pub v/u32/shl u32/lhs u32/cnt
         out fault
     if ge /cnt u32:32 fault shl /lhs /cnt.
 
+: Checked `u32` right shift; faults if shift count is out of range.
 : @dc l8589984915
 pub v/u32/shr u32/lhs u32/cnt
     test
@@ -1631,6 +1797,7 @@ pub v/u32/shr u32/lhs u32/cnt
         out fault
     if ge /cnt u32:32 fault shr /lhs /cnt.
 
+: Checked `i64` negation; faults on overflow.
 : @dc l8589984916
 pub v/i64/neg i64/a
     test
@@ -1640,6 +1807,7 @@ pub v/i64/neg i64/a
         out fault
     if not canNeg /a fault neg /a.
 
+: Checked `i64` addition; faults on overflow.
 : @dc l8589984917
 pub v/i64/add i64/lhs i64/rhs
     test
@@ -1649,6 +1817,7 @@ pub v/i64/add i64/lhs i64/rhs
         out fault
     if not canAdd /lhs /rhs fault add /lhs /rhs.
 
+: Checked `i64` subtraction; faults on overflow or underflow.
 : @dc l8589984918
 pub v/i64/sub i64/lhs i64/rhs
     test
@@ -1658,6 +1827,7 @@ pub v/i64/sub i64/lhs i64/rhs
         out fault
     if not canSub /lhs /rhs fault sub /lhs /rhs.
 
+: Checked `i64` multiplication; faults on overflow.
 : @dc l8589984919
 pub v/i64/mul i64/lhs i64/rhs
     test
@@ -1667,6 +1837,7 @@ pub v/i64/mul i64/lhs i64/rhs
         out fault
     if not canMul /lhs /rhs fault mul /lhs /rhs.
 
+: Checked `i64` division; faults on division by zero or overflow.
 : @dc l8589984920
 pub v/i64/div i64/lhs i64/rhs
     test
@@ -1678,6 +1849,7 @@ pub v/i64/div i64/lhs i64/rhs
         out fault
     if not canDiv /lhs /rhs fault div /lhs /rhs.
 
+: Checked `i64` remainder; faults on division by zero.
 : @dc l8589984921
 pub v/i64/rem i64/lhs i64/rhs
     test
@@ -1689,6 +1861,7 @@ pub v/i64/rem i64/lhs i64/rhs
         out fault
     if not canDiv /lhs /rhs fault rem /lhs /rhs.
 
+: Checked `i64` truncating remainder; faults on division by zero.
 : @dc l8589984922
 pub v/i64/truncRem i64/lhs i64/rhs
     test
@@ -1702,6 +1875,7 @@ pub v/i64/truncRem i64/lhs i64/rhs
         fault
         if and eq /lhs /i64Min eq /rhs i64:-1 i64:0 rem /lhs /rhs.
 
+: Checked `i64` Euclidean modulus; faults on division by zero.
 : @dc l8589984923
 pub v/i64/mod i64/lhs i64/rhs
     test
@@ -1713,6 +1887,7 @@ pub v/i64/mod i64/lhs i64/rhs
         out fault
     if eq /rhs i64:0 fault modStageLInternal /lhs /rhs.
 
+: Checked `i64` left shift; faults if shift count is out of range.
 : @dc l8589984924
 pub v/i64/shl i64/lhs u32/cnt
     test
@@ -1722,6 +1897,7 @@ pub v/i64/shl i64/lhs u32/cnt
         out fault
     if ge /cnt u32:64 fault shl /lhs /cnt.
 
+: Checked `i64` right shift; faults if shift count is out of range.
 : @dc l8589984925
 pub v/i64/shr i64/lhs u32/cnt
     test
@@ -1731,6 +1907,7 @@ pub v/i64/shr i64/lhs u32/cnt
         out fault
     if ge /cnt u32:64 fault shr /lhs /cnt.
 
+: Checked `u64` addition; faults on overflow.
 : @dc l8589984926
 pub v/u64/add u64/lhs u64/rhs
     test
@@ -1740,6 +1917,7 @@ pub v/u64/add u64/lhs u64/rhs
         out fault
     if not canAdd /lhs /rhs fault add /lhs /rhs.
 
+: Checked `u64` subtraction; faults on overflow or underflow.
 : @dc l8589984927
 pub v/u64/sub u64/lhs u64/rhs
     test
@@ -1749,6 +1927,7 @@ pub v/u64/sub u64/lhs u64/rhs
         out fault
     if not canSub /lhs /rhs fault sub /lhs /rhs.
 
+: Checked `u64` multiplication; faults on overflow.
 : @dc l8589984928
 pub v/u64/mul u64/lhs u64/rhs
     test
@@ -1758,6 +1937,7 @@ pub v/u64/mul u64/lhs u64/rhs
         out fault
     if not canMul /lhs /rhs fault mul /lhs /rhs.
 
+: Checked `u64` division; faults on division by zero or overflow.
 : @dc l8589984929
 pub v/u64/div u64/lhs u64/rhs
     test
@@ -1767,6 +1947,7 @@ pub v/u64/div u64/lhs u64/rhs
         out fault
     if not canDiv /lhs /rhs fault div /lhs /rhs.
 
+: Checked `u64` remainder; faults on division by zero.
 : @dc l8589984930
 pub v/u64/rem u64/lhs u64/rhs
     test
@@ -1776,6 +1957,7 @@ pub v/u64/rem u64/lhs u64/rhs
         out fault
     if not canDiv /lhs /rhs fault rem /lhs /rhs.
 
+: Checked `u64` truncating remainder; faults on division by zero.
 : @dc l8589984931
 pub v/u64/truncRem u64/lhs u64/rhs
     test
@@ -1785,6 +1967,7 @@ pub v/u64/truncRem u64/lhs u64/rhs
         out fault
     if eq /rhs u64:0 fault rem /lhs /rhs.
 
+: Checked `u64` Euclidean modulus; faults on division by zero.
 : @dc l8589984932
 pub v/u64/mod u64/lhs u64/rhs
     test
@@ -1794,6 +1977,7 @@ pub v/u64/mod u64/lhs u64/rhs
         out fault
     if eq /rhs u64:0 fault modStageLInternal /lhs /rhs.
 
+: Checked `u64` left shift; faults if shift count is out of range.
 : @dc l8589984933
 pub v/u64/shl u64/lhs u32/cnt
     test
@@ -1803,6 +1987,7 @@ pub v/u64/shl u64/lhs u32/cnt
         out fault
     if ge /cnt u32:64 fault shl /lhs /cnt.
 
+: Checked `u64` right shift; faults if shift count is out of range.
 : @dc l8589984934
 pub v/u64/shr u64/lhs u32/cnt
     test
@@ -1812,6 +1997,7 @@ pub v/u64/shr u64/lhs u32/cnt
         out fault
     if ge /cnt u32:64 fault shr /lhs /cnt.
 
+: Checked `i128Val` negation; faults on overflow.
 : @dc l8589984935
 pub v/i128Val/neg i128Val/a
     test
@@ -1825,6 +2011,7 @@ pub v/i128Val/neg i128Val/a
     const tup: b i128Val u8 ::/r i128TryNeg /a.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `i128Val` addition; faults on overflow.
 : @dc l8589984936
 pub v/i128Val/add i128Val/a i128Val/b
     test
@@ -1841,16 +2028,19 @@ pub v/i128Val/add i128Val/a i128Val/b
     const tup: b i128Val u8 ::/r i128TryAdd /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `i128Val` subtraction; faults on overflow or underflow.
 : @dc l8589984937
 pub v/i128Val/sub i128Val/a i128Val/b
     const tup: b i128Val u8 ::/r i128TrySub /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `i128Val` multiplication; faults on overflow.
 : @dc l8589984938
 pub v/i128Val/mul i128Val/a i128Val/b
     const tup: b i128Val u8 ::/r i128TryMul /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `i128Val` division; faults on division by zero or overflow.
 : @dc l8589984939
 pub v/i128Val/div i128Val/a i128Val/b
     test
@@ -1870,6 +2060,7 @@ pub v/i128Val/div i128Val/a i128Val/b
     const tup: b i128Val u8 ::/r i128TryDiv /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `i128Val` remainder; faults on division by zero.
 : @dc l8589984940
 pub v/i128Val/rem i128Val/a i128Val/b
     test
@@ -1888,6 +2079,7 @@ pub v/i128Val/rem i128Val/a i128Val/b
         out fault
     if not i128CanDiv /a /b fault field i128TryTruncRem /a /b u32:1.
 
+: Checked `i128Val` truncating remainder; faults on division by zero.
 : @dc l8589984941
 pub v/i128Val/truncRem i128Val/a i128Val/b
     test
@@ -1901,6 +2093,7 @@ pub v/i128Val/truncRem i128Val/a i128Val/b
     const tup: b i128Val u8 ::/r i128TryTruncRem /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `i128Val` Euclidean modulus; faults on division by zero.
 : @dc l8589984942
 pub v/i128Val/mod i128Val/a i128Val/b
     test
@@ -1919,6 +2112,7 @@ pub v/i128Val/mod i128Val/a i128Val/b
     const tup: b i128Val u8 ::/r i128TryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `i128Val` left shift; faults if shift count is out of range.
 : @dc l8589984943
 pub v/i128Val/shl i128Val/a u32/cnt
     test
@@ -1929,6 +2123,7 @@ pub v/i128Val/shl i128Val/a u32/cnt
     const tup: b i128Val u8 ::/r i128TryShl /a /cnt.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `i128Val` right shift; faults if shift count is out of range.
 : @dc l8589984944
 pub v/i128Val/shr i128Val/a u32/cnt
     test
@@ -1942,6 +2137,7 @@ pub v/i128Val/shr i128Val/a u32/cnt
     const tup: b i128Val u8 ::/r i128TryShr /a /cnt.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `u128Val` addition; faults on overflow.
 : @dc l8589984945
 pub v/u128Val/add u128Val/a u128Val/b
     test
@@ -1956,16 +2152,19 @@ pub v/u128Val/add u128Val/a u128Val/b
     const tup: b u128Val u8 ::/r u128TryAdd /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `u128Val` subtraction; faults on overflow or underflow.
 : @dc l8589984946
 pub v/u128Val/sub u128Val/a u128Val/b
     const tup: b u128Val u8 ::/r u128TrySub /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `u128Val` multiplication; faults on overflow.
 : @dc l8589984947
 pub v/u128Val/mul u128Val/a u128Val/b
     const tup: b u128Val u8 ::/r u128TryMul /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `u128Val` division; faults on division by zero or overflow.
 : @dc l8589984948
 pub v/u128Val/div u128Val/a u128Val/b
     test
@@ -1976,16 +2175,19 @@ pub v/u128Val/div u128Val/a u128Val/b
     const tup: b u128Val u8 ::/r u128TryDiv /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `u128Val` remainder; faults on division by zero.
 : @dc l8589984949
 pub v/u128Val/rem u128Val/a u128Val/b
     const tup: b u128Val u8 ::/r u128TryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `u128Val` truncating remainder; faults on division by zero.
 : @dc l8589984950
 pub v/u128Val/truncRem u128Val/a u128Val/b
     const tup: b u128Val u8 ::/r u128TryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `u128Val` Euclidean modulus; faults on division by zero.
 : @dc l8589984951
 pub v/u128Val/mod u128Val/a u128Val/b
     test
@@ -1996,6 +2198,7 @@ pub v/u128Val/mod u128Val/a u128Val/b
     const tup: b u128Val u8 ::/r u128TryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `u128Val` left shift; faults if shift count is out of range.
 : @dc l8589984952
 pub v/u128Val/shl u128Val/a u32/cnt
     test
@@ -2006,11 +2209,13 @@ pub v/u128Val/shl u128Val/a u32/cnt
     const tup: b u128Val u8 ::/r u128TryShl /a /cnt.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `u128Val` right shift; faults if shift count is out of range.
 : @dc l8589984953
 pub v/u128Val/shr u128Val/a u32/cnt
     const tup: b u128Val u8 ::/r u128TryShr /a /cnt.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `bigInt` division; faults on division by zero or overflow.
 : @dc l8589984954
 pub v/bigInt/div bigInt/a bigInt/b
     test
@@ -2023,16 +2228,19 @@ pub v/bigInt/div bigInt/a bigInt/b
     const tup: b bigInt u8 ::/r bigIntTryDiv /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `bigInt` remainder; faults on division by zero.
 : @dc l8589984955
 pub v/bigInt/rem bigInt/a bigInt/b
     const tup: b bigInt u8 ::/r bigIntTryTruncRem /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `bigInt` truncating remainder; faults on division by zero.
 : @dc l8589984956
 pub v/bigInt/truncRem bigInt/a bigInt/b
     const tup: b bigInt u8 ::/r bigIntTryTruncRem /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `bigInt` Euclidean modulus; faults on division by zero.
 : @dc l8589984957
 pub v/bigInt/mod bigInt/a bigInt/b
     test
@@ -2045,6 +2253,7 @@ pub v/bigInt/mod bigInt/a bigInt/b
     const tup: b bigInt u8 ::/r bigIntTryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
+: Checked `ratVal` division; faults on division by zero or overflow.
 : @dc l8589984958
 pub v/ratVal/div ratVal/a ratVal/b
     test
