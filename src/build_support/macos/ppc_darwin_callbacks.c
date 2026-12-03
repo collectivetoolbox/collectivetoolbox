@@ -74,6 +74,14 @@ static void *ctb_ppc_sym(void *volatile *cache, const char *name) {
         void *h = ctb_ppc_libsystem();
         fn = (h != 0) ? dlsym(h, name) : 0;
         if (fn == 0) {
+            /* Darwin 7 (10.3 Panther) `dlopen` on already-loaded libSystem
+             * may not expose all symbols via the handle; fall back to
+             * `RTLD_DEFAULT` (`(void *)-2`). Since `ppc_link.rs` does not
+             * export shim symbols in `extdef_syms`, `RTLD_DEFAULT` resolves
+             * directly to `libSystem.B.dylib`. */
+            fn = dlsym((void *)(intptr_t)-2, name);
+        }
+        if (fn == 0) {
             fn = CTB_PPC_SENTINEL;
         }
         __atomic_store_n(cache, fn, __ATOMIC_RELEASE);
@@ -1274,7 +1282,9 @@ int pthread_atfork(
     static void *volatile s_fn = 0;
     void *raw_atfork = ctb_ppc_sym(&s_fn, "pthread_atfork");
     if (raw_atfork == 0) {
-        return ENOSYS;
+        /* Darwin 7 (Mac OS X 10.3 Panther) has no pthread_atfork(); returning
+         * 0 allows rand/OpenSSL reseeding hooks to initialize cleanly. */
+        return 0;
     }
     ctb_atomic64_lock(&s_atfork_lock);
     if (s_atfork_count >= CTB_MAX_ATFORK) {

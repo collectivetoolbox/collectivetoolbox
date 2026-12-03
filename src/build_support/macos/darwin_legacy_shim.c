@@ -173,6 +173,11 @@ static void *ctb_lookup_libsystem(void *volatile *cache, const char *sym_name) {
     if (fn == 0) {
         void *h = ctb_libsystem_handle();
         fn = (h != 0) ? dlsym(h, sym_name) : 0;
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+        if (fn == 0) {
+            fn = dlsym((void *)(intptr_t)-2, sym_name);
+        }
+#endif
         if (fn == 0) {
             fn = CTB_SENTINEL;
         }
@@ -627,6 +632,25 @@ int ctb_open_nocancel_unix2003(const char *path, int oflag, ...) {
     return ctb_open_common(path, oflag, mode);
 }
 
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+static int ctb_register_kq_alias(int real_kq);
+static int ctb_resolve_kq_alias(int fd);
+
+static int ctb_is_kqueue_fd(int fd) {
+    typedef int (*kevent_t)(int, const void *, int, void *, int, const struct timespec *);
+    static void *volatile s_kevent_probe = 0;
+    kevent_t kfn = (kevent_t)ctb_lookup_libsystem(&s_kevent_probe, "kevent");
+    if (kfn == 0) {
+        return 0;
+    }
+    int saved = errno;
+    struct timespec zts = { 0, 0 };
+    int ok = (CTB_DARWIN_CALL6(int, kfn, fd, 0, 0, 0, 0, &zts) >= 0);
+    errno = saved;
+    return ok;
+}
+#endif
+
 int ctb_fcntl_unix2003(int fd, int cmd, ...) CTB_ASM_SYM("fcntl$UNIX2003");
 int ctb_fcntl_unix2003(int fd, int cmd, ...) {
     va_list ap;
@@ -635,10 +659,35 @@ int ctb_fcntl_unix2003(int fd, int cmd, ...) {
     va_end(ap);
 
     int rc = ctb_raw_fcntl(fd, cmd, arg);
-    if (rc < 0 && cmd == CTB_F_DUPFD_CLOEXEC && errno == EINVAL) {
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+    if (rc < 0 && (cmd == F_SETFD || cmd == F_GETFD) && errno == EBADF) {
+        /* Darwin 7 (Mac OS X 10.3 Panther) rejects fcntl(F_GETFD/F_SETFD) on
+         * kqueue descriptors with EBADF even though kqueue fds are inherently
+         * close-on-exec. */
+        if (ctb_is_kqueue_fd(ctb_resolve_kq_alias(fd))) {
+            errno = 0;
+            return (cmd == F_GETFD) ? FD_CLOEXEC : 0;
+        }
+    }
+#endif
+    if (rc < 0 && cmd == CTB_F_DUPFD_CLOEXEC && (errno == EINVAL || errno == EBADF)) {
         int nfd = ctb_raw_fcntl(fd, F_DUPFD, arg);
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+        if (nfd < 0 && errno == EBADF) {
+            int real_kq = ctb_resolve_kq_alias(fd);
+            if (ctb_is_kqueue_fd(real_kq)) {
+                return ctb_register_kq_alias(real_kq);
+            }
+        }
+#endif
         if (nfd >= 0) {
             int flags = ctb_raw_fcntl(nfd, F_GETFD, 0);
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+            if (flags < 0 && errno == EBADF && ctb_is_kqueue_fd(nfd)) {
+                errno = 0;
+                return nfd;
+            }
+#endif
             if (flags < 0 || ctb_raw_fcntl(nfd, F_SETFD, flags | FD_CLOEXEC) < 0) {
                 int saved = errno;
                 close(nfd);
@@ -4560,10 +4609,75 @@ static int ctb_has_native_evfilt_user(void) {
     return v > 0;
 }
 
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+struct ctb_kq_alias {
+    int active;
+    int alias_fd;
+    int real_kq_fd;
+};
+
+static struct ctb_kq_alias s_kq_aliases[CTB_MAX_KQ_WAKERS];
+
+static int ctb_register_kq_alias(int real_kq) {
+    int dummy = open("/dev/null", O_RDONLY);
+    if (dummy < 0) {
+        return -1;
+    }
+    (void)ctb_raw_fcntl(dummy, F_SETFD, FD_CLOEXEC);
+    pthread_mutex_lock(&s_kq_mutex);
+    int placed = 0;
+    for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
+        if (!s_kq_aliases[i].active) {
+            s_kq_aliases[i].active = 1;
+            s_kq_aliases[i].alias_fd = dummy;
+            s_kq_aliases[i].real_kq_fd = real_kq;
+            placed = 1;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&s_kq_mutex);
+    if (!placed) {
+        (void)ctb_raw_close(dummy);
+        errno = ENOMEM;
+        return -1;
+    }
+    errno = 0;
+    return dummy;
+}
+
+static int ctb_resolve_kq_alias(int fd) {
+    int out = fd;
+    pthread_mutex_lock(&s_kq_mutex);
+    for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
+        if (s_kq_aliases[i].active && s_kq_aliases[i].alias_fd == fd) {
+            out = s_kq_aliases[i].real_kq_fd;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&s_kq_mutex);
+    return out;
+}
+#endif
+
 static void ctb_cleanup_kq_waker_on_close(int fd) {
     int r_to_close = -1;
     int w_to_close = -1;
     pthread_mutex_lock(&s_kq_mutex);
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+    int was_alias = 0;
+    for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
+        if (s_kq_aliases[i].active && s_kq_aliases[i].alias_fd == fd) {
+            s_kq_aliases[i].active = 0;
+            was_alias = 1;
+        } else if (s_kq_aliases[i].active && s_kq_aliases[i].real_kq_fd == fd) {
+            s_kq_aliases[i].active = 0;
+        }
+    }
+    if (was_alias) {
+        pthread_mutex_unlock(&s_kq_mutex);
+        return;
+    }
+#endif
     for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
         if (s_kq_wakers[i].active && s_kq_wakers[i].waker_kq_fd == fd) {
             r_to_close = s_kq_wakers[i].pipe_r;
@@ -4740,6 +4854,9 @@ int ctb_kevent_shim(
     int nevents,
     const struct timespec *timeout
 ) {
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+    kq = ctb_resolve_kq_alias(kq);
+#endif
     if (ctb_has_native_evfilt_user()) {
         return ctb_raw_kevent(kq, changelist, nchanges, eventlist, nevents, timeout);
     }
@@ -4822,5 +4939,561 @@ int ctb_kevent_shim(
 
     return receipts_written + got;
 }
+
+/* ========================================================================== *
+ * Darwin 7 (Mac OS X 10.3 Panther) PowerPC Compatibility Polyfills           *
+ * ========================================================================== */
+
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+
+static void *ctb_sc_handle(void) {
+    static void *volatile s_handle = 0;
+    void *h = ctb_dlopen_cached(
+        &s_handle,
+        "/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration"
+    );
+    return (h == (void *)(uintptr_t)1) ? 0 : h;
+}
+
+FILE *__stdinp = 0;
+FILE *__stdoutp = 0;
+FILE *__stderrp = 0;
+int daylight = 0;
+const void *kSCDynamicStoreUseSessionKeys = 0;
+const void *kSCPropNetProxiesExcludeSimpleHostnames = 0;
+
+__attribute__((constructor))
+static void ctb_darwin7_init_globals(void) {
+    void *h = ctb_libsystem_handle();
+    void *lookup_h = (h != 0) ? h : (void *)(intptr_t)-2;
+    {
+        FILE **p_in = (FILE **)dlsym(lookup_h, "__stdinp");
+        FILE **p_out = (FILE **)dlsym(lookup_h, "__stdoutp");
+        FILE **p_err = (FILE **)dlsym(lookup_h, "__stderrp");
+        if (p_in != 0) {
+            __stdinp = *p_in;
+        }
+        if (p_out != 0) {
+            __stdoutp = *p_out;
+        }
+        if (p_err != 0) {
+            __stderrp = *p_err;
+        }
+        int *p_daylight = (int *)dlsym(lookup_h, "daylight");
+        if (p_daylight != 0) {
+            daylight = *p_daylight;
+        }
+    }
+    if (__stdinp == 0 || __stdoutp == 0 || __stderrp == 0) {
+        typedef FILE *(*fdopen_t)(int, const char *);
+        typedef int (*setvbuf_t)(FILE *, char *, int, size_t);
+        fdopen_t p_fdopen = (fdopen_t)dlsym(lookup_h, "fdopen");
+        setvbuf_t p_setvbuf = (setvbuf_t)dlsym(lookup_h, "setvbuf");
+        if (p_fdopen != 0) {
+            if (__stdinp == 0) {
+                __stdinp = CTB_DARWIN_CALL2(FILE *, p_fdopen, 0, "r");
+            }
+            if (__stdoutp == 0) {
+                __stdoutp = CTB_DARWIN_CALL2(FILE *, p_fdopen, 1, "w");
+            }
+            if (__stderrp == 0) {
+                __stderrp = CTB_DARWIN_CALL2(FILE *, p_fdopen, 2, "w");
+                if (__stderrp != 0 && p_setvbuf != 0) {
+                    (void)CTB_DARWIN_CALL4(int, p_setvbuf, __stderrp, 0, _IONBF, 0);
+                }
+            }
+        }
+    }
+
+    void *sc = ctb_sc_handle();
+    const void **p_sess = (const void **)((sc != 0) ? dlsym(sc, "kSCDynamicStoreUseSessionKeys") : 0);
+    if (p_sess == 0) {
+        p_sess = (const void **)dlsym((void *)(intptr_t)-2, "kSCDynamicStoreUseSessionKeys");
+    }
+    if (p_sess != 0) {
+        kSCDynamicStoreUseSessionKeys = *p_sess;
+    }
+    const void **p_excl = (const void **)((sc != 0) ? dlsym(sc, "kSCPropNetProxiesExcludeSimpleHostnames") : 0);
+    if (p_excl == 0) {
+        p_excl = (const void **)dlsym((void *)(intptr_t)-2, "kSCPropNetProxiesExcludeSimpleHostnames");
+    }
+    if (p_excl != 0) {
+        kSCPropNetProxiesExcludeSimpleHostnames = *p_excl;
+    }
+    if (kSCDynamicStoreUseSessionKeys == 0 || kSCPropNetProxiesExcludeSimpleHostnames == 0) {
+        void *cf = ctb_cf_handle();
+        typedef const void *(*cf_create_t)(
+            const void *, const uint8_t *, long, uint32_t, uint8_t
+        );
+        cf_create_t cf_create = (cf != 0) ? (cf_create_t)dlsym(cf, "CFStringCreateWithBytes") : 0;
+        if (cf_create == 0) {
+            cf_create = (cf_create_t)dlsym((void *)(intptr_t)-2, "CFStringCreateWithBytes");
+        }
+        if (cf_create != 0) {
+            if (kSCDynamicStoreUseSessionKeys == 0) {
+                static const uint8_t s_sess[] = "UseSessionKeys";
+                kSCDynamicStoreUseSessionKeys = CTB_DARWIN_CALL5(
+                    const void *, cf_create, 0, s_sess, (long)(sizeof(s_sess) - 1), 0x08000100u, 0
+                );
+            }
+            if (kSCPropNetProxiesExcludeSimpleHostnames == 0) {
+                static const uint8_t s_excl[] = "ExcludeSimpleHostnames";
+                kSCPropNetProxiesExcludeSimpleHostnames = CTB_DARWIN_CALL5(
+                    const void *, cf_create, 0, s_excl, (long)(sizeof(s_excl) - 1), 0x08000100u, 0
+                );
+            }
+        }
+    }
+}
+
+void __assert_rtn(const char *func, const char *file, int line, const char *expr) {
+    typedef int (*fn_t)(const char *, const char *, int, const char *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "__assert_rtn");
+    if (native != 0) {
+        (void)CTB_DARWIN_CALL4(int, native, func, file, line, expr);
+    }
+    char buf[512];
+    int n = snprintf(
+        buf,
+        sizeof(buf),
+        "Assertion failed: (%s), function %s, file %s, line %d.\n",
+        expr ? expr : "",
+        func ? func : "",
+        file ? file : "",
+        line
+    );
+    if (n > 0) {
+        size_t len = (size_t)n < sizeof(buf) ? (size_t)n : sizeof(buf) - 1;
+        (void)write(2, buf, len);
+    }
+    abort();
+}
+
+int lchown(const char *path, uid_t owner, gid_t group) {
+    typedef int (*fn_t)(const char *, uid_t, gid_t);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "lchown");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int, native, path, owner, group);
+    }
+    struct ctb_stat_inode64 st;
+    if (ctb_lstat_inode64(path, &st) != 0) {
+        return -1;
+    }
+    if (S_ISLNK(st.st_mode)) {
+        errno = ENOTSUP;
+        return -1;
+    }
+    return chown(path, owner, group);
+}
+
+struct ctb_darwin_statvfs {
+    unsigned long f_bsize;
+    unsigned long f_frsize;
+    uint32_t f_blocks;
+    uint32_t f_bfree;
+    uint32_t f_bavail;
+    uint32_t f_files;
+    uint32_t f_ffree;
+    uint32_t f_favail;
+    unsigned long f_fsid;
+    unsigned long f_flag;
+    unsigned long f_namemax;
+};
+
+static void ctb_statfs_to_statvfs(
+    const struct ctb_darwin8_statfs *src,
+    struct ctb_darwin_statvfs *dst
+) {
+    memset(dst, 0, sizeof(*dst));
+    dst->f_bsize = (unsigned long)src->f_iosize;
+    dst->f_frsize = (unsigned long)src->f_bsize;
+    dst->f_blocks = (uint32_t)src->f_blocks;
+    dst->f_bfree = (uint32_t)src->f_bfree;
+    dst->f_bavail = (uint32_t)src->f_bavail;
+    dst->f_files = (uint32_t)src->f_files;
+    dst->f_ffree = (uint32_t)src->f_ffree;
+    dst->f_favail = (uint32_t)src->f_ffree;
+    dst->f_fsid = (unsigned long)src->f_fsid[0];
+    dst->f_flag = (unsigned long)((src->f_flags & 0x1) ? 0x1 : 0);
+    dst->f_namemax = 255;
+}
+
+int statvfs(const char *path, struct ctb_darwin_statvfs *buf) {
+    typedef int (*fn_t)(const char *, struct ctb_darwin_statvfs *);
+    typedef int (*statfs_t)(const char *, struct ctb_darwin8_statfs *);
+    static void *volatile s_fn = 0;
+    static void *volatile s_statfs = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "statvfs");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, path, buf);
+    }
+    statfs_t sf = (statfs_t)ctb_lookup_libsystem(&s_statfs, "statfs");
+    if (sf == 0 || buf == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    struct ctb_darwin8_statfs raw;
+    if (CTB_DARWIN_CALL2(int, sf, path, &raw) != 0) {
+        return -1;
+    }
+    ctb_statfs_to_statvfs(&raw, buf);
+    return 0;
+}
+
+int fstatvfs(int fd, struct ctb_darwin_statvfs *buf) {
+    typedef int (*fn_t)(int, struct ctb_darwin_statvfs *);
+    typedef int (*fstatfs_t)(int, struct ctb_darwin8_statfs *);
+    static void *volatile s_fn = 0;
+    static void *volatile s_fstatfs = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "fstatvfs");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, fd, buf);
+    }
+    fstatfs_t sf = (fstatfs_t)ctb_lookup_libsystem(&s_fstatfs, "fstatfs");
+    if (sf == 0 || buf == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    struct ctb_darwin8_statfs raw;
+    if (CTB_DARWIN_CALL2(int, sf, fd, &raw) != 0) {
+        return -1;
+    }
+    ctb_statfs_to_statvfs(&raw, buf);
+    return 0;
+}
+
+ssize_t getxattr(
+    const char *path,
+    const char *name,
+    void *value,
+    size_t size,
+    uint32_t position,
+    int options
+) {
+    typedef ssize_t (*fn_t)(const char *, const char *, void *, size_t, uint32_t, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "getxattr");
+    if (native != 0) {
+        return CTB_DARWIN_CALL6(ssize_t, native, path, name, value, size, position, options);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+ssize_t fgetxattr(
+    int fd,
+    const char *name,
+    void *value,
+    size_t size,
+    uint32_t position,
+    int options
+) {
+    typedef ssize_t (*fn_t)(int, const char *, void *, size_t, uint32_t, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "fgetxattr");
+    if (native != 0) {
+        return CTB_DARWIN_CALL6(ssize_t, native, fd, name, value, size, position, options);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+int setxattr(
+    const char *path,
+    const char *name,
+    const void *value,
+    size_t size,
+    uint32_t position,
+    int options
+) {
+    typedef int (*fn_t)(const char *, const char *, const void *, size_t, uint32_t, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "setxattr");
+    if (native != 0) {
+        return CTB_DARWIN_CALL6(int, native, path, name, value, size, position, options);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+int fsetxattr(
+    int fd,
+    const char *name,
+    const void *value,
+    size_t size,
+    uint32_t position,
+    int options
+) {
+    typedef int (*fn_t)(int, const char *, const void *, size_t, uint32_t, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "fsetxattr");
+    if (native != 0) {
+        return CTB_DARWIN_CALL6(int, native, fd, name, value, size, position, options);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+ssize_t listxattr(const char *path, char *namebuf, size_t size, int options) {
+    typedef ssize_t (*fn_t)(const char *, char *, size_t, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "listxattr");
+    if (native != 0) {
+        return CTB_DARWIN_CALL4(ssize_t, native, path, namebuf, size, options);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+ssize_t flistxattr(int fd, char *namebuf, size_t size, int options) {
+    typedef ssize_t (*fn_t)(int, char *, size_t, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "flistxattr");
+    if (native != 0) {
+        return CTB_DARWIN_CALL4(ssize_t, native, fd, namebuf, size, options);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+int removexattr(const char *path, const char *name, int options) {
+    typedef int (*fn_t)(const char *, const char *, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "removexattr");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int, native, path, name, options);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+ssize_t acl_copy_ext(void *buf_p, void *acl, ssize_t size) {
+    typedef ssize_t (*fn_t)(void *, void *, ssize_t);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_copy_ext");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(ssize_t, native, buf_p, acl, size);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+void *acl_copy_int(const void *buf_p) {
+    typedef void *(*fn_t)(const void *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_copy_int");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(void *, native, buf_p);
+    }
+    errno = ENOTSUP;
+    return 0;
+}
+
+int acl_free(void *obj_p) {
+    typedef int (*fn_t)(void *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_free");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, obj_p);
+    }
+    if (obj_p == 0) {
+        return 0;
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+void *acl_from_text(const char *buf_p) {
+    typedef void *(*fn_t)(const char *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_from_text");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(void *, native, buf_p);
+    }
+    errno = ENOTSUP;
+    return 0;
+}
+
+void *acl_get_fd(int fd) {
+    typedef void *(*fn_t)(int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_get_fd");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(void *, native, fd);
+    }
+    errno = ENOTSUP;
+    return 0;
+}
+
+void *acl_get_file(const char *path_p, int type) {
+    typedef void *(*fn_t)(const char *, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_get_file");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(void *, native, path_p, type);
+    }
+    errno = ENOTSUP;
+    return 0;
+}
+
+int acl_set_fd(int fd, void *acl) {
+    typedef int (*fn_t)(int, void *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_set_fd");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, fd, acl);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+int acl_set_file(const char *path_p, int type, void *acl) {
+    typedef int (*fn_t)(const char *, int, void *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_set_file");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int, native, path_p, type, acl);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+char *acl_to_text(void *acl, ssize_t *len_p) {
+    typedef char *(*fn_t)(void *, ssize_t *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_to_text");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(char *, native, acl, len_p);
+    }
+    errno = ENOTSUP;
+    return 0;
+}
+
+int acl_valid(void *acl) {
+    typedef int (*fn_t)(void *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "acl_valid");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, acl);
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+const void *CFStringCreateWithBytesNoCopy(
+    const void *alloc,
+    const uint8_t *bytes,
+    long num_bytes,
+    uint32_t encoding,
+    uint8_t is_external,
+    const void *contents_deallocator
+) {
+    typedef const void *(*nocopy_t)(
+        const void *, const uint8_t *, long, uint32_t, uint8_t, const void *
+    );
+    typedef const void *(*copy_t)(
+        const void *, const uint8_t *, long, uint32_t, uint8_t
+    );
+    static void *volatile s_nocopy = 0;
+    static void *volatile s_copy = 0;
+    void *cf = ctb_cf_handle();
+    void *fn = __atomic_load_n(&s_nocopy, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        fn = (cf != 0) ? dlsym(cf, "CFStringCreateWithBytesNoCopy") : 0;
+        if (fn == 0) {
+            fn = dlsym((void *)(intptr_t)-2, "CFStringCreateWithBytesNoCopy");
+        }
+        if (fn == 0) {
+            fn = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_nocopy, fn, __ATOMIC_RELEASE);
+    }
+    if (fn != CTB_SENTINEL) {
+        return CTB_DARWIN_CALL6(
+            const void *,
+            (nocopy_t)fn,
+            alloc,
+            bytes,
+            num_bytes,
+            encoding,
+            is_external,
+            contents_deallocator
+        );
+    }
+    void *cp = __atomic_load_n(&s_copy, __ATOMIC_ACQUIRE);
+    if (cp == 0) {
+        cp = (cf != 0) ? dlsym(cf, "CFStringCreateWithBytes") : 0;
+        if (cp == 0) {
+            cp = dlsym((void *)(intptr_t)-2, "CFStringCreateWithBytes");
+        }
+        if (cp == 0) {
+            cp = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_copy, cp, __ATOMIC_RELEASE);
+    }
+    if (cp != CTB_SENTINEL) {
+        return CTB_DARWIN_CALL5(
+            const void *,
+            (copy_t)cp,
+            alloc,
+            bytes,
+            num_bytes,
+            encoding,
+            is_external
+        );
+    }
+    return 0;
+}
+
+void *SCDynamicStoreCreateWithOptions(
+    const void *allocator,
+    const void *name,
+    const void *store_options,
+    void *callout,
+    void *context
+) {
+    typedef void *(*with_opts_t)(const void *, const void *, const void *, void *, void *);
+    typedef void *(*basic_t)(const void *, const void *, void *, void *);
+    static void *volatile s_opts = 0;
+    static void *volatile s_basic = 0;
+    void *sc = ctb_sc_handle();
+    void *fn = __atomic_load_n(&s_opts, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        fn = (sc != 0) ? dlsym(sc, "SCDynamicStoreCreateWithOptions") : 0;
+        if (fn == 0) {
+            fn = dlsym((void *)(intptr_t)-2, "SCDynamicStoreCreateWithOptions");
+        }
+        if (fn == 0) {
+            fn = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_opts, fn, __ATOMIC_RELEASE);
+    }
+    if (fn != CTB_SENTINEL) {
+        return CTB_DARWIN_CALL5(
+            void *, (with_opts_t)fn, allocator, name, store_options, callout, context
+        );
+    }
+    void *bf = __atomic_load_n(&s_basic, __ATOMIC_ACQUIRE);
+    if (bf == 0) {
+        bf = (sc != 0) ? dlsym(sc, "SCDynamicStoreCreate") : 0;
+        if (bf == 0) {
+            bf = dlsym((void *)(intptr_t)-2, "SCDynamicStoreCreate");
+        }
+        if (bf == 0) {
+            bf = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_basic, bf, __ATOMIC_RELEASE);
+    }
+    if (bf != CTB_SENTINEL) {
+        return CTB_DARWIN_CALL4(
+            void *, (basic_t)bf, allocator, name, callout, context
+        );
+    }
+    return 0;
+}
+
+#endif /* __powerpc__ */
 
 

@@ -474,6 +474,8 @@ def main() -> int:
 
     def write_shim(shim_path: pathlib.Path, crate_list: list[str]) -> None:
         shim_lines: list[str] = []
+        if is_test and not use_no_std:
+            shim_lines.append("#![feature(test)]")
         if has_noprelude_std:
             shim_lines.append("#![no_std]")
             shim_lines.append("#![allow(unused_extern_crates)]")
@@ -485,8 +487,10 @@ def main() -> int:
             shim_lines.append("extern crate core;")
         else:
             shim_lines.append("#![allow(unused_extern_crates)]")
+        if is_test and not use_no_std:
+            shim_lines.append("extern crate test as _;")
         for cname_part in crate_list:
-            if cname_part in ("crate", "self", "super", "Self", "std", "core"):
+            if cname_part in ("crate", "self", "super", "Self", "std", "core", "test"):
                 continue
             shim_lines.append(f"extern crate r#{cname_part} as _;")
         shim_path.write_text("\n".join(shim_lines) + "\n", encoding="utf-8")

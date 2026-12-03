@@ -1106,7 +1106,7 @@ SECTIONS {{\n\
     // 8. Build Mach-O symbol table (`local`, `extdef`, `undef`) so every
     //    `ExternalPpcImport` has its final `output_sym_idx`.
     let local_syms: Vec<(Vec<u8>, u8, u8, u16, u32)> = Vec::new();
-    let extdef_syms: Vec<(Vec<u8>, u8, u8, u16, u32)> = vec![
+    let mut extdef_syms: Vec<(Vec<u8>, u8, u8, u16, u32)> = vec![
         (
             b"__mh_execute_header".to_vec(),
             (macho::N_SECT | macho::N_EXT).0,
@@ -1122,6 +1122,53 @@ SECTIONS {{\n\
             entry_va,
         ),
     ];
+
+    // Export classic Darwin crt1 globals (`_NXArgc`, `_NXArgv`, `_environ`,
+    // `___progname`, `__dyld_func_lookup`) so Darwin 7/8 `libSystem` can
+    // resolve them dynamically from the main executable's symbol table.
+    let all_macho_sects: Vec<(u32, u32)> = macho_text_sects
+        .iter()
+        .chain(macho_data_sects.iter())
+        .map(|s| (s.addr, s.size))
+        .collect();
+    for (elf_name, macho_name) in [
+        ("NXArgc", b"_NXArgc".as_slice()),
+        ("NXArgv", b"_NXArgv".as_slice()),
+        ("environ", b"_environ".as_slice()),
+        ("__progname", b"___progname".as_slice()),
+        ("_dyld_func_lookup", b"__dyld_func_lookup".as_slice()),
+    ] {
+        if let Some(sym) = pass2_elf.symbols().find(|s| {
+            s.section_index().is_some()
+                && s.name().ok() == Some(elf_name)
+        }) {
+            let va = u32::try_from(sym.address())
+                .context("crt1 export symbol VA overflow")?;
+            let sect_ord = all_macho_sects
+                .iter()
+                .enumerate()
+                .find_map(|(idx, &(s_addr, s_sz))| {
+                    let s_end = s_addr.saturating_add(s_sz);
+                    if va >= s_addr && va < s_end {
+                        u8::try_from(idx.saturating_add(1)).ok()
+                    } else {
+                        None
+                    }
+                });
+            if let Some(ord) = sect_ord {
+                extdef_syms.push((
+                    macho_name.to_vec(),
+                    (macho::N_SECT | macho::N_EXT).0,
+                    ord,
+                    macho::REFERENCED_DYNAMICALLY.0,
+                    va,
+                ));
+            }
+        }
+    }
+    // Classic Darwin dyld performs binary search over the `extdef` symbol
+    // table, so `extdef_syms` MUST be sorted lexicographically by name.
+    extdef_syms.sort_by(|a, b| a.0.cmp(&b.0));
 
     let ilocalsym: u32 = 0;
     let nlocalsym =
