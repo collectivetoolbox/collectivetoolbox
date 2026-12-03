@@ -46,7 +46,9 @@ use ctb_formats_dcdata::seed_graph::{
 use ctb_formats_dcstring::converters::wasm_to_rust::{
     IncrementalBundleState, PersistedDescriptorEntry, PersistedGraphAliasEntry,
     PersistedNormFnEntry, PersistedShardEntry, RegistryManifestOptions,
-    SubstituteBundleInput, emit_registry_generated_source,
+    SubstituteBundleInput, emit_chunk_cargo_toml, emit_dispatch_cargo_toml,
+    emit_dispatch_generated_source, emit_registry_generated_source,
+    emit_umbrella_cargo_toml, shard_crate_package_name,
     transpile_wasm_bundle_incremental, transpile_wasm_bundle_to_safe_rust,
     transpiler_fingerprint_sha256, validate_wasm_for_substitute,
 };
@@ -54,6 +56,14 @@ use sha2::{Digest, Sha256};
 
 const MANIFEST_BEGIN_MARKER: &str = "// @manifest-v1-begin";
 const MANIFEST_END_MARKER: &str = "// @manifest-v1-end";
+const ROOT_DEV_PROFILES_BEGIN: &str =
+    "# @generated-wasm-substitutes-dev-profiles-begin";
+const ROOT_DEV_PROFILES_END: &str =
+    "# @generated-wasm-substitutes-dev-profiles-end";
+const ROOT_TEST_PROFILES_BEGIN: &str =
+    "# @generated-wasm-substitutes-test-profiles-begin";
+const ROOT_TEST_PROFILES_END: &str =
+    "# @generated-wasm-substitutes-test-profiles-end";
 
 /// Configuration parsed from CLI flags for [`run_generator`].
 #[derive(Debug, Clone, Default)]
@@ -111,14 +121,25 @@ fn format_manifest_block(
     let mut out = String::new();
     let _ = writeln!(out, "{MANIFEST_BEGIN_MARKER}");
     for shard in &bundle.shards {
+        let deps_str = if shard.dep_file_stems.is_empty() {
+            "-".to_owned()
+        } else {
+            shard
+                .dep_file_stems
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(",")
+        };
         let _ = writeln!(
             out,
-            "// @shard {} {} {} {} {}",
+            "// @shard {} {} {} {} {} {}",
             shard.chunk_prefix,
             shard.sub_idx,
             shard.file_stem,
             shard.rust_mod_ident,
             encode_hex_lower(&shard.content_sha256),
+            deps_str,
         );
     }
     for sig_slug in &bundle.sig_slugs {
@@ -218,10 +239,21 @@ fn parse_manifest_from_registry_str(
         }
         if let Some(rest) = trimmed.strip_prefix("// @shard ") {
             let parts: Vec<&str> = rest.split_whitespace().collect();
-            let [chunk_prefix, sub_idx_s, file_stem, rust_mod_ident, sha_hex] =
-                parts.as_slice()
+            let [
+                chunk_prefix,
+                sub_idx_s,
+                file_stem,
+                rust_mod_ident,
+                sha_hex,
+                deps_s,
+            ] = parts.as_slice()
             else {
-                bail!("Malformed @shard line in registry.generated.rs");
+                return Ok(None);
+            };
+            let dep_file_stems: BTreeSet<String> = if *deps_s == "-" {
+                BTreeSet::new()
+            } else {
+                deps_s.split(',').map(ToOwned::to_owned).collect()
             };
             bundle.shards.push(PersistedShardEntry {
                 chunk_prefix: (*chunk_prefix).to_owned(),
@@ -229,6 +261,7 @@ fn parse_manifest_from_registry_str(
                 file_stem: (*file_stem).to_owned(),
                 rust_mod_ident: (*rust_mod_ident).to_owned(),
                 content_sha256: decode_sha256_hex(sha_hex)?,
+                dep_file_stems,
             });
         } else if let Some(rest) = trimmed.strip_prefix("// @sig ") {
             let slug = rest.trim();
@@ -308,9 +341,13 @@ fn parse_manifest_from_registry_str(
 
 fn expected_files_for_bundle(bundle: &IncrementalBundleState) -> BTreeSet<String> {
     let mut files = BTreeSet::new();
+    files.insert("Cargo.toml".to_owned());
     files.insert("registry.generated.rs".to_owned());
+    files.insert("dispatch/Cargo.toml".to_owned());
+    files.insert("dispatch/dispatch.generated.rs".to_owned());
     for shard in &bundle.shards {
-        files.insert(format!("{}.generated.rs", shard.file_stem));
+        files.insert(format!("chunks/{}/Cargo.toml", shard.file_stem));
+        files.insert(format!("chunks/{}/chunk.generated.rs", shard.file_stem));
     }
     files
 }
@@ -320,16 +357,28 @@ fn verify_disk_shards_intact(
     bundle: &IncrementalBundleState,
 ) -> Result<()> {
     for shard in &bundle.shards {
-        let filename = format!("{}.generated.rs", shard.file_stem);
-        let path = out_dir.join(&filename);
-        let bytes = fs::read(&path).with_context(|| {
-            format!("Missing generated substitute shard {}", path.display())
+        let rs_rel = format!("chunks/{}/chunk.generated.rs", shard.file_stem);
+        let rs_path = out_dir.join(&rs_rel);
+        let bytes = fs::read(&rs_path).with_context(|| {
+            format!("Missing generated substitute shard {}", rs_path.display())
         })?;
         let actual_sha: [u8; 32] = Sha256::digest(&bytes).into();
         ensure!(
             actual_sha == shard.content_sha256,
             "Generated substitute shard {} content hash mismatch on disk",
-            path.display()
+            rs_path.display()
+        );
+        let toml_rel = format!("chunks/{}/Cargo.toml", shard.file_stem);
+        let toml_path = out_dir.join(&toml_rel);
+        let actual_toml = fs::read_to_string(&toml_path).with_context(|| {
+            format!("Missing generated shard manifest {}", toml_path.display())
+        })?;
+        let expected_toml =
+            emit_chunk_cargo_toml(&shard.file_stem, &shard.dep_file_stems);
+        ensure!(
+            actual_toml == expected_toml,
+            "Generated shard manifest {} is out of date",
+            toml_path.display()
         );
     }
     Ok(())
@@ -354,6 +403,100 @@ fn render_registry_with_manifest(
     )
 }
 
+fn render_root_profile_block(
+    profile_name: &str,
+    begin_marker: &str,
+    end_marker: &str,
+    bundle: &IncrementalBundleState,
+) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "{begin_marker}");
+    let _ = writeln!(
+        out,
+        "[profile.{profile_name}.package.ctb-wasm-substitutes-dispatch]\n\
+         opt-level = 2\n\
+         debug = 0"
+    );
+    for shard in &bundle.shards {
+        let pkg = shard_crate_package_name(&shard.file_stem);
+        let _ = writeln!(
+            out,
+            "\n[profile.{profile_name}.package.{pkg}]\n\
+             opt-level = 2\n\
+             debug = 0"
+        );
+    }
+    out.push_str(end_marker);
+    out
+}
+
+fn replace_marker_block(
+    text: &str,
+    begin_marker: &str,
+    end_marker: &str,
+    replacement: &str,
+) -> Result<String> {
+    let start = text.find(begin_marker).with_context(|| {
+        format!("Missing marker '{begin_marker}' in root Cargo.toml")
+    })?;
+    let end_rel = text
+        .get(start..)
+        .and_then(|s| s.find(end_marker))
+        .with_context(|| {
+            format!("Missing marker '{end_marker}' in root Cargo.toml")
+        })?;
+    let end = start
+        .saturating_add(end_rel)
+        .saturating_add(end_marker.len());
+    let prefix = text.get(..start).context("Marker prefix slice failed")?;
+    let suffix = text.get(end..).context("Marker suffix slice failed")?;
+    Ok(format!("{prefix}{replacement}{suffix}"))
+}
+
+fn sync_root_cargo_toml_profiles(
+    root_cargo_toml: &Path,
+    bundle: &IncrementalBundleState,
+    check: bool,
+) -> Result<bool> {
+    let current = fs::read_to_string(root_cargo_toml).with_context(|| {
+        format!("Failed to read {}", root_cargo_toml.display())
+    })?;
+    let dev_block = render_root_profile_block(
+        "dev",
+        ROOT_DEV_PROFILES_BEGIN,
+        ROOT_DEV_PROFILES_END,
+        bundle,
+    );
+    let test_block = render_root_profile_block(
+        "test",
+        ROOT_TEST_PROFILES_BEGIN,
+        ROOT_TEST_PROFILES_END,
+        bundle,
+    );
+    let updated = replace_marker_block(
+        &current,
+        ROOT_DEV_PROFILES_BEGIN,
+        ROOT_DEV_PROFILES_END,
+        &dev_block,
+    )?;
+    let updated = replace_marker_block(
+        &updated,
+        ROOT_TEST_PROFILES_BEGIN,
+        ROOT_TEST_PROFILES_END,
+        &test_block,
+    )?;
+    if updated == current {
+        return Ok(false);
+    }
+    ensure!(
+        !check,
+        "Root {} WASM substitute profile blocks are out of date; run ./scripts/generate-wasm-substitutes",
+        root_cargo_toml.display()
+    );
+    write_atomic(root_cargo_toml, &updated)?;
+    Ok(true)
+}
+
 fn substitutes_output_dir(repo_root: &Path) -> PathBuf {
     repo_root
         .join("src")
@@ -361,31 +504,73 @@ fn substitutes_output_dir(repo_root: &Path) -> PathBuf {
         .join("wasm_substitutes")
 }
 
-fn list_disk_generated_rs_files(out_dir: &Path) -> Result<BTreeSet<String>> {
-    let mut files = BTreeSet::new();
-    if !out_dir.exists() {
-        return Ok(files);
+fn collect_generated_files_recursive(
+    base_dir: &Path,
+    dir: &Path,
+    files: &mut BTreeSet<String>,
+) -> Result<()> {
+    if !dir.exists() {
+        return Ok(());
     }
-    let entries = fs::read_dir(out_dir).with_context(|| {
+    let entries = fs::read_dir(dir).with_context(|| {
         format!(
             "Failed to read substitute output directory {}",
-            out_dir.display()
+            dir.display()
         )
     })?;
     for entry_res in entries {
         let entry = entry_res?;
-        if !entry.file_type()?.is_file() {
+        let path = entry.path();
+        let file_type = entry.file_type()?;
+        if file_type.is_dir() {
+            let name_os = entry.file_name();
+            if name_os == "target" {
+                continue;
+            }
+            collect_generated_files_recursive(base_dir, &path, files)?;
             continue;
         }
-        let name_os = entry.file_name();
-        let Some(name) = name_os.to_str() else {
+        if !file_type.is_file() {
+            continue;
+        }
+        let Ok(rel) = path.strip_prefix(base_dir) else {
             continue;
         };
-        if name.ends_with(".generated.rs") {
-            files.insert(name.to_owned());
+        let rel_str = rel.to_string_lossy().replace('\\', "/");
+        if rel_str.ends_with(".generated.rs")
+            || rel_str == "Cargo.toml"
+            || rel_str.ends_with("/Cargo.toml")
+        {
+            files.insert(rel_str);
         }
     }
+    Ok(())
+}
+
+fn list_disk_generated_rs_files(out_dir: &Path) -> Result<BTreeSet<String>> {
+    let mut files = BTreeSet::new();
+    collect_generated_files_recursive(out_dir, out_dir, &mut files)?;
     Ok(files)
+}
+
+fn prune_empty_chunk_dirs(out_dir: &Path) -> Result<()> {
+    let chunks_dir = out_dir.join("chunks");
+    if !chunks_dir.is_dir() {
+        return Ok(());
+    }
+    for entry_res in fs::read_dir(&chunks_dir)? {
+        let entry = entry_res?;
+        let path = entry.path();
+        if path.is_dir() && fs::read_dir(&path)?.next().is_none() {
+            fs::remove_dir(&path).with_context(|| {
+                format!(
+                    "Failed to remove empty orphaned shard directory {}",
+                    path.display()
+                )
+            })?;
+        }
+    }
+    Ok(())
 }
 
 fn write_atomic(path: &Path, content: &str) -> Result<()> {
@@ -394,7 +579,11 @@ fn write_atomic(path: &Path, content: &str) -> Result<()> {
             format!("Failed to create directory {}", parent.display())
         })?;
     }
-    let tmp_path = path.with_extension("generated.rs.tmp");
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .with_context(|| format!("Invalid target path {}", path.display()))?;
+    let tmp_path = path.with_file_name(format!(".{file_name}.tmp"));
     fs::write(&tmp_path, content.as_bytes()).with_context(|| {
         format!("Failed to write temporary file {}", tmp_path.display())
     })?;
@@ -430,7 +619,7 @@ fn wasm_compiler_fingerprint_sha256() -> [u8; 32] {
 
 fn codegen_fingerprint_sha256(transpiler_digest: &[u8; 32]) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-substitute-codegen-v7");
+    hasher.update(b"ctb-wasm-substitute-codegen-v8");
     hasher.update(SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION.to_le_bytes());
     hasher.update(include_bytes!("wasm_substitutes_gen.rs"));
     hasher.update(transpiler_digest);
@@ -545,7 +734,7 @@ fn compute_bundle_state_hash(
     head_watermark_id: u128,
 ) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-substitute-state-v7");
+    hasher.update(b"ctb-wasm-substitute-state-v8");
     hasher.update(codegen_digest);
     hasher.update(head_watermark_id.to_le_bytes());
     hasher.finalize().into()
@@ -849,6 +1038,7 @@ struct SyncOutcome {
 
 fn sync_substitutes_dir_with_nodes(
     out_dir: &Path,
+    root_cargo_toml: Option<&Path>,
     cache_root_dir: Option<&Path>,
     head_watermark_id: u128,
     codegen_digest: &[u8; 32],
@@ -857,6 +1047,9 @@ fn sync_substitutes_dir_with_nodes(
     load_nodes: impl FnOnce() -> Result<Vec<LedgerNode>>,
 ) -> Result<SyncOutcome> {
     let registry_path = out_dir.join("registry.generated.rs");
+    let dispatch_rs_path = out_dir.join("dispatch/dispatch.generated.rs");
+    let dispatch_toml_path = out_dir.join("dispatch/Cargo.toml");
+    let umbrella_toml_path = out_dir.join("Cargo.toml");
     let codegen_hex = encode_hex_lower(codegen_digest);
     let bundle_hash =
         compute_bundle_state_hash(codegen_digest, head_watermark_id);
@@ -905,6 +1098,28 @@ fn sync_substitutes_dir_with_nodes(
             out_dir.display()
         );
         verify_disk_shards_intact(out_dir, &manifest.bundle)?;
+        let expected_dispatch_rs =
+            emit_dispatch_generated_source(&manifest.bundle)?;
+        ensure!(
+            fs::read_to_string(&dispatch_rs_path).ok().as_deref()
+                == Some(expected_dispatch_rs.as_str()),
+            "Generated substitute dispatch '{}' is out of date; run ./scripts/generate-wasm-substitutes",
+            dispatch_rs_path.display()
+        );
+        let expected_dispatch_toml = emit_dispatch_cargo_toml();
+        ensure!(
+            fs::read_to_string(&dispatch_toml_path).ok().as_deref()
+                == Some(expected_dispatch_toml.as_str()),
+            "Generated substitute dispatch manifest '{}' is out of date; run ./scripts/generate-wasm-substitutes",
+            dispatch_toml_path.display()
+        );
+        let expected_umbrella_toml = emit_umbrella_cargo_toml(&manifest.bundle);
+        ensure!(
+            fs::read_to_string(&umbrella_toml_path).ok().as_deref()
+                == Some(expected_umbrella_toml.as_str()),
+            "Generated substitute umbrella manifest '{}' is out of date; run ./scripts/generate-wasm-substitutes",
+            umbrella_toml_path.display()
+        );
         let expected_reg = render_registry_with_manifest(
             &manifest.bundle,
             &manifest.revisions,
@@ -917,6 +1132,13 @@ fn sync_substitutes_dir_with_nodes(
             "Generated substitute registry '{}' is out of date; run ./scripts/generate-wasm-substitutes",
             registry_path.display()
         );
+        if let Some(root_toml) = root_cargo_toml {
+            let _ = sync_root_cargo_toml_profiles(
+                root_toml,
+                &manifest.bundle,
+                true,
+            )?;
+        }
         let compiled_revs = manifest
             .revisions
             .values()
@@ -961,6 +1183,9 @@ fn sync_substitutes_dir_with_nodes(
         if manifest.watermark_node_id == head_watermark_id
             && manifest.input_sha256_hex == bundle_hex
             && disk_files == prior_expected
+            && root_cargo_toml.is_none_or(|p| {
+                sync_root_cargo_toml_profiles(p, &manifest.bundle, true).is_ok()
+            })
         {
             println!(
                 "[generate-wasm-substitutes] bundle up-to-date ({short_hex} @ l{head_watermark_id}, {} files)",
@@ -1029,6 +1254,10 @@ fn sync_substitutes_dir_with_nodes(
                 &manifest.bundle,
                 &new_inputs,
             )?;
+            let new_dispatch_rs =
+                emit_dispatch_generated_source(&inc_out.state)?;
+            let new_dispatch_toml = emit_dispatch_cargo_toml();
+            let new_umbrella_toml = emit_umbrella_cargo_toml(&inc_out.state);
             let new_reg = render_registry_with_manifest(
                 &inc_out.state,
                 &manifest.revisions,
@@ -1042,11 +1271,25 @@ fn sync_substitutes_dir_with_nodes(
                 write_atomic(&out_dir.join(rel_name), content)?;
                 updated_count = updated_count.saturating_add(1);
             }
-            if fs::read_to_string(&registry_path).ok().as_deref()
-                != Some(new_reg.as_str())
-            {
-                write_atomic(&registry_path, &new_reg)?;
-                updated_count = updated_count.saturating_add(1);
+            for (target_path, content) in [
+                (&dispatch_rs_path, &new_dispatch_rs),
+                (&dispatch_toml_path, &new_dispatch_toml),
+                (&umbrella_toml_path, &new_umbrella_toml),
+                (&registry_path, &new_reg),
+            ] {
+                if fs::read_to_string(target_path).ok().as_deref()
+                    != Some(content.as_str())
+                {
+                    write_atomic(target_path, content)?;
+                    updated_count = updated_count.saturating_add(1);
+                }
+            }
+            if let Some(root_toml) = root_cargo_toml {
+                let _ = sync_root_cargo_toml_profiles(
+                    root_toml,
+                    &inc_out.state,
+                    false,
+                )?;
             }
 
             let final_expected = expected_files_for_bundle(&inc_out.state);
@@ -1061,6 +1304,7 @@ fn sync_substitutes_dir_with_nodes(
                     })?;
                 }
             }
+            prune_empty_chunk_dirs(out_dir)?;
             println!(
                 "[generate-wasm-substitutes] incrementally synchronized {} files ({updated_count} updated, {reused_shards_count} existing shards reused, {new_compiled_count} new snapshots converted; {short_hex} @ l{head_watermark_id})",
                 final_expected.len(),
@@ -1110,6 +1354,7 @@ fn sync_substitutes_dir_with_nodes(
         &IncrementalBundleState::default(),
         &all_inputs,
     )?;
+    let dispatch_src = emit_dispatch_generated_source(&full_out.state)?;
     let reg_src = render_registry_with_manifest(
         &full_out.state,
         &lowered.rev_updates,
@@ -1119,6 +1364,14 @@ fn sync_substitutes_dir_with_nodes(
     )?;
 
     let mut generated_files = full_out.new_shard_files;
+    generated_files
+        .insert("dispatch/dispatch.generated.rs".to_owned(), dispatch_src);
+    generated_files
+        .insert("dispatch/Cargo.toml".to_owned(), emit_dispatch_cargo_toml());
+    generated_files.insert(
+        "Cargo.toml".to_owned(),
+        emit_umbrella_cargo_toml(&full_out.state),
+    );
     generated_files.insert("registry.generated.rs".to_owned(), reg_src);
     let expected_files: BTreeSet<String> =
         generated_files.keys().cloned().collect();
@@ -1138,6 +1391,13 @@ fn sync_substitutes_dir_with_nodes(
             updated_count = updated_count.saturating_add(1);
         }
     }
+    if let Some(root_toml) = root_cargo_toml {
+        let _ = sync_root_cargo_toml_profiles(
+            root_toml,
+            &full_out.state,
+            false,
+        )?;
+    }
     for old_name in &disk_files {
         if !expected_files.contains(old_name) {
             let orphan_path = out_dir.join(old_name);
@@ -1149,6 +1409,7 @@ fn sync_substitutes_dir_with_nodes(
             })?;
         }
     }
+    prune_empty_chunk_dirs(out_dir)?;
     println!(
         "[generate-wasm-substitutes] synchronized {} files ({updated_count} updated, {unchanged_count} unchanged; {total_bytes} bytes across {compiled_count} snapshots; {short_hex} @ l{head_watermark_id})",
         generated_files.len(),
@@ -1176,8 +1437,10 @@ pub fn run_generator(repo_root: &Path, opts: &GenerateOptions) -> Result<()> {
     let graph_bundles_dir =
         repo_root.join(ctb_formats_dcdata::ctbnbdl::GRAPH_BUNDLES_REL_PATH);
 
+    let root_cargo_toml = repo_root.join("Cargo.toml");
     let _ = sync_substitutes_dir_with_nodes(
         &out_dir,
+        Some(&root_cargo_toml),
         Some(&cache_root_dir),
         head_watermark_id,
         &codegen_digest,
@@ -1261,6 +1524,7 @@ mod tests {
         let loads_step1 = Cell::new(0usize);
         let out1 = sync_substitutes_dir_with_nodes(
             &out_dir,
+            None,
             Some(&cache_dir),
             node_a.id,
             &codegen_v1,
@@ -1274,14 +1538,19 @@ mod tests {
         assert_eq!(loads_step1.get(), 1);
         assert_eq!(out1.mode, SyncMode::Full);
         assert_eq!(out1.newly_compiled_snapshots, 1);
-        let chunk_a_path = out_dir.join("85899_34592.generated.rs");
+        let chunk_a_path = out_dir.join("chunks/85899_34592/chunk.generated.rs");
         assert!(chunk_a_path.is_file());
+        assert!(out_dir.join("chunks/85899_34592/Cargo.toml").is_file());
+        assert!(out_dir.join("dispatch/dispatch.generated.rs").is_file());
+        assert!(out_dir.join("dispatch/Cargo.toml").is_file());
+        assert!(out_dir.join("Cargo.toml").is_file());
         let chunk_a_src_initial = fs::read_to_string(&chunk_a_path)?;
 
         // 2. Up-to-date normal run AND `--check` do not even invoke `load_nodes`!
         let loads_noop = Cell::new(0usize);
         let out_noop = sync_substitutes_dir_with_nodes(
             &out_dir,
+            None,
             Some(&cache_dir),
             node_a.id,
             &codegen_v1,
@@ -1296,6 +1565,7 @@ mod tests {
         assert_eq!(out_noop.newly_compiled_snapshots, 0);
         let out_chk = sync_substitutes_dir_with_nodes(
             &out_dir,
+            None,
             Some(&cache_dir),
             node_a.id,
             &codegen_v1,
@@ -1314,13 +1584,14 @@ mod tests {
 
         // 3. Delete `cache_dir` completely (simulating a fresh checkout) and append `node_b`
         // in chunk `85899_34692`. `--check` must fail before sync, and incremental sync must
-        // convert ONLY `node_b` (1 snapshot, not 2!) without rewriting `85899_34592.generated.rs`!
+        // convert ONLY `node_b` (1 snapshot, not 2!) without rewriting `chunks/85899_34592/chunk.generated.rs`!
         if cache_dir.exists() {
             fs::remove_dir_all(&cache_dir)?;
         }
         assert!(
             sync_substitutes_dir_with_nodes(
                 &out_dir,
+                None,
                 Some(&cache_dir),
                 node_b.id,
                 &codegen_v1,
@@ -1337,6 +1608,7 @@ mod tests {
         let out_inc = sync_substitutes_dir_with_nodes(
             &out_dir,
             None,
+            None,
             node_b.id,
             &codegen_v1,
             &compiler_v1,
@@ -1345,8 +1617,8 @@ mod tests {
         )?;
         assert_eq!(out_inc.mode, SyncMode::Incremental);
         assert_eq!(out_inc.newly_compiled_snapshots, 1);
-        assert_eq!(out_inc.updated_files, 2);
-        let chunk_b_path = out_dir.join("85899_34692.generated.rs");
+        assert_eq!(out_inc.updated_files, 4);
+        let chunk_b_path = out_dir.join("chunks/85899_34692/chunk.generated.rs");
         assert!(chunk_b_path.is_file());
         assert_eq!(fs::read_to_string(&chunk_a_path)?, chunk_a_src_initial);
 
@@ -1359,6 +1631,7 @@ mod tests {
         };
         let out_meta = sync_substitutes_dir_with_nodes(
             &out_dir,
+            None,
             None,
             node_c.id,
             &codegen_v1,
@@ -1373,6 +1646,7 @@ mod tests {
         // `--check` passes at `node_c.id`!
         sync_substitutes_dir_with_nodes(
             &out_dir,
+            None,
             None,
             node_c.id,
             &codegen_v1,
@@ -1391,6 +1665,7 @@ mod tests {
             sync_substitutes_dir_with_nodes(
                 &out_dir,
                 None,
+                None,
                 node_c.id,
                 &codegen_v2,
                 &compiler_v1,
@@ -1405,6 +1680,7 @@ mod tests {
         let out_regen = sync_substitutes_dir_with_nodes(
             &out_dir,
             None,
+            None,
             node_c.id,
             &codegen_v2,
             &compiler_v1,
@@ -1415,6 +1691,7 @@ mod tests {
         assert_eq!(out_regen.newly_compiled_snapshots, 2);
         sync_substitutes_dir_with_nodes(
             &out_dir,
+            None,
             None,
             node_c.id,
             &codegen_v2,

@@ -75,6 +75,9 @@ opt-level = 3
 opt-level = 2
 debug = 0
 
+# @generated-wasm-substitutes-dev-profiles-begin
+# @generated-wasm-substitutes-dev-profiles-end
+
 [profile.dev.package.cpufeatures]
 opt-level = 2
 
@@ -193,6 +196,9 @@ opt-level = 3
 [profile.test.package.ctb-wasm-substitutes]
 opt-level = 2
 debug = 0
+
+# @generated-wasm-substitutes-test-profiles-begin
+# @generated-wasm-substitutes-test-profiles-end
 
 [profile.test.package.cpufeatures]
 opt-level = 2

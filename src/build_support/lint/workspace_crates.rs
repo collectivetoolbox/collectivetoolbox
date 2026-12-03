@@ -240,7 +240,29 @@ pub fn check_workspace_crates(
         .parse()
         .with_context(|| "failed to parse root Cargo.toml")?;
 
-    let declared_paths = collect_declared_crate_paths(&root_table);
+    let mut declared_paths = collect_declared_crate_paths(&root_table);
+    // Generated WASM substitute sub-crates under `src/formats/wasm_substitutes/`
+    // are owned and declared by `src/formats/wasm_substitutes/Cargo.toml` (which
+    // itself is registered in root `Cargo.toml`, so Cargo automatically includes
+    // all of its path dependencies in the workspace).
+    let wasm_subs_dir = workspace_root
+        .join("src")
+        .join("formats")
+        .join("wasm_substitutes");
+    let wasm_subs_manifest = wasm_subs_dir.join("Cargo.toml");
+    if declared_paths.contains(Path::new("src/formats/wasm_substitutes"))
+        && wasm_subs_manifest.is_file()
+        && let Ok(sub_text) = fs::read_to_string(&wasm_subs_manifest)
+        && let Ok(sub_table) = sub_text.parse::<Table>()
+    {
+        for sub_rel in collect_declared_crate_paths(&sub_table) {
+            let joined =
+                normalize_rel_path(&Path::new("src/formats/wasm_substitutes").join(&sub_rel));
+            if joined.starts_with("src/formats/wasm_substitutes") {
+                declared_paths.insert(joined);
+            }
+        }
+    }
     let excluded_paths = collect_excluded_paths(&root_table);
 
     let mut violations = Vec::new();

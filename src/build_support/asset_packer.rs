@@ -661,16 +661,18 @@ fn is_excluded_rust_doc_rel_path(rel_path: &Path) -> bool {
     let Some(std::path::Component::Normal(first)) = comps.next() else {
         return false;
     };
+    let first_str = first.to_string_lossy();
     if first == ".lock"
         || first == "search.index"
         || first == "ctb_formats_kaitai"
-        || first == "ctb_wasm_substitutes"
+        || first_str.starts_with("ctb_wasm_sub")
     {
         return true;
     }
     if first == "src"
         && let Some(std::path::Component::Normal(second)) = comps.next()
-        && (second == "ctb_formats_kaitai" || second == "ctb_wasm_substitutes")
+        && (second == "ctb_formats_kaitai"
+            || second.to_string_lossy().starts_with("ctb_wasm_sub"))
     {
         return true;
     }

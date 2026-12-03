@@ -18,7 +18,7 @@
 # with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 # Unified CLI entry point for managing, snapshotting, and testing Collective
-# Toolbox QEMU VMs. Available platforms are discovered dynamically from
+# Toolbox VMs. Available platforms are discovered dynamically from
 # ci-logs/vm-scripts/*.
 set -euo pipefail
 
@@ -56,8 +56,8 @@ Global Commands:
   serve [options]        Start a local HTTP server serving files in ci-logs
 
 Common Lifecycle Commands:
-  start [options]        Start the specified VM in the background (QEMU)
-  gui [options]          Revert to snapshot and open interactive QEMU GUI on host
+  start [options]        Start the specified VM in the background
+  gui [options]          Open the interactive VM GUI (platform-specific behavior)
   stop [--force]         Stop the running VM (graceful ACPI shutdown, or --force)
   status                 Check if VM is running and display resource usage
   snapshot <subcmd>      Manage snapshots (list, create <name>, revert <name>, delete <name>)
@@ -86,6 +86,14 @@ Testing:
 EOF
 }
 
+current_vm_is_running() {
+    if vm_has_hook platform_is_running; then
+        platform_is_running
+    else
+        vm_is_running "$PID_FILE"
+    fi
+}
+
 cmd_list() {
     printf "%-12s %-20s %-20s %s\n" "PLATFORM" "VM TITLE" "STATUS" "IMAGE"
     printf "%-12s %-20s %-20s %s\n" "--------" "--------" "------" "-----"
@@ -95,7 +103,7 @@ cmd_list() {
         (
             vm_load_platform "$p"
             local st="STOPPED"
-            if vm_is_running "$PID_FILE"; then
+            if current_vm_is_running; then
                 st="RUNNING (PID $(cat "$PID_FILE"))"
             fi
             local img_info="$DEFAULT_IMAGE"
@@ -130,7 +138,7 @@ cmd_stop_all() {
         [[ -n "$p" ]] || continue
         (
             vm_load_platform "$p"
-            if vm_is_running "$PID_FILE"; then
+            if current_vm_is_running; then
                 if [[ "$force" == "true" ]]; then
                     vm_dispatch stop --force
                 else
@@ -147,7 +155,7 @@ find_running_platforms() {
         [[ -n "$p" ]] || continue
         (
             vm_load_platform "$p"
-            if vm_is_running "$PID_FILE"; then
+            if current_vm_is_running; then
                 echo "$p"
             fi
         )
