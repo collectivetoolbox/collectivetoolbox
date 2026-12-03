@@ -319,3 +319,10 @@ Candidates Ranked by Likelihood:
 - Remove unused cooldown & supply-chain dependencies? Rust 100 will provide cooldown when it is available.
 
 - ctoolbox on Mac OS X Public Beta doesn't have a solid entropy source at the moment
+
+- Make source code & dependency source code bundles an installation option
+
+- Installer e2e testing (gui and cli), testable offline
+
+- Test that panic, segfault, etc? don't dump core/write secrets to disk on any platform?
+
