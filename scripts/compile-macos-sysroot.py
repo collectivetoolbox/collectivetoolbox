@@ -1122,9 +1122,18 @@ linker_synthesized_syms = {
 }
 
 filtered_libsystem_syms = sorted(
-    s
-    for s in (libsystem_syms - linker_synthesized_syms)
-    if VALID_MACHO_SYM_RE.match(s) and not s.startswith(separate_prefixes)
+    {
+        s
+        for s in (libsystem_syms - linker_synthesized_syms)
+        if VALID_MACHO_SYM_RE.match(s) and not s.startswith(separate_prefixes)
+    }
+    | {
+        # Classic dyld C symbol lookup APIs exported by libSystem / System.framework
+        # back to Mac OS X Server 1.0 and Public Beta (prior to dlopen/dlsym).
+        "_NSIsSymbolNameDefined",
+        "_NSLookupAndBindSymbol",
+        "_NSAddressOfSymbol",
+    }
 )
 
 libsystem_license_header = format_yaml_license_header(

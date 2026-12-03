@@ -61,6 +61,12 @@ static void *ctb_ppc_libsystem(void) {
     if (h == 0) {
         h = dlopen("/usr/lib/libSystem.B.dylib", CTB_RTLD_LAZY | CTB_RTLD_LOCAL);
         if (h == 0) {
+            h = dlopen(
+                "/System/Library/Frameworks/System.framework/Versions/B/System",
+                CTB_RTLD_LAZY | CTB_RTLD_LOCAL
+            );
+        }
+        if (h == 0) {
             h = CTB_PPC_SENTINEL;
         }
         __atomic_store_n(&s_handle, h, __ATOMIC_RELEASE);

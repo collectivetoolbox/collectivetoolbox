@@ -137,6 +137,13 @@ static void *ctb_dlopen_cached(void *volatile *slot, const char *path) {
 static void *ctb_libsystem_handle(void) {
     static void *volatile s_handle = 0;
     void *h = ctb_dlopen_cached(&s_handle, "/usr/lib/libSystem.B.dylib");
+    if (h == (void *)(uintptr_t)1) {
+        static void *volatile s_fw_handle = 0;
+        h = ctb_dlopen_cached(
+            &s_fw_handle,
+            "/System/Library/Frameworks/System.framework/Versions/B/System"
+        );
+    }
     return (h == (void *)(uintptr_t)1) ? 0 : h;
 }
 
@@ -2495,6 +2502,46 @@ static int ctb_read_urandom(void *bytes, size_t count) {
     }
     int fd = ctb_open_common("/dev/urandom", O_RDONLY | CTB_O_CLOEXEC, 0);
     if (fd < 0) {
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+        /*
+         * Mac OS X 10.0 Public Beta (Darwin 1.2) and Mac OS X Server 1.0
+         * (Rhapsody 5.3) predated `/dev/urandom`. When `/dev/urandom` is
+         * absent (`ENOENT`), fall back to a process-local SplitMix64 stream
+         * seeded from `gettimeofday`, the PowerPC timebase (`mftbu`/`mftb`),
+         * `getpid`, and address entropy so non-cryptographic runtime/test
+         * entropy (`HashMap`, `ThreadRng`) still initializes.
+         */
+        if (errno == ENOENT) {
+            static uint64_t s_prng_state = 0;
+            struct timeval tv;
+            tv.tv_sec = 0;
+            tv.tv_usec = 0;
+            (void)gettimeofday(&tv, 0);
+            uint32_t tb_lo = 0, tb_hi = 0;
+            __asm__ volatile("mftbu %0; mftb %1" : "=r"(tb_hi), "=r"(tb_lo));
+            uint64_t seed = s_prng_state;
+            seed ^= ((uint64_t)(uint32_t)tv.tv_sec << 32) ^ (uint64_t)(uint32_t)tv.tv_usec;
+            seed ^= ((uint64_t)tb_hi << 32) | (uint64_t)tb_lo;
+            seed ^= ((uint64_t)(uint32_t)getpid() << 17) ^ (uint64_t)(uintptr_t)&tv;
+            if (seed == 0) {
+                seed = 0x9e3779b97f4a7c15ULL;
+            }
+            uint8_t *dst = (uint8_t *)bytes;
+            size_t off = 0;
+            while (off < count) {
+                seed += 0x9e3779b97f4a7c15ULL;
+                uint64_t z = seed;
+                z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+                z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+                z ^= (z >> 31);
+                size_t chunk = (count - off < 8) ? (count - off) : 8;
+                memcpy(dst + off, &z, chunk);
+                off += chunk;
+            }
+            s_prng_state = seed;
+            return 0;
+        }
+#endif
         return -1;
     }
     uint8_t *dst = (uint8_t *)bytes;
@@ -5510,6 +5557,429 @@ void *SCDynamicStoreCreateWithOptions(
         );
     }
     return 0;
+}
+
+/* ========================================================================== *
+ * Darwin 1.2 (Mac OS X 10.0 Public Beta) & Rhapsody 5.3 Progressive Shims    *
+ * ========================================================================== */
+
+extern int NSIsSymbolNameDefined(const char *symbolName);
+extern void *NSLookupAndBindSymbol(const char *symbolName);
+extern void *NSAddressOfSymbol(void *symbol);
+
+static void *ctb_ns_lookup_raw(const char *macho_sym) {
+    if (macho_sym == 0 || !NSIsSymbolNameDefined(macho_sym)) {
+        return 0;
+    }
+    void *nsym = NSLookupAndBindSymbol(macho_sym);
+    if (nsym == 0) {
+        return 0;
+    }
+    return NSAddressOfSymbol(nsym);
+}
+
+static void *ctb_ns_lookup_c(const char *c_sym) {
+    if (c_sym == 0) {
+        return 0;
+    }
+    char buf[256];
+    size_t len = strlen(c_sym);
+    if (len + 2 > sizeof(buf)) {
+        return 0;
+    }
+    buf[0] = '_';
+    memcpy(buf + 1, c_sym, len + 1);
+    return ctb_ns_lookup_raw(buf);
+}
+
+void *dlopen(const char *path, int mode) {
+    typedef void *(*fn_t)(const char *, int);
+    static void *volatile s_native = 0;
+    void *fn = __atomic_load_n(&s_native, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        fn = ctb_ns_lookup_raw("_dlopen");
+        if (fn == 0) {
+            fn = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_native, fn, __ATOMIC_RELEASE);
+    }
+    if (fn != CTB_SENTINEL) {
+        return CTB_DARWIN_CALL2(void *, (fn_t)fn, path, mode);
+    }
+    if (path == 0
+        || strcmp(path, "/usr/lib/libSystem.B.dylib") == 0
+        || strcmp(path, "/System/Library/Frameworks/System.framework/Versions/B/System") == 0) {
+        return (void *)(intptr_t)-2;
+    }
+    typedef const void *(*add_img_t)(const char *, uint32_t);
+    static void *volatile s_add_img = 0;
+    void *afn = __atomic_load_n(&s_add_img, __ATOMIC_ACQUIRE);
+    if (afn == 0) {
+        afn = ctb_ns_lookup_raw("_NSAddImage");
+        if (afn == 0) {
+            afn = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_add_img, afn, __ATOMIC_RELEASE);
+    }
+    if (afn != CTB_SENTINEL) {
+        return (void *)CTB_DARWIN_CALL2(const void *, (add_img_t)afn, path, 3u);
+    }
+    return 0;
+}
+
+void *dlsym(void *handle, const char *symbol) {
+    typedef void *(*fn_t)(void *, const char *);
+    static void *volatile s_native = 0;
+    void *fn = __atomic_load_n(&s_native, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        fn = ctb_ns_lookup_raw("_dlsym");
+        if (fn == 0) {
+            fn = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_native, fn, __ATOMIC_RELEASE);
+    }
+    if (fn != CTB_SENTINEL) {
+        return CTB_DARWIN_CALL2(void *, (fn_t)fn, handle, symbol);
+    }
+    (void)handle;
+    return ctb_ns_lookup_c(symbol);
+}
+
+int dladdr(const void *addr, Dl_info *info) {
+    typedef int (*fn_t)(const void *, Dl_info *);
+    static void *volatile s_native = 0;
+    void *fn = __atomic_load_n(&s_native, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        fn = ctb_ns_lookup_raw("_dladdr");
+        if (fn == 0) {
+            fn = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_native, fn, __ATOMIC_RELEASE);
+    }
+    if (fn != CTB_SENTINEL) {
+        return CTB_DARWIN_CALL2(int, (fn_t)fn, addr, info);
+    }
+    if (info != 0) {
+        memset(info, 0, sizeof(*info));
+    }
+    return 0;
+}
+
+extern char **NXArgv;
+extern const char *__progname;
+
+char **_NSGetProgname(void) {
+    typedef char **(*fn_t)(void);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "_NSGetProgname");
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(char **, native);
+    }
+    return (char **)&__progname;
+}
+
+int _NSGetExecutablePath(char *buf, uint32_t *bufsize) {
+    typedef int (*fn_t)(char *, uint32_t *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "_NSGetExecutablePath");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, buf, bufsize);
+    }
+    if (bufsize == 0) {
+        return -1;
+    }
+    const char *src = (NXArgv != 0 && NXArgv[0] != 0) ? NXArgv[0] : "";
+    uint32_t need = (uint32_t)(strlen(src) + 1);
+    if (buf == 0 || *bufsize < need) {
+        *bufsize = need;
+        return -1;
+    }
+    memcpy(buf, src, need);
+    return 0;
+}
+
+double fmax(double x, double y) {
+    if (x != x) {
+        return y;
+    }
+    if (y != y) {
+        return x;
+    }
+    if (x == 0.0 && y == 0.0) {
+        return (1.0 / x > 0.0) ? x : y;
+    }
+    return (x > y) ? x : y;
+}
+
+double fmin(double x, double y) {
+    if (x != x) {
+        return y;
+    }
+    if (y != y) {
+        return x;
+    }
+    if (x == 0.0 && y == 0.0) {
+        return (1.0 / x < 0.0) ? x : y;
+    }
+    return (x < y) ? x : y;
+}
+
+uint64_t mach_absolute_time(void) {
+    typedef uint64_t (*fn_t)(void);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "mach_absolute_time");
+    if (native != 0) {
+        return native();
+    }
+    struct timeval tv;
+    if (gettimeofday(&tv, 0) != 0) {
+        return 0;
+    }
+    return ((uint64_t)(uint32_t)tv.tv_sec * 1000000000ULL)
+         + ((uint64_t)(uint32_t)tv.tv_usec * 1000ULL);
+}
+
+int mach_timebase_info(struct ctb_mach_timebase_info *info) {
+    typedef int (*fn_t)(struct ctb_mach_timebase_info *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "mach_timebase_info");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, info);
+    }
+    if (info != 0) {
+        info->numer = 1;
+        info->denom = 1;
+    }
+    return 0;
+}
+
+struct ctb_pollfd {
+    int fd;
+    short events;
+    short revents;
+};
+
+#define CTB_POLLIN  0x0001
+#define CTB_POLLPRI 0x0002
+#define CTB_POLLOUT 0x0004
+#define CTB_POLLERR 0x0008
+#define CTB_POLLNVAL 0x0020
+
+extern int select(int nfds, fd_set *rfds, fd_set *wfds, fd_set *efds, struct timeval *tv);
+
+int poll(struct ctb_pollfd *fds, unsigned int nfds, int timeout) {
+    typedef int (*fn_t)(struct ctb_pollfd *, unsigned int, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "poll");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int, native, fds, nfds, timeout);
+    }
+    fd_set rfds;
+    fd_set wfds;
+    fd_set efds;
+    FD_ZERO(&rfds);
+    FD_ZERO(&wfds);
+    FD_ZERO(&efds);
+    int maxfd = -1;
+    for (unsigned int i = 0; i < nfds; i++) {
+        fds[i].revents = 0;
+        int fd = fds[i].fd;
+        if (fd < 0) {
+            continue;
+        }
+        if (fd >= FD_SETSIZE) {
+            fds[i].revents = CTB_POLLNVAL;
+            continue;
+        }
+        if (fds[i].events & CTB_POLLIN) {
+            FD_SET(fd, &rfds);
+        }
+        if (fds[i].events & CTB_POLLOUT) {
+            FD_SET(fd, &wfds);
+        }
+        if (fds[i].events & CTB_POLLPRI) {
+            FD_SET(fd, &efds);
+        }
+        if (fd > maxfd) {
+            maxfd = fd;
+        }
+    }
+    struct timeval tv;
+    struct timeval *tvp = 0;
+    if (timeout >= 0) {
+        tv.tv_sec = timeout / 1000;
+        tv.tv_usec = (timeout % 1000) * 1000;
+        tvp = &tv;
+    }
+    int rc = select(maxfd + 1, &rfds, &wfds, &efds, tvp);
+    if (rc <= 0) {
+        return rc;
+    }
+    int ready = 0;
+    for (unsigned int i = 0; i < nfds; i++) {
+        int fd = fds[i].fd;
+        if (fd < 0 || fd >= FD_SETSIZE) {
+            continue;
+        }
+        short rev = 0;
+        if (FD_ISSET(fd, &rfds)) {
+            rev |= CTB_POLLIN;
+        }
+        if (FD_ISSET(fd, &wfds)) {
+            rev |= CTB_POLLOUT;
+        }
+        if (FD_ISSET(fd, &efds)) {
+            rev |= CTB_POLLPRI;
+        }
+        fds[i].revents = rev;
+        if (rev != 0) {
+            ready++;
+        }
+    }
+    return ready;
+}
+
+int pthread_mutexattr_settype(pthread_mutexattr_t *attr, int type) {
+    typedef int (*fn_t)(pthread_mutexattr_t *, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "pthread_mutexattr_settype");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, attr, type);
+    }
+    (void)attr;
+    (void)type;
+    return 0;
+}
+
+#define CTB_RWLOCK_BUCKETS 16
+static pthread_mutex_t s_rwlock_fallback[CTB_RWLOCK_BUCKETS] = {
+    PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER,
+    PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER,
+    PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER,
+    PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER,
+    PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER,
+    PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER,
+    PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER,
+    PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER,
+};
+
+static pthread_mutex_t *ctb_rwlock_bucket(const void *rwlock) {
+    uintptr_t h = ((uintptr_t)rwlock >> 4) ^ ((uintptr_t)rwlock >> 12);
+    return &s_rwlock_fallback[h & (CTB_RWLOCK_BUCKETS - 1)];
+}
+
+int pthread_rwlock_rdlock(pthread_rwlock_t *rwlock) {
+    typedef int (*fn_t)(pthread_rwlock_t *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "pthread_rwlock_rdlock");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, rwlock);
+    }
+    return pthread_mutex_lock(ctb_rwlock_bucket(rwlock));
+}
+
+int pthread_rwlock_wrlock(pthread_rwlock_t *rwlock) {
+    typedef int (*fn_t)(pthread_rwlock_t *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "pthread_rwlock_wrlock");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, rwlock);
+    }
+    return pthread_mutex_lock(ctb_rwlock_bucket(rwlock));
+}
+
+int pthread_rwlock_unlock(pthread_rwlock_t *rwlock) {
+    typedef int (*fn_t)(pthread_rwlock_t *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "pthread_rwlock_unlock");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, rwlock);
+    }
+    return pthread_mutex_unlock(ctb_rwlock_bucket(rwlock));
+}
+
+int getpwuid_r(uid_t uid, void *pwd, char *buf, size_t buflen, void **result) {
+    typedef int (*fn_t)(uid_t, void *, char *, size_t, void **);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "getpwuid_r");
+    if (native != 0) {
+        return CTB_DARWIN_CALL5(int, native, uid, pwd, buf, buflen, result);
+    }
+    (void)uid;
+    (void)pwd;
+    (void)buf;
+    (void)buflen;
+    if (result != 0) {
+        *result = 0;
+    }
+    return 0;
+}
+
+static pthread_mutex_t s_strerror_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+int strerror_r(int errnum, char *buf, size_t buflen) {
+    typedef int (*fn_t)(int, char *, size_t);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "strerror_r");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int, native, errnum, buf, buflen);
+    }
+    if (buf == 0 || buflen == 0) {
+        return ERANGE;
+    }
+    typedef char *(*strerr_t)(int);
+    static void *volatile s_se = 0;
+    strerr_t se = (strerr_t)ctb_lookup_libsystem(&s_se, "strerror");
+    pthread_mutex_lock(&s_strerror_mutex);
+    const char *msg = (se != 0) ? CTB_DARWIN_CALL1(char *, se, errnum) : "Unknown error";
+    if (msg == 0) {
+        msg = "Unknown error";
+    }
+    size_t len = strlen(msg);
+    int rc = 0;
+    if (len >= buflen) {
+        memcpy(buf, msg, buflen - 1);
+        buf[buflen - 1] = '\0';
+        rc = ERANGE;
+    } else {
+        memcpy(buf, msg, len + 1);
+    }
+    pthread_mutex_unlock(&s_strerror_mutex);
+    return rc;
+}
+
+long sysconf(int name) {
+    typedef long (*fn_t)(int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "sysconf");
+    if (native != 0) {
+        long rc = CTB_DARWIN_CALL1(long, native, name);
+        if (rc != -1L) {
+            return rc;
+        }
+    }
+    /* Darwin 1.2 (Mac OS X 10.0 Public Beta) and Rhapsody 5.3 lack several
+     * POSIX.1-2001 sysconf keys (`_SC_PAGESIZE` = 29, `_SC_NPROCESSORS_*` =
+     * 57/58, `_SC_GETGR_R_SIZE_MAX` = 70, `_SC_GETPW_R_SIZE_MAX` = 71). */
+    if (name == 29) {
+        typedef int (*gp_t)(void);
+        static void *volatile s_gp = 0;
+        gp_t gp = (gp_t)ctb_lookup_libsystem(&s_gp, "getpagesize");
+        if (gp != 0) {
+            int ps = CTB_DARWIN_CALL0(int, gp);
+            if (ps > 0) {
+                return (long)ps;
+            }
+        }
+        return 4096L;
+    }
+    if (name == 57 || name == 58) {
+        return 1L;
+    }
+    if (name == 70 || name == 71) {
+        return 1024L;
+    }
+    return -1L;
 }
 
 #endif /* __powerpc__ */

@@ -69,7 +69,6 @@ const TEXT_BASE_VA: u32 = 0x1000;
 const DYLINKER_PATH: &[u8] = b"/usr/lib/dyld";
 const PPC_THREAD_STATE_FLAVOR: u32 = 1;
 const PPC_THREAD_STATE_COUNT: u32 = 40;
-const PPC_RELOC_VANILLA_TYPE: u8 = 0;
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -536,13 +535,15 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
     //    and `libext_data.so` (`STT_OBJECT` stubs for external data globals).
     let mut nl_slot_canonicals: Vec<Vec<u8>> = Vec::new();
     let mut canonical_to_nl_label: HashMap<Vec<u8>, String> = HashMap::new();
-    for (canon, imp) in &ext_imports_map {
-        if matches!(imp.spec, PpcSymbolSpec::Func(_)) {
-            let slot_idx = nl_slot_canonicals.len();
-            let label = format!(".Lctb_nl_ptr_{slot_idx}");
-            nl_slot_canonicals.push(canon.clone());
-            canonical_to_nl_label.insert(canon.clone(), label);
-        }
+    let mut canonical_to_nl_slot_idx: HashMap<Vec<u8>, u32> = HashMap::new();
+    for canon in ext_imports_map.keys() {
+        let slot_idx = nl_slot_canonicals.len();
+        let slot_idx_u32 =
+            u32::try_from(slot_idx).context("nl_slot_index overflow")?;
+        let label = format!(".Lctb_nl_ptr_{slot_idx}");
+        nl_slot_canonicals.push(canon.clone());
+        canonical_to_nl_label.insert(canon.clone(), label);
+        canonical_to_nl_slot_idx.insert(canon.clone(), slot_idx_u32);
     }
 
     let mut thunks_asm = String::with_capacity(4096);
@@ -1224,7 +1225,7 @@ SECTIONS {{\n\
         );
     }
 
-    let mut external_dyn_reloc_bytes: Vec<u8> = Vec::new();
+    let mut data_fixups: Vec<(u32, u32, u32)> = Vec::new();
     if let Some(dyn_relocs) = pass2_elf.dynamic_relocations() {
         let dyn_syms: Vec<_> = pass2_elf.dynamic_symbols().collect();
         for (rel_off_u64, rel) in dyn_relocs {
@@ -1286,23 +1287,20 @@ SECTIONS {{\n\
                                 String::from_utf8_lossy(dname)
                             )
                         })?;
-                    let imp = ext_imports_map.get(canon).context(
-                        "missing ExternalPpcImport for R_PPC_ADDR32",
-                    )?;
+                    let nl_slot_idx = *canonical_to_nl_slot_idx
+                        .get(canon)
+                        .context(
+                            "missing nl_slot_idx for R_PPC_ADDR32 external data symbol",
+                        )?;
+                    let nl_ptr_va = data_seg_vmaddr
+                        .checked_add(
+                            nl_slot_idx
+                                .checked_mul(4)
+                                .context("nl_ptr_va mul overflow")?,
+                        )
+                        .context("nl_ptr_va add overflow")?;
                     slot_bytes.copy_from_slice(&addend_u32.to_be_bytes());
-
-                    // Encode big-endian Mach-O `relocation_info` directly
-                    // (`object 0.40.0` has a `>> 8` vs `<< 8` bug in
-                    // `RelocationInfo::relocation(BigEndian)`).
-                    let word0 = r_offset;
-                    let word1 = ((imp.output_sym_idx & 0x00ff_ffff) << 8)
-                        | (2u32 << 5)
-                        | (1u32 << 4)
-                        | u32::from(PPC_RELOC_VANILLA_TYPE & 0x0f);
-                    external_dyn_reloc_bytes
-                        .extend_from_slice(&word0.to_be_bytes());
-                    external_dyn_reloc_bytes
-                        .extend_from_slice(&word1.to_be_bytes());
+                    data_fixups.push((r_offset, nl_ptr_va, addend_u32));
                 }
                 other => {
                     bail!(
@@ -1322,14 +1320,43 @@ SECTIONS {{\n\
         .context("linkedit_vmaddr")?;
 
     let mut linkedit_buf: Vec<u8> = Vec::new();
-    let nextrel = u32::try_from(external_dyn_reloc_bytes.len() >> 3)
-        .context("nextrel")?;
-    let extreloff = if nextrel > 0 {
-        linkedit_buf.extend_from_slice(&external_dyn_reloc_bytes);
-        linkedit_fileoff
-    } else {
-        0
-    };
+    let nextrel: u32 = 0;
+    let extreloff: u32 = 0;
+    if !data_fixups.is_empty() {
+        let fixups_va = linkedit_vmaddr;
+        let fixups_count =
+            u32::try_from(data_fixups.len()).context("data_fixups count")?;
+        for &(target_va, nl_ptr_va, addend) in &data_fixups {
+            linkedit_buf.extend_from_slice(&target_va.to_be_bytes());
+            linkedit_buf.extend_from_slice(&nl_ptr_va.to_be_bytes());
+            linkedit_buf.extend_from_slice(&addend.to_be_bytes());
+        }
+        let mut patch_u32_sym = |sym_name: &str, val: u32| -> Result<()> {
+            let sym = pass2_elf
+                .symbols()
+                .find(|s| {
+                    s.section_index().is_some()
+                        && s.name().ok() == Some(sym_name)
+                })
+                .with_context(|| {
+                    format!("ctb-macho-ld (-arch ppc): missing {sym_name} in crt1_runtime_ppc.o")
+                })?;
+            let va = u32::try_from(sym.address())
+                .context("data fixup header VA overflow")?;
+            let rel = va
+                .checked_sub(data_seg_vmaddr)
+                .context("data fixup header VA < data_seg_vmaddr")?;
+            let off_u = usize::try_from(rel).context("off_u")?;
+            let end_u = off_u.checked_add(4).context("end_u")?;
+            let dst = data_segment_bytes
+                .get_mut(off_u..end_u)
+                .context("data fixup header outside data_segment_bytes")?;
+            dst.copy_from_slice(&val.to_be_bytes());
+            Ok(())
+        };
+        patch_u32_sym("__ctb_data_fixups_va", fixups_va)?;
+        patch_u32_sym("__ctb_data_fixups_count", fixups_count)?;
+    }
 
     let mut strtab: Vec<u8> = vec![0, b' ', 0];
     let mut all_nlists: Vec<macho::Nlist32<BigEndian>> = Vec::with_capacity(
@@ -1752,7 +1779,17 @@ fn encode_dylinker_cmd_be(path: &[u8]) -> Result<Vec<u8>> {
 }
 
 fn encode_dylib_cmd_be(stub: &DylibStub) -> Result<Vec<u8>> {
-    let name_bytes = stub.install_name.as_bytes();
+    // Use `/System/Library/Frameworks/System.framework/Versions/B/System` on
+    // PPC: it is the canonical System library on Mac OS X Server 1.0 and
+    // Public Beta (where `/usr/lib/libSystem.B.dylib` did not exist yet), and
+    // remains a symlink to `/usr/lib/libSystem.B.dylib` on 10.0..10.15.
+    let runtime_install_name =
+        if stub.install_name == "/usr/lib/libSystem.B.dylib" {
+            "/System/Library/Frameworks/System.framework/Versions/B/System"
+        } else {
+            stub.install_name.as_str()
+        };
+    let name_bytes = runtime_install_name.as_bytes();
     let hdr_sz = size_of::<macho::DylibCommand<BigEndian>>();
     let raw_len = hdr_sz
         .checked_add(name_bytes.len())
@@ -1936,8 +1973,10 @@ exports:\n\
             "extern void *__stdoutp;\n\
 extern long long lseek(int fd, long long off, int whence);\n\
 extern void exit(int code);\n\
+__attribute__((section(\".data\"), used)) volatile unsigned int __ctb_data_fixups_va = 0;\n\
+__attribute__((section(\".data\"), used)) volatile unsigned int __ctb_data_fixups_count = 0;\n\
 void start(void) {\n\
-    long long pos = lseek(__stdoutp != 0 ? 1 : 0, 0x123456789abcdef0LL, 0);\n\
+    long long pos = lseek(__stdoutp != 0 ? 1 : 0, 0x123456789abcdef0LL, (int)(__ctb_data_fixups_va + __ctb_data_fixups_count));\n\
     exit((int)pos);\n\
 }\n",
         )
@@ -1986,7 +2025,9 @@ void start(void) {\n\
         );
         assert!(parsed.section_by_name("__nl_symbol_ptr").is_some());
 
-        // Verify external data relocation (`___stdoutp`) decodes with exact non-zero symbol index!
+        // Verify external data relocation (`___stdoutp`) uses `__nl_symbol_ptr`
+        // + `__ctb_data_fixups_*` rather than `MH_EXECUTE` `extrel` records
+        // (which crash pre-10.2 Darwin dyld with SIGBUS).
         let mut dysym_opt = None;
         let mut cmds = parsed.macho_load_commands().unwrap();
         while let Some(cmd) = cmds.next().unwrap() {
@@ -1995,18 +2036,9 @@ void start(void) {\n\
             }
         }
         let dysym = dysym_opt.expect("missing LC_DYSYMTAB");
-        let nextrel = dysym.nextrel.get(BigEndian);
-        assert_eq!(nextrel, 1);
-        let extreloff =
-            usize::try_from(dysym.extreloff.get(BigEndian)).unwrap();
-        let raw_rel: &macho::Relocation<BigEndian> =
-            object::from_bytes(&macho_bytes[extreloff..extreloff + 8])
-                .unwrap()
-                .0;
-        let rel_info = raw_rel.info(BigEndian);
-        assert!(rel_info.r_extern);
-        assert_eq!(rel_info.r_length, 2);
-        assert!(rel_info.r_symbolnum >= dysym.iundefsym.get(BigEndian));
+        assert_eq!(dysym.nextrel.get(BigEndian), 0);
+        assert_eq!(dysym.extreloff.get(BigEndian), 0);
+        assert!(dysym.nindirectsyms.get(BigEndian) >= 3);
 
         // Now verify fail-closed rejection on `_mystery_unaudited_fn`!
         let bad_c = dir.join("bad_ppc.c");

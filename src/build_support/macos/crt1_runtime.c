@@ -29,6 +29,18 @@ char **NXArgv = 0;
 char **environ = 0;
 const char *__progname = "";
 
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+/*
+ * Patched by `ctb-macho-ld -arch ppc` with the address (in mapped `__LINKEDIT`)
+ * and entry count of `(target_va, nl_ptr_va, addend)` external data fixups.
+ * Copying from dyld-bound `(__DATA,__nl_symbol_ptr)` slots avoids `extrel`
+ * records in `MH_EXECUTE`, which pre-10.2 Darwin dyld (Public Beta, Server 1.0)
+ * rejects with SIGBUS.
+ */
+__attribute__((section(".data"), used)) volatile uint32_t __ctb_data_fixups_va = 0;
+__attribute__((section(".data"), used)) volatile uint32_t __ctb_data_fixups_count = 0;
+#endif
+
 /*
  * Classic 28-byte (__DATA, __dyld) section recognized by Darwin 8's dyld:
  * - dyld populates `func_lookup` (+4) at launch with its internal lookup entry
@@ -101,6 +113,18 @@ void __ctb_darwin_start(uintptr_t *initial_sp) __attribute__((noreturn));
 
 void __ctb_darwin_start(uintptr_t *initial_sp) {
 #if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+    if (__ctb_data_fixups_va != 0 && __ctb_data_fixups_count != 0) {
+        const uint32_t *fx = (const uint32_t *)(uintptr_t)__ctb_data_fixups_va;
+        uint32_t count = __ctb_data_fixups_count;
+        for (uint32_t i = 0; i < count; i++) {
+            uint32_t target_va = fx[i * 3u + 0u];
+            uint32_t nl_ptr_va = fx[i * 3u + 1u];
+            uint32_t addend = fx[i * 3u + 2u];
+            uint32_t sym_val = *(const uint32_t *)(uintptr_t)nl_ptr_va;
+            *(uint32_t *)(uintptr_t)target_va =
+                (sym_val != 0) ? (sym_val + addend) : 0;
+        }
+    }
     if (initial_sp[0] == 0 && initial_sp[1] != 0 && initial_sp[1] < 0x100000u) {
         initial_sp++;
     }
