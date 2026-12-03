@@ -143,8 +143,8 @@ static void *ctb_ppc_open_dylib_one(
     void *raw_ns_add_lib
 ) {
     if (raw_dlopen != 0) {
-        /* RTLD_LAZY (0x1) | RTLD_LOCAL (0x4) = 5 */
-        return CTB_DARWIN_CALL2(void *, raw_dlopen, path, 5);
+        /* RTLD_LAZY (0x1) | RTLD_GLOBAL (0x8) = 9 */
+        return CTB_DARWIN_CALL2(void *, raw_dlopen, path, 9);
     }
     if (raw_ns_add_img != 0) {
         /* NSADDIMAGE_OPTION_RETURN_ON_ERROR (1) | WITH_SEARCHING (2) = 3 */
@@ -222,6 +222,14 @@ static void ctb_ppc_resolve_imports_phase(int phase) {
     }
 
     if (phase == 0) {
+        /*
+         * Phase 0 runs BEFORE `mach_init_routine()` and `_cthread_init_routine()`
+         * have initialized `malloc`'s default zone and pthread locks on Darwin
+         * 7/8 (10.3 Panther / 10.4 Tiger). Resolve `System.framework` symbols
+         * strictly via the 7 dyld bootstrap primitives (`ctb_ppc_boot_ns_lookup`)
+         * without invoking `dlopen` or `dlsym`.
+         */
+    } else {
         s_raw_dlopen = ctb_ppc_boot_ns_lookup("_dlopen");
         s_raw_dlsym = ctb_ppc_boot_ns_lookup("_dlsym");
         s_raw_ns_add_img = ctb_ppc_boot_ns_lookup("_NSAddImage");
@@ -229,18 +237,17 @@ static void ctb_ppc_resolve_imports_phase(int phase) {
         s_raw_ns_add_lib = ctb_ppc_boot_ns_lookup("_NSAddLibrary");
         if (s_raw_dlopen != 0 && s_raw_dlsym != 0) {
             s_sys_handle = CTB_DARWIN_CALL2(
-                void *, s_raw_dlopen, "/usr/lib/libSystem.B.dylib", 5
+                void *, s_raw_dlopen, "/usr/lib/libSystem.B.dylib", 9
             );
             if (s_sys_handle == 0) {
                 s_sys_handle = CTB_DARWIN_CALL2(
                     void *,
                     s_raw_dlopen,
                     "/System/Library/Frameworks/System.framework/Versions/B/System",
-                    5
+                    9
                 );
             }
         }
-    } else {
         uint32_t dcount = __ctb_ppc_dylibs_count;
         const uint32_t *dvas = (const uint32_t *)(uintptr_t)__ctb_ppc_dylibs_va;
         if (dvas != 0) {
@@ -273,17 +280,17 @@ static void ctb_ppc_resolve_imports_phase(int phase) {
         const char *c_sym = (macho_sym[0] == '_') ? (macho_sym + 1) : macho_sym;
         void *resolved = 0;
 
-        if (s_raw_dlsym != 0) {
+        if (phase == 0) {
+            resolved = ctb_ppc_boot_ns_lookup(macho_sym);
+        } else if (s_raw_dlsym != 0) {
             void *h = (dylib_idx == 0u)
                 ? s_sys_handle
                 : ((dylib_idx < 64u) ? s_dylib_handles[dylib_idx] : 0);
-            if (h != 0) {
+            if (h != 0 && (intptr_t)h > 0) {
                 resolved = CTB_DARWIN_CALL2(void *, s_raw_dlsym, h, c_sym);
             }
-            if (resolved == 0) {
-                resolved = CTB_DARWIN_CALL2(
-                    void *, s_raw_dlsym, (void *)(intptr_t)-2, c_sym
-                );
+            if (resolved == 0 && s_sys_handle != 0 && (intptr_t)s_sys_handle > 0) {
+                resolved = CTB_DARWIN_CALL2(void *, s_raw_dlsym, s_sys_handle, c_sym);
             }
             if (resolved == 0) {
                 resolved = ctb_ppc_boot_ns_lookup(macho_sym);

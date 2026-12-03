@@ -6362,6 +6362,9 @@ void *dlopen(const char *path, int mode) {
 void *dlsym(void *handle, const char *symbol) {
     typedef void *(*fn_t)(void *, const char *);
     static void *volatile s_native = 0;
+    if (symbol == 0) {
+        return 0;
+    }
     void *fn = __atomic_load_n(&s_native, __ATOMIC_ACQUIRE);
     if (fn == 0) {
         fn = ctb_ns_lookup_raw("_dlsym");
@@ -6371,6 +6374,34 @@ void *dlsym(void *handle, const char *symbol) {
         __atomic_store_n(&s_native, fn, __ATOMIC_RELEASE);
     }
     if (fn != CTB_SENTINEL) {
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+        /*
+         * Mac OS X 10.3 Panther's `dlcompat` (`libSystem.B.dylib` in Darwin 7)
+         * predates `RTLD_DEFAULT` (`(void *)-2`, added in 10.4 Tiger) and
+         * dereferences `(struct dlstatus *)-2` (`0xfffffffe` -> `SIGBUS`) if
+         * `-2` is passed to `_dlsym`. Resolve global `-2` lookups via the
+         * POSIX `dlopen(NULL, RTLD_LAZY | RTLD_GLOBAL)` handle plus dyld
+         * `NSLookupAndBindSymbol`.
+         */
+        if ((intptr_t)handle < 0 && handle != (void *)(intptr_t)-1) {
+            static void *volatile s_global_dl = 0;
+            void *gh = __atomic_load_n(&s_global_dl, __ATOMIC_ACQUIRE);
+            if (gh == 0) {
+                gh = dlopen(0, 9);
+                if (gh == 0 || (intptr_t)gh < 0) {
+                    gh = CTB_SENTINEL;
+                }
+                __atomic_store_n(&s_global_dl, gh, __ATOMIC_RELEASE);
+            }
+            if (gh != CTB_SENTINEL) {
+                void *res = CTB_DARWIN_CALL2(void *, (fn_t)fn, gh, symbol);
+                if (res != 0) {
+                    return res;
+                }
+            }
+            return ctb_ns_lookup_c(symbol);
+        }
+#endif
         return CTB_DARWIN_CALL2(void *, (fn_t)fn, handle, symbol);
     }
     (void)handle;
