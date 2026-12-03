@@ -49,6 +49,10 @@ fn modStep(u32 $a, u32 $b): u32 {
     modStageLInternal($a, $b).
 }
 
+class Throwable {}
+
+class ExampleException extends Throwable {}
+
 class Foo {
     u32 $val;
 
@@ -65,6 +69,10 @@ class Foo {
 class DoubleFoo extends Foo {
     pub fn getVal(): u32 {
         return $super->getVal() * 2;
+    }
+
+    pub fn throwSomething(): never {
+        throw new ExampleException();
     }
 }
 
