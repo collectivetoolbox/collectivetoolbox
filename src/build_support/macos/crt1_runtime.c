@@ -197,6 +197,17 @@ static void ctb_ppc_apply_data_fixups(void) {
     }
 }
 
+static int ctb_ppc_streq(const char *a, const char *b) {
+    uint32_t i = 0u;
+    while (a[i] != '\0' && b[i] != '\0') {
+        if (a[i] != b[i]) {
+            return 0;
+        }
+        i++;
+    }
+    return a[i] == b[i];
+}
+
 static void ctb_ppc_resolve_imports_phase(int phase) {
     static void *s_raw_dlopen = 0;
     static void *s_raw_dlsym = 0;
@@ -302,13 +313,66 @@ static void ctb_ppc_resolve_imports_phase(int phase) {
         if (resolved == 0 && (meta & 3u) == 1u) {
             /*
              * Non-weak external data symbol (`kCFAllocatorDefault`,
-             * `kCFTypeArrayCallBacks`, `kSCPropNetProxies*`, etc.) from a
-             * framework not present on this OS version: point the GOT slot at a
-             * zeroed static block so PIC dereferences read `NULL` / `0` instead
-             * of faulting on `__PAGEZERO` (`0x0`).
+             * `kCFTypeArrayCallBacks`, `kCFBoolean*`, `kSCPropNetProxies*`,
+             * etc.) from a framework not present on this OS version:
+             * - `CFBooleanRef` / `CFStringRef` constant globals (`_kCFBoolean*`,
+             *   `_kSC*`, `_kSec*`, etc.) hold a non-NULL `CFTypeRef` pointer so
+             *   Rust `core-foundation` wrappers (`wrap_under_get_rule` /
+             *   `wrap_under_create_rule`) do not panic on `NULL`.
+             * - Allocator defaults (`_kCFAllocatorDefault`) and callback /
+             *   numeric structs (`*CallBacks`, etc.) read `0` / `NULL`.
              */
+            struct ctb_boot_cf_stub {
+                uint32_t          magic;
+                uint32_t          type_id;
+                volatile uint32_t refcount;
+                uintptr_t         len;
+                const char       *bytes;
+            };
+            static const char s_ppc_empty_cstr[4] = { 0, 0, 0, 0 };
+            static struct ctb_boot_cf_stub s_ppc_dummy_cfstr = {
+                0xC7BCF000u, 1u, 0x40000000u, 0u, s_ppc_empty_cstr
+            };
+            static struct ctb_boot_cf_stub s_ppc_cfbool_false = {
+                0xC7BCF000u, 7u, 0x40000000u, 0u, s_ppc_empty_cstr
+            };
+            static struct ctb_boot_cf_stub s_ppc_cfbool_true = {
+                0xC7BCF000u, 7u, 0x40000000u, 1u, s_ppc_empty_cstr
+            };
+            static const void *const s_ppc_dummy_cfstr_ref = &s_ppc_dummy_cfstr;
+            static const void *const s_ppc_cfbool_false_ref = &s_ppc_cfbool_false;
+            static const void *const s_ppc_cfbool_true_ref = &s_ppc_cfbool_true;
             static const uint64_t s_ppc_zero_global[8] = { 0 };
-            resolved = (void *)(uintptr_t)s_ppc_zero_global;
+
+            if (ctb_ppc_streq(macho_sym, "_kCFBooleanTrue")) {
+                resolved = (void *)(uintptr_t)&s_ppc_cfbool_true_ref;
+            } else if (ctb_ppc_streq(macho_sym, "_kCFBooleanFalse")) {
+                resolved = (void *)(uintptr_t)&s_ppc_cfbool_false_ref;
+            } else if (macho_sym[0] == '_' && macho_sym[1] == 'k' && (
+                (macho_sym[2] == 'S' && (macho_sym[3] == 'C' || macho_sym[3] == 'e')) ||
+                (macho_sym[2] == 'I' && macho_sym[3] == 'O') ||
+                (macho_sym[2] == 'C' && macho_sym[3] == 'G') ||
+                (macho_sym[2] == 'C' && macho_sym[3] == 'F'
+                    && !ctb_ppc_streq(macho_sym, "_kCFAllocatorDefault")
+                    && !(macho_sym[4] == 'A' && macho_sym[5] == 'b' && macho_sym[6] == 's'))
+            )) {
+                int has_callbacks = 0;
+                for (uint32_t k = 4u; macho_sym[k] != '\0'; k++) {
+                    if (macho_sym[k] == 'C'
+                        && macho_sym[k + 1u] == 'a'
+                        && macho_sym[k + 2u] == 'l'
+                        && macho_sym[k + 3u] == 'l'
+                        && macho_sym[k + 4u] == 'B') {
+                        has_callbacks = 1;
+                        break;
+                    }
+                }
+                resolved = has_callbacks
+                    ? (void *)(uintptr_t)s_ppc_zero_global
+                    : (void *)(uintptr_t)&s_ppc_dummy_cfstr_ref;
+            } else {
+                resolved = (void *)(uintptr_t)s_ppc_zero_global;
+            }
         }
 
         *(uint32_t *)(uintptr_t)slot_va = (uint32_t)(uintptr_t)resolved;

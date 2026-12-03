@@ -931,6 +931,45 @@ int munmap(void *addr, size_t len) {
     return -1;
 }
 
+int msync(void *addr, size_t len, int flags) {
+    static void *volatile s_fn_u03 = 0;
+    static void *volatile s_fn = 0;
+    static void *volatile s_pt = 0;
+
+    /*
+     * Rhapsody 5.3 (which lacks `pthread_self`) exports an `_msync` syscall
+     * stub whose kernel entry is `nosys` (`SIGSYS`). On Darwin 1.x+ (`pb`,
+     * `mac`, `tiger`, `leopard`), call native `msync$UNIX2003` or `msync`,
+     * falling back from UNIX03 `MS_SYNC` (`0x0010`) to 4.4BSD synchronous
+     * `flags = 0` if an older kernel rejects `0x0010` with `EINVAL`.
+     */
+    void *has_pt = ctb_rhap_sys_sym(&s_pt, "pthread_self");
+    if (has_pt != 0) {
+        void *u03 = ctb_rhap_sys_sym(&s_fn_u03, "msync$UNIX2003");
+        if (u03 != 0) {
+            return CTB_DARWIN_CALL3(int, u03, addr, len, flags);
+        }
+        void *native = ctb_rhap_sys_sym(&s_fn, "msync");
+        if (native != 0) {
+            int rc = CTB_DARWIN_CALL3(int, native, addr, len, flags);
+            if (rc != 0 && errno == EINVAL && (flags & 0x0010) != 0) {
+                rc = CTB_DARWIN_CALL3(int, native, addr, len, flags & ~0x0010);
+            }
+            if (rc != 0 && (errno == ENOTSUP || errno == ENOSYS)) {
+                /* POSIX shm (`PSHM`) or pre-PSHM kernels without `msync`. */
+                errno = 0;
+                return 0;
+            }
+            return rc;
+        }
+    }
+    if (addr == 0 && len != 0u) {
+        errno = EINVAL;
+        return -1;
+    }
+    return 0;
+}
+
 #define CTB_DARWIN_MAP_PRIVATE 0x0002
 #define CTB_DARWIN_MAP_FIXED   0x0010
 #define CTB_DARWIN_MAP_ANON    0x1000
@@ -1553,6 +1592,33 @@ unsigned long CFNumberGetTypeID(void) {
         return CTB_DARWIN_CALL0(unsigned long, native);
     }
     return (unsigned long)CTB_RHAP_CF_NUMBER;
+}
+
+unsigned long CFBooleanGetTypeID(void);
+unsigned long CFBooleanGetTypeID(void) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFBooleanGetTypeID"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(unsigned long, native);
+    }
+    return 7UL;
+}
+
+uint8_t CFBooleanGetValue(const void *boolean);
+uint8_t CFBooleanGetValue(const void *boolean) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFBooleanGetValue"
+    );
+    if (native != 0) {
+        return (uint8_t)CTB_DARWIN_CALL1(uint32_t, native, boolean);
+    }
+    if (ctb_is_rhap_cf(boolean)) {
+        return ((const struct ctb_rhap_cf_obj *)boolean)->len != 0u ? 1u : 0u;
+    }
+    return 0u;
 }
 
 uint8_t CFNumberGetValue(const void *number, long theType, void *valuePtr);

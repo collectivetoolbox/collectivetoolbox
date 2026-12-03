@@ -5678,6 +5678,19 @@ __attribute__((constructor))
 static void ctb_darwin7_init_globals(void) {
     void *h = ctb_libsystem_handle();
     void *lookup_h = (h != 0) ? h : (void *)(intptr_t)-2;
+    if (dlsym(lookup_h, "chmod$UNIX2003") == 0) {
+        /*
+         * Pre-10.5 Darwin / Rhapsody `System.framework` exports user-space
+         * stubs for unimplemented POSIX syscalls whose kernel entry (`nosys`)
+         * posts `SIGSYS` (`12`) before returning `ENOSYS`. Ignoring `SIGSYS`
+         * lets those syscalls return `-1` (`errno = ENOSYS`) cleanly to our
+         * progressive fallbacks instead of terminating the process.
+         */
+        void *raw_sig = dlsym(lookup_h, "signal");
+        if (raw_sig != 0) {
+            (void)CTB_DARWIN_CALL2(void *, raw_sig, 12, (void *)(uintptr_t)1);
+        }
+    }
     {
         FILE **p_in = (FILE **)dlsym(lookup_h, "__stdinp");
         FILE **p_out = (FILE **)dlsym(lookup_h, "__stdoutp");
@@ -5773,6 +5786,43 @@ static void ctb_darwin7_init_globals(void) {
                 }
             }
         }
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+        else {
+            /*
+             * Rhapsody 5.3 (Mac OS X Server 1.0) predates CoreFoundation:
+             * initialize these constant `CFStringRef` globals via our
+             * progressive in-memory `CFStringCreateWithBytes` shim so callers
+             * that wrap them before checking `SCDynamicStore` availability do
+             * not encounter a `NULL` `CFStringRef`.
+             */
+            extern const void *CFStringCreateWithBytes(
+                const void *, const uint8_t *, long, uint32_t, uint8_t
+            );
+            extern const void *CFRetain(const void *);
+            if (kSCDynamicStoreUseSessionKeys == 0) {
+                static const uint8_t s_sess[] = "UseSessionKeys";
+                kSCDynamicStoreUseSessionKeys = CFStringCreateWithBytes(
+                    0, s_sess, (long)(sizeof(s_sess) - 1), 0x08000100u, 0
+                );
+                if (kSCDynamicStoreUseSessionKeys != 0) {
+                    for (int r = 0; r < 10000; r++) {
+                        (void)CFRetain(kSCDynamicStoreUseSessionKeys);
+                    }
+                }
+            }
+            if (kSCPropNetProxiesExcludeSimpleHostnames == 0) {
+                static const uint8_t s_excl[] = "ExcludeSimpleHostnames";
+                kSCPropNetProxiesExcludeSimpleHostnames = CFStringCreateWithBytes(
+                    0, s_excl, (long)(sizeof(s_excl) - 1), 0x08000100u, 0
+                );
+                if (kSCPropNetProxiesExcludeSimpleHostnames != 0) {
+                    for (int r = 0; r < 10000; r++) {
+                        (void)CFRetain(kSCPropNetProxiesExcludeSimpleHostnames);
+                    }
+                }
+            }
+        }
+#endif
     }
 }
 
