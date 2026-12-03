@@ -5025,9 +5025,14 @@ static void ctb_darwin7_init_globals(void) {
         typedef const void *(*cf_create_t)(
             const void *, const uint8_t *, long, uint32_t, uint8_t
         );
+        typedef const void *(*cf_retain_t)(const void *);
         cf_create_t cf_create = (cf != 0) ? (cf_create_t)dlsym(cf, "CFStringCreateWithBytes") : 0;
         if (cf_create == 0) {
             cf_create = (cf_create_t)dlsym((void *)(intptr_t)-2, "CFStringCreateWithBytes");
+        }
+        cf_retain_t cf_retain = (cf != 0) ? (cf_retain_t)dlsym(cf, "CFRetain") : 0;
+        if (cf_retain == 0) {
+            cf_retain = (cf_retain_t)dlsym((void *)(intptr_t)-2, "CFRetain");
         }
         if (cf_create != 0) {
             if (kSCDynamicStoreUseSessionKeys == 0) {
@@ -5035,12 +5040,25 @@ static void ctb_darwin7_init_globals(void) {
                 kSCDynamicStoreUseSessionKeys = CTB_DARWIN_CALL5(
                     const void *, cf_create, 0, s_sess, (long)(sizeof(s_sess) - 1), 0x08000100u, 0
                 );
+                /* Guard against callers (such as system-configuration 0.7.0)
+                 * that wrap constant CFStringRef keys with the Create rule and
+                 * call CFRelease on them. */
+                if (kSCDynamicStoreUseSessionKeys != 0 && cf_retain != 0) {
+                    for (int r = 0; r < 10000; r++) {
+                        (void)CTB_DARWIN_CALL1(const void *, cf_retain, kSCDynamicStoreUseSessionKeys);
+                    }
+                }
             }
             if (kSCPropNetProxiesExcludeSimpleHostnames == 0) {
                 static const uint8_t s_excl[] = "ExcludeSimpleHostnames";
                 kSCPropNetProxiesExcludeSimpleHostnames = CTB_DARWIN_CALL5(
                     const void *, cf_create, 0, s_excl, (long)(sizeof(s_excl) - 1), 0x08000100u, 0
                 );
+                if (kSCPropNetProxiesExcludeSimpleHostnames != 0 && cf_retain != 0) {
+                    for (int r = 0; r < 10000; r++) {
+                        (void)CTB_DARWIN_CALL1(const void *, cf_retain, kSCPropNetProxiesExcludeSimpleHostnames);
+                    }
+                }
             }
         }
     }
