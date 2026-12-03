@@ -320,5 +320,4 @@ Candidates Ranked by Likelihood:
 
 - Split WASM substitutes into individual crates so they can compile in parallel
 - Reduse Clippy noise in WASM substitutes .rs files - allow the repetitive lints globally for those crates?
-- Lint to ensure that certificate packages are always up-to-date
 - Remove unused cooldown & supply-chain dependencies? Rust 100 will provide cooldown when it is available.

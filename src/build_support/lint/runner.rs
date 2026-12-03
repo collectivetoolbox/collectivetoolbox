@@ -39,8 +39,9 @@ use anyhow::{Context, Result, bail};
 use rayon::prelude::*;
 
 use super::{
-    deny_config, format_log, headers, helper, insecure_curl, patches, stagel,
-    test_boilerplate, unwrap_or, vendor_versions, workspace_crates,
+    cert_packages, deny_config, format_log, headers, helper, insecure_curl,
+    patches, stagel, test_boilerplate, unwrap_or, vendor_versions,
+    workspace_crates,
 };
 
 #[derive(Default)]
@@ -577,12 +578,20 @@ If you don't understand why that diff is missing the point of this lint, re-read
         }
     }
 
-    // --- Section 3: Vendored Packages ---
+    // --- Section 3: Vendored Packages & Certificate Packages ---
     if !quick {
         println!("\n=== Checking for newer versions of vendored packages ===");
         if let Err(e) = vendor_versions::run(workspace_root, offline) {
             any_failure = true;
             eprintln!("vendor versions check failed: {e}");
+        }
+
+        println!(
+            "\n=== Checking that certificate packages are up to date ==="
+        );
+        if let Err(e) = cert_packages::run(workspace_root, offline) {
+            any_failure = true;
+            eprintln!("certificate package freshness check failed: {e}");
         }
     }
 

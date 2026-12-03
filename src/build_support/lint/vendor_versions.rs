@@ -214,14 +214,18 @@ fn parse_manifest(path: &Path) -> Result<Table> {
 }
 
 /// Fetches the latest stable version for `crate_name` from crates.io API.
-fn fetch_crates_io_version(crate_name: &str) -> Option<String> {
+pub(crate) fn fetch_crates_io_version(crate_name: &str) -> Option<String> {
     let url = format!("https://crates.io/api/v1/crates/{crate_name}");
     let output = Command::new("curl")
         .args([
             "-s",
             "-f",
+            "--connect-timeout",
+            "5",
+            "--max-time",
+            "15",
             "-H",
-            "User-Agent: ctoolbox-lint (vendor-version-check)",
+            "User-Agent: ctoolbox-lint (crates-io-version-check)",
             &url,
         ])
         .output();

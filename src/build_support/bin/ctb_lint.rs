@@ -26,8 +26,8 @@ use anyhow::{Result, bail};
 use ctb_build_support::ctbnbdl::recover_pending_ledger_journal;
 use ctb_build_support::find_repository_root;
 use ctb_build_support::lint::{
-    deny_config, format_log, headers, helper, insecure_curl, patches, runner,
-    stagel, test_boilerplate, unwrap_or, vendor_versions,
+    cert_packages, deny_config, format_log, headers, helper, insecure_curl,
+    patches, runner, stagel, test_boilerplate, unwrap_or, vendor_versions,
 };
 
 fn print_usage() {
@@ -36,6 +36,7 @@ fn print_usage() {
 
 Subcommands:
   all (default)     Run all repository linters in parallel
+  cert-packages     Check that bundled certificate packages in Cargo.lock are up to date
   deny-config       Check that deny.toml does not ignore advisories
   format-log        Check for silently discarded FormatLog instances
   headers           Check license headers and module docblocks
@@ -68,6 +69,9 @@ fn main() -> Result<()> {
 
     let (subcmd, rest_args) = match first_arg {
         Some("all") => ("all", args.get(1..).unwrap_or(&[])),
+        Some("cert-packages") => {
+            ("cert-packages", args.get(1..).unwrap_or(&[]))
+        }
         Some("deny-config") => ("deny-config", args.get(1..).unwrap_or(&[])),
         Some("format-log") => ("format-log", args.get(1..).unwrap_or(&[])),
         Some("headers") => ("headers", args.get(1..).unwrap_or(&[])),
@@ -144,6 +148,7 @@ fn main() -> Result<()> {
 
     match subcmd {
         "all" => runner::run_all(&root, offline, quick),
+        "cert-packages" => cert_packages::run(&root, offline),
         "deny-config" => deny_config::run(&root),
         "format-log" => format_log::run(&root),
         "headers" => headers::run(&root, add_headers),
