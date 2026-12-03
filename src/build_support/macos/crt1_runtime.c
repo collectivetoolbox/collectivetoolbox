@@ -299,6 +299,18 @@ static void ctb_ppc_resolve_imports_phase(int phase) {
             }
         }
 
+        if (resolved == 0 && (meta & 3u) == 1u) {
+            /*
+             * Non-weak external data symbol (`kCFAllocatorDefault`,
+             * `kCFTypeArrayCallBacks`, `kSCPropNetProxies*`, etc.) from a
+             * framework not present on this OS version: point the GOT slot at a
+             * zeroed static block so PIC dereferences read `NULL` / `0` instead
+             * of faulting on `__PAGEZERO` (`0x0`).
+             */
+            static const uint64_t s_ppc_zero_global[8] = { 0 };
+            resolved = (void *)(uintptr_t)s_ppc_zero_global;
+        }
+
         *(uint32_t *)(uintptr_t)slot_va = (uint32_t)(uintptr_t)resolved;
     }
 }
