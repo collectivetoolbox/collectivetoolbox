@@ -1141,9 +1141,14 @@ int getattrlist(
 int shm_unlink(const char *name);
 int shm_unlink(const char *name) {
     static void *volatile s_fn = 0;
-    void *native = ctb_rhap_sys_sym(&s_fn, "shm_unlink");
+    static void *volatile s_pt = 0;
+    void *has_pt = ctb_rhap_sys_sym(&s_pt, "pthread_self");
+    void *native = (has_pt != 0) ? ctb_rhap_sys_sym(&s_fn, "shm_unlink") : 0;
     if (native != 0) {
-        return CTB_DARWIN_CALL1(int, native, name);
+        int rc = CTB_DARWIN_CALL1(int, native, name);
+        if (rc == 0 || errno != ENOSYS) {
+            return rc;
+        }
     }
     if (name == 0 || name[0] == '\0') {
         errno = EINVAL;
@@ -1355,6 +1360,59 @@ const char *gai_strerror(int ecode) {
  * 5. Progressive Framework Fallbacks (`CoreFoundation`, `SystemConfig`, etc.)*
  * ========================================================================== */
 
+#define CTB_CF_PATH "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
+#define CTB_SEC_PATH "/System/Library/Frameworks/Security.framework/Security"
+#define CTB_RHAP_CF_MAGIC 0xC7BCF000u
+
+enum {
+    CTB_RHAP_CF_STRING = 1,
+    CTB_RHAP_CF_DATA   = 2,
+    CTB_RHAP_CF_ARRAY  = 3,
+    CTB_RHAP_CF_DICT   = 4,
+    CTB_RHAP_CF_DATE   = 5,
+    CTB_RHAP_CF_NUMBER = 6
+};
+
+struct ctb_rhap_cf_obj {
+    uint32_t          magic;
+    uint32_t          type_id;
+    volatile uint32_t refcount;
+    size_t            len;
+    uint8_t          *bytes;
+};
+
+struct ctb_cf_range {
+    int32_t location;
+    int32_t length;
+};
+
+static struct ctb_rhap_cf_obj *ctb_rhap_cf_alloc(
+    uint32_t type_id,
+    const uint8_t *src,
+    size_t len
+) {
+    struct ctb_rhap_cf_obj *o =
+        (struct ctb_rhap_cf_obj *)calloc(1, sizeof(*o) + len + 1u);
+    if (o == 0) {
+        return 0;
+    }
+    o->magic = CTB_RHAP_CF_MAGIC;
+    o->type_id = type_id;
+    o->refcount = 1u;
+    o->len = len;
+    o->bytes = (uint8_t *)(o + 1);
+    if (src != 0 && len > 0u) {
+        memcpy(o->bytes, src, len);
+    }
+    o->bytes[len] = 0;
+    return o;
+}
+
+static int ctb_is_rhap_cf(const void *cf) {
+    return cf != 0
+        && ((const struct ctb_rhap_cf_obj *)cf)->magic == CTB_RHAP_CF_MAGIC;
+}
+
 void *SCDynamicStoreCopyProxies(const void *store);
 void *SCDynamicStoreCopyProxies(const void *store) {
     static void *volatile s_fn = 0;
@@ -1374,10 +1432,7 @@ void *CFTimeZoneCopySystem(void);
 void *CFTimeZoneCopySystem(void) {
     static void *volatile s_fn = 0;
     void *native = ctb_rhap_fw_sym(
-        &s_rhap_cf_handle,
-        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
-        &s_fn,
-        "CFTimeZoneCopySystem"
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFTimeZoneCopySystem"
     );
     if (native != 0) {
         return CTB_DARWIN_CALL0(void *, native);
@@ -1389,10 +1444,7 @@ void *CFTimeZoneCopyDefault(void);
 void *CFTimeZoneCopyDefault(void) {
     static void *volatile s_fn = 0;
     void *native = ctb_rhap_fw_sym(
-        &s_rhap_cf_handle,
-        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
-        &s_fn,
-        "CFTimeZoneCopyDefault"
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFTimeZoneCopyDefault"
     );
     if (native != 0) {
         return CTB_DARWIN_CALL0(void *, native);
@@ -1404,14 +1456,23 @@ void CFTimeZoneResetSystem(void);
 void CFTimeZoneResetSystem(void) {
     static void *volatile s_fn = 0;
     void *native = ctb_rhap_fw_sym(
-        &s_rhap_cf_handle,
-        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
-        &s_fn,
-        "CFTimeZoneResetSystem"
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFTimeZoneResetSystem"
     );
     if (native != 0) {
         CTB_DARWIN_CALL0_VOID(native);
     }
+}
+
+const void *CFTimeZoneGetName(const void *tz);
+const void *CFTimeZoneGetName(const void *tz) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFTimeZoneGetName"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(const void *, native, tz);
+    }
+    return 0;
 }
 
 void CFRelease(const void *cf);
@@ -1421,13 +1482,18 @@ void CFRelease(const void *cf) {
     }
     static void *volatile s_fn = 0;
     void *native = ctb_rhap_fw_sym(
-        &s_rhap_cf_handle,
-        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
-        &s_fn,
-        "CFRelease"
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFRelease"
     );
     if (native != 0) {
         CTB_DARWIN_CALL1_VOID(native, cf);
+        return;
+    }
+    if (ctb_is_rhap_cf(cf)) {
+        struct ctb_rhap_cf_obj *o = (struct ctb_rhap_cf_obj *)(uintptr_t)cf;
+        if (__atomic_sub_fetch(&o->refcount, 1u, __ATOMIC_ACQ_REL) == 0u) {
+            o->magic = 0;
+            free(o);
+        }
     }
 }
 
@@ -1438,30 +1504,429 @@ const void *CFRetain(const void *cf) {
     }
     static void *volatile s_fn = 0;
     void *native = ctb_rhap_fw_sym(
-        &s_rhap_cf_handle,
-        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
-        &s_fn,
-        "CFRetain"
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFRetain"
     );
     if (native != 0) {
         return CTB_DARWIN_CALL1(const void *, native, cf);
     }
+    if (ctb_is_rhap_cf(cf)) {
+        struct ctb_rhap_cf_obj *o = (struct ctb_rhap_cf_obj *)(uintptr_t)cf;
+        (void)__atomic_add_fetch(&o->refcount, 1u, __ATOMIC_RELAXED);
+    }
     return cf;
+}
+
+unsigned long CFGetTypeID(const void *cf);
+unsigned long CFGetTypeID(const void *cf) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFGetTypeID"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(unsigned long, native, cf);
+    }
+    if (ctb_is_rhap_cf(cf)) {
+        return (unsigned long)((const struct ctb_rhap_cf_obj *)cf)->type_id;
+    }
+    return 0UL;
+}
+
+unsigned long CFStringGetTypeID(void);
+unsigned long CFStringGetTypeID(void) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFStringGetTypeID"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(unsigned long, native);
+    }
+    return (unsigned long)CTB_RHAP_CF_STRING;
+}
+
+unsigned long CFNumberGetTypeID(void);
+unsigned long CFNumberGetTypeID(void) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFNumberGetTypeID"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(unsigned long, native);
+    }
+    return (unsigned long)CTB_RHAP_CF_NUMBER;
+}
+
+uint8_t CFNumberGetValue(const void *number, long theType, void *valuePtr);
+uint8_t CFNumberGetValue(const void *number, long theType, void *valuePtr) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFNumberGetValue"
+    );
+    if (native != 0) {
+        return (uint8_t)CTB_DARWIN_CALL3(uint32_t, native, number, theType, valuePtr);
+    }
+    return 0;
+}
+
+const void *CFStringCreateWithBytes(
+    const void *alloc,
+    const uint8_t *bytes,
+    long numBytes,
+    uint32_t encoding,
+    uint8_t isExternalRepresentation
+);
+const void *CFStringCreateWithBytes(
+    const void *alloc,
+    const uint8_t *bytes,
+    long numBytes,
+    uint32_t encoding,
+    uint8_t isExternalRepresentation
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFStringCreateWithBytes"
+    );
+    if (native != 0) {
+        return (const void *)ctb_darwin_call5(
+            native,
+            (uintptr_t)alloc,
+            (uintptr_t)bytes,
+            (uintptr_t)numBytes,
+            (uintptr_t)encoding,
+            (uintptr_t)isExternalRepresentation
+        );
+    }
+    if (numBytes < 0) {
+        return 0;
+    }
+    return ctb_rhap_cf_alloc(CTB_RHAP_CF_STRING, bytes, (size_t)numBytes);
+}
+
+long CFStringGetLength(const void *theString);
+long CFStringGetLength(const void *theString) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFStringGetLength"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(long, native, theString);
+    }
+    if (ctb_is_rhap_cf(theString)) {
+        return (long)((const struct ctb_rhap_cf_obj *)theString)->len;
+    }
+    return 0;
+}
+
+const char *CFStringGetCStringPtr(const void *theString, uint32_t encoding);
+const char *CFStringGetCStringPtr(const void *theString, uint32_t encoding) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFStringGetCStringPtr"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(const char *, native, theString, encoding);
+    }
+    if (ctb_is_rhap_cf(theString)) {
+        return (const char *)((const struct ctb_rhap_cf_obj *)theString)->bytes;
+    }
+    return 0;
+}
+
+long CFStringGetBytes(
+    const void *theString,
+    struct ctb_cf_range range,
+    uint32_t encoding,
+    uint8_t lossByte,
+    uint8_t isExternalRepresentation,
+    uint8_t *buffer,
+    long maxBufLen,
+    long *usedBufLen
+);
+long CFStringGetBytes(
+    const void *theString,
+    struct ctb_cf_range range,
+    uint32_t encoding,
+    uint8_t lossByte,
+    uint8_t isExternalRepresentation,
+    uint8_t *buffer,
+    long maxBufLen,
+    long *usedBufLen
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFStringGetBytes"
+    );
+    if (native != 0) {
+        /*
+         * PowerOpen: 9 parameter words -> `r3..r10` = `theString`,
+         * `range.location`, `range.length`, `encoding`, `lossByte`,
+         * `isExternalRepresentation`, `buffer`, `maxBufLen`; word 8
+         * (`usedBufLen`) at `56(r1)`.
+         */
+        register uintptr_t r3 __asm__("r3") = (uintptr_t)theString;
+        register uintptr_t r4 __asm__("r4") = (uintptr_t)range.location;
+        register uintptr_t r5 __asm__("r5") = (uintptr_t)range.length;
+        register uintptr_t r6 __asm__("r6") = (uintptr_t)encoding;
+        register uintptr_t r7 __asm__("r7") = (uintptr_t)lossByte;
+        register uintptr_t r8 __asm__("r8") = (uintptr_t)isExternalRepresentation;
+        register uintptr_t r9 __asm__("r9") = (uintptr_t)buffer;
+        register uintptr_t r10 __asm__("r10") = (uintptr_t)maxBufLen;
+        register uintptr_t r11 __asm__("r11") = (uintptr_t)usedBufLen;
+        register const void *r12 __asm__("r12") = native;
+        __asm__ volatile(
+            "stwu 1, -80(1)\n\t"
+            "stw 11, 56(1)\n\t"
+            "stw 2, 76(1)\n\t"
+            "mtctr 12\n\t"
+            "bctrl\n\t"
+            "lwz 2, 76(1)\n\t"
+            "addi 1, 1, 80"
+            : "+r"(r3), "+r"(r4), "+r"(r5), "+r"(r6), "+r"(r7), "+r"(r8),
+              "+r"(r9), "+r"(r10), "+r"(r11), "+r"(r12)
+            :
+            : "r0",
+              "f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7",
+              "f8", "f9", "f10", "f11", "f12", "f13",
+              "lr", "ctr", "cr0", "cr1", "cr5", "cr6", "cr7", "memory"
+        );
+        return (long)r3;
+    }
+    if (!ctb_is_rhap_cf(theString) || range.location < 0 || range.length < 0) {
+        return 0;
+    }
+    const struct ctb_rhap_cf_obj *o = (const struct ctb_rhap_cf_obj *)theString;
+    size_t start = (size_t)range.location;
+    if (start > o->len) {
+        start = o->len;
+    }
+    size_t avail = o->len - start;
+    size_t want = (size_t)range.length;
+    if (want > avail) {
+        want = avail;
+    }
+    if (buffer != 0 && maxBufLen >= 0 && want > (size_t)maxBufLen) {
+        want = (size_t)maxBufLen;
+    }
+    if (buffer != 0 && want > 0u) {
+        memcpy(buffer, o->bytes + start, want);
+    }
+    if (usedBufLen != 0) {
+        *usedBufLen = (long)want;
+    }
+    return (long)want;
+}
+
+const void *CFDataCreate(
+    const void *allocator,
+    const uint8_t *bytes,
+    long length
+);
+const void *CFDataCreate(
+    const void *allocator,
+    const uint8_t *bytes,
+    long length
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFDataCreate"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(const void *, native, allocator, bytes, length);
+    }
+    if (length < 0) {
+        return 0;
+    }
+    return ctb_rhap_cf_alloc(CTB_RHAP_CF_DATA, bytes, (size_t)length);
+}
+
+const void *CFDateCreate(const void *allocator, double at);
+const void *CFDateCreate(const void *allocator, double at) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFDateCreate"
+    );
+    if (native != 0) {
+        union {
+            double   d;
+            uint64_t u;
+        } bits;
+        bits.d = at;
+        register uintptr_t r3 __asm__("r3") = (uintptr_t)allocator;
+        register uintptr_t r4 __asm__("r4") = (uintptr_t)(bits.u >> 32);
+        register uintptr_t r5 __asm__("r5") = (uintptr_t)bits.u;
+        register double f1 __asm__("f1") = at;
+        register const void *r12 __asm__("r12") = native;
+        __asm__ volatile(
+            "stwu 1, -64(1)\n\t"
+            "stw 2, 60(1)\n\t"
+            "mtctr 12\n\t"
+            "bctrl\n\t"
+            "lwz 2, 60(1)\n\t"
+            "addi 1, 1, 64"
+            : "+r"(r3), "+r"(r4), "+r"(r5), "+d"(f1), "+r"(r12)
+            :
+            : "r6", "r7", "r8", "r9", "r10",
+              CTB_PPC_DARWIN_CLOBBERS_BASE
+        );
+        return (const void *)r3;
+    }
+    return ctb_rhap_cf_alloc(
+        CTB_RHAP_CF_DATE, (const uint8_t *)&at, sizeof(at)
+    );
+}
+
+const void *CFArrayCreate(
+    const void *allocator,
+    const void **values,
+    long numValues,
+    const void *callBacks
+);
+const void *CFArrayCreate(
+    const void *allocator,
+    const void **values,
+    long numValues,
+    const void *callBacks
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFArrayCreate"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL4(
+            const void *, native, allocator, values, numValues, callBacks
+        );
+    }
+    if (numValues < 0) {
+        return 0;
+    }
+    return ctb_rhap_cf_alloc(
+        CTB_RHAP_CF_ARRAY,
+        (const uint8_t *)values,
+        (size_t)numValues * sizeof(void *)
+    );
+}
+
+const void *CFDictionaryCreate(
+    const void *allocator,
+    const void **keys,
+    const void **values,
+    long numValues,
+    const void *keyCallBacks,
+    const void *valueCallBacks
+);
+const void *CFDictionaryCreate(
+    const void *allocator,
+    const void **keys,
+    const void **values,
+    long numValues,
+    const void *keyCallBacks,
+    const void *valueCallBacks
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFDictionaryCreate"
+    );
+    if (native != 0) {
+        return (const void *)ctb_darwin_call6(
+            native,
+            (uintptr_t)allocator,
+            (uintptr_t)keys,
+            (uintptr_t)values,
+            (uintptr_t)numValues,
+            (uintptr_t)keyCallBacks,
+            (uintptr_t)valueCallBacks
+        );
+    }
+    return ctb_rhap_cf_alloc(CTB_RHAP_CF_DICT, 0, 0);
+}
+
+uint8_t CFDictionaryGetValueIfPresent(
+    const void *theDict,
+    const void *key,
+    const void **value
+);
+uint8_t CFDictionaryGetValueIfPresent(
+    const void *theDict,
+    const void *key,
+    const void **value
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFDictionaryGetValueIfPresent"
+    );
+    if (native != 0) {
+        return (uint8_t)CTB_DARWIN_CALL3(
+            uint32_t, native, theDict, key, value
+        );
+    }
+    if (value != 0) {
+        *value = 0;
+    }
+    return 0;
 }
 
 const void *SecCopyErrorMessageString(int32_t status, void *reserved);
 const void *SecCopyErrorMessageString(int32_t status, void *reserved) {
     static void *volatile s_fn = 0;
     void *native = ctb_rhap_fw_sym(
-        &s_rhap_sec_handle,
-        "/System/Library/Frameworks/Security.framework/Security",
-        &s_fn,
-        "SecCopyErrorMessageString"
+        &s_rhap_sec_handle, CTB_SEC_PATH, &s_fn, "SecCopyErrorMessageString"
     );
     if (native != 0) {
         return CTB_DARWIN_CALL2(const void *, native, status, reserved);
     }
     return 0;
+}
+
+int32_t SecTrustCreateWithCertificates(
+    const void *certificates,
+    const void *policies,
+    void **trust
+);
+int32_t SecTrustCreateWithCertificates(
+    const void *certificates,
+    const void *policies,
+    void **trust
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_sec_handle, CTB_SEC_PATH, &s_fn, "SecTrustCreateWithCertificates"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int32_t, native, certificates, policies, trust);
+    }
+    if (trust != 0) {
+        *trust = 0;
+    }
+    return -4; /* errSecUnimplemented */
+}
+
+int32_t SecTrustSetAnchorCertificates(
+    void *trust,
+    const void *anchorCertificates
+);
+int32_t SecTrustSetAnchorCertificates(
+    void *trust,
+    const void *anchorCertificates
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_sec_handle, CTB_SEC_PATH, &s_fn, "SecTrustSetAnchorCertificates"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int32_t, native, trust, anchorCertificates);
+    }
+    return -4;
+}
+
+int32_t SecTrustSetVerifyDate(void *trust, const void *verifyDate);
+int32_t SecTrustSetVerifyDate(void *trust, const void *verifyDate) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_sec_handle, CTB_SEC_PATH, &s_fn, "SecTrustSetVerifyDate"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int32_t, native, trust, verifyDate);
+    }
+    return -4;
 }
 
 #endif /* __powerpc__ */

@@ -508,6 +508,109 @@ static int ctb_raw_fcntl(int fd, int cmd, intptr_t arg) {
 
 static int ctb_raw_close(int fd);
 
+#define CTB_FD_PATH_MAX_FDS 256
+static pthread_mutex_t s_fd_path_mutex = PTHREAD_MUTEX_INITIALIZER;
+static char *s_fd_paths[CTB_FD_PATH_MAX_FDS];
+
+static void ctb_record_fd_path(int fd, const char *path) {
+    if (fd < 0 || fd >= CTB_FD_PATH_MAX_FDS || path == 0 || path[0] == '\0') {
+        return;
+    }
+    char full[PATH_MAX];
+    const char *src = path;
+    if (path[0] != '/') {
+        char cwd[PATH_MAX];
+        if (getcwd(cwd, sizeof(cwd)) != 0) {
+            size_t clen = strlen(cwd);
+            size_t plen = strlen(path);
+            int slash = (clen > 0 && cwd[clen - 1] != '/');
+            if (clen + (size_t)slash + plen < sizeof(full)) {
+                memcpy(full, cwd, clen);
+                size_t p = clen;
+                if (slash) {
+                    full[p++] = '/';
+                }
+                memcpy(full + p, path, plen + 1);
+                src = full;
+            }
+        }
+    }
+    size_t slen = strlen(src);
+    char *copy = (char *)malloc(slen + 1);
+    if (copy == 0) {
+        return;
+    }
+    memcpy(copy, src, slen + 1);
+    pthread_mutex_lock(&s_fd_path_mutex);
+    char *old = s_fd_paths[fd];
+    s_fd_paths[fd] = copy;
+    pthread_mutex_unlock(&s_fd_path_mutex);
+    if (old != 0) {
+        free(old);
+    }
+}
+
+static void ctb_forget_fd_path(int fd) {
+    if (fd < 0 || fd >= CTB_FD_PATH_MAX_FDS) {
+        return;
+    }
+    pthread_mutex_lock(&s_fd_path_mutex);
+    char *old = s_fd_paths[fd];
+    s_fd_paths[fd] = 0;
+    pthread_mutex_unlock(&s_fd_path_mutex);
+    if (old != 0) {
+        free(old);
+    }
+}
+
+static int ctb_get_fd_path(int fd, char out_buf[PATH_MAX]) {
+    if (fd < 0 || out_buf == 0) {
+        errno = EBADF;
+        return -1;
+    }
+    if (ctb_raw_fcntl(fd, CTB_F_GETPATH, (intptr_t)out_buf) == 0) {
+        return 0;
+    }
+    int found = 0;
+    pthread_mutex_lock(&s_fd_path_mutex);
+    if (fd < CTB_FD_PATH_MAX_FDS && s_fd_paths[fd] != 0) {
+        size_t len = strlen(s_fd_paths[fd]);
+        if (len < PATH_MAX) {
+            memcpy(out_buf, s_fd_paths[fd], len + 1);
+            found = 1;
+        }
+    }
+    pthread_mutex_unlock(&s_fd_path_mutex);
+    if (found) {
+        errno = 0;
+        return 0;
+    }
+    struct ctb_darwin8_stat st;
+    if (ctb_raw_fstat32(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
+        typedef int (*open_fn)(const char *, int, ...);
+        static void *volatile s_op = 0;
+        open_fn rop = (open_fn)ctb_lookup_libsystem(&s_op, "open");
+        if (rop != 0) {
+            pthread_mutex_lock(&s_fd_path_mutex);
+            int cwd_fd = CTB_DARWIN_CALL3(int, rop, ".", O_RDONLY, 0);
+            if (cwd_fd >= 0) {
+                if (fchdir(fd) == 0 && getcwd(out_buf, PATH_MAX) != 0) {
+                    found = 1;
+                }
+                (void)fchdir(cwd_fd);
+                (void)ctb_raw_close(cwd_fd);
+            }
+            pthread_mutex_unlock(&s_fd_path_mutex);
+            if (found) {
+                errno = 0;
+                return 0;
+            }
+        }
+    }
+    errno = EINVAL;
+    return -1;
+}
+
 static int ctb_open_common(const char *path, int oflag, mode_t mode) {
     typedef int (*fn_t)(const char *, int, ...);
     static void *volatile s_u2003 = 0;
@@ -722,6 +825,7 @@ static int ctb_open_common(const char *path, int oflag, mode_t mode) {
             }
         }
     }
+    ctb_record_fd_path(fd, path);
     return fd;
 }
 
@@ -1051,7 +1155,7 @@ int ctb_fstat_inode64(int fd, struct ctb_stat_inode64 *buf) {
     }
     ctb_convert_stat32_to_64(&st32, buf);
     char pathbuf[PATH_MAX];
-    if (ctb_raw_fcntl(fd, CTB_F_GETPATH, (intptr_t)pathbuf) == 0) {
+    if (ctb_get_fd_path(fd, pathbuf) == 0) {
         ctb_try_fill_birthtime(pathbuf, 1, buf);
     }
     return 0;
@@ -1381,10 +1485,11 @@ static void *ctb_fdopendir_impl(int fd) {
         return CTB_DARWIN_CALL1(void *, native, fd);
     }
 
-    /* Pre-10.10 fallback: resolve path via F_GETPATH, open a directory stream,
-     * and retain ownership of `fd` inside `ctb_dir_wrap` until `closedir`! */
+    /* Pre-10.10 fallback: resolve path via F_GETPATH / fd-path table, open a
+     * directory stream, and retain ownership of `fd` inside `ctb_dir_wrap`
+     * until `closedir`! */
     char pathbuf[PATH_MAX];
-    if (ctb_raw_fcntl(fd, CTB_F_GETPATH, (intptr_t)pathbuf) != 0) {
+    if (ctb_get_fd_path(fd, pathbuf) != 0) {
         return 0;
     }
 
@@ -1513,7 +1618,31 @@ int ctb_readdir_r_inode64(
         }
         fn32_t legacy = (fn32_t)ctb_lookup_libsystem(&s_fn32, "readdir_r");
         if (legacy == 0) {
-            return ENOSYS;
+            typedef struct ctb_darwin8_dirent *(*rd32_t)(void *);
+            static void *volatile s_rd32 = 0;
+            static pthread_mutex_t s_readdir_r_mutex = PTHREAD_MUTEX_INITIALIZER;
+            rd32_t rd32 = (rd32_t)ctb_lookup_libsystem(&s_rd32, "readdir");
+            if (rd32 == 0) {
+                return ENOSYS;
+            }
+            pthread_mutex_lock(&s_readdir_r_mutex);
+            errno = 0;
+            struct ctb_darwin8_dirent *d32 =
+                CTB_DARWIN_CALL1(struct ctb_darwin8_dirent *, rd32, wrap->raw_dir);
+            int rd_err = errno;
+            if (d32 == 0) {
+                pthread_mutex_unlock(&s_readdir_r_mutex);
+                if (result != 0) {
+                    *result = 0;
+                }
+                return rd_err;
+            }
+            ctb_convert_dirent32_to_64(d32, entry);
+            pthread_mutex_unlock(&s_readdir_r_mutex);
+            if (result != 0) {
+                *result = entry;
+            }
+            return 0;
         }
         struct ctb_darwin8_dirent tmp32;
         struct ctb_darwin8_dirent *res32 = 0;
@@ -1763,7 +1892,7 @@ static int ctb_resolve_at_path(int fd, const char *path, char out_buf[PATH_MAX])
         return 0;
     }
     char base[PATH_MAX];
-    if (ctb_raw_fcntl(fd, CTB_F_GETPATH, (intptr_t)base) != 0) {
+    if (ctb_get_fd_path(fd, base) != 0) {
         return -1;
     }
     size_t blen = strlen(base);
@@ -4558,7 +4687,7 @@ int fsetattrlist(
         return futimes(fd, tv);
     }
     char pathbuf[PATH_MAX];
-    if (ctb_raw_fcntl(fd, CTB_F_GETPATH, (intptr_t)pathbuf) != 0) {
+    if (ctb_get_fd_path(fd, pathbuf) != 0) {
         return -1;
     }
     struct ctb_stat_inode64 fd_st;
@@ -5271,6 +5400,7 @@ static void ctb_cleanup_kq_waker_on_close(int fd) {
 
 int ctb_close_nocancel_u2003(int fd) CTB_ASM_SYM("close$NOCANCEL$UNIX2003");
 int ctb_close_nocancel_u2003(int fd) {
+    ctb_forget_fd_path(fd);
     if (!ctb_has_native_evfilt_user() && fd >= 0) {
         ctb_cleanup_kq_waker_on_close(fd);
     }
@@ -5279,6 +5409,7 @@ int ctb_close_nocancel_u2003(int fd) {
 
 int ctb_close_nocancel(int fd) CTB_ASM_SYM("close$NOCANCEL");
 int ctb_close_nocancel(int fd) {
+    ctb_forget_fd_path(fd);
     if (!ctb_has_native_evfilt_user() && fd >= 0) {
         ctb_cleanup_kq_waker_on_close(fd);
     }
@@ -5287,6 +5418,7 @@ int ctb_close_nocancel(int fd) {
 
 int ctb_close_u2003(int fd) CTB_ASM_SYM("close$UNIX2003");
 int ctb_close_u2003(int fd) {
+    ctb_forget_fd_path(fd);
     if (!ctb_has_native_evfilt_user() && fd >= 0) {
         ctb_cleanup_kq_waker_on_close(fd);
     }

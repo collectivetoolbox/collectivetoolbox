@@ -975,6 +975,7 @@ int ioctl(int fd, unsigned long request, ...) {
 
 int shm_open(const char *name, int oflag, ...) {
     static void *volatile s_shm_open = 0;
+    static void *volatile s_pt_self = 0;
     int mode = 0;
     va_list ap;
     va_start(ap, oflag);
@@ -984,16 +985,25 @@ int shm_open(const char *name, int oflag, ...) {
     int want_cloexec = (oflag & 0x01000000) != 0;
     int stripped = oflag & ~0x01000000;
 
-    void *raw_shm_open = ctb_ppc_sym(&s_shm_open, "shm_open");
+    /* Rhapsody 5.3 (which lacks `pthread_self`) exports a stub `shm_open` whose
+     * kernel syscall is `nosys` (`SIGSYS`); only call native `shm_open` on
+     * Darwin 1.x+ where POSIX pthreads and XNU POSIX shm are present. */
+    void *has_pt = ctb_ppc_sym(&s_pt_self, "pthread_self");
+    void *raw_shm_open = (has_pt != 0) ? ctb_ppc_sym(&s_shm_open, "shm_open") : 0;
     if (raw_shm_open != 0) {
         int fd = CTB_DARWIN_CALL3(int, raw_shm_open, name, stripped, mode);
-        if (fd >= 0 && want_cloexec) {
-            int cur = fcntl(fd, F_GETFD, 0);
-            if (cur >= 0) {
-                (void)fcntl(fd, F_SETFD, cur | FD_CLOEXEC);
+        if (fd >= 0) {
+            if (want_cloexec) {
+                int cur = fcntl(fd, F_GETFD, 0);
+                if (cur >= 0) {
+                    (void)fcntl(fd, F_SETFD, cur | FD_CLOEXEC);
+                }
             }
+            return fd;
         }
-        return fd;
+        if (errno != ENOSYS) {
+            return -1;
+        }
     }
 
     /* Rhapsody 5.3 fallback: back POSIX named shared memory with `/tmp/.ctb_shm_*`. */
