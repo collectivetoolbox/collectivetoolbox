@@ -33,10 +33,12 @@
 #include <errno.h>
 #include <math.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/select.h>
 #include <sys/time.h>
 #include <sys/types.h>
@@ -810,8 +812,300 @@ int pthread_rwlock_destroy(pthread_rwlock_t *rwlock) {
 }
 
 /* ========================================================================== *
- * 4. BSD & Network Fallbacks (`shm_unlink`, `if_nametoindex`, `getaddrinfo`) *
+ * 4. Mach VM (`mmap`/`mprotect`/`munmap`) & BSD/Network Fallbacks            *
  * ========================================================================== */
+
+static unsigned int ctb_rhap_task_self(void) {
+    static void *volatile s_fn_mts = 0;
+    static void *volatile s_fn_ts = 0;
+    void *fn = ctb_rhap_sys_sym(&s_fn_mts, "mach_task_self");
+    if (fn != 0) {
+        return CTB_DARWIN_CALL0(unsigned int, fn);
+    }
+    const unsigned int *p_mts =
+        (const unsigned int *)ctb_rhap_ns_lookup("_mach_task_self_");
+    if (p_mts != 0 && *p_mts != 0u) {
+        return *p_mts;
+    }
+    fn = ctb_rhap_sys_sym(&s_fn_ts, "task_self");
+    if (fn != 0) {
+        return CTB_DARWIN_CALL0(unsigned int, fn);
+    }
+    const unsigned int *p_ts =
+        (const unsigned int *)ctb_rhap_ns_lookup("_task_self_");
+    if (p_ts != 0 && *p_ts != 0u) {
+        return *p_ts;
+    }
+    return 0u;
+}
+
+int mprotect(void *addr, size_t len, int prot) {
+    static void *volatile s_fn = 0;
+    static void *volatile s_vmp = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "mprotect");
+    if (native != 0) {
+        int rc = CTB_DARWIN_CALL3(int, native, addr, len, prot);
+        if (rc == 0) {
+            return 0;
+        }
+    }
+    /*
+     * Rhapsody 5.3's BSD `mprotect` rejects Mach `vm_allocate`/stack pages
+     * with `EINVAL`; fall back to Mach `vm_protect(task, addr, len, FALSE, prot)`.
+     */
+    unsigned int task = ctb_rhap_task_self();
+    void *vmp = ctb_rhap_sys_sym(&s_vmp, "vm_protect");
+    if (task != 0u && vmp != 0) {
+        int kr = (int)ctb_darwin_call5(
+            vmp,
+            (uintptr_t)task,
+            (uintptr_t)addr,
+            (uintptr_t)len,
+            0u,
+            (uintptr_t)(prot & 7)
+        );
+        if (kr == 0) {
+            errno = 0;
+            return 0;
+        }
+    }
+    if (native == 0) {
+        errno = ENOSYS;
+    }
+    return -1;
+}
+
+int munmap(void *addr, size_t len) {
+    static void *volatile s_fn = 0;
+    static void *volatile s_vmd = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "munmap");
+    if (native != 0) {
+        int rc = CTB_DARWIN_CALL2(int, native, addr, len);
+        if (rc == 0) {
+            return 0;
+        }
+    }
+    unsigned int task = ctb_rhap_task_self();
+    void *vmd = ctb_rhap_sys_sym(&s_vmd, "vm_deallocate");
+    if (task != 0u && vmd != 0) {
+        int kr = CTB_DARWIN_CALL3(int, vmd, task, addr, len);
+        if (kr == 0) {
+            errno = 0;
+            return 0;
+        }
+    }
+    if (native == 0) {
+        errno = ENOSYS;
+    }
+    return -1;
+}
+
+#define CTB_DARWIN_MAP_PRIVATE 0x0002
+#define CTB_DARWIN_MAP_FIXED   0x0010
+#define CTB_DARWIN_MAP_ANON    0x1000
+#define CTB_DARWIN_MAP_FAILED  ((void *)(intptr_t)-1)
+
+void *mmap(void *addr, size_t len, int prot, int flags, int fd, off_t offset) {
+    static void *volatile s_fn = 0;
+    static void *volatile s_vma = 0;
+    static void *volatile s_mfd = 0;
+
+    void *native = ctb_rhap_sys_sym(&s_fn, "mmap");
+    if (native != 0) {
+        uint64_t uoff = (uint64_t)offset;
+        void *res = (void *)ctb_darwin_call7(
+            native,
+            (uintptr_t)addr,
+            (uintptr_t)len,
+            (uintptr_t)prot,
+            (uintptr_t)flags,
+            (uintptr_t)fd,
+            (uintptr_t)(uoff >> 32),
+            (uintptr_t)uoff
+        );
+        if (res != CTB_DARWIN_MAP_FAILED) {
+            return res;
+        }
+    }
+    if (len == 0u) {
+        errno = EINVAL;
+        return CTB_DARWIN_MAP_FAILED;
+    }
+
+    int saved_err = (native != 0) ? errno : ENOSYS;
+    unsigned int task = ctb_rhap_task_self();
+    void *vma = ctb_rhap_sys_sym(&s_vma, "vm_allocate");
+
+    /*
+     * 1. Anonymous mappings (`MAP_ANON`, including Rust `stack_overflow.rs`'s
+     *    `MAP_PRIVATE | MAP_ANON | MAP_FIXED` stack guard allocation on
+     *    Rhapsody 5.3 where 4.4BSD `mmap` rejects `MAP_FIXED` over the Mach
+     *    user stack or `MAP_ANON` with `EINVAL`).
+     */
+    if ((flags & CTB_DARWIN_MAP_ANON) != 0 && task != 0u && vma != 0) {
+        if ((flags & CTB_DARWIN_MAP_FIXED) != 0 && addr != 0) {
+            uintptr_t out_va = (uintptr_t)addr;
+            int kr = CTB_DARWIN_CALL4(int, vma, task, &out_va, len, 0);
+            if (kr == 0) {
+                if ((prot & 7) != 3 && mprotect(addr, len, prot) != 0) {
+                    (void)munmap(addr, len);
+                    errno = saved_err;
+                    return CTB_DARWIN_MAP_FAILED;
+                }
+                errno = 0;
+                return addr;
+            }
+            /* Already mapped (e.g. bottom page of Rhapsody Mach stack): adjust protection. */
+            if (mprotect(addr, len, 3) == 0) {
+                volatile uintptr_t cur_sp = 0;
+                uintptr_t end_va = (uintptr_t)addr + len;
+                if ((uintptr_t)&cur_sp >= end_va + 4096u
+                    || (uintptr_t)&cur_sp + 4096u <= (uintptr_t)addr) {
+                    memset(addr, 0, len);
+                }
+                if ((prot & 7) != 3 && mprotect(addr, len, prot) != 0) {
+                    errno = saved_err;
+                    return CTB_DARWIN_MAP_FAILED;
+                }
+                errno = 0;
+                return addr;
+            }
+        } else {
+            uintptr_t out_va = (uintptr_t)addr;
+            int kr = CTB_DARWIN_CALL4(int, vma, task, &out_va, len, 1);
+            if (kr == 0) {
+                if ((prot & 7) != 3 && mprotect((void *)out_va, len, prot) != 0) {
+                    (void)munmap((void *)out_va, len);
+                    errno = saved_err;
+                    return CTB_DARWIN_MAP_FAILED;
+                }
+                errno = 0;
+                return (void *)out_va;
+            }
+        }
+    }
+
+    /*
+     * 2. File-backed private / read-only mappings on Rhapsody 5.3 (e.g. Mach
+     *    `map_fd` or small files on filesystems lacking BSD `vop_mmap`).
+     */
+    if ((flags & CTB_DARWIN_MAP_ANON) == 0
+        && fd >= 0
+        && offset >= 0
+        && ((flags & CTB_DARWIN_MAP_PRIVATE) != 0 || (prot & 2) == 0)) {
+        void *mfd = ctb_rhap_sys_sym(&s_mfd, "map_fd");
+        if (mfd != 0 && (uint64_t)offset <= 0xffffffffULL) {
+            int findspace = ((flags & CTB_DARWIN_MAP_FIXED) != 0 && addr != 0) ? 0 : 1;
+            uintptr_t out_va = (uintptr_t)addr;
+            int kr = (int)ctb_darwin_call5(
+                mfd,
+                (uintptr_t)fd,
+                (uintptr_t)offset,
+                (uintptr_t)&out_va,
+                (uintptr_t)findspace,
+                (uintptr_t)len
+            );
+            if (kr == 0) {
+                if ((prot & 7) != 1) {
+                    (void)mprotect((void *)out_va, len, prot);
+                }
+                errno = 0;
+                return (void *)out_va;
+            }
+        }
+        if (task != 0u && vma != 0 && len <= (32u * 1024u * 1024u)) {
+            int anywhere = ((flags & CTB_DARWIN_MAP_FIXED) != 0 && addr != 0) ? 0 : 1;
+            uintptr_t out_va = (uintptr_t)addr;
+            if (CTB_DARWIN_CALL4(int, vma, task, &out_va, len, anywhere) == 0) {
+                size_t done = 0;
+                int ok = 1;
+                while (done < len) {
+                    size_t chunk = len - done;
+                    if (chunk > 65536u) {
+                        chunk = 65536u;
+                    }
+                    ssize_t n = pread(
+                        fd,
+                        (char *)out_va + done,
+                        chunk,
+                        offset + (off_t)done
+                    );
+                    if (n < 0) {
+                        ok = 0;
+                        break;
+                    }
+                    if (n == 0) {
+                        break;
+                    }
+                    done += (size_t)n;
+                }
+                if (ok) {
+                    if ((prot & 7) != 3) {
+                        (void)mprotect((void *)out_va, len, prot);
+                    }
+                    errno = 0;
+                    return (void *)out_va;
+                }
+                (void)munmap((void *)out_va, len);
+            }
+        }
+    }
+
+    errno = saved_err;
+    return CTB_DARWIN_MAP_FAILED;
+}
+
+int sigaltstack(const stack_t * __restrict ss, stack_t * __restrict oss) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "sigaltstack");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, ss, oss);
+    }
+    if (oss != 0) {
+        memset(oss, 0, sizeof(*oss));
+    }
+    return 0;
+}
+
+size_t confstr(int name, char *buf, size_t len) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "confstr");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(size_t, native, name, buf, len);
+    }
+    errno = EINVAL;
+    return 0u;
+}
+
+int getattrlist(
+    const char *path,
+    void *attrList,
+    void *attrBuf,
+    size_t attrBufSize,
+    unsigned long options
+);
+int getattrlist(
+    const char *path,
+    void *attrList,
+    void *attrBuf,
+    size_t attrBufSize,
+    unsigned long options
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "getattrlist");
+    if (native != 0) {
+        return (int)ctb_darwin_call5(
+            native,
+            (uintptr_t)path,
+            (uintptr_t)attrList,
+            (uintptr_t)attrBuf,
+            (uintptr_t)attrBufSize,
+            (uintptr_t)options
+        );
+    }
+    errno = ENOTSUP;
+    return -1;
+}
 
 int shm_unlink(const char *name);
 int shm_unlink(const char *name) {
