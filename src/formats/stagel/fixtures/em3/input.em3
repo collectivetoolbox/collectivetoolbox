@@ -19,11 +19,13 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+# SRLike profile: similar to StageR 3 syntax, but with some cosmetic tweaks to make it look more familiar at a glance, and some OO features.
+
 use std/bytes: explode, implode.
 use std/math: modStageLInternal, truncRem.
 
 # Returns true when `items` has length zero.
-fn isEmpty(u32[] $items): bool
+fn isEmpty(u32[] $items): bool {
     test works with empty list
         in u32[]: []
         out true
@@ -31,19 +33,42 @@ fn isEmpty(u32[] $items): bool
         in u32[]: [u32:7]
         out false
     return 0_u64 == len($items).
+}
 
 # Inline inequality check terminated by a period.
-fn nne(i64/a, i64/b): bool { $a != $b. }
+fn nne(i64 $a, i64 $b): bool { $a != $b. }
 
 # Inline inequality check terminated by a semicolon.
 fn nneSemicolon(i64 $a, i64 $b): bool { $a != $b; }
 
 # Computes unsigned Euclidean modulus via `std/math:modStageLInternal`.
-fn modStep(u32 $a, u32 $b): u32
+fn modStep(u32 $a, u32 $b): u32 {
     test computes unsigned modulus
         in 17_u32 5_u32
         out 2_u32
     modStageLInternal($a, $b).
+}
+
+class Foo {
+    u32 $val;
+
+    # Constructors always return void
+    __construct($val) {
+        $this->val = $val;
+    }
+
+    pub fn getVal(): u32 {
+        return $this->val;
+    }
+}
+
+class DoubleFoo extends Foo {
+    pub fn getVal(): u32 {
+        return $super->getVal() * 2;
+    }
+}
+
+# Below this line not updated
 
 : Computes signed truncating remainder via `std/math:truncRem`.
 v/i32/remStep i32/a i32/b
