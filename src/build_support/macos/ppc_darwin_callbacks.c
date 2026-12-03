@@ -975,17 +975,55 @@ int ioctl(int fd, unsigned long request, ...) {
 
 int shm_open(const char *name, int oflag, ...) {
     static void *volatile s_shm_open = 0;
-    void *raw_shm_open = ctb_ppc_sym(&s_shm_open, "shm_open");
-    if (raw_shm_open == 0) {
-        errno = ENOSYS;
-        return -1;
-    }
     int mode = 0;
     va_list ap;
     va_start(ap, oflag);
     mode = va_arg(ap, int);
     va_end(ap);
-    return CTB_DARWIN_CALL3(int, raw_shm_open, name, oflag, mode);
+
+    int want_cloexec = (oflag & 0x01000000) != 0;
+    int stripped = oflag & ~0x01000000;
+
+    void *raw_shm_open = ctb_ppc_sym(&s_shm_open, "shm_open");
+    if (raw_shm_open != 0) {
+        int fd = CTB_DARWIN_CALL3(int, raw_shm_open, name, stripped, mode);
+        if (fd >= 0 && want_cloexec) {
+            int cur = fcntl(fd, F_GETFD, 0);
+            if (cur >= 0) {
+                (void)fcntl(fd, F_SETFD, cur | FD_CLOEXEC);
+            }
+        }
+        return fd;
+    }
+
+    /* Rhapsody 5.3 fallback: back POSIX named shared memory with `/tmp/.ctb_shm_*`. */
+    if (name == 0 || name[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    const char *s = (name[0] == '/') ? (name + 1) : name;
+    if (s[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    char path[128];
+    static const char prefix[] = "/tmp/.ctb_shm_";
+    size_t pos = sizeof(prefix) - 1u;
+    memcpy(path, prefix, pos);
+    for (size_t i = 0; s[i] != '\0'; i++) {
+        if (pos + 1u >= sizeof(path)) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        char ch = s[i];
+        if (ch == '/') {
+            errno = EINVAL;
+            return -1;
+        }
+        path[pos++] = ch;
+    }
+    path[pos] = '\0';
+    return ctb_open_unix2003(path, oflag, mode);
 }
 
 sem_t *sem_open(const char *name, int oflag, ...) {

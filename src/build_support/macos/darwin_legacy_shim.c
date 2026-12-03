@@ -506,6 +506,8 @@ static int ctb_raw_fcntl(int fd, int cmd, intptr_t arg) {
     return CTB_DARWIN_CALL3(int, fn, fd, cmd, arg);
 }
 
+static int ctb_raw_close(int fd);
+
 static int ctb_open_common(const char *path, int oflag, mode_t mode) {
     typedef int (*fn_t)(const char *, int, ...);
     static void *volatile s_u2003 = 0;
@@ -611,6 +613,115 @@ static int ctb_open_common(const char *path, int oflag, mode_t mode) {
             (void)ctb_raw_fcntl(fd, F_SETFD, cur | FD_CLOEXEC);
         }
     }
+    /*
+     * 1999 Mac OS X Server 1.0 (Rhapsody 5.3) ships pre-`tzcode2000` 4.4BSD
+     * `/usr/share/zoneinfo` files whose 20-byte `tzh_reserved` header starts
+     * with `\0\0\0\0` rather than `"TZif"`. When opening a read-only zoneinfo
+     * file whose header counts match the exact `TZif` v1 layout, synthesize an
+     * unlinked `/tmp` descriptor with `"TZif"` in bytes `0..4` so modern TZif
+     * parsers (`jiff`, etc.) work out-of-the-box without disk edits or env vars.
+     */
+    if ((oflag & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)) == 0
+        && path != 0
+        && (strncmp(path, "/usr/share/zoneinfo/", 20) == 0
+            || strncmp(path, "/etc/zoneinfo/", 14) == 0
+            || strcmp(path, "/etc/localtime") == 0)) {
+        struct ctb_darwin8_stat tz_st;
+        if (ctb_raw_fstat32(fd, &tz_st) == 0
+            && S_ISREG(tz_st.st_mode)
+            && tz_st.st_size >= 44
+            && tz_st.st_size <= 65536) {
+            uint8_t hdr[44];
+            ssize_t hn = read(fd, hdr, 44);
+            int all_zero_20 = (hn == 44);
+            for (int z = 0; all_zero_20 && z < 20; z++) {
+                if (hdr[z] != 0) {
+                    all_zero_20 = 0;
+                }
+            }
+            if (!all_zero_20) {
+                (void)lseek(fd, 0, SEEK_SET);
+            } else {
+                uint32_t cnt[6];
+                for (int c = 0; c < 6; c++) {
+                    const uint8_t *p = &hdr[20 + c * 4];
+                    cnt[c] = ((uint32_t)p[0] << 24)
+                           | ((uint32_t)p[1] << 16)
+                           | ((uint32_t)p[2] << 8)
+                           | (uint32_t)p[3];
+                }
+                int ok_cnt = (cnt[4] >= 1u);
+                for (int c = 0; c < 6; c++) {
+                    if (cnt[c] > 16384u) {
+                        ok_cnt = 0;
+                    }
+                }
+                uint32_t expected = 44u
+                    + 5u * cnt[3]
+                    + 6u * cnt[4]
+                    + cnt[5]
+                    + 8u * cnt[2]
+                    + cnt[1]
+                    + cnt[0];
+                size_t total_sz = (size_t)tz_st.st_size;
+                uint8_t *tz_buf = (ok_cnt && expected == (uint32_t)total_sz)
+                    ? (uint8_t *)malloc(total_sz)
+                    : 0;
+                if (tz_buf == 0) {
+                    (void)lseek(fd, 0, SEEK_SET);
+                } else {
+                    memcpy(tz_buf, hdr, 44);
+                    size_t got = 44;
+                    while (got < total_sz) {
+                        ssize_t rn = read(fd, tz_buf + got, total_sz - got);
+                        if (rn <= 0) {
+                            break;
+                        }
+                        got += (size_t)rn;
+                    }
+                    static uint32_t volatile s_tz_seq = 0;
+                    uint32_t seq = __atomic_add_fetch(&s_tz_seq, 1u, __ATOMIC_RELAXED);
+                    char tmp_tz[64];
+                    (void)snprintf(
+                        tmp_tz,
+                        sizeof(tmp_tz),
+                        "/tmp/.ctb-tz-%u-%u",
+                        (unsigned int)getpid(),
+                        (unsigned int)seq
+                    );
+                    int tfd = (got == total_sz)
+                        ? CTB_DARWIN_CALL3(
+                            int, raw_open, tmp_tz, O_RDWR | O_CREAT | O_EXCL, 0600
+                        )
+                        : -1;
+                    if (tfd >= 0) {
+                        (void)unlink(tmp_tz);
+                        tz_buf[0] = 'T';
+                        tz_buf[1] = 'Z';
+                        tz_buf[2] = 'i';
+                        tz_buf[3] = 'f';
+                        ssize_t wn = write(tfd, tz_buf, total_sz);
+                        free(tz_buf);
+                        if (wn == (ssize_t)total_sz && lseek(tfd, 0, SEEK_SET) == 0) {
+                            if (want_cloexec) {
+                                int cur = ctb_raw_fcntl(tfd, F_GETFD, 0);
+                                if (cur >= 0) {
+                                    (void)ctb_raw_fcntl(tfd, F_SETFD, cur | FD_CLOEXEC);
+                                }
+                            }
+                            (void)ctb_raw_close(fd);
+                            return tfd;
+                        }
+                        (void)ctb_raw_close(tfd);
+                        (void)lseek(fd, 0, SEEK_SET);
+                    } else {
+                        free(tz_buf);
+                        (void)lseek(fd, 0, SEEK_SET);
+                    }
+                }
+            }
+        }
+    }
     return fd;
 }
 
@@ -669,7 +780,20 @@ int ctb_fcntl_unix2003(int fd, int cmd, ...) {
     intptr_t arg = va_arg(ap, intptr_t);
     va_end(ap);
 
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+    if (cmd == F_DUPFD) {
+        int real_kq = ctb_resolve_kq_alias(fd);
+        if (ctb_is_sim_kqueue_fd(real_kq)) {
+            return ctb_register_kq_alias(real_kq);
+        }
+    }
+#endif
+
     int rc = ctb_raw_fcntl(fd, cmd, arg);
+    /* Pre-10.3 Darwin/Rhapsody and non-HFS+ volumes reject `F_FULLFSYNC` (51). */
+    if (rc < 0 && cmd == 51 && (errno == EINVAL || errno == ENOTSUP || errno == ENOTTY)) {
+        return fsync(fd);
+    }
 #if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
     if (rc < 0 && (cmd == F_SETFD || cmd == F_GETFD) && errno == EBADF) {
         /* Darwin 7 (Mac OS X 10.3 Panther) rejects fcntl(F_GETFD/F_SETFD) on
@@ -682,15 +806,15 @@ int ctb_fcntl_unix2003(int fd, int cmd, ...) {
     }
 #endif
     if (rc < 0 && cmd == CTB_F_DUPFD_CLOEXEC && (errno == EINVAL || errno == EBADF)) {
-        int nfd = ctb_raw_fcntl(fd, F_DUPFD, arg);
 #if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
-        if (nfd < 0 && errno == EBADF) {
+        {
             int real_kq = ctb_resolve_kq_alias(fd);
             if (ctb_is_kqueue_fd(real_kq)) {
                 return ctb_register_kq_alias(real_kq);
             }
         }
 #endif
+        int nfd = ctb_raw_fcntl(fd, F_DUPFD, arg);
         if (nfd >= 0) {
             int flags = ctb_raw_fcntl(nfd, F_GETFD, 0);
 #if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
@@ -6325,19 +6449,144 @@ int pthread_rwlock_unlock(pthread_rwlock_t *rwlock) {
     return pthread_mutex_unlock(ctb_rwlock_bucket(rwlock));
 }
 
+struct ctb_darwin_passwd {
+    char   *pw_name;
+    char   *pw_passwd;
+    uid_t   pw_uid;
+    gid_t   pw_gid;
+    int32_t pw_change;
+    char   *pw_class;
+    char   *pw_gecos;
+    char   *pw_dir;
+    char   *pw_shell;
+    int32_t pw_expire;
+};
+
+static pthread_mutex_t s_getpw_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+static int ctb_pack_pw_str(
+    const char *src,
+    char **out_ptr,
+    char *buf,
+    size_t buflen,
+    size_t *cursor
+) {
+    const char *s = (src != 0) ? src : "";
+    size_t n = strlen(s) + 1;
+    if (*cursor + n > buflen) {
+        return ERANGE;
+    }
+    char *dst = buf + *cursor;
+    memcpy(dst, s, n);
+    *out_ptr = dst;
+    *cursor += n;
+    return 0;
+}
+
 int getpwuid_r(uid_t uid, void *pwd, char *buf, size_t buflen, void **result) {
     typedef int (*fn_t)(uid_t, void *, char *, size_t, void **);
+    typedef struct ctb_darwin_passwd *(*getpwuid_t)(uid_t);
     static void *volatile s_fn = 0;
+    static void *volatile s_legacy = 0;
+
     fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "getpwuid_r");
     if (native != 0) {
         return CTB_DARWIN_CALL5(int, native, uid, pwd, buf, buflen, result);
     }
-    (void)uid;
-    (void)pwd;
-    (void)buf;
-    (void)buflen;
     if (result != 0) {
         *result = 0;
+    }
+    if (pwd == 0 || buf == 0) {
+        return EINVAL;
+    }
+
+    struct ctb_darwin_passwd *dst = (struct ctb_darwin_passwd *)pwd;
+    pthread_mutex_lock(&s_getpw_mutex);
+    getpwuid_t legacy = (getpwuid_t)ctb_lookup_libsystem(&s_legacy, "getpwuid");
+    struct ctb_darwin_passwd *src = (legacy != 0)
+        ? CTB_DARWIN_CALL1(struct ctb_darwin_passwd *, legacy, uid)
+        : 0;
+    if (src != 0 && src->pw_dir != 0 && src->pw_dir[0] != '\0') {
+        memset(dst, 0, sizeof(*dst));
+        dst->pw_uid = src->pw_uid;
+        dst->pw_gid = src->pw_gid;
+        dst->pw_change = src->pw_change;
+        dst->pw_expire = src->pw_expire;
+        size_t cur = 0;
+        int err = ctb_pack_pw_str(src->pw_name, &dst->pw_name, buf, buflen, &cur);
+        if (err == 0) err = ctb_pack_pw_str(src->pw_passwd, &dst->pw_passwd, buf, buflen, &cur);
+        if (err == 0) err = ctb_pack_pw_str(src->pw_class, &dst->pw_class, buf, buflen, &cur);
+        if (err == 0) err = ctb_pack_pw_str(src->pw_gecos, &dst->pw_gecos, buf, buflen, &cur);
+        if (err == 0) err = ctb_pack_pw_str(src->pw_dir, &dst->pw_dir, buf, buflen, &cur);
+        if (err == 0) err = ctb_pack_pw_str(src->pw_shell, &dst->pw_shell, buf, buflen, &cur);
+        pthread_mutex_unlock(&s_getpw_mutex);
+        if (err != 0) {
+            return err;
+        }
+        if (result != 0) {
+            *result = dst;
+        }
+        return 0;
+    }
+    pthread_mutex_unlock(&s_getpw_mutex);
+
+    /* Single-user fallback when NetInfo / lookupd is inactive: scan `/etc/passwd`. */
+    int pfd = ctb_open_common("/etc/passwd", O_RDONLY | CTB_O_CLOEXEC, 0);
+    if (pfd < 0) {
+        return 0;
+    }
+    char pwfile[4096];
+    ssize_t pn = read(pfd, pwfile, sizeof(pwfile) - 1);
+    (void)ctb_raw_close(pfd);
+    if (pn <= 0) {
+        return 0;
+    }
+    pwfile[pn] = '\0';
+
+    char *line = pwfile;
+    while (*line != '\0') {
+        char *eol = line;
+        while (*eol != '\0' && *eol != '\n') {
+            eol++;
+        }
+        char next_ch = *eol;
+        *eol = '\0';
+        if (line[0] != '#' && line[0] != '\0') {
+            char *fields[7];
+            int fc = 0;
+            char *p = line;
+            fields[fc++] = p;
+            while (*p != '\0' && fc < 7) {
+                if (*p == ':') {
+                    *p = '\0';
+                    fields[fc++] = p + 1;
+                }
+                p++;
+            }
+            if (fc == 7 && fields[2][0] >= '0' && fields[2][0] <= '9') {
+                unsigned long f_uid = strtoul(fields[2], 0, 10);
+                if ((uid_t)f_uid == uid) {
+                    memset(dst, 0, sizeof(*dst));
+                    dst->pw_uid = uid;
+                    dst->pw_gid = (gid_t)strtoul(fields[3], 0, 10);
+                    size_t cur = 0;
+                    int err = ctb_pack_pw_str(fields[0], &dst->pw_name, buf, buflen, &cur);
+                    if (err == 0) err = ctb_pack_pw_str(fields[1], &dst->pw_passwd, buf, buflen, &cur);
+                    if (err == 0) err = ctb_pack_pw_str("", &dst->pw_class, buf, buflen, &cur);
+                    if (err == 0) err = ctb_pack_pw_str(fields[4], &dst->pw_gecos, buf, buflen, &cur);
+                    if (err == 0) err = ctb_pack_pw_str(fields[5], &dst->pw_dir, buf, buflen, &cur);
+                    if (err == 0) err = ctb_pack_pw_str(fields[6], &dst->pw_shell, buf, buflen, &cur);
+                    if (err != 0) {
+                        return err;
+                    }
+                    if (result != 0) {
+                        *result = dst;
+                    }
+                    return 0;
+                }
+            }
+        }
+        line = (next_ch == '\n') ? (eol + 1) : eol;
     }
     return 0;
 }

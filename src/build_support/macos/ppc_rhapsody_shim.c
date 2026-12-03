@@ -389,14 +389,45 @@ float log2f(float x) {
 
 pthread_t pthread_self(void) {
     static void *volatile s_fn = 0;
+    static void *volatile s_ts = 0;
+    static void *volatile s_mts = 0;
+    static void *volatile s_cs = 0;
     static void *volatile s_ur = 0;
+
     void *native = ctb_rhap_sys_sym(&s_fn, "pthread_self");
     if (native != 0) {
         return CTB_DARWIN_CALL0(pthread_t, native);
     }
+    void *ts = ctb_rhap_sys_sym(&s_ts, "thread_self");
+    if (ts != 0) {
+        uintptr_t id = CTB_DARWIN_CALL0(uintptr_t, ts);
+        if (id != 0u) {
+            return (pthread_t)id;
+        }
+    }
+    void *mts = ctb_rhap_sys_sym(&s_mts, "mach_thread_self");
+    if (mts != 0) {
+        uintptr_t id = CTB_DARWIN_CALL0(uintptr_t, mts);
+        if (id != 0u) {
+            return (pthread_t)id;
+        }
+    }
+    void *cs = ctb_rhap_sys_sym(&s_cs, "cthread_self");
+    if (cs != 0) {
+        uintptr_t id = CTB_DARWIN_CALL0(uintptr_t, cs);
+        if (id != 0u) {
+            return (pthread_t)id;
+        }
+    }
     void *ur = ctb_rhap_sys_sym(&s_ur, "ur_cthread_self");
-    uintptr_t id = (ur != 0) ? CTB_DARWIN_CALL0(uintptr_t, ur) : 0u;
-    return (pthread_t)(id != 0u ? id : 1u);
+    if (ur != 0) {
+        uintptr_t id = CTB_DARWIN_CALL0(uintptr_t, ur);
+        if (id != 0u) {
+            return (pthread_t)id;
+        }
+    }
+    volatile uintptr_t sp_probe = 0;
+    return (pthread_t)(((uintptr_t)&sp_probe >> 19) | 1u);
 }
 
 unsigned int pthread_mach_thread_np(pthread_t thread);
@@ -1114,8 +1145,32 @@ int shm_unlink(const char *name) {
     if (native != 0) {
         return CTB_DARWIN_CALL1(int, native, name);
     }
-    errno = ENOSYS;
-    return -1;
+    if (name == 0 || name[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    const char *s = (name[0] == '/') ? (name + 1) : name;
+    if (s[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    char path[128];
+    static const char prefix[] = "/tmp/.ctb_shm_";
+    size_t pos = sizeof(prefix) - 1u;
+    memcpy(path, prefix, pos);
+    for (size_t i = 0; s[i] != '\0'; i++) {
+        if (pos + 1u >= sizeof(path)) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        if (s[i] == '/') {
+            errno = EINVAL;
+            return -1;
+        }
+        path[pos++] = s[i];
+    }
+    path[pos] = '\0';
+    return unlink(path);
 }
 
 unsigned int if_nametoindex(const char *ifname);
