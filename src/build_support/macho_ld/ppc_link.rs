@@ -60,7 +60,8 @@ use object::{
 use super::cli::{LinkInput, LinkerConfig};
 use super::link::strip_darwin_compat_suffixes;
 use super::ppc_abi::{
-    PpcSymbolSpec, emit_svr4_to_poweropen_thunk_asm, lookup_ppc_darwin_symbol,
+    PpcSymbolSpec, emit_svr4_to_poweropen_thunk_asm,
+    emit_svr4_to_poweropen_thunk_asm_ext, lookup_ppc_darwin_symbol,
 };
 use super::tbd::{DylibStub, pack_macho_version};
 
@@ -141,6 +142,28 @@ fn pad_name_16(name: &str) -> [u8; 16] {
     out
 }
 
+const BOOTSTRAP_PPC_SYMS: &[(&str, &[u8])] = &[
+    ("__ctb_boot_NSIsSymbolNameDefined", b"_NSIsSymbolNameDefined"),
+    ("__ctb_boot_NSLookupAndBindSymbol", b"_NSLookupAndBindSymbol"),
+    ("__ctb_boot_NSAddressOfSymbol", b"_NSAddressOfSymbol"),
+    ("__ctb_boot_access", b"_access"),
+    ("__ctb_boot_write", b"_write"),
+    ("__ctb_boot_abort", b"_abort"),
+    ("__ctb_boot_exit", b"_exit"),
+];
+
+fn runtime_install_name_for_stub(stub: &DylibStub) -> &str {
+    // Use `/System/Library/Frameworks/System.framework/Versions/B/System` on
+    // PPC: it is the canonical System library on Mac OS X Server 1.0 and
+    // Public Beta (where `/usr/lib/libSystem.B.dylib` did not exist yet), and
+    // remains a symlink to `/usr/lib/libSystem.B.dylib` on 10.0..10.15.
+    if stub.install_name == "/usr/lib/libSystem.B.dylib" {
+        "/System/Library/Frameworks/System.framework/Versions/B/System"
+    } else {
+        stub.install_name.as_str()
+    }
+}
+
 fn is_linker_provided_elf_symbol(name: &[u8]) -> bool {
     matches!(
         name,
@@ -157,6 +180,13 @@ fn is_linker_provided_elf_symbol(name: &[u8]) -> bool {
             | b"_SDA_BASE_"
             | b"_SDA2_BASE_"
             | b"_GLOBAL_OFFSET_TABLE_"
+            | b"__ctb_boot_NSIsSymbolNameDefined"
+            | b"__ctb_boot_NSLookupAndBindSymbol"
+            | b"__ctb_boot_NSAddressOfSymbol"
+            | b"__ctb_boot_access"
+            | b"__ctb_boot_write"
+            | b"__ctb_boot_abort"
+            | b"__ctb_boot_exit"
     )
 }
 
@@ -322,6 +352,8 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
 
     let defined_internal_syms =
         collect_defined_internal_elf_symbols(&elf_inputs)?;
+    let use_dynamic_imports =
+        defined_internal_syms.contains(b"__ctb_ppc_imports_va".as_slice());
 
     // 2. Pass 1: run `ld.lld --gc-sections --unresolved-symbols=ignore-all` to
     //    discover the exact live undefined external symbols, resolving any
@@ -531,8 +563,9 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
         bail!("{msg}");
     }
 
-    // 4. Generate `thunks.S` (`.ctb_nl_ptrs` + SVR4->PowerOpen function thunks)
-    //    and `libext_data.so` (`STT_OBJECT` stubs for external data globals).
+    // 4. Generate `thunks.S` (`.ctb_nl_ptrs` + optional `.ctb_ext_ptrs` +
+    //    SVR4->PowerOpen function thunks) and `libext_data.so` (`STT_OBJECT`
+    //    stubs for external data globals).
     let mut nl_slot_canonicals: Vec<Vec<u8>> = Vec::new();
     let mut canonical_to_nl_label: HashMap<Vec<u8>, String> = HashMap::new();
     let mut canonical_to_nl_slot_idx: HashMap<Vec<u8>, u32> = HashMap::new();
@@ -547,7 +580,28 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
     }
 
     let mut thunks_asm = String::with_capacity(4096);
-    if !nl_slot_canonicals.is_empty() {
+    if use_dynamic_imports {
+        ensure!(
+            !used_dylib_indices.is_empty(),
+            "ctb-macho-ld (-arch ppc): dynamic import mode requires libSystem .tbd stub"
+        );
+        writeln!(thunks_asm, ".section .ctb_nl_ptrs,\"aw\",@progbits")?;
+        writeln!(thunks_asm, ".p2align 2")?;
+        for idx in 0..BOOTSTRAP_PPC_SYMS.len() {
+            writeln!(thunks_asm, ".Lctb_boot_nl_ptr_{idx}:")?;
+            writeln!(thunks_asm, "    .long 0")?;
+        }
+        writeln!(thunks_asm)?;
+        if !nl_slot_canonicals.is_empty() {
+            writeln!(thunks_asm, ".section .ctb_ext_ptrs,\"aw\",@progbits")?;
+            writeln!(thunks_asm, ".p2align 2")?;
+            for idx in 0..nl_slot_canonicals.len() {
+                writeln!(thunks_asm, ".Lctb_nl_ptr_{idx}:")?;
+                writeln!(thunks_asm, "    .long 0")?;
+            }
+            writeln!(thunks_asm)?;
+        }
+    } else if !nl_slot_canonicals.is_empty() {
         writeln!(thunks_asm, ".section .ctb_nl_ptrs,\"aw\",@progbits")?;
         writeln!(thunks_asm, ".p2align 2")?;
         for idx in 0..nl_slot_canonicals.len() {
@@ -558,10 +612,36 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
     }
 
     writeln!(thunks_asm, ".section .text.ctb_ppc_thunks,\"ax\",@progbits")?;
+    if use_dynamic_imports {
+        for (b_idx, &(boot_elf_sym, boot_macho_sym)) in
+            BOOTSTRAP_PPC_SYMS.iter().enumerate()
+        {
+            let Some(PpcSymbolSpec::Func(boot_sig)) =
+                lookup_ppc_darwin_symbol(boot_macho_sym)
+            else {
+                bail!(
+                    "internal error: missing bootstrap ABI spec for {}",
+                    String::from_utf8_lossy(boot_macho_sym)
+                );
+            };
+            let boot_nl_lbl = format!(".Lctb_boot_nl_ptr_{b_idx}");
+            let boot_thunk = emit_svr4_to_poweropen_thunk_asm(
+                boot_elf_sym,
+                &boot_nl_lbl,
+                &boot_sig,
+            )?;
+            thunks_asm.push_str(&boot_thunk);
+            thunks_asm.push('\n');
+        }
+    }
+
+    let mut unres_rodata_asm = String::new();
     let mut ext_data_asm = String::from(".data\n.p2align 2\n");
     let mut has_ext_data = false;
 
-    for (elf_name, (canon, is_weak)) in &elf_undef_to_canonical {
+    for (thunk_seq, (elf_name, (canon, is_weak))) in
+        elf_undef_to_canonical.iter().enumerate()
+    {
         let elf_str = std::str::from_utf8(elf_name)
             .context("non-UTF-8 ELF symbol name")?;
         let imp = ext_imports_map
@@ -572,8 +652,36 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
                 let nl_label = canonical_to_nl_label
                     .get(canon)
                     .context("missing nl_ptr label")?;
-                let thunk =
-                    emit_svr4_to_poweropen_thunk_asm(elf_str, nl_label, &sig)?;
+                let thunk = if use_dynamic_imports {
+                    let trap_lbl = format!(".Lctb_unres_trap_{thunk_seq}");
+                    let msg_lbl = format!(".Lctb_unres_msg_{thunk_seq}");
+                    let dylib_pos = usize::from(
+                        imp.dylib_ordinal
+                            .checked_sub(1)
+                            .context("dylib_ordinal must be >= 1")?,
+                    );
+                    let d_idx = *used_dylib_indices
+                        .get(dylib_pos)
+                        .context("invalid dylib_ordinal index")?;
+                    let stub = dylib_stubs
+                        .get(d_idx)
+                        .context("invalid dylib stub index")?;
+                    let rname = runtime_install_name_for_stub(stub);
+                    let canon_str = String::from_utf8_lossy(canon);
+                    writeln!(unres_rodata_asm, "{msg_lbl}:")?;
+                    writeln!(
+                        unres_rodata_asm,
+                        "    .asciz \"{canon_str} ({rname})\""
+                    )?;
+                    emit_svr4_to_poweropen_thunk_asm_ext(
+                        elf_str,
+                        nl_label,
+                        &sig,
+                        Some((&trap_lbl, &msg_lbl)),
+                    )?
+                } else {
+                    emit_svr4_to_poweropen_thunk_asm(elf_str, nl_label, &sig)?
+                };
                 thunks_asm.push_str(&thunk);
                 thunks_asm.push('\n');
             }
@@ -590,6 +698,10 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
                 writeln!(ext_data_asm, "    .long 0")?;
             }
         }
+    }
+    if !unres_rodata_asm.is_empty() {
+        writeln!(thunks_asm, ".section .rodata.ctb_unres_msgs,\"a\",@progbits")?;
+        thunks_asm.push_str(&unres_rodata_asm);
     }
 
     let thunks_s_path = tmp_dir.join("thunks.S");
@@ -659,12 +771,17 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
     }
 
     // 5. Pre-encode `LC_LOAD_DYLINKER` and `LC_LOAD_DYLIB` blobs and compute
-    //    `header_reserve` (reserving up to 4 `__TEXT` sections + 4 `__DATA`
+    //    `header_reserve` (reserving up to 4 `__TEXT` sections + 5 `__DATA`
     //    sections so `.text` sits cleanly after all load commands + headerpad).
     let dylinker_cmd_bytes = encode_dylinker_cmd_be(DYLINKER_PATH)?;
+    let lc_dylib_indices: &[usize] = if use_dynamic_imports {
+        used_dylib_indices.get(..1).unwrap_or(&[])
+    } else {
+        used_dylib_indices.as_slice()
+    };
     let mut dylib_cmd_blobs: Vec<Vec<u8>> =
-        Vec::with_capacity(used_dylib_indices.len());
-    for &d_idx in &used_dylib_indices {
+        Vec::with_capacity(lc_dylib_indices.len());
+    for &d_idx in lc_dylib_indices {
         let stub =
             dylib_stubs.get(d_idx).context("invalid dylib stub index")?;
         dylib_cmd_blobs.push(encode_dylib_cmd_be(stub)?);
@@ -703,12 +820,12 @@ pub fn run_ppc_linker(config: &LinkerConfig) -> Result<()> {
             .context("dylibs_total_sz overflow")?;
     }
 
-    // Worst-case load command reserve: 4 segments (PAGEZERO + TEXT(4) + DATA(4)
+    // Worst-case load command reserve: 4 segments (PAGEZERO + TEXT(4) + DATA(5)
     // + LINKEDIT) + DYLINKER + UNIXTHREAD + VERMIN + SYMTAB + DYSYMTAB + DYLIBs.
     let max_cmds_bytes = seg_hdr_sz
         .checked_mul(4)
         .context("seg*4")?
-        .checked_add(sect_hdr_sz.checked_mul(8).context("sect*8")?)
+        .checked_add(sect_hdr_sz.checked_mul(9).context("sect*9")?)
         .context("+sects")?
         .checked_add(
             u32::try_from(dylinker_cmd_bytes.len()).context("dylinker len")?,
@@ -769,6 +886,9 @@ SECTIONS {{\n\
     . = ALIGN(0x{PAGE_SIZE:x});\n\
     .ctb_nl_ptrs : ALIGN(4) {{\n\
         KEEP(*(.ctb_nl_ptrs))\n\
+    }}\n\
+    .ctb_ext_ptrs : ALIGN(4) {{\n\
+        KEEP(*(.ctb_ext_ptrs))\n\
     }}\n\
     .dyld_data : ALIGN(4) {{\n\
         KEEP(*(.dyld_data))\n\
@@ -877,6 +997,7 @@ SECTIONS {{\n\
         ".eh_frame_hdr",
         ".eh_frame",
         ".ctb_nl_ptrs",
+        ".ctb_ext_ptrs",
         ".dyld_data",
         ".data",
         ".bss",
@@ -992,12 +1113,13 @@ SECTIONS {{\n\
         .context("data_seg_vmaddr")?;
     let data_seg_fileoff = text_seg_filesize;
 
-    let data_progbits_specs: [(&str, &str, u32); 3] = [
+    let data_progbits_specs: [(&str, &str, u32); 4] = [
         (
             ".ctb_nl_ptrs",
             "__nl_symbol_ptr",
             u32::from(macho::S_NON_LAZY_SYMBOL_POINTERS.0),
         ),
+        (".ctb_ext_ptrs", "__ext_sym_ptr", u32::from(macho::S_REGULAR.0)),
         (".dyld_data", "__dyld", u32::from(macho::S_REGULAR.0)),
         (".data", "__data", u32::from(macho::S_REGULAR.0)),
     ];
@@ -1180,40 +1302,67 @@ SECTIONS {{\n\
     let iundefsym = iextdefsym
         .checked_add(nextdefsym)
         .context("iundefsym overflow")?;
-    let nundefsym =
-        u32::try_from(ext_imports_map.len()).context("nundefsym overflow")?;
 
-    let mut undef_syms: Vec<(Vec<u8>, u8, u8, u16, u32)> =
-        Vec::with_capacity(ext_imports_map.len());
+    let mut undef_syms: Vec<(Vec<u8>, u8, u8, u16, u32)> = Vec::new();
+    let mut indirect_sym_entries: Vec<u32> = Vec::new();
     let mut has_weak_binds = false;
-    for (u_i, imp) in ext_imports_map.values_mut().enumerate() {
-        let u_idx = iundefsym
-            .checked_add(u32::try_from(u_i).context("u_i overflow")?)
-            .context("output_sym_idx overflow")?;
-        imp.output_sym_idx = u_idx;
-        let mut desc = u16::from(imp.dylib_ordinal) << 8;
-        if imp.weak_ref {
-            desc |= macho::N_WEAK_REF.0;
-            has_weak_binds = true;
-        }
-        undef_syms.push((
-            imp.canonical_name.clone(),
-            (macho::N_UNDF | macho::N_EXT).0,
-            macho::NO_SECT,
-            desc,
-            0,
-        ));
-    }
 
-    // Build `indirect_sym_entries` for `(__DATA, __nl_symbol_ptr)`.
-    let mut indirect_sym_entries: Vec<u32> =
-        Vec::with_capacity(nl_slot_canonicals.len());
-    for canon in &nl_slot_canonicals {
-        let imp = ext_imports_map
-            .get(canon)
-            .context("missing ExternalPpcImport for nl_symbol_ptr")?;
-        indirect_sym_entries.push(imp.output_sym_idx);
+    if use_dynamic_imports {
+        for (b_i, &(_, boot_macho_sym)) in
+            BOOTSTRAP_PPC_SYMS.iter().enumerate()
+        {
+            let u_idx = iundefsym
+                .checked_add(u32::try_from(b_i).context("b_i overflow")?)
+                .context("output_sym_idx overflow")?;
+            let desc = u16::from(1u8) << 8;
+            undef_syms.push((
+                boot_macho_sym.to_vec(),
+                (macho::N_UNDF | macho::N_EXT).0,
+                macho::NO_SECT,
+                desc,
+                0,
+            ));
+            indirect_sym_entries.push(u_idx);
+        }
+    } else {
+        for (u_i, imp) in ext_imports_map.values_mut().enumerate() {
+            let u_idx = iundefsym
+                .checked_add(u32::try_from(u_i).context("u_i overflow")?)
+                .context("output_sym_idx overflow")?;
+            imp.output_sym_idx = u_idx;
+            let mut desc = u16::from(imp.dylib_ordinal) << 8;
+            if imp.weak_ref {
+                desc |= macho::N_WEAK_REF.0;
+                has_weak_binds = true;
+            }
+            undef_syms.push((
+                imp.canonical_name.clone(),
+                (macho::N_UNDF | macho::N_EXT).0,
+                macho::NO_SECT,
+                desc,
+                0,
+            ));
+        }
+        for canon in &nl_slot_canonicals {
+            let imp = ext_imports_map
+                .get(canon)
+                .context("missing ExternalPpcImport for nl_symbol_ptr")?;
+            indirect_sym_entries.push(imp.output_sym_idx);
+        }
     }
+    let nundefsym =
+        u32::try_from(undef_syms.len()).context("nundefsym overflow")?;
+
+    let ext_ptrs_sec_name = if use_dynamic_imports {
+        ".ctb_ext_ptrs"
+    } else {
+        ".ctb_nl_ptrs"
+    };
+    let ext_ptrs_base_va = pass2_elf
+        .section_by_name(ext_ptrs_sec_name)
+        .map_or(Ok(data_seg_vmaddr), |s| {
+            u32::try_from(s.address()).context("ext_ptrs_base_va overflow")
+        })?;
 
     // 9. Process `.rela.dyn` (and verify `.rela.plt` is empty) to emit
     //    big-endian 8-byte `PPC_RELOC_VANILLA` entries for external data!
@@ -1292,7 +1441,7 @@ SECTIONS {{\n\
                         .context(
                             "missing nl_slot_idx for R_PPC_ADDR32 external data symbol",
                         )?;
-                    let nl_ptr_va = data_seg_vmaddr
+                    let nl_ptr_va = ext_ptrs_base_va
                         .checked_add(
                             nl_slot_idx
                                 .checked_mul(4)
@@ -1322,6 +1471,32 @@ SECTIONS {{\n\
     let mut linkedit_buf: Vec<u8> = Vec::new();
     let nextrel: u32 = 0;
     let extreloff: u32 = 0;
+
+    let mut patch_u32_sym = |sym_name: &str, val: u32| -> Result<()> {
+        let sym = pass2_elf
+            .symbols()
+            .find(|s| {
+                s.section_index().is_some() && s.name().ok() == Some(sym_name)
+            })
+            .with_context(|| {
+                format!(
+                    "ctb-macho-ld (-arch ppc): missing {sym_name} in crt1_runtime_ppc.o"
+                )
+            })?;
+        let va = u32::try_from(sym.address())
+            .context("data fixup header VA overflow")?;
+        let rel = va
+            .checked_sub(data_seg_vmaddr)
+            .context("data fixup header VA < data_seg_vmaddr")?;
+        let off_u = usize::try_from(rel).context("off_u")?;
+        let end_u = off_u.checked_add(4).context("end_u")?;
+        let dst = data_segment_bytes
+            .get_mut(off_u..end_u)
+            .context("data fixup header outside data_segment_bytes")?;
+        dst.copy_from_slice(&val.to_be_bytes());
+        Ok(())
+    };
+
     if !data_fixups.is_empty() {
         let fixups_va = linkedit_vmaddr;
         let fixups_count =
@@ -1331,31 +1506,103 @@ SECTIONS {{\n\
             linkedit_buf.extend_from_slice(&nl_ptr_va.to_be_bytes());
             linkedit_buf.extend_from_slice(&addend.to_be_bytes());
         }
-        let mut patch_u32_sym = |sym_name: &str, val: u32| -> Result<()> {
-            let sym = pass2_elf
-                .symbols()
-                .find(|s| {
-                    s.section_index().is_some()
-                        && s.name().ok() == Some(sym_name)
-                })
-                .with_context(|| {
-                    format!("ctb-macho-ld (-arch ppc): missing {sym_name} in crt1_runtime_ppc.o")
-                })?;
-            let va = u32::try_from(sym.address())
-                .context("data fixup header VA overflow")?;
-            let rel = va
-                .checked_sub(data_seg_vmaddr)
-                .context("data fixup header VA < data_seg_vmaddr")?;
-            let off_u = usize::try_from(rel).context("off_u")?;
-            let end_u = off_u.checked_add(4).context("end_u")?;
-            let dst = data_segment_bytes
-                .get_mut(off_u..end_u)
-                .context("data fixup header outside data_segment_bytes")?;
-            dst.copy_from_slice(&val.to_be_bytes());
-            Ok(())
-        };
         patch_u32_sym("__ctb_data_fixups_va", fixups_va)?;
         patch_u32_sym("__ctb_data_fixups_count", fixups_count)?;
+    }
+
+    if use_dynamic_imports {
+        let mut dylib_str_vas: Vec<u32> =
+            Vec::with_capacity(used_dylib_indices.len());
+        for &d_idx in &used_dylib_indices {
+            let stub =
+                dylib_stubs.get(d_idx).context("invalid dylib stub index")?;
+            let rname = runtime_install_name_for_stub(stub);
+            let str_va = linkedit_vmaddr
+                .checked_add(
+                    u32::try_from(linkedit_buf.len())
+                        .context("linkedit dylib str off")?,
+                )
+                .context("linkedit dylib str va")?;
+            linkedit_buf.extend_from_slice(rname.as_bytes());
+            linkedit_buf.push(0);
+            dylib_str_vas.push(str_va);
+        }
+
+        let mut sym_str_vas: Vec<u32> =
+            Vec::with_capacity(nl_slot_canonicals.len());
+        for canon in &nl_slot_canonicals {
+            let str_va = linkedit_vmaddr
+                .checked_add(
+                    u32::try_from(linkedit_buf.len())
+                        .context("linkedit sym str off")?,
+                )
+                .context("linkedit sym str va")?;
+            linkedit_buf.extend_from_slice(canon);
+            linkedit_buf.push(0);
+            sym_str_vas.push(str_va);
+        }
+        while (linkedit_buf.len() & 3) != 0 {
+            linkedit_buf.push(0);
+        }
+
+        let dylibs_va = linkedit_vmaddr
+            .checked_add(
+                u32::try_from(linkedit_buf.len()).context("dylibs_va off")?,
+            )
+            .context("dylibs_va")?;
+        let dylibs_count =
+            u32::try_from(dylib_str_vas.len()).context("dylibs_count")?;
+        for &s_va in &dylib_str_vas {
+            linkedit_buf.extend_from_slice(&s_va.to_be_bytes());
+        }
+        patch_u32_sym("__ctb_ppc_dylibs_va", dylibs_va)?;
+        patch_u32_sym("__ctb_ppc_dylibs_count", dylibs_count)?;
+
+        if !nl_slot_canonicals.is_empty() {
+            let imports_va = linkedit_vmaddr
+                .checked_add(
+                    u32::try_from(linkedit_buf.len())
+                        .context("imports_va off")?,
+                )
+                .context("imports_va")?;
+            let imports_count = u32::try_from(nl_slot_canonicals.len())
+                .context("imports_count")?;
+            for (slot_idx, canon) in nl_slot_canonicals.iter().enumerate() {
+                let slot_idx_u32 =
+                    u32::try_from(slot_idx).context("slot_idx_u32")?;
+                let slot_va = ext_ptrs_base_va
+                    .checked_add(
+                        slot_idx_u32
+                            .checked_mul(4)
+                            .context("slot_va mul")?,
+                    )
+                    .context("slot_va add")?;
+                let imp = ext_imports_map
+                    .get(canon)
+                    .context("missing ExternalPpcImport")?;
+                let dylib_idx_0 = u32::from(
+                    imp.dylib_ordinal
+                        .checked_sub(1)
+                        .context("dylib_ordinal must be >= 1")?,
+                );
+                let mut flags: u32 = 0;
+                if matches!(imp.spec, PpcSymbolSpec::Data) {
+                    flags |= 1;
+                }
+                if imp.weak_ref {
+                    flags |= 2;
+                }
+                let meta = (dylib_idx_0 << 16) | flags;
+                let sym_va = *sym_str_vas
+                    .get(slot_idx)
+                    .context("missing sym_str_va")?;
+                linkedit_buf.extend_from_slice(&slot_va.to_be_bytes());
+                linkedit_buf.extend_from_slice(&meta.to_be_bytes());
+                linkedit_buf.extend_from_slice(&sym_va.to_be_bytes());
+            }
+            patch_u32_sym("__ctb_ppc_imports_va", imports_va)?;
+            patch_u32_sym("__ctb_ppc_imports_count", imports_count)?;
+        }
     }
 
     let mut strtab: Vec<u8> = vec![0, b' ', 0];
@@ -1779,16 +2026,7 @@ fn encode_dylinker_cmd_be(path: &[u8]) -> Result<Vec<u8>> {
 }
 
 fn encode_dylib_cmd_be(stub: &DylibStub) -> Result<Vec<u8>> {
-    // Use `/System/Library/Frameworks/System.framework/Versions/B/System` on
-    // PPC: it is the canonical System library on Mac OS X Server 1.0 and
-    // Public Beta (where `/usr/lib/libSystem.B.dylib` did not exist yet), and
-    // remains a symlink to `/usr/lib/libSystem.B.dylib` on 10.0..10.15.
-    let runtime_install_name =
-        if stub.install_name == "/usr/lib/libSystem.B.dylib" {
-            "/System/Library/Frameworks/System.framework/Versions/B/System"
-        } else {
-            stub.install_name.as_str()
-        };
+    let runtime_install_name = runtime_install_name_for_stub(stub);
     let name_bytes = runtime_install_name.as_bytes();
     let hdr_sz = size_of::<macho::DylibCommand<BigEndian>>();
     let raw_len = hdr_sz
@@ -2081,5 +2319,120 @@ void start(void) { (void)mystery_unaudited_fn(1); }\n",
             msg.contains("mystery_unaudited_fn"),
             "unexpected err: {msg}"
         );
+    }
+
+    #[test]
+    fn test_link_ppc_progressive_dynamic_framework_imports() {
+        let tmp = TempDirGuard::create().unwrap();
+        let dir = &tmp.path;
+
+        let sys_tbd = dir.join("libSystem.tbd");
+        fs::write(
+            &sys_tbd,
+            "--- !tapi-tbd\n\
+tbd-version:     4\n\
+targets:         [ ppc-macos ]\n\
+install-name:    '/usr/lib/libSystem.B.dylib'\n\
+current-version: 88.3.10\n\
+exports:\n\
+  - targets:         [ ppc-macos ]\n\
+    symbols:         [ '_exit', '_kqueue', '_NSIsSymbolNameDefined', '_NSLookupAndBindSymbol', '_NSAddressOfSymbol', '_access', '_write', '_abort' ]\n\
+...\n",
+        )
+        .unwrap();
+
+        let sc_dir = dir.join("SystemConfiguration.framework");
+        fs::create_dir_all(&sc_dir).unwrap();
+        fs::write(
+            sc_dir.join("SystemConfiguration.tbd"),
+            "--- !tapi-tbd\n\
+tbd-version:     4\n\
+targets:         [ ppc-macos ]\n\
+install-name:    '/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration'\n\
+current-version: 1.0.0\n\
+exports:\n\
+  - targets:         [ ppc-macos ]\n\
+    symbols:         [ '_SCDynamicStoreCopyProxies', '_kSCPropNetProxiesHTTPProxy' ]\n\
+...\n",
+        )
+        .unwrap();
+
+        let src_c = dir.join("dyn_ppc.c");
+        fs::write(
+            &src_c,
+            "extern const void *kSCPropNetProxiesHTTPProxy;\n\
+extern void *SCDynamicStoreCopyProxies(void *store);\n\
+extern int kqueue(void);\n\
+extern void __ctb_boot_exit(int status) __attribute__((noreturn));\n\
+__attribute__((section(\".data\"), used)) volatile unsigned int __ctb_data_fixups_va = 0;\n\
+__attribute__((section(\".data\"), used)) volatile unsigned int __ctb_data_fixups_count = 0;\n\
+__attribute__((section(\".data\"), used)) volatile unsigned int __ctb_ppc_dylibs_va = 0;\n\
+__attribute__((section(\".data\"), used)) volatile unsigned int __ctb_ppc_dylibs_count = 0;\n\
+__attribute__((section(\".data\"), used)) volatile unsigned int __ctb_ppc_imports_va = 0;\n\
+__attribute__((section(\".data\"), used)) volatile unsigned int __ctb_ppc_imports_count = 0;\n\
+void __ctb_ppc_missing_symbol_abort(const char *desc) { (void)desc; __ctb_boot_exit(99); }\n\
+void start(void) {\n\
+    void *p = SCDynamicStoreCopyProxies((void *)kSCPropNetProxiesHTTPProxy);\n\
+    int kq = kqueue();\n\
+    __ctb_boot_exit((p != 0 ? 1 : 0) + kq + (int)__ctb_ppc_imports_count);\n\
+}\n",
+        )
+        .unwrap();
+
+        let obj_o = dir.join("dyn_ppc.o");
+        assert!(
+            Command::new("clang")
+                .args([
+                    "--target=powerpc-unknown-linux-gnu",
+                    "-mcpu=750",
+                    "-fPIC",
+                    "-O2",
+                    "-c",
+                    src_c.to_str().unwrap(),
+                    "-o",
+                    obj_o.to_str().unwrap(),
+                ])
+                .status()
+                .unwrap()
+                .success()
+        );
+
+        let out_bin = dir.join("out_dyn_ppc_macho");
+        let cfg = LinkerConfig::parse_args(&[
+            String::from("-arch"),
+            String::from("ppc"),
+            format!("-L{}", dir.display()),
+            format!("-F{}", dir.display()),
+            String::from("-lSystem"),
+            String::from("-framework"),
+            String::from("SystemConfiguration"),
+            String::from("-o"),
+            out_bin.to_str().unwrap().to_owned(),
+            obj_o.to_str().unwrap().to_owned(),
+        ])
+        .unwrap();
+        run_ppc_linker(&cfg).unwrap();
+
+        let macho_bytes = fs::read(&out_bin).unwrap();
+        let parsed =
+            MachOFile32::<BigEndian>::parse(macho_bytes.as_slice()).unwrap();
+
+        // Only `System.framework` must be emitted as `LC_LOAD_DYLIB`; optional
+        // frameworks (`SystemConfiguration`) are resolved dynamically via
+        // `__ctb_ppc_dylibs_va` so pre-10.2 dyld never aborts at launch.
+        let mut loaded_dylibs = Vec::new();
+        let mut cmds = parsed.macho_load_commands().unwrap();
+        while let Some(cmd) = cmds.next().unwrap() {
+            if let Some(d) = cmd.dylib().unwrap() {
+                let s = cmd.string(BigEndian, d.dylib.name).unwrap();
+                loaded_dylibs
+                    .push(String::from_utf8_lossy(s).into_owned());
+            }
+        }
+        assert_eq!(
+            loaded_dylibs,
+            vec!["/System/Library/Frameworks/System.framework/Versions/B/System"]
+        );
+        assert!(parsed.section_by_name("__ext_sym_ptr").is_some());
     }
 }

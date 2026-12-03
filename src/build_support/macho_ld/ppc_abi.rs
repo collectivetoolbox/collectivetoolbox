@@ -488,6 +488,7 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
 
         // 1-arg GPR32
         b"_abs"
+        | b"_NSAddLibrary"
         | b"_acl_free"
         | b"_acl_from_text"
         | b"_acl_size"
@@ -953,9 +954,13 @@ fn align_up_usize(val: usize, align: usize) -> Result<usize> {
 }
 
 /// Emits big-endian 32-bit PowerPC assembly for an SVR4-callable function
-/// `elf_sym` that loads a Mach-O non-lazy symbol pointer `nl_ptr_label` and
-/// invokes the target PowerOpen Darwin function with translated arguments and
-/// a compliant PowerOpen stack frame.
+/// `elf_sym` that loads a Mach-O symbol pointer `nl_ptr_label` and invokes the
+/// target PowerOpen Darwin function with translated arguments and a compliant
+/// PowerOpen stack frame.
+///
+/// When `unres_trap` is `Some((trap_label, msg_label))`, emits a predicted-not-taken
+/// NULL guard (`cmpwi 12, 0; beq- {trap_label}`) that invokes
+/// `__ctb_ppc_missing_symbol_abort` with `msg_label` instead of branching to `0`.
 ///
 /// # Errors
 /// Returns an error if frame offset calculations overflow.
@@ -963,6 +968,20 @@ pub fn emit_svr4_to_poweropen_thunk_asm(
     elf_sym: &str,
     nl_ptr_label: &str,
     sig: &PpcFnSig,
+) -> Result<String> {
+    emit_svr4_to_poweropen_thunk_asm_ext(elf_sym, nl_ptr_label, sig, None)
+}
+
+/// Extended variant of [`emit_svr4_to_poweropen_thunk_asm`] supporting an
+/// optional out-of-line unresolved-symbol diagnostic trap.
+///
+/// # Errors
+/// Returns an error if frame offset calculations overflow.
+pub fn emit_svr4_to_poweropen_thunk_asm_ext(
+    elf_sym: &str,
+    nl_ptr_label: &str,
+    sig: &PpcFnSig,
+    unres_trap: Option<(&str, &str)>,
 ) -> Result<String> {
     let mut asm = String::with_capacity(512);
     writeln!(asm, ".globl \"{elf_sym}\"")?;
@@ -979,6 +998,10 @@ pub fn emit_svr4_to_poweropen_thunk_asm(
         writeln!(asm, "    stw 2, 56(1)")?;
         writeln!(asm, "    lis 12, {nl_ptr_label}@ha")?;
         writeln!(asm, "    lwz 12, {nl_ptr_label}@l(12)")?;
+        if let Some((trap_lbl, _)) = unres_trap {
+            writeln!(asm, "    cmpwi 12, 0")?;
+            writeln!(asm, "    beq- {trap_lbl}")?;
+        }
         writeln!(asm, "    mtctr 12")?;
         writeln!(asm, "    bctrl")?;
         writeln!(asm, "    lwz 2, 56(1)")?;
@@ -986,6 +1009,14 @@ pub fn emit_svr4_to_poweropen_thunk_asm(
         writeln!(asm, "    lwz 0, 4(1)")?;
         writeln!(asm, "    mtlr 0")?;
         writeln!(asm, "    blr")?;
+        if let Some((trap_lbl, msg_lbl)) = unres_trap {
+            writeln!(asm, "{trap_lbl}:")?;
+            writeln!(asm, "    lwz 2, 56(1)")?;
+            writeln!(asm, "    lis 3, {msg_lbl}@ha")?;
+            writeln!(asm, "    addi 3, 3, {msg_lbl}@l")?;
+            writeln!(asm, "    bl __ctb_ppc_missing_symbol_abort@PLT")?;
+            writeln!(asm, "    trap")?;
+        }
         return Ok(asm);
     }
 
@@ -1202,6 +1233,10 @@ pub fn emit_svr4_to_poweropen_thunk_asm(
 
     writeln!(asm, "    lis 12, {nl_ptr_label}@ha")?;
     writeln!(asm, "    lwz 12, {nl_ptr_label}@l(12)")?;
+    if let Some((trap_lbl, _)) = unres_trap {
+        writeln!(asm, "    cmpwi 12, 0")?;
+        writeln!(asm, "    beq- {trap_lbl}")?;
+    }
     writeln!(asm, "    mtctr 12")?;
     writeln!(asm, "    bctrl")?;
     writeln!(asm, "    lwz 2, {r2_save_off}(1)")?;
@@ -1209,6 +1244,14 @@ pub fn emit_svr4_to_poweropen_thunk_asm(
     writeln!(asm, "    lwz 0, 4(1)")?;
     writeln!(asm, "    mtlr 0")?;
     writeln!(asm, "    blr")?;
+    if let Some((trap_lbl, msg_lbl)) = unres_trap {
+        writeln!(asm, "{trap_lbl}:")?;
+        writeln!(asm, "    lwz 2, {r2_save_off}(1)")?;
+        writeln!(asm, "    lis 3, {msg_lbl}@ha")?;
+        writeln!(asm, "    addi 3, 3, {msg_lbl}@l")?;
+        writeln!(asm, "    bl __ctb_ppc_missing_symbol_abort@PLT")?;
+        writeln!(asm, "    trap")?;
+    }
 
     Ok(asm)
 }

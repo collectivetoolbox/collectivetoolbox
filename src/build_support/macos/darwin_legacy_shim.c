@@ -642,8 +642,12 @@ int ctb_open_nocancel_unix2003(const char *path, int oflag, ...) {
 #if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
 static int ctb_register_kq_alias(int real_kq);
 static int ctb_resolve_kq_alias(int fd);
+static int ctb_is_sim_kqueue_fd(int fd);
 
 static int ctb_is_kqueue_fd(int fd) {
+    if (ctb_is_sim_kqueue_fd(fd)) {
+        return 1;
+    }
     typedef int (*kevent_t)(int, const void *, int, void *, int, const struct timespec *);
     static void *volatile s_kevent_probe = 0;
     kevent_t kfn = (kevent_t)ctb_lookup_libsystem(&s_kevent_probe, "kevent");
@@ -2626,20 +2630,6 @@ struct ctb_mach_timespec {
     unsigned int tv_sec;
     int          tv_nsec;
 };
-extern unsigned int mach_task_self_;
-extern int semaphore_create(
-    unsigned int task,
-    unsigned int *semaphore,
-    int policy,
-    int value
-);
-extern int semaphore_destroy(unsigned int task, unsigned int semaphore);
-extern int semaphore_signal(unsigned int semaphore);
-extern int semaphore_wait(unsigned int semaphore);
-extern int semaphore_timedwait(
-    unsigned int semaphore,
-    struct ctb_mach_timespec wait_time
-);
 
 #define CTB_DISPATCH_TIME_NOW     0ULL
 #define CTB_DISPATCH_TIME_FOREVER (~0ULL)
@@ -2648,8 +2638,76 @@ extern int semaphore_timedwait(
 
 struct ctb_dispatch_sema {
     volatile int32_t refcnt;
+    int              use_cond;
     unsigned int     port;
+    pthread_mutex_t  mtx;
+    pthread_cond_t   cnd;
+    long             count;
 };
+
+static unsigned int ctb_dyn_mach_task_self(void) {
+    typedef unsigned int (*fn_t)(void);
+    static void *volatile s_fn = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "mach_task_self");
+    if (fn != 0) {
+        return CTB_DARWIN_CALL0(unsigned int, fn);
+    }
+    static void *volatile s_ts = 0;
+    fn_t ts = (fn_t)ctb_lookup_libsystem(&s_ts, "task_self");
+    return (ts != 0) ? CTB_DARWIN_CALL0(unsigned int, ts) : 0u;
+}
+
+static int ctb_dyn_sema_create(unsigned int *out_port, int value) {
+    typedef int (*fn_t)(unsigned int, unsigned int *, int, int);
+    static void *volatile s_fn = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "semaphore_create");
+    if (fn == 0) {
+        return -1;
+    }
+    unsigned int task = ctb_dyn_mach_task_self();
+    return CTB_DARWIN_CALL4(int, fn, task, out_port, 0 /* SYNC_POLICY_FIFO */, value);
+}
+
+static int ctb_dyn_sema_destroy(unsigned int port) {
+    typedef int (*fn_t)(unsigned int, unsigned int);
+    static void *volatile s_fn = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "semaphore_destroy");
+    if (fn == 0) {
+        return -1;
+    }
+    unsigned int task = ctb_dyn_mach_task_self();
+    return CTB_DARWIN_CALL2(int, fn, task, port);
+}
+
+static int ctb_dyn_sema_signal(unsigned int port) {
+    typedef int (*fn_t)(unsigned int);
+    static void *volatile s_fn = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "semaphore_signal");
+    return (fn != 0) ? CTB_DARWIN_CALL1(int, fn, port) : -1;
+}
+
+static int ctb_dyn_sema_wait(unsigned int port) {
+    typedef int (*fn_t)(unsigned int);
+    static void *volatile s_fn = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "semaphore_wait");
+    return (fn != 0) ? CTB_DARWIN_CALL1(int, fn, port) : -1;
+}
+
+static int ctb_dyn_sema_timedwait(unsigned int port, struct ctb_mach_timespec mts) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_lookup_libsystem(&s_fn, "semaphore_timedwait");
+    if (fn == 0) {
+        return -1;
+    }
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+    return (int)ctb_darwin_call3(
+        fn, (uintptr_t)port, (uintptr_t)mts.tv_sec, (uintptr_t)(uint32_t)mts.tv_nsec
+    );
+#else
+    typedef int (*fn_t)(unsigned int, struct ctb_mach_timespec);
+    return ((fn_t)fn)(port, mts);
+#endif
+}
 
 static int ctb_has_native_gcd(void) {
     static int volatile s_has = 0;
@@ -2672,19 +2730,22 @@ void *dispatch_semaphore_create(long value) {
     if (value < 0) {
         return 0;
     }
-    unsigned int port = 0;
-    if (semaphore_create(mach_task_self_, &port, 0 /* SYNC_POLICY_FIFO */, (int)value)
-        != CTB_KERN_SUCCESS) {
-        return 0;
-    }
     struct ctb_dispatch_sema *ds =
-        (struct ctb_dispatch_sema *)malloc(sizeof(struct ctb_dispatch_sema));
+        (struct ctb_dispatch_sema *)calloc(1, sizeof(struct ctb_dispatch_sema));
     if (ds == 0) {
-        (void)semaphore_destroy(mach_task_self_, port);
         return 0;
     }
     ds->refcnt = 1;
-    ds->port = port;
+    unsigned int port = 0;
+    if (ctb_dyn_sema_create(&port, (int)value) == CTB_KERN_SUCCESS) {
+        ds->use_cond = 0;
+        ds->port = port;
+        return ds;
+    }
+    ds->use_cond = 1;
+    ds->count = value;
+    (void)pthread_mutex_init(&ds->mtx, 0);
+    (void)pthread_cond_init(&ds->cnd, 0);
     return ds;
 }
 
@@ -2718,16 +2779,50 @@ long dispatch_semaphore_wait(void *dsema, uint64_t timeout) {
         return ctb_darwin_call_ptr_u64((const void *)(uintptr_t)native, dsema, timeout);
     }
     struct ctb_dispatch_sema *ds = (struct ctb_dispatch_sema *)dsema;
+    if (ds->use_cond) {
+        pthread_mutex_lock(&ds->mtx);
+        while (ds->count <= 0) {
+            if (timeout == CTB_DISPATCH_TIME_NOW) {
+                pthread_mutex_unlock(&ds->mtx);
+                return -1;
+            }
+            if (timeout == CTB_DISPATCH_TIME_FOREVER) {
+                (void)pthread_cond_wait(&ds->cnd, &ds->mtx);
+            } else {
+                uint64_t now = ctb_monotonic_ns();
+                if (now >= timeout) {
+                    pthread_mutex_unlock(&ds->mtx);
+                    return -1;
+                }
+                uint64_t rem = timeout - now;
+                struct timeval tv;
+                (void)gettimeofday(&tv, 0);
+                uint64_t abs_ns = ((uint64_t)(uint32_t)tv.tv_sec * 1000000000ULL)
+                    + ((uint64_t)(uint32_t)tv.tv_usec * 1000ULL) + rem;
+                struct timespec absts;
+                absts.tv_sec = (time_t)(abs_ns / 1000000000ULL);
+                absts.tv_nsec = (long)(abs_ns % 1000000000ULL);
+                if (pthread_cond_timedwait(&ds->cnd, &ds->mtx, &absts) != 0
+                    && ds->count <= 0) {
+                    pthread_mutex_unlock(&ds->mtx);
+                    return -1;
+                }
+            }
+        }
+        ds->count--;
+        pthread_mutex_unlock(&ds->mtx);
+        return 0;
+    }
     if (timeout == CTB_DISPATCH_TIME_FOREVER) {
         int kr;
         do {
-            kr = semaphore_wait(ds->port);
+            kr = ctb_dyn_sema_wait(ds->port);
         } while (kr == CTB_KERN_ABORTED);
         return (kr == CTB_KERN_SUCCESS) ? 0 : -1;
     }
     if (timeout == CTB_DISPATCH_TIME_NOW) {
         struct ctb_mach_timespec zero_ts = { 0, 0 };
-        int kr = semaphore_timedwait(ds->port, zero_ts);
+        int kr = ctb_dyn_sema_timedwait(ds->port, zero_ts);
         return (kr == CTB_KERN_SUCCESS) ? 0 : -1;
     }
     for (;;) {
@@ -2741,7 +2836,7 @@ long dispatch_semaphore_wait(void *dsema, uint64_t timeout) {
             mts.tv_sec = (unsigned int)(rem / 1000000000ULL);
             mts.tv_nsec = (int)(rem % 1000000000ULL);
         }
-        int kr = semaphore_timedwait(ds->port, mts);
+        int kr = ctb_dyn_sema_timedwait(ds->port, mts);
         if (kr == CTB_KERN_SUCCESS) {
             return 0;
         }
@@ -2759,7 +2854,14 @@ long dispatch_semaphore_signal(void *dsema) {
         return CTB_DARWIN_CALL1(long, native, dsema);
     }
     struct ctb_dispatch_sema *ds = (struct ctb_dispatch_sema *)dsema;
-    (void)semaphore_signal(ds->port);
+    if (ds->use_cond) {
+        pthread_mutex_lock(&ds->mtx);
+        ds->count++;
+        pthread_cond_signal(&ds->cnd);
+        pthread_mutex_unlock(&ds->mtx);
+        return 0;
+    }
+    (void)ctb_dyn_sema_signal(ds->port);
     return 0;
 }
 
@@ -2788,7 +2890,12 @@ void dispatch_release(void *object) {
     if (object != 0) {
         struct ctb_dispatch_sema *ds = (struct ctb_dispatch_sema *)object;
         if (__atomic_sub_fetch(&ds->refcnt, 1, __ATOMIC_ACQ_REL) == 0) {
-            (void)semaphore_destroy(mach_task_self_, ds->port);
+            if (ds->use_cond) {
+                (void)pthread_cond_destroy(&ds->cnd);
+                (void)pthread_mutex_destroy(&ds->mtx);
+            } else {
+                (void)ctb_dyn_sema_destroy(ds->port);
+            }
             free(ds);
         }
     }
@@ -4557,15 +4664,21 @@ struct ctb_kevent32 {
 };
 
 #define CTB_EVFILT_READ   (-1)
+#define CTB_EVFILT_WRITE  (-2)
 #define CTB_EVFILT_USER   (-10)
 #define CTB_EV_ADD        0x0001u
 #define CTB_EV_DELETE     0x0002u
+#define CTB_EV_ENABLE     0x0004u
+#define CTB_EV_DISABLE    0x0008u
+#define CTB_EV_ONESHOT    0x0010u
 #define CTB_EV_CLEAR      0x0020u
 #define CTB_EV_RECEIPT    0x0040u
 #define CTB_EV_ERROR      0x4000u
 #define CTB_NOTE_TRIGGER  0x01000000u
 
 #define CTB_MAX_KQ_WAKERS 256
+#define CTB_SIM_KQ_MAX    32
+#define CTB_SIM_KNOTE_MAX 128
 
 struct ctb_kq_waker_slot {
     int       active;
@@ -4576,8 +4689,40 @@ struct ctb_kq_waker_slot {
     int       pipe_w;
 };
 
+struct ctb_sim_knote {
+    int       active;
+    int       disabled;
+    int       oneshot;
+    uintptr_t ident;
+    int16_t   filter;
+    uint16_t  flags;
+    void     *udata;
+};
+
+struct ctb_sim_kq {
+    int                  active;
+    int                  kq_fd;
+    struct ctb_sim_knote notes[CTB_SIM_KNOTE_MAX];
+};
+
 static pthread_mutex_t s_kq_mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct ctb_kq_waker_slot s_kq_wakers[CTB_MAX_KQ_WAKERS];
+static struct ctb_sim_kq s_sim_kqs[CTB_SIM_KQ_MAX];
+
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+static int ctb_is_sim_kqueue_fd(int fd) {
+    int ok = 0;
+    pthread_mutex_lock(&s_kq_mutex);
+    for (int i = 0; i < CTB_SIM_KQ_MAX; i++) {
+        if (s_sim_kqs[i].active && s_sim_kqs[i].kq_fd == fd) {
+            ok = 1;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&s_kq_mutex);
+    return ok;
+}
+#endif
 
 static int ctb_raw_close(int fd) {
     typedef int (*fn_t)(int);
@@ -4594,15 +4739,263 @@ static int ctb_raw_close(int fd) {
     return (fn != 0) ? CTB_DARWIN_CALL1(int, fn, fd) : -1;
 }
 
-static int ctb_raw_kqueue(void) {
-    typedef int (*fn_t)(void);
-    static void *volatile s_fn = 0;
-    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "kqueue");
+static int ctb_raw_select(
+    int nfds,
+    fd_set *rfds,
+    fd_set *wfds,
+    fd_set *efds,
+    struct timeval *tv
+) {
+    typedef int (*fn_t)(int, fd_set *, fd_set *, fd_set *, struct timeval *);
+    static void *volatile s_u2003 = 0;
+    static void *volatile s_base = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_u2003, "select$1050");
+    if (fn == 0) {
+        fn = (fn_t)ctb_lookup_libsystem(&s_base, "select");
+    }
     if (fn == 0) {
         errno = ENOSYS;
         return -1;
     }
-    return CTB_DARWIN_CALL0(int, fn);
+    return CTB_DARWIN_CALL5(int, fn, nfds, rfds, wfds, efds, tv);
+}
+
+static int ctb_raw_kqueue(void) {
+    typedef int (*fn_t)(void);
+    static void *volatile s_fn = 0;
+    fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "kqueue");
+    if (fn != 0) {
+        return CTB_DARWIN_CALL0(int, fn);
+    }
+    /* Progressive-enhancement select()-backed kqueue for pre-10.3 Darwin
+     * (Mac OS X 10.0 Public Beta and Mac OS X Server 1.0 / Rhapsody 5.3). */
+    int fd = ctb_open_common("/dev/null", O_RDONLY | CTB_O_CLOEXEC, 0);
+    if (fd < 0) {
+        return -1;
+    }
+    int placed = 0;
+    pthread_mutex_lock(&s_kq_mutex);
+    for (int i = 0; i < CTB_SIM_KQ_MAX; i++) {
+        if (!s_sim_kqs[i].active) {
+            memset(&s_sim_kqs[i], 0, sizeof(s_sim_kqs[i]));
+            s_sim_kqs[i].active = 1;
+            s_sim_kqs[i].kq_fd = fd;
+            placed = 1;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&s_kq_mutex);
+    if (!placed) {
+        (void)ctb_raw_close(fd);
+        errno = ENOMEM;
+        return -1;
+    }
+    return fd;
+}
+
+int kqueue(void) {
+    return ctb_raw_kqueue();
+}
+
+static int ctb_sim_kevent(
+    int kq,
+    const struct ctb_kevent32 *changelist,
+    int nchanges,
+    struct ctb_kevent32 *eventlist,
+    int nevents,
+    const struct timespec *timeout
+) {
+    pthread_mutex_lock(&s_kq_mutex);
+    struct ctb_sim_kq *skq = 0;
+    for (int i = 0; i < CTB_SIM_KQ_MAX; i++) {
+        if (s_sim_kqs[i].active && s_sim_kqs[i].kq_fd == kq) {
+            skq = &s_sim_kqs[i];
+            break;
+        }
+    }
+    if (skq == 0) {
+        pthread_mutex_unlock(&s_kq_mutex);
+        errno = EBADF;
+        return -1;
+    }
+
+    for (int c = 0; c < nchanges; c++) {
+        const struct ctb_kevent32 *chg = &changelist[c];
+        if (chg->filter != CTB_EVFILT_READ && chg->filter != CTB_EVFILT_WRITE) {
+            pthread_mutex_unlock(&s_kq_mutex);
+            errno = EINVAL;
+            return -1;
+        }
+        int existing = -1;
+        int free_slot = -1;
+        for (int n = 0; n < CTB_SIM_KNOTE_MAX; n++) {
+            if (skq->notes[n].active) {
+                if (skq->notes[n].ident == chg->ident
+                    && skq->notes[n].filter == chg->filter) {
+                    existing = n;
+                    break;
+                }
+            } else if (free_slot < 0) {
+                free_slot = n;
+            }
+        }
+        if ((chg->flags & CTB_EV_DELETE) != 0) {
+            if (existing < 0) {
+                pthread_mutex_unlock(&s_kq_mutex);
+                errno = ENOENT;
+                return -1;
+            }
+            skq->notes[existing].active = 0;
+            continue;
+        }
+        if ((chg->flags & CTB_EV_ADD) != 0) {
+            int idx = (existing >= 0) ? existing : free_slot;
+            if (idx < 0) {
+                pthread_mutex_unlock(&s_kq_mutex);
+                errno = ENOMEM;
+                return -1;
+            }
+            skq->notes[idx].active = 1;
+            skq->notes[idx].ident = chg->ident;
+            skq->notes[idx].filter = chg->filter;
+            skq->notes[idx].flags = chg->flags;
+            skq->notes[idx].udata = chg->udata;
+            skq->notes[idx].oneshot = (chg->flags & CTB_EV_ONESHOT) != 0;
+            if ((chg->flags & CTB_EV_DISABLE) != 0) {
+                skq->notes[idx].disabled = 1;
+            } else if ((chg->flags & CTB_EV_ENABLE) != 0 || existing < 0) {
+                skq->notes[idx].disabled = 0;
+            }
+            continue;
+        }
+        if (existing < 0) {
+            pthread_mutex_unlock(&s_kq_mutex);
+            errno = ENOENT;
+            return -1;
+        }
+        if ((chg->flags & CTB_EV_DISABLE) != 0) {
+            skq->notes[existing].disabled = 1;
+        }
+        if ((chg->flags & CTB_EV_ENABLE) != 0) {
+            skq->notes[existing].disabled = 0;
+        }
+    }
+    pthread_mutex_unlock(&s_kq_mutex);
+
+    if (nevents <= 0 || eventlist == 0) {
+        return 0;
+    }
+
+    int has_deadline = (timeout != 0);
+    uint64_t deadline_ns = 0;
+    if (has_deadline) {
+        uint64_t wait_ns = ((uint64_t)timeout->tv_sec * 1000000000ULL)
+            + (uint64_t)timeout->tv_nsec;
+        deadline_ns = ctb_monotonic_ns() + wait_ns;
+    }
+
+    for (;;) {
+        fd_set rfds;
+        fd_set wfds;
+        FD_ZERO(&rfds);
+        FD_ZERO(&wfds);
+        int maxfd = -1;
+
+        pthread_mutex_lock(&s_kq_mutex);
+        int still_valid = skq->active && (skq->kq_fd == kq);
+        if (still_valid) {
+            for (int n = 0; n < CTB_SIM_KNOTE_MAX; n++) {
+                if (skq->notes[n].active && !skq->notes[n].disabled) {
+                    int fd = (int)skq->notes[n].ident;
+                    if (fd >= 0 && fd < FD_SETSIZE) {
+                        if (skq->notes[n].filter == CTB_EVFILT_READ) {
+                            FD_SET(fd, &rfds);
+                        } else if (skq->notes[n].filter == CTB_EVFILT_WRITE) {
+                            FD_SET(fd, &wfds);
+                        }
+                        if (fd > maxfd) {
+                            maxfd = fd;
+                        }
+                    }
+                }
+            }
+        }
+        pthread_mutex_unlock(&s_kq_mutex);
+
+        if (!still_valid) {
+            errno = EBADF;
+            return -1;
+        }
+
+        struct timeval slice_tv;
+        if (has_deadline) {
+            uint64_t now_ns = ctb_monotonic_ns();
+            if (now_ns >= deadline_ns) {
+                slice_tv.tv_sec = 0;
+                slice_tv.tv_usec = 0;
+            } else {
+                uint64_t rem_ns = deadline_ns - now_ns;
+                if (rem_ns > 20000000ULL) {
+                    rem_ns = 20000000ULL;
+                }
+                slice_tv.tv_sec = (time_t)(rem_ns / 1000000000ULL);
+                slice_tv.tv_usec = (suseconds_t)((rem_ns % 1000000000ULL + 999ULL) / 1000ULL);
+            }
+        } else {
+            slice_tv.tv_sec = 0;
+            slice_tv.tv_usec = 20000;
+        }
+
+        int rc = ctb_raw_select(maxfd + 1, &rfds, &wfds, 0, &slice_tv);
+        if (rc < 0) {
+            if (errno == EINTR && (!has_deadline || ctb_monotonic_ns() < deadline_ns)) {
+                continue;
+            }
+            return -1;
+        }
+
+        if (rc > 0) {
+            int out_count = 0;
+            pthread_mutex_lock(&s_kq_mutex);
+            if (skq->active && skq->kq_fd == kq) {
+                for (int n = 0; n < CTB_SIM_KNOTE_MAX && out_count < nevents; n++) {
+                    if (!skq->notes[n].active || skq->notes[n].disabled) {
+                        continue;
+                    }
+                    int fd = (int)skq->notes[n].ident;
+                    if (fd < 0 || fd >= FD_SETSIZE) {
+                        continue;
+                    }
+                    int ready = 0;
+                    if (skq->notes[n].filter == CTB_EVFILT_READ && FD_ISSET(fd, &rfds)) {
+                        ready = 1;
+                    } else if (skq->notes[n].filter == CTB_EVFILT_WRITE && FD_ISSET(fd, &wfds)) {
+                        ready = 1;
+                    }
+                    if (ready) {
+                        eventlist[out_count].ident = skq->notes[n].ident;
+                        eventlist[out_count].filter = skq->notes[n].filter;
+                        eventlist[out_count].flags = skq->notes[n].flags;
+                        eventlist[out_count].fflags = 0;
+                        eventlist[out_count].data = 1;
+                        eventlist[out_count].udata = skq->notes[n].udata;
+                        if (skq->notes[n].oneshot) {
+                            skq->notes[n].active = 0;
+                        }
+                        out_count++;
+                    }
+                }
+            }
+            pthread_mutex_unlock(&s_kq_mutex);
+            if (out_count > 0) {
+                return out_count;
+            }
+        }
+
+        if (has_deadline && ctb_monotonic_ns() >= deadline_ns) {
+            return 0;
+        }
+    }
 }
 
 static int ctb_raw_kevent(
@@ -4623,11 +5016,10 @@ static int ctb_raw_kevent(
     );
     static void *volatile s_fn = 0;
     fn_t fn = (fn_t)ctb_lookup_libsystem(&s_fn, "kevent");
-    if (fn == 0) {
-        errno = ENOSYS;
-        return -1;
+    if (fn != 0) {
+        return CTB_DARWIN_CALL6(int, fn, kq, changelist, nchanges, eventlist, nevents, timeout);
     }
-    return CTB_DARWIN_CALL6(int, fn, kq, changelist, nchanges, eventlist, nevents, timeout);
+    return ctb_sim_kevent(kq, changelist, nchanges, eventlist, nevents, timeout);
 }
 
 static int ctb_has_native_evfilt_user(void) {
@@ -4635,6 +5027,11 @@ static int ctb_has_native_evfilt_user(void) {
     int v = __atomic_load_n(&s_has, __ATOMIC_ACQUIRE);
     if (v != 0) {
         return v > 0;
+    }
+    static void *volatile s_kq_probe = 0;
+    if (ctb_lookup_libsystem(&s_kq_probe, "kqueue") == 0) {
+        __atomic_store_n(&s_has, -1, __ATOMIC_RELEASE);
+        return 0;
     }
     int kq = ctb_raw_kqueue();
     int ok = 0;
@@ -4725,6 +5122,12 @@ static void ctb_cleanup_kq_waker_on_close(int fd) {
         return;
     }
 #endif
+    for (int i = 0; i < CTB_SIM_KQ_MAX; i++) {
+        if (s_sim_kqs[i].active && s_sim_kqs[i].kq_fd == fd) {
+            s_sim_kqs[i].active = 0;
+            break;
+        }
+    }
     for (int i = 0; i < CTB_MAX_KQ_WAKERS; i++) {
         if (s_kq_wakers[i].active && s_kq_wakers[i].waker_kq_fd == fd) {
             r_to_close = s_kq_wakers[i].pipe_r;
@@ -4765,6 +5168,12 @@ int ctb_close_u2003(int fd) {
     }
     return ctb_raw_close(fd);
 }
+
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+int close(int fd) {
+    return ctb_close_u2003(fd);
+}
+#endif
 
 static int ctb_handle_evfilt_user_change(
     int kq,
@@ -5624,6 +6033,23 @@ void *dlopen(const char *path, int mode) {
     if (afn != CTB_SENTINEL) {
         return (void *)CTB_DARWIN_CALL2(const void *, (add_img_t)afn, path, 3u);
     }
+    /* Mac OS X 10.0 Public Beta (Darwin 1.2) and Mac OS X Server 1.0
+     * (Rhapsody 5.3) predate `NSAddImage` (10.1) and expose `NSAddLibrary`. */
+    typedef int (*add_lib_t)(const char *);
+    static void *volatile s_add_lib = 0;
+    void *lfn = __atomic_load_n(&s_add_lib, __ATOMIC_ACQUIRE);
+    if (lfn == 0) {
+        lfn = ctb_ns_lookup_raw("_NSAddLibrary");
+        if (lfn == 0) {
+            lfn = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_add_lib, lfn, __ATOMIC_RELEASE);
+    }
+    if (lfn != CTB_SENTINEL && access(path, R_OK) == 0) {
+        if (CTB_DARWIN_CALL1(int, (add_lib_t)lfn, path) != 0) {
+            return (void *)(intptr_t)-3;
+        }
+    }
     return 0;
 }
 
@@ -5846,8 +6272,9 @@ int pthread_mutexattr_settype(pthread_mutexattr_t *attr, int type) {
     if (native != 0) {
         return CTB_DARWIN_CALL2(int, native, attr, type);
     }
-    (void)attr;
-    (void)type;
+    if (attr != 0) {
+        ((uint32_t *)attr)[1] = (uint32_t)type;
+    }
     return 0;
 }
 

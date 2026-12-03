@@ -52,6 +52,7 @@
 #define CTB_RTLD_LOCAL 0x4
 extern void *dlopen(const char *path, int mode);
 extern void *dlsym(void *handle, const char *symbol);
+extern int sched_yield(void);
 
 #define CTB_PPC_SENTINEL ((void *)(uintptr_t)1)
 
@@ -109,6 +110,14 @@ static void *ctb_ppc_libobjc_sym(void *volatile *cache, const char *name) {
         }
         if (h != CTB_PPC_SENTINEL) {
             fn = dlsym(h, name);
+        }
+        if (fn == 0) {
+            /* On Rhapsody 5.3 (Mac OS X Server 1.0), Objective-C runtime
+             * functions live directly inside `System.framework`. */
+            fn = ctb_ppc_sym(cache, name);
+            if (fn != 0) {
+                return fn;
+            }
         }
         if (fn == 0) {
             fn = CTB_PPC_SENTINEL;
@@ -1012,15 +1021,23 @@ extern void __ctb_ppc_signal_trampoline(int sig, siginfo_t *info, void *uctx);
 struct ctb_ppc_pthread_ctx {
     void *(*start_routine)(void *);
     void *arg;
+    int   is_cthread;
 };
+
+static void ctb_rhapsody_tsd_cleanup_self(void);
 
 void *__ctb_ppc_pthread_run(void *raw_ctx);
 void *__ctb_ppc_pthread_run(void *raw_ctx) {
     struct ctb_ppc_pthread_ctx *ctx = (struct ctb_ppc_pthread_ctx *)raw_ctx;
     void *(*fn)(void *) = ctx->start_routine;
     void *arg = ctx->arg;
+    int is_ct = ctx->is_cthread;
     free(ctx);
-    return fn(arg);
+    void *res = fn(arg);
+    if (is_ct) {
+        ctb_rhapsody_tsd_cleanup_self();
+    }
+    return res;
 }
 
 int pthread_create(
@@ -1030,12 +1047,36 @@ int pthread_create(
     void *arg
 ) {
     static void *volatile s_fn = 0;
+    static void *volatile s_cfork = 0;
     void *raw_create = ctb_ppc_sym(&s_fn, "pthread_create");
-    if (raw_create == 0) {
-        return ENOSYS;
-    }
     if (start_routine == 0) {
         return EINVAL;
+    }
+    if (raw_create == 0) {
+        void *raw_cfork = ctb_ppc_sym(&s_cfork, "cthread_fork");
+        if (raw_cfork == 0) {
+            return ENOSYS;
+        }
+        struct ctb_ppc_pthread_ctx *ctx = (struct ctb_ppc_pthread_ctx *)malloc(
+            sizeof(struct ctb_ppc_pthread_ctx)
+        );
+        if (ctx == 0) {
+            return ENOMEM;
+        }
+        ctx->start_routine = start_routine;
+        ctx->arg = arg;
+        ctx->is_cthread = 1;
+        void *ct = CTB_DARWIN_CALL2(
+            void *, raw_cfork, __ctb_ppc_pthread_trampoline, ctx
+        );
+        if (ct == 0) {
+            free(ctx);
+            return EAGAIN;
+        }
+        if (thread != 0) {
+            *thread = (pthread_t)ct;
+        }
+        return 0;
     }
     struct ctb_ppc_pthread_ctx *ctx = (struct ctb_ppc_pthread_ctx *)malloc(
         sizeof(struct ctb_ppc_pthread_ctx)
@@ -1045,6 +1086,7 @@ int pthread_create(
     }
     ctx->start_routine = start_routine;
     ctx->arg = arg;
+    ctx->is_cthread = 0;
     int rc = CTB_DARWIN_CALL4(
         int, raw_create, thread, attr, __ctb_ppc_pthread_trampoline, ctx
     );
@@ -1115,11 +1157,80 @@ void __ctb_ppc_tsd_dtor_run(void *value, int slot) {
     }
 }
 
+#define CTB_RHAP_TSD_MAX_THREADS 64
+struct ctb_rhapsody_tsd_thread {
+    int       active;
+    uintptr_t tid;
+    void     *vals[CTB_PPC_TSD_SLOTS + 1];
+};
+static int s_rhap_key_used[CTB_PPC_TSD_SLOTS + 1];
+static void (*s_rhap_key_dtor[CTB_PPC_TSD_SLOTS + 1])(void *);
+static struct ctb_rhapsody_tsd_thread s_rhap_threads[CTB_RHAP_TSD_MAX_THREADS];
+
+static void ctb_rhapsody_tsd_cleanup_self(void) {
+    uintptr_t tid = (uintptr_t)pthread_self();
+    for (int pass = 0; pass < 4; pass++) {
+        int any_called = 0;
+        for (int k = 1; k <= CTB_PPC_TSD_SLOTS; k++) {
+            void (*dtor)(void *) = 0;
+            void *val = 0;
+            ctb_atomic64_lock(&s_tsd_lock);
+            if (s_rhap_key_used[k] && s_rhap_key_dtor[k] != 0) {
+                for (int t = 0; t < CTB_RHAP_TSD_MAX_THREADS; t++) {
+                    if (s_rhap_threads[t].active && s_rhap_threads[t].tid == tid) {
+                        val = s_rhap_threads[t].vals[k];
+                        s_rhap_threads[t].vals[k] = 0;
+                        dtor = s_rhap_key_dtor[k];
+                        break;
+                    }
+                }
+            }
+            ctb_atomic64_unlock(&s_tsd_lock);
+            if (val != 0 && dtor != 0) {
+                any_called = 1;
+                dtor(val);
+            }
+        }
+        if (!any_called) {
+            break;
+        }
+    }
+    ctb_atomic64_lock(&s_tsd_lock);
+    for (int t = 0; t < CTB_RHAP_TSD_MAX_THREADS; t++) {
+        if (s_rhap_threads[t].active && s_rhap_threads[t].tid == tid) {
+            s_rhap_threads[t].active = 0;
+            break;
+        }
+    }
+    ctb_atomic64_unlock(&s_tsd_lock);
+}
+
 int pthread_key_create(pthread_key_t *key, void (*destructor)(void *)) {
     static void *volatile s_fn = 0;
     void *raw_create = ctb_ppc_sym(&s_fn, "pthread_key_create");
     if (raw_create == 0) {
-        return ENOSYS;
+        if (key == 0) {
+            return EINVAL;
+        }
+        int chosen = -1;
+        ctb_atomic64_lock(&s_tsd_lock);
+        for (int k = 1; k <= CTB_PPC_TSD_SLOTS; k++) {
+            if (!s_rhap_key_used[k]) {
+                s_rhap_key_used[k] = 1;
+                s_rhap_key_dtor[k] = destructor;
+                for (int t = 0; t < CTB_RHAP_TSD_MAX_THREADS; t++) {
+                    s_rhap_threads[t].vals[k] = 0;
+                }
+                chosen = k;
+                break;
+            }
+        }
+        ctb_atomic64_unlock(&s_tsd_lock);
+        if (chosen < 0) {
+            return EAGAIN;
+        }
+        *key = (pthread_key_t)chosen;
+        return 0;
     }
     if (destructor == 0) {
         return CTB_DARWIN_CALL2(int, raw_create, key, 0);
@@ -1154,7 +1265,15 @@ int pthread_key_delete(pthread_key_t key) {
     static void *volatile s_fn = 0;
     void *raw_del = ctb_ppc_sym(&s_fn, "pthread_key_delete");
     if (raw_del == 0) {
-        return ENOSYS;
+        unsigned long k = (unsigned long)key;
+        if (k == 0 || k > CTB_PPC_TSD_SLOTS) {
+            return EINVAL;
+        }
+        ctb_atomic64_lock(&s_tsd_lock);
+        s_rhap_key_used[k] = 0;
+        s_rhap_key_dtor[k] = 0;
+        ctb_atomic64_unlock(&s_tsd_lock);
+        return 0;
     }
     ctb_atomic64_lock(&s_tsd_lock);
     for (int i = 0; i < CTB_PPC_TSD_SLOTS; i++) {
@@ -1166,6 +1285,74 @@ int pthread_key_delete(pthread_key_t key) {
     }
     ctb_atomic64_unlock(&s_tsd_lock);
     return CTB_DARWIN_CALL1(int, raw_del, key);
+}
+
+void *pthread_getspecific(pthread_key_t key) {
+    static void *volatile s_fn = 0;
+    void *raw_get = ctb_ppc_sym(&s_fn, "pthread_getspecific");
+    if (raw_get != 0) {
+        return CTB_DARWIN_CALL1(void *, raw_get, key);
+    }
+    unsigned long k = (unsigned long)key;
+    if (k == 0 || k > CTB_PPC_TSD_SLOTS) {
+        return 0;
+    }
+    uintptr_t tid = (uintptr_t)pthread_self();
+    void *out = 0;
+    ctb_atomic64_lock(&s_tsd_lock);
+    if (s_rhap_key_used[k]) {
+        for (int t = 0; t < CTB_RHAP_TSD_MAX_THREADS; t++) {
+            if (s_rhap_threads[t].active && s_rhap_threads[t].tid == tid) {
+                out = s_rhap_threads[t].vals[k];
+                break;
+            }
+        }
+    }
+    ctb_atomic64_unlock(&s_tsd_lock);
+    return out;
+}
+
+int pthread_setspecific(pthread_key_t key, const void *value) {
+    static void *volatile s_fn = 0;
+    void *raw_set = ctb_ppc_sym(&s_fn, "pthread_setspecific");
+    if (raw_set != 0) {
+        return CTB_DARWIN_CALL2(int, raw_set, key, value);
+    }
+    unsigned long k = (unsigned long)key;
+    if (k == 0 || k > CTB_PPC_TSD_SLOTS) {
+        return EINVAL;
+    }
+    uintptr_t tid = (uintptr_t)pthread_self();
+    int rc = ENOMEM;
+    ctb_atomic64_lock(&s_tsd_lock);
+    if (!s_rhap_key_used[k]) {
+        rc = EINVAL;
+    } else {
+        int slot = -1;
+        for (int t = 0; t < CTB_RHAP_TSD_MAX_THREADS; t++) {
+            if (s_rhap_threads[t].active && s_rhap_threads[t].tid == tid) {
+                slot = t;
+                break;
+            }
+        }
+        if (slot < 0) {
+            for (int t = 0; t < CTB_RHAP_TSD_MAX_THREADS; t++) {
+                if (!s_rhap_threads[t].active) {
+                    memset(&s_rhap_threads[t], 0, sizeof(s_rhap_threads[t]));
+                    s_rhap_threads[t].active = 1;
+                    s_rhap_threads[t].tid = tid;
+                    slot = t;
+                    break;
+                }
+            }
+        }
+        if (slot >= 0) {
+            s_rhap_threads[slot].vals[k] = (void *)(uintptr_t)value;
+            rc = 0;
+        }
+    }
+    ctb_atomic64_unlock(&s_tsd_lock);
+    return rc;
 }
 
 struct ctb_ppc_once_stack {
@@ -1217,9 +1404,26 @@ void __ctb_ppc_once_run(void) {
 
 int pthread_once(pthread_once_t *once_control, void (*init_routine)(void)) {
     static void *volatile s_fn = 0;
-    void *raw_once = ctb_ppc_sym(&s_fn, "pthread_once");
-    if (raw_once == 0 || once_control == 0 || init_routine == 0) {
+    if (once_control == 0 || init_routine == 0) {
         return EINVAL;
+    }
+    void *raw_once = ctb_ppc_sym(&s_fn, "pthread_once");
+    if (raw_once == 0) {
+        volatile uint32_t *state = &((volatile uint32_t *)once_control)[1];
+        if (__atomic_load_n(state, __ATOMIC_ACQUIRE) == 2u) {
+            return 0;
+        }
+        uint32_t exp = 0u;
+        if (__atomic_compare_exchange_n(
+                state, &exp, 1u, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+            init_routine();
+            __atomic_store_n(state, 2u, __ATOMIC_RELEASE);
+            return 0;
+        }
+        while (__atomic_load_n(state, __ATOMIC_ACQUIRE) != 2u) {
+            (void)sched_yield();
+        }
+        return 0;
     }
     struct ctb_ppc_once_stack *st = ctb_get_once_stack();
     if (st == 0 || st->depth >= 16) {

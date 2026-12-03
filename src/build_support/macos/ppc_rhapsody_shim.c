@@ -1,0 +1,1118 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/*
+ * This file is part of Collective Toolbox, a database and document workspace and utilities.
+ * Copyright (C) 2026 Collective Toolbox Developers
+ * Contact: info@collectivetoolbox.com
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+ * A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License along
+ * with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * Progressive-enhancement PowerPC compatibility shims for Mac OS X Server 1.0
+ * (Rhapsody 5.3, 1999) and Mac OS X 10.0 Public Beta (Darwin 1.2, 2000).
+ *
+ * Every entry point probes the running OS's native `System.framework` or
+ * owning framework first via `dlsym` / `NSLookupAndBindSymbol`, delegating
+ * directly to the native PowerOpen implementation whenever present (e.g. on
+ * Mac OS X 10.3 Panther, 10.4 Tiger, and 10.5 Leopard), and falling back only
+ * on older releases where the symbol or framework did not yet exist.
+ */
+
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+
+#include <errno.h>
+#include <math.h>
+#include <pthread.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/select.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "ppc_darwin_abi.h"
+
+#define CTB_RHAP_RTLD_LAZY  0x1
+#define CTB_RHAP_RTLD_LOCAL 0x4
+#define CTB_RHAP_SENTINEL   ((void *)(uintptr_t)1)
+
+extern void *dlopen(const char *path, int mode);
+extern void *dlsym(void *handle, const char *symbol);
+extern int NSIsSymbolNameDefined(const char *symbolName);
+extern void *NSLookupAndBindSymbol(const char *symbolName);
+extern void *NSAddressOfSymbol(void *symbol);
+
+static void *ctb_rhap_ns_lookup(const char *macho_sym) {
+    if (macho_sym == 0 || !NSIsSymbolNameDefined(macho_sym)) {
+        return 0;
+    }
+    void *nsym = NSLookupAndBindSymbol(macho_sym);
+    if (nsym == 0) {
+        return 0;
+    }
+    return NSAddressOfSymbol(nsym);
+}
+
+static void *ctb_rhap_open_cached(void *volatile *slot, const char *path) {
+    void *h = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
+    if (h == 0) {
+        h = dlopen(path, CTB_RHAP_RTLD_LAZY | CTB_RHAP_RTLD_LOCAL);
+        if (h == 0) {
+            h = CTB_RHAP_SENTINEL;
+        }
+        __atomic_store_n(slot, h, __ATOMIC_RELEASE);
+    }
+    return (h == CTB_RHAP_SENTINEL) ? 0 : h;
+}
+
+static void *ctb_rhap_libsystem_handle(void) {
+    static void *volatile s_h1 = 0;
+    void *h = ctb_rhap_open_cached(&s_h1, "/usr/lib/libSystem.B.dylib");
+    if (h == 0) {
+        static void *volatile s_h2 = 0;
+        h = ctb_rhap_open_cached(
+            &s_h2,
+            "/System/Library/Frameworks/System.framework/Versions/B/System"
+        );
+    }
+    return h;
+}
+
+static void *ctb_rhap_sys_sym(void *volatile *cache, const char *name) {
+    void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        void *h = ctb_rhap_libsystem_handle();
+        fn = (h != 0) ? dlsym(h, name) : 0;
+        if (fn == 0) {
+            fn = dlsym((void *)(intptr_t)-2, name);
+        }
+        if (fn == 0) {
+            fn = CTB_RHAP_SENTINEL;
+        }
+        __atomic_store_n(cache, fn, __ATOMIC_RELEASE);
+    }
+    return (fn == CTB_RHAP_SENTINEL) ? 0 : fn;
+}
+
+static void *ctb_rhap_fw_sym(
+    void *volatile *fw_slot,
+    const char *fw_path,
+    void *volatile *cache,
+    const char *name
+) {
+    void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        void *h = ctb_rhap_open_cached(fw_slot, fw_path);
+        fn = (h != 0) ? dlsym(h, name) : 0;
+        if (fn == 0) {
+            fn = dlsym((void *)(intptr_t)-2, name);
+        }
+        if (fn == 0) {
+            fn = CTB_RHAP_SENTINEL;
+        }
+        __atomic_store_n(cache, fn, __ATOMIC_RELEASE);
+    }
+    return (fn == CTB_RHAP_SENTINEL) ? 0 : fn;
+}
+
+static void *volatile s_rhap_cf_handle = 0;
+static void *volatile s_rhap_sc_handle = 0;
+static void *volatile s_rhap_sec_handle = 0;
+
+/* ========================================================================== *
+ * 1. `___error` (`errno`), `sched_yield`, `nanosleep`, `pread`, `pwrite`     *
+ * ========================================================================== */
+
+int *__error(void) {
+    typedef int *(*fn_t)(void);
+    static void *volatile s_native = 0;
+    static int *volatile s_rhap_errno = 0;
+    static int s_boot_errno = 0;
+
+    void *fn = __atomic_load_n(&s_native, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        fn = ctb_rhap_ns_lookup("___error");
+        if (fn == 0) {
+            int *pe = (int *)ctb_rhap_ns_lookup("_errno");
+            if (pe != 0) {
+                __atomic_store_n(&s_rhap_errno, pe, __ATOMIC_RELEASE);
+            }
+            fn = CTB_RHAP_SENTINEL;
+        }
+        __atomic_store_n(&s_native, fn, __ATOMIC_RELEASE);
+    }
+    if (fn != CTB_RHAP_SENTINEL) {
+        return CTB_DARWIN_CALL0(int *, (fn_t)fn);
+    }
+    int *pe = __atomic_load_n(&s_rhap_errno, __ATOMIC_ACQUIRE);
+    return (pe != 0) ? pe : &s_boot_errno;
+}
+
+int sched_yield(void);
+int sched_yield(void) {
+    static void *volatile s_fn = 0;
+    static void *volatile s_cyield = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "sched_yield");
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(int, native);
+    }
+    void *cy = ctb_rhap_sys_sym(&s_cyield, "cthread_yield");
+    if (cy != 0) {
+        CTB_DARWIN_CALL0_VOID(cy);
+    }
+    return 0;
+}
+
+int nanosleep(const struct timespec *req, struct timespec *rem) {
+    static void *volatile s_fn = 0;
+    static void *volatile s_sel = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "nanosleep");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, req, rem);
+    }
+    if (req == 0 || req->tv_sec < 0 || req->tv_nsec < 0 || req->tv_nsec >= 1000000000L) {
+        errno = EINVAL;
+        return -1;
+    }
+    void *sel = ctb_rhap_sys_sym(&s_sel, "select");
+    if (sel == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    struct timeval tv;
+    tv.tv_sec = req->tv_sec;
+    tv.tv_usec = (suseconds_t)((req->tv_nsec + 999L) / 1000L);
+    if (tv.tv_usec >= 1000000) {
+        tv.tv_sec += 1;
+        tv.tv_usec -= 1000000;
+    }
+    int rc = CTB_DARWIN_CALL5(int, sel, 0, 0, 0, 0, &tv);
+    if (rc == 0 && rem != 0) {
+        rem->tv_sec = 0;
+        rem->tv_nsec = 0;
+    }
+    return (rc < 0) ? -1 : 0;
+}
+
+static volatile uint8_t s_pread_locks[32];
+
+static inline void ctb_pread_lock(int fd) {
+    volatile uint8_t *lk = &s_pread_locks[((unsigned int)fd) & 31u];
+    while (__atomic_test_and_set(lk, __ATOMIC_ACQUIRE)) {}
+}
+
+static inline void ctb_pread_unlock(int fd) {
+    volatile uint8_t *lk = &s_pread_locks[((unsigned int)fd) & 31u];
+    __atomic_clear(lk, __ATOMIC_RELEASE);
+}
+
+ssize_t pread(int fd, void *buf, size_t nbyte, off_t offset) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pread");
+    if (native != 0) {
+        uint64_t uoff = (uint64_t)offset;
+        return (ssize_t)ctb_darwin_call5(
+            native,
+            (uintptr_t)fd,
+            (uintptr_t)buf,
+            (uintptr_t)nbyte,
+            (uintptr_t)(uoff >> 32),
+            (uintptr_t)uoff
+        );
+    }
+    if (offset < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    ctb_pread_lock(fd);
+    off_t saved_off = lseek(fd, 0, SEEK_CUR);
+    if (saved_off < 0) {
+        ctb_pread_unlock(fd);
+        return -1;
+    }
+    if (lseek(fd, offset, SEEK_SET) < 0) {
+        int err = errno;
+        (void)lseek(fd, saved_off, SEEK_SET);
+        ctb_pread_unlock(fd);
+        errno = err;
+        return -1;
+    }
+    ssize_t n = read(fd, buf, nbyte);
+    int err = errno;
+    (void)lseek(fd, saved_off, SEEK_SET);
+    ctb_pread_unlock(fd);
+    errno = err;
+    return n;
+}
+
+ssize_t pwrite(int fd, const void *buf, size_t nbyte, off_t offset) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pwrite");
+    if (native != 0) {
+        uint64_t uoff = (uint64_t)offset;
+        return (ssize_t)ctb_darwin_call5(
+            native,
+            (uintptr_t)fd,
+            (uintptr_t)buf,
+            (uintptr_t)nbyte,
+            (uintptr_t)(uoff >> 32),
+            (uintptr_t)uoff
+        );
+    }
+    if (offset < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    ctb_pread_lock(fd);
+    off_t saved_off = lseek(fd, 0, SEEK_CUR);
+    if (saved_off < 0) {
+        ctb_pread_unlock(fd);
+        return -1;
+    }
+    if (lseek(fd, offset, SEEK_SET) < 0) {
+        int err = errno;
+        (void)lseek(fd, saved_off, SEEK_SET);
+        ctb_pread_unlock(fd);
+        errno = err;
+        return -1;
+    }
+    ssize_t n = write(fd, buf, nbyte);
+    int err = errno;
+    (void)lseek(fd, saved_off, SEEK_SET);
+    ctb_pread_unlock(fd);
+    errno = err;
+    return n;
+}
+
+/* ========================================================================== *
+ * 2. C99 Floating-Point Math (`trunc`, `round`, `log2`)                      *
+ * ========================================================================== */
+
+double trunc(double x) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "trunc");
+    if (native != 0) {
+        return ctb_darwin_call_f64_1(native, x);
+    }
+    union {
+        double   d;
+        uint64_t u;
+    } b;
+    b.d = x;
+    int exp = (int)((b.u >> 52) & 0x7ffu) - 1023;
+    if (exp < 0) {
+        b.u &= 0x8000000000000000ULL;
+        return b.d;
+    }
+    if (exp >= 52) {
+        return x;
+    }
+    uint64_t mask = (1ULL << (52 - exp)) - 1ULL;
+    b.u &= ~mask;
+    return b.d;
+}
+
+float truncf(float x) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "truncf");
+    if (native != 0) {
+        return ctb_darwin_call_f32_1(native, x);
+    }
+    return (float)trunc((double)x);
+}
+
+double round(double x) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "round");
+    if (native != 0) {
+        return ctb_darwin_call_f64_1(native, x);
+    }
+    if (x != x) {
+        return x;
+    }
+    double t = trunc(x);
+    double diff = x - t;
+    if (diff >= 0.5) {
+        return t + 1.0;
+    }
+    if (diff <= -0.5) {
+        return t - 1.0;
+    }
+    return t;
+}
+
+float roundf(float x) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "roundf");
+    if (native != 0) {
+        return ctb_darwin_call_f32_1(native, x);
+    }
+    return (float)round((double)x);
+}
+
+double log2(double x) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "log2");
+    if (native != 0) {
+        return ctb_darwin_call_f64_1(native, x);
+    }
+    return log(x) * 1.44269504088896340736;
+}
+
+float log2f(float x) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "log2f");
+    if (native != 0) {
+        return ctb_darwin_call_f32_1(native, x);
+    }
+    return (float)log2((double)x);
+}
+
+/* ========================================================================== *
+ * 3. Rhapsody 5.3 POSIX `pthread_*` Over Mach `cthreads`                     *
+ * ========================================================================== */
+
+pthread_t pthread_self(void) {
+    static void *volatile s_fn = 0;
+    static void *volatile s_ur = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_self");
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(pthread_t, native);
+    }
+    void *ur = ctb_rhap_sys_sym(&s_ur, "ur_cthread_self");
+    uintptr_t id = (ur != 0) ? CTB_DARWIN_CALL0(uintptr_t, ur) : 0u;
+    return (pthread_t)(id != 0u ? id : 1u);
+}
+
+unsigned int pthread_mach_thread_np(pthread_t thread);
+unsigned int pthread_mach_thread_np(pthread_t thread) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_mach_thread_np");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(unsigned int, native, thread);
+    }
+    return (unsigned int)(uintptr_t)thread;
+}
+
+int pthread_join(pthread_t thread, void **value_ptr) {
+    static void *volatile s_fn = 0;
+    static void *volatile s_cj = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_join");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, thread, value_ptr);
+    }
+    void *cj = ctb_rhap_sys_sym(&s_cj, "cthread_join");
+    if (cj == 0) {
+        return ENOSYS;
+    }
+    void *res = CTB_DARWIN_CALL1(void *, cj, thread);
+    if (value_ptr != 0) {
+        *value_ptr = res;
+    }
+    return 0;
+}
+
+int pthread_detach(pthread_t thread) {
+    static void *volatile s_fn = 0;
+    static void *volatile s_cd = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_detach");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, thread);
+    }
+    void *cd = ctb_rhap_sys_sym(&s_cd, "cthread_detach");
+    if (cd != 0) {
+        CTB_DARWIN_CALL1_VOID(cd, thread);
+    }
+    return 0;
+}
+
+int pthread_attr_init(pthread_attr_t *attr) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_attr_init");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, attr);
+    }
+    if (attr != 0) {
+        memset(attr, 0, sizeof(*attr));
+    }
+    return 0;
+}
+
+int pthread_attr_destroy(pthread_attr_t *attr) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_attr_destroy");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, attr);
+    }
+    return 0;
+}
+
+int pthread_attr_setstacksize(pthread_attr_t *attr, size_t stacksize) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_attr_setstacksize");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, attr, stacksize);
+    }
+    return 0;
+}
+
+size_t pthread_get_stacksize_np(pthread_t thread);
+size_t pthread_get_stacksize_np(pthread_t thread) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_get_stacksize_np");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(size_t, native, thread);
+    }
+    return 0x80000u; /* 512 KiB Rhapsody cthread default stack */
+}
+
+void *pthread_get_stackaddr_np(pthread_t thread);
+void *pthread_get_stackaddr_np(pthread_t thread) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_get_stackaddr_np");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(void *, native, thread);
+    }
+    volatile uintptr_t sp_probe = 0;
+    uintptr_t top = ((uintptr_t)&sp_probe + 0xffffu) & ~(uintptr_t)0xffffu;
+    return (void *)top;
+}
+
+int pthread_mutexattr_init(pthread_mutexattr_t *attr) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_mutexattr_init");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, attr);
+    }
+    if (attr != 0) {
+        memset(attr, 0, sizeof(*attr));
+    }
+    return 0;
+}
+
+int pthread_mutexattr_destroy(pthread_mutexattr_t *attr) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_mutexattr_destroy");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, attr);
+    }
+    return 0;
+}
+
+/*
+ * Fallback layout inside 44-byte `pthread_mutex_t` (`w = (uint32_t *)mutex`):
+ *   `w[0]`: signature (`0x32AAABA2` = `PTHREAD_RECURSIVE_MUTEX_INITIALIZER`)
+ *   `w[1]`: lock state (`0` = unlocked, `1` = locked)
+ *   `w[2]`: owner thread ID
+ *   `w[3]`: extra recursion depth
+ *   `w[4]`: `1` if recursive (`PTHREAD_MUTEX_RECURSIVE == 2`)
+ */
+#define CTB_PTHREAD_RECURSIVE_SIG 0x32AAABA2u
+
+int pthread_mutex_init(
+    pthread_mutex_t *mutex,
+    const pthread_mutexattr_t *attr
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_mutex_init");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, mutex, attr);
+    }
+    if (mutex == 0) {
+        return EINVAL;
+    }
+    uint32_t *w = (uint32_t *)mutex;
+    w[0] = 0x32AAABA7u;
+    w[1] = 0u;
+    w[2] = 0u;
+    w[3] = 0u;
+    w[4] = (attr != 0 && ((const uint32_t *)attr)[1] == 2u) ? 1u : 0u;
+    return 0;
+}
+
+int pthread_mutex_destroy(pthread_mutex_t *mutex) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_mutex_destroy");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, mutex);
+    }
+    if (mutex == 0) {
+        return EINVAL;
+    }
+    volatile uint32_t *w = (volatile uint32_t *)mutex;
+    w[1] = 0u;
+    w[2] = 0u;
+    w[3] = 0u;
+    return 0;
+}
+
+int pthread_mutex_lock(pthread_mutex_t *mutex) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_mutex_lock");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, mutex);
+    }
+    if (mutex == 0) {
+        return EINVAL;
+    }
+    volatile uint32_t *w = (volatile uint32_t *)mutex;
+    int is_rec = (w[4] != 0u) || (w[0] == CTB_PTHREAD_RECURSIVE_SIG);
+    uint32_t me = (uint32_t)(uintptr_t)pthread_self();
+    if (is_rec
+        && __atomic_load_n(&w[1], __ATOMIC_ACQUIRE) == 1u
+        && __atomic_load_n(&w[2], __ATOMIC_RELAXED) == me) {
+        w[3] = w[3] + 1u;
+        return 0;
+    }
+    unsigned int spins = 0;
+    for (;;) {
+        uint32_t exp = 0u;
+        if (__atomic_compare_exchange_n(
+                &w[1], &exp, 1u, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
+            __atomic_store_n(&w[2], me, __ATOMIC_RELAXED);
+            w[3] = 0u;
+            return 0;
+        }
+        spins++;
+        if ((spins & 63u) == 0u) {
+            (void)sched_yield();
+        }
+    }
+}
+
+int pthread_mutex_trylock(pthread_mutex_t *mutex) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_mutex_trylock");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, mutex);
+    }
+    if (mutex == 0) {
+        return EINVAL;
+    }
+    volatile uint32_t *w = (volatile uint32_t *)mutex;
+    int is_rec = (w[4] != 0u) || (w[0] == CTB_PTHREAD_RECURSIVE_SIG);
+    uint32_t me = (uint32_t)(uintptr_t)pthread_self();
+    if (is_rec
+        && __atomic_load_n(&w[1], __ATOMIC_ACQUIRE) == 1u
+        && __atomic_load_n(&w[2], __ATOMIC_RELAXED) == me) {
+        w[3] = w[3] + 1u;
+        return 0;
+    }
+    uint32_t exp = 0u;
+    if (__atomic_compare_exchange_n(
+            &w[1], &exp, 1u, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
+        __atomic_store_n(&w[2], me, __ATOMIC_RELAXED);
+        w[3] = 0u;
+        return 0;
+    }
+    return EBUSY;
+}
+
+int pthread_mutex_unlock(pthread_mutex_t *mutex) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_mutex_unlock");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, mutex);
+    }
+    if (mutex == 0) {
+        return EINVAL;
+    }
+    volatile uint32_t *w = (volatile uint32_t *)mutex;
+    int is_rec = (w[4] != 0u) || (w[0] == CTB_PTHREAD_RECURSIVE_SIG);
+    uint32_t me = (uint32_t)(uintptr_t)pthread_self();
+    if (is_rec && w[2] == me && w[3] > 0u) {
+        w[3] = w[3] - 1u;
+        return 0;
+    }
+    __atomic_store_n(&w[2], 0u, __ATOMIC_RELAXED);
+    __atomic_store_n(&w[1], 0u, __ATOMIC_RELEASE);
+    return 0;
+}
+
+int pthread_cond_init(pthread_cond_t *cond, const pthread_condattr_t *attr) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_cond_init");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, cond, attr);
+    }
+    if (cond == 0) {
+        return EINVAL;
+    }
+    volatile uint32_t *w = (volatile uint32_t *)cond;
+    w[1] = 0u;
+    return 0;
+}
+
+int pthread_cond_destroy(pthread_cond_t *cond) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_cond_destroy");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, cond);
+    }
+    return (cond != 0) ? 0 : EINVAL;
+}
+
+int pthread_cond_signal(pthread_cond_t *cond) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_cond_signal");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, cond);
+    }
+    if (cond == 0) {
+        return EINVAL;
+    }
+    volatile uint32_t *seq = &((volatile uint32_t *)cond)[1];
+    (void)__atomic_add_fetch(seq, 1u, __ATOMIC_RELEASE);
+    return 0;
+}
+
+int pthread_cond_broadcast(pthread_cond_t *cond) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_cond_broadcast");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, cond);
+    }
+    if (cond == 0) {
+        return EINVAL;
+    }
+    volatile uint32_t *seq = &((volatile uint32_t *)cond)[1];
+    (void)__atomic_add_fetch(seq, 1u, __ATOMIC_RELEASE);
+    return 0;
+}
+
+int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_cond_wait");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, cond, mutex);
+    }
+    if (cond == 0 || mutex == 0) {
+        return EINVAL;
+    }
+    volatile uint32_t *seq = &((volatile uint32_t *)cond)[1];
+    uint32_t start_seq = __atomic_load_n(seq, __ATOMIC_ACQUIRE);
+    (void)pthread_mutex_unlock(mutex);
+    unsigned int spins = 0;
+    while (__atomic_load_n(seq, __ATOMIC_ACQUIRE) == start_seq) {
+        spins++;
+        if (spins < 64u) {
+            (void)sched_yield();
+        } else {
+            struct timespec ts = { 0, 1000000L }; /* 1 ms */
+            (void)nanosleep(&ts, 0);
+        }
+    }
+    (void)pthread_mutex_lock(mutex);
+    return 0;
+}
+
+int pthread_cond_timedwait(
+    pthread_cond_t *cond,
+    pthread_mutex_t *mutex,
+    const struct timespec *abstime
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_cond_timedwait");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int, native, cond, mutex, abstime);
+    }
+    if (cond == 0 || mutex == 0 || abstime == 0) {
+        return EINVAL;
+    }
+    volatile uint32_t *seq = &((volatile uint32_t *)cond)[1];
+    uint32_t start_seq = __atomic_load_n(seq, __ATOMIC_ACQUIRE);
+    (void)pthread_mutex_unlock(mutex);
+    int rc = 0;
+    unsigned int spins = 0;
+    while (__atomic_load_n(seq, __ATOMIC_ACQUIRE) == start_seq) {
+        struct timeval now;
+        (void)gettimeofday(&now, 0);
+        if (now.tv_sec > abstime->tv_sec
+            || (now.tv_sec == abstime->tv_sec
+                && (long)now.tv_usec * 1000L >= abstime->tv_nsec)) {
+            rc = ETIMEDOUT;
+            break;
+        }
+        spins++;
+        if (spins < 32u) {
+            (void)sched_yield();
+        } else {
+            struct timespec ts = { 0, 1000000L };
+            (void)nanosleep(&ts, 0);
+        }
+    }
+    (void)pthread_mutex_lock(mutex);
+    return rc;
+}
+
+int pthread_cond_timedwait_relative_np(
+    pthread_cond_t *cond,
+    pthread_mutex_t *mutex,
+    const struct timespec *reltime
+);
+int pthread_cond_timedwait_relative_np(
+    pthread_cond_t *cond,
+    pthread_mutex_t *mutex,
+    const struct timespec *reltime
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_cond_timedwait_relative_np");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int, native, cond, mutex, reltime);
+    }
+    if (cond == 0 || mutex == 0 || reltime == 0) {
+        return EINVAL;
+    }
+    struct timeval now;
+    (void)gettimeofday(&now, 0);
+    struct timespec absts;
+    absts.tv_sec = now.tv_sec + reltime->tv_sec;
+    absts.tv_nsec = (long)now.tv_usec * 1000L + reltime->tv_nsec;
+    if (absts.tv_nsec >= 1000000000L) {
+        absts.tv_sec += 1;
+        absts.tv_nsec -= 1000000000L;
+    }
+    return pthread_cond_timedwait(cond, mutex, &absts);
+}
+
+int pthread_rwlock_init(
+    pthread_rwlock_t *rwlock,
+    const pthread_rwlockattr_t *attr
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_rwlock_init");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, rwlock, attr);
+    }
+    return (rwlock != 0) ? 0 : EINVAL;
+}
+
+int pthread_rwlock_destroy(pthread_rwlock_t *rwlock) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "pthread_rwlock_destroy");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, rwlock);
+    }
+    return (rwlock != 0) ? 0 : EINVAL;
+}
+
+/* ========================================================================== *
+ * 4. BSD & Network Fallbacks (`shm_unlink`, `if_nametoindex`, `getaddrinfo`) *
+ * ========================================================================== */
+
+int shm_unlink(const char *name);
+int shm_unlink(const char *name) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "shm_unlink");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int, native, name);
+    }
+    errno = ENOSYS;
+    return -1;
+}
+
+unsigned int if_nametoindex(const char *ifname);
+unsigned int if_nametoindex(const char *ifname) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "if_nametoindex");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(unsigned int, native, ifname);
+    }
+    return 0u;
+}
+
+struct ctb_darwin_sockaddr_in {
+    uint8_t  sin_len;
+    uint8_t  sin_family;
+    uint16_t sin_port;
+    uint32_t sin_addr;
+    char     sin_zero[8];
+};
+
+struct ctb_darwin_addrinfo {
+    int                         ai_flags;
+    int                         ai_family;
+    int                         ai_socktype;
+    int                         ai_protocol;
+    uint32_t                    ai_addrlen;
+    char                       *ai_canonname;
+    struct ctb_darwin_sockaddr_in *ai_addr;
+    struct ctb_darwin_addrinfo *ai_next;
+};
+
+struct ctb_rhap_hostent {
+    char  *h_name;
+    char **h_aliases;
+    int    h_addrtype;
+    int    h_length;
+    char **h_addr_list;
+};
+
+#define CTB_RHAP_AI_MAGIC 0xC7BA1F00u
+
+struct ctb_rhap_ai_node {
+    struct ctb_darwin_addrinfo    ai;
+    uint32_t                      magic;
+    struct ctb_darwin_sockaddr_in sa;
+};
+
+static int ctb_parse_ipv4_be(const char *s, uint32_t *out_be) {
+    if (s == 0) {
+        return 0;
+    }
+    uint32_t parts[4] = { 0, 0, 0, 0 };
+    int idx = 0;
+    int digits = 0;
+    for (const char *p = s; *p != '\0'; p++) {
+        if (*p >= '0' && *p <= '9') {
+            parts[idx] = parts[idx] * 10u + (uint32_t)(*p - '0');
+            if (parts[idx] > 255u) {
+                return 0;
+            }
+            digits++;
+        } else if (*p == '.') {
+            if (digits == 0 || idx >= 3) {
+                return 0;
+            }
+            idx++;
+            digits = 0;
+        } else {
+            return 0;
+        }
+    }
+    if (idx != 3 || digits == 0) {
+        return 0;
+    }
+    *out_be = (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3];
+    return 1;
+}
+
+int getaddrinfo(
+    const char *nodename,
+    const char *servname,
+    const struct ctb_darwin_addrinfo *hints,
+    struct ctb_darwin_addrinfo **res
+);
+int getaddrinfo(
+    const char *nodename,
+    const char *servname,
+    const struct ctb_darwin_addrinfo *hints,
+    struct ctb_darwin_addrinfo **res
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "getaddrinfo");
+    if (native != 0) {
+        return CTB_DARWIN_CALL4(int, native, nodename, servname, hints, res);
+    }
+    if (res == 0 || (nodename == 0 && servname == 0)) {
+        return 8; /* EAI_NONAME */
+    }
+    if (hints != 0 && hints->ai_family != 0 && hints->ai_family != 2 /* AF_INET */) {
+        return 6; /* EAI_FAMILY */
+    }
+    uint16_t port_be = 0;
+    if (servname != 0 && servname[0] != '\0') {
+        unsigned long pv = 0;
+        for (const char *p = servname; *p != '\0'; p++) {
+            if (*p < '0' || *p > '9') {
+                return 9; /* EAI_SERVICE */
+            }
+            pv = pv * 10UL + (unsigned long)(*p - '0');
+            if (pv > 65535UL) {
+                return 9;
+            }
+        }
+        port_be = (uint16_t)pv; /* big-endian PowerPC host == network order */
+    }
+    uint32_t ipv4_be = 0;
+    if (nodename == 0) {
+        int passive = (hints != 0 && (hints->ai_flags & 1 /* AI_PASSIVE */) != 0);
+        ipv4_be = passive ? 0x00000000u : 0x7f000001u;
+    } else if (strcmp(nodename, "localhost") == 0) {
+        ipv4_be = 0x7f000001u;
+    } else if (!ctb_parse_ipv4_be(nodename, &ipv4_be)) {
+        static void *volatile s_gh = 0;
+        void *gh = ctb_rhap_sys_sym(&s_gh, "gethostbyname");
+        if (gh == 0) {
+            return 8;
+        }
+        struct ctb_rhap_hostent *he = CTB_DARWIN_CALL1(
+            struct ctb_rhap_hostent *, gh, nodename
+        );
+        if (he == 0 || he->h_addr_list == 0 || he->h_addr_list[0] == 0 || he->h_length < 4) {
+            return 8;
+        }
+        memcpy(&ipv4_be, he->h_addr_list[0], 4);
+    }
+
+    struct ctb_rhap_ai_node *node =
+        (struct ctb_rhap_ai_node *)calloc(1, sizeof(*node));
+    if (node == 0) {
+        return 10; /* EAI_MEMORY */
+    }
+    node->magic = CTB_RHAP_AI_MAGIC;
+    node->sa.sin_len = 16;
+    node->sa.sin_family = 2; /* AF_INET */
+    node->sa.sin_port = port_be;
+    node->sa.sin_addr = ipv4_be;
+    node->ai.ai_family = 2;
+    node->ai.ai_socktype = (hints != 0 && hints->ai_socktype != 0) ? hints->ai_socktype : 1;
+    node->ai.ai_protocol = (hints != 0) ? hints->ai_protocol : 0;
+    node->ai.ai_addrlen = 16;
+    node->ai.ai_addr = &node->sa;
+    *res = &node->ai;
+    return 0;
+}
+
+void freeaddrinfo(struct ctb_darwin_addrinfo *ai);
+void freeaddrinfo(struct ctb_darwin_addrinfo *ai) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "freeaddrinfo");
+    if (native != 0) {
+        CTB_DARWIN_CALL1_VOID(native, ai);
+        return;
+    }
+    while (ai != 0) {
+        struct ctb_darwin_addrinfo *next = ai->ai_next;
+        free(ai);
+        ai = next;
+    }
+}
+
+const char *gai_strerror(int ecode);
+const char *gai_strerror(int ecode) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_sys_sym(&s_fn, "gai_strerror");
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(const char *, native, ecode);
+    }
+    return "address resolution error";
+}
+
+/* ========================================================================== *
+ * 5. Progressive Framework Fallbacks (`CoreFoundation`, `SystemConfig`, etc.)*
+ * ========================================================================== */
+
+void *SCDynamicStoreCopyProxies(const void *store);
+void *SCDynamicStoreCopyProxies(const void *store) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_sc_handle,
+        "/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration",
+        &s_fn,
+        "SCDynamicStoreCopyProxies"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(void *, native, store);
+    }
+    return 0;
+}
+
+void *CFTimeZoneCopySystem(void);
+void *CFTimeZoneCopySystem(void) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle,
+        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+        &s_fn,
+        "CFTimeZoneCopySystem"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(void *, native);
+    }
+    return 0;
+}
+
+void *CFTimeZoneCopyDefault(void);
+void *CFTimeZoneCopyDefault(void) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle,
+        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+        &s_fn,
+        "CFTimeZoneCopyDefault"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(void *, native);
+    }
+    return 0;
+}
+
+void CFTimeZoneResetSystem(void);
+void CFTimeZoneResetSystem(void) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle,
+        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+        &s_fn,
+        "CFTimeZoneResetSystem"
+    );
+    if (native != 0) {
+        CTB_DARWIN_CALL0_VOID(native);
+    }
+}
+
+void CFRelease(const void *cf);
+void CFRelease(const void *cf) {
+    if (cf == 0) {
+        return;
+    }
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle,
+        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+        &s_fn,
+        "CFRelease"
+    );
+    if (native != 0) {
+        CTB_DARWIN_CALL1_VOID(native, cf);
+    }
+}
+
+const void *CFRetain(const void *cf);
+const void *CFRetain(const void *cf) {
+    if (cf == 0) {
+        return 0;
+    }
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle,
+        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+        &s_fn,
+        "CFRetain"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(const void *, native, cf);
+    }
+    return cf;
+}
+
+const void *SecCopyErrorMessageString(int32_t status, void *reserved);
+const void *SecCopyErrorMessageString(int32_t status, void *reserved) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_sec_handle,
+        "/System/Library/Frameworks/Security.framework/Security",
+        &s_fn,
+        "SecCopyErrorMessageString"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(const void *, native, status, reserved);
+    }
+    return 0;
+}
+
+#endif /* __powerpc__ */

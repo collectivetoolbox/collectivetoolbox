@@ -1591,6 +1591,7 @@ ppc_shim_objs = []
 for src_name, obj_name in (
     ("darwin_legacy_shim.c", "darwin_legacy_shim_ppc.o"),
     ("ppc_darwin_callbacks.c", "ppc_darwin_callbacks_ppc.o"),
+    ("ppc_rhapsody_shim.c", "ppc_rhapsody_shim_ppc.o"),
 ):
     out_obj = os.path.join(lib_dir, obj_name)
     subprocess.run(

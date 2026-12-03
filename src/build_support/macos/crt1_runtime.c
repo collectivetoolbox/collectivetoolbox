@@ -32,13 +32,276 @@ const char *__progname = "";
 #if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
 /*
  * Patched by `ctb-macho-ld -arch ppc` with the address (in mapped `__LINKEDIT`)
- * and entry count of `(target_va, nl_ptr_va, addend)` external data fixups.
- * Copying from dyld-bound `(__DATA,__nl_symbol_ptr)` slots avoids `extrel`
- * records in `MH_EXECUTE`, which pre-10.2 Darwin dyld (Public Beta, Server 1.0)
- * rejects with SIGBUS.
+ * and entry count of:
+ *   1. `(target_va, nl_ptr_va, addend)` external data fixups (`__ctb_data_fixups_*`),
+ *      avoiding `MH_EXECUTE` `extrel` records (which pre-10.2 dyld rejects).
+ *   2. Progressive-enhancement dylib install-name table (`__ctb_ppc_dylibs_*`)
+ *      and `(slot_va, dylib_idx_and_flags, sym_str_va)` import descriptors
+ *      (`__ctb_ppc_imports_*`), allowing a single Mach-O binary to bind native
+ *      frameworks when present on newer macOS releases while launching cleanly
+ *      on older Darwin / Rhapsody releases where newer frameworks or symbols
+ *      do not yet exist.
  */
 __attribute__((section(".data"), used)) volatile uint32_t __ctb_data_fixups_va = 0;
 __attribute__((section(".data"), used)) volatile uint32_t __ctb_data_fixups_count = 0;
+__attribute__((section(".data"), used)) volatile uint32_t __ctb_ppc_dylibs_va = 0;
+__attribute__((section(".data"), used)) volatile uint32_t __ctb_ppc_dylibs_count = 0;
+__attribute__((section(".data"), used)) volatile uint32_t __ctb_ppc_imports_va = 0;
+__attribute__((section(".data"), used)) volatile uint32_t __ctb_ppc_imports_count = 0;
+
+extern int __ctb_boot_NSIsSymbolNameDefined(const char *symbolName);
+extern void *__ctb_boot_NSLookupAndBindSymbol(const char *symbolName);
+extern void *__ctb_boot_NSAddressOfSymbol(void *symbol);
+extern int __ctb_boot_access(const char *path, int amode);
+extern int __ctb_boot_write(int fd, const void *buf, unsigned int nbyte);
+extern void __ctb_boot_abort(void) __attribute__((noreturn));
+extern void __ctb_boot_exit(int status) __attribute__((noreturn));
+
+void __ctb_ppc_missing_symbol_abort(const char *desc) __attribute__((noreturn));
+void __ctb_ppc_missing_symbol_abort(const char *desc) {
+    static const char prefix[] =
+        "ctb-ppc: unimplemented Darwin symbol on this OS version: ";
+    static const char suffix[] = "\n";
+    (void)__ctb_boot_write(2, prefix, (unsigned int)(sizeof(prefix) - 1u));
+    if (desc != 0) {
+        unsigned int len = 0;
+        while (desc[len] != '\0') {
+            len++;
+        }
+        if (len > 0) {
+            (void)__ctb_boot_write(2, desc, len);
+        }
+    }
+    (void)__ctb_boot_write(2, suffix, 1u);
+    __ctb_boot_abort();
+}
+
+static void *ctb_ppc_boot_ns_lookup(const char *macho_sym) {
+    if (macho_sym == 0 || !__ctb_boot_NSIsSymbolNameDefined(macho_sym)) {
+        return 0;
+    }
+    void *nsym = __ctb_boot_NSLookupAndBindSymbol(macho_sym);
+    if (nsym == 0) {
+        return 0;
+    }
+    return __ctb_boot_NSAddressOfSymbol(nsym);
+}
+
+static int ctb_ppc_find_substr(const char *hay, const char *needle) {
+    for (int i = 0; hay[i] != '\0'; i++) {
+        int j = 0;
+        while (needle[j] != '\0' && hay[i + j] == needle[j]) {
+            j++;
+        }
+        if (needle[j] == '\0') {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int ctb_ppc_framework_alt_path(
+    const char *path,
+    char *out,
+    unsigned int cap
+) {
+    static const char marker[] = ".framework/Versions/";
+    int pos = ctb_ppc_find_substr(path, marker);
+    if (pos < 0) {
+        return 0;
+    }
+    int prefix_end = pos + 11; /* includes ".framework/" */
+    int last_slash = -1;
+    int total_len = 0;
+    while (path[total_len] != '\0') {
+        if (path[total_len] == '/') {
+            last_slash = total_len;
+        }
+        total_len++;
+    }
+    if (last_slash < prefix_end) {
+        return 0;
+    }
+    const char *leaf = path + last_slash + 1;
+    unsigned int leaf_len = (unsigned int)(total_len - (last_slash + 1));
+    if ((unsigned int)prefix_end + leaf_len + 1u > cap) {
+        return 0;
+    }
+    for (int i = 0; i < prefix_end; i++) {
+        out[i] = path[i];
+    }
+    for (unsigned int j = 0; j <= leaf_len; j++) {
+        out[(unsigned int)prefix_end + j] = leaf[j];
+    }
+    return 1;
+}
+
+static void *ctb_ppc_open_dylib_one(
+    const char *path,
+    void *raw_dlopen,
+    void *raw_ns_add_img,
+    void *raw_ns_add_lib
+) {
+    if (raw_dlopen != 0) {
+        /* RTLD_LAZY (0x1) | RTLD_LOCAL (0x4) = 5 */
+        return CTB_DARWIN_CALL2(void *, raw_dlopen, path, 5);
+    }
+    if (raw_ns_add_img != 0) {
+        /* NSADDIMAGE_OPTION_RETURN_ON_ERROR (1) | WITH_SEARCHING (2) = 3 */
+        return CTB_DARWIN_CALL2(void *, raw_ns_add_img, path, 3u);
+    }
+    if (raw_ns_add_lib != 0) {
+        /* Guard with access(R_OK = 4) so pre-10.1 dyld never aborts on missing files. */
+        if (__ctb_boot_access(path, 4) == 0) {
+            if (CTB_DARWIN_CALL1(int, raw_ns_add_lib, path) != 0) {
+                return (void *)(uintptr_t)1;
+            }
+        }
+    }
+    return 0;
+}
+
+static void *ctb_ppc_open_dylib(
+    const char *path,
+    void *raw_dlopen,
+    void *raw_ns_add_img,
+    void *raw_ns_add_lib
+) {
+    void *h = ctb_ppc_open_dylib_one(
+        path, raw_dlopen, raw_ns_add_img, raw_ns_add_lib
+    );
+    if (h != 0) {
+        return h;
+    }
+    char alt[256];
+    if (ctb_ppc_framework_alt_path(path, alt, sizeof(alt))) {
+        h = ctb_ppc_open_dylib_one(
+            alt, raw_dlopen, raw_ns_add_img, raw_ns_add_lib
+        );
+    }
+    return h;
+}
+
+static void ctb_ppc_apply_data_fixups(void) {
+    if (__ctb_data_fixups_va != 0 && __ctb_data_fixups_count != 0) {
+        const uint32_t *fx = (const uint32_t *)(uintptr_t)__ctb_data_fixups_va;
+        uint32_t count = __ctb_data_fixups_count;
+        for (uint32_t i = 0; i < count; i++) {
+            uint32_t target_va = fx[i * 3u + 0u];
+            uint32_t nl_ptr_va = fx[i * 3u + 1u];
+            uint32_t addend = fx[i * 3u + 2u];
+            uint32_t sym_val = *(const uint32_t *)(uintptr_t)nl_ptr_va;
+            *(uint32_t *)(uintptr_t)target_va =
+                (sym_val != 0) ? (sym_val + addend) : 0;
+        }
+    }
+}
+
+static void ctb_ppc_resolve_imports_phase(int phase) {
+    static void *s_raw_dlopen = 0;
+    static void *s_raw_dlsym = 0;
+    static void *s_raw_ns_add_img = 0;
+    static void *s_raw_ns_lookup_img = 0;
+    static void *s_raw_ns_add_lib = 0;
+    static void *s_sys_handle = 0;
+    static void *s_dylib_handles[64];
+
+    if (__ctb_ppc_imports_va == 0 || __ctb_ppc_imports_count == 0) {
+        return;
+    }
+
+    if (phase == 0) {
+        s_raw_dlopen = ctb_ppc_boot_ns_lookup("_dlopen");
+        s_raw_dlsym = ctb_ppc_boot_ns_lookup("_dlsym");
+        s_raw_ns_add_img = ctb_ppc_boot_ns_lookup("_NSAddImage");
+        s_raw_ns_lookup_img = ctb_ppc_boot_ns_lookup("_NSLookupSymbolInImage");
+        s_raw_ns_add_lib = ctb_ppc_boot_ns_lookup("_NSAddLibrary");
+        if (s_raw_dlopen != 0 && s_raw_dlsym != 0) {
+            s_sys_handle = CTB_DARWIN_CALL2(
+                void *, s_raw_dlopen, "/usr/lib/libSystem.B.dylib", 5
+            );
+            if (s_sys_handle == 0) {
+                s_sys_handle = CTB_DARWIN_CALL2(
+                    void *,
+                    s_raw_dlopen,
+                    "/System/Library/Frameworks/System.framework/Versions/B/System",
+                    5
+                );
+            }
+        }
+    } else {
+        uint32_t dcount = __ctb_ppc_dylibs_count;
+        const uint32_t *dvas = (const uint32_t *)(uintptr_t)__ctb_ppc_dylibs_va;
+        if (dvas != 0) {
+            if (dcount > 64u) {
+                dcount = 64u;
+            }
+            for (uint32_t d = 1u; d < dcount; d++) {
+                const char *dpath = (const char *)(uintptr_t)dvas[d];
+                s_dylib_handles[d] = ctb_ppc_open_dylib(
+                    dpath, s_raw_dlopen, s_raw_ns_add_img, s_raw_ns_add_lib
+                );
+            }
+        }
+    }
+
+    const uint32_t *imps = (const uint32_t *)(uintptr_t)__ctb_ppc_imports_va;
+    uint32_t icount = __ctb_ppc_imports_count;
+    for (uint32_t i = 0; i < icount; i++) {
+        uint32_t slot_va = imps[i * 3u + 0u];
+        uint32_t meta = imps[i * 3u + 1u];
+        uint32_t sym_va = imps[i * 3u + 2u];
+        uint32_t dylib_idx = meta >> 16;
+        if (phase == 0 && dylib_idx != 0u) {
+            continue;
+        }
+        if (phase != 0 && dylib_idx == 0u) {
+            continue;
+        }
+        const char *macho_sym = (const char *)(uintptr_t)sym_va;
+        const char *c_sym = (macho_sym[0] == '_') ? (macho_sym + 1) : macho_sym;
+        void *resolved = 0;
+
+        if (s_raw_dlsym != 0) {
+            void *h = (dylib_idx == 0u)
+                ? s_sys_handle
+                : ((dylib_idx < 64u) ? s_dylib_handles[dylib_idx] : 0);
+            if (h != 0) {
+                resolved = CTB_DARWIN_CALL2(void *, s_raw_dlsym, h, c_sym);
+            }
+            if (resolved == 0) {
+                resolved = CTB_DARWIN_CALL2(
+                    void *, s_raw_dlsym, (void *)(intptr_t)-2, c_sym
+                );
+            }
+            if (resolved == 0) {
+                resolved = ctb_ppc_boot_ns_lookup(macho_sym);
+            }
+        } else {
+            if (dylib_idx > 0u
+                && dylib_idx < 64u
+                && s_raw_ns_lookup_img != 0
+                && s_dylib_handles[dylib_idx] != 0) {
+                /* NSLOOKUPSYMBOLINIMAGE_OPTION_RETURN_ON_ERROR = 4 */
+                void *nsym = CTB_DARWIN_CALL3(
+                    void *,
+                    s_raw_ns_lookup_img,
+                    s_dylib_handles[dylib_idx],
+                    macho_sym,
+                    4u
+                );
+                if (nsym != 0) {
+                    resolved = __ctb_boot_NSAddressOfSymbol(nsym);
+                }
+            }
+            if (resolved == 0) {
+                resolved = ctb_ppc_boot_ns_lookup(macho_sym);
+            }
+        }
+
+        *(uint32_t *)(uintptr_t)slot_va = (uint32_t)(uintptr_t)resolved;
+    }
+}
 #endif
 
 /*
@@ -113,18 +376,8 @@ void __ctb_darwin_start(uintptr_t *initial_sp) __attribute__((noreturn));
 
 void __ctb_darwin_start(uintptr_t *initial_sp) {
 #if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
-    if (__ctb_data_fixups_va != 0 && __ctb_data_fixups_count != 0) {
-        const uint32_t *fx = (const uint32_t *)(uintptr_t)__ctb_data_fixups_va;
-        uint32_t count = __ctb_data_fixups_count;
-        for (uint32_t i = 0; i < count; i++) {
-            uint32_t target_va = fx[i * 3u + 0u];
-            uint32_t nl_ptr_va = fx[i * 3u + 1u];
-            uint32_t addend = fx[i * 3u + 2u];
-            uint32_t sym_val = *(const uint32_t *)(uintptr_t)nl_ptr_va;
-            *(uint32_t *)(uintptr_t)target_va =
-                (sym_val != 0) ? (sym_val + addend) : 0;
-        }
-    }
+    ctb_ppc_resolve_imports_phase(0);
+    ctb_ppc_apply_data_fixups();
     if (initial_sp[0] == 0 && initial_sp[1] != 0 && initial_sp[1] < 0x100000u) {
         initial_sp++;
     }
@@ -184,6 +437,16 @@ void __ctb_darwin_start(uintptr_t *initial_sp) {
     if (ns_prog != 0) {
         *ns_prog = (char *)__progname;
     }
+
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+    /*
+     * Now that `mach_init_routine`, `_cthread_init_routine`, and `_NSGet*`
+     * process state are initialized, load non-System frameworks/dylibs and
+     * apply their external data fixups (`kCFAllocatorDefault`, etc.).
+     */
+    ctb_ppc_resolve_imports_phase(1);
+    ctb_ppc_apply_data_fixups();
+#endif
 
 #ifndef __ELF__
     /*
