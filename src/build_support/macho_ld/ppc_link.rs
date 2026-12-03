@@ -142,14 +142,17 @@ fn pad_name_16(name: &str) -> [u8; 16] {
     out
 }
 
+// Classic Mach-O `dyld` (including Rhapsody 5.3 / Darwin 1.x) binary-searches
+// the undefined symbol range (`iundefsym..iundefsym+nundefsym`), so these
+// entries MUST remain in strict ASCII lexicographical order by Mach-O name.
 const BOOTSTRAP_PPC_SYMS: &[(&str, &[u8])] = &[
+    ("__ctb_boot_NSAddressOfSymbol", b"_NSAddressOfSymbol"),
     ("__ctb_boot_NSIsSymbolNameDefined", b"_NSIsSymbolNameDefined"),
     ("__ctb_boot_NSLookupAndBindSymbol", b"_NSLookupAndBindSymbol"),
-    ("__ctb_boot_NSAddressOfSymbol", b"_NSAddressOfSymbol"),
-    ("__ctb_boot_access", b"_access"),
-    ("__ctb_boot_write", b"_write"),
     ("__ctb_boot_abort", b"_abort"),
+    ("__ctb_boot_access", b"_access"),
     ("__ctb_boot_exit", b"_exit"),
+    ("__ctb_boot_write", b"_write"),
 ];
 
 fn runtime_install_name_for_stub(stub: &DylibStub) -> &str {
@@ -1352,6 +1355,12 @@ SECTIONS {{\n\
     }
     let nundefsym =
         u32::try_from(undef_syms.len()).context("nundefsym overflow")?;
+    ensure!(
+        undef_syms.windows(2).all(|pair| {
+            matches!((pair.first(), pair.get(1)), (Some(a), Some(b)) if a.0 < b.0)
+        }),
+        "ctb-macho-ld (-arch ppc): internal error: undef_syms must be strictly sorted for classic dyld binary search"
+    );
 
     let ext_ptrs_sec_name = if use_dynamic_imports {
         ".ctb_ext_ptrs"
@@ -2434,5 +2443,12 @@ void start(void) {\n\
             vec!["/System/Library/Frameworks/System.framework/Versions/B/System"]
         );
         assert!(parsed.section_by_name("__ext_sym_ptr").is_some());
+        let undef_names: Vec<Vec<u8>> = parsed
+            .symbols()
+            .filter(|s| s.is_undefined())
+            .map(|s| s.name_bytes().unwrap().to_vec())
+            .collect();
+        assert_eq!(undef_names.len(), BOOTSTRAP_PPC_SYMS.len());
+        assert!(undef_names.windows(2).all(|w| w[0] < w[1]));
     }
 }
