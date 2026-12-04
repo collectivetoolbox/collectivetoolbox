@@ -29,9 +29,13 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! 3. **`unwrapOr` domain fallback rationale linter (`.sl3`, `.sr3`, and `.em3`)**:
 //!    - Requires an explicit `: Reason for fallback: <why>` comment on every
 //!      non-test `unwrapOr` occurrence, mirroring `super::unwrap_or`.
-//! 4. **Top-level declaration docblock requirement (`.sl3`, `.sr3`, and `.em3`)**:
+//! 4. **Top-level declaration docblock & `//!` inner docblock rules (`.sl3`, `.sr3`, and `.em3`)**:
 //!    - Every top-level declaration must have at least one preceding contiguous
-//!      column-0 comment line that is non-empty and is not a `@dc` directive.
+//!      column-0 comment line (`:`, `//`, `/* ... */`, or `#` in `.em3`; `:` in
+//!      `.sl3`/`.sr3`) that is non-empty and is not a `@dc` directive or `//!`.
+//!    - `//!` inner file docblocks are permitted only in `.em3` immediately
+//!      after `@EM3Syntax(...)` (allowing only normal comments and blank lines
+//!      in between, with no statements before `//!`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -161,35 +165,215 @@ fn collect_lang_files_recursive(
     Ok(())
 }
 
-fn is_comment_trimmed(trimmed: &str) -> bool {
+/// Per-line comment classification across `.sl3`, `.sr3`, and `.em3`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum LineCommentKind {
+    /// Not a comment-only line.
+    Code,
+    /// Line-1 `#!...` interpreter shebang in `.em3`.
+    Shebang,
+    /// `//!` inner file docblock line.
+    InnerDoc(String),
+    /// Normal comment line (`:`, `//`, `#`, or `/* ... */`), carrying trimmed body text.
+    Normal { col0: bool, body: String },
+}
+
+/// Advances nested `/* ... */` block-comment depth across `text` (`*depth >= 1`
+/// on entry), returning `(inside_before_outer_close, Some(after_outer_close))`
+/// if the outermost `/*` closes on this line, or `(text, None)` otherwise.
+fn advance_nested_block_comment<'a>(
+    text: &'a str,
+    depth: &mut usize,
+) -> (&'a str, Option<&'a str>) {
+    let bytes = text.as_bytes();
+    let mut i = 0usize;
+    while let Some(&b) = bytes.get(i) {
+        if b == b'/' && bytes.get(i.saturating_add(1)) == Some(&b'*') {
+            *depth = depth.saturating_add(1);
+            i = i.saturating_add(2);
+            continue;
+        }
+        if b == b'*' && bytes.get(i.saturating_add(1)) == Some(&b'/') {
+            *depth = depth.saturating_sub(1);
+            if *depth == 0
+                && let Some(before) = text.get(..i)
+                && let Some(after) = text.get(i.saturating_add(2)..)
+            {
+                return (before, Some(after));
+            }
+            i = i.saturating_add(2);
+            continue;
+        }
+        i = i.saturating_add(1);
+    }
+    (text, None)
+}
+
+/// Classifies every line in `lines` for comment and nested block-comment (`/* ... */`)
+/// structure so multi-line `/* ... */` headers and docblocks are tracked accurately.
+fn classify_source_lines(
+    lines: &[&str],
+    kind: LangFileKind,
+) -> Vec<LineCommentKind> {
+    let mut out = Vec::with_capacity(lines.len());
+    let mut block_depth = 0usize;
+    let mut block_started_at_col0 = false;
+
+    for (idx, &line) in lines.iter().enumerate() {
+        let col0 = !line.starts_with([' ', '\t']);
+        let trimmed = line.trim();
+
+        if block_depth > 0 {
+            if let (before_close, Some(after_close)) =
+                advance_nested_block_comment(trimmed, &mut block_depth)
+            {
+                let trailing = after_close.trim();
+                if trailing.is_empty()
+                    || trailing == "."
+                    || trailing == ";"
+                    || is_single_line_normal_comment(trailing, kind)
+                {
+                    out.push(LineCommentKind::Normal {
+                        col0: block_started_at_col0,
+                        body: before_close
+                            .trim()
+                            .trim_start_matches('*')
+                            .trim()
+                            .to_string(),
+                    });
+                } else {
+                    out.push(LineCommentKind::Code);
+                }
+            } else {
+                out.push(LineCommentKind::Normal {
+                    col0: block_started_at_col0,
+                    body: trimmed.trim_start_matches('*').trim().to_string(),
+                });
+            }
+            continue;
+        }
+
+        if idx == 0 && kind == LangFileKind::Em3 && trimmed.starts_with("#!") {
+            out.push(LineCommentKind::Shebang);
+            continue;
+        }
+
+        if let Some(rest) = trimmed.strip_prefix("//!") {
+            out.push(LineCommentKind::InnerDoc(rest.trim().to_string()));
+            continue;
+        }
+
+        if trimmed == ":" {
+            out.push(LineCommentKind::Normal {
+                col0,
+                body: String::new(),
+            });
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix(": ") {
+            out.push(LineCommentKind::Normal {
+                col0,
+                body: rest.trim().to_string(),
+            });
+            continue;
+        }
+
+        if let Some(rest) = trimmed.strip_prefix("//") {
+            out.push(LineCommentKind::Normal {
+                col0,
+                body: rest.trim().to_string(),
+            });
+            continue;
+        }
+
+        if kind == LangFileKind::Em3 {
+            if let Some(rest) = trimmed.strip_prefix('#') {
+                out.push(LineCommentKind::Normal {
+                    col0,
+                    body: rest.trim().to_string(),
+                });
+                continue;
+            }
+            if let Some(after_open) = trimmed.strip_prefix("/*") {
+                block_depth = 1;
+                block_started_at_col0 = col0;
+                if let (inside, Some(after_close)) =
+                    advance_nested_block_comment(after_open, &mut block_depth)
+                {
+                    let trailing = after_close.trim();
+                    if trailing.is_empty()
+                        || trailing == "."
+                        || trailing == ";"
+                        || is_single_line_normal_comment(trailing, kind)
+                    {
+                        out.push(LineCommentKind::Normal {
+                            col0,
+                            body: inside
+                                .trim()
+                                .trim_matches('*')
+                                .trim()
+                                .to_string(),
+                        });
+                    } else {
+                        out.push(LineCommentKind::Code);
+                    }
+                } else {
+                    out.push(LineCommentKind::Normal {
+                        col0,
+                        body: after_open
+                            .trim()
+                            .trim_start_matches('*')
+                            .trim()
+                            .to_string(),
+                    });
+                }
+                continue;
+            }
+        }
+
+        out.push(LineCommentKind::Code);
+    }
+
+    out
+}
+
+fn is_single_line_normal_comment(trimmed: &str, kind: LangFileKind) -> bool {
     if trimmed == ":" || trimmed.starts_with(": ") {
         return true;
     }
-    trimmed.starts_with("//")
+    if trimmed.starts_with("//") && !trimmed.starts_with("//!") {
+        return true;
+    }
+    kind == LangFileKind::Em3 && trimmed.starts_with('#')
 }
 
-/// Returns the comment body text after stripping a leading `:` or `//`.
-fn comment_body_trimmed(trimmed: &str) -> Option<&str> {
-    if trimmed == ":" {
-        return Some("");
-    }
-    if let Some(rest) = trimmed.strip_prefix(": ") {
-        return Some(rest.trim());
-    }
-    if let Some(rest) = trimmed.strip_prefix("//") {
-        return Some(rest.trim());
-    }
-    None
+fn is_any_comment_line(ck: &LineCommentKind) -> bool {
+    !matches!(ck, LineCommentKind::Code)
 }
 
-/// Returns `true` if `line` (at column 0) begins a top-level declaration
-/// (excluding module headers `ns`/`use` and closing delimiters).
-fn is_top_level_decl_line(line: &str) -> bool {
+/// Returns `true` if `lines[idx]` (at column 0) begins a top-level declaration
+/// requiring a preceding docblock comment.
+fn is_top_level_decl_line(
+    lines: &[&str],
+    classified: &[LineCommentKind],
+    idx: usize,
+    kind: LangFileKind,
+    in_em3_file_sig: bool,
+) -> bool {
+    if in_em3_file_sig {
+        return false;
+    }
+    let Some(&line) = lines.get(idx) else {
+        return false;
+    };
     if line.is_empty() || line.starts_with([' ', '\t']) {
         return false;
     }
+    if classified.get(idx).is_some_and(is_any_comment_line) {
+        return false;
+    }
     let trimmed = line.trim();
-    if trimmed.is_empty() || is_comment_trimmed(trimmed) {
+    if trimmed.is_empty() {
         return false;
     }
     if trimmed.starts_with("ns ")
@@ -200,22 +384,35 @@ fn is_top_level_decl_line(line: &str) -> bool {
     {
         return false;
     }
+    if kind == LangFileKind::Em3 {
+        let lower = trimmed.to_ascii_lowercase();
+        return lower.starts_with("pub ")
+            || lower.starts_with("fn ")
+            || lower.starts_with("v/")
+            || lower.starts_with("const ")
+            || lower.starts_with("struct ")
+            || lower.starts_with("brand ")
+            || lower.starts_with("type ")
+            || lower.starts_with("enum ")
+            || lower.starts_with("class ")
+            || lower.starts_with("abstract class ")
+            || lower.starts_with("interface ");
+    }
     true
 }
 
 /// Returns `true` if `lines[decl_idx]` has at least one contiguous preceding
-/// column-0 comment line that is non-empty and is not a `@dc` directive.
-fn has_preceding_docblock_comment(lines: &[&str], decl_idx: usize) -> bool {
+/// column-0 normal comment line (`:`, `//`, `/* ... */`, or `#`, excluding `//!`
+/// and `@dc`) that is non-empty.
+fn has_preceding_docblock_comment(
+    classified: &[LineCommentKind],
+    decl_idx: usize,
+) -> bool {
     let mut idx = decl_idx;
     while let Some(prev_idx) = idx.checked_sub(1) {
-        let Some(&prev_line) = lines.get(prev_idx) else {
-            break;
-        };
-        if prev_line.starts_with([' ', '\t']) {
-            break;
-        }
-        let prev_trimmed = prev_line.trim();
-        let Some(body) = comment_body_trimmed(prev_trimmed) else {
+        let Some(LineCommentKind::Normal { col0: true, body }) =
+            classified.get(prev_idx)
+        else {
             break;
         };
         if !body.is_empty() && !body.starts_with("@dc") {
@@ -271,11 +468,16 @@ fn extract_verb_display_name(v_sig: &str) -> String {
     first_word.to_string()
 }
 
+fn is_line_comment(classified: &[LineCommentKind], idx: usize) -> bool {
+    classified.get(idx).is_some_and(is_any_comment_line)
+}
+
 /// Checks whether a routine starting at `sig_idx` (with leading indentation
 /// `decl_indent`) uses an inline `:: expr.` single-statement body rather than an
 /// indented block body.
 fn inline_routine_end_idx(
     lines: &[&str],
+    classified: &[LineCommentKind],
     sig_idx: usize,
     decl_indent: usize,
 ) -> Option<usize> {
@@ -284,7 +486,7 @@ fn inline_routine_end_idx(
     while let Some(&line) = lines.get(idx) {
         if idx > sig_idx {
             let trimmed = line.trim();
-            if trimmed.is_empty() || is_comment_trimmed(trimmed) {
+            if trimmed.is_empty() || is_line_comment(classified, idx) {
                 break;
             }
             let ind = line.bytes().take_while(|&b| b == b' ').count();
@@ -292,7 +494,7 @@ fn inline_routine_end_idx(
                 break;
             }
         }
-        let tokens = scan_code_words_on_line(line);
+        let tokens = scan_code_words_on_line(line, classified.get(idx));
         if tokens.iter().any(|w| w == "::") {
             // Scan until the line that ends the inline routine statement with `.`.
             let mut end_i = idx;
@@ -301,7 +503,10 @@ fn inline_routine_end_idx(
                 if btrimmed.ends_with('.') || btrimmed.ends_with(';') {
                     return Some(end_i);
                 }
-                if end_i > idx && !btrimmed.is_empty() && !is_comment_trimmed(btrimmed) {
+                if end_i > idx
+                    && !btrimmed.is_empty()
+                    && !is_line_comment(classified, end_i)
+                {
                     let bind = bline.bytes().take_while(|&b| b == b' ').count();
                     if bind <= decl_indent {
                         return Some(end_i.saturating_sub(1));
@@ -319,15 +524,21 @@ fn inline_routine_end_idx(
 /// Computes the inclusive 0-based ending line index of a top-level routine
 /// declared at `sig_idx` (column 1), excluding trailing blank lines and
 /// leading comments/`: @dc` belonging to the following top-level item.
-fn compute_top_level_routine_end_idx(lines: &[&str], sig_idx: usize) -> usize {
-    if let Some(inline_end) = inline_routine_end_idx(lines, sig_idx, 0) {
+fn compute_top_level_routine_end_idx(
+    lines: &[&str],
+    classified: &[LineCommentKind],
+    sig_idx: usize,
+) -> usize {
+    if let Some(inline_end) =
+        inline_routine_end_idx(lines, classified, sig_idx, 0)
+    {
         return inline_end;
     }
     let mut next_top_idx = lines.len();
     let mut i = sig_idx.saturating_add(1);
     while let Some(&line) = lines.get(i) {
         let trimmed = line.trim();
-        if !trimmed.is_empty() && !is_comment_trimmed(trimmed) {
+        if !trimmed.is_empty() && !is_line_comment(classified, i) {
             let indent = line.bytes().take_while(|&b| b == b' ').count();
             if indent == 0 {
                 next_top_idx = i;
@@ -345,13 +556,10 @@ fn compute_top_level_routine_end_idx(lines: &[&str], sig_idx: usize) -> usize {
             if prev_idx <= sig_idx {
                 break;
             }
-            let Some(&prev_line) = lines.get(prev_idx) else {
-                break;
-            };
-            let prev_trimmed = prev_line.trim();
-            let prev_indent =
-                prev_line.bytes().take_while(|&b| b == b' ').count();
-            if prev_indent == 0 && is_comment_trimmed(prev_trimmed) {
+            if matches!(
+                classified.get(prev_idx),
+                Some(LineCommentKind::Normal { col0: true, .. })
+            ) {
                 end_excl = prev_idx;
             } else {
                 break;
@@ -376,11 +584,12 @@ fn compute_top_level_routine_end_idx(lines: &[&str], sig_idx: usize) -> usize {
 
 fn compute_nested_routine_end_idx(
     lines: &[&str],
+    classified: &[LineCommentKind],
     sig_idx: usize,
     decl_indent: usize,
 ) -> usize {
     if let Some(inline_end) =
-        inline_routine_end_idx(lines, sig_idx, decl_indent)
+        inline_routine_end_idx(lines, classified, sig_idx, decl_indent)
     {
         return inline_end;
     }
@@ -388,7 +597,7 @@ fn compute_nested_routine_end_idx(
     let mut i = sig_idx.saturating_add(1);
     while let Some(&line) = lines.get(i) {
         let trimmed = line.trim();
-        if !trimmed.is_empty() && !is_comment_trimmed(trimmed) {
+        if !trimmed.is_empty() && !is_line_comment(classified, i) {
             let indent = line.bytes().take_while(|&b| b == b' ').count();
             if indent <= decl_indent {
                 end_excl = i;
@@ -405,7 +614,7 @@ fn compute_nested_routine_end_idx(
             break;
         };
         let t = prev_line.trim();
-        if t.is_empty() || is_comment_trimmed(t) {
+        if t.is_empty() || is_line_comment(classified, prev_idx) {
             end_excl = prev_idx;
         } else {
             break;
@@ -415,11 +624,14 @@ fn compute_nested_routine_end_idx(
 }
 
 /// Extracts non-literal, non-comment code tokens from a single source line.
-fn scan_code_words_on_line(line: &str) -> Vec<String> {
-    let trimmed_start = line.trim_start_matches([' ', '\t']);
-    if is_comment_trimmed(trimmed_start) {
+fn scan_code_words_on_line(
+    line: &str,
+    ck: Option<&LineCommentKind>,
+) -> Vec<String> {
+    if ck.is_some_and(is_any_comment_line) {
         return Vec::new();
     }
+    let trimmed_start = line.trim_start_matches([' ', '\t']);
     let bytes = trimmed_start.as_bytes();
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -428,21 +640,35 @@ fn scan_code_words_on_line(line: &str) -> Vec<String> {
             i = i.saturating_add(1);
             continue;
         }
-        // Skip inline `//` comment if used in an EM3 surface syntax.
-        if b == b'/' && bytes.get(i.saturating_add(1)) == Some(&b'/') {
+        // Skip inline `//` or `#` comment if used in EM3 surface syntax.
+        if (b == b'/' && bytes.get(i.saturating_add(1)) == Some(&b'/'))
+            || b == b'#'
+        {
             break;
         }
-        // Skip `b"..."` or `"..."` quoted literals (supporting both `/` and `\` escapes).
+        if b == b'/' && bytes.get(i.saturating_add(1)) == Some(&b'*') {
+            i = i.saturating_add(2);
+            while let Some(&cb) = bytes.get(i) {
+                if cb == b'*' && bytes.get(i.saturating_add(1)) == Some(&b'/') {
+                    i = i.saturating_add(2);
+                    break;
+                }
+                i = i.saturating_add(1);
+            }
+            continue;
+        }
+        // Skip `b"..."`, `"..."`, or `'...'` quoted literals.
         if (b == b'b' || b == b'B')
             && bytes.get(i.saturating_add(1)) == Some(&b'"')
         {
             i = i.saturating_add(2);
-            skip_quoted_literal_on_line(bytes, &mut i);
+            skip_quoted_literal_on_line(bytes, &mut i, b'"');
             continue;
         }
-        if b == b'"' {
+        if b == b'"' || b == b'\'' {
+            let quote = b;
             i = i.saturating_add(1);
-            skip_quoted_literal_on_line(bytes, &mut i);
+            skip_quoted_literal_on_line(bytes, &mut i, quote);
             continue;
         }
         if b == b':' && bytes.get(i.saturating_add(1)) == Some(&b':') {
@@ -469,6 +695,7 @@ fn scan_code_words_on_line(line: &str) -> Vec<String> {
                     | b')'
                     | b','
                     | b'"'
+                    | b'\''
             ) {
                 break;
             }
@@ -486,13 +713,13 @@ fn scan_code_words_on_line(line: &str) -> Vec<String> {
     out
 }
 
-fn skip_quoted_literal_on_line(bytes: &[u8], i: &mut usize) {
+fn skip_quoted_literal_on_line(bytes: &[u8], i: &mut usize, quote: u8) {
     while let Some(&b) = bytes.get(*i) {
         *i = i.saturating_add(1);
-        if b == b'"' {
+        if b == quote {
             return;
         }
-        if b == b'/' || b == b'\\' {
+        if quote == b'"' && (b == b'/' || b == b'\\') {
             *i = i.saturating_add(1);
         }
     }
@@ -525,28 +752,32 @@ fn contains_within_bounds_phrase(text: &str) -> bool {
         || lower.contains("verified")
 }
 
-/// Collects a contiguous comment block ending immediately above `anchor_idx`
+/// Collects a contiguous normal-comment block ending immediately above `anchor_idx`
 /// (returning the joined comment text if any).
-fn collect_comments_above(lines: &[&str], anchor_idx: usize) -> String {
-    let mut parts = Vec::new();
+fn collect_comments_above<'a>(
+    classified: &'a [LineCommentKind],
+    anchor_idx: usize,
+) -> String {
+    let mut parts: Vec<&'a str> = Vec::new();
     let mut idx = anchor_idx;
     while let Some(prev_idx) = idx.checked_sub(1) {
-        let Some(&line) = lines.get(prev_idx) else {
+        let Some(LineCommentKind::Normal { body, .. }) =
+            classified.get(prev_idx)
+        else {
             break;
         };
-        let trimmed = line.trim();
-        if is_comment_trimmed(trimmed) {
-            parts.push(trimmed);
-            idx = prev_idx;
-        } else {
-            break;
-        }
+        parts.push(body.as_str());
+        idx = prev_idx;
     }
     parts.reverse();
     parts.join(" ")
 }
 
-fn is_verified_unwrap_or_at_line(lines: &[&str], line_idx: usize) -> bool {
+fn is_verified_unwrap_or_at_line(
+    lines: &[&str],
+    classified: &[LineCommentKind],
+    line_idx: usize,
+) -> bool {
     let Some(&cur_line) = lines.get(line_idx) else {
         return false;
     };
@@ -555,11 +786,11 @@ fn is_verified_unwrap_or_at_line(lines: &[&str], line_idx: usize) -> bool {
     }
 
     // Walk up through continuation lines and enclosing local block/statement
-    // headers (`const`, `let`, `set`, `if`, `while`, `foreach`, `do`, `case`, `else`),
+    // headers (`const`, `let`, `set`, `if`, `elif`, `while`, `foreach`, `do`, `case`, `else`),
     // checking contiguous comment blocks immediately above each ancestor header
     // (mirroring `FallbackCall::parent_stmt_starts` in `super::unwrap_or`).
     let cur_indent = cur_line.bytes().take_while(|&b| b == b' ').count();
-    let above_direct = collect_comments_above(lines, line_idx);
+    let above_direct = collect_comments_above(classified, line_idx);
     if has_non_empty_domain_reason(&above_direct) {
         return true;
     }
@@ -574,7 +805,7 @@ fn is_verified_unwrap_or_at_line(lines: &[&str], line_idx: usize) -> bool {
         if ptrimmed.is_empty() {
             break;
         }
-        if is_comment_trimmed(ptrimmed) {
+        if is_line_comment(classified, prev_idx) {
             scan_idx = prev_idx;
             continue;
         }
@@ -584,7 +815,7 @@ fn is_verified_unwrap_or_at_line(lines: &[&str], line_idx: usize) -> bool {
         }
         if pindent <= min_indent_seen {
             min_indent_seen = pindent;
-            let above_ancestor = collect_comments_above(lines, prev_idx);
+            let above_ancestor = collect_comments_above(classified, prev_idx);
             if has_non_empty_domain_reason(&above_ancestor) {
                 return true;
             }
@@ -600,27 +831,23 @@ fn is_verified_unwrap_or_at_line(lines: &[&str], line_idx: usize) -> bool {
 
 fn check_stagel_fallback_warnings(
     rel_path: &str,
-    lines: &[&str],
+    classified: &[LineCommentKind],
     warnings: &mut Vec<(String, usize, String)>,
 ) {
     let mut i = 0usize;
-    while let Some(&line) = lines.get(i) {
-        let trimmed = line.trim();
-        if is_comment_trimmed(trimmed)
-            && trimmed.to_lowercase().contains("reason for fallback")
+    while let Some(ck) = classified.get(i) {
+        if let LineCommentKind::Normal { body, .. } = ck
+            && body.to_lowercase().contains("reason for fallback")
         {
             let line_num = i.saturating_add(1);
-            let mut joined = trimmed.to_string();
+            let mut joined = body.clone();
             let mut j = i.saturating_add(1);
-            while let Some(&next) = lines.get(j) {
-                let nt = next.trim();
-                if is_comment_trimmed(nt) {
-                    joined.push(' ');
-                    joined.push_str(nt);
-                    j = j.saturating_add(1);
-                } else {
-                    break;
-                }
+            while let Some(LineCommentKind::Normal { body: next_body, .. }) =
+                classified.get(j)
+            {
+                joined.push(' ');
+                joined.push_str(next_body);
+                j = j.saturating_add(1);
             }
             if contains_within_bounds_phrase(&joined) {
                 warnings.push((
@@ -636,6 +863,69 @@ fn check_stagel_fallback_warnings(
     }
 }
 
+/// Validates `//!` inner docblocks: disallowed in `.sl3`/`.sr3`, and in `.em3`
+/// permitted strictly after `@EM3Syntax(...)` with only normal comments and
+/// blank lines intervening (before any other statements/declarations).
+fn check_inner_docblocks(
+    rel_path: &str,
+    lines: &[&str],
+    classified: &[LineCommentKind],
+    kind: LangFileKind,
+    violations: &mut Vec<StagelLintViolation>,
+) {
+    let mut saw_em3_syntax = false;
+    let mut saw_statement_after_syntax = false;
+    let mut saw_statement_before_syntax = false;
+
+    for (idx, ck) in classified.iter().enumerate() {
+        let line_no = idx.saturating_add(1);
+        match ck {
+            LineCommentKind::Shebang | LineCommentKind::Normal { .. } => {}
+            LineCommentKind::InnerDoc(_) => {
+                if kind != LangFileKind::Em3 {
+                    violations.push(StagelLintViolation {
+                        file: rel_path.to_string(),
+                        line: line_no,
+                        message: String::from(
+                            "inner docblock `//!` is only valid in `.em3` files right after `@EM3Syntax(...)`",
+                        ),
+                    });
+                } else if !saw_em3_syntax
+                    || saw_statement_before_syntax
+                    || saw_statement_after_syntax
+                {
+                    violations.push(StagelLintViolation {
+                        file: rel_path.to_string(),
+                        line: line_no,
+                        message: String::from(
+                            "inner docblock `//!` is only permitted after `@EM3Syntax(...)` (with only normal comments and blank lines in between)",
+                        ),
+                    });
+                }
+            }
+            LineCommentKind::Code => {
+                let Some(&line) = lines.get(idx) else {
+                    continue;
+                };
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                if kind == LangFileKind::Em3
+                    && !saw_em3_syntax
+                    && trimmed.to_ascii_lowercase().starts_with("@em3syntax(")
+                {
+                    saw_em3_syntax = true;
+                } else if saw_em3_syntax {
+                    saw_statement_after_syntax = true;
+                } else {
+                    saw_statement_before_syntax = true;
+                }
+            }
+        }
+    }
+}
+
 /// Lints a single `.sl3`, `.sr3`, or `.em3` file's contents.
 pub fn lint_lang_source(
     rel_path: &str,
@@ -648,6 +938,15 @@ pub fn lint_lang_source(
     };
     let normalized = content.replace("\r\n", "\n");
     let lines: Vec<&str> = normalized.lines().collect();
+    let classified = classify_source_lines(&lines, kind);
+
+    check_inner_docblocks(
+        rel_path,
+        &lines,
+        &classified,
+        kind,
+        &mut report.style_and_fn_violations,
+    );
 
     // 1. Line length, 4-space indentation, and mandatory blank line before
     // top-level verbs (`.sl3` and `.sr3` ONLY — intentionally excluded for `.em3`).
@@ -704,13 +1003,10 @@ pub fn lint_lang_source(
             if is_top_level_verb_line(line).is_some() {
                 let mut block_start = idx;
                 while let Some(prev_idx) = block_start.checked_sub(1) {
-                    let Some(&prev_line) = lines.get(prev_idx) else {
-                        break;
-                    };
-                    let prev_indent =
-                        prev_line.bytes().take_while(|&b| b == b' ').count();
-                    if prev_indent == 0 && is_comment_trimmed(prev_line.trim())
-                    {
+                    if matches!(
+                        classified.get(prev_idx),
+                        Some(LineCommentKind::Normal { col0: true, .. })
+                    ) {
                         block_start = prev_idx;
                     } else {
                         break;
@@ -733,9 +1029,35 @@ pub fn lint_lang_source(
     }
 
     // 2. Top-level declaration docblock requirement across `.sl3`, `.sr3`, and `.em3`.
+    let mut in_em3_file_sig = false;
+    let mut seen_em3_code_after_header = false;
     for (idx, &line) in lines.iter().enumerate() {
-        if is_top_level_decl_line(line)
-            && !has_preceding_docblock_comment(&lines, idx)
+        let trimmed = line.trim();
+        if kind == LangFileKind::Em3
+            && !is_line_comment(&classified, idx)
+            && !trimmed.is_empty()
+            && !trimmed.to_ascii_lowercase().starts_with("@em3syntax(")
+        {
+            if !seen_em3_code_after_header && trimmed.starts_with('(') {
+                in_em3_file_sig = !trimmed.contains(')');
+                seen_em3_code_after_header = true;
+                continue;
+            }
+            if in_em3_file_sig {
+                if trimmed.starts_with(')') || trimmed.contains("):") {
+                    in_em3_file_sig = false;
+                }
+                continue;
+            }
+            seen_em3_code_after_header = true;
+        }
+        if is_top_level_decl_line(
+            &lines,
+            &classified,
+            idx,
+            kind,
+            in_em3_file_sig,
+        ) && !has_preceding_docblock_comment(&classified, idx)
         {
             report.style_and_fn_violations.push(StagelLintViolation {
                 file: rel_path.to_string(),
@@ -750,14 +1072,15 @@ pub fn lint_lang_source(
     // 3. Function length limit (`<= 300` lines across `.sl3`, `.sr3`, and `.em3`).
     for (idx, &line) in lines.iter().enumerate() {
         let trimmed = line.trim();
-        if trimmed.is_empty() || is_comment_trimmed(trimmed) {
+        if trimmed.is_empty() || is_line_comment(&classified, idx) {
             continue;
         }
         let indent = line.bytes().take_while(|&b| b == b' ').count();
         if indent == 0
             && let Some(v_sig) = is_top_level_verb_line(line)
         {
-            let end_idx = compute_top_level_routine_end_idx(&lines, idx);
+            let end_idx =
+                compute_top_level_routine_end_idx(&lines, &classified, idx);
             let fn_lines = end_idx.saturating_sub(idx).saturating_add(1);
             if fn_lines > MAX_ROUTINE_LINES {
                 let fn_name = extract_verb_display_name(v_sig);
@@ -774,8 +1097,12 @@ pub fn lint_lang_source(
         } else if indent > 0
             && let Some(v_sig) = is_nested_verb_line(trimmed)
         {
-            let end_idx =
-                compute_nested_routine_end_idx(&lines, idx, indent);
+            let end_idx = compute_nested_routine_end_idx(
+                &lines,
+                &classified,
+                idx,
+                indent,
+            );
             let fn_lines = end_idx.saturating_sub(idx).saturating_add(1);
             if fn_lines > MAX_ROUTINE_LINES {
                 let fn_name = extract_verb_display_name(v_sig);
@@ -792,18 +1119,18 @@ pub fn lint_lang_source(
         }
     }
 
-    // 3. `unwrapOr` domain fallback rationale linter across `.sl3`, `.sr3`, and `.em3`
+    // 4. `unwrapOr` domain fallback rationale linter across `.sl3`, `.sr3`, and `.em3`
     // (skipping inline `test` blocks).
     check_stagel_fallback_warnings(
         rel_path,
-        &lines,
+        &classified,
         &mut report.unwrap_or_warnings,
     );
 
     let mut active_test_indent: Option<usize> = None;
     for (idx, &line) in lines.iter().enumerate() {
         let trimmed = line.trim();
-        if trimmed.is_empty() || is_comment_trimmed(trimmed) {
+        if trimmed.is_empty() || is_line_comment(&classified, idx) {
             continue;
         }
         let indent = line.bytes().take_while(|&b| b == b' ').count();
@@ -818,10 +1145,11 @@ pub fn lint_lang_source(
             continue;
         }
 
-        let words = scan_code_words_on_line(line);
+        let words = scan_code_words_on_line(line, classified.get(idx));
         let unwrap_count = words.iter().filter(|w| is_unwrap_or_token(w)).count();
         if unwrap_count > 0 {
-            let verified = is_verified_unwrap_or_at_line(&lines, idx);
+            let verified =
+                is_verified_unwrap_or_at_line(&lines, &classified, idx);
             for _ in 0..unwrap_count {
                 report.unwrap_or_total =
                     report.unwrap_or_total.saturating_add(1);
@@ -993,10 +1321,64 @@ mod tests {
             );
         }
 
-        // `//` comments also satisfy the docblock rule in EM3.
-        let em3_src = "// EM3 docblock.\n// @dc l200\npub v/u32/ok u32/x :: /x.\n";
+        // `:`, `//`, `#`, and `/* ... */` comments all satisfy the docblock rule in EM3,
+        // and `//!` inner docblocks are allowed strictly after `@EM3Syntax(...)` before statements.
+        let em3_src = concat!(
+            "#!/usr/bin/env em3\n",
+            "@EM3Syntax(Default 3.0)\n",
+            "/* License header\n",
+            " * line 2\n",
+            " */\n\n",
+            "//! File inner docblock.\n\n",
+            "// Slash docblock.\n",
+            "// @dc l200\n",
+            "pub v/u32/okSlash u32/x :: /x.\n\n",
+            "# Hash docblock.\n",
+            "fn okHash(u32 $x): u32 { return $x; }\n\n",
+            "/* Block docblock. */\n",
+            "class OkBlock {}\n",
+        );
         let em3_rep = lint_lang_source("ok.em3", LangFileKind::Em3, em3_src);
-        assert!(em3_rep.style_and_fn_violations.is_empty());
+        assert!(
+            em3_rep.style_and_fn_violations.is_empty(),
+            "unexpected violations: {:?}",
+            em3_rep.style_and_fn_violations
+        );
+
+        // `//!` before `@EM3Syntax(...)`, after statements, or in `.sr3` is rejected,
+        // and `//!` does not satisfy a following declaration's docblock requirement.
+        let bad_inner_before = "//! Too early\n@EM3Syntax(Default 3.0)\n";
+        assert_eq!(
+            lint_lang_source("b1.em3", LangFileKind::Em3, bad_inner_before)
+                .style_and_fn_violations
+                .len(),
+            1
+        );
+        let bad_inner_after = "@EM3Syntax(Default 3.0)\nuse std/math: add.\n//! Too late\n";
+        assert_eq!(
+            lint_lang_source("b2.em3", LangFileKind::Em3, bad_inner_after)
+                .style_and_fn_violations
+                .len(),
+            1
+        );
+        let bad_inner_as_decl_doc =
+            "@EM3Syntax(Default 3.0)\n//! Inner doc\nfn missingOwnDoc(): void {}\n";
+        assert_eq!(
+            lint_lang_source(
+                "b3.em3",
+                LangFileKind::Em3,
+                bad_inner_as_decl_doc
+            )
+            .style_and_fn_violations
+            .len(),
+            1
+        );
+        assert_eq!(
+            lint_lang_source("b4.sr3", LangFileKind::StageR3, "//! Not allowed\n")
+                .style_and_fn_violations
+                .len(),
+            1
+        );
     }
 
     #[test]

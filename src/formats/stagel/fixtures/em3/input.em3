@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-# Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files (a "file" typically being a node with another node indicating its name and its enclosing directory-node), and task management. A file doesn't have to contain only declarations - it declares a function with the name of the file, and optionally, parameters, a return type, and a checked `throws` clause:
+//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, checked generics (`/<T: Bound>`), flexible `match`, `Range/<T>` + `from foreach` builders, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -38,7 +38,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use std/bytes: explode, implode.
 use std/math: mod, truncRem, wrapMul.
 
-# Returns true when `items` has length zero (`bool`/`b` and `T[]`/`l/T` are canonical aliases).
+# Returns true when `items` has length zero (`:`, `//`, `/* */`, and `#` all attach as docblocks when on the line before a declaration).
 fn isEmpty(u32[] $items): bool {
     test works with empty list
         in u32[]: []
@@ -49,10 +49,10 @@ fn isEmpty(u32[] $items): bool {
     return 0_u64 == len($items).
 }
 
-# Inline inequality check terminated by a period.
+// Inline inequality check terminated by a period (`//` docblock).
 fn nne(i64 $a, i64 $b): bool { $a != $b. }
 
-# Inline inequality check terminated by a semicolon.
+/* Inline inequality check terminated by a semicolon (`/* */` docblock). */
 fn nneSemicolon(i64 $a, i64 $b): bool { $a != $b; }
 
 # Computes unsigned Euclidean modulus via `std/math:mod` (`throws error` is sugar for `result/<u32, error>`).
@@ -68,10 +68,24 @@ fn bitMix(u32 $a, u32 $b): u32 {
     return (~' $a &' $b) |' ($a ^' $b).
 }
 
+# Definition-checked monomorphized generic function (`/<T: Ord>`), callable as `clampVal(5_u32, 0_u32, 10_u32)` or `clampVal/<u32>(...)` with no turbofish.
+fn clampVal/<T: Ord>(T $x, T $lo, T $hi): T {
+    if ($x < $lo) {
+        return $lo;
+    } elif ($x > $hi) {
+        return $hi;
+    } else {
+        return $x;
+    }
+}
+
+# Root marker interface for `throws` error types.
 interface Throwable {}.
 
+# Base checked exception implementing `Throwable`.
 class Exception implements Throwable {}.
 
+# Concrete example exception subtype.
 class ExampleException extends Exception {}.
 
 # Classes use value / copy-on-write semantics (`$` copies as needed; `&` borrows in place).
@@ -88,6 +102,7 @@ class Foo {
     }
 } // sentence terminator is not inherently required
 
+# Subclass overriding `getVal` and demonstrating checked `throws` + `*?`.
 class DoubleFoo extends Foo {
     pub fn getVal(): u32 {
         return wrapMul($super->getVal(), 2_u32);
@@ -113,11 +128,35 @@ doubledVal = new DoubleFoo(2_u32)->val;
 // Arrow function syntax (explicit parameter types); trailing spaced `->` creates an anonymous graph Node
 double = (u32 $x): Node => { DoubleFoo::double($x) ->. }.
 
-// Tight `&` or `|` (no spaces) forms conjoined-constraint (`A&B`) and alternative (`A|B`) types
+# Distinct alternative class for `Foo|Bar` (`Dc 516` alternative type).
 class Bar {}
+
+// Orphan-safe `impl` block implementing an interface for a local type:
+# Formatting contract for human-readable labels.
+interface Labelable {
+    fn toLabel(): s;
+}
+
+impl Labelable for Bar {
+    fn toLabel(): s { return 'bar'; }
+}
+
+// Tight `&` or `|` (no spaces) forms conjoined-constraint (`A&B`) and alternative (`A|B`) types
 let $a = (): Foo|Bar => { Foo(1_u32) }
 
-// Template syntax: `?>` switches from code to literal output; `<?` switches back to code; inside templates and `"..."` strings, `{{expr}}` interpolates expressions, `@shorthand@` inserts a Dc (`@@` for literal `@`), and `\` escapes special characters.
+// Flexible PHP + StageR `match`: supports multi-value `eq` arms, `match (true)` guards, and variant/union destructuring:
+# Classifies a `Foo|Bar` value using `match`.
+fn describeFooOrBar(Foo|Bar $item): s {
+    return match ($item) {
+        Foo($f) => match ($f->val) {
+            0_u32, 1_u32 => "tiny",
+            else => "foo:{$f->val}"
+        },
+        Bar(_) => 'bar'
+    };
+}
+
+# Template syntax: `?>` switches from code to literal output; `<?` switches back to code; inside `?>...<?`, `{{expr}}` interpolates expressions and `@shorthand@` inserts a Dc (`@@` for literal `@`).
 v/s/formatGreeting = (s/name, b/upper): s {
     if ($upper) {
         ?>Hello@u123@, {{upper($name)}}!<?
@@ -126,9 +165,9 @@ v/s/formatGreeting = (s/name, b/upper): s {
     }
 }.
 
-// Equivalent to the above, using short-circuit `&&` (`bool`-only) and spaced ` . ` string concatenation
+# Equivalent to `formatGreeting`, using `"..."` `$`-triggered interpolation (`"$var"`, `"{$var}"`, `"$(expr)"`; lone `{` stays literal), short-circuit `&&`, and spaced ` . ` concat.
 v/s/formatGreeting2 = (s/name, b/upper): s {
-    $upper && return "Hello@u123@, {{upper($name)}}!"
+    $upper && return "Hello@u123@, $(upper($name))!"
     "Hello, " . $name . "!"
 }.
 
@@ -149,10 +188,10 @@ pid = $!
 
 // Prefix/shell-style calls also work; variables are one argument unless explicitly split:
 formatGreeting $wholeFileParameter true.
-// String interpolation (`{{...}}`) and CLI-style parameter names
-formatGreeting --name="foo{{$wholeFileParameter}}bar" --upper.
+// `"..."` interpolation (`"{$var}"`) and CLI-style parameter names
+formatGreeting --name="foo{$wholeFileParameter}bar" --upper.
 // Parameter names with parentheses
-formatGreeting(name: "foo{{$wholeFileParameter}}bar", upper: false).
+formatGreeting(name: "foo{$wholeFileParameter}bar", upper: false).
 
 // Streaming return value of one function into input of another via spaced `|`:
 formatGreeting $wholeFileParameter false | upper.
@@ -162,6 +201,37 @@ let r/<u32, l/u32> $arr = [
     1_u32 => [1_u32, 2_u32, 3_u32],
     2_u32 => [3_u32, 4_u32, 5_u32]
 ].
+
+// In-place Value/CoW map value mutation via `&v` (keys `$k` are read-only during iteration):
+foreach (&arr as $k => &v) {
+    &v = l/ from foreach (&v as $elem) {
+        yield $elem *? 2_u32;
+    };
+}
+
+// Re-keying / building collections with `r/ from foreach` + `yield` / `yield from`, `O(1)` `Range/<T>` (`0..3`), `loop` + `break $val`, and `breakTo`:
+flattened = l/ from foreach (1_u32..=2_u32 as $key) {
+    if (let some($sub) = get(&arr, $key)) {
+        yield from $sub;
+    }
+}.
+
+firstOverFour = loop {
+    outer: foreach ($flattened as $n) {
+        if ($n > 4_u32) {
+            break $n;
+        }
+        if ($n == 0_u32) {
+            continueTo outer;
+        }
+    } else {
+        break 0_u32;
+    }
+}.
+
+// Multiple assignment via `from` (infallible on statically sized literals/tuples; `from?` on dynamic `l/T`):
+let u32 $firstPair, u32 $secondPair from [5_u32, 6_u32].
+let u32 $dynA, u32 $dynB from? $flattened.
 
 relet r/{1_u32: l/u32, 2_u32: l/u32} $arr = [
     1_u32: [1_u32, 2_u32, 3_u32],
@@ -177,6 +247,9 @@ makeFile: !$writtenOnce && ("abc" ->, example.txt)?; // makeFile is a scope-safe
 $writtenOnce = true;
 goto makeFile; // only writes the file once. Labels can also be numbers (BASIC-style) when definite-init is respected:
 10: CONST U32 FIVE = 5_U32.
+
+// Note that makinge a file returns a File, which in Collective Toolbox workspace environment would typically be backed by a Node representing the data with graph statements relating its enclosing directories to it and its name (basically "links" in the hardlink/Unix sense).
+echo "a" -> "example.txt"
 
 // Creates an anonymous node in the current graph with no path when nothing follows spaced `->`:
 Node $abc = "abc" ->;
@@ -204,7 +277,7 @@ new VBox(
 
 "abc" // literal streams into the file's returned `s`
 
-# Below this line - StageR-style VSO declarations (using EM3's uniform `\` string escapes and total `result/T` math)
+// Below this line - StageR-style VSO declarations (including `elif` + `else`, EM3's uniform `\` string escapes, and total `result/T` math)
 
 : Computes signed truncating remainder via `std/math:truncRem`.
 v/result/i32/remStep i32/a i32/b
@@ -212,6 +285,24 @@ v/result/i32/remStep i32/a i32/b
         in i32:-7 i32:3
         out result/i32:ok i32:-1
     truncRem i32/a i32/b.
+
+: Classifies an integer's sign using `elif` and `else`.
+v/i32/signBucket i32/x
+    test negative
+        in i32:-4
+        out i32:-1
+    test zero
+        in i32:0
+        out i32:0
+    test positive
+        in i32:9
+        out i32:1
+    if lt /x i32:0
+        i32:-1
+    elif eq /x i32:0
+        i32:0
+    else
+        i32:1.
 
 : Concatenates two `u32` lists.
 v/l/u32/appendU32 l/u32/a l/u32/b
