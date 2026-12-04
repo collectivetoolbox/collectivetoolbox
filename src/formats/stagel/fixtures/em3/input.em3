@@ -102,12 +102,12 @@ bar = new DoubleFoo(2)->val; // 4
 // Arrow function syntax; node creation
 double = ($x): Node => { DoubleFoo::double($x) >. }.
 
-// Template syntax: ?> switches from code to literal output; <? switches from literal output to code; .
+// Template syntax: ?> switches from code to literal output; <? switches from literal output to code; @ calls a function.
 v/formatGreeting = (s/name, b/upper): s {
     if ($upper) {
         ?>Hello, @upper(name)!<?
     }
-    ?>Hello, <? echo($name) ?>!<?
+    ?>Hello, <?= $name ?>!<?
 }.
 
 // Calling a function at the top level:
@@ -135,6 +135,23 @@ Node $abc = "abc" >;
 mkdir subdir && cd subdir
 
 ls // return value
+
+// Spoken-style syntax should be accepted.
+Let var i32 var bar var i32 var foo.
+
+// t is a built-in function that translates to the current locale's language:
+
+new VBox(
+    Label(
+        text: t("Let var i32 5_i32.") // will parse the text as EM3 and translate it
+    )
+    // "new" is optional syntax sugar; a class name is a constuctor
+    new Button(
+        label: t("Do logout.")
+    )
+)
+
+"abc" // literal is echoed
 
 # Below this line - normal StageR should also work
 
