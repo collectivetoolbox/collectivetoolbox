@@ -491,13 +491,14 @@ pub v/u128Val/u128ShlRaw u128Val/a u32/cnt
     const u64/hi field /a u32:1.
     if eq /cnt u32:0
         /a
-        if lt /cnt u32:64
-            structNew u128Val:
-                shl /lo /cnt bitOr shl /hi /cnt shr /lo sub u32:64 /cnt
-            ::
-            if eq /cnt u32:64
-                structNew u128Val: u64:0 /lo ::
-                structNew u128Val: u64:0 shl /lo sub /cnt u32:64 ::.
+    elif lt /cnt u32:64
+        structNew u128Val:
+            shl /lo /cnt bitOr shl /hi /cnt shr /lo sub u32:64 /cnt
+        ::
+    elif eq /cnt u32:64
+        structNew u128Val: u64:0 /lo ::
+    else
+        structNew u128Val: u64:0 shl /lo sub /cnt u32:64 ::.
 
 : Internal raw logical right shift for `0 <= cnt < 128`.
 : @dc l8589980781
@@ -511,13 +512,14 @@ pub v/u128Val/u128ShrRaw u128Val/a u32/cnt
     const u64/hi field /a u32:1.
     if eq /cnt u32:0
         /a
-        if lt /cnt u32:64
-            structNew u128Val:
-                bitOr shr /lo /cnt shl /hi sub u32:64 /cnt shr /hi /cnt
-            ::
-            if eq /cnt u32:64
-                structNew u128Val: /hi u64:0 ::
-                structNew u128Val: shr /hi sub /cnt u32:64 u64:0 ::.
+    elif lt /cnt u32:64
+        structNew u128Val:
+            bitOr shr /lo /cnt shl /hi sub u32:64 /cnt shr /hi /cnt
+        ::
+    elif eq /cnt u32:64
+        structNew u128Val: /hi u64:0 ::
+    else
+        structNew u128Val: shr /hi sub /cnt u32:64 u64:0 ::.
 
 : Total StageR 3 `shl` for `u128` (`tup: b u128Val u8 ::`, returning
 : `errOverflow` when `cnt >= 128`).

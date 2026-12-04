@@ -176,29 +176,28 @@ pub v/u64/lenDctf dcVal/c
     if eq /hi u64:0
         if le /lo u64:127
             u64:1
-            if le /lo u64:2047
-                u64:2
-                if le /lo u64:65535
-                    u64:3
-                    if le /lo u64:2097151
-                        u64:4
-                        if le /lo u64:67108863
-                            u64:5
-                            if le /lo u64:2147483647
-                                u64:6
-                                if le /lo u64:68719476735
-                                    u64:7
-                                    do
-                                        const u32/lz u128Clz dcToU128Raw /c.
-                                        const u32/bits sub u32:128 /lz.
-                                        const u32/k
-                                            if le /bits u32:38
-                                                u32:0
-                                                div
-                                                    add sub /bits u32:38 u32:5
-                                                    u32:6.
-                                        add u64:8 conv /k u64.
-                                    ::
+        elif le /lo u64:2047
+            u64:2
+        elif le /lo u64:65535
+            u64:3
+        elif le /lo u64:2097151
+            u64:4
+        elif le /lo u64:67108863
+            u64:5
+        elif le /lo u64:2147483647
+            u64:6
+        elif le /lo u64:68719476735
+            u64:7
+        else
+            do
+                const u32/lz u128Clz dcToU128Raw /c.
+                const u32/bits sub u32:128 /lz.
+                const u32/k
+                    if le /bits u32:38
+                        u32:0
+                        div add sub /bits u32:38 u32:5 u32:6.
+                add u64:8 conv /k u64.
+            ::
         do
             const u32/lz u128Clz dcToU128Raw /c.
             const u32/bits sub u32:128 /lz.
@@ -225,30 +224,31 @@ v/void/encodeDctfPush buf/u8/out dcVal/c
             let u8/leadPrefix u8:192.
             if le /lo u64:2047
                 nop
-                if le /lo u64:65535
-                    do
-                        set /contCount u32:2.
-                        set /leadPrefix u8:224.
-                    ::
-                    if le /lo u64:2097151
-                        do
-                            set /contCount u32:3.
-                            set /leadPrefix u8:240.
-                        ::
-                        if le /lo u64:67108863
-                            do
-                                set /contCount u32:4.
-                                set /leadPrefix u8:248.
-                            ::
-                            if le /lo u64:2147483647
-                                do
-                                    set /contCount u32:5.
-                                    set /leadPrefix u8:252.
-                                ::
-                                do
-                                    set /contCount u32:6.
-                                    set /leadPrefix u8:254.
-                                ::.
+            elif le /lo u64:65535
+                do
+                    set /contCount u32:2.
+                    set /leadPrefix u8:224.
+                ::
+            elif le /lo u64:2097151
+                do
+                    set /contCount u32:3.
+                    set /leadPrefix u8:240.
+                ::
+            elif le /lo u64:67108863
+                do
+                    set /contCount u32:4.
+                    set /leadPrefix u8:248.
+                ::
+            elif le /lo u64:2147483647
+                do
+                    set /contCount u32:5.
+                    set /leadPrefix u8:252.
+                ::
+            else
+                do
+                    set /contCount u32:6.
+                    set /leadPrefix u8:254.
+                ::.
             const u32/topShift mul /contCount u32:6.
             bufPush /out bitOr /leadPrefix conv shr /lo /topShift u8.
             let u32/idx u32:0.
@@ -310,31 +310,28 @@ pub v/l/u8/encodeDcStream l/dcVal/tokens
         if eq /hi u64:0
             if le /lo u64:127
                 bufPush /out conv /lo u8
-                if and ge /lo u64:65536 le /lo u64:2097151
-                    do
-                        bufPush /out bitOr u8:240 conv shr /lo u32:18 u8.
-                        bufPush /out
-                            bitOr u8:128 conv bitAnd shr /lo u32:12 u64:63 u8.
-                        bufPush /out
-                            bitOr u8:128 conv bitAnd shr /lo u32:6 u64:63 u8.
-                        bufPush /out bitOr u8:128 conv bitAnd /lo u64:63 u8.
-                    ::
-                    if and ge /lo u64:2097152 le /lo u64:67108863
-                        do
-                            bufPush /out bitOr u8:248 conv shr /lo u32:24 u8.
-                            bufPush /out
-                                bitOr u8:128
-                                    conv bitAnd shr /lo u32:18 u64:63 u8.
-                            bufPush /out
-                                bitOr u8:128
-                                    conv bitAnd shr /lo u32:12 u64:63 u8.
-                            bufPush /out
-                                bitOr u8:128
-                                    conv bitAnd shr /lo u32:6 u64:63 u8.
-                            bufPush /out
-                                bitOr u8:128 conv bitAnd /lo u64:63 u8.
-                        ::
-                        encodeDctfPush /out /tok
+            elif and ge /lo u64:65536 le /lo u64:2097151
+                do
+                    bufPush /out bitOr u8:240 conv shr /lo u32:18 u8.
+                    bufPush /out
+                        bitOr u8:128 conv bitAnd shr /lo u32:12 u64:63 u8.
+                    bufPush /out
+                        bitOr u8:128 conv bitAnd shr /lo u32:6 u64:63 u8.
+                    bufPush /out bitOr u8:128 conv bitAnd /lo u64:63 u8.
+                ::
+            elif and ge /lo u64:2097152 le /lo u64:67108863
+                do
+                    bufPush /out bitOr u8:248 conv shr /lo u32:24 u8.
+                    bufPush /out
+                        bitOr u8:128 conv bitAnd shr /lo u32:18 u64:63 u8.
+                    bufPush /out
+                        bitOr u8:128 conv bitAnd shr /lo u32:12 u64:63 u8.
+                    bufPush /out
+                        bitOr u8:128 conv bitAnd shr /lo u32:6 u64:63 u8.
+                    bufPush /out bitOr u8:128 conv bitAnd /lo u64:63 u8.
+                ::
+            else
+                encodeDctfPush /out /tok
             encodeDctfPush /out /tok.
     ::.
     bufFreeze /out.
@@ -401,31 +398,32 @@ pub v/tup: b dcVal u64 ::/decodeDctfOne l/u8/bytes u64/pos
             set /minLo u64:128.
             set /leadMask u8:31.
         ::
-        if eq bitAnd /first u8:240 u8:224
-            do
-                set /seqLen u64:3.
-                set /minLo u64:2048.
-                set /leadMask u8:15.
-            ::
-            if eq bitAnd /first u8:248 u8:240
-                do
-                    set /seqLen u64:4.
-                    set /minLo u64:65536.
-                    set /leadMask u8:7.
-                ::
-                if eq bitAnd /first u8:252 u8:248
-                    do
-                        set /seqLen u64:5.
-                        set /minLo u64:2097152.
-                        set /leadMask u8:3.
-                    ::
-                    if eq bitAnd /first u8:254 u8:252
-                        do
-                            set /seqLen u64:6.
-                            set /minLo u64:67108864.
-                            set /leadMask u8:1.
-                        ::
-                        nop.
+    elif eq bitAnd /first u8:240 u8:224
+        do
+            set /seqLen u64:3.
+            set /minLo u64:2048.
+            set /leadMask u8:15.
+        ::
+    elif eq bitAnd /first u8:248 u8:240
+        do
+            set /seqLen u64:4.
+            set /minLo u64:65536.
+            set /leadMask u8:7.
+        ::
+    elif eq bitAnd /first u8:252 u8:248
+        do
+            set /seqLen u64:5.
+            set /minLo u64:2097152.
+            set /leadMask u8:3.
+        ::
+    elif eq bitAnd /first u8:254 u8:252
+        do
+            set /seqLen u64:6.
+            set /minLo u64:67108864.
+            set /leadMask u8:1.
+        ::
+    else
+        nop.
     if gt add /pos /seqLen /blen
         return tupNew: false dcNew u64:0 u64:0 /pos ::
         nop.
@@ -639,17 +637,18 @@ pub v/tup: b l/u8 ::/unescapeDctfStringLitBytes l/u8/rawBytes
                     nop.
                 set /i wrapAdd /i u64:4.
             ::
-            if eq /b0 u32:248
-                set /i wrapAdd /i u64:5
-                if lt /b0 u32:128
-                    set /i wrapAdd /i u64:1
-                    do
-                        const u64/tlen dctfTokenByteLen /rawBytes /i /end.
-                        if or eq /tlen u64:0 gt wrapAdd /i /tlen /end
-                            return tupNew: false b"" ::
-                            nop.
-                        set /i wrapAdd /i /tlen.
-                    ::.
+        elif eq /b0 u32:248
+            set /i wrapAdd /i u64:5
+        elif lt /b0 u32:128
+            set /i wrapAdd /i u64:1
+        else
+            do
+                const u64/tlen dctfTokenByteLen /rawBytes /i /end.
+                if or eq /tlen u64:0 gt wrapAdd /i /tlen /end
+                    return tupNew: false b"" ::
+                    nop.
+                set /i wrapAdd /i /tlen.
+            ::.
     ::.
     while lt /i /end do
         const u32/b0 conv get /rawBytes /i u32.
@@ -696,21 +695,22 @@ pub v/tup: b l/u8 ::/unescapeDctfStringLitBytes l/u8/rawBytes
                     nop.
                 set /i /i4.
             ::
-            if eq /b0 u32:248
-                do
-                    const u64/i5 wrapAdd /i u64:5.
-                    if gt /i5 /end return tupNew: false b"" :: nop.
-                    set /i /i5.
-                ::
-                if lt /b0 u32:128
-                    set /i wrapAdd /i u64:1
-                    do
-                        const u64/tlen dctfTokenByteLen /rawBytes /i /end.
-                        if or eq /tlen u64:0 gt wrapAdd /i /tlen /end
-                            return tupNew: false b"" ::
-                            nop.
-                        set /i wrapAdd /i /tlen.
-                    ::.
+        elif eq /b0 u32:248
+            do
+                const u64/i5 wrapAdd /i u64:5.
+                if gt /i5 /end return tupNew: false b"" :: nop.
+                set /i /i5.
+            ::
+        elif lt /b0 u32:128
+            set /i wrapAdd /i u64:1
+        else
+            do
+                const u64/tlen dctfTokenByteLen /rawBytes /i /end.
+                if or eq /tlen u64:0 gt wrapAdd /i /tlen /end
+                    return tupNew: false b"" ::
+                    nop.
+                set /i wrapAdd /i /tlen.
+            ::.
     ::.
     if not /hasEscape return tupNew: true slice /rawBytes u64:16 /end :: nop.
     if gt /end /runStart bufExtend /out slice /rawBytes /runStart /end nop.
@@ -925,23 +925,21 @@ pub v/l/dcVal/tokBinaryBytes l/u8/bytes
             bufPush /out dcShort u32:195.
             bufPush /out dcShort u32:195.
         ::
-        if eq /rem u64:2
-            do
-                const u8/b0 get /bytes /i.
-                const u8/b1 get /bytes add /i u64:1.
-                bufPush /out dcShort add u32:127 conv shr /b0 u32:2 u32.
-                bufPush /out
-                    dcShort
-                        add u32:127
-                            conv
-                                bitOr
-                                    shl bitAnd /b0 u8:3 u32:4
-                                    shr /b1 u32:4 u32.
-                bufPush /out
-                    dcShort add u32:127 conv shl bitAnd /b1 u8:15 u32:2 u32.
-                bufPush /out dcShort u32:195.
-            ::
-            nop.
+    elif eq /rem u64:2
+        do
+            const u8/b0 get /bytes /i.
+            const u8/b1 get /bytes add /i u64:1.
+            bufPush /out dcShort add u32:127 conv shr /b0 u32:2 u32.
+            bufPush /out
+                dcShort
+                    add u32:127
+                        conv bitOr shl bitAnd /b0 u8:3 u32:4 shr /b1 u32:4 u32.
+            bufPush /out
+                dcShort add u32:127 conv shl bitAnd /b1 u8:15 u32:2 u32.
+            bufPush /out dcShort u32:195.
+        ::
+    else
+        nop.
     bufPush /out dcShort u32:204.
     bufFreeze /out.
 
@@ -971,7 +969,10 @@ pub v/u64/skipOneComment l/dcVal/tokens u64/pos
         const u32/sid dcShortId get /tokens /i.
         if eq /sid u32:255
             set /i add /i u64:2
-            if eq /sid /closeSid return add /i u64:1 set /i add /i u64:1.
+        elif eq /sid /closeSid
+            return add /i u64:1
+        else
+            set /i add /i u64:1.
     ::.
     /tlen.
 
@@ -1077,15 +1078,14 @@ pub v/tup: b l/u8 u64 ::/readIdentBytes l/dcVal/tokens u64/pos
                     ::
                     set /i add /i u64:2.
             ::
-            if eq /sid u32:255
-                do
-                    if ge add /i u64:1 /tlen
-                        return tupNew: false b"" /pos ::
-                        nop.
-                    set /ch get /tokens add /i u64:1.
-                    set /i add /i u64:2.
-                ::
-                set /i add /i u64:1.
+        elif eq /sid u32:255
+            do
+                if ge add /i u64:1 /tlen return tupNew: false b"" /pos :: nop.
+                set /ch get /tokens add /i u64:1.
+                set /i add /i u64:2.
+            ::
+        else
+            set /i add /i u64:1.
         if or ne field /ch u32:1 u64:0 gt field /ch u32:0 u64:127
             return tupNew: false b"" /pos ::
             nop.
@@ -1172,20 +1172,20 @@ pub v/tup: b dcVal l/dcVal u64 ::/readEscapedLiteral l/dcVal/tokens u64/pos
                         set /i wrapAdd /i u64:2.
                     ::.
             ::
-            if eq /sid u32:255
-                do
-                    const u64/i1 wrapAdd /i u64:1.
-                    if ge /i1 /tlen
-                        return
-                            tupNew: false dcNew u64:0 u64:0 l/dcVal: :: /pos ::
-                        nop.
-                    bufPush /payload get /tokens /i1.
-                    set /i wrapAdd /i u64:2.
-                ::
-                do
-                    bufPush /payload /tok.
-                    set /i wrapAdd /i u64:1.
-                ::.
+        elif eq /sid u32:255
+            do
+                const u64/i1 wrapAdd /i u64:1.
+                if ge /i1 /tlen
+                    return tupNew: false dcNew u64:0 u64:0 l/dcVal: :: /pos ::
+                    nop.
+                bufPush /payload get /tokens /i1.
+                set /i wrapAdd /i u64:2.
+            ::
+        else
+            do
+                bufPush /payload /tok.
+                set /i wrapAdd /i u64:1.
+            ::.
     ::.
     tupNew: false dcNew u64:0 u64:0 l/dcVal: :: /pos ::.
 

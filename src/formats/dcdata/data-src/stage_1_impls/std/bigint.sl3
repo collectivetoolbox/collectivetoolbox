@@ -458,9 +458,10 @@ pub v/bigInt/add bigInt/a bigInt/b
             const i32/mc cmpMag /la /lb.
             if eq /mc i32:0
                 /intZero
-                if gt /mc i32:0
-                    makeBigInt /na subMag /la /lb
-                    makeBigInt /nb subMag /lb /la.
+            elif gt /mc i32:0
+                makeBigInt /na subMag /la /lb
+            else
+                makeBigInt /nb subMag /lb /la.
         ::.
 
 : Infallible subtraction `a - b` on `bigInt`.

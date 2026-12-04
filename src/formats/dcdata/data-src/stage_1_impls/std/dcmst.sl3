@@ -123,16 +123,17 @@ pub v/u64/byteLen l/dcVal/chars
                         set /idx /clen.
                     ::.
             ::
-            if eq /sid u32:203
-                do
-                    const tup: u64 u64 ::/fb measureBinaryFrame /chars /idx.
-                    set /idx field /fb u32:0.
-                    set /total add /total field /fb u32:1.
-                ::
-                do
-                    set /total add /total lenDctf /ch.
-                    set /idx add /idx u64:1.
-                ::.
+        elif eq /sid u32:203
+            do
+                const tup: u64 u64 ::/fb measureBinaryFrame /chars /idx.
+                set /idx field /fb u32:0.
+                set /total add /total field /fb u32:1.
+            ::
+        else
+            do
+                set /total add /total lenDctf /ch.
+                set /idx add /idx u64:1.
+            ::.
     ::.
     /total.
 
@@ -185,12 +186,13 @@ pub v/tup: b l/dcVal u8 ::/tryDcsFromS l/dcVal/chars
                 bufPush /out /esc.
                 set /idx add /idx u64:2.
             ::
-            if or eq /sid u32:203 eq /sid u32:204
-                return tupNew: false l/dcVal: :: /errInvalidEncoding ::
-                do
-                    bufPush /out /ch.
-                    set /idx add /idx u64:1.
-                ::.
+        elif or eq /sid u32:203 eq /sid u32:204
+            return tupNew: false l/dcVal: :: /errInvalidEncoding ::
+        else
+            do
+                bufPush /out /ch.
+                set /idx add /idx u64:1.
+            ::.
     ::.
     tupNew: true bufFreeze /out u8:0 ::.
 
@@ -240,17 +242,18 @@ v/l/l/dcVal/dcmstAtomicUnits l/dcVal/chars
                 bufPush /units slice /chars /idx /endIdx.
                 set /idx /endIdx.
             ::
-            if eq /sid u32:203
-                do
-                    const tup: u64 u64 ::/fb measureBinaryFrame /chars /idx.
-                    const u64/nextIdx field /fb u32:0.
-                    bufPush /units slice /chars /idx /nextIdx.
-                    set /idx /nextIdx.
-                ::
-                do
-                    bufPush /units l/dcVal: /ch ::.
-                    set /idx add /idx u64:1.
-                ::.
+        elif eq /sid u32:203
+            do
+                const tup: u64 u64 ::/fb measureBinaryFrame /chars /idx.
+                const u64/nextIdx field /fb u32:0.
+                bufPush /units slice /chars /idx /nextIdx.
+                set /idx /nextIdx.
+            ::
+        else
+            do
+                bufPush /units l/dcVal: /ch ::.
+                set /idx add /idx u64:1.
+            ::.
     ::.
     bufFreeze /units.
 

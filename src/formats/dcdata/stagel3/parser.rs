@@ -109,12 +109,13 @@ const BUILTIN_HEAD_WORDS: &[&str] = &[
     "type",
     "enum",
     "test",
-    // Binding, control-flow, pattern, & literal head forms (19)
+    // Binding, control-flow, pattern, & literal head forms (20)
     "let",
     "const",
     "set",
     "do",
     "if",
+    "elif",
     "while",
     "foreach",
     "match",
@@ -850,10 +851,12 @@ mod tests {
             .expect_err("3-space comment indentation must fail");
         assert!(err_comment.to_string().contains("multiple of 4"));
 
-        // 8-space indentation for routine body (expected 4)
-        let err_eight = parse_module("v/u32/f u32/a\n        u32/a.\n")
-            .expect_err("8-space routine body must fail");
-        assert!(err_eight.to_string().contains("expected column 5"));
+        // 12-space indentation for routine body (expected 4; +8 is reserved for wrapped params)
+        let err_twelve = parse_module("v/u32/f u32/a\n            u32/a.\n")
+            .expect_err("12-space routine body must fail");
+        assert!(err_twelve.to_string().contains("expected column 5"));
+        let _err_eight = parse_module("v/u32/f u32/a\n        u32/a.\n")
+            .expect_err("8-space statement without body must fail");
 
         // Top-level declaration indented by 4 spaces (expected column 1)
         let err_top = parse_module("    const u32/x u32:1.\n")

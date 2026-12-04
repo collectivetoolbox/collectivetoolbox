@@ -635,9 +635,10 @@ pub v/tup: b i128Val u8 ::/tryMod i128Val/a i128Val/b
     const i128Val/tr field /trRes u32:1.
     if not isNeg /tr
         tupNew: true /tr u8:0 ::
-        if not isNeg /b
-            tupNew: true wrapAdd /tr /b u8:0 ::
-            tupNew: true wrapSub /tr /b u8:0 ::.
+    elif not isNeg /b
+        tupNew: true wrapAdd /tr /b u8:0 ::
+    else
+        tupNew: true wrapSub /tr /b u8:0 ::.
 
 : Bitwise AND on `i128Val`.
 : @dc l8589980727

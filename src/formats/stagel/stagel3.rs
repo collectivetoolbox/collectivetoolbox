@@ -690,10 +690,10 @@ pub v/result/u64/doubleNz u64/x
 
         let report =
             seed_linker::eval_sl3_inline_tests_with_seed_graph(src, sg)?;
-        assert_eq!(report.ensure_all_passed()?, 10);
+        assert_eq!(report.ensure_all_passed()?, 13);
         let roundtrip_report =
             seed_linker::eval_sl3_inline_tests_with_seed_graph(&text1, sg)?;
-        assert_eq!(roundtrip_report.ensure_all_passed()?, 10);
+        assert_eq!(roundtrip_report.ensure_all_passed()?, 13);
 
         // Inline anonymous routine calls are gated out of the StageL 3 ASCII parser.
         assert!(
@@ -716,12 +716,12 @@ pub v/result/u64/doubleNz u64/x
         assert_eq!(tokens1, tokens2);
 
         let report = eval::run_sr3_module_inline_tests(src)?;
-        assert_eq!(report.ensure_all_passed()?, 6);
+        assert_eq!(report.ensure_all_passed()?, 9);
 
         let sg = ctb_formats_dcdata::SeedGraphIndex::shared()?;
         let sg_report =
             seed_linker::eval_sr3_inline_tests_with_seed_graph(src, sg)?;
-        assert_eq!(sg_report.ensure_all_passed()?, 6);
+        assert_eq!(sg_report.ensure_all_passed()?, 9);
 
         // Multi-line inline anonymous routine calls in StageR 3 must indent body +8 and closing "::" +4.
         assert!(

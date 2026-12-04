@@ -249,8 +249,14 @@ impl Parser {
                     "'{word}' declaration at {span} is only allowed at module top level"
                 )
             }
-            "case" | "else" if self.dialect == StageDialect::StageR3 => {
-                bail!("Unexpected '{word}' outside 'match' at {span}")
+            "elif" => {
+                bail!("Unexpected 'elif' outside 'if' at {span}")
+            }
+            "else" => {
+                bail!("Unexpected 'else' outside 'if' or 'match' at {span}")
+            }
+            "case" if self.dialect == StageDialect::StageR3 => {
+                bail!("Unexpected 'case' outside 'match' at {span}")
             }
             "ns" | "use" => {
                 bail!("'{word}' at {span} is only allowed at module header")
@@ -348,17 +354,7 @@ impl Parser {
                 }))
             }
             "do" => Ok(Some(self.parse_do_block(span, enclosing_is_void)?)),
-            "if" => {
-                let cond = Box::new(self.parse_expr(enclosing_is_void)?);
-                let then_branch = Box::new(self.parse_expr(enclosing_is_void)?);
-                let else_branch = Box::new(self.parse_expr(enclosing_is_void)?);
-                Ok(Some(Expr::If {
-                    cond,
-                    then_branch,
-                    else_branch,
-                    span,
-                }))
-            }
+            "if" => Ok(Some(self.parse_if_expr(span, enclosing_is_void)?)),
             "while" => {
                 let cond = Box::new(self.parse_expr(enclosing_is_void)?);
                 let body = Box::new(self.parse_expr(enclosing_is_void)?);
@@ -418,6 +414,103 @@ impl Parser {
             }
             _ => Ok(None),
         }
+    }
+
+    fn parse_if_expr(
+        &mut self,
+        span: Span,
+        enclosing_is_void: bool,
+    ) -> Result<Expr> {
+        let cond = Box::new(self.parse_expr(enclosing_is_void)?);
+        let then_branch = Box::new(self.parse_expr(enclosing_is_void)?);
+        let mut clauses = vec![(cond, then_branch, span)];
+        let mut saw_elif = false;
+
+        loop {
+            let Some(next) = self.peek_skip_comments() else {
+                break;
+            };
+            let LexKind::Word(raw_next) = &next.kind else {
+                break;
+            };
+            let (base_next, next_props) = if self.dialect == StageDialect::StageR3
+            {
+                strip_trailing_prop(raw_next)
+            } else {
+                (raw_next.as_str(), 0)
+            };
+            if base_next != "elif" {
+                break;
+            }
+            let next_span = next.span;
+            ensure!(
+                next_props == 0,
+                "Error propagation belongs on the leading 'if?' rather than 'elif' at {next_span}"
+            );
+            let _ = self.consume_comments(false)?;
+            self.pos = self.pos.saturating_add(1);
+            let elif_cond = Box::new(self.parse_expr(enclosing_is_void)?);
+            let elif_then = Box::new(self.parse_expr(enclosing_is_void)?);
+            clauses.push((elif_cond, elif_then, next_span));
+            saw_elif = true;
+        }
+
+        if saw_elif {
+            let _ = self.consume_comments(false)?;
+            let else_tok = self
+                .peek()
+                .with_context(|| {
+                    format!(
+                        "Expected 'else' after 'elif' chain starting at {span}"
+                    )
+                })?
+                .clone();
+            if let LexKind::Word(raw_else) = &else_tok.kind
+                && self.dialect == StageDialect::StageR3
+            {
+                let (base_else, else_props) = strip_trailing_prop(raw_else);
+                if base_else == "else" && else_props > 0 {
+                    bail!(
+                        "Error propagation belongs on the leading 'if?' rather than 'else' at {}",
+                        else_tok.span
+                    );
+                }
+            }
+            ensure!(
+                matches!(&else_tok.kind, LexKind::Word(w) if w == "else"),
+                "Expected 'else' before final fallback of 'elif' chain at {}, found {:?}",
+                else_tok.span,
+                else_tok.kind
+            );
+            self.pos = self.pos.saturating_add(1);
+        } else if let Some(next) = self.peek_skip_comments()
+            && let LexKind::Word(raw_else) = &next.kind
+        {
+            if self.dialect == StageDialect::StageR3 {
+                let (base_else, else_props) = strip_trailing_prop(raw_else);
+                if base_else == "else" && else_props > 0 {
+                    bail!(
+                        "Error propagation belongs on the leading 'if?' rather than 'else' at {}",
+                        next.span
+                    );
+                }
+            }
+            if raw_else == "else" {
+                let _ = self.consume_comments(false)?;
+                self.pos = self.pos.saturating_add(1);
+            }
+        }
+
+        let mut acc = self.parse_expr(enclosing_is_void)?;
+        while let Some((c, t, s)) = clauses.pop() {
+            acc = Expr::If {
+                cond: c,
+                then_branch: t,
+                else_branch: Box::new(acc),
+                span: s,
+            };
+        }
+        Ok(acc)
     }
 
     fn parse_struct_new_expr(

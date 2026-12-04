@@ -73,21 +73,22 @@ pub v/dcKind/classifyDc dc/ch
             : Reason for fallback: gid <= 1_114_111 fits in u32.
             dcKind:unicode unwrapOr conv /gid u32 u32:0.
         ::
-        if le /gid u128:2228223
-            do
-                const u128/off wrapSub /gid u128:1114112.
-                : Reason for fallback: range 1_114_112..=2_228_223 yields
-                : offset 0..=1_114_111, fitting in u32.
-                dcKind:short unwrapOr conv /off u32 u32:0.
-            ::
-            if le /gid u128:3342335
-                do
-                    const u128/off wrapSub /gid u128:2228224.
-                    : Reason for fallback: range 2_228_224..=3_342_335 yields
-                    : offset 0..=1_114_111, fitting in u32.
-                    dcKind:format wrap unwrapOr conv /off u32 u32:0 formatId.
-                ::
-                dcKind:long /gid.
+    elif le /gid u128:2228223
+        do
+            const u128/off wrapSub /gid u128:1114112.
+            : Reason for fallback: range 1_114_112..=2_228_223 yields
+            : offset 0..=1_114_111, fitting in u32.
+            dcKind:short unwrapOr conv /off u32 u32:0.
+        ::
+    elif le /gid u128:3342335
+        do
+            const u128/off wrapSub /gid u128:2228224.
+            : Reason for fallback: range 2_228_224..=3_342_335 yields
+            : offset 0..=1_114_111, fitting in u32.
+            dcKind:format wrap unwrapOr conv /off u32 u32:0 formatId.
+        ::
+    else
+        dcKind:long /gid.
 
 : Returns `true` when `ch` lies in the Unicode region (`0..=0x10FFFF`,
 : including surrogates).
@@ -417,35 +418,33 @@ v/result/dc/parseDcDcs dcs/chars
                             result/dc:err error:numberOutsideFormatRange
                             result/dc:ok dcFromU128 add? u128:2228224 /rawFmt.
                 ::
-                if eq /headCode u128:117
-                    match parseLowerHexU32Dcs /chars u64:1
-                        case badSyntax result/dc:err error:parseFailure.
-                        case overflowed
-                            result/dc:err error:numberOutsideUnicodeRange.
-                        case okVal u32/cp
-                            if gt /cp u32:1114111
-                                result/dc:err error:numberOutsideUnicodeRange
-                                result/dc:ok dcFromU128 conv /cp u128.
-                    ::
-                    if eq /headCode u128:108
-                        match parseAsciiDecDcs /chars u64:1
-                            case badSyntax result/dc:err error:parseFailure.
-                            case overflowed
-                                result/dc:err error:numberOutsideDcRange.
-                            case okVal u128/rawLong
-                                result/dc:ok dcFromU128 /rawLong.
-                        ::
-                        match parseAsciiDecDcs /chars u64:0
-                            case badSyntax result/dc:err error:parseFailure.
-                            case overflowed
-                                result/dc:err error:numberOutsideShortDcRange.
-                            case okVal u128/rawShort
-                                if gt /rawShort u128:1114111
-                                    result/dc:err
-                                        error:numberOutsideShortDcRange
-                                    result/dc:ok
-                                        dcFromU128 add? u128:1114112 /rawShort.
-                        ::.
+            elif eq /headCode u128:117
+                match parseLowerHexU32Dcs /chars u64:1
+                    case badSyntax result/dc:err error:parseFailure.
+                    case overflowed
+                        result/dc:err error:numberOutsideUnicodeRange.
+                    case okVal u32/cp
+                        if gt /cp u32:1114111
+                            result/dc:err error:numberOutsideUnicodeRange
+                            result/dc:ok dcFromU128 conv /cp u128.
+                ::
+            elif eq /headCode u128:108
+                match parseAsciiDecDcs /chars u64:1
+                    case badSyntax result/dc:err error:parseFailure.
+                    case overflowed result/dc:err error:numberOutsideDcRange.
+                    case okVal u128/rawLong result/dc:ok dcFromU128 /rawLong.
+                ::
+            else
+                match parseAsciiDecDcs /chars u64:0
+                    case badSyntax result/dc:err error:parseFailure.
+                    case overflowed
+                        result/dc:err error:numberOutsideShortDcRange.
+                    case okVal u128/rawShort
+                        if gt /rawShort u128:1114111
+                            result/dc:err error:numberOutsideShortDcRange
+                            result/dc:ok
+                                dcFromU128 add? u128:1114112 /rawShort.
+                ::.
         ::.
     ::.
 

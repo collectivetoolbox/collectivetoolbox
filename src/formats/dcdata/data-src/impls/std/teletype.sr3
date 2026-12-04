@@ -776,38 +776,32 @@ pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
                 const u32/cp unwrapOr conv /gid u32 u32:65533.
                 if le /cp u32:127
                     bufPush /out lowByteU8 /cp
-                    if le /cp u32:2047
-                        do
-                            bufPush /out
-                                lowByteU8 bitOr u32:192 utf8Shr /cp u32:6.
-                            bufPush /out
-                                lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
-                        ::
-                        if le /cp u32:65535
-                            do
-                                bufPush /out
-                                    lowByteU8 bitOr u32:224 utf8Shr /cp u32:12.
-                                bufPush /out
-                                    lowByteU8
-                                        bitOr u32:128
-                                            bitAnd utf8Shr /cp u32:6 u32:63.
-                                bufPush /out
-                                    lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
-                            ::
-                            do
-                                bufPush /out
-                                    lowByteU8 bitOr u32:240 utf8Shr /cp u32:18.
-                                bufPush /out
-                                    lowByteU8
-                                        bitOr u32:128
-                                            bitAnd utf8Shr /cp u32:12 u32:63.
-                                bufPush /out
-                                    lowByteU8
-                                        bitOr u32:128
-                                            bitAnd utf8Shr /cp u32:6 u32:63.
-                                bufPush /out
-                                    lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
-                            ::.
+                elif le /cp u32:2047
+                    do
+                        bufPush /out lowByteU8 bitOr u32:192 utf8Shr /cp u32:6.
+                        bufPush /out lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
+                    ::
+                elif le /cp u32:65535
+                    do
+                        bufPush /out
+                            lowByteU8 bitOr u32:224 utf8Shr /cp u32:12.
+                        bufPush /out
+                            lowByteU8
+                                bitOr u32:128 bitAnd utf8Shr /cp u32:6 u32:63.
+                        bufPush /out lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
+                    ::
+                else
+                    do
+                        bufPush /out
+                            lowByteU8 bitOr u32:240 utf8Shr /cp u32:18.
+                        bufPush /out
+                            lowByteU8
+                                bitOr u32:128 bitAnd utf8Shr /cp u32:12 u32:63.
+                        bufPush /out
+                            lowByteU8
+                                bitOr u32:128 bitAnd utf8Shr /cp u32:6 u32:63.
+                        bufPush /out lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
+                    ::.
             ::.
     ::.
     bufFreeze /out.

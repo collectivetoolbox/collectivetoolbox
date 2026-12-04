@@ -1264,4 +1264,144 @@ pub v/s/longDcts u64/alphaParam u64/betaParam u64/gammaParam u64/deltaParam u64/
             .expect("eval formatted .sr3");
         assert_eq!(rep_sr3.ensure_all_passed().expect("sr3 tests pass"), 1);
     }
+
+    #[crate::ctb_test]
+    fn test_elif_and_else_roundtrip_token_dc_equivalence_and_errors() {
+        use super::super::eval::{
+            run_module_inline_tests, run_sr3_module_inline_tests,
+        };
+        use super::super::parser::{parse_module, parse_sr3_module};
+
+        // 1. StageL 3 `elif` + `else` encodes to identical Token Dcs as nested `if`.
+        let sl3_elif = r#"ns demo/elif_sl3.
+
+pub v/u32/classify u32/x
+    test zero
+        in u32:0
+        out u32:10
+    test one
+        in u32:1
+        out u32:20
+    test two
+        in u32:2
+        out u32:30
+    test other
+        in u32:9
+        out u32:40
+    if eq /x u32:0
+        u32:10
+    elif eq /x u32:1
+        u32:20
+    elif eq /x u32:2
+        u32:30
+    else
+        u32:40.
+"#;
+        let sl3_nested = r#"ns demo/elif_sl3.
+
+pub v/u32/classify u32/x
+    test zero
+        in u32:0
+        out u32:10
+    test one
+        in u32:1
+        out u32:20
+    test two
+        in u32:2
+        out u32:30
+    test other
+        in u32:9
+        out u32:40
+    if eq /x u32:0
+        u32:10
+        if eq /x u32:1
+            u32:20
+            if eq /x u32:2
+                u32:30
+                u32:40.
+"#;
+        let mod_elif = parse_module(sl3_elif).expect("parse sl3 elif");
+        let mod_nested = parse_module(sl3_nested).expect("parse sl3 nested");
+        let toks_elif =
+            encode_module_to_dc_tokens(&mod_elif).expect("encode sl3 elif");
+        let toks_nested =
+            encode_module_to_dc_tokens(&mod_nested).expect("encode sl3 nested");
+        assert_eq!(
+            toks_elif, toks_nested,
+            "`elif .. else` must produce identical Token Dcs to nested `if`"
+        );
+
+        let canonical_sl3 =
+            dc_tokens_to_sl3(&toks_nested).expect("format nested to elif");
+        assert!(
+            canonical_sl3.contains("\n    elif eq /x u32:1\n")
+                && canonical_sl3.contains("\n    else\n        u32:40.\n"),
+            "Formatter must emit flat `elif` and `else`:\n{canonical_sl3}"
+        );
+        assert_eq!(
+            format_sl3_source_strict(&canonical_sl3).expect("idempotent sl3"),
+            canonical_sl3
+        );
+        let sl3_rep = run_module_inline_tests(&canonical_sl3).expect("eval sl3");
+        assert_eq!(sl3_rep.ensure_all_passed().expect("sl3 pass"), 4);
+
+        // 2. StageR 3 `if? .. elif .. else` propagation and `if` inside `match` arms.
+        let sr3_src = r#"ns demo/elif_sr3.
+
+pub enum tag
+    a
+    b
+    c.
+
+pub v/result/u32/step tag/t u32/x
+    test branches and propagates
+        in tag:a u32:1
+        out result/u32:ok u32:21
+    test match fallback untouched by inner two-way if
+        in tag:c u32:5
+        out result/u32:ok u32:99
+    match /t
+        case a
+            add u32:1
+                if? eq /x u32:0
+                    result/u32:ok u32:10
+                elif eq /x u32:1
+                    result/u32:ok u32:20
+                else
+                    result/u32:ok u32:30
+        case b
+            if eq /x u32:0 u32:1 else u32:2
+        else
+            result/u32:ok u32:99
+    ::.
+"#;
+        // Fix `case b` type to `result/u32` so all arms unify.
+        let sr3_valid = sr3_src.replace(
+            "if eq /x u32:0 u32:1 else u32:2",
+            "if eq /x u32:0 result/u32:ok u32:1 result/u32:ok u32:2",
+        );
+        let fmt_sr3 = format_sr3_source_strict(&sr3_valid).expect("format sr3");
+        assert_eq!(
+            format_sr3_source_strict(&fmt_sr3).expect("idempotent sr3"),
+            fmt_sr3
+        );
+        let sr3_rep = run_sr3_module_inline_tests(&fmt_sr3).expect("eval sr3");
+        assert_eq!(sr3_rep.ensure_all_passed().expect("sr3 pass"), 2);
+
+        // 3. Error cases: standalone `elif`/`else`, missing `else` after `elif`, and `elif?`.
+        assert!(parse_module("v/u32/f b/c :: elif /c u32:1 u32:2.").is_err());
+        assert!(parse_module("v/u32/f b/c :: else u32:1.").is_err());
+        assert!(
+            parse_module("v/u32/f b/c :: if /c u32:1 elif /c u32:2 u32:3.")
+                .is_err(),
+            "`elif` chain without `else` must be rejected"
+        );
+        assert!(
+            parse_sr3_module(
+                "v/result/u32/f b/c :: if /c result/u32:ok u32:1 elif? /c result/u32:ok u32:2 else result/u32:ok u32:3."
+            )
+            .is_err(),
+            "`elif?` must be rejected in favor of leading `if?`"
+        );
+    }
 }

@@ -1465,8 +1465,32 @@ fn try_write_single_line_expr(
             if !try_write_single_line_expr(out, then_branch, "", ctx)? {
                 return Ok(false);
             }
-            out.push(' ');
-            try_write_single_line_expr(out, else_branch, "", ctx)
+            let mut cur_else = else_branch.as_ref();
+            let mut has_elif = false;
+            while let Expr::If {
+                cond: ec,
+                then_branch: et,
+                else_branch: ee,
+                ..
+            } = cur_else
+            {
+                has_elif = true;
+                out.push_str(" elif ");
+                if !try_write_single_line_expr(out, ec, "", ctx)? {
+                    return Ok(false);
+                }
+                out.push(' ');
+                if !try_write_single_line_expr(out, et, "", ctx)? {
+                    return Ok(false);
+                }
+                cur_else = ee.as_ref();
+            }
+            if has_elif {
+                out.push_str(" else ");
+            } else {
+                out.push(' ');
+            }
+            try_write_single_line_expr(out, cur_else, "", ctx)
         }
         Expr::While { cond, body, .. } => {
             write!(out, "while{qmarks} ")?;
@@ -2204,10 +2228,12 @@ fn write_expr_wrapped(
             else_branch,
             ..
         } => {
+            let is_elif_chain = matches!(else_branch.as_ref(), Expr::If { .. });
             let head = format!("if{qmarks}");
             let if_indent = if cur_line_cols(out) > indent
-                && cur_line_cols(out).saturating_add(head.chars().count())
-                    > MAX_STAGEL_LINE_COLS
+                && (is_elif_chain
+                    || cur_line_cols(out).saturating_add(head.chars().count())
+                        > MAX_STAGEL_LINE_COLS)
             {
                 let next = indent.saturating_add(4);
                 out.push('\n');
@@ -2234,11 +2260,47 @@ fn write_expr_wrapped(
             out.push('\n');
             write_indent(out, branch_indent);
             write_expr_wrapped(out, then_branch, branch_indent, 0, "", ctx)?;
+
+            let mut cur_else = else_branch.as_ref();
+            while let Expr::If {
+                cond: ec,
+                then_branch: et,
+                else_branch: ee,
+                ..
+            } = cur_else
+            {
+                out.push('\n');
+                write_indent(out, if_indent);
+                out.push_str("elif");
+                if let Some(sc) = try_single_line_expr(ec, ctx)?
+                    && cur_line_cols(out)
+                        .saturating_add(1)
+                        .saturating_add(sc.chars().count())
+                        <= MAX_STAGEL_LINE_COLS
+                {
+                    out.push(' ');
+                    out.push_str(&sc);
+                } else {
+                    out.push('\n');
+                    write_indent(out, branch_indent);
+                    write_expr_wrapped(out, ec, branch_indent, 0, "", ctx)?;
+                }
+                out.push('\n');
+                write_indent(out, branch_indent);
+                write_expr_wrapped(out, et, branch_indent, 0, "", ctx)?;
+                cur_else = ee.as_ref();
+            }
+
+            if is_elif_chain {
+                out.push('\n');
+                write_indent(out, if_indent);
+                out.push_str("else");
+            }
             out.push('\n');
             write_indent(out, branch_indent);
             write_expr_wrapped(
                 out,
-                else_branch,
+                cur_else,
                 branch_indent,
                 trailing_cols,
                 "",

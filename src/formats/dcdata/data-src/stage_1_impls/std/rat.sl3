@@ -113,9 +113,10 @@ pub v/ratVal/ratFromPartsChecked bigInt/num bigInt/den
             ::
     if intIsZero /den
         /ratZero
-        if field /den u32:0
-            ratReducePosDen intNeg /num intNeg /den
-            ratReducePosDen /num /den.
+    elif field /den u32:0
+        ratReducePosDen intNeg /num intNeg /den
+    else
+        ratReducePosDen /num /den.
 
 : Infallible widening `bigInt -> ratVal`.
 : @dc l8589982153

@@ -592,9 +592,10 @@ pub v/u64/skipAllComments l/dc/tokens u64/pos
         let u32/closeSid u32:0.
         if or eq /sid u32:246 eq /sid u32:247
             set /closeSid u32:248
-            if or eq /sid u32:249 eq /sid u32:250
-                set /closeSid u32:251
-                return /i.
+        elif or eq /sid u32:249 eq /sid u32:250
+            set /closeSid u32:251
+        else
+            return /i.
         set /i wrapAdd /i u64:1.
         let b/closed false.
         while lt /i /n do
@@ -830,23 +831,24 @@ v/strStepRes/readStringLiteralAt l/dc/tokens u64/pos
                         set /i wrapAdd /ni u64:1.
                     ::.
             ::
-            if eq /ch dc:255
-                do
-                    const u64/ni wrapAdd /i u64:1.
-                    if ge /ni /n
-                        return
-                            strStepRes:err
-                                errRecord
-                                    concat b"Dangling Dc 255 escape in [string"
-                                        b"] literal"
-                        nop.
-                    bufPush /out dcAtOr /tokens /ni dc:0.
-                    set /i wrapAdd /ni u64:1.
-                ::
-                do
-                    bufPush /out /ch.
-                    set /i wrapAdd /i u64:1.
-                ::.
+        elif eq /ch dc:255
+            do
+                const u64/ni wrapAdd /i u64:1.
+                if ge /ni /n
+                    return
+                        strStepRes:err
+                            errRecord
+                                concat b"Dangling Dc 255 escape in [string"
+                                    b"] literal"
+                    nop.
+                bufPush /out dcAtOr /tokens /ni dc:0.
+                set /i wrapAdd /ni u64:1.
+            ::
+        else
+            do
+                bufPush /out /ch.
+                set /i wrapAdd /i u64:1.
+            ::.
     ::.
     if not /closed
         return strStepRes:err errRecord b"Unclosed [string] literal argument"
@@ -873,9 +875,10 @@ v/b/isClosedStringLiteralNode l/dc/tokens
                 set /i wrapAdd /i u64:2.
                 if gt /i /n return false nop.
             ::
-            if eq /sid u32:261
-                return eq wrapAdd /i u64:1 /n
-                set /i wrapAdd /i u64:1.
+        elif eq /sid u32:261
+            return eq wrapAdd /i u64:1 /n
+        else
+            set /i wrapAdd /i u64:1.
     ::.
     false.
 
@@ -897,7 +900,10 @@ v/b/isClosedCommentNode l/dc/tokens
     const u32/closeSid
         if or eq /first u32:246 eq /first u32:247
             u32:248
-            if or eq /first u32:249 eq /first u32:250 u32:251 u32:0.
+        elif or eq /first u32:249 eq /first u32:250
+            u32:251
+        else
+            u32:0.
     if eq /closeSid u32:0 return false nop.
     let u64/i u64:1.
     while lt /i /n do
@@ -907,9 +913,10 @@ v/b/isClosedCommentNode l/dc/tokens
                 set /i wrapAdd /i u64:2.
                 if gt /i /n return false nop.
             ::
-            if eq /sid /closeSid
-                return eq wrapAdd /i u64:1 /n
-                set /i wrapAdd /i u64:1.
+        elif eq /sid /closeSid
+            return eq wrapAdd /i u64:1 /n
+        else
+            set /i wrapAdd /i u64:1.
     ::.
     false.
 
@@ -933,9 +940,12 @@ v/b/isClosedIdentifierNode l/dc/tokens
                 set /i wrapAdd /i u64:2.
                 if gt /i /n return false nop.
             ::
-            if eq /sid u32:271
-                return eq wrapAdd /i u64:1 /n
-                if eq /sid u32:270 return false set /i wrapAdd /i u64:1.
+        elif eq /sid u32:271
+            return eq wrapAdd /i u64:1 /n
+        elif eq /sid u32:270
+            return false
+        else
+            set /i wrapAdd /i u64:1.
     ::.
     false.
 
@@ -1761,7 +1771,10 @@ v/u64/scanUnescapedFrameClose l/dc/tokens u64/start u64/n u32/closeSid
         const u32/ssid dcShortId dcAtOr /tokens /si /dcZero.
         if eq /ssid u32:255
             set /si wrapAdd /si u64:2
-            if eq /ssid /closeSid return /si set /si wrapAdd /si u64:1.
+        elif eq /ssid /closeSid
+            return /si
+        else
+            set /si wrapAdd /si u64:1.
     ::.
     /n.
 
@@ -1778,12 +1791,13 @@ v/u64/scanTypeDefCloseBefore l/dc/tokens u64/afterOpen u64/scanEnd u64/n
             do
                 if eq /tsid u32:262
                     set /td wrapAdd /td u64:1
-                    if eq /tsid u32:263
-                        do
-                            set /td wrapSub /td u64:1.
-                            if eq /td u64:0 return /ti nop.
-                        ::
-                        nop.
+                elif eq /tsid u32:263
+                    do
+                        set /td wrapSub /td u64:1.
+                        if eq /td u64:0 return /ti nop.
+                    ::
+                else
+                    nop.
                 set /ti wrapAdd /ti u64:1.
             ::.
     ::.
@@ -1895,7 +1909,12 @@ v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
         if or /inComment or /inIdent /inLit
             do
                 const u32/frameCloseSid
-                    if /inComment /commentCloseSid if /inIdent u32:271 u32:261.
+                    if /inComment
+                        /commentCloseSid
+                    elif /inIdent
+                        u32:271
+                    else
+                        u32:261.
                 if eq /sid /frameCloseSid
                     do
                         set /inComment false.
@@ -3564,9 +3583,10 @@ v/capCallRes/expandWasmTokensInner capClient/cli l/dc/tokens u64/wasmDepth
                     nop.
                 if or eq /sid u32:1927 eq /sid u32:260
                     set /depth wrapAdd /depth u64:1
-                    if and or eq /sid u32:1928 eq /sid u32:261 gt /depth u64:0
-                        set /depth wrapSub /depth u64:1
-                        nop.
+                elif and or eq /sid u32:1928 eq /sid u32:261 gt /depth u64:0
+                    set /depth wrapSub /depth u64:1
+                else
+                    nop.
                 bufPush /out /tok.
                 set /i wrapAdd /i u64:1.
                 continue.
@@ -4531,16 +4551,17 @@ v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds u8/segMode
             ::.
         if and eq /segMode u8:1 gt /sid u128:0
             bufPush /out dcFromU128 /sid
-            if and eq /segMode u8:2 gt /sid u128:0
-                do
-                    bufPush /out dc:260.
-                    bufPush /out dc:262.
-                    bufPush /out dc:264.
-                    bufPush /out dc:263.
-                    bufPush /out dcFromU128 /sid.
-                    bufPush /out dc:261.
-                ::
-                bufExtend /out tokEscapedLiteral dc:264 u8sToUnicodeDcs /seg.
+        elif and eq /segMode u8:2 gt /sid u128:0
+            do
+                bufPush /out dc:260.
+                bufPush /out dc:262.
+                bufPush /out dc:264.
+                bufPush /out dc:263.
+                bufPush /out dcFromU128 /sid.
+                bufPush /out dc:261.
+            ::
+        else
+            bufExtend /out tokEscapedLiteral dc:264 u8sToUnicodeDcs /seg.
         bufPush /out dc:512.
         set /i wrapAdd /i u64:1.
     ::.
@@ -4731,7 +4752,10 @@ v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
                     nop.
                 if eq /tsid /openSid
                     set /depth wrapAdd /depth u64:1
-                    if eq /tsid /closeSid set /depth wrapSub /depth u64:1 nop.
+                elif eq /tsid /closeSid
+                    set /depth wrapSub /depth u64:1
+                else
+                    nop.
                 set /i wrapAdd /i u64:1.
             ::.
             return /i.
@@ -4748,7 +4772,10 @@ v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
             nop.
         if eq /t /openTok
             set /depth wrapAdd /depth u64:1
-            if eq /t /closeTok set /depth wrapSub /depth u64:1 nop.
+        elif eq /t /closeTok
+            set /depth wrapSub /depth u64:1
+        else
+            nop.
         set /i wrapAdd /i u64:1.
     ::.
     /i.
@@ -4874,19 +4901,20 @@ v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
                         const u32/hsid dcShortId dcAtOr /tokens /i /dcZero.
                         if eq /hsid u32:2240
                             set /i wrapAdd /i u64:1
-                            if ne /hsid u32:270
-                                match readTokAtom /tokens /i
-                                    case some u128Step/st do
-                                        if
-                                            and ne field /st val u128:1116354
-                                                ne field /st val u128:1114711
-                                            bufPush /refs field /st val
-                                            nop.
-                                        set /i field /st nextPos.
-                                    ::.
-                                    case none nop.
-                                ::
-                                nop.
+                        elif ne /hsid u32:270
+                            match readTokAtom /tokens /i
+                                case some u128Step/st do
+                                    if
+                                        and ne field /st val u128:1116354
+                                            ne field /st val u128:1114711
+                                        bufPush /refs field /st val
+                                        nop.
+                                    set /i field /st nextPos.
+                                ::.
+                                case none nop.
+                            ::
+                        else
+                            nop.
                     ::
                     nop.
                 continue.
@@ -5337,41 +5365,38 @@ v/tup: l/u128 b ::/collectLocalDcsAndStagerFlag l/dc/tokens u64/start u64/end
                             ::
                             nop.
                     ::
-                    if
-                        or eq /sid u32:2203
-                            or eq /sid u32:2217
-                            or eq /sid u32:2224
-                            eq /sid u32:2230
-                        do
-                            const u64/p wrapAdd /i u64:2.
-                            if
-                                and lt /p /end
-                                    ne
-                                        dcShortId dcAtOr /tokens /p /dcZero
-                                        u32:316
-                                match readTokAtom /tokens /p
-                                    case some u128Step/st
-                                        bufPush /locs field /st val.
-                                    case none nop.
-                                ::
-                                nop.
-                        ::
-                        if eq /sid u32:2223
-                            do
-                                const u64/p wrapAdd /i u64:3.
-                                if
-                                    and lt /p /end
-                                        ne
-                                            dcShortId dcAtOr /tokens /p /dcZero
-                                            u32:316
-                                    match readTokAtom /tokens /p
-                                        case some u128Step/st
-                                            bufPush /locs field /st val.
-                                        case none nop.
-                                    ::
-                                    nop.
+                elif
+                    or eq /sid u32:2203
+                        or eq /sid u32:2217
+                        or eq /sid u32:2224
+                        eq /sid u32:2230
+                    do
+                        const u64/p wrapAdd /i u64:2.
+                        if
+                            and lt /p /end
+                                ne dcShortId dcAtOr /tokens /p /dcZero u32:316
+                            match readTokAtom /tokens /p
+                                case some u128Step/st
+                                    bufPush /locs field /st val.
+                                case none nop.
                             ::
                             nop.
+                    ::
+                elif eq /sid u32:2223
+                    do
+                        const u64/p wrapAdd /i u64:3.
+                        if
+                            and lt /p /end
+                                ne dcShortId dcAtOr /tokens /p /dcZero u32:316
+                            match readTokAtom /tokens /p
+                                case some u128Step/st
+                                    bufPush /locs field /st val.
+                                case none nop.
+                            ::
+                            nop.
+                    ::
+                else
+                    nop.
                 set /prevWasDc6 eq /sid u32:6.
                 set /i wrapAdd /i u64:1.
                 continue.
@@ -5469,30 +5494,31 @@ v/tup: b bundledMod u64 ::/parseModuleAt l/dc/tokens u64/pos b/isCaller
             set /isStager true.
             set /closeTok dc:2222.
         ::
-        if ne /openTok dc:2192
-            return
-                tupNew:
-                    false
-                    structNew bundledMod:
-                        isStager false
-                        isCaller false
-                        wasPub true
-                        hasBuf false
-                        isRealNs false
-                        isAnchor false
-                        synthDc u128:0
-                        nsKey b""
-                        nsSegs l/l/u8: ::
-                        useKeys l/l/u8: ::
-                        useTokens l/dc: ::
-                        localDcs l/u128: ::
-                        refDcs l/u128: ::
-                        items l/graphDeclItem: ::
-                        tokens l/dc: ::
-                    ::
-                    /pos
+    elif ne /openTok dc:2192
+        return
+            tupNew:
+                false
+                structNew bundledMod:
+                    isStager false
+                    isCaller false
+                    wasPub true
+                    hasBuf false
+                    isRealNs false
+                    isAnchor false
+                    synthDc u128:0
+                    nsKey b""
+                    nsSegs l/l/u8: ::
+                    useKeys l/l/u8: ::
+                    useTokens l/dc: ::
+                    localDcs l/u128: ::
+                    refDcs l/u128: ::
+                    items l/graphDeclItem: ::
+                    tokens l/dc: ::
                 ::
-            nop.
+                /pos
+            ::
+    else
+        nop.
     const u64/modEnd skipBalancedFrame /tokens /openPos /openTok /closeTok.
     const l/dc/modSlice
         match slice /tokens /openPos /modEnd
@@ -5528,60 +5554,61 @@ v/tup: b bundledMod u64 ::/parseModuleAt l/dc/tokens u64/pos b/isCaller
         do
             if eq dcAtOr /tokens /p dc:0 dc:316
                 set /p wrapAdd /p u64:1
-                if eq dcAtOr /tokens /p dc:0 dc:2194
-                    do
-                        const tup: b l/l/u8 u64 ::/fpr
-                            readFilePathSegs /tokens wrapAdd /p u64:1.
-                        if not field /fpr u32:0
-                            return
-                                tupNew:
-                                    false
-                                    structNew bundledMod:
-                                        isStager false
-                                        isCaller false
-                                        wasPub true
-                                        hasBuf false
-                                        isRealNs false
-                                        isAnchor false
-                                        synthDc u128:0
-                                        nsKey b""
-                                        nsSegs l/l/u8: ::
-                                        useKeys l/l/u8: ::
-                                        useTokens l/dc: ::
-                                        localDcs l/u128: ::
-                                        refDcs l/u128: ::
-                                        items l/graphDeclItem: ::
-                                        tokens l/dc: ::
-                                    ::
-                                    /pos
+            elif eq dcAtOr /tokens /p dc:0 dc:2194
+                do
+                    const tup: b l/l/u8 u64 ::/fpr
+                        readFilePathSegs /tokens wrapAdd /p u64:1.
+                    if not field /fpr u32:0
+                        return
+                            tupNew:
+                                false
+                                structNew bundledMod:
+                                    isStager false
+                                    isCaller false
+                                    wasPub true
+                                    hasBuf false
+                                    isRealNs false
+                                    isAnchor false
+                                    synthDc u128:0
+                                    nsKey b""
+                                    nsSegs l/l/u8: ::
+                                    useKeys l/l/u8: ::
+                                    useTokens l/dc: ::
+                                    localDcs l/u128: ::
+                                    refDcs l/u128: ::
+                                    items l/graphDeclItem: ::
+                                    tokens l/dc: ::
                                 ::
-                            nop.
-                        set /nsSegs field /fpr u32:1.
-                        set /nsKey joinNsSegs /nsSegs.
-                        set /p field /fpr u32:2.
-                    ::
-                    return
-                        tupNew:
-                            false
-                            structNew bundledMod:
-                                isStager false
-                                isCaller false
-                                wasPub true
-                                hasBuf false
-                                isRealNs false
-                                isAnchor false
-                                synthDc u128:0
-                                nsKey b""
-                                nsSegs l/l/u8: ::
-                                useKeys l/l/u8: ::
-                                useTokens l/dc: ::
-                                localDcs l/u128: ::
-                                refDcs l/u128: ::
-                                items l/graphDeclItem: ::
-                                tokens l/dc: ::
+                                /pos
                             ::
-                            /pos
-                        ::.
+                        nop.
+                    set /nsSegs field /fpr u32:1.
+                    set /nsKey joinNsSegs /nsSegs.
+                    set /p field /fpr u32:2.
+                ::
+            else
+                return
+                    tupNew:
+                        false
+                        structNew bundledMod:
+                            isStager false
+                            isCaller false
+                            wasPub true
+                            hasBuf false
+                            isRealNs false
+                            isAnchor false
+                            synthDc u128:0
+                            nsKey b""
+                            nsSegs l/l/u8: ::
+                            useKeys l/l/u8: ::
+                            useTokens l/dc: ::
+                            localDcs l/u128: ::
+                            refDcs l/u128: ::
+                            items l/graphDeclItem: ::
+                            tokens l/dc: ::
+                        ::
+                        /pos
+                    ::.
         ::
         nop.
     let buf/l/u8/useKeys bufNew l/u8 u64:4.
@@ -5753,13 +5780,14 @@ v/tup: b l/graphDeclItem ::/unpackGraphEntryTokens dc/subj u128/sid
                 do
                     if eq dcAtOr /tokens /bp dc:0 dc:316
                         set /bp wrapAdd /bp u64:1
-                        if eq dcAtOr /tokens /bp dc:0 dc:2194
-                            do
-                                const tup: b l/l/u8 u64 ::/fpr
-                                    readFilePathSegs /tokens wrapAdd /bp u64:1.
-                                set /bp field /fpr u32:2.
-                            ::
-                            nop.
+                    elif eq dcAtOr /tokens /bp dc:0 dc:2194
+                        do
+                            const tup: b l/l/u8 u64 ::/fpr
+                                readFilePathSegs /tokens wrapAdd /bp u64:1.
+                            set /bp field /fpr u32:2.
+                        ::
+                    else
+                        nop.
                 ::
                 nop.
             let u64/useStart /bp.
@@ -7815,24 +7843,25 @@ v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                             ::
                             nop.
                     ::
-                    if eq /tsid u32:2536
-                        do
-                            const b/seenEq
-                                match get /seenOp u64:23
-                                    case some b/b /b.
-                                    case none false.
+                elif eq /tsid u32:2536
+                    do
+                        const b/seenEq
+                            match get /seenOp u64:23
+                                case some b/b /b.
+                                case none false.
+                            ::.
+                        if not /seenEq
+                            do
+                                match bufSet /seenOp u64:23 true
+                                    case ok nop.
+                                    case err error/_e nop.
                                 ::.
-                            if not /seenEq
-                                do
-                                    match bufSet /seenOp u64:23 true
-                                        case ok nop.
-                                        case err error/_e nop.
-                                    ::.
-                                    bufPush /presentBuf dc:2535.
-                                ::
-                                nop.
-                        ::
-                        nop.
+                                bufPush /presentBuf dc:2535.
+                            ::
+                            nop.
+                    ::
+                else
+                    nop.
             ::
             nop.
     ::.
@@ -8510,7 +8539,10 @@ v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
                     do
                         if eq /tsid u32:262
                             set /td wrapAdd /td u64:1
-                            if eq /tsid u32:263 set /td wrapSub /td u64:1 nop.
+                        elif eq /tsid u32:263
+                            set /td wrapSub /td u64:1
+                        else
+                            nop.
                         set /i wrapAdd /i u64:1.
                     ::.
             ::.
@@ -8522,7 +8554,10 @@ v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
                                 b"e [identifier]"
                 nop.
         ::
-        if ne dcFormatId /firstIn /noRegionId set /i wrapAdd /i u64:1 nop.
+    elif ne dcFormatId /firstIn /noRegionId
+        set /i wrapAdd /i u64:1
+    else
+        nop.
     let buf/dc/nameBuf bufNew dc u64:16.
     let b/closed false.
     while lt /i /n do
@@ -8562,22 +8597,22 @@ v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
                         set /i wrapAdd /ni u64:1.
                     ::.
             ::
-            if eq /sid u32:255
-                do
-                    const u64/ni wrapAdd /i u64:1.
-                    if ge /ni /n
-                        return
-                            strStepRes:err
-                                errRecord
-                                    b"Dangling Dc 255 inside [identifier]"
-                        nop.
-                    bufPush /nameBuf dcAtOr /tokens /ni /dcZero.
-                    set /i wrapAdd /ni u64:1.
-                ::
-                do
-                    bufPush /nameBuf /ch.
-                    set /i wrapAdd /i u64:1.
-                ::.
+        elif eq /sid u32:255
+            do
+                const u64/ni wrapAdd /i u64:1.
+                if ge /ni /n
+                    return
+                        strStepRes:err
+                            errRecord b"Dangling Dc 255 inside [identifier]"
+                    nop.
+                bufPush /nameBuf dcAtOr /tokens /ni /dcZero.
+                set /i wrapAdd /ni u64:1.
+            ::
+        else
+            do
+                bufPush /nameBuf /ch.
+                set /i wrapAdd /i u64:1.
+            ::.
     ::.
     const l/dc/identName bufFreeze /nameBuf.
     if or not /closed eq len /identName u64:0
@@ -8650,47 +8685,48 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
             set /openSid u32:260.
             set /closeSid u32:261.
         ::
-        if eq /sid u32:6
-            do
-                set /openSid u32:6.
-                set /closeSid u32:7.
-            ::
-            if eq /sid u32:310
-                do
-                    set /openSid u32:310.
-                    set /closeSid u32:311.
-                ::
-                if eq /sid u32:559
-                    do
-                        set /openSid u32:559.
-                        set /closeSid u32:560.
-                    ::
-                    if eq /sid u32:2215
-                        do
-                            set /openSid u32:2215.
-                            set /closeSid u32:2216.
-                        ::
-                        if eq /sid u32:511
-                            do
-                                set /openSid u32:511.
-                                set /closeSid u32:512.
-                            ::
-                            if eq /sid u32:390
-                                do
-                                    set /openSid u32:390.
-                                    set /closeSid u32:391.
-                                ::
-                                if eq /sid u32:393
-                                    do
-                                        set /openSid u32:393.
-                                        set /closeSid u32:394.
-                                    ::
-                                    if eq /sid u32:395
-                                        do
-                                            set /openSid u32:395.
-                                            set /closeSid u32:396.
-                                        ::
-                                        return optU128Step:none.
+    elif eq /sid u32:6
+        do
+            set /openSid u32:6.
+            set /closeSid u32:7.
+        ::
+    elif eq /sid u32:310
+        do
+            set /openSid u32:310.
+            set /closeSid u32:311.
+        ::
+    elif eq /sid u32:559
+        do
+            set /openSid u32:559.
+            set /closeSid u32:560.
+        ::
+    elif eq /sid u32:2215
+        do
+            set /openSid u32:2215.
+            set /closeSid u32:2216.
+        ::
+    elif eq /sid u32:511
+        do
+            set /openSid u32:511.
+            set /closeSid u32:512.
+        ::
+    elif eq /sid u32:390
+        do
+            set /openSid u32:390.
+            set /closeSid u32:391.
+        ::
+    elif eq /sid u32:393
+        do
+            set /openSid u32:393.
+            set /closeSid u32:394.
+        ::
+    elif eq /sid u32:395
+        do
+            set /openSid u32:395.
+            set /closeSid u32:396.
+        ::
+    else
+        return optU128Step:none.
     let u64/depth u64:1.
     let u64/i wrapAdd /pos u64:1.
     while and lt /i /n gt /depth u64:0 do
@@ -8710,44 +8746,45 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
                             errRecord b"Dangling escape inside framed value"
                     nop.
             ::
-            if eq /csid u32:260
-                do
-                    if eq /openSid u32:260
-                        return
-                            optU128Step:err
-                                errRecord
-                                    b"Unescaped Dc 260 inside literal value"
-                        nop.
-                    let u64/li wrapAdd /i u64:1.
-                    let b/lclosed false.
-                    while lt /li /n do
-                        const u32/lsid dcShortId dcAtOr /tokens /li /dcZero.
-                        if eq /lsid u32:255
-                            set /li wrapAdd /li u64:2
-                            if eq /lsid u32:261
-                                do
-                                    set /li wrapAdd /li u64:1.
-                                    set /lclosed true.
-                                    break.
-                                ::
-                                set /li wrapAdd /li u64:1.
-                    ::.
-                    if not /lclosed
-                        return
-                            optU128Step:err
-                                errRecord
-                                    b"Unclosed nested Dc 260..Dc 261 literal"
-                        nop.
-                    set /i /li.
-                ::
-                do
-                    if eq /csid /openSid
-                        set /depth wrapAdd /depth u64:1
-                        if eq /csid /closeSid
-                            set /depth wrapSub /depth u64:1
-                            nop.
-                    set /i wrapAdd /i u64:1.
+        elif eq /csid u32:260
+            do
+                if eq /openSid u32:260
+                    return
+                        optU128Step:err
+                            errRecord b"Unescaped Dc 260 inside literal value"
+                    nop.
+                let u64/li wrapAdd /i u64:1.
+                let b/lclosed false.
+                while lt /li /n do
+                    const u32/lsid dcShortId dcAtOr /tokens /li /dcZero.
+                    if eq /lsid u32:255
+                        set /li wrapAdd /li u64:2
+                    elif eq /lsid u32:261
+                        do
+                            set /li wrapAdd /li u64:1.
+                            set /lclosed true.
+                            break.
+                        ::
+                    else
+                        set /li wrapAdd /li u64:1.
                 ::.
+                if not /lclosed
+                    return
+                        optU128Step:err
+                            errRecord b"Unclosed nested Dc 260..Dc 261 literal"
+                    nop.
+                set /i /li.
+            ::
+        else
+            do
+                if eq /csid /openSid
+                    set /depth wrapAdd /depth u64:1
+                elif eq /csid /closeSid
+                    set /depth wrapSub /depth u64:1
+                else
+                    nop.
+                set /i wrapAdd /i u64:1.
+            ::.
     ::.
     if gt /depth u64:0
         return optU128Step:err errRecord b"Unclosed framed value container"
@@ -8922,9 +8959,10 @@ v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos u64/p
                                 do
                                     if eq /tsid u32:262
                                         set /td wrapAdd /td u64:1
-                                        if eq /tsid u32:263
-                                            set /td wrapSub /td u64:1
-                                            nop.
+                                    elif eq /tsid u32:263
+                                        set /td wrapSub /td u64:1
+                                    else
+                                        nop.
                                     set /ip wrapAdd /ip u64:1.
                                 ::.
                         ::.
@@ -8940,9 +8978,10 @@ v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos u64/p
                                 errTokens /e
                             ::.
                 ::
-                if ne dcFormatId /th /noRegionId
-                    set /ip skipAllComments /tokens wrapAdd /ip u64:1
-                    nop.
+            elif ne dcFormatId /th /noRegionId
+                set /ip skipAllComments /tokens wrapAdd /ip u64:1
+            else
+                nop.
         ::
         nop.
     match readIdentNameAt /tokens /ip
@@ -9071,7 +9110,10 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos u64/p
                     do
                         if eq /tsid u32:262
                             set /td wrapAdd /td u64:1
-                            if eq /tsid u32:263 set /td wrapSub /td u64:1 nop.
+                        elif eq /tsid u32:263
+                            set /td wrapSub /td u64:1
+                        else
+                            nop.
                         set /ep wrapAdd /ep u64:1.
                     ::.
             ::.
@@ -10334,15 +10376,15 @@ v/capCallRes/execConverterChain capClient/cliIn l/dc/body l/convStep/chain
                 if not field /kv ok return /kv nop.
                 set /hopInput field /kv payload.
             ::
-            if and /isStagerSrc /isStagerInput
-                do
-                    const capCallRes/bun
-                        bundleDcModuleDeps /cli /curTokens true.
-                    set /cli field /bun cli.
-                    if not field /bun ok return /bun nop.
-                    set /hopInput field /bun payload.
-                ::
-                nop.
+        elif and /isStagerSrc /isStagerInput
+            do
+                const capCallRes/bun bundleDcModuleDeps /cli /curTokens true.
+                set /cli field /bun cli.
+                if not field /bun ok return /bun nop.
+                set /hopInput field /bun payload.
+            ::
+        else
+            nop.
         if eq field /step kind u8:0
             do
                 const capCallRes/execRes

@@ -182,14 +182,18 @@ pub v/i32/modStageLInternal i32/lhs i32/rhs
         out fault
     if eq /rhs i32:0
         fault
-        if and eq /lhs /i32Min eq /rhs i32:-1
-            i32:0
-            do
-                const i32/remVal rem /lhs /rhs.
-                if ge /remVal i32:0
-                    /remVal
-                    if gt /rhs i32:0 add /remVal /rhs sub /remVal /rhs.
-            ::.
+    elif and eq /lhs /i32Min eq /rhs i32:-1
+        i32:0
+    else
+        do
+            const i32/remVal rem /lhs /rhs.
+            if ge /remVal i32:0
+                /remVal
+            elif gt /rhs i32:0
+                add /remVal /rhs
+            else
+                sub /remVal /rhs.
+        ::.
 
 : Returns true iff checked `add lhs rhs` will not overflow signed 32-bit
 : bounds.
@@ -392,14 +396,18 @@ pub v/i64/modStageLInternal i64/lhs i64/rhs
         out fault
     if eq /rhs i64:0
         fault
-        if and eq /lhs /i64Min eq /rhs i64:-1
-            i64:0
-            do
-                const i64/remVal rem /lhs /rhs.
-                if ge /remVal i64:0
-                    /remVal
-                    if gt /rhs i64:0 add /remVal /rhs sub /remVal /rhs.
-            ::.
+    elif and eq /lhs /i64Min eq /rhs i64:-1
+        i64:0
+    else
+        do
+            const i64/remVal rem /lhs /rhs.
+            if ge /remVal i64:0
+                /remVal
+            elif gt /rhs i64:0
+                add /remVal /rhs
+            else
+                sub /remVal /rhs.
+        ::.
 
 : Returns true iff checked `add lhs rhs` will not overflow signed 64-bit
 : bounds.
@@ -468,7 +476,10 @@ pub v/b/canMul i64/lhs i64/rhs
         out false
     if eq /rhs i64:0
         true
-        if eq /rhs i64:-1 ne /lhs /i64Min eq div wrapMul /lhs /rhs /rhs /lhs.
+    elif eq /rhs i64:-1
+        ne /lhs /i64Min
+    else
+        eq div wrapMul /lhs /rhs /rhs /lhs.
 
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not fault (`rhs
 : != 0` and `!(lhs == i64Min && rhs == -1)`).
@@ -1673,7 +1684,10 @@ pub v/i32/truncRem i32/lhs i32/rhs
         out fault
     if eq /rhs i32:0
         fault
-        if and eq /lhs /i32Min eq /rhs i32:-1 i32:0 rem /lhs /rhs.
+    elif and eq /lhs /i32Min eq /rhs i32:-1
+        i32:0
+    else
+        rem /lhs /rhs.
 
 : Checked `i32` Euclidean modulus; faults on division by zero.
 : @dc l8589984904
@@ -1873,7 +1887,10 @@ pub v/i64/truncRem i64/lhs i64/rhs
         out fault
     if eq /rhs i64:0
         fault
-        if and eq /lhs /i64Min eq /rhs i64:-1 i64:0 rem /lhs /rhs.
+    elif and eq /lhs /i64Min eq /rhs i64:-1
+        i64:0
+    else
+        rem /lhs /rhs.
 
 : Checked `i64` Euclidean modulus; faults on division by zero.
 : @dc l8589984923

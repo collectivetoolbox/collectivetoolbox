@@ -452,7 +452,10 @@ v/tup: b u64 ::/readBoolTok l/dcVal/tokens u64/pos
     const u32/sid dcShortId get /tokens /p.
     if eq /sid u32:517
         tupNew: true add /p u64:1 ::
-        if eq /sid u32:518 tupNew: false add /p u64:1 :: fault.
+    elif eq /sid u32:518
+        tupNew: false add /p u64:1 ::
+    else
+        fault.
 
 : Reads an optional atom token at `pos`, returning `((present, dc), nextPos)`.
 : @dc l8589983038
@@ -541,26 +544,25 @@ v/tup: l/l/dcVal u64 ::/readFilePath l/dcVal/tokens u64/pos
                 set /p add /p u64:1.
                 set /done true.
             ::
-            if eq /sid u32:513
-                set /p add /p u64:1
-                do
-                    set /p expectShort /tokens /p u32:511.
-                    if
-                        or ge /p len /tokens
-                            ne dcFormatId get /tokens /p u32:228
-                        fault
-                        nop.
-                    const tup: b dcVal l/dcVal u64 ::/lit
-                        readEscapedLiteral /tokens add /p u64:1.
-                    if
-                        or not field /lit u32:0
-                            or ne dcShortId field /lit u32:1 u32:264
-                            eq len field /lit u32:2 u64:0
-                        fault
-                        nop.
-                    bufPush /segs field /lit u32:2.
-                    set /p expectShort /tokens field /lit u32:3 u32:512.
-                ::.
+        elif eq /sid u32:513
+            set /p add /p u64:1
+        else
+            do
+                set /p expectShort /tokens /p u32:511.
+                if or ge /p len /tokens ne dcFormatId get /tokens /p u32:228
+                    fault
+                    nop.
+                const tup: b dcVal l/dcVal u64 ::/lit
+                    readEscapedLiteral /tokens add /p u64:1.
+                if
+                    or not field /lit u32:0
+                        or ne dcShortId field /lit u32:1 u32:264
+                        eq len field /lit u32:2 u64:0
+                    fault
+                    nop.
+                bufPush /segs field /lit u32:2.
+                set /p expectShort /tokens field /lit u32:3 u32:512.
+            ::.
     ::.
     set /p expectShort /tokens /p u32:512.
     if eq len /segs u64:0 fault tupNew: bufFreeze /segs /p ::.
@@ -597,7 +599,10 @@ v/u64/skipGeneralOrStagelType l/dcVal/tokens u64/pos
                     do
                         if eq /sid u32:262
                             set /depth add /depth u64:1
-                            if eq /sid u32:263 set /depth sub /depth u64:1 nop.
+                        elif eq /sid u32:263
+                            set /depth sub /depth u64:1
+                        else
+                            nop.
                         set /cur add /cur u64:1.
                     ::.
             ::.
@@ -654,7 +659,12 @@ v/tup: rawType u64 ::/readRawType l/dcVal/tokens u64/pos
             const u8/k
                 if eq /sid u32:2576
                     u8:16
-                    if eq /sid u32:2577 u8:17 if eq /sid u32:2674 u8:19 u8:20.
+                elif eq /sid u32:2577
+                    u8:17
+                elif eq /sid u32:2674
+                    u8:19
+                else
+                    u8:20.
             return
                 tupNew:
                     structNew rawType:
@@ -687,22 +697,22 @@ v/tup: rawType u64 ::/readRawType l/dcVal/tokens u64/pos
                         set /cur add /cur u64:1.
                         set /done true.
                     ::
-                    if eq /csid u32:312
-                        if /expectElem
-                            fault
-                            do
-                                set /expectElem true.
-                                set /cur add /cur u64:1.
-                            ::
-                        if not /expectElem
-                            fault
-                            do
-                                const tup: rawType u64 ::/st
-                                    readRawType /tokens /cur.
-                                bufPush /slots field /st u32:0.
-                                set /cur field /st u32:1.
-                                set /expectElem false.
-                            ::.
+                elif eq /csid u32:312
+                    if /expectElem
+                        fault
+                        do
+                            set /expectElem true.
+                            set /cur add /cur u64:1.
+                        ::
+                elif not /expectElem
+                    fault
+                else
+                    do
+                        const tup: rawType u64 ::/st readRawType /tokens /cur.
+                        bufPush /slots field /st u32:0.
+                        set /cur field /st u32:1.
+                        set /expectElem false.
+                    ::.
             ::.
             return
                 tupNew:
@@ -1703,7 +1713,12 @@ v/tup: exprNode u64 ::/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
             const u8/k
                 if eq /sid u32:2235
                     u8:34
-                    if eq /sid u32:2236 u8:35 if eq /sid u32:2237 u8:36 u8:37.
+                elif eq /sid u32:2236
+                    u8:35
+                elif eq /sid u32:2237
+                    u8:36
+                else
+                    u8:37.
             return
                 tupNew:
                     makeExpr /k
@@ -1908,20 +1923,21 @@ v/tup: rawRoutine u64 ::/readStageRRoutine l/dcVal/tokens u64/pos
                                         ::.
                                     set /cur add /cur u64:1.
                                 ::
-                                if eq /esid u32:2454
-                                    fault
-                                    do
-                                        const tup: exprNode u64 ::/exr
-                                            readStageRExpr /tokens /cur.
-                                        bufPush /tests
-                                            structNew testCase:
-                                                bufFreeze /ins u8:2
-                                                rewriteSelfRefInExpr
-                                                    field /exr u32:0
-                                                    /selfSym
-                                            ::.
-                                        set /cur field /exr u32:1.
-                                    ::.
+                            elif eq /esid u32:2454
+                                fault
+                            else
+                                do
+                                    const tup: exprNode u64 ::/exr
+                                        readStageRExpr /tokens /cur.
+                                    bufPush /tests
+                                        structNew testCase:
+                                            bufFreeze /ins u8:2
+                                            rewriteSelfRefInExpr
+                                                field /exr u32:0
+                                                /selfSym
+                                        ::.
+                                    set /cur field /exr u32:1.
+                                ::.
                             set /cur expectShort /tokens /cur u32:2210.
                         ::.
                 ::.
@@ -2186,7 +2202,10 @@ v/u64/skipStageLRoutineFromOpen l/dcVal/tokens u64/pos
             do
                 if eq /sid u32:2203
                     set /depth add /depth u64:1
-                    if eq /sid u32:2204 set /depth sub /depth u64:1 nop.
+                elif eq /sid u32:2204
+                    set /depth sub /depth u64:1
+                else
+                    nop.
                 set /cur add /cur u64:1.
             ::.
     ::.
@@ -2206,7 +2225,10 @@ v/u64/skipStageLAnonRoutineFromOpen l/dcVal/tokens u64/pos
             do
                 if eq /sid u32:2240
                     set /depth add /depth u64:1
-                    if eq /sid u32:2241 set /depth sub /depth u64:1 nop.
+                elif eq /sid u32:2241
+                    set /depth sub /depth u64:1
+                else
+                    nop.
                 set /cur add /cur u64:1.
             ::.
     ::.
@@ -3250,11 +3272,14 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope l/u8/selfNsKey
         nop.
     if or eq /k u8:8 or eq /k u8:9 eq /k u8:12
         do
-            const u8/pkg if eq /k u8:8 u8:1 if eq /k u8:9 u8:2 u8:0.
+            const u8/pkg if eq /k u8:8 u8:1 elif eq /k u8:9 u8:2 else u8:0.
             const u64/lid
                 if eq /k u8:8
                     u64:8589980642
-                    if eq /k u8:9 u64:8589980643 u64:8589980641.
+                elif eq /k u8:9
+                    u64:8589980643
+                else
+                    u64:8589980641.
             emitShort /out u32:2219.
             emitStdDc /out /stdImports /selfNsKey /uses /pkg /lid.
             emitTypedU64 /out u32:209 u64:0.
@@ -3785,24 +3810,25 @@ v/void/checkTypeNoCycleFrom compEnv/env u64/node l/u64/stack
                 collectDirectTypeEdges /ft /edges.
             ::.
         ::
-        if eq /kind u8:1
-            do
-                const namedStructDef/d get field /env u32:4 /idx.
-                foreach namedFieldDef/nf field /d u32:4 do
-                    collectDirectTypeEdges field /nf u32:1 /edges.
-                ::.
-            ::
-            if eq /kind u8:2
-                do
-                    const brandDef/d get field /env u32:5 /idx.
-                    collectDirectTypeEdges field /d u32:5 /edges.
-                ::
-                do
-                    const enumDef/d get field /env u32:6 /idx.
-                    foreach rType/st field /d u32:5 do
-                        collectDirectTypeEdges /st /edges.
-                    ::.
-                ::.
+    elif eq /kind u8:1
+        do
+            const namedStructDef/d get field /env u32:4 /idx.
+            foreach namedFieldDef/nf field /d u32:4 do
+                collectDirectTypeEdges field /nf u32:1 /edges.
+            ::.
+        ::
+    elif eq /kind u8:2
+        do
+            const brandDef/d get field /env u32:5 /idx.
+            collectDirectTypeEdges field /d u32:5 /edges.
+        ::
+    else
+        do
+            const enumDef/d get field /env u32:6 /idx.
+            foreach rType/st field /d u32:5 do
+                collectDirectTypeEdges /st /edges.
+            ::.
+        ::.
     const l/u64/frozen bufFreeze /edges.
     foreach u64/child /frozen do
         checkTypeNoCycleFrom /env /child /nextStack.
@@ -3858,25 +3884,26 @@ v/compEnv/collectCompEnvStubs l/parsedMod/mods
                     set /prev add /prev u64:1.
                 ::.
             ::
-            if field /pm u32:0
-                do
-                    foreach rawStruct/ns field /pm u32:8 do
-                        if field /ns u32:0 fault nop.
-                    ::.
-                    foreach rawBrand/rb field /pm u32:9 do
-                        if field /rb u32:0 fault nop.
-                    ::.
-                    foreach rawEnum/re field /pm u32:10 do
-                        if field /re u32:0 fault nop.
-                    ::.
-                    foreach rawConst/rc field /pm u32:11 do
-                        if field /rc u32:0 fault nop.
-                    ::.
-                    foreach rawRoutine/rr field /pm u32:12 do
-                        if field /rr u32:0 fault nop.
-                    ::.
-                ::
-                nop.
+        elif field /pm u32:0
+            do
+                foreach rawStruct/ns field /pm u32:8 do
+                    if field /ns u32:0 fault nop.
+                ::.
+                foreach rawBrand/rb field /pm u32:9 do
+                    if field /rb u32:0 fault nop.
+                ::.
+                foreach rawEnum/re field /pm u32:10 do
+                    if field /re u32:0 fault nop.
+                ::.
+                foreach rawConst/rc field /pm u32:11 do
+                    if field /rc u32:0 fault nop.
+                ::.
+                foreach rawRoutine/rr field /pm u32:12 do
+                    if field /rr u32:0 fault nop.
+                ::.
+            ::
+        else
+            nop.
         bufPush /isSrBuf field /pm u32:0.
         bufPush /nsSegsBuf field /pm u32:4.
         bufPush /nsKeysBuf field /pm u32:5.
@@ -5591,13 +5618,14 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                     const u64/lid
                         if eq /sk u8:3
                             u64:8589980697
-                            if eq /sk u8:4
-                                u64:8589980694
-                                if eq /sk u8:5
-                                    u64:8589980696
-                                    if eq /sk u8:6
-                                        u64:8589980693
-                                        u64:8589980695.
+                        elif eq /sk u8:4
+                            u64:8589980694
+                        elif eq /sk u8:5
+                            u64:8589980696
+                        elif eq /sk u8:6
+                            u64:8589980693
+                        else
+                            u64:8589980695.
                     emitStdCall1 /out
                         /stdImports
                         /selfNsKey
@@ -5619,7 +5647,10 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                     const u64/lid
                         if eq /sk u8:3
                             u64:8589980751
-                            if eq /sk u8:5 u64:8589980750 u64:8589980749.
+                        elif eq /sk u8:5
+                            u64:8589980750
+                        else
+                            u64:8589980749.
                     emitStdCall1 /out
                         /stdImports
                         /selfNsKey
@@ -5641,17 +5672,18 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                     const u64/lid
                         if eq /sk u8:3
                             u64:8589982095
-                            if eq /sk u8:4
-                                u64:8589982099
-                                if eq /sk u8:5
-                                    u64:8589982094
-                                    if eq /sk u8:6
-                                        u64:8589982098
-                                        if eq /sk u8:7
-                                            u64:8589982093
-                                            if eq /sk u8:8
-                                                u64:8589982097
-                                                u64:8589982096.
+                        elif eq /sk u8:4
+                            u64:8589982099
+                        elif eq /sk u8:5
+                            u64:8589982094
+                        elif eq /sk u8:6
+                            u64:8589982098
+                        elif eq /sk u8:7
+                            u64:8589982093
+                        elif eq /sk u8:8
+                            u64:8589982097
+                        else
+                            u64:8589982096.
                     emitStdCall1 /out
                         /stdImports
                         /selfNsKey
@@ -5673,19 +5705,20 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                     const u64/lid
                         if eq /sk u8:3
                             u64:8589982154
-                            if eq /sk u8:4
-                                u64:8589982155
-                                if eq /sk u8:5
-                                    u64:8589982156
-                                    if eq /sk u8:6
-                                        u64:8589982157
-                                        if eq /sk u8:7
-                                            u64:8589982158
-                                            if eq /sk u8:8
-                                                u64:8589982159
-                                                if eq /sk u8:9
-                                                    u64:8589982160
-                                                    u64:8589982153.
+                        elif eq /sk u8:4
+                            u64:8589982155
+                        elif eq /sk u8:5
+                            u64:8589982156
+                        elif eq /sk u8:6
+                            u64:8589982157
+                        elif eq /sk u8:7
+                            u64:8589982158
+                        elif eq /sk u8:8
+                            u64:8589982159
+                        elif eq /sk u8:9
+                            u64:8589982160
+                        else
+                            u64:8589982153.
                     emitStdCall1 /out
                         /stdImports
                         /selfNsKey
@@ -5748,11 +5781,14 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             const u64/lid
                 if eq /dk u8:7
                     u64:8589980752
-                    if eq /dk u8:5
-                        u64:8589980753
-                        if eq /dk u8:3
-                            u64:8589980754
-                            if eq /dk u8:6 u64:8589980755 u64:8589980756.
+                elif eq /dk u8:5
+                    u64:8589980753
+                elif eq /dk u8:3
+                    u64:8589980754
+                elif eq /dk u8:6
+                    u64:8589980755
+                else
+                    u64:8589980756.
             emitStdCall1 /out
                 /stdImports
                 /selfNsKey
@@ -5774,13 +5810,16 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             const u64/lid
                 if eq /dk u8:9
                     u64:8589980699
-                    if eq /dk u8:6
-                        u64:8589980700
-                        if eq /dk u8:4
-                            u64:8589980701
-                            if eq /dk u8:7
-                                u64:8589980702
-                                if eq /dk u8:5 u64:8589980703 u64:8589980704.
+                elif eq /dk u8:6
+                    u64:8589980700
+                elif eq /dk u8:4
+                    u64:8589980701
+                elif eq /dk u8:7
+                    u64:8589980702
+                elif eq /dk u8:5
+                    u64:8589980703
+                else
+                    u64:8589980704.
             emitStdCall1 /out
                 /stdImports
                 /selfNsKey
@@ -5802,17 +5841,18 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             const u64/lid
                 if eq /dk u8:9
                     u64:8589982101
-                    if eq /dk u8:8
-                        u64:8589982102
-                        if eq /dk u8:7
-                            u64:8589982103
-                            if eq /dk u8:5
-                                u64:8589982104
-                                if eq /dk u8:3
-                                    u64:8589982105
-                                    if eq /dk u8:6
-                                        u64:8589982106
-                                        u64:8589982107.
+                elif eq /dk u8:8
+                    u64:8589982102
+                elif eq /dk u8:7
+                    u64:8589982103
+                elif eq /dk u8:5
+                    u64:8589982104
+                elif eq /dk u8:3
+                    u64:8589982105
+                elif eq /dk u8:6
+                    u64:8589982106
+                else
+                    u64:8589982107.
             emitStdCall1 /out
                 /stdImports
                 /selfNsKey
@@ -5834,19 +5874,20 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             const u64/lid
                 if eq /dk u8:10
                     u64:8589982161
-                    if eq /dk u8:9
-                        u64:8589982162
-                        if eq /dk u8:8
-                            u64:8589982163
-                            if eq /dk u8:7
-                                u64:8589982164
-                                if eq /dk u8:6
-                                    u64:8589982165
-                                    if eq /dk u8:5
-                                        u64:8589982166
-                                        if eq /dk u8:4
-                                            u64:8589982167
-                                            u64:8589982168.
+                elif eq /dk u8:9
+                    u64:8589982162
+                elif eq /dk u8:8
+                    u64:8589982163
+                elif eq /dk u8:7
+                    u64:8589982164
+                elif eq /dk u8:6
+                    u64:8589982165
+                elif eq /dk u8:5
+                    u64:8589982166
+                elif eq /dk u8:4
+                    u64:8589982167
+                else
+                    u64:8589982168.
             emitStdCall1 /out
                 /stdImports
                 /selfNsKey
@@ -5893,37 +5934,41 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                     emitLocalVarRef /out /tv.
                     emitTypedU64 /out /sfid u64:0.
                 ::
-                if eq /dk u8:3
-                    do
-                        emitShort /out u32:2533.
-                        emitShort /out u32:2540.
-                        emitLocalVarRef /out /tv.
-                        emitTypedU64 /out /sfid u64:0.
-                        emitShort /out u32:2538.
-                        emitLocalVarRef /out /tv.
-                        emitTypedU64 /out /sfid u64:255.
-                    ::
-                    do
-                        : `i64 -> i32` (`dk == 4`)
-                        emitShort /out u32:2533.
-                        emitShort /out u32:2540.
-                        emitLocalVarRef /out /tv.
-                        bufExtend /out
-                            tokTypedNumberU128 u32:210
-                                true
-                                u128New u64:2147483648 u64:0.
-                        emitShort /out u32:2538.
-                        emitLocalVarRef /out /tv.
-                        emitTypedU64 /out u32:210 u64:2147483647.
-                    ::.
+            elif eq /dk u8:3
+                do
+                    emitShort /out u32:2533.
+                    emitShort /out u32:2540.
+                    emitLocalVarRef /out /tv.
+                    emitTypedU64 /out /sfid u64:0.
+                    emitShort /out u32:2538.
+                    emitLocalVarRef /out /tv.
+                    emitTypedU64 /out /sfid u64:255.
+                ::
+            else
+                do
+                    : `i64 -> i32` (`dk == 4`)
+                    emitShort /out u32:2533.
+                    emitShort /out u32:2540.
+                    emitLocalVarRef /out /tv.
+                    bufExtend /out
+                        tokTypedNumberU128 u32:210
+                            true
+                            u128New u64:2147483648 u64:0.
+                    emitShort /out u32:2538.
+                    emitLocalVarRef /out /tv.
+                    emitTypedU64 /out u32:210 u64:2147483647.
+                ::.
         ::
         do
             const u64/maxVal
                 if eq /dk u8:3
                     u64:255
-                    if eq /dk u8:4
-                        u64:2147483647
-                        if eq /dk u8:5 u64:4294967295 u64:9223372036854775807.
+                elif eq /dk u8:4
+                    u64:2147483647
+                elif eq /dk u8:5
+                    u64:4294967295
+                else
+                    u64:9223372036854775807.
             emitShort /out u32:2538.
             emitLocalVarRef /out /tv.
             emitTypedU64 /out /sfid /maxVal.
@@ -6006,11 +6051,12 @@ v/void/lowerUnaryOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                     const u64/lid
                         if eq /op u32:2524
                             u64:8589980730
-                            if eq /op u32:2529
-                                u64:8589980733
-                                if eq /op u32:2530
-                                    u64:8589980734
-                                    u64:8589980735.
+                        elif eq /op u32:2529
+                            u64:8589980733
+                        elif eq /op u32:2530
+                            u64:8589980734
+                        else
+                            u64:8589980735.
                     emitStdCall1 /out
                         /stdImports
                         /selfNsKey
@@ -6030,9 +6076,12 @@ v/void/lowerUnaryOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             const u64/lid
                 if eq /op u32:2524
                     u64:8589980779
-                    if eq /op u32:2529
-                        u64:8589980786
-                        if eq /op u32:2530 u64:8589980787 u64:8589980788.
+                elif eq /op u32:2529
+                    u64:8589980786
+                elif eq /op u32:2530
+                    u64:8589980787
+                else
+                    u64:8589980788.
             emitStdCall1 /out
                 /stdImports
                 /selfNsKey
@@ -6660,7 +6709,10 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             const u64/lid
                 if eq /op u32:2556
                     u64:8589982127
-                    if eq /op u32:2557 u64:8589982129 u64:8589982128.
+                elif eq /op u32:2557
+                    u64:8589982129
+                else
+                    u64:8589982128.
             emitStdCall2 /out
                 /stdImports
                 /selfNsKey
@@ -6683,7 +6735,10 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             const u64/lid
                 if eq /op u32:2556
                     u64:8589980724
-                    if eq /op u32:2557 u64:8589980726 u64:8589980725.
+                elif eq /op u32:2557
+                    u64:8589980726
+                else
+                    u64:8589980725.
             emitStdCall2 /out
                 /stdImports
                 /selfNsKey
@@ -7716,15 +7771,16 @@ v/void/lowerBinaryOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                     const u64/lid
                         if eq /op u32:2518
                             u64:8589980711
-                            if eq /op u32:2519
-                                u64:8589980712
-                                if eq /op u32:2520
-                                    u64:8589980713
-                                    if eq /op u32:2521
-                                        u64:8589980727
-                                        if eq /op u32:2522
-                                            u64:8589980728
-                                            u64:8589980729.
+                        elif eq /op u32:2519
+                            u64:8589980712
+                        elif eq /op u32:2520
+                            u64:8589980713
+                        elif eq /op u32:2521
+                            u64:8589980727
+                        elif eq /op u32:2522
+                            u64:8589980728
+                        else
+                            u64:8589980729.
                     emitStdCall2 /out
                         /stdImports
                         /selfNsKey
@@ -7745,15 +7801,16 @@ v/void/lowerBinaryOp buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             const u64/lid
                 if eq /op u32:2518
                     u64:8589980765
-                    if eq /op u32:2519
-                        u64:8589980766
-                        if eq /op u32:2520
-                            u64:8589980768
-                            if eq /op u32:2521
-                                u64:8589980776
-                                if eq /op u32:2522
-                                    u64:8589980777
-                                    u64:8589980778.
+                elif eq /op u32:2519
+                    u64:8589980766
+                elif eq /op u32:2520
+                    u64:8589980768
+                elif eq /op u32:2521
+                    u64:8589980776
+                elif eq /op u32:2522
+                    u64:8589980777
+                else
+                    u64:8589980778.
             emitStdCall2 /out
                 /stdImports
                 /selfNsKey
@@ -8837,28 +8894,29 @@ v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                         nop.
                     emitAtom /out field /sym u32:1.
                 ::
-                if eq /defMod field /mScope u32:0
-                    emitIdent /out /emitName
-                    if field /optDc u32:0
-                        do
-                            recordCrossDcImport /crossDcs
-                                /uses
-                                get field /env u32:1 conv /defMod u64
-                                field /optDc u32:1.
-                            emitAtom /out field /optDc u32:1.
-                        ::
-                        if eq /emitName /origName
-                            emitIdent /out field /sym u32:2
-                            do
-                                const l/l/dcVal/nsSegs
-                                    get field /env u32:1 conv /defMod u64.
-                                emitIdent /out
-                                    findOrAddSynthImport /synths
-                                        u8:5
-                                        /rIdx
-                                        /nsSegs
-                                        /emitName.
-                            ::.
+            elif eq /defMod field /mScope u32:0
+                emitIdent /out /emitName
+            elif field /optDc u32:0
+                do
+                    recordCrossDcImport /crossDcs
+                        /uses
+                        get field /env u32:1 conv /defMod u64
+                        field /optDc u32:1.
+                    emitAtom /out field /optDc u32:1.
+                ::
+            elif eq /emitName /origName
+                emitIdent /out field /sym u32:2
+            else
+                do
+                    const l/l/dcVal/nsSegs
+                        get field /env u32:1 conv /defMod u64.
+                    emitIdent /out
+                        findOrAddSynthImport /synths
+                            u8:5
+                            /rIdx
+                            /nsSegs
+                            /emitName.
+                ::.
         ::.
     foreach exprNode/a /args do
         lowerExpr /out
@@ -8896,25 +8954,25 @@ v/void/lowerBlockExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                             structNew localVar: field /st u32:3 /pvty ::
                         ::.
             ::
-            if eq /psk u8:15
-                do
-                    const rawRoutine/nr get field /st u32:10 u64:0.
-                    const buf/rType/nps bufNew rType len field /nr u32:4.
-                    foreach paramDecl/npd field /nr u32:4 do
-                        bufPush /nps
-                            canonType /env /mScope true field /npd u32:0.
-                    ::.
-                    set /nsigs
-                        concat /nsigs
-                            l/nestedSig:
-                                structNew nestedSig:
-                                    field /nr u32:3
-                                    canonType /env /mScope true field /nr u32:2
-                                    bufFreeze /nps
-                                ::
-                            ::.
-                ::
-                nop.
+        elif eq /psk u8:15
+            do
+                const rawRoutine/nr get field /st u32:10 u64:0.
+                const buf/rType/nps bufNew rType len field /nr u32:4.
+                foreach paramDecl/npd field /nr u32:4 do
+                    bufPush /nps canonType /env /mScope true field /npd u32:0.
+                ::.
+                set /nsigs
+                    concat /nsigs
+                        l/nestedSig:
+                            structNew nestedSig:
+                                field /nr u32:3
+                                canonType /env /mScope true field /nr u32:2
+                                bufFreeze /nps
+                            ::
+                        ::.
+            ::
+        else
+            nop.
     ::.
     emitShort /out u32:2213.
     foreach exprNode/st /args do
@@ -9123,7 +9181,10 @@ v/void/lowerEnumVariantExpr buf/dcVal/out compEnv/env modScope/mScope
                 nop.
             if not rTypeCompat /pty field /ev u32:2 fault nop.
         ::
-        if ne len /args u64:0 fault nop.
+    elif ne len /args u64:0
+        fault
+    else
+        nop.
     emitShort /out u32:2219.
     emitTypeDefSym /out /env /mScope /uses /crossDcs /synths u8:3 /defIdx.
     emitTypedU64 /out u32:207 /vi.
@@ -9496,7 +9557,10 @@ v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
     const l/u64/armVis bufFreeze /armVisBuf.
     if eq /aux u32:1
         if eq len /arms len /domainVars fault nop
-        if ne len /arms len /domainVars fault nop.
+    elif ne len /arms len /domainVars
+        fault
+    else
+        nop.
     const l/u8/tscr freshTemp /gensym.
     emitShort /out u32:2213.
     emitShort /out u32:2199.
@@ -9536,63 +9600,13 @@ v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                 /gensym
                 get /args u64:1
             emitShort /out u32:2454
-        if eq /aux u32:1
-            do
-                let u64/ci u64:0.
-                while lt /ci len /arms do
-                    const u64/vi get /armVis /ci.
-                    emitShort /out u32:2448.
-                    emitMatchCaseCond /out /stKind /tscr /vi.
-                    emitMatchArmBody /out
-                        /env
-                        /mScope
-                        /fctx
-                        /selfNsKey
-                        /uses
-                        /stdImports
-                        /crossDcs
-                        /synths
-                        /gensym
-                        /tscr
-                        get /domainVars /vi
-                        get /arms /ci.
-                    set /ci add /ci u64:1.
-                ::.
-                lowerExpr /out
-                    /env
-                    /mScope
-                    /fctx
-                    /selfNsKey
-                    /uses
-                    /stdImports
-                    /crossDcs
-                    /synths
-                    /gensym
-                    get /args u64:1.
-            ::
-            do
-                const u64/lastArm sub len /arms u64:1.
-                let u64/ci u64:0.
-                while lt /ci /lastArm do
-                    const u64/vi get /armVis /ci.
-                    emitShort /out u32:2448.
-                    emitMatchCaseCond /out /stKind /tscr /vi.
-                    emitMatchArmBody /out
-                        /env
-                        /mScope
-                        /fctx
-                        /selfNsKey
-                        /uses
-                        /stdImports
-                        /crossDcs
-                        /synths
-                        /gensym
-                        /tscr
-                        get /domainVars /vi
-                        get /arms /ci.
-                    set /ci add /ci u64:1.
-                ::.
-                const u64/lvi get /armVis /lastArm.
+    elif eq /aux u32:1
+        do
+            let u64/ci u64:0.
+            while lt /ci len /arms do
+                const u64/vi get /armVis /ci.
+                emitShort /out u32:2448.
+                emitMatchCaseCond /out /stKind /tscr /vi.
                 emitMatchArmBody /out
                     /env
                     /mScope
@@ -9604,9 +9618,60 @@ v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                     /synths
                     /gensym
                     /tscr
-                    get /domainVars /lvi
-                    get /arms /lastArm.
+                    get /domainVars /vi
+                    get /arms /ci.
+                set /ci add /ci u64:1.
             ::.
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args u64:1.
+        ::
+    else
+        do
+            const u64/lastArm sub len /arms u64:1.
+            let u64/ci u64:0.
+            while lt /ci /lastArm do
+                const u64/vi get /armVis /ci.
+                emitShort /out u32:2448.
+                emitMatchCaseCond /out /stKind /tscr /vi.
+                emitMatchArmBody /out
+                    /env
+                    /mScope
+                    /fctx
+                    /selfNsKey
+                    /uses
+                    /stdImports
+                    /crossDcs
+                    /synths
+                    /gensym
+                    /tscr
+                    get /domainVars /vi
+                    get /arms /ci.
+                set /ci add /ci u64:1.
+            ::.
+            const u64/lvi get /armVis /lastArm.
+            emitMatchArmBody /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /tscr
+                get /domainVars /lvi
+                get /arms /lastArm.
+        ::.
     emitShort /out u32:2214.
 
 : Lowers StageR 3 `?` propagation (`exprNode` kind 40).
@@ -9684,36 +9749,37 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                             get field /retTy u32:2 u64:0.
                         emitShort /out u32:2216.
                     ::
-                    if eq field /retTy u32:0 u8:20
-                        do
-                            const rType/fnOkTy get field /retTy u32:2 u64:0.
-                            emitShort /out u32:2215.
-                            if eq field /fnOkTy u32:0 u8:0
-                                do
-                                    emitDcNumU64 /out u64:2.
-                                    emitBool /out false.
-                                    emitShort /out u32:312.
-                                    emitTypedU64 /out u32:203 u64:7.
-                                ::
-                                do
-                                    emitDcNumU64 /out u64:3.
-                                    emitBool /out false.
-                                    emitShort /out u32:312.
-                                    emitDefaultVal /out
-                                        /env
-                                        /mScope
-                                        /selfNsKey
-                                        /uses
-                                        /stdImports
-                                        /crossDcs
-                                        /synths
-                                        /fnOkTy.
-                                    emitShort /out u32:312.
-                                    emitTypedU64 /out u32:203 u64:7.
-                                ::.
-                            emitShort /out u32:2216.
-                        ::
-                        fault.
+                elif eq field /retTy u32:0 u8:20
+                    do
+                        const rType/fnOkTy get field /retTy u32:2 u64:0.
+                        emitShort /out u32:2215.
+                        if eq field /fnOkTy u32:0 u8:0
+                            do
+                                emitDcNumU64 /out u64:2.
+                                emitBool /out false.
+                                emitShort /out u32:312.
+                                emitTypedU64 /out u32:203 u64:7.
+                            ::
+                            do
+                                emitDcNumU64 /out u64:3.
+                                emitBool /out false.
+                                emitShort /out u32:312.
+                                emitDefaultVal /out
+                                    /env
+                                    /mScope
+                                    /selfNsKey
+                                    /uses
+                                    /stdImports
+                                    /crossDcs
+                                    /synths
+                                    /fnOkTy.
+                                emitShort /out u32:312.
+                                emitTypedU64 /out u32:203 u64:7.
+                            ::.
+                        emitShort /out u32:2216.
+                    ::
+                else
+                    fault.
             ::.
             emitShort /out u32:2455.
             emitShort /out u32:2547.
@@ -10873,14 +10939,14 @@ v/l/parsedMod/parseAllModules l/dcVal/tokens
                 bufPush /mods field /mr u32:0.
                 set /cur skipComments /tokens field /mr u32:1.
             ::
-            if eq /sid u32:2221
-                do
-                    const tup: parsedMod u64 ::/mr
-                        parseStageRModule /tokens /cur.
-                    bufPush /mods field /mr u32:0.
-                    set /cur skipComments /tokens field /mr u32:1.
-                ::
-                fault.
+        elif eq /sid u32:2221
+            do
+                const tup: parsedMod u64 ::/mr parseStageRModule /tokens /cur.
+                bufPush /mods field /mr u32:0.
+                set /cur skipComments /tokens field /mr u32:1.
+            ::
+        else
+            fault.
     ::.
     bufFreeze /mods.
 

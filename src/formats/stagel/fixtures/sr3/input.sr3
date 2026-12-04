@@ -88,3 +88,19 @@ v/result/u32/inlineRoutineCall u32/n u32/seed
                 rec sub? /rem u32:1 add? /cur /rem.
         :: /n /acc.
     result/u32:ok /total.
+
+: Classifies signed integer sign via `elif` and `else`.
+v/i32/signBucket i32/x
+    test classifies negative zero and positive
+        in i32:-4
+        out i32:-1
+        in i32:0
+        out i32:0
+        in i32:9
+        out i32:1
+    if lt /x i32:0
+        i32:-1
+    elif eq /x i32:0
+        i32:0
+    else
+        i32:1.

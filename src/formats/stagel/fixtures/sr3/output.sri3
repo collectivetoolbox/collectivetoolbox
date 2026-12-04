@@ -88,3 +88,19 @@ V/RESULT/UN:D:N:C:/INLINEROUTINECALL UN:D:N:C:/N UN:D:N:C:/SEED
                 REC SUB/ /REM UN:D:N:C::N:B: ADD/ /CUR /REM.
         :: /N /ACC.
     RESULT/UN:D:N:C::OK /TOTAL.
+
+: CLASSIFIES SIGNED INTEGER SIGN VIA :CHAR:JG:ELIF:CHAR:JG: AND :CHAR:JG:ELSE:CHAR:JG:.
+V/IN:D:N:C:/SIGNBUCKET IN:D:N:C:/X
+    TEST CLASSIFIES NEGATIVE ZERO AND POSITIVE
+        IN IN:D:N:C::N:M:N:E:
+        OUT IN:D:N:C::N:M:N:B:
+        IN IN:D:N:C::N:A:
+        OUT IN:D:N:C::N:A:
+        IN IN:D:N:C::N:J:
+        OUT IN:D:N:C::N:B:
+    IF LT /X IN:D:N:C::N:A:
+        IN:D:N:C::N:M:N:B:
+    ELIF EQ /X IN:D:N:C::N:A:
+        IN:D:N:C::N:A:
+    ELSE
+        IN:D:N:C::N:B:.
