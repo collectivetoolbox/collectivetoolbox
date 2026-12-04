@@ -19,26 +19,26 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-# Default profile: similar to StageR 3 syntax (and allows StageR 3 syntax to remain valid), but with some cosmetic tweaks to make it look more familiar at a glance, and some extra features: OO; exceptions; nodes and files (a "file" typically being a node with another node indicating its name and its enclosing directory-node); task management. A file doesn't have to contain only declarations - it declares a function with the name of the file, and optionally, parameters and a return type:
+# Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files (a "file" typically being a node with another node indicating its name and its enclosing directory-node), and task management. A file doesn't have to contain only declarations - it declares a function with the name of the file, and optionally, parameters, a return type, and a checked `throws` clause:
 
-// Arguments for the file
+// Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
-    s $wholeFileParameter = baz
-    s $fooBarParameter = qux
+    s $wholeFileParameter = "baz"
+    s $fooBarParameter = "qux"
     ...s $multipleStrings = ["a", "b"]
-// File returns a string
-): s
+// File streams uncaptured expressions into its returned `s` value, and may propagate errors via `?`
+): s throws Throwable|error
 
 // Those parameters have default values, so you could run the file like:
 
 // `./input.em3 --foo-bar-parameter=123 a e i "o u"`
 
-// which would set $wholeFileParameter to baz, $fooBarParameter to "123", and $multipleStrings to ["a", "e", "i", "o u"].
+// Stripping `-` from `--foo-bar-parameter` matches case-insensitive `$fooBarParameter`, setting `$wholeFileParameter` to `"baz"`, `$fooBarParameter` to `"123"`, and `$multipleStrings` to `["a", "e", "i", "o u"]`.
 
 use std/bytes: explode, implode.
-use std/math: modStageLInternal, truncRem.
+use std/math: mod, truncRem, wrapMul.
 
-# Returns true when `items` has length zero.
+# Returns true when `items` has length zero (`bool`/`b` and `T[]`/`l/T` are canonical aliases).
 fn isEmpty(u32[] $items): bool {
     test works with empty list
         in u32[]: []
@@ -55,12 +55,17 @@ fn nne(i64 $a, i64 $b): bool { $a != $b. }
 # Inline inequality check terminated by a semicolon.
 fn nneSemicolon(i64 $a, i64 $b): bool { $a != $b; }
 
-# Computes unsigned Euclidean modulus via `std/math:modStageLInternal`.
-fn modStep(u32 $a, u32 $b): u32 {
+# Computes unsigned Euclidean modulus via `std/math:mod` (`throws error` is sugar for `result/<u32, error>`).
+fn modStep(u32 $a, u32 $b): u32 throws error {
     test computes unsigned modulus
         in 17_u32 5_u32
-        out 2_u32
-    modStageLInternal($a, $b).
+        out result/u32:ok 2_u32
+    mod($a, $b)?.
+}
+
+# Bitwise operators use `'` suffixes (`|'`, `^'`, `&'`, `~'`), leaving `^` for exponentiation.
+fn bitMix(u32 $a, u32 $b): u32 {
+    return (~' $a &' $b) |' ($a ^' $b).
 }
 
 interface Throwable {}.
@@ -69,11 +74,12 @@ class Exception implements Throwable {}.
 
 class ExampleException extends Exception {}.
 
+# Classes use value / copy-on-write semantics (`$` copies as needed; `&` borrows in place).
 class Foo {
     u32 $val;
 
-    # Constructors always return void
-    __construct($val) {
+    # Constructors always return void; all parameters require explicit types
+    __construct(u32 $val) {
         $this->val = $val;
     }
 
@@ -84,116 +90,127 @@ class Foo {
 
 class DoubleFoo extends Foo {
     pub fn getVal(): u32 {
-        return $super->getVal() * 2;
+        return wrapMul($super->getVal(), 2_u32);
     }
 
-    pub fn throwSomething(): never {
+    pub fn checkedGetVal(): u32 throws error {
+        return $super->getVal() *? 2_u32;
+    }
+
+    pub fn throwSomething(): never throws ExampleException {
         throw new ExampleException();
     }
 
     static fn double(u32 $v): u32 {
-        new self($v)->$val
+        new self($v)->val
     }
 }.
 
 // Getters/setters don't have to be called explicitly; they're automatically used if present.
-bar = new DoubleFoo(2)->val; // 4, type is inferred and bound to the identifier `bar` until redeclared using `let` (unlike StageL/StageR, a type can be changed / variable shadowing is allowed!)
+// Bare `name = expr` binds an immutable `const`; rebinding/shadowing (even with a new type) requires `relet`.
+doubledVal = new DoubleFoo(2_u32)->val;
 
-// Arrow function syntax; node creation
-double = ($x): Node => { DoubleFoo::double($x) >. }.
+// Arrow function syntax (explicit parameter types); trailing spaced `->` creates an anonymous graph Node
+double = (u32 $x): Node => { DoubleFoo::double($x) ->. }.
 
-// & or | for union and intersection types
+// Tight `&` or `|` (no spaces) forms conjoined-constraint (`A&B`) and alternative (`A|B`) types
 class Bar {}
-let a = (): Foo|Bar => { Foo() }
+let $a = (): Foo|Bar => { Foo(1_u32) }
 
-// Template syntax: ?> or }} switches from code to literal output; <? switches from literal output to code; @ calls a function from literal output (if parentheses present) or inserts a shorthand Dc (if no parentheses present); <?= or {{ echoes.
-v/formatGreeting = (s/name, b/upper): s {
+// Template syntax: `?>` switches from code to literal output; `<?` switches back to code; inside templates and `"..."` strings, `{{expr}}` interpolates expressions, `@shorthand@` inserts a Dc (`@@` for literal `@`), and `\` escapes special characters.
+v/s/formatGreeting = (s/name, b/upper): s {
     if ($upper) {
-        ?>Hello@u123, @upper(name)!<?
+        ?>Hello@u123@, {{upper($name)}}!<?
+    } else {
+        ?>Hello, {{$name}}!<?
     }
-    ?>Hello, <?= $name ?>!<?
 }.
 
-// Equivalent to the above, using different syntax
-v/formatGreeting2 = (s/name, b/upper): s {
-    [ $upper ] && return "Hello, {upper(name)}!"
+// Equivalent to the above, using short-circuit `&&` (`bool`-only) and spaced ` . ` string concatenation
+v/s/formatGreeting2 = (s/name, b/upper): s {
+    $upper && return "Hello@u123@, {{upper($name)}}!"
     "Hello, " . $name . "!"
 }.
 
-// Calling a function at the top level:
+// Calling a function at the top level (in `: s` functions/files, uncaptured `s` values append to the return stream; there is no separate stdout buffer):
 
 formatGreeting("Some Name", false);
 
-// Variables with $ will make copies of themselves as needed. Variables with & sigil instead are borrowed/references and only make copies when specifically stated.
+// Variables with `$` make copies as needed. Variables with `&` are borrowed/non-copying references (enforced at both declaration and read sites; reading `$temp` here would be a compile error).
 let &temp = "Never copy this.";
-// &! sigil is similar to &, also marks it as secret that should be zeroized ASAP.
-let &!temp = "Secret";
+// `&!` marks a borrowed secret zeroized deterministically on scope exit (including early `?`/`return`/`goto`); `relet` explicitly shadows `temp`.
+relet &!temp = "Secret";
 
-sixtySix = double 33 & // start it as a background job - always gets a new runtime and renderer process, even if it is a trivial and trusted document that would usually run in-process
+// Trailing `&` starts a background job in a new runtime/renderer process, returning `Job<Node>` and updating `$%` / `$!`
+sixtySixJob = double 33_u32 &
 
 jobId = $%
 pid = $!
 
-// Shell-style syntax also works; variables are one parameter unless explicitly split:
+// Prefix/shell-style calls also work; variables are one argument unless explicitly split:
 formatGreeting $wholeFileParameter true.
-// String interpolation; using parameter names
-formatGreeting --name="foo{$wholeFileParameter}bar" --upper.
+// String interpolation (`{{...}}`) and CLI-style parameter names
+formatGreeting --name="foo{{$wholeFileParameter}}bar" --upper.
 // Parameter names with parentheses
-formatGreeting(name: "foo{$wholeFileParameter}bar", upper: false).
+formatGreeting(name: "foo{{$wholeFileParameter}}bar", upper: false).
 
-// Streaming output into input of another function:
+// Streaming return value of one function into input of another via spaced `|`:
 formatGreeting $wholeFileParameter false | upper.
 
-// Arrays work like PHP:
+// Maps/records (`r/`): support both `=>` and JSON-style `: ` (with `r/[]` for an empty map, vs `[]` for an empty list):
 let r/<u32, l/u32> $arr = [
-    1 => [1, 2, 3],
-    2 => [3, 4, 5]
+    1_u32 => [1_u32, 2_u32, 3_u32],
+    2_u32 => [3_u32, 4_u32, 5_u32]
 ].
 
-let r/{1: l/u32, 2: l/u32} $arr = [
-    1 => [1, 2, 3],
-    2 => [3, 4, 5]
-    // but not: 3 => [4, 5, 6], because 3 is not a permitted key
+relet r/{1_u32: l/u32, 2_u32: l/u32} $arr = [
+    1_u32: [1_u32, 2_u32, 3_u32],
+    2_u32: [3_u32, 4_u32, 5_u32]
+    // but not: `3_u32: [4_u32, 5_u32, 6_u32]`, because `3_u32` is not a permitted key
 ];
 
-b/writtenOnce = false;
-// Creating a file (returns a File; typically this will also create a node unless current directory is an external filesystem rather than graph-backed):
-makeFile: !$writtenOnce && "abc" > example.txt. // makeFile is a line label
+emptyMap = r/[].
+
+let b/writtenOnce = false;
+// Spaced `<-` and `->` redirect input/output; `->,` (like `cmd,`) takes a bareword path up to newline/operator:
+makeFile: !$writtenOnce && ("abc" ->, example.txt)?; // makeFile is a scope-safe intra-routine label
 $writtenOnce = true;
-goto makeFile; // only writes the file once. Note that labels can be numbers to make it slightly Basic-ish:
+goto makeFile; // only writes the file once. Labels can also be numbers (BASIC-style) when definite-init is respected:
 10: CONST U32 FIVE = 5_U32.
 
-// Creates a node in the current graph with no path if no filename is given after redirection operator:
-Node $abc = "abc" >;
+// Creates an anonymous node in the current graph with no path when nothing follows spaced `->`:
+Node $abc = "abc" ->;
 
-mkdir subdir && cd subdir
+// `cmd,` is the explicit shell bare-string escape hatch; fallible I/O chains via `?` (not `&&`):
+mkdir, subdir?; cd, subdir?
 
-ls // return value is not consumed or captured, so it is echoed
+ls // return value is not consumed or captured, so it streams into the file's returned `s`
 
-// Spoken-style syntax should be accepted.
-Let var i32 var bar var i32 var foo.
+// Case-insensitive spoken-style VSO syntax works natively (`var` is Speakable's `/` noun sigil):
+Let var i32 var spokenBar 0_i32.
+Let var i32 var spokenFoo var i32 var spokenBar.
 
-// t is a built-in function that translates to the current locale's language:
+// `t { ... }` is a compile-time quoted EM3/Speakable block emitting semantic Dcs for locale rendering:
 
 new VBox(
     Label(
-        text: t("Let var i32 5_i32.") // will parse the text as EM3 and translate it
+        text: t { Let var i32 5_i32. }
     )
-    // "new" is optional syntax sugar; a class name is a constuctor
+    // `new` is optional syntax sugar; a class name is a constructor
     new Button(
-        label: t("Do logout.")
+        label: t { Do logout. }
     )
 )
 
-"abc" // literal is echoed
+"abc" // literal streams into the file's returned `s`
 
-# Below this line - normal StageR should also work
+# Below this line - StageR-style VSO declarations (using EM3's uniform `\` string escapes and total `result/T` math)
 
 : Computes signed truncating remainder via `std/math:truncRem`.
-v/i32/remStep i32/a i32/b
+v/result/i32/remStep i32/a i32/b
     test computes signed truncated remainder
         in i32:-7 i32:3
-        out i32:-1
+        out result/i32:ok i32:-1
     truncRem i32/a i32/b.
 
 : Concatenates two `u32` lists.
@@ -206,17 +223,17 @@ v/l/u32/appendU32 l/u32/a l/u32/b
 : Splits and rejoins byte slices around `sep`.
 v/l/u8/roundTripBytes l/u8/sep l/u8/input
     test splits and rejoins case preserving byte slices
-        in b"//" b"Abc//def/x5c/n"
-        out b"Abc//def/x5c/n"
+        in b"//" b"Abc//def\x5c\n"
+        out b"Abc//def\x5c\n"
     const l/l/u8/parts explode l/u8/sep l/u8/input.
     implode l/u8/sep l/l/u8/parts.
 
 : Uninitialized let must be definitely assigned via set before any read; const
 : is immutable.
-v/u32/definiteInit b/pickFirst u32/a u32/b
+v/result/u32/definiteInit b/pickFirst u32/a u32/b
     test initializes in both branches before reading
         in false u32:3 u32:8
-        out u32:18
+        out result/u32:ok u32:18
     const u32/bonus u32:10.
     let u32/chosen.
     if /pickFirst

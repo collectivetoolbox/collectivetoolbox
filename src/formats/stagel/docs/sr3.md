@@ -185,6 +185,8 @@ To process multi-gigabyte archives (e.g. `csc archive`) and large graph document
 
 ## 7. EM3 Boundary Notes (`f658` `.em3`)
 
+See [`em3.md`](./em3.md) for the full EM3 language specification and [`fixtures/em3/input.em3`](../fixtures/em3/input.em3) for the showcase fixture.
+
 EM3 is planned to be **implemented in StageR 3** (`impls/`), lowering EM3 Token Dcs into StageR 3 / StageL 3 helpers and nominal environment records. Features intentionally reserved for EM3 (above StageR 3):
 - **First-class function values**: Type syntax `v/T[A,B]` (or `v/T[]` for 0-arg thunks), value reference `/name`, anonymous verb literals `v/T/ p1 p2 :: ...`, and invocation `call /fn ARGUMENTS`, lowered by the StageR 3 EM3 compiler into StageR 3 / StageL 3 helper routines and typed `{ fn_id, env_ptr }` dispatchers.
 - **Escaping closures**: Heap-allocated capture environments that outlive the defining invocation (with cycle-safe arena/tracing lifetime management when closures form reference cycles).
