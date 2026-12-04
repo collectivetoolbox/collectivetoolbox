@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-# Default profile: similar to StageR 3 syntax (and allows StageR 3 syntax to remain valid), but with some cosmetic tweaks to make it look more familiar at a glance, and some extra features: OO; exceptions; nodes and files; task management. A file doesn't have to contain only declarations - it declares a function with the name of the file, and optionally, parameters and a return type:
+# Default profile: similar to StageR 3 syntax (and allows StageR 3 syntax to remain valid), but with some cosmetic tweaks to make it look more familiar at a glance, and some extra features: OO; exceptions; nodes and files (a "file" typically being a node with another node indicating its name and its enclosing directory-node); task management. A file doesn't have to contain only declarations - it declares a function with the name of the file, and optionally, parameters and a return type:
 
 // Arguments for the file
 (
