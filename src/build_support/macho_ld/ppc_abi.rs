@@ -453,6 +453,7 @@ pub fn lookup_ppc_darwin_symbol(canonical_sym: &[u8]) -> Option<PpcSymbolSpec> {
         | b"__NSGetArgv"
         | b"__NSGetEnviron"
         | b"__NSGetProgname"
+        | b"_clock"
         | b"_pthread_self"
         | b"_setsid"
         | b"_CFArrayGetTypeID"

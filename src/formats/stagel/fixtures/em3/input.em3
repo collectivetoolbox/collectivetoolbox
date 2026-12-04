@@ -102,6 +102,10 @@ bar = new DoubleFoo(2)->val; // 4, type is inferred and bound to the identifier 
 // Arrow function syntax; node creation
 double = ($x): Node => { DoubleFoo::double($x) >. }.
 
+// & or | for union and intersection types
+class Bar {}
+let a = (): Foo|Bar => { Foo() }
+
 // Template syntax: ?> switches from code to literal output; <? switches from literal output to code; @ calls a function.
 v/formatGreeting = (s/name, b/upper): s {
     if ($upper) {
