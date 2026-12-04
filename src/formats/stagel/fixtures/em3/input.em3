@@ -111,6 +111,27 @@ v/formatGreeting = (s/name, b/upper): s {
     ?>Hello, <? echo($name) ?>!<?
 }
 
+// Calling a function at the top level:
+
+formatGreeting("Some Name", false);
+
+// Shell-style syntax also works:
+formatGreeting $wholeFileParameter true
+// String interpolation; using parameter names
+formatGreeting --name="foo{$wholeFileParameter}bar" --upper
+// Parameter names with parentheses
+formatGreeting(name: "foo{$wholeFileParameter}bar", upper: false)
+
+// Streaming output into input of another function:
+formatGreeting $wholeFileParameter false | upper
+
+// Creating a file (returns a File; typically this will also create a node unless current directory is an external filesystem rather than graph-backed):
+
+"abc" > example.txt
+
+// Creates a node with no path if no filename is given after redirection operator:
+Node $abc = "abc" >;
+
 # Below this line not updated
 
 : Computes signed truncating remainder via `std/math:truncRem`.
