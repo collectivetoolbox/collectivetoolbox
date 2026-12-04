@@ -97,7 +97,7 @@ class DoubleFoo extends Foo {
 }.
 
 // Getters/setters don't have to be called explicitly; they're automatically used if present.
-bar = new DoubleFoo(2)->val; // 4
+bar = new DoubleFoo(2)->val; // 4, type is inferred and bound to the identifier `bar` until redeclared using `let` (unlike StageL/StageR, a type can be changed / variable shadowing is allowed!)
 
 // Arrow function syntax; node creation
 double = ($x): Node => { DoubleFoo::double($x) >. }.
