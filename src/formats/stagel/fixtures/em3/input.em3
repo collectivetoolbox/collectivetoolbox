@@ -1,5 +1,5 @@
 #!/usr/bin/env em3
-@EM3Syntax("SRLike")
+@EM3Syntax(Default 3.0)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
 This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -19,7 +19,21 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-# SRLike profile: similar to StageR 3 syntax, but with some cosmetic tweaks to make it look more familiar at a glance, and some OO features.
+# Default profile: similar to StageR 3 syntax (and allows StageR 3 syntax to remain valid), but with some cosmetic tweaks to make it look more familiar at a glance, and some extra features: OO; exceptions; nodes and files; task management. A file doesn't have to contain only declarations - it declares a function with the name of the file, and optionally, parameters and a return type:
+
+// Arguments for the file
+(
+    s $wholeFileParameter = baz
+    s $fooBarParameter = qux
+    ...s $multipleStrings = ["a", "b"]
+// File returns a string
+): s
+
+// Those parameters have default values, so you could run the file like:
+
+// `./input.em3 --foo-bar-parameter=123 a e i "o u"`
+
+// which would set $wholeFileParameter to baz, $fooBarParameter to "123", and $multipleStrings to ["a", "e", "i", "o u"].
 
 use std/bytes: explode, implode.
 use std/math: modStageLInternal, truncRem.
@@ -49,9 +63,11 @@ fn modStep(u32 $a, u32 $b): u32 {
     modStageLInternal($a, $b).
 }
 
-class Throwable {}
+interface Throwable {}.
 
-class ExampleException extends Throwable {}
+class Exception implements Throwable {}.
+
+class ExampleException extends Exception {}.
 
 class Foo {
     u32 $val;
@@ -64,7 +80,8 @@ class Foo {
     pub fn getVal(): u32 {
         return $this->val;
     }
-}
+}.
+
 
 class DoubleFoo extends Foo {
     pub fn getVal(): u32 {
@@ -74,6 +91,24 @@ class DoubleFoo extends Foo {
     pub fn throwSomething(): never {
         throw new ExampleException();
     }
+
+    static fn double(u32 $v): u32 {
+        new self($v)->$val
+    }
+}.
+
+// Getters/setters don't have to be called explicitly; they're automatically used if present.
+bar = new DoubleFoo(2)->val; // 4
+
+// Arrow function syntax; node creation
+double = ($x): Node => { DoubleFoo::double($x) >. }.
+
+// Template syntax: ?> switches from code to literal output; <? switches from literal output to code; .
+v/formatGreeting = (s/name, b/upper): s {
+    if ($upper) {
+        ?>Hello, @upper(name)!<?
+    }
+    ?>Hello, <? echo($name) ?>!<?
 }
 
 # Below this line not updated

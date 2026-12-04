@@ -326,3 +326,5 @@ Candidates Ranked by Likelihood:
 
 - Test that panic, segfault, etc? don't dump core/write secrets to disk on any platform?
 
+- Current approach to node deduplication is not currently suitable for cases outside of the system block, I think, as it is in-band. If the Dc used to declare a node definition in a ctbnbdl is changed to a new Dc that says "This is a compressed node; unpack it first" that would make it out-of-band I think and be better. That way it could allow packing by interpolation of other nodes, delta chain packing, and maybe other approaches, while still having the canonical Dc sequence of the node be the unpacked version.
+
