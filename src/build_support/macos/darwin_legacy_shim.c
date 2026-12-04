@@ -175,6 +175,10 @@ static void *ctb_security_handle(void) {
 
 #define CTB_SENTINEL ((void *)(uintptr_t)1)
 
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+static void *ctb_native_dlsym_global(const char *symbol);
+#endif
+
 static void *ctb_lookup_libsystem(void *volatile *cache, const char *sym_name) {
     void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
     if (fn == 0) {
@@ -182,7 +186,7 @@ static void *ctb_lookup_libsystem(void *volatile *cache, const char *sym_name) {
         fn = (h != 0) ? dlsym(h, sym_name) : 0;
 #if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
         if (fn == 0) {
-            fn = dlsym((void *)(intptr_t)-2, sym_name);
+            fn = ctb_native_dlsym_global(sym_name);
         }
 #endif
         if (fn == 0) {
@@ -4719,6 +4723,21 @@ int lchmod(const char *path, mode_t mode) {
     return setattrlist(path, &al, &mask, sizeof(mask), CTB_FSOPT_NOFOLLOW);
 }
 
+int futimes(int fd, const struct timeval tv[2]) {
+    typedef int (*fn_t)(int, const struct timeval[2]);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "futimes");
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int, native, fd, tv);
+    }
+    char pathbuf[PATH_MAX];
+    if (ctb_get_fd_path(fd, pathbuf) != 0) {
+        errno = EBADF;
+        return -1;
+    }
+    return utimes(pathbuf, tv);
+}
+
 int lutimes(const char *path, const struct timeval tv[2]) {
     typedef int (*fn_t)(const char *, const struct timeval[2]);
     static void *volatile s_fn = 0;
@@ -6359,7 +6378,7 @@ void *dlopen(const char *path, int mode) {
     return 0;
 }
 
-void *dlsym(void *handle, const char *symbol) {
+static void *ctb_native_dlsym_global(const char *symbol) {
     typedef void *(*fn_t)(void *, const char *);
     static void *volatile s_native = 0;
     if (symbol == 0) {
@@ -6374,34 +6393,79 @@ void *dlsym(void *handle, const char *symbol) {
         __atomic_store_n(&s_native, fn, __ATOMIC_RELEASE);
     }
     if (fn != CTB_SENTINEL) {
-#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
         /*
          * Mac OS X 10.3 Panther's `dlcompat` (`libSystem.B.dylib` in Darwin 7)
          * predates `RTLD_DEFAULT` (`(void *)-2`, added in 10.4 Tiger) and
          * dereferences `(struct dlstatus *)-2` (`0xfffffffe` -> `SIGBUS`) if
-         * `-2` is passed to `_dlsym`. Resolve global `-2` lookups via the
-         * POSIX `dlopen(NULL, RTLD_LAZY | RTLD_GLOBAL)` handle plus dyld
+         * `-2` is passed to `_dlsym`. Resolve global lookups via the POSIX
+         * `dlopen(NULL, RTLD_LAZY | RTLD_GLOBAL)` handle plus dyld
          * `NSLookupAndBindSymbol`.
          */
-        if ((intptr_t)handle < 0 && handle != (void *)(intptr_t)-1) {
-            static void *volatile s_global_dl = 0;
-            void *gh = __atomic_load_n(&s_global_dl, __ATOMIC_ACQUIRE);
-            if (gh == 0) {
-                gh = dlopen(0, 9);
-                if (gh == 0 || (intptr_t)gh < 0) {
-                    gh = CTB_SENTINEL;
-                }
-                __atomic_store_n(&s_global_dl, gh, __ATOMIC_RELEASE);
+        static void *volatile s_global_dl = 0;
+        void *gh = __atomic_load_n(&s_global_dl, __ATOMIC_ACQUIRE);
+        if (gh == 0) {
+            gh = dlopen(0, 9);
+            if (gh == 0 || (intptr_t)gh < 0) {
+                gh = CTB_SENTINEL;
             }
-            if (gh != CTB_SENTINEL) {
-                void *res = CTB_DARWIN_CALL2(void *, (fn_t)fn, gh, symbol);
-                if (res != 0) {
-                    return res;
-                }
-            }
-            return ctb_ns_lookup_c(symbol);
+            __atomic_store_n(&s_global_dl, gh, __ATOMIC_RELEASE);
         }
-#endif
+        if (gh != CTB_SENTINEL) {
+            void *res = CTB_DARWIN_CALL2(void *, (fn_t)fn, gh, symbol);
+            if (res != 0) {
+                return res;
+            }
+        }
+    }
+    return ctb_ns_lookup_c(symbol);
+}
+
+static void *ctb_ppc_weak_shim_lookup(const char *symbol) {
+    if (symbol == 0) {
+        return 0;
+    }
+    if (strcmp(symbol, "openat") == 0) return (void *)&openat;
+    if (strcmp(symbol, "unlinkat") == 0) return (void *)&unlinkat;
+    if (strcmp(symbol, "mkdirat") == 0) return (void *)&mkdirat;
+    if (strcmp(symbol, "symlinkat") == 0) return (void *)&symlinkat;
+    if (strcmp(symbol, "linkat") == 0) return (void *)&linkat;
+    if (strcmp(symbol, "fchownat") == 0) return (void *)&fchownat;
+    if (strcmp(symbol, "fchmodat") == 0) return (void *)&fchmodat;
+    if (strcmp(symbol, "readlinkat") == 0) return (void *)&readlinkat;
+    if (strcmp(symbol, "renameat") == 0) return (void *)&renameat;
+    if (strcmp(symbol, "futimens") == 0) return (void *)&futimens;
+    if (strcmp(symbol, "utimensat") == 0) return (void *)&utimensat;
+    if (strcmp(symbol, "futimes") == 0) return (void *)&futimes;
+    if (strcmp(symbol, "lutimes") == 0) return (void *)&lutimes;
+    if (strcmp(symbol, "fdopendir") == 0 || strcmp(symbol, "fdopendir$INODE64") == 0) {
+        return (void *)&fdopendir;
+    }
+    if (strcmp(symbol, "fstatat$INODE64") == 0) return (void *)&ctb_fstatat_inode64;
+    return 0;
+}
+
+void *dlsym(void *handle, const char *symbol) {
+    typedef void *(*fn_t)(void *, const char *);
+    static void *volatile s_native = 0;
+    if (symbol == 0) {
+        return 0;
+    }
+    if ((intptr_t)handle < 0 && handle != (void *)(intptr_t)-1) {
+        void *res = ctb_native_dlsym_global(symbol);
+        if (res != 0) {
+            return res;
+        }
+        return ctb_ppc_weak_shim_lookup(symbol);
+    }
+    void *fn = __atomic_load_n(&s_native, __ATOMIC_ACQUIRE);
+    if (fn == 0) {
+        fn = ctb_ns_lookup_raw("_dlsym");
+        if (fn == 0) {
+            fn = CTB_SENTINEL;
+        }
+        __atomic_store_n(&s_native, fn, __ATOMIC_RELEASE);
+    }
+    if (fn != CTB_SENTINEL) {
         return CTB_DARWIN_CALL2(void *, (fn_t)fn, handle, symbol);
     }
     (void)handle;
