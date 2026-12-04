@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, checked generics (`/<T: Bound>`), scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), tight `.` member access, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, flexible `match`, `Range/<T>` + `from foreach` builders, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
+//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, checked generics (`/<T: Bound>`), scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), tight `.` member access, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers (over `s`/`dcs`, `l/u8`/`view`, `l/T`/`seq/<T>`, and `Node`), flexible `match`, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -219,7 +219,17 @@ foreach (&mut arr as $k => &mut v) {
     };
 }
 
-// Re-keying / building collections with `r/ from foreach` + `yield` / `yield from`, `O(1)` `Range/<T>` (`0..3`), `loop` + `break $val`, and `breakTo`:
+// Bare `from` creates a lazy memoized `seq/<T>` (Raku-style `...` recurrence with `$_` topic block or multi-arg closure, plus lazy `from foreach`), whereas `l/ from` and `r/ from` eagerly materialize contiguous `l/T` and `r/<K, V>` values:
+powers = from 2_int, { 2_int ^ $_ } ...; // infinite lazy `seq/<int>`: 2, 4, 16, 65536, 2^65536, ...
+fourthPowerChars = byteLen(toS($powers[4_u64]?)); // forces & memoizes indices 0..=4 only
+
+fibs = from 0_int, 1_int, (int $prev2, int $prev1): int => { $prev2 + $prev1 } ...;
+lazyEvens = from foreach (0_u64.. as $idx) {
+    yield $idx *? 2_u64;
+};
+firstFiveFibs = l/ from $fibs[0_u64..5_u64];
+
+// Eager collection building with `l/ from foreach` + `yield` / `yield from`, `O(1)` `Range/<T>` (`1..=2`), `loop` + `break $val`, and `breakTo`:
 flattened = l/ from foreach (1_u32..=2_u32 as $key) {
     if (let some($sub) = get(&arr, $key)) {
         yield from $sub;
@@ -296,6 +306,48 @@ const code $snippet = `{ ~$counter +? 40_u32 };
 const u32 $evaluated = eval/<u32>(&snippet)?;
 
 // Because `f { ... }` is general sugar for `` f(`{ ... }) `` whenever `f` expects `code`, `t { ... }` is simply an ordinary `fn t(code &ast): s` call over quoted semantic Dcs:
+
+// Raku-style `rx { ... }` and `grammar` generalized across `s`/`dcs` (`<equiv>` & balanced-frame aware, lowered to `.Semantic:Pattern` `Dc 594` & `Dc 599`..`Dc 607`), `u8` (`l/u8`/`view`), `T` (`l/T`/`seq/<T>`), and graph `Node`s:
+hasDigits = "item-42" =~ rx { ^ <[a..z]>+ '-' <digit>+ $ };
+
+# Parses `key = 123` pairs over `s`/`dcs` using ratcheted `:sigspace` `rule` and ratcheted `token`, with inline typed `: i64` `make` or monomorphized `actions:`.
+grammar KeyValGrammar {
+    rule TOP: r/<s, i64> {
+        $<pairs>=<pair>+ % ';'
+    }
+    rule pair {
+        $<key>=<ident> '=' $<val>=<signedInt>
+    }
+    token ident {
+        <alpha> <[a..z 0..9 _]>*
+    }
+    token signedInt: i64 {
+        '-'? <digit>+
+    }
+}
+
+# Binary `over u8` grammar (`token` needs no `<ws>`; `rule` would require defining `token ws`).
+grammar PngSigGrammar over u8 {
+    token TOP {
+        b"\x89PNG\r\n\x1a\n" $<width>=<u32be> $<height>=<u32be>
+    }
+}
+
+# Typed sequence `over Foo` grammar matching `l/Foo` or lazy `seq/<Foo>` elements via structural patterns.
+grammar NonZeroFooRun over Foo {
+    token TOP {
+        ?[Foo($f) if $f.val > 0_u32]+
+    }
+}
+
+# Cycle-safe graph `over Node` grammar traversing outgoing `@591@` (`Dc 591 "Supersedes"`) edges (`+` tracks visited `(node, rule)` pairs).
+grammar SupersessionChain over Node {
+    token TOP {
+        (-- @591@ -> <anyNode>)+
+    }
+}
+
+parsedKv = KeyValGrammar.parse("alpha = 10; beta = -3")?;
 
 new VBox(
     Label(

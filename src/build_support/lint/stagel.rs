@@ -397,7 +397,11 @@ fn is_top_level_decl_line(
             || lower.starts_with("class ")
             || lower.starts_with("abstract class ")
             || lower.starts_with("interface ")
-            || lower.starts_with("macro ");
+            || lower.starts_with("macro ")
+            || lower.starts_with("grammar ")
+            || lower.starts_with("token ")
+            || lower.starts_with("rule ")
+            || lower.starts_with("regex ");
     }
     true
 }
@@ -1376,6 +1380,13 @@ mod tests {
         );
         assert_eq!(
             lint_lang_source("b4.sr3", LangFileKind::StageR3, "//! Not allowed\n")
+                .style_and_fn_violations
+                .len(),
+            1
+        );
+        let missing_grammar_doc = "@EM3Syntax(Default 3.0)\ngrammar G {}\n";
+        assert_eq!(
+            lint_lang_source("b5.em3", LangFileKind::Em3, missing_grammar_doc)
                 .style_and_fn_violations
                 .len(),
             1

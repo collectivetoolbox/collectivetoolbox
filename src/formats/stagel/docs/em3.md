@@ -7,9 +7,9 @@
   - Source linter support in [`src/build_support/lint/stagel.rs`](../../../build_support/lint/stagel.rs) for unified EM3 comments (`:`, `//`, `/* ... */`, `#` docblock attachment) and `//!` inner file docblock validation.
   - Design showcase fixture ([`src/formats/stagel/fixtures/em3/input.em3`](../fixtures/em3/input.em3)).
 - **Pending Work**:
-  - Allocate EM3-specific Token Dcs in [`categories/em.csv`](../../dcdata/data-src/categories/em.csv) for constructs not already covered by StageR 3 / `.EL` / `.Semantic` Dcs (generic `/<T: Bound>` declarations & `impl` blocks, closures, OOP class/interface metadata, flexible `match`, `Range/<T>`, `from foreach` / `yield` / `yield from`, `breakTo`/`continueTo`, `Job<T>` spawning, scoped `&` / `&mut` / `&!` / `&!mut` borrows, first-class `code` quasi-quoting & hygienic `macro` declarations, and `@EM3Syntax(...)` profile headers).
-  - Implement the EM3 lexer, unified VSO/expression/shell parser, static type/generics/`goto`-CFG/scoped-borrow validator, hygienic compile-time `macro` expander, and EM3 -> StageR 3 monomorphizing transpiler in StageR 3 (`src/formats/dcdata/data-src/impls/`).
-  - Implement typed closure defunctionalization (`{ fn_id: u32, env_ptr: u32 }` + `br_table` / `return_call` dispatchers), closed-world Value/CoW OOP lowering, `pc`-loop `goto` lowering, first-class `code` / `t { ... }` / isolated `eval/<T>` library wiring, and `SpawnTask` capability wiring for `expr &` -> `Job<T>`.
+  - Allocate EM3-specific Token Dcs in [`categories/em.csv`](../../dcdata/data-src/categories/em.csv) for constructs not already covered by StageR 3 / `.EL` / `.Semantic` Dcs (generic `/<T: Bound>` declarations & `impl` blocks, closures, OOP class/interface metadata, flexible `match`, `Range/<T>`, lazy `seq/<T>` `from` generators vs. eager `l/ from` / `r/ from` builders, `breakTo`/`continueTo`, `Job<T>` spawning, scoped `&` / `&mut` / `&!` / `&!mut` borrows, first-class `code` quasi-quoting & hygienic `macro` declarations, ratcheting/LTM/stream-domain Dcs complementing `.Semantic:Pattern` `Dc 594 "Syntax rule"` & `Dc 599 "Self reference"`..`Dc 607 "Pattern replacement"`, and `@EM3Syntax(...)` profile headers).
+  - Implement the EM3 lexer, unified VSO/expression/shell/grammar parser, static type/generics/`goto`-CFG/scoped-borrow validator, hygienic compile-time `macro` expander, Raku-style `grammar`/`rx` compiler, and EM3 -> StageR 3 monomorphizing transpiler in StageR 3 (`src/formats/dcdata/data-src/impls/`).
+  - Implement typed closure defunctionalization (`{ fn_id: u32, env_ptr: u32 }` + `br_table` / `return_call` dispatchers), closed-world Value/CoW OOP lowering, lazy memoized `seq/<T>` thunks, `pc`-loop `goto` lowering, first-class `code` / `t { ... }` / isolated `eval/<T>` library wiring, and `SpawnTask` capability wiring for `expr &` -> `Job<T>`.
   - Add cross-backend conformance tests (`EM3 -> StageR 3 -> StageL 3 -> WASM`, `StageR 3 -> Rust`, and `StageR 3 -> JS`).
 
 ---
@@ -68,7 +68,9 @@ Requiring whitespace around binary symbolic operators separates expression opera
 | `"a" . "b"` | Spaced ` . ` | String concatenation (`(s, s) -> s` / `(dcs, dcs) -> dcs`) |
 | `$obj.field`, `$obj.method()`, `Type::item` | Tight `.`, `::` | Member/method access (`.` followed immediately by `[A-Za-z_]`) and static/associated item access (`a->b` member syntax is retired so `->` is exclusively redirection / `Node` creation) |
 | `expr.` | Trailing `.` | Sentence / statement terminator (followed by whitespace, newline, comment, `}`, `)`, `]`, or EOF; equivalent to `;`) |
-| `0..10`, `0..=10` | Tight (or spaced) `..`, `..=` | Half-open (`[start, end)`) and inclusive (`[start, end]`) `Range/<T>` constructors |
+| `0..10`, `0..=10`, `0..` | Tight (or spaced) `..`, `..=` | Half-open (`[start, end)`), inclusive (`[start, end]`), and unbounded `Range/<T>` constructors |
+| `from seeds, step ... [end]` | Spaced `...`, `...^` | Lazy Raku-style `seq/<T>` sequence generator (unbounded trailing `...`, inclusive `... $end`, exclusive `...^ $end`, or stop predicate) |
+| `$in =~ $pat`, `$in !~ $pat` | Spaced `=~`, `!~` | Typed pattern / grammar matching (without loose `~~` smartmatch coercions) |
 | `Foo\|Bar`, `Foo&Bar` | Tight `\|`, `&` | Alternative type (`Dc 516 "Type intersection"` — either `Foo` or `Bar`), conjoined-constraint type (`Dc 300 "Type union"` — satisfies both `Foo` and `Bar`) |
 | `Box/<T>`, `fn/<T, U>(...)` | Tight `/<...>` | Generic type parameters and turbofish-free explicit generic arguments (never collides with spaced `<` / `>`) |
 | `a \| b` | Spaced ` \| ` | Stream pipe (feeds `a`'s return value into `b`) |
@@ -155,7 +157,7 @@ Requiring whitespace around binary symbolic operators separates expression opera
 
 ---
 
-## 5. Control Flow: `elif`, Flexible `match`, Loops, `Range/<T>`, & `from foreach`
+## 5. Control Flow: `elif`, Flexible `match`, Loops, Lazy `from` (`seq/<T>`), & Eager `l/ from`
 
 ### 5.1 Conditionals (`if` / `elif` / `else`) & Flexible PHP + StageR `match`
 - **`if` / `elif` / `else`**: Available across StageL 3, StageR 3, and EM3 (`if ($c1) { ... } elif ($c2) { ... } else { ... }` as well as Polish-prefix `if /c1 ... elif /c2 ... else ...`).
@@ -165,21 +167,32 @@ Requiring whitespace around binary symbolic operators separates expression opera
   - **Nominal `enum`, `option/T`, `result/<T, E>`, and `Foo|Bar` destructuring**: `some($v) => $v`, `none => 0_u32`, `Foo($f) => ...`.
   - **Compile-time exhaustiveness**: Must cover all statically possible variants, or end with `else => ...` (`default => ...` accepted as a canonical alias for `else => ...`).
 
-### 5.2 Loops, `O(1)` Ranges, `breakTo`/`continueTo`, & `from foreach` Builders
-1. **`Range/<T>` values (`start..end`, `start..=end`)**:
-   - Construct lightweight 2-field `Range/<T>` values in `O(1)` time and space without allocating an `l/T` list on the heap.
-   - Iterating a `Range/<T>` in `foreach (0_u32..1000000_u32 as $i) { ... }` monomorphizes directly to a zero-allocation StageR `while` counter loop; `l/ from 0_u32..10_u32` explicitly materializes a list when needed.
+### 5.2 Loops, `O(1)` Ranges, Lazy `from` (`seq/<T>`), & Eager `l/ from` / `r/ from` Builders
+1. **`Range/<T>` values (`start..end`, `start..=end`, `start..`)**:
+   - Construct lightweight `Range/<T>` values in `O(1)` time and space without allocating an `l/T` list on the heap.
+   - Iterating a `Range/<T>` in `foreach (0_u32..1000000_u32 as $i) { ... }` monomorphizes directly to a zero-allocation StageR `while` counter loop.
 2. **Key-value & in-place Value/CoW `foreach`**:
-   - Supports `foreach ($list as $elem)` (or read-only borrow `foreach (&list as &elem)`), `foreach ($map as $k => $v)`, and explicit in-place CoW value mutation `foreach (&mut map as $k => &mut v) { &mut v = ... }` (keys `$k` are strictly read-only during iteration so key uniqueness and iteration order are never corrupted mid-loop; re-keying or reordering builds a new ordered map via `r/ from foreach`).
+   - Supports `foreach ($seq as $elem)` (across `l/T`, `seq/<T>`, and `Range/<T>`, or read-only borrow `foreach (&list as &elem)`), `foreach ($map as $k => $v)`, and explicit in-place CoW value mutation `foreach (&mut map as $k => &mut v) { &mut v = ... }` (keys `$k` are strictly read-only during iteration so key uniqueness and iteration order are never corrupted mid-loop; re-keying or reordering builds a new ordered map via `r/ from foreach`).
 3. **Value-returning `loop`, post-loop `else`, and `breakTo` / `continueTo`**:
    - `loop { ... break $val; }` evaluates to static type `T` (or `void` with plain `break`).
    - `foreach` and `while` evaluate to `void` and accept an optional trailing `else { ... }` block that executes iff the loop terminated normally without hitting `break` / `breakTo`.
    - Labeled loop jumps use `breakTo <label> [$val]` and `continueTo <label>` so they are never ambiguous with `break <zeroArgFn>` returning a 0-arg call's value.
-4. **Collection builders (`l/ from foreach` & `r/ from foreach` with `yield` / `yield from`)**:
-   - `let $doubled = l/ from foreach ($xs as $x) { if ($x > 0) { yield $x *? 2; } };`
-   - `let $rekeyed = r/ from foreach (&old as $k => $v) { yield newKey($k): $v; };`
-   - `yield from $subSeq` (or nested `yield from foreach (...) { ... }`) splices an entire sequence/map in bulk, lowering directly to StageL's `O(N)` `bufNew` + `bufPush` (`yield`) / `bufExtend` (`yield from`, `Dc 2583 "StageL buffer extend"`) + `bufFreeze` without coroutine heap state machines.
-5. **Scope-safe intra-routine `goto` & labels (`makeFile:`, `10:`)**:
+4. **Lazy `from` Sequences (`seq/<T>`) & Raku-Style `...` Sequence Generators**:
+   - **Bare `from ...` is lazy (`seq/<T>`)**: Evaluated on demand and memoized in an internal prefix buffer up to the highest requested index (e.g. `$powers[4]?` forces and caches indices `0..=4` and returns `option/T`, without computing element `5`).
+   - **Soundness with `l/T` and scoped borrows**: Unlike StageL's eager contiguous `l/T` (`Dc 2576 "StageL list type"`, which has `O(1)` finite `len`), `seq/<T>` may be infinite and therefore intentionally omits eager `len`. Because a `seq/<T>` value can outlive the statement that created it, lazy `from` thunks obey standard closure capture rules—capturing `$` values by `O(1)` CoW share while **rejecting** stack-scoped `&` / `&!` borrows at compile time.
+   - **Raku-style `from ...` recurrence & progression generators**:
+     - **1-step `$_` topic block**: `powers = from 2_int, { 2_int ^ $_ } ...;` (avoiding Raku's `* * 2` multiplication ambiguity by binding the previous element to `$_`).
+     - **`k`-step typed closure**: `fibs = from 0_int, 1_int, (int $a, int $b): int => { $a + $b } ...;`
+     - **Literal progression deduction**: 2 or 3 numeric seed literals (`from 2_int, 4_int, 8_int ...`) deduce arithmetic or geometric step automatically when unambiguous.
+     - **Endpoints**: Trailing `...` (or `... *`) produces an unbounded infinite `seq/<T>` for **any** element type `T` without requiring IEEE float `Inf`; `... $end` (inclusive), `...^ $end` (exclusive), and `... { $_ > 100_int }` (stopping predicate) produce bounded lazy `seq/<T>`s.
+   - **Lazy generator comprehensions**: `evens = from foreach (0_u64.. as $i) { yield $i *? 2_u64; };` produces a lazy `seq/<u64>` driven pull-by-pull on demand (supporting `yield` and `yield from`).
+5. **Eager Materialization (`l/ from` & `r/ from` Builders)**:
+   - Prefixing `l/ from ...` or `r/ from ...` **forces and materializes** a finite contiguous `l/T` or ordered `r/<K, V>` immediately in the current stack frame:
+     - `doubled = l/ from foreach (&xs as &x) { if (x > 0_u32) { yield x *? 2_u32; } };`
+     - `firstFivePowers = l/ from $powers[0_u64..5_u64];`
+     - `rekeyed = r/ from foreach (&old as $k => $v) { yield newKey($k): $v; };`
+   - Because `l/ from` and `r/ from` execute eagerly before the statement completes, they freely borrow stack-scoped `&` and `&!` bindings and lower directly to StageL's `O(N)` `bufNew` + `bufPush` (`yield`) / `bufExtend` (`yield from`, `Dc 2583 "StageL buffer extend"`) + `bufFreeze`.
+6. **Scope-safe intra-routine `goto` & labels (`makeFile:`, `10:`)**:
    - Lowered to a `let u32/pc` + `while true { match /pc ... }` state machine; cannot cross routine boundaries, cannot jump forward over a binding's initialization into reads of that binding, and executes `&!` secret zeroization when exiting blocks.
 
 ---
@@ -225,3 +238,36 @@ Because every EM3, StageR 3, and Speakable construct compiles to a balanced Toke
 5. **Lexically Isolated Runtime `eval/<T>(code &ast): result/<T, error>`**:
    - Evaluates a dynamically constructed or macro-rewritten `code` value at runtime while keeping the caller's stack frame **completely sealed** (dynamic inputs are spliced into `code` beforehand via `` `{ ... ~$val ... } `` rather than exposing caller locals).
    - Because `eval` cannot inspect or mutate caller locals, every routine in the program—including routines that call `eval`—retains **100% of its precompiled Rust/WASM substitutes (`ctb-wasm-substitutes`) and static optimizations**; only the dynamic `code` payload itself crosses into `Dc 2608 "Convert Dc string to WASM"` under the active `Dc 641 "Global graph system block most recent node ID at time of document creation"` snapshot pin and shared compute/memory quota, keyed in an in-memory `(snapshot_pin, blake3(code_dcs))` cache so repeated evaluations compile once.
+
+---
+
+## 8. Raku-Style Grammars & Regexes Generalized Over Sequences & Graph `Node`s
+
+EM3 incorporates Raku's composable `grammar` / `token` / `rule` / `regex` / `rx` architecture generalized from Unicode text to **all sequence-like types (`s`, `dcs`, `l/u8`, `view`/`cursor`, `l/T`, `seq/<T>`) and graph `Node`s**:
+
+1. **Brace-Delimited Syntax (`rx { ... }`, `grammar`, `token`, `rule`, `regex`) & Typed Match Ops**:
+   - Patterns are always brace-delimited (`rx { ... }`, `token name { ... }`, `rule name { ... }`, `regex name { ... }`, `grammar Name [over Elem] { ... }`), never bare `/.../`, so pattern literals never collide with StageR `/var` value references, `l/T` slash types, or ` / ` division.
+   - Matching uses typed `.parse(...)`, `.match(...)`, `subst(...)` (`Dc 607 "Pattern replacement"`), and infix `=~` / `!~` (strictly typed against the pattern's input domain without Raku's `~~` loose smartmatch coercions).
+   - Inside pattern braces: `'...'` / `"..."` / `b"..."` / `@shorthand@` match literal atoms/sequences; `*`, `+`, `?`, `** min..max` quantify (`Dc 603 "Pattern repetition"`); `|` performs Longest-Token Matching (LTM) alternation and `||` ordered first-match alternation (`Dc 602 "Pattern alternation"`); `&` performs conjunction (`Dc 601 "Pattern conjunction"`); `!` / `![...]` negates (`Dc 604 "Negated pattern"`); `<subrule>` / `<.silent>` invokes subrules (`Dc 605 "Subpattern match"`, with `<~~>` for `Dc 599 "Self reference"`); and `$<name>=...` binds named captures (`Dc 606 "Pattern capture"`).
+2. **Direct `.Semantic:Pattern` Token Dc Lowering & Speakable VSO Parity**:
+   - Every `rx` and `grammar` declaration lowers directly onto `Dc 594 "Syntax rule"` and `.Semantic:Pattern` (`Dc 599 "Self reference"`..`Dc 607 "Pattern replacement"` plus ratcheting, anchor, and stream-domain Dcs).
+   - `@EM3Syntax(Speakable)` exposes 1-to-1 desugared VSO verbs (`Grammar`, `Rule`, `Token`, `Repeat`, `AnyOf`, `Capture`, etc.) emitting the **exact same** `.Semantic:Pattern` Token Dc stream.
+3. **Parameterized Stream Domains (`grammar Name [over Elem]`)**:
+   - **`over dc` (default, matching `s` and `dcs`)**:
+     - Resolves `<equiv>` equivalence relationships and `Dc 608 "Dc general category"` via the shared Dc syntax resolver by default (`<digit>`, `<alpha>`, `<ws>`, `@260@`), with `:exact` opting into raw bit-for-bit `DcChar` code comparison when needed.
+     - `.` (`Dc 600 "Wildcard pattern"`) and frame patterns `@[ ... ]` respect balanced Dc syntactic frames (`Dc 260 "Begin literal value"`..`Dc 261 "End literal value"`, `Dc 203 "Begin encapsulated binary data"`..`Dc 204 "End encapsulated binary data"`) so wildcards never tear multi-Dc frames mid-token.
+   - **`over u8` (matching `l/u8`, `view`, and `cursor`)**:
+     - Matches `b"..."` byte runs, byte literals (`0x89_u8`), byte classes (`<[0x00..0x7F]>`), and fixed-width binary subrules (`<u16le>`, `<u32be>`, `<u64le>`).
+   - **`over T` (matching `l/T` and lazy `seq/<T>` for any `T`)**:
+     - Matches `Eq` values, StageR/EM3 structural `match` patterns (`?[Foo($f) if $f.val > 0_u32]`), and nested element properties.
+   - **`over Node` (typed graph path & subgraph grammars)**:
+     - Edge-step patterns (`-- pred -> <targetRule>` and `<- pred -- <sourceRule>`) compose with `*`, `+`, `?`, `|`, and `&` to express structured graph queries.
+     - Kleene `*` / `+` closures over `Node` edges automatically track visited `(node_id, rule_id)` pairs along the active branch so cyclic graphs always terminate deterministically.
+   - **Compile-time `:sigspace` (`rule` vs. `token`) check**:
+     - `token` (ratcheted `:ratchet`, no implicit whitespace) is valid on **every** `over T`.
+     - `rule` (ratcheted `:ratchet` + `:sigspace`, inserting `<.ws>` at pattern whitespace) provides built-in `<ws>` only on `over dc` (`s` / `dcs`); using `rule` in a grammar `over u8`, `over T`, or `over Node` without defining `token ws` in that grammar is a **compile-time error**.
+     - `regex` opts into backtracking within the deterministic StageR/WASM compute quota.
+4. **Static Typing via Inline `: Ret` + `make` & Monomorphized Raku `Actions`, Plus Streaming Release**:
+   - **Inline typed payloads**: Rules may declare a static payload type (`rule pair: tup: s i64 :: { $<k>=<ident> '=' $<v>=<intLit> { make tupNew: $<k>.str() $<v>.val() :: } }`).
+   - **Decoupled monomorphized `Actions`**: A single grammar can also be paired with multiple separate action classes (`KeyValGrammar.parse($text, actions: AstActions())`, `actions: LintActions()`) whose action methods declare concrete static return types—monomorphized into StageR 3 with **zero `Any` boxing**.
+   - **Streaming prefix release**: When parsing a sliding-window `view`/`cursor` or lazy `seq/<T>` using ratcheted `token`/`rule` and an `actions:` reducer (without retaining the root raw `Match` slice), committed prefix chunks are released incrementally so multi-gigabyte files and unbounded streams parse in bounded memory.
