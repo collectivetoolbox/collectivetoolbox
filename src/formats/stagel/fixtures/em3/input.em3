@@ -138,6 +138,18 @@ formatGreeting(name: "foo{$wholeFileParameter}bar", upper: false).
 // Streaming output into input of another function:
 formatGreeting $wholeFileParameter false | upper.
 
+// Arrays work like PHP:
+let l/<u32, l/u32> $arr = [
+    1 => [1, 2, 3],
+    2 => [3, 4, 5]
+].
+
+let l/{1: l/u32, 2: l/u32} $arr = [
+    1 => [1, 2, 3],
+    2 => [3, 4, 5]
+    // but not: 3 => [4, 5, 6], because 3 is not a permitted key
+];
+
 b/writtenOnce = false;
 // Creating a file (returns a File; typically this will also create a node unless current directory is an external filesystem rather than graph-backed):
 makeFile: !$writtenOnce && "abc" > example.txt. // makeFile is a line label
