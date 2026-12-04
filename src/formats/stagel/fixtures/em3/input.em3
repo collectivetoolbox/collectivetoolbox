@@ -124,6 +124,11 @@ v/formatGreeting2 = (s/name, b/upper): s {
 
 formatGreeting("Some Name", false);
 
+// Variables with $ will make copies of themselves as needed. Variables with & sigil instead are borrowed/references and only make copies when specifically stated.
+let &temp = "Never copy this.";
+// &! sigil is similar to &, also marks it as secret that should be zeroized ASAP.
+let &!temp = "Secret";
+
 sixtySix = double 33 & // start it as a background job - always gets a new runtime and renderer process, even if it is a trivial and trusted document that would usually run in-process
 
 jobId = $%
