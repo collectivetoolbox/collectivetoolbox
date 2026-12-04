@@ -19,8 +19,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Source linters for StageL 3 (`.sl3`), StageR 3 (`.sr3`), and EM3 (`.em3`):
 //!
-//! 1. **Strict `<= 79`-column & formatting lint (`.sl3` and `.sr3` only, not `.em3`)**:
-//!    - Maximum 79 Unicode scalar columns per line.
+//! 1. **Strict `<= 70`-column & formatting lint (`.sl3` and `.sr3` only, not `.em3`)**:
+//!    - Maximum 70 Unicode scalar columns per line.
 //!    - Mandatory 4 spaces per indentation level (no tabs, no trailing spaces).
 //!    - Mandatory blank line before any verb definition at module top level.
 //! 2. **Function length limit (`<= 300` lines across `.sl3`, `.sr3`, and `.em3`)**:
@@ -45,7 +45,7 @@ use anyhow::{Context, Result, bail};
 use super::unwrap_or::WITHIN_BOUNDS_WARNING;
 
 /// Maximum permitted line length (in characters) for `.sl3` and `.sr3` files.
-pub const MAX_SL3_SR3_LINE_COLS: usize = 79;
+pub const MAX_SL3_SR3_LINE_COLS: usize = 70;
 
 /// Maximum permitted routine length (in lines) across `.sl3`, `.sr3`, and `.em3`.
 pub const MAX_ROUTINE_LINES: usize = 300;
@@ -396,7 +396,8 @@ fn is_top_level_decl_line(
             || lower.starts_with("enum ")
             || lower.starts_with("class ")
             || lower.starts_with("abstract class ")
-            || lower.starts_with("interface ");
+            || lower.starts_with("interface ")
+            || lower.starts_with("macro ");
     }
     true
 }
@@ -1246,8 +1247,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_79_col_and_blank_line_enforced_on_sr3_not_em3() {
-        let overlong_line = format!("const s/msg \"{}\".", "x".repeat(75));
+    fn test_70_col_and_blank_line_enforced_on_sr3_not_em3() {
+        let overlong_line = format!("const s/msg \"{}\".", "x".repeat(65));
         let src = format!(
             "ns demo/lint.\n\n: Doc.\n{overlong_line}\n: Doc.\npub v/u32/f u32/x\n    /x.\n"
         );
@@ -1256,7 +1257,7 @@ mod tests {
         assert!(
             sr3_rep.style_and_fn_violations[0]
                 .message
-                .contains("79-char limit")
+                .contains("70-char limit")
         );
         assert!(
             sr3_rep.style_and_fn_violations[1]
@@ -1264,7 +1265,7 @@ mod tests {
                 .contains("mandatory blank line")
         );
 
-        // `.em3` does NOT enforce 79-col or SL3/SR3 blank-line rules.
+        // `.em3` does NOT enforce 70-col or SL3/SR3 blank-line rules.
         let em3_rep = lint_lang_source("demo.em3", LangFileKind::Em3, &src);
         assert!(em3_rep.style_and_fn_violations.is_empty());
     }

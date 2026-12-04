@@ -3,13 +3,13 @@
 **Implementation Status**: `In Progress` (Design Specification, Linter Rules, & Showcase Fixture)
 - **Implemented**:
   - Format registration (`FormatId::Em3` `f658` `.em3`).
-  - `elif` + `else` support down to StageL 3 and StageR 3 (`parser`, `dc_tokens` 79-column formatter, and inline test runner).
+  - `elif` + `else` support down to StageL 3 and StageR 3 (`parser`, `dc_tokens` 70-column formatter, and inline test runner).
   - Source linter support in [`src/build_support/lint/stagel.rs`](../../../build_support/lint/stagel.rs) for unified EM3 comments (`:`, `//`, `/* ... */`, `#` docblock attachment) and `//!` inner file docblock validation.
   - Design showcase fixture ([`src/formats/stagel/fixtures/em3/input.em3`](../fixtures/em3/input.em3)).
 - **Pending Work**:
-  - Allocate EM3-specific Token Dcs in [`categories/em.csv`](../../dcdata/data-src/categories/em.csv) for constructs not already covered by StageR 3 / `.EL` / `.Semantic` Dcs (generic `/<T: Bound>` declarations & `impl` blocks, closures, OOP class/interface metadata, flexible `match`, `Range/<T>`, `from foreach` / `yield` / `yield from`, `breakTo`/`continueTo`, `Job<T>` spawning, `&!` secret zeroization scopes, and `@EM3Syntax(...)` profile headers).
-  - Implement the EM3 lexer, unified VSO/expression/shell parser, static type/generics/`goto`-CFG/secret-borrow validator, and EM3 -> StageR 3 monomorphizing transpiler in StageR 3 (`src/formats/dcdata/data-src/impls/`).
-  - Implement typed closure defunctionalization (`{ fn_id: u32, env_ptr: u32 }` + `br_table` / `return_call` dispatchers), closed-world Value/CoW OOP lowering, `pc`-loop `goto` lowering, compile-time `t { ... }` semantic Dc emission, and `SpawnTask` capability wiring for `expr &` -> `Job<T>`.
+  - Allocate EM3-specific Token Dcs in [`categories/em.csv`](../../dcdata/data-src/categories/em.csv) for constructs not already covered by StageR 3 / `.EL` / `.Semantic` Dcs (generic `/<T: Bound>` declarations & `impl` blocks, closures, OOP class/interface metadata, flexible `match`, `Range/<T>`, `from foreach` / `yield` / `yield from`, `breakTo`/`continueTo`, `Job<T>` spawning, scoped `&` / `&mut` / `&!` / `&!mut` borrows, first-class `code` quasi-quoting & hygienic `macro` declarations, and `@EM3Syntax(...)` profile headers).
+  - Implement the EM3 lexer, unified VSO/expression/shell parser, static type/generics/`goto`-CFG/scoped-borrow validator, hygienic compile-time `macro` expander, and EM3 -> StageR 3 monomorphizing transpiler in StageR 3 (`src/formats/dcdata/data-src/impls/`).
+  - Implement typed closure defunctionalization (`{ fn_id: u32, env_ptr: u32 }` + `br_table` / `return_call` dispatchers), closed-world Value/CoW OOP lowering, `pc`-loop `goto` lowering, first-class `code` / `t { ... }` / isolated `eval/<T>` library wiring, and `SpawnTask` capability wiring for `expr &` -> `Job<T>`.
   - Add cross-backend conformance tests (`EM3 -> StageR 3 -> StageL 3 -> WASM`, `StageR 3 -> Rust`, and `StageR 3 -> JS`).
 
 ---
@@ -48,8 +48,9 @@ EM3 unifies C/PHP/Rust-style expressions, shell-style pipelines/calls, StageR 3 
 ### 2.2 Noun Sigils vs. Bare Verbs, Types, and `cmd,` Shell Escapes
 - **Mandatory noun sigils on value reads**: Referencing a variable or parameter **always** uses a noun sigil:
   - `$x`: value / copy-on-write reference
-  - `&x`: borrowed non-copying reference
-  - `&!x`: borrowed non-copying secret reference
+  - `&x`: scoped read-only borrowed reference
+  - `&mut x`: scoped mutating in-out borrowed reference
+  - `&!x` / `&!mut x`: scoped read-only / mutating secret reference (zeroized on scope exit)
   - `/x` or `TYPE/x`: StageR-style value reference
   - `var x` or `var TYPE var x`: Speakable noun sigil (`var` is exclusively a sigil word, never an alias for `let`)
 - **Bare words are never implicit variables or implicit bareword strings**: Every unsigiled identifier (`formatGreeting`, `truncRem`, `ls`, `Foo`, `VBox`, `let`, `if`, `elif`) resolves statically as a verb/routine, type/constructor, or keyword:
@@ -65,7 +66,8 @@ Requiring whitespace around binary symbolic operators separates expression opera
 | Spelling | Spacing | Meaning |
 | :--- | :--- | :--- |
 | `"a" . "b"` | Spaced ` . ` | String concatenation (`(s, s) -> s` / `(dcs, dcs) -> dcs`) |
-| `expr.` | Attached trailing `.` | Sentence / statement terminator (equivalent to `;`) |
+| `$obj.field`, `$obj.method()`, `Type::item` | Tight `.`, `::` | Member/method access (`.` followed immediately by `[A-Za-z_]`) and static/associated item access (`a->b` member syntax is retired so `->` is exclusively redirection / `Node` creation) |
+| `expr.` | Trailing `.` | Sentence / statement terminator (followed by whitespace, newline, comment, `}`, `)`, `]`, or EOF; equivalent to `;`) |
 | `0..10`, `0..=10` | Tight (or spaced) `..`, `..=` | Half-open (`[start, end)`) and inclusive (`[start, end]`) `Range/<T>` constructors |
 | `Foo\|Bar`, `Foo&Bar` | Tight `\|`, `&` | Alternative type (`Dc 516 "Type intersection"` — either `Foo` or `Bar`), conjoined-constraint type (`Dc 300 "Type union"` — satisfies both `Foo` and `Bar`) |
 | `Box/<T>`, `fn/<T, U>(...)` | Tight `/<...>` | Generic type parameters and turbofish-free explicit generic arguments (never collides with spaced `<` / `>`) |
@@ -77,7 +79,7 @@ Requiring whitespace around binary symbolic operators separates expression opera
 | `a +? b`, `a -? b`, `a *? b`, `a /? b`, `a %? b` | Spaced, `?`-suffixed | Checked arithmetic unwrapping `ok` and propagating `err` (`Dc 2459 "Propagate error or absence operator"`) |
 | `-$x`, `!$cond` | Tight prefix | Unary negation (`neg`), boolean NOT (`not`) |
 | `a < b`, `a > b`, `a <= b`, `a >= b`, `a == b`, `a != b` | Spaced | Relational and equality comparisons |
-| `$obj->field`, `Type::item` | Tight `->`, `::` | Member/property access and static/associated item access (distinct from spaced StageR `::` block/list closers) |
+| `` `{ ... } ``, `~$x`, `~...$xs` | Tight `` `{ ``, `~`, `~...` | Homoiconic `code` literal (Lisp backquote), typed unquote, and `l/code` splice |
 | `cmd <- src`, `val -> dst` | Spaced ` <- `, ` -> ` | Input and output file/node redirection (`->, path` for bareword path) |
 | `val ->` | Trailing spaced ` ->` | Anonymous graph `Node` creation (before `.`, `;`, `}`, or `\n`) |
 | `call &` | Trailing spaced ` &` | Spawn isolated background job returning `Job<T>` (before `.`, `;`, `}`, or `\n`) |
@@ -109,11 +111,16 @@ Requiring whitespace around binary symbolic operators separates expression opera
    - Statically sized sequences, tuples, and closed record shapes destructure infallibly with `from`:
      `let u32 $i, u32 $j from [5_u32, 6_u32].`
    - Dynamically sized `l/T` lists require checked `from?` (`let u32 $i, u32 $j from? $dynList.`), returning/propagating `error:outOfBounds` if the runtime length does not match.
-5. **Copy (`$`), Borrow (`&`), and Secret (`&!`) Enforcement**:
-   - Checked statically at **both** declaration and read sites:
-     - `$x`: value / copy-on-write access (compile-time error if `x` was declared `&` or `&!`).
-     - `&x`: non-copying borrowed reference.
-     - `&!x`: non-copying borrowed **secret**; `$x` copies are rejected at compile time, escaping into heap closures or persistent graph nodes is rejected, and deterministic in-memory zeroization executes on **every** exit path from the declaring block (normal completion, `return`, `?` propagation, `break`/`breakTo`, and `goto`).
+5. **Scoped Second-Class Borrows (`&`, `&mut`, `&!`, `&!mut`) — Soundness Without `*` or `'a` Lifetimes**:
+   - **Why EM3 needs neither `*` dereferencing nor `'a` lifetime annotations**:
+     - Borrows (`&x`, `&mut x`, `&!x`, `&!mut x`) are **second-class scoped bindings**: they are permitted **only** on routine/closure parameters, stack-local bindings, and `foreach` iteration bindings.
+     - Borrows can **never** be stored as fields inside `struct`, `class`, `enum`, `l/T`, or `r/<K, V>`, **never** captured by escaping heap closures, and **never** returned from a function (return modified values directly, which Value/CoW makes `O(1)` when unshared).
+     - Because borrows strictly point up the active call stack, dangling references are impossible by construction and Rust-style `'a` lifetime parameters are never needed; because borrows cannot be nested (`&&x`) or stored inside containers, reading `&x` accesses the value directly without a `*x` dereference operator.
+   - **Access & mutability contract (checked statically at both declaration and use sites)**:
+     - `$x`: **Value / copy-on-write access**. `const` (`x = expr` or `const $x = expr`) is immutable; `let $x = expr` is mutable via `$x = newExpr`. Passing `$x` logically copies (`O(1)` CoW share until mutated); using `$x` on a `&` / `&!` binding is a compile-time error.
+     - `&x`: **Read-only scoped borrow**. Non-copying read-only view usable on **both** `const` and `let` bindings (`fn inspect(Foo &f)` can borrow an immutable `const` without copying). Mutating through `&x` is a compile-time error.
+     - `&mut x`: **Mutating in-out scoped borrow ("here be dragons" marker)**. Explicit at **both** the parameter/binding declaration (`fn scaleInPlace(Foo &mut target, u32 $factor)`) **and** the call, loop, or assignment site (`scaleInPlace(&mut myFoo, 2_u32)`, `foreach (&mut arr as $k => &mut v) { &mut v = ... }`). Requires a mutable `let` (or outer `&mut`) place, lowers cleanly to StageR 3 value-in / updated-value-out (`with` / tuple return + `set`), and enforces a local call-site exclusivity check rejecting passing the same root variable twice when either argument is `&mut` (e.g., `swap(&mut a, &mut a)` or `f(&a, &mut a)`).
+     - `&!x` and `&!mut x`: **Scoped secret borrows** (read-only vs. mutating). Reject `$x` copies, reject heap-closure capture and graph-node persistence, and execute deterministic in-memory zeroization on **every** exit path from the declaring block (normal completion, `return`, `?` propagation, `break`/`breakTo`, and `goto`).
 
 ---
 
@@ -144,7 +151,7 @@ Requiring whitespace around binary symbolic operators separates expression opera
 - **Alternative types (`Foo|Bar`, tokenized as `Dc 516 "Type intersection"` — either `Foo` or `Bar`)**: Lower to compiler-synthesized StageR tagged `enum`s.
 - **Conjoined-constraint types (`A&B`, tokenized as `Dc 300 "Type union"` — satisfies both `A` and `B`)**: Combine `interface` bounds and `r/{...}` record shapes.
 - **First-class closures**: Arrow functions `(T $x): R => { ... }` and `/fnName` / `$fnName` references lower via typed defunctionalization to StageR `{ fn_id: u32, env_ptr: u32 }` records + per-signature `br_table` / `return_call` dispatchers.
-- **Value/CoW classes**: Assigning `let Foo $b = $a` copies logically (`$` copies on mutation; `&Foo` borrows/mutates the caller's variable in place via StageR `with`), requiring zero cyclic GC. Outside a class's own methods, `$obj->val` dispatches to `getVal()`/`setVal(...)` when present; inside the class's own methods, `$this->val` accesses the backing field directly (`$obj->$var` dynamic reflection is disallowed). `new Foo(...)` and `Foo(...)` are equivalent.
+- **Value/CoW classes & tight `.` member access**: Assigning `let Foo $b = $a` copies logically (`$` copies on mutation; `Foo &f` borrows read-only; `Foo &mut f` mutates the caller's variable in place via StageR `with`), requiring zero cyclic GC. Member and method access uses tight `.` followed immediately by `[A-Za-z_]` (`$obj.val`, `$super.getVal()`, `new DoubleFoo(2_u32).val`); `a->b` is intentionally disallowed so a spacing typo can never turn member access into `->` file redirection. Outside a class's own methods, `$obj.val` dispatches to `getVal()`/`setVal(...)` when present; inside the class's own methods, `$this.val` accesses the backing field directly (`$obj.$var` dynamic reflection is disallowed). `new Foo(...)` and `Foo(...)` are equivalent.
 
 ---
 
@@ -163,7 +170,7 @@ Requiring whitespace around binary symbolic operators separates expression opera
    - Construct lightweight 2-field `Range/<T>` values in `O(1)` time and space without allocating an `l/T` list on the heap.
    - Iterating a `Range/<T>` in `foreach (0_u32..1000000_u32 as $i) { ... }` monomorphizes directly to a zero-allocation StageR `while` counter loop; `l/ from 0_u32..10_u32` explicitly materializes a list when needed.
 2. **Key-value & in-place Value/CoW `foreach`**:
-   - Supports `foreach ($list as $elem)`, `foreach ($map as $k => $v)`, and in-place CoW value mutation `foreach (&map as $k => &v) { &v = ... }` (keys `$k` are strictly read-only during iteration so key uniqueness and iteration order are never corrupted mid-loop; re-keying or reordering builds a new ordered map via `r/ from foreach`).
+   - Supports `foreach ($list as $elem)` (or read-only borrow `foreach (&list as &elem)`), `foreach ($map as $k => $v)`, and explicit in-place CoW value mutation `foreach (&mut map as $k => &mut v) { &mut v = ... }` (keys `$k` are strictly read-only during iteration so key uniqueness and iteration order are never corrupted mid-loop; re-keying or reordering builds a new ordered map via `r/ from foreach`).
 3. **Value-returning `loop`, post-loop `else`, and `breakTo` / `continueTo`**:
    - `loop { ... break $val; }` evaluates to static type `T` (or `void` with plain `break`).
    - `foreach` and `while` evaluate to `void` and accept an optional trailing `else { ... }` block that executes iff the loop terminated normally without hitting `break` / `breakTo`.
@@ -177,7 +184,7 @@ Requiring whitespace around binary symbolic operators separates expression opera
 
 ---
 
-## 6. Checked Errors (`throws E` == `result/<T, E>`), Strings, Templates, & `t { ... }`
+## 6. Checked Errors (`throws E` == `result/<T, E>`), Strings, Templates, & Jobs
 
 1. **Unified Checked Errors & Total Infix Math**:
    - `fn f(...): T throws E` is direct type-signature sugar for `result/<T, E>` (`throw Ex()` == `return err(Ex())`; `std/*` uses pure `result/T` and `option/T` with zero `Throwable` classes).
@@ -185,11 +192,36 @@ Requiring whitespace around binary symbolic operators separates expression opera
    - Fixed-width `+`, `-`, `*`, `/`, `%` evaluate to `result/T`, chaining via `+?`, `-?`, `*?`, `/?`, `%?`; `int` `+`, `-`, `*` are infallible (`-> int`); modular `2^width` arithmetic uses explicit `wrapAdd`/`wrapSub`/`wrapMul`.
 2. **Strings (`"..."` vs. `'...'`) & `?>...<?` Templates**:
    - Uniform `\` escapes (`\n`, `\r`, `\t`, `\\`, `\"`, `\$`, `\xHH`) across `"..."` and `b"..."` everywhere in EM3 (no StageR `/` escapes).
-   - Double-quoted `"..."` strings use `$`-triggered interpolation—bare `"$var"`, boundary-delimited `"{$var}suffix"` / `"{$obj->prop}"`, and arbitrary expressions `"$(expr)"`—leaving lone `{` safe and literal, alongside closed Dcts `@shorthand@` tokens (`@@` for literal `@`).
+   - Double-quoted `"..."` strings use `$`-triggered interpolation—bare `"$var"`, boundary-delimited `"{$var}suffix"` / `"{$obj.prop}"`, and arbitrary expressions `"$(expr)"`—leaving lone `{` safe and literal, alongside closed Dcts `@shorthand@` tokens (`@@` for literal `@`).
    - Single-quoted `'...'` strings are completely raw/literal.
    - Only `?>` switches from code to literal template output and `<?` returns to code (`}}` in code mode never enters template mode). Inside `?>...<?`, `{{expr}}` and `@shorthand@` are used.
 3. **Unified Return-Stream Output (No Separate `stdout`)**:
    - A routine's output **is** its return value. Uncaptured expressions and `?>...<?` chunks stream/concatenate into the return value **only** in `s`-returning routines (including whole-file `: s`), and are compile-time errors in routines returning any other type.
-4. **Background Jobs (`&`, `$%`, `$!`) & Compile-Time `t { ... }` Localization**:
+4. **Background Jobs (`&`, `$%`, `$!`)**:
    - Trailing `expr &` spawns an isolated runtime and renderer process via `Dc 2616 "Request host capability"` (`SpawnTask`), returning `Job<T>` while updating script-local `$%` and capability-recorded `$!`.
-   - `t { Do logout. }` validates quoted EM3/Speakable syntax at compile time, splices typed lexical variables safely, and emits compact semantic Dcs directly for locale rendering.
+
+---
+
+## 7. Lisp-Style Homoiconic Code-as-Data (`code`), Hygienic `macro`s, & Isolated `eval`
+
+Because every EM3, StageR 3, and Speakable construct compiles to a balanced Token Dc stream (`dcs`), EM3 supports Lisp-style homoiconic metaprogramming directly over typed Token Dcs without raw text concatenation:
+
+1. **First-Class `code` Value Type**:
+   - `code` is a nominal value type backed by `dcs` (`DcStr`/`DcString`) with the static invariant that its Token Dc stream forms a **well-balanced syntactic subtree**.
+   - Validated at zero runtime cost for `` `{ ... } `` literals, or checked once at runtime when converting dynamic `dcs` via `codeFromDcs(dcs &raw): result/<code, error>` (with zero-cost extraction via `dcsFromCode(code &ast): dcs`).
+2. **Quasi-Quoting (`` `{ ... } ``) & Typed Unquoting (`~$x`, `~...$xs`)**:
+   - Backtick-brace `` `{ ... } `` parses its body using the EM3 grammar at compile time and evaluates to a `code` value rather than executing the body.
+   - Inside `` `{ ... } ``:
+     - `~$expr` (or `~($expr)`) **unquotes** `$expr`: if `$expr` has static type `code`, its balanced Token Dc subtree is spliced directly; if `$expr` is a concrete data value (`u32`, `i64`, `bool`, `s`, `dc`, `l/T`, etc.), it is automatically lifted into its canonical typed Token Dc literal representation—preventing manual escaping bugs and code injection by construction.
+     - `~...$expr` (or `~...($expr)`) **splices** an `l/code` list of statement or argument `code` fragments in place (analogous to Lisp `,@`).
+3. **Trailing-Block Call Sugar (`f { ... }` == `` f(`{ ... }) ``) & `t { ... }` Unification**:
+   - Whenever a routine or macro parameter has static type `code`, passing a trailing `{ ... }` block (`t { Do logout. }` or `withTiming("db") { query()?; }`) desugars directly to passing `` `{ ... } `` as that `code` argument.
+   - Consequently, `t { Do logout. }` is **not** a dedicated compiler special form: `t` is simply an ordinary routine/macro `fn t(code &ast): s` that receives the compile-time-validated semantic Dc AST (`code`) for locale rendering, and user-defined DSLs, UI builders, and test helpers use the exact same mechanism.
+4. **Pure, Deterministic, Hygienic Compile-Time `macro`s**:
+   - Declared with `macro name(code $ast): code throws error` (supporting additional `code` parameters and standard `?` error propagation for structured compile-time diagnostics).
+   - Executed at compile time inside the hermetic StageR/WASM sandbox under deterministic compute/memory quotas (no host I/O, clock, or mutable global state), guaranteeing reproducible graph builds across pinned snapshots.
+   - **Hygiene by default**: Local bindings introduced inside a macro's `` `{ ... } `` template receive fresh hygienic symbols so they never shadow or collide with caller variables, whereas spliced caller `code` (`~$body`) retains the caller's lexical scope.
+   - Because `macro` calls expand completely before StageR 3 / WASM / Rust codegen, compile-time macros incur **zero runtime overhead** and preserve **100% of precompiled native substitutes**.
+5. **Lexically Isolated Runtime `eval/<T>(code &ast): result/<T, error>`**:
+   - Evaluates a dynamically constructed or macro-rewritten `code` value at runtime while keeping the caller's stack frame **completely sealed** (dynamic inputs are spliced into `code` beforehand via `` `{ ... ~$val ... } `` rather than exposing caller locals).
+   - Because `eval` cannot inspect or mutate caller locals, every routine in the program—including routines that call `eval`—retains **100% of its precompiled Rust/WASM substitutes (`ctb-wasm-substitutes`) and static optimizations**; only the dynamic `code` payload itself crosses into `Dc 2608 "Convert Dc string to WASM"` under the active `Dc 641 "Global graph system block most recent node ID at time of document creation"` snapshot pin and shared compute/memory quota, keyed in an in-memory `(snapshot_pin, blake3(code_dcs))` cache so repeated evaluations compile once.

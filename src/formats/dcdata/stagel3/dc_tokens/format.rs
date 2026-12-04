@@ -17,7 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! AST -> canonical `<= 79`-column `.sl3` / `.sr3` source formatter for
+//! AST -> canonical `<= 70`-column `.sl3` / `.sr3` source formatter for
 //! StageL 3 and StageR 3.
 
 #[allow(
@@ -40,7 +40,7 @@ use crate::syntax::{SyntaxRuleResolver, default_syntax_resolver};
 use std::fmt::Write as _;
 
 /// Strict maximum line length (in Unicode scalar columns) for `.sl3` and `.sr3`.
-pub const MAX_STAGEL_LINE_COLS: usize = 79;
+pub const MAX_STAGEL_LINE_COLS: usize = 70;
 
 struct FormatCtx {
     dialect: StageDialect,
@@ -99,7 +99,7 @@ fn is_atomic_expr(expr: &Expr) -> bool {
 }
 
 /// Verifies that every line in `formatted` obeys the strict `.sl3` / `.sr3`
-/// formatting rules (`<= 79` columns, 4-space indentation, no trailing spaces,
+/// formatting rules (`<= 70` columns, 4-space indentation, no trailing spaces,
 /// and mandatory blank line before top-level verb definitions).
 pub(super) fn verify_strict_formatted_lines(formatted: &str) -> Result<()> {
     let lines: Vec<&str> = formatted.lines().collect();
@@ -170,7 +170,7 @@ pub(super) fn format_module_to_sl3(module: &Module) -> Result<String> {
     format_module_inner(module, &mut ctx)
 }
 
-/// Renders a StageL 3 `Module` AST and enforces strict `<= 79`-column rules.
+/// Renders a StageL 3 `Module` AST and enforces strict `<= 70`-column rules.
 pub(super) fn format_module_to_sl3_strict(module: &Module) -> Result<String> {
     let out = format_module_to_sl3(module)?;
     verify_strict_formatted_lines(&out)?;
@@ -187,7 +187,7 @@ pub(super) fn format_module_to_sr3(module: &Module) -> Result<String> {
     format_module_inner(module, &mut ctx)
 }
 
-/// Renders a StageR 3 `Module` AST and enforces strict `<= 79`-column rules.
+/// Renders a StageR 3 `Module` AST and enforces strict `<= 70`-column rules.
 pub(super) fn format_module_to_sr3_strict(module: &Module) -> Result<String> {
     let out = format_module_to_sr3(module)?;
     verify_strict_formatted_lines(&out)?;
@@ -329,6 +329,21 @@ fn write_comment_line(
     }
 
     let max_body_cols = MAX_STAGEL_LINE_COLS.saturating_sub(prefix_cols).max(1);
+    let trimmed_rule = trimmed_end.trim_start();
+    if trimmed_rule.len() >= 4
+        && (trimmed_rule.bytes().all(|b| b == b'-')
+            || trimmed_rule.bytes().all(|b| b == b'='))
+    {
+        let rule_ch = if trimmed_rule.starts_with('-') {
+            '-'
+        } else {
+            '='
+        };
+        let clamped: String = std::iter::repeat_n(rule_ch, max_body_cols).collect();
+        write_indent(out, indent);
+        writeln!(out, ": {clamped}")?;
+        return Ok(());
+    }
     let leading_inner_spaces =
         trimmed_end.bytes().take_while(|&b| b == b' ').count();
     let keep_inner_indent = leading_inner_spaces.min(4);
@@ -928,6 +943,7 @@ fn write_byte_literal_wrapped(
     bytes: &[u8],
     indent: usize,
     trailing_cols: usize,
+    flat_concat_indent: Option<usize>,
 ) -> Result<()> {
     let full = render_byte_literal(bytes)?;
     let full_cols = full.chars().count();
@@ -940,7 +956,8 @@ fn write_byte_literal_wrapped(
     }
 
     let cont_indent = indent.saturating_add(4);
-    if cur_col > indent
+    if flat_concat_indent.is_none()
+        && cur_col > indent
         && cont_indent
             .saturating_add(full_cols)
             .saturating_add(trailing_cols)
@@ -957,16 +974,23 @@ fn write_byte_literal_wrapped(
         return Ok(());
     }
 
-    // Ensure enough room on the starting line for `concat b"<at least 1 byte>"`.
-    if cur_col > indent && cur_col.saturating_add(16) > MAX_STAGEL_LINE_COLS {
-        out.push('\n');
-        write_indent(out, cont_indent);
-    }
-    let start_col = cur_line_cols(out);
-    let chain_indent = if start_col <= indent {
-        indent.saturating_add(4)
+    let (start_col, chain_indent) = if let Some(ci) = flat_concat_indent {
+        (cur_col, ci)
     } else {
-        cont_indent
+        // Ensure enough room on the starting line for `concat b"<at least 1 byte>"`.
+        if cur_col > indent
+            && cur_col.saturating_add(16) > MAX_STAGEL_LINE_COLS
+        {
+            out.push('\n');
+            write_indent(out, cont_indent);
+        }
+        let sc = cur_line_cols(out);
+        let ci = if sc <= indent {
+            indent.saturating_add(4)
+        } else {
+            cont_indent
+        };
+        (sc, ci)
     };
 
     let mut pos = 0usize;
@@ -1028,6 +1052,7 @@ fn write_dcts_literal_wrapped(
     value: &[DcChar],
     indent: usize,
     trailing_cols: usize,
+    flat_concat_indent: Option<usize>,
 ) -> Result<()> {
     let full = render_dcts_literal(value)?;
     let full_cols = full.chars().count();
@@ -1040,7 +1065,8 @@ fn write_dcts_literal_wrapped(
     }
 
     let cont_indent = indent.saturating_add(4);
-    if cur_col > indent
+    if flat_concat_indent.is_none()
+        && cur_col > indent
         && cont_indent
             .saturating_add(full_cols)
             .saturating_add(trailing_cols)
@@ -1058,15 +1084,22 @@ fn write_dcts_literal_wrapped(
         return Ok(());
     }
 
-    if cur_col > indent && cur_col.saturating_add(16) > MAX_STAGEL_LINE_COLS {
-        out.push('\n');
-        write_indent(out, cont_indent);
-    }
-    let start_col = cur_line_cols(out);
-    let chain_indent = if start_col <= indent {
-        indent.saturating_add(4)
+    let (start_col, chain_indent) = if let Some(ci) = flat_concat_indent {
+        (cur_col, ci)
     } else {
-        cont_indent
+        if cur_col > indent
+            && cur_col.saturating_add(16) > MAX_STAGEL_LINE_COLS
+        {
+            out.push('\n');
+            write_indent(out, cont_indent);
+        }
+        let sc = cur_line_cols(out);
+        let ci = if sc <= indent {
+            indent.saturating_add(4)
+        } else {
+            cont_indent
+        };
+        (sc, ci)
     };
 
     let mut pos = 0usize;
@@ -1862,6 +1895,26 @@ fn write_associative_chain_wrapped(
                 write_indent(out, sub_indent);
                 write_expr_wrapped(out, term, sub_indent, 0, "", ctx)?;
             }
+        } else if op == BinaryOp::Concat
+            && let Expr::Bytes { value, .. } = term
+        {
+            write_byte_literal_wrapped(
+                out,
+                value,
+                chain_indent,
+                trailing_cols,
+                Some(chain_indent),
+            )?;
+        } else if op == BinaryOp::Concat
+            && let Expr::DctsString { value, .. } = term
+        {
+            write_dcts_literal_wrapped(
+                out,
+                value,
+                chain_indent,
+                trailing_cols,
+                Some(chain_indent),
+            )?;
         } else {
             write_expr_wrapped(
                 out,
@@ -1995,11 +2048,11 @@ fn write_expr_wrapped(
             out.push_str(qmarks);
         }
         Expr::Bytes { value, .. } => {
-            write_byte_literal_wrapped(out, value, indent, trailing_cols)?;
+            write_byte_literal_wrapped(out, value, indent, trailing_cols, None)?;
             out.push_str(qmarks);
         }
         Expr::DctsString { value, .. } => {
-            write_dcts_literal_wrapped(out, value, indent, trailing_cols)?;
+            write_dcts_literal_wrapped(out, value, indent, trailing_cols, None)?;
             out.push_str(qmarks);
         }
         Expr::DcLit { value, .. } => {

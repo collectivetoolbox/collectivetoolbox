@@ -1,36 +1,39 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace
-: and utilities.
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
-: This program is free software: you can redistribute it and/or modify it under
-: the terms of the GNU Affero General Public License as published by the Free
-: Software Foundation, either version 3 of the License, or (at your option) any
-: later version.
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT
-: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
-: details.
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
 :
-: You should have received a copy of the GNU Affero General Public License
-: along with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
 
-: Stage 1 integer bounds, StageL-internal Euclidean modulus, and non-trapping
+: Stage 1 integer bounds, StageL-internal Euclidean modulus, and
+: non-trapping
 : overflow/division predicates.
 ns std/math.
 use std/u128:
-    u128Val u128Zero as u128ConstZero u128Max as u128ConstMax eq as u128Eq
-    ne as u128Ne lt as u128Lt le as u128Le gt as u128Gt ge as u128Ge
-    wrapAdd as u128WrapAdd wrapSub as u128WrapSub wrapMul as u128WrapMul
-    canAdd as u128CanAdd canSub as u128CanSub canMul as u128CanMul
-    canDiv as u128CanDiv bitAnd as u128BitAnd bitOr as u128BitOr
-    bitXor as u128BitXor bitNot as u128BitNot rotl as u128Rotl rotr as u128Rotr
-    clz as u128Clz ctz as u128Ctz popcnt as u128Popcnt tryAdd as u128TryAdd
-    trySub as u128TrySub tryMul as u128TryMul tryDiv as u128TryDiv
-    tryMod as u128TryMod tryShl as u128TryShl tryShr as u128TryShr
+    u128Val u128Zero as u128ConstZero u128Max as u128ConstMax
+    eq as u128Eq ne as u128Ne lt as u128Lt le as u128Le gt as u128Gt
+    ge as u128Ge wrapAdd as u128WrapAdd wrapSub as u128WrapSub
+    wrapMul as u128WrapMul canAdd as u128CanAdd canSub as u128CanSub
+    canMul as u128CanMul canDiv as u128CanDiv bitAnd as u128BitAnd
+    bitOr as u128BitOr bitXor as u128BitXor bitNot as u128BitNot
+    rotl as u128Rotl rotr as u128Rotr clz as u128Clz ctz as u128Ctz
+    popcnt as u128Popcnt tryAdd as u128TryAdd trySub as u128TrySub
+    tryMul as u128TryMul tryDiv as u128TryDiv tryMod as u128TryMod
+    tryShl as u128TryShl tryShr as u128TryShr
 ::.
 use std/i128:
     i128Val i128Zero i128Min as i128ConstMin i128Max as i128ConstMax
@@ -39,25 +42,27 @@ use std/i128:
     wrapMul as i128WrapMul wrapNeg as i128WrapNeg canAdd as i128CanAdd
     canSub as i128CanSub canMul as i128CanMul canDiv as i128CanDiv
     canNeg as i128CanNeg bitAnd as i128BitAnd bitOr as i128BitOr
-    bitXor as i128BitXor bitNot as i128BitNot clz as i128Clz ctz as i128Ctz
-    popcnt as i128Popcnt tryNeg as i128TryNeg tryAdd as i128TryAdd
-    trySub as i128TrySub tryMul as i128TryMul tryDiv as i128TryDiv
-    tryTruncRem as i128TryTruncRem tryMod as i128TryMod tryShl as i128TryShl
-    tryShr as i128TryShr
+    bitXor as i128BitXor bitNot as i128BitNot clz as i128Clz
+    ctz as i128Ctz popcnt as i128Popcnt tryNeg as i128TryNeg
+    tryAdd as i128TryAdd trySub as i128TrySub tryMul as i128TryMul
+    tryDiv as i128TryDiv tryTruncRem as i128TryTruncRem
+    tryMod as i128TryMod tryShl as i128TryShl tryShr as i128TryShr
 ::.
 use std/bigint:
     bigInt eq as bigIntEq ne as bigIntNe lt as bigIntLt le as bigIntLe
     gt as bigIntGt ge as bigIntGe neg as bigIntNeg add as bigIntAdd
     sub as bigIntSub mul as bigIntMul canAdd as bigIntCanAdd
-    canSub as bigIntCanSub canMul as bigIntCanMul canDiv as bigIntCanDiv
-    canNeg as bigIntCanNeg tryDiv as bigIntTryDiv
-    tryTruncRem as bigIntTryTruncRem tryMod as bigIntTryMod
+    canSub as bigIntCanSub canMul as bigIntCanMul
+    canDiv as bigIntCanDiv canNeg as bigIntCanNeg
+    tryDiv as bigIntTryDiv tryTruncRem as bigIntTryTruncRem
+    tryMod as bigIntTryMod
 ::.
 use std/rat:
     ratVal eq as ratEq ne as ratNe lt as ratLt le as ratLe gt as ratGt
-    ge as ratGe neg as ratNeg add as ratAdd sub as ratSub mul as ratMul
-    canAdd as ratCanAdd canSub as ratCanSub canMul as ratCanMul
-    canDiv as ratCanDiv canNeg as ratCanNeg tryDiv as ratTryDiv
+    ge as ratGe neg as ratNeg add as ratAdd sub as ratSub
+    mul as ratMul canAdd as ratCanAdd canSub as ratCanSub
+    canMul as ratCanMul canDiv as ratCanDiv canNeg as ratCanNeg
+    tryDiv as ratTryDiv
 ::.
 
 : Minimum unsigned 8-bit integer (0).
@@ -68,7 +73,8 @@ pub u8/u8Min u8:0.
 : @dc l8589978265
 pub u8/u8Max u8:255.
 
-: Unsigned 8-bit StageL-internal Euclidean modulus (`0 <= (modStageLInternal
+: Unsigned 8-bit StageL-internal Euclidean modulus (`0 <=
+: (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.
 : @dc l8589978542
 pub v/u8/modStageLInternal u8/lhs u8/rhs
@@ -83,7 +89,8 @@ pub v/u8/modStageLInternal u8/lhs u8/rhs
         out fault
     rem /lhs /rhs.
 
-: Returns true iff checked `add lhs rhs` will not overflow unsigned 8-bit
+: Returns true iff checked `add lhs rhs` will not overflow unsigned
+: 8-bit
 : bounds.
 : @dc l8589978266
 pub v/b/canAdd u8/lhs u8/rhs
@@ -98,7 +105,8 @@ pub v/b/canAdd u8/lhs u8/rhs
         out false
     ge wrapAdd /lhs /rhs /lhs.
 
-: Returns true iff checked `sub lhs rhs` will not underflow unsigned 8-bit
+: Returns true iff checked `sub lhs rhs` will not underflow unsigned
+: 8-bit
 : bounds.
 : @dc l8589978267
 pub v/b/canSub u8/lhs u8/rhs
@@ -111,7 +119,8 @@ pub v/b/canSub u8/lhs u8/rhs
         out false
     ge /lhs /rhs.
 
-: Returns true iff checked `mul lhs rhs` will not overflow unsigned 8-bit
+: Returns true iff checked `mul lhs rhs` will not overflow unsigned
+: 8-bit
 : bounds.
 : @dc l8589978268
 pub v/b/canMul u8/lhs u8/rhs
@@ -128,7 +137,8 @@ pub v/b/canMul u8/lhs u8/rhs
         out true
     if eq /rhs u8:0 true eq div wrapMul /lhs /rhs /rhs /lhs.
 
-: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not fault (`rhs
+: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
+: fault (`rhs
 : != 0`).
 : @dc l8589978269
 pub v/b/canDiv u8/lhs u8/rhs
@@ -149,9 +159,11 @@ pub i32/i32Min i32:-2147483648.
 : @dc l8589978242
 pub i32/i32Max i32:2147483647.
 
-: StageL-internal Euclidean modulus satisfying `0 <= (modStageLInternal lhs
+: StageL-internal Euclidean modulus satisfying `0 <=
+: (modStageLInternal lhs
 : rhs) < |rhs|` for all `rhs != 0`
-: (including `modStageLInternal i32Min -1 == 0` and `modStageLInternal -1
+: (including `modStageLInternal i32Min -1 == 0` and `modStageLInternal
+: -1
 : i32Min == i32Max`); faults when `rhs == 0`.
 : @dc l8589978243
 pub v/i32/modStageLInternal i32/lhs i32/rhs
@@ -195,7 +207,8 @@ pub v/i32/modStageLInternal i32/lhs i32/rhs
                 sub /remVal /rhs.
         ::.
 
-: Returns true iff checked `add lhs rhs` will not overflow signed 32-bit
+: Returns true iff checked `add lhs rhs` will not overflow signed
+: 32-bit
 : bounds.
 : @dc l8589978244
 pub v/b/canAdd i32/lhs i32/rhs
@@ -215,7 +228,8 @@ pub v/b/canAdd i32/lhs i32/rhs
     const i32/sumVal wrapAdd /lhs /rhs.
     ge bitAnd bitXor /sumVal /lhs bitXor /sumVal /rhs i32:0.
 
-: Returns true iff checked `sub lhs rhs` will not overflow signed 32-bit
+: Returns true iff checked `sub lhs rhs` will not overflow signed
+: 32-bit
 : bounds.
 : @dc l8589978245
 pub v/b/canSub i32/lhs i32/rhs
@@ -235,7 +249,8 @@ pub v/b/canSub i32/lhs i32/rhs
     const i32/diffVal wrapSub /lhs /rhs.
     ge bitAnd bitXor /lhs /rhs bitXor /diffVal /lhs i32:0.
 
-: Returns true iff checked `mul lhs rhs` will not overflow signed 32-bit
+: Returns true iff checked `mul lhs rhs` will not overflow signed
+: 32-bit
 : bounds.
 : @dc l8589978246
 pub v/b/canMul i32/lhs i32/rhs
@@ -259,7 +274,8 @@ pub v/b/canMul i32/lhs i32/rhs
     const i64/prod mul conv /lhs i64 conv /rhs i64.
     and ge /prod conv /i32Min i64 le /prod conv /i32Max i64.
 
-: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not fault (`rhs
+: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
+: fault (`rhs
 : != 0` and `!(lhs == i32Min && rhs == -1)`).
 : @dc l8589978247
 pub v/b/canDiv i32/lhs i32/rhs
@@ -284,7 +300,8 @@ pub u32/u32Min u32:0.
 : @dc l8589978255
 pub u32/u32Max u32:4294967295.
 
-: Unsigned 32-bit StageL-internal Euclidean modulus (`0 <= (modStageLInternal
+: Unsigned 32-bit StageL-internal Euclidean modulus (`0 <=
+: (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.
 : @dc l8589978544
 pub v/u32/modStageLInternal u32/lhs u32/rhs
@@ -299,7 +316,8 @@ pub v/u32/modStageLInternal u32/lhs u32/rhs
         out fault
     rem /lhs /rhs.
 
-: Returns true iff checked `add lhs rhs` will not overflow unsigned 32-bit
+: Returns true iff checked `add lhs rhs` will not overflow unsigned
+: 32-bit
 : bounds.
 : @dc l8589978256
 pub v/b/canAdd u32/lhs u32/rhs
@@ -314,7 +332,8 @@ pub v/b/canAdd u32/lhs u32/rhs
         out false
     ge wrapAdd /lhs /rhs /lhs.
 
-: Returns true iff checked `sub lhs rhs` will not underflow unsigned 32-bit
+: Returns true iff checked `sub lhs rhs` will not underflow unsigned
+: 32-bit
 : bounds.
 : @dc l8589978257
 pub v/b/canSub u32/lhs u32/rhs
@@ -327,7 +346,8 @@ pub v/b/canSub u32/lhs u32/rhs
         out false
     ge /lhs /rhs.
 
-: Returns true iff checked `mul lhs rhs` will not overflow unsigned 32-bit
+: Returns true iff checked `mul lhs rhs` will not overflow unsigned
+: 32-bit
 : bounds.
 : @dc l8589978258
 pub v/b/canMul u32/lhs u32/rhs
@@ -342,7 +362,8 @@ pub v/b/canMul u32/lhs u32/rhs
         out true
     if eq /rhs u32:0 true eq div wrapMul /lhs /rhs /rhs /lhs.
 
-: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not fault (`rhs
+: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
+: fault (`rhs
 : != 0`).
 : @dc l8589978259
 pub v/b/canDiv u32/lhs u32/rhs
@@ -363,9 +384,11 @@ pub i64/i64Min i64:-9223372036854775808.
 : @dc l8589978249
 pub i64/i64Max i64:9223372036854775807.
 
-: StageL-internal Euclidean modulus satisfying `0 <= (modStageLInternal lhs
+: StageL-internal Euclidean modulus satisfying `0 <=
+: (modStageLInternal lhs
 : rhs) < |rhs|` for all `rhs != 0`
-: (including `modStageLInternal i64Min -1 == 0` and `modStageLInternal -1
+: (including `modStageLInternal i64Min -1 == 0` and `modStageLInternal
+: -1
 : i64Min == i64Max`); faults when `rhs == 0`.
 : @dc l8589978250
 pub v/i64/modStageLInternal i64/lhs i64/rhs
@@ -409,7 +432,8 @@ pub v/i64/modStageLInternal i64/lhs i64/rhs
                 sub /remVal /rhs.
         ::.
 
-: Returns true iff checked `add lhs rhs` will not overflow signed 64-bit
+: Returns true iff checked `add lhs rhs` will not overflow signed
+: 64-bit
 : bounds.
 : @dc l8589978251
 pub v/b/canAdd i64/lhs i64/rhs
@@ -429,7 +453,8 @@ pub v/b/canAdd i64/lhs i64/rhs
     const i64/sumVal wrapAdd /lhs /rhs.
     ge bitAnd bitXor /sumVal /lhs bitXor /sumVal /rhs i64:0.
 
-: Returns true iff checked `sub lhs rhs` will not overflow signed 64-bit
+: Returns true iff checked `sub lhs rhs` will not overflow signed
+: 64-bit
 : bounds.
 : @dc l8589978252
 pub v/b/canSub i64/lhs i64/rhs
@@ -449,7 +474,8 @@ pub v/b/canSub i64/lhs i64/rhs
     const i64/diffVal wrapSub /lhs /rhs.
     ge bitAnd bitXor /lhs /rhs bitXor /diffVal /lhs i64:0.
 
-: Returns true iff checked `mul lhs rhs` will not overflow signed 64-bit
+: Returns true iff checked `mul lhs rhs` will not overflow signed
+: 64-bit
 : bounds.
 : @dc l8589978253
 pub v/b/canMul i64/lhs i64/rhs
@@ -481,7 +507,8 @@ pub v/b/canMul i64/lhs i64/rhs
     else
         eq div wrapMul /lhs /rhs /rhs /lhs.
 
-: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not fault (`rhs
+: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
+: fault (`rhs
 : != 0` and `!(lhs == i64Min && rhs == -1)`).
 : @dc l8589978254
 pub v/b/canDiv i64/lhs i64/rhs
@@ -506,7 +533,8 @@ pub u64/u64Min u64:0.
 : @dc l8589978260
 pub u64/u64Max u64:18446744073709551615.
 
-: Unsigned 64-bit StageL-internal Euclidean modulus (`0 <= (modStageLInternal
+: Unsigned 64-bit StageL-internal Euclidean modulus (`0 <=
+: (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.
 : @dc l8589978546
 pub v/u64/modStageLInternal u64/lhs u64/rhs
@@ -521,7 +549,8 @@ pub v/u64/modStageLInternal u64/lhs u64/rhs
         out fault
     rem /lhs /rhs.
 
-: Returns true iff checked `add lhs rhs` will not overflow unsigned 64-bit
+: Returns true iff checked `add lhs rhs` will not overflow unsigned
+: 64-bit
 : bounds.
 : @dc l8589978261
 pub v/b/canAdd u64/lhs u64/rhs
@@ -536,7 +565,8 @@ pub v/b/canAdd u64/lhs u64/rhs
         out false
     ge wrapAdd /lhs /rhs /lhs.
 
-: Returns true iff checked `sub lhs rhs` will not underflow unsigned 64-bit
+: Returns true iff checked `sub lhs rhs` will not underflow unsigned
+: 64-bit
 : bounds.
 : @dc l8589978262
 pub v/b/canSub u64/lhs u64/rhs
@@ -549,7 +579,8 @@ pub v/b/canSub u64/lhs u64/rhs
         out false
     ge /lhs /rhs.
 
-: Returns true iff checked `mul lhs rhs` will not overflow unsigned 64-bit
+: Returns true iff checked `mul lhs rhs` will not overflow unsigned
+: 64-bit
 : bounds.
 : @dc l8589978263
 pub v/b/canMul u64/lhs u64/rhs
@@ -564,7 +595,8 @@ pub v/b/canMul u64/lhs u64/rhs
         out true
     if eq /rhs u64:0 true eq div wrapMul /lhs /rhs /rhs /lhs.
 
-: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not fault (`rhs
+: Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
+: fault (`rhs
 : != 0`).
 : @dc l8589978264
 pub v/b/canDiv u64/lhs u64/rhs
@@ -593,10 +625,11 @@ pub i128Val/i128Min /i128ConstMin.
 : @dc l8589984723
 pub i128Val/i128Max /i128ConstMax.
 
-: ---------------------------------------------------------------------------
+: --------------------------------------------------------------------
 : Total negation predicates (`canNeg`) and extended `can*` overloads
-: ---------------------------------------------------------------------------
-: Returns true iff `-a` does not overflow signed 32-bit bounds (`a != i32Min`).
+: --------------------------------------------------------------------
+: Returns true iff `-a` does not overflow signed 32-bit bounds (`a !=
+: i32Min`).
 : @dc l8589984724
 pub v/b/canNeg i32/a
     test
@@ -606,7 +639,8 @@ pub v/b/canNeg i32/a
         out false
     ne /a /i32Min.
 
-: Returns true iff `-a` does not overflow signed 64-bit bounds (`a != i64Min`).
+: Returns true iff `-a` does not overflow signed 64-bit bounds (`a !=
+: i64Min`).
 : @dc l8589984725
 pub v/b/canNeg i64/a
     test
@@ -622,7 +656,8 @@ pub v/b/canNeg i64/a
 pub v/b/canNeg i128Val/a
     i128CanNeg /a.
 
-: Returns true iff `-a` succeeds (always `true` for arbitrary-precision
+: Returns true iff `-a` succeeds (always `true` for
+: arbitrary-precision
 : `bigInt`).
 : @dc l8589984727
 pub v/b/canNeg bigInt/a
@@ -633,17 +668,20 @@ pub v/b/canNeg bigInt/a
 pub v/b/canNeg ratVal/a
     ratCanNeg /a.
 
-: Predicate returning true iff signed `a + b` does not overflow `i128Val`.
+: Predicate returning true iff signed `a + b` does not overflow
+: `i128Val`.
 : @dc l8589984729
 pub v/b/canAdd i128Val/a i128Val/b
     i128CanAdd /a /b.
 
-: Predicate returning true iff signed `a - b` does not overflow `i128Val`.
+: Predicate returning true iff signed `a - b` does not overflow
+: `i128Val`.
 : @dc l8589984730
 pub v/b/canSub i128Val/a i128Val/b
     i128CanSub /a /b.
 
-: Predicate returning true iff signed `a * b` does not overflow `i128Val`.
+: Predicate returning true iff signed `a * b` does not overflow
+: `i128Val`.
 : @dc l8589984731
 pub v/b/canMul i128Val/a i128Val/b
     i128CanMul /a /b.
@@ -668,7 +706,8 @@ pub v/b/canSub u128Val/a u128Val/b
 pub v/b/canMul u128Val/a u128Val/b
     u128CanMul /a /b.
 
-: Predicate returning true iff `div a b` succeeds on `u128Val` (`b != 0`).
+: Predicate returning true iff `div a b` succeeds on `u128Val` (`b !=
+: 0`).
 : @dc l8589984736
 pub v/b/canDiv u128Val/a u128Val/b
     u128CanDiv /a /b.
@@ -688,7 +727,8 @@ pub v/b/canSub bigInt/a bigInt/b
 pub v/b/canMul bigInt/a bigInt/b
     bigIntCanMul /a /b.
 
-: Predicate returning true iff `div a b` succeeds on `bigInt` (`b != 0`).
+: Predicate returning true iff `div a b` succeeds on `bigInt` (`b !=
+: 0`).
 : @dc l8589984740
 pub v/b/canDiv bigInt/a bigInt/b
     bigIntCanDiv /a /b.
@@ -708,14 +748,15 @@ pub v/b/canSub ratVal/a ratVal/b
 pub v/b/canMul ratVal/a ratVal/b
     ratCanMul /a /b.
 
-: Predicate returning true iff `div a b` succeeds on `ratVal` (`b != 0`).
+: Predicate returning true iff `div a b` succeeds on `ratVal` (`b !=
+: 0`).
 : @dc l8589984744
 pub v/b/canDiv ratVal/a ratVal/b
     ratCanDiv /a /b.
 
-: ---------------------------------------------------------------------------
+: --------------------------------------------------------------------
 : Total relational comparisons (`eq`, `ne`, `lt`, `le`, `gt`, `ge`)
-: ---------------------------------------------------------------------------
+: --------------------------------------------------------------------
 : @dc l8589984745
 pub v/b/eq u8/a u8/b
     eq /a /b.
@@ -985,9 +1026,10 @@ pub v/b/gt ratVal/a ratVal/b
 pub v/b/ge ratVal/a ratVal/b
     ratGe /a /b.
 
-: ---------------------------------------------------------------------------
-: Total wrapping arithmetic (`wrapAdd`, `wrapSub`, `wrapMul`, signed `wrapNeg`)
-: ---------------------------------------------------------------------------
+: --------------------------------------------------------------------
+: Total wrapping arithmetic (`wrapAdd`, `wrapSub`, `wrapMul`, signed
+: `wrapNeg`)
+: --------------------------------------------------------------------
 : @dc l8589984799
 pub v/u8/wrapAdd u8/a u8/b
     wrapAdd /a /b.
@@ -1113,9 +1155,10 @@ pub v/u128Val/wrapSub u128Val/a u128Val/b
 pub v/u128Val/wrapMul u128Val/a u128Val/b
     u128WrapMul /a /b.
 
-: ---------------------------------------------------------------------------
-: Total bitwise & bit-count operations (and unsigned-only `rotl` / `rotr`)
-: ---------------------------------------------------------------------------
+: --------------------------------------------------------------------
+: Total bitwise & bit-count operations (and unsigned-only `rotl` /
+: `rotr`)
+: --------------------------------------------------------------------
 : @dc l8589984823
 pub v/u8/bitAnd u8/a u8/b
     bitAnd /a /b.
@@ -1403,9 +1446,9 @@ pub v/u32/ctz u128Val/a
 pub v/u32/popcnt u128Val/a
     u128Popcnt /a.
 
-: ---------------------------------------------------------------------------
+: --------------------------------------------------------------------
 : Total `bigInt` & `ratVal` arithmetic (`add`, `sub`, `mul`, `neg`)
-: ---------------------------------------------------------------------------
+: --------------------------------------------------------------------
 : @dc l8589984880
 pub v/bigInt/add bigInt/a bigInt/b
     test
@@ -1516,9 +1559,10 @@ pub v/ratVal/neg ratVal/a
             ::
     ratNeg /a.
 
-: ---------------------------------------------------------------------------
-: Checked StageL arithmetic & shift overloads (explicit `fault`, StageL-only)
-: ---------------------------------------------------------------------------
+: --------------------------------------------------------------------
+: Checked StageL arithmetic & shift overloads (explicit `fault`,
+: StageL-only)
+: --------------------------------------------------------------------
 : @dc l8589984888
 pub v/u8/add u8/lhs u8/rhs
     test
@@ -2105,7 +2149,8 @@ pub v/i128Val/truncRem i128Val/a i128Val/b
                 u64:18446744073709551615 u64:18446744073709551615
             ::
         out structNew i128Val: u64:0 u64:0 ::
-        in structNew i128Val: u64:1 u64:0 :: structNew i128Val: u64:0 u64:0 ::
+        in structNew i128Val: u64:1 u64:0 ::
+            structNew i128Val: u64:0 u64:0 ::
         out fault
     const tup: b i128Val u8 ::/r i128TryTruncRem /a /b.
     if not field /r u32:0 fault field /r u32:1.
@@ -2124,7 +2169,8 @@ pub v/i128Val/mod i128Val/a i128Val/b
                 u64:18446744073709551615 u64:18446744073709551615
             ::
         out structNew i128Val: u64:0 u64:0 ::
-        in structNew i128Val: u64:1 u64:0 :: structNew i128Val: u64:0 u64:0 ::
+        in structNew i128Val: u64:1 u64:0 ::
+            structNew i128Val: u64:0 u64:0 ::
         out fault
     const tup: b i128Val u8 ::/r i128TryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.
@@ -2140,7 +2186,8 @@ pub v/i128Val/shl i128Val/a u32/cnt
     const tup: b i128Val u8 ::/r i128TryShl /a /cnt.
     if not field /r u32:0 fault field /r u32:1.
 
-: Checked `i128Val` right shift; faults if shift count is out of range.
+: Checked `i128Val` right shift; faults if shift count is out of
+: range.
 : @dc l8589984944
 pub v/i128Val/shr i128Val/a u32/cnt
     test
@@ -2185,9 +2232,11 @@ pub v/u128Val/mul u128Val/a u128Val/b
 : @dc l8589984948
 pub v/u128Val/div u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:5 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:5 u64:0 ::
         out structNew u128Val: u64:8 u64:0 ::
-        in structNew u128Val: u64:1 u64:0 :: structNew u128Val: u64:0 u64:0 ::
+        in structNew u128Val: u64:1 u64:0 ::
+            structNew u128Val: u64:0 u64:0 ::
         out fault
     const tup: b u128Val u8 ::/r u128TryDiv /a /b.
     if not field /r u32:0 fault field /r u32:1.
@@ -2208,9 +2257,11 @@ pub v/u128Val/truncRem u128Val/a u128Val/b
 : @dc l8589984951
 pub v/u128Val/mod u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:5 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:5 u64:0 ::
         out structNew u128Val: u64:3 u64:0 ::
-        in structNew u128Val: u64:1 u64:0 :: structNew u128Val: u64:0 u64:0 ::
+        in structNew u128Val: u64:1 u64:0 ::
+            structNew u128Val: u64:0 u64:0 ::
         out fault
     const tup: b u128Val u8 ::/r u128TryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.
@@ -2226,7 +2277,8 @@ pub v/u128Val/shl u128Val/a u32/cnt
     const tup: b u128Val u8 ::/r u128TryShl /a /cnt.
     if not field /r u32:0 fault field /r u32:1.
 
-: Checked `u128Val` right shift; faults if shift count is out of range.
+: Checked `u128Val` right shift; faults if shift count is out of
+: range.
 : @dc l8589984953
 pub v/u128Val/shr u128Val/a u32/cnt
     const tup: b u128Val u8 ::/r u128TryShr /a /cnt.

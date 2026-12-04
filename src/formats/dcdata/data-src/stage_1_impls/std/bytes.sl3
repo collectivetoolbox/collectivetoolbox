@@ -1,28 +1,30 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace
-: and utilities.
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
-: This program is free software: you can redistribute it and/or modify it under
-: the terms of the GNU Affero General Public License as published by the Free
-: Software Foundation, either version 3 of the License, or (at your option) any
-: later version.
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT
-: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
-: details.
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
 :
-: You should have received a copy of the GNU Affero General Public License
-: along with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
 
 : Stage 1 byte-sequence splitting (`explode`) and joining (`implode`)
 : primitives.
 ns std/bytes.
 
-: Private helper checking whether `sep` matches `input` starting at `pos`.
+: Private helper checking whether `sep` matches `input` starting at
+: `pos`.
 : @dc l8589978238
 v/b/matchesAt l/u8/input u64/pos l/u8/sep
     const u64/sepLen len /sep.
@@ -33,12 +35,16 @@ v/b/matchesAt l/u8/input u64/pos l/u8/sep
     ::.
     true.
 
-: Splits `input` at each non-overlapping left-to-right occurrence of `sep`.
-: When `sep` is non-empty, preserves leading, trailing, and adjacent empty
+: Splits `input` at each non-overlapping left-to-right occurrence of
+: `sep`.
+: When `sep` is non-empty, preserves leading, trailing, and adjacent
+: empty
 : slices so
-: `implode sep (explode sep x) == x`. When `sep` is empty (`b""`), splits
+: `implode sep (explode sep x) == x`. When `sep` is empty (`b""`),
+: splits
 : `input` into
-: individual 1-byte slices (`explode b"" b"" == []` and `explode b"" b"abc" ==
+: individual 1-byte slices (`explode b"" b"" == []` and `explode b""
+: b"abc" ==
 : [b"a", b"b", b"c"]`).
 : @dc l8589978239
 pub v/l/l/u8/explode l/u8/sep l/u8/input
@@ -90,7 +96,8 @@ pub v/l/l/u8/explode l/u8/sep l/u8/input
     bufPush /outBuf slice /input /segStart /inLen.
     bufFreeze /outBuf.
 
-: Concatenates `parts` in linear `O(N)` time inserting `sep` between adjacent
+: Concatenates `parts` in linear `O(N)` time inserting `sep` between
+: adjacent
 : slices.
 : @dc l8589978240
 pub v/l/u8/implode l/u8/sep l/l/u8/parts

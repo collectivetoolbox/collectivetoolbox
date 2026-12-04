@@ -1,27 +1,28 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace
-: and utilities.
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
-: This program is free software: you can redistribute it and/or modify it under
-: the terms of the GNU Affero General Public License as published by the Free
-: Software Foundation, either version 3 of the License, or (at your option) any
-: later version.
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT
-: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
-: details.
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
 :
-: You should have received a copy of the GNU Affero General Public License
-: along with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
 
-: StageR 3 fixture (see src/formats/stagel/docs/sr3.md for full specification).
-: Exercises StageR 3 types (s, dc, dcs, i128, u128, int, rat, view, cursor,
-: option/T, result/T), bare "..." Dcts literals, and inline anonymous routine
-: calls.
+: StageR 3 fixture (see src/formats/stagel/docs/sr3.md for full
+: specification). Exercises StageR 3 types (s, dc, dcs, i128, u128,
+: int, rat, view, cursor, option/T, result/T), bare "..." Dcts
+: literals, and inline anonymous routine calls.
 
 : Returns true when `in` has zero byte length.
 v/b/zl s/in
@@ -71,9 +72,9 @@ v/l/s/splitDcts s/sep s/input
         out l/s: "alpha" "@256@" "beta" ::
     explode /sep /input.
 
-: Inline anonymous routine calls (Dc 2211..2212 over Dc 2240..2241) and rec
-: (Dc 2242) self-recursion. Multi-line bodies indent +8 spaces and closing "::"
-: indents +4 spaces from the statement start.
+: Inline anonymous routine calls (Dc 2211..2212 over Dc 2240..2241)
+: and rec (Dc 2242) self-recursion. Multi-line bodies indent +8 spaces
+: and closing "::" indents +4 spaces from the statement start.
 v/result/u32/inlineRoutineCall u32/n u32/seed
     test captures lexical binding and tail recurses via rec
         in u32:4 u32:10

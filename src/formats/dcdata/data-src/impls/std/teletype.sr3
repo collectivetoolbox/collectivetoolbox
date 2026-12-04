@@ -1,42 +1,49 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace
-: and utilities.
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
-: This program is free software: you can redistribute it and/or modify it under
-: the terms of the GNU Affero General Public License as published by the Free
-: Software Foundation, either version 3 of the License, or (at your option) any
-: later version.
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT
-: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
-: details.
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
 :
-: You should have received a copy of the GNU Affero General Public License
-: along with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
 
 : Graph-resident StageR 3 (Dc f657) implementation of
-: Dc f19 `SemanticToText` ("Semantic Dcs to text") and `Teletype` UTF-8
+: Dc f19 `SemanticToText` ("Semantic Dcs to text") and `Teletype`
+: UTF-8
 : rendering lowering.
 :
-: Lowers an evaluated semantic Document Character stream (`dcs`) into Unicode
-: scalar code points using the active or pinned System graph snapshot (`Dc
+: Lowers an evaluated semantic Document Character stream (`dcs`) into
+: Unicode
+: scalar code points using the active or pinned System graph snapshot
+: (`Dc
 : 1939`
-: capability queries over `Dc 585`, `Dc 611`, `Dc 569`, `Dc 612`, `Dc 613`, and
-: `Dc 586` script classifications), and encodes the lowered text stream to
+: capability queries over `Dc 585`, `Dc 611`, `Dc 569`, `Dc 612`, `Dc
+: 613`, and
+: `Dc 586` script classifications), and encodes the lowered text
+: stream to
 : UTF-8.
 ns std/teletype.
 use std/dcs: dcsToList dcsFromList decodeDcsDctf ::.
 use std/dctf: dcShortId ::.
 use std/u128: u128Lo ::.
 use std/convert_dc_string_to_wasm:
-    capClient capBoolRes capU128ListRes capPropListRes propEntry capOptNodeRes
-    optU128Step u128Step tripleRec capTripleListRes emptyClient dcAtOr
-    u8sToUnicodeDcs u8ListEq listContainsU128 isSysRegionId skipAllComments
-    parsePinDescriptionAt queryNodeExpanded queryTriples queryMultiProperty
+    capClient capBoolRes capU128ListRes capPropListRes propEntry
+    capOptNodeRes optU128Step u128Step tripleRec capTripleListRes
+    emptyClient dcAtOr u8sToUnicodeDcs u8ListEq listContainsU128
+    isSysRegionId skipAllComments parsePinDescriptionAt
+    queryNodeExpanded queryTriples queryMultiProperty
     hasAnyContextQualifier collectEquivClass dcIsEquiv
 ::.
 
@@ -52,16 +59,19 @@ const u128/surrogateStartU128 u128:55296.
 : @dc l8590004237
 const u128/surrogateEndU128 u128:57343.
 
-: Cached teletype resolution entry for a single Document Character global ID.
+: Cached teletype resolution entry for a single Document Character
+: global ID.
 : @dc l8590004219
 struct ttCacheEntry
     u128/id.
-    : 0 = mapped Unicode Dcs, 1 = non-printing control/styling, 2 = unmappable
+    : 0 = mapped Unicode Dcs, 1 = non-printing control/styling, 2 =
+    : unmappable
     : (`U+FFFD`), 3 = color-setter opener (`Dc 304` equivalent).
     u8/kind.
     l/dc/chars.
 
-: Threaded capability client and 64-bucket cache for teletype rendering.
+: Threaded capability client and 64-bucket cache for teletype
+: rendering.
 : @dc l8590004220
 struct ttState
     capClient/cli.
@@ -113,11 +123,14 @@ v/option/ttCacheEntry/lookupTtCache l/l/ttCacheEntry/buckets u128/id
             case none return option/ttCacheEntry:none.
         ::.
     foreach ttCacheEntry/ent /bucket do
-        if eq field /ent id /id return option/ttCacheEntry:some /ent nop.
+        if eq field /ent id /id
+            return option/ttCacheEntry:some /ent
+            nop.
     ::.
     option/ttCacheEntry:none.
 
-: Inserts a teletype resolution entry into `st`'s cache if not already present.
+: Inserts a teletype resolution entry into `st`'s cache if not already
+: present.
 : @dc l8590004241
 v/ttState/insertTtCache ttState/st u128/id u8/kind l/dc/chars
     const u64/bIdx bitAnd u128Lo /id u64:63.
@@ -129,9 +142,11 @@ v/ttState/insertTtCache ttState/st u128/id u8/kind l/dc/chars
     foreach ttCacheEntry/ent /oldB do
         if eq field /ent id /id return /st nop.
     ::.
-    let buf/ttCacheEntry/nb bufNew ttCacheEntry wrapAdd len /oldB u64:1.
+    let buf/ttCacheEntry/nb
+        bufNew ttCacheEntry wrapAdd len /oldB u64:1.
     bufExtend /nb /oldB.
-    bufPush /nb structNew ttCacheEntry: id /id kind /kind chars /chars ::.
+    bufPush /nb
+        structNew ttCacheEntry: id /id kind /kind chars /chars ::.
     let buf/l/ttCacheEntry/out bufNew l/ttCacheEntry u64:64.
     bufExtend /out field /st buckets.
     match bufSet /out /bIdx bufFreeze /nb
@@ -140,7 +155,8 @@ v/ttState/insertTtCache ttState/st u128/id u8/kind l/dc/chars
     ::.
     with /st buckets bufFreeze /out.
 
-: Returns `true` when a decomposition payload represents non-text structured
+: Returns `true` when a decomposition payload represents non-text
+: structured
 : data (WASM, StageL, graph statements, or typed literals).
 : @dc l8590004242
 v/b/isNonTextDecompPayload l/dc/tokens
@@ -166,7 +182,8 @@ v/b/isNonTextDecompPayload l/dc/tokens
         and ge len /tokens u64:3
         eq dcShortId dcAtOr /tokens u64:2 dc:0 u32:280.
 
-: Converts a `dcs` list to ASCII bytes, returning `none` if any scalar > 127.
+: Converts a `dcs` list to ASCII bytes, returning `none` if any scalar
+: > 127.
 : @dc l8590004243
 v/option/l/u8/asciiBytesOfDcs l/dc/chars
     let buf/u8/out bufNew u8 len /chars.
@@ -180,9 +197,11 @@ v/option/l/u8/asciiBytesOfDcs l/dc/chars
     ::.
     option/l/u8:some bufFreeze /out.
 
-: Checks whether `entityId` carries a canonical name matching `wantAscii`.
+: Checks whether `entityId` carries a canonical name matching
+: `wantAscii`.
 : @dc l8590004244
-v/capBoolRes/entityHasCanonicalName capClient/cli u128/entityId l/u8/wantAscii
+v/capBoolRes/entityHasCanonicalName capClient/cli u128/entityId
+        l/u8/wantAscii
     const capPropListRes/pr
         queryMultiProperty /cli dcFromU128 /entityId dc:572.
     let capClient/curCli field /pr cli.
@@ -228,7 +247,12 @@ v/capBoolRes/entityHasCanonicalName capClient/cli u128/entityId l/u8/wantAscii
             ::
             nop.
     ::.
-    structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
+    structNew capBoolRes:
+        cli /curCli
+        ok true
+        val false
+        errTokens l/dc: ::
+    ::.
 
 : Checks whether `ch` belongs to a script whose canonical name matches
 : `scriptName`.
@@ -266,9 +290,15 @@ v/capBoolRes/dcInScriptNamed capClient/cli dc/ch l/u8/scriptName
             ::
             nop.
     ::.
-    structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
+    structNew capBoolRes:
+        cli /curCli
+        ok true
+        val false
+        errTokens l/dc: ::
+    ::.
 
-: Returns `true` when `ch` is a non-printing control or styling character in
+: Returns `true` when `ch` is a non-printing control or styling
+: character in
 : teletype text rendering.
 : @dc l8590004246
 v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
@@ -303,16 +333,25 @@ v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
                     ::
                 nop.
         ::.
-    structNew capBoolRes: cli /curCli ok true val false errTokens l/dc: :: ::.
+    structNew capBoolRes:
+        cli /curCli
+        ok true
+        val false
+        errTokens l/dc: ::
+    ::.
 
-: Resolves a System-region decomposition node `valId` into Unicode scalar `dc`
+: Resolves a System-region decomposition node `valId` into Unicode
+: scalar `dc`
 : code points.
 : @dc l8590005251
-v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId u64/depth
+v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId
+        u64/depth
     let ttState/curSt /st.
     const capOptNodeRes/nr queryNodeExpanded field /curSt cli /valId.
     set /curSt with /curSt cli field /nr cli.
-    if or ne field /nr tag u8:1 isNonTextDecompPayload field /nr payload
+    if
+        or ne field /nr tag u8:1
+            isNonTextDecompPayload field /nr payload
         return
             structNew ttLookupRes:
                 st /curSt
@@ -347,17 +386,26 @@ v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId u64/depth
                 chars l/dc: ::
             ::
         nop.
-    structNew ttLookupRes: st /curSt found true kind u8:0 chars /frozen ::.
+    structNew ttLookupRes:
+        st /curSt
+        found true
+        kind u8:0
+        chars /frozen
+    ::.
 
-: Resolves a decomposition property (`propDc`) across equivalence class `eqIds`
+: Resolves a decomposition property (`propDc`) across equivalence
+: class `eqIds`
 : into printable Unicode Document Characters.
 : @dc l8590004247
-v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds dc/propDc
-        b/_isReplacementAtom u64/depth
+v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds
+        dc/propDc b/_isReplacementAtom u64/depth
     let ttState/curSt /st.
     foreach u128/eid /eqIds do
         const capPropListRes/pr
-            queryMultiProperty field /curSt cli dcFromU128 /eid /propDc.
+            queryMultiProperty
+                field /curSt cli
+                dcFromU128 /eid
+                /propDc.
         set /curSt with /curSt cli field /pr cli.
         if not field /pr ok
             return
@@ -370,7 +418,9 @@ v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds dc/propDc
             nop.
         foreach propEntry/pe field /pr props do
             const capBoolRes/qc
-                hasAnyContextQualifier field /curSt cli field /pe hasAId.
+                hasAnyContextQualifier
+                    field /curSt cli
+                    field /pe hasAId.
             set /curSt with /curSt cli field /qc cli.
             if not field /qc ok
                 return
@@ -390,12 +440,20 @@ v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds dc/propDc
                         field /pe val
                         wrapAdd /depth u64:1.
             set /curSt field /sub st.
-            if and field /sub found eq field /sub kind u8:0 return /sub nop.
+            if and field /sub found eq field /sub kind u8:0
+                return /sub
+                nop.
         ::.
     ::.
-    structNew ttLookupRes: st /curSt found false kind u8:2 chars l/dc: :: ::.
+    structNew ttLookupRes:
+        st /curSt
+        found false
+        kind u8:2
+        chars l/dc: ::
+    ::.
 
-: Resolves a single Document Character `ch` to its teletype Unicode rendering,
+: Resolves a single Document Character `ch` to its teletype Unicode
+: rendering,
 : caching results in `st` up to `depth`.
 : @dc l8590004248
 v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
@@ -438,7 +496,8 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
             ::
         nop.
     let ttState/curSt /st.
-    : 1. Exact 1-character Unicode equivalence (`Dc 585` + 1-token `Dc 611`).
+    : 1. Exact 1-character Unicode equivalence (`Dc 585` + 1-token `Dc
+    : 611`).
     const capU128ListRes/eqRes collectEquivClass field /curSt cli /ch.
     set /curSt with /curSt cli field /eqRes cli.
     if field /eqRes ok
@@ -468,7 +527,8 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
                         ::.
                 ::
                 nop.
-            : 2. Multi-character `<equiv>` (`Dc 611`), `<prefer>` (`Dc 569`),
+            : 2. Multi-character `<equiv>` (`Dc 611`), `<prefer>` (`Dc
+            : 569`),
             : `<compat>` (`Dc 612`), `<approx>` (`Dc 613`).
             const ttLookupRes/r611
                 resolveDecompPropToUnicode /curSt
@@ -480,7 +540,10 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
             if field /r611 found
                 do
                     set /curSt
-                        insertTtCache /curSt /gid u8:0 field /r611 chars.
+                        insertTtCache /curSt
+                            /gid
+                            u8:0
+                            field /r611 chars.
                     return
                         structNew ttLookupRes:
                             st /curSt
@@ -500,7 +563,10 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
             if field /r569 found
                 do
                     set /curSt
-                        insertTtCache /curSt /gid u8:0 field /r569 chars.
+                        insertTtCache /curSt
+                            /gid
+                            u8:0
+                            field /r569 chars.
                     return
                         structNew ttLookupRes:
                             st /curSt
@@ -520,7 +586,10 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
             if field /r612 found
                 do
                     set /curSt
-                        insertTtCache /curSt /gid u8:0 field /r612 chars.
+                        insertTtCache /curSt
+                            /gid
+                            u8:0
+                            field /r612 chars.
                     return
                         structNew ttLookupRes:
                             st /curSt
@@ -540,7 +609,10 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
             if field /r613 found
                 do
                     set /curSt
-                        insertTtCache /curSt /gid u8:0 field /r613 chars.
+                        insertTtCache /curSt
+                            /gid
+                            u8:0
+                            field /r613 chars.
                     return
                         structNew ttLookupRes:
                             st /curSt
@@ -550,11 +622,13 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
                         ::.
                 ::
                 nop.
-            : 3. Non-printing styling / document-envelope / DCE transport
+            : 3. Non-printing styling / document-envelope / DCE
+            : transport
             : control tokens in Teletype mode.
             if listContainsU128 field /eqRes ids u128FromDc dc:304
                 do
-                    set /curSt insertTtCache /curSt /gid u8:3 l/dc: ::.
+                    set /curSt
+                        insertTtCache /curSt /gid u8:3 l/dc: ::.
                     return
                         structNew ttLookupRes:
                             st /curSt
@@ -564,11 +638,13 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
                         ::.
                 ::
                 nop.
-            const capBoolRes/np isNonPrintingTeletypeDc field /curSt cli /ch.
+            const capBoolRes/np
+                isNonPrintingTeletypeDc field /curSt cli /ch.
             set /curSt with /curSt cli field /np cli.
             if and field /np ok field /np val
                 do
-                    set /curSt insertTtCache /curSt /gid u8:1 l/dc: ::.
+                    set /curSt
+                        insertTtCache /curSt /gid u8:1 l/dc: ::.
                     return
                         structNew ttLookupRes:
                             st /curSt
@@ -582,9 +658,15 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
         nop.
     const l/dc/repl l/dc: dc:ufffd ::.
     set /curSt insertTtCache /curSt /gid u8:2 /repl.
-    structNew ttLookupRes: st /curSt found true kind u8:2 chars /repl ::.
+    structNew ttLookupRes:
+        st /curSt
+        found true
+        kind u8:2
+        chars /repl
+    ::.
 
-: Lowers a sequence of semantic Document Characters into plain Unicode text
+: Lowers a sequence of semantic Document Characters into plain Unicode
+: text
 : tokens for teletype output.
 : @dc l8590004249
 v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
@@ -597,7 +679,8 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
             let b/startsPin eq /first dc:641.
             if and not /startsPin gt u128FromDc /first /maxUnicodeU128
                 do
-                    const capBoolRes/pe dcIsEquiv field /st cli /first dc:641.
+                    const capBoolRes/pe
+                        dcIsEquiv field /st cli /first dc:641.
                     set /st with /st cli field /pe cli.
                     if field /pe ok set /startsPin field /pe val nop.
                 ::
@@ -610,7 +693,8 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
                         case some l/dc/rest bufExtend /pinBuf /rest.
                         case none nop.
                     ::.
-                    match parsePinDescriptionAt bufFreeze /pinBuf u64:0
+                    match
+                        parsePinDescriptionAt bufFreeze /pinBuf u64:0
                         case some u128Step/ps
                             set /pos wrapAdd /pos field /ps nextPos.
                         case none nop.
@@ -626,7 +710,8 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
         if ge /pos /n break nop.
         const dc/tok dcAtOr /tokens /pos dc:0.
         const u32/sid dcShortId /tok.
-        : Unescape `Dc 255` / `Dc 2239` before lowering target character.
+        : Unescape `Dc 255` / `Dc 2239` before lowering target
+        : character.
         if or eq /sid u32:255 eq /sid u32:2239
             do
                 const u64/p1 wrapAdd /pos u64:1.
@@ -645,20 +730,23 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
                         const u64/p2 wrapAdd /pos u64:2.
                         if lt /p2 /n
                             do
-                                set /escapedCh dcAtOr /tokens /p2 dc:0.
+                                set /escapedCh
+                                    dcAtOr /tokens /p2 dc:0.
                                 set /afterEsc wrapAdd /p2 u64:1.
                             ::
                             nop.
                     ::
                     nop.
-                const ttLookupRes/lr resolveDcForTeletype /st /escapedCh u64:0.
+                const ttLookupRes/lr
+                    resolveDcForTeletype /st /escapedCh u64:0.
                 set /st field /lr st.
                 bufExtend /out field /lr chars.
                 set /pos /afterEsc.
                 continue.
             ::
             nop.
-        : Format `Dc 552..Dc 553` error records into readable `[error: ...]`
+        : Format `Dc 552..Dc 553` error records into readable `[error:
+        : ...]`
         : lines.
         if eq /sid u32:552
             do
@@ -679,7 +767,8 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
                             const u64/eni wrapAdd /ei u64:1.
                             if lt /eni /n
                                 do
-                                    set /actual dcAtOr /tokens /eni dc:0.
+                                    set /actual
+                                        dcAtOr /tokens /eni dc:0.
                                     set /ei wrapAdd /eni u64:1.
                                 ::
                                 set /ei /n.
@@ -699,7 +788,8 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
         set /st field /lr st.
         if eq field /lr kind u8:3
             do
-                : `Dc 304` (`Begin set text color`): skip optional `.Colors`
+                : `Dc 304` (`Begin set text color`): skip optional
+                : `.Colors`
                 : argument if present.
                 let u64/nextP wrapAdd /pos u64:1.
                 if lt /nextP /n
@@ -713,7 +803,9 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
                                         /candCol
                                         b".Colors".
                                 set /st with /st cli field /isCol cli.
-                                if and field /isCol ok field /isCol val
+                                if
+                                    and field /isCol ok
+                                        field /isCol val
                                     set /nextP wrapAdd /nextP u64:1
                                     nop.
                             ::
@@ -732,20 +824,25 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
 : Masks the low 8 bits of `v` into `u8` for UTF-8 byte assembly.
 : @dc l8590005252
 v/u8/lowByteU8 u32/v
-    : Reason for fallback: bitAnd with 255 masks the operand to 0..=255, which
+    : Reason for fallback: bitAnd with 255 masks the operand to
+    : 0..=255, which
     : always fits in u8.
     unwrapOr conv bitAnd /v u32:255 u8 u8:0.
 
-: Logical right shift of `cp` by a fixed UTF-8 shift count (`6`, `12`, or
+: Logical right shift of `cp` by a fixed UTF-8 shift count (`6`, `12`,
+: or
 : `18`).
 : @dc l8590005253
 v/u32/utf8Shr u32/cp u32/bits
-    : Reason for fallback: UTF-8 shift counts are fixed constants < 32, so
+    : Reason for fallback: UTF-8 shift counts are fixed constants <
+    : 32, so
     : total shr never fails.
     unwrapOr shr /cp /bits u32:0.
 
-: Encodes a sequence of Unicode scalar `dc` code points into UTF-8 bytes,
-: replacing unpaired surrogates (`0xD800..=0xDFFF`) and non-Unicode Dcs with
+: Encodes a sequence of Unicode scalar `dc` code points into UTF-8
+: bytes,
+: replacing unpaired surrogates (`0xD800..=0xDFFF`) and non-Unicode
+: Dcs with
 : `U+FFFD`.
 : @dc l8590004250
 pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
@@ -756,7 +853,8 @@ pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
         in l/dc: dc:ue9 dc:u26bd dc:u1f600 ::
         out
             l/u8:
-                u8:195 u8:169 u8:226 u8:154 u8:189 u8:240 u8:159 u8:152 u8:128
+                u8:195 u8:169 u8:226 u8:154 u8:189 u8:240 u8:159
+                u8:152 u8:128
             ::
     test
         in l/dc: dc:ud800 dc:256 ::
@@ -771,50 +869,63 @@ pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
                 bufPush /out u8:189.
             ::
             do
-                : Reason for fallback: isUnicodeScalarU128 restricts /gid to <=
+                : Reason for fallback: isUnicodeScalarU128 restricts
+                : /gid to <=
                 : 0x10FFFF, fitting in u32.
                 const u32/cp unwrapOr conv /gid u32 u32:65533.
                 if le /cp u32:127
                     bufPush /out lowByteU8 /cp
                 elif le /cp u32:2047
                     do
-                        bufPush /out lowByteU8 bitOr u32:192 utf8Shr /cp u32:6.
-                        bufPush /out lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
+                        bufPush /out
+                            lowByteU8 bitOr u32:192 utf8Shr /cp u32:6.
+                        bufPush /out
+                            lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
                     ::
                 elif le /cp u32:65535
                     do
                         bufPush /out
-                            lowByteU8 bitOr u32:224 utf8Shr /cp u32:12.
+                            lowByteU8
+                                bitOr u32:224 utf8Shr /cp u32:12.
                         bufPush /out
                             lowByteU8
-                                bitOr u32:128 bitAnd utf8Shr /cp u32:6 u32:63.
-                        bufPush /out lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
+                                bitOr u32:128
+                                    bitAnd utf8Shr /cp u32:6 u32:63.
+                        bufPush /out
+                            lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
                     ::
                 else
                     do
                         bufPush /out
-                            lowByteU8 bitOr u32:240 utf8Shr /cp u32:18.
+                            lowByteU8
+                                bitOr u32:240 utf8Shr /cp u32:18.
                         bufPush /out
                             lowByteU8
-                                bitOr u32:128 bitAnd utf8Shr /cp u32:12 u32:63.
+                                bitOr u32:128
+                                    bitAnd utf8Shr /cp u32:12 u32:63.
                         bufPush /out
                             lowByteU8
-                                bitOr u32:128 bitAnd utf8Shr /cp u32:6 u32:63.
-                        bufPush /out lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
+                                bitOr u32:128
+                                    bitAnd utf8Shr /cp u32:6 u32:63.
+                        bufPush /out
+                            lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
                     ::.
             ::.
     ::.
     bufFreeze /out.
 
-: Renders a DcTF-encoded semantic `dcs` document snapshot directly to UTF-8
+: Renders a DcTF-encoded semantic `dcs` document snapshot directly to
+: UTF-8
 : bytes
 : for `RenderTarget::Teletype`.
 : @dc l8590004251
 pub v/l/u8/renderTeletypeBytes l/u8/inputDctf
     match decodeDcsDctf /inputDctf
         case ok dcs/doc
-            encodeUnicodeDcsToUtf8 lowerSemanticTokensToUnicode dcsToList /doc.
-        case err error/_e b"[error: invalid DcTF document snapshot]/n".
+            encodeUnicodeDcsToUtf8
+                lowerSemanticTokensToUnicode dcsToList /doc.
+        case err error/_e
+            b"[error: invalid DcTF document snapshot]/n".
     ::.
 
 : Graph-resident `.Formats:transformation` implementation of

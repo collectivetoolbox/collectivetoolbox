@@ -1,24 +1,26 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace
-: and utilities.
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
-: This program is free software: you can redistribute it and/or modify it under
-: the terms of the GNU Affero General Public License as published by the Free
-: Software Foundation, either version 3 of the License, or (at your option) any
-: later version.
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT
-: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
-: details.
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
 :
-: You should have received a copy of the GNU Affero General Public License
-: along with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
 
-: Stage 1 canonical arbitrary-precision rational (`ratVal`) arithmetic,
+: Stage 1 canonical arbitrary-precision rational (`ratVal`)
+: arithmetic,
 : comparison, and conversion primitives.
 ns std/rat.
 use std/u128: u128Val errOverflow errDivisionByZero u128Zero ::.
@@ -33,7 +35,8 @@ use std/bigint:
 
 : Canonical reduced rational `num / den`:
 : slot 0 = signed `bigInt` numerator (`num`),
-: slot 1 = strictly positive `bigInt` denominator (`den > 0`) with `gcd(|num|,
+: slot 1 = strictly positive `bigInt` denominator (`den > 0`) with
+: `gcd(|num|,
 : den) == 1`.
 : @dc l8589982083
 pub struct ratVal :: bigInt bigInt.
@@ -67,7 +70,8 @@ v/ratVal/ratReducePosDen bigInt/num bigInt/den
             structNew ratVal: field /rn u32:1 field /rd u32:1 ::.
         ::.
 
-: Total `makeRat` constructor (`(num, den) -> tup: b ratVal u8 ::`), returning
+: Total `makeRat` constructor (`(num, den) -> tup: b ratVal u8 ::`),
+: returning
 : `errDivisionByZero` when `den == 0`.
 : @dc l8589982151
 pub v/tup: b ratVal u8 ::/tryMakeRat bigInt/num bigInt/den
@@ -94,12 +98,15 @@ pub v/tup: b ratVal u8 ::/tryMakeRat bigInt/num bigInt/den
                 ::
                 u8:1
             ::
-    if intIsZero /den return tupNew: false /ratZero /errDivisionByZero :: nop.
+    if intIsZero /den
+        return tupNew: false /ratZero /errDivisionByZero ::
+        nop.
     if field /den u32:0
         tupNew: true ratReducePosDen intNeg /num intNeg /den u8:0 ::
         tupNew: true ratReducePosDen /num /den u8:0 ::.
 
-: Constructs a reduced `ratVal` from compile-time-validated `(num, den)` where
+: Constructs a reduced `ratVal` from compile-time-validated `(num,
+: den)` where
 : `den != 0`.
 : @dc l8589982152
 pub v/ratVal/ratFromPartsChecked bigInt/num bigInt/den
@@ -165,7 +172,8 @@ pub v/ratVal/from i128Val/x
 pub v/ratVal/from u128Val/x
     from intFrom /x.
 
-: Checked narrowing `ratVal -> result/int` (`tup: b bigInt u8 ::`), succeeding
+: Checked narrowing `ratVal -> result/int` (`tup: b bigInt u8 ::`),
+: succeeding
 : iff `den == 1`.
 : @dc l8589982161
 pub v/tup: b bigInt u8 ::/tryToInt ratVal/r
@@ -175,7 +183,10 @@ pub v/tup: b bigInt u8 ::/tryToInt ratVal/r
                 structNew bigInt: false l/u32: u32:3 :: ::
                 structNew bigInt: false l/u32: u32:1 :: ::
             ::
-        out tupNew: true structNew bigInt: false l/u32: u32:3 :: :: u8:0 ::
+        out
+            tupNew:
+                true structNew bigInt: false l/u32: u32:3 :: :: u8:0
+            ::
         in
             structNew ratVal:
                 structNew bigInt: false l/u32: u32:5 :: ::
@@ -290,7 +301,9 @@ pub v/ratVal/add ratVal/a ratVal/b
     const bigInt/ad field /a u32:1.
     const bigInt/bn field /b u32:0.
     const bigInt/bd field /b u32:1.
-    ratReducePosDen intAdd intMul /an /bd intMul /bn /ad intMul /ad /bd.
+    ratReducePosDen
+        intAdd intMul /an /bd intMul /bn /ad
+        intMul /ad /bd.
 
 : Infallible subtraction `a - b` on `ratVal`.
 : @dc l8589982171
@@ -395,25 +408,29 @@ pub v/b/gt ratVal/a ratVal/b
 pub v/b/ge ratVal/a ratVal/b
     ge cmp /a /b i32:0.
 
-: Predicate returning true iff `add a b` succeeds (always `true` for exact
+: Predicate returning true iff `add a b` succeeds (always `true` for
+: exact
 : `ratVal`).
 : @dc l8589984959
 pub v/b/canAdd ratVal/a ratVal/b
     true.
 
-: Predicate returning true iff `sub a b` succeeds (always `true` for exact
+: Predicate returning true iff `sub a b` succeeds (always `true` for
+: exact
 : `ratVal`).
 : @dc l8589984960
 pub v/b/canSub ratVal/a ratVal/b
     true.
 
-: Predicate returning true iff `mul a b` succeeds (always `true` for exact
+: Predicate returning true iff `mul a b` succeeds (always `true` for
+: exact
 : `ratVal`).
 : @dc l8589984961
 pub v/b/canMul ratVal/a ratVal/b
     true.
 
-: Predicate returning true iff `neg a` succeeds (always `true` for exact
+: Predicate returning true iff `neg a` succeeds (always `true` for
+: exact
 : `ratVal`).
 : @dc l8589984962
 pub v/b/canNeg ratVal/a
@@ -445,7 +462,8 @@ pub v/b/canDiv ratVal/a ratVal/b
         out true
     not intIsZero field /b u32:0.
 
-: Checked StageL `makeRat` constructor (`(num, den) -> ratVal`), faulting when
+: Checked StageL `makeRat` constructor (`(num, den) -> ratVal`),
+: faulting when
 : `den == 0`.
 : @dc l8589984964
 pub v/ratVal/makeRat bigInt/num bigInt/den

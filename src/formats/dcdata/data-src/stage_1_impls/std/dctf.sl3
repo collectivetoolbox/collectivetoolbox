@@ -1,37 +1,42 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace
-: and utilities.
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
-: This program is free software: you can redistribute it and/or modify it under
-: the terms of the GNU Affero General Public License as published by the Free
-: Software Foundation, either version 3 of the License, or (at your option) any
-: later version.
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT
-: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
-: details.
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
 :
-: You should have received a copy of the GNU Affero General Public License
-: along with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
 
-: Stage 1 canonical `DcTF` (`f641`) wire codec and high-level Token-Dc stream
+: Stage 1 canonical `DcTF` (`f641`) wire codec and high-level Token-Dc
+: stream
 : reader/builder helpers.
 ns std/dctf.
 use std/u128:
-    u128Val u128Zero u128New from as u128FromU64 lt as u128Lt ge as u128Ge
-    bitOr as u128BitOr u128ShlRaw u128ShrRaw clz as u128Clz
+    u128Val u128Zero u128New from as u128FromU64 lt as u128Lt
+    ge as u128Ge bitOr as u128BitOr u128ShlRaw u128ShrRaw
+    clz as u128Clz
 ::.
 
-: 128-bit Document Character scalar: slot 0 = `lo` (`u64`), slot 1 = `hi`
+: 128-bit Document Character scalar: slot 0 = `lo` (`u64`), slot 1 =
+: `hi`
 : (`u64`).
 : @dc l8589980641
 pub struct dcVal :: u64 u64.
 
-: Sentinel returned by `dcShortId` and `dcFormatId` when a `dcVal` is outside
+: Sentinel returned by `dcShortId` and `dcFormatId` when a `dcVal` is
+: outside
 : that region.
 : @dc l8589980646
 pub u32/noRegionId u32:4294967295.
@@ -94,7 +99,8 @@ pub v/dcVal/dcBool b/val
         out structNew dcVal: u64:1114630 u64:0 ::
     dcShort if /val u32:517 u32:518.
 
-: Returns true iff `c` is in the Short Dc region (`1_114_112..=2_228_223`).
+: Returns true iff `c` is in the Short Dc region
+: (`1_114_112..=2_228_223`).
 : @dc l8589980655
 pub v/b/dcIsShort dcVal/c
     test
@@ -106,7 +112,8 @@ pub v/b/dcIsShort dcVal/c
         and ge field /c u32:0 u64:1114112
         le field /c u32:0 u64:2228223.
 
-: Returns the Short Dc ID (`0..=1_114_111`), or `noRegionId` (`u32:4294967295`)
+: Returns the Short Dc ID (`0..=1_114_111`), or `noRegionId`
+: (`u32:4294967295`)
 : if not a Short Dc.
 : @dc l8589980656
 pub v/u32/dcShortId dcVal/c
@@ -115,9 +122,12 @@ pub v/u32/dcShortId dcVal/c
         out u32:256
         in structNew dcVal: u64:65 u64:0 ::
         out u32:4294967295
-    if dcIsShort /c conv sub field /c u32:0 u64:1114112 u32 /noRegionId.
+    if dcIsShort /c
+        conv sub field /c u32:0 u64:1114112 u32
+        /noRegionId.
 
-: Returns true iff `c` is in the Format Dc region (`2_228_224..=3_342_335`).
+: Returns true iff `c` is in the Format Dc region
+: (`2_228_224..=3_342_335`).
 : @dc l8589980657
 pub v/b/dcIsFormat dcVal/c
     test
@@ -129,7 +139,8 @@ pub v/b/dcIsFormat dcVal/c
         and ge field /c u32:0 u64:2228224
         le field /c u32:0 u64:3342335.
 
-: Returns the Format ID (`0..=1_114_111`), or `noRegionId` (`u32:4294967295`)
+: Returns the Format ID (`0..=1_114_111`), or `noRegionId`
+: (`u32:4294967295`)
 : if not a Format Dc.
 : @dc l8589980658
 pub v/u32/dcFormatId dcVal/c
@@ -138,9 +149,12 @@ pub v/u32/dcFormatId dcVal/c
         out u32:199
         in structNew dcVal: u64:1114368 u64:0 ::
         out u32:4294967295
-    if dcIsFormat /c conv sub field /c u32:0 u64:2228224 u32 /noRegionId.
+    if dcIsFormat /c
+        conv sub field /c u32:0 u64:2228224 u32
+        /noRegionId.
 
-: Exact `DcTF` (`f641`) encoded byte length (`1..=23`) for any 128-bit `dcVal`.
+: Exact `DcTF` (`f641`) encoded byte length (`1..=23`) for any 128-bit
+: `dcVal`.
 : @dc l8589980659
 pub v/u64/lenDctf dcVal/c
     test
@@ -202,11 +216,14 @@ pub v/u64/lenDctf dcVal/c
             const u32/lz u128Clz dcToU128Raw /c.
             const u32/bits sub u32:128 /lz.
             const u32/k
-                if le /bits u32:38 u32:0 div add sub /bits u32:38 u32:5 u32:6.
+                if le /bits u32:38
+                    u32:0
+                    div add sub /bits u32:38 u32:5 u32:6.
             add u64:8 conv /k u64.
         ::.
 
-: Module-private helper appending the canonical `DcTF` byte encoding of `c`
+: Module-private helper appending the canonical `DcTF` byte encoding
+: of `c`
 : into `out`.
 : @dc l8589980660
 v/void/encodeDctfPush buf/u8/out dcVal/c
@@ -254,7 +271,8 @@ v/void/encodeDctfPush buf/u8/out dcVal/c
             let u32/idx u32:0.
             while lt /idx /contCount do
                 const u32/sh mul sub sub /contCount u32:1 /idx u32:6.
-                bufPush /out bitOr u8:128 conv bitAnd shr /lo /sh u64:63 u8.
+                bufPush /out
+                    bitOr u8:128 conv bitAnd shr /lo /sh u64:63 u8.
                 set /idx add /idx u32:1.
             ::.
             return.
@@ -263,7 +281,8 @@ v/void/encodeDctfPush buf/u8/out dcVal/c
     const u128Val/u dcToU128Raw /c.
     const u32/lz u128Clz /u.
     const u32/bits sub u32:128 /lz.
-    const u32/k if le /bits u32:38 u32:0 div add sub /bits u32:38 u32:5 u32:6.
+    const u32/k
+        if le /bits u32:38 u32:0 div add sub /bits u32:38 u32:5 u32:6.
     const u32/contCount add /k u32:6.
     const u32/topShift mul /contCount u32:6.
     const u8/top2
@@ -276,11 +295,13 @@ v/void/encodeDctfPush buf/u8/out dcVal/c
     while lt /idx /contCount do
         const u32/sh mul sub sub /contCount u32:1 /idx u32:6.
         const u128Val/shifted u128ShrRaw /u /sh.
-        bufPush /out bitOr u8:128 conv bitAnd field /shifted u32:0 u64:63 u8.
+        bufPush /out
+            bitOr u8:128 conv bitAnd field /shifted u32:0 u64:63 u8.
         set /idx add /idx u32:1.
     ::.
 
-: Encodes a single `dcVal` into its canonical `1..=23`-byte `DcTF` slice
+: Encodes a single `dcVal` into its canonical `1..=23`-byte `DcTF`
+: slice
 : (`l/u8`).
 : @dc l8589980661
 pub v/l/u8/encodeDctfOne dcVal/c
@@ -293,7 +314,8 @@ pub v/l/u8/encodeDctfOne dcVal/c
     encodeDctfPush /out /c.
     bufFreeze /out.
 
-: Encodes a `l/dcVal` sequence into a canonical `DcTF` byte slice (`l/u8`).
+: Encodes a `l/dcVal` sequence into a canonical `DcTF` byte slice
+: (`l/u8`).
 : @dc l8589980662
 pub v/l/u8/encodeDcStream l/dcVal/tokens
     test
@@ -303,7 +325,8 @@ pub v/l/u8/encodeDcStream l/dcVal/tokens
                 structNew dcVal: u64:128 u64:0 ::
             ::
         out b"A/xc2/x80"
-    const buf/u8/out bufNew u8 wrapAdd wrapMul len /tokens u64:4 u64:64.
+    const buf/u8/out
+        bufNew u8 wrapAdd wrapMul len /tokens u64:4 u64:64.
     foreach dcVal/tok /tokens do
         const u64/lo field /tok u32:0.
         const u64/hi field /tok u32:1.
@@ -314,21 +337,28 @@ pub v/l/u8/encodeDcStream l/dcVal/tokens
                 do
                     bufPush /out bitOr u8:240 conv shr /lo u32:18 u8.
                     bufPush /out
-                        bitOr u8:128 conv bitAnd shr /lo u32:12 u64:63 u8.
+                        bitOr u8:128
+                            conv bitAnd shr /lo u32:12 u64:63 u8.
                     bufPush /out
-                        bitOr u8:128 conv bitAnd shr /lo u32:6 u64:63 u8.
-                    bufPush /out bitOr u8:128 conv bitAnd /lo u64:63 u8.
+                        bitOr u8:128
+                            conv bitAnd shr /lo u32:6 u64:63 u8.
+                    bufPush /out
+                        bitOr u8:128 conv bitAnd /lo u64:63 u8.
                 ::
             elif and ge /lo u64:2097152 le /lo u64:67108863
                 do
                     bufPush /out bitOr u8:248 conv shr /lo u32:24 u8.
                     bufPush /out
-                        bitOr u8:128 conv bitAnd shr /lo u32:18 u64:63 u8.
+                        bitOr u8:128
+                            conv bitAnd shr /lo u32:18 u64:63 u8.
                     bufPush /out
-                        bitOr u8:128 conv bitAnd shr /lo u32:12 u64:63 u8.
+                        bitOr u8:128
+                            conv bitAnd shr /lo u32:12 u64:63 u8.
                     bufPush /out
-                        bitOr u8:128 conv bitAnd shr /lo u32:6 u64:63 u8.
-                    bufPush /out bitOr u8:128 conv bitAnd /lo u64:63 u8.
+                        bitOr u8:128
+                            conv bitAnd shr /lo u32:6 u64:63 u8.
+                    bufPush /out
+                        bitOr u8:128 conv bitAnd /lo u64:63 u8.
                 ::
             else
                 encodeDctfPush /out /tok
@@ -336,7 +366,8 @@ pub v/l/u8/encodeDcStream l/dcVal/tokens
     ::.
     bufFreeze /out.
 
-: Decodes one canonical `DcTF` character starting at `pos` in `bytes` -> `(ok,
+: Decodes one canonical `DcTF` character starting at `pos` in `bytes`
+: -> `(ok,
 : dc, nextPos)`.
 : @dc l8589980663
 pub v/tup: b dcVal u64 ::/decodeDctfOne l/u8/bytes u64/pos
@@ -348,12 +379,17 @@ pub v/tup: b dcVal u64 ::/decodeDctfOne l/u8/bytes u64/pos
         in b"/xc0/x80" u64:0
         out tupNew: false structNew dcVal: u64:0 u64:0 :: u64:0 ::
     const u64/blen len /bytes.
-    if ge /pos /blen return tupNew: false dcNew u64:0 u64:0 /pos :: nop.
+    if ge /pos /blen
+        return tupNew: false dcNew u64:0 u64:0 /pos ::
+        nop.
     const u8/first get /bytes /pos.
     if lt /first u8:128
-        return tupNew: true dcNew conv /first u64 u64:0 add /pos u64:1 ::
+        return
+            tupNew: true dcNew conv /first u64 u64:0 add /pos u64:1 ::
         nop.
-    if lt /first u8:194 return tupNew: false dcNew u64:0 u64:0 /pos :: nop.
+    if lt /first u8:194
+        return tupNew: false dcNew u64:0 u64:0 /pos ::
+        nop.
     if eq /first u8:255
         do
             if ge add /pos u64:1 /blen
@@ -381,12 +417,15 @@ pub v/tup: b dcVal u64 ::/decodeDctfOne l/u8/bytes u64/pos
                         u128FromU64 conv bitAnd /cont u8:63 u64.
                 set /idx add /idx u64:1.
             ::.
-            const u32/minShift if eq /k u32:0 u32:36 add u32:32 mul u32:6 /k.
-            const u128Val/minVal u128ShlRaw u128FromU64 u64:1 /minShift.
+            const u32/minShift
+                if eq /k u32:0 u32:36 add u32:32 mul u32:6 /k.
+            const u128Val/minVal
+                u128ShlRaw u128FromU64 u64:1 /minShift.
             if u128Lt /val /minVal
                 return tupNew: false dcNew u64:0 u64:0 /pos ::
                 nop.
-            return tupNew: true dcFromU128Raw /val add /pos /totalLen ::.
+            return
+                tupNew: true dcFromU128Raw /val add /pos /totalLen ::.
         ::
         nop.
     let u64/seqLen u64:7.
@@ -437,7 +476,9 @@ pub v/tup: b dcVal u64 ::/decodeDctfOne l/u8/bytes u64/pos
         set /acc bitOr shl /acc u32:6 conv bitAnd /cb u8:63 u64.
         set /j add /j u64:1.
     ::.
-    if lt /acc /minLo return tupNew: false dcNew u64:0 u64:0 /pos :: nop.
+    if lt /acc /minLo
+        return tupNew: false dcNew u64:0 u64:0 /pos ::
+        nop.
     tupNew: true dcNew /acc u64:0 add /pos /seqLen ::.
 
 : Decodes an entire canonical `DcTF` byte slice into `l/dcVal` (`(ok,
@@ -471,7 +512,9 @@ pub v/tup: b l/dcVal ::/decodeDcStream l/u8/bytes
         if and ge /b0 u8:240 le /b0 u8:247
             do
                 const u64/pos4 wrapAdd /pos u64:4.
-                if gt /pos4 /blen return tupNew: false l/dcVal: :: :: nop.
+                if gt /pos4 /blen
+                    return tupNew: false l/dcVal: :: ::
+                    nop.
                 const u8/b1 get /bytes wrapAdd /pos u64:1.
                 const u8/b2 get /bytes wrapAdd /pos u64:2.
                 const u8/b3 get /bytes wrapAdd /pos u64:3.
@@ -489,7 +532,9 @@ pub v/tup: b l/dcVal ::/decodeDcStream l/u8/bytes
                             bitOr
                                 shl conv bitAnd /b2 u8:63 u64 u32:6
                                 conv bitAnd /b3 u8:63 u64.
-                if lt /lo u64:65536 return tupNew: false l/dcVal: :: :: nop.
+                if lt /lo u64:65536
+                    return tupNew: false l/dcVal: :: ::
+                    nop.
                 bufPush /out structNew dcVal: /lo u64:0 ::.
                 set /pos /pos4.
                 continue.
@@ -498,7 +543,9 @@ pub v/tup: b l/dcVal ::/decodeDcStream l/u8/bytes
         if and ge /b0 u8:248 le /b0 u8:251
             do
                 const u64/pos5 wrapAdd /pos u64:5.
-                if gt /pos5 /blen return tupNew: false l/dcVal: :: :: nop.
+                if gt /pos5 /blen
+                    return tupNew: false l/dcVal: :: ::
+                    nop.
                 const u8/b1 get /bytes wrapAdd /pos u64:1.
                 const u8/b2 get /bytes wrapAdd /pos u64:2.
                 const u8/b3 get /bytes wrapAdd /pos u64:3.
@@ -518,22 +565,29 @@ pub v/tup: b l/dcVal ::/decodeDcStream l/u8/bytes
                             bitOr
                                 shl conv bitAnd /b2 u8:63 u64 u32:12
                                 bitOr
-                                    shl conv bitAnd /b3 u8:63 u64 u32:6
+                                    shl
+                                        conv bitAnd /b3 u8:63 u64
+                                        u32:6
                                     conv bitAnd /b4 u8:63 u64.
-                if lt /lo u64:2097152 return tupNew: false l/dcVal: :: :: nop.
+                if lt /lo u64:2097152
+                    return tupNew: false l/dcVal: :: ::
+                    nop.
                 bufPush /out structNew dcVal: /lo u64:0 ::.
                 set /pos /pos5.
                 continue.
             ::
             nop.
         const tup: b dcVal u64 ::/one decodeDctfOne /bytes /pos.
-        if not field /one u32:0 return tupNew: false l/dcVal: :: :: nop.
+        if not field /one u32:0
+            return tupNew: false l/dcVal: :: ::
+            nop.
         bufPush /out field /one u32:1.
         set /pos field /one u32:2.
     ::.
     tupNew: true bufFreeze /out ::.
 
-: Returns exact canonical `DcTF` byte length (`1..=23`) at `pos < end`, or `0`
+: Returns exact canonical `DcTF` byte length (`1..=23`) at `pos <
+: end`, or `0`
 : if invalid/truncated.
 : @dc l8589993764
 v/u64/dctfTokenByteLen l/u8/rawBytes u64/pos u64/end
@@ -552,7 +606,8 @@ v/u64/dctfTokenByteLen l/u8/rawBytes u64/pos u64/end
     if ne bitAnd /b1 u8:192 u8:128 return u64:0 nop.
     wrapAdd u64:8 conv bitAnd shr /b1 u32:2 u8:15 u64.
 
-: Validates a `DcTF`-encoded `[string]` literal (`Dc 260 262 264 263 <payload>
+: Validates a `DcTF`-encoded `[string]` literal (`Dc 260 262 264 263
+: <payload>
 : Dc 261`)
 : and strips literal `Dc 255` escapes via bulk `slice`/`bufExtend`,
 : returning `(ok, unescapedBytes)`.
@@ -560,25 +615,38 @@ v/u64/dctfTokenByteLen l/u8/rawBytes u64/pos u64/end
 pub v/tup: b l/u8 ::/unescapeDctfStringLitBytes l/u8/rawBytes
     test
         in
-            concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84/x88/xf4/x90"
+            concat
+                concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84"
+                    b"/x88/xf4/x90"
                 b"/x84/x87A/xf4/x90/x9e/x87/xf4/x90/x84/x85"
         out tupNew: true b"A/xf4/x90/x9e/x87" ::
         in
-            concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84/x88/xf4/x90"
-                concat b"/x84/x87A/xf4/x90/x83/xbf/xf4/x90/x84/x85/xf4/x90/x83"
+            concat
+                concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84"
+                    b"/x88/xf4/x90"
+                concat
+                    concat b"/x84/x87A/xf4/x90/x83/xbf/xf4/x90/x84"
+                        b"/x85/xf4/x90/x83"
                 b"/xbf/xf4/x90/x83/xbf/xf4/x90/x84/x85"
         out tupNew: true b"A/xf4/x90/x84/x85/xf4/x90/x83/xbf" ::
         in
-            concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84/x88/xf4/x90"
+            concat
+                concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84"
+                    b"/x88/xf4/x90"
                 b"/x84/x87/xf4/x90/x84/x85/xf4/x90/x84/x85"
         out tupNew: false b"" ::
         in
-            concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84/x88/xf4/x90"
+            concat
+                concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84"
+                    b"/x88/xf4/x90"
                 b"/x84/x87/xf4/x90/x83/xbf/xf4/x90/x84/x85"
         out tupNew: false b"" ::
         in
-            concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84/x88/xf4/x90"
-                b"/x84/x87/xff/x80/x88/x80/x80/x80/x80/x80/xf4/x90/x84/x85"
+            concat
+                concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84"
+                    b"/x88/xf4/x90"
+                concat b"/x84/x87/xff/x80/x88/x80/x80/x80/x80/x80/xf4"
+                b"/x90/x84/x85"
         out tupNew: true b"/xff/x80/x88/x80/x80/x80/x80/x80" ::
     const u64/blen len /rawBytes.
     if lt /blen u64:20 return tupNew: false b"" :: nop.
@@ -587,7 +655,9 @@ pub v/tup: b l/u8 ::/unescapeDctfStringLitBytes l/u8/rawBytes
         or
             ne
                 slice /rawBytes u64:0 u64:16
-                concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90/x84/x88/xf4"
+                concat
+                    concat b"/xf4/x90/x84/x84/xf4/x90/x84/x86/xf4/x90"
+                        b"/x84/x88/xf4"
                     b"/x90/x84/x87"
             ne slice /rawBytes /end /blen b"/xf4/x90/x84/x85"
         return tupNew: false b"" ::
@@ -604,25 +674,38 @@ pub v/tup: b l/u8 ::/unescapeDctfStringLitBytes l/u8/rawBytes
                 const u32/b2 conv get /rawBytes wrapAdd /i u64:2 u32.
                 if le wrapSub /b2 u32:131 u32:1
                     do
-                        if eq conv get /rawBytes wrapAdd /i u64:1 u32 u32:144
+                        if
+                            eq
+                                conv
+                                    get /rawBytes wrapAdd /i u64:1 u32
+                                u32:144
                             do
                                 const u32/b3
-                                    conv get /rawBytes wrapAdd /i u64:3 u32.
+                                    conv
+                                        get /rawBytes
+                                            wrapAdd /i u64:3 u32.
                                 if and eq /b2 u32:131 eq /b3 u32:191
                                     do
                                         set /hasEscape true.
                                         if gt /i /runStart
                                             bufExtend /out
-                                                slice /rawBytes /runStart /i
+                                                slice /rawBytes
+                                                    /runStart
+                                                    /i
                                             nop.
                                         set /i wrapAdd /i u64:4.
                                         set /runStart /i.
                                         const u64/escLen
-                                            dctfTokenByteLen /rawBytes /i /end.
+                                            dctfTokenByteLen /rawBytes
+                                                /i
+                                                /end.
                                         if
                                             or eq /escLen u64:0
-                                                gt wrapAdd /i /escLen /end
-                                            return tupNew: false b"" ::
+                                                gt
+                                                    wrapAdd /i /escLen
+                                                    /end
+                                            return
+                                                tupNew: false b"" ::
                                             nop.
                                         set /i wrapAdd /i /escLen.
                                         continue.
@@ -659,28 +742,42 @@ pub v/tup: b l/u8 ::/unescapeDctfStringLitBytes l/u8/rawBytes
                 const u32/b2 conv get /rawBytes wrapAdd /i u64:2 u32.
                 if le wrapSub /b2 u32:131 u32:1
                     do
-                        if eq conv get /rawBytes wrapAdd /i u64:1 u32 u32:144
+                        if
+                            eq
+                                conv
+                                    get /rawBytes wrapAdd /i u64:1 u32
+                                u32:144
                             do
                                 const u32/b3
-                                    conv get /rawBytes wrapAdd /i u64:3 u32.
+                                    conv
+                                        get /rawBytes
+                                            wrapAdd /i u64:3 u32.
                                 if and eq /b2 u32:131 eq /b3 u32:191
                                     do
                                         set /hasEscape true.
                                         if gt /i /runStart
                                             bufExtend /out
-                                                slice /rawBytes /runStart /i
+                                                slice /rawBytes
+                                                    /runStart
+                                                    /i
                                             nop.
                                         set /i /i4.
                                         set /runStart /i.
                                         if ge /i /end
-                                            return tupNew: false b"" ::
+                                            return
+                                                tupNew: false b"" ::
                                             nop.
                                         const u64/escLen
-                                            dctfTokenByteLen /rawBytes /i /end.
+                                            dctfTokenByteLen /rawBytes
+                                                /i
+                                                /end.
                                         if
                                             or eq /escLen u64:0
-                                                gt wrapAdd /i /escLen /end
-                                            return tupNew: false b"" ::
+                                                gt
+                                                    wrapAdd /i /escLen
+                                                    /end
+                                            return
+                                                tupNew: false b"" ::
                                             nop.
                                         set /i wrapAdd /i /escLen.
                                         continue.
@@ -712,8 +809,12 @@ pub v/tup: b l/u8 ::/unescapeDctfStringLitBytes l/u8/rawBytes
                 set /i wrapAdd /i /tlen.
             ::.
     ::.
-    if not /hasEscape return tupNew: true slice /rawBytes u64:16 /end :: nop.
-    if gt /end /runStart bufExtend /out slice /rawBytes /runStart /end nop.
+    if not /hasEscape
+        return tupNew: true slice /rawBytes u64:16 /end ::
+        nop.
+    if gt /end /runStart
+        bufExtend /out slice /rawBytes /runStart /end
+        nop.
     tupNew: true bufFreeze /out ::.
 
 : Builds an atom `dcVal` token sequence (`[Dc 255, c]` when `c` is `Dc
@@ -734,7 +835,8 @@ pub v/l/dcVal/tokAtomDc dcVal/c
         l/dcVal: dcShort u32:255 /c ::
         l/dcVal: /c ::.
 
-: Builds `tokAtomDc /c` when `present` is true, or `[Dc 316]` when false.
+: Builds `tokAtomDc /c` when `present` is true, or `[Dc 316]` when
+: false.
 : @dc l8589980666
 pub v/l/dcVal/tokOptAtomDc b/present dcVal/c
     test
@@ -742,7 +844,8 @@ pub v/l/dcVal/tokOptAtomDc b/present dcVal/c
         out l/dcVal: structNew dcVal: u64:1114428 u64:0 :: ::
     if /present tokAtomDc /c l/dcVal: dcShort u32:316 ::.
 
-: Builds a `Dc 270 .. Dc 271` programmatic identifier token sequence from ASCII
+: Builds a `Dc 270 .. Dc 271` programmatic identifier token sequence
+: from ASCII
 : bytes `name`.
 : @dc l8589980667
 pub v/l/dcVal/tokIdent l/u8/name
@@ -797,13 +900,16 @@ pub v/l/dcVal/tokEscapedLiteral dcVal/typeDc l/dcVal/payload
     bufPush /out dcShort u32:263.
     foreach dcVal/ch /payload do
         const u32/sid dcShortId /ch.
-        if or eq /sid u32:261 eq /sid u32:255 bufPush /out dcShort u32:255 nop.
+        if or eq /sid u32:261 eq /sid u32:255
+            bufPush /out dcShort u32:255
+            nop.
         bufPush /out /ch.
     ::.
     bufPush /out dcShort u32:261.
     bufFreeze /out.
 
-: Builds `Dc 6 <dcFormat fmtId> [Dc 11] <MSB-first Base64 digits> Dc 7`.
+: Builds `Dc 6 <dcFormat fmtId> [Dc 11] <MSB-first Base64 digits> Dc
+: 7`.
 : @dc l8589980669
 pub v/l/dcVal/tokTypedNumberU128 u32/fmtId b/isNeg u128Val/mag
     test
@@ -827,7 +933,8 @@ pub v/l/dcVal/tokTypedNumberU128 u32/fmtId b/isNeg u128Val/mag
     if eq /mag /u128Zero
         return
             l/dcVal:
-                dcShort u32:6 dcFormat /fmtId dcShort u32:127 dcShort u32:7
+                dcShort u32:6 dcFormat /fmtId dcShort u32:127
+                dcShort u32:7
             ::
         nop.
     const buf/dcVal/out bufNew dcVal u64:26.
@@ -863,7 +970,8 @@ pub v/l/dcVal/tokDcNumberU64 u64/val
             ::
     tokTypedNumberU128 u32:199 false u128FromU64 /val.
 
-: Builds a typed non-negative `Dc 6 <dcFormat fmtId> <digits> Dc 7` numeral for
+: Builds a typed non-negative `Dc 6 <dcFormat fmtId> <digits> Dc 7`
+: numeral for
 : `val`.
 : @dc l8589980671
 pub v/l/dcVal/tokTypedU64 u32/fmtId u64/val
@@ -878,7 +986,8 @@ pub v/l/dcVal/tokTypedU64 u32/fmtId u64/val
             ::
     tokTypedNumberU128 /fmtId false u128FromU64 /val.
 
-: Builds a `Dc 203 <len> <Base64 digits/padding> Dc 204` raw binary byte
+: Builds a `Dc 203 <len> <Base64 digits/padding> Dc 204` raw binary
+: byte
 : literal token sequence.
 : @dc l8589980672
 pub v/l/dcVal/tokBinaryBytes l/u8/bytes
@@ -907,11 +1016,17 @@ pub v/l/dcVal/tokBinaryBytes l/u8/bytes
         bufPush /out
             dcShort
                 add u32:127
-                    conv bitOr shl bitAnd /b0 u8:3 u32:4 shr /b1 u32:4 u32.
+                    conv
+                        bitOr
+                            shl bitAnd /b0 u8:3 u32:4
+                            shr /b1 u32:4 u32.
         bufPush /out
             dcShort
                 add u32:127
-                    conv bitOr shl bitAnd /b1 u8:15 u32:2 shr /b2 u32:6 u32.
+                    conv
+                        bitOr
+                            shl bitAnd /b1 u8:15 u32:2
+                            shr /b2 u32:6 u32.
         bufPush /out dcShort add u32:127 conv bitAnd /b2 u8:63 u32.
         set /i add /i u64:3.
     ::.
@@ -921,7 +1036,8 @@ pub v/l/dcVal/tokBinaryBytes l/u8/bytes
             const u8/b0 get /bytes /i.
             bufPush /out dcShort add u32:127 conv shr /b0 u32:2 u32.
             bufPush /out
-                dcShort add u32:127 conv shl bitAnd /b0 u8:3 u32:4 u32.
+                dcShort
+                    add u32:127 conv shl bitAnd /b0 u8:3 u32:4 u32.
             bufPush /out dcShort u32:195.
             bufPush /out dcShort u32:195.
         ::
@@ -933,9 +1049,13 @@ pub v/l/dcVal/tokBinaryBytes l/u8/bytes
             bufPush /out
                 dcShort
                     add u32:127
-                        conv bitOr shl bitAnd /b0 u8:3 u32:4 shr /b1 u32:4 u32.
+                        conv
+                            bitOr
+                                shl bitAnd /b0 u8:3 u32:4
+                                shr /b1 u32:4 u32.
             bufPush /out
-                dcShort add u32:127 conv shl bitAnd /b1 u8:15 u32:2 u32.
+                dcShort
+                    add u32:127 conv shl bitAnd /b1 u8:15 u32:2 u32.
             bufPush /out dcShort u32:195.
         ::
     else
@@ -943,7 +1063,8 @@ pub v/l/dcVal/tokBinaryBytes l/u8/bytes
     bufPush /out dcShort u32:204.
     bufFreeze /out.
 
-: Returns true iff `c` opens a single-line or block comment (`Dc 246`, `247`,
+: Returns true iff `c` opens a single-line or block comment (`Dc 246`,
+: `247`,
 : `249`, `250`).
 : @dc l8589980673
 pub v/b/isCommentOpen dcVal/c
@@ -953,7 +1074,10 @@ pub v/b/isCommentOpen dcVal/c
         in structNew dcVal: u64:1116304 u64:0 ::
         out false
     const u32/sid dcShortId /c.
-    or eq /sid u32:246 or eq /sid u32:247 or eq /sid u32:249 eq /sid u32:250.
+    or eq /sid u32:246
+        or eq /sid u32:247
+        or eq /sid u32:249
+        eq /sid u32:250.
 
 : Advances past one comment frame starting at `pos` (honoring `Dc 255`
 : escapes).
@@ -986,7 +1110,8 @@ pub v/u64/skipComments l/dcVal/tokens u64/pos
     ::.
     /cur.
 
-: Reads one atom `dcVal` (with optional `Dc 255` escape or `Dc 2239` atom
+: Reads one atom `dcVal` (with optional `Dc 255` escape or `Dc 2239`
+: atom
 : quote) at `pos` -> `(ok, atom, nextPos)`.
 : @dc l8589980676
 pub v/tup: b dcVal u64 ::/readAtomDc l/dcVal/tokens u64/pos
@@ -996,7 +1121,10 @@ pub v/tup: b dcVal u64 ::/readAtomDc l/dcVal/tokens u64/pos
                 structNew dcVal: u64:1114367 u64:0 ::
                 structNew dcVal: u64:1114315 u64:0 ::
             :: u64:0
-        out tupNew: true structNew dcVal: u64:1114315 u64:0 :: u64:2 ::
+        out
+            tupNew:
+                true structNew dcVal: u64:1114315 u64:0 :: u64:2
+            ::
     test
         in
             l/dcVal:
@@ -1005,20 +1133,25 @@ pub v/tup: b dcVal u64 ::/readAtomDc l/dcVal/tokens u64/pos
             :: u64:0
         out tupNew: true structNew dcVal: u64:0 u64:2 :: u64:2 ::
     const u64/tlen len /tokens.
-    if ge /pos /tlen return tupNew: false dcNew u64:0 u64:0 /pos :: nop.
+    if ge /pos /tlen
+        return tupNew: false dcNew u64:0 u64:0 /pos ::
+        nop.
     const dcVal/first get /tokens /pos.
     const u32/fsid dcShortId /first.
     if eq /fsid u32:2239
         do
             const u64/p1 add /pos u64:1.
-            if ge /p1 /tlen return tupNew: false dcNew u64:0 u64:0 /pos :: nop.
+            if ge /p1 /tlen
+                return tupNew: false dcNew u64:0 u64:0 /pos ::
+                nop.
             const dcVal/nx get /tokens /p1.
             if eq dcShortId /nx u32:255
                 if ge add /pos u64:2 /tlen
                     return tupNew: false dcNew u64:0 u64:0 /pos ::
                     return
                         tupNew:
-                            true get /tokens add /pos u64:2 add /pos u64:3
+                            true get /tokens add /pos u64:2
+                            add /pos u64:3
                         ::
                 return tupNew: true /nx add /pos u64:2 ::.
         ::
@@ -1029,7 +1162,8 @@ pub v/tup: b dcVal u64 ::/readAtomDc l/dcVal/tokens u64/pos
             tupNew: true get /tokens add /pos u64:1 add /pos u64:2 ::
         tupNew: true /first add /pos u64:1 ::.
 
-: Reads a `Dc 270 .. Dc 271` ASCII programmatic identifier at `pos` -> `(ok,
+: Reads a `Dc 270 .. Dc 271` ASCII programmatic identifier at `pos` ->
+: `(ok,
 : asciiBytes, nextPos)`.
 : @dc l8589980677
 pub v/tup: b l/u8 u64 ::/readIdentBytes l/dcVal/tokens u64/pos
@@ -1066,7 +1200,9 @@ pub v/tup: b l/u8 u64 ::/readIdentBytes l/dcVal/tokens u64/pos
         let dcVal/ch /tok.
         if eq /sid u32:2239
             do
-                if ge add /i u64:1 /tlen return tupNew: false b"" /pos :: nop.
+                if ge add /i u64:1 /tlen
+                    return tupNew: false b"" /pos ::
+                    nop.
                 set /ch get /tokens add /i u64:1.
                 if eq dcShortId /ch u32:255
                     do
@@ -1080,7 +1216,9 @@ pub v/tup: b l/u8 u64 ::/readIdentBytes l/dcVal/tokens u64/pos
             ::
         elif eq /sid u32:255
             do
-                if ge add /i u64:1 /tlen return tupNew: false b"" /pos :: nop.
+                if ge add /i u64:1 /tlen
+                    return tupNew: false b"" /pos ::
+                    nop.
                 set /ch get /tokens add /i u64:1.
                 set /i add /i u64:2.
             ::
@@ -1093,10 +1231,12 @@ pub v/tup: b l/u8 u64 ::/readIdentBytes l/dcVal/tokens u64/pos
     ::.
     tupNew: false b"" /pos ::.
 
-: Reads `Dc 260 Dc 262 <typeDc> Dc 263 <escaped payload> Dc 261` at `pos` ->
+: Reads `Dc 260 Dc 262 <typeDc> Dc 263 <escaped payload> Dc 261` at
+: `pos` ->
 : `(ok, typeDc, payload, nextPos)`.
 : @dc l8589980678
-pub v/tup: b dcVal l/dcVal u64 ::/readEscapedLiteral l/dcVal/tokens u64/pos
+pub v/tup: b dcVal l/dcVal u64 ::/readEscapedLiteral l/dcVal/tokens
+        u64/pos
     test
         in
             l/dcVal:
@@ -1111,7 +1251,8 @@ pub v/tup: b dcVal l/dcVal u64 ::/readEscapedLiteral l/dcVal/tokens u64/pos
         out
             tupNew:
                 true structNew dcVal: u64:1114752 u64:0 ::
-                l/dcVal: structNew dcVal: u64:1114373 u64:0 :: :: u64:7
+                l/dcVal: structNew dcVal: u64:1114373 u64:0 :: ::
+                u64:7
             ::
     test
         in
@@ -1146,13 +1287,19 @@ pub v/tup: b dcVal l/dcVal u64 ::/readEscapedLiteral l/dcVal/tokens u64/pos
         const dcVal/tok get /tokens /i.
         const u32/sid dcShortId /tok.
         if eq /sid u32:261
-            return tupNew: true /typeDc bufFreeze /payload wrapAdd /i u64:1 ::
+            return
+                tupNew:
+                    true /typeDc bufFreeze /payload wrapAdd /i u64:1
+                ::
             nop.
         if eq /sid u32:2239
             do
                 const u64/i1 wrapAdd /i u64:1.
                 if ge /i1 /tlen
-                    return tupNew: false dcNew u64:0 u64:0 l/dcVal: :: /pos ::
+                    return
+                        tupNew:
+                            false dcNew u64:0 u64:0 l/dcVal: :: /pos
+                        ::
                     nop.
                 const dcVal/nx get /tokens /i1.
                 if eq dcShortId /nx u32:255
@@ -1161,7 +1308,8 @@ pub v/tup: b dcVal l/dcVal u64 ::/readEscapedLiteral l/dcVal/tokens u64/pos
                         if ge /i2 /tlen
                             return
                                 tupNew:
-                                    false dcNew u64:0 u64:0 l/dcVal: :: /pos
+                                    false dcNew u64:0 u64:0
+                                    l/dcVal: :: /pos
                                 ::
                             nop.
                         bufPush /payload get /tokens /i2.
@@ -1176,7 +1324,10 @@ pub v/tup: b dcVal l/dcVal u64 ::/readEscapedLiteral l/dcVal/tokens u64/pos
             do
                 const u64/i1 wrapAdd /i u64:1.
                 if ge /i1 /tlen
-                    return tupNew: false dcNew u64:0 u64:0 l/dcVal: :: /pos ::
+                    return
+                        tupNew:
+                            false dcNew u64:0 u64:0 l/dcVal: :: /pos
+                        ::
                     nop.
                 bufPush /payload get /tokens /i1.
                 set /i wrapAdd /i u64:2.
@@ -1189,7 +1340,8 @@ pub v/tup: b dcVal l/dcVal u64 ::/readEscapedLiteral l/dcVal/tokens u64/pos
     ::.
     tupNew: false dcNew u64:0 u64:0 l/dcVal: :: /pos ::.
 
-: Reads `Dc 6 <fmtDc> [Dc 11] <Base64 digits 0..=63> Dc 7` -> `(ok, fmtId,
+: Reads `Dc 6 <fmtDc> [Dc 11] <Base64 digits 0..=63> Dc 7` -> `(ok,
+: fmtId,
 : isNeg, digits0to63, nextPos)`.
 : @dc l8589980679
 pub v/tup: b u32 b l/u8 u64 ::/readNumberRaw l/dcVal/tokens u64/pos
@@ -1211,7 +1363,9 @@ pub v/tup: b u32 b l/u8 u64 ::/readNumberRaw l/dcVal/tokens u64/pos
         return tupNew: false u32:0 false b"" /pos ::
         nop.
     const dcVal/fmtTok get /tokens add /pos u64:1.
-    if not dcIsFormat /fmtTok return tupNew: false u32:0 false b"" /pos :: nop.
+    if not dcIsFormat /fmtTok
+        return tupNew: false u32:0 false b"" /pos ::
+        nop.
     const u32/fmtId dcFormatId /fmtTok.
     let u64/i add /pos u64:2.
     let b/isNeg false.
@@ -1229,7 +1383,8 @@ pub v/tup: b u32 b l/u8 u64 ::/readNumberRaw l/dcVal/tokens u64/pos
                 return tupNew: false u32:0 false b"" /pos ::
                 return
                     tupNew:
-                        true /fmtId /isNeg bufFreeze /digits add /i u64:1
+                        true /fmtId /isNeg bufFreeze /digits
+                        add /i u64:1
                     ::
             nop.
         if or lt /sid u32:127 gt /sid u32:190
@@ -1240,7 +1395,8 @@ pub v/tup: b u32 b l/u8 u64 ::/readNumberRaw l/dcVal/tokens u64/pos
     ::.
     tupNew: false u32:0 false b"" /pos ::.
 
-: Converts MSB-first 6-bit Base64 digits (`0..=63`) to `u128Val` (`(ok, val)`),
+: Converts MSB-first 6-bit Base64 digits (`0..=63`) to `u128Val`
+: (`(ok, val)`),
 : rejecting `>= 2^128`.
 : @dc l8589980680
 pub v/tup: b u128Val ::/digitsToU128 l/u8/digits
@@ -1254,11 +1410,13 @@ pub v/tup: b u128Val ::/digitsToU128 l/u8/digits
         if not u128Ge /maxBeforeShift /acc
             return tupNew: false /u128Zero ::
             nop.
-        set /acc u128BitOr u128ShlRaw /acc u32:6 u128FromU64 conv /dig u64.
+        set /acc
+            u128BitOr u128ShlRaw /acc u32:6 u128FromU64 conv /dig u64.
     ::.
     tupNew: true /acc ::.
 
-: Reads a `Dc 203 <len> <Base64 digits/padding> Dc 204` raw binary literal at
+: Reads a `Dc 203 <len> <Base64 digits/padding> Dc 204` raw binary
+: literal at
 : `pos` -> `(ok, bytes, nextPos)`.
 : @dc l8589980681
 pub v/tup: b l/u8 u64 ::/readBinaryBytes l/dcVal/tokens u64/pos
@@ -1277,7 +1435,8 @@ pub v/tup: b l/u8 u64 ::/readBinaryBytes l/dcVal/tokens u64/pos
     if or ge /pos /tlen ne dcShortId get /tokens /pos u32:203
         return tupNew: false b"" /pos ::
         nop.
-    const tup: b u32 b l/u8 u64 ::/numRes readNumberRaw /tokens add /pos u64:1.
+    const tup: b u32 b l/u8 u64 ::/numRes
+        readNumberRaw /tokens add /pos u64:1.
     if
         or not field /numRes u32:0
             or ne field /numRes u32:1 u32:199
@@ -1285,7 +1444,9 @@ pub v/tup: b l/u8 u64 ::/readBinaryBytes l/dcVal/tokens u64/pos
         return tupNew: false b"" /pos ::
         nop.
     const tup: b u128Val ::/lenRes digitsToU128 field /numRes u32:3.
-    if or not field /lenRes u32:0 ne field field /lenRes u32:1 u32:1 u64:0
+    if
+        or not field /lenRes u32:0
+            ne field field /lenRes u32:1 u32:1 u64:0
         return tupNew: false b"" /pos ::
         nop.
     const u64/expectedLen field field /lenRes u32:1 u32:0.
@@ -1302,7 +1463,11 @@ pub v/tup: b l/u8 u64 ::/readBinaryBytes l/dcVal/tokens u64/pos
         const u32/s1 dcShortId get /tokens add /i u64:1.
         const u32/s2 dcShortId get /tokens add /i u64:2.
         const u32/s3 dcShortId get /tokens add /i u64:3.
-        if or lt /s0 u32:127 or gt /s0 u32:190 or lt /s1 u32:127 gt /s1 u32:190
+        if
+            or lt /s0 u32:127
+                or gt /s0 u32:190
+                or lt /s1 u32:127
+                gt /s1 u32:190
             return tupNew: false b"" /pos ::
             nop.
         const u8/d0 conv sub /s0 u32:127 u8.
@@ -1315,14 +1480,16 @@ pub v/tup: b l/u8 u64 ::/readBinaryBytes l/dcVal/tokens u64/pos
                     return tupNew: false b"" /pos ::
                     nop.
                 const u8/d2 conv sub /s2 u32:127 u8.
-                bufPush /out bitOr shl bitAnd /d1 u8:15 u32:4 shr /d2 u32:2.
+                bufPush /out
+                    bitOr shl bitAnd /d1 u8:15 u32:4 shr /d2 u32:2.
                 if ne /s3 u32:195
                     do
                         if or lt /s3 u32:127 gt /s3 u32:190
                             return tupNew: false b"" /pos ::
                             nop.
                         const u8/d3 conv sub /s3 u32:127 u8.
-                        bufPush /out bitOr shl bitAnd /d2 u8:3 u32:6 /d3.
+                        bufPush /out
+                            bitOr shl bitAnd /d2 u8:3 u32:6 /d3.
                     ::
                     nop.
             ::.
@@ -1330,7 +1497,8 @@ pub v/tup: b l/u8 u64 ::/readBinaryBytes l/dcVal/tokens u64/pos
     ::.
     tupNew: false b"" /pos ::.
 
-: Verifies multi-tier `DcTF` (`1..=23` bytes) and Token-Dc builder/reader
+: Verifies multi-tier `DcTF` (`1..=23` bytes) and Token-Dc
+: builder/reader
 : roundtrips.
 : @dc l8589980682
 v/b/checkDctfRoundtrips
@@ -1340,15 +1508,19 @@ v/b/checkDctfRoundtrips
     const l/dcVal/sample
         l/dcVal:
             dcNew u64:0 u64:0 dcNew u64:127 u64:0 dcNew u64:128 u64:0
-            dcNew u64:2048 u64:0 dcNew u64:65536 u64:0 dcNew u64:2097152 u64:0
-            dcNew u64:67108864 u64:0 dcNew u64:2147483648 u64:0
-            dcNew u64:68719476736 u64:0 dcNew u64:8589978237 u64:0
+            dcNew u64:2048 u64:0 dcNew u64:65536 u64:0
+            dcNew u64:2097152 u64:0 dcNew u64:67108864 u64:0
+            dcNew u64:2147483648 u64:0 dcNew u64:68719476736 u64:0
+            dcNew u64:8589978237 u64:0
             dcNew u64:18446744073709551615 u64:18446744073709551615
         ::.
     const tup: b l/dcVal ::/dec decodeDcStream encodeDcStream /sample.
-    const tup: b l/u8 u64 ::/b1 readBinaryBytes tokBinaryBytes b"Hello!" u64:0.
-    const tup: b l/u8 u64 ::/b2 readBinaryBytes tokBinaryBytes b"ab" u64:0.
-    const tup: b l/u8 u64 ::/b3 readBinaryBytes tokBinaryBytes b"a" u64:0.
+    const tup: b l/u8 u64 ::/b1
+        readBinaryBytes tokBinaryBytes b"Hello!" u64:0.
+    const tup: b l/u8 u64 ::/b2
+        readBinaryBytes tokBinaryBytes b"ab" u64:0.
+    const tup: b l/u8 u64 ::/b3
+        readBinaryBytes tokBinaryBytes b"a" u64:0.
     and field /dec u32:0
         and eq field /dec u32:1 /sample
         and eq field /b1 u32:1 b"Hello!"

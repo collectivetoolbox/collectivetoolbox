@@ -400,13 +400,13 @@ pub fn format_module_to_sl3(module: &Module) -> Result<String> {
     format::format_module_to_sl3(module)
 }
 
-/// Renders a StageL 3 `Module` AST and strictly enforces the `<= 79`-column,
+/// Renders a StageL 3 `Module` AST and strictly enforces the `<= 70`-column,
 /// 4-space-indent, and mandatory-blank-line-before-verb formatting rules.
 pub fn format_module_to_sl3_strict(module: &Module) -> Result<String> {
     format::format_module_to_sl3_strict(module)
 }
 
-/// Parses and strictly formats standalone StageL 3 `.sl3` source to `<= 79`
+/// Parses and strictly formats standalone StageL 3 `.sl3` source to `<= 70`
 /// columns (splitting overlong byte literals into `concat` chains).
 pub fn format_sl3_source_strict(source: &str) -> Result<String> {
     let module = parse_module(source)?;
@@ -418,13 +418,13 @@ pub fn format_module_to_sr3(module: &Module) -> Result<String> {
     format::format_module_to_sr3(module)
 }
 
-/// Renders a StageR 3 `Module` AST and strictly enforces the `<= 79`-column,
+/// Renders a StageR 3 `Module` AST and strictly enforces the `<= 70`-column,
 /// 4-space-indent, and mandatory-blank-line-before-verb formatting rules.
 pub fn format_module_to_sr3_strict(module: &Module) -> Result<String> {
     format::format_module_to_sr3_strict(module)
 }
 
-/// Parses and strictly formats standalone StageR 3 `.sr3` source to `<= 79`
+/// Parses and strictly formats standalone StageR 3 `.sr3` source to `<= 70`
 /// columns (splitting overlong string and byte literals into `concat` chains).
 pub fn format_sr3_source_strict(source: &str) -> Result<String> {
     let module = parse_sr3_module(source)?;
@@ -1217,7 +1217,7 @@ pub v/l/u8/longMsg u32/firstParam u32/secondParam u32/thirdParam u32/fourthParam
         for (idx, line) in formatted_sl3.lines().enumerate() {
             assert!(
                 line.chars().count() <= MAX_STAGEL_LINE_COLS,
-                "Line {} exceeded 79 cols ({}): {line}",
+                "Line {} exceeded 70 cols ({}): {line}",
                 idx + 1,
                 line.chars().count()
             );
@@ -1248,7 +1248,7 @@ pub v/s/longDcts u64/alphaParam u64/betaParam u64/gammaParam u64/deltaParam u64/
         for (idx, line) in formatted_sr3.lines().enumerate() {
             assert!(
                 line.chars().count() <= MAX_STAGEL_LINE_COLS,
-                "Line {} exceeded 79 cols ({}): {line}",
+                "Line {} exceeded 70 cols ({}): {line}",
                 idx + 1,
                 line.chars().count()
             );

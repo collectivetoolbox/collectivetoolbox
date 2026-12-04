@@ -1,29 +1,33 @@
 : SPDX-License-Identifier: AGPL-3.0-or-later
 :
-: This file is part of Collective Toolbox, a database and document workspace
-: and utilities.
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
 : Copyright (C) 2026 Collective Toolbox Developers
 : Contact: info@collectivetoolbox.com
 :
-: This program is free software: you can redistribute it and/or modify it under
-: the terms of the GNU Affero General Public License as published by the Free
-: Software Foundation, either version 3 of the License, or (at your option) any
-: later version.
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
 :
-: This program is distributed in the hope that it will be useful, but WITHOUT
-: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
-: details.
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
 :
-: You should have received a copy of the GNU Affero General Public License
-: along with this program.  If not, see <https://www.gnu.org/licenses/>.
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
 
-: Stage 1 128-bit unsigned integer (`u128Val`) arithmetic, bitwise, shift, and
+: Stage 1 128-bit unsigned integer (`u128Val`) arithmetic, bitwise,
+: shift, and
 : conversion primitives
-: plus canonical StageR 3 diagnostic `error` tag constants (`u8:0`..`u8:10`).
+: plus canonical StageR 3 diagnostic `error` tag constants
+: (`u8:0`..`u8:10`).
 ns std/u128.
 
-: Two-limb little-endian 128-bit unsigned integer: slot 0 = `lo` (`u64`), slot
+: Two-limb little-endian 128-bit unsigned integer: slot 0 = `lo`
+: (`u64`), slot
 : 1 = `hi` (`u64`).
 : @dc l8589980643
 pub struct u128Val :: u64 u64.
@@ -83,7 +87,9 @@ pub u128Val/u128One structNew u128Val: u64:1 u64:0 ::.
 : Constant `2^128 - 1` (`u128Max`).
 : @dc l8589980747
 pub u128Val/u128Max
-    structNew u128Val: u64:18446744073709551615 u64:18446744073709551615 ::.
+    structNew u128Val:
+        u64:18446744073709551615 u64:18446744073709551615
+    ::.
 
 : Constructs `u128Val` from `(lo, hi)` 64-bit limbs.
 : @dc l8589980748
@@ -169,7 +175,9 @@ pub v/tup: b i64 u8 ::/tryToI64 u128Val/x
         out tupNew: true i64:9223372036854775807 u8:0 ::
         in structNew u128Val: u64:9223372036854775808 u64:0 ::
         out tupNew: false i64:0 u8:0 ::
-    if and eq field /x u32:1 u64:0 le field /x u32:0 u64:9223372036854775807
+    if
+        and eq field /x u32:1 u64:0
+            le field /x u32:0 u64:9223372036854775807
         tupNew: true conv field /x u32:0 i64 u8:0 ::
         tupNew: false i64:0 /errOverflow ::.
 
@@ -213,9 +221,11 @@ pub v/tup: b u128Val u8 ::/tryFromI32 i32/x
 : @dc l8589980759
 pub v/b/eq u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:1 u64:2 :: structNew u128Val: u64:1 u64:2 ::
+        in structNew u128Val: u64:1 u64:2 ::
+            structNew u128Val: u64:1 u64:2 ::
         out true
-        in structNew u128Val: u64:1 u64:2 :: structNew u128Val: u64:1 u64:3 ::
+        in structNew u128Val: u64:1 u64:2 ::
+            structNew u128Val: u64:1 u64:3 ::
         out false
     eq /a /b.
 
@@ -223,7 +233,8 @@ pub v/b/eq u128Val/a u128Val/b
 : @dc l8589980760
 pub v/b/ne u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:1 u64:2 :: structNew u128Val: u64:1 u64:3 ::
+        in structNew u128Val: u64:1 u64:2 ::
+            structNew u128Val: u64:1 u64:3 ::
         out true
     ne /a /b.
 
@@ -231,11 +242,14 @@ pub v/b/ne u128Val/a u128Val/b
 : @dc l8589980761
 pub v/b/lt u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:10 u64:0 :: structNew u128Val: u64:0 u64:1 ::
+        in structNew u128Val: u64:10 u64:0 ::
+            structNew u128Val: u64:0 u64:1 ::
         out true
-        in structNew u128Val: u64:5 u64:2 :: structNew u128Val: u64:6 u64:2 ::
+        in structNew u128Val: u64:5 u64:2 ::
+            structNew u128Val: u64:6 u64:2 ::
         out true
-        in structNew u128Val: u64:6 u64:2 :: structNew u128Val: u64:6 u64:2 ::
+        in structNew u128Val: u64:6 u64:2 ::
+            structNew u128Val: u64:6 u64:2 ::
         out false
     if ne field /a u32:1 field /b u32:1
         lt field /a u32:1 field /b u32:1
@@ -245,7 +259,8 @@ pub v/b/lt u128Val/a u128Val/b
 : @dc l8589980762
 pub v/b/le u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:6 u64:2 :: structNew u128Val: u64:6 u64:2 ::
+        in structNew u128Val: u64:6 u64:2 ::
+            structNew u128Val: u64:6 u64:2 ::
         out true
     not lt /b /a.
 
@@ -253,7 +268,8 @@ pub v/b/le u128Val/a u128Val/b
 : @dc l8589980763
 pub v/b/gt u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:0 u64:1 :: structNew u128Val: u64:99 u64:0 ::
+        in structNew u128Val: u64:0 u64:1 ::
+            structNew u128Val: u64:99 u64:0 ::
         out true
     lt /b /a.
 
@@ -261,7 +277,8 @@ pub v/b/gt u128Val/a u128Val/b
 : @dc l8589980764
 pub v/b/ge u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:5 u64:1 :: structNew u128Val: u64:5 u64:1 ::
+        in structNew u128Val: u64:5 u64:1 ::
+            structNew u128Val: u64:5 u64:1 ::
         out true
     not lt /a /b.
 
@@ -286,16 +303,19 @@ pub v/u128Val/wrapAdd u128Val/a u128Val/b
 : @dc l8589980766
 pub v/u128Val/wrapSub u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:1 u64:1 :: structNew u128Val: u64:2 u64:0 ::
+        in structNew u128Val: u64:1 u64:1 ::
+            structNew u128Val: u64:2 u64:0 ::
         out structNew u128Val: u64:18446744073709551615 u64:0 ::
-        in structNew u128Val: u64:0 u64:0 :: structNew u128Val: u64:1 u64:0 ::
+        in structNew u128Val: u64:0 u64:0 ::
+            structNew u128Val: u64:1 u64:0 ::
         out
             structNew u128Val:
                 u64:18446744073709551615 u64:18446744073709551615
             ::
     const u64/lo wrapSub field /a u32:0 field /b u32:0.
     const u64/borrow if lt field /a u32:0 field /b u32:0 u64:1 u64:0.
-    const u64/hi wrapSub wrapSub field /a u32:1 field /b u32:1 /borrow.
+    const u64/hi
+        wrapSub wrapSub field /a u32:1 field /b u32:1 /borrow.
     structNew u128Val: /lo /hi ::.
 
 : Full widening `u64 * u64 -> u128Val` exact 128-bit product.
@@ -316,10 +336,14 @@ pub v/u128Val/mul64Wide u64/x u64/y
     const u64/p10 mul /x1 /y0.
     const u64/p11 mul /x1 /y1.
     const u64/mid
-        add add shr /p00 u32:32 bitAnd /p01 /mask32 bitAnd /p10 /mask32.
-    const u64/lo bitOr bitAnd /p00 /mask32 shl bitAnd /mid /mask32 u32:32.
+        add
+            add shr /p00 u32:32 bitAnd /p01 /mask32
+            bitAnd /p10 /mask32.
+    const u64/lo
+        bitOr bitAnd /p00 /mask32 shl bitAnd /mid /mask32 u32:32.
     const u64/hi
-        add /p11 add shr /p01 u32:32 add shr /p10 u32:32 shr /mid u32:32.
+        add /p11
+            add shr /p01 u32:32 add shr /p10 u32:32 shr /mid u32:32.
     structNew u128Val: /lo /hi ::.
 
 : Wrapping `2^128` multiplication.
@@ -329,7 +353,8 @@ pub v/u128Val/wrapMul u128Val/a u128Val/b
         in structNew u128Val: u64:18446744073709551615 u64:0 ::
             structNew u128Val: u64:2 u64:0 ::
         out structNew u128Val: u64:18446744073709551614 u64:1 ::
-        in structNew u128Val: u64:0 u64:1 :: structNew u128Val: u64:0 u64:1 ::
+        in structNew u128Val: u64:0 u64:1 ::
+            structNew u128Val: u64:0 u64:1 ::
         out structNew u128Val: u64:0 u64:0 ::
     const u128Val/lowProd mul64Wide field /a u32:0 field /b u32:0.
     const u64/cross
@@ -360,7 +385,8 @@ pub v/b/canAdd u128Val/a u128Val/b
 : @dc l8589980770
 pub v/b/canSub u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:0 u64:0 :: structNew u128Val: u64:1 u64:0 ::
+        in structNew u128Val: u64:0 u64:0 ::
+            structNew u128Val: u64:1 u64:0 ::
         out false
     ge /a /b.
 
@@ -371,7 +397,8 @@ pub v/b/canMul u128Val/a u128Val/b
         in structNew u128Val: u64:18446744073709551615 u64:0 ::
             structNew u128Val: u64:18446744073709551615 u64:0 ::
         out true
-        in structNew u128Val: u64:0 u64:1 :: structNew u128Val: u64:0 u64:1 ::
+        in structNew u128Val: u64:0 u64:1 ::
+            structNew u128Val: u64:0 u64:1 ::
         out false
         in structNew u128Val: u64:2 u64:0 ::
             structNew u128Val: u64:0 u64:9223372036854775808 ::
@@ -392,7 +419,8 @@ pub v/b/canMul u128Val/a u128Val/b
 : @dc l8589980772
 pub v/b/canDiv u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:10 u64:0 :: structNew u128Val: u64:0 u64:0 ::
+        in structNew u128Val: u64:10 u64:0 ::
+            structNew u128Val: u64:0 u64:0 ::
         out false
     const u128Val/_unused /a.
     ne /b /u128Zero.
@@ -401,7 +429,8 @@ pub v/b/canDiv u128Val/a u128Val/b
 : @dc l8589980773
 pub v/tup: b u128Val u8 ::/tryAdd u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:5 u64:0 :: structNew u128Val: u64:7 u64:0 ::
+        in structNew u128Val: u64:5 u64:0 ::
+            structNew u128Val: u64:7 u64:0 ::
         out tupNew: true structNew u128Val: u64:12 u64:0 :: u8:0 ::
         in
             structNew u128Val:
@@ -417,9 +446,11 @@ pub v/tup: b u128Val u8 ::/tryAdd u128Val/a u128Val/b
 : @dc l8589980774
 pub v/tup: b u128Val u8 ::/trySub u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:10 u64:0 :: structNew u128Val: u64:3 u64:0 ::
+        in structNew u128Val: u64:10 u64:0 ::
+            structNew u128Val: u64:3 u64:0 ::
         out tupNew: true structNew u128Val: u64:7 u64:0 :: u8:0 ::
-        in structNew u128Val: u64:0 u64:0 :: structNew u128Val: u64:1 u64:0 ::
+        in structNew u128Val: u64:0 u64:0 ::
+            structNew u128Val: u64:1 u64:0 ::
         out tupNew: false structNew u128Val: u64:0 u64:0 :: u8:0 ::
     if ge /a /b
         tupNew: true wrapSub /a /b u8:0 ::
@@ -429,9 +460,11 @@ pub v/tup: b u128Val u8 ::/trySub u128Val/a u128Val/b
 : @dc l8589980775
 pub v/tup: b u128Val u8 ::/tryMul u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:6 u64:0 :: structNew u128Val: u64:7 u64:0 ::
+        in structNew u128Val: u64:6 u64:0 ::
+            structNew u128Val: u64:7 u64:0 ::
         out tupNew: true structNew u128Val: u64:42 u64:0 :: u8:0 ::
-        in structNew u128Val: u64:0 u64:1 :: structNew u128Val: u64:0 u64:1 ::
+        in structNew u128Val: u64:0 u64:1 ::
+            structNew u128Val: u64:0 u64:1 ::
         out tupNew: false structNew u128Val: u64:0 u64:0 :: u8:0 ::
     if canMul /a /b
         tupNew: true wrapMul /a /b u8:0 ::
@@ -453,10 +486,12 @@ pub v/u128Val/bitAnd u128Val/a u128Val/b
 : @dc l8589980777
 pub v/u128Val/bitOr u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:1 u64:2 :: structNew u128Val: u64:4 u64:8 ::
+        in structNew u128Val: u64:1 u64:2 ::
+            structNew u128Val: u64:4 u64:8 ::
         out structNew u128Val: u64:5 u64:10 ::
     structNew u128Val:
-        bitOr field /a u32:0 field /b u32:0 bitOr field /a u32:1 field /b u32:1
+        bitOr field /a u32:0 field /b u32:0
+        bitOr field /a u32:1 field /b u32:1
     ::.
 
 : Bitwise XOR on `u128Val`.
@@ -529,7 +564,9 @@ pub v/tup: b u128Val u8 ::/tryShl u128Val/a u32/cnt
         in structNew u128Val: u64:1 u64:0 :: u32:127
         out
             tupNew:
-                true structNew u128Val: u64:0 u64:9223372036854775808 :: u8:0
+                true
+                structNew u128Val: u64:0 u64:9223372036854775808 ::
+                u8:0
             ::
         in structNew u128Val: u64:1 u64:0 :: u32:128
         out tupNew: false structNew u128Val: u64:0 u64:0 :: u8:0 ::
@@ -559,7 +596,9 @@ pub v/u128Val/rotl u128Val/a u32/cnt
         in structNew u128Val: u64:5 u64:7 :: u32:128
         out structNew u128Val: u64:5 u64:7 ::
     const u32/k bitAnd /cnt u32:127.
-    if eq /k u32:0 /a bitOr u128ShlRaw /a /k u128ShrRaw /a sub u32:128 /k.
+    if eq /k u32:0
+        /a
+        bitOr u128ShlRaw /a /k u128ShrRaw /a sub u32:128 /k.
 
 : Rotate right on `u128Val` (`cnt` masked modulo 128).
 : @dc l8589980785
@@ -568,7 +607,9 @@ pub v/u128Val/rotr u128Val/a u32/cnt
         in structNew u128Val: u64:1 u64:0 :: u32:1
         out structNew u128Val: u64:0 u64:9223372036854775808 ::
     const u32/k bitAnd /cnt u32:127.
-    if eq /k u32:0 /a bitOr u128ShrRaw /a /k u128ShlRaw /a sub u32:128 /k.
+    if eq /k u32:0
+        /a
+        bitOr u128ShrRaw /a /k u128ShlRaw /a sub u32:128 /k.
 
 : Count leading zeros (`0..=128`).
 : @dc l8589980786
@@ -622,10 +663,12 @@ v/u128Val/u128SetBit u128Val/a u32/idx
             bitOr field /a u32:0 shl u64:1 /idx field /a u32:1
         ::
         structNew u128Val:
-            field /a u32:0 bitOr field /a u32:1 shl u64:1 sub /idx u32:64
+            field /a u32:0
+            bitOr field /a u32:1 shl u64:1 sub /idx u32:64
         ::.
 
-: Combined total unsigned division and remainder `(ok, quot, rem, err)`.
+: Combined total unsigned division and remainder `(ok, quot, rem,
+: err)`.
 : @dc l8589980791
 pub v/tup: b u128Val u128Val u8 ::/u128DivMod u128Val/a u128Val/b
     test
@@ -643,7 +686,8 @@ pub v/tup: b u128Val u128Val u8 ::/u128DivMod u128Val/a u128Val/b
                 true structNew u128Val: u64:14 u64:0 ::
                 structNew u128Val: u64:2 u64:0 :: u8:0
             ::
-        in structNew u128Val: u64:5 u64:10 :: structNew u128Val: u64:0 u64:3 ::
+        in structNew u128Val: u64:5 u64:10 ::
+            structNew u128Val: u64:0 u64:3 ::
         out
             tupNew:
                 true structNew u128Val: u64:3 u64:0 ::
@@ -685,7 +729,9 @@ pub v/tup: b u128Val u128Val u8 ::/u128DivMod u128Val/a u128Val/b
         const b/remMsb ne bitAnd field /remVal u32:1 /msbMask u64:0.
         const u64/inBit u128BitAt /a /uBit.
         set /remVal
-            bitOr u128ShlRaw /remVal u32:1 structNew u128Val: /inBit u64:0 ::.
+            bitOr
+                u128ShlRaw /remVal u32:1
+                structNew u128Val: /inBit u64:0 ::.
         if or /remMsb ge /remVal /b
             do
                 set /remVal wrapSub /remVal /b.
@@ -706,7 +752,8 @@ pub v/tup: b u128Val u8 ::/tryDiv u128Val/a u128Val/b
     const tup: b u128Val u128Val u8 ::/dm u128DivMod /a /b.
     tupNew: field /dm u32:0 field /dm u32:1 field /dm u32:3 ::.
 
-: Total StageR 3 `mod` (and `truncRem`) for `u128` (`tup: b u128Val u8 ::`).
+: Total StageR 3 `mod` (and `truncRem`) for `u128` (`tup: b u128Val u8
+: ::`).
 : @dc l8589980793
 pub v/tup: b u128Val u8 ::/tryMod u128Val/a u128Val/b
     test
@@ -738,7 +785,8 @@ pub v/u128Val/sub u128Val/a u128Val/b
         in structNew u128Val: u64:42 u64:0 ::
             structNew u128Val: u64:10 u64:0 ::
         out structNew u128Val: u64:32 u64:0 ::
-        in structNew u128Val: u64:0 u64:0 :: structNew u128Val: u64:1 u64:0 ::
+        in structNew u128Val: u64:0 u64:0 ::
+            structNew u128Val: u64:1 u64:0 ::
         out fault
     const tup: b u128Val u8 ::/r trySub /a /b.
     if not field /r u32:0 fault field /r u32:1.
@@ -747,9 +795,11 @@ pub v/u128Val/sub u128Val/a u128Val/b
 : @dc l8589984971
 pub v/u128Val/mul u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:6 u64:0 :: structNew u128Val: u64:7 u64:0 ::
+        in structNew u128Val: u64:6 u64:0 ::
+            structNew u128Val: u64:7 u64:0 ::
         out structNew u128Val: u64:42 u64:0 ::
-        in structNew u128Val: u64:0 u64:1 :: structNew u128Val: u64:0 u64:1 ::
+        in structNew u128Val: u64:0 u64:1 ::
+            structNew u128Val: u64:0 u64:1 ::
         out fault
     const tup: b u128Val u8 ::/r tryMul /a /b.
     if not field /r u32:0 fault field /r u32:1.
@@ -758,9 +808,11 @@ pub v/u128Val/mul u128Val/a u128Val/b
 : @dc l8589984972
 pub v/u128Val/div u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:5 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:5 u64:0 ::
         out structNew u128Val: u64:8 u64:0 ::
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:0 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:0 u64:0 ::
         out fault
     const tup: b u128Val u8 ::/r tryDiv /a /b.
     if not field /r u32:0 fault field /r u32:1.
@@ -769,20 +821,25 @@ pub v/u128Val/div u128Val/a u128Val/b
 : @dc l8589984973
 pub v/u128Val/rem u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:5 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:5 u64:0 ::
         out structNew u128Val: u64:3 u64:0 ::
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:0 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:0 u64:0 ::
         out fault
     const tup: b u128Val u8 ::/r tryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.
 
-: Checked StageL `truncRem` on `u128Val`, faulting on division by zero.
+: Checked StageL `truncRem` on `u128Val`, faulting on division by
+: zero.
 : @dc l8589984974
 pub v/u128Val/truncRem u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:5 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:5 u64:0 ::
         out structNew u128Val: u64:3 u64:0 ::
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:0 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:0 u64:0 ::
         out fault
     const tup: b u128Val u8 ::/r tryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.
@@ -791,9 +848,11 @@ pub v/u128Val/truncRem u128Val/a u128Val/b
 : @dc l8589984975
 pub v/u128Val/mod u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:5 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:5 u64:0 ::
         out structNew u128Val: u64:3 u64:0 ::
-        in structNew u128Val: u64:43 u64:0 :: structNew u128Val: u64:0 u64:0 ::
+        in structNew u128Val: u64:43 u64:0 ::
+            structNew u128Val: u64:0 u64:0 ::
         out fault
     const tup: b u128Val u8 ::/r tryMod /a /b.
     if not field /r u32:0 fault field /r u32:1.

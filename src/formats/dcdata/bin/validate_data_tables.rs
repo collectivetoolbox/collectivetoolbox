@@ -103,7 +103,7 @@ fn main() -> ExitCode {
         match format_all_stagel_files_in_repo(&repo_root, check_stagel_format) {
             Ok(updated) => {
                 if check_stagel_format {
-                    println!("All StageL 3 / StageR 3 namespace files satisfy strict <=79-col formatting.");
+                    println!("All StageL 3 / StageR 3 namespace files satisfy strict <=70-col formatting.");
                 } else {
                     println!("Formatted {updated} StageL 3 / StageR 3 namespace file(s).");
                 }

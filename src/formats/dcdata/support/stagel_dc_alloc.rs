@@ -910,20 +910,44 @@ const LEGACY_UNWRAPPED_STAGEL_AGPL_HEADER: &str = r": SPDX-License-Identifier: A
 : You should have received a copy of the GNU Affero General Public License along
 : with this program.  If not, see <https://www.gnu.org/licenses/>.";
 
+const LEGACY_79_COL_STAGEL_AGPL_HEADER: &str = r": SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document workspace
+: and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify it under
+: the terms of the GNU Affero General Public License as published by the Free
+: Software Foundation, either version 3 of the License, or (at your option) any
+: later version.
+:
+: This program is distributed in the hope that it will be useful, but WITHOUT
+: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
+: details.
+:
+: You should have received a copy of the GNU Affero General Public License
+: along with this program.  If not, see <https://www.gnu.org/licenses/>.";
+
 fn upgrade_legacy_stagel_header(src: &str) -> String {
     let norm = src.replace("\r\n", "\n");
-    if let Some(rest) = norm.strip_prefix(LEGACY_UNWRAPPED_STAGEL_AGPL_HEADER) {
-        format!(
-            "{}{rest}",
-            ctb_build_support::license_consts::STAGEL_AGPL_HEADER
-        )
-    } else {
-        norm
+    for legacy in [
+        LEGACY_UNWRAPPED_STAGEL_AGPL_HEADER,
+        LEGACY_79_COL_STAGEL_AGPL_HEADER,
+    ] {
+        if let Some(rest) = norm.strip_prefix(legacy) {
+            return format!(
+                "{}{rest}",
+                ctb_build_support::license_consts::STAGEL_AGPL_HEADER
+            );
+        }
     }
+    norm
 }
 
 /// Strictly auto-formats (or checks formatting of) all `.sl3` and `.sr3`
-/// namespace files in `src/formats/dcdata/data-src/` to `<= 79` columns,
+/// namespace files in `src/formats/dcdata/data-src/` to `<= 70` columns,
 /// re-validating and running all inline tests before writing any changes.
 pub fn format_all_stagel_files_in_repo(
     repo_root: &Path,
@@ -958,12 +982,12 @@ pub fn format_all_stagel_files_in_repo(
         let formatted = match vm.module.dialect {
             StageDialect::StageL3 => {
                 format_module_to_sl3_strict(&vm.module).with_context(|| {
-                    format!("Strict <=79-col formatting failed in {}", f.repo_rel_path)
+                    format!("Strict <=70-col formatting failed in {}", f.repo_rel_path)
                 })?
             }
             StageDialect::StageR3 => {
                 format_module_to_sr3_strict(&vm.module).with_context(|| {
-                    format!("Strict <=79-col formatting failed in {}", f.repo_rel_path)
+                    format!("Strict <=70-col formatting failed in {}", f.repo_rel_path)
                 })?
             }
         };
@@ -1000,11 +1024,24 @@ pub fn format_all_stagel_files_in_repo(
             StageDialect::StageL3 => format_module_to_sl3_strict(&vm2.module)?,
             StageDialect::StageR3 => format_module_to_sr3_strict(&vm2.module)?,
         };
-        ensure!(
-            first_fmt == &second_fmt,
-            "Auto-formatter is not idempotent on {}",
-            f.repo_rel_path
-        );
+        if first_fmt != &second_fmt {
+            let mut diff_detail = String::from("trailing newline mismatch");
+            for (idx, (l1, l2)) in
+                first_fmt.lines().zip(second_fmt.lines()).enumerate()
+            {
+                if l1 != l2 {
+                    diff_detail = format!(
+                        "line {}:\n  pass1: {l1}\n  pass2: {l2}",
+                        idx.saturating_add(1)
+                    );
+                    break;
+                }
+            }
+            bail!(
+                "Auto-formatter is not idempotent on {} ({diff_detail})",
+                f.repo_rel_path
+            );
+        }
     }
 
     let mut changed = 0usize;
@@ -1013,7 +1050,7 @@ pub fn format_all_stagel_files_in_repo(
             changed = changed.saturating_add(1);
             if check_only {
                 bail!(
-                    "{} is not formatted according to strict <=79-col SL3/SR3 rules (run validate-data-tables --format-stagel)",
+                    "{} is not formatted according to strict <=70-col SL3/SR3 rules (run validate-data-tables --format-stagel)",
                     f.repo_rel_path
                 );
             }

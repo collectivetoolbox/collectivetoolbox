@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, checked generics (`/<T: Bound>`), flexible `match`, `Range/<T>` + `from foreach` builders, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
+//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, checked generics (`/<T: Bound>`), scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), tight `.` member access, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, flexible `match`, `Range/<T>` + `from foreach` builders, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -88,28 +88,28 @@ class Exception implements Throwable {}.
 # Concrete example exception subtype.
 class ExampleException extends Exception {}.
 
-# Classes use value / copy-on-write semantics (`$` copies as needed; `&` borrows in place).
+# Classes use value / copy-on-write semantics (`$` copies as needed; `&` borrows read-only; `&mut` mutates in place; tight `.` accesses fields/methods so `->` stays strictly stream redirection).
 class Foo {
     u32 $val;
 
     # Constructors always return void; all parameters require explicit types
     __construct(u32 $val) {
-        $this->val = $val;
+        $this.val = $val;
     }
 
     pub fn getVal(): u32 {
-        return $this->val;
+        return $this.val;
     }
 } // sentence terminator is not inherently required
 
 # Subclass overriding `getVal` and demonstrating checked `throws` + `*?`.
 class DoubleFoo extends Foo {
     pub fn getVal(): u32 {
-        return wrapMul($super->getVal(), 2_u32);
+        return wrapMul($super.getVal(), 2_u32);
     }
 
     pub fn checkedGetVal(): u32 throws error {
-        return $super->getVal() *? 2_u32;
+        return $super.getVal() *? 2_u32;
     }
 
     pub fn throwSomething(): never throws ExampleException {
@@ -117,13 +117,23 @@ class DoubleFoo extends Foo {
     }
 
     static fn double(u32 $v): u32 {
-        new self($v)->val
+        new self($v).val
     }
 }.
 
 // Getters/setters don't have to be called explicitly; they're automatically used if present.
 // Bare `name = expr` binds an immutable `const`; rebinding/shadowing (even with a new type) requires `relet`.
-doubledVal = new DoubleFoo(2_u32)->val;
+doubledVal = new DoubleFoo(2_u32).val;
+
+# Mutates a `Foo` in place via an explicit scoped `&mut` borrow (no `*` deref or `'a` lifetimes needed because borrows cannot be stored in types or returned).
+fn addToFoo(Foo &mut target, Foo &extra): void throws error {
+    &mut target = Foo(target.val +? extra.val);
+}
+
+let Foo $mutableFoo = Foo(10_u32);
+// Passing the same root variable twice when either borrow is `&mut` (`addToFoo(&mut mutableFoo, &mutableFoo)`) is a compile-time error:
+extraFoo = Foo(5_u32);
+addToFoo(&mut mutableFoo, &extraFoo)?;
 
 // Arrow function syntax (explicit parameter types); trailing spaced `->` creates an anonymous graph Node
 double = (u32 $x): Node => { DoubleFoo::double($x) ->. }.
@@ -145,12 +155,12 @@ impl Labelable for Bar {
 let $a = (): Foo|Bar => { Foo(1_u32) }
 
 // Flexible PHP + StageR `match`: supports multi-value `eq` arms, `match (true)` guards, and variant/union destructuring:
-# Classifies a `Foo|Bar` value using `match`.
+# Classifies a `Foo|Bar` value using `match` and tight `.` field access.
 fn describeFooOrBar(Foo|Bar $item): s {
     return match ($item) {
-        Foo($f) => match ($f->val) {
+        Foo($f) => match ($f.val) {
             0_u32, 1_u32 => "tiny",
-            else => "foo:{$f->val}"
+            else => "foo:{$f.val}"
         },
         Bar(_) => 'bar'
     };
@@ -159,9 +169,9 @@ fn describeFooOrBar(Foo|Bar $item): s {
 # Template syntax: `?>` switches from code to literal output; `<?` switches back to code; inside `?>...<?`, `{{expr}}` interpolates expressions and `@shorthand@` inserts a Dc (`@@` for literal `@`).
 v/s/formatGreeting = (s/name, b/upper): s {
     if ($upper) {
-        ?>Hello@u123@, {{upper($name)}}!<?
+        ?>Hello@u123@, {{ upper($name) }}!<?
     } else {
-        ?>Hello, {{$name}}!<?
+        ?>Hello, {{ $name }}!<?
     }
 }.
 
@@ -202,9 +212,9 @@ let r/<u32, l/u32> $arr = [
     2_u32 => [3_u32, 4_u32, 5_u32]
 ].
 
-// In-place Value/CoW map value mutation via `&v` (keys `$k` are read-only during iteration):
-foreach (&arr as $k => &v) {
-    &v = l/ from foreach (&v as $elem) {
+// In-place Value/CoW map value mutation via explicit `&mut` (keys `$k` are read-only during iteration):
+foreach (&mut arr as $k => &mut v) {
+    &mut v = l/ from foreach (&v as $elem) {
         yield $elem *? 2_u32;
     };
 }
@@ -263,7 +273,29 @@ ls // return value is not consumed or captured, so it streams into the file's re
 Let var i32 var spokenBar 0_i32.
 Let var i32 var spokenFoo var i32 var spokenBar.
 
-// `t { ... }` is a compile-time quoted EM3/Speakable block emitting semantic Dcs for locale rendering:
+// Lisp-style homoiconic code-as-data (`code` wraps a balanced Token Dc `dcs` AST), `` `{ ... } `` quasi-quoting with typed `~$x` / `~...$xs` unquoting, hygienic compile-time `macro`s, trailing-block `f { ... }` sugar, and lexically isolated `eval`:
+
+# Hygienic compile-time `macro` (`code -> result/<code, error>`): expands before codegen with zero runtime cost; local `started` inside `` `{ ... } `` cannot collide with caller bindings.
+macro repeatTwice(code $step): code throws error {
+    const l/code $pair = [$step, $step];
+    return `{
+        do {
+            ~...$pair
+        }
+    };
+}
+
+let u32 $counter = 0_u32;
+repeatTwice {
+    $counter = $counter +? 1_u32;
+};
+
+# First-class `code` value with typed data lifting (`~$counter` splices a typed `u32` literal frame; no raw string escaping).
+const code $snippet = `{ ~$counter +? 40_u32 };
+# Lexically isolated runtime `eval/<u32>` (preserving 100% of AOT substitutes in callers; cached by `(snapshot_pin, hash)`).
+const u32 $evaluated = eval/<u32>(&snippet)?;
+
+// Because `f { ... }` is general sugar for `` f(`{ ... }) `` whenever `f` expects `code`, `t { ... }` is simply an ordinary `fn t(code &ast): s` call over quoted semantic Dcs:
 
 new VBox(
     Label(
