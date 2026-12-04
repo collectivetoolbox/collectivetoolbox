@@ -124,9 +124,10 @@ v/formatGreeting2 = (s/name, b/upper): s {
 
 formatGreeting("Some Name", false);
 
-sixtySix = double 33 & // start it as a background job
+sixtySix = double 33 & // start it as a background job - always gets a new runtime and renderer process, even if it is a trivial and trusted document that would usually run in-process
 
-jobId = $?
+jobId = $%
+pid = $!
 
 // Shell-style syntax also works; variables are one parameter unless explicitly split:
 formatGreeting $wholeFileParameter true.
