@@ -142,6 +142,7 @@ b/writtenOnce = false;
 // Creating a file (returns a File; typically this will also create a node unless current directory is an external filesystem rather than graph-backed):
 makeFile: !$writtenOnce && "abc" > example.txt. // makeFile is a line label
 $writtenOnce = true;
+goto makeFile; // only writes the file once
 
 // Creates a node in the current graph with no path if no filename is given after redirection operator:
 Node $abc = "abc" >;
