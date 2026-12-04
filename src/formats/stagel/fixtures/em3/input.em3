@@ -110,9 +110,19 @@ v/formatGreeting = (s/name, b/upper): s {
     ?>Hello, <?= $name ?>!<?
 }.
 
+// Equivalent to the above, using different syntax
+v/formatGreeting2 = (s/name, b/upper): s {
+    [ $upper ] && return "Hello, {upper(name)}!"
+    "Hello, " . $name . "!"
+}.
+
 // Calling a function at the top level:
 
 formatGreeting("Some Name", false);
+
+sixtySix = double 33 & // start it as a background job
+
+jobId = $?
 
 // Shell-style syntax also works; variables are one parameter unless explicitly split:
 formatGreeting $wholeFileParameter true.
@@ -134,7 +144,7 @@ Node $abc = "abc" >;
 
 mkdir subdir && cd subdir
 
-ls // return value
+ls // return value is not consumed or captured, so it is echoed
 
 // Spoken-style syntax should be accepted.
 Let var i32 var bar var i32 var foo.
