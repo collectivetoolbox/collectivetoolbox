@@ -106,10 +106,10 @@ double = ($x): Node => { DoubleFoo::double($x) >. }.
 class Bar {}
 let a = (): Foo|Bar => { Foo() }
 
-// Template syntax: ?> switches from code to literal output; <? switches from literal output to code; @ calls a function.
+// Template syntax: ?> or }} switches from code to literal output; <? switches from literal output to code; @ calls a function from literal output (if parentheses present) or inserts a shorthand Dc (if no parentheses present); <?= or {{ echoes.
 v/formatGreeting = (s/name, b/upper): s {
     if ($upper) {
-        ?>Hello, @upper(name)!<?
+        ?>Hello@u123, @upper(name)!<?
     }
     ?>Hello, <?= $name ?>!<?
 }.
