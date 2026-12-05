@@ -4086,7 +4086,8 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                     if
                             eq
                                 field
-                                    get field /ns u32:3 } /fj u32:0
+                                    get field /ns u32:3 } /fj
+                                    u32:0
                                 field /fd u32:0
                         fault.
                     set /fj add /fj u64:1.
@@ -4185,7 +4186,8 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 and
                     field /d u32:1
                     field
-                        get /mods conv field /d u32:0 } u64 u32:3
+                        get /mods conv field /d u32:0 } u64
+                        u32:3
             bufPush /pubTypeBuf
                 tupNew: field /d u32:0 } field /d u32:3 } }.
     foreach namedStructDef/d: /nsList
@@ -4193,7 +4195,8 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 and
                     field /d u32:1
                     field
-                        get /mods conv field /d u32:0 } u64 u32:3
+                        get /mods conv field /d u32:0 } u64
+                        u32:3
             bufPush /pubTypeBuf
                 tupNew: field /d u32:0 } field /d u32:3 } }.
     foreach brandDef/d: /bList
@@ -4201,7 +4204,8 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 and
                     field /d u32:1
                     field
-                        get /mods conv field /d u32:0 } u64 u32:3
+                        get /mods conv field /d u32:0 } u64
+                        u32:3
             bufPush /pubTypeBuf
                 tupNew: field /d u32:0 } field /d u32:4 } }.
     foreach enumDef/d: /eList
@@ -4209,7 +4213,8 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 and
                     field /d u32:1
                     field
-                        get /mods conv field /d u32:0 } u64 u32:3
+                        get /mods conv field /d u32:0 } u64
+                        u32:3
             bufPush /pubTypeBuf
                 tupNew: field /d u32:0 } field /d u32:3 } }.
     const l/tup: u32 l/u8 }/pubTypeList bufFreeze /pubTypeBuf.
@@ -4273,14 +4278,16 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
                                                     field
                                                         /pvd
                                                         u32:0
-                                                    u64 u32:3
+                                                    u64
+                                            u32:3
                                         and
                                             eq
                                                 get /nsKeysList
                                                     conv
                                                         field
                                                             /pvd
-                                                            u32:0 u64
+                                                            u32:0
+                                                        u64
                                                 field /pm u32:5
                                             eq
                                                 field /pvd u32:3
@@ -4343,7 +4350,8 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
                                 and
                                     field
                                         get /mods
-                                            conv /prevMod u64 u32:3
+                                            conv /prevMod u64
+                                        u32:3
                                     and
                                         eq
                                             get /nsKeysList
@@ -4804,7 +4812,8 @@ v/rType/resolveValueRefType compEnv/env modScope/mScope fnCtx/fctx
                     field
                         get
                             field /env u32:7
-                            conv field /ae u32:2 } u64 u32:4.
+                            conv field /ae u32:2 } u64
+                        u32:4.
         fault.
 
 : Returns true iff argument types `argTys` match parameter types
@@ -5138,7 +5147,8 @@ v/rType/inferExprType compEnv/env modScope/mScope fnCtx/fctx
                     field
                         get
                             field /env u32:3
-                            conv field /bt u32:1 } u64 u32:4
+                            conv field /bt u32:1 } u64
+                        u32:4
                     conv /aux u64.
         fault.
     if eq /k u8:9

@@ -196,7 +196,8 @@ pub v/dcs/emitCallOrBuiltin l/u8/fnName l/dcs/args
                                                     conv
                                                         l/dc:
                                                             /opDc
-                                                        } dcs
+                                                        }
+                                                        dcs
                                                     /a0 /a1 /a2
                                                 }.
                                     case none nop.

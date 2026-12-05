@@ -458,12 +458,10 @@ v/b/checkDctfAndShorthandIdents
                     else false.
     const s/weirdSrc
         concat
-            "ns mod@@u2f@@a//@@256@@./n"
-            concat
-                "use dir//@@u20@@file: item@@u2e@@1 as al@@256@@./n"
-                concat
-                    "pub fn @@u30@@run(u32 $Foo@@256@@): u32 {/n"
-                    "    return $foo@@256@@;/n}".
+            concat "ns mod@@u2f@@a//@@256@@./nuse dir//@@u20@@fi"
+                "le: item@@u2e@@1 as al@@256@@./npub fn @@u30"
+            concat "@@run(u32 $Foo@@256@@): u32 {/n    return $f"
+                "oo@@256@@;/n}".
     const b/stageAPreservesRawDcs
         match parseEm3ToDcs /weirdSrc
             case err em3Diag/_d false.

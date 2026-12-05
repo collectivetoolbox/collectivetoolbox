@@ -281,7 +281,8 @@ v/void/encodeDctfPush buf/u8/out dcVal/c
             conv
                 bitAnd
                     field u128ShrRaw /u /topShift } u32:0
-                    u64:3 u8.
+                    u64:3
+                u8.
         else
             u8:0.
     bufPush /out u8:255.
@@ -630,7 +631,8 @@ pub v/tup: b l/u8 }/unescapeDctfStringLitBytes l/u8/rawBytes
                 if
                         eq
                             conv
-                                get /rawBytes wrapAdd /i u64:1 u32
+                                get /rawBytes wrapAdd /i u64:1
+                                u32
                             u32:144
                     const u32/b3
                         conv get /rawBytes wrapAdd /i u64:3 } } u32.
@@ -672,7 +674,8 @@ pub v/tup: b l/u8 }/unescapeDctfStringLitBytes l/u8/rawBytes
                 if
                         eq
                             conv
-                                get /rawBytes wrapAdd /i u64:1 u32
+                                get /rawBytes wrapAdd /i u64:1
+                                u32
                             u32:144
                     const u32/b3
                         conv get /rawBytes wrapAdd /i u64:3 } } u32.
@@ -917,14 +920,16 @@ pub v/l/dcVal/tokBinaryBytes l/u8/bytes
                     conv
                         bitOr
                             shl bitAnd /b0 u8:3 } u32:4
-                            shr /b1 u32:4 u32.
+                            shr /b1 u32:4
+                        u32.
         bufPush /out
             dcShort
                 add u32:127
                     conv
                         bitOr
                             shl bitAnd /b1 u8:15 } u32:2
-                            shr /b2 u32:6 u32.
+                            shr /b2 u32:6
+                        u32.
         bufPush /out dcShort add u32:127 conv bitAnd /b2 u8:63 } u32.
         set /i add /i u64:3.
     const u64/rem sub /blen /i.
@@ -946,7 +951,8 @@ pub v/l/dcVal/tokBinaryBytes l/u8/bytes
                     conv
                         bitOr
                             shl bitAnd /b0 u8:3 } u32:4
-                            shr /b1 u32:4 u32.
+                            shr /b1 u32:4
+                        u32.
         bufPush /out
             dcShort
                 add u32:127 conv shl bitAnd /b1 u8:15 } u32:2 } u32.

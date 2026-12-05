@@ -1967,7 +1967,9 @@ fn write_prefix_call_wrapped(
 
     for (idx, op) in operands.iter().enumerate() {
         let is_last = idx.saturating_add(1) == operands.len();
-        let next_raw_reserve = if !is_last
+        let next_raw_reserve = if on_head_line
+            && idx == 0
+            && !is_last
             && let Some(CallOperand::Raw(r)) = operands.get(idx.saturating_add(1))
         {
             let tail_tr = if idx.saturating_add(2) == operands.len() {
@@ -1989,7 +1991,8 @@ fn write_prefix_call_wrapped(
             CallOperand::Raw(raw_tok) => {
                 let raw_cols = raw_tok.chars().count();
                 let tr = if is_last { trailing_cols } else { 0 };
-                if prev_end == ExprEnd::NeedsDot
+                if on_head_line
+                    && prev_end == ExprEnd::NeedsDot
                     && cur_line_cols(out)
                         .saturating_add(1)
                         .saturating_add(raw_cols)

@@ -763,7 +763,8 @@ v/option/identAtStep/readOnePathSegLiteral l/dc/toks u64/litPos
                         b"_em3x_"
                         hexLowerBytes
                             asciiLowerBytes
-                                encodeDcsDctf conv /segChars dcs l/dc.
+                                encodeDcsDctf conv /segChars dcs
+                l/dc.
     option/identAtStep:some
         structNew identAtStep:
             name b""

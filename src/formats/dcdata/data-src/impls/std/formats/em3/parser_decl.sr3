@@ -115,7 +115,8 @@ v/pathRes/parseSlashPath l/em3Token/toks u64/pos
                                     em3DiagKind:expectedIdentifier
                                     field
                                         tokAt /toks
-                                            wrapAdd /cur u64:1 span.
+                                            wrapAdd /cur u64:1
+                                        span.
             else set /more false.
     pathRes:ok
         structNew pathStep: segs bufFreeze /segs } nextPos /cur }.

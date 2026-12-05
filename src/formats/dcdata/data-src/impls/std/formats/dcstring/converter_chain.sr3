@@ -382,10 +382,14 @@ pub v/convStepOptRes/resolveConverterStepBody capClient/cli
                 with
                     with
                         with
-                            with /st bodyLoaded true kind
-                            u8:0 hasRawWasm
-                        field /wb hasRawWasm bodyTokens
-                    field /wb payload rawWasmBytes
+                            with /st bodyLoaded true
+                            kind
+                            u8:0
+                        hasRawWasm
+                        field /wb hasRawWasm
+                    bodyTokens
+                    field /wb payload
+                rawWasmBytes
                 field /wb rawWasmBytes.
         return
             structNew convStepOptRes:
@@ -408,7 +412,8 @@ pub v/convStepOptRes/resolveConverterStepBody capClient/cli
     if eq field /sb tag } u8:1
         const convStep/loaded
             with
-                with with /st bodyLoaded true } kind u8:1 bodyTokens
+                with with /st bodyLoaded true } kind u8:1
+                bodyTokens
                 field /sb payload.
         return
             structNew convStepOptRes:
