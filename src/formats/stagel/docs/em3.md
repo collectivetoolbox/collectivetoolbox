@@ -7,8 +7,8 @@
   - Source linter support in [`src/build_support/lint/stagel.rs`](../../../build_support/lint/stagel.rs) for unified EM3 comments (`:`, `//`, `/* ... */`, `#` docblock attachment) and `//!` inner file docblock validation.
   - Design showcase fixture ([`src/formats/stagel/fixtures/em3/input.em3`](../fixtures/em3/input.em3)).
 - **Pending Work**:
-  - Allocate EM3-specific Token Dcs in [`categories/em.csv`](../../dcdata/data-src/categories/em.csv) for constructs not already covered by StageR 3 / `.EL` / `.Semantic` Dcs (generic `/<T: Bound>` declarations & `impl` blocks, closures, OOP class/interface metadata, flexible `match`, `Range/<T>`, lazy `seq/<T>` `from` generators vs. eager `l/ from` / `r/ from` builders, `breakTo`/`continueTo`, `Job<T>` spawning, scoped `&` / `&mut` / `&!` / `&!mut` borrows, first-class `code` quasi-quoting & hygienic `macro` declarations, ratcheting/LTM/stream-domain Dcs complementing `.Semantic:Pattern` `Dc 594 "Syntax rule"` & `Dc 599 "Self reference"`..`Dc 607 "Pattern replacement"`, and `@EM3Syntax(...)` profile headers).
-  - Implement the EM3 lexer, unified VSO/expression/shell/grammar parser, static type/generics/`goto`-CFG/scoped-borrow validator, hygienic compile-time `macro` expander, Raku-style `grammar`/`rx` compiler, and EM3 -> StageR 3 monomorphizing transpiler in StageR 3 (`src/formats/dcdata/data-src/impls/`).
+  - Allocate EM3-specific Token Dcs in [`categories/em.csv`](../../dcdata/data-src/categories/em.csv) for constructs not already covered by StageR 3 / `.EL` / `.Semantic` Dcs (generic `/<T: Bound>` declarations & `impl` blocks, closures, OOP class/interface metadata, UFCS call resolution, COBOL `pic/<"...">` scaled fixed-point & bounded-character types + `.formatPic(...)` edit masks, declarative `report` control-break/table frames, flexible `match`, `Range/<T>`, lazy `seq/<T>` `from` generators vs. eager `l/ from` / `r/ from` builders, `breakTo`/`continueTo`, `Job<T>` spawning, scoped `&` / `&mut` / `&!` / `&!mut` borrows, first-class `code` quasi-quoting & hygienic `macro` declarations, ratcheting/LTM/stream-domain Dcs complementing `.Semantic:Pattern` `Dc 594 "Syntax rule"` & `Dc 599 "Self reference"`..`Dc 607 "Pattern replacement"`, and `@EM3Syntax(...)` profile headers).
+  - Implement the EM3 lexer, unified VSO/expression/shell/grammar/report parser, static type/UFCS/generics/`pic`/`goto`-CFG/scoped-borrow validator, hygienic compile-time `macro` expander, Raku-style `grammar`/`rx` compiler, `report` streaming control-break compiler, and EM3 -> StageR 3 monomorphizing transpiler in StageR 3 (`src/formats/dcdata/data-src/impls/`).
   - Implement typed closure defunctionalization (`{ fn_id: u32, env_ptr: u32 }` + `br_table` / `return_call` dispatchers), closed-world Value/CoW OOP lowering, lazy memoized `seq/<T>` thunks, `pc`-loop `goto` lowering, first-class `code` / `t { ... }` / isolated `eval/<T>` library wiring, and `SpawnTask` capability wiring for `expr &` -> `Job<T>`.
   - Add cross-backend conformance tests (`EM3 -> StageR 3 -> StageL 3 -> WASM`, `StageR 3 -> Rust`, and `StageR 3 -> JS`).
 
@@ -66,7 +66,7 @@ Requiring whitespace around binary symbolic operators separates expression opera
 | Spelling | Spacing | Meaning |
 | :--- | :--- | :--- |
 | `"a" . "b"` | Spaced ` . ` | String concatenation (`(s, s) -> s` / `(dcs, dcs) -> dcs`) |
-| `$obj.field`, `$obj.method()`, `Type::item` | Tight `.`, `::` | Member/method access (`.` followed immediately by `[A-Za-z_]`) and static/associated item access (`a->b` member syntax is retired so `->` is exclusively redirection / `Node` creation) |
+| `$obj.field`, `$obj.method()`, `$x.freeFn(...)`, `Type::item` | Tight `.`, `::` | Member/method access, Uniform Function Call Syntax (UFCS, `.` followed immediately by `[A-Za-z_]` + `(...)`), and static/associated item access (`a->b` member syntax is retired so `->` is exclusively redirection / `Node` creation) |
 | `expr.` | Trailing `.` | Sentence / statement terminator (followed by whitespace, newline, comment, `}`, `)`, `]`, or EOF; equivalent to `;`) |
 | `0..10`, `0..=10`, `0..` | Tight (or spaced) `..`, `..=` | Half-open (`[start, end)`), inclusive (`[start, end]`), and unbounded `Range/<T>` constructors |
 | `from seeds, step ... [end]` | Spaced `...`, `...^` | Lazy Raku-style `seq/<T>` sequence generator (unbounded trailing `...`, inclusive `... $end`, exclusive `...^ $end`, or stop predicate) |
@@ -154,6 +154,13 @@ Requiring whitespace around binary symbolic operators separates expression opera
 - **Conjoined-constraint types (`A&B`, tokenized as `Dc 300 "Type union"` — satisfies both `A` and `B`)**: Combine `interface` bounds and `r/{...}` record shapes.
 - **First-class closures**: Arrow functions `(T $x): R => { ... }` and `/fnName` / `$fnName` references lower via typed defunctionalization to StageR `{ fn_id: u32, env_ptr: u32 }` records + per-signature `br_table` / `return_call` dispatchers.
 - **Value/CoW classes & tight `.` member access**: Assigning `let Foo $b = $a` copies logically (`$` copies on mutation; `Foo &f` borrows read-only; `Foo &mut f` mutates the caller's variable in place via StageR `with`), requiring zero cyclic GC. Member and method access uses tight `.` followed immediately by `[A-Za-z_]` (`$obj.val`, `$super.getVal()`, `new DoubleFoo(2_u32).val`); `a->b` is intentionally disallowed so a spacing typo can never turn member access into `->` file redirection. Outside a class's own methods, `$obj.val` dispatches to `getVal()`/`setVal(...)` when present; inside the class's own methods, `$this.val` accesses the backing field directly (`$obj.$var` dynamic reflection is disallowed). `new Foo(...)` and `Foo(...)` are equivalent.
+- **Uniform Function Call Syntax (UFCS — `x.f(y)` == `f(x, y)` == `f x y`)**:
+  - Any free function `fn f(T $first, ...)` (or StageR verb `v/R/f T/first ...`) can be invoked with dot-call syntax on its first parameter's type (`5_i32.add?(3_i32)` == `add?(5_i32, 3_i32)` == `add? 5_i32 3_i32`), while free functions themselves remain ordinary routines with **no** `$this`, `$super`, `self`, or `static` keywords in scope.
+  - **Resolution & soundness rules**:
+    1. **Inherent members win first**: Fields, getters/setters, and `class` / `impl` methods declared on receiver type `T` resolve **before** free functions in scope, so adding a `use` import can never hijack an existing method or property.
+    2. **Parentheses required for UFCS**: UFCS applies only to parenthesized calls `recv.fnName(...)` (or `recv.fnName?(...)` / `recv.fnName/<U>(...)`), keeping bare `$rec.len` strictly for field/property lookup.
+    3. **Numeric literal lexing**: Decimal literals require `[0-9]` after `.` (`12.34d`), so `5_i32.add?(3_i32)` or `5.add(3)` (where `.` is followed by `[A-Za-z_]`) lexes unambiguously as UFCS; hex literals (`0xFF`) require a type suffix (`0xFF_u8.add?(1_u8)`) or parentheses (`(0xFF).add(1)`) so `.a`..`.f` never collide with hex digits.
+    4. **Explicit `&mut` preserved**: Read-only `&` first parameters auto-borrow (`$text.byteLen()`), whereas a mutating `T &mut target` first parameter still requires visible `&mut` on the receiver (`(&mut mutableFoo).addToFoo(&extraFoo)?;`), preserving call-site mutation visibility.
 
 ---
 
@@ -271,3 +278,38 @@ EM3 incorporates Raku's composable `grammar` / `token` / `rule` / `regex` / `rx`
    - **Inline typed payloads**: Rules may declare a static payload type (`rule pair: tup: s i64 :: { $<k>=<ident> '=' $<v>=<intLit> { make tupNew: $<k>.str() $<v>.val() :: } }`).
    - **Decoupled monomorphized `Actions`**: A single grammar can also be paired with multiple separate action classes (`KeyValGrammar.parse($text, actions: AstActions())`, `actions: LintActions()`) whose action methods declare concrete static return types—monomorphized into StageR 3 with **zero `Any` boxing**.
    - **Streaming prefix release**: When parsing a sliding-window `view`/`cursor` or lazy `seq/<T>` using ratcheted `token`/`rule` and an `actions:` reducer (without retaining the root raw `Match` slice), committed prefix chunks are released incrementally so multi-gigabyte files and unbounded streams parse in bounded memory.
+
+---
+
+## 9. COBOL-Style `pic` (`PICTURE`) Types, Edit Masks, & Declarative `report` Writer
+
+### 9.1 Computational & Fixed-Width `pic` Value Types (`f214` `Fixed` & `f374` `DecimalNumeral`)
+EM3 adopts COBOL's `PICTURE` (`PIC`) fixed-point decimal and bounded-character model while eliminating classic COBOL's silent truncation traps:
+
+1. **Compile-time-validated `pic/<"...">` value types** (with shorthand `pic"..."` and Speakable `pic "..."`):
+   - **Exact base-10 fixed-point decimals (`pic"S9(7)V99"`, `pic"9(5)"`, `P` scaling)**:
+     - `S` marks signed values; `9(n)` counts decimal digits; `V` marks the implied base-10 decimal point (`0` storage bytes).
+     - Lowered directly to exact scaled StageR integers (`i64` for `<= 18` total digits, `i128` for `<= 38` digits, `int` above `38` digits, corresponding to `f214` `Fixed` and `f374` `DecimalNumeral`), with exact base-10 decimal literals (`12.34d`, `-0.05d`) and **zero** binary floating-point rounding (`0.10d +? 0.20d == 0.30d`).
+   - **Fixed-width character & digit fields (`pic"X(20)"`, `pic"A(8)"`)**:
+     - Backed by validated `dcs` of exact compile-time character width `n` (space-padded on the right when constructed from shorter strings; `A(n)` enforces alphabetic + space characters).
+2. **Checked overflow & explicit rounding (no silent COBOL truncation)**:
+   - High-order digit overflow (e.g. `100.00d` into `pic"9(2)V99"`) and overlong strings for `X(n)` / `A(n)` **always** return `result` (`error:overflow`), never silently dropping leading digits or trailing characters (unless explicit `.padTrunc()` is called on `X(n)`).
+   - Same-scale `+` and `-` preserve scale (`pic"S9(7)V99" -> result/<pic"S9(7)V99", error>`); `*` widens fractional scale (`V99 * V99 -> V9(4)`); narrowing fractional scale (or dividing into a fixed scale) requires an explicit rounding method—`.roundHalfEven/<"S9(7)V99">()?`, `.roundHalfUp/<"...">()?`, or `.trunc/<"...">()?`.
+
+### 9.2 Separated Edited Display Masks (`.formatPic(...)`)
+- Display/edit masks (`"$$$,$$9.99CR"`, `"Z,ZZ9.99"`, `"999-99-9999"`) are decoupled from computational `pic` storage and applied via `.formatPic(mask)` (callable via UFCS on any `pic`, `int`, `rat`, fixed-width integer, or `s`) and `report` column specifications.
+- Formatting honors optional locale currency, grouping, and decimal-point Document Characters so arithmetic types stay fast and locale-independent.
+
+### 9.3 Declarative COBOL-Style Report Writer (`report Name over Row { ... }`)
+EM3 modernizes COBOL's `REPORT SECTION` as a pure, streaming, multi-target declarative report construct:
+
+1. **Declarative hierarchical control breaks & rolling accumulators**:
+   - `control final, $row.region, $row.dept;` declares hierarchical control-break keys from coarsest (`final` whole-report summary) to finest.
+   - Supports `reportHeading`, `pageHeading` (with optional `pageLimit:` hint for paginated targets), `controlHeading($key)`, `detail`, `controlFooting($key)`, `pageFooting`, and `reportFooting`.
+   - Built-in streaming aggregators (`sum($row.amount)`, `count()`, `min(...)`, `max(...)`) accumulate across `detail` rows in `O(1)` space per break level, automatically rolling subtotals up to parent break levels and resetting child accumulators at each control break.
+   - Column definitions support `pic:` edit masks, alignment, and `groupIndicate` (suppressing repeated control-key values on consecutive detail rows until the next control break or page break).
+2. **Pure streaming execution & monotonic-key check**:
+   - Invoked via pipe or UFCS (`$sales | DeptSalesReport` or `$sales.runReport(DeptSalesReport)` -> `result/<s, error>`) over any `Iterable/<Row>` (`l/Row`, lazy `seq/<Row>`) without stateful global `INITIATE`/`GENERATE`/`TERMINATE` cursor variables.
+   - By default, streaming verifies that incoming `control` keys are monotonically non-decreasing (returning an `error` if unsorted rows arrive out of order, with explicit `order: groupAdjacent` or `order: preSort` options when intended), preventing COBOL's classic duplicate-subtotal bug on unsorted inputs.
+3. **Semantic Dc output (`s`) across Teletype/Print and Web/GUI**:
+   - Emits structured semantic Document Character report/table/group frames (`s`): **Teletype / Videoterminal / Print** renderers produce classic fixed-column `PIC`-aligned text with paginated headers/footers, while **Web / GUI Workspace** renderers present interactive semantic tables with collapsible control-break groups and subtotals.

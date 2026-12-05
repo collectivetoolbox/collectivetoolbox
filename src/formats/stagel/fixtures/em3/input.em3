@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, checked generics (`/<T: Bound>`), scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), tight `.` member access, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers (over `s`/`dcs`, `l/u8`/`view`, `l/T`/`seq/<T>`, and `Node`), flexible `match`, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
+//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add?(3_i32)`), checked generics (`/<T: Bound>`), scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), tight `.` member access, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -134,6 +134,11 @@ let Foo $mutableFoo = Foo(10_u32);
 // Passing the same root variable twice when either borrow is `&mut` (`addToFoo(&mut mutableFoo, &mutableFoo)`) is a compile-time error:
 extraFoo = Foo(5_u32);
 addToFoo(&mut mutableFoo, &extraFoo)?;
+
+// Uniform Function Call Syntax (UFCS): any free function is callable as a method on its first parameter's type (`()` required; inherent members win first; `&mut` receivers stay explicit):
+ufcsSum = 5_i32.truncRem?(3_i32);
+ufcsGreeting = $wholeFileParameter.formatGreeting(false);
+(&mut mutableFoo).addToFoo(&extraFoo)?;
 
 // Arrow function syntax (explicit parameter types); trailing spaced `->` creates an anonymous graph Node
 double = (u32 $x): Node => { DoubleFoo::double($x) ->. }.
@@ -348,6 +353,52 @@ grammar SupersessionChain over Node {
 }
 
 parsedKv = KeyValGrammar.parse("alpha = 10; beta = -3")?;
+
+// COBOL-style computational `pic` types (exact base-10 scaled decimal & fixed-width character fields, checked overflow + explicit rounding) and separated `.formatPic(...)` edit masks:
+let pic"S9(7)V99" $unitPrice = 19.95d;
+let pic"S9(7)V99" $taxAmount = ($unitPrice *? 0.0825d).roundHalfEven/<"S9(7)V99">()?;
+let pic"S9(7)V99" $lineTotal = $unitPrice +? $taxAmount;
+formattedTotal = $lineTotal.formatPic("$$$,$$9.99CR");
+
+# Sales input row using fixed-width `pic"X(12)"` department code and exact `pic"S9(7)V99"` amount.
+struct SaleRow {
+    pic"X(8)" $region;
+    pic"X(12)" $dept;
+    pic"S9(7)V99" $amount;
+}
+
+# Declarative COBOL-style streaming `report` (verifies monotonic `control` keys, rolls up `sum`/`count` across breaks, and emits semantic Dc report/table frames in `s`).
+report DeptSalesReport over SaleRow {
+    pageLimit: 60_u32;
+    control final, $row.region, $row.dept;
+
+    pageHeading {
+        col(1_u32, "REGIONAL SALES SUMMARY");
+    }
+    detail {
+        col(1_u32, $row.region, groupIndicate: true);
+        col(12_u32, $row.dept, groupIndicate: true);
+        col(28_u32, $row.amount, pic: "$$$,$$9.99CR");
+    }
+    controlFooting($dept) {
+        col(12_u32, "Dept Subtotal ({count()}):");
+        col(28_u32, sum($row.amount), pic: "$$$,$$9.99CR");
+    }
+    controlFooting($region) {
+        col(1_u32, "Region Total:");
+        col(28_u32, sum($row.amount), pic: "$$$,$$9.99CR");
+    }
+    controlFooting(final) {
+        col(1_u32, "Grand Total:");
+        col(28_u32, sum($row.amount), pic: "$$$$,$$9.99CR");
+    }
+}
+
+salesRows = [
+    SaleRow(region: "EAST"?, dept: "BOOKS"?, amount: 19.95d),
+    SaleRow(region: "EAST"?, dept: "MUSIC"?, amount: 42.50d)
+];
+salesSummary = ($salesRows | DeptSalesReport)?;
 
 new VBox(
     Label(
