@@ -612,7 +612,8 @@ pub v/tup: b l/u8 }/unescapeDctfStringLitBytes l/u8/rawBytes
                     slice /rawBytes u64:0 u64:16
                     concat
                         concat
-                            concat b"/xf4/x90/x84/x84/xf4"
+                            concat
+                                b"/xf4/x90/x84/x84/xf4"
                                 b"/x90/x84/x86/xf4/x90"
                             b"/x84/x88/xf4"
                         b"/x90/x84/x87"

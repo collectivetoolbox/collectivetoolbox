@@ -23,8 +23,8 @@
 : specification). Exercises StageR 3 types (s, dc, dcs, i128, u128,
 : int, rat, view, cursor, option/T, result/T), bare "..." Dcts
 : literals, and inline anonymous routine calls.
-: Returns true when `in` has zero byte length.
 
+: Returns true when `in` has zero byte length.
 v/b/zl s/in
     test works with zero length string
         in ""

@@ -630,21 +630,20 @@ v/result/i32/applyOp boxPair/bp op/act
     match /act
         case keep result/i32:ok /sum.
         case shift i32/s add /sum /s.
-    ::.
 
 pub v/l/u8/step l/u8/input
     const boxPair/bp structNew boxPair:
         delta i32:-5
         id wrap u32:40 tag
-    ::.
+    }.
     const result/i32/res applyOp /bp op:shift i32:7.
     if isOk /res
-        do
-            const i32/v unwrapOr okOr get l/i32: i32:42 :: u64:0 error:unexpectedNone i32:0.
-            if and eq /res result/i32:ok i32:42 eq /v i32:42
-                concat b"<" concat /input b">"
-                b"bad"
-        ::
+        const i32/v unwrapOr okOr get l/i32: i32:42 } u64:0 } error:unexpectedNone } i32:0.
+        if and eq /res result/i32:ok i32:42 } } eq /v i32:42
+            concat b"<" concat /input b">".
+        else
+            b"bad".
+    else
         b"err".
 "#;
         let sr_tokens =

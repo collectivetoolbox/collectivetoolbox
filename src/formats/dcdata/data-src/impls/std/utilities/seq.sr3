@@ -308,8 +308,8 @@ pub v/b/isValidRoutineIdentAscii l/u8/ident
         const b/digit and ge /c u8:48 } le /c u8:57.
         if eq /i u64:0
             if not /alphaOrUnder } return false.
-        else
-            if and not /alphaOrUnder } not /digit } } return false.
+        elif and not /alphaOrUnder } not /digit
+            return false.
         set /i wrapAdd /i u64:1.
     true.
 

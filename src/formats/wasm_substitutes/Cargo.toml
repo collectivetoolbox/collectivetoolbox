@@ -45,6 +45,9 @@ ctb-wasm-sub-85900-13992-1 = { path = "chunks/85900_13992_1" }
 ctb-wasm-sub-85899-99792-4 = { path = "chunks/85899_99792_4" }
 ctb-wasm-sub-85900-04292-2 = { path = "chunks/85900_04292_2" }
 ctb-wasm-sub-85900-13992-2 = { path = "chunks/85900_13992_2" }
+ctb-wasm-sub-85899-99792-5 = { path = "chunks/85899_99792_5" }
+ctb-wasm-sub-85900-04292-3 = { path = "chunks/85900_04292_3" }
+ctb-wasm-sub-85900-13992-3 = { path = "chunks/85900_13992_3" }
 
 [lints.rust]
 unsafe_code = "deny"

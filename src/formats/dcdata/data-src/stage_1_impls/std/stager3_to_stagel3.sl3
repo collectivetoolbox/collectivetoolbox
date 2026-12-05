@@ -5528,13 +5528,12 @@ v/void/lowerTypedIntLit buf/dcVal/out l/u8/selfNsKey l/useItem/uses
         if /isNeg
             if not u128Le /mag u128New u64:0 u64:9223372036854775808
                 fault.
-        else
-            if
-                    not
-                        u128Le /mag
-                            u128New u64:18446744073709551615
-                                u64:9223372036854775807
-                fault.
+        elif
+                not
+                    u128Le /mag
+                        u128New u64:18446744073709551615
+                            u64:9223372036854775807
+            fault.
         let u64/rlo /lo.
         let u64/rhi /hi.
         if and /isNeg or ne /lo u64:0 } ne /hi u64:0
@@ -5564,14 +5563,148 @@ v/void/lowerTypedIntLit buf/dcVal/out l/u8/selfNsKey l/useItem/uses
     if eq /fmtId u32:208
         if /isNeg
             if gt /lo u64:2147483648 } fault.
-        else
-            if gt /lo u64:2147483647 } fault.
+        elif gt /lo u64:2147483647
+            fault.
     if eq /fmtId u32:210
         if /isNeg
             if gt /lo u64:9223372036854775808 } fault.
-        else
-            if gt /lo u64:9223372036854775807 } fault.
+        elif gt /lo u64:9223372036854775807
+            fault.
     bufExtend /out tokTypedNumberU128 /fmtId /isNeg /mag.
+
+: Lowers widening StageR 3 `conv` (`Dc 2562`) pairs.
+: @dc l8590015382
+v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u8/sk u8/dk exprNode/srcExpr
+    if and le /sk u8:7 } le /dk u8:7
+        emitShort /out u32:2541.
+        lowerExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /srcExpr.
+        emitFormat /out scalarFormatId /dk.
+        return.
+    if eq /dk u8:8
+        const u64/lid
+            if eq /sk u8:3
+                u64:8589980697.
+            elif eq /sk u8:4
+                u64:8589980694.
+            elif eq /sk u8:5
+                u64:8589980696.
+            elif eq /sk u8:6
+                u64:8589980693.
+            else
+                u64:8589980695.
+        emitStdCall1 /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            /lid
+            /env
+            /mScope
+            /fctx
+            /crossDcs
+            /synths
+            /gensym
+            /srcExpr.
+        return.
+    if eq /dk u8:9
+        const u64/lid
+            if eq /sk u8:3
+                u64:8589980751.
+            elif eq /sk u8:5
+                u64:8589980750.
+            else
+                u64:8589980749.
+        emitStdCall1 /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
+            /env
+            /mScope
+            /fctx
+            /crossDcs
+            /synths
+            /gensym
+            /srcExpr.
+        return.
+    if eq /dk u8:10
+        const u64/lid
+            if eq /sk u8:3
+                u64:8589982095.
+            elif eq /sk u8:4
+                u64:8589982099.
+            elif eq /sk u8:5
+                u64:8589982094.
+            elif eq /sk u8:6
+                u64:8589982098.
+            elif eq /sk u8:7
+                u64:8589982093.
+            elif eq /sk u8:8
+                u64:8589982097.
+            else
+                u64:8589982096.
+        emitStdCall1 /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:3
+            /lid
+            /env
+            /mScope
+            /fctx
+            /crossDcs
+            /synths
+            /gensym
+            /srcExpr.
+        return.
+    if eq /dk u8:11
+        const u64/lid
+            if eq /sk u8:3
+                u64:8589982154.
+            elif eq /sk u8:4
+                u64:8589982155.
+            elif eq /sk u8:5
+                u64:8589982156.
+            elif eq /sk u8:6
+                u64:8589982157.
+            elif eq /sk u8:7
+                u64:8589982158.
+            elif eq /sk u8:8
+                u64:8589982159.
+            elif eq /sk u8:9
+                u64:8589982160.
+            else
+                u64:8589982153.
+        emitStdCall1 /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:4
+            /lid
+            /env
+            /mScope
+            /fctx
+            /crossDcs
+            /synths
+            /gensym
+            /srcExpr.
+        return.
+    fault.
 
 : Lowers StageR 3 `conv` (`Dc 2562`) across all 81 `(src, dst)`
 : numeric pairs.
@@ -5613,132 +5746,20 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope
             /srcExpr.
         return.
     if isWideningConv /srcTy /dstTy
-        if and le /sk u8:7 } le /dk u8:7
-            emitShort /out u32:2541.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /srcExpr.
-            emitFormat /out scalarFormatId /dk.
-            return.
-        if eq /dk u8:8
-            const u64/lid
-                if eq /sk u8:3
-                    u64:8589980697.
-                elif eq /sk u8:4
-                    u64:8589980694.
-                elif eq /sk u8:5
-                    u64:8589980696.
-                elif eq /sk u8:6
-                    u64:8589980693.
-                else
-                    u64:8589980695.
-            emitStdCall1 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:1
-                /lid
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
-                /srcExpr.
-            return.
-        if eq /dk u8:9
-            const u64/lid
-                if eq /sk u8:3
-                    u64:8589980751.
-                elif eq /sk u8:5
-                    u64:8589980750.
-                else
-                    u64:8589980749.
-            emitStdCall1 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:2
-                /lid
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
-                /srcExpr.
-            return.
-        if eq /dk u8:10
-            const u64/lid
-                if eq /sk u8:3
-                    u64:8589982095.
-                elif eq /sk u8:4
-                    u64:8589982099.
-                elif eq /sk u8:5
-                    u64:8589982094.
-                elif eq /sk u8:6
-                    u64:8589982098.
-                elif eq /sk u8:7
-                    u64:8589982093.
-                elif eq /sk u8:8
-                    u64:8589982097.
-                else
-                    u64:8589982096.
-            emitStdCall1 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:3
-                /lid
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
-                /srcExpr.
-            return.
-        if eq /dk u8:11
-            const u64/lid
-                if eq /sk u8:3
-                    u64:8589982154.
-                elif eq /sk u8:4
-                    u64:8589982155.
-                elif eq /sk u8:5
-                    u64:8589982156.
-                elif eq /sk u8:6
-                    u64:8589982157.
-                elif eq /sk u8:7
-                    u64:8589982158.
-                elif eq /sk u8:8
-                    u64:8589982159.
-                elif eq /sk u8:9
-                    u64:8589982160.
-                else
-                    u64:8589982153.
-            emitStdCall1 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:4
-                /lid
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
-                /srcExpr.
-            return.
-        fault.
+        lowerWideningConv /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /sk
+            /dk
+            /srcExpr.
+        return.
     : Fallible conversions returning `result/dst`.
     if and eq /dk u8:9 } or eq /sk u8:4 } eq /sk u8:6
         const u64/lid if eq /sk u8:4 } u64:8589980758 u64:8589980757.
@@ -7474,6 +7495,321 @@ v/void/lowerImplodeOp buf/dcVal/out compEnv/env modScope/mScope
     emitLocalVarRef /out /tacc.
     emitShort /out u32:2214.
 
+: Lowers StageR 3 wrapping, bitwise, rotate, and comparison ops.
+: @dc l8590015383
+v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
+        modScope/mScope fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u32/op u8/lk exprNode/a exprNode/b
+    if and ge /op u32:2518 } le /op u32:2523
+        if le /lk u8:7
+            emitShort /out /op.
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /a.
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /b.
+            return true.
+        if eq /lk u8:8
+            const u64/lid
+                if eq /op u32:2518
+                    u64:8589980711.
+                elif eq /op u32:2519
+                    u64:8589980712.
+                elif eq /op u32:2520
+                    u64:8589980713.
+                elif eq /op u32:2521
+                    u64:8589980727.
+                elif eq /op u32:2522
+                    u64:8589980728.
+                else
+                    u64:8589980729.
+            emitStdCall2 /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:1
+                /lid
+                /env
+                /mScope
+                /fctx
+                /crossDcs
+                /synths
+                /gensym
+                /a
+                /b.
+            return true.
+        const u64/lid
+            if eq /op u32:2518
+                u64:8589980765.
+            elif eq /op u32:2519
+                u64:8589980766.
+            elif eq /op u32:2520
+                u64:8589980768.
+            elif eq /op u32:2521
+                u64:8589980776.
+            elif eq /op u32:2522
+                u64:8589980777.
+            else
+                u64:8589980778.
+        emitStdCall2 /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
+            /env
+            /mScope
+            /fctx
+            /crossDcs
+            /synths
+            /gensym
+            /a
+            /b.
+        return true.
+    if or eq /op u32:2527 } eq /op u32:2528
+        if le /lk u8:7
+            emitShort /out /op.
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /a.
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /b.
+            return true.
+        const u64/lid
+            if eq /op u32:2527 } u64:8589980784 u64:8589980785.
+        emitStdCall2 /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
+            /env
+            /mScope
+            /fctx
+            /crossDcs
+            /synths
+            /gensym
+            /a
+            /b.
+        return true.
+    if and ge /op u32:2537 } le /op u32:2540
+        if le /lk u8:7
+            emitShort /out /op.
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /a.
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /b.
+            return true.
+        const u64/ofs conv sub /op u32:2537 } u64.
+        if eq /lk u8:8
+            emitStdCall2 /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:1
+                add u64:8589980707 /ofs
+                /env
+                /mScope
+                /fctx
+                /crossDcs
+                /synths
+                /gensym
+                /a
+                /b.
+            return true.
+        if eq /lk u8:9
+            emitStdCall2 /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:2
+                add u64:8589980761 /ofs
+                /env
+                /mScope
+                /fctx
+                /crossDcs
+                /synths
+                /gensym
+                /a
+                /b.
+            return true.
+        if eq /lk u8:10
+            emitStdCall2 /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:3
+                add u64:8589982113 /ofs
+                /env
+                /mScope
+                /fctx
+                /crossDcs
+                /synths
+                /gensym
+                /a
+                /b.
+            return true.
+        emitStdCall2 /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:4
+            add u64:8589982177 /ofs
+            /env
+            /mScope
+            /fctx
+            /crossDcs
+            /synths
+            /gensym
+            /a
+            /b.
+        return true.
+    false.
+
+: Lowers StageR 3 checked bit-shift ops (`Dc 2560` / `Dc 2561`).
+: @dc l8590015384
+v/void/lowerTotalShiftOp buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u32/op u8/lk exprNode/a exprNode/b
+    if eq /lk u8:8
+        emitStdCall2 /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            if eq /op u32:2560 } u64:8589980731 u64:8589980732
+            /env
+            /mScope
+            /fctx
+            /crossDcs
+            /synths
+            /gensym
+            /a
+            /b.
+        return.
+    if eq /lk u8:9
+        emitStdCall2 /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            if eq /op u32:2560 } u64:8589980782 u64:8589980783
+            /env
+            /mScope
+            /fctx
+            /crossDcs
+            /synths
+            /gensym
+            /a
+            /b.
+        return.
+    const u32/fid scalarFormatId /lk.
+    const l/u8/ta freshTemp /gensym.
+    const l/u8/tc freshTemp /gensym.
+    emitShort /out u32:2213.
+    emitShort /out u32:2199.
+    emitShort /out u32:316.
+    emitFormat /out /fid.
+    emitIdent /out /ta.
+    lowerExpr /out
+        /env
+        /mScope
+        /fctx
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /a.
+    emitShort /out u32:2199.
+    emitShort /out u32:316.
+    emitFormat /out u32:207.
+    emitIdent /out /tc.
+    lowerExpr /out
+        /env
+        /mScope
+        /fctx
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /b.
+    emitShort /out u32:2448.
+    emitShort /out u32:2540.
+    emitLocalVarRef /out /tc.
+    emitTypedU64 /out u32:207 conv fixedBitWidth /lk } u64.
+    emitResultErrScalar /out /lk u8:0.
+    emitShort /out u32:2215.
+    emitDcNumU64 /out u64:3.
+    emitBool /out true.
+    emitShort /out u32:312.
+    emitShort /out if eq /op u32:2560 } u32:2525 u32:2526.
+    emitLocalVarRef /out /ta.
+    emitLocalVarRef /out /tc.
+    emitShort /out u32:312.
+    emitTypedU64 /out u32:203 u64:0.
+    emitShort /out u32:2216.
+    emitShort /out u32:2214.
+
 : Lowers StageR 3 binary operators (`exprNode` kind 26).
 : @dc l8589983105
 v/void/lowerBinaryOp buf/dcVal/out compEnv/env modScope/mScope
@@ -7587,10 +7923,8 @@ v/void/lowerBinaryOp buf/dcVal/out compEnv/env modScope/mScope
                 /b.
             emitShort /out u32:2214.
             return.
-    if and ge /op u32:2518 } le /op u32:2523
-        if le /lk u8:7
-            emitShort /out /op.
-            lowerExpr /out
+    if
+            lowerWrapBitOrCmpBinaryOp /out
                 /env
                 /mScope
                 /fctx
@@ -7600,208 +7934,10 @@ v/void/lowerBinaryOp buf/dcVal/out compEnv/env modScope/mScope
                 /crossDcs
                 /synths
                 /gensym
-                /a.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /b.
-            return.
-        if eq /lk u8:8
-            const u64/lid
-                if eq /op u32:2518
-                    u64:8589980711.
-                elif eq /op u32:2519
-                    u64:8589980712.
-                elif eq /op u32:2520
-                    u64:8589980713.
-                elif eq /op u32:2521
-                    u64:8589980727.
-                elif eq /op u32:2522
-                    u64:8589980728.
-                else
-                    u64:8589980729.
-            emitStdCall2 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:1
-                /lid
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
+                /op
+                /lk
                 /a
-                /b.
-            return.
-        const u64/lid
-            if eq /op u32:2518
-                u64:8589980765.
-            elif eq /op u32:2519
-                u64:8589980766.
-            elif eq /op u32:2520
-                u64:8589980768.
-            elif eq /op u32:2521
-                u64:8589980776.
-            elif eq /op u32:2522
-                u64:8589980777.
-            else
-                u64:8589980778.
-        emitStdCall2 /out
-            /stdImports
-            /selfNsKey
-            /uses
-            u8:2
-            /lid
-            /env
-            /mScope
-            /fctx
-            /crossDcs
-            /synths
-            /gensym
-            /a
-            /b.
-        return.
-    if or eq /op u32:2527 } eq /op u32:2528
-        if le /lk u8:7
-            emitShort /out /op.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /a.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /b.
-            return.
-        const u64/lid
-            if eq /op u32:2527 } u64:8589980784 u64:8589980785.
-        emitStdCall2 /out
-            /stdImports
-            /selfNsKey
-            /uses
-            u8:2
-            /lid
-            /env
-            /mScope
-            /fctx
-            /crossDcs
-            /synths
-            /gensym
-            /a
-            /b.
-        return.
-    if and ge /op u32:2537 } le /op u32:2540
-        if le /lk u8:7
-            emitShort /out /op.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /a.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /b.
-            return.
-        const u64/ofs conv sub /op u32:2537 } u64.
-        if eq /lk u8:8
-            emitStdCall2 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:1
-                add u64:8589980707 /ofs
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
-                /a
-                /b.
-            return.
-        if eq /lk u8:9
-            emitStdCall2 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:2
-                add u64:8589980761 /ofs
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
-                /a
-                /b.
-            return.
-        if eq /lk u8:10
-            emitStdCall2 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:3
-                add u64:8589982113 /ofs
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
-                /a
-                /b.
-            return.
-        emitStdCall2 /out
-            /stdImports
-            /selfNsKey
-            /uses
-            u8:4
-            add u64:8589982177 /ofs
-            /env
-            /mScope
-            /fctx
-            /crossDcs
-            /synths
-            /gensym
-            /a
-            /b.
+                /b
         return.
     if and ge /op u32:2553 } le /op u32:2555
         lowerTotalAddSubMulOp /out
@@ -7836,47 +7972,7 @@ v/void/lowerBinaryOp buf/dcVal/out compEnv/env modScope/mScope
             /b.
         return.
     if or eq /op u32:2560 } eq /op u32:2561
-        if eq /lk u8:8
-            emitStdCall2 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:1
-                if eq /op u32:2560 } u64:8589980731 u64:8589980732
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
-                /a
-                /b.
-            return.
-        if eq /lk u8:9
-            emitStdCall2 /out
-                /stdImports
-                /selfNsKey
-                /uses
-                u8:2
-                if eq /op u32:2560 } u64:8589980782 u64:8589980783
-                /env
-                /mScope
-                /fctx
-                /crossDcs
-                /synths
-                /gensym
-                /a
-                /b.
-            return.
-        const u32/fid scalarFormatId /lk.
-        const l/u8/ta freshTemp /gensym.
-        const l/u8/tc freshTemp /gensym.
-        emitShort /out u32:2213.
-        emitShort /out u32:2199.
-        emitShort /out u32:316.
-        emitFormat /out /fid.
-        emitIdent /out /ta.
-        lowerExpr /out
+        lowerTotalShiftOp /out
             /env
             /mScope
             /fctx
@@ -7886,38 +7982,10 @@ v/void/lowerBinaryOp buf/dcVal/out compEnv/env modScope/mScope
             /crossDcs
             /synths
             /gensym
-            /a.
-        emitShort /out u32:2199.
-        emitShort /out u32:316.
-        emitFormat /out u32:207.
-        emitIdent /out /tc.
-        lowerExpr /out
-            /env
-            /mScope
-            /fctx
-            /selfNsKey
-            /uses
-            /stdImports
-            /crossDcs
-            /synths
-            /gensym
+            /op
+            /lk
+            /a
             /b.
-        emitShort /out u32:2448.
-        emitShort /out u32:2540.
-        emitLocalVarRef /out /tc.
-        emitTypedU64 /out u32:207 conv fixedBitWidth /lk } u64.
-        emitResultErrScalar /out /lk u8:0.
-        emitShort /out u32:2215.
-        emitDcNumU64 /out u64:3.
-        emitBool /out true.
-        emitShort /out u32:312.
-        emitShort /out if eq /op u32:2560 } u32:2525 u32:2526.
-        emitLocalVarRef /out /ta.
-        emitLocalVarRef /out /tc.
-        emitShort /out u32:312.
-        emitTypedU64 /out u32:203 u64:0.
-        emitShort /out u32:2216.
-        emitShort /out u32:2214.
         return.
     if or eq /op u32:2563 } or eq /op u32:2570 } eq /op u32:2571
         lowerSeqGetOptResOp /out
@@ -7986,6 +8054,187 @@ v/void/lowerBinaryOp buf/dcVal/out compEnv/env modScope/mScope
             /b.
         return.
     fault.
+
+: Lowers StageR 3 `bufSet?` (`Dc 2565`) into StageL 3 Token Dcs.
+: @dc l8590015385
+v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym rType/ta exprNode/a exprNode/b exprNode/c
+    const rType/elemTy get field /ta u32:2 } u64:0.
+    const l/u8/ti freshTemp /gensym.
+    const l/u8/tv freshTemp /gensym.
+    emitShort /out u32:2213.
+    if eq field /a u32:0 } u8:11
+        emitShort /out u32:2199.
+        emitShort /out u32:316.
+        emitFormat /out u32:209.
+        emitIdent /out /ti.
+        lowerExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /b.
+        emitShort /out u32:2199.
+        emitShort /out u32:316.
+        emitLoweredType /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /elemTy.
+        emitIdent /out /tv.
+        lowerExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /c.
+        emitShort /out u32:2448.
+        emitShort /out u32:2537.
+        emitLocalVarRef /out /ti.
+        emitShort /out u32:2543.
+        lowerExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /a.
+        emitShort /out u32:2213.
+        emitShort /out u32:2584.
+        lowerExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /a.
+        emitLocalVarRef /out /ti.
+        emitLocalVarRef /out /tv.
+        emitShort /out u32:2215.
+        emitDcNumU64 /out u64:2.
+        emitBool /out true.
+        emitShort /out u32:312.
+        emitTypedU64 /out u32:203 u64:0.
+        emitShort /out u32:2216.
+        emitShort /out u32:2214.
+        emitShort /out u32:2215.
+        emitDcNumU64 /out u64:2.
+        emitBool /out false.
+        emitShort /out u32:312.
+        emitTypedU64 /out u32:203 u64:2.
+        emitShort /out u32:2216.
+    else
+        const l/u8/tbuf freshTemp /gensym.
+        emitShort /out u32:2199.
+        emitShort /out u32:316.
+        emitLoweredType /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /ta.
+        emitIdent /out /tbuf.
+        lowerExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /a.
+        emitShort /out u32:2199.
+        emitShort /out u32:316.
+        emitFormat /out u32:209.
+        emitIdent /out /ti.
+        lowerExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /b.
+        emitShort /out u32:2199.
+        emitShort /out u32:316.
+        emitLoweredType /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /elemTy.
+        emitIdent /out /tv.
+        lowerExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /c.
+        emitShort /out u32:2448.
+        emitShort /out u32:2537.
+        emitLocalVarRef /out /ti.
+        emitShort /out u32:2543.
+        emitLocalVarRef /out /tbuf.
+        emitShort /out u32:2213.
+        emitShort /out u32:2584.
+        emitLocalVarRef /out /tbuf.
+        emitLocalVarRef /out /ti.
+        emitLocalVarRef /out /tv.
+        emitShort /out u32:2215.
+        emitDcNumU64 /out u64:2.
+        emitBool /out true.
+        emitShort /out u32:312.
+        emitTypedU64 /out u32:203 u64:0.
+        emitShort /out u32:2216.
+        emitShort /out u32:2214.
+        emitShort /out u32:2215.
+        emitDcNumU64 /out u64:2.
+        emitBool /out false.
+        emitShort /out u32:312.
+        emitTypedU64 /out u32:203 u64:2.
+        emitShort /out u32:2216.
+    emitShort /out u32:2214.
 
 : Lowers StageR 3 ternary operators (`exprNode` kind 27: `2564`
 : `slice`, `2565`
@@ -8242,179 +8491,20 @@ v/void/lowerTernaryOp buf/dcVal/out compEnv/env modScope/mScope
         emitShort /out u32:2214.
         return.
     if eq /op u32:2565
-        const rType/elemTy get field /ta u32:2 } u64:0.
-        const l/u8/ti freshTemp /gensym.
-        const l/u8/tv freshTemp /gensym.
-        emitShort /out u32:2213.
-        if eq field /a u32:0 } u8:11
-            emitShort /out u32:2199.
-            emitShort /out u32:316.
-            emitFormat /out u32:209.
-            emitIdent /out /ti.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /b.
-            emitShort /out u32:2199.
-            emitShort /out u32:316.
-            emitLoweredType /out
-                /env
-                /mScope
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /elemTy.
-            emitIdent /out /tv.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /c.
-            emitShort /out u32:2448.
-            emitShort /out u32:2537.
-            emitLocalVarRef /out /ti.
-            emitShort /out u32:2543.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /a.
-            emitShort /out u32:2213.
-            emitShort /out u32:2584.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /a.
-            emitLocalVarRef /out /ti.
-            emitLocalVarRef /out /tv.
-            emitShort /out u32:2215.
-            emitDcNumU64 /out u64:2.
-            emitBool /out true.
-            emitShort /out u32:312.
-            emitTypedU64 /out u32:203 u64:0.
-            emitShort /out u32:2216.
-            emitShort /out u32:2214.
-            emitShort /out u32:2215.
-            emitDcNumU64 /out u64:2.
-            emitBool /out false.
-            emitShort /out u32:312.
-            emitTypedU64 /out u32:203 u64:2.
-            emitShort /out u32:2216.
-        else
-            const l/u8/tbuf freshTemp /gensym.
-            emitShort /out u32:2199.
-            emitShort /out u32:316.
-            emitLoweredType /out
-                /env
-                /mScope
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /ta.
-            emitIdent /out /tbuf.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /a.
-            emitShort /out u32:2199.
-            emitShort /out u32:316.
-            emitFormat /out u32:209.
-            emitIdent /out /ti.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /b.
-            emitShort /out u32:2199.
-            emitShort /out u32:316.
-            emitLoweredType /out
-                /env
-                /mScope
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /elemTy.
-            emitIdent /out /tv.
-            lowerExpr /out
-                /env
-                /mScope
-                /fctx
-                /selfNsKey
-                /uses
-                /stdImports
-                /crossDcs
-                /synths
-                /gensym
-                /c.
-            emitShort /out u32:2448.
-            emitShort /out u32:2537.
-            emitLocalVarRef /out /ti.
-            emitShort /out u32:2543.
-            emitLocalVarRef /out /tbuf.
-            emitShort /out u32:2213.
-            emitShort /out u32:2584.
-            emitLocalVarRef /out /tbuf.
-            emitLocalVarRef /out /ti.
-            emitLocalVarRef /out /tv.
-            emitShort /out u32:2215.
-            emitDcNumU64 /out u64:2.
-            emitBool /out true.
-            emitShort /out u32:312.
-            emitTypedU64 /out u32:203 u64:0.
-            emitShort /out u32:2216.
-            emitShort /out u32:2214.
-            emitShort /out u32:2215.
-            emitDcNumU64 /out u64:2.
-            emitBool /out false.
-            emitShort /out u32:312.
-            emitTypedU64 /out u32:203 u64:2.
-            emitShort /out u32:2216.
-        emitShort /out u32:2214.
+        lowerTotalBufSetOp /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /ta
+            /a
+            /b
+            /c.
         return.
     fault.
 
@@ -9868,28 +9958,14 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
         /nr
         field /nr u32:3.
 
-: Lowers any StageR 3 `exprNode` (`0..=40`) into canonical StageL 3
-: Token Dcs.
-: @dc l8589983110
-v/void/lowerExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
-        l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
+: Lowers call, block, and control-flow `exprNode` kinds (`16..=24`).
+: @dc l8590015386
+v/void/lowerCallOrControlExpr buf/dcVal/out compEnv/env
+        modScope/mScope fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym exprNode/node
     const u8/k field /node u32:0.
-    if le /k u8:15
-        lowerAtomOrBindingExpr /out
-            /env
-            /mScope
-            /fctx
-            /selfNsKey
-            /uses
-            /stdImports
-            /crossDcs
-            /synths
-            /gensym
-            /node.
-        return.
-    const u32/aux field /node u32:1.
     const symRef/sym field /node u32:5.
     const l/rawType/rts field /node u32:6.
     const l/exprNode/args field /node u32:7.
@@ -10051,9 +10127,45 @@ v/void/lowerExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
                 /gensym
                 get /args u64:0.
         return.
-    if eq /k u8:24
-        emitShort /out u32:2455.
+    emitShort /out u32:2455.
+
+: Lowers any StageR 3 `exprNode` (`0..=40`) into canonical StageL 3
+: Token Dcs.
+: @dc l8589983110
+v/void/lowerExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
+        l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym exprNode/node
+    const u8/k field /node u32:0.
+    if le /k u8:15
+        lowerAtomOrBindingExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /node.
         return.
+    if le /k u8:24
+        lowerCallOrControlExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /node.
+        return.
+    const u32/aux field /node u32:1.
+    const l/rawType/rts field /node u32:6.
+    const l/exprNode/args field /node u32:7.
     if eq /k u8:25
         lowerUnaryOp /out
             /env

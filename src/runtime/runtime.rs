@@ -5182,20 +5182,18 @@ mod tests {
         let high_adm = admit_high_budget_execution_kernel()?;
 
         let std_app_src = r#"
-use std/bytes: explode implode ::.
-use std/math: canAdd ::.
+use std/bytes: explode implode }.
+use std/math: canAdd }.
 
-struct pairTag :: l/u8 u32.
+struct pairTag } l/u8 u32.
 
 v/l/u8/step l/u8/input
-    do
-        let tup: l/l/u8 b ::/parts tupNew: explode b"," /input canAdd u32:10 u32:20 ::.
-        if not field /parts u32:1 fault nop.
-        let pairTag/pt structNew pairTag: implode b":" field /parts u32:0 u32:1 ::.
-        let pairTag/pt2 with /pt u32:1 u32:2.
-        if ne field /pt2 u32:1 u32:2 fault nop.
-        concat field /pt2 u32:0 b"!ok".
-    ::.
+    let tup: l/l/u8 b }/parts tupNew: explode b"," /input } canAdd u32:10 u32:20 } }.
+    if not field /parts u32:1 } } fault.
+    let pairTag/pt structNew pairTag: implode b":" field /parts u32:0 } } u32:1 }.
+    let pairTag/pt2 with /pt u32:1 u32:2.
+    if ne field /pt2 u32:1 } u32:2 } fault.
+    concat field /pt2 u32:0 } b"!ok".
 "#;
         let pinned_std_doc =
             sl3_source_to_dc_document(std_app_src, shared_sg, Some(head_pin))?;
@@ -5337,7 +5335,7 @@ v/l/u8/step l/u8/input
         let custom_res = DatasetRuleResolver::from_seed_graph(&custom_sg)?;
 
         let caller_tag_src =
-            "use demo/ver: tag ::.\nv/l/u8/step l/u8/inp :: concat tag /inp.\n";
+            "use demo/ver: tag }.\nv/l/u8/step l/u8/inp } concat tag } /inp.\n";
         let raw_tag_body =
             sl3_source_to_dc_document(caller_tag_src, &snapshot_v1, None)?;
 
@@ -5385,7 +5383,7 @@ v/l/u8/step l/u8/input
         );
 
         // Calling `onlyInV1` succeeds when pinned to `pin_v1` and fails cleanly when pinned to `pin_v2`:
-        let caller_legacy_src = "use demo/ver: onlyInV1 ::.\nv/l/u8/step l/u8/inp :: concat onlyInV1 /inp.\n";
+        let caller_legacy_src = "use demo/ver: onlyInV1 }.\nv/l/u8/step l/u8/inp } concat onlyInV1 } /inp.\n";
         let raw_legacy_body =
             sl3_source_to_dc_document(caller_legacy_src, &snapshot_v1, None)?;
 
@@ -5441,16 +5439,13 @@ v/l/u8/step l/u8/input
 
         let spin_sl3 = r#"
 v/l/u8/step l/u8/inp
-    do
-        let u32/i u32:0.
-        let u64/acc u64:0.
-        while lt /i u32:600 do
-            set /acc wrapAdd /acc conv /i u64.
-            set /i add /i u32:1.
-        ::.
-        if eq /acc u64:0 fault nop.
-        concat /inp b":done".
-    ::.
+    let u32/i u32:0.
+    let u64/acc u64:0.
+    while lt /i u32:600
+        set /acc wrapAdd /acc conv /i u64.
+        set /i add /i u32:1.
+    if eq /acc u64:0 } fault.
+    concat /inp b":done".
 "#;
         let doc =
             sl3_source_to_dc_document(spin_sl3, shared_sg, Some(head_pin))?;
@@ -5590,22 +5585,22 @@ enum jobMode
     i32/boost.
 
 v/result/i32/evalJob jobSpec/spec jobMode/mode
-    const i32/base conv? unwrap field /spec id i32.
+    const i32/base conv? unwrap field /spec id } } i32.
     const i32/sum add? /base field /spec offset.
     match /mode
         case echo result/i32:ok /sum.
         case boost i32/k add /sum /k.
-    ::.
 
 pub v/l/u8/step l/u8/input
     const jobSpec/spec structNew jobSpec:
         offset i32:-3
         id wrap u32:40 tagId
-    ::.
-    const i32/score unwrapOr evalJob /spec jobMode:boost i32:5 i32:0.
+    }.
+    const i32/score unwrapOr evalJob /spec jobMode:boost i32:5 } } i32:0.
     const s/joined implode ":" explode "," "left,right".
-    if and eq /score i32:42 eq /joined "left:right"
-        concat b"sr3:" /input
+    if and eq /score i32:42 } eq /joined "left:right"
+        concat b"sr3:" /input.
+    else
         b"bad".
 "#;
         let sr_tokens =

@@ -228,23 +228,29 @@ v/b/checkTypeInferenceAndHints
         concat
             concat
                 "pub struct Pair { u32 $lo; u32 $hi; }/npub f"
-                concat "n sumList(): u32 throws error {/n    const $"
+                concat
+                    "n sumList(): u32 throws error {/n    const $"
                     "nums = [10_u32, 20_u32];/n    let u32[] $emp"
             concat
-                concat "ty = [];/n    let $acc = 0_u32;/n    foreach"
+                concat
+                    "ty = [];/n    let $acc = 0_u32;/n    foreach"
                     " ($nums as $n) {/n        $acc = wrapAdd($ac"
-                concat "c, $n);/n    }/n    return $acc +? len($empt"
+                concat
+                    "c, $n);/n    }/n    return $acc +? len($empt"
                     "y).to//<u32>()?;/n}".
     const s/sr3Equiv
         concat
             concat
                 "pub struct Pair/n    u32//lo./n    u32//hi."
-                concat "/npub v//result//u32//sumList/n    const l//"
+                concat
+                    "/npub v//result//u32//sumList/n    const l//"
                     "u32//nums l//u32: u32:10 u32:20 ::./n    let"
             concat
-                concat " l//u32//empty l//u32: ::./n    let u32//acc"
+                concat
+                    " l//u32//empty l//u32: ::./n    let u32//acc"
                     " u32:0./n    foreach u32//n //nums set //acc"
-                concat " wrapAdd //acc //n./n    return add? //acc c"
+                concat
+                    " wrapAdd //acc //n./n    return add? //acc c"
                     "onv? len //empty u32.".
     const b/stageAHasBracedHint
         match parseEm3ToDcs "fn f(): void { nop; }"
@@ -380,7 +386,8 @@ v/b/checkDeclsAndWireFormat
     const s/em3Mod
         concat
             concat
-                concat "ns demo//mod./nuse std//math: wrapAdd as wad"
+                concat
+                    "ns demo//mod./nuse std//math: wrapAdd as wad"
                     "d, mod./npub brand Meter = u32;/nopaque Secr"
                 concat
                     "etTag = u64;/npub enum Shape { Dot, Circle(u"
@@ -444,7 +451,8 @@ v/b/checkDctfAndShorthandIdents
             case ok dcs/fromNative
                 match
                         compileEm3ToStageR3
-                            concat "fn fn@@256@@(): dc { ret"
+                            concat
+                                "fn fn@@256@@(): dc { ret"
                                 "urn dc/"@@256@@/"; }"
                     case err em3Diag/_d2 false.
                     case ok dcs/fromShorthand
@@ -458,9 +466,11 @@ v/b/checkDctfAndShorthandIdents
                     else false.
     const s/weirdSrc
         concat
-            concat "ns mod@@u2f@@a//@@256@@./nuse dir//@@u20@@fi"
+            concat
+                "ns mod@@u2f@@a//@@256@@./nuse dir//@@u20@@fi"
                 "le: item@@u2e@@1 as al@@256@@./npub fn @@u30"
-            concat "@@run(u32 $Foo@@256@@): u32 {/n    return $f"
+            concat
+                "@@run(u32 $Foo@@256@@): u32 {/n    return $f"
                 "oo@@256@@;/n}".
     const b/stageAPreservesRawDcs
         match parseEm3ToDcs /weirdSrc
