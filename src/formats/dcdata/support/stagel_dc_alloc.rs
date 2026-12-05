@@ -3749,7 +3749,7 @@ pub v/result/u64/runCheck
                 "    const i32/bVal dc/{pub_sh} /x.\n",
                 "    const i32/c dc/{priv_sh} /x.\n",
                 "    const i32/d dc/l{val_id} /x.\n",
-                "    const i32/e v/i32 i32/n }} if le /n i32:1 }} i32:1 else wrapMul /n rec wrapSub /n i32:1 }} /x.\n",
+                "    const i32/e v/i32 i32/n }} if le /n i32:1 }} i32:1 else wrapMul /n rec wrapSub /n i32:1. }} /x.\n",
                 "    and eq /a i32:720 }} and eq /a /bVal }} and eq /a /c }} and eq /a /d }} eq /a /e.\n",
             ),
             pub_sh = pub_sh,

@@ -461,7 +461,8 @@ fn is_nested_verb_line(trimmed: &str) -> Option<&str> {
 fn extract_verb_display_name(v_sig: &str) -> String {
     let first_word = v_sig.split_whitespace().next().unwrap_or(v_sig);
     if first_word.ends_with(':')
-        && let Some((_, after_dd)) = v_sig.split_once("::/")
+        && let Some((_, after_dd)) =
+            v_sig.split_once("}/").or_else(|| v_sig.split_once("::/"))
     {
         return after_dd
             .split_whitespace()
@@ -503,7 +504,7 @@ fn inline_routine_end_idx(
             }
         }
         let tokens = scan_code_words_on_line(line, classified.get(idx));
-        if tokens.iter().any(|w| w == "::") {
+        if tokens.iter().any(|w| w == "::" || w == "}") {
             // Scan until the line that ends the inline routine statement with `.`.
             let mut end_i = idx;
             while let Some(&bline) = lines.get(end_i) {

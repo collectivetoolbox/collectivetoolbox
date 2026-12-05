@@ -875,7 +875,7 @@ pub v/result/b/checkDcAndStrings
             case err error/_ev false.
     const b/badSet eq bufSet /mbuf u64:5 i32:1 } result/void:err error:outOfBounds.
     const l/i32/frozen bufFreeze /mbuf.
-    const b/okFrozen and eq get /frozen u64:0 } option/i32:some i32:11 } eq get /frozen u64:1 } option/i32:some i32:99.
+    const b/okFrozen and eq get /frozen u64:0 } option/i32:some i32:11 } } eq get /frozen u64:1 } option/i32:some i32:99.
 
     result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /binRoundtrip and gt /blen u64:24 } and /okBinSplit and /okIntList and /okSet0 and /okMatchSet and /badSet /okFrozen.
 "#;

@@ -1600,7 +1600,7 @@ fn try_write_single_line_expr(
             if !try_write_single_line_expr(out, &r.body, "", false, ctx)? {
                 return Ok(false);
             }
-            out.push_str(" }");
+            out.push_str(". }");
             Ok(true)
         }
         Expr::InlineCall { routine, args, .. } => {

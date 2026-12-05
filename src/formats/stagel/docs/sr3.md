@@ -38,7 +38,7 @@ StageR 3 builds on top of [StageL 3 (`sl3.md`)](./sl3.md) while enforcing **stri
    - **Outer framing (`.sr3 -> .sri3` normalizer)**: Scans `"..."` using StageL slash escapes (`/"`, `//`, `/0`, `/a`, `/b`, `/t`, `/n`, `/v`, `/f`, `/r`, `/xHH`) plus raw UTF-8 characters, encoding non-`{A-Z, ' ', ':', '.'}` bytes losslessly as `/X<HI><LO>` (`A..P` nibbles).
    - **Inner Dcts parsing (compile-time / runtime `s` construction)**: Calling `decode_sli3_byte_literal_body` recovers the exact UTF-8 byte sequence, which is parsed **once** by Dcts (`@256@`, `@f656@`, `@@` for literal `@`, etc.) into `DcMstring`. Outer quotes `/"` and slashes `//` never interfere with `@...@` Dcts tokens and are never double-decoded.
 3. **Trailing `? -> /` Error-Propagation Alias**:
-   - Outside comments and string literals, a trailing `?` attached immediately after an ASCII alphanumeric character at the end of a verb, value reference, or `do` block opener (`add? /x /y`, `get? /xs /idx`, `/optVar?`, `do? ... ::`) normalizes in `.sri3` to canonical `/` (`ADD/ /X /Y`, `GET/ /XS /IDX`, `/OPTVAR/`, `DO/ ... ::`), analogous to `; -> .` and `} -> ::`. Standalone `?` or mid-token `foo?bar` is rejected.
+   - Outside comments and string literals, a trailing `?` attached immediately after an ASCII alphanumeric character or `}` at the end of a verb, value reference, `if?` / `match?`, or inline routine header (`add? /x /y`, `get? /xs /idx`, `/optVar?`, `if? ...`, `v/result/tup: u32 u32 }? ...`) normalizes in `.sri3` to canonical `/` (`ADD/ /X /Y`, `GET/ /XS /IDX`, `/OPTVAR/`, `IF/ ...`), analogous to `; -> .` and `} -> ::`. Standalone `?` or mid-token `foo?bar` is rejected.
 
 ---
 
@@ -93,9 +93,9 @@ While StageL 3 ([`sl3.md`](./sl3.md)) already provides nominal positional `struc
 ### 4.4 Enums (`enum`) & Shallow Exhaustive `match`
 - **Declaration**: `[pub [dc/<shorthand>]] enum name` declares a tagged union of one or more uniquely named variants, each with `0` payload (`variantName`) or `1` concrete payload type (`PAYLOAD_TYPE/variantName`; multi-field variant payloads wrap a `struct`).
 - **Construction**: Matches built-in `error`, `option/T`, and `result/T`—`name:variant` (arity 0) for unit variants and `name:variant EXPR` (arity 1) for payload variants. Acyclic `use` resolution exports enum variant arities (`0` vs. `1`) alongside routine arities before body parsing so prefix calls parse unambiguously without parentheses.
-- **Shallow exhaustive `match` (`match EXPR ... ::`)**:
-  - Serves uniformly as the canonical elimination form for `option/T`, `result/T`, `error`, and user-defined `enum`s.
-  - Each arm matches a single top-level variant (`case variant BODY` or `case variant TYPE/binding BODY`, where `binding` obeys StageL's non-shadowing immutable local binding rule), with an optional final `else BODY` wildcard arm.
+- **Shallow exhaustive `match` (`match EXPR` + `+4`-indented arms ended by dedent; `match EXPR }` for 0-arm uninhabited match)**:
+  - Serves uniformly as the canonical elimination form for `option/T`, `result/T`, `error`, and user-defined `enum`s, with no `do` keyword and no trailing `}.` after indented arms.
+  - Each arm matches a single top-level variant (`case variant BODY` or `case variant TYPE/binding BODY`, inline or with a `+4`-indented block body, where `binding` obeys StageL's non-shadowing immutable local binding rule), with an optional final `else BODY` wildcard arm.
   - Compile-time exhaustiveness is required (all variants covered without duplicates, or a non-redundant trailing `else` arm).
   - Arm result types unify identically to `if` (`Dc 2448 "If conditional"`, with `never` `f1426` bottom unification), definite-assignment knowledge intersects across completing arms, and calls at the end of arm bodies of a tail-position `match` preserve mandatory constant-stack tail calls.
   - Structural `eq` / `ne` is defined on an `enum` iff every variant's payload type (if any) supports `eq`.
@@ -151,20 +151,21 @@ Because `s` (`DcMst`) can contain both encoded Document Characters and encapsula
 - `concat A B` -> `(s, s) -> s` and `(dcs, dcs) -> dcs`.
 - `explode SEP INPUT` and `implode SEP PARTS`: extended to `s` (`(s, s) -> l/s`, `(s, l/s) -> s`) and `dcs` (`(dcs, dcs) -> l/dcs`, `(dcs, l/dcs) -> dcs`) with the same total contract as StageL 3: when `SEP` is empty, `explode` splits `INPUT` into individual single-element slices (`[]` when `INPUT` is also empty); when `SEP` is non-empty, `explode` scans left-to-right without overlap and retains empty pieces so `implode /sep explode /sep /x == /x`. On `s`, both empty-separator splitting and non-empty separator matching respect DcTF character/binary-run boundaries so a split never cuts mid-codepoint or mid-encapsulation header.
 
-### 5.5 Inline Anonymous Routine Calls (`v/RETURN[?] PARAM* :: BODY :: ARG*`) & `rec` (`Dc 2242 "Enclosing routine"`)
-- StageR 3 `.sr3` source allows invoking an inline `Dc 2240 "Begin routine"`..`Dc 2241 "End routine"` routine directly inside `Dc 2211 "Begin routine call"`..`Dc 2212 "End routine call"` (`v/RETURN[?] PARAM* :: BODY :: ARG*`; gated out of `.sl3` ASCII source, and lowered by `f1681` to a local named StageL 3 routine; first-class function values remain deferred to EM3).
+### 5.5 Inline Anonymous Routine Calls (`v/RETURN[?] PARAM* } BODY } ARG*`) & `rec` (`Dc 2242 "Enclosing routine"`)
+- StageR 3 `.sr3` source allows invoking an inline `Dc 2240 "Begin routine"`..`Dc 2241 "End routine"` routine directly inside `Dc 2211 "Begin routine call"`..`Dc 2212 "End routine call"` (`v/RETURN[?] PARAM* } BODY } ARG*`; gated out of `.sl3` ASCII source, and lowered by `f1681` to a local named StageL 3 routine; first-class function values remain deferred to EM3).
 - Inside any named or inline routine, `rec ARG*` (or `rec? ARG*` / `rec/ ARG*` with error propagation; tokenized as `Dc 2211` `Dc 2242 "Enclosing routine"` `ARG*` `Dc 2212`) recursively calls the **innermost** enclosing routine (`Dc 2203`..`Dc 2204` or `Dc 2240`..`Dc 2241`), leaving `self` and `this` free for future EM3 constructs.
-- **Continuation indentation rule**: Either the entire `:: BODY ::` stays on the opening `::` line (`const u32/seven v/u32 :: u32:7 ::.`), or—when multi-line—body statements indent **`+8` spaces** relative to the starting indentation of the statement's line and the closing `::` (along with trailing `ARG*`) indents **`+4` spaces**, so every continuation line stays indented past the enclosing block's statement column (see [`fixtures/sr3/input.sr3`](../fixtures/sr3/input.sr3)):
+- **Continuation indentation rule**: Either the entire `} BODY }` stays on the opening `}` line (`const u32/seven v/u32 } u32:7 }.`), or—when multi-line—body statements indent **`+8` spaces** relative to the starting indentation of the statement's line and the closing `}` (along with trailing `ARG*`) indents **`+4` spaces**, so every continuation line stays indented past the enclosing block's statement column (see [`fixtures/sr3/input.sr3`](../fixtures/sr3/input.sr3)):
   ```text
       let u32/acc /seed.
-      v/void u32/delta ::
+      v/void u32/delta }
               set /acc wrapAdd /acc /delta.
-          :: u32:5.
-      const u32/total v/result/u32? u32/rem u32/cur ::
+          } u32:5.
+      const u32/total v/result/u32? u32/rem u32/cur }
               if eq /rem u32:0
-                  result/u32:ok /cur
-                  rec sub? /rem u32:1 add? /cur /rem.
-          :: /n /acc.
+                  result/u32:ok /cur.
+              else
+                  rec sub? /rem u32:1 } add? /cur /rem.
+          } /n /acc.
   ```
 
 ---

@@ -589,7 +589,7 @@ pub dc/1936 v/i32/scaleAdd i32/x i32/y
         in i32:2 i32:5
         out i32:65.
     add mul i32/x i32/scaleVal } i32/y.
-"#,
+"#;
         let app_mod = r#"ns demo/app.
 use demo/math: baseVal dc/1936 as scaleFn ::.
 

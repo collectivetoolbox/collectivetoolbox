@@ -795,7 +795,7 @@ v/result/b/verifyAll
                             and eq bitAnd i128:15 i128:7 } i128:7 }
                                 and eq rotl u128:1 u32:64 } u128:18446744073709551616 }
                                     eq gcd int:-12 int:18 } int:6.
-    result/b:ok and /okMath } and eq /ts u64:5000 } and eq /two int:2 } eq /joined "x-y".
+    result/b:ok and /okMath and eq /ts u64:5000 } and eq /two int:2 } eq /joined "x-y".
 
 pub v/l/u8/step l/u8/input
     if unwrapOr verifyAll } false
@@ -951,11 +951,11 @@ v/b/checkStage2AndSurr
             case ok formatId/fid and eq formatIdShorthand /fid } "f657" } eq dcFromFormat /fid } dc:f657.
             case err error/ignoredErr false.
     const b/okOpts
-        and eq dcUnicode /s1 } option/u32:some u32:55296 }
-            and eq dcShort dc:256 } option/u32:some u32:256 }
-                and isSome dcFormat dc:f657 }
-                    and eq dcLong dc:l8589934592 } option/u128:some u128:8589934592 }
-                        and eq len dcsToList dcsSingleton /s1 } u64:1 }
+        and eq dcUnicode /s1 } option/u32:some u32:55296 } }
+            and eq dcShort dc:256 } option/u32:some u32:256 } }
+                and isSome dcFormat dc:f657 } }
+                    and eq dcLong dc:l8589934592 } option/u128:some u128:8589934592 } }
+                        and eq len dcsToList dcsSingleton /s1 } } } u64:1 }
                             dcIsUnicode /s1.
     const b/e1
         match dcFromInt int:-1
@@ -973,16 +973,16 @@ v/b/checkStage2AndSurr
         match dcFromUnicode u32:1114112
             case err error/e eq errCode /e } u32:4.
             else false.
-    const b/okErrs and /e1 } and /e2 } and /e3 /e4.
-    and /okMath }
+    const b/okErrs and /e1 and /e2 and /e3 /e4.
+    and /okMath
         and eq /s1 /s2 }
             and eq /sp /s1 }
                 and eq u128FromDc /s1 } u128:55296 }
                     and eq formatDcShorthand /s1 } "ud800" }
-                        and /okKind }
-                            and /okOpts }
-                                and /okDctf }
-                                    and /okFmt }
+                        and /okKind
+                            and /okOpts
+                                and /okDctf
+                                    and /okFmt
                                         /okErrs.
 
 pub v/l/u8/step l/u8/input

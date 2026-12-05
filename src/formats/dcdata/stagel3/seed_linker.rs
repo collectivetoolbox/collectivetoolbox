@@ -3544,7 +3544,7 @@ mod tests {
             "ns app/helper.\n",
             "use impls_demo/shapes: meter rect shape areaPlusBase }.\n\n",
             "pub v/u64/scaledArea rect/r u64/k\n",
-            "    wrapMul areaPlusBase shape:boxShape /r } /k.\n",
+            "    wrapMul areaPlusBase shape:boxShape /r } } /k.\n",
         );
         let main_src = format!(
             concat!(
@@ -4060,7 +4060,7 @@ pub v/b/checkFlow
         and eq /m2 i32:77 }
             and isOk /wOk }
                 and eq /wErrCode i32:30 }
-                    and eq /slOk option/l/i32:some l/i32: i32:5 i32:15 } }
+                    and eq /slOk option/l/i32:some l/i32: i32:5 i32:15 } } }
                         isNone /slBad.
 "#;
                 verify_workspace(
@@ -4092,9 +4092,9 @@ pub v/b/checkWideInts
     const u32/pc popcnt /uMax.
     and isErr /negMin }
         and isErr /divMin }
-            and eq /modMin result/i128:ok i128:0 }
-                and eq /remNeg result/i128:ok i128:-1 }
-                    and eq /modNeg result/i128:ok i128:2 }
+            and eq /modMin result/i128:ok i128:0 } }
+                and eq /remNeg result/i128:ok i128:-1 } }
+                    and eq /modNeg result/i128:ok i128:2 } }
                         and isErr /uOv }
                             and isErr /shBad }
                                 and isOk /shOk }
@@ -4117,13 +4117,13 @@ pub v/result/b/checkBigIntAndRat
     const result/rat/rDiv0 div /r1 makeRat? int:0 int:1.
     const rat/wide conv int:-42 rat.
     result/b:ok
-        and eq /q result/int:ok int:-3 }
-            and eq /em result/int:ok int:2 }
-                and eq /tr result/int:ok int:-1 }
-                    and eq /rSum makeRat? int:-1 int:2 }
+        and eq /q result/int:ok int:-3 } }
+            and eq /em result/int:ok int:2 } }
+                and eq /tr result/int:ok int:-1 } }
+                    and eq /rSum makeRat? int:-1 int:2 } }
                         and isErr /cBad }
-                            and eq /cGood result/int:ok int:2 }
-                                and eq /wide makeRat? int:-42 int:1 }
+                            and eq /cGood result/int:ok int:2 } }
+                                and eq /wide makeRat? int:-42 int:1 } }
                                     isErr /rDiv0.
 "#;
                 verify_workspace(
@@ -4146,7 +4146,7 @@ pub v/result/b/checkDcAndStrings
     const dc/c256 dcFromU128 u128:1114368.
     const dc/csur dcFromU128 u128:55296.
     const b/okDc and eq /cu100 dc:u100 } and eq /c256 dc:256 } and eq u128FromDc /c256 } u128:1114368 } eq u128FromDc /csur } u128:55296.
-    const b/okSurrLit and eq /csur dc:ud800 } eq len dcsFromS "@ud800@" } u64:1.
+    const b/okSurrLit and eq /csur dc:ud800 } eq len dcsFromS "@ud800@" } } u64:1.
 
     const dcs/pure dcsFromS "hi @256@".
     const b/okLen and eq len /pure } u64:4 } eq get /pure u64:3 } option/dc:some dc:256.
@@ -4176,7 +4176,7 @@ pub v/result/b/checkDcAndStrings
     const l/l/i32/charsSplit explode l/i32: } l/i32: i32:7 i32:8 }.
     const b/okListSplit and eq /ljoined l/i32: i32:1 i32:9 i32:2 i32:3 } } eq len /charsSplit } u64:2.
 
-    result/b:ok and /okDc } and /okSurrLit } and /okLen } and /okOob } and /okRound } and /okDcsSplit } and /binRoundtrip } and gt /blen u64:24 } and /okBinSplit /okListSplit.
+    result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /okDcsSplit and /binRoundtrip and gt /blen u64:24 } and /okBinSplit /okListSplit.
 "#;
                 verify_workspace(
                     "dc_and_strings",
@@ -4344,7 +4344,7 @@ pub v/result/b/checkStdMath
                     eq abs int:-9 } int:9.
     const i128/biSum add? i128:5 i128:7.
     const b/okRel and lt /negMin i128:0 } and eq /biSum i128:12 } eq eq i32:3 i32:3 } true.
-    result/b:ok and /okCan } and /okWrap } and /okBit } and /okTotal } and /okConv /okRel.
+    result/b:ok and /okCan and /okWrap and /okBit and /okTotal and /okConv /okRel.
 "#;
                 let sr3_ws = parse_and_validate_stager_workspace_with_seed_graph(
                     &[ModuleInput {
@@ -4440,30 +4440,30 @@ pub v/b/checkStageLOverloads
         in.
         out true.
     const u128Val/ua add u128From u64:10 } u128From u64:32.
-    const u128Val/ur rem div u128From u64:43 } u128From u64:5 } u128From u64:3.
+    const u128Val/ur rem div u128From u64:43 } u128From u64:5 } } u128From u64:3.
     const u128Val/ub rotl shl u128From u64:1 } u32:2 } u32:62.
     const i128Val/ia neg sub i128From i32:10 } i128From i32:17.
-    const i128Val/im mod truncRem /ia i128From i32:5 } i128From i32:4.
+    const i128Val/im mod truncRem /ia i128From i32:5 } } i128From i32:4.
     const bigInt/bi mul intFrom i32:-6 } intFrom i32:7.
-    const bigInt/bq add div /bi intFrom i32:2 } intFrom i32:100.
+    const bigInt/bq add div /bi intFrom i32:2 } } intFrom i32:100.
     const ratVal/ra makeRat intFrom i32:6 } intFrom i32:4.
-    const ratVal/rb div sub mul /ra ratFrom i32:2 } ratFrom i32:1 } ratFrom i32:2.
+    const ratVal/rb div sub mul /ra ratFrom i32:2 } } ratFrom i32:1 } } ratFrom i32:2.
     const dcVal/ch dcFromU128 u128From u64:65.
-    const l/dcVal/colon l/dcVal: dcFromU128 u128From u64:58 }.
+    const l/dcVal/colon l/dcVal: dcFromU128 u128From u64:58 } } }.
     const l/dcVal/joined dcsImplode /colon dcsExplode /colon l/dcVal: /ch /ch }.
     const l/dcVal/pure dcsFromS sFromDcs /joined.
-    and eq /ua u128From u64:42 }
-        and eq /ur u128From u64:2 }
-            and eq /ub u128New u64:0 u64:1 }
+    and eq /ua u128From u64:42 } }
+        and eq /ur u128From u64:2 } }
+            and eq /ub u128New u64:0 u64:1 } }
                 and eq clz /ua } u32:122 }
-                    and eq wrapNeg i128From i32:5 } i128From i32:-5 }
-                        and lt /im i128From i32:4 }
-                            and eq abs /bi } intFrom i32:42 }
-                                and eq /bq intFrom i32:79 }
-                                    and eq /rb ratFrom i32:1 }
-                                        and eq u128FromDc /ch } u128From u64:65 }
-                                            and eq byteLen sImplode /colon sExplode /colon /pure } } len /pure }
-                                                eq bitAnd u128From u64:15 } u128From u64:6 } u128From u64:6.
+                    and eq wrapNeg i128From i32:5 } } i128From i32:-5 } }
+                        and lt /im i128From i32:4 } }
+                            and eq abs /bi } intFrom i32:42 } }
+                                and eq /bq intFrom i32:79 } }
+                                    and eq /rb ratFrom i32:1 } }
+                                        and eq u128FromDc /ch } u128From u64:65 } }
+                                            and eq byteLen sImplode /colon sExplode /colon /pure } } } len /pure } }
+                                                eq bitAnd u128From u64:15 } u128From u64:6 } } u128From u64:6.
 "#;
                 let sl3_rep =
                     eval_sl3_inline_tests_with_seed_graph(sl3_src, &seed_graph)?;
@@ -4538,10 +4538,10 @@ pub v/b/verifyAll
             case ok formatId/fid and eq formatIdShorthand /fid } "f657" } eq dcFromFormat /fid } dc:f657.
             case err error/ignoredErr false.
     const b/okOpts
-        and eq dcUnicode /surr1 } option/u32:some u32:55296 }
-            and eq dcShort dc:256 } option/u32:some u32:256 }
-                and isSome dcFormat dc:f657 }
-                    and eq dcLong dc:l8589934592 } option/u128:some u128:8589934592 }
+        and eq dcUnicode /surr1 } option/u32:some u32:55296 } }
+            and eq dcShort dc:256 } option/u32:some u32:256 } }
+                and isSome dcFormat dc:f657 } }
+                    and eq dcLong dc:l8589934592 } option/u128:some u128:8589934592 } }
                         dcIsUnicode /surr1.
 
     const b/okErr1
@@ -4561,20 +4561,20 @@ pub v/b/verifyAll
             case err error/e eq errCode /e } u32:4.
             else false.
 
-    and /okMath }
+    and /okMath
         and eq /surr1 /surr2 }
             and eq /surrParsed /surr1 }
-                and eq /surrS dcsSingleton /surr1 }
+                and eq /surrS dcsSingleton /surr1 } }
                     and eq u128FromDc /surr1 } u128:55296 }
-                        and eq len dcsToList /seq } u64:3 }
+                        and eq len dcsToList /seq } } u64:3 }
                             and eq formatDcShorthand /surr1 } "ud800" }
-                                and /okSurrDctf }
-                                    and /okKind }
-                                        and /okFmt }
-                                            and /okOpts }
-                                                and /okErr1 }
-                                                    and /okErr2 }
-                                                        and /okErr3 }
+                                and /okSurrDctf
+                                    and /okKind
+                                        and /okFmt
+                                            and /okOpts
+                                                and /okErr1
+                                                    and /okErr2
+                                                        and /okErr3
                                                             /okErr4.
 "#;
                 let sr3_rep =
@@ -4602,7 +4602,7 @@ pub v/b/verifyAll
                     "use std/dctf: dcNew ::.\n",
                     "use std/math: canAdd ::.\n",
                     "use std/dcs: dcFromU128 ::.\n",
-                    "pub v/b/ok } and canAdd u64:1 u64:2 } eq dcFromU128 u128New u64:55296 u64:0 } dcNew u64:55296 u64:0.\n",
+                    "pub v/b/ok } and canAdd u64:1 u64:2 } eq dcFromU128 u128New u64:55296 u64:0 } } dcNew u64:55296 u64:0.\n",
                 );
                 let pure_tokens =
                     sl3_to_dc_tokens_with_seed_graph(pure_sl3_src, &sg)?;
