@@ -751,7 +751,7 @@ v/u32/bufSetOobAndExplicitFault b/triggerFault u64/idx
     test explicitFault
         in true u64:0
         out fault.
-    if b/triggerFault } fault.
+    if b/triggerFault fault.
     let buf/u32/buf32 bufFill u32:11 u64:2.
     bufSet buf/u32/buf32 u64/idx u32:77.
     get buf/u32/buf32 u64/idx.
@@ -863,20 +863,20 @@ v/b/exerciseAllStdMath
     assertStageLInternal eq modStageLInternal i32:-7 i32:3 } i32:2.
     assertStageLInternal eq dc/l8589978243 /i32Min i32:-1 } i32:0.
     assertStageLInternal eq dc/l8589978243 i32:-1 /i32Min } /i32Max.
-    assertStageLInternal and not canAdd /i32Max i32:1 } not canSub /i32Min i32:1.
-    assertStageLInternal and not canMul /i32Min i32:-1 } not canDiv /i32Min i32:-1.
+    assertStageLInternal and not canAdd /i32Max i32:1 } } not canSub /i32Min i32:1.
+    assertStageLInternal and not canMul /i32Min i32:-1 } } not canDiv /i32Min i32:-1.
     assertStageLInternal eq modStageLInternal /i64Min i64:-1 } i64:0.
     assertStageLInternal eq modStageLInternal i64:-1 /i64Min } /i64Max.
-    assertStageLInternal and not canAdd /i64Max i64:1 } not canSub /i64Min i64:1.
-    assertStageLInternal and not canMul /i64Min i64:-1 } not canDiv /i64Min i64:-1.
+    assertStageLInternal and not canAdd /i64Max i64:1 } } not canSub /i64Min i64:1.
+    assertStageLInternal and not canMul /i64Min i64:-1 } } not canDiv /i64Min i64:-1.
     assertStageLInternal and eq /u8Min u8:0 } eq modStageLInternal /u8Max u8:10 } u8:5.
     assertStageLInternal and eq /u32Min u32:0 } eq modStageLInternal /u32Max u32:10 } u32:5.
     assertStageLInternal and eq /u64Min u64:0 } eq modStageLInternal /u64Max u64:10 } u64:5.
-    assertStageLInternal and not canAdd /u8Max u8:1 } and not canSub /u8Min u8:1 } and not canMul u8:16 u8:16 } not canDiv u8:1 u8:0.
-    assertStageLInternal and not canAdd /u32Max u32:1 } and not canSub /u32Min u32:1 } and not canMul u32:65536 u32:65536 } not canDiv u32:1 u32:0.
-    assertStageLInternal and not canAdd /u64Max u64:1 } and not canSub /u64Min u64:1 } and not canMul u64:4294967296 u64:4294967296 } not canDiv u64:1 u64:0.
-    assertStageLInternal and not canNeg /i32Min } and canNeg /i32Max } eq wrapNeg /i32Min } /i32Min.
-    assertStageLInternal and not canNeg /i64Min } and canNeg /i64Max } eq wrapNeg /i64Min } /i64Min.
+    assertStageLInternal and not canAdd /u8Max u8:1 } } and not canSub /u8Min u8:1 } } and not canMul u8:16 u8:16 } } not canDiv u8:1 u8:0.
+    assertStageLInternal and not canAdd /u32Max u32:1 } } and not canSub /u32Min u32:1 } } and not canMul u32:65536 u32:65536 } } not canDiv u32:1 u32:0.
+    assertStageLInternal and not canAdd /u64Max u64:1 } } and not canSub /u64Min u64:1 } } and not canMul u64:4294967296 u64:4294967296 } } not canDiv u64:1 u64:0.
+    assertStageLInternal and not canNeg /i32Min } } and canNeg /i32Max } eq wrapNeg /i32Min } /i32Min.
+    assertStageLInternal and not canNeg /i64Min } } and canNeg /i64Max } eq wrapNeg /i64Min } /i64Min.
     assertStageLInternal and eq bitAnd u32:15 u32:6 } u32:6 } and eq rotl u8:1 u32:7 } u8:128 } eq clz u8:1 } u32:7.
     true.
 "#;

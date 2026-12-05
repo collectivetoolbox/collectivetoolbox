@@ -302,23 +302,23 @@ v/l/u8/step l/u8/mode
     if ne add u8:200 u8:55 } u8:255 } fault.
     if ne sub u8:10 u8:3 } u8:7 } fault.
     if ne mul u8:15 u8:17 } u8:255 } fault.
-    if ne add mul i32:7 i32:-3 } sub i32:7 i32:-3 } i32:-11 } fault.
+    if ne add mul i32:7 i32:-3 } sub i32:7 i32:-3 } } i32:-11 } fault.
     if ne rem i32:-17 i32:5 } i32:-2 } fault.
     if ne neg i32:42 } i32:-42 } fault.
-    if ne add rem i64:-19 i64:5 } neg i64:5 } i64:-9 } fault.
+    if ne add rem i64:-19 i64:5 } neg i64:5 } } i64:-9 } fault.
     if ne div mul u64:9 u64:10 } u64:3 } u64:30 } fault.
-    if ne bitXor wrapAdd u8:250 u8:10 } bitNot wrapMul u8:250 wrapSub u8:250 u8:10 } } } u8:155 } fault.
-    if ne bitXor shl u8:171 u32:2 } bitOr shr u8:171 u32:2 } bitXor rotl u8:171 u32:11 } rotr u8:171 u32:11 } } } u8:134 } fault.
+    if ne bitXor wrapAdd u8:250 u8:10 } bitNot wrapMul u8:250 wrapSub u8:250 u8:10 } } } } u8:155 } fault.
+    if ne bitXor shl u8:171 u32:2 } bitOr shr u8:171 u32:2 } bitXor rotl u8:171 u32:11 } rotr u8:171 u32:11 } } } } u8:134 } fault.
     if ne shr i32:-16 u32:2 } i32:-4 } fault.
-    if ne add mul clz u8:24 } u32:100 } add mul ctz u8:24 } u32:10 } popcnt u8:24 } } u32:332 } fault.
-    if ne add clz u64:1 } add ctz u64:1 } popcnt u64:1 } } u32:64 } fault.
+    if ne add mul clz u8:24 } u32:100 } add mul ctz u8:24 } u32:10 } popcnt u8:24 } } } u32:332 } fault.
+    if ne add clz u64:1 } add ctz u64:1 } popcnt u64:1 } } } u32:64 } fault.
     if ne conv u64:2147483647 i32 } i32:2147483647 } fault.
     if ne bitcast i32:-1 u32 } u32:4294967295 } fault.
     if ne bitcast u64:18446744073709551615 i64 } i64:-1 } fault.
     : Short-circuit boolean ops must not divide by zero
     let i32/zero i32:0.
-    if not or eq /zero i32:0 } gt div i32:100 /zero } i32:1 } } fault.
-    if and ne /zero i32:0 } eq div i32:100 /zero } i32:1 } fault.
+    if not or eq /zero i32:0 } gt div i32:100 /zero } i32:1 } } } fault.
+    if and ne /zero i32:0 } eq div i32:100 /zero } i32:1 } } fault.
     b"SCALARS_OK".
 "#;
         let ok_out = assert_self_hosted_matches_rust_wasm(
@@ -360,21 +360,21 @@ const i32/baseConst i32:20.
 
 v/l/u8/step l/u8/input
     assertStageLInternal eq /derivedConst i32:42.
-    assertStageLInternal eq implode b"|" explode b"" b"abc" } b"a|b|c".
+    assertStageLInternal eq implode b"|" explode b"" b"abc" } } b"a|b|c".
     assertStageLInternal eq modStageLInternal i32:-7 i32:3 } i32:2.
     assertStageLInternal eq dc/l8589978243 /i32Min i32:-1 } i32:0.
     assertStageLInternal eq dc/l8589978243 i32:-1 /i32Min } /i32Max.
-    assertStageLInternal and not canAdd /i32Max i32:1 } not canSub /i32Min i32:1.
-    assertStageLInternal and not canMul /i32Min i32:-1 } not canDiv /i32Min i32:-1.
-    assertStageLInternal and not canNeg /i32Min } eq wrapNeg /i32Min } /i32Min.
+    assertStageLInternal and not canAdd /i32Max i32:1 } } not canSub /i32Min i32:1.
+    assertStageLInternal and not canMul /i32Min i32:-1 } } not canDiv /i32Min i32:-1.
+    assertStageLInternal and not canNeg /i32Min } } eq wrapNeg /i32Min } /i32Min.
     assertStageLInternal eq modStageLInternal /i64Min i64:-1 } i64:0.
     assertStageLInternal and eq /u8Min u8:0 } eq modStageLInternal /u8Max u8:10 } u8:5.
     assertStageLInternal and eq /u32Min u32:0 } eq modStageLInternal /u32Max u32:10 } u32:5.
     assertStageLInternal and eq /u64Min u64:0 } eq modStageLInternal /u64Max u64:10 } u64:5.
     assertStageLInternal not canAdd /u128Max u128New u64:1 u64:0.
-    assertStageLInternal eq add u128New u64:10 u64:0 } u128New u64:32 u64:0 } u128New u64:42 u64:0.
+    assertStageLInternal eq add u128New u64:10 u64:0 } u128New u64:32 u64:0 } } u128New u64:42 u64:0.
     assertStageLInternal eq rotl u128New u64:1 u64:0 } u32:64 } u128New u64:0 u64:1.
-    assertStageLInternal eq clz u128New u64:1 u64:0 } u32:127.
+    assertStageLInternal eq clz u128New u64:1 u64:0 } } u32:127.
 
     let l/l/u8/pieces explode b"," /input.
     let buf/l/u8/mapped bufNew l/u8 len /pieces.
@@ -652,7 +652,7 @@ v/l/u8/step l/u8/input
         )?;
         // 6. `eq` on `buf`-containing struct
         assert_self_hosted_compile_traps_sl3(
-            "struct bbox } buf/u8.\nv/b/bad\n    let bbox/x structNew bbox: bufNew u8 u64:1 }.\n    eq /x /x.\n",
+            "struct bbox } buf/u8.\nv/b/bad\n    let bbox/x structNew bbox: bufNew u8 u64:1 } }.\n    eq /x /x.\n",
             sg,
         )?;
         // 7. Capturing `buf/u8` in a nested routine
@@ -783,14 +783,14 @@ v/result/b/verifyAll
         acc u64:0
     }.
     const rat/r add makeRat? int:-6 int:8 } makeRat? int:5 int:4.
-    const int/two conv? mul /r makeRat? int:4 int:1 } int.
+    const int/two conv? mul /r makeRat? int:4 int:1 } } int.
     const dcs/pure dcsFromS "x:y".
     const s/joined implode "-" explode ":" sFromDcs /pure.
     const b/okMath
         and canAdd int:1 int:2 }
-            and not canAdd /i128Min i128:-1 }
-                and not canAdd /u128Max u128:1 }
-                    and not canNeg /i128Min }
+            and not canAdd /i128Min i128:-1 } }
+                and not canAdd /u128Max u128:1 } }
+                    and not canNeg /i128Min } }
                         and eq wrapNeg /i128Min } /i128Min }
                             and eq bitAnd i128:15 i128:7 } i128:7 }
                                 and eq rotl u128:1 u32:64 } u128:18446744073709551616 }

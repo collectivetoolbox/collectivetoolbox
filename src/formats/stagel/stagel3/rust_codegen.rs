@@ -6642,20 +6642,20 @@ v/b/checkLinkedMath
     test edgeBounds
         in.
         out true.
-    if true } nop else fault.
+    if true nop else fault.
     dc/l8589978237 and eq /u8Min u8:0 } eq modStageLInternal u8:255 u8:10 } u8:5.
     dc/l8589978237 and eq /u32Min u32:0 } eq modStageLInternal /u32Max u32:10 } u32:5.
     dc/l8589978237 and eq /u64Min u64:0 } eq modStageLInternal /u64Max u64:10 } u64:5.
     dc/l8589978237 eq modStageLInternal /i32Min i32:-1 } i32:0.
     dc/l8589978237 eq modStageLInternal /i64Min i64:-1 } i64:0.
-    dc/l8589978237 and not canMul /i32Min i32:-1 } not canMul /i64Min i64:-1.
-    dc/l8589978237 and not canSub /i32Min i32:1 } not canDiv /i64Min i64:-1.
-    dc/l8589978237 and not canAdd /u8Max u8:1 } not canAdd /u64Max u64:1.
-    dc/l8589978237 and not canNeg /i32Min } and not canNeg /i64Min } eq wrapNeg /i32Min } /i32Min.
+    dc/l8589978237 and not canMul /i32Min i32:-1 } } not canMul /i64Min i64:-1.
+    dc/l8589978237 and not canSub /i32Min i32:1 } } not canDiv /i64Min i64:-1.
+    dc/l8589978237 and not canAdd /u8Max u8:1 } } not canAdd /u64Max u64:1.
+    dc/l8589978237 and not canNeg /i32Min } } and not canNeg /i64Min } } eq wrapNeg /i32Min } /i32Min.
     let u64/maskBits u64:15.
     dc/l8589978237 and eq bitAnd /maskBits u64:6 } u64:6 } and eq rotl u8:1 u32:7 } u8:128 } eq clz u8:1 } u32:7.
     dc/l8589978237 and eq stepCount u32:5 u32:0 } u32:5 } eq stepCount u64:5 u64:0 } u64:5.
-    dc/l8589978237 eq implode b"-" explode b"" b"abc" } b"a-b-c".
+    dc/l8589978237 eq implode b"-" explode b"" b"abc" } } b"a-b-c".
     true.
 "#;
         let shared_idx =
@@ -6795,7 +6795,7 @@ pub v/b/verifyTuplesAndStructs
 pub struct pair_i32 } i32 i32.
 pub v/tup: }/unit_tup } tupNew: }.
 pub v/pair_i32/swap_pair pair_i32/inp
-    with with /inp u32:0 field /inp u32:1 } u32:1 field /inp u32:0.
+    with with /inp u32:0 field /inp u32:1 } } u32:1 field /inp u32:0.
 "#,
             &RustTranspileOptions {
                 standalone_smoke_harness: false,

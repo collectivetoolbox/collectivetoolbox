@@ -620,7 +620,7 @@ pub v/result/b/roundtripCheck dc/inDc
     const b/ok2 eq readNonZero /nzVal } u64:3.
     const b/ok3 eq /nval u64:2.
     const b/ok4 eq field /sp start } u64:7.
-    result/b:ok and /ok1 } and /ok2 } and /ok3 /ok4.
+    result/b:ok and /ok1 and /ok2 and /ok3 /ok4.
 "#;
         // 1. Parse, Token-Dc encode/decode, and re-parse through stagel3::dc_tokens
         let tokens1 = dc_tokens::sr3_to_dc_tokens(program)?;
