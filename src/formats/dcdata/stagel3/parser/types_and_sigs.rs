@@ -393,6 +393,82 @@ pub(super) fn parse_typed_name_from_tokens_with_ctx(
     Ok((ty, name, tok.span))
 }
 
+pub(super) fn parse_foreach_binding_from_tokens_with_ctx(
+    tokens: &[LexToken],
+    pos: &mut usize,
+    ctx: &TypeParseCtx<'_>,
+) -> Result<(StageLType, String, Span)> {
+    skip_non_dc_comments(tokens, pos)?;
+    let tok = tokens
+        .get(*pos)
+        .context("Expected 'TYPE/name:' binding after 'foreach', found EOF")?
+        .clone();
+    let LexKind::Word(ref tw) = tok.kind else {
+        bail!(
+            "Expected 'TYPE/name:' binding after 'foreach' at {}",
+            tok.span
+        );
+    };
+    if parse_tup_type_outer_ctors_for(tw, ctx.dialect).is_some() {
+        let (ty, close_tok) = parse_type_from_tokens_with_ctx(
+            tokens,
+            pos,
+            "foreach binding",
+            ctx,
+        )?;
+        let name_tok = tokens
+            .get(*pos)
+            .with_context(|| {
+                format!(
+                    "Expected '/name:' immediately after '{ty}' at {}",
+                    close_tok.span
+                )
+            })?
+            .clone();
+        ensure!(
+            name_tok.span.line == close_tok.span.line
+                && name_tok.span.col == close_tok.end_col,
+            "Expected '/name:' attached with no whitespace after '{ty}' at {}",
+            close_tok.span
+        );
+        let LexKind::Word(ref nw) = name_tok.kind else {
+            bail!(
+                "Expected '/name:' immediately after '{ty}' at {}",
+                name_tok.span
+            );
+        };
+        let raw_after_slash = nw.strip_prefix('/').with_context(|| {
+            format!(
+                "Expected '/name:' immediately after '{ty}' at {}, found '{nw}'",
+                name_tok.span
+            )
+        })?;
+        let name = raw_after_slash.strip_suffix(':').with_context(|| {
+            format!(
+                "Expected ':' after foreach binding '{ty}/{raw_after_slash}' at {} (write '{ty}/{raw_after_slash}:')",
+                name_tok.span
+            )
+        })?;
+        ensure!(
+            !name.contains('/'),
+            "Expected single binding name after '{ty}/' at {}, found '{nw}'",
+            name_tok.span
+        );
+        check_valid_ident(name, name_tok.span, "binding")?;
+        *pos = pos.saturating_add(1);
+        return Ok((ty, name.to_owned(), tok.span));
+    }
+    let without_colon = tw.strip_suffix(':').with_context(|| {
+        format!(
+            "Expected ':' after foreach binding '{tw}' at {} (write '{tw}:')",
+            tok.span
+        )
+    })?;
+    *pos = pos.saturating_add(1);
+    let (ty, name) = parse_typed_name_with_ctx(without_colon, tok.span, ctx)?;
+    Ok((ty, name, tok.span))
+}
+
 pub(super) fn parse_optional_typed_name_from_tokens_with_ctx(
     tokens: &[LexToken],
     pos: &mut usize,
@@ -530,7 +606,7 @@ pub(super) fn parse_anon_routine_ret_after_head_with_ctx(
     tokens: &[LexToken],
     pos: &mut usize,
     ctx: &TypeParseCtx<'_>,
-) -> Result<StageLType> {
+) -> Result<(StageLType, usize)> {
     let after_v = word.strip_prefix("v/").with_context(|| {
         format!("Expected 'v/<RETURN>' at {span}, found '{word}'")
     })?;
@@ -549,17 +625,26 @@ pub(super) fn parse_anon_routine_ret_after_head_with_ctx(
             && next_tok.span.line == close_tok.span.line
             && next_tok.span.col == close_tok.end_col
             && let LexKind::Word(ref nw) = next_tok.kind
-            && nw.starts_with('/')
         {
-            bail!(
-                "Nested routine declaration 'v/{return_type}{nw}' at {span} must be prefixed with 'const' inside a block (write 'const v/{return_type}{nw} ...')"
-            );
+            if ctx.dialect == StageDialect::StageR3
+                && !nw.is_empty()
+                && nw.bytes().all(|b| b == b'?' || b == b'/')
+            {
+                let extra_props = nw.len();
+                *pos = pos.saturating_add(1);
+                return Ok((return_type, extra_props));
+            }
+            if nw.starts_with('/') {
+                bail!(
+                    "Nested routine declaration 'v/{return_type}{nw}' at {span} must be prefixed with 'const' inside a block (write 'const v/{return_type}{nw} ...')"
+                );
+            }
         }
-        return Ok(return_type);
+        return Ok((return_type, 0));
     }
     let ret_segs: Vec<&str> = after_v.split('/').collect();
     match parse_type_segments_with_ctx(&ret_segs, span, ctx) {
-        Ok(return_type) => Ok(return_type),
+        Ok(return_type) => Ok((return_type, 0)),
         Err(type_err) => {
             if parse_routine_sig_token_with_ctx(word, span, ctx).is_ok() {
                 bail!(

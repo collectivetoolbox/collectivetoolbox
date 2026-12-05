@@ -35,13 +35,11 @@ use super::super::ast::{
     UseImport, UseImportItem, format_dc_shorthand, parse_dc_shorthand,
 };
 use super::lexer::{
-    LexKind, LexToken, opens_double_colon_block, parse_dc_directive_comment,
-    strip_trailing_prop,
+    LexKind, LexToken, parse_dc_directive_comment, strip_trailing_prop,
 };
 use super::types_and_sigs::{
-    parse_anon_routine_ret_after_head_with_ctx, parse_namespace_segments,
-    parse_routine_sig_from_tokens_with_ctx, parse_tup_type_outer_ctors_for,
-    parse_typed_name_from_tokens_with_ctx, skip_non_dc_comments,
+    parse_namespace_segments, parse_routine_sig_from_tokens_with_ctx,
+    parse_tup_type_outer_ctors_for, parse_typed_name_from_tokens_with_ctx,
 };
 use super::{Parser, StageRTypeKind, check_type_decl_ident, check_valid_ident};
 use crate::DcChar;
@@ -49,7 +47,7 @@ use std::collections::HashMap;
 
 pub(super) enum NestedVerbPrescanScope {
     Indented { parent_col: usize, body_col: usize },
-    DoBlock,
+    InlineAnonBody { close_col: usize, body_col: usize },
 }
 
 fn skip_type_in_prescan(
@@ -556,8 +554,10 @@ impl Parser {
                 self.pos = self.pos.saturating_add(1);
                 let (ty, name, _) =
                     self.parse_typed_name_from_tokens("after 'const'")?;
-                let value = self.parse_expr(false)?;
-                self.expect_dot("after top-level 'const' declaration")?;
+                let (value, ended_block) = self.parse_stmt_expr(false)?;
+                if !ended_block {
+                    self.expect_dot("after top-level 'const' declaration")?;
+                }
                 Ok(TopDecl::Value(TopValueDecl {
                     is_pub: false,
                     pub_dc_syntax: false,
@@ -648,8 +648,10 @@ impl Parser {
                 } else {
                     let (ty, name, _) =
                         self.parse_typed_name_from_tokens("after 'pub'")?;
-                    let value = self.parse_expr(false)?;
-                    self.expect_dot("after 'pub' constant declaration")?;
+                    let (value, ended_block) = self.parse_stmt_expr(false)?;
+                    if !ended_block {
+                        self.expect_dot("after 'pub' constant declaration")?;
+                    }
                     Ok(TopDecl::Value(TopValueDecl {
                         is_pub: true,
                         pub_dc_syntax,
@@ -915,7 +917,7 @@ impl Parser {
         if !inline_body {
             ensure!(
                 line_count > 0,
-                "Indented 'enum {name}' at {decl_span} has no variants; use 'enum {name} :: .' for an empty enum"
+                "Indented 'enum {name}' at {decl_span} has no variants; use 'enum {name} }}.' for an empty enum"
             );
         }
         Ok(EnumDecl {
@@ -1029,10 +1031,12 @@ impl Parser {
             inline_body = true;
             self.pos = self.pos.saturating_add(1);
             self.enclosing_routine_arities.push(params.len());
-            let expr_res = self.parse_expr(is_void);
+            let expr_res = self.parse_stmt_expr(is_void);
             let _ = self.enclosing_routine_arities.pop();
-            let expr = expr_res?;
-            self.expect_dot("after inline '::' routine body")?;
+            let (expr, ended_block) = expr_res?;
+            if !ended_block {
+                self.expect_dot("after inline '}' routine body")?;
+            }
             expr
         } else {
             // Indented routine body (+ optional inline `test` blocks).
@@ -1552,130 +1556,52 @@ impl Parser {
     ) -> Result<Vec<(String, usize)>> {
         let mut out = Vec::new();
         let mut i = start_pos;
-        let mut block_depth = 0usize;
         while let Some(tok) = self.tokens.get(i) {
-            match scope {
+            if matches!(tok.kind, LexKind::Comment { .. }) {
+                i = i.saturating_add(1);
+                continue;
+            }
+            let body_col = match scope {
                 NestedVerbPrescanScope::Indented {
                     parent_col,
                     body_col,
                 } => {
-                    if matches!(tok.kind, LexKind::Comment { .. }) {
-                        i = i.saturating_add(1);
-                        continue;
-                    }
                     if tok.span.col <= parent_col {
                         break;
                     }
-                    if tok.span.col == body_col {
-                        if let Some(sig_idx) =
-                            self.detect_nested_routine_const_at(i)
-                        {
-                            let (name, arity, after) =
-                                self.scan_routine_header(sig_idx, body_col)?;
-                            out.push((name, arity));
-                            i = self.skip_routine_body(after, body_col)?;
-                            continue;
-                        }
-                        if let LexKind::Word(w) = &tok.kind
-                            && w.starts_with("v/")
-                            && self.is_named_routine_sig_at(i)
-                        {
-                            bail!(
-                                "Nested routine declaration '{w}' at {} must be prefixed with 'const' inside a block (write 'const {w} ...')",
-                                tok.span
-                            );
-                        }
-                    }
-                    i = i.saturating_add(1);
+                    body_col
                 }
-                NestedVerbPrescanScope::DoBlock => match &tok.kind {
-                    LexKind::DoubleColon => {
-                        if block_depth == 0 {
-                            break;
-                        }
-                        block_depth = block_depth.saturating_sub(1);
-                        i = i.saturating_add(1);
+                NestedVerbPrescanScope::InlineAnonBody {
+                    close_col,
+                    body_col,
+                } => {
+                    if tok.span.col <= close_col {
+                        break;
                     }
-                    LexKind::Word(w)
-                        if opens_double_colon_block(w, self.dialect) =>
-                    {
-                        block_depth = block_depth.saturating_add(1);
-                        i = i.saturating_add(1);
-                    }
-                    LexKind::Word(_)
-                        if self.detect_nested_routine_const_at(i).is_some() =>
-                    {
-                        let sig_idx = i.saturating_add(1);
-                        let (name, arity, after) =
-                            self.scan_routine_header(sig_idx, tok.span.col)?;
-                        if block_depth == 0 {
-                            out.push((name, arity));
-                        }
-                        i = self.skip_routine_body(after, tok.span.col)?;
-                    }
-                    LexKind::Word(w) if w.starts_with("v/") => {
-                        if self.is_named_routine_sig_at(i) {
-                            bail!(
-                                "Nested routine declaration '{w}' at {} must be prefixed with 'const' inside a block (write 'const {w} ...')",
-                                tok.span
-                            );
-                        }
-                        if self.dialect == StageDialect::StageR3
-                            && let Some(after_open) =
-                                self.scan_anon_routine_open_body(i)
-                        {
-                            block_depth = block_depth.saturating_add(1);
-                            i = after_open;
-                        } else {
-                            i = i.saturating_add(1);
-                        }
-                    }
-                    _ => {
-                        i = i.saturating_add(1);
-                    }
-                },
+                    body_col
+                }
+            };
+            if tok.span.col == body_col {
+                if let Some(sig_idx) = self.detect_nested_routine_const_at(i) {
+                    let (name, arity, after) =
+                        self.scan_routine_header(sig_idx, body_col)?;
+                    out.push((name, arity));
+                    i = self.skip_routine_body(after, body_col)?;
+                    continue;
+                }
+                if let LexKind::Word(w) = &tok.kind
+                    && w.starts_with("v/")
+                    && self.is_named_routine_sig_at(i)
+                {
+                    bail!(
+                        "Nested routine declaration '{w}' at {} must be prefixed with 'const' inside a block (write 'const {w} ...')",
+                        tok.span
+                    );
+                }
             }
+            i = i.saturating_add(1);
         }
         Ok(out)
-    }
-
-    fn scan_anon_routine_open_body(&self, sig_idx: usize) -> Option<usize> {
-        let tok = self.tokens.get(sig_idx)?;
-        let LexKind::Word(ref raw_w) = tok.kind else {
-            return None;
-        };
-        let (w, _) = if self.dialect == StageDialect::StageR3 {
-            strip_trailing_prop(raw_w)
-        } else {
-            (raw_w.as_str(), 0)
-        };
-        let ctx = self.type_ctx();
-        let mut j = sig_idx.saturating_add(1);
-        parse_anon_routine_ret_after_head_with_ctx(
-            w,
-            tok.span,
-            &self.tokens,
-            &mut j,
-            &ctx,
-        )
-        .ok()?;
-        loop {
-            skip_non_dc_comments(&self.tokens, &mut j).ok()?;
-            let next = self.tokens.get(j)?;
-            if matches!(next.kind, LexKind::DoubleColon) {
-                return Some(j.saturating_add(1));
-            }
-            if matches!(next.kind, LexKind::Dot) {
-                return None;
-            }
-            parse_typed_name_from_tokens_with_ctx(
-                &self.tokens,
-                &mut j,
-                "on inline routine header",
-                &ctx,
-            )
-            .ok()?;
-        }
     }
 
     fn scan_routine_header(
@@ -1730,73 +1656,36 @@ impl Parser {
         after_header_idx: usize,
         decl_col: usize,
     ) -> Result<usize> {
-        #[derive(Clone, Copy, PartialEq, Eq)]
-        enum SkipFrame {
-            Block,
-            InlineVerb,
-        }
-
         let mut i = after_header_idx;
         if let Some(tok) = self.tokens.get(i)
             && matches!(tok.kind, LexKind::DoubleColon)
         {
             i = i.saturating_add(1);
-            let mut frames = vec![SkipFrame::InlineVerb];
+            let mut inline_verb_depth = 1usize;
             while let Some(t) = self.tokens.get(i) {
-                match &t.kind {
-                    LexKind::Word(w)
-                        if opens_double_colon_block(w, self.dialect) =>
-                    {
-                        frames.push(SkipFrame::Block);
-                        i = i.saturating_add(1);
+                if self.detect_nested_routine_const_at(i).is_some() {
+                    let (_, _, after) = self
+                        .scan_routine_header(i.saturating_add(1), t.span.col)?;
+                    if matches!(
+                        self.tokens.get(after).map(|x| &x.kind),
+                        Some(LexKind::DoubleColon)
+                    ) {
+                        inline_verb_depth = inline_verb_depth.saturating_add(1);
+                        i = after.saturating_add(1);
+                    } else {
+                        i = after;
                     }
-                    LexKind::Word(_)
-                        if self.detect_nested_routine_const_at(i).is_some() =>
-                    {
-                        let (_, _, after) = self
-                            .scan_routine_header(i.saturating_add(1), t.span.col)?;
-                        if matches!(
-                            self.tokens.get(after).map(|x| &x.kind),
-                            Some(LexKind::DoubleColon)
-                        ) {
-                            frames.push(SkipFrame::InlineVerb);
-                            i = after.saturating_add(1);
-                        } else {
-                            i = after;
-                        }
-                    }
-                    LexKind::Word(w)
-                        if w.starts_with("v/")
-                            && !self.is_named_routine_sig_at(i) =>
-                    {
-                        if let Some(after_open) =
-                            self.scan_anon_routine_open_body(i)
-                        {
-                            frames.push(SkipFrame::Block);
-                            i = after_open;
-                        } else {
-                            i = i.saturating_add(1);
-                        }
-                    }
-                    LexKind::DoubleColon => {
-                        if frames.last() == Some(&SkipFrame::Block) {
-                            let _ = frames.pop();
-                        }
-                        i = i.saturating_add(1);
-                    }
-                    LexKind::Dot => {
-                        i = i.saturating_add(1);
-                        if frames.last() == Some(&SkipFrame::InlineVerb) {
-                            let _ = frames.pop();
-                            if frames.is_empty() {
-                                return Ok(i);
-                            }
-                        }
-                    }
-                    _ => {
-                        i = i.saturating_add(1);
-                    }
+                    continue;
                 }
+                if matches!(t.kind, LexKind::Dot) {
+                    i = i.saturating_add(1);
+                    inline_verb_depth = inline_verb_depth.saturating_sub(1);
+                    if inline_verb_depth == 0 {
+                        return Ok(i);
+                    }
+                    continue;
+                }
+                i = i.saturating_add(1);
             }
             return Ok(i);
         }

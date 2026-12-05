@@ -413,17 +413,3 @@ pub(super) fn wrap_propagate(
     }
     expr
 }
-
-pub(super) fn opens_double_colon_block(
-    word: &str,
-    dialect: StageDialect,
-) -> bool {
-    if word == "do" || word.ends_with(':') {
-        return true;
-    }
-    if dialect == StageDialect::StageR3 {
-        let (base, _) = strip_trailing_prop(word);
-        return matches!(base, "do" | "match");
-    }
-    false
-}

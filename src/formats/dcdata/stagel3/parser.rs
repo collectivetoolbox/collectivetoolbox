@@ -46,7 +46,8 @@ use lexer::{LexKind, LexToken, tokenize_with_dialect};
 use std::collections::HashMap;
 use types_and_sigs::{
     is_named_routine_sig_at_with_ctx,
-    parse_anon_routine_ret_after_head_with_ctx, parse_namespace_segments,
+    parse_anon_routine_ret_after_head_with_ctx,
+    parse_foreach_binding_from_tokens_with_ctx, parse_namespace_segments,
     parse_optional_typed_name_from_tokens_with_ctx,
     parse_routine_sig_from_tokens_with_ctx, parse_type_from_tokens_with_ctx,
     parse_typed_name_from_tokens_with_ctx,
@@ -109,11 +110,10 @@ const BUILTIN_HEAD_WORDS: &[&str] = &[
     "type",
     "enum",
     "test",
-    // Binding, control-flow, pattern, & literal head forms (20)
+    // Binding, control-flow, pattern, & literal head forms (19)
     "let",
     "const",
     "set",
-    "do",
     "if",
     "elif",
     "while",
@@ -340,6 +340,9 @@ fn parse_module_with_context(
         pos: 0,
         verb_scopes: vec![verb_scope],
         enclosing_routine_arities: Vec::new(),
+        open_call_lines: Vec::new(),
+        inline_if_stop_lines: Vec::new(),
+        last_expr_ended_with_block: false,
         syntax_resolver: default_syntax_resolver().as_ref(),
         stager_types_by_name,
         stager_types_by_dc,
@@ -553,6 +556,9 @@ struct Parser {
     pos: usize,
     verb_scopes: Vec<HashMap<String, usize>>,
     enclosing_routine_arities: Vec<usize>,
+    open_call_lines: Vec<usize>,
+    inline_if_stop_lines: Vec<usize>,
+    last_expr_ended_with_block: bool,
     syntax_resolver: &'static dyn SyntaxRuleResolver,
     stager_types_by_name: HashMap<String, StageRTypeKind>,
     stager_types_by_dc: HashMap<DcChar, StageRTypeKind>,
@@ -601,6 +607,20 @@ impl Parser {
         res
     }
 
+    fn parse_foreach_binding_from_tokens(
+        &mut self,
+    ) -> Result<(StageLType, String, Span)> {
+        let mut pos = self.pos;
+        let ctx = self.type_ctx();
+        let res = parse_foreach_binding_from_tokens_with_ctx(
+            &self.tokens,
+            &mut pos,
+            &ctx,
+        );
+        self.pos = pos;
+        res
+    }
+
     fn parse_optional_typed_name_from_tokens(
         &mut self,
         ctx_desc: &str,
@@ -635,7 +655,7 @@ impl Parser {
         &mut self,
         word: &str,
         span: Span,
-    ) -> Result<StageLType> {
+    ) -> Result<(StageLType, usize)> {
         let mut pos = self.pos;
         let ctx = self.type_ctx();
         let res = parse_anon_routine_ret_after_head_with_ctx(
@@ -746,31 +766,6 @@ impl Parser {
         Ok(tok.span)
     }
 
-    fn expect_double_colon(&mut self, context_desc: &str) -> Result<Span> {
-        while let Some(tok) = self.peek() {
-            if matches!(tok.kind, LexKind::Comment { .. }) {
-                let pc = self.consume_comments(false)?;
-                let _ = pc;
-            } else {
-                break;
-            }
-        }
-        let tok = self
-            .peek()
-            .with_context(|| {
-                format!("Expected '::' {context_desc}, found EOF")
-            })?
-            .clone();
-        ensure!(
-            matches!(tok.kind, LexKind::DoubleColon),
-            "Expected '::' {context_desc} at {}, found {:?}",
-            tok.span,
-            tok.kind
-        );
-        self.pos = self.pos.saturating_add(1);
-        Ok(tok.span)
-    }
-
     fn lookup_verb_arity(&self, name: &str) -> Option<usize> {
         for scope in self.verb_scopes.iter().rev() {
             if let Some(&arity) = scope.get(name) {
@@ -802,36 +797,78 @@ mod tests {
     use std::collections::HashSet;
 
     #[crate::ctb_test]
-    fn test_sl3_forbids_legacy_braces_and_bare_strings_and_evaluates_do_blocks()
+    fn test_sl3_forbids_open_brace_and_bare_strings_and_evaluates_indented_blocks()
     {
-        // Curly braces and bare "..." belong to StageR 3 / .EM sugar, not StageL 3
-        let err_brace = parse_module("v/u32/f u32/a :: do { u32/a }.\n")
-            .expect_err("braces must fail in StageL 3");
+        // Opening '{' and bare "..." belong to EM3 / StageR 3 sugar, not StageL 3
+        let err_brace = parse_module("v/u32/f u32/a } { u32/a }.\n")
+            .expect_err("open brace must fail in StageL 3");
         assert!(err_brace.to_string().contains("brace"));
 
         let err_bare_str = parse_module("const l/u8/s \"hi\".\n")
             .expect_err("bare string must fail in StageL 3");
         assert!(err_bare_str.to_string().contains("StageR 3"));
 
-        // Single-line :: vs multi-statement indented do :: equivalence
+        // Multi-statement indented blocks on `if` / `else` without `do`
         let single_stmt = r#"v/u32/calc u32/lhs u32/rhs
     test cases
         in u32:3 u32:4
-        out u32:12.
+        out u32:12
         in u32:5 u32:2
-        out u32:7.
+        out u32:7
     let u32/outVal.
-    if gt u32/lhs u32/rhs do
+    if gt u32/lhs u32/rhs
         set u32/outVal add u32/lhs u32/rhs.
-        u32/outVal.
-    :: do
+    else
         set u32/outVal mul u32/lhs u32/rhs.
-        u32/outVal.
-    ::.
     u32/outVal.
 "#;
         let r = run_module_inline_tests(single_stmt).expect("run tests");
         assert_eq!(r.ensure_all_passed().unwrap(), 2);
+    }
+
+    #[crate::ctb_test]
+    fn test_explicit_call_closing_rejects_unclosed_sibling_calls() {
+        // Without '}' closing `eq /c dc:254` and `set /found true`, `set` / `eq`
+        // swallow trailing tokens instead of closing mid-line by verb arity!
+        let missing_closers = r#"v/b/has254 l/dc/cs
+    let b/found false.
+    foreach dc/c: /cs
+        if eq /c dc:254 set /found true nop.
+    /found.
+"#;
+        assert!(
+            parse_sr3_module(missing_closers).is_err(),
+            "missing inline '}}' call closer must be rejected"
+        );
+
+        let missing_foreach_colon = r#"v/b/has254 l/dc/cs
+    let b/found false.
+    foreach dc/c /cs
+        if eq /c dc:254 } set /found true.
+    /found.
+"#;
+        assert!(
+            parse_sr3_module(missing_foreach_colon).is_err(),
+            "foreach without ':' after TYPE/name must be rejected"
+        );
+
+        // Both explicit inline '}' and multi-line indented forms succeed:
+        let valid_inline_and_indented = r#"v/b/has254Inline l/dc/cs
+    let b/found false.
+    foreach dc/c: /cs
+        if eq /c dc:254 } set /found true } nop.
+    /found.
+
+v/b/has254Indented l/dc/cs
+    let b/found false.
+    foreach dc/c: /cs
+        if eq /c dc:254
+            set /found true.
+    /found.
+"#;
+        let parsed = parse_sr3_module(valid_inline_and_indented)
+            .expect("explicit '}' and indented forms must parse");
+        assert_eq!(parsed.items.len(), 2);
     }
 
     #[crate::ctb_test]
@@ -874,33 +911,27 @@ mod tests {
     #[crate::ctb_test]
     fn test_sl3_requires_const_for_nested_routines_in_blocks() {
         let err_bare_nested =
-            parse_module("v/u32/f u32/a\n    v/u32/g :: u32/a.\n    g.\n")
+            parse_module("v/u32/f u32/a\n    v/u32/g } u32/a.\n    g.\n")
                 .expect_err("bare nested v/... in routine block must fail");
         assert!(err_bare_nested.to_string().contains("const"));
 
-        let err_bare_do =
-            parse_module("v/u32/f u32/a :: do v/u32/g :: u32/a. g. ::.\n")
-                .expect_err("bare nested v/... in do block must fail");
-        assert!(err_bare_do.to_string().contains("const"));
-
         let err_let_nested =
-            parse_module("v/u32/f u32/a\n    let v/u32/g :: u32/a.\n    g.\n")
+            parse_module("v/u32/f u32/a\n    let v/u32/g } u32/a.\n    g.\n")
                 .expect_err("let v/... must fail");
         assert!(err_let_nested.to_string().contains("const v/u32/g"));
 
-        let err_top_const = parse_module("const v/u32/f u32/a :: u32/a.\n")
+        let err_top_const = parse_module("const v/u32/f u32/a } u32/a.\n")
             .expect_err("top-level const v/... must remain disallowed");
         assert!(err_top_const.to_string().contains("Redundant 'const'"));
 
         let ok_nested = r#"v/u32/f u32/a
     test nestedConst
         in u32:10
-        out u32:15.
+        out u32:15
     let u32/acc u32/a.
-    const v/u32/readAcc :: do
-        const v/u32/plusFive :: add u32/acc u32:5.
+    const v/u32/readAcc
+        const v/u32/plusFive } add u32/acc u32:5.
         plusFive.
-    ::.
     readAcc.
 "#;
         let rep = run_module_inline_tests(ok_nested).expect("run nestedConst");
