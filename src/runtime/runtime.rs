@@ -71,6 +71,134 @@ pub async fn post_frame_to_workspace(
     ipc.send_data_plane_message(bytes, content_type).await
 }
 
+/// Loads a serialized document into native [`ctb_formats_dcstring::DcMstring`]
+/// representation via [`ctb_formats_conversion`].
+///
+/// # Errors
+/// Returns an error if format autodetection or conversion fails.
+pub fn load_document(
+    bytes: &[u8],
+    filename_hint: Option<&str>,
+    from: Option<ctb_formats_conversion::convert_api::SupportedDcInputFormat>,
+    permissive: bool,
+) -> Result<ctb_formats_conversion::convert_api::DcConversionResult> {
+    use ctb_formats_conversion::convert_api::{
+        DcConversionOptions, FormatSpec, convert_bytes_to_dcmstring,
+    };
+    let options = DcConversionOptions {
+        format: match from {
+            Some(fmt) => FormatSpec::Format(fmt),
+            None => FormatSpec::Auto,
+        },
+        allow_binary_encapsulation: false,
+        permissive,
+    };
+    convert_bytes_to_dcmstring(bytes, filename_hint, &options)
+}
+
+/// Constructs a validated drawable display frame from an evaluated [`DcMstr`]
+/// document using the graph-resident StageR 3 `std/runtime/runtime`
+/// `prepareDisplayFrame` routine (retaining a host fallback strictly for
+/// pre-migration historical `Dc 641` snapshots that predate
+/// `std/runtime/runtime`).
+///
+/// # Errors
+/// Returns an error if graph display-frame lowering fails.
+pub fn prepare_display_frame_with_resolver(
+    doc: &ctb_formats_dcstring::DcMstr,
+    resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
+) -> Result<ctb_formats_dcstring::DcMstring> {
+    use ctb_formats_dcstring::{DcChar, DcMixedChunk, DcMstring};
+
+    let opt_pin = SystemSupervisorAdmission::scan_first_pin_description(
+        doc, resolver,
+    )?;
+    let pinned_holder = if let Some((_, pin_id)) = opt_pin {
+        ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(pin_id)
+            .ok()
+    } else {
+        None
+    };
+    let active_resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
+        if let Some(ref pinned) = pinned_holder {
+            pinned.as_ref()
+        } else {
+            resolver
+        };
+
+    if let Some(sg) = active_resolver.seed_graph() {
+        let ns = [
+            "std".to_string(),
+            "runtime".to_string(),
+            "runtime".to_string(),
+        ];
+        if let Ok(exports) = sg.resolve_stagel_namespace_exports(&ns)
+            && let Some(subjs) = exports.get("prepareDisplayFrame")
+            && let Some(&subj_sh) = subjs.first()
+        {
+            let routine_dc = DcChar::from_u128(subj_sh.to_global_id()?);
+            let chars: Vec<DcChar> = doc.to_dc_string()?.chars().collect();
+            if let Some(frame) =
+                ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+                    routine_dc,
+                    &chars,
+                    active_resolver,
+                    None,
+                )?
+            {
+                return Ok(frame);
+            }
+        }
+    }
+
+    let lowered = ctb_formats_dcstring::apply_semantic_to_text_with_resolver(
+        doc,
+        active_resolver,
+    )?;
+    let mut out = DcMstring::new();
+    for chunk in lowered.chunks() {
+        match chunk {
+            DcMixedChunk::Text(text) => {
+                let mut iter = text.chars().peekable();
+                while let Some(ch) = iter.next() {
+                    let gid = ch.to_u128();
+                    if gid == 0x000D {
+                        if iter.peek().map(|c| c.to_u128()) == Some(0x000A) {
+                            let _ = iter.next();
+                        }
+                        out.push_char(DcChar::from('\u{0085}'));
+                    } else if gid == 0x000A || gid == 0x0085 {
+                        out.push_char(DcChar::from('\u{0085}'));
+                    } else if gid == 0x0009 {
+                        for _ in 0..4 {
+                            out.push_char(DcChar::from(' '));
+                        }
+                    } else {
+                        let cat = active_resolver.general_category_code(gid);
+                        let is_scalar = u32::try_from(gid)
+                            .ok()
+                            .and_then(char::from_u32)
+                            .is_some();
+                        if !is_scalar
+                            || cat.starts_with('C')
+                            || cat.starts_with("!C")
+                        {
+                            out.push_char(DcChar::from('\u{FFFD}'));
+                        } else {
+                            out.push_char(ch);
+                        }
+                    }
+                }
+            }
+            DcMixedChunk::Binary { data, .. }
+            | DcMixedChunk::BinaryWithMetadata { data, .. } => {
+                out.push_str(&format!("[binary data: {} bytes]", data.len()));
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Test function demonstrating nested document runtime spawning via
 /// dependency-injected IPC.
 ///

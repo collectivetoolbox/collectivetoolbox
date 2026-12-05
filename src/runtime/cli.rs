@@ -19,11 +19,11 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! CLI argument parsing and execution dispatch for `ctoolbox run`.
 //!
-//! Compiles and executes an arbitrary Document Character (`Dc`) document or
-//! StageL 3 / StageR 3 / WAT / `.WASM` program through the `Dc 1936` execution
-//! kernel (`[Dc 1938 <pin> [Dc 2608 <quoted_doc>]]`), and renders the evaluated
-//! semantic `DcMstring` output via `ctb-renderer` (`RenderTarget::Teletype`
-//! plain-text UTF-8 lowering by default).
+//! Loads any supported document or source format via [`crate::load_document`],
+//! executes it through the `Dc 1936` execution kernel
+//! (`[Dc 1938 <pin> [Dc 2608 <quoted_doc>]]`), constructs a drawable display
+//! frame in the runtime (`std/runtime/runtime`), and renders that frame via
+//! `ctb-renderer`.
 
 #[allow(
     unused_imports,
@@ -34,21 +34,21 @@ use crate::utilities::*;
 
 use std::path::{Path, PathBuf};
 
-use ctb_formats_conversion::convert_api::{
-    DcConversionOptions, FormatSpec, SupportedDcInputFormat,
-    convert_bytes_to_dcmstring,
-};
 use ctb_formats_conversion::convert_bytes::format_supported_input_formats_table;
 use ctb_formats_dcstring::{
-    DcChar, DcMstr, DcMstring, SeedGraphIndex, SyntaxRuleResolver,
+    DcChar, DcMstr, DcMstring, SyntaxRuleResolver,
 };
-use ctb_formats_utilities::{CliInputSourceArgs, CliOutputDestArgs};
+use ctb_formats_utilities::{
+    CliAutoDocumentInputArgs, CliInputSourceArgs, CliOutputDestArgs,
+};
 use ctb_renderer::{
     RenderMode, RenderSettings, RenderTarget, render_dc_document_with_resolver,
 };
-use ctb_utilities::FormatId;
 
-use crate::{ExecutionContext, SystemSupervisorAdmission};
+use crate::{
+    ExecutionContext, SystemSupervisorAdmission, load_document,
+    prepare_display_frame_with_resolver,
+};
 
 /// Global static lazy help footer for `ctoolbox run`.
 pub static RUN_AFTER_HELP: std::sync::LazyLock<String> =
@@ -57,7 +57,7 @@ pub static RUN_AFTER_HELP: std::sync::LazyLock<String> =
             "Supported document input formats (--from):",
         );
         format!(
-            "{in_formats}\n\nAdditional executable source formats (--from or by extension):\n  sr3 (f657, .sr3): StageR 3 module\n  sl3 (f656, .sl3): StageL 3 module\n  elad (f17, .elad, .emd): EITE Language in ASCII documents\n  ems (f914, .ems, .elq): EMS short-Dc sequence\n  dems (f915, .dems, .delq): Documented EMS short-Dc sequence\n  wat (.wat): WebAssembly Text Format\n\nExamples:\n  $ ctoolbox run -f hello-world.emd\n  $ ctoolbox run -f idiomatic-hello-world.ems\n  $ ctoolbox run --from dcsh \"256 258 260 262 264 263 57 86 93 93 96 261 259\"\n  $ ctoolbox run -f prog.sr3 --program-input \"world\""
+            "{in_formats}\n\nExamples:\n  $ ctoolbox run -f hello-world.emd\n  $ ctoolbox run -f idiomatic-hello-world.ems\n  $ ctoolbox run --from dcsh \"256 258 260 262 264 263 57 86 93 93 96 261 259\"\n  $ ctoolbox run -f prog.sr3 --program-input \"world\""
         )
     });
 
@@ -98,200 +98,45 @@ impl From<RunTarget> for RenderTarget {
     }
 }
 
-/// Parsed `--from` specification for `ctoolbox run`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RunInputFormat {
-    /// Registered `FormatId` (`SupportedDcInputFormat`, `StageR3`, `StageL3`, `Elad`, `Ems`, `Dems`, etc.).
-    Format(FormatId),
-    /// WebAssembly Text Format (`.wat`).
-    Wat,
-}
-
-/// Parses a CLI `--from` flag into [`RunInputFormat`].
-///
-/// # Errors
-/// Returns a human-readable format table string if `raw` is unknown.
-pub fn parse_run_input_format(
-    raw: &str,
-) -> std::result::Result<RunInputFormat, String> {
-    let trimmed = raw.trim();
-    if trimmed.eq_ignore_ascii_case("wat") {
-        return Ok(RunInputFormat::Wat);
-    }
-    if let Ok(supported) = trimmed.parse::<SupportedDcInputFormat>() {
-        return Ok(RunInputFormat::Format(supported.to_format_id()));
-    }
-    if let Some(fid) = FormatId::from_shorthand(trimmed)
-        .or_else(|| FormatId::from_ident(trimmed))
-    {
-        return Ok(RunInputFormat::Format(fid));
-    }
-    Err(format_supported_input_formats_table(&format!(
-        "Invalid input format '{raw}'. Specify --from with sr3, sl3, elad, ems, dems, wat, or one of:"
-    )))
-}
-
 /// CLI arguments for `ctoolbox run`.
 #[derive(clap::Args, Debug, Clone, PartialEq, Eq, Default)]
 pub struct RunArgs {
-    /// Document source text. If omitted, reads from `--file` or standard input.
-    pub input: Option<String>,
+    /// Standard document input arguments (positional/file input, `--from`, `--permissive`).
+    #[command(flatten)]
+    pub document_in: CliAutoDocumentInputArgs,
 
-    /// Input format (autodetected if omitted; accepts nickname, `FormatId` name, or `f<N>` shorthand)
-    #[arg(long = "from", value_parser = parse_run_input_format)]
-    pub from: Option<RunInputFormat>,
-
-    /// Parse input document in permissive mode (recovering from non-fatal format warnings)
-    #[arg(long = "permissive")]
-    pub permissive: bool,
-
-    /// Parse input document in strict mode
+    /// Parse input document in strict mode.
     #[arg(long = "strict", conflicts_with = "permissive")]
     pub strict: bool,
 
-    /// Input document file path (or `-` for stdin)
-    #[arg(short = 'f', long = "file")]
-    pub file: Option<PathBuf>,
+    /// Standard output destination arguments (`-o`/`--output`, `-F`/`--force`).
+    #[command(flatten)]
+    pub output_dest: CliOutputDestArgs,
 
-    /// Output file path (or `-` for stdout)
-    #[arg(short = 'o', long = "output")]
-    pub output: Option<PathBuf>,
-
-    /// Overwrite existing output file without prompt
-    #[arg(short = 'F', long = "force")]
-    pub force: bool,
-
-    /// Optional UTF-8 payload passed to the executed program's input mailbox
+    /// Optional UTF-8 payload passed to the executed program's input mailbox.
     #[arg(long = "program-input")]
     pub program_input: Option<String>,
 
-    /// Optional file path containing raw input bytes for the executed program's input mailbox
+    /// Optional file path containing raw input bytes for the executed program's input mailbox.
     #[arg(long = "program-input-file", conflicts_with = "program_input")]
     pub program_input_file: Option<PathBuf>,
 
-    /// Rendering target (`teletype` plain-text UTF-8 output by default)
+    /// Rendering target (`teletype` plain-text UTF-8 output by default).
     #[arg(long = "target", value_enum, default_value_t = RunTarget::Teletype)]
     pub target: RunTarget,
 }
 
 impl RunArgs {
-    /// Adapts input positional/file fields into [`CliInputSourceArgs`].
+    /// Returns a reference to the underlying [`CliInputSourceArgs`].
     #[must_use]
-    pub fn input_source(&self) -> CliInputSourceArgs {
-        CliInputSourceArgs {
-            input: self.input.clone(),
-            file: self.file.clone(),
-        }
+    pub fn input_source(&self) -> &CliInputSourceArgs {
+        &self.document_in.source
     }
 
-    /// Adapts output destination fields into [`CliOutputDestArgs`].
+    /// Returns a reference to the underlying [`CliOutputDestArgs`].
     #[must_use]
-    pub fn output_dest(&self) -> CliOutputDestArgs {
-        CliOutputDestArgs {
-            output: self.output.clone(),
-            force: self.force,
-        }
-    }
-}
-
-fn load_executable_dc_document(
-    bytes: &[u8],
-    filename_hint: Option<&str>,
-    from: Option<RunInputFormat>,
-    permissive: bool,
-) -> Result<DcMstring> {
-    let ext_lower = filename_hint
-        .and_then(|name| Path::new(name).extension())
-        .and_then(|e| e.to_str())
-        .map(str::to_ascii_lowercase);
-
-    let resolved = if let Some(explicit) = from {
-        Some(explicit)
-    } else if ext_lower.as_deref() == Some("wat") {
-        Some(RunInputFormat::Wat)
-    } else {
-        ctb_formats_detection::detect_format_id(
-            Some(bytes),
-            filename_hint,
-            None,
-        )
-        .map(RunInputFormat::Format)
-    };
-
-    match resolved {
-        Some(RunInputFormat::Wat) => {
-            let src = std::str::from_utf8(bytes)
-                .context("WAT input is not valid UTF-8")?;
-            ctb_formats_dcstring::wat_to_dcmstring(src)
-        }
-        Some(RunInputFormat::Format(FormatId::StageR3)) => {
-            let src = std::str::from_utf8(bytes)
-                .context("StageR 3 (.sr3) input is not valid UTF-8")?;
-            let sg = SeedGraphIndex::shared()?;
-            let tokens = ctb_formats_dcstring::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(
-                src, sg,
-            )?;
-            let mut doc = DcMstring::new();
-            for tok in tokens {
-                doc.push_char(tok);
-            }
-            Ok(doc)
-        }
-        Some(RunInputFormat::Format(FormatId::StageL3)) => {
-            let src = std::str::from_utf8(bytes)
-                .context("StageL 3 (.sl3) input is not valid UTF-8")?;
-            let sg = SeedGraphIndex::shared()?;
-            let tokens = ctb_formats_dcstring::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(
-                src, sg,
-            )?;
-            let mut doc = DcMstring::new();
-            for tok in tokens {
-                doc.push_char(tok);
-            }
-            Ok(doc)
-        }
-        Some(RunInputFormat::Format(FormatId::Elad)) => {
-            let (doc, log) =
-                ctb_formats_dcstring::eite::elad_to_dcmstring_with_options(
-                    bytes, permissive,
-                )?;
-            emit_format_log(&log);
-            Ok(doc)
-        }
-        Some(RunInputFormat::Format(FormatId::Ems | FormatId::Dems)) => {
-            let (doc, log) =
-                ctb_formats_dcstring::eite::sems_to_dcmstring_with_options(
-                    bytes, true,
-                )?;
-            emit_format_log(&log);
-            Ok(doc)
-        }
-        Some(RunInputFormat::Format(fid)) => {
-            let options = DcConversionOptions {
-                format: if fid == FormatId::Text {
-                    FormatSpec::Format(SupportedDcInputFormat::Utf8)
-                } else {
-                    FormatSpec::FormatId(fid)
-                },
-                allow_binary_encapsulation: false,
-                permissive,
-            };
-            let res =
-                convert_bytes_to_dcmstring(bytes, filename_hint, &options)?;
-            emit_format_log(&res.log);
-            Ok(res.document)
-        }
-        None => {
-            let options = DcConversionOptions {
-                format: FormatSpec::Auto,
-                allow_binary_encapsulation: false,
-                permissive,
-            };
-            let res =
-                convert_bytes_to_dcmstring(bytes, filename_hint, &options)?;
-            emit_format_log(&res.log);
-            Ok(res.document)
-        }
+    pub fn output_dest(&self) -> &CliOutputDestArgs {
+        &self.output_dest
     }
 }
 
@@ -306,11 +151,12 @@ fn emit_format_log(log: &ctb_formats_utilities::FormatLog) {
 }
 
 /// Executes an already-loaded [`DcMstr`] document through the `Dc 1936` execution
-/// kernel and renders its combined yielded frames and completion output with
-/// `settings`.
+/// kernel, constructs its drawable display frame in the runtime, and renders it
+/// with `settings`.
 ///
 /// # Errors
-/// Returns an error if compilation, execution, resource limits, or rendering fail.
+/// Returns an error if compilation, execution, resource limits, display-frame
+/// construction, or rendering fail.
 pub fn run_dc_document_to_rendered_bytes(
     ordinary_doc: &DcMstr,
     program_input: &DcMstr,
@@ -363,11 +209,9 @@ pub fn run_dc_document_to_rendered_bytes(
             default_resolver.as_ref()
         };
 
-    render_dc_document_with_resolver(
-        &combined_output,
-        settings,
-        render_resolver,
-    )
+    let display_frame =
+        prepare_display_frame_with_resolver(&combined_output, render_resolver)?;
+    render_dc_document_with_resolver(&display_frame, settings, render_resolver)
 }
 
 /// Executes the `ctoolbox run` CLI subcommand.
@@ -376,8 +220,9 @@ pub fn run_dc_document_to_rendered_bytes(
 /// `Ok(None)` when output was written directly to `-o`/`--output`.
 ///
 /// # Errors
-/// Returns an error if reading inputs, parsing the document, executing via
-/// `Dc 1936`, rendering, or writing output fails.
+/// Returns an error if reading inputs, loading the document, executing via
+/// `Dc 1936`, constructing the display frame, rendering, or writing output
+/// fails.
 pub fn execute_cli_run<FRead>(
     args: RunArgs,
     read_data: FRead,
@@ -385,21 +230,23 @@ pub fn execute_cli_run<FRead>(
 where
     FRead: Fn(&Path) -> Result<Vec<u8>>,
 {
-    let input_bytes = args.input_source().read_bytes(&read_data)?;
-    let filename_hint = args.file.as_deref().and_then(|p| {
-        if p == Path::new("-") {
-            None
-        } else {
-            p.file_name().and_then(|n| n.to_str())
-        }
-    });
-    let permissive = args.permissive && !args.strict;
-    let ordinary_doc = load_executable_dc_document(
+    let input_bytes = args.document_in.read_bytes(&read_data)?;
+    let filename_hint =
+        args.document_in.source.file.as_deref().and_then(|p| {
+            if p == Path::new("-") {
+                None
+            } else {
+                p.file_name().and_then(|n| n.to_str())
+            }
+        });
+    let permissive = args.document_in.permissive && !args.strict;
+    let loaded = load_document(
         &input_bytes,
         filename_hint,
-        args.from,
+        args.document_in.from,
         permissive,
     )?;
+    emit_format_log(&loaded.log);
 
     let mut program_input_doc = DcMstring::new();
     if let Some(ref prog_in_str) = args.program_input {
@@ -420,11 +267,11 @@ where
         target: RenderTarget::from(args.target),
     };
     let rendered = run_dc_document_to_rendered_bytes(
-        &ordinary_doc,
+        &loaded.document,
         &program_input_doc,
         &render_settings,
     )?;
-    args.output_dest().write_or_stdout(rendered)
+    args.output_dest.write_or_stdout(rendered)
 }
 
 #[cfg(test)]
@@ -440,6 +287,7 @@ where
 )]
 mod tests {
     use super::*;
+    use ctb_formats_conversion::convert_api::SupportedDcInputFormat;
 
     fn workspace_fixture_path(rel: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -447,58 +295,73 @@ mod tests {
             .join(rel)
     }
 
+    fn run_args_from_str(
+        src: &str,
+        from: SupportedDcInputFormat,
+    ) -> RunArgs {
+        RunArgs {
+            document_in: CliAutoDocumentInputArgs {
+                source: CliInputSourceArgs {
+                    input: Some(src.to_string()),
+                    file: None,
+                },
+                from: Some(from),
+                permissive: false,
+            },
+            ..Default::default()
+        }
+    }
+
+    fn run_args_from_file(path: PathBuf) -> RunArgs {
+        RunArgs {
+            document_in: CliAutoDocumentInputArgs {
+                source: CliInputSourceArgs {
+                    input: None,
+                    file: Some(path),
+                },
+                from: None,
+                permissive: false,
+            },
+            ..Default::default()
+        }
+    }
+
     #[crate::ctb_test]
     fn runs_hello_world_emd_and_ems_fixtures_to_teletype_utf8() -> Result<()> {
         let emd_path = workspace_fixture_path(
             "src/formats/dct_el/fixtures/examples/example-documents/hello-world/hello-world.emd",
         );
-        let out_emd = execute_cli_run(
-            RunArgs {
-                file: Some(emd_path),
-                ..Default::default()
-            },
-            |p| Ok(std::fs::read(p)?),
-        )?
-        .unwrap();
+        let out_emd =
+            execute_cli_run(run_args_from_file(emd_path), |p| {
+                Ok(std::fs::read(p)?)
+            })?
+            .unwrap();
         assert_eq!(String::from_utf8(out_emd)?, "Hello, World!\n");
 
         let idiom_emd_path = workspace_fixture_path(
             "src/formats/dct_el/fixtures/examples/example-documents/hello-world/idiomatic-hello-world.emd",
         );
-        let out_idiom_emd = execute_cli_run(
-            RunArgs {
-                file: Some(idiom_emd_path),
-                ..Default::default()
-            },
-            |p| Ok(std::fs::read(p)?),
-        )?
-        .unwrap();
+        let out_idiom_emd =
+            execute_cli_run(run_args_from_file(idiom_emd_path), |p| {
+                Ok(std::fs::read(p)?)
+            })?
+            .unwrap();
         assert_eq!(String::from_utf8(out_idiom_emd)?, "Hello, World!\n\n");
 
         let idiom_ems_path = workspace_fixture_path(
             "src/formats/dct_el/fixtures/examples/example-documents/hello-world/idiomatic-hello-world.ems",
         );
-        let out_idiom_ems = execute_cli_run(
-            RunArgs {
-                file: Some(idiom_ems_path),
-                ..Default::default()
-            },
-            |p| Ok(std::fs::read(p)?),
-        )?
-        .unwrap();
+        let out_idiom_ems =
+            execute_cli_run(run_args_from_file(idiom_ems_path), |p| {
+                Ok(std::fs::read(p)?)
+            })?
+            .unwrap();
         assert_eq!(String::from_utf8(out_idiom_ems)?, "Hello, World!\n");
         Ok(())
     }
 
     #[crate::ctb_test]
     fn runs_lexical_scope_assignment_and_equiv_rep_dc_document() -> Result<()> {
-        // Document:
-        // [greeting] = "Outer"
-        // 541 (Enter scope)
-        //   [greeting] = 397 [list * "Inner", 6 f199 128 7]
-        //   256 (lang.say) 258 (540 [greeting]) 259
-        // 542 (Exit scope)
-        // 256 (lang.say) 258 (540 [greeting]) 259
         let dcsh = concat!(
             "235 ",
             "270 u67 u72 u65 u65 u74 271 269 260 262 264 263 u4f u75 u74 u65 u72 261 ",
@@ -511,11 +374,7 @@ mod tests {
             "236"
         );
         let out = execute_cli_run(
-            RunArgs {
-                input: Some(dcsh.to_string()),
-                from: Some(RunInputFormat::Format(FormatId::Dcsh)),
-                ..Default::default()
-            },
+            run_args_from_str(dcsh, SupportedDcInputFormat::Dcsh),
             |_| Ok(Vec::new()),
         )?
         .unwrap();
@@ -525,8 +384,6 @@ mod tests {
 
     #[crate::ctb_test]
     fn runs_historical_dc_641_pinned_lang_say_document() -> Result<()> {
-        // Historical pin l8589958834 (predates StageR 3 Dc 2608 and f19) + Dc 235 .. Dc 256 .. Dc 236
-        // using short Dcs for "Hi!" (57, 90, 19) + Dc 255 escape test.
         let dcsh = concat!(
             "641 l8589958834 ",
             "235 ",
@@ -535,11 +392,7 @@ mod tests {
             "236"
         );
         let out = execute_cli_run(
-            RunArgs {
-                input: Some(dcsh.to_string()),
-                from: Some(RunInputFormat::Format(FormatId::Dcsh)),
-                ..Default::default()
-            },
+            run_args_from_str(dcsh, SupportedDcInputFormat::Dcsh),
             |_| Ok(Vec::new()),
         )?
         .unwrap();
@@ -548,51 +401,142 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn runs_stager3_and_stagel3_programs_with_program_input() -> Result<()> {
+    fn runs_stager3_stagel3_and_wat_programs() -> Result<()> {
         let sr3_src = concat!(
             "ns app/cli_hello.\n",
             "pub v/l/u8/step l/u8/input\n",
             "    concat concat b\"Hello, \" /input b\"!/n\".\n",
         );
-        let out_sr3 = execute_cli_run(
-            RunArgs {
-                input: Some(sr3_src.to_string()),
-                from: Some(RunInputFormat::Format(FormatId::StageR3)),
-                program_input: Some("CLI".to_string()),
-                ..Default::default()
-            },
-            |_| Ok(Vec::new()),
-        )?
-        .unwrap();
+        let mut sr3_args =
+            run_args_from_str(sr3_src, SupportedDcInputFormat::StageR3);
+        sr3_args.program_input = Some("CLI".to_string());
+        let out_sr3 = execute_cli_run(sr3_args, |_| Ok(Vec::new()))?.unwrap();
         assert_eq!(String::from_utf8(out_sr3)?, "Hello, CLI!\n");
 
-        let sl3_src = "v/l/u8/step l/u8/input :: concat b\"sl3:\" concat /input b\"/n\".\n";
-        let out_sl3 = execute_cli_run(
-            RunArgs {
-                input: Some(sl3_src.to_string()),
-                from: Some(RunInputFormat::Format(FormatId::StageL3)),
-                program_input: Some("ok".to_string()),
-                ..Default::default()
-            },
-            |_| Ok(Vec::new()),
-        )?
-        .unwrap();
+        let sl3_src =
+            "v/l/u8/step l/u8/input :: concat b\"sl3:\" concat /input b\"/n\".\n";
+        let mut sl3_args =
+            run_args_from_str(sl3_src, SupportedDcInputFormat::StageL3);
+        sl3_args.program_input = Some("ok".to_string());
+        let out_sl3 = execute_cli_run(sl3_args, |_| Ok(Vec::new()))?.unwrap();
         assert_eq!(String::from_utf8(out_sl3)?, "sl3:ok\n");
+
+        let wat_src =
+            r#"(module (func (export "main") (result i32) (i32.const 0)))"#;
+        let loaded_wat =
+            load_document(wat_src.as_bytes(), Some("prog.wat"), None, false)?;
+        assert_eq!(
+            loaded_wat.detected_format,
+            ctb_utilities::FormatId::WebAssemblyText
+        );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn runtime_display_frame_lowers_semantic_dcs_tabs_newlines_and_mixed_metadata()
+    -> Result<()> {
+        let default_res =
+            ctb_formats_dcstring::syntax::default_syntax_resolver();
+        let teletype = RenderSettings {
+            mode: RenderMode::Immediate,
+            target: RenderTarget::Teletype,
+        };
+
+        // 1. Semantic short Dcs + tab (`\t` -> 4 spaces) + newline (`Dc 120` -> `U+0085` -> `\n`)
+        let mut sem_doc = DcMstring::new();
+        for id in [57u32, 90, 117, 19, 120] {
+            sem_doc.push_char(DcChar::from_short(id));
+        }
+        let frame = prepare_display_frame_with_resolver(
+            &sem_doc,
+            default_res.as_ref(),
+        )?;
+        let rendered = render_dc_document_with_resolver(
+            &frame,
+            &teletype,
+            default_res.as_ref(),
+        )?;
+        assert_eq!(String::from_utf8(rendered)?, "Hi    !\n");
+
+        // 2. Styling stripped, error record formatted, unmappable Dc -> U+FFFD, binary -> placeholder
+        let mut styled = DcMstring::new();
+        styled.push_char(DcChar::from_short(286));
+        styled.push_char(DcChar::from_short(304));
+        styled.push_char(DcChar::from_short(288));
+        styled.push_str("Hi");
+        styled.push_char(DcChar::from_short(305));
+        styled.push_char(DcChar::from_short(287));
+        styled.push_char(DcChar::from('\n'));
+        styled.push_char(DcChar::from_short(552));
+        styled.push_str("bad");
+        styled.push_char(DcChar::from_short(553));
+        styled.push_char(DcChar::from_short(255));
+        styled.push_char(DcChar::from_short(256));
+        styled.push_binary(&[0xAB, 0xCD]);
+        let styled_frame = prepare_display_frame_with_resolver(
+            &styled,
+            default_res.as_ref(),
+        )?;
+        let styled_bytes = render_dc_document_with_resolver(
+            &styled_frame,
+            &teletype,
+            default_res.as_ref(),
+        )?;
+        assert_eq!(
+            String::from_utf8(styled_bytes)?,
+            "Hi\n[error: bad]\n\u{FFFD}[binary data: 2 bytes]"
+        );
+
+        // 3. Mixed semantic statements (`Dc 617..Dc 618` + `Dc 586` triple) omitted alongside content
+        let mut mixed = DcMstring::new();
+        mixed.push_char(DcChar::from_short(617));
+        mixed.push_char(DcChar::from_long(8_589_934_593));
+        mixed.push_str("hidden");
+        mixed.push_char(DcChar::from_short(618));
+        mixed.push_char(DcChar::from_short(586));
+        mixed.push_char(DcChar::from_short(615));
+        mixed.push_char(DcChar::from_short(280));
+        mixed.push_str("Visible");
+        let mixed_frame = prepare_display_frame_with_resolver(
+            &mixed,
+            default_res.as_ref(),
+        )?;
+        let mixed_bytes = render_dc_document_with_resolver(
+            &mixed_frame,
+            &teletype,
+            default_res.as_ref(),
+        )?;
+        assert_eq!(String::from_utf8(mixed_bytes)?, "Visible");
+
+        // 4. Historical `Dc 641` pinned document (`l8589958834`) lowers cleanly in runtime
+        let pin = 8_589_958_834u128;
+        let hist_res =
+            ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(pin)?;
+        let mut hist_doc = DcMstring::new();
+        hist_doc.push_char(DcChar::from_short(641));
+        hist_doc.push_char(DcChar::from_long(pin));
+        for id in [57u32, 86, 120] {
+            hist_doc.push_char(DcChar::from_short(id));
+        }
+        let hist_frame = prepare_display_frame_with_resolver(
+            &hist_doc,
+            hist_res.as_ref(),
+        )?;
+        let hist_bytes = render_dc_document_with_resolver(
+            &hist_frame,
+            &teletype,
+            hist_res.as_ref(),
+        )?;
+        assert_eq!(String::from_utf8(hist_bytes)?, "He\n");
         Ok(())
     }
 
     #[crate::ctb_test]
     fn rejects_unimplemented_videoterminal_target() {
-        let err = execute_cli_run(
-            RunArgs {
-                input: Some("Hello".to_string()),
-                from: Some(RunInputFormat::Format(FormatId::Utf8)),
-                target: RunTarget::Videoterminal,
-                ..Default::default()
-            },
-            |_| Ok(Vec::new()),
-        )
-        .unwrap_err();
+        let mut args =
+            run_args_from_str("Hello", SupportedDcInputFormat::Utf8);
+        args.target = RunTarget::Videoterminal;
+        let err = execute_cli_run(args, |_| Ok(Vec::new())).unwrap_err();
         assert!(err.to_string().contains("Videoterminal"));
     }
 }

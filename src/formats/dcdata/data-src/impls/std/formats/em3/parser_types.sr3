@@ -282,7 +282,6 @@ v/option/parseRes/tryParseUnaryTypeHead l/em3Token/toks u64/p
 
 : Consumes zero or more trailing `[]` array suffixes after an atomic
 : type, wrapping `baseCode` in `Dc 2576` (`l/T`) for each pair.
-: @dc l8590013758
 v/parseRes/applyTypeArraySuffixes l/em3Token/toks u64/startPos
         dcs/baseCode
     let dcs/acc /baseCode.

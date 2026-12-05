@@ -240,6 +240,7 @@ pub fn convert_bytes_to_dcmstring(
                     ctb_utilities::FormatCategory::Document,
                     ctb_utilities::FormatCategory::Encoding,
                     ctb_utilities::FormatCategory::Database,
+                    ctb_utilities::FormatCategory::Programming,
                 ],
             );
             let detected = match fid {
@@ -376,6 +377,52 @@ pub fn convert_bytes_to_dcmstring(
                 bytes,
                 options.permissive,
             )?
+        }
+        SupportedDcInputFormat::Elad => {
+            ctb_formats_dcstring::converters::eite::elad_to_dcmstring_with_options(
+                bytes,
+                options.permissive,
+            )?
+        }
+        SupportedDcInputFormat::Ems | SupportedDcInputFormat::Dems => {
+            ctb_formats_dcstring::converters::eite::sems_to_dcmstring_with_options(
+                bytes,
+                true,
+            )?
+        }
+        SupportedDcInputFormat::StageL3 => {
+            let src = std::str::from_utf8(bytes)
+                .context("StageL 3 (.sl3) input is not valid UTF-8")?;
+            let sg = ctb_formats_dcstring::SeedGraphIndex::shared()?;
+            let tokens =
+                ctb_formats_dcstring::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(
+                    src, sg,
+                )?;
+            let mut doc = DcMstring::new();
+            for tok in tokens {
+                doc.push_char(tok);
+            }
+            (doc, FormatLog::default())
+        }
+        SupportedDcInputFormat::StageR3 => {
+            let src = std::str::from_utf8(bytes)
+                .context("StageR 3 (.sr3) input is not valid UTF-8")?;
+            let sg = ctb_formats_dcstring::SeedGraphIndex::shared()?;
+            let tokens =
+                ctb_formats_dcstring::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(
+                    src, sg,
+                )?;
+            let mut doc = DcMstring::new();
+            for tok in tokens {
+                doc.push_char(tok);
+            }
+            (doc, FormatLog::default())
+        }
+        SupportedDcInputFormat::WebAssemblyText => {
+            let src = std::str::from_utf8(bytes)
+                .context("WAT (.wat) input is not valid UTF-8")?;
+            let doc = ctb_formats_dcstring::wat_to_dcmstring(src)?;
+            (doc, FormatLog::default())
         }
         SupportedDcInputFormat::Ascii => {
             ctb_formats_dcstring::converters::ascii::ascii_to_dcmstring_with_settings(

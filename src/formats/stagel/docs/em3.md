@@ -1,6 +1,7 @@
 # EM3 Specification (`f658` `.em3`)
 
 **Note**: Unlike StageL 3 and StageR 3 which wrap (mandatory!) at **70** columns, EM3 style is to wrap at **79** (optional at the language level, but good style! should generally be enforced by autoformatting) columns.
+**Note**: The EM3 parser should warn (or possibly later on, error) if it can’t roundtrip a source file perfectly.
 
 **Implementation Status**: `In Progress` (Design Specification, Linter Rules, Showcase Fixture, & Phase 1 `std/formats/em3` StageR 3 Foundation)
 - **Partially Implemented**:

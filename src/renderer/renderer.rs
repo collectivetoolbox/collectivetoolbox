@@ -35,7 +35,6 @@ pub use ctb_utilities::ipc::service_prelude::*;
 
 use ctb_formats_dcstring::{
     DcChar, DcMixedChunk, DcMstr, DcMstring, SyntaxRuleResolver,
-    apply_semantic_to_text_with_resolver,
 };
 use serde::{Deserialize, Serialize};
 
@@ -88,17 +87,17 @@ pub struct RenderSettings {
     pub target: RenderTarget,
 }
 
-/// Renders an evaluated [`DcMstr`] document snapshot according to `settings`
-/// using the bundled `HEAD` System-graph syntax resolver (unless `doc` carries
-/// its own leading `Dc 641` pin description).
+/// Renders a validated drawable [`DcMstr`] frame according to `settings`
+/// using the bundled `HEAD` System-graph syntax resolver.
 ///
-/// Currently supports [`RenderTarget::Teletype`] via the graph-resident StageR 3
-/// `FormatId::SemanticToText` (`f19` `"Semantic Dcs to text"`) lowering routine
-/// (`std/teletype.sr3`).
+/// Incoming frames must already be lowered to drawable objects by the runtime
+/// (`std/runtime/runtime`): graphical characters and `U+0085` (`NEL`) line
+/// breaks. Any character whose General Category starts with `'C'` or `"!C"`
+/// other than `U+0085` (or raw binary encapsulation on teletype) is rejected.
 ///
 /// # Errors
-/// Returns an error if `settings.target` is not yet implemented or if `f19`
-/// execution fails.
+/// Returns an error if `settings.target` is not yet implemented or if `doc`
+/// contains non-drawable characters or raw binary chunks.
 pub fn render_dc_document(
     doc: &DcMstr,
     settings: &RenderSettings,
@@ -108,12 +107,13 @@ pub fn render_dc_document(
     render_dc_document_with_resolver(doc, settings, default_resolver.as_ref())
 }
 
-/// Renders an evaluated [`DcMstr`] document snapshot according to `settings`
-/// against the supplied `resolver` (honoring historical `Dc 641` pins).
+/// Renders a validated drawable [`DcMstr`] frame according to `settings`
+/// against the supplied `resolver`.
 ///
 /// # Errors
-/// Returns an error if `settings.target` is not yet implemented or if `f19`
-/// execution fails.
+/// Returns an error if `settings.target` is not yet implemented or if `doc`
+/// contains non-drawable characters (`C*` / `!C*` except `U+0085`) or raw
+/// binary chunks.
 pub fn render_dc_document_with_resolver(
     doc: &DcMstr,
     settings: &RenderSettings,
@@ -139,28 +139,39 @@ fn render_teletype_dc_document(
     doc: &DcMstr,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<Vec<u8>> {
-    let lowered = apply_semantic_to_text_with_resolver(doc, resolver)?;
-    let mut out = Vec::with_capacity(lowered.len());
+    let mut out = Vec::with_capacity(doc.len());
     let mut utf8_buf = [0u8; 4];
-    for chunk in lowered.chunks() {
+    for chunk in doc.chunks() {
         match chunk {
             DcMixedChunk::Text(text) => {
                 for ch in text.chars() {
-                    // Reason for fallback: Any residual non-Unicode or surrogate Dc after f19 lowering renders as U+FFFD in Teletype plain-text output.
-                    let scalar = u32::try_from(ch.to_u128())
-                        .ok()
-                        .and_then(char::from_u32)
-                        .unwrap_or('\u{FFFD}');
+                    let gid = ch.to_u128();
+                    if gid == 0x0085 {
+                        out.push(b'\n');
+                        continue;
+                    }
+                    let cat = resolver.general_category_code(gid);
+                    ensure!(
+                        !cat.starts_with('C') && !cat.starts_with("!C"),
+                        "Renderer rejected non-drawable character {ch:?} (general category '{cat}') in rendered frame; only U+0085 and graphical characters are permitted"
+                    );
+                    let Some(scalar) =
+                        u32::try_from(gid).ok().and_then(char::from_u32)
+                    else {
+                        bail!(
+                            "Teletype renderer cannot encode non-Unicode drawable character {ch:?} (general category '{cat}')"
+                        );
+                    };
                     out.extend_from_slice(
                         scalar.encode_utf8(&mut utf8_buf).as_bytes(),
                     );
                 }
             }
-            DcMixedChunk::Binary { data, .. }
-            | DcMixedChunk::BinaryWithMetadata { data, .. } => {
-                let placeholder =
-                    format!("[binary data: {} bytes]", data.len());
-                out.extend_from_slice(placeholder.as_bytes());
+            DcMixedChunk::Binary { .. }
+            | DcMixedChunk::BinaryWithMetadata { .. } => {
+                bail!(
+                    "Teletype renderer rejected raw binary encapsulation in rendered frame; lower or format binary payloads in the runtime first"
+                );
             }
         }
     }
@@ -179,8 +190,22 @@ pub fn render_from_string(
 pub fn render_from_str(document: &str, settings: RenderSettings) -> String {
     if settings.target == RenderTarget::Teletype {
         let mut mstr = DcMstring::new();
-        for ch in document.chars() {
-            mstr.push_char(DcChar::from(ch));
+        let mut chars = document.chars().peekable();
+        while let Some(ch) = chars.next() {
+            if ch == '\r' {
+                if chars.peek() == Some(&'\n') {
+                    let _ = chars.next();
+                }
+                mstr.push_char(DcChar::from('\u{0085}'));
+            } else if ch == '\n' || ch == '\u{0085}' {
+                mstr.push_char(DcChar::from('\u{0085}'));
+            } else if ch == '\t' {
+                for _ in 0..4 {
+                    mstr.push_char(DcChar::from(' '));
+                }
+            } else {
+                mstr.push_char(DcChar::from(ch));
+            }
         }
         if let Ok(bytes) = render_dc_document(&mstr, &settings)
             && let Ok(rendered) = String::from_utf8(bytes)
@@ -225,61 +250,43 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn renders_semantic_short_dcs_to_teletype_utf8() -> Result<()> {
-        // Short Dcs for "Hello, World!" followed by Dc 120 (Ambiguous line feed -> '\n').
-        let short_ids: [u32; 14] =
-            [57, 86, 93, 93, 96, 30, 18, 72, 96, 99, 93, 85, 19, 120];
-        let mut doc = DcMstring::new();
-        for id in short_ids {
-            doc.push_char(DcChar::from_short(id));
-        }
-        let bytes = render_dc_document(&doc, &teletype_settings())?;
-        assert_eq!(String::from_utf8(bytes)?, "Hello, World!\n");
+    fn renders_drawable_frame_with_u0085_newlines_to_teletype_utf8()
+    -> Result<()> {
+        let mut frame = DcMstring::new();
+        frame.push_str("Hello, é⚽😀!");
+        frame.push_char(DcChar::from('\u{0085}'));
+        frame.push_str("    indented");
+        frame.push_char(DcChar::from('\u{0085}'));
+
+        let bytes = render_dc_document(&frame, &teletype_settings())?;
+        assert_eq!(String::from_utf8(bytes)?, "Hello, é⚽😀!\n    indented\n");
         Ok(())
     }
 
     #[crate::ctb_test]
-    fn strips_styling_formats_errors_and_replaces_unmappables() -> Result<()> {
-        let mut doc = DcMstring::new();
-        // Dc 286 (Begin italic), Dc 304 + Dc 288 (Red), 'H', 'i', Dc 305, Dc 287, '\n'
-        doc.push_char(DcChar::from_short(286));
-        doc.push_char(DcChar::from_short(304));
-        doc.push_char(DcChar::from_short(288));
-        doc.push_str("Hi");
-        doc.push_char(DcChar::from_short(305));
-        doc.push_char(DcChar::from_short(287));
-        doc.push_char(DcChar::from('\n'));
-        // Structured error record: Dc 552 "bad" Dc 553
-        doc.push_char(DcChar::from_short(552));
-        doc.push_str("bad");
-        doc.push_char(DcChar::from_short(553));
-        // Unmappable control Dc 256 (`lang.say` atom left unrendered) -> U+FFFD
-        doc.push_char(DcChar::from_short(255));
-        doc.push_char(DcChar::from_short(256));
-
-        let bytes = render_dc_document(&doc, &teletype_settings())?;
-        assert_eq!(String::from_utf8(bytes)?, "Hi\n[error: bad]\n\u{FFFD}");
-        Ok(())
-    }
-
-    #[crate::ctb_test]
-    fn renders_historical_pinned_document_on_teletype() -> Result<()> {
-        let pin = 8_589_958_834u128;
-        let resolver =
-            ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(pin)?;
-        let mut doc = DcMstring::new();
-        doc.push_char(DcChar::from_short(641));
-        doc.push_char(DcChar::from_long(pin));
-        for id in [57u32, 86, 120] {
-            doc.push_char(DcChar::from_short(id));
+    fn rejects_control_categories_except_u0085_and_rejects_raw_binary() {
+        for bad_dc in [
+            DcChar::from('\n'),         // Cc (U+000A)
+            DcChar::from('\t'),         // Cc (U+0009)
+            DcChar::from('\u{0000}'),   // Cc (U+0000)
+            DcChar::from('\u{200B}'),   // Cf (Zero Width Space)
+            DcChar::from_u128(0xD800),  // Cs (Surrogate)
+            DcChar::from('\u{E000}'),   // Co (Private Use)
+            DcChar::from_u128(0x0378),  // Cn (Unassigned)
+            DcChar::from_short(120),    // !Cx (Ambiguous line feed)
+            DcChar::from_short(256),    // !Cx (Say)
+        ] {
+            let mut frame = DcMstring::from("ok");
+            frame.push_char(bad_dc);
+            assert!(
+                render_dc_document(&frame, &teletype_settings()).is_err(),
+                "Expected renderer to reject non-drawable character {bad_dc:?}"
+            );
         }
-        let bytes = render_dc_document_with_resolver(
-            &doc,
-            &teletype_settings(),
-            resolver.as_ref(),
-        )?;
-        assert_eq!(String::from_utf8(bytes)?, "He\n");
-        Ok(())
+
+        let mut bin_frame = DcMstring::from("ok");
+        bin_frame.push_binary(&[0xDE, 0xAD]);
+        assert!(render_dc_document(&bin_frame, &teletype_settings()).is_err());
     }
 
     #[crate::ctb_test]

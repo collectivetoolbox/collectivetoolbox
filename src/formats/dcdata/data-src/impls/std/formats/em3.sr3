@@ -259,8 +259,7 @@ v/b/checkDiagnostics
                 while lt wrapAdd /i u64:1 len /cs do
                     if
                         and eq get /cs /i option/dc:some dc:300
-                            eq
-                                get /cs wrapAdd /i u64:1
+                            eq get /cs wrapAdd /i u64:1
                                 option/dc:some dc:516
                         set /saw300Then516 true
                         nop.
@@ -274,7 +273,8 @@ v/b/checkDiagnostics
             case err em3Diag/d false.
             case ok dcs/explicitGrp
                 match
-                    parseEm3ToDcs "fn f(u32|i32&s $x): void { nop; }"
+                    parseEm3ToDcs
+                        "fn f(u32|i32&s $x): void { nop; }"
                     case err em3Diag/d2 false.
                     case ok dcs/implicitGrp
                         eq /explicitGrp /implicitGrp.
@@ -302,11 +302,11 @@ v/b/checkDiagnostics
         ::.
     and /badDoc
         and /badEmptyList
-        and /unloweredUnion
-        and /groupedConjOverAlt
-        and /groupedAltSameAsDefault
-        and /groupedArrMatchesSlashList
-        /unclosedTypeParen.
+            and /unloweredUnion
+                and /groupedConjOverAlt
+                    and /groupedAltSameAsDefault
+                        and /groupedArrMatchesSlashList
+                            /unclosedTypeParen.
 
 : Verifies `ns`, `use ... as`, `enum`, `brand`, `opaque`, `if`/`elif`,
 : `while`, `dcs'...'`, `b"..."`, `dc'...'`, and exact `DcTF` wire

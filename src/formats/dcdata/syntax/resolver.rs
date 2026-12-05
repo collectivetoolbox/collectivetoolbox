@@ -101,6 +101,19 @@ pub trait SyntaxRuleResolver {
     fn seed_graph(&self) -> Option<&crate::seed_graph::SeedGraphIndex> {
         None
     }
+    /// Resolves the General Category code (`"Lu"`, `"Cc"`, `"Cf"`, `"!Cx"`, etc.)
+    /// for a global Document Character ID (`u128`).
+    fn general_category_code(&self, gid: u128) -> &str {
+        if let Some(sg) = self.seed_graph() {
+            return sg.general_category_code(gid);
+        }
+        if let Ok(cp) = u32::try_from(gid)
+            && cp <= 0x10_FFFF
+        {
+            return ctb_formats_unicode::general_category_code(cp);
+        }
+        "!Cx"
+    }
     /// Resolves the raw `.Semantic:Pattern` token sequence (`Dc 594 "Syntax rule"`) for `target`
     /// directly from the seed graph without constructing a Rust `SyntaxPattern` AST.
     fn resolve_rule_tokens(

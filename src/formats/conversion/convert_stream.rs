@@ -143,6 +143,7 @@ pub fn stream_reader_to_dcmwriter<R: Read, W: Write>(
                     ctb_utilities::FormatCategory::Document,
                     ctb_utilities::FormatCategory::Encoding,
                     ctb_utilities::FormatCategory::Database,
+                    ctb_utilities::FormatCategory::Programming,
                 ],
             );
             let detected = match fid {

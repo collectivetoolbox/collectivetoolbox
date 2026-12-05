@@ -334,7 +334,6 @@ Candidates Ranked by Likelihood:
 - Notebook syntax - special kind of comment maybe, like the template mode but it’s documentation/notes instead of template content?
 - Chart definitions; drawings.
 
-- Maybe the EM3 parser should warn or error if it can’t roundtrip a source file perfectly.
 - Encoding for EM3 files is DcTF (in other words, literal Dcs in their native encoding can be used in place of @123@). Since DcTF is a superset of UTF-8, ordinary UTF-8 files are the most typical form of EM3 files.
 - Note that any Dcs can be used by Dc shorthand @123@ in identifiers, module names, file names, etc. That way, even if they wouldn't be syntactically valid EM3 in that position, they can still be used.
 
