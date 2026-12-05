@@ -69,7 +69,7 @@ EM3 unifies C/PHP/Rust-style expressions, shell-style pipelines/calls, StageR 3 
 - **Explicit shell bare-string mode (`cmd,`, `->,`, and `,,,`..`'''` blocks)**:
   - General unquoted bareword strings are omitted so `v/s/foo ...; mkdir foo bar` is never ambiguous.
   - **Single-command escape (`cmd,`, `->,`)**: Attaching `,` immediately after a command verb (`mkdir, subdir` or `mkdir,subdir`) or output redirection operator (`->, example.txt`) switches **that single command's arguments** (or redirect path) into shell bare-string mode up to the end of the line or the next unquoted shell operator (`;`, `|`, `&&`, `||`, `&`, `->`, `<-`). Inside shell bare-string mode, `.` is treated as an ordinary filename character (`example.txt`), never a statement terminator.
-  - **Multi-line shell bareword blocks (`,,,`..`'''`)**: `,,,` switches from code mode into multi-line shell bare-string mode (where every command line parses as if `,`-escaped) and `'''` switches back to code mode—flipping symmetrically in a `@EM3Syntax(Shell)` profile where files/terminals start in shell mode and `'''` opens a code block, mirroring `?>`..`<?` for templates.
+  - **Multi-line shell bareword blocks (`,,,`..`'''`)**: `,,,` switches from code mode into multi-line shell bare-string mode (where command arguments parse as if `,`-escaped, while keywords like `let`/`const`/`wait`, comments `//`, `"$(...)"` interpolations, and `&`/`|` operators still work normally) and `'''` switches back to code mode—flipping symmetrically in a `@EM3Syntax(Shell)` profile where files/terminals start in shell mode and `'''` opens a code block, mirroring `?>`..`<?` for templates.
 
 ### 2.3 Whitespace-Delimited Binary Operators vs. Tight Tokens
 Requiring whitespace around binary symbolic operators separates expression operators from tight type, generic, sigil, member, range, and terminator tokens at the lexer level:
@@ -96,7 +96,7 @@ Requiring whitespace around binary symbolic operators separates expression opera
 | `` `{ ... } ``, `~$x`, `~...$xs` | Tight `` `{ ``, `~`, `~...` | Homoiconic `code` literal (Lisp backquote), typed unquote, and `l/code` splice |
 | `cmd <- src`, `val -> dst` | Spaced ` <- `, ` -> ` | Input and output file/node redirection (`->, path` for bareword path) |
 | `val ->` | Trailing spaced ` ->` | Anonymous graph `Node` creation (before `.`, `;`, `}`, or `\n`) |
-| `call &` | Trailing spaced ` &` | Spawn isolated background job returning `Job/<T>` (before `.`, `;`, `}`, or `\n`) |
+| `stmt &`, `(expr &)` | Trailing spaced ` &` | Statement-level background job returning `Job/<T>` (`let s/res = cmd &` parses as `(let s/res = cmd) &`, declaring `$res` as a blocking-on-read value; parenthesize `(expr &)` to bind the `Job/<T>` handle itself) |
 
 ### 2.4 Statement Terminators, Delimiter Newlines, Equivalent Comments, & `//!` Inner Docblocks
 - **Statement boundaries**: `.`, `;`, or an unescaped newline (once all open `(`, `[`, `{` delimiters and pending prefix/infix operand arities are satisfied) terminates a statement. As in StageL/StageR, `.` and `;` do **not** suppress a block's final value.
@@ -114,9 +114,9 @@ Requiring whitespace around binary symbolic operators separates expression opera
 ## 3. Bindings, Mutability, Shadowing (`relet`), Destructuring (`from`), & Sigils
 
 1. **Immutable bindings (`const` & bare `name = expr`)**:
-   - `const [TYPE] $name = expr` or shorthand `name = expr` (unsigiled LHS without `let`/`dim`) declares an immutable constant in the current scope.
+   - `const [TYPE] [$]name = expr` or shorthand `name = expr` (unsigiled LHS without `let`/`dim`) declares an immutable constant in the current scope.
 2. **Mutable bindings (`let` / `dim`) & strict mutation (`$name = expr`)**:
-   - `let [TYPE] $name = expr` (or `dim`, or typed `TYPE $name = expr` / `TYPE/name = expr`) declares a mutable local variable. Uninitialized `let TYPE/name.` must be definitely assigned on all paths before any read.
+   - `let [TYPE] [$]name = expr` (or `dim`, or typed `TYPE $name = expr` / `TYPE/name = expr`) declares a mutable local variable (`$` is optional on the declaration LHS after `let`/`const`/`dim`, while every read and reassignment strictly requires a sigil). Uninitialized `let TYPE/name.` must be definitely assigned on all paths before any read.
    - `$name = expr` (or StageR `set /name expr`) **only** mutates an already-declared mutable variable while preserving its static type; assigning to an undeclared or `const` name is a compile-time error.
 3. **Explicit shadowing (`relet` / `reconst`)**:
    - Accidental shadowing of an in-scope identifier with `let` or `const` is a compile-time error.
@@ -253,7 +253,11 @@ EM3 separates structural shorthands from zero-cost nominal wrappers (`Dc 2223 "D
    - A routine's output **is** its return value. Uncaptured expressions and `?>...<?` chunks stream/concatenate into the return value **only** in `s`-returning routines (including whole-file `: s`), and are compile-time errors in routines returning any other type.
 4. **Sync-by-Default Background Jobs (`&`, `Job/<T>`, `$%`, `$!`) — No `async`/`await` Coloring**:
    - All EM3 functions are synchronous/blocking by default: because the runtime suspends and resumes WASM sessions transparently at `Dc 2616 "Request host capability"` boundaries, there is no `async`/`await` function coloring—any normal function can perform blocking I/O or wait on jobs directly.
-   - Trailing `expr &` spawns an isolated runtime and renderer process via `Dc 2616 "Request host capability"` (`SpawnTask`), returning `Job/<T>` while updating script-local `$%` and capability-recorded `$!`. Callers await or cancel jobs via `$job.wait()?`, `$job.tryWait()`, `$job.cancel()`, or `wait all` (and wait across multiple channels/jobs/timeouts via `std/sync` `select`/`recvTimeout`).
+   - **Statement-level `&` vs. parenthesized `(expr &)`**:
+     - Trailing `&` binds at the statement level, spawning an isolated runtime/renderer process via `Dc 2616 "Request host capability"` (`SpawnTask`), returning `Job/<T>`, and updating script-local `$%` (job ID) and capability-recorded `$!` (PID).
+     - Backgrounding a binding statement (`let s/res = cat ./bigFile.txt &`, parsed as `(let s/res = cat ./bigFile.txt) &`) declares `$res` in the enclosing scope backed by the background job's result; reading `$res` later automatically blocks until the job completes (propagating any error from a fallible job under the enclosing routine's `throws` contract).
+     - To capture the `Job/<T>` handle itself into a variable instead of its resolved value, parenthesize the backgrounded expression: `let sixtySixJob = (double 33_u32 &);`.
+   - **Waiting & cancellation**: Callers await or cancel jobs via `$job.wait()?`, `$job.tryWait()`, `$job.cancel()`, `wait $job` (accepting a `Job/<T>` or `$%` job ID), or `wait all` (and wait across multiple channels/jobs/timeouts via `std/sync` `select`/`recvTimeout`).
 
 ---
 
@@ -389,7 +393,7 @@ EM3 separates **intra-document multi-core compute** (provably deterministic, loc
 ### 11.3 Cross-Job Synchronization via `Dc 2616 "Request host capability"` (`std/sync`)
 - Each background `Job/<T>` (`expr &`) executes in its own isolated `DcWasmSession` linear memory (there is no shared mutable C/POSIX heap across jobs, and in-memory `pthread_mutex_t` spinlocks do not exist). Because the host suspends and resumes sessions transparently at `Dc 2616 "Request host capability"` boundaries, all `std/sync` operations are ordinary synchronous calls with zero `async`/`await` function coloring.
 - Cross-job coordination uses `std/sync` capabilities mediated through `Dc 2616 "Request host capability"` (disallowed inside pure `parScope`):
-  1. **Typed message `Channel/<T>` & `Job/<T>` coordination** (`send`, `recv`, `recvTimeout`, `$job.wait()?`, `$job.cancel()`, `wait all`, and multi-source `select(...)`) for deadlock-free pipeline and actor communication.
+  1. **Typed message `Channel/<T>` & `Job/<T>` coordination** (`send`, `recv`, `recvTimeout`, `$job.wait()?`, `$job.cancel()`, `wait $job`, `wait all`, and multi-source `select(...)`) for deadlock-free pipeline and actor communication.
   2. **Atomic compare-and-swap (CAS) & workspace/graph state transactions**.
   3. **Scoped host-leased value locks (`HostLock/<T>`)**: `$lock.withLock((T &mut val) => { ... })?` yields `RequestCapability` to lease the lock and receive the current serialized `T` in `WasmTraceEvent::CapabilityInteraction { response }`, and automatically commits the updated `T` + releases the lease when the closure exits (including via `?` early return), returning `error:deadlock` on self-reentrant or cyclic waits.
 - **Standalone per-job trace replay**: Because both lease acquisition (returning `T`) and release are recorded as ordinary `CapabilityInteraction` request/response entries in that job's `WasmTraceEvent` trace, replaying a single job standalone simply feeds back its recorded `response` payloads without needing peer jobs running.

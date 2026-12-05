@@ -206,21 +206,20 @@ let &temp = "Never copy this.";
 // `&!` marks a borrowed secret zeroized deterministically on scope exit (including early `?`/`return`/`goto`); `relet` explicitly shadows `temp`.
 relet &!temp = "Secret";
 
-// Trailing `&` starts a background job in a new runtime/renderer process, returning `Job/<Node>` and updating `$%` / `$!` (sync-by-default: `$sixtySixJob.wait()?` or `wait all` blocks cleanly with no `async`/`await` coloring):
-sixtySixJob = double 33_u32 &
+// Trailing `&` binds at the statement level, spawning a background job in a new runtime/renderer process, returning `Job/<T>`, and updating `$%` / `$!`. Parenthesize `(expr &)` to capture the `Job/<T>` handle itself (instead of binding the resolved value); `$sixtySixJob.wait()?` / `wait` blocks cleanly with no `async`/`await` coloring:
+let sixtySixJob = (double 33_u32 &);
 
 jobId = $%
 pid = $!
 sixtySixNode = $sixtySixJob.wait()?;
 
-// Return values of backgrounded jobs block if read:
-
+// Backgrounding a `let` statement (`let s/res = expr &` == `(let s/res = expr) &`) binds `$res` to the backgrounded result value, blocking automatically if `$res` is read before the job completes:
 ,,,
-let s/res = cat ./bigFile.txt & // NOTE: parsed like (let s/res = cat ./bigFile.txt) &. & returns a Job. Variables must be declared before they can be used; the sixtySixJob examples above would be a syntax error, and should really be written like let sixtySixJob = (double 33_u32 &) to capture the Job into the variable instead of its value.
+let s/res = cat ./bigFile.txt &
 // do some stuff
 echo Started\ reading...
 sleep 10 // no &, so this is blocking
-echo "$(tail -n 10 $res)" // if s/res isn't ready yet, blocks until it is and then prints
+echo "$(tail -n 10 $res)" // if $res isn't ready yet, blocks until it is and then prints
 cat ./1 &
 cat ./2 &
 wait all
