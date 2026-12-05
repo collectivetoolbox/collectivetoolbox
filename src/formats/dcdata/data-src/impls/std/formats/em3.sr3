@@ -95,6 +95,7 @@ pub v/em3DcsRes/compileEm3ToStageR3 s/src
 
 : Lexes a DcTF-encoded (`f641`) `.em3` byte stream (`l/u8`, a superset
 : of UTF-8 allowing native Dc encodings directly in source).
+: @dc l8590015096
 pub v/em3LexRes/lexEm3Bytes l/u8/dctfBytes
     match decodeDcsDctf /dctfBytes
         case ok dcs/src rawLexDcs /src.
@@ -105,6 +106,7 @@ pub v/em3LexRes/lexEm3Bytes l/u8/dctfBytes
 
 : Stage A: parses a DcTF-encoded (`f641`) `.em3` byte stream into
 : normalized VSO Token Dcs (`Dc 2221 .. Dc 2222`).
+: @dc l8590015097
 pub v/em3DcsRes/parseEm3BytesToDcs l/u8/dctfBytes
     match decodeDcsDctf /dctfBytes
         case ok dcs/src rawParseDcs /src.
@@ -115,6 +117,7 @@ pub v/em3DcsRes/parseEm3BytesToDcs l/u8/dctfBytes
 
 : Compiles a DcTF-encoded (`f641`) `.em3` byte stream end-to-end
 : (Stage A + Stage B) into StageR 3 Token Dcs (`Dc 2221 .. Dc 2222`).
+: @dc l8590015098
 pub v/em3DcsRes/compileEm3BytesToStageR3 l/u8/dctfBytes
     match decodeDcsDctf /dctfBytes
         case ok dcs/src compileEm3DcsToStageR3 /src.
@@ -126,6 +129,7 @@ pub v/em3DcsRes/compileEm3BytesToStageR3 l/u8/dctfBytes
 : Graph-callable `(dcs -> dcs)` wrapper compiling EM3 source `dcs`
 : into StageR 3 Token Dcs (`Dc 2221 .. Dc 2222`) or a `Dc 552..Dc 553`
 : error record on failure.
+: @dc l8590015099
 pub v/dcs/compileEm3DocToStageR3Dcs dcs/src
     match compileEm3DcsToStageR3 /src
         case ok dcs/sr3 /sr3.
@@ -415,6 +419,7 @@ v/b/checkDeclsAndWireFormat
 : Verifies DcTF (`f641`) source encoding (native Dcs in place of
 : `@123@`) and `@123@` shorthands in identifiers, module names, and
 : file/path names across Stage A and Stage B.
+: @dc l8590015100
 v/b/checkDctfAndShorthandIdents
     test
         in

@@ -413,6 +413,7 @@ pub v/identAtStep/takeCommentsDc l/dc/toks u64/pos
     structNew identAtStep: name b"" rawSym /raw nextPos /endP ::.
 
 : Encodes `bs` as lowercase hexadecimal ASCII bytes.
+: @dc l8590015091
 v/l/u8/hexLowerBytes l/u8/bs
     let buf/u8/out bufNew u8 wrapMul len /bs u64:2.
     foreach u8/b /bs do
@@ -429,6 +430,7 @@ v/l/u8/hexLowerBytes l/u8/bs
 
 : Returns `true` iff `chars` is already a valid StageR 3 ASCII
 : identifier (`[A-Za-z_][A-Za-z0-9_]*`).
+: @dc l8590015092
 v/b/isPlainStageRIdentChars l/dc/chars
     if eq len /chars u64:0 return false nop.
     const b/okHead
@@ -449,6 +451,7 @@ v/b/isPlainStageRIdentChars l/dc/chars
 
 : Returns `origRaw` when `chars` is a plain StageR 3 identifier, or an
 : injective ASCII `_em3x_<hex>` StageR 3 identifier otherwise.
+: @dc l8590015093
 v/dcs/mangleStageRIdentSym l/dc/chars dcs/origRaw
     if isPlainStageRIdentChars /chars return /origRaw nop.
     const l/u8/canon asciiLowerBytes encodeDcsDctf conv /chars dcs.
@@ -805,6 +808,7 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
 
 : Returns `true` iff `chars` is a plain StageR 3 `FilePath` segment
 : (printable ASCII `0x21..=0x7E` excluding `'/'` `0x2F`).
+: @dc l8590015094
 v/b/isPlainStageRPathSeg l/dc/chars
     if eq len /chars u64:0 return false nop.
     foreach dc/ch /chars do
@@ -818,6 +822,7 @@ v/b/isPlainStageRPathSeg l/dc/chars
 : Reads a `Dc 260 Dc 262 Dc 264 Dc 263 <chars> Dc 261` string literal
 : inside a `f228` `FileName` segment, returning `(unmangledOrMangled,
 : nextPos)`.
+: @dc l8590015095
 v/option/identAtStep/readOnePathSegLiteral l/dc/toks u64/litPos
     const u64/n len /toks.
     if

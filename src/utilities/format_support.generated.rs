@@ -960,6 +960,9 @@ pub enum SupportedDcInputFormat {
     /// EITE Language in ASCII documents (ELAD)
     #[value(name = "elad", alias = "emd", alias = "Elad", alias = "f17")]
     Elad,
+    /// EM3
+    #[value(name = "em3", alias = "Em3", alias = "f658")]
+    Em3,
     /// EMS (short Dcs)
     #[value(name = "ems", alias = "elq", alias = "Ems", alias = "f914")]
     Ems,
@@ -1060,6 +1063,7 @@ impl SupportedDcInputFormat {
         Self::DcUtf,
         Self::Dems,
         Self::Elad,
+        Self::Em3,
         Self::Ems,
         Self::DceHex,
         Self::Iso88591,
@@ -1124,6 +1128,7 @@ impl SupportedDcInputFormat {
         FormatId::DcUtf,
         FormatId::Dems,
         FormatId::Elad,
+        FormatId::Em3,
         FormatId::Ems,
         FormatId::DceHex,
         FormatId::Iso88591,
@@ -1193,6 +1198,7 @@ impl SupportedDcInputFormat {
             Self::DcUtf => "dcutf",
             Self::Dems => "dems",
             Self::Elad => "elad",
+            Self::Em3 => "em3",
             Self::Ems => "ems",
             Self::DceHex => "hex_dce",
             Self::Iso88591 => "iso88591",
@@ -1260,6 +1266,7 @@ impl SupportedDcInputFormat {
             Self::DcUtf => FormatId::DcUtf,
             Self::Dems => FormatId::Dems,
             Self::Elad => FormatId::Elad,
+            Self::Em3 => FormatId::Em3,
             Self::Ems => FormatId::Ems,
             Self::DceHex => FormatId::DceHex,
             Self::Iso88591 => FormatId::Iso88591,
@@ -1327,6 +1334,7 @@ impl SupportedDcInputFormat {
             FormatId::DcUtf => Some(Self::DcUtf),
             FormatId::Dems => Some(Self::Dems),
             FormatId::Elad => Some(Self::Elad),
+            FormatId::Em3 => Some(Self::Em3),
             FormatId::Ems => Some(Self::Ems),
             FormatId::DceHex => Some(Self::DceHex),
             FormatId::Iso88591 => Some(Self::Iso88591),

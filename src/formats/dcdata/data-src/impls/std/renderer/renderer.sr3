@@ -85,6 +85,7 @@ pub v/result/l/u8/renderFrameToTeletype dcs/frame
 : Validates `frame` and emits the rendered teletype UTF-8 bytes inside
 : a `Dc 203 .. Dc 204` binary frame (or a `Dc 552 .. Dc 553` error
 : record if `frame` contains non-drawable characters).
+: @dc l8590015101
 pub v/dcs/renderFrameToTeletypeDcs dcs/frame
     match renderFrameToTeletype /frame
         case ok l/u8/bytes dcsFromList tokBinaryBytes /bytes.

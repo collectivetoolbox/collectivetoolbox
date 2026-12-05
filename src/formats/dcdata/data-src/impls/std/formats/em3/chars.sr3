@@ -189,6 +189,7 @@ pub v/b/isIdentContDc dc/c
 : Returns `true` iff `pos` in `src` begins an EM3 identifier (either a
 : direct identifier starter or an `@shorthand@` / `@@` escape,
 : excluding `@>` raw Dc passthrough).
+: @dc l8590015089
 pub v/b/canStartEm3IdentAt dcs/src u64/pos
     match get /src /pos
         case none false.

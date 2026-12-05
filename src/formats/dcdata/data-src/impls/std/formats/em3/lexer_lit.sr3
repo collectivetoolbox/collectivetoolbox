@@ -57,6 +57,7 @@ pub struct identStep
     u64/nextPos.
 
 : Result of scanning an EM3 identifier supporting `@shorthand@` Dcs.
+: @dc l8590015086
 pub enum identScanRes
     identStep/ok.
     em3Diag/err.
@@ -143,6 +144,7 @@ pub v/identStep/scanIdentBytes dcs/src u64/pos
 : Scans a general EM3 identifier at `pos` (allowing direct identifier
 : characters, native DcTF Dcs, and `@shorthand@` / `@@` escapes),
 : encoding the decoded identifier `dcs` as DcTF bytes (`l/u8`).
+: @dc l8590015090
 pub v/identScanRes/scanEm3Ident dcs/src lexCur/startCur u64/pos
     const u64/n len /src.
     let buf/dc/out bufNew dc u64:16.
