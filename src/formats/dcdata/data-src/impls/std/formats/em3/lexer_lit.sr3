@@ -28,8 +28,9 @@ use std/formats/em3/diag:
 ::.
 use std/formats/em3/chars:
     escStep byteEscStep eqIgnoreAsciiCase dcAsciiByte isHorizSpaceDc
-    isNewlineDc isIdentStartDc isIdentContDc isAsciiDigitDc hexDigitVal
-    decodeEm3CharEscape decodeEm3ByteEscape decodeAtShorthand
+    isNewlineDc isIdentStartDc isIdentContDc isAsciiDigitDc
+    hexDigitVal decodeEm3CharEscape decodeEm3ByteEscape
+    decodeAtShorthand
 ::.
 use std/formats/em3/token:
     interpPiece intLitPayload commentPayload tokKind
@@ -65,7 +66,8 @@ pub enum tokStepRes
 pub v/lexCur/startLexCur
     structNew lexCur: pos u64:0 line u32:1 col u32:1 ::.
 
-: Advances `cur` over a single character `ch`, updating line and column.
+: Advances `cur` over a single character `ch`, updating line and
+: column.
 pub v/lexCur/stepCur lexCur/cur dc/ch
     if eq u128FromDc /ch u128:10
         structNew lexCur:
@@ -92,7 +94,8 @@ pub v/lexCur/advanceCurTo dcs/src lexCur/cur u64/targetPos
 
 : Builds an [`em3Span`] from `startCur` to `endCur`.
 pub v/em3Span/spanBetween lexCur/startCur lexCur/endCur
-    makeSpan field /startCur pos
+    makeSpan
+        field /startCur pos
         field /endCur pos
         field /startCur line
         field /startCur col.
@@ -102,30 +105,20 @@ pub v/identStep/scanIdentBytes dcs/src u64/pos
     const u64/n len /src.
     let buf/u8/out bufNew u8 u64:16.
     let u64/i /pos.
-    while lt /i /n do
+    let b/scanning true.
+    while and /scanning lt /i /n do
         match get /src /i
-            case none
-                return
-                    structNew identStep:
-                        name bufFreeze /out nextPos /i
-                    ::.
+            case none set /scanning false.
             case some dc/ch
                 if isIdentContDc /ch
                     match dcAsciiByte /ch
-                        case none
-                            return
-                                structNew identStep:
-                                    name bufFreeze /out nextPos /i
-                                ::.
+                        case none set /scanning false.
                         case some u8/b do
                             bufPush /out /b.
                             set /i wrapAdd /i u64:1.
                         ::.
                     ::
-                    return
-                        structNew identStep:
-                            name bufFreeze /out nextPos /i
-                        ::.
+                    set /scanning false.
         ::.
     ::.
     structNew identStep: name bufFreeze /out nextPos /i ::.
@@ -154,17 +147,12 @@ pub v/u32/intTypeFormatId l/u8/name
 pub v/b/intFitsFormat u32/fmtId b/isNeg int/mag
     if and /isNeg eq /mag int:0 return false nop.
     if eq /fmtId u32:199 return true nop.
-    if eq /fmtId u32:203
-        return and not /isNeg le /mag int:255
-        nop.
+    if eq /fmtId u32:203 return and not /isNeg le /mag int:255 nop.
     if eq /fmtId u32:207
         return and not /isNeg le /mag int:4294967295
         nop.
     if eq /fmtId u32:208
-        return
-            if /isNeg
-                le /mag int:2147483648
-                le /mag int:2147483647
+        return if /isNeg le /mag int:2147483648 le /mag int:2147483647
         nop.
     if eq /fmtId u32:209
         return and not /isNeg le /mag int:18446744073709551615
@@ -213,7 +201,10 @@ v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
                     if eq /count u32:0
                         option/radixStep:none
                         option/radixStep:some
-                            structNew radixStep: val /acc nextPos /i ::.
+                            structNew radixStep:
+                                val /acc
+                                nextPos /i
+                            ::.
             case some dc/ch do
                 const u128/u u128FromDc /ch.
                 if eq /u u128:95
@@ -231,18 +222,20 @@ v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
                                 option/radixStep:none
                                 option/radixStep:some
                                     structNew radixStep:
-                                        val /acc nextPos /i
+                                        val /acc
+                                        nextPos /i
                                     ::
                     nop.
                 const option/u32/digOpt
                     if eq /radix u32:16
                         hexDigitVal /ch
-                        if isAsciiDigitDc /ch
-                            match conv wrapSub /u u128:48 u32
-                                case ok u32/d option/u32:some /d.
-                                case err error/e option/u32:none.
-                            ::
-                            option/u32:none.
+                    elif isAsciiDigitDc /ch
+                        match conv wrapSub /u u128:48 u32
+                            case ok u32/d option/u32:some /d.
+                            case err error/e option/u32:none.
+                        ::
+                    else
+                        option/u32:none.
                 match /digOpt
                     case none
                         return
@@ -250,7 +243,8 @@ v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
                                 option/radixStep:none
                                 option/radixStep:some
                                     structNew radixStep:
-                                        val /acc nextPos /i
+                                        val /acc
+                                        nextPos /i
                                     ::.
                     case some u32/dv do
                         set /acc
@@ -267,7 +261,8 @@ v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
         option/radixStep:some
             structNew radixStep: val /acc nextPos /i ::.
 
-: Scans an EM3 integer literal (`17_u32`, `0xFF_u8`, `-5_i64`) starting
+: Scans an EM3 integer literal (`17_u32`, `0xFF_u8`, `-5_i64`)
+: starting
 : at `cur` (with optional `isNeg` already consumed or at `cur`).
 pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
         b/isNeg u32/presetFmt
@@ -290,7 +285,8 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
         case none
             return
                 tokStepRes:err
-                    makeDiag em3DiagKind:invalidNumberLiteral
+                    makeDiag
+                        em3DiagKind:invalidNumberLiteral
                         spanBetween /startCur
                             advanceCurTo /src /startCur /numStart.
         case some radixStep/dres do
@@ -313,7 +309,8 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
                                 makeDiag
                                     em3DiagKind:invalidNumberLiteral
                                     spanBetween /startCur
-                                        advanceCurTo /src /startCur
+                                        advanceCurTo /src
+                                            /startCur
                                             field /suf nextPos
                         do
                             set /fmtId /sf.
@@ -322,10 +319,13 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
                 ::
                 nop.
             const b/normNeg and /isNeg gt /rawMag int:0.
-            if and ne /fmtId u32:0 not intFitsFormat /fmtId /normNeg /rawMag
+            if
+                and ne /fmtId u32:0
+                    not intFitsFormat /fmtId /normNeg /rawMag
                 return
                     tokStepRes:err
-                        makeDiag em3DiagKind:invalidNumberLiteral
+                        makeDiag
+                            em3DiagKind:invalidNumberLiteral
                             spanBetween /startCur
                                 advanceCurTo /src /startCur /endPos
                 nop.
@@ -344,43 +344,11 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
         ::.
     ::.
 
-: Scans a single-line comment (`//`, `//!`, `#`, `: `) starting at
-: `bodyPos`, stopping before `\n` or `\r`.
-pub v/tokStep/scanLineComment dcs/src lexCur/startCur u64/bodyPos
-        b/inline b/isInnerDoc
-    const u64/n len /src.
-    let u64/end /bodyPos.
-    while lt /end /n do
-        match get /src /end
-            case none set /end /n.
-            case some dc/ch
-                if isNewlineDc /ch
-                    return
-                        v/tokStep u64/stop ::
-                                const dcs/raw
-                                    match slice /src /bodyPos /stop
-                                        case some dcs/s /s.
-                                        case none conv l/dc: :: dcs.
-                                    ::.
-                                structNew tokStep:
-                                    kind
-                                        tokKind:comment
-                                            structNew commentPayload:
-                                                isBlock false
-                                                inline /inline
-                                                isInnerDoc /isInnerDoc
-                                                text /raw
-                                            ::
-                                    cur
-                                        advanceCurTo /src /startCur
-                                            /stop
-                                ::.
-                            :: /end
-                    set /end wrapAdd /end u64:1.
-        ::.
-    ::.
-    const dcs/tail
-        match slice /src /bodyPos /n
+: Builds a [`tokStep`] for a scanned single-line or block comment.
+v/tokStep/makeCommentTokStep dcs/src lexCur/startCur u64/bodyStart
+        u64/bodyEnd u64/afterPos b/isBlock b/inline b/isInnerDoc
+    const dcs/txt
+        match slice /src /bodyStart /bodyEnd
             case some dcs/s /s.
             case none conv l/dc: :: dcs.
         ::.
@@ -388,15 +356,41 @@ pub v/tokStep/scanLineComment dcs/src lexCur/startCur u64/bodyPos
         kind
             tokKind:comment
                 structNew commentPayload:
-                    isBlock false
+                    isBlock /isBlock
                     inline /inline
                     isInnerDoc /isInnerDoc
-                    text /tail
+                    text /txt
                 ::
-        cur advanceCurTo /src /startCur /n
+        cur advanceCurTo /src /startCur /afterPos
     ::.
 
-: Scans a nestable `/* ... */` block comment (`get src startCur.pos == '/'`
+: Scans a single-line comment (`//`, `//!`, `#`, `: `) starting at
+: `bodyPos`, stopping before `\n` or `\r`.
+pub v/tokStep/scanLineComment dcs/src lexCur/startCur u64/bodyPos
+        b/inline b/isInnerDoc
+    const u64/n len /src.
+    let u64/end /bodyPos.
+    let b/scanning true.
+    while and /scanning lt /end /n do
+        match get /src /end
+            case none set /scanning false.
+            case some dc/ch
+                if isNewlineDc /ch
+                    set /scanning false
+                    set /end wrapAdd /end u64:1.
+        ::.
+    ::.
+    makeCommentTokStep /src
+        /startCur
+        /bodyPos
+        /end
+        /end
+        false
+        /inline
+        /isInnerDoc.
+
+: Scans a nestable `/* ... */` block comment (`get src startCur.pos ==
+: '/'`
 : and next is `'*'`).
 pub v/tokStepRes/scanBlockComment dcs/src lexCur/startCur b/inline
     const u64/bodyStart wrapAdd field /startCur pos u64:2.
@@ -423,29 +417,16 @@ pub v/tokStepRes/scanBlockComment dcs/src lexCur/startCur b/inline
                     do
                         set /depth wrapSub /depth u32:1.
                         if eq /depth u32:0
-                            do
-                                const dcs/txt
-                                    match slice /src /bodyStart /i
-                                        case some dcs/s /s.
-                                        case none conv l/dc: :: dcs.
-                                    ::.
-                                return
-                                    tokStepRes:ok
-                                        structNew tokStep:
-                                            kind
-                                                tokKind:comment
-                                                    structNew commentPayload:
-                                                        isBlock true
-                                                        inline /inline
-                                                        isInnerDoc false
-                                                        text /txt
-                                                    ::
-                                            cur
-                                                advanceCurTo /src
-                                                    /startCur
-                                                    wrapAdd /i u64:2
-                                        ::.
-                            ::
+                            return
+                                tokStepRes:ok
+                                    makeCommentTokStep /src
+                                        /startCur
+                                        /bodyStart
+                                        /i
+                                        wrapAdd /i u64:2
+                                        true
+                                        /inline
+                                        false
                             set /i wrapAdd /i u64:2.
                     ::
                 else
@@ -454,5 +435,6 @@ pub v/tokStepRes/scanBlockComment dcs/src lexCur/startCur b/inline
         ::.
     ::.
     tokStepRes:err
-        makeDiag em3DiagKind:unterminatedBlockComment
+        makeDiag
+            em3DiagKind:unterminatedBlockComment
             spanBetween /startCur advanceCurTo /src /startCur /n.

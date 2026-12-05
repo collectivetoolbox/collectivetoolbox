@@ -1,0 +1,460 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Canonical Polish-prefix VSO Token Document Character (`dcs`)
+: builders
+: for `std/formats/em3`, reusing `std/dctf` primitives.
+ns std/formats/em3/dc_emit.
+use std/dctf:
+    tokIdent tokEscapedLiteral tokTypedNumberU128 tokDcNumberU64
+    tokBinaryBytes
+::.
+use std/formats/em3/chars: asciiBytesToDcs ::.
+use std/formats/em3/token: intLitPayload commentPayload ::.
+
+: Concatenates a list of `dcs` chunks into a single `dcs` in linear
+: time.
+pub v/dcs/joinDcsChunks l/dcs/chunks
+    let u64/total u64:0.
+    foreach dcs/ch /chunks do set /total wrapAdd /total len /ch ::.
+    let buf/dc/out bufNew dc /total.
+    foreach dcs/ch /chunks do bufExtend /out conv /ch l/dc ::.
+    conv bufFreeze /out dcs.
+
+: Wraps a single `dc` scalar as a 1-token `dcs`.
+pub v/dcs/oneDc dc/c
+    test
+        in dc:2455
+        out conv l/dc: dc:2455 :: dcs
+    conv l/dc: /c :: dcs.
+
+: Emits a `Dc 270 .. Dc 271` programmatic identifier token sequence.
+pub v/dcs/emitIdent l/u8/name
+    conv tokIdent /name dcs.
+
+: Emits a `Dc 246`/`Dc 247`..`Dc 248` single-line or `Dc 249`/`Dc
+: 250`..
+: `Dc 251` block source comment token sequence.
+pub v/dcs/emitComment commentPayload/cp
+    const b/isBlk field /cp isBlock.
+    const dc/openDc
+        if /isBlk
+            if field /cp inline dc:249 dc:250
+        elif field /cp inline
+            dc:246
+        else
+            dc:247.
+    const dc/closeDc if /isBlk dc:251 dc:248.
+    const dcs/txt field /cp text.
+    let buf/dc/out bufNew dc wrapAdd len /txt u64:4.
+    bufPush /out /openDc.
+    if eq len /txt u64:0
+        bufPush /out dc:u20
+        foreach dc/ch conv /txt l/dc do
+            if or eq /ch /closeDc or eq /ch dc:255 eq /ch dc:2239
+                bufPush /out dc:255
+                nop.
+            bufPush /out /ch.
+        ::.
+    bufPush /out /closeDc.
+    conv bufFreeze /out dcs.
+
+: Emits cosmetic `Dc 254` ("Braced block in source") surface marker.
+pub v/dcs/emitBracedHint
+    conv l/dc: dc:254 :: dcs.
+
+: Emits cosmetic `Dc 252` ("Join to next source line") surface marker.
+pub v/dcs/emitJoinLineHint
+    conv l/dc: dc:252 :: dcs.
+
+: Emits a canonical `f229` (`FilePath`) Token Dc representation from
+: `'/'`-separated path segments.
+pub v/dcs/emitFilePath l/l/u8/segs
+    let buf/dc/out bufNew dc u64:32.
+    bufPush /out dc:511.
+    bufPush /out dc:f229.
+    bufPush /out dc:310.
+    bufPush /out dc:516.
+    bufPush /out dc:f228.
+    bufPush /out dc:513.
+    const u64/n len /segs.
+    let u64/i u64:0.
+    while lt /i /n do
+        match get /segs /i
+            case none nop.
+            case some l/u8/seg do
+                bufPush /out dc:511.
+                bufPush /out dc:f228.
+                bufExtend /out
+                    tokEscapedLiteral dc:264
+                        conv asciiBytesToDcs /seg l/dc.
+                bufPush /out dc:512.
+                if lt wrapAdd /i u64:1 /n bufPush /out dc:513 nop.
+            ::.
+        ::.
+        set /i wrapAdd /i u64:1.
+    ::.
+    bufPush /out dc:311.
+    bufPush /out dc:512.
+    conv bufFreeze /out dcs.
+
+: Emits a `Dc 2197` (`Use import item`) with optional `as` alias.
+pub v/dcs/emitUseItem l/u8/name option/l/u8/aliasOpt
+    const dcs/idDcs emitIdent /name.
+    const dcs/alDcs
+        match /aliasOpt
+            case some l/u8/al emitIdent /al.
+            case none conv l/dc: dc:316 :: dcs.
+        ::.
+    joinDcsChunks l/dcs: conv l/dc: dc:2197 :: dcs /idDcs /alDcs ::.
+
+: Emits a `Dc 2195 .. Dc 2196` (`use`) import declaration.
+pub v/dcs/emitUseDecl l/dcs/comments l/l/u8/path l/dcs/items
+    joinDcsChunks
+        l/dcs:
+            joinDcsChunks /comments conv l/dc: dc:2195 :: dcs
+            emitFilePath /path joinDcsChunks /items
+            conv l/dc: dc:2196 :: dcs
+        ::.
+
+: Emits a `Dc 2221 .. Dc 2222` StageR/EM3 module frame.
+pub v/dcs/emitModuleFrame l/dcs/leadComments option/l/l/u8/nsOpt
+        l/dcs/uses l/dcs/items
+    const dcs/nsPart
+        match /nsOpt
+            case some l/l/u8/segs
+                concat conv l/dc: dc:2194 :: dcs emitFilePath /segs.
+            case none conv l/dc: dc:316 :: dcs.
+        ::.
+    joinDcsChunks
+        l/dcs:
+            conv l/dc: dc:2221 :: dcs joinDcsChunks /leadComments
+            /nsPart joinDcsChunks /uses joinDcsChunks /items
+            conv l/dc: dc:2222 :: dcs
+        ::.
+
+: Emits scalar or built-in type Token Dcs (`b`, `u32`, `s`, `dcs`,
+: etc.).
+pub v/dcs/emitPrimType dc/typeDc
+    conv l/dc: /typeDc :: dcs.
+
+: Emits unary parameterized type (`l/T` `2576`, `option/T` `2674`,
+: `result/T` `2675`).
+pub v/dcs/emitUnaryType dc/ctorDc dcs/innerTy
+    concat conv l/dc: /ctorDc :: dcs /innerTy.
+
+: Emits binary composite type (`A|B` `Dc 516`, `A&B` `Dc 300`).
+pub v/dcs/emitBinType dc/ctorDc dcs/lhs dcs/rhs
+    joinDcsChunks l/dcs: conv l/dc: /ctorDc :: dcs /lhs /rhs ::.
+
+: Emits named `struct` (`Dc 2673`) or nominal (`Dc 2679`) type
+: reference.
+pub v/dcs/emitNamedTypeRef b/isStruct l/u8/name
+    const dc/head if /isStruct dc:2673 dc:2679.
+    concat conv l/dc: /head :: dcs emitIdent /name.
+
+: Emits `tup: ... ::` (`Dc 2672`) tuple type.
+pub v/dcs/emitTupleType l/dcs/slots
+    let buf/dc/out bufNew dc u64:16.
+    bufPush /out dc:2672.
+    bufPush /out dc:310.
+    bufPush /out dc:262.
+    bufPush /out dc:275.
+    bufPush /out dc:263.
+    const u64/n len /slots.
+    let u64/i u64:0.
+    while lt /i /n do
+        if gt /i u64:0 bufPush /out dc:312 nop.
+        match get /slots /i
+            case some dcs/st bufExtend /out conv /st l/dc.
+            case none nop.
+        ::.
+        set /i wrapAdd /i u64:1.
+    ::.
+    bufPush /out dc:311.
+    conv bufFreeze /out dcs.
+
+: Encodes arbitrary-precision `int` (> 128 bits) as `Dc 6 f199 ... Dc
+: 7`.
+v/dcs/emitBigIntTokens u32/fmtId b/isNeg int/mag
+    let buf/u32/rev bufNew u32 u64:32.
+    let int/cur /mag.
+    while gt /cur int:0 do
+        : Reason for fallback: divisor int:64 is a non-zero constant,
+        : so
+        : Euclidean mod never fails.
+        const int/remI unwrapOr mod /cur int:64 int:0.
+        : Reason for fallback: 0 <= remI < 64 always fits in u32.
+        const u32/dig unwrapOr conv /remI u32 u32:0.
+        bufPush /rev wrapAdd u32:127 /dig.
+        : Reason for fallback: divisor int:64 is a non-zero constant,
+        : so
+        : div never fails.
+        set /cur unwrapOr div /cur int:64 int:0.
+    ::.
+    const l/u32/revList bufFreeze /rev.
+    let buf/dc/out bufNew dc wrapAdd len /revList u64:4.
+    bufPush /out dc:6.
+    bufPush /out dcFromU128 wrapAdd u128:2228224 conv /fmtId u128.
+    if /isNeg bufPush /out dc:11 nop.
+    let u64/ri len /revList.
+    while gt /ri u64:0 do
+        set /ri wrapSub /ri u64:1.
+        match get /revList /ri
+            case some u32/sid
+                bufPush /out
+                    dcFromU128 wrapAdd u128:1114112 conv /sid u128.
+            case none nop.
+        ::.
+    ::.
+    bufPush /out dc:7.
+    conv bufFreeze /out dcs.
+
+: Emits a typed integer literal (`Dc 6 <fmt> [Dc 11] <digits> Dc 7`).
+pub v/dcs/emitIntLit intLitPayload/lit
+    const u32/fmt
+        if eq field /lit fmtId u32:0 u32:199 field /lit fmtId.
+    const b/isNeg and field /lit isNeg gt field /lit mag int:0.
+    match conv field /lit mag u128
+        case ok u128/u conv tokTypedNumberU128 /fmt /isNeg /u dcs.
+        case err error/e emitBigIntTokens /fmt /isNeg field /lit mag.
+    ::.
+
+: Emits a boolean literal (`Dc 517` or `Dc 518`).
+pub v/dcs/emitBoolLit b/val
+    conv l/dc: if /val dc:517 dc:518 :: dcs.
+
+: Emits a `Dc 260 Dc 262 Dc 264 Dc 263 ... Dc 261` string literal
+: (`s`).
+pub v/dcs/emitStringLit dcs/payload
+    conv tokEscapedLiteral dc:264 conv /payload l/dc dcs.
+
+: Emits a `Dc 260 Dc 262 Dc 640 Dc 263 <dc> Dc 261` `dc` scalar
+: literal.
+pub v/dcs/emitDcScalarLit dc/val
+    conv tokEscapedLiteral dc:640 l/dc: /val :: dcs.
+
+: Emits a `Dc 203 .. Dc 204` raw byte literal (`b"..."`).
+pub v/dcs/emitBytesLit l/u8/bytes
+    conv tokBinaryBytes /bytes dcs.
+
+: Emits a `Dc 2202` (`Typed value reference`) with optional explicit
+: type.
+pub v/dcs/emitValueRef option/dcs/tyOpt l/u8/name
+    const dcs/tyPart
+        match /tyOpt
+            case some dcs/t /t.
+            case none conv l/dc: dc:316 :: dcs.
+        ::.
+    joinDcsChunks
+        l/dcs: conv l/dc: dc:2202 :: dcs /tyPart emitIdent /name ::.
+
+: Emits a `Dc 2198` (`let`) mutable local declaration.
+pub v/dcs/emitLet dcs/ty l/u8/name option/dcs/initOpt
+    const dcs/initPart
+        match /initOpt
+            case some dcs/e /e.
+            case none conv l/dc: dc:316 :: dcs.
+        ::.
+    joinDcsChunks
+        l/dcs:
+            conv l/dc: dc:2198 :: dcs /ty emitIdent /name /initPart
+        ::.
+
+: Emits a `Dc 2199` (`const`) or `Dc 2200` (`pub`) immutable binding.
+pub v/dcs/emitConst b/isPub dcs/ty l/u8/name dcs/val
+    const dc/head if /isPub dc:2200 dc:2199.
+    joinDcsChunks
+        l/dcs:
+            conv l/dc: /head dc:316 :: dcs /ty emitIdent /name /val
+        ::.
+
+: Emits a `Dc 2201` (`set` / `$x = ...`) mutable variable assignment.
+pub v/dcs/emitSet option/dcs/tyOpt l/u8/name dcs/val
+    const dcs/tyPart
+        match /tyOpt
+            case some dcs/t /t.
+            case none conv l/dc: dc:316 :: dcs.
+        ::.
+    joinDcsChunks
+        l/dcs:
+            conv l/dc: dc:2201 :: dcs /tyPart emitIdent /name /val
+        ::.
+
+: Emits a `Dc 2211 .. Dc 2212` routine call.
+pub v/dcs/emitCall l/u8/fnName l/dcs/args
+    joinDcsChunks
+        l/dcs:
+            conv l/dc: dc:2211 :: dcs emitIdent /fnName
+            joinDcsChunks /args conv l/dc: dc:2212 :: dcs
+        ::.
+
+: Emits a `Dc 2213 .. Dc 2214` code block (with optional cosmetic
+: `Dc 254` braced-block prefix when `bracedHint` is true).
+pub v/dcs/emitBlock b/bracedHint l/dcs/stmts
+    const dcs/prefix if /bracedHint emitBracedHint conv l/dc: :: dcs.
+    joinDcsChunks
+        l/dcs:
+            /prefix conv l/dc: dc:2213 :: dcs joinDcsChunks /stmts
+            conv l/dc: dc:2214 :: dcs
+        ::.
+
+: Emits a `Dc 2448` (`if`) conditional expression.
+pub v/dcs/emitIf dcs/cond dcs/thenBr dcs/elseBr
+    joinDcsChunks
+        l/dcs: conv l/dc: dc:2448 :: dcs /cond /thenBr /elseBr ::.
+
+: Emits a `Dc 2449` (`while`) loop expression.
+pub v/dcs/emitWhile dcs/cond dcs/body
+    joinDcsChunks l/dcs: conv l/dc: dc:2449 :: dcs /cond /body ::.
+
+: Emits a `Dc 2450` (`foreach`) loop expression.
+pub v/dcs/emitForEach dcs/elemTy l/u8/elemName dcs/seq dcs/body
+    joinDcsChunks
+        l/dcs:
+            conv l/dc: dc:2450 :: dcs /elemTy emitIdent /elemName /seq
+            /body
+        ::.
+
+: Emits `Dc 2453` (`return`) with optional value expression.
+pub v/dcs/emitReturn option/dcs/valOpt
+    const dcs/v
+        match /valOpt
+            case some dcs/e /e.
+            case none conv l/dc: dc:316 :: dcs.
+        ::.
+    concat conv l/dc: dc:2453 :: dcs /v.
+
+: Emits `Dc 2459` (`?` error/absence propagation) wrapping `inner`.
+pub v/dcs/emitPropagate dcs/inner
+    concat conv l/dc: dc:2459 :: dcs /inner.
+
+: Emits a unary built-in operator (`opDc`) applied to `operand`.
+pub v/dcs/emitUnaryOp dc/opDc dcs/operand
+    concat conv l/dc: /opDc :: dcs /operand.
+
+: Emits a binary built-in operator (`opDc`) applied to `lhs` and
+: `rhs`.
+pub v/dcs/emitBinaryOp dc/opDc dcs/lhs dcs/rhs
+    joinDcsChunks l/dcs: conv l/dc: /opDc :: dcs /lhs /rhs ::.
+
+: Emits `Dc 2562` (`conv` / `.to/<T>()`) explicit value conversion.
+pub v/dcs/emitTotalConv dcs/expr dcs/targetTy
+    joinDcsChunks l/dcs: conv l/dc: dc:2562 :: dcs /expr /targetTy ::.
+
+: Emits a `Dc 2578 .. Dc 2579` StageL immutable list literal.
+pub v/dcs/emitListLit dcs/elemTy l/dcs/elems
+    joinDcsChunks
+        l/dcs:
+            conv l/dc: dc:2578 :: dcs /elemTy joinDcsChunks /elems
+            conv l/dc: dc:2579 :: dcs
+        ::.
+
+: Emits a `Dc 2205` formal routine parameter.
+pub v/dcs/emitRoutineParam dcs/ty l/u8/name
+    joinDcsChunks
+        l/dcs: conv l/dc: dc:2205 :: dcs /ty emitIdent /name ::.
+
+: Emits a `Dc 2208 .. Dc 2210` inline routine test case.
+pub v/dcs/emitTestCase l/dcs/inputs option/dcs/expectedOpt
+    const dcs/exp
+        match /expectedOpt
+            case some dcs/e /e.
+            case none conv l/dc: dc:316 :: dcs.
+        ::.
+    joinDcsChunks
+        l/dcs:
+            conv l/dc: dc:2208 :: dcs joinDcsChunks /inputs
+            conv l/dc: dc:2209 :: dcs /exp conv l/dc: dc:2210 :: dcs
+        ::.
+
+: Emits a `Dc 2203 .. Dc 2204` routine declaration (`fn` or `v/`).
+pub v/dcs/emitRoutineDecl l/dcs/docs b/isPub dcs/retTy l/u8/name
+        l/dcs/params l/dcs/testCases dcs/body
+    const dcs/testsPart
+        if eq len /testCases u64:0
+            conv l/dc: :: dcs
+            joinDcsChunks
+                l/dcs:
+                    conv l/dc: dc:2206 :: dcs joinDcsChunks /testCases
+                    conv l/dc: dc:2207 :: dcs
+                ::.
+    joinDcsChunks
+        l/dcs:
+            joinDcsChunks /docs conv l/dc: dc:2203 :: dcs
+            emitBoolLit /isPub conv l/dc: dc:316 :: dcs /retTy
+            emitIdent /name joinDcsChunks /params /testsPart /body
+            conv l/dc: dc:2204 :: dcs
+        ::.
+
+: Emits a `Dc 2223` nominal `brand` or module-private `opaque`/`type`
+: declaration.
+pub v/dcs/emitBrandDecl l/dcs/docs b/isPub b/isOpaque dcs/innerTy
+        l/u8/name
+    joinDcsChunks
+        l/dcs:
+            joinDcsChunks /docs conv l/dc: dc:2223 :: dcs
+            emitBoolLit /isPub emitBoolLit /isOpaque
+            conv l/dc: dc:316 :: dcs /innerTy emitIdent /name
+        ::.
+
+: Emits a `Dc 2226` named struct field declaration.
+pub v/dcs/emitNamedFieldDecl l/dcs/docs dcs/ty l/u8/name
+    joinDcsChunks
+        l/dcs:
+            joinDcsChunks /docs conv l/dc: dc:2226 :: dcs /ty
+            emitIdent /name
+        ::.
+
+: Emits a `Dc 2224 .. Dc 2225` named struct declaration.
+pub v/dcs/emitNamedStructDecl l/dcs/docs b/isPub l/u8/name
+        l/dcs/fields
+    joinDcsChunks
+        l/dcs:
+            joinDcsChunks /docs conv l/dc: dc:2224 :: dcs
+            emitBoolLit /isPub conv l/dc: dc:316 :: dcs
+            emitIdent /name joinDcsChunks /fields
+            conv l/dc: dc:2225 :: dcs
+        ::.
+
+: Emits a `Dc 2232` enum variant declaration.
+pub v/dcs/emitEnumVariantDecl l/dcs/docs option/dcs/payloadOpt
+        l/u8/name
+    const dcs/pay
+        match /payloadOpt
+            case some dcs/t /t.
+            case none conv l/dc: dc:316 :: dcs.
+        ::.
+    joinDcsChunks
+        l/dcs:
+            joinDcsChunks /docs conv l/dc: dc:2232 :: dcs /pay
+            emitIdent /name
+        ::.
+
+: Emits a `Dc 2230 .. Dc 2231` enum declaration.
+pub v/dcs/emitEnumDecl l/dcs/docs b/isPub l/u8/name l/dcs/variants
+    joinDcsChunks
+        l/dcs:
+            joinDcsChunks /docs conv l/dc: dc:2230 :: dcs
+            emitBoolLit /isPub conv l/dc: dc:316 :: dcs
+            emitIdent /name joinDcsChunks /variants
+            conv l/dc: dc:2231 :: dcs
+        ::.

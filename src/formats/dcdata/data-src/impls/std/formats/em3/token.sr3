@@ -19,7 +19,8 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: Lexical token, profile, comment, and interpolation payload definitions
+: Lexical token, profile, comment, and interpolation payload
+: definitions
 : for the EM3 (`f658`) StageR 3 compiler (`std/formats/em3`).
 ns std/formats/em3/token.
 use std/formats/em3/diag: em3Span em3Diag ::.
@@ -30,7 +31,8 @@ pub enum em3Profile
     shell30.
     speakable30.
 
-: Segment within an interpolated string (`"..."`, `dcs"..."`), template
+: Segment within an interpolated string (`"..."`, `dcs"..."`),
+: template
 : (`?>...<?`), or raw Dc passthrough (`@>...<?`).
 pub enum interpPiece
     dcs/lit.
@@ -153,7 +155,8 @@ pub enum em3LexRes
     em3Diag/err.
 
 : Constructs an [`em3Token`] with explicit whitespace flags.
-pub v/em3Token/makeToken tokKind/kind em3Span/span b/spBefore b/spAfter
+pub v/em3Token/makeToken tokKind/kind em3Span/span b/spBefore
+        b/spAfter
     structNew em3Token:
         kind /kind
         span /span
@@ -169,7 +172,10 @@ pub v/b/isEofToken em3Token/tok
                 kind tokKind:eof
                 span
                     structNew em3Span:
-                        start u64:0 end u64:0 line u32:1 col u32:1
+                        start u64:0
+                        end u64:0
+                        line u32:1
+                        col u32:1
                     ::
                 spaceBefore false
                 spaceAfter false

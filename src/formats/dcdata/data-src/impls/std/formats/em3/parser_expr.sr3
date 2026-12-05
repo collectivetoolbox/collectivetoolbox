@@ -1,0 +1,205 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Precedence-climbing EM3 expression, UFCS, interpolation, template,
+: Speakable `var`, and VSO statement parser (`parser_expr`) emitting
+: canonical VSO Token Document Characters (`dcs`).
+ns std/formats/em3/parser_expr.
+use std/formats/em3/diag: em3Diag em3DiagKind ::.
+use std/formats/em3/chars: eqIgnoreAsciiCase ::.
+use std/formats/em3/token:
+    interpPiece intLitPayload commentPayload tokKind em3Token em3LexRes
+::.
+use std/formats/em3/lexer: lexEm3Dcs ::.
+use std/formats/em3/dc_emit:
+    joinDcsChunks oneDc emitIdent emitComment emitIntLit emitBoolLit
+    emitStringLit emitDcScalarLit emitBytesLit emitValueRef emitLet
+    emitConst emitSet emitBlock emitIf emitWhile emitForEach emitReturn
+    emitPropagate emitUnaryOp emitBinaryOp emitTotalConv emitListLit
+::.
+use std/formats/em3/parser_types:
+    parseStep parseRes parseEnv tokAt kindAt parseErrAt skipTrivia
+    skipInlineComments parseTypeAt
+::.
+use std/formats/em3/parser_ops:
+    infixInfo unaryBuiltinDc binaryBuiltinDc ternaryBuiltinDc
+    emitCallOrBuiltin classifyInfix applyInfixOp
+::.
+
+: Parsed list of argument `dcs` chunks and next token index.
+struct argsStep
+    l/dcs/args.
+    u64/nextPos.
+
+: Result of parsing a parenthesized or prefix argument list.
+enum argsRes
+    argsStep/ok.
+    em3Diag/err.
+
+: Consumes optional `.` or `;` statement terminator at `pos`.
+pub v/u64/consumeOptTerminator l/em3Token/toks u64/pos
+    const u64/p skipInlineComments /toks /pos.
+    match kindAt /toks /p
+        case semi wrapAdd /p u64:1.
+        case dotTerm wrapAdd /p u64:1.
+        else /p.
+    ::.
+
+: Lexes and parses an embedded expression snippet (`$(...)`, `{$...}`,
+: `{{...}}`).
+v/parseRes/parseEmbeddedSnippet dcs/snippet parseEnv/env
+    match lexEm3Dcs /snippet
+        case err em3Diag/d parseRes:err /d.
+        case ok l/em3Token/subToks
+            parseExprAt /subToks u64:0 /env.
+    ::.
+
+: Lowers `interpPiece`s from `"..."`, `?>...<?`, or `@>...<?` into
+: canonical VSO `dcs`.
+v/parseRes/lowerInterpPieces l/em3Token/toks u64/tokPos
+        l/interpPiece/pieces b/isRawDc parseEnv/env
+    const u64/nextP wrapAdd /tokPos u64:1.
+    if /isRawDc
+        do
+            let buf/dcs/rawChunks bufNew dcs len /pieces.
+            foreach interpPiece/pc /pieces do
+                match /pc
+                    case lit dcs/raw bufPush /rawChunks /raw.
+                    case varRef l/u8/vn
+                        bufPush /rawChunks
+                            emitValueRef option/dcs:none /vn.
+                    case exprSrc dcs/es
+                        match parseEmbeddedSnippet /es /env
+                            case err em3Diag/d return parseRes:err /d.
+                            case ok parseStep/ps
+                                bufPush /rawChunks field /ps code.
+                        ::.
+                ::.
+            ::.
+            return
+                parseRes:ok
+                    structNew parseStep:
+                        code joinDcsChunks bufFreeze /rawChunks
+                        nextPos /nextP
+                    ::.
+        ::
+        nop.
+    if eq len /pieces u64:0
+        return
+            parseRes:ok
+                structNew parseStep:
+                    code emitStringLit conv l/dc: :: dcs
+                    nextPos /nextP
+                ::
+        nop.
+    let buf/dcs/parts bufNew dcs len /pieces.
+    foreach interpPiece/pc /pieces do
+        match /pc
+            case lit dcs/s bufPush /parts emitStringLit /s.
+            case varRef l/u8/vn
+                bufPush /parts emitValueRef option/dcs:none /vn.
+            case exprSrc dcs/es
+                match parseEmbeddedSnippet /es /env
+                    case err em3Diag/d return parseRes:err /d.
+                    case ok parseStep/ps
+                        bufPush /parts field /ps code.
+                ::.
+        ::.
+    ::.
+    const l/dcs/built bufFreeze /parts.
+    let dcs/acc
+        match get /built u64:0
+            case some dcs/f /f.
+            case none emitStringLit conv l/dc: :: dcs.
+        ::.
+    let u64/k u64:1.
+    while lt /k len /built do
+        match get /built /k
+            case some dcs/rhs
+                set /acc emitBinaryOp dc:2546 /acc /rhs.
+            case none nop.
+        ::.
+        set /k wrapAdd /k u64:1.
+    ::.
+    parseRes:ok structNew parseStep: code /acc nextPos /nextP ::.
+
+: Parses `( [label:] expr, ... )` starting at `openPos` (`'('`),
+: treating newlines like commas per EM3 Section 2.4.
+pub v/argsRes/parseParenArgs l/em3Token/toks u64/openPos parseEnv/env
+    let u64/cur skipTrivia /toks wrapAdd /openPos u64:1.
+    let buf/dcs/out bufNew dcs u64:4.
+    let b/closed false.
+    while not /closed do
+        set /cur skipTrivia /toks /cur.
+        match kindAt /toks /cur
+            case eof
+                return
+                    argsRes:err
+                        field
+                            match
+                                parseErrAt /toks /cur
+                                    em3DiagKind:unclosedDelimiter
+                                case err em3Diag/d
+                                    structNew argsErrBox: d /d ::.
+                                case ok parseStep/s
+                                    structNew argsErrBox:
+                                        d
+                                            field
+                                                structNew argsErrBox2:
+                                                    d
+                                                        makeFallbackDiag
+                                                            /toks
+                                                            /cur
+                                                ::
+                                                d
+                                    ::.
+                            ::
+                            d.
+            case rParen do
+                set /closed true.
+                set /cur wrapAdd /cur u64:1.
+            ::.
+            else do
+                const u64/argStart
+                    match kindAt /toks /cur
+                        case ident l/u8/lbl
+                            match kindAt /toks wrapAdd /cur u64:1
+                                case colon wrapAdd /cur u64:2.
+                                else /cur.
+                            ::.
+                        else /cur.
+                    ::.
+                match parseExprAt /toks /argStart /env
+                    case err em3Diag/d return argsRes:err /d.
+                    case ok parseStep/as do
+                        bufPush /out field /as code.
+                        set /cur skipInlineComments /toks field /as nextPos.
+                        match kindAt /toks /cur
+                            case comma set /cur wrapAdd /cur u64:1.
+                            else nop.
+                        ::.
+                    ::.
+                ::.
+            ::.
+        ::.
+    ::.
+    argsRes:ok
+        structNew argsStep: args bufFreeze /out nextPos /cur ::.

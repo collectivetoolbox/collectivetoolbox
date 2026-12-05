@@ -1,0 +1,425 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Token-stream navigation helpers and unified EM3 / StageR type parser
+: (`parser_types`) emitting canonical type Token Dcs.
+ns std/formats/em3/parser_types.
+use std/formats/em3/diag:
+    em3Span em3Diag em3DiagKind zeroSpan makeDiag
+::.
+use std/formats/em3/chars: eqIgnoreAsciiCase ::.
+use std/formats/em3/token:
+    commentPayload tokKind em3Token makeToken
+::.
+use std/formats/em3/dc_emit:
+    emitPrimType emitUnaryType emitBinType emitNamedTypeRef
+    emitTupleType
+::.
+
+: Parsed `dcs` fragment paired with the next token index.
+pub struct parseStep
+    dcs/code.
+    u64/nextPos.
+
+: Result of parsing a type, expression, statement, or declaration.
+pub enum parseRes
+    parseStep/ok.
+    em3Diag/err.
+
+: Environment tracking declared struct names in the active module so
+: type references emit `Dc 2673` (`struct`) vs `Dc 2679` (`nominal`).
+pub struct parseEnv
+    l/l/u8/structNames.
+    l/u8/fnNames.
+
+: Constructs an empty [`parseEnv`] with declared `structNames`.
+pub v/parseEnv/makeParseEnv l/l/u8/structNames
+    structNew parseEnv: structNames /structNames fnNames b"" ::.
+
+: Returns `true` iff `name` matches an entry in `names`
+: (case-insensitive).
+pub v/b/containsNameIgnoreCase l/l/u8/names l/u8/name
+    foreach l/u8/cand /names do
+        if eqIgnoreAsciiCase /cand /name return true nop.
+    ::.
+    false.
+
+: Returns token at `pos` in `toks`, or a synthetic `eof` token.
+pub v/em3Token/tokAt l/em3Token/toks u64/pos
+    match get /toks /pos
+        case some em3Token/t /t.
+        case none makeToken tokKind:eof zeroSpan true true.
+    ::.
+
+: Returns [`tokKind`] at `pos` in `toks`.
+pub v/tokKind/kindAt l/em3Token/toks u64/pos
+    field tokAt /toks /pos kind.
+
+: Builds a [`parseRes:err`] at token `pos` with diagnostic `kind`.
+pub v/parseRes/parseErrAt l/em3Token/toks u64/pos em3DiagKind/kind
+    parseRes:err makeDiag /kind field tokAt /toks /pos span.
+
+: Advances `pos` past `newline` and non-inner-doc `comment` trivia.
+pub v/u64/skipTrivia l/em3Token/toks u64/pos
+    let u64/i /pos.
+    let b/go true.
+    while /go do
+        match kindAt /toks /i
+            case newline set /i wrapAdd /i u64:1.
+            case comment commentPayload/cp set /i wrapAdd /i u64:1.
+            else set /go false.
+        ::.
+    ::.
+    /i.
+
+: Advances `pos` past `comment` tokens on the same logical line
+: (leaving
+: `newline` intact for line-sensitive VSO/statement checks).
+pub v/u64/skipInlineComments l/em3Token/toks u64/pos
+    let u64/i /pos.
+    let b/go true.
+    while /go do
+        match kindAt /toks /i
+            case comment commentPayload/cp set /i wrapAdd /i u64:1.
+            else set /go false.
+        ::.
+    ::.
+    /i.
+
+: Maps a built-in scalar type identifier to its canonical `dc`, or
+: `none`.
+pub v/option/dc/primTypeDcByName l/u8/name
+    test
+        in b"bool"
+        out option/dc:some dc:f1424
+        in b"b"
+        out option/dc:some dc:f1424
+        in b"u32"
+        out option/dc:some dc:f207
+        in b"s"
+        out option/dc:some dc:f484
+    if or eqIgnoreAsciiCase /name b"b" eqIgnoreAsciiCase /name b"bool"
+        return option/dc:some dc:f1424
+        nop.
+    if eqIgnoreAsciiCase /name b"void"
+        return option/dc:some dc:f1425
+        nop.
+    if eqIgnoreAsciiCase /name b"never"
+        return option/dc:some dc:f1426
+        nop.
+    if eqIgnoreAsciiCase /name b"u8"
+        return option/dc:some dc:f203
+        nop.
+    if eqIgnoreAsciiCase /name b"u32"
+        return option/dc:some dc:f207
+        nop.
+    if eqIgnoreAsciiCase /name b"i32"
+        return option/dc:some dc:f208
+        nop.
+    if eqIgnoreAsciiCase /name b"u64"
+        return option/dc:some dc:f209
+        nop.
+    if eqIgnoreAsciiCase /name b"i64"
+        return option/dc:some dc:f210
+        nop.
+    if eqIgnoreAsciiCase /name b"u128"
+        return option/dc:some dc:f211
+        nop.
+    if eqIgnoreAsciiCase /name b"i128"
+        return option/dc:some dc:f212
+        nop.
+    if eqIgnoreAsciiCase /name b"int"
+        return option/dc:some dc:f199
+        nop.
+    if eqIgnoreAsciiCase /name b"rat"
+        return option/dc:some dc:f345
+        nop.
+    if eqIgnoreAsciiCase /name b"dc" return option/dc:some dc:640 nop.
+    if eqIgnoreAsciiCase /name b"dcs"
+        return option/dc:some dc:264
+        nop.
+    if eqIgnoreAsciiCase /name b"s" return option/dc:some dc:f484 nop.
+    if eqIgnoreAsciiCase /name b"error"
+        return option/dc:some dc:2676
+        nop.
+    if eqIgnoreAsciiCase /name b"view"
+        return option/dc:some dc:2677
+        nop.
+    if eqIgnoreAsciiCase /name b"cursor"
+        return option/dc:some dc:2678
+        nop.
+    option/dc:none.
+
+: Parses `tup: T1 T2 ... ::` starting after `tup` (`colonPos` = `:`).
+v/parseRes/parseTupleTypeBody l/em3Token/toks u64/colonPos
+        parseEnv/env
+    let u64/i wrapAdd /colonPos u64:1.
+    let buf/dcs/slots bufNew dcs u64:4.
+    let b/closed false.
+    while not /closed do
+        set /i skipTrivia /toks /i.
+        match kindAt /toks /i
+            case eof
+                return
+                    parseErrAt /toks /i em3DiagKind:unclosedDelimiter.
+            case doubleColon do
+                set /closed true.
+                set /i wrapAdd /i u64:1.
+            ::.
+            else
+                match parseTypeAt /toks /i /env
+                    case err em3Diag/d return parseRes:err /d.
+                    case ok parseStep/st do
+                        bufPush /slots field /st code.
+                        set /i field /st nextPos.
+                    ::.
+                ::.
+        ::.
+    ::.
+    parseRes:ok
+        structNew parseStep:
+            code emitTupleType bufFreeze /slots
+            nextPos /i
+        ::.
+
+: Parses `/<T>` or `/<T, error>` starting at `/<` (`slashLtPos`).
+v/parseRes/parseAngleUnaryType l/em3Token/toks u64/slashLtPos
+        dc/ctorDc b/allowErrArg parseEnv/env
+    const u64/innerStart skipTrivia /toks wrapAdd /slashLtPos u64:1.
+    match parseTypeAt /toks /innerStart /env
+        case err em3Diag/d parseRes:err /d.
+        case ok parseStep/inner do
+            let u64/cur skipTrivia /toks field /inner nextPos.
+            if /allowErrArg
+                match kindAt /toks /cur
+                    case comma do
+                        const u64/errPos
+                            skipTrivia /toks wrapAdd /cur u64:1.
+                        match parseTypeAt /toks /errPos /env
+                            case err em3Diag/d return parseRes:err /d.
+                            case ok parseStep/es
+                                set /cur
+                                    skipTrivia /toks
+                                        field /es nextPos.
+                        ::.
+                    ::.
+                    else nop.
+                ::
+                nop.
+            match kindAt /toks /cur
+                case gt
+                    parseRes:ok
+                        structNew parseStep:
+                            code
+                                emitUnaryType /ctorDc
+                                    field /inner code
+                            nextPos wrapAdd /cur u64:1
+                        ::.
+                else parseErrAt /toks /cur em3DiagKind:expectedType.
+            ::.
+        ::.
+    ::.
+
+: Parses `ctor/T` or `ctor/<T>` starting at `p` (`ctor` ident).
+v/option/parseRes/tryParseUnaryTypeHead l/em3Token/toks u64/p
+        dc/ctorDc b/allowErrArg parseEnv/env
+    const u64/p1 wrapAdd /p u64:1.
+    match kindAt /toks /p1
+        case slash
+            option/parseRes:some
+                match parseTypeAtom /toks wrapAdd /p u64:2 /env
+                    case err em3Diag/d parseRes:err /d.
+                    case ok parseStep/st
+                        parseRes:ok
+                            structNew parseStep:
+                                code
+                                    emitUnaryType /ctorDc
+                                        field /st code
+                                nextPos field /st nextPos
+                            ::.
+                ::.
+        case slashLt
+            option/parseRes:some
+                parseAngleUnaryType /toks
+                    /p1
+                    /ctorDc
+                    /allowErrArg
+                    /env.
+        else option/parseRes:none.
+    ::.
+
+: Parses one atomic type (scalar, `l/T`, `option`, `result`, `tup`,
+: struct/nominal) plus any trailing `[]` array suffixes.
+v/parseRes/parseTypeAtom l/em3Token/toks u64/pos parseEnv/env
+    const u64/p skipTrivia /toks /pos.
+    match kindAt /toks /p
+        case ident l/u8/name do
+            if eqIgnoreAsciiCase /name b"l"
+                match
+                    tryParseUnaryTypeHead /toks /p dc:2576 false /env
+                    case some parseRes/r return /r.
+                    case none nop.
+                ::
+                nop.
+            if eqIgnoreAsciiCase /name b"option"
+                match
+                    tryParseUnaryTypeHead /toks /p dc:2674 false /env
+                    case some parseRes/r return /r.
+                    case none nop.
+                ::
+                nop.
+            if eqIgnoreAsciiCase /name b"result"
+                match tryParseUnaryTypeHead /toks /p dc:2675 true /env
+                    case some parseRes/r return /r.
+                    case none nop.
+                ::
+                nop.
+            const u64/p1 wrapAdd /p u64:1.
+            if eqIgnoreAsciiCase /name b"tup"
+                match kindAt /toks /p1
+                    case colon
+                        return parseTupleTypeBody /toks /p1 /env.
+                    case tightColon
+                        return parseTupleTypeBody /toks /p1 /env.
+                    else nop.
+                ::
+                nop.
+            let dcs/baseCode
+                match primTypeDcByName /name
+                    case some dc/pdc emitPrimType /pdc.
+                    case none
+                        emitNamedTypeRef
+                            containsNameIgnoreCase
+                                field /env structNames
+                                /name
+                            /name.
+                ::.
+            let u64/cur /p1.
+            let b/moreArr true.
+            while /moreArr do
+                match kindAt /toks /cur
+                    case lBracket
+                        match kindAt /toks wrapAdd /cur u64:1
+                            case rBracket do
+                                set /baseCode
+                                    emitUnaryType dc:2576 /baseCode.
+                                set /cur wrapAdd /cur u64:2.
+                            ::.
+                            else set /moreArr false.
+                        ::.
+                    else set /moreArr false.
+                ::.
+            ::.
+            parseRes:ok
+                structNew parseStep: code /baseCode nextPos /cur ::.
+        ::.
+        else parseErrAt /toks /p em3DiagKind:expectedType.
+    ::.
+
+: Parses tight conjoined-constraint types `A&B` (`Dc 300`).
+v/parseRes/parseTypeConj l/em3Token/toks u64/pos parseEnv/env
+    match parseTypeAtom /toks /pos /env
+        case err em3Diag/d parseRes:err /d.
+        case ok parseStep/first do
+            let dcs/acc field /first code.
+            let u64/cur field /first nextPos.
+            let b/more true.
+            while /more do
+                match kindAt /toks /cur
+                    case tightAmp
+                        match
+                            parseTypeAtom /toks
+                                wrapAdd /cur u64:1
+                                /env
+                            case err em3Diag/d return parseRes:err /d.
+                            case ok parseStep/rhs do
+                                set /acc
+                                    emitBinType dc:300
+                                        /acc
+                                        field /rhs code.
+                                set /cur field /rhs nextPos.
+                            ::.
+                        ::.
+                    else set /more false.
+                ::.
+            ::.
+            parseRes:ok
+                structNew parseStep: code /acc nextPos /cur ::.
+        ::.
+    ::.
+
+: Parses a full EM3 or StageR type expression including tight
+: alternative `A|B` (`Dc 516`) and conjoined `A&B` (`Dc 300`).
+pub v/parseRes/parseTypeAt l/em3Token/toks u64/pos parseEnv/env
+    match parseTypeConj /toks /pos /env
+        case err em3Diag/d parseRes:err /d.
+        case ok parseStep/first do
+            let dcs/acc field /first code.
+            let u64/cur field /first nextPos.
+            let b/more true.
+            while /more do
+                match kindAt /toks /cur
+                    case tightPipe
+                        match
+                            parseTypeConj /toks
+                                wrapAdd /cur u64:1
+                                /env
+                            case err em3Diag/d return parseRes:err /d.
+                            case ok parseStep/rhs do
+                                set /acc
+                                    emitBinType dc:516
+                                        /acc
+                                        field /rhs code.
+                                set /cur field /rhs nextPos.
+                            ::.
+                        ::.
+                    else set /more false.
+                ::.
+            ::.
+            parseRes:ok
+                structNew parseStep: code /acc nextPos /cur ::.
+        ::.
+    ::.
+
+: Parses optional `throws ErrorType` clause after a routine return
+: type,
+: wrapping `retTy` in `Dc 2675` (`result/T`) when present.
+pub v/parseRes/parseOptionalThrows l/em3Token/toks u64/pos dcs/retTy
+        parseEnv/env
+    const u64/p skipInlineComments /toks /pos.
+    match kindAt /toks /p
+        case ident l/u8/kw
+            if eqIgnoreAsciiCase /kw b"throws"
+                match parseTypeAt /toks wrapAdd /p u64:1 /env
+                    case err em3Diag/d parseRes:err /d.
+                    case ok parseStep/errTy
+                        parseRes:ok
+                            structNew parseStep:
+                                code emitUnaryType dc:2675 /retTy
+                                nextPos field /errTy nextPos
+                            ::.
+                ::
+                parseRes:ok
+                    structNew parseStep: code /retTy nextPos /pos ::.
+        else
+            parseRes:ok
+                structNew parseStep: code /retTy nextPos /pos ::.
+    ::.

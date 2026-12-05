@@ -329,3 +329,7 @@ Candidates Ranked by Likelihood:
 - Current approach to node deduplication is not currently suitable for cases outside of the system block, I think, as it is in-band. If the Dc used to declare a node definition in a ctbnbdl is changed to a new Dc that says "This is a compressed node; unpack it first" that would make it out-of-band I think and be better. That way it could allow packing by interpolation of other nodes, delta chain packing, and maybe other approaches, while still having the canonical Dc sequence of the node be the unpacked version.
 
 - should PPC mac binary re-launch itself automatically on startup with ulimit -n 4096 set?
+
+- > 1116724,2612,Convert mixed-mode string to Dc string,0,BN,,!Cx,.EM Builtins,"@ident(""DcsFromSOp""), : ~ [el_expr]","Validates that an s (DcMst) value contains no encapsulated binary runs, returning result/dcs (err invalidEncoding if binary segments are present)."
+??? There's nothing special about binary segments in DcMM that would make them invalid strings. This should be changed to validate only the encoding and convert properly, since there's no legitimate use case for the documented behavior and it could only ever lead to weird and confusing bugs. Also check calls/references to it, e.g. I found this because the incorrect behavior had been copied into a docblock somewhere in the EM3 implementation.
+

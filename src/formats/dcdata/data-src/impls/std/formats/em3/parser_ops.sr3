@@ -1,0 +1,330 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Built-in StageR/EM3 VSO operator resolution and infix precedence
+: tables (`parser_ops`) so infix, UFCS, parenthesized, and
+: Polish-prefix
+: calls emit identical Token Document Characters.
+ns std/formats/em3/parser_ops.
+use std/formats/em3/chars: eqIgnoreAsciiCase ::.
+use std/formats/em3/token: tokKind ::.
+use std/formats/em3/dc_emit:
+    joinDcsChunks emitCall emitUnaryOp emitBinaryOp emitPropagate
+::.
+
+: Descriptor for a binary infix token (`prec = 0` when not an infix
+: op).
+pub struct infixInfo
+    u8/prec.
+    dc/opDc.
+    b/propagates.
+    b/isPipe.
+
+: Looks up a 1-argument StageR built-in operator `dc` by name.
+pub v/option/dc/unaryBuiltinDc l/u8/name
+    test
+        in b"len"
+        out option/dc:some dc:2543
+        in b"byteLen"
+        out option/dc:some dc:2572
+        in b"unknownVerb"
+        out option/dc:none
+    if eqIgnoreAsciiCase /name b"neg"
+        return option/dc:some dc:2559
+        nop.
+    if eqIgnoreAsciiCase /name b"bitNot"
+        return option/dc:some dc:2524
+        nop.
+    if eqIgnoreAsciiCase /name b"not"
+        return option/dc:some dc:2532
+        nop.
+    if eqIgnoreAsciiCase /name b"clz"
+        return option/dc:some dc:2529
+        nop.
+    if eqIgnoreAsciiCase /name b"ctz"
+        return option/dc:some dc:2530
+        nop.
+    if eqIgnoreAsciiCase /name b"popcnt"
+        return option/dc:some dc:2531
+        nop.
+    if eqIgnoreAsciiCase /name b"len"
+        return option/dc:some dc:2543
+        nop.
+    if eqIgnoreAsciiCase /name b"bufFreeze"
+        return option/dc:some dc:2585
+        nop.
+    if eqIgnoreAsciiCase /name b"isSome"
+        return option/dc:some dc:2566
+        nop.
+    if eqIgnoreAsciiCase /name b"isNone"
+        return option/dc:some dc:2567
+        nop.
+    if eqIgnoreAsciiCase /name b"isOk"
+        return option/dc:some dc:2568
+        nop.
+    if eqIgnoreAsciiCase /name b"isErr"
+        return option/dc:some dc:2569
+        nop.
+    if eqIgnoreAsciiCase /name b"byteLen"
+        return option/dc:some dc:2572
+        nop.
+    if eqIgnoreAsciiCase /name b"dcFromU128"
+        return option/dc:some dc:2610
+        nop.
+    if eqIgnoreAsciiCase /name b"u128FromDc"
+        return option/dc:some dc:2611
+        nop.
+    if eqIgnoreAsciiCase /name b"dcsFromS"
+        return option/dc:some dc:2612
+        nop.
+    if eqIgnoreAsciiCase /name b"sFromDcs"
+        return option/dc:some dc:2613
+        nop.
+    if eqIgnoreAsciiCase /name b"requestCapability"
+        return option/dc:some dc:2616
+        nop.
+    option/dc:none.
+
+: Looks up a 2-argument StageR built-in operator `dc` by name.
+pub v/option/dc/binaryBuiltinDc l/u8/name
+    test
+        in b"add"
+        out option/dc:some dc:2553
+        in b"truncRem"
+        out option/dc:some dc:2558
+        in b"wrapMul"
+        out option/dc:some dc:2520
+    if eqIgnoreAsciiCase /name b"add"
+        return option/dc:some dc:2553
+        nop.
+    if eqIgnoreAsciiCase /name b"sub"
+        return option/dc:some dc:2554
+        nop.
+    if eqIgnoreAsciiCase /name b"mul"
+        return option/dc:some dc:2555
+        nop.
+    if eqIgnoreAsciiCase /name b"div"
+        return option/dc:some dc:2556
+        nop.
+    if eqIgnoreAsciiCase /name b"mod"
+        return option/dc:some dc:2557
+        nop.
+    if eqIgnoreAsciiCase /name b"truncRem"
+        return option/dc:some dc:2558
+        nop.
+    if eqIgnoreAsciiCase /name b"wrapAdd"
+        return option/dc:some dc:2518
+        nop.
+    if eqIgnoreAsciiCase /name b"wrapSub"
+        return option/dc:some dc:2519
+        nop.
+    if eqIgnoreAsciiCase /name b"wrapMul"
+        return option/dc:some dc:2520
+        nop.
+    if eqIgnoreAsciiCase /name b"bitAnd"
+        return option/dc:some dc:2521
+        nop.
+    if eqIgnoreAsciiCase /name b"bitOr"
+        return option/dc:some dc:2522
+        nop.
+    if eqIgnoreAsciiCase /name b"bitXor"
+        return option/dc:some dc:2523
+        nop.
+    if eqIgnoreAsciiCase /name b"shl"
+        return option/dc:some dc:2560
+        nop.
+    if eqIgnoreAsciiCase /name b"shr"
+        return option/dc:some dc:2561
+        nop.
+    if eqIgnoreAsciiCase /name b"rotl"
+        return option/dc:some dc:2527
+        nop.
+    if eqIgnoreAsciiCase /name b"rotr"
+        return option/dc:some dc:2528
+        nop.
+    if eqIgnoreAsciiCase /name b"and"
+        return option/dc:some dc:2533
+        nop.
+    if eqIgnoreAsciiCase /name b"or"
+        return option/dc:some dc:2534
+        nop.
+    if eqIgnoreAsciiCase /name b"eq"
+        return option/dc:some dc:2535
+        nop.
+    if eqIgnoreAsciiCase /name b"ne"
+        return option/dc:some dc:2536
+        nop.
+    if eqIgnoreAsciiCase /name b"lt"
+        return option/dc:some dc:2537
+        nop.
+    if eqIgnoreAsciiCase /name b"le"
+        return option/dc:some dc:2538
+        nop.
+    if eqIgnoreAsciiCase /name b"gt"
+        return option/dc:some dc:2539
+        nop.
+    if eqIgnoreAsciiCase /name b"ge"
+        return option/dc:some dc:2540
+        nop.
+    if eqIgnoreAsciiCase /name b"get"
+        return option/dc:some dc:2563
+        nop.
+    if eqIgnoreAsciiCase /name b"concat"
+        return option/dc:some dc:2546
+        nop.
+    if eqIgnoreAsciiCase /name b"bufFill"
+        return option/dc:some dc:2581
+        nop.
+    if eqIgnoreAsciiCase /name b"bufPush"
+        return option/dc:some dc:2582
+        nop.
+    if eqIgnoreAsciiCase /name b"bufExtend"
+        return option/dc:some dc:2583
+        nop.
+    if eqIgnoreAsciiCase /name b"unwrapOr"
+        return option/dc:some dc:2570
+        nop.
+    if eqIgnoreAsciiCase /name b"okOr"
+        return option/dc:some dc:2571
+        nop.
+    if eqIgnoreAsciiCase /name b"makeRat"
+        return option/dc:some dc:2609
+        nop.
+    if eqIgnoreAsciiCase /name b"explode"
+        return option/dc:some dc:2614
+        nop.
+    if eqIgnoreAsciiCase /name b"implode"
+        return option/dc:some dc:2615
+        nop.
+    option/dc:none.
+
+: Looks up a 3-argument StageR built-in operator `dc` by name.
+pub v/option/dc/ternaryBuiltinDc l/u8/name
+    if eqIgnoreAsciiCase /name b"slice"
+        return option/dc:some dc:2564
+        nop.
+    if eqIgnoreAsciiCase /name b"bufSet"
+        return option/dc:some dc:2565
+        nop.
+    option/dc:none.
+
+: Emits a built-in operator Dc when `(fnName, len args)` matches a
+: StageR built-in, or a `Dc 2211 .. Dc 2212` routine call otherwise.
+pub v/dcs/emitCallOrBuiltin l/u8/fnName l/dcs/args
+    const u64/arity len /args.
+    if eq /arity u64:1
+        match unaryBuiltinDc /fnName
+            case none nop.
+            case some dc/opDc
+                match get /args u64:0
+                    case some dcs/a0 return emitUnaryOp /opDc /a0.
+                    case none nop.
+                ::.
+        ::
+    elif eq /arity u64:2
+        match binaryBuiltinDc /fnName
+            case none nop.
+            case some dc/opDc
+                match get /args u64:0
+                    case none nop.
+                    case some dcs/a0
+                        match get /args u64:1
+                            case some dcs/a1
+                                return emitBinaryOp /opDc /a0 /a1.
+                            case none nop.
+                        ::.
+                ::.
+        ::
+    elif eq /arity u64:3
+        match ternaryBuiltinDc /fnName
+            case none nop.
+            case some dc/opDc
+                match get /args u64:0
+                    case none nop.
+                    case some dcs/a0
+                        match get /args u64:1
+                            case none nop.
+                            case some dcs/a1
+                                match get /args u64:2
+                                    case some dcs/a2
+                                        return
+                                            joinDcsChunks
+                                                l/dcs:
+                                                    conv
+                                                        l/dc:
+                                                            /opDc
+                                                        :: dcs
+                                                    /a0 /a1 /a2
+                                                ::.
+                                    case none nop.
+                                ::.
+                        ::.
+                ::.
+        ::
+    else
+        nop.
+    emitCall /fnName /args.
+
+: Constructs an [`infixInfo`] descriptor.
+v/infixInfo/mkInfix u8/prec dc/opDc b/prop b/pipe
+    structNew infixInfo:
+        prec /prec
+        opDc /opDc
+        propagates /prop
+        isPipe /pipe
+    ::.
+
+: Maps an infix [`tokKind`] to its binding power (`1..=8`) and
+: canonical
+: VSO operator Dc (`prec = 0` if not an infix operator).
+pub v/infixInfo/classifyInfix tokKind/tk
+    match /tk
+        case spacedPipe mkInfix u8:1 dc:0 false true.
+        case orOr mkInfix u8:2 dc:2534 false false.
+        case andAnd mkInfix u8:3 dc:2533 false false.
+        case eqEq mkInfix u8:4 dc:2535 false false.
+        case notEq mkInfix u8:4 dc:2536 false false.
+        case lt mkInfix u8:4 dc:2537 false false.
+        case le mkInfix u8:4 dc:2538 false false.
+        case gt mkInfix u8:4 dc:2539 false false.
+        case ge mkInfix u8:4 dc:2540 false false.
+        case bitOr mkInfix u8:5 dc:2522 false false.
+        case bitXor mkInfix u8:6 dc:2523 false false.
+        case bitAnd mkInfix u8:7 dc:2521 false false.
+        case plus mkInfix u8:8 dc:2553 false false.
+        case plusProp mkInfix u8:8 dc:2553 true false.
+        case minus mkInfix u8:8 dc:2554 false false.
+        case minusProp mkInfix u8:8 dc:2554 true false.
+        case spacedDot mkInfix u8:8 dc:2546 false false.
+        case star mkInfix u8:9 dc:2555 false false.
+        case starProp mkInfix u8:9 dc:2555 true false.
+        case spacedDiv mkInfix u8:9 dc:2556 false false.
+        case spacedDivProp mkInfix u8:9 dc:2556 true false.
+        case percent mkInfix u8:9 dc:2558 false false.
+        case percentProp mkInfix u8:9 dc:2558 true false.
+        else mkInfix u8:0 dc:0 false false.
+    ::.
+
+: Combines `lhs` and `rhs` using `info` (emitting `Dc 2459` around
+: `+?`/`-?`/`*?`/`/?`/`%?`).
+pub v/dcs/applyInfixOp infixInfo/info dcs/lhs dcs/rhs
+    const dcs/base emitBinaryOp field /info opDc /lhs /rhs.
+    if field /info propagates emitPropagate /base /base.
