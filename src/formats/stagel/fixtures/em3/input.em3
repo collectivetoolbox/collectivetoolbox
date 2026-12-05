@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add(3_i32)?`), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), scoped `Drop` + `defer`, tight `.` member access, explicit `::` / `::?` inferred-target conversions, `,,,`..`'''` shell bareword blocks, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`try`/`catch`/`result` checked errors, value/copy-on-write classes, nodes and files, and sync-by-default task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
+//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add(3_i32)?` and `.to()` / `.to()?` conversions), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), scoped `Drop` + `defer`, tight `.` member access, `,,,`..`'''` shell bareword blocks (`verb,` / `verb'`), `@>...<?` raw Dc passthrough, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`try`/`catch`/`result` checked errors, value/copy-on-write classes, nodes and files, and sync-by-default task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -307,11 +307,15 @@ echo "a" -> "example.txt"
 // Creates an anonymous node in the current graph with no path when nothing follows spaced `->`:
 Node $abc = "abc" ->;
 
-// `cmd,` is the single-command shell bare-string escape hatch, and `,,,`..`'''` switches into/out of multi-line shell bareword mode (flipping symmetrically in a Shell profile, just like `?>`..`<?` for templates); fallible I/O chains via `?` (not `&&`):
+// `cmd,` is the tightly attached single-command shell bare-string escape hatch, `cmd'` is its inverse inside shell mode, and `,,,`..`'''` switches into/out of multi-line shell bareword mode (where fallible commands auto-propagate via `?`, while `sleep` and `: void` `wait` are infallible):
 mkdir, subdir?; cd, subdir?
 ,,,
 ls
+echo' ("Back in code mode: " . $wholeFileParameter)
 '''
+
+// `@>...<?` uses the exact same Dcts + `{{expr}}` inner syntax and `<?` closer as `?>...<?`, emitting verbatim unquoted Dcs directly into the serialized Dc stream for lossless `Dc <-> .em3` round-tripping:
+@>@2455@<?
 
 // Case-insensitive spoken-style VSO syntax works natively (`var` is Speakable's `/` noun sigil):
 Let var i32 var spokenBar 0_i32.
@@ -443,10 +447,10 @@ report DeptSalesReport over SaleRow {
     }
 }
 
-// Tight trailing `::` / `::?` invokes explicit inferred-target conversion (`Dc 2562 "Convert value"`) without repeating the target type name:
+// UFCS `.to()` / `.to()?` (and `.to/<T>()`) invokes explicit conversion (`Dc 2562 "Convert value"`) with target-type deduction:
 salesRows = [
-    SaleRow(region: "EAST"::?, dept: "BOOKS"::?, amount: Usd(19.95d)),
-    SaleRow(region: "EAST"::?, dept: "MUSIC"::?, amount: Usd(42.50d))
+    SaleRow(region: "EAST".to()?, dept: "BOOKS".to()?, amount: Usd(19.95d)),
+    SaleRow(region: "EAST".to()?, dept: "MUSIC".to()?, amount: Usd(42.50d))
 ];
 salesSummary = ($salesRows | DeptSalesReport)?;
 
