@@ -7413,6 +7413,7 @@ mod tests {
                 DcShorthand::Format(19),
                 DcShorthand::Format(1680),
                 DcShorthand::Format(1681),
+                DcShorthand::Format(1682),
             ]
         );
         for target in &targets {

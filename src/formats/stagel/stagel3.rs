@@ -590,24 +590,25 @@ mod tests {
 
 pub brand u64/meter.
 pub type u64/nonZeroU64.
-pub struct spanVal :: u64/start u64/spanLen.
+pub struct spanVal } u64/start u64/spanLen.
 pub enum tag
     unit.
     dcs/named.
 
 pub v/result/nonZeroU64/nz u64/n
     if eq /n u64:0
-        result/nonZeroU64:err error:parseFailure
+        result/nonZeroU64:err error:parseFailure.
+    else
         result/nonZeroU64:ok wrap /n nonZeroU64.
 
-pub v/u64/readNonZero nonZeroU64/nzVal :: unwrap /nzVal.
+pub v/u64/readNonZero nonZeroU64/nzVal } unwrap /nzVal.
 
 pub v/result/b/roundtripCheck dc/inDc
     test runs sr3 end to end
         in dc:256
         out result/b:ok true
     const meter/m wrap u64:7 meter.
-    const spanVal/sp structNew spanVal: start unwrap /m spanLen u64:2 ::.
+    const spanVal/sp structNew spanVal: start unwrap /m } spanLen u64:2 }.
     const nonZeroU64/nzVal nz? u64:3.
     const dcs/txt dcsFromS "hi".
     const tag/t tag:named /txt.
@@ -615,12 +616,11 @@ pub v/result/b/roundtripCheck dc/inDc
         match /t
             case unit u64:0.
             case named dcs/inner len /inner.
-        ::.
     const b/ok1 eq /inDc dc:256.
-    const b/ok2 eq readNonZero /nzVal u64:3.
+    const b/ok2 eq readNonZero /nzVal } u64:3.
     const b/ok3 eq /nval u64:2.
-    const b/ok4 eq field /sp start u64:7.
-    result/b:ok and /ok1 and /ok2 and /ok3 /ok4.
+    const b/ok4 eq field /sp start } u64:7.
+    result/b:ok and /ok1 } and /ok2 } and /ok3 /ok4.
 "#;
         // 1. Parse, Token-Dc encode/decode, and re-parse through stagel3::dc_tokens
         let tokens1 = dc_tokens::sr3_to_dc_tokens(program)?;
@@ -642,7 +642,7 @@ pub v/result/b/roundtripCheck dc/inDc
         assert_eq!(sg_report.ensure_all_passed()?, 1);
 
         let caller = r#"ns demo/caller.
-use demo/api: nonZeroU64 nz readNonZero ::.
+use demo/api: nonZeroU64 nz readNonZero }.
 
 pub v/result/u64/doubleNz u64/x
     test uses opaque type across module boundary
@@ -723,16 +723,16 @@ pub v/result/u64/doubleNz u64/x
             seed_linker::eval_sr3_inline_tests_with_seed_graph(src, sg)?;
         assert_eq!(sg_report.ensure_all_passed()?, 9);
 
-        // Multi-line inline anonymous routine calls in StageR 3 must indent body +8 and closing "::" +4.
+        // Multi-line inline anonymous routine calls in StageR 3 must indent body +8 and closing "}" +4.
         assert!(
             parser::parse_sr3_module(
-                "v/void/bad\n    let u32/acc u32:0.\n    v/void u32/d ::\n        set /acc wrapAdd /acc /d.\n    :: u32:5.\n"
+                "v/void/bad\n    let u32/acc u32:0.\n    v/void u32/d }\n        set /acc wrapAdd /acc /d.\n    } u32:5.\n"
             )
             .is_err()
         );
         assert!(
             parser::parse_sr3_module(
-                "v/void/badCloser\n    let u32/acc u32:0.\n    v/void u32/d ::\n            set /acc wrapAdd /acc /d.\n    :: u32:5.\n"
+                "v/void/badCloser\n    let u32/acc u32:0.\n    v/void u32/d }\n            set /acc wrapAdd /acc /d.\n    } u32:5.\n"
             )
             .is_err()
         );
@@ -744,7 +744,7 @@ pub v/result/u64/doubleNz u64/x
     -> Result<()> {
         let sr3_program = r#"ns demo/idents.
 
-pub struct rec :: u64/in u64/out u64/s u64/b u64/len u64/type u64/error.
+pub struct rec } u64/in u64/out u64/s u64/b u64/len u64/type u64/error.
 pub enum tag
     in.
     u64/out.
@@ -753,7 +753,7 @@ pub enum tag
 pub v/u64/useFields u64/in u64/out u64/s u64/b u64/len u64/type u64/error
     test checks contextual identifiers in bindings fields and variants
         in u64:1 u64:2 u64:3 u64:4 u64:5 u64:6 u64:7
-        out u64:30.
+        out u64:30
     const rec/r structNew rec:
         in /in
         out /out
@@ -762,15 +762,14 @@ pub v/u64/useFields u64/in u64/out u64/s u64/b u64/len u64/type u64/error
         len /len
         type /type
         error /error
-    ::.
+    }.
     const tag/t tag:out field /r in.
     const u64/v
         match /t
             case in u64:0.
             case out u64/x wrapAdd /x u64:2.
             case error s/txt byteLen /txt.
-        ::.
-    wrapAdd /v wrapAdd field /r type wrapAdd field /r error wrapAdd field /r len wrapAdd field /r b wrapAdd field /r s field /r out.
+    wrapAdd /v wrapAdd field /r type } wrapAdd field /r error } wrapAdd field /r len } wrapAdd field /r b } wrapAdd field /r s } field /r out.
 "#;
         let parsed = parser::parse_sr3_module(sr3_program)?;
         let _validated = validator::validate_module(&parsed)?;
@@ -781,16 +780,16 @@ pub v/u64/useFields u64/in u64/out u64/s u64/b u64/len u64/type u64/error
         let report = eval::run_sr3_module_inline_tests(sr3_program)?;
         assert_eq!(report.ensure_all_passed()?, 1);
 
-        let sl3_program = r#"struct rec :: u32 u32 u32.
-struct boxU32 :: u32.
-v/u32/b u32/x :: /x.
+        let sl3_program = r#"struct rec } u32 u32 u32.
+struct boxU32 } u32.
+v/u32/b u32/x } /x.
 v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
     test allows non-type words in StageL 3
         in u32:1 u32:2 u32:3 u32:4 u32:5
-        out u32:20.
-    const rec/r structNew rec: /in /out /len ::.
-    const boxU32/wrap structNew boxU32: b /error ::.
-    add field /r u32:0 add field /r u32:1 add field /r u32:2 add field /wrap u32:0 add /type /error.
+        out u32:20
+    const rec/r structNew rec: /in /out /len }.
+    const boxU32/wrap structNew boxU32: b /error } }.
+    add field /r u32:0 } add field /r u32:1 } add field /r u32:2 } add field /wrap u32:0 } add /type /error.
 "#;
         let sl3_parsed = parser::parse_module(sl3_program)?;
         let _sl3_validated = validator::validate_module(&sl3_parsed)?;
@@ -839,7 +838,7 @@ v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
         assert!(parser::parse_module("v/u32/explode u32/x :: /x.\n").is_err());
         assert!(
             parser::parse_module(
-                "ns std/bytes.\npub v/l/u8/explode l/u8/x :: /x.\n"
+                "ns std/bytes.\npub v/l/u8/explode l/u8/x } /x.\n"
             )
             .is_ok()
         );

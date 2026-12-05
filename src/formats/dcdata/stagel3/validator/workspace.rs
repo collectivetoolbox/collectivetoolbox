@@ -545,10 +545,13 @@ pub(crate) fn build_stager_import_context(
             let items_start = after_use
                 .get(colon.saturating_add(1)..)
                 .context("Truncated 'use' item list")?;
-            let end_idx = items_start
-                .find("::")
-                .or_else(|| items_start.find('}'))
-                .context("Unclosed 'use' import list")?;
+            let end_idx = match (items_start.find("::"), items_start.find('}'))
+            {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (Some(a), None) | (None, Some(a)) => Some(a),
+                (None, None) => None,
+            }
+            .context("Unclosed 'use' import list")?;
             let items_raw = items_start
                 .get(..end_idx)
                 .context("Invalid 'use' import item slice")?;
