@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add?(3_i32)`), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), tight `.` member access, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
+//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add(3_i32)?`), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), scoped `Drop` + `defer`, tight `.` member access, explicit `::` / `::?` inferred-target conversions, `,,,`..`'''` shell bareword blocks, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`try`/`catch`/`result` checked errors, value/copy-on-write classes, nodes and files, and sync-by-default task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -127,9 +127,9 @@ class DoubleFoo extends Foo {
 // Bare `name = expr` binds an immutable `const`; rebinding/shadowing (even with a new type) requires `relet`.
 doubledVal = new DoubleFoo(2_u32).val;
 
-# Mutates a `Foo` in place via an explicit scoped `&mut` borrow (no `*` deref or `'a` lifetimes needed because borrows cannot be stored in types or returned).
+# Mutates a `Foo` in place via an explicit scoped `&mut` borrow (strict sigils everywhere: `&` reads `&`/`&mut` bindings, `&mut` writes/re-borrows; no `*` deref or `'a` lifetimes needed because borrows cannot be stored in types or returned).
 fn addToFoo(Foo &mut target, Foo &extra): void throws error {
-    &mut target = Foo(target.val +? extra.val);
+    &mut target = Foo(&target.val +? &extra.val);
 }
 
 let Foo $mutableFoo = Foo(10_u32);
@@ -137,8 +137,17 @@ let Foo $mutableFoo = Foo(10_u32);
 extraFoo = Foo(5_u32);
 addToFoo(&mut mutableFoo, &extraFoo)?;
 
-// Uniform Function Call Syntax (UFCS): any free function is callable as a method on its first parameter's type (`()` required; inherent members win first; `&mut` receivers stay explicit):
-ufcsSum = 5_i32.truncRem?(3_i32);
+// `try`/`catch` is sugar over `match` on `result/<T, E>`, and `defer { ... }` runs in LIFO order on every scope exit:
+caughtVal = try {
+    defer { /* cleanup runs on both normal exit and `?` / `throw` */ }
+    new DoubleFoo(2_u32).throwSomething()?;
+    0_u32
+} catch (ExampleException $e) {
+    1_u32
+};
+
+// Uniform Function Call Syntax (UFCS): any free function is callable as a method on its first parameter's type (`()` required; inherent members win first; `&mut` receivers stay explicit; post-call `?` on dot/paren calls):
+ufcsSum = 5_i32.truncRem(3_i32)?;
 ufcsGreeting = $wholeFileParameter.formatGreeting(false);
 (&mut mutableFoo).addToFoo(&extraFoo)?;
 
@@ -174,7 +183,7 @@ fn describeFooOrBar(Foo|Bar $item): s {
 }
 
 # Template syntax: `?>` switches from code to literal output; `<?` switches back to code; inside `?>...<?`, `{{expr}}` interpolates expressions and `@shorthand@` inserts a Dc (`@@` for literal `@`).
-v/s/formatGreeting = (s/name, b/upper): s {
+v/s/formatGreeting = (s/name, b/upper): s => {
     if ($upper) {
         ?>Hello@u123@, {{ upper($name) }}!<?
     } else {
@@ -183,7 +192,7 @@ v/s/formatGreeting = (s/name, b/upper): s {
 }.
 
 # Equivalent to `formatGreeting`, using `"..."` `$`-triggered interpolation (`"$var"`, `"{$var}"`, `"$(expr)"`; lone `{` stays literal), short-circuit `&&`, and spaced ` . ` concat.
-v/s/formatGreeting2 = (s/name, b/upper): s {
+v/s/formatGreeting2 = (s/name, b/upper): s => {
     $upper && return "Hello@u123@, $(upper($name))!"
     "Hello, " . $name . "!"
 }.
@@ -197,11 +206,12 @@ let &temp = "Never copy this.";
 // `&!` marks a borrowed secret zeroized deterministically on scope exit (including early `?`/`return`/`goto`); `relet` explicitly shadows `temp`.
 relet &!temp = "Secret";
 
-// Trailing `&` starts a background job in a new runtime/renderer process, returning `Job<Node>` and updating `$%` / `$!`
+// Trailing `&` starts a background job in a new runtime/renderer process, returning `Job/<Node>` and updating `$%` / `$!` (sync-by-default: `$sixtySixJob.wait()?` or `wait all` blocks cleanly with no `async`/`await` coloring):
 sixtySixJob = double 33_u32 &
 
 jobId = $%
 pid = $!
+sixtySixNode = $sixtySixJob.wait()?;
 
 // Prefix/shell-style calls also work; variables are one argument unless explicitly split:
 formatGreeting $wholeFileParameter true.
@@ -281,10 +291,11 @@ echo "a" -> "example.txt"
 // Creates an anonymous node in the current graph with no path when nothing follows spaced `->`:
 Node $abc = "abc" ->;
 
-// `cmd,` is the explicit shell bare-string escape hatch; fallible I/O chains via `?` (not `&&`):
+// `cmd,` is the single-command shell bare-string escape hatch, and `,,,`..`'''` switches into/out of multi-line shell bareword mode (flipping symmetrically in a Shell profile, just like `?>`..`<?` for templates); fallible I/O chains via `?` (not `&&`):
 mkdir, subdir?; cd, subdir?
-
-ls // return value is not consumed or captured, so it streams into the file's returned `s`
+,,,
+ls
+'''
 
 // Case-insensitive spoken-style VSO syntax works natively (`var` is Speakable's `/` noun sigil):
 Let var i32 var spokenBar 0_i32.
@@ -402,11 +413,11 @@ report DeptSalesReport over SaleRow {
         col(12_u32, $row.dept, groupIndicate: true);
         col(28_u32, $row.amount, pic: "$$$,$$9.99CR");
     }
-    controlFooting($dept) {
+    controlFooting($row.dept) {
         col(12_u32, "Dept Subtotal ({count()}):");
         col(28_u32, sum($row.amount), pic: "$$$,$$9.99CR");
     }
-    controlFooting($region) {
+    controlFooting($row.region) {
         col(1_u32, "Region Total:");
         col(28_u32, sum($row.amount), pic: "$$$,$$9.99CR");
     }
@@ -416,9 +427,10 @@ report DeptSalesReport over SaleRow {
     }
 }
 
+// Tight trailing `::` / `::?` invokes explicit inferred-target conversion (`Dc 2562 "Convert value"`) without repeating the target type name:
 salesRows = [
-    SaleRow(region: "EAST"?, dept: "BOOKS"?, amount: Usd(19.95d)),
-    SaleRow(region: "EAST"?, dept: "MUSIC"?, amount: Usd(42.50d))
+    SaleRow(region: "EAST"::?, dept: "BOOKS"::?, amount: Usd(19.95d)),
+    SaleRow(region: "EAST"::?, dept: "MUSIC"::?, amount: Usd(42.50d))
 ];
 salesSummary = ($salesRows | DeptSalesReport)?;
 
@@ -443,8 +455,8 @@ parSquares = l/ par from foreach (1_u32..=4_u32 as $k) {
 };
 
 sharedCounter = HostLock::open/<u64>("demo/counter", initial: 0_u64)?;
-sharedCounter.withLock((u64 &mut n): void throws error => {
-    &mut n = n +? 1_u64;
+$sharedCounter.withLock((u64 &mut n): void throws error => {
+    &mut n = &n +? 1_u64;
 })?;
 
 new VBox(
