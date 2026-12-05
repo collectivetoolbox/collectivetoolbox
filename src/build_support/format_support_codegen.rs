@@ -468,6 +468,12 @@ pub fn generate_format_support_code_from_index(
         &import_map,
         &export_map,
     )?;
+    let prog_rows = read_support_rows_for_script(
+        index,
+        ".Formats:programming",
+        &import_map,
+        &export_map,
+    )?;
     let trans_rows = read_support_rows_for_script(
         index,
         ".Formats:transformation",
@@ -506,6 +512,7 @@ pub fn generate_format_support_code_from_index(
         .iter()
         .chain(enc_rows.iter())
         .chain(db_rows.iter())
+        .chain(prog_rows.iter())
         .filter(|r| {
             r.import_support.dc >= 1
                 && !dc_input_family_mappings
@@ -519,6 +526,7 @@ pub fn generate_format_support_code_from_index(
         .iter()
         .chain(enc_rows.iter())
         .chain(db_rows.iter())
+        .chain(prog_rows.iter())
         .filter(|r| {
             r.export_support.dc >= 1
                 && !dc_input_family_mappings
