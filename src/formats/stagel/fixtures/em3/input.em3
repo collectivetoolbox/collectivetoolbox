@@ -36,6 +36,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 // Stripping `-` from `--foo-bar-parameter` matches case-insensitive `$fooBarParameter`, setting `$wholeFileParameter` to `"baz"`, `$fooBarParameter` to `"123"`, and `$multipleStrings` to `["a", "e", "i", "o u"]`.
 
 use std/bytes: explode, implode.
+use std/float: f64, ieeeDiv.
 use std/math: mod, truncRem, wrapMul.
 
 # Returns true when `items` has length zero (`:`, `//`, `/* */`, and `#` all attach as docblocks when on the line before a declaration).
@@ -419,6 +420,16 @@ salesRows = [
     SaleRow(region: "EAST"?, dept: "MUSIC"?, amount: Usd(42.50d))
 ];
 salesSummary = ($salesRows | DeptSalesReport)?;
+
+// Direct UTF-8 Unicode in `s` and `dcs` literals (`dcs"..."`, `dcs'...'`, `\u{HEX}`), single-scalar `dc'...'` / `dc"..."` literals, and deterministic software `std/float` (`_f64` checked-finite by default; `ieee*` for canonical-NaN/Inf):
+dcAsciiA = dc'a';
+dcPi = dc'π';
+dcNewline = dc"\n";
+dcBeginSay = dc"@256@";
+pureDcBanner = dcs"Café π \u{1F680} @256@";
+
+tauApprox = 3.141592653589793_f64 *? 2.0_f64;
+ieeeInfSample = ieeeDiv(1.0_f64, 0.0_f64);
 
 new VBox(
     Label(
