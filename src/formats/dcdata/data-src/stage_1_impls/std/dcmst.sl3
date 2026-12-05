@@ -44,6 +44,7 @@ v/b/isB64DigitOrPad dcVal/c
 : Validates and measures a `Dc 203 .. Dc 204` binary encapsulation
 : frame starting at `start` up to `depth`, returning
 : `(valid, nextIdx, frameByteLen)`.
+: @dc l8590013753
 v/tup: b u64 u64 ::/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
         u64/depth
     if ge /depth u64:16 return tupNew: false u64:0 u64:0 :: nop.
@@ -97,9 +98,10 @@ v/tup: b u64 u64 ::/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
                 set /inB64 true.
                 if eq /sid u32:195
                     set /padding add /padding u64:1
-                    if gt /padding u64:0
-                        return tupNew: false u64:0 u64:0 ::
-                        nop.
+                elif gt /padding u64:0
+                    return tupNew: false u64:0 u64:0 ::
+                else
+                    nop.
                 set /b64Len add /b64Len u64:1.
                 set /idx add /idx u64:1.
             ::

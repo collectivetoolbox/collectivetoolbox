@@ -486,7 +486,8 @@ fn strip_leading_dc_comment_frames<'a>(
 }
 
 /// Evaluates `Dc 2608 "Convert Dc string to WASM"` (`.EM Miscellaneous`) via the
-/// System-graph StageR 3 implementation (`impls/std/convert_dc_string_to_wasm.sr3`)
+/// System-graph StageR 3 implementation
+/// (`impls/std/formats/transformations/dc_to_wasm.sr3`)
 /// when active in the pinned snapshot, falling back to this Rust implementation
 /// strictly for pre-migration historical `Dc 641` pins lacking an active
 /// StageR decomposition on `Dc 2608`.

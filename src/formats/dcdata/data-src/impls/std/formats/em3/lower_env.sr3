@@ -24,9 +24,13 @@
 : type environment helpers (`lower_env`) for Stage B EM3 -> StageR 3
 : lowering.
 ns std/formats/em3/lower_env.
-use std/dcs: dcShort dcFormat ::.
+use std/dcs: dcShort dcFormat encodeDcsDctf ::.
+use std/dctf: tokIdent tokEscapedLiteral ::.
 use std/formats/em3/diag: em3Diag em3DiagKind zeroSpan makeDiag ::.
-use std/formats/em3/chars: eqIgnoreAsciiCase ::.
+use std/formats/em3/chars:
+    asciiLowerBytes eqIgnoreAsciiCase asciiBytesToDcs isAsciiAlphaDc
+    isAsciiDigitDc
+::.
 use std/formats/em3/dc_emit: joinDcsChunks oneDc ::.
 
 : Decoded identifier or symbol name paired with the next token index.
@@ -408,14 +412,57 @@ pub v/identAtStep/takeCommentsDc l/dc/toks u64/pos
         ::.
     structNew identAtStep: name b"" rawSym /raw nextPos /endP ::.
 
-: Reads a `Dc 270 .. Dc 271` ASCII identifier at `pos` (after skipping
-: comments).
+: Encodes `bs` as lowercase hexadecimal ASCII bytes.
+v/l/u8/hexLowerBytes l/u8/bs
+    let buf/u8/out bufNew u8 wrapMul len /bs u64:2.
+    foreach u8/b /bs do
+        : Reason for fallback: shift count u32:4 < 8-bit width of u8,
+        : so shr never fails.
+        const u8/hi unwrapOr shr /b u32:4 u8:0.
+        const u8/lo bitAnd /b u8:15.
+        bufPush /out
+            if lt /hi u8:10 wrapAdd u8:48 /hi wrapAdd u8:87 /hi.
+        bufPush /out
+            if lt /lo u8:10 wrapAdd u8:48 /lo wrapAdd u8:87 /lo.
+    ::.
+    bufFreeze /out.
+
+: Returns `true` iff `chars` is already a valid StageR 3 ASCII
+: identifier (`[A-Za-z_][A-Za-z0-9_]*`).
+v/b/isPlainStageRIdentChars l/dc/chars
+    if eq len /chars u64:0 return false nop.
+    const b/okHead
+        match get /chars u64:0
+            case none false.
+            case some dc/c0
+                or isAsciiAlphaDc /c0 eq u128FromDc /c0 u128:95.
+        ::.
+    if not /okHead return false nop.
+    foreach dc/ch /chars do
+        const b/okCh
+            or isAsciiAlphaDc /ch
+                or isAsciiDigitDc /ch
+                eq u128FromDc /ch u128:95.
+        if not /okCh return false nop.
+    ::.
+    true.
+
+: Returns `origRaw` when `chars` is a plain StageR 3 identifier, or an
+: injective ASCII `_em3x_<hex>` StageR 3 identifier otherwise.
+v/dcs/mangleStageRIdentSym l/dc/chars dcs/origRaw
+    if isPlainStageRIdentChars /chars return /origRaw nop.
+    const l/u8/canon asciiLowerBytes encodeDcsDctf conv /chars dcs.
+    conv tokIdent concat b"_em3x_" hexLowerBytes /canon dcs.
+
+: Reads a `Dc 270 .. Dc 271` identifier at `pos` (after skipping
+: comments), accepting arbitrary EM3 identifier Dcs and mangling
+: non-StageR-3 characters in `rawSym`.
 : @dc l8590008506
 pub v/option/identAtStep/readIdentDc l/dc/toks u64/pos
     const u64/p skipCommentsDc /toks /pos.
     if ne shortAt /toks /p u32:270 return option/identAtStep:none nop.
     const u64/n len /toks.
-    let buf/u8/chars bufNew u8 u64:16.
+    let buf/dc/chars bufNew dc u64:16.
     let u64/i wrapAdd /p u64:1.
     let b/closed false.
     while and lt /i /n not /closed do
@@ -446,18 +493,12 @@ pub v/option/identAtStep/readIdentDc l/dc/toks u64/pos
                     set /i wrapAdd /i u64:1.
                 match get /toks /chIdx
                     case none return option/identAtStep:none.
-                    case some dc/ch do
-                        const u128/cp u128FromDc /ch.
-                        if gt /cp u128:127
-                            return option/identAtStep:none
-                            nop.
-                        : Reason for fallback: cp <= 127 fits in u8.
-                        bufPush /chars unwrapOr conv /cp u8 u8:0.
-                    ::.
+                    case some dc/ch bufPush /chars /ch.
                 ::.
             ::.
     ::.
     if not /closed return option/identAtStep:none nop.
+    const l/dc/charList bufFreeze /chars.
     const dcs/raw
         match slice /toks /p /i
             case some l/dc/s conv /s dcs.
@@ -465,8 +506,8 @@ pub v/option/identAtStep/readIdentDc l/dc/toks u64/pos
         ::.
     option/identAtStep:some
         structNew identAtStep:
-            name bufFreeze /chars
-            rawSym /raw
+            name encodeDcsDctf conv /charList dcs
+            rawSym mangleStageRIdentSym /charList /raw
             nextPos /i
         ::.
 
@@ -762,7 +803,79 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
     if eq /sid u32:2672 return readTupleTypeSpan /toks /p nop.
     typeSpanRes:err makeDiag em3DiagKind:expectedType zeroSpan.
 
-: Skips a `Dc 511 f229 ... Dc 512` `FilePath` token sequence at `pos`.
+: Returns `true` iff `chars` is a plain StageR 3 `FilePath` segment
+: (printable ASCII `0x21..=0x7E` excluding `'/'` `0x2F`).
+v/b/isPlainStageRPathSeg l/dc/chars
+    if eq len /chars u64:0 return false nop.
+    foreach dc/ch /chars do
+        const u128/u u128FromDc /ch.
+        if or lt /u u128:33 or gt /u u128:126 eq /u u128:47
+            return false
+            nop.
+    ::.
+    true.
+
+: Reads a `Dc 260 Dc 262 Dc 264 Dc 263 <chars> Dc 261` string literal
+: inside a `f228` `FileName` segment, returning `(unmangledOrMangled,
+: nextPos)`.
+v/option/identAtStep/readOnePathSegLiteral l/dc/toks u64/litPos
+    const u64/n len /toks.
+    if
+        or gt wrapAdd /litPos u64:5 /n
+            or ne shortAt /toks /litPos u32:260
+            or ne shortAt /toks wrapAdd /litPos u64:1 u32:262
+            or ne shortAt /toks wrapAdd /litPos u64:2 u32:264
+            ne shortAt /toks wrapAdd /litPos u64:3 u32:263
+        return option/identAtStep:none
+        nop.
+    let buf/dc/chars bufNew dc u64:16.
+    let u64/i wrapAdd /litPos u64:4.
+    let b/closed false.
+    while and lt /i /n not /closed do
+        const u32/sid shortAt /toks /i.
+        if eq /sid u32:261
+            do
+                set /i wrapAdd /i u64:1.
+                set /closed true.
+            ::
+        elif eq /sid u32:255
+            do
+                match get /toks wrapAdd /i u64:1
+                    case none return option/identAtStep:none.
+                    case some dc/ec bufPush /chars /ec.
+                ::.
+                set /i wrapAdd /i u64:2.
+            ::
+        else
+            do
+                match get /toks /i
+                    case none return option/identAtStep:none.
+                    case some dc/c bufPush /chars /c.
+                ::.
+                set /i wrapAdd /i u64:1.
+            ::.
+    ::.
+    if not /closed return option/identAtStep:none nop.
+    const l/dc/segChars bufFreeze /chars.
+    const l/dc/safeChars
+        if isPlainStageRPathSeg /segChars
+            /segChars
+            conv
+                asciiBytesToDcs
+                    concat b"_em3x_"
+                        hexLowerBytes
+                            asciiLowerBytes
+                                encodeDcsDctf conv /segChars dcs l/dc.
+    option/identAtStep:some
+        structNew identAtStep:
+            name b""
+            rawSym conv tokEscapedLiteral dc:264 /safeChars dcs
+            nextPos /i
+        ::.
+
+: Reads a `Dc 511 f229 ... Dc 512` `FilePath` token sequence at `pos`,
+: mangling any non-ASCII or `'/'`/whitespace `f228` segments for
+: StageR 3 compatibility.
 : @dc l8590008512
 pub v/option/identAtStep/readFilePathSpanDc l/dc/toks u64/pos
     const u64/p skipCommentsDc /toks /pos.
@@ -773,37 +886,54 @@ pub v/option/identAtStep/readFilePathSpanDc l/dc/toks u64/pos
             not dcEqAt /toks wrapAdd /p u64:1 dc:f229
         return option/identAtStep:none
         nop.
+    let buf/dc/rebuilt bufNew dc u64:32.
+    bufPush /rebuilt dc:511.
+    bufPush /rebuilt dc:f229.
     let u64/i wrapAdd /p u64:2.
     let u64/depth u64:1.
     while and lt /i /n gt /depth u64:0 do
         const u32/sid shortAt /toks /i.
         if eq /sid u32:260
-            do
-                const identAtStep/lit
-                    copyEscapedFrame /toks /i u32:261.
-                set /i field /lit nextPos.
+            match readOnePathSegLiteral /toks /i
+                case some identAtStep/lit do
+                    bufExtend /rebuilt conv field /lit rawSym l/dc.
+                    set /i field /lit nextPos.
+                ::.
+                case none do
+                    const identAtStep/lit
+                        copyEscapedFrame /toks /i u32:261.
+                    bufExtend /rebuilt conv field /lit rawSym l/dc.
+                    set /i field /lit nextPos.
+                ::.
             ::
         elif eq /sid u32:511
             do
+                bufPush /rebuilt dc:511.
                 set /depth wrapAdd /depth u64:1.
                 set /i wrapAdd /i u64:1.
             ::
         elif eq /sid u32:512
             do
+                bufPush /rebuilt dc:512.
                 set /depth wrapSub /depth u64:1.
                 set /i wrapAdd /i u64:1.
             ::
         else
-            set /i wrapAdd /i u64:1.
+            do
+                match get /toks /i
+                    case some dc/c bufPush /rebuilt /c.
+                    case none nop.
+                ::.
+                set /i wrapAdd /i u64:1.
+            ::.
     ::.
     if gt /depth u64:0 return option/identAtStep:none nop.
-    const dcs/raw
-        match slice /toks /p /i
-            case some l/dc/s conv /s dcs.
-            case none conv l/dc: :: dcs.
-        ::.
     option/identAtStep:some
-        structNew identAtStep: name b"" rawSym /raw nextPos /i ::.
+        structNew identAtStep:
+            name b""
+            rawSym conv bufFreeze /rebuilt dcs
+            nextPos /i
+        ::.
 
 : Appends variable `(name, ty)` onto `env`.
 : @dc l8590008513

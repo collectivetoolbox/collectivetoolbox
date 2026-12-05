@@ -22,15 +22,16 @@
 : Operator, sigil, delimiter, and punctuation scanners for the EM3
 : (`f658`) mode-aware lexer (`std/formats/em3`).
 ns std/formats/em3/lexer_ops.
-use std/formats/em3/diag: em3DiagKind makeDiag ::.
+use std/formats/em3/diag: em3Diag em3DiagKind makeDiag ::.
 use std/formats/em3/chars:
-    eqIgnoreAsciiCase isHorizSpaceDc isSpaceDc isIdentStartDc
+    eqIgnoreAsciiCase isHorizSpaceDc isSpaceDc canStartEm3IdentAt
     isAsciiDigitDc
 ::.
 use std/formats/em3/token: tokKind ::.
 use std/formats/em3/lexer_lit:
-    lexCur identStep tokStep tokStepRes advanceCurTo spanBetween
-    scanIdentBytes scanEm3Number scanLineComment scanBlockComment
+    lexCur identStep identScanRes tokStep tokStepRes advanceCurTo
+    spanBetween scanEm3Ident scanEm3Number scanLineComment
+    scanBlockComment
 ::.
 use std/formats/em3/lexer_str:
     scanSingleQuotedRaw scanDoubleQuotedInterp scanTemplateOrRawBlock
@@ -108,7 +109,15 @@ pub v/tokStepRes/errStep dcs/src lexCur/startCur u64/endPos
 : @dc l8590008471
 v/tokStepRes/scanAmpSecret dcs/src lexCur/startCur
     const u64/p2 wrapAdd field /startCur pos u64:2.
-    const identStep/id1 scanIdentBytes /src /p2.
+    if not canStartEm3IdentAt /src /p2
+        return
+            errStep /src /startCur /p2 em3DiagKind:expectedIdentifier
+        nop.
+    const identStep/id1
+        match scanEm3Ident /src /startCur /p2
+            case err em3Diag/d return tokStepRes:err /d.
+            case ok identStep/s /s.
+        ::.
     if eq len field /id1 name u64:0
         return
             errStep /src /startCur /p2 em3DiagKind:expectedIdentifier
@@ -120,12 +129,23 @@ v/tokStepRes/scanAmpSecret dcs/src lexCur/startCur
         do
             const lexCur/afterMut
                 skipHoriz /src advanceCurTo /src /startCur /after1.
+            const u64/mp field /afterMut pos.
+            if not canStartEm3IdentAt /src /mp
+                return
+                    errStep /src
+                        /startCur
+                        /mp
+                        em3DiagKind:expectedIdentifier
+                nop.
             const identStep/id2
-                scanIdentBytes /src field /afterMut pos.
+                match scanEm3Ident /src /startCur /mp
+                    case err em3Diag/d return tokStepRes:err /d.
+                    case ok identStep/s /s.
+                ::.
             if eq len field /id2 name u64:0
                 errStep /src
                     /startCur
-                    field /afterMut pos
+                    /mp
                     em3DiagKind:expectedIdentifier
                 okStep /src
                     /startCur
@@ -153,15 +173,14 @@ pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
     if and /prevTightIdent not hasSpaceOrEndAt /src /p1
         return okStep /src /startCur /p1 tokKind:tightAmp
         nop.
-    const b/startsIdent
-        match get /src /p1
-            case some dc/c1 isIdentStartDc /c1.
-            case none false.
-        ::.
-    if not /startsIdent
+    if not canStartEm3IdentAt /src /p1
         return okStep /src /startCur /p1 tokKind:spacedAmp
         nop.
-    const identStep/id scanIdentBytes /src /p1.
+    const identStep/id
+        match scanEm3Ident /src /startCur /p1
+            case err em3Diag/d return tokStepRes:err /d.
+            case ok identStep/s /s.
+        ::.
     const u64/after field /id nextPos.
     if
         and eqIgnoreAsciiCase field /id name b"mut"
@@ -169,12 +188,23 @@ pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
         do
             const lexCur/afterMut
                 skipHoriz /src advanceCurTo /src /startCur /after.
+            const u64/mp field /afterMut pos.
+            if not canStartEm3IdentAt /src /mp
+                return
+                    errStep /src
+                        /startCur
+                        /mp
+                        em3DiagKind:expectedIdentifier
+                nop.
             const identStep/id2
-                scanIdentBytes /src field /afterMut pos.
+                match scanEm3Ident /src /startCur /mp
+                    case err em3Diag/d return tokStepRes:err /d.
+                    case ok identStep/s /s.
+                ::.
             if eq len field /id2 name u64:0
                 errStep /src
                     /startCur
-                    field /afterMut pos
+                    /mp
                     em3DiagKind:expectedIdentifier
                 okStep /src
                     /startCur
@@ -205,11 +235,7 @@ pub v/tokStepRes/scanDotToken dcs/src lexCur/startCur b/spBefore
         do
             const u64/p1 wrapAdd /p0 u64:1.
             const b/spAfter hasSpaceOrEndAt /src /p1.
-            const b/identAfter
-                match get /src /p1
-                    case some dc/nx isIdentStartDc /nx.
-                    case none false.
-                ::.
+            const b/identAfter canStartEm3IdentAt /src /p1.
             const tokKind/k
                 if and /spBefore /spAfter
                     tokKind:spacedDot
@@ -253,14 +279,15 @@ pub v/tokStepRes/scanSlashToken dcs/src lexCur/startCur b/spBefore
         okStep /src /startCur /p2 tokKind:spacedDivProp
     else
         do
-            const b/identNext
-                match get /src /p1
-                    case some dc/nx isIdentStartDc /nx.
-                    case none false.
-                ::.
+            const b/identNext canStartEm3IdentAt /src /p1.
             if and not /prevTightIdent /identNext
                 do
-                    const identStep/id scanIdentBytes /src /p1.
+                    const identStep/id
+                        match scanEm3Ident /src /startCur /p1
+                            case err em3Diag/d
+                                return tokStepRes:err /d.
+                            case ok identStep/s /s.
+                        ::.
                     if eq peekU /src field /id nextPos u128:47
                         okStep /src /startCur /p1 tokKind:slash
                         okStep /src

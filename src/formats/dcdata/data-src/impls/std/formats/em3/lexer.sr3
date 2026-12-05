@@ -28,15 +28,16 @@ use std/formats/em3/diag:
     em3Span em3Diag em3DiagKind makeSpan makeDiag
 ::.
 use std/formats/em3/chars:
-    eqIgnoreAsciiCase isNewlineDc isIdentStartDc isAsciiDigitDc
+    eqIgnoreAsciiCase isNewlineDc isIdentStartDc canStartEm3IdentAt
+    isAsciiDigitDc
 ::.
 use std/formats/em3/token:
     em3Profile commentPayload tokKind em3Token em3LexRes makeToken
 ::.
 use std/formats/em3/lexer_lit:
-    lexCur identStep tokStep tokStepRes startLexCur stepCur
-    advanceCurTo spanBetween scanIdentBytes intTypeFormatId
-    scanEm3Number scanLineComment
+    lexCur identStep identScanRes tokStep tokStepRes startLexCur
+    stepCur advanceCurTo spanBetween scanIdentBytes scanEm3Ident
+    intTypeFormatId scanEm3Number scanLineComment
 ::.
 use std/formats/em3/lexer_str:
     scanSingleQuotedRaw scanBytesLiteral scanDcScalarLiteral
@@ -169,18 +170,28 @@ v/tokStepRes/scanDcColonShorthand dcs/src lexCur/startCur u64/shPos
             ::.
     ::.
 
-: Scans an identifier or prefixed literal (`b"..."`, `dcs"..."`,
-: `dc'...'`, `dc:<shorthand>`, `u32:7`) starting at `startCur`.
+: Scans an identifier (supporting `@shorthand@` and native DcTF Dcs)
+: or prefixed literal (`b"..."`, `dcs"..."`, `dc'...'`,
+: `dc:<shorthand>`, `u32:7`) starting at `startCur`.
 : @dc l8590008443
 v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
-    const identStep/id scanIdentBytes /src field /startCur pos.
+    const u64/p0 field /startCur pos.
+    const identStep/id
+        match scanEm3Ident /src /startCur /p0
+            case err em3Diag/d return tokStepRes:err /d.
+            case ok identStep/s /s.
+        ::.
     const l/u8/name field /id name.
     const u64/after field /id nextPos.
+    const b/isBareAscii eq wrapSub /after /p0 len /name.
     const u128/nextU peekU /src /after.
-    if and eqIgnoreAsciiCase /name b"b" eq /nextU u128:34
+    if
+        and /isBareAscii
+            and eqIgnoreAsciiCase /name b"b"
+            eq /nextU u128:34
         return scanBytesLiteral /src /startCur /after
         nop.
-    if eqIgnoreAsciiCase /name b"dcs"
+    if and /isBareAscii eqIgnoreAsciiCase /name b"dcs"
         if eq /nextU u128:34
             return scanDoubleQuotedInterp /src /startCur /after true
         elif eq /nextU u128:39
@@ -188,7 +199,7 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
         else
             nop
         nop.
-    if eqIgnoreAsciiCase /name b"dc"
+    if and /isBareAscii eqIgnoreAsciiCase /name b"dc"
         if eq /nextU u128:34
             return scanDcScalarLiteral /src /startCur /after true
         elif eq /nextU u128:39
@@ -207,7 +218,7 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
         else
             nop
         nop.
-    const u32/fmt intTypeFormatId /name.
+    const u32/fmt if /isBareAscii intTypeFormatId /name u32:0.
     if and ne /fmt u32:0 eq /nextU u128:58
         do
             const u64/afterColon wrapAdd /after u64:1.
@@ -268,29 +279,33 @@ v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
                 scanLineComment /src /startCur /p1 false false
         nop.
     if eq /u0 u128:64
-        return
-            if eq /u1 u128:62
-                scanTemplateOrRawBlock /src /startCur /p2 true
-                scanSyntaxHeader /src /startCur
+        if eq /u1 u128:62
+            return scanTemplateOrRawBlock /src /startCur /p2 true
+            do
+                const identStep/hTag scanIdentBytes /src /p1.
+                if eqIgnoreAsciiCase field /hTag name b"EM3Syntax"
+                    return scanSyntaxHeader /src /startCur
+                    return scanIdentOrPrefixed /src /startCur.
+            ::
         nop.
     if and eq /u0 u128:63 eq /u1 u128:62
         return scanTemplateOrRawBlock /src /startCur /p2 false
         nop.
     if eq /u0 u128:36
         do
-            const b/validVar
-                match get /src /p1
-                    case some dc/nx isIdentStartDc /nx.
-                    case none false.
-                ::.
-            if not /validVar
+            if not canStartEm3IdentAt /src /p1
                 return
                     errStep /src
                         /startCur
                         /p1
                         em3DiagKind:expectedIdentifier
                 do
-                    const identStep/id scanIdentBytes /src /p1.
+                    const identStep/id
+                        match scanEm3Ident /src /startCur /p1
+                            case err em3Diag/d
+                                return tokStepRes:err /d.
+                            case ok identStep/s /s.
+                        ::.
                     return
                         okStep /src
                             /startCur

@@ -23,9 +23,9 @@
 : builders
 : for `std/formats/em3`, reusing `std/dctf` primitives.
 ns std/formats/em3/dc_emit.
+use std/dcs: decodeDcsDctf dcFormat ::.
 use std/dctf:
-    tokIdent tokEscapedLiteral tokTypedNumberU128 tokDcNumberU64
-    tokBinaryBytes
+    tokEscapedLiteral tokTypedNumberU128 tokDcNumberU64 tokBinaryBytes
 ::.
 use std/formats/em3/chars: asciiBytesToDcs ::.
 use std/formats/em3/token: intLitPayload commentPayload ::.
@@ -48,10 +48,31 @@ pub v/dcs/oneDc dc/c
         out conv l/dc: dc:2455 :: dcs
     conv l/dc: /c :: dcs.
 
-: Emits a `Dc 270 .. Dc 271` programmatic identifier token sequence.
+: Emits a `Dc 270 .. Dc 271` programmatic identifier token sequence
+: from DcTF-encoded identifier `name` (preserving arbitrary Dcs).
 : @dc l8590008392
 pub v/dcs/emitIdent l/u8/name
-    conv tokIdent /name dcs.
+    const l/dc/chars
+        match decodeDcsDctf /name
+            case ok dcs/d conv /d l/dc.
+            case err error/_e conv asciiBytesToDcs /name l/dc.
+        ::.
+    let buf/dc/out bufNew dc wrapAdd len /chars u64:4.
+    bufPush /out dc:270.
+    let u64/idx u64:0.
+    foreach dc/ch /chars do
+        const b/needEsc
+            or eq /ch dc:255
+                or eq /ch dc:2239
+                or eq /ch dc:271
+                and eq /idx u64:0
+                    or isSome dcFormat /ch eq /ch dc:262.
+        if /needEsc bufPush /out dc:255 nop.
+        bufPush /out /ch.
+        set /idx wrapAdd /idx u64:1.
+    ::.
+    bufPush /out dc:271.
+    conv bufFreeze /out dcs.
 
 : Emits a `Dc 246`/`Dc 247`..`Dc 248` single-line or `Dc 249`/`Dc
 : 250`..
@@ -108,11 +129,15 @@ pub v/dcs/emitFilePath l/l/u8/segs
         match get /segs /i
             case none nop.
             case some l/u8/seg do
+                const l/dc/segChars
+                    match decodeDcsDctf /seg
+                        case ok dcs/d conv /d l/dc.
+                        case err error/_e
+                            conv asciiBytesToDcs /seg l/dc.
+                    ::.
                 bufPush /out dc:511.
                 bufPush /out dc:f228.
-                bufExtend /out
-                    tokEscapedLiteral dc:264
-                        conv asciiBytesToDcs /seg l/dc.
+                bufExtend /out tokEscapedLiteral dc:264 /segChars.
                 bufPush /out dc:512.
                 if lt wrapAdd /i u64:1 /n bufPush /out dc:513 nop.
             ::.

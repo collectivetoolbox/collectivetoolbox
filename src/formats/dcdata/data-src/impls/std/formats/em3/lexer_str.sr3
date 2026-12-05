@@ -25,13 +25,13 @@
 ns std/formats/em3/lexer_str.
 use std/formats/em3/diag: em3Diag em3DiagKind makeDiag ::.
 use std/formats/em3/chars:
-    escStep byteEscStep dcAsciiByte isIdentStartDc decodeEm3CharEscape
-    decodeEm3ByteEscape decodeAtShorthand
+    escStep byteEscStep dcAsciiByte canStartEm3IdentAt
+    decodeEm3CharEscape decodeEm3ByteEscape decodeAtShorthand
 ::.
 use std/formats/em3/token: interpPiece tokKind ::.
 use std/formats/em3/lexer_lit:
-    lexCur identStep tokStep tokStepRes advanceCurTo spanBetween
-    scanIdentBytes
+    lexCur identStep identScanRes tokStep tokStepRes advanceCurTo
+    spanBetween scanEm3Ident
 ::.
 
 : Scanned balanced `dcs` slice and next cursor index.
@@ -321,7 +321,8 @@ v/b/isQuoteInterpStart dcs/src u64/pos
                     case none false.
                     case some dc/nx
                         or eq u128FromDc /nx u128:40
-                            isIdentStartDc /nx.
+                            canStartEm3IdentAt /src
+                                wrapAdd /pos u64:1.
                 ::
             elif eq /u u128:123
                 match /nxOpt
@@ -461,16 +462,16 @@ v/interpStepRes/scanQuoteInterpPiece dcs/src lexCur/startCur u64/pos
                                         nextPos field /pr nextPos
                                     ::.
                         ::
-                        do
-                            const identStep/id
-                                scanIdentBytes /src /p1.
-                            interpStepRes:ok
-                                structNew interpStep:
-                                    piece
-                                        interpPiece:varRef
-                                            field /id name
-                                    nextPos field /id nextPos
-                                ::.
+                        match scanEm3Ident /src /startCur /p1
+                            case err em3Diag/d interpStepRes:err /d.
+                            case ok identStep/id
+                                interpStepRes:ok
+                                    structNew interpStep:
+                                        piece
+                                            interpPiece:varRef
+                                                field /id name
+                                        nextPos field /id nextPos
+                                    ::.
                         ::.
             ::.
         ::.

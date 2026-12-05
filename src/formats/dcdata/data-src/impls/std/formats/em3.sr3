@@ -25,8 +25,12 @@
 : Polish-prefix VSO Token Document Characters (`dcs`) first (Stage A)
 : and lowering those Token Dcs into StageR 3 Token Dcs (Stage B).
 ns std/formats/em3.
+use std/dcs: decodeDcsDctf ::.
 use std/dctf: encodeDcStream ::.
-use std/formats/em3/diag: em3Diag em3DiagKind em3DcsRes ::.
+use std/formats/dcstring/framing: errRecord ::.
+use std/formats/em3/diag:
+    em3Diag em3DiagKind em3DcsRes zeroSpan makeDiag
+::.
 use std/formats/em3/token: em3LexRes ::.
 use std/formats/em3/lexer:
     lexEm3Dcs as rawLexDcs lexEm3 as rawLexS
@@ -87,6 +91,46 @@ pub v/em3DcsRes/compileEm3ToStageR3 s/src
     match rawParseS /src
         case err em3Diag/d em3DcsRes:err /d.
         case ok dcs/vso lowerEm3DcsToStageR3 /vso.
+    ::.
+
+: Lexes a DcTF-encoded (`f641`) `.em3` byte stream (`l/u8`, a superset
+: of UTF-8 allowing native Dc encodings directly in source).
+pub v/em3LexRes/lexEm3Bytes l/u8/dctfBytes
+    match decodeDcsDctf /dctfBytes
+        case ok dcs/src rawLexDcs /src.
+        case err error/_e
+            em3LexRes:err
+                makeDiag em3DiagKind:invalidEncoding zeroSpan.
+    ::.
+
+: Stage A: parses a DcTF-encoded (`f641`) `.em3` byte stream into
+: normalized VSO Token Dcs (`Dc 2221 .. Dc 2222`).
+pub v/em3DcsRes/parseEm3BytesToDcs l/u8/dctfBytes
+    match decodeDcsDctf /dctfBytes
+        case ok dcs/src rawParseDcs /src.
+        case err error/_e
+            em3DcsRes:err
+                makeDiag em3DiagKind:invalidEncoding zeroSpan.
+    ::.
+
+: Compiles a DcTF-encoded (`f641`) `.em3` byte stream end-to-end
+: (Stage A + Stage B) into StageR 3 Token Dcs (`Dc 2221 .. Dc 2222`).
+pub v/em3DcsRes/compileEm3BytesToStageR3 l/u8/dctfBytes
+    match decodeDcsDctf /dctfBytes
+        case ok dcs/src compileEm3DcsToStageR3 /src.
+        case err error/_e
+            em3DcsRes:err
+                makeDiag em3DiagKind:invalidEncoding zeroSpan.
+    ::.
+
+: Graph-callable `(dcs -> dcs)` wrapper compiling EM3 source `dcs`
+: into StageR 3 Token Dcs (`Dc 2221 .. Dc 2222`) or a `Dc 552..Dc 553`
+: error record on failure.
+pub v/dcs/compileEm3DocToStageR3Dcs dcs/src
+    match compileEm3DcsToStageR3 /src
+        case ok dcs/sr3 /sr3.
+        case err em3Diag/_d
+            conv errRecord b"EM3 compilation failed" dcs.
     ::.
 
 : Returns `true` iff two EM3/StageR source snippets compile to
@@ -259,7 +303,8 @@ v/b/checkDiagnostics
                 while lt wrapAdd /i u64:1 len /cs do
                     if
                         and eq get /cs /i option/dc:some dc:300
-                            eq get /cs wrapAdd /i u64:1
+                            eq
+                                get /cs wrapAdd /i u64:1
                                 option/dc:some dc:516
                         set /saw300Then516 true
                         nop.
@@ -273,8 +318,7 @@ v/b/checkDiagnostics
             case err em3Diag/d false.
             case ok dcs/explicitGrp
                 match
-                    parseEm3ToDcs
-                        "fn f(u32|i32&s $x): void { nop; }"
+                    parseEm3ToDcs "fn f(u32|i32&s $x): void { nop; }"
                     case err em3Diag/d2 false.
                     case ok dcs/implicitGrp
                         eq /explicitGrp /implicitGrp.
@@ -302,11 +346,11 @@ v/b/checkDiagnostics
         ::.
     and /badDoc
         and /badEmptyList
-            and /unloweredUnion
-                and /groupedConjOverAlt
-                    and /groupedAltSameAsDefault
-                        and /groupedArrMatchesSlashList
-                            /unclosedTypeParen.
+        and /unloweredUnion
+        and /groupedConjOverAlt
+        and /groupedAltSameAsDefault
+        and /groupedArrMatchesSlashList
+        /unclosedTypeParen.
 
 : Verifies `ns`, `use ... as`, `enum`, `brand`, `opaque`, `if`/`elif`,
 : `while`, `dcs'...'`, `b"..."`, `dc'...'`, and exact `DcTF` wire
@@ -367,3 +411,67 @@ v/b/checkDeclsAndWireFormat
             concat "        return conv l//dc: dc:u6f dc:u6b :: dcs/n"
             "        nop./n    return conv l//dc: :: dcs.".
     and /wireOk compilesIdentically /em3Mod /sr3Mod.
+
+: Verifies DcTF (`f641`) source encoding (native Dcs in place of
+: `@123@`) and `@123@` shorthands in identifiers, module names, and
+: file/path names across Stage A and Stage B.
+v/b/checkDctfAndShorthandIdents
+    test
+        in
+        out true
+    : Native DcTF encoding of `Dc 256` (`1114368` = `0x110100`) is
+    : `0xF4 0x90 0x84 0x80`.
+    const l/u8/nativeDctfSrc
+        concat b"fn fn/xf4/x90/x84/x80(): dc { "
+            b"return dc'/xf4/x90/x84/x80'; }".
+    const b/nativeMatchesShorthand
+        match compileEm3BytesToStageR3 /nativeDctfSrc
+            case err em3Diag/_d false.
+            case ok dcs/fromNative
+                match
+                    compileEm3ToStageR3
+                        "fn fn@@256@@(): dc { return dc/"@@256@@/"; }"
+                    case err em3Diag/_d2 false.
+                    case ok dcs/fromShorthand
+                        eq /fromNative /fromShorthand.
+                ::.
+        ::.
+    const b/badDctfRejected
+        match compileEm3BytesToStageR3 b"fn f(): void { /xff }"
+            case ok dcs/_c false.
+            case err em3Diag/d
+                match field /d kind
+                    case invalidEncoding true.
+                    else false.
+                ::.
+        ::.
+    const s/weirdSrc
+        concat "ns mod@@u2f@@a//@@256@@./n"
+            concat
+                "use dir//@@u20@@file: item@@u2e@@1 as al@@256@@./n"
+            concat "pub fn @@u30@@run(u32 $Foo@@256@@): u32 {/n"
+            "    return $foo@@256@@;/n}".
+    const b/stageAPreservesRawDcs
+        match parseEm3ToDcs /weirdSrc
+            case err em3Diag/_d false.
+            case ok dcs/vso do
+                let b/saw256 false.
+                let b/sawSlash false.
+                let b/sawSpace false.
+                foreach dc/c conv /vso l/dc do
+                    if eq /c dc:256 set /saw256 true nop.
+                    if eq /c dc:u2f set /sawSlash true nop.
+                    if eq /c dc:u20 set /sawSpace true nop.
+                ::.
+                and /saw256 and /sawSlash /sawSpace.
+            ::.
+        ::.
+    const b/stageBLowersCleanly
+        match compileEm3ToStageR3 /weirdSrc
+            case err em3Diag/_d false.
+            case ok dcs/sr3 gt len /sr3 u64:10.
+        ::.
+    and /nativeMatchesShorthand
+        and /badDctfRejected
+        and /stageAPreservesRawDcs
+        /stageBLowersCleanly.

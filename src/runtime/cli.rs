@@ -421,6 +421,22 @@ mod tests {
         let out_sl3 = execute_cli_run(sl3_args, |_| Ok(Vec::new()))?.unwrap();
         assert_eq!(String::from_utf8(out_sl3)?, "sl3:ok\n");
 
+        // DcTF-encoded `.em3` with `@shorthand@` in module path and identifier
+        let em3_src = concat!(
+            "ns app/@256@hello.\n",
+            "fn helper@u20@msg(u8[] $in@256@bytes): u8[] {\n",
+            "    return concat(b\"em3:\", concat($in@256@bytes, b\"\\n\"));\n",
+            "}\n",
+            "pub fn step(u8[] $input): u8[] {\n",
+            "    return helper@u20@msg($input);\n",
+            "}\n",
+        );
+        let mut em3_args =
+            run_args_from_str(em3_src, SupportedDcInputFormat::Em3);
+        em3_args.program_input = Some("dctf".to_string());
+        let out_em3 = execute_cli_run(em3_args, |_| Ok(Vec::new()))?.unwrap();
+        assert_eq!(String::from_utf8(out_em3)?, "em3:dctf\n");
+
         let wat_src =
             r#"(module (func (export "main") (result i32) (i32.const 0)))"#;
         let loaded_wat =
@@ -490,7 +506,7 @@ mod tests {
         // 3. Mixed semantic statements (`Dc 617..Dc 618` + `Dc 586` triple) omitted alongside content
         let mut mixed = DcMstring::new();
         mixed.push_char(DcChar::from_short(617));
-        mixed.push_char(DcChar::from_long(8_589_934_593));
+        mixed.push_char(DcChar::from_u128(8_589_934_593));
         mixed.push_str("hidden");
         mixed.push_char(DcChar::from_short(618));
         mixed.push_char(DcChar::from_short(586));
@@ -514,7 +530,7 @@ mod tests {
             ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(pin)?;
         let mut hist_doc = DcMstring::new();
         hist_doc.push_char(DcChar::from_short(641));
-        hist_doc.push_char(DcChar::from_long(pin));
+        hist_doc.push_char(DcChar::from_u128(pin));
         for id in [57u32, 86, 120] {
             hist_doc.push_char(DcChar::from_short(id));
         }

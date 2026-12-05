@@ -143,11 +143,12 @@ pub v/b/isHorizSpaceDc dc/c
     const u128/u u128FromDc /c.
     or eq /u u128:32 eq /u u128:9.
 
-: Returns `true` iff `c` is a line break (`'\n'` or `'\r'`).
+: Returns `true` iff `c` is a line break (`'\n'`, `'\r'`, or
+: `U+0085`).
 : @dc l8590008378
 pub v/b/isNewlineDc dc/c
     const u128/u u128FromDc /c.
-    or eq /u u128:10 eq /u u128:13.
+    or eq /u u128:10 or eq /u u128:13 eq /u u128:133.
 
 : Returns `true` iff `c` is any ASCII whitespace (`' '`, `'\t'`,
 : `'\n'`,
@@ -170,18 +171,38 @@ pub v/b/isAsciiDigitDc dc/c
     const u128/u u128FromDc /c.
     and ge /u u128:48 le /u u128:57.
 
-: Returns `true` iff `c` can start an EM3 identifier (`A..Z`, `a..z`,
-: `_`).
+: Returns `true` iff `c` can start an EM3 identifier directly (`A..Z`,
+: `a..z`, `_`, or any non-ASCII `dc` in native DcTF except `U+0085`).
 : @dc l8590008382
 pub v/b/isIdentStartDc dc/c
-    or isAsciiAlphaDc /c eq u128FromDc /c u128:95.
+    const u128/u u128FromDc /c.
+    or isAsciiAlphaDc /c
+        or eq /u u128:95
+        and gt /u u128:127 ne /u u128:133.
 
-: Returns `true` iff `c` can continue an EM3 identifier (`A..Z`,
-: `a..z`,
-: `0..9`, `_`).
+: Returns `true` iff `c` can continue an EM3 identifier directly
+: (`A..Z`, `a..z`, `0..9`, `_`, or non-ASCII `dc` except `U+0085`).
 : @dc l8590008383
 pub v/b/isIdentContDc dc/c
     or isIdentStartDc /c isAsciiDigitDc /c.
+
+: Returns `true` iff `pos` in `src` begins an EM3 identifier (either a
+: direct identifier starter or an `@shorthand@` / `@@` escape,
+: excluding `@>` raw Dc passthrough).
+pub v/b/canStartEm3IdentAt dcs/src u64/pos
+    match get /src /pos
+        case none false.
+        case some dc/ch
+            if isIdentStartDc /ch
+                true
+            elif eq u128FromDc /ch u128:64
+                match get /src wrapAdd /pos u64:1
+                    case none false.
+                    case some dc/nx ne u128FromDc /nx u128:62.
+                ::
+            else
+                false.
+    ::.
 
 : Parses a single hexadecimal digit (`0..9`, `a..f`, `A..F`) into
 : `0..=15`.

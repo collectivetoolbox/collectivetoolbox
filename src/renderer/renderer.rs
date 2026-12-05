@@ -139,43 +139,66 @@ fn render_teletype_dc_document(
     doc: &DcMstr,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<Vec<u8>> {
-    let mut out = Vec::with_capacity(doc.len());
-    let mut utf8_buf = [0u8; 4];
     for chunk in doc.chunks() {
-        match chunk {
-            DcMixedChunk::Text(text) => {
-                for ch in text.chars() {
-                    let gid = ch.to_u128();
-                    if gid == 0x0085 {
-                        out.push(b'\n');
-                        continue;
-                    }
-                    let cat = resolver.general_category_code(gid);
-                    ensure!(
-                        !cat.starts_with('C') && !cat.starts_with("!C"),
-                        "Renderer rejected non-drawable character {ch:?} (general category '{cat}') in rendered frame; only U+0085 and graphical characters are permitted"
-                    );
-                    let Some(scalar) =
-                        u32::try_from(gid).ok().and_then(char::from_u32)
-                    else {
-                        bail!(
-                            "Teletype renderer cannot encode non-Unicode drawable character {ch:?} (general category '{cat}')"
-                        );
-                    };
-                    out.extend_from_slice(
-                        scalar.encode_utf8(&mut utf8_buf).as_bytes(),
-                    );
-                }
-            }
+        if matches!(
+            chunk,
             DcMixedChunk::Binary { .. }
-            | DcMixedChunk::BinaryWithMetadata { .. } => {
-                bail!(
-                    "Teletype renderer rejected raw binary encapsulation in rendered frame; lower or format binary payloads in the runtime first"
-                );
-            }
+                | DcMixedChunk::BinaryWithMetadata { .. }
+        ) {
+            bail!(
+                "Teletype renderer rejected raw binary encapsulation in rendered frame; lower or format binary payloads in the runtime first"
+            );
+        }
+    }
+
+    let chars: Vec<DcChar> = doc.to_dc_string()?.chars().collect();
+    let default_holder;
+    let exec_resolver: &dyn SyntaxRuleResolver =
+        if lookup_graph_renderer_routine(resolver).is_some() {
+            resolver
+        } else {
+            default_holder =
+                ctb_formats_dcstring::syntax::default_syntax_resolver();
+            default_holder.as_ref()
+        };
+    let routine_dc = lookup_graph_renderer_routine(exec_resolver).context(
+        "Missing std/renderer/renderer::renderFrameToTeletypeDcs in System graph",
+    )?;
+    let rendered =
+        ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+            routine_dc,
+            &chars,
+            exec_resolver,
+            None,
+        )?
+        .context(
+            "std/renderer/renderer::renderFrameToTeletypeDcs has no active StageR decomposition",
+        )?;
+
+    let mut out = Vec::new();
+    for chunk in rendered.chunks() {
+        if let DcMixedChunk::Binary { data, .. }
+        | DcMixedChunk::BinaryWithMetadata { data, .. } = chunk
+        {
+            out.extend_from_slice(data);
         }
     }
     Ok(out)
+}
+
+fn lookup_graph_renderer_routine(
+    resolver: &dyn SyntaxRuleResolver,
+) -> Option<DcChar> {
+    let sg = resolver.seed_graph()?;
+    let ns = [
+        "std".to_string(),
+        "renderer".to_string(),
+        "renderer".to_string(),
+    ];
+    let exports = sg.resolve_stagel_namespace_exports(&ns).ok()?;
+    let subj_sh = *exports.get("renderFrameToTeletypeDcs")?.first()?;
+    let gid = subj_sh.to_global_id().ok()?;
+    Some(DcChar::from_u128(gid))
 }
 
 /// Render the provided document string according to the provided settings.

@@ -26,7 +26,9 @@
 : breaks, rejecting all other `C*` and `!C*` control categories) and
 : dispatches to target encoders like `std/formats/terminal/teletype`.
 ns std/renderer/renderer.
-use std/dcs: dcsToList decodeDcsDctf ::.
+use std/dcs: dcsToList dcsFromList decodeDcsDctf ::.
+use std/dctf: tokBinaryBytes ::.
+use std/formats/dcstring/framing: errRecord ::.
 use std/formats/dcdata/graph_client:
     capClient capBoolRes emptyClient isControlCategoryDc
 ::.
@@ -79,6 +81,20 @@ pub v/result/l/u8/renderFrameToTeletype dcs/frame
     const l/dc/chars dcsToList /frame.
     validateDrawableFrameTokens? /chars.
     result/l/u8:ok encodeRenderedFrameToTeletypeUtf8 /chars.
+
+: Validates `frame` and emits the rendered teletype UTF-8 bytes inside
+: a `Dc 203 .. Dc 204` binary frame (or a `Dc 552 .. Dc 553` error
+: record if `frame` contains non-drawable characters).
+pub v/dcs/renderFrameToTeletypeDcs dcs/frame
+    match renderFrameToTeletype /frame
+        case ok l/u8/bytes dcsFromList tokBinaryBytes /bytes.
+        case err error/_e
+            dcsFromList
+                errRecord
+                    concat
+                        b"Renderer rejected non-drawable character "
+                        b"in rendered frame".
+    ::.
 
 : Validates and renders a DcTF-encoded drawable frame snapshot to
 : teletype UTF-8 bytes.

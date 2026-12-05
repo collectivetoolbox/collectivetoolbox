@@ -1585,7 +1585,7 @@ pub v/l/dc/buildStaticOutputStageR3Module l/dc/outDcs
     bufPush /out dc:2221.
     bufPush /out dc:316.
     bufPush /out dc:2203.
-    bufPush /out dc:517.
+    bufPush /out dc:518.
     bufPush /out dc:316.
     bufPush /out dc:2576.
     bufPush /out dc:f203.

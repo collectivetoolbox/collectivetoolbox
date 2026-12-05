@@ -2451,28 +2451,6 @@ impl SeedGraphIndex {
         self.seed_entity_by_id.get(&resolved_id)
     }
 
-    /// Resolves the General Category code (`"Lu"`, `"Cc"`, `"Cf"`, `"!Cx"`, etc.)
-    /// for a global Document Character ID (`u128`), honoring graph overrides and
-    /// standard Unicode General Categories.
-    #[must_use]
-    pub fn general_category_code(&self, gid: u128) -> &str {
-        let subj = DcShorthand::from_global_id(gid);
-        for &obj in self.get_direct_objects(sh(DC_IS_INSTANCE_OF), subj) {
-            if let DcShorthand::Long(seed_id) = obj
-                && let Some(SeedEntityKey::GeneralCategory(code)) =
-                    self.get_seed_entity(seed_id)
-            {
-                return code.as_str();
-            }
-        }
-        if let Ok(cp) = u32::try_from(gid)
-            && cp <= 0x10_FFFF
-        {
-            return ctb_formats_unicode::general_category_code(cp);
-        }
-        "!Cx"
-    }
-
     /// Returns the active value token for a single-valued property `(subj, prop)`.
     #[must_use]
     pub fn get_single_property(

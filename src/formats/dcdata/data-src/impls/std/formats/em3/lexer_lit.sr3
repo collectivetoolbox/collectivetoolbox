@@ -23,6 +23,7 @@
 : `?>...<?` template, and `@>...<?` raw Dc scanners for
 : `std/formats/em3`.
 ns std/formats/em3/lexer_lit.
+use std/dcs: encodeDcsDctf ::.
 use std/formats/em3/diag:
     em3Span em3Diag em3DiagKind makeSpan makeDiag
 ::.
@@ -54,6 +55,11 @@ pub struct tokStep
 pub struct identStep
     l/u8/name.
     u64/nextPos.
+
+: Result of scanning an EM3 identifier supporting `@shorthand@` Dcs.
+pub enum identScanRes
+    identStep/ok.
+    em3Diag/err.
 
 : Scanned integer magnitude and next cursor position.
 : @dc l8590008336
@@ -109,7 +115,8 @@ pub v/em3Span/spanBetween lexCur/startCur lexCur/endCur
         field /startCur line
         field /startCur col.
 
-: Scans an identifier starting at `pos`, returning `(bytes, nextPos)`.
+: Scans an ASCII identifier starting at `pos`, returning
+: `(bytes, nextPos)`.
 : @dc l8590008456
 pub v/identStep/scanIdentBytes dcs/src u64/pos
     const u64/n len /src.
@@ -132,6 +139,58 @@ pub v/identStep/scanIdentBytes dcs/src u64/pos
         ::.
     ::.
     structNew identStep: name bufFreeze /out nextPos /i ::.
+
+: Scans a general EM3 identifier at `pos` (allowing direct identifier
+: characters, native DcTF Dcs, and `@shorthand@` / `@@` escapes),
+: encoding the decoded identifier `dcs` as DcTF bytes (`l/u8`).
+pub v/identScanRes/scanEm3Ident dcs/src lexCur/startCur u64/pos
+    const u64/n len /src.
+    let buf/dc/out bufNew dc u64:16.
+    let u64/i /pos.
+    let b/first true.
+    let b/scanning true.
+    while and /scanning lt /i /n do
+        match get /src /i
+            case none set /scanning false.
+            case some dc/ch do
+                const u128/u u128FromDc /ch.
+                const b/isAtEsc
+                    and eq /u u128:64
+                        match get /src wrapAdd /i u64:1
+                            case none true.
+                            case some dc/nx ne u128FromDc /nx u128:62.
+                        ::.
+                if /isAtEsc
+                    match decodeAtShorthand /src /i
+                        case none
+                            return
+                                identScanRes:err
+                                    makeDiag
+                                        em3DiagKind:invalidDcShorthand
+                                        spanBetween /startCur
+                                            advanceCurTo /src
+                                                /startCur
+                                                wrapAdd /i u64:1.
+                        case some escStep/es do
+                            bufPush /out field /es ch.
+                            set /i field /es nextPos.
+                            set /first false.
+                        ::.
+                    ::
+                elif if /first isIdentStartDc /ch isIdentContDc /ch
+                    do
+                        bufPush /out /ch.
+                        set /i wrapAdd /i u64:1.
+                        set /first false.
+                    ::
+                else
+                    set /scanning false.
+            ::.
+        ::.
+    ::.
+    const dcs/idDcs conv bufFreeze /out dcs.
+    identScanRes:ok
+        structNew identStep: name encodeDcsDctf /idDcs nextPos /i ::.
 
 : Maps a lowercase integer type suffix/prefix name to its Format ID
 : (`0` if unrecognized).
