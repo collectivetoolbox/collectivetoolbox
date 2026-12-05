@@ -1188,9 +1188,7 @@ v/l/dc/stripNestedWasmProgramDelims l/dc/tokens u64/depth
     if lt /n u64:2 return /tokens nop.
     if
         and eq dcShortId dcAtOr /tokens u64:0 dc:0 u32:1927
-            eq
-                dcShortId dcAtOr /tokens wrapSub /n u64:1 dc:0
-                u32:1928
+            eq dcShortId dcAtOr /tokens wrapSub /n u64:1 dc:0 u32:1928
         match slice /tokens u64:1 wrapSub /n u64:1
             case some l/dc/inner /inner.
             case none /tokens.
@@ -1559,8 +1557,7 @@ v/b/needsWasmTokenExpansion l/dc/tokens
             do
                 set /i wrapAdd /i u64:1.
                 while lt /i /n do
-                    const u32/bsid
-                        dcShortId dcAtOr /tokens /i dc:0.
+                    const u32/bsid dcShortId dcAtOr /tokens /i dc:0.
                     set /i wrapAdd /i u64:1.
                     if eq /bsid u32:204 break nop.
                 ::.
@@ -1571,8 +1568,7 @@ v/b/needsWasmTokenExpansion l/dc/tokens
             do
                 set /i wrapAdd /i u64:1.
                 while lt /i /n do
-                    const u32/nsid
-                        dcShortId dcAtOr /tokens /i dc:0.
+                    const u32/nsid dcShortId dcAtOr /tokens /i dc:0.
                     set /i wrapAdd /i u64:1.
                     if eq /nsid u32:7 break nop.
                 ::.
@@ -1583,8 +1579,7 @@ v/b/needsWasmTokenExpansion l/dc/tokens
             do
                 set /i wrapAdd /i u64:1.
                 while lt /i /n do
-                    const u32/isid
-                        dcShortId dcAtOr /tokens /i dc:0.
+                    const u32/isid dcShortId dcAtOr /tokens /i dc:0.
                     if or eq /isid u32:255 eq /isid u32:2239
                         do
                             const u64/i1 wrapAdd /i u64:1.
@@ -3002,8 +2997,7 @@ pub v/capRawBytesRes/execPureWasmBytesToRawBytes capClient/cli
 : Executes a WASM program Dc token list and returns raw bytes.
 : @dc l8589993921
 pub v/capRawBytesRes/execPureWasmToRawBytes capClient/cli
-        l/dc/wasmProg
-        l/dc/childInput
+        l/dc/wasmProg l/dc/childInput
     let capClient/nextCli /cli.
     let l/dc/expandedWasm /wasmProg.
     if not isKvMapWasmProgram /wasmProg
@@ -3572,6 +3566,7 @@ pub v/capBoolRes/dcInScriptNamed capClient/cli dc/ch l/u8/scriptName
 : Returns `true` when Unicode scalar `gid` (`<= 0x10FFFF`) belongs to
 : a `C*` General Category (`Cc`, `Cf`, `Cs`, `Co`, or noncharacter
 : `Cn`).
+: @dc l8590013754
 pub v/b/isUnicodeControlOrFormatU128 u128/gid
     test
         in u128:10
@@ -3610,9 +3605,7 @@ pub v/b/isUnicodeControlOrFormatU128 u128/gid
         nop.
     if and ge /gid u128:57344 le /gid u128:63743 return true nop.
     if and ge /gid u128:64976 le /gid u128:65007 return true nop.
-    if
-        or eq /gid u128:65279
-            and ge /gid u128:65529 le /gid u128:65531
+    if or eq /gid u128:65279 and ge /gid u128:65529 le /gid u128:65531
         return true
         nop.
     if ge bitAnd u128Lo /gid u64:65535 u64:65534 return true nop.
@@ -3631,6 +3624,7 @@ pub v/b/isUnicodeControlOrFormatU128 u128/gid
 
 : Returns `true` iff `catBytes` names a `C*` or `!C*` General
 : Category.
+: @dc l8590013755
 v/b/isControlCategoryCodeAscii l/u8/catBytes
     if eq len /catBytes u64:0 return false nop.
     const u8/b0 u8AtOr /catBytes u64:0 u8:0.
@@ -3641,6 +3635,7 @@ v/b/isControlCategoryCodeAscii l/u8/catBytes
 
 : Checks whether `objId`'s `Dc 574` identifier names a `C*`/`!C*`
 : category.
+: @dc l8590013756
 v/capBoolRes/categoryEntityHasControlCode capClient/cli u128/objId
     const capPropListRes/pr
         queryMultiProperty /cli dcFromU128 /objId dc:574.
@@ -3698,6 +3693,7 @@ v/capBoolRes/categoryEntityHasControlCode capClient/cli u128/objId
 : Checks whether `ch` has a character general category (`Dc 583` or
 : `Dc 608`) starting with `'C'` or `"!C"` (`Cc`, `Cf`, `Cs`, `Co`,
 : `Cn`, `!Cx`).
+: @dc l8590013757
 pub v/capBoolRes/isControlCategoryDc capClient/cli dc/ch
     const u128/gid u128FromDc /ch.
     if le /gid /maxUnicodeU128

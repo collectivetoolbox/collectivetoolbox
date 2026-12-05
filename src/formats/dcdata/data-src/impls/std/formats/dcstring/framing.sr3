@@ -719,10 +719,7 @@ pub v/b/isKvMapWasmProgram l/dc/tokens
     if lt /n u64:4 return false nop.
     and eq dcShortId dcAtOr /tokens u64:0 dc:0 u32:1927
         and eq dcShortId dcAtOr /tokens u64:1 dc:0 u32:559
-        and
-            eq
-                dcShortId dcAtOr /tokens wrapSub /n u64:2 dc:0
-                u32:560
+        and eq dcShortId dcAtOr /tokens wrapSub /n u64:2 dc:0 u32:560
         eq dcShortId dcAtOr /tokens wrapSub /n u64:1 dc:0 u32:1928.
 
 : Returns true iff `bs` is a KV-map WASM binary.

@@ -100,6 +100,7 @@ v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
 : a StageL 3 Token-Dc module stream (`Dc 2192 .. Dc 2193`) via the
 : active `f1681` (`StageR3ToStageL3`, `2221 -> 2192`) graph
 : transformer.
+: @dc l8590013762
 pub v/tup: capCallRes l/convStep ::/lowerStageR3TokensToStageL3
         capClient/cliIn l/dc/sr3Tokens l/convStep/poolIn
     let capClient/cli /cliIn.
@@ -184,6 +185,7 @@ pub v/tup: capCallRes l/convStep ::/lowerStageR3TokensToStageL3
 : into
 : an expanded Dc-WASM program (`Dc 1927 .. Dc 1928`) via the active
 : `f1680` (`StageL3ToWasm`, `2192 -> 1927`) graph compiler.
+: @dc l8590013763
 pub v/tup: capCallRes l/convStep ::/compileStageL3TokensToWasm
         capClient/cliIn l/dc/sl3Tokens l/convStep/poolIn
     let capClient/cli /cliIn.
@@ -263,9 +265,7 @@ pub v/tup: capCallRes l/convStep ::/compileStageL3TokensToWasm
     const capCallRes/execRes
         execConverterChain /cli /sl3Tokens /chain /pool.
     set /cli field /execRes cli.
-    if not field /execRes ok
-        return tupNew: /execRes /pool ::
-        nop.
+    if not field /execRes ok return tupNew: /execRes /pool :: nop.
     const l/dc/curTokens field /execRes payload.
     const u64/cn len /curTokens.
     const b/validWasm

@@ -954,6 +954,15 @@ pub enum SupportedDcInputFormat {
     /// DcUtf
     #[value(name = "dcutf", alias = "DcUtf", alias = "f89")]
     DcUtf,
+    /// DEMS (short Dcs)
+    #[value(name = "dems", alias = "delq", alias = "Dems", alias = "f915")]
+    Dems,
+    /// EITE Language in ASCII documents (ELAD)
+    #[value(name = "elad", alias = "emd", alias = "Elad", alias = "f17")]
+    Elad,
+    /// EMS (short Dcs)
+    #[value(name = "ems", alias = "elq", alias = "Ems", alias = "f914")]
+    Ems,
     /// DCE (hex-encoded)
     #[value(name = "hex_dce", alias = "dcehex", alias = "DceHex", alias = "f96")]
     DceHex,
@@ -969,6 +978,12 @@ pub enum SupportedDcInputFormat {
     /// SEMS (short Dcs)
     #[value(name = "sems", alias = "selq", alias = "Sems", alias = "f6")]
     Sems,
+    /// StageL 3
+    #[value(name = "sl3", alias = "stagel3", alias = "StageL3", alias = "f656")]
+    StageL3,
+    /// StageR 3
+    #[value(name = "sr3", alias = "stager3", alias = "StageR3", alias = "f657")]
+    StageR3,
     /// UTF-8
     #[default]
     #[value(name = "utf8", alias = "txt", alias = "utf-8", alias = "Utf8", alias = "f0")]
@@ -991,6 +1006,9 @@ pub enum SupportedDcInputFormat {
     /// UTF-8 (Base64-encoded, ASCII Dc ID list; with headers)
     #[value(name = "utf8_dc64_enc", alias = "Utf8_Dc64_enc", alias = "f112")]
     Utf8_Dc64_enc,
+    /// WebAssembly Text Format
+    #[value(name = "wat", alias = "webassemblytext", alias = "WebAssemblyText", alias = "f662")]
+    WebAssemblyText,
     /// Windows-1252 ("ANSI")
     #[value(name = "win1252", alias = "ansi", alias = "Win1252", alias = "f325")]
     Win1252,
@@ -1040,11 +1058,16 @@ impl SupportedDcInputFormat {
         Self::DcTf,
         Self::Dcts,
         Self::DcUtf,
+        Self::Dems,
+        Self::Elad,
+        Self::Ems,
         Self::DceHex,
         Self::Iso88591,
         Self::CdceLegacy,
         Self::MacRoman,
         Self::Sems,
+        Self::StageL3,
+        Self::StageR3,
         Self::Utf8,
         Self::Utf8_Dc64,
         Self::Utf8_Dc64_bin,
@@ -1052,6 +1075,7 @@ impl SupportedDcInputFormat {
         Self::Utf8_Dc64_bin_enc_hex,
         Self::Utf8_Dc64_bin_hex,
         Self::Utf8_Dc64_enc,
+        Self::WebAssemblyText,
         Self::Win1252,
     ];
 
@@ -1098,11 +1122,16 @@ impl SupportedDcInputFormat {
         FormatId::DcTf,
         FormatId::Dcts,
         FormatId::DcUtf,
+        FormatId::Dems,
+        FormatId::Elad,
+        FormatId::Ems,
         FormatId::DceHex,
         FormatId::Iso88591,
         FormatId::CdceLegacy,
         FormatId::MacRoman,
         FormatId::Sems,
+        FormatId::StageL3,
+        FormatId::StageR3,
         FormatId::Utf8,
         FormatId::Utf8_Dc64,
         FormatId::Utf8_Dc64_bin,
@@ -1110,6 +1139,7 @@ impl SupportedDcInputFormat {
         FormatId::Utf8_Dc64_bin_enc_hex,
         FormatId::Utf8_Dc64_bin_hex,
         FormatId::Utf8_Dc64_enc,
+        FormatId::WebAssemblyText,
         FormatId::Win1252,
     ];
 
@@ -1161,11 +1191,16 @@ impl SupportedDcInputFormat {
             Self::DcTf => "dctf",
             Self::Dcts => "dcts",
             Self::DcUtf => "dcutf",
+            Self::Dems => "dems",
+            Self::Elad => "elad",
+            Self::Ems => "ems",
             Self::DceHex => "hex_dce",
             Self::Iso88591 => "iso88591",
             Self::CdceLegacy => "legacy_cdce",
             Self::MacRoman => "macroman",
             Self::Sems => "sems",
+            Self::StageL3 => "sl3",
+            Self::StageR3 => "sr3",
             Self::Utf8 => "utf8",
             Self::Utf8_Dc64 => "utf8_dc64",
             Self::Utf8_Dc64_bin => "utf8_dc64_bin",
@@ -1173,6 +1208,7 @@ impl SupportedDcInputFormat {
             Self::Utf8_Dc64_bin_enc_hex => "utf8_dc64_bin_enc_hex",
             Self::Utf8_Dc64_bin_hex => "utf8_dc64_bin_hex",
             Self::Utf8_Dc64_enc => "utf8_dc64_enc",
+            Self::WebAssemblyText => "wat",
             Self::Win1252 => "win1252",
         }
     }
@@ -1222,11 +1258,16 @@ impl SupportedDcInputFormat {
             Self::DcTf => FormatId::DcTf,
             Self::Dcts => FormatId::Dcts,
             Self::DcUtf => FormatId::DcUtf,
+            Self::Dems => FormatId::Dems,
+            Self::Elad => FormatId::Elad,
+            Self::Ems => FormatId::Ems,
             Self::DceHex => FormatId::DceHex,
             Self::Iso88591 => FormatId::Iso88591,
             Self::CdceLegacy => FormatId::CdceLegacy,
             Self::MacRoman => FormatId::MacRoman,
             Self::Sems => FormatId::Sems,
+            Self::StageL3 => FormatId::StageL3,
+            Self::StageR3 => FormatId::StageR3,
             Self::Utf8 => FormatId::Utf8,
             Self::Utf8_Dc64 => FormatId::Utf8_Dc64,
             Self::Utf8_Dc64_bin => FormatId::Utf8_Dc64_bin,
@@ -1234,6 +1275,7 @@ impl SupportedDcInputFormat {
             Self::Utf8_Dc64_bin_enc_hex => FormatId::Utf8_Dc64_bin_enc_hex,
             Self::Utf8_Dc64_bin_hex => FormatId::Utf8_Dc64_bin_hex,
             Self::Utf8_Dc64_enc => FormatId::Utf8_Dc64_enc,
+            Self::WebAssemblyText => FormatId::WebAssemblyText,
             Self::Win1252 => FormatId::Win1252,
         }
     }
@@ -1283,11 +1325,16 @@ impl SupportedDcInputFormat {
             FormatId::DcTf => Some(Self::DcTf),
             FormatId::Dcts => Some(Self::Dcts),
             FormatId::DcUtf => Some(Self::DcUtf),
+            FormatId::Dems => Some(Self::Dems),
+            FormatId::Elad => Some(Self::Elad),
+            FormatId::Ems => Some(Self::Ems),
             FormatId::DceHex => Some(Self::DceHex),
             FormatId::Iso88591 => Some(Self::Iso88591),
             FormatId::CdceLegacy => Some(Self::CdceLegacy),
             FormatId::MacRoman => Some(Self::MacRoman),
             FormatId::Sems => Some(Self::Sems),
+            FormatId::StageL3 => Some(Self::StageL3),
+            FormatId::StageR3 => Some(Self::StageR3),
             FormatId::Utf8 => Some(Self::Utf8),
             FormatId::Utf8_Dc64 => Some(Self::Utf8_Dc64),
             FormatId::Utf8_Dc64_bin => Some(Self::Utf8_Dc64_bin),
@@ -1295,6 +1342,7 @@ impl SupportedDcInputFormat {
             FormatId::Utf8_Dc64_bin_enc_hex => Some(Self::Utf8_Dc64_bin_enc_hex),
             FormatId::Utf8_Dc64_bin_hex => Some(Self::Utf8_Dc64_bin_hex),
             FormatId::Utf8_Dc64_enc => Some(Self::Utf8_Dc64_enc),
+            FormatId::WebAssemblyText => Some(Self::WebAssemblyText),
             FormatId::Win1252 => Some(Self::Win1252),
             FormatId::CscJournal1Meta1 => Some(Self::CscJournal),
             FormatId::CscJournal1Meta2 => Some(Self::CscJournal),
@@ -1936,6 +1984,9 @@ pub enum SupportedDcTransformation {
     /// Programmatic Dcs to text
     #[value(name = "codetotext", alias = "CodeToText", alias = "f20")]
     CodeToText,
+    /// Dc string to StageR 3 Dcs
+    #[value(name = "dc_string_to_stager3", alias = "dcstringtostager3", alias = "DcStringToStageR3", alias = "f1682")]
+    DcStringToStageR3,
     /// Semantic Dcs to text
     #[value(name = "semantictotext", alias = "SemanticToText", alias = "f19")]
     SemanticToText,
@@ -1955,6 +2006,7 @@ impl SupportedDcTransformation {
     pub const ALL: &'static [SupportedDcTransformation] = &[
         Self::AddSystemGraphMostRecent,
         Self::CodeToText,
+        Self::DcStringToStageR3,
         Self::SemanticToText,
         Self::StageL3ToWasm,
         Self::StageR3ToStageL3,
@@ -1965,6 +2017,7 @@ impl SupportedDcTransformation {
     pub const ALL_FORMAT_IDS: &'static [FormatId] = &[
         FormatId::AddSystemGraphMostRecent,
         FormatId::CodeToText,
+        FormatId::DcStringToStageR3,
         FormatId::SemanticToText,
         FormatId::StageL3ToWasm,
         FormatId::StageR3ToStageL3,
@@ -1977,6 +2030,7 @@ impl SupportedDcTransformation {
         match self {
             Self::AddSystemGraphMostRecent => "add_system_graph_most_recent",
             Self::CodeToText => "codetotext",
+            Self::DcStringToStageR3 => "dc_string_to_stager3",
             Self::SemanticToText => "semantictotext",
             Self::StageL3ToWasm => "stagel3_to_wasm",
             Self::StageR3ToStageL3 => "stager3_to_stagel3",
@@ -1990,6 +2044,7 @@ impl SupportedDcTransformation {
         match self {
             Self::AddSystemGraphMostRecent => FormatId::AddSystemGraphMostRecent,
             Self::CodeToText => FormatId::CodeToText,
+            Self::DcStringToStageR3 => FormatId::DcStringToStageR3,
             Self::SemanticToText => FormatId::SemanticToText,
             Self::StageL3ToWasm => FormatId::StageL3ToWasm,
             Self::StageR3ToStageL3 => FormatId::StageR3ToStageL3,
@@ -2003,6 +2058,7 @@ impl SupportedDcTransformation {
         match id {
             FormatId::AddSystemGraphMostRecent => Some(Self::AddSystemGraphMostRecent),
             FormatId::CodeToText => Some(Self::CodeToText),
+            FormatId::DcStringToStageR3 => Some(Self::DcStringToStageR3),
             FormatId::SemanticToText => Some(Self::SemanticToText),
             FormatId::StageL3ToWasm => Some(Self::StageL3ToWasm),
             FormatId::StageR3ToStageL3 => Some(Self::StageR3ToStageL3),

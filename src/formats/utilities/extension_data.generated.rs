@@ -1004,6 +1004,10 @@ pub static EXTENSION_REGISTRY: &[ExtensionEntry] = &[
         rule: ExtensionRule::insensitive("emc"),
     },
     ExtensionEntry {
+        format_id: FormatId::WebAssemblyText,
+        rule: ExtensionRule::insensitive("wat"),
+    },
+    ExtensionEntry {
         format_id: FormatId::DcBasenb,
         rule: ExtensionRule::insensitive("dcbnb"),
     },

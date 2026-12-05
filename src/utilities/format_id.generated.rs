@@ -1405,6 +1405,8 @@ pub enum FormatId {
     StageR3Intermediate,
     /// EMC (Short 661, Category: programming)
     Emc,
+    /// WebAssembly Text Format (Short 662, Category: programming)
+    WebAssemblyText,
     /// Ember Language (early) (Short 912, Category: document)
     EmberLanguageEarly,
     /// Ember Language source (EM) (Short 913, Category: document)
@@ -1437,6 +1439,8 @@ pub enum FormatId {
     StageL3ToWasm,
     /// StageR 3 Dcs to StageL 3 Dcs (Short 1681, Category: transformation)
     StageR3ToStageL3,
+    /// Dc string to StageR 3 Dcs (Short 1682, Category: transformation)
+    DcStringToStageR3,
 }
 
 impl FormatId {
@@ -2085,7 +2089,8 @@ impl FormatId {
             | Self::StageR3
             | Self::StageL3Intermediate
             | Self::StageR3Intermediate
-            | Self::Emc => FormatCategory::Programming,
+            | Self::Emc
+            | Self::WebAssemblyText => FormatCategory::Programming,
             Self::DcArray
             | Self::Unicode
             | Self::String
@@ -2102,7 +2107,8 @@ impl FormatId {
             | Self::UnicodeToShortDc
             | Self::AddSystemGraphMostRecent
             | Self::StageL3ToWasm
-            | Self::StageR3ToStageL3 => FormatCategory::Transformation,
+            | Self::StageR3ToStageL3
+            | Self::DcStringToStageR3 => FormatCategory::Transformation,
             Self::DcBasenb
             | Self::DcBasenbFragment
             | Self::Csur
@@ -2793,6 +2799,7 @@ impl FormatId {
             "stagel3intermediate" | "stage_l3_intermediate" | "sli3" => Some(Self::StageL3Intermediate),
             "stager3intermediate" | "stage_r3_intermediate" | "sri3" => Some(Self::StageR3Intermediate),
             "emc" => Some(Self::Emc),
+            "webassemblytext" | "web_assembly_text" | "wat" => Some(Self::WebAssemblyText),
             "emberlanguageearly" | "ember_language_early" | "el_early" => Some(Self::EmberLanguageEarly),
             "em" | "els" => Some(Self::Em),
             "ems" | "elq" => Some(Self::Ems),
@@ -2809,6 +2816,7 @@ impl FormatId {
             "never" => Some(Self::Never),
             "stagel3towasm" | "stage_l3_to_wasm" | "stagel3_to_wasm" => Some(Self::StageL3ToWasm),
             "stager3tostagel3" | "stage_r3_to_stage_l3" | "stager3_to_stagel3" => Some(Self::StageR3ToStageL3),
+            "dcstringtostager3" | "dc_string_to_stage_r3" | "dc_string_to_stager3" => Some(Self::DcStringToStageR3),
             _ => None,
         }
     }
@@ -3479,6 +3487,7 @@ impl FormatId {
             Self::StageL3Intermediate => "StageL3Intermediate",
             Self::StageR3Intermediate => "StageR3Intermediate",
             Self::Emc => "Emc",
+            Self::WebAssemblyText => "WebAssemblyText",
             Self::EmberLanguageEarly => "EmberLanguageEarly",
             Self::Em => "Em",
             Self::Ems => "Ems",
@@ -3495,6 +3504,7 @@ impl FormatId {
             Self::Never => "Never",
             Self::StageL3ToWasm => "StageL3ToWasm",
             Self::StageR3ToStageL3 => "StageR3ToStageL3",
+            Self::DcStringToStageR3 => "DcStringToStageR3",
         }
     }
 
@@ -4383,6 +4393,7 @@ impl FormatId {
             Self::StageL3Intermediate => "f659",
             Self::StageR3Intermediate => "f660",
             Self::Emc => "f661",
+            Self::WebAssemblyText => "f662",
             Self::EmberLanguageEarly => "f912",
             Self::Em => "f913",
             Self::Ems => "f914",
@@ -4399,6 +4410,7 @@ impl FormatId {
             Self::Never => "f1426",
             Self::StageL3ToWasm => "f1680",
             Self::StageR3ToStageL3 => "f1681",
+            Self::DcStringToStageR3 => "f1682",
         }
     }
 
@@ -5069,6 +5081,7 @@ impl FormatId {
             "f659" => Some(Self::StageL3Intermediate),
             "f660" => Some(Self::StageR3Intermediate),
             "f661" => Some(Self::Emc),
+            "f662" => Some(Self::WebAssemblyText),
             "f912" => Some(Self::EmberLanguageEarly),
             "f913" => Some(Self::Em),
             "f914" => Some(Self::Ems),
@@ -5085,6 +5098,7 @@ impl FormatId {
             "f1426" => Some(Self::Never),
             "f1680" => Some(Self::StageL3ToWasm),
             "f1681" => Some(Self::StageR3ToStageL3),
+            "f1682" => Some(Self::DcStringToStageR3),
             _ => None,
         }
     }
@@ -5755,6 +5769,7 @@ impl FormatId {
             Self::StageL3Intermediate => Some(2228883_u128),
             Self::StageR3Intermediate => Some(2228884_u128),
             Self::Emc => Some(2228885_u128),
+            Self::WebAssemblyText => Some(2228886_u128),
             Self::EmberLanguageEarly => Some(2229136_u128),
             Self::Em => Some(2229137_u128),
             Self::Ems => Some(2229138_u128),
@@ -5771,6 +5786,7 @@ impl FormatId {
             Self::Never => Some(2229650_u128),
             Self::StageL3ToWasm => Some(2229904_u128),
             Self::StageR3ToStageL3 => Some(2229905_u128),
+            Self::DcStringToStageR3 => Some(2229906_u128),
         }
     }
 
@@ -6453,6 +6469,7 @@ impl FormatId {
             2228883_u128 => Some(Self::StageL3Intermediate),
             2228884_u128 => Some(Self::StageR3Intermediate),
             2228885_u128 => Some(Self::Emc),
+            2228886_u128 => Some(Self::WebAssemblyText),
             2229136_u128 => Some(Self::EmberLanguageEarly),
             2229137_u128 => Some(Self::Em),
             2229138_u128 => Some(Self::Ems),
@@ -6469,6 +6486,7 @@ impl FormatId {
             2229650_u128 => Some(Self::Never),
             2229904_u128 => Some(Self::StageL3ToWasm),
             2229905_u128 => Some(Self::StageR3ToStageL3),
+            2229906_u128 => Some(Self::DcStringToStageR3),
             _ => None,
         }
     }
@@ -7798,6 +7816,8 @@ pub const DC_STAGE_L3_INTERMEDIATE: DcChar = DcChar::from_format(659);
 pub const DC_STAGE_R3_INTERMEDIATE: DcChar = DcChar::from_format(660);
 /// DcChar constant for Format `Emc` (Short f661, Category: programming): EMC
 pub const DC_EMC: DcChar = DcChar::from_format(661);
+/// DcChar constant for Format `WebAssemblyText` (Short f662, Category: programming): WebAssembly Text Format
+pub const DC_WEB_ASSEMBLY_TEXT: DcChar = DcChar::from_format(662);
 /// DcChar constant for Format `EmberLanguageEarly` (Short f912, Category: document): Ember Language (early)
 pub const DC_EMBER_LANGUAGE_EARLY: DcChar = DcChar::from_format(912);
 /// DcChar constant for Format `Em` (Short f913, Category: document): Ember Language source (EM)
@@ -7830,3 +7850,5 @@ pub const DC_NEVER: DcChar = DcChar::from_format(1426);
 pub const DC_STAGE_L3_TO_WASM: DcChar = DcChar::from_format(1680);
 /// DcChar constant for Format `StageR3ToStageL3` (Short f1681, Category: transformation): StageR 3 Dcs to StageL 3 Dcs
 pub const DC_STAGE_R3_TO_STAGE_L3: DcChar = DcChar::from_format(1681);
+/// DcChar constant for Format `DcStringToStageR3` (Short f1682, Category: transformation): Dc string to StageR 3 Dcs
+pub const DC_DC_STRING_TO_STAGE_R3: DcChar = DcChar::from_format(1682);

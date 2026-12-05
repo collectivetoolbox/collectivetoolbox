@@ -28,8 +28,8 @@ use std/utilities/seq:
     isSysRegionId
 ::.
 use std/formats/dcstring/framing:
-    strStep errRecord stripLeadingComments
-    isTransformationCategoryDcs readStringLiteralAt
+    strStep errRecord stripLeadingComments isTransformationCategoryDcs
+    readStringLiteralAt
 ::.
 use std/formats/dcdata/graph_client:
     capClient capCallRes capRawBytesRes capOptNodeRes wasmDecompRes
@@ -730,8 +730,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
 : Finds a direct one-hop converter from `srcEqIds` to `dst`.
 : @dc l8589993565
 pub v/convListRes/findDirectOneHopConverter capClient/cli
-        l/u128/srcEqIds
-        dc/dst
+        l/u128/srcEqIds dc/dst
     let capClient/curCli /cli.
     const capU128ListRes/dstEq collectEquivClass /curCli /dst.
     set /curCli field /dstEq cli.

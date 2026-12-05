@@ -702,9 +702,9 @@ pub enum DcRole {
     DcFromU128Op,
     /// Extracts the raw 128-bit numeric identifier of a dc value as an infallible u128. (`2611`).
     U128FromDcOp,
-    /// Validates that an s (DcMst) value contains no encapsulated binary runs, returning result/dcs (err invalidEncoding if binary segments are present). (`2612`).
+    /// Converts a validated mixed-mode s (DcMst) string infallibly into a dcs string, preserving Dc 203..Dc 204 binary encapsulation frames and Dc 255 escapes. (`2612`).
     DcsFromSOp,
-    /// Widens a pure-character dcs string infallibly into a mixed-mode s (DcMst) string. (`2613`).
+    /// Converts a dcs string infallibly into a mixed-mode s (DcMst) string, preserving valid Dc 203..Dc 204 binary encapsulation frames and Dc 255 escapes. (`2613`).
     SFromDcsOp,
     /// Splits a sequence (l/T, dcs, or s) around non-overlapping occurrences of the first separator operand, returning l/Seq. (`2614`).
     SeqExplodeOp,

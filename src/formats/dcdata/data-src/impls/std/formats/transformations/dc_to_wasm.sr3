@@ -211,11 +211,10 @@ v/dcRes/runConvertDcStringToWasm l/dc/inputTokens
                             if not /validW
                                 return
                                     failMsg
-                                        concat
-                                            b"Converter chain did "
+                                        concat b"Converter chain did "
                                             concat
                                                 b"not emit a valid "
-                                                b"Dc-WASM program"
+                                            b"Dc-WASM program"
                                 nop.
                             const capCallRes/exp
                                 expandWasmTokens /cli /cToks.

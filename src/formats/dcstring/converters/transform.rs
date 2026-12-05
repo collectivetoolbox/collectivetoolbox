@@ -135,6 +135,15 @@ pub fn apply_dc_transformation(
         return Ok((stagel_doc, log));
     }
 
+    if transformation == SupportedDcTransformation::DcStringToStageR3 {
+        let stager_doc =
+            crate::navigator::apply_graph_dc_transformation_format(
+                doc,
+                ctb_utilities::format_id::FormatId::DcStringToStageR3,
+            )?;
+        return Ok((stager_doc, log));
+    }
+
     if transformation == SupportedDcTransformation::SemanticToText {
         let default_res = ctb_formats_dcdata::syntax::default_syntax_resolver();
         let lowered =
@@ -149,6 +158,7 @@ pub fn apply_dc_transformation(
                 SupportedDcTransformation::AddSystemGraphMostRecent
                 | SupportedDcTransformation::StageL3ToWasm
                 | SupportedDcTransformation::StageR3ToStageL3
+                | SupportedDcTransformation::DcStringToStageR3
                 | SupportedDcTransformation::SemanticToText => dclist,
                 SupportedDcTransformation::UnicodeToShortDc => {
                     transform_dclist_unicode_to_short_dc(&dclist, &mut log)

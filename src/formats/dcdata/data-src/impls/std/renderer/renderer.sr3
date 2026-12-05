@@ -30,9 +30,7 @@ use std/dcs: dcsToList decodeDcsDctf ::.
 use std/formats/dcdata/graph_client:
     capClient capBoolRes emptyClient isControlCategoryDc
 ::.
-use std/formats/encoding/unicode/from_dcs:
-    isUnicodeScalarU128
-::.
+use std/formats/encoding/unicode/from_dcs: isUnicodeScalarU128 ::.
 use std/formats/terminal/teletype:
     encodeRenderedFrameToTeletypeUtf8
 ::.
@@ -41,6 +39,7 @@ use std/formats/terminal/teletype:
 : rendering: `U+0085` (`dc:u85`) line breaks and non-control graphical
 : characters (rejecting any character whose General Category starts
 : with `'C'` or `"!C"`, except `U+0085`).
+: @dc l8590013764
 pub v/result/void/validateDrawableFrameTokens l/dc/frameChars
     test
         in l/dc: dc:u48 dc:u69 dc:u85 ::
@@ -70,10 +69,12 @@ pub v/result/void/validateDrawableFrameTokens l/dc/frameChars
     result/void:ok nop.
 
 : Validates a rendered `dcs` frame for drawable-only characters.
+: @dc l8590013765
 pub v/result/void/validateDrawableFrame dcs/frame
     validateDrawableFrameTokens dcsToList /frame.
 
 : Validates `frame` and renders it to teletype UTF-8 output bytes.
+: @dc l8590013766
 pub v/result/l/u8/renderFrameToTeletype dcs/frame
     const l/dc/chars dcsToList /frame.
     validateDrawableFrameTokens? /chars.

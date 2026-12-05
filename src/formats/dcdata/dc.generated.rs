@@ -700,9 +700,9 @@ pub const DC_MAKE_RAT_OP: DcChar = DcChar::from_short(2609);
 pub const DC_DC_FROM_U128_OP: DcChar = DcChar::from_short(2610);
 /// Extracts the raw 128-bit numeric identifier of a dc value as an infallible u128. (Dc 2611).
 pub const DC_U128_FROM_DC_OP: DcChar = DcChar::from_short(2611);
-/// Validates that an s (DcMst) value contains no encapsulated binary runs, returning result/dcs (err invalidEncoding if binary segments are present). (Dc 2612).
+/// Converts a validated mixed-mode s (DcMst) string infallibly into a dcs string, preserving Dc 203..Dc 204 binary encapsulation frames and Dc 255 escapes. (Dc 2612).
 pub const DC_DCS_FROM_S_OP: DcChar = DcChar::from_short(2612);
-/// Widens a pure-character dcs string infallibly into a mixed-mode s (DcMst) string. (Dc 2613).
+/// Converts a dcs string infallibly into a mixed-mode s (DcMst) string, preserving valid Dc 203..Dc 204 binary encapsulation frames and Dc 255 escapes. (Dc 2613).
 pub const DC_S_FROM_DCS_OP: DcChar = DcChar::from_short(2613);
 /// Splits a sequence (l/T, dcs, or s) around non-overlapping occurrences of the first separator operand, returning l/Seq. (Dc 2614).
 pub const DC_SEQ_EXPLODE_OP: DcChar = DcChar::from_short(2614);
