@@ -468,7 +468,7 @@ fn test_substitute_parity_dc_2608_bare_string_extraction_and_dc_2239_quote_atom(
     //    (yielding length 1) and the second `l<bare_tokens_id>` normalizes/expands
     //    to `"tokens"` (6 chars, total length 7).
     let template_sr3 = format!(
-        "ns app/parity_bare.\n\npub v/l/u8/step l/u8/input\n    match dcsFromS \"X\"\n        case ok dcs/d do\n            const b/okLen eq len /d u64:7.\n            const b/ok0 match get /d u64:0\n                case some dc/c0 eq u128FromDc /c0 u128:{bare_tokens_id}.\n                case none false.\n            ::.\n            const b/ok1 match get /d u64:1\n                case some dc/c1 eq /c1 dc:u74.\n                case none false.\n            ::.\n            if and /okLen and /ok0 /ok1 b\"QUOTED_AND_EXPANDED_OK\" b\"MISMATCH\".\n        ::.\n        case err error/e b\"ERR\".\n    ::.\n"
+        "ns app/parity_bare.\n\npub v/l/u8/step l/u8/input\n    const dcs/d dcsFromS \"X\".\n    const b/okLen eq len /d u64:7.\n    const b/ok0 match get /d u64:0\n        case some dc/c0 eq u128FromDc /c0 u128:{bare_tokens_id}.\n        case none false.\n    ::.\n    const b/ok1 match get /d u64:1\n        case some dc/c1 eq /c1 dc:u74.\n        case none false.\n    ::.\n    if and /okLen and /ok0 /ok1 b\"QUOTED_AND_EXPANDED_OK\" b\"MISMATCH\".\n"
     );
     let base_tokens = sr3_to_dc_tokens_with_seed_graph(&template_sr3, sg)?;
     let mut spliced = Vec::with_capacity(base_tokens.len().saturating_add(12));

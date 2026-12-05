@@ -551,7 +551,7 @@ impl<'a> ModuleValidator<'a> {
                 }
                 Ok(dst_ty)
             }
-            Expr::DctsString { value, span } => {
+            Expr::DctsString { value, span, .. } => {
                 ensure!(
                     self.dialect == StageDialect::StageR3,
                     "StageR 3 's' string literal is not supported in StageL 3 at {span}"

@@ -799,7 +799,7 @@ v/result/b/verifyAll
     ::.
     const rat/r add makeRat? int:-6 int:8 makeRat? int:5 int:4.
     const int/two conv? mul /r makeRat? int:4 int:1 int.
-    const dcs/pure dcsFromS? "x:y".
+    const dcs/pure dcsFromS "x:y".
     const s/joined implode "-" explode ":" sFromDcs /pure.
     const b/okMath and canAdd int:1 int:2
         and not canAdd /i128Min i128:-1
@@ -1101,11 +1101,7 @@ v/dcs/stepDcs dcs/req
         case ok dcs/r1
             match requestCapability sFromDcs /req
                 case err error/e2 conv l/dc: dc:u22 :: dcs.
-                case ok s/r2
-                    match dcsFromS /r2
-                        case err error/e3 conv l/dc: dc:u23 :: dcs.
-                        case ok dcs/r2dcs concat /r1 /r2dcs.
-                    ::
+                case ok s/r2 concat /r1 dcsFromS /r2.
             ::
     ::.
 

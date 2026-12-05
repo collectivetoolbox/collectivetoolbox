@@ -846,9 +846,9 @@ pub v/result/b/checkDcAndStrings
     const dc/c256 dcFromU128 u128:1114368.
     const dc/csur dcFromU128 u128:55296.
     const b/okDc and eq /cu100 dc:u100 and eq /c256 dc:256 and eq u128FromDc /c256 u128:1114368 eq u128FromDc /csur u128:55296.
-    const b/okSurrLit and eq /csur dc:ud800 eq len dcsFromS? "@ud800@" u64:1.
+    const b/okSurrLit and eq /csur dc:ud800 eq len dcsFromS "@ud800@" u64:1.
 
-    const dcs/pure dcsFromS? "hi @256@".
+    const dcs/pure dcsFromS "hi @256@".
     const b/okLen and eq len /pure u64:4 eq get /pure u64:3 option/dc:some dc:256.
     const b/okOob and eq get /pure u64:9 option/dc:none eq slice /pure u64:3 u64:1 option/dcs:none.
     const dcs/sl slice? /pure u64:1 u64:3.
@@ -857,7 +857,7 @@ pub v/result/b/checkDcAndStrings
 
     : Embedded valid Base64 binary run Dc 203..204 (21-byte header + 3 payload bytes = 24 bytes)
     const s/withBin "pre:@203@@127@@127@@127@@127@@204@:post".
-    const dcs/binDcs dcsFromS? /withBin.
+    const dcs/binDcs dcsFromS /withBin.
     const b/binRoundtrip eq sFromDcs /binDcs /withBin.
     const u64/blen byteLen /withBin.
     const l/s/parts explode ":" /withBin.

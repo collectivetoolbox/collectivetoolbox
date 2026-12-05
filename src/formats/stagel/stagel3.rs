@@ -553,7 +553,7 @@ mod tests {
             ": \"quoted\"; } inside s/comment dcs/comment\n",
             "const s/empty \"\".\n",
             "const s/msg \"Hi @256@ /\" // /n; } café\".\n",
-            "const dcs/key dcsFromS? \"abc\".\n",
+            "const dcs/key dcsFromS \"abc\".\n",
         );
         let norm = normalize_stager3(src.as_bytes())?;
         assert!(
@@ -574,7 +574,7 @@ mod tests {
             &lines[2].as_bytes()[msg_start + 1..msg_end],
         )?;
         assert_eq!(std::str::from_utf8(&decoded)?, "Hi @256@ \" / \n; } café");
-        assert_eq!(lines[3], "CONST DCS/KEY DCSFROMS/ \"/XGB/XGC/XGD\".");
+        assert_eq!(lines[3], "CONST DCS/KEY DCSFROMS \"/XGB/XGC/XGD\".");
 
         // StageL 3 normalizer rejects bare `""` and `"..."` Dcts literals,
         // and StageR 3 rejects unclosed quotes or invalid escape `/q`.
@@ -609,7 +609,7 @@ pub v/result/b/roundtripCheck dc/inDc
     const meter/m wrap u64:7 meter.
     const spanVal/sp structNew spanVal: start unwrap /m spanLen u64:2 ::.
     const nonZeroU64/nzVal nz? u64:3.
-    const dcs/txt dcsFromS? "hi".
+    const dcs/txt dcsFromS "hi".
     const tag/t tag:named /txt.
     const u64/nval
         match /t

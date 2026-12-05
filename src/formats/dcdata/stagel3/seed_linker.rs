@@ -4150,24 +4150,24 @@ pub v/result/b/checkDcAndStrings
     const dc/c256 dcFromU128 u128:1114368.
     const dc/csur dcFromU128 u128:55296.
     const b/okDc and eq /cu100 dc:u100 and eq /c256 dc:256 and eq u128FromDc /c256 u128:1114368 eq u128FromDc /csur u128:55296.
-    const b/okSurrLit and eq /csur dc:ud800 eq len dcsFromS? "@ud800@" u64:1.
+    const b/okSurrLit and eq /csur dc:ud800 eq len dcsFromS "@ud800@" u64:1.
 
-    const dcs/pure dcsFromS? "hi @256@".
+    const dcs/pure dcsFromS "hi @256@".
     const b/okLen and eq len /pure u64:4 eq get /pure u64:3 option/dc:some dc:256.
     const b/okOob and eq get /pure u64:9 option/dc:none eq slice /pure u64:3 u64:1 option/dcs:none.
     const dcs/sl slice? /pure u64:1 u64:3.
     const s/back sFromDcs /sl.
     const b/okRound eq /back "i ".
 
-    const dcs/dsub dcsFromS? "a:b:c".
-    const dcs/dcolon dcsFromS? ":".
-    const dcs/ddash dcsFromS? "-".
+    const dcs/dsub dcsFromS "a:b:c".
+    const dcs/dcolon dcsFromS ":".
+    const dcs/ddash dcsFromS "-".
     const l/dcs/dparts explode /dcolon /dsub.
     const dcs/drejoined implode /ddash /dparts.
     const b/okDcsSplit eq sFromDcs /drejoined "a-b-c".
 
     const s/withBin "pre:@203@@127@@127@@127@@127@@204@:post".
-    const dcs/binDcs dcsFromS? /withBin.
+    const dcs/binDcs dcsFromS /withBin.
     const b/binRoundtrip eq sFromDcs /binDcs /withBin.
     const u64/blen byteLen /withBin.
     const l/s/parts explode ":" /withBin.
@@ -4383,8 +4383,8 @@ pub v/result/b/checkStdMath
                         "ns bad/sl_add_i128.\nuse std/math: add as slAdd ::.\npub v/i128/boom\n    slAdd i128:1 i128:2.\n",
                     ),
                     (
-                        "StageL faulting dcsFromS(s) via alias",
-                        "ns bad/sl_dc.\nuse std/dcmst: dcsFromS as slDcsFromS ::.\npub v/dcs/boom\n    conv slDcsFromS \"x\" dcs.\n",
+                        "StageL faulting div(i32, i32) via alias",
+                        "ns bad/sl_div.\nuse std/math: div as slDiv ::.\npub v/i32/boom\n    slDiv i32:4 i32:2.\n",
                     ),
                 ] {
                     assert!(
@@ -4521,7 +4521,7 @@ pub v/b/verifyAll
     const dc/surr1 dcFromU128 u128:55296.
     const dc/surr2 dc:ud800.
     const dc/surrParsed unwrapOr parseDcShorthand "ud800" dc:u0.
-    const dcs/surrS unwrapOr dcsFromS "@ud800@" dcsSingleton dc:u0.
+    const dcs/surrS dcsFromS "@ud800@".
     const dcs/seq dcsFromList l/dc: /surr1 dc:256 dc:f657 ::.
     const l/u8/enc encodeDcsDctf /seq.
     const b/okSurrDctf

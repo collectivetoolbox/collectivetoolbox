@@ -943,7 +943,7 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
     const i32/unw unwrap /m.
     const point/p structNew point: x /unw y /rhs ::.
     const point/p2 with /p x field /p y.
-    const dcs/k dcsFromS? "k".
+    const dcs/k dcsFromS "k".
     const inlinePair/ip structNew inlinePair: label sFromDcs /k key /k ::.
     const u64/blen byteLen field /ip label.
     const dc/rd dcFromU128 u128FromDc /ATOM_CONST.

@@ -274,7 +274,7 @@ pub(super) fn eval_unary(
                 bail!("'dcsFromS' expected 's', got {val:?} at {span}");
             };
             let dcs = dcs_from_s(&chars).map_err(|()| {
-                anyhow!("'dcsFromS' received unvalidated 's' value")
+                anyhow::anyhow!("'dcsFromS' received unvalidated 's' value")
             })?;
             Ok(EvalSignal::Value(Value::Dcs(Rc::new(dcs))))
         }
