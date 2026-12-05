@@ -19,45 +19,29 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: Graph-resident StageR 3 (Dc f657) implementation of
-: Dc f19 `SemanticToText` ("Semantic Dcs to text") and `Teletype`
-: UTF-8
-: rendering lowering.
-:
-: Lowers an evaluated semantic Document Character stream (`dcs`) into
-: Unicode
-: scalar code points using the active or pinned System graph snapshot
-: (`Dc
-: 1939`
-: capability queries over `Dc 585`, `Dc 611`, `Dc 569`, `Dc 612`, `Dc
-: 613`, and
-: `Dc 586` script classifications), and encodes the lowered text
-: stream to
-: UTF-8.
-ns std/teletype.
-use std/dcs: dcsToList dcsFromList decodeDcsDctf ::.
+: Graph-resident StageR 3 implementation of `FormatId::SemanticToText`
+: (`f19`, "Semantic Dcs to text"), lowering semantic Document
+: Characters into Unicode scalar code points via the System graph.
+ns std/formats/transformations/semantic_to_text.
+use std/dcs: dcsToList dcsFromList ::.
 use std/dctf: dcShortId ::.
 use std/u128: u128Lo ::.
-use std/convert_dc_string_to_wasm:
-    capClient capBoolRes capU128ListRes capPropListRes propEntry
-    capOptNodeRes optU128Step u128Step tripleRec capTripleListRes
-    emptyClient dcAtOr u8sToUnicodeDcs u8ListEq listContainsU128
-    isSysRegionId skipAllComments parsePinDescriptionAt
-    queryNodeExpanded queryTriples queryMultiProperty
-    hasAnyContextQualifier collectEquivClass dcIsEquiv
+use std/utilities/seq:
+    dcAtOr u8sToUnicodeDcs listContainsU128 isSysRegionId
 ::.
-
-: Maximum Unicode code point (`U+10FFFF`) as `u128`.
-: @dc l8590004235
-const u128/maxUnicodeU128 u128:1114111.
-
-: First UTF-16 surrogate code point (`U+D800`) as `u128`.
-: @dc l8590004236
-const u128/surrogateStartU128 u128:55296.
-
-: Last UTF-16 surrogate code point (`U+DFFF`) as `u128`.
-: @dc l8590004237
-const u128/surrogateEndU128 u128:57343.
+use std/formats/dcstring/framing:
+    u128Step optU128Step skipAllComments parsePinDescriptionAt
+::.
+use std/formats/dcdata/graph_client:
+    capClient capBoolRes capU128ListRes capPropListRes propEntry
+    capOptNodeRes emptyClient queryNodeExpanded queryMultiProperty
+    hasAnyContextQualifier collectEquivClass dcIsEquiv
+    dcInScriptNamed
+::.
+use std/formats/encoding/unicode/from_dcs:
+    maxUnicodeU128 surrogateStartU128 surrogateEndU128
+    isUnicodeScalarU128
+::.
 
 : Cached teletype resolution entry for a single Document Character
 : global ID.
@@ -84,22 +68,6 @@ struct ttLookupRes
     b/found.
     u8/kind.
     l/dc/chars.
-
-: Returns `true` iff `gid` is a valid Unicode scalar value (excluding
-: surrogates).
-: @dc l8590004238
-v/b/isUnicodeScalarU128 u128/gid
-    test
-        in u128:65
-        out true
-    test
-        in u128:55296
-        out false
-    test
-        in u128:1114112
-        out false
-    if gt /gid /maxUnicodeU128 return false nop.
-    not and ge /gid /surrogateStartU128 le /gid /surrogateEndU128.
 
 : Constructs an empty [`ttState`] with 64 empty hash buckets.
 : @dc l8590004239
@@ -181,121 +149,6 @@ v/b/isNonTextDecompPayload l/dc/tokens
     and eq /s0 u32:260
         and ge len /tokens u64:3
         eq dcShortId dcAtOr /tokens u64:2 dc:0 u32:280.
-
-: Converts a `dcs` list to ASCII bytes, returning `none` if any scalar
-: > 127.
-: @dc l8590004243
-v/option/l/u8/asciiBytesOfDcs l/dc/chars
-    let buf/u8/out bufNew u8 len /chars.
-    foreach dc/c /chars do
-        const u128/u u128FromDc /c.
-        if gt /u u128:127 return option/l/u8:none nop.
-        match conv /u u8
-            case ok u8/b bufPush /out /b.
-            case err error/_e return option/l/u8:none.
-        ::.
-    ::.
-    option/l/u8:some bufFreeze /out.
-
-: Checks whether `entityId` carries a canonical name matching
-: `wantAscii`.
-: @dc l8590004244
-v/capBoolRes/entityHasCanonicalName capClient/cli u128/entityId
-        l/u8/wantAscii
-    const capPropListRes/pr
-        queryMultiProperty /cli dcFromU128 /entityId dc:572.
-    let capClient/curCli field /pr cli.
-    if not field /pr ok
-        return
-            structNew capBoolRes:
-                cli /curCli
-                ok false
-                val false
-                errTokens field /pr errTokens
-            ::
-        nop.
-    foreach propEntry/pe field /pr props do
-        const u128/vn u128FromDc field /pe val.
-        if isSysRegionId /vn
-            do
-                const capOptNodeRes/nr queryNodeExpanded /curCli /vn.
-                set /curCli field /nr cli.
-                if eq field /nr tag u8:2
-                    return
-                        structNew capBoolRes:
-                            cli /curCli
-                            ok false
-                            val false
-                            errTokens field /nr payload
-                        ::
-                    nop.
-                if eq field /nr tag u8:1
-                    match asciiBytesOfDcs field /nr payload
-                        case some l/u8/bs
-                            if u8ListEq /bs /wantAscii
-                                return
-                                    structNew capBoolRes:
-                                        cli /curCli
-                                        ok true
-                                        val true
-                                        errTokens l/dc: ::
-                                    ::
-                                nop.
-                        case none nop.
-                    ::
-                    nop.
-            ::
-            nop.
-    ::.
-    structNew capBoolRes:
-        cli /curCli
-        ok true
-        val false
-        errTokens l/dc: ::
-    ::.
-
-: Checks whether `ch` belongs to a script whose canonical name matches
-: `scriptName`.
-: @dc l8590004245
-v/capBoolRes/dcInScriptNamed capClient/cli dc/ch l/u8/scriptName
-    const capTripleListRes/tr
-        queryTriples /cli true dc:586 true /ch false dc:0.
-    let capClient/curCli field /tr cli.
-    if not field /tr ok
-        return
-            structNew capBoolRes:
-                cli /curCli
-                ok false
-                val false
-                errTokens field /tr errTokens
-            ::
-        nop.
-    foreach tripleRec/t field /tr triples do
-        const u128/objId u128FromDc field /t obj.
-        if isSysRegionId /objId
-            do
-                const capBoolRes/nm
-                    entityHasCanonicalName /curCli /objId /scriptName.
-                set /curCli field /nm cli.
-                if not field /nm ok return /nm nop.
-                if field /nm val
-                    return
-                        structNew capBoolRes:
-                            cli /curCli
-                            ok true
-                            val true
-                            errTokens l/dc: ::
-                        ::
-                    nop.
-            ::
-            nop.
-    ::.
-    structNew capBoolRes:
-        cli /curCli
-        ok true
-        val false
-        errTokens l/dc: ::
-    ::.
 
 : Returns `true` when `ch` is a non-printing control or styling
 : character in
@@ -669,7 +522,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
 : text
 : tokens for teletype output.
 : @dc l8590004249
-v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
+pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
     let ttState/st emptyTtState.
     const u64/n len /tokens.
     let u64/pos skipAllComments /tokens u64:0.
@@ -820,113 +673,6 @@ v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
         set /pos wrapAdd /pos u64:1.
     ::.
     bufFreeze /out.
-
-: Masks the low 8 bits of `v` into `u8` for UTF-8 byte assembly.
-: @dc l8590005252
-v/u8/lowByteU8 u32/v
-    : Reason for fallback: bitAnd with 255 masks the operand to
-    : 0..=255, which
-    : always fits in u8.
-    unwrapOr conv bitAnd /v u32:255 u8 u8:0.
-
-: Logical right shift of `cp` by a fixed UTF-8 shift count (`6`, `12`,
-: or
-: `18`).
-: @dc l8590005253
-v/u32/utf8Shr u32/cp u32/bits
-    : Reason for fallback: UTF-8 shift counts are fixed constants <
-    : 32, so
-    : total shr never fails.
-    unwrapOr shr /cp /bits u32:0.
-
-: Encodes a sequence of Unicode scalar `dc` code points into UTF-8
-: bytes,
-: replacing unpaired surrogates (`0xD800..=0xDFFF`) and non-Unicode
-: Dcs with
-: `U+FFFD`.
-: @dc l8590004250
-pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
-    test
-        in l/dc: dc:u48 dc:u69 dc:ua ::
-        out b"Hi/n"
-    test
-        in l/dc: dc:ue9 dc:u26bd dc:u1f600 ::
-        out
-            l/u8:
-                u8:195 u8:169 u8:226 u8:154 u8:189 u8:240 u8:159
-                u8:152 u8:128
-            ::
-    test
-        in l/dc: dc:ud800 dc:256 ::
-        out l/u8: u8:239 u8:191 u8:189 u8:239 u8:191 u8:189 ::
-    let buf/u8/out bufNew u8 wrapMul len /chars u64:4.
-    foreach dc/ch /chars do
-        const u128/gid u128FromDc /ch.
-        if not isUnicodeScalarU128 /gid
-            do
-                bufPush /out u8:239.
-                bufPush /out u8:191.
-                bufPush /out u8:189.
-            ::
-            do
-                : Reason for fallback: isUnicodeScalarU128 restricts
-                : /gid to <=
-                : 0x10FFFF, fitting in u32.
-                const u32/cp unwrapOr conv /gid u32 u32:65533.
-                if le /cp u32:127
-                    bufPush /out lowByteU8 /cp
-                elif le /cp u32:2047
-                    do
-                        bufPush /out
-                            lowByteU8 bitOr u32:192 utf8Shr /cp u32:6.
-                        bufPush /out
-                            lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
-                    ::
-                elif le /cp u32:65535
-                    do
-                        bufPush /out
-                            lowByteU8
-                                bitOr u32:224 utf8Shr /cp u32:12.
-                        bufPush /out
-                            lowByteU8
-                                bitOr u32:128
-                                    bitAnd utf8Shr /cp u32:6 u32:63.
-                        bufPush /out
-                            lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
-                    ::
-                else
-                    do
-                        bufPush /out
-                            lowByteU8
-                                bitOr u32:240 utf8Shr /cp u32:18.
-                        bufPush /out
-                            lowByteU8
-                                bitOr u32:128
-                                    bitAnd utf8Shr /cp u32:12 u32:63.
-                        bufPush /out
-                            lowByteU8
-                                bitOr u32:128
-                                    bitAnd utf8Shr /cp u32:6 u32:63.
-                        bufPush /out
-                            lowByteU8 bitOr u32:128 bitAnd /cp u32:63.
-                    ::.
-            ::.
-    ::.
-    bufFreeze /out.
-
-: Renders a DcTF-encoded semantic `dcs` document snapshot directly to
-: UTF-8
-: bytes
-: for `RenderTarget::Teletype`.
-: @dc l8590004251
-pub v/l/u8/renderTeletypeBytes l/u8/inputDctf
-    match decodeDcsDctf /inputDctf
-        case ok dcs/doc
-            encodeUnicodeDcsToUtf8
-                lowerSemanticTokensToUnicode dcsToList /doc.
-        case err error/_e
-            b"[error: invalid DcTF document snapshot]/n".
-    ::.
 
 : Graph-resident `.Formats:transformation` implementation of
 : `FormatId::SemanticToText` (`f19`).

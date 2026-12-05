@@ -302,8 +302,9 @@ v/parseRes/applyTypeArraySuffixes l/em3Token/toks u64/startPos
     ::.
     parseRes:ok structNew parseStep: code /acc nextPos /cur ::.
 
-: Parses one atomic type (parenthesized `(T)`, scalar, `l/T`, `option`,
-: `result`, `tup`, struct/nominal) plus any trailing `[]` suffixes.
+: Parses one atomic type (parenthesized `(T)`, scalar, `l/T`,
+: `option`, `result`, `tup`, struct/nominal) plus any trailing `[]`
+: suffixes.
 : @dc l8590008637
 v/parseRes/parseTypeAtom l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.

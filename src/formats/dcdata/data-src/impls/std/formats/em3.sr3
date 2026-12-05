@@ -145,7 +145,8 @@ v/b/compilesIdentically s/em3Src s/sr3Src
             "v//void//rawNop/n    nop."
         out true
         in "fn parenScalar((u32) $x): ((u32)[]) { return [$x]; }"
-            "v//l//u32//parenScalar u32//x/n    return l//u32: //x ::."
+            concat "v//l//u32//parenScalar u32//x/n"
+                "    return l//u32: //x ::."
         out true
     match compileEm3ToStageR3 /em3Src
         case err em3Diag/d false.
@@ -271,7 +272,9 @@ v/b/checkDiagnostics
         match parseEm3ToDcs "fn f(u32|(i32&s) $x): void { nop; }"
             case err em3Diag/d false.
             case ok dcs/explicitGrp
-                match parseEm3ToDcs "fn f(u32|i32&s $x): void { nop; }"
+                match
+                    parseEm3ToDcs
+                        "fn f(u32|i32&s $x): void { nop; }"
                     case err em3Diag/d2 false.
                     case ok dcs/implicitGrp
                         eq /explicitGrp /implicitGrp.
@@ -281,7 +284,9 @@ v/b/checkDiagnostics
         match parseEm3ToDcs "fn f((u32|i32)[] $x): void { nop; }"
             case err em3Diag/d false.
             case ok dcs/arrForm
-                match parseEm3ToDcs "fn f(l//(u32|i32) $x): void { nop; }"
+                match
+                    parseEm3ToDcs
+                        "fn f(l//(u32|i32) $x): void { nop; }"
                     case err em3Diag/d2 false.
                     case ok dcs/slashForm eq /arrForm /slashForm.
                 ::.

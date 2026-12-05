@@ -1,0 +1,351 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Shared sequence, hash-set, ASCII formatting, and Dc region helpers
+: for the StageR 3 standard library.
+ns std/utilities/seq.
+use std/dcs: dcFromUnicode ::.
+use std/dctf: dcShortId dcFormatId ::.
+use std/u128: u128Lo ::.
+
+: Sentinel `u32` indicating a Dc is outside short/format regions.
+: @dc l8589993545
+pub u32/noRegionId u32:4294967295.
+
+: Zero Document Character (`dc:0`).
+: @dc l8589993546
+const dc/dcZero dc:0.
+
+: Zero constant as `u128`.
+: @dc l8589993547
+pub u128/u128Zero u128:0.
+
+: First global node ID of the System graph region (`2^33`).
+: @dc l8589993548
+pub u128/u128SysStart u128:8589934592.
+
+: Last global node ID of the System graph region.
+: @dc l8589993549
+pub u128/u128SysEnd u128:12884901887.
+
+: Maximum `u64` value represented as `u128`.
+: @dc l8589993550
+pub u128/u128U64Max u128:18446744073709551615.
+
+: Base global ID of the short Document Character region.
+: @dc l8589993551
+pub u128/u128ShortBase u128:1114112.
+
+: Base global ID of the format Document Character region.
+: @dc l8589993552
+pub u128/u128FmtBase u128:2228224.
+
+: Base global ID of the long Document Character region.
+: @dc l8589993553
+pub u128/u128LongBase u128:3342336.
+
+: Global ID of `Dc 1927` (`Begin WASM program`).
+: @dc l8589993554
+pub u128/u128Dc1927 u128:1116039.
+
+: Bitmask `0xF` as `u128`.
+: @dc l8589993555
+pub u128/u128Mask15 u128:15.
+
+: Computes a 64-bit hash of a Document Character list.
+: @dc l8589993410
+pub v/u64/hashDcList l/dc/xs
+    let u64/h u64:14695981039346656037.
+    set /h wrapMul bitXor /h len /xs u64:1099511628211.
+    foreach dc/c /xs do
+        set /h
+            wrapMul bitXor /h u128Lo u128FromDc /c u64:1099511628211.
+    ::.
+    /h.
+
+: Returns `xs[idx]` or `fallback` when `idx` is out of bounds.
+: @dc l8589992792
+pub v/dc/dcAtOr l/dc/xs u64/idx dc/fallback
+    match get /xs /idx
+        case some dc/c /c.
+        case none /fallback.
+    ::.
+
+: Returns `xs[idx]` or `fallback` when `idx` is out of bounds.
+: @dc l8589992793
+pub v/u8/u8AtOr l/u8/xs u64/idx u8/fallback
+    match get /xs /idx
+        case some u8/b /b.
+        case none /fallback.
+    ::.
+
+: Converts a byte list into Unicode Document Characters.
+: @dc l8589992794
+pub v/l/dc/u8sToUnicodeDcs l/u8/bytes
+    test
+        in b"AB"
+        out l/dc: dcFromU128 u128:65 dcFromU128 u128:66 ::
+    let buf/dc/out bufNew dc len /bytes.
+    foreach u8/b /bytes do
+        match dcFromUnicode conv /b u32
+            case ok dc/c bufPush /out /c.
+            case err error/_e nop.
+        ::.
+    ::.
+    bufFreeze /out.
+
+: Returns true iff two `l/dc` lists have identical elements.
+: @dc l8589992798
+pub v/b/dcListEq l/dc/a l/dc/b
+    const u64/n len /a.
+    if ne /n len /b return false nop.
+    let u64/i u64:0.
+    while lt /i /n do
+        if ne dcAtOr /a /i dc:0 dcAtOr /b /i dc:0 return false nop.
+        set /i wrapAdd /i u64:1.
+    ::.
+    true.
+
+: Returns true iff two `l/u8` byte lists are identical.
+: @dc l8589992799
+pub v/b/u8ListEq l/u8/a l/u8/b
+    const u64/n len /a.
+    if ne /n len /b return false nop.
+    let u64/i u64:0.
+    while lt /i /n do
+        if ne u8AtOr /a /i u8:0 u8AtOr /b /i u8:0 return false nop.
+        set /i wrapAdd /i u64:1.
+    ::.
+    true.
+
+: Case-insensitive ASCII equality check for two bytes.
+: @dc l8589992809
+pub v/b/isAsciiLowerEq u8/a u8/b
+    let u8/la /a.
+    if and ge /la u8:65 le /la u8:90 set /la wrapAdd /la u8:32 nop.
+    let u8/lb /b.
+    if and ge /lb u8:65 le /lb u8:90 set /lb wrapAdd /lb u8:32 nop.
+    eq /la /lb.
+
+: Returns true iff `target` appears in `xs`.
+: @dc l8589992800
+pub v/b/listContainsU128 l/u128/xs u128/target
+    foreach u128/x /xs do if eq /x /target return true nop ::.
+    false.
+
+: Appends `x` to `xs` if not already present.
+: @dc l8589992801
+pub v/l/u128/appendUniqueU128 l/u128/xs u128/x
+    if listContainsU128 /xs /x return /xs nop.
+    let buf/u128/out bufNew u128 wrapAdd len /xs u64:1.
+    bufExtend /out /xs.
+    bufPush /out /x.
+    bufFreeze /out.
+
+: Returns true iff `target` appears in `xs`.
+: @dc l8589992802
+pub v/b/listContainsDc l/dc/xs dc/target
+    foreach dc/c /xs do if eq /c /target return true nop ::.
+    false.
+
+: Returns true iff byte sequence `target` appears in `xs`.
+: @dc l8589992803
+pub v/b/listContainsU8Seq l/l/u8/xs l/u8/target
+    foreach l/u8/item /xs do
+        if u8ListEq /item /target return true nop.
+    ::.
+    false.
+
+: Appends byte sequence `x` to `xs` if not already present.
+: @dc l8589993415
+pub v/l/l/u8/appendUniqueU8Seq l/l/u8/xs l/u8/x
+    if listContainsU8Seq /xs /x return /xs nop.
+    let buf/l/u8/out bufNew l/u8 wrapAdd len /xs u64:1.
+    bufExtend /out /xs.
+    bufPush /out /x.
+    bufFreeze /out.
+
+: Maps a `u128` key to a 64-bucket hash table index.
+: @dc l8589993411
+pub v/u64/u128Bucket64 u128/x
+    bitAnd u128Lo /x u64:63.
+
+: Constructs an empty 64-bucket `u128` hash set.
+: @dc l8589993412
+pub v/l/l/u128/emptyU128Set
+    const l/u128/empty l/u128: ::.
+    let buf/l/u128/bs bufNew l/u128 u64:64.
+    let u64/i u64:0.
+    while lt /i u64:64 do
+        bufPush /bs /empty.
+        set /i wrapAdd /i u64:1.
+    ::.
+    bufFreeze /bs.
+
+: Returns true iff `x` is present in the 64-bucket `u128` set.
+: @dc l8589993413
+pub v/b/u128SetContains l/l/u128/bs u128/x
+    const l/u128/b
+        match get /bs u128Bucket64 /x
+            case some l/u128/xs /xs.
+            case none l/u128: ::.
+        ::.
+    listContainsU128 /b /x.
+
+: Inserts `x` into the 64-bucket `u128` set if absent.
+: @dc l8589993414
+pub v/l/l/u128/u128SetInsert l/l/u128/bs u128/x
+    const u64/bIdx u128Bucket64 /x.
+    const l/u128/oldB
+        match get /bs /bIdx
+            case some l/u128/xs /xs.
+            case none l/u128: ::.
+        ::.
+    if listContainsU128 /oldB /x return /bs nop.
+    let buf/u128/nb bufNew u128 wrapAdd len /oldB u64:1.
+    bufExtend /nb /oldB.
+    bufPush /nb /x.
+    let buf/l/u128/out bufNew l/u128 u64:64.
+    bufExtend /out /bs.
+    match bufSet /out /bIdx bufFreeze /nb
+        case ok nop.
+        case err error/_e nop.
+    ::.
+    bufFreeze /out.
+
+: Returns true iff `id` lies within the System graph node range.
+: @dc l8589992804
+pub v/b/isSysRegionId u128/id
+    and ge /id /u128SysStart le /id /u128SysEnd.
+
+: Returns true iff `c` is a System-region graph node Dc.
+: @dc l8589993556
+pub v/b/isSysRegionDc dc/c
+    if ne dcShortId /c /noRegionId return false nop.
+    if ne dcFormatId /c /noRegionId return false nop.
+    isSysRegionId u128FromDc /c.
+
+: Returns true iff `tokens` contains any System-region Dc.
+: @dc l8589993557
+pub v/b/hasAnySysRegionToken l/dc/tokens
+    foreach dc/tok /tokens do
+        const u128/u u128FromDc /tok.
+        if and ge /u /u128SysStart le /u /u128SysEnd return true nop.
+    ::.
+    false.
+
+: Formats a `u128` as ASCII decimal bytes.
+: @dc l8589992875
+pub v/l/u8/formatDecimalU128 u128/val
+    if eq /val u128:0 return b"0" nop.
+    let u128/cur /val.
+    let buf/u8/rev bufNew u8 u64:40.
+    while gt /cur u128:0 do
+        const u128/rem
+            match mod /cur u128:10
+                case ok u128/r /r.
+                case err error/_e u128:0.
+            ::.
+        const u8/dig
+            match conv /rem u8
+                case ok u8/d wrapAdd u8:48 /d.
+                case err error/_e u8:48.
+            ::.
+        bufPush /rev /dig.
+        set /cur
+            match div /cur u128:10
+                case ok u128/q /q.
+                case err error/_e u128:0.
+            ::.
+    ::.
+    const l/u8/revList bufFreeze /rev.
+    let buf/u8/out bufNew u8 len /revList.
+    let u64/i len /revList.
+    while gt /i u64:0 do
+        set /i wrapSub /i u64:1.
+        bufPush /out u8AtOr /revList /i u8:48.
+    ::.
+    bufFreeze /out.
+
+: Formats a Document Character as canonical ASCII shorthand bytes.
+: @dc l8589992876
+pub v/l/u8/formatDcShorthandAscii dc/c
+    const u128/u u128FromDc /c.
+    if ge /u u128:3342336
+        do
+            let buf/u8/out bufNew u8 u64:24.
+            bufPush /out u8:108.
+            bufExtend /out formatDecimalU128 /u.
+            return bufFreeze /out.
+        ::
+        nop.
+    if ge /u u128:2228224
+        do
+            let buf/u8/out bufNew u8 u64:10.
+            bufPush /out u8:102.
+            bufExtend /out formatDecimalU128 wrapSub /u u128:2228224.
+            return bufFreeze /out.
+        ::
+        nop.
+    if ge /u u128:1114112
+        return formatDecimalU128 wrapSub /u u128:1114112
+        nop.
+    let buf/u8/out bufNew u8 u64:12.
+    bufPush /out u8:117.
+    bufExtend /out formatDecimalU128 /u.
+    bufFreeze /out.
+
+: Returns true iff `ident` is a valid ASCII routine identifier.
+: @dc l8589998203
+pub v/b/isValidRoutineIdentAscii l/u8/ident
+    const u64/n len /ident.
+    if eq /n u64:0 return false nop.
+    let u64/i u64:0.
+    while lt /i /n do
+        const u8/c u8AtOr /ident /i u8:0.
+        const b/alphaOrUnder
+            or and ge /c u8:65 le /c u8:90
+                or and ge /c u8:97 le /c u8:122
+                eq /c u8:95.
+        const b/digit and ge /c u8:48 le /c u8:57.
+        if eq /i u64:0
+            do if not /alphaOrUnder return false nop ::
+            do
+                if and not /alphaOrUnder not /digit return false nop.
+            ::.
+        set /i wrapAdd /i u64:1.
+    ::.
+    true.
+
+: Converts a `dcs` list to ASCII bytes, returning `none` if any scalar
+: > 127.
+: @dc l8590004243
+pub v/option/l/u8/asciiBytesOfDcs l/dc/chars
+    let buf/u8/out bufNew u8 len /chars.
+    foreach dc/c /chars do
+        const u128/u u128FromDc /c.
+        if gt /u u128:127 return option/l/u8:none nop.
+        match conv /u u8
+            case ok u8/b bufPush /out /b.
+            case err error/_e return option/l/u8:none.
+        ::.
+    ::.
+    option/l/u8:some bufFreeze /out.

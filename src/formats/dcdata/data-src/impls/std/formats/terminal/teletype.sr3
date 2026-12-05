@@ -1,0 +1,43 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Teletype terminal encoding from rendered Dc-document frames
+: (`U+0085`
+: line breaks + graphical Unicode scalars) to UTF-8 byte streams.
+ns std/formats/terminal/teletype.
+use std/formats/encoding/unicode/from_dcs:
+    encodeUnicodeDcsToUtf8
+::.
+
+: Converts a validated rendered frame (`dc:u85` `U+0085` line breaks +
+: graphical Unicode scalar `dc` code points) into teletype UTF-8 bytes
+: (`0x0A` LF for `U+0085`).
+pub v/l/u8/encodeRenderedFrameToTeletypeUtf8 l/dc/frameChars
+    test
+        in l/dc: dc:u48 dc:u69 dc:u85 ::
+        out b"Hi/n"
+    let buf/dc/mapped bufNew dc len /frameChars.
+    foreach dc/ch /frameChars do
+        if eq /ch dc:u85
+            bufPush /mapped dc:ua
+            bufPush /mapped /ch.
+    ::.
+    encodeUnicodeDcsToUtf8 bufFreeze /mapped.

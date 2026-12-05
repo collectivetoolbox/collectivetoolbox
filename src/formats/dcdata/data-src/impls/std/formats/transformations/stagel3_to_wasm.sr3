@@ -1,0 +1,294 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: StageR 3 -> StageL 3 (`f1681`) and StageL 3 -> Dc-WASM (`f1680`)
+: graph transformation pipeline drivers.
+ns std/formats/transformations/stagel3_to_wasm.
+use std/dctf:
+    tokIdent tokDcNumberU64 tokBinaryBytes encodeDcStream
+::.
+use std/utilities/seq: dcAtOr ::.
+use std/formats/dcstring/framing:
+    errRecord isRoutineNamedConstruct escapeDcsForMixedOutput
+::.
+use std/formats/dcdata/graph_client:
+    capClient capCallRes expandWasmTokens
+::.
+use std/formats/dcstring/converter_chain:
+    convStep convListRes listAllActiveConverterSteps
+    findShortestConverterChain findDirectOneHopConverter
+    execConverterChain
+::.
+
+: Builds a minimal WASM program that emits static `outDcs`.
+: @dc l8590004225
+v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
+    test
+        in l/dc: ::
+        out l/dc: dc:1927 dc:648 dc:1928 ::
+    const l/u8/outBytes
+        encodeDcStream escapeDcsForMixedOutput /outDcs.
+    if eq len /outBytes u64:0
+        return l/dc: dc:1927 dc:648 dc:1928 ::
+        nop.
+    let buf/dc/out bufNew dc u64:96.
+    bufPush /out dc:1927.
+    bufPush /out dc:559.
+    bufPush /out dc:264.
+    bufPush /out dc:275.
+    : Active static data segment `"__doc_out"` placed at linear-memory
+    : offset
+    : 32.
+    bufPush /out dc:514.
+    bufExtend /out tokIdent b"__doc_out".
+    bufPush /out dc:312.
+    bufExtend /out tokBinaryBytes /outBytes.
+    bufPush /out dc:515.
+    : Exported `"step"` (`() -> i32`): store `output_ptr = 32` at 8,
+    : `output_len = len` at 12, return 0.
+    bufPush /out dc:514.
+    bufExtend /out tokIdent b"step".
+    bufPush /out dc:312.
+    bufPush /out dc:260.
+    bufPush /out dc:262.
+    bufPush /out dc:280.
+    bufPush /out dc:f208.
+    bufPush /out dc:263.
+    bufPush /out dc:712.
+    bufExtend /out tokDcNumberU64 u64:8.
+    bufPush /out dc:712.
+    bufExtend /out tokDcNumberU64 u64:32.
+    bufPush /out dc:701.
+    bufExtend /out tokDcNumberU64 u64:0.
+    bufExtend /out tokDcNumberU64 u64:2.
+    bufExtend /out tokDcNumberU64 u64:0.
+    bufPush /out dc:712.
+    bufExtend /out tokDcNumberU64 u64:12.
+    bufPush /out dc:712.
+    bufExtend /out tokDcNumberU64 len /outBytes.
+    bufPush /out dc:701.
+    bufExtend /out tokDcNumberU64 u64:0.
+    bufExtend /out tokDcNumberU64 u64:2.
+    bufExtend /out tokDcNumberU64 u64:0.
+    bufPush /out dc:712.
+    bufExtend /out tokDcNumberU64 u64:0.
+    bufPush /out dc:261.
+    bufPush /out dc:515.
+    bufPush /out dc:560.
+    bufPush /out dc:1928.
+    bufFreeze /out.
+
+: Lowers a StageR 3 Token-Dc module stream (`Dc 2221 .. Dc 2222`) into
+: a StageL 3 Token-Dc module stream (`Dc 2192 .. Dc 2193`) via the
+: active `f1681` (`StageR3ToStageL3`, `2221 -> 2192`) graph
+: transformer.
+pub v/tup: capCallRes l/convStep ::/lowerStageR3TokensToStageL3
+        capClient/cliIn l/dc/sr3Tokens l/convStep/poolIn
+    let capClient/cli /cliIn.
+    let l/convStep/pool /poolIn.
+    const convListRes/dir
+        findDirectOneHopConverter /cli
+            l/u128: u128:1116333 ::
+            dc:2192.
+    set /cli field /dir cli.
+    if not field /dir ok
+        return
+            tupNew:
+                structNew capCallRes:
+                    cli /cli
+                    ok false
+                    payload field /dir errTokens
+                ::
+                /pool
+            ::
+        nop.
+    let l/convStep/chain field /dir steps.
+    if eq len /chain u64:0
+        do
+            if eq len /pool u64:0
+                do
+                    const convListRes/all
+                        listAllActiveConverterSteps /cli.
+                    set /cli field /all cli.
+                    if not field /all ok
+                        return
+                            tupNew:
+                                structNew capCallRes:
+                                    cli /cli
+                                    ok false
+                                    payload field /all errTokens
+                                ::
+                                /pool
+                            ::
+                        nop.
+                    set /pool field /all steps.
+                ::
+                nop.
+            const convListRes/ch
+                findShortestConverterChain /cli
+                    /pool
+                    l/u128: u128:1116333 ::
+                    dc:2192.
+            set /cli field /ch cli.
+            if not field /ch ok
+                return
+                    tupNew:
+                        structNew capCallRes:
+                            cli /cli
+                            ok false
+                            payload field /ch errTokens
+                        ::
+                        /pool
+                    ::
+                nop.
+            set /chain field /ch steps.
+        ::
+        nop.
+    if eq len /chain u64:0
+        return
+            tupNew:
+                structNew capCallRes:
+                    cli /cli
+                    ok false
+                    payload
+                        errRecord
+                            concat b"No active StageR-to-StageL "
+                                b"converter in System graph snapshot"
+                ::
+                /pool
+            ::
+        nop.
+    const capCallRes/execRes
+        execConverterChain /cli /sr3Tokens /chain /pool.
+    tupNew: /execRes /pool ::.
+
+: Compiles a StageL 3 Token-Dc module stream (`Dc 2192 .. Dc 2193`)
+: into
+: an expanded Dc-WASM program (`Dc 1927 .. Dc 1928`) via the active
+: `f1680` (`StageL3ToWasm`, `2192 -> 1927`) graph compiler.
+pub v/tup: capCallRes l/convStep ::/compileStageL3TokensToWasm
+        capClient/cliIn l/dc/sl3Tokens l/convStep/poolIn
+    let capClient/cli /cliIn.
+    let l/convStep/pool /poolIn.
+    const convListRes/dir
+        findDirectOneHopConverter /cli
+            l/u128: u128:1116304 ::
+            dc:1927.
+    set /cli field /dir cli.
+    if not field /dir ok
+        return
+            tupNew:
+                structNew capCallRes:
+                    cli /cli
+                    ok false
+                    payload field /dir errTokens
+                ::
+                /pool
+            ::
+        nop.
+    let l/convStep/chain field /dir steps.
+    if eq len /chain u64:0
+        do
+            if eq len /pool u64:0
+                do
+                    const convListRes/all
+                        listAllActiveConverterSteps /cli.
+                    set /cli field /all cli.
+                    if not field /all ok
+                        return
+                            tupNew:
+                                structNew capCallRes:
+                                    cli /cli
+                                    ok false
+                                    payload field /all errTokens
+                                ::
+                                /pool
+                            ::
+                        nop.
+                    set /pool field /all steps.
+                ::
+                nop.
+            const convListRes/ch
+                findShortestConverterChain /cli
+                    /pool
+                    l/u128: u128:1116304 ::
+                    dc:1927.
+            set /cli field /ch cli.
+            if not field /ch ok
+                return
+                    tupNew:
+                        structNew capCallRes:
+                            cli /cli
+                            ok false
+                            payload field /ch errTokens
+                        ::
+                        /pool
+                    ::
+                nop.
+            set /chain field /ch steps.
+        ::
+        nop.
+    if eq len /chain u64:0
+        return
+            tupNew:
+                structNew capCallRes:
+                    cli /cli
+                    ok false
+                    payload
+                        errRecord
+                            concat b"No active StageL-to-WASM "
+                                b"converter in System graph snapshot"
+                ::
+                /pool
+            ::
+        nop.
+    const capCallRes/execRes
+        execConverterChain /cli /sl3Tokens /chain /pool.
+    set /cli field /execRes cli.
+    if not field /execRes ok
+        return tupNew: /execRes /pool ::
+        nop.
+    const l/dc/curTokens field /execRes payload.
+    const u64/cn len /curTokens.
+    const b/validWasm
+        or
+            and ge /cn u64:2
+                and eq dcAtOr /curTokens u64:0 dc:0 dc:1927
+                eq dcAtOr /curTokens wrapSub /cn u64:1 dc:0 dc:1928
+            isRoutineNamedConstruct /curTokens.
+    if not /validWasm
+        return
+            tupNew:
+                structNew capCallRes:
+                    cli /cli
+                    ok false
+                    payload
+                        errRecord
+                            concat
+                                concat b"Converter chain did not "
+                                    b"emit a valid Dc-WASM program "
+                                b"(Dc 1927..Dc 1928)"
+                ::
+                /pool
+            ::
+        nop.
+    const capCallRes/finalExp expandWasmTokens /cli /curTokens.
+    tupNew: /finalExp /pool ::.

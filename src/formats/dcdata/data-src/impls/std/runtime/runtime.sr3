@@ -1,0 +1,291 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Runtime display-frame construction: prepares evaluated Dc documents
+: into drawable Dc-document frames (omitting semantic statement
+: metadata in mixed documents, applying `semanticToText`, and
+: lowering line breaks to `U+0085` and tabs to four `U+0020` spaces).
+ns std/runtime/runtime.
+use std/dcs: dcsToList dcsFromList ::.
+use std/dctf: dcShortId readBinaryBytes ::.
+use std/utilities/seq:
+    dcAtOr u8sToUnicodeDcs formatDecimalU128
+::.
+use std/formats/dcstring/framing:
+    u128Step skipAllComments skipBalancedFrame
+    parsePinDescriptionAt
+::.
+use std/formats/dcdata/graph_client:
+    isUnicodeControlOrFormatU128
+::.
+use std/formats/encoding/unicode/from_dcs:
+    isUnicodeScalarU128
+::.
+use std/formats/transformations/semantic_to_text:
+    lowerSemanticTokensToUnicode
+::.
+
+: Returns `true` when `sid` is a top-level semantic statement verb
+: (`Dc 584..Dc 593`, `Dc 610`, `Dc 627`, `Dc 638`, `Dc 645`,
+: `Dc 646`).
+v/b/isSemanticStatementVerbSid u32/sid
+    or and ge /sid u32:584 le /sid u32:593
+        or eq /sid u32:610
+        or eq /sid u32:627
+        or eq /sid u32:638
+        or eq /sid u32:645
+        eq /sid u32:646.
+
+: Advances past one escaped/quoted atom or framed construct inside a
+: top-level semantic statement operand.
+v/u64/skipStatementOperandAt l/dc/tokens u64/pos
+    const u64/n len /tokens.
+    const u64/p skipAllComments /tokens /pos.
+    if ge /p /n return /n nop.
+    const dc/tok dcAtOr /tokens /p dc:0.
+    const u32/sid dcShortId /tok.
+    if or eq /sid u32:255 eq /sid u32:2239
+        do
+            const u64/p1 wrapAdd /p u64:1.
+            if ge /p1 /n return /n nop.
+            if
+                and eq /sid u32:2239
+                    eq dcShortId dcAtOr /tokens /p1 dc:0 u32:255
+                do
+                    const u64/p2 wrapAdd /p u64:3.
+                    return if gt /p2 /n /n /p2.
+                ::
+                nop.
+            const u64/p2 wrapAdd /p u64:2.
+            return if gt /p2 /n /n /p2.
+        ::
+        nop.
+    if eq /sid u32:260
+        return skipBalancedFrame /tokens /p dc:260 dc:261
+        nop.
+    if eq /sid u32:270
+        return skipBalancedFrame /tokens /p dc:270 dc:271
+        nop.
+    if eq /sid u32:310
+        return skipBalancedFrame /tokens /p dc:310 dc:311
+        nop.
+    if eq /sid u32:511
+        return skipBalancedFrame /tokens /p dc:511 dc:512
+        nop.
+    if eq /sid u32:617
+        return skipBalancedFrame /tokens /p dc:617 dc:618
+        nop.
+    wrapAdd /p u64:1.
+
+: Filters out semantic statement metadata (`Dc 617..Dc 618` node
+: definitions and semantic triples) when mixed with document content,
+: while retaining semantic-only documents intact.
+v/l/dc/filterMixedSemanticStatements l/dc/tokens
+    const u64/n len /tokens.
+    let buf/dc/contentOnly bufNew dc /n.
+    let b/sawStatement false.
+    let b/sawContent false.
+    let u64/i skipAllComments /tokens u64:0.
+    if lt /i /n
+        match parsePinDescriptionAt /tokens /i
+            case some u128Step/ps do
+                match slice /tokens /i field /ps nextPos
+                    case some l/dc/pinSlice
+                        bufExtend /contentOnly /pinSlice.
+                    case none nop.
+                ::.
+                set /i field /ps nextPos.
+            ::.
+            case none nop.
+            case err l/dc/_e nop.
+        ::
+        nop.
+    while lt /i /n do
+        set /i skipAllComments /tokens /i.
+        if ge /i /n break nop.
+        const dc/tok dcAtOr /tokens /i dc:0.
+        const u32/sid dcShortId /tok.
+        if eq /sid u32:617
+            do
+                set /sawStatement true.
+                set /i skipBalancedFrame /tokens /i dc:617 dc:618.
+                continue.
+            ::
+            nop.
+        if isSemanticStatementVerbSid /sid
+            do
+                set /sawStatement true.
+                let u64/nextP wrapAdd /i u64:1.
+                set /nextP skipStatementOperandAt /tokens /nextP.
+                if ne /sid u32:592
+                    set /nextP skipStatementOperandAt /tokens /nextP
+                    nop.
+                set /i /nextP.
+                continue.
+            ::
+            nop.
+        set /sawContent true.
+        if or eq /sid u32:255 eq /sid u32:2239
+            do
+                bufPush /contentOnly /tok.
+                const u64/i1 wrapAdd /i u64:1.
+                if lt /i1 /n
+                    do
+                        bufPush /contentOnly dcAtOr /tokens /i1 dc:0.
+                        set /i wrapAdd /i1 u64:1.
+                    ::
+                    set /i /i1.
+                continue.
+            ::
+            nop.
+        bufPush /contentOnly /tok.
+        set /i wrapAdd /i u64:1.
+    ::.
+    if and /sawStatement /sawContent bufFreeze /contentOnly /tokens.
+
+: Replaces `Dc 203 .. Dc 204` binary encapsulation frames with
+: readable
+: `[binary data: <N> bytes]` text placeholders for text-frame display.
+v/l/dc/replaceBinaryFramesForDisplay l/dc/tokens
+    const u64/n len /tokens.
+    let buf/dc/out bufNew dc /n.
+    let u64/i u64:0.
+    while lt /i /n do
+        const dc/tok dcAtOr /tokens /i dc:0.
+        const u32/sid dcShortId /tok.
+        if or eq /sid u32:255 eq /sid u32:2239
+            do
+                bufPush /out /tok.
+                const u64/i1 wrapAdd /i u64:1.
+                if lt /i1 /n
+                    do
+                        bufPush /out dcAtOr /tokens /i1 dc:0.
+                        set /i wrapAdd /i1 u64:1.
+                    ::
+                    set /i /i1.
+                continue.
+            ::
+            nop.
+        if eq /sid u32:203
+            do
+                const tup: b l/u8 u64 ::/br
+                    readBinaryBytes /tokens /i.
+                if field /br u32:0
+                    do
+                        bufExtend /out
+                            u8sToUnicodeDcs b"[binary data: ".
+                        bufExtend /out
+                            u8sToUnicodeDcs
+                                formatDecimalU128
+                                    conv len field /br u32:1 u128.
+                        bufExtend /out u8sToUnicodeDcs b" bytes]".
+                        set /i field /br u32:2.
+                        continue.
+                    ::
+                    nop.
+                let u64/bi wrapAdd /i u64:1.
+                let u64/depth u64:1.
+                while and lt /bi /n gt /depth u64:0 do
+                    const u32/bsid dcShortId dcAtOr /tokens /bi dc:0.
+                    if eq /bsid u32:203
+                        set /depth wrapAdd /depth u64:1
+                    elif eq /bsid u32:204
+                        set /depth wrapSub /depth u64:1
+                    else
+                        nop.
+                    set /bi wrapAdd /bi u64:1.
+                ::.
+                bufExtend /out u8sToUnicodeDcs b"[binary data]".
+                set /i /bi.
+                continue.
+            ::
+            nop.
+        bufPush /out /tok.
+        set /i wrapAdd /i u64:1.
+    ::.
+    bufFreeze /out.
+
+: Normalizes plain lowered Unicode `dcs` tokens into a drawable
+: Dc-document frame:
+: - CRLF, LF, CR, and `U+0085` -> `dc:u85` (`U+0085` NEL)
+: - Tab (`U+0009`) -> four `U+0020` spaces
+: - Any remaining `C*` control/format/surrogate/private-use scalar ->
+:   `dc:ufffd` (`U+FFFD`).
+pub v/l/dc/normalizeUnicodeToDrawableFrame l/dc/chars
+    test
+        in l/dc: dc:u48 dc:u9 dc:u69 dc:ud dc:ua ::
+        out
+            l/dc:
+                dc:u48 dc:u20 dc:u20 dc:u20 dc:u20 dc:u69 dc:u85
+            ::
+    const u64/n len /chars.
+    let buf/dc/out bufNew dc wrapAdd /n u64:8.
+    let u64/i u64:0.
+    while lt /i /n do
+        const dc/ch dcAtOr /chars /i dc:0.
+        if eq /ch dc:ud
+            do
+                const u64/nx wrapAdd /i u64:1.
+                if and lt /nx /n eq dcAtOr /chars /nx dc:0 dc:ua
+                    set /i wrapAdd /nx u64:1
+                    set /i /nx.
+                bufPush /out dc:u85.
+                continue.
+            ::
+            nop.
+        if or eq /ch dc:ua eq /ch dc:u85
+            do
+                bufPush /out dc:u85.
+                set /i wrapAdd /i u64:1.
+                continue.
+            ::
+            nop.
+        if eq /ch dc:u9
+            do
+                bufPush /out dc:u20.
+                bufPush /out dc:u20.
+                bufPush /out dc:u20.
+                bufPush /out dc:u20.
+                set /i wrapAdd /i u64:1.
+                continue.
+            ::
+            nop.
+        const u128/gid u128FromDc /ch.
+        if
+            or not isUnicodeScalarU128 /gid
+                isUnicodeControlOrFormatU128 /gid
+            bufPush /out dc:ufffd
+            bufPush /out /ch.
+        set /i wrapAdd /i u64:1.
+    ::.
+    bufFreeze /out.
+
+: Prepares an evaluated Dc document token sequence as a validated
+: drawable Dc-document display frame for the renderer.
+pub v/l/dc/prepareDisplayFrameTokens l/dc/docTokens
+    const l/dc/filtered filterMixedSemanticStatements /docTokens.
+    const l/dc/noBin replaceBinaryFramesForDisplay /filtered.
+    const l/dc/lowered lowerSemanticTokensToUnicode /noBin.
+    normalizeUnicodeToDrawableFrame /lowered.
+
+: Prepares an evaluated `dcs` document as a drawable display frame.
+pub v/dcs/prepareDisplayFrame dcs/doc
+    dcsFromList prepareDisplayFrameTokens dcsToList /doc.

@@ -1,0 +1,1788 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Graph-resident StageR 3 implementation of
+: `FormatId::DcStringToStageR3`
+: (`f1682`, "Dc string to StageR 3 Dcs"), lowering Dc documents into
+: StageR 3 Token-Dc modules (`Dc 2221`..`Dc 2222`).
+ns std/formats/transformations/dc_to_stager3.
+use std/dcs: dcsToList dcsFromList ::.
+use std/dctf:
+    tokEscapedLiteral tokBinaryBytes dcShortId dcFormatId
+    encodeDcStream
+::.
+use std/utilities/seq:
+    noRegionId u128ShortBase dcAtOr u8sToUnicodeDcs dcListEq
+    listContainsU128 hasAnySysRegionToken
+::.
+use std/formats/dcstring/framing:
+    strStep strStepRes u128Step optU128Step errRecord
+    skipAllComments stripLeadingComments readStringLiteralAt
+    readIdentNameAt escapeDcsForMixedOutput
+::.
+use std/formats/dcdata/graph_client:
+    capClient capCallRes capOptNodeRes wasmDecompRes
+    capU128ListRes capBoolRes emptyClient expandInternedNodesInner
+    dcIsEquiv collectEquivClass resolveWasmDecomp
+    execPureWasmBytesStep execPureWasmStep stripConvertTargetPin
+::.
+use std/formats/dcstring/converter_chain:
+    convStep convListRes listAllActiveConverterSteps
+    findShortestConverterChain findDirectOneHopConverter
+    execConverterChain
+::.
+
+: Declarative document evaluation variable binding `(name, value)`.
+: @dc l8590004216
+pub struct docBinding
+    u64/scopeDepth.
+    l/dc/identName.
+    l/dc/valTokens.
+
+: Result of evaluating a declarative document value expression.
+: @dc l8590004217
+pub struct docValStepRes
+    capClient/cli.
+    b/ok.
+    l/dc/valTokens.
+    u64/nextPos.
+    l/dc/errTokens.
+
+: Result of evaluating a declarative document token range.
+: @dc l8590004218
+pub struct docStreamRes
+    capClient/cli.
+    b/ok.
+    l/dc/outTokens.
+    l/docBinding/env.
+    u64/nextPos.
+    l/dc/errTokens.
+
+: Evaluates a declarative document token range to output tokens.
+: @dc l8590004234
+pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
+        u64/startPos b/expectCloser dc/closerRoleDc u64/scopeDepth
+        l/docBinding/initEnv
+    let capClient/curCli /cli.
+    let l/docBinding/env /initEnv.
+    let buf/dc/out bufNew dc wrapSub len /tokens /startPos.
+    let u64/pos /startPos.
+    let b/foundCloser false.
+    const u64/n len /tokens.
+    while lt /pos /n do
+        set /pos skipAllComments /tokens /pos.
+        if ge /pos /n break nop.
+        const dc/tok dcAtOr /tokens /pos dc:0.
+        if isUncompiledCodeToken /tok
+            return
+                docStreamFail /curCli
+                    /env
+                    /pos
+                    errRecord
+                        concat
+                            concat b"No active converter routine or c"
+                                b"hain found in "
+                            b"System graph snapshot"
+            nop.
+        if /expectCloser
+            do
+                const capBoolRes/clMatch
+                    docTokMatchesRole /curCli /tok /closerRoleDc.
+                set /curCli field /clMatch cli.
+                if not field /clMatch ok
+                    return
+                        docStreamFail /curCli
+                            /env
+                            /pos
+                            field /clMatch errTokens
+                    nop.
+                if field /clMatch val
+                    do
+                        set /foundCloser true.
+                        set /pos wrapAdd /pos u64:1.
+                        break.
+                    ::
+                    nop.
+            ::
+            nop.
+        const u32/sid dcShortId /tok.
+        if or eq /sid u32:255 eq /sid u32:2239
+            do
+                const docStreamRes/esc
+                    evalDocEscapeStepAt /curCli
+                        /tokens
+                        /sid
+                        /pos
+                        /n
+                        /env.
+                if not field /esc ok return /esc nop.
+                bufExtend /out field /esc outTokens.
+                set /pos field /esc nextPos.
+                continue.
+            ::
+            nop.
+        if lt u128FromDc /tok /u128ShortBase
+            do
+                bufPush /out /tok.
+                set /pos wrapAdd /pos u64:1.
+                continue.
+            ::
+            nop.
+        const capBoolRes/clChk
+            rejectUnmatchedScopeCloser /curCli /tok.
+        set /curCli field /clChk cli.
+        if not field /clChk ok
+            return
+                docStreamFail /curCli /env /pos field /clChk errTokens
+            nop.
+        const capBoolRes/isDoc235
+            docTokMatchesRole /curCli /tok dc:235.
+        set /curCli field /isDoc235 cli.
+        if not field /isDoc235 ok
+            return
+                docStreamFail /curCli
+                    /env
+                    /pos
+                    field /isDoc235 errTokens
+            nop.
+        if field /isDoc235 val
+            do
+                const docStreamRes/sub
+                    rec /curCli
+                        /tokens
+                        wrapAdd /pos u64:1
+                        true
+                        dc:236
+                        wrapAdd /scopeDepth u64:1
+                        /env.
+                set /curCli field /sub cli.
+                if not field /sub ok return /sub nop.
+                bufExtend /out field /sub outTokens.
+                set /env pruneDocEnv field /sub env /scopeDepth.
+                set /pos field /sub nextPos.
+                continue.
+            ::
+            nop.
+        const capBoolRes/isScope541
+            docTokMatchesRole /curCli /tok dc:541.
+        set /curCli field /isScope541 cli.
+        if not field /isScope541 ok
+            return
+                docStreamFail /curCli
+                    /env
+                    /pos
+                    field /isScope541 errTokens
+            nop.
+        if field /isScope541 val
+            do
+                const docStreamRes/sub
+                    rec /curCli
+                        /tokens
+                        wrapAdd /pos u64:1
+                        true
+                        dc:542
+                        wrapAdd /scopeDepth u64:1
+                        /env.
+                set /curCli field /sub cli.
+                if not field /sub ok return /sub nop.
+                bufExtend /out field /sub outTokens.
+                set /env pruneDocEnv field /sub env /scopeDepth.
+                set /pos field /sub nextPos.
+                continue.
+            ::
+            nop.
+        if eq /sid u32:270
+            do
+                const docStreamRes/ir
+                    evalInfixIdentOrAssignAt /curCli
+                        /tokens
+                        /pos
+                        /n
+                        /scopeDepth
+                        /env.
+                set /curCli field /ir cli.
+                if not field /ir ok return /ir nop.
+                bufExtend /out field /ir outTokens.
+                set /env field /ir env.
+                set /pos field /ir nextPos.
+                continue.
+            ::
+            nop.
+        const capBoolRes/isLangAsg
+            docTokMatchesRole /curCli /tok dc:268.
+        set /curCli field /isLangAsg cli.
+        if not field /isLangAsg ok
+            return
+                docStreamFail /curCli
+                    /env
+                    /pos
+                    field /isLangAsg errTokens
+            nop.
+        if field /isLangAsg val
+            do
+                const docStreamRes/ar
+                    evalPrefixLangAssignAt /curCli
+                        /tokens
+                        /pos
+                        /n
+                        /scopeDepth
+                        /env.
+                set /curCli field /ar cli.
+                if not field /ar ok return /ar nop.
+                set /env field /ar env.
+                set /pos field /ar nextPos.
+                continue.
+            ::
+            nop.
+        const capBoolRes/isSay docTokMatchesRole /curCli /tok dc:256.
+        set /curCli field /isSay cli.
+        if not field /isSay ok
+            return
+                docStreamFail /curCli /env /pos field /isSay errTokens
+            nop.
+        if field /isSay val
+            do
+                const docStreamRes/sr
+                    evalStreamLangSayAt /curCli
+                        /tokens
+                        /tok
+                        /pos
+                        /env.
+                set /curCli field /sr cli.
+                if not field /sr ok return /sr nop.
+                bufExtend /out field /sr outTokens.
+                set /pos field /sr nextPos.
+                continue.
+            ::
+            nop.
+        const capBoolRes/sExpr checkStreamExprRole /curCli /tok.
+        set /curCli field /sExpr cli.
+        if not field /sExpr ok
+            return
+                docStreamFail /curCli /env /pos field /sExpr errTokens
+            nop.
+        if field /sExpr val
+            do
+                const docValStepRes/ev
+                    evalDocValueExprAt /curCli
+                        /tokens
+                        /pos
+                        /env
+                        false.
+                set /curCli field /ev cli.
+                if not field /ev ok
+                    return
+                        docStreamFail /curCli
+                            /env
+                            /pos
+                            field /ev errTokens
+                    nop.
+                match readStringLiteralAt field /ev valTokens u64:0
+                    case ok strStep/st
+                        if
+                            eq
+                                field /st nextPos
+                                len field /ev valTokens
+                            bufExtend /out field /st payload
+                            bufExtend /out field /ev valTokens.
+                    case err l/dc/_e
+                        bufExtend /out field /ev valTokens.
+                ::.
+                set /pos field /ev nextPos.
+                continue.
+            ::
+            nop.
+        if or eq /sid u32:260 or eq /sid u32:6 eq /sid u32:203
+            match scanFramedValueEnd /tokens /pos
+                case some u128Step/fs do
+                    match slice /tokens /pos field /fs nextPos
+                        case some l/dc/litSlice
+                            bufExtend /out /litSlice.
+                        case none nop.
+                    ::.
+                    set /pos field /fs nextPos.
+                    continue.
+                ::.
+                case err l/dc/e
+                    return docStreamFail /curCli /env /pos /e.
+                case none nop.
+            ::
+            nop.
+        bufPush /out /tok.
+        set /pos wrapAdd /pos u64:1.
+    ::.
+    if and /expectCloser not /foundCloser
+        return
+            docStreamFail /curCli
+                /env
+                /pos
+                errRecord
+                    concat
+                        concat b"Unclosed Dc 235 or Dc 541 scope cont"
+                            b"ainer in Dc do"
+                        b"cument"
+        nop.
+    structNew docStreamRes:
+        cli /curCli
+        ok true
+        outTokens bufFreeze /out
+        env /env
+        nextPos /pos
+        errTokens l/dc: ::
+    ::.
+
+: Returns true iff `c` is an uncompiled code/expression token.
+: @dc l8590004226
+v/b/isUncompiledCodeToken dc/c
+    const u32/sid dcShortId /c.
+    if eq /sid /noRegionId return false nop.
+    if and ge /sid u32:2192 le /sid u32:2242
+        return and ne /sid u32:2215 ne /sid u32:2239
+        nop.
+    if and ge /sid u32:2448 le /sid u32:2585 return true nop.
+    and ge /sid u32:2609 le /sid u32:2679.
+
+: Returns true iff `tok` is equivalent to `canonRoleDc`.
+: @dc l8590004227
+v/capBoolRes/docTokMatchesRole capClient/cli dc/tok dc/canonRoleDc
+    if eq /tok /canonRoleDc
+        return
+            structNew capBoolRes:
+                cli /cli
+                ok true
+                val true
+                errTokens l/dc: ::
+            ::
+        nop.
+    if lt u128FromDc /tok /u128ShortBase
+        return
+            structNew capBoolRes:
+                cli /cli
+                ok true
+                val false
+                errTokens l/dc: ::
+            ::
+        nop.
+    if ne dcFormatId /tok /noRegionId
+        return
+            structNew capBoolRes:
+                cli /cli
+                ok true
+                val false
+                errTokens l/dc: ::
+            ::
+        nop.
+    dcIsEquiv /cli /tok /canonRoleDc.
+
+: Looks up a declarative document variable binding by name.
+: @dc l8590004229
+v/option/l/dc/lookupDocBinding l/docBinding/env l/dc/identName
+    let u64/ri len /env.
+    while gt /ri u64:0 do
+        set /ri wrapSub /ri u64:1.
+        match get /env /ri
+            case some docBinding/b
+                if dcListEq field /b identName /identName
+                    return option/l/dc:some field /b valTokens
+                    nop.
+            case none nop.
+        ::.
+    ::.
+    option/l/dc:none.
+
+: Prunes declarative document bindings deeper than `maxDepth`.
+: @dc l8590004230
+v/l/docBinding/pruneDocEnv l/docBinding/env u64/maxDepth
+    let buf/docBinding/out bufNew docBinding len /env.
+    foreach docBinding/b /env do
+        if le field /b scopeDepth /maxDepth bufPush /out /b nop.
+    ::.
+    bufFreeze /out.
+
+: Scans to the closing token of a framed value expression.
+: @dc l8590004231
+v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
+    const u64/n len /tokens.
+    if ge /pos /n return optU128Step:none nop.
+    const dc/head dcAtOr /tokens /pos dc:0.
+    const u32/sid dcShortId /head.
+    if or eq /sid u32:517 eq /sid u32:518
+        return
+            optU128Step:some
+                structNew u128Step:
+                    val u128:0
+                    nextPos wrapAdd /pos u64:1
+                ::
+        nop.
+    if eq /sid u32:203
+        do
+            let u64/i wrapAdd /pos u64:1.
+            while lt /i /n do
+                if eq dcShortId dcAtOr /tokens /i dc:0 u32:204
+                    return
+                        optU128Step:some
+                            structNew u128Step:
+                                val u128:0
+                                nextPos wrapAdd /i u64:1
+                            ::
+                    nop.
+                set /i wrapAdd /i u64:1.
+            ::.
+            return
+                optU128Step:err
+                    errRecord
+                        b"Unclosed Dc 203..Dc 204 binary data frame".
+        ::
+        nop.
+    let u32/openSid u32:0.
+    let u32/closeSid u32:0.
+    if eq /sid u32:260
+        do
+            set /openSid u32:260.
+            set /closeSid u32:261.
+        ::
+    elif eq /sid u32:6
+        do
+            set /openSid u32:6.
+            set /closeSid u32:7.
+        ::
+    elif eq /sid u32:310
+        do
+            set /openSid u32:310.
+            set /closeSid u32:311.
+        ::
+    elif eq /sid u32:559
+        do
+            set /openSid u32:559.
+            set /closeSid u32:560.
+        ::
+    elif eq /sid u32:2215
+        do
+            set /openSid u32:2215.
+            set /closeSid u32:2216.
+        ::
+    elif eq /sid u32:511
+        do
+            set /openSid u32:511.
+            set /closeSid u32:512.
+        ::
+    elif eq /sid u32:390
+        do
+            set /openSid u32:390.
+            set /closeSid u32:391.
+        ::
+    elif eq /sid u32:393
+        do
+            set /openSid u32:393.
+            set /closeSid u32:394.
+        ::
+    elif eq /sid u32:395
+        do
+            set /openSid u32:395.
+            set /closeSid u32:396.
+        ::
+    else
+        return optU128Step:none.
+    let u64/depth u64:1.
+    let u64/i wrapAdd /pos u64:1.
+    while and lt /i /n gt /depth u64:0 do
+        const u32/csid dcShortId dcAtOr /tokens /i dc:0.
+        if or eq /csid u32:255 eq /csid u32:2239
+            do
+                const u64/i1 wrapAdd /i u64:1.
+                if
+                    and eq /csid u32:2239
+                        and lt /i1 /n
+                        eq
+                            dcShortId dcAtOr /tokens /i1 dc:0
+                            u32:255
+                    set /i wrapAdd /i u64:3
+                    set /i wrapAdd /i u64:2.
+                if gt /i /n
+                    return
+                        optU128Step:err
+                            errRecord
+                                b"Dangling escape inside framed value"
+                    nop.
+            ::
+        elif eq /csid u32:260
+            do
+                if eq /openSid u32:260
+                    return
+                        optU128Step:err
+                            errRecord
+                                concat b"Unescaped Dc 260 inside lite"
+                                    b"ral value"
+                    nop.
+                let u64/li wrapAdd /i u64:1.
+                let b/lclosed false.
+                while lt /li /n do
+                    const u32/lsid
+                        dcShortId dcAtOr /tokens /li dc:0.
+                    if eq /lsid u32:255
+                        set /li wrapAdd /li u64:2
+                    elif eq /lsid u32:261
+                        do
+                            set /li wrapAdd /li u64:1.
+                            set /lclosed true.
+                            break.
+                        ::
+                    else
+                        set /li wrapAdd /li u64:1.
+                ::.
+                if not /lclosed
+                    return
+                        optU128Step:err
+                            errRecord
+                                concat b"Unclosed nested Dc 260..Dc 2"
+                                    b"61 literal"
+                    nop.
+                set /i /li.
+            ::
+        else
+            do
+                if eq /csid /openSid
+                    set /depth wrapAdd /depth u64:1
+                elif eq /csid /closeSid
+                    set /depth wrapSub /depth u64:1
+                else
+                    nop.
+                set /i wrapAdd /i u64:1.
+            ::.
+    ::.
+    if gt /depth u64:0
+        return
+            optU128Step:err
+                errRecord b"Unclosed framed value container"
+        nop.
+    optU128Step:some structNew u128Step: val u128:0 nextPos /i ::.
+
+: Evaluates a declarative language `say`/call expression at `pos`.
+: @dc l8590004232
+v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
+        l/docBinding/env
+    let capClient/curCli /cli.
+    let u64/p skipAllComments /tokens wrapAdd /pos u64:1.
+    if ge /p len /tokens
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens
+                    errRecord b"lang.say is missing its parameter"
+            ::
+        nop.
+    const capBoolRes/pOpen
+        docTokMatchesRole /curCli dcAtOr /tokens /p dc:0 dc:258.
+    set /curCli field /pOpen cli.
+    if not field /pOpen ok
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens field /pOpen errTokens
+            ::
+        nop.
+    if not field /pOpen val
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens
+                    errRecord
+                        concat
+                            concat b"lang.say requires a Dc 258..Dc 2"
+                                b"59 parameter "
+                            b"container"
+            ::
+        nop.
+    set /p skipAllComments /tokens wrapAdd /p u64:1.
+    const docValStepRes/argRes
+        evalDocValueExprAt /curCli /tokens /p /env true.
+    set /curCli field /argRes cli.
+    if not field /argRes ok return /argRes nop.
+    const strStepRes/strRes
+        readStringLiteralAt field /argRes valTokens u64:0.
+    const l/dc/payload
+        match /strRes
+            case ok strStep/st do
+                if ne field /st nextPos len field /argRes valTokens
+                    return
+                        structNew docValStepRes:
+                            cli /curCli
+                            ok false
+                            valTokens l/dc: ::
+                            nextPos /pos
+                            errTokens
+                                errRecord
+                                    concat
+                                        concat b"lang.say requires a "
+                                            b"single [strin"
+                                        b"g] argument"
+                        ::
+                    nop.
+                field /st payload.
+            ::.
+            case err l/dc/e
+                return
+                    structNew docValStepRes:
+                        cli /curCli
+                        ok false
+                        valTokens l/dc: ::
+                        nextPos /pos
+                        errTokens /e
+                    ::.
+        ::.
+    set /p skipAllComments /tokens field /argRes nextPos.
+    if ge /p len /tokens
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens
+                    errRecord
+                        concat b"Unclosed Dc 258..Dc 259 parameter in"
+                            b" lang.say"
+            ::
+        nop.
+    const capBoolRes/pClose
+        docTokMatchesRole /curCli dcAtOr /tokens /p dc:0 dc:259.
+    set /curCli field /pClose cli.
+    if not field /pClose ok
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens field /pClose errTokens
+            ::
+        nop.
+    if not field /pClose val
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens
+                    errRecord
+                        concat
+                            concat b"lang.say requires exactly one [s"
+                                b"tring] argume"
+                            b"nt before Dc 259"
+            ::
+        nop.
+    const u64/afterSay wrapAdd /p u64:1.
+    let b/alreadyLf false.
+    if gt len /payload u64:0
+        do
+            const dc/lastCh
+                dcAtOr /payload wrapSub len /payload u64:1 dc:0.
+            const capBoolRes/lfEq dcIsEquiv /curCli /lastCh dc:ua.
+            set /curCli field /lfEq cli.
+            if not field /lfEq ok
+                return
+                    structNew docValStepRes:
+                        cli /curCli
+                        ok false
+                        valTokens l/dc: ::
+                        nextPos /pos
+                        errTokens field /lfEq errTokens
+                    ::
+                nop.
+            set /alreadyLf field /lfEq val.
+        ::
+        nop.
+    let buf/dc/emitted bufNew dc wrapAdd len /payload u64:1.
+    bufExtend /emitted /payload.
+    if not /alreadyLf bufPush /emitted dc:ua nop.
+    structNew docValStepRes:
+        cli /curCli
+        ok true
+        valTokens bufFreeze /emitted
+        nextPos /afterSay
+        errTokens l/dc: ::
+    ::.
+
+: Evaluates a `Dc 540` or `Dc 276` bound identifier reference at `p`.
+: @dc l8590005238
+v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos
+        u64/p b/allowOuterType l/docBinding/env
+    let u64/ip skipAllComments /tokens wrapAdd /p u64:1.
+    if and /allowOuterType lt /ip len /tokens
+        do
+            const dc/th dcAtOr /tokens /ip dc:0.
+            if eq dcShortId /th u32:262
+                match scanFramedValueEnd /tokens /ip
+                    case some u128Step/ts
+                        set /ip
+                            skipAllComments /tokens field /ts nextPos.
+                    case none do
+                        : Skip `262 .. 263` type def before
+                        : `[identifier]`.
+                        let u64/td u64:1.
+                        set /ip wrapAdd /ip u64:1.
+                        while and lt /ip len /tokens gt /td u64:0 do
+                            const u32/tsid
+                                dcShortId dcAtOr /tokens /ip dc:0.
+                            if eq /tsid u32:255
+                                set /ip wrapAdd /ip u64:2
+                                do
+                                    if eq /tsid u32:262
+                                        set /td wrapAdd /td u64:1
+                                    elif eq /tsid u32:263
+                                        set /td wrapSub /td u64:1
+                                    else
+                                        nop.
+                                    set /ip wrapAdd /ip u64:1.
+                                ::.
+                        ::.
+                        set /ip skipAllComments /tokens /ip.
+                    ::.
+                    case err l/dc/e
+                        return
+                            structNew docValStepRes:
+                                cli /cli
+                                ok false
+                                valTokens l/dc: ::
+                                nextPos /pos
+                                errTokens /e
+                            ::.
+                ::
+            elif ne dcFormatId /th /noRegionId
+                set /ip skipAllComments /tokens wrapAdd /ip u64:1
+            else
+                nop.
+        ::
+        nop.
+    match readIdentNameAt /tokens /ip
+        case ok strStep/ist
+            match lookupDocBinding /env field /ist payload
+                case some l/dc/bound
+                    structNew docValStepRes:
+                        cli /cli
+                        ok true
+                        valTokens /bound
+                        nextPos field /ist nextPos
+                        errTokens l/dc: ::
+                    ::.
+                case none
+                    structNew docValStepRes:
+                        cli /cli
+                        ok false
+                        valTokens l/dc: ::
+                        nextPos /pos
+                        errTokens
+                            errRecord
+                                concat b"Unbound identifier reference"
+                                    b" in Dc document"
+                    ::.
+            ::.
+        case err l/dc/e
+            structNew docValStepRes:
+                cli /cli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens /e
+            ::.
+    ::.
+
+: Evaluates a `Dc 397` or `Dc 561` representation-set `[list]`
+: expression at
+: `p`.
+: @dc l8590005239
+v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
+        u64/p l/docBinding/env b/wantString
+    let capClient/curCli /cli.
+    const u64/lp skipAllComments /tokens wrapAdd /p u64:1.
+    if
+        or ge /lp len /tokens
+            ne dcShortId dcAtOr /tokens /lp dc:0 u32:310
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens
+                    errRecord
+                        concat
+                            concat b"Representation set requires a Dc"
+                                b" 310..Dc 311 "
+                            b"[list] operand"
+            ::
+        nop.
+    const u64/listEnd
+        match scanFramedValueEnd /tokens /lp
+            case some u128Step/ls field /ls nextPos.
+            case none
+                return
+                    structNew docValStepRes:
+                        cli /curCli
+                        ok false
+                        valTokens l/dc: ::
+                        nextPos /pos
+                        errTokens
+                            errRecord
+                                concat b"Malformed [list] in represen"
+                                    b"tation set"
+                    ::.
+            case err l/dc/e
+                return
+                    structNew docValStepRes:
+                        cli /curCli
+                        ok false
+                        valTokens l/dc: ::
+                        nextPos /pos
+                        errTokens /e
+                    ::.
+        ::.
+    const u64/bodyLimit wrapSub /listEnd u64:1.
+    let u64/ep skipAllComments /tokens wrapAdd /lp u64:1.
+    if
+        and lt /ep /bodyLimit
+            eq dcShortId dcAtOr /tokens /ep dc:0 u32:6
+        match scanFramedValueEnd /tokens /ep
+            case some u128Step/ns
+                set /ep skipAllComments /tokens field /ns nextPos.
+            case none
+                return
+                    structNew docValStepRes:
+                        cli /curCli
+                        ok false
+                        valTokens l/dc: ::
+                        nextPos /pos
+                        errTokens
+                            errRecord
+                                concat b"Malformed length in represen"
+                                    b"tation set list"
+                    ::.
+            case err l/dc/e
+                return
+                    structNew docValStepRes:
+                        cli /curCli
+                        ok false
+                        valTokens l/dc: ::
+                        nextPos /pos
+                        errTokens /e
+                    ::.
+        ::
+        nop.
+    if ge /ep /bodyLimit
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens
+                    errRecord
+                        concat b"Missing element [type] in representa"
+                            b"tion set list"
+            ::
+        nop.
+    if eq dcShortId dcAtOr /tokens /ep dc:0 u32:262
+        do
+            let u64/td u64:1.
+            set /ep wrapAdd /ep u64:1.
+            while and lt /ep /bodyLimit gt /td u64:0 do
+                const u32/tsid dcShortId dcAtOr /tokens /ep dc:0.
+                if eq /tsid u32:255
+                    set /ep wrapAdd /ep u64:2
+                    do
+                        if eq /tsid u32:262
+                            set /td wrapAdd /td u64:1
+                        elif eq /tsid u32:263
+                            set /td wrapSub /td u64:1
+                        else
+                            nop.
+                        set /ep wrapAdd /ep u64:1.
+                    ::.
+            ::.
+        ::
+        set /ep wrapAdd /ep u64:1.
+    let b/hasFallback false.
+    let l/dc/fallbackVal l/dc: ::.
+    while lt /ep /bodyLimit do
+        set /ep skipAllComments /tokens /ep.
+        if ge /ep /bodyLimit break nop.
+        if eq dcShortId dcAtOr /tokens /ep dc:0 u32:312
+            do
+                set /ep wrapAdd /ep u64:1.
+                continue.
+            ::
+            nop.
+        const docValStepRes/cand
+            evalDocValueExprAt /curCli /tokens /ep /env /wantString.
+        set /curCli field /cand cli.
+        if not field /cand ok return /cand nop.
+        set /ep field /cand nextPos.
+        if /wantString
+            match readStringLiteralAt field /cand valTokens u64:0
+                case ok strStep/st
+                    if eq field /st nextPos len field /cand valTokens
+                        return
+                            structNew docValStepRes:
+                                cli /curCli
+                                ok true
+                                valTokens field /cand valTokens
+                                nextPos /listEnd
+                                errTokens l/dc: ::
+                            ::
+                        nop.
+                case err l/dc/_e nop.
+            ::
+            return
+                structNew docValStepRes:
+                    cli /curCli
+                    ok true
+                    valTokens field /cand valTokens
+                    nextPos /listEnd
+                    errTokens l/dc: ::
+                ::.
+        if not /hasFallback
+            do
+                set /hasFallback true.
+                set /fallbackVal field /cand valTokens.
+            ::
+            nop.
+    ::.
+    if and not /wantString /hasFallback
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok true
+                valTokens /fallbackVal
+                nextPos /listEnd
+                errTokens l/dc: ::
+            ::
+        nop.
+    structNew docValStepRes:
+        cli /curCli
+        ok false
+        valTokens l/dc: ::
+        nextPos /pos
+        errTokens
+            errRecord
+                concat b"No matching representation found in Dc 397 o"
+                    b"r Dc 561 list"
+    ::.
+
+: Evaluates a declarative document value expression at `pos`.
+: @dc l8590004233
+v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
+        l/docBinding/env b/wantString
+    let capClient/curCli /cli.
+    const u64/p skipAllComments /tokens /pos.
+    if ge /p len /tokens
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens errRecord b"Missing value expression"
+            ::
+        nop.
+    const dc/head dcAtOr /tokens /p dc:0.
+    match scanFramedValueEnd /tokens /p
+        case some u128Step/fs
+            match slice /tokens /p field /fs nextPos
+                case some l/dc/valSlice
+                    return
+                        structNew docValStepRes:
+                            cli /curCli
+                            ok true
+                            valTokens /valSlice
+                            nextPos field /fs nextPos
+                            errTokens l/dc: ::
+                        ::.
+                case none
+                    return
+                        structNew docValStepRes:
+                            cli /curCli
+                            ok false
+                            valTokens l/dc: ::
+                            nextPos /pos
+                            errTokens
+                                errRecord
+                                    b"Invalid framed value slice"
+                        ::.
+            ::.
+        case err l/dc/e
+            return
+                structNew docValStepRes:
+                    cli /curCli
+                    ok false
+                    valTokens l/dc: ::
+                    nextPos /pos
+                    errTokens /e
+                ::.
+        case none nop.
+    ::.
+    const capBoolRes/isRef540 docTokMatchesRole /curCli /head dc:540.
+    set /curCli field /isRef540 cli.
+    if not field /isRef540 ok
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens field /isRef540 errTokens
+            ::
+        nop.
+    let b/isRef field /isRef540 val.
+    let b/allowOuterType false.
+    if not /isRef
+        do
+            const capBoolRes/isRef276
+                docTokMatchesRole /curCli /head dc:276.
+            set /curCli field /isRef276 cli.
+            if not field /isRef276 ok
+                return
+                    structNew docValStepRes:
+                        cli /curCli
+                        ok false
+                        valTokens l/dc: ::
+                        nextPos /pos
+                        errTokens field /isRef276 errTokens
+                    ::
+                nop.
+            set /isRef field /isRef276 val.
+            set /allowOuterType true.
+        ::
+        nop.
+    if /isRef
+        return
+            evalDocBoundRefAt /curCli
+                /tokens
+                /pos
+                /p
+                /allowOuterType
+                /env
+        nop.
+    const capBoolRes/isEq397 docTokMatchesRole /curCli /head dc:397.
+    set /curCli field /isEq397 cli.
+    if not field /isEq397 ok
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens field /isEq397 errTokens
+            ::
+        nop.
+    let b/isRepSet field /isEq397 val.
+    if not /isRepSet
+        do
+            const capBoolRes/isEq561
+                docTokMatchesRole /curCli /head dc:561.
+            set /curCli field /isEq561 cli.
+            if not field /isEq561 ok
+                return
+                    structNew docValStepRes:
+                        cli /curCli
+                        ok false
+                        valTokens l/dc: ::
+                        nextPos /pos
+                        errTokens field /isEq561 errTokens
+                    ::
+                nop.
+            set /isRepSet field /isEq561 val.
+        ::
+        nop.
+    if /isRepSet
+        return
+            evalDocRepSetAt /curCli /tokens /pos /p /env /wantString
+        nop.
+    const capBoolRes/isSay docTokMatchesRole /curCli /head dc:256.
+    set /curCli field /isSay cli.
+    if not field /isSay ok
+        return
+            structNew docValStepRes:
+                cli /curCli
+                ok false
+                valTokens l/dc: ::
+                nextPos /pos
+                errTokens field /isSay errTokens
+            ::
+        nop.
+    if field /isSay val
+        do
+            const docValStepRes/sayRes
+                evalLangSayCallAt /curCli /tokens /p /env.
+            set /curCli field /sayRes cli.
+            if not field /sayRes ok return /sayRes nop.
+            return
+                structNew docValStepRes:
+                    cli /curCli
+                    ok true
+                    valTokens
+                        tokEscapedLiteral dc:264
+                            field /sayRes valTokens
+                    nextPos field /sayRes nextPos
+                    errTokens l/dc: ::
+                ::.
+        ::
+        nop.
+    structNew docValStepRes:
+        cli /curCli
+        ok false
+        valTokens l/dc: ::
+        nextPos /pos
+        errTokens
+            errRecord b"Unsupported value expression in Dc document"
+    ::.
+
+: Evaluates an infix `[identifier] Dc 269 [value]` assignment or
+: standalone
+: `[identifier]` in stream position.
+: @dc l8590005240
+v/docStreamRes/evalInfixIdentOrAssignAt capClient/cli l/dc/tokens
+        u64/pos u64/n u64/scopeDepth l/docBinding/env
+    let capClient/curCli /cli.
+    const strStep/ist
+        match readIdentNameAt /tokens /pos
+            case ok strStep/s /s.
+            case err l/dc/e
+                return
+                    structNew docStreamRes:
+                        cli /curCli
+                        ok false
+                        outTokens l/dc: ::
+                        env /env
+                        nextPos /pos
+                        errTokens /e
+                    ::.
+        ::.
+    const u64/afterId skipAllComments /tokens field /ist nextPos.
+    if lt /afterId /n
+        do
+            const capBoolRes/isAsg
+                docTokMatchesRole /curCli
+                    dcAtOr /tokens /afterId dc:0
+                    dc:269.
+            set /curCli field /isAsg cli.
+            if not field /isAsg ok
+                return
+                    structNew docStreamRes:
+                        cli /curCli
+                        ok false
+                        outTokens l/dc: ::
+                        env /env
+                        nextPos /pos
+                        errTokens field /isAsg errTokens
+                    ::
+                nop.
+            if field /isAsg val
+                do
+                    const docValStepRes/rhs
+                        evalDocValueExprAt /curCli
+                            /tokens
+                            wrapAdd /afterId u64:1
+                            /env
+                            false.
+                    set /curCli field /rhs cli.
+                    if not field /rhs ok
+                        return
+                            structNew docStreamRes:
+                                cli /curCli
+                                ok false
+                                outTokens l/dc: ::
+                                env /env
+                                nextPos /pos
+                                errTokens field /rhs errTokens
+                            ::
+                        nop.
+                    let buf/docBinding/nb
+                        bufNew docBinding wrapAdd len /env u64:1.
+                    bufExtend /nb /env.
+                    bufPush /nb
+                        structNew docBinding:
+                            scopeDepth /scopeDepth
+                            identName field /ist payload
+                            valTokens field /rhs valTokens
+                        ::.
+                    return
+                        structNew docStreamRes:
+                            cli /curCli
+                            ok true
+                            outTokens l/dc: ::
+                            env bufFreeze /nb
+                            nextPos field /rhs nextPos
+                            errTokens l/dc: ::
+                        ::.
+                ::
+                nop.
+        ::
+        nop.
+    const l/dc/idOut
+        match slice /tokens /pos field /ist nextPos
+            case some l/dc/idSlice /idSlice.
+            case none l/dc: ::.
+        ::.
+    structNew docStreamRes:
+        cli /curCli
+        ok true
+        outTokens /idOut
+        env /env
+        nextPos field /ist nextPos
+        errTokens l/dc: ::
+    ::.
+
+: Evaluates prefix `Dc 268` (`lang.assign([identifier], [value])`) in
+: stream
+: position.
+: @dc l8590005241
+v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
+        u64/pos u64/n u64/scopeDepth l/docBinding/env
+    let capClient/curCli /cli.
+    let u64/ap skipAllComments /tokens wrapAdd /pos u64:1.
+    let b/wrap1 false.
+    if and lt /ap /n eq dcShortId dcAtOr /tokens /ap dc:0 u32:258
+        do
+            set /wrap1 true.
+            set /ap skipAllComments /tokens wrapAdd /ap u64:1.
+        ::
+        nop.
+    const strStep/idSt
+        match readIdentNameAt /tokens /ap
+            case ok strStep/s /s.
+            case err l/dc/e
+                return
+                    structNew docStreamRes:
+                        cli /curCli
+                        ok false
+                        outTokens l/dc: ::
+                        env /env
+                        nextPos /pos
+                        errTokens /e
+                    ::.
+        ::.
+    set /ap skipAllComments /tokens field /idSt nextPos.
+    if /wrap1
+        do
+            if
+                or ge /ap /n
+                    ne dcShortId dcAtOr /tokens /ap dc:0 u32:259
+                return
+                    structNew docStreamRes:
+                        cli /curCli
+                        ok false
+                        outTokens l/dc: ::
+                        env /env
+                        nextPos /pos
+                        errTokens
+                            errRecord
+                                concat
+                                    concat b"Unclosed Dc 258..Dc 259 "
+                                        b"first paramet"
+                                    b"er in lang.assign"
+                    ::
+                nop.
+            set /ap skipAllComments /tokens wrapAdd /ap u64:1.
+        ::
+        nop.
+    let b/wrap2 false.
+    if and lt /ap /n eq dcShortId dcAtOr /tokens /ap dc:0 u32:258
+        do
+            set /wrap2 true.
+            set /ap skipAllComments /tokens wrapAdd /ap u64:1.
+        ::
+        nop.
+    const docValStepRes/valSt
+        evalDocValueExprAt /curCli /tokens /ap /env false.
+    set /curCli field /valSt cli.
+    if not field /valSt ok
+        return
+            structNew docStreamRes:
+                cli /curCli
+                ok false
+                outTokens l/dc: ::
+                env /env
+                nextPos /pos
+                errTokens field /valSt errTokens
+            ::
+        nop.
+    set /ap skipAllComments /tokens field /valSt nextPos.
+    if /wrap2
+        do
+            if
+                or ge /ap /n
+                    ne dcShortId dcAtOr /tokens /ap dc:0 u32:259
+                return
+                    structNew docStreamRes:
+                        cli /curCli
+                        ok false
+                        outTokens l/dc: ::
+                        env /env
+                        nextPos /pos
+                        errTokens
+                            errRecord
+                                concat
+                                    concat b"Unclosed Dc 258..Dc 259 "
+                                        b"second parame"
+                                    b"ter in lang.assign"
+                    ::
+                nop.
+            set /ap wrapAdd /ap u64:1.
+        ::
+        nop.
+    let buf/docBinding/nb bufNew docBinding wrapAdd len /env u64:1.
+    bufExtend /nb /env.
+    bufPush /nb
+        structNew docBinding:
+            scopeDepth /scopeDepth
+            identName field /idSt payload
+            valTokens field /valSt valTokens
+        ::.
+    structNew docStreamRes:
+        cli /curCli
+        ok true
+        outTokens l/dc: ::
+        env bufFreeze /nb
+        nextPos /ap
+        errTokens l/dc: ::
+    ::.
+
+: Evaluates `Dc 256` (`lang.say`) in stream position (preferring any
+: active
+: graph WASM definition).
+: @dc l8590005242
+v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok
+        u64/pos l/docBinding/env
+    let capClient/curCli /cli.
+    const wasmDecompRes/sayWasm resolveWasmDecomp /curCli /tok.
+    set /curCli field /sayWasm cli.
+    if eq field /sayWasm tag u8:2
+        return
+            structNew docStreamRes:
+                cli /curCli
+                ok false
+                outTokens l/dc: ::
+                env /env
+                nextPos /pos
+                errTokens field /sayWasm payload
+            ::
+        nop.
+    const docValStepRes/sayRes
+        evalLangSayCallAt /curCli /tokens /pos /env.
+    set /curCli field /sayRes cli.
+    if not field /sayRes ok
+        return
+            structNew docStreamRes:
+                cli /curCli
+                ok false
+                outTokens l/dc: ::
+                env /env
+                nextPos /pos
+                errTokens field /sayRes errTokens
+            ::
+        nop.
+    if eq field /sayWasm tag u8:1
+        match slice /tokens /pos field /sayRes nextPos
+            case some l/dc/callSlice do
+                const capCallRes/wRes
+                    if field /sayWasm hasRawWasm
+                        execPureWasmBytesStep /curCli
+                            field /sayWasm rawWasmBytes
+                            /callSlice
+                        execPureWasmStep /curCli
+                            field /sayWasm payload
+                            /callSlice.
+                set /curCli field /wRes cli.
+                if not field /wRes ok
+                    return
+                        structNew docStreamRes:
+                            cli /curCli
+                            ok false
+                            outTokens l/dc: ::
+                            env /env
+                            nextPos /pos
+                            errTokens field /wRes payload
+                        ::
+                    nop.
+                return
+                    structNew docStreamRes:
+                        cli /curCli
+                        ok true
+                        outTokens field /wRes payload
+                        env /env
+                        nextPos field /sayRes nextPos
+                        errTokens l/dc: ::
+                    ::.
+            ::.
+            case none nop.
+        ::
+        nop.
+    structNew docStreamRes:
+        cli /curCli
+        ok true
+        outTokens field /sayRes valTokens
+        env /env
+        nextPos field /sayRes nextPos
+        errTokens l/dc: ::
+    ::.
+
+: Checks whether `tok` matches any stream-level value expression role
+: (`540`,
+: `276`, `397`, `561`).
+: @dc l8590005243
+v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
+    let capClient/curCli /cli.
+    const l/dc/roles l/dc: dc:540 dc:276 dc:397 dc:561 ::.
+    foreach dc/role /roles do
+        const capBoolRes/mr docTokMatchesRole /curCli /tok /role.
+        set /curCli field /mr cli.
+        if or not field /mr ok field /mr val return /mr nop.
+    ::.
+    structNew capBoolRes:
+        cli /curCli
+        ok true
+        val false
+        errTokens l/dc: ::
+    ::.
+
+: Builds a failed `docStreamRes` at `pos` with `errTokens`.
+: @dc l8590005244
+v/docStreamRes/docStreamFail capClient/cli l/docBinding/env u64/pos
+        l/dc/errTokens
+    structNew docStreamRes:
+        cli /cli
+        ok false
+        outTokens l/dc: ::
+        env /env
+        nextPos /pos
+        errTokens /errTokens
+    ::.
+
+: Steps an escape sequence (`Dc 255` or `Dc 2239`) in `tokens` at
+: `pos`.
+: @dc l8590005245
+v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens u32/sid
+        u64/pos u64/n l/docBinding/env
+    const u64/p1 wrapAdd /pos u64:1.
+    if ge /p1 /n
+        return
+            docStreamFail /cli
+                /env
+                /pos
+                errRecord b"Dangling escape token in Dc document"
+        nop.
+    const dc/nx dcAtOr /tokens /p1 dc:0.
+    if and eq /sid u32:2239 eq dcShortId /nx u32:255
+        do
+            const u64/p2 wrapAdd /pos u64:2.
+            if ge /p2 /n
+                return
+                    docStreamFail /cli
+                        /env
+                        /pos
+                        errRecord
+                            concat b"Dangling Dc 255 after Dc 2239 in"
+                                b" Dc document"
+                nop.
+            return
+                structNew docStreamRes:
+                    cli /cli
+                    ok true
+                    outTokens l/dc: dcAtOr /tokens /p2 dc:0 ::
+                    env /env
+                    nextPos wrapAdd /p2 u64:1
+                    errTokens l/dc: ::
+                ::.
+        ::
+        nop.
+    structNew docStreamRes:
+        cli /cli
+        ok true
+        outTokens l/dc: /nx ::
+        env /env
+        nextPos wrapAdd /p1 u64:1
+        errTokens l/dc: ::
+    ::.
+
+: Rejects unmatched `Dc 236` or `Dc 542` scope closers (`ok = false`
+: on error).
+: @dc l8590005246
+v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
+    let capClient/curCli /cli.
+    const capBoolRes/unexp236 docTokMatchesRole /curCli /tok dc:236.
+    set /curCli field /unexp236 cli.
+    if not field /unexp236 ok return /unexp236 nop.
+    if field /unexp236 val
+        return
+            structNew capBoolRes:
+                cli /curCli
+                ok false
+                val false
+                errTokens
+                    errRecord
+                        concat
+                            concat b"Unexpected Dc 236 (End document)"
+                                b" without match"
+                            b"ing Dc 235"
+            ::
+        nop.
+    const capBoolRes/unexp542 docTokMatchesRole /curCli /tok dc:542.
+    set /curCli field /unexp542 cli.
+    if not field /unexp542 ok return /unexp542 nop.
+    if field /unexp542 val
+        return
+            structNew capBoolRes:
+                cli /curCli
+                ok false
+                val false
+                errTokens
+                    errRecord
+                        concat
+                            concat b"Unexpected Dc 542 (Exit identifi"
+                                b"er scope) with"
+                            b"out matching Dc 541"
+            ::
+        nop.
+    structNew capBoolRes:
+        cli /curCli
+        ok true
+        val false
+        errTokens l/dc: ::
+    ::.
+
+: Builds a StageR 3 Token-Dc module (`Dc 2221 .. Dc 2222`) whose
+: exported `step` routine emits `outDcs`.
+pub v/l/dc/buildStaticOutputStageR3Module l/dc/outDcs
+    const l/u8/outBytes
+        encodeDcStream escapeDcsForMixedOutput /outDcs.
+    let buf/dc/out bufNew dc wrapAdd len /outDcs u64:32.
+    bufPush /out dc:2221.
+    bufPush /out dc:316.
+    bufPush /out dc:2203.
+    bufPush /out dc:517.
+    bufPush /out dc:316.
+    bufPush /out dc:2576.
+    bufPush /out dc:f203.
+    bufPush /out dc:270.
+    bufExtend /out u8sToUnicodeDcs b"step".
+    bufPush /out dc:271.
+    bufPush /out dc:2205.
+    bufPush /out dc:2576.
+    bufPush /out dc:f203.
+    bufPush /out dc:270.
+    bufExtend /out u8sToUnicodeDcs b"input".
+    bufPush /out dc:271.
+    bufExtend /out tokBinaryBytes /outBytes.
+    bufPush /out dc:2204.
+    bufPush /out dc:2222.
+    bufFreeze /out.
+
+: Lowers a stripped Dc document `body` into a StageR 3 Token-Dc module
+: (`Dc 2221 .. Dc 2222`) via passthrough, graph converter chains, or
+: declarative Dc document evaluation.
+pub v/tup: capCallRes l/convStep ::/lowerDcTokensToStageR3
+        capClient/cliIn l/dc/body l/u128/srcEqIds l/convStep/poolIn
+    let capClient/cli /cliIn.
+    let l/convStep/pool /poolIn.
+    if listContainsU128 /srcEqIds u128:1116333
+        return
+            tupNew:
+                structNew capCallRes:
+                    cli /cli
+                    ok true
+                    payload /body
+                ::
+                /pool
+            ::
+        nop.
+    let b/canHaveConv false.
+    foreach u128/eqId /srcEqIds do
+        if ge /eqId /u128ShortBase set /canHaveConv true nop.
+    ::.
+    if /canHaveConv
+        do
+            const convListRes/dirRes
+                findDirectOneHopConverter /cli /srcEqIds dc:2221.
+            set /cli field /dirRes cli.
+            if not field /dirRes ok
+                return
+                    tupNew:
+                        structNew capCallRes:
+                            cli /cli
+                            ok false
+                            payload field /dirRes errTokens
+                        ::
+                        /pool
+                    ::
+                nop.
+            let l/convStep/chain field /dirRes steps.
+            if eq len /chain u64:0
+                do
+                    if eq len /pool u64:0
+                        do
+                            const convListRes/allRes
+                                listAllActiveConverterSteps /cli.
+                            set /cli field /allRes cli.
+                            const l/dc/allErr field /allRes errTokens.
+                            if not field /allRes ok
+                                return
+                                    tupNew:
+                                        structNew capCallRes:
+                                            cli /cli
+                                            ok false
+                                            payload /allErr
+                                        ::
+                                        /pool
+                                    ::
+                                nop.
+                            set /pool field /allRes steps.
+                        ::
+                        nop.
+                    const convListRes/chRes
+                        findShortestConverterChain /cli
+                            /pool
+                            /srcEqIds
+                            dc:2221.
+                    set /cli field /chRes cli.
+                    if not field /chRes ok
+                        return
+                            tupNew:
+                                structNew capCallRes:
+                                    cli /cli
+                                    ok false
+                                    payload field /chRes errTokens
+                                ::
+                                /pool
+                            ::
+                        nop.
+                    set /chain field /chRes steps.
+                ::
+                nop.
+            if gt len /chain u64:0
+                do
+                    const capCallRes/execRes
+                        execConverterChain /cli /body /chain /pool.
+                    return tupNew: /execRes /pool ::.
+                ::
+                nop.
+        ::
+        nop.
+    const docStreamRes/docEval
+        evalDeclarativeDocRange /cli
+            /body
+            u64:0
+            false
+            dc:0
+            u64:0
+            l/docBinding: ::.
+    set /cli field /docEval cli.
+    if not field /docEval ok
+        return
+            tupNew:
+                structNew capCallRes:
+                    cli /cli
+                    ok false
+                    payload field /docEval errTokens
+                ::
+                /pool
+            ::
+        nop.
+    tupNew:
+        structNew capCallRes:
+            cli /cli
+            ok true
+            payload
+                buildStaticOutputStageR3Module
+                    field /docEval outTokens
+        ::
+        /pool
+    ::.
+
+: Standalone `.Formats:transformation` implementation of
+: `FormatId::DcStringToStageR3` (`f1682`).
+pub dc/f1682 v/dcs/dcStringToStageR3 dcs/input
+    let capClient/cli emptyClient.
+    const l/dc/raw dcsToList /input.
+    if hasAnySysRegionToken /raw
+        do
+            const capOptNodeRes/exp
+                expandInternedNodesInner /cli /raw l/u128: ::.
+            set /cli field /exp cli.
+            if eq field /exp tag u8:2
+                return dcsFromList field /exp payload
+                nop.
+            const capCallRes/pin1
+                stripConvertTargetPin /cli field /exp payload.
+            set /cli field /pin1 cli.
+            if not field /pin1 ok
+                return
+                    if eq len /raw u64:0
+                        dcsFromList
+                            buildStaticOutputStageR3Module l/dc: ::
+                        dcsFromList field /pin1 payload
+                nop.
+            const l/dc/body1 field /pin1 payload.
+            const capU128ListRes/eq1
+                collectEquivClass /cli dcAtOr /body1 u64:0 dc:0.
+            set /cli field /eq1 cli.
+            if not field /eq1 ok
+                return dcsFromList field /eq1 errTokens
+                nop.
+            const tup: capCallRes l/convStep ::/r1
+                lowerDcTokensToStageR3 /cli
+                    /body1
+                    field /eq1 ids
+                    l/convStep: ::.
+            return dcsFromList field field /r1 u32:0 payload.
+        ::
+        nop.
+    const l/dc/stripped stripLeadingComments /raw.
+    if eq len /stripped u64:0
+        return dcsFromList buildStaticOutputStageR3Module l/dc: ::
+        nop.
+    const capCallRes/pinRes stripConvertTargetPin /cli /raw.
+    set /cli field /pinRes cli.
+    if not field /pinRes ok
+        return dcsFromList field /pinRes payload
+        nop.
+    const l/dc/body field /pinRes payload.
+    const capU128ListRes/eqRes
+        collectEquivClass /cli dcAtOr /body u64:0 dc:0.
+    set /cli field /eqRes cli.
+    if not field /eqRes ok
+        return dcsFromList field /eqRes errTokens
+        nop.
+    const tup: capCallRes l/convStep ::/res
+        lowerDcTokensToStageR3 /cli
+            /body
+            field /eqRes ids
+            l/convStep: ::.
+    dcsFromList field field /res u32:0 payload.
