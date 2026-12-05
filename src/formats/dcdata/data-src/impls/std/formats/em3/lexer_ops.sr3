@@ -150,7 +150,7 @@ pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
         return okStep /src /startCur wrapAdd /p0 u64:2 tokKind:bitAnd
         nop.
     if eq /u1 u128:33 return scanAmpSecret /src /startCur nop.
-    if /prevTightIdent
+    if and /prevTightIdent not hasSpaceOrEndAt /src /p1
         return okStep /src /startCur /p1 tokKind:tightAmp
         nop.
     const b/startsIdent

@@ -280,12 +280,58 @@ v/option/parseRes/tryParseUnaryTypeHead l/em3Token/toks u64/p
         else option/parseRes:none.
     ::.
 
-: Parses one atomic type (scalar, `l/T`, `option`, `result`, `tup`,
-: struct/nominal) plus any trailing `[]` array suffixes.
+: Consumes zero or more trailing `[]` array suffixes after an atomic
+: type, wrapping `baseCode` in `Dc 2576` (`l/T`) for each pair.
+v/parseRes/applyTypeArraySuffixes l/em3Token/toks u64/startPos
+        dcs/baseCode
+    let dcs/acc /baseCode.
+    let u64/cur /startPos.
+    let b/moreArr true.
+    while /moreArr do
+        match kindAt /toks /cur
+            case lBracket
+                match kindAt /toks wrapAdd /cur u64:1
+                    case rBracket do
+                        set /acc emitUnaryType dc:2576 /acc.
+                        set /cur wrapAdd /cur u64:2.
+                    ::.
+                    else set /moreArr false.
+                ::.
+            else set /moreArr false.
+        ::.
+    ::.
+    parseRes:ok structNew parseStep: code /acc nextPos /cur ::.
+
+: Parses one atomic type (parenthesized `(T)`, scalar, `l/T`, `option`,
+: `result`, `tup`, struct/nominal) plus any trailing `[]` suffixes.
 : @dc l8590008637
 v/parseRes/parseTypeAtom l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.
     match kindAt /toks /p
+        case lParen do
+            const u64/innerPos skipTrivia /toks wrapAdd /p u64:1.
+            match parseTypeAt /toks /innerPos /env
+                case err em3Diag/d parseRes:err /d.
+                case ok parseStep/inner do
+                    const u64/closePos
+                        skipTrivia /toks field /inner nextPos.
+                    match kindAt /toks /closePos
+                        case rParen
+                            applyTypeArraySuffixes /toks
+                                wrapAdd /closePos u64:1
+                                field /inner code.
+                        case eof
+                            parseErrAt /toks
+                                /closePos
+                                em3DiagKind:unclosedDelimiter.
+                        else
+                            parseErrAt /toks
+                                /closePos
+                                em3DiagKind:expectedType.
+                    ::.
+                ::.
+            ::.
+        ::.
         case ident l/u8/name do
             if eqIgnoreAsciiCase /name b"l"
                 match
@@ -317,7 +363,7 @@ v/parseRes/parseTypeAtom l/em3Token/toks u64/pos parseEnv/env
                     else nop.
                 ::
                 nop.
-            let dcs/baseCode
+            const dcs/baseCode
                 match primTypeDcByName /name
                     case some dc/pdc emitPrimType /pdc.
                     case none
@@ -327,24 +373,7 @@ v/parseRes/parseTypeAtom l/em3Token/toks u64/pos parseEnv/env
                                 /name
                             /name.
                 ::.
-            let u64/cur /p1.
-            let b/moreArr true.
-            while /moreArr do
-                match kindAt /toks /cur
-                    case lBracket
-                        match kindAt /toks wrapAdd /cur u64:1
-                            case rBracket do
-                                set /baseCode
-                                    emitUnaryType dc:2576 /baseCode.
-                                set /cur wrapAdd /cur u64:2.
-                            ::.
-                            else set /moreArr false.
-                        ::.
-                    else set /moreArr false.
-                ::.
-            ::.
-            parseRes:ok
-                structNew parseStep: code /baseCode nextPos /cur ::.
+            applyTypeArraySuffixes /toks /p1 /baseCode.
         ::.
         else parseErrAt /toks /p em3DiagKind:expectedType.
     ::.

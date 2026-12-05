@@ -329,6 +329,7 @@ v/b/isTightIdentPredecessor tokKind/tk b/spAfter
             case ident l/u8/nm true.
             case rParen true.
             case rBracket true.
+            case gt true.
             else false.
         ::.
 
