@@ -27,11 +27,11 @@
 : `implode`.
 : FIXME: Checksums?
 ns std/dcmst.
-use std/u128: errInvalidEncoding ::.
+use std/u128: errInvalidEncoding }.
 use std/dctf:
     dcVal dcShort dcShortId lenDctf encodeDcStream decodeDcStream
-::.
-use std/dcs: implode as dcsImplode ::.
+}.
+use std/dcs: implode as dcsImplode }.
 
 : Returns true iff `c` is a Base64 encapsulation digit (`Dc
 : 127..=190`) or
@@ -39,15 +39,15 @@ use std/dcs: implode as dcsImplode ::.
 : @dc l8589982132
 v/b/isB64DigitOrPad dcVal/c
     const u32/sid dcShortId /c.
-    or eq /sid u32:195 and ge /sid u32:127 le /sid u32:190.
+    or eq /sid u32:195 } and ge /sid u32:127 } le /sid u32:190.
 
 : Validates and measures a `Dc 203 .. Dc 204` binary encapsulation
 : frame starting at `start` up to `depth`, returning
 : `(valid, nextIdx, frameByteLen)`.
 : @dc l8590013753
-v/tup: b u64 u64 ::/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
+v/tup: b u64 u64 }/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
         u64/depth
-    if ge /depth u64:16 return tupNew: false u64:0 u64:0 :: nop.
+    if ge /depth u64:16 } return tupNew: false u64:0 u64:0 }.
     const u64/clen len /chars.
     let u64/idx add /start u64:1.
     let u64/metaBytes u64:0.
@@ -56,75 +56,58 @@ v/tup: b u64 u64 ::/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
     let u64/padding u64:0.
     let b/inB64 false.
     let b/foundEnd false.
-    while and not /foundEnd lt /idx /clen do
+    while and not /foundEnd } lt /idx /clen
         const dcVal/ch get /chars /idx.
         const u32/sid dcShortId /ch.
         if eq /sid u32:204
-            do
-                set /idx add /idx u64:1.
-                set /foundEnd true.
-            ::
-        elif and not /inB64 eq /sid u32:255
-            do
-                const u64/nextIdx add /idx u64:1.
-                if ge /nextIdx /clen
-                    return tupNew: false u64:0 u64:0 ::
-                    nop.
+            set /idx add /idx u64:1.
+            set /foundEnd true.
+        elif and not /inB64 } eq /sid u32:255
+            const u64/nextIdx add /idx u64:1.
+            if ge /nextIdx /clen } return tupNew: false u64:0 u64:0 }.
+            set /metaBytes
+                add /metaBytes
+                    add lenDctf /ch } lenDctf get /chars /nextIdx.
+            set /hasMeta true.
+            set /idx add /idx u64:2.
+        elif and not /inB64 } eq /sid u32:203
+            const tup: b u64 u64 }/sub
+                rec /chars /idx add /depth u64:1.
+            if not field /sub u32:0
+                return tupNew: false u64:0 u64:0 }.
+            const u64/subEnd field /sub u32:1.
+            let u64/mScan /idx.
+            while lt /mScan /subEnd
                 set /metaBytes
-                    add /metaBytes
-                        add lenDctf /ch lenDctf get /chars /nextIdx.
-                set /hasMeta true.
-                set /idx add /idx u64:2.
-            ::
-        elif and not /inB64 eq /sid u32:203
-            do
-                const tup: b u64 u64 ::/sub
-                    rec /chars /idx add /depth u64:1.
-                if not field /sub u32:0
-                    return tupNew: false u64:0 u64:0 ::
-                    nop.
-                const u64/subEnd field /sub u32:1.
-                let u64/mScan /idx.
-                while lt /mScan /subEnd do
-                    set /metaBytes
-                        add /metaBytes lenDctf get /chars /mScan.
-                    set /mScan add /mScan u64:1.
-                ::.
-                set /hasMeta true.
-                set /idx /subEnd.
-            ::
+                    add /metaBytes lenDctf get /chars /mScan.
+                set /mScan add /mScan u64:1.
+            set /hasMeta true.
+            set /idx /subEnd.
         elif isB64DigitOrPad /ch
-            do
-                set /inB64 true.
-                if eq /sid u32:195
-                    set /padding add /padding u64:1
-                elif gt /padding u64:0
-                    return tupNew: false u64:0 u64:0 ::
-                else
-                    nop.
-                set /b64Len add /b64Len u64:1.
-                set /idx add /idx u64:1.
-            ::
+            set /inB64 true.
+            if eq /sid u32:195
+                set /padding add /padding u64:1.
+            elif gt /padding u64:0
+                return tupNew: false u64:0 u64:0 }.
+            set /b64Len add /b64Len u64:1.
+            set /idx add /idx u64:1.
         elif /inB64
-            return tupNew: false u64:0 u64:0 ::
+            return tupNew: false u64:0 u64:0 }.
         else
-            do
-                set /metaBytes add /metaBytes lenDctf /ch.
-                set /hasMeta true.
-                set /idx add /idx u64:1.
-            ::.
-    ::.
-    if not /foundEnd return tupNew: false u64:0 u64:0 :: nop.
-    if ne bitAnd /b64Len u64:3 u64:0
-        return tupNew: false u64:0 u64:0 ::
-        nop.
-    if gt /padding u64:2 return tupNew: false u64:0 u64:0 :: nop.
-    const u64/decodedLen sub mul shr /b64Len u32:2 u64:3 /padding.
+            set /metaBytes add /metaBytes lenDctf /ch.
+            set /hasMeta true.
+            set /idx add /idx u64:1.
+    if not /foundEnd } return tupNew: false u64:0 u64:0 }.
+    if ne bitAnd /b64Len u64:3 } u64:0
+        return tupNew: false u64:0 u64:0 }.
+    if gt /padding u64:2 } return tupNew: false u64:0 u64:0 }.
+    const u64/decodedLen sub mul shr /b64Len u32:2 } u64:3 } /padding.
     const u64/frameBytes
         if /hasMeta
-            add u64:37 add /metaBytes /decodedLen
+            add u64:37 add /metaBytes /decodedLen.
+        else
             add u64:21 /decodedLen.
-    tupNew: true /idx /frameBytes ::.
+    tupNew: true /idx /frameBytes }.
 
 : Parses a `Dc 203 .. Dc 204` binary encapsulation frame starting at
 : `start`
@@ -133,175 +116,148 @@ v/tup: b u64 u64 ::/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
 : header +
 : decoded Base64 payload sizes.
 : @dc l8589982133
-v/tup: u64 u64 ::/measureBinaryFrame l/dcVal/chars u64/start
-    const tup: b u64 u64 ::/r
+v/tup: u64 u64 }/measureBinaryFrame l/dcVal/chars u64/start
+    const tup: b u64 u64 }/r
         tryMeasureBinaryFrameDepth /chars /start u64:0.
     if field /r u32:0
-        return tupNew: field /r u32:1 field /r u32:2 ::
-        nop.
+        return tupNew: field /r u32:1 } field /r u32:2 } }.
     const u64/clen len /chars.
     let u64/endIdx add /start u64:1.
     while
-        and lt /endIdx /clen ne dcShortId get /chars /endIdx u32:204
-        do set /endIdx add /endIdx u64:1 ::.
-    const u64/nextIdx if lt /endIdx /clen add /endIdx u64:1 /clen.
-    tupNew: /nextIdx u64:21 ::.
+            and
+                lt /endIdx /clen
+                ne dcShortId get /chars /endIdx } } u32:204
+        set /endIdx add /endIdx u64:1.
+    const u64/nextIdx if lt /endIdx /clen } add /endIdx u64:1 } /clen.
+    tupNew: /nextIdx u64:21 }.
 
 : Computes `byteLen` of a validated mixed-mode `s` (`DcMst`) `l/dcVal`
 : sequence.
 : @dc l8589982134
 pub v/u64/byteLen l/dcVal/chars
     test
-        in l/dcVal: ::
+        in l/dcVal: }
         out u64:0
         in
             l/dcVal:
-                structNew dcVal: u64:65 u64:0 ::
-                structNew dcVal: u64:1114315 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114316 u64:0 ::
-            ::
+                structNew dcVal: u64:65 u64:0 }
+                structNew dcVal: u64:1114315 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114316 u64:0 }
+            }
         out u64:25
     const u64/clen len /chars.
     let u64/idx u64:0.
     let u64/total u64:0.
-    while lt /idx /clen do
+    while lt /idx /clen
         const dcVal/ch get /chars /idx.
         const u32/sid dcShortId /ch.
         if eq /sid u32:255
-            do
-                const u64/nextIdx add /idx u64:1.
-                if lt /nextIdx /clen
-                    do
-                        set /total
-                            add /total
-                                add
-                                    lenDctf /ch
-                                    lenDctf get /chars /nextIdx.
-                        set /idx add /idx u64:2.
-                    ::
-                    do
-                        set /total add /total lenDctf /ch.
-                        set /idx /clen.
-                    ::.
-            ::
-        elif eq /sid u32:203
-            do
-                const tup: u64 u64 ::/fb
-                    measureBinaryFrame /chars /idx.
-                set /idx field /fb u32:0.
-                set /total add /total field /fb u32:1.
-            ::
-        else
-            do
+            const u64/nextIdx add /idx u64:1.
+            if lt /nextIdx /clen
+                set /total
+                    add /total
+                        add lenDctf /ch } lenDctf get /chars /nextIdx.
+                set /idx add /idx u64:2.
+            else
                 set /total add /total lenDctf /ch.
-                set /idx add /idx u64:1.
-            ::.
-    ::.
+                set /idx /clen.
+        elif eq /sid u32:203
+            const tup: u64 u64 }/fb measureBinaryFrame /chars /idx.
+            set /idx field /fb u32:0.
+            set /total add /total field /fb u32:1.
+        else
+            set /total add /total lenDctf /ch.
+            set /idx add /idx u64:1.
     /total.
 
 : Total `dcsFromS` conversion (`l/dcVal -> tup: b l/dcVal u8 ::`),
 : validating `Dc 203..Dc 204` binary encapsulation frames and `Dc 255`
 : escapes and returning `errInvalidEncoding` (`u8:4`) when malformed.
 : @dc l8589982135
-pub v/tup: b l/dcVal u8 ::/tryDcsFromS l/dcVal/chars
+pub v/tup: b l/dcVal u8 }/tryDcsFromS l/dcVal/chars
     test
         in
             l/dcVal:
-                structNew dcVal: u64:104 u64:0 ::
-                structNew dcVal: u64:1114367 u64:0 ::
-                structNew dcVal: u64:1114315 u64:0 ::
-            ::
+                structNew dcVal: u64:104 u64:0 }
+                structNew dcVal: u64:1114367 u64:0 }
+                structNew dcVal: u64:1114315 u64:0 }
+            }
         out
             tupNew:
                 true
                 l/dcVal:
-                    structNew dcVal: u64:104 u64:0 ::
-                    structNew dcVal: u64:1114367 u64:0 ::
-                    structNew dcVal: u64:1114315 u64:0 ::
-                ::
+                    structNew dcVal: u64:104 u64:0 }
+                    structNew dcVal: u64:1114367 u64:0 }
+                    structNew dcVal: u64:1114315 u64:0 }
+                }
                 u8:0
-            ::
-        in l/dcVal: structNew dcVal: u64:55296 u64:0 :: ::
+            }
+        in l/dcVal: structNew dcVal: u64:55296 u64:0 } }
         out
             tupNew:
-                true l/dcVal: structNew dcVal: u64:55296 u64:0 :: ::
+                true l/dcVal: structNew dcVal: u64:55296 u64:0 } }
                 u8:0
-            ::
+            }
         in
             l/dcVal:
-                structNew dcVal: u64:1114315 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114307 u64:0 ::
-                structNew dcVal: u64:1114316 u64:0 ::
-            ::
+                structNew dcVal: u64:1114315 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114307 u64:0 }
+                structNew dcVal: u64:1114316 u64:0 }
+            }
         out
             tupNew:
                 true
                 l/dcVal:
-                    structNew dcVal: u64:1114315 u64:0 ::
-                    structNew dcVal: u64:1114239 u64:0 ::
-                    structNew dcVal: u64:1114239 u64:0 ::
-                    structNew dcVal: u64:1114239 u64:0 ::
-                    structNew dcVal: u64:1114307 u64:0 ::
-                    structNew dcVal: u64:1114316 u64:0 ::
-                ::
+                    structNew dcVal: u64:1114315 u64:0 }
+                    structNew dcVal: u64:1114239 u64:0 }
+                    structNew dcVal: u64:1114239 u64:0 }
+                    structNew dcVal: u64:1114239 u64:0 }
+                    structNew dcVal: u64:1114307 u64:0 }
+                    structNew dcVal: u64:1114316 u64:0 }
+                }
                 u8:0
-            ::
+            }
         in
             l/dcVal:
-                structNew dcVal: u64:1114315 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114316 u64:0 ::
-            ::
-        out tupNew: false l/dcVal: :: u8:4 ::
+                structNew dcVal: u64:1114315 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114316 u64:0 }
+            }
+        out tupNew: false l/dcVal: } u8:4 }
     const u64/clen len /chars.
     const buf/dcVal/out bufNew dcVal /clen.
     let u64/idx u64:0.
-    while lt /idx /clen do
+    while lt /idx /clen
         const dcVal/ch get /chars /idx.
         const u32/sid dcShortId /ch.
         if eq /sid u32:255
-            do
-                const u64/nextIdx add /idx u64:1.
-                if ge /nextIdx /clen
-                    return
-                        tupNew:
-                            false l/dcVal: :: /errInvalidEncoding
-                        ::
-                    nop.
-                bufPush /out /ch.
-                bufPush /out get /chars /nextIdx.
-                set /idx add /idx u64:2.
-            ::
+            const u64/nextIdx add /idx u64:1.
+            if ge /nextIdx /clen
+                return tupNew: false l/dcVal: } /errInvalidEncoding }.
+            bufPush /out /ch.
+            bufPush /out get /chars /nextIdx.
+            set /idx add /idx u64:2.
         elif eq /sid u32:203
-            do
-                const tup: b u64 u64 ::/fb
-                    tryMeasureBinaryFrameDepth /chars /idx u64:0.
-                if not field /fb u32:0
-                    return
-                        tupNew:
-                            false l/dcVal: :: /errInvalidEncoding
-                        ::
-                    nop.
-                const u64/nextIdx field /fb u32:1.
-                bufExtend /out slice /chars /idx /nextIdx.
-                set /idx /nextIdx.
-            ::
+            const tup: b u64 u64 }/fb
+                tryMeasureBinaryFrameDepth /chars /idx u64:0.
+            if not field /fb u32:0
+                return tupNew: false l/dcVal: } /errInvalidEncoding }.
+            const u64/nextIdx field /fb u32:1.
+            bufExtend /out slice /chars /idx /nextIdx.
+            set /idx /nextIdx.
         elif eq /sid u32:204
-            return tupNew: false l/dcVal: :: /errInvalidEncoding ::
+            return tupNew: false l/dcVal: } /errInvalidEncoding }.
         else
-            do
-                bufPush /out /ch.
-                set /idx add /idx u64:1.
-            ::.
-    ::.
-    tupNew: true bufFreeze /out u8:0 ::.
+            bufPush /out /ch.
+            set /idx add /idx u64:1.
+    tupNew: true bufFreeze /out } u8:0 }.
 
 : Infallible `sFromDcs` conversion (`l/dcVal -> l/dcVal`), preserving
 : valid `Dc 203..Dc 204` binary encapsulation frames and `Dc 255`
@@ -312,85 +268,70 @@ pub v/l/dcVal/sFromDcs l/dcVal/chars
     test
         in
             l/dcVal:
-                structNew dcVal: u64:97 u64:0 ::
-                structNew dcVal: u64:1114315 u64:0 ::
-                structNew dcVal: u64:1114367 u64:0 ::
-            ::
+                structNew dcVal: u64:97 u64:0 }
+                structNew dcVal: u64:1114315 u64:0 }
+                structNew dcVal: u64:1114367 u64:0 }
+            }
         out
             l/dcVal:
-                structNew dcVal: u64:97 u64:0 ::
-                structNew dcVal: u64:1114367 u64:0 ::
-                structNew dcVal: u64:1114315 u64:0 ::
-                structNew dcVal: u64:1114367 u64:0 ::
-                structNew dcVal: u64:1114367 u64:0 ::
-            ::
+                structNew dcVal: u64:97 u64:0 }
+                structNew dcVal: u64:1114367 u64:0 }
+                structNew dcVal: u64:1114315 u64:0 }
+                structNew dcVal: u64:1114367 u64:0 }
+                structNew dcVal: u64:1114367 u64:0 }
+            }
         in
             l/dcVal:
-                structNew dcVal: u64:1114315 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114307 u64:0 ::
-                structNew dcVal: u64:1114316 u64:0 ::
-            ::
+                structNew dcVal: u64:1114315 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114307 u64:0 }
+                structNew dcVal: u64:1114316 u64:0 }
+            }
         out
             l/dcVal:
-                structNew dcVal: u64:1114315 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114307 u64:0 ::
-                structNew dcVal: u64:1114316 u64:0 ::
-            ::
+                structNew dcVal: u64:1114315 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114307 u64:0 }
+                structNew dcVal: u64:1114316 u64:0 }
+            }
     const u64/clen len /chars.
     const buf/dcVal/out bufNew dcVal /clen.
     let u64/idx u64:0.
-    while lt /idx /clen do
+    while lt /idx /clen
         const dcVal/ch get /chars /idx.
         const u32/sid dcShortId /ch.
         if eq /sid u32:255
-            do
-                const u64/nextIdx add /idx u64:1.
-                if lt /nextIdx /clen
-                    do
-                        bufPush /out /ch.
-                        bufPush /out get /chars /nextIdx.
-                        set /idx add /idx u64:2.
-                    ::
-                    do
-                        bufPush /out dcShort u32:255.
-                        bufPush /out /ch.
-                        set /idx add /idx u64:1.
-                    ::.
-            ::
-        elif eq /sid u32:203
-            do
-                const tup: b u64 u64 ::/fb
-                    tryMeasureBinaryFrameDepth /chars /idx u64:0.
-                if field /fb u32:0
-                    do
-                        const u64/nextIdx field /fb u32:1.
-                        bufExtend /out slice /chars /idx /nextIdx.
-                        set /idx /nextIdx.
-                    ::
-                    do
-                        bufPush /out dcShort u32:255.
-                        bufPush /out /ch.
-                        set /idx add /idx u64:1.
-                    ::.
-            ::
-        elif eq /sid u32:204
-            do
+            const u64/nextIdx add /idx u64:1.
+            if lt /nextIdx /clen
+                bufPush /out /ch.
+                bufPush /out get /chars /nextIdx.
+                set /idx add /idx u64:2.
+            else
                 bufPush /out dcShort u32:255.
                 bufPush /out /ch.
                 set /idx add /idx u64:1.
-            ::
-        else
-            do
+        elif eq /sid u32:203
+            const tup: b u64 u64 }/fb
+                tryMeasureBinaryFrameDepth /chars /idx u64:0.
+            if field /fb u32:0
+                const u64/nextIdx field /fb u32:1.
+                bufExtend /out slice /chars /idx /nextIdx.
+                set /idx /nextIdx.
+            else
+                bufPush /out dcShort u32:255.
                 bufPush /out /ch.
                 set /idx add /idx u64:1.
-            ::.
-    ::.
+        elif eq /sid u32:204
+            bufPush /out dcShort u32:255.
+            bufPush /out /ch.
+            set /idx add /idx u64:1.
+        else
+            bufPush /out /ch.
+            set /idx add /idx u64:1.
     bufFreeze /out.
 
 : Segments `chars` into atomic `DcMst` units (single `dcVal`, `Dc 255`
@@ -401,30 +342,22 @@ v/l/l/dcVal/dcmstAtomicUnits l/dcVal/chars
     const u64/clen len /chars.
     const buf/l/dcVal/units bufNew l/dcVal /clen.
     let u64/idx u64:0.
-    while lt /idx /clen do
+    while lt /idx /clen
         const dcVal/ch get /chars /idx.
         const u32/sid dcShortId /ch.
         if eq /sid u32:255
-            do
-                const u64/endIdx
-                    if lt add /idx u64:2 /clen add /idx u64:2 /clen.
-                bufPush /units slice /chars /idx /endIdx.
-                set /idx /endIdx.
-            ::
+            const u64/endIdx
+                if lt add /idx u64:2 } /clen } add /idx u64:2 } /clen.
+            bufPush /units slice /chars /idx /endIdx.
+            set /idx /endIdx.
         elif eq /sid u32:203
-            do
-                const tup: u64 u64 ::/fb
-                    measureBinaryFrame /chars /idx.
-                const u64/nextIdx field /fb u32:0.
-                bufPush /units slice /chars /idx /nextIdx.
-                set /idx /nextIdx.
-            ::
+            const tup: u64 u64 }/fb measureBinaryFrame /chars /idx.
+            const u64/nextIdx field /fb u32:0.
+            bufPush /units slice /chars /idx /nextIdx.
+            set /idx /nextIdx.
         else
-            do
-                bufPush /units l/dcVal: /ch ::.
-                set /idx add /idx u64:1.
-            ::.
-    ::.
+            bufPush /units l/dcVal: /ch }.
+            set /idx add /idx u64:1.
     bufFreeze /units.
 
 : Flattens a slice of atomic `DcMst` units `[start..end)` into a
@@ -434,16 +367,14 @@ v/l/l/dcVal/dcmstAtomicUnits l/dcVal/chars
 v/l/dcVal/flattenUnits l/l/dcVal/units u64/start u64/end
     let u64/total u64:0.
     let u64/i /start.
-    while lt /i /end do
+    while lt /i /end
         set /total add /total len get /units /i.
         set /i add /i u64:1.
-    ::.
     const buf/dcVal/out bufNew dcVal /total.
     let u64/j /start.
-    while lt /j /end do
+    while lt /j /end
         bufExtend /out get /units /j.
         set /j add /j u64:1.
-    ::.
     bufFreeze /out.
 
 : Splits `input` around non-overlapping occurrences of `sep`
@@ -454,70 +385,60 @@ v/l/dcVal/flattenUnits l/l/dcVal/units u64/start u64/end
 : @dc l8589982139
 pub v/l/l/dcVal/explode l/dcVal/sep l/dcVal/input
     test
-        in l/dcVal: ::
+        in
+            l/dcVal: }
             l/dcVal:
-                structNew dcVal: u64:97 u64:0 ::
-                structNew dcVal: u64:1114315 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114239 u64:0 ::
-                structNew dcVal: u64:1114316 u64:0 ::
-            ::
+                structNew dcVal: u64:97 u64:0 }
+                structNew dcVal: u64:1114315 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114239 u64:0 }
+                structNew dcVal: u64:1114316 u64:0 }
+            }
         out
             l/l/dcVal:
-                l/dcVal: structNew dcVal: u64:97 u64:0 :: ::
+                l/dcVal: structNew dcVal: u64:97 u64:0 } }
                 l/dcVal:
-                    structNew dcVal: u64:1114315 u64:0 ::
-                    structNew dcVal: u64:1114239 u64:0 ::
-                    structNew dcVal: u64:1114239 u64:0 ::
-                    structNew dcVal: u64:1114239 u64:0 ::
-                    structNew dcVal: u64:1114239 u64:0 ::
-                    structNew dcVal: u64:1114316 u64:0 ::
-                ::
-            ::
+                    structNew dcVal: u64:1114315 u64:0 }
+                    structNew dcVal: u64:1114239 u64:0 }
+                    structNew dcVal: u64:1114239 u64:0 }
+                    structNew dcVal: u64:1114239 u64:0 }
+                    structNew dcVal: u64:1114239 u64:0 }
+                    structNew dcVal: u64:1114316 u64:0 }
+                }
+            }
     const l/l/dcVal/sepUnits dcmstAtomicUnits /sep.
     const l/l/dcVal/inpUnits dcmstAtomicUnits /input.
     const u64/slen len /sepUnits.
     const u64/ilen len /inpUnits.
-    if eq /slen u64:0 return /inpUnits nop.
+    if eq /slen u64:0 } return /inpUnits.
     const buf/l/dcVal/out bufNew l/dcVal u64:4.
     let u64/cursor u64:0.
-    while le /cursor /ilen do
+    while le /cursor /ilen
         const u64/remLen sub /ilen /cursor.
         if lt /remLen /slen
-            do
-                bufPush /out flattenUnits /inpUnits /cursor /ilen.
-                return bufFreeze /out.
-            ::
-            nop.
+            bufPush /out flattenUnits /inpUnits /cursor /ilen.
+            return bufFreeze /out.
         const u64/maxOff sub /remLen /slen.
         let b/found false.
         let u64/foundOff u64:0.
         let u64/off u64:0.
-        while and not /found le /off /maxOff do
+        while and not /found } le /off /maxOff
             const u64/cand add /cursor /off.
-            if eq slice /inpUnits /cand add /cand /slen /sepUnits
-                do
-                    set /found true.
-                    set /foundOff /off.
-                ::
+            if eq slice /inpUnits /cand add /cand /slen } } /sepUnits
+                set /found true.
+                set /foundOff /off.
+            else
                 set /off add /off u64:1.
-        ::.
         if /found
-            do
-                bufPush /out
-                    flattenUnits /inpUnits
-                        /cursor
-                        add /cursor /foundOff.
-                set /cursor add add /cursor /foundOff /slen.
-            ::
-            do
-                bufPush /out flattenUnits /inpUnits /cursor /ilen.
-                return bufFreeze /out.
-            ::.
-    ::.
-    bufPush /out l/dcVal: ::.
+            bufPush /out
+                flattenUnits /inpUnits /cursor add /cursor /foundOff.
+            set /cursor add add /cursor /foundOff } /slen.
+        else
+            bufPush /out flattenUnits /inpUnits /cursor /ilen.
+            return bufFreeze /out.
+    bufPush /out l/dcVal: }.
     bufFreeze /out.
 
 : Concatenates `parts` interspersed with `sep` (`implode` on `s`).
@@ -534,13 +455,12 @@ pub v/l/dcVal/implode l/dcVal/sep l/l/dcVal/parts
 : decoding and validating the response DcTF bytes (returning
 : `errInvalidEncoding` if malformed).
 : @dc l8589992731
-pub v/tup: b l/dcVal u8 ::/requestCapabilityS l/dcVal/req
+pub v/tup: b l/dcVal u8 }/requestCapabilityS l/dcVal/req
     const l/u8/reqBytes encodeDcStream /req.
     const l/u8/respBytes requestCapability /reqBytes.
-    const tup: b l/dcVal ::/dec decodeDcStream /respBytes.
+    const tup: b l/dcVal }/dec decodeDcStream /respBytes.
     if not field /dec u32:0
-        return tupNew: false l/dcVal: :: /errInvalidEncoding ::
-        nop.
+        return tupNew: false l/dcVal: } /errInvalidEncoding }.
     tryDcsFromS field /dec u32:1.
 
 : Raw DcTF-byte host capability RPC (`l/u8 -> l/u8`), invoking StageL
@@ -558,14 +478,14 @@ pub v/l/dcVal/dcsFromS l/dcVal/chars
     test
         in
             l/dcVal:
-                structNew dcVal: u64:104 u64:0 ::
-                structNew dcVal: u64:1114367 u64:0 ::
-                structNew dcVal: u64:1114315 u64:0 ::
-            ::
+                structNew dcVal: u64:104 u64:0 }
+                structNew dcVal: u64:1114367 u64:0 }
+                structNew dcVal: u64:1114315 u64:0 }
+            }
         out
             l/dcVal:
-                structNew dcVal: u64:104 u64:0 ::
-                structNew dcVal: u64:1114367 u64:0 ::
-                structNew dcVal: u64:1114315 u64:0 ::
-            ::
+                structNew dcVal: u64:104 u64:0 }
+                structNew dcVal: u64:1114367 u64:0 }
+                structNew dcVal: u64:1114315 u64:0 }
+            }
     /chars.

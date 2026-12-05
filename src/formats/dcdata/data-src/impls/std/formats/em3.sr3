@@ -25,20 +25,18 @@
 : Polish-prefix VSO Token Document Characters (`dcs`) first (Stage A)
 : and lowering those Token Dcs into StageR 3 Token Dcs (Stage B).
 ns std/formats/em3.
-use std/dcs: decodeDcsDctf ::.
-use std/dctf: encodeDcStream ::.
-use std/formats/dcstring/framing: errRecord ::.
+use std/dcs: decodeDcsDctf }.
+use std/dctf: encodeDcStream }.
+use std/formats/dcstring/framing: errRecord }.
 use std/formats/em3/diag:
     em3Diag em3DiagKind em3DcsRes zeroSpan makeDiag
-::.
-use std/formats/em3/token: em3LexRes ::.
-use std/formats/em3/lexer:
-    lexEm3Dcs as rawLexDcs lexEm3 as rawLexS
-::.
+}.
+use std/formats/em3/token: em3LexRes }.
+use std/formats/em3/lexer: lexEm3Dcs as rawLexDcs lexEm3 as rawLexS }.
 use std/formats/em3/parser_decl:
     parseEm3DcsToDcs as rawParseDcs parseEm3ToDcs as rawParseS
-::.
-use std/formats/em3/lower_sr3: lowerEm3DcsToStageR3 ::.
+}.
+use std/formats/em3/lower_sr3: lowerEm3DcsToStageR3 }.
 
 : Lexes a pure `dcs` EM3 source document into tokens or a structured
 : diagnostic.
@@ -81,7 +79,6 @@ pub v/em3DcsRes/compileEm3DcsToStageR3 dcs/src
     match rawParseDcs /src
         case err em3Diag/d em3DcsRes:err /d.
         case ok dcs/vso lowerEm3DcsToStageR3 /vso.
-    ::.
 
 : Compiles mixed-mode `s` EM3 source end-to-end (Stage A + Stage B)
 : into
@@ -91,7 +88,6 @@ pub v/em3DcsRes/compileEm3ToStageR3 s/src
     match rawParseS /src
         case err em3Diag/d em3DcsRes:err /d.
         case ok dcs/vso lowerEm3DcsToStageR3 /vso.
-    ::.
 
 : Lexes a DcTF-encoded (`f641`) `.em3` byte stream (`l/u8`, a superset
 : of UTF-8 allowing native Dc encodings directly in source).
@@ -101,8 +97,7 @@ pub v/em3LexRes/lexEm3Bytes l/u8/dctfBytes
         case ok dcs/src rawLexDcs /src.
         case err error/_e
             em3LexRes:err
-                makeDiag em3DiagKind:invalidEncoding zeroSpan.
-    ::.
+                makeDiag em3DiagKind:invalidEncoding } zeroSpan.
 
 : Stage A: parses a DcTF-encoded (`f641`) `.em3` byte stream into
 : normalized VSO Token Dcs (`Dc 2221 .. Dc 2222`).
@@ -112,8 +107,7 @@ pub v/em3DcsRes/parseEm3BytesToDcs l/u8/dctfBytes
         case ok dcs/src rawParseDcs /src.
         case err error/_e
             em3DcsRes:err
-                makeDiag em3DiagKind:invalidEncoding zeroSpan.
-    ::.
+                makeDiag em3DiagKind:invalidEncoding } zeroSpan.
 
 : Compiles a DcTF-encoded (`f641`) `.em3` byte stream end-to-end
 : (Stage A + Stage B) into StageR 3 Token Dcs (`Dc 2221 .. Dc 2222`).
@@ -123,8 +117,7 @@ pub v/em3DcsRes/compileEm3BytesToStageR3 l/u8/dctfBytes
         case ok dcs/src compileEm3DcsToStageR3 /src.
         case err error/_e
             em3DcsRes:err
-                makeDiag em3DiagKind:invalidEncoding zeroSpan.
-    ::.
+                makeDiag em3DiagKind:invalidEncoding } zeroSpan.
 
 : Graph-callable `(dcs -> dcs)` wrapper compiling EM3 source `dcs`
 : into StageR 3 Token Dcs (`Dc 2221 .. Dc 2222`) or a `Dc 552..Dc 553`
@@ -134,8 +127,7 @@ pub v/dcs/compileEm3DocToStageR3Dcs dcs/src
     match compileEm3DcsToStageR3 /src
         case ok dcs/sr3 /sr3.
         case err em3Diag/_d
-            conv errRecord b"EM3 compilation failed" dcs.
-    ::.
+            conv errRecord b"EM3 compilation failed" } dcs.
 
 : Returns `true` iff two EM3/StageR source snippets compile to
 : identical
@@ -144,56 +136,77 @@ pub v/dcs/compileEm3DocToStageR3Dcs dcs/src
 v/b/compilesIdentically s/em3Src s/sr3Src
     test
         in
-            concat "@@EM3Syntax(Default 3.0)/nfn nne(i64 $a, i64 $b):"
+            concat
+                "@@EM3Syntax(Default 3.0)/nfn nne(i64 $a, i64 $b):"
                 " bool { $a != $b. }"
             "v//b//nne i64//a i64//b/n    ne //a //b."
         out true
-        in "fn nneSemicolon(i64 $a, i64 $b): bool { $a != $b; }"
+        in
+            "fn nneSemicolon(i64 $a, i64 $b): bool { $a != $b; }"
             "v//b//nneSemicolon i64//a i64//b/n    ne //a //b."
         out true
         in
-            concat "fn isEmpty(u32[] $items): bool {/n    test empty"
-                concat "/n        in u32[]: []/n        out true/n   "
-                " return 0_u64 == len($items)./n}"
-            concat "v//b//isEmpty l//u32//items/n    test/n        in"
-                concat " l//u32: ::/n        out true/n    return eq "
-                "u64:0 len //items."
+            concat
+                "fn isEmpty(u32[] $items): bool {/n    test empty"
+                concat
+                    "/n        in u32[]: []/n        out true/n   "
+                    " return 0_u64 == len($items)./n}"
+            concat
+                "v//b//isEmpty l//u32//items/n    test/n        in"
+                concat
+                    " l//u32: ::/n        out true/n    return eq "
+                    "u64:0 len //items."
         out true
         in
-            concat "fn modStep(u32 $a, u32 $b): u32 throws error {/n "
-                concat "   test ok/n        in 17_u32 5_u32/n        "
-                "out result//u32:ok 2_u32/n    $a.mod($b)?./n}"
-            concat "v//result//u32//modStep u32//a u32//b/n    test/n"
-                concat "        in u32:17 u32:5/n        out result//"
-                "u32:ok u32:2/n    mod? //a //b."
+            concat
+                "fn modStep(u32 $a, u32 $b): u32 throws error {/n "
+                concat
+                    "   test ok/n        in 17_u32 5_u32/n        "
+                    "out result//u32:ok 2_u32/n    $a.mod($b)?./n}"
+            concat
+                "v//result//u32//modStep u32//a u32//b/n    test/n"
+                concat
+                    "        in u32:17 u32:5/n        out result//"
+                    "u32:ok u32:2/n    mod? //a //b."
         out true
         in
-            concat "fn bitMix(u32 $a, u32 $b): u32 {/n    return (~' "
+            concat
+                "fn bitMix(u32 $a, u32 $b): u32 {/n    return (~' "
                 "$a &' $b) |' ($a ^' $b)./n}"
-            concat "v//u32//bitMix u32//a u32//b/n    return bitOr bi"
+            concat
+                "v//u32//bitMix u32//a u32//b/n    return bitOr bi"
                 "tAnd bitNot //a //b bitXor //a //b."
         out true
-        in "fn greet(s $name): s {/n    return /"Hello, $name!/";/n}"
-            concat "v//s//greet s//name/n    return concat concat /"H"
+        in
+            "fn greet(s $name): s {/n    return /"Hello, $name!/";/n}"
+            concat
+                "v//s//greet s//name/n    return concat concat /"H"
                 "ello, /" //name /"!/"."
         out true
         in
-            concat "fn greetTpl(s $name): s {/n    return ?>Hello, {{"
+            concat
+                "fn greetTpl(s $name): s {/n    return ?>Hello, {{"
                 "$name}}!<?;/n}"
-            concat "v//s//greetTpl s//name/n    return concat concat "
+            concat
+                "v//s//greetTpl s//name/n    return concat concat "
                 "/"Hello, /" //name /"!/"."
         out true
         in
-            concat "fn speak(i32 $x): i32 throws error {/n    Let var"
+            concat
+                "fn speak(i32 $x): i32 throws error {/n    Let var"
                 " i32 var y $x +? 2_i32./n    return var y./n}"
-            concat "v//result//i32//speak i32//x/n    let i32//y add?"
+            concat
+                "v//result//i32//speak i32//x/n    let i32//y add?"
                 " //x i32:2./n    return //y."
         out true
-        in "fn rawNop(): void { @@>@@2455@@<? }"
+        in
+            "fn rawNop(): void { @@>@@2455@@<? }"
             "v//void//rawNop/n    nop."
         out true
-        in "fn parenScalar((u32) $x): ((u32)[]) { return [$x]; }"
-            concat "v//l//u32//parenScalar u32//x/n"
+        in
+            "fn parenScalar((u32) $x): ((u32)[]) { return [$x]; }"
+            concat
+                "v//l//u32//parenScalar u32//x/n"
                 "    return l//u32: //x ::."
         out true
     match compileEm3ToStageR3 /em3Src
@@ -202,8 +215,6 @@ v/b/compilesIdentically s/em3Src s/sr3Src
             match compileEm3ToStageR3 /sr3Src
                 case err em3Diag/d2 false.
                 case ok dcs/b eq /a /b.
-            ::.
-    ::.
 
 : Verifies Stage B local/list `Dc 275` (`*`) inference and
 : surface-hint
@@ -214,55 +225,52 @@ v/b/checkTypeInferenceAndHints
         in
         out true
     const s/em3Code
-        concat "pub struct Pair { u32 $lo; u32 $hi; }/n"
-            concat "pub fn sumList(): u32 throws error {/n"
-            concat "    const $nums = [10_u32, 20_u32];/n"
-            concat "    let u32[] $empty = [];/n"
-            concat "    let $acc = 0_u32;/n"
-            concat "    foreach ($nums as $n) {/n"
-            concat "        $acc = wrapAdd($acc, $n);/n"
-            concat "    }/n"
-            "    return $acc +? len($empty).to//<u32>()?;/n}".
+        concat
+            concat
+                "pub struct Pair { u32 $lo; u32 $hi; }/npub f"
+                concat "n sumList(): u32 throws error {/n    const $"
+                    "nums = [10_u32, 20_u32];/n    let u32[] $emp"
+            concat
+                concat "ty = [];/n    let $acc = 0_u32;/n    foreach"
+                    " ($nums as $n) {/n        $acc = wrapAdd($ac"
+                concat "c, $n);/n    }/n    return $acc +? len($empt"
+                    "y).to//<u32>()?;/n}".
     const s/sr3Equiv
-        concat "pub struct Pair/n    u32//lo./n    u32//hi./n"
-            concat "pub v//result//u32//sumList/n"
+        concat
             concat
-                "    const l//u32//nums l//u32: u32:10 u32:20 ::./n"
-            concat "    let l//u32//empty l//u32: ::./n"
-            concat "    let u32//acc u32:0./n"
+                "pub struct Pair/n    u32//lo./n    u32//hi."
+                concat "/npub v//result//u32//sumList/n    const l//"
+                    "u32//nums l//u32: u32:10 u32:20 ::./n    let"
             concat
-                concat "    foreach u32//n //nums set //acc wrapAdd "
-                    "//acc //n./n"
-            "    return add? //acc conv? len //empty u32.".
+                concat " l//u32//empty l//u32: ::./n    let u32//acc"
+                    " u32:0./n    foreach u32//n //nums set //acc"
+                concat " wrapAdd //acc //n./n    return add? //acc c"
+                    "onv? len //empty u32.".
     const b/stageAHasBracedHint
         match parseEm3ToDcs "fn f(): void { nop; }"
             case err em3Diag/d false.
-            case ok dcs/raw do
+            case ok dcs/raw
                 let b/found false.
-                foreach dc/c conv /raw l/dc do
-                    if eq /c dc:254 set /found true nop.
-                ::.
+                foreach dc/c: conv /raw l/dc
+                    if eq /c dc:254 } set /found true.
                 /found.
-            ::.
-        ::.
     const b/stageBStripsBracedHint
         match
-            compileEm3ToStageR3
-                "//* block/ncomment *///nfn f(): void { nop; }"
+                compileEm3ToStageR3
+                    "//* block/ncomment *///nfn f(): void { nop; }"
             case err em3Diag/d false.
-            case ok dcs/low do
+            case ok dcs/low
                 let b/hasHintOrBlk false.
-                foreach dc/c conv /low l/dc do
-                    if or eq /c dc:254 or eq /c dc:250 eq /c dc:251
-                        set /hasHintOrBlk true
-                        nop.
-                ::.
+                foreach dc/c: conv /low l/dc
+                    if
+                            or
+                                eq /c dc:254
+                                or eq /c dc:250 } eq /c dc:251
+                        set /hasHintOrBlk true.
                 not /hasHintOrBlk.
-            ::.
-        ::.
-    and compilesIdentically /em3Code /sr3Equiv
-        and /stageAHasBracedHint
-        /stageBStripsBracedHint.
+    and
+        compilesIdentically /em3Code /sr3Equiv
+        and /stageAHasBracedHint /stageBStripsBracedHint.
 
 : Verifies structured diagnostic categories on invalid EM3 inputs.
 : @dc l8590008652
@@ -277,8 +285,6 @@ v/b/checkDiagnostics
                 match field /d kind
                     case invalidInnerDocblock true.
                     else false.
-                ::.
-        ::.
     const b/badEmptyList
         match compileEm3ToStageR3 "fn f(): void { const $xs = []; }"
             case ok dcs/c false.
@@ -286,8 +292,6 @@ v/b/checkDiagnostics
                 match field /d kind
                     case cannotInferLocalType true.
                     else false.
-                ::.
-        ::.
     const b/unloweredUnion
         match compileEm3ToStageR3 "fn f(u32|i32 $x): void { nop; }"
             case ok dcs/c false.
@@ -295,50 +299,42 @@ v/b/checkDiagnostics
                 match field /d kind
                     case unsupportedConstruct true.
                     else false.
-                ::.
-        ::.
     const b/groupedConjOverAlt
         match parseEm3ToDcs "fn f((u32|i32)&s $x): void { nop; }"
             case err em3Diag/d false.
-            case ok dcs/toks do
+            case ok dcs/toks
                 const l/dc/cs conv /toks l/dc.
                 let b/saw300Then516 false.
                 let u64/i u64:0.
-                while lt wrapAdd /i u64:1 len /cs do
+                while lt wrapAdd /i u64:1 } len /cs
                     if
-                        and eq get /cs /i option/dc:some dc:300
-                            eq
-                                get /cs wrapAdd /i u64:1
-                                option/dc:some dc:516
-                        set /saw300Then516 true
-                        nop.
+                            and
+                                eq get /cs /i } option/dc:some dc:300
+                                eq
+                                    get /cs wrapAdd /i u64:1
+                                    option/dc:some dc:516
+                        set /saw300Then516 true.
                     set /i wrapAdd /i u64:1.
-                ::.
                 /saw300Then516.
-            ::.
-        ::.
     const b/groupedAltSameAsDefault
         match parseEm3ToDcs "fn f(u32|(i32&s) $x): void { nop; }"
             case err em3Diag/d false.
             case ok dcs/explicitGrp
                 match
-                    parseEm3ToDcs "fn f(u32|i32&s $x): void { nop; }"
+                        parseEm3ToDcs
+                            "fn f(u32|i32&s $x): void { nop; }"
                     case err em3Diag/d2 false.
                     case ok dcs/implicitGrp
                         eq /explicitGrp /implicitGrp.
-                ::.
-        ::.
     const b/groupedArrMatchesSlashList
         match parseEm3ToDcs "fn f((u32|i32)[] $x): void { nop; }"
             case err em3Diag/d false.
             case ok dcs/arrForm
                 match
-                    parseEm3ToDcs
-                        "fn f(l//(u32|i32) $x): void { nop; }"
+                        parseEm3ToDcs
+                            "fn f(l//(u32|i32) $x): void { nop; }"
                     case err em3Diag/d2 false.
                     case ok dcs/slashForm eq /arrForm /slashForm.
-                ::.
-        ::.
     const b/unclosedTypeParen
         match parseEm3ToDcs "fn f((u32|i32 $x): void { nop; }"
             case ok dcs/c false.
@@ -346,15 +342,13 @@ v/b/checkDiagnostics
                 match field /d kind
                     case unclosedDelimiter true.
                     else false.
-                ::.
-        ::.
     and /badDoc
         and /badEmptyList
-        and /unloweredUnion
-        and /groupedConjOverAlt
-        and /groupedAltSameAsDefault
-        and /groupedArrMatchesSlashList
-        /unclosedTypeParen.
+            and /unloweredUnion
+                and /groupedConjOverAlt
+                    and /groupedAltSameAsDefault
+                        and /groupedArrMatchesSlashList
+                            /unclosedTypeParen.
 
 : Verifies `ns`, `use ... as`, `enum`, `brand`, `opaque`, `if`/`elif`,
 : `while`, `dcs'...'`, `b"..."`, `dc'...'`, and exact `DcTF` wire
@@ -366,54 +360,68 @@ v/b/checkDeclsAndWireFormat
         out true
     const l/u8/expectedWire
         concat
-            concat b"/xf4/x90/xa2/xad/xf4/x90/x84/xbc/xf4/x90/xa2"
+            concat
+                b"/xf4/x90/xa2/xad/xf4/x90/x84/xbc/xf4/x90/xa2"
                 b"/x9b/xf4/x90"
             concat
-                concat b"/x88/x86/xf4/x90/x84/xbc/xf8/x88/xa0/x96"
+                concat
+                    b"/x88/x86/xf4/x90/x84/xbc/xf8/x88/xa0/x96"
                     b"/x91/xf4/x90"
-            concat
-                concat b"/x84/x8ef/xf4/x90/x84/x8f/xf4/x90/xa6"
-                    b"/x97/xf4/x90/xa2"
-            b"/x9c/xf4/x90/xa2/xae".
+                concat
+                    concat
+                        b"/x84/x8ef/xf4/x90/x84/x8f/xf4/x90/xa6"
+                        b"/x97/xf4/x90/xa2"
+                    b"/x9c/xf4/x90/xa2/xae".
     const b/wireOk
         match compileEm3ToStageR3 "fn f(): void { nop; }"
             case err em3Diag/d false.
             case ok dcs/toks
-                eq encodeDcStream conv /toks l/dc /expectedWire.
-        ::.
+                eq encodeDcStream conv /toks l/dc } } /expectedWire.
     const s/em3Mod
-        concat "ns demo//mod./n"
-            concat "use std//math: wrapAdd as wadd, mod./n"
-            concat "pub brand Meter = u32;/n"
-            concat "opaque SecretTag = u64;/n"
-            concat "pub enum Shape { Dot, Circle(u32) }/n"
+        concat
             concat
-                "pub fn clampU32(u32 $x, u32 $lo, u32 $hi): u32 {/n"
-            concat "    if ($x < $lo) { return $lo; }/n"
-            concat "    elif ($x > $hi) { return $hi; }/n"
-            concat "    else { return $x; }/n}/n"
-            concat "pub fn lits(): dcs {/n"
-            concat "    const $bs = b/"hi/";/n"
-            concat "    const $ch = dc'A';/n"
-            concat "    if (len($bs) == 2_u64 && $ch == dc'A') {/n"
-            concat "        return dcs'ok';/n"
-            "    }/n    return dcs'';/n}".
+                concat "ns demo//mod./nuse std//math: wrapAdd as wad"
+                    "d, mod./npub brand Meter = u32;/nopaque Secr"
+                concat
+                    "etTag = u64;/npub enum Shape { Dot, Circle(u"
+                    concat
+                        "32) }/npub fn clampU32(u32 $x, u32 $lo, u32 "
+                        "$hi): u32 {/n    if ($x < $lo) { return $lo;"
+            concat
+                concat
+                    " }/n    elif ($x > $hi) { return $hi; }/n   "
+                    concat
+                        " else { return $x; }/n}/npub fn lits(): dcs "
+                        "{/n    const $bs = b/"hi/";/n    const $ch ="
+                concat
+                    " dc'A';/n    if (len($bs) == 2_u64 && $ch =="
+                    concat
+                        " dc'A') {/n        return dcs'ok';/n    }/n "
+                        "   return dcs'';/n}".
     const s/sr3Mod
-        concat "ns demo//mod./n"
-            concat "use std//math: wrapAdd as wadd mod ::./n"
-            concat "pub brand u32//Meter./n"
-            concat "type u64//SecretTag./n"
-            concat "pub enum Shape/n    Dot./n    u32//Circle./n"
-            concat "pub v//u32//clampU32 u32//x u32//lo u32//hi/n"
-            concat "    if lt //x //lo/n        return //lo/n"
-            concat "    elif gt //x //hi/n        return //hi/n"
-            concat "    else/n        return //x./n"
-            concat "pub v//dcs//lits/n"
-            concat "    const l//u8//bs b/"hi/"./n"
-            concat "    const dc//ch dc:u41./n"
-            concat "    if and eq len //bs u64:2 eq //ch dc:u41/n"
-            concat "        return conv l//dc: dc:u6f dc:u6b :: dcs/n"
-            "        nop./n    return conv l//dc: :: dcs.".
+        concat
+            concat
+                concat
+                    "ns demo//mod./nuse std//math: wrapAdd as wad"
+                    concat
+                        "d mod ::./npub brand u32//Meter./ntype u64//"
+                        "SecretTag./npub enum Shape/n    Dot./n    u3"
+                concat
+                    "2//Circle./npub v//u32//clampU32 u32//x u32"
+                    concat
+                        "//lo u32//hi/n    if lt //x //lo/n        re"
+                        "turn //lo/n    elif gt //x //hi/n        ret"
+            concat
+                concat
+                    "urn //hi/n    else/n        return //x./npub"
+                    concat
+                        " v//dcs//lits/n    const l//u8//bs b/"hi/"."
+                        "/n    const dc//ch dc:u41./n    if and eq le"
+                concat
+                    "n //bs u64:2 eq //ch dc:u41/n        return "
+                    concat
+                        "conv l//dc: dc:u6f dc:u6b :: dcs/n        no"
+                        "p./n    return conv l//dc: :: dcs.".
     and /wireOk compilesIdentically /em3Mod /sr3Mod.
 
 : Verifies DcTF (`f641`) source encoding (native Dcs in place of
@@ -427,20 +435,20 @@ v/b/checkDctfAndShorthandIdents
     : Native DcTF encoding of `Dc 256` (`1114368` = `0x110100`) is
     : `0xF4 0x90 0x84 0x80`.
     const l/u8/nativeDctfSrc
-        concat b"fn fn/xf4/x90/x84/x80(): dc { "
+        concat
+            b"fn fn/xf4/x90/x84/x80(): dc { "
             b"return dc'/xf4/x90/x84/x80'; }".
     const b/nativeMatchesShorthand
         match compileEm3BytesToStageR3 /nativeDctfSrc
             case err em3Diag/_d false.
             case ok dcs/fromNative
                 match
-                    compileEm3ToStageR3
-                        "fn fn@@256@@(): dc { return dc/"@@256@@/"; }"
+                        compileEm3ToStageR3
+                            concat "fn fn@@256@@(): dc { ret"
+                                "urn dc/"@@256@@/"; }"
                     case err em3Diag/_d2 false.
                     case ok dcs/fromShorthand
                         eq /fromNative /fromShorthand.
-                ::.
-        ::.
     const b/badDctfRejected
         match compileEm3BytesToStageR3 b"fn f(): void { /xff }"
             case ok dcs/_c false.
@@ -448,35 +456,30 @@ v/b/checkDctfAndShorthandIdents
                 match field /d kind
                     case invalidEncoding true.
                     else false.
-                ::.
-        ::.
     const s/weirdSrc
-        concat "ns mod@@u2f@@a//@@256@@./n"
+        concat
+            "ns mod@@u2f@@a//@@256@@./n"
             concat
                 "use dir//@@u20@@file: item@@u2e@@1 as al@@256@@./n"
-            concat "pub fn @@u30@@run(u32 $Foo@@256@@): u32 {/n"
-            "    return $foo@@256@@;/n}".
+                concat
+                    "pub fn @@u30@@run(u32 $Foo@@256@@): u32 {/n"
+                    "    return $foo@@256@@;/n}".
     const b/stageAPreservesRawDcs
         match parseEm3ToDcs /weirdSrc
             case err em3Diag/_d false.
-            case ok dcs/vso do
+            case ok dcs/vso
                 let b/saw256 false.
                 let b/sawSlash false.
                 let b/sawSpace false.
-                foreach dc/c conv /vso l/dc do
-                    if eq /c dc:256 set /saw256 true nop.
-                    if eq /c dc:u2f set /sawSlash true nop.
-                    if eq /c dc:u20 set /sawSpace true nop.
-                ::.
+                foreach dc/c: conv /vso l/dc
+                    if eq /c dc:256 } set /saw256 true.
+                    if eq /c dc:u2f } set /sawSlash true.
+                    if eq /c dc:u20 } set /sawSpace true.
                 and /saw256 and /sawSlash /sawSpace.
-            ::.
-        ::.
     const b/stageBLowersCleanly
         match compileEm3ToStageR3 /weirdSrc
             case err em3Diag/_d false.
-            case ok dcs/sr3 gt len /sr3 u64:10.
-        ::.
+            case ok dcs/sr3 gt len /sr3 } u64:10.
     and /nativeMatchesShorthand
         and /badDctfRejected
-        and /stageAPreservesRawDcs
-        /stageBLowersCleanly.
+            and /stageAPreservesRawDcs /stageBLowersCleanly.

@@ -26,16 +26,16 @@
 : breaks, rejecting all other `C*` and `!C*` control categories) and
 : dispatches to target encoders like `std/formats/terminal/teletype`.
 ns std/renderer/renderer.
-use std/dcs: dcsToList dcsFromList decodeDcsDctf ::.
-use std/dctf: tokBinaryBytes ::.
-use std/formats/dcstring/framing: errRecord ::.
+use std/dcs: dcsToList dcsFromList decodeDcsDctf }.
+use std/dctf: tokBinaryBytes }.
+use std/formats/dcstring/framing: errRecord }.
 use std/formats/dcdata/graph_client:
     capClient capBoolRes emptyClient isControlCategoryDc
-::.
-use std/formats/encoding/unicode/from_dcs: isUnicodeScalarU128 ::.
+}.
+use std/formats/encoding/unicode/from_dcs: isUnicodeScalarU128 }.
 use std/formats/terminal/teletype:
     encodeRenderedFrameToTeletypeUtf8
-::.
+}.
 
 : Validates that `frameChars` contains only drawable characters for
 : rendering: `U+0085` (`dc:u85`) line breaks and non-control graphical
@@ -44,30 +44,24 @@ use std/formats/terminal/teletype:
 : @dc l8590013764
 pub v/result/void/validateDrawableFrameTokens l/dc/frameChars
     test
-        in l/dc: dc:u48 dc:u69 dc:u85 ::
+        in l/dc: dc:u48 dc:u69 dc:u85 }
         out result/void:ok nop
     test
-        in l/dc: dc:u48 dc:ua ::
+        in l/dc: dc:u48 dc:ua }
         out result/void:err error:invalidEncoding
     test
-        in l/dc: dc:u48 dc:u9 ::
+        in l/dc: dc:u48 dc:u9 }
         out result/void:err error:invalidEncoding
     let capClient/cli emptyClient.
-    foreach dc/ch /frameChars do
+    foreach dc/ch: /frameChars
         if ne /ch dc:u85
-            do
-                const u128/gid u128FromDc /ch.
-                if not isUnicodeScalarU128 /gid
-                    return result/void:err error:invalidEncoding
-                    nop.
-                const capBoolRes/ctrl isControlCategoryDc /cli /ch.
-                set /cli field /ctrl cli.
-                if or not field /ctrl ok field /ctrl val
-                    return result/void:err error:invalidEncoding
-                    nop.
-            ::
-            nop.
-    ::.
+            const u128/gid u128FromDc /ch.
+            if not isUnicodeScalarU128 /gid
+                return result/void:err error:invalidEncoding.
+            const capBoolRes/ctrl isControlCategoryDc /cli /ch.
+            set /cli field /ctrl cli.
+            if or not field /ctrl ok } } field /ctrl val
+                return result/void:err error:invalidEncoding.
     result/void:ok nop.
 
 : Validates a rendered `dcs` frame for drawable-only characters.
@@ -95,7 +89,6 @@ pub v/dcs/renderFrameToTeletypeDcs dcs/frame
                     concat
                         b"Renderer rejected non-drawable character "
                         b"in rendered frame".
-    ::.
 
 : Validates and renders a DcTF-encoded drawable frame snapshot to
 : teletype UTF-8 bytes.
@@ -106,9 +99,8 @@ pub v/l/u8/renderTeletypeBytes l/u8/inputDctf
             match renderFrameToTeletype /frame
                 case ok l/u8/bytes /bytes.
                 case err error/_e
-                    concat b"[error: non-drawable character in "
+                    concat
+                        b"[error: non-drawable character in "
                         b"rendered frame]/n".
-            ::.
         case err error/_e
             b"[error: invalid DcTF document snapshot]/n".
-    ::.

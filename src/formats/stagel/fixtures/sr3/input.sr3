@@ -23,8 +23,8 @@
 : specification). Exercises StageR 3 types (s, dc, dcs, i128, u128,
 : int, rat, view, cursor, option/T, result/T), bare "..." Dcts
 : literals, and inline anonymous routine calls.
-
 : Returns true when `in` has zero byte length.
+
 v/b/zl s/in
     test works with zero length string
         in ""
@@ -35,16 +35,16 @@ v/b/zl s/in
     eq u64:0 byteLen /in.
 
 : Adds two `i64` values with checked overflow.
-v/result/i64/addChecked i64/a i64/b :: add /a /b.
+v/result/i64/addChecked i64/a i64/b } add /a /b.
 
 : Adds three `i64` values propagating checked overflow via `?`.
-v/result/i64/addThree i64/a i64/b i64/c :: add add? /a /b /c.
+v/result/i64/addThree i64/a i64/b i64/c } add add? /a /b } /c.
 
 : Returns the first element of `parts` wrapped in `option/s`.
-v/option/s/firstPart l/s/parts :: option/s:some get? /parts u64:0.
+v/option/s/firstPart l/s/parts } option/s:some get? /parts u64:0.
 
 : Returns `b` if `a` is empty, otherwise `a`.
-v/s/default s/a s/b :: if zl /a /b /a.
+v/s/default s/a s/b } if zl /a } /b /a.
 
 : Returns a signed 128-bit integer unchanged.
 v/i128/passWide i128/x
@@ -58,18 +58,16 @@ v/option/u32/nonZeroOrNone u32/x
     test wraps nonzero value
         in u32:5
         out option/u32:some u32:5
-    if eq u32:0 /x
-        option/u32:none
-        option/u32:some /x.
+    if eq u32:0 /x } option/u32:none option/u32:some /x.
 
 : Exercises `nop` in both branches of a `void` conditional.
-v/void/skipIfEmpty s/in :: if zl /in nop nop.
+v/void/skipIfEmpty s/in } if zl /in } nop.
 
 : Splits a mixed-mode `s` string by `sep`.
 v/l/s/splitDcts s/sep s/input
     test splits mixed mode string with embedded Dc token
         in ":" "alpha:@256@:beta"
-        out l/s: "alpha" "@256@" "beta" ::
+        out l/s: "alpha" "@256@" "beta" }
     explode /sep /input.
 
 : Inline anonymous routine calls (Dc 2211..2212 over Dc 2240..2241)
@@ -80,14 +78,16 @@ v/result/u32/inlineRoutineCall u32/n u32/seed
         in u32:4 u32:10
         out result/u32:ok u32:25
     let u32/acc /seed.
-    v/void u32/delta ::
+    v/void u32/delta }
             set /acc wrapAdd /acc /delta.
-        :: u32:5.
-    const u32/total v/result/u32? u32/rem u32/cur ::
-            if eq /rem u32:0
-                result/u32:ok /cur
-                rec sub? /rem u32:1 add? /cur /rem.
-        :: /n /acc.
+        } u32:5.
+    const u32/total
+        v/result/u32? u32/rem u32/cur }
+                if eq /rem u32:0
+                    result/u32:ok /cur.
+                else
+                    rec sub? /rem u32:1 } add? /cur /rem.
+            } /n /acc.
     result/u32:ok /total.
 
 : Classifies signed integer sign via `elif` and `else`.
@@ -100,8 +100,8 @@ v/i32/signBucket i32/x
         in i32:9
         out i32:1
     if lt /x i32:0
-        i32:-1
+        i32:-1.
     elif eq /x i32:0
-        i32:0
+        i32:0.
     else
         i32:1.

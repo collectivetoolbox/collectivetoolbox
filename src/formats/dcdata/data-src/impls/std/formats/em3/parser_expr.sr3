@@ -23,28 +23,28 @@
 : Speakable `var`, and VSO statement parser (`parser_expr`) emitting
 : canonical VSO Token Document Characters (`dcs`).
 ns std/formats/em3/parser_expr.
-use std/formats/em3/diag: em3Diag em3DiagKind makeDiag ::.
-use std/formats/em3/chars: eqIgnoreAsciiCase ::.
+use std/formats/em3/diag: em3Diag em3DiagKind makeDiag }.
+use std/formats/em3/chars: eqIgnoreAsciiCase }.
 use std/formats/em3/token:
     interpPiece intLitPayload commentPayload tokKind em3Token
     em3LexRes
-::.
-use std/formats/em3/lexer: lexEm3Dcs ::.
+}.
+use std/formats/em3/lexer: lexEm3Dcs }.
 use std/formats/em3/dc_emit:
     joinDcsChunks oneDc emitIdent emitComment emitIntLit emitBoolLit
     emitStringLit emitDcsLit emitDcScalarLit emitBytesLit emitValueRef
     emitLet emitConst emitSet emitBlock emitIf emitWhile emitForEach
     emitReturn emitPropagate emitUnaryOp emitBinaryOp emitTotalConv
     emitListLit
-::.
+}.
 use std/formats/em3/parser_types:
     parseStep parseRes parseEnv tokAt kindAt parseErrAt skipTrivia
     skipInlineComments parseTypeAt
-::.
+}.
 use std/formats/em3/parser_ops:
     infixInfo unaryBuiltinDc binaryBuiltinDc ternaryBuiltinDc
     emitCallOrBuiltin classifyInfix applyInfixOp
-::.
+}.
 
 : Parsed list of argument `dcs` chunks and next token index.
 : @dc l8590008356
@@ -61,12 +61,12 @@ pub enum argsRes
 : Constructs a successful [`parseRes:ok`] step.
 : @dc l8590008584
 pub v/parseRes/okParse dcs/code u64/nextPos
-    parseRes:ok structNew parseStep: code /code nextPos /nextPos ::.
+    parseRes:ok structNew parseStep: code /code nextPos /nextPos }.
 
 : Builds an `argsRes:err` diagnostic at token `pos`.
 : @dc l8590008585
 v/argsRes/argsErrAt l/em3Token/toks u64/pos em3DiagKind/kind
-    argsRes:err makeDiag /kind field tokAt /toks /pos span.
+    argsRes:err makeDiag /kind field tokAt /toks /pos } span.
 
 : Consumes optional `.` or `;` statement terminator at `pos`.
 : @dc l8590008586
@@ -76,7 +76,6 @@ pub v/u64/consumeOptTerminator l/em3Token/toks u64/pos
         case semi wrapAdd /p u64:1.
         case dotTerm wrapAdd /p u64:1.
         else /p.
-    ::.
 
 : Lexes and parses an embedded expression snippet (`$(...)`, `{$...}`,
 : `{{...}}`).
@@ -85,14 +84,13 @@ v/parseRes/parseEmbeddedSnippet dcs/snippet parseEnv/env
     match lexEm3Dcs /snippet
         case err em3Diag/d parseRes:err /d.
         case ok l/em3Token/subToks parseExprAt /subToks u64:0 /env.
-    ::.
 
 : Lowers `@>...<?` raw Dc passthrough pieces into unquoted `dcs`.
 : @dc l8590008588
 v/parseRes/lowerRawDcPieces l/interpPiece/pieces u64/nextP
         parseEnv/env
     let buf/dcs/rawChunks bufNew dcs len /pieces.
-    foreach interpPiece/pc /pieces do
+    foreach interpPiece/pc: /pieces
         match /pc
             case lit dcs/raw bufPush /rawChunks /raw.
             case varRef l/u8/vn
@@ -102,10 +100,7 @@ v/parseRes/lowerRawDcPieces l/interpPiece/pieces u64/nextP
                     case err em3Diag/d return parseRes:err /d.
                     case ok parseStep/ps
                         bufPush /rawChunks field /ps code.
-                ::.
-        ::.
-    ::.
-    okParse joinDcsChunks bufFreeze /rawChunks /nextP.
+    okParse joinDcsChunks bufFreeze /rawChunks } } /nextP.
 
 : Lowers `"..."`, `dcs"..."`, or `?>...<?` pieces into `s`/`dcs`
 : literals or left-folded `concat` (`Dc 2546`).
@@ -113,18 +108,19 @@ v/parseRes/lowerRawDcPieces l/interpPiece/pieces u64/nextP
 v/parseRes/lowerInterpPieces l/em3Token/toks u64/tokPos
         l/interpPiece/pieces b/isRawDc b/isPureDcs parseEnv/env
     const u64/nextP wrapAdd /tokPos u64:1.
-    if /isRawDc return lowerRawDcPieces /pieces /nextP /env nop.
+    if /isRawDc return lowerRawDcPieces /pieces /nextP /env.
     const dcs/emptyLit
         if /isPureDcs
-            emitDcsLit conv l/dc: :: dcs
-            emitStringLit conv l/dc: :: dcs.
-    if eq len /pieces u64:0 return okParse /emptyLit /nextP nop.
+            emitDcsLit conv l/dc: } dcs.
+        else
+            emitStringLit conv l/dc: } dcs.
+    if eq len /pieces } u64:0 } return okParse /emptyLit /nextP.
     let buf/dcs/parts bufNew dcs len /pieces.
-    foreach interpPiece/pc /pieces do
+    foreach interpPiece/pc: /pieces
         match /pc
             case lit dcs/s
                 bufPush /parts
-                    if /isPureDcs emitDcsLit /s emitStringLit /s.
+                    if /isPureDcs emitDcsLit /s } emitStringLit /s.
             case varRef l/u8/vn
                 bufPush /parts emitValueRef option/dcs:none /vn.
             case exprSrc dcs/es
@@ -132,23 +128,17 @@ v/parseRes/lowerInterpPieces l/em3Token/toks u64/tokPos
                     case err em3Diag/d return parseRes:err /d.
                     case ok parseStep/ps
                         bufPush /parts field /ps code.
-                ::.
-        ::.
-    ::.
     const l/dcs/built bufFreeze /parts.
     let dcs/acc
         match get /built u64:0
             case some dcs/f /f.
             case none /emptyLit.
-        ::.
     let u64/k u64:1.
-    while lt /k len /built do
+    while lt /k len /built
         match get /built /k
             case some dcs/rhs set /acc emitBinaryOp dc:2546 /acc /rhs.
             case none nop.
-        ::.
         set /k wrapAdd /k u64:1.
-    ::.
     okParse /acc /nextP.
 
 : Skips an optional `label:` named argument prefix inside `(...)`.
@@ -159,9 +149,7 @@ v/u64/skipOptionalNamedArgLabel l/em3Token/toks u64/pos
             match kindAt /toks wrapAdd /pos u64:1
                 case colon wrapAdd /pos u64:2.
                 else /pos.
-            ::.
         else /pos.
-    ::.
 
 : Parses `( [label:] expr, ... )` starting at `openPos` (`'('`),
 : treating newlines like commas per EM3 Section 2.4.
@@ -170,7 +158,7 @@ pub v/argsRes/parseParenArgs l/em3Token/toks u64/openPos parseEnv/env
     let u64/cur skipTrivia /toks wrapAdd /openPos u64:1.
     let buf/dcs/out bufNew dcs u64:4.
     let b/closed false.
-    while not /closed do
+    while not /closed
         set /cur skipTrivia /toks /cur.
         match kindAt /toks /cur
             case eof
@@ -178,29 +166,23 @@ pub v/argsRes/parseParenArgs l/em3Token/toks u64/openPos parseEnv/env
                     argsErrAt /toks
                         /cur
                         em3DiagKind:unclosedDelimiter.
-            case rParen do
+            case rParen
                 set /closed true.
                 set /cur wrapAdd /cur u64:1.
-            ::.
-            else do
+            else
                 const u64/argStart
                     skipOptionalNamedArgLabel /toks /cur.
                 const parseStep/as
                     match parseExprAt /toks /argStart /env
                         case err em3Diag/d return argsRes:err /d.
                         case ok parseStep/s /s.
-                    ::.
                 bufPush /out field /as code.
                 set /cur skipInlineComments /toks field /as nextPos.
                 match kindAt /toks /cur
                     case comma set /cur wrapAdd /cur u64:1.
                     else nop.
-                ::.
-            ::.
-        ::.
-    ::.
     argsRes:ok
-        structNew argsStep: args bufFreeze /out nextPos /cur ::.
+        structNew argsStep: args bufFreeze /out } nextPos /cur }.
 
 : Parses `[e1, e2, ...]` list literal starting at `openPos` (`'['`).
 : @dc l8590008592
@@ -209,7 +191,7 @@ v/parseRes/parseBracketList l/em3Token/toks u64/openPos dcs/elemTy
     let u64/cur skipTrivia /toks wrapAdd /openPos u64:1.
     let buf/dcs/elems bufNew dcs u64:4.
     let b/closed false.
-    while not /closed do
+    while not /closed
         set /cur skipTrivia /toks /cur.
         match kindAt /toks /cur
             case eof
@@ -217,26 +199,20 @@ v/parseRes/parseBracketList l/em3Token/toks u64/openPos dcs/elemTy
                     parseErrAt /toks
                         /cur
                         em3DiagKind:unclosedDelimiter.
-            case rBracket do
+            case rBracket
                 set /closed true.
                 set /cur wrapAdd /cur u64:1.
-            ::.
-            else do
+            else
                 const parseStep/es
                     match parseExprAt /toks /cur /env
                         case err em3Diag/d return parseRes:err /d.
                         case ok parseStep/s /s.
-                    ::.
                 bufPush /elems field /es code.
                 set /cur skipInlineComments /toks field /es nextPos.
                 match kindAt /toks /cur
                     case comma set /cur wrapAdd /cur u64:1.
                     else nop.
-                ::.
-            ::.
-        ::.
-    ::.
-    okParse emitListLit /elemTy bufFreeze /elems /cur.
+    okParse emitListLit /elemTy bufFreeze /elems } } /cur.
 
 : Parses StageR `l/T: e1 e2 ::` list literal starting after `:`
 : (`bodyPos`).
@@ -246,7 +222,7 @@ v/parseRes/parseColonListBody l/em3Token/toks u64/bodyPos dcs/elemTy
     let u64/cur /bodyPos.
     let buf/dcs/elems bufNew dcs u64:4.
     let b/closed false.
-    while not /closed do
+    while not /closed
         set /cur skipTrivia /toks /cur.
         match kindAt /toks /cur
             case eof
@@ -254,22 +230,17 @@ v/parseRes/parseColonListBody l/em3Token/toks u64/bodyPos dcs/elemTy
                     parseErrAt /toks
                         /cur
                         em3DiagKind:unclosedDelimiter.
-            case doubleColon do
+            case doubleColon
                 set /closed true.
                 set /cur wrapAdd /cur u64:1.
-            ::.
-            else do
+            else
                 const parseStep/es
                     match parseExprAt /toks /cur /env
                         case err em3Diag/d return parseRes:err /d.
                         case ok parseStep/s /s.
-                    ::.
                 bufPush /elems field /es code.
                 set /cur field /es nextPos.
-            ::.
-        ::.
-    ::.
-    okParse emitListLit /elemTy bufFreeze /elems /cur.
+    okParse emitListLit /elemTy bufFreeze /elems } } /cur.
 
 : Parses Speakable `var T var x` or `var x` starting at `var`
 : (`varPos`).
@@ -279,38 +250,30 @@ v/parseRes/parseSpeakableVarRef l/em3Token/toks u64/varPos
     const u64/p1 skipInlineComments /toks wrapAdd /varPos u64:1.
     match parseTypeAt /toks /p1 /env
         case err em3Diag/ignored nop.
-        case ok parseStep/ts do
+        case ok parseStep/ts
             const u64/p2 skipInlineComments /toks field /ts nextPos.
             const b/hasSecondVar
                 match kindAt /toks /p2
                     case ident l/u8/w2 eqIgnoreAsciiCase /w2 b"var".
                     else false.
-                ::.
             if /hasSecondVar
-                do
-                    const u64/nmPos
-                        skipInlineComments /toks wrapAdd /p2 u64:1.
-                    match kindAt /toks /nmPos
-                        case ident l/u8/vn
-                            return
-                                okParse
-                                    emitValueRef
-                                        option/dcs:some field /ts code
-                                        /vn
-                                    wrapAdd /nmPos u64:1.
-                        else nop.
-                    ::.
-                ::
-                nop.
-        ::.
-    ::.
+                const u64/nmPos
+                    skipInlineComments /toks wrapAdd /p2 u64:1.
+                match kindAt /toks /nmPos
+                    case ident l/u8/vn
+                        return
+                            okParse
+                                emitValueRef
+                                    option/dcs:some field /ts code
+                                    /vn
+                                wrapAdd /nmPos u64:1.
+                    else nop.
     match kindAt /toks /p1
         case ident l/u8/vname
             okParse
                 emitValueRef option/dcs:none /vname
                 wrapAdd /p1 u64:1.
         else parseErrAt /toks /p1 em3DiagKind:expectedIdentifier.
-    ::.
 
 : Parses `{ stmt* }` (`isBraced = true`) or `do stmt* ::` (`isBraced =
 : false`) starting after opener (`bodyStart`).
@@ -320,13 +283,12 @@ pub v/parseRes/parseBlockBody l/em3Token/toks u64/bodyStart b/isBraced
     let u64/cur /bodyStart.
     let buf/dcs/stmts bufNew dcs u64:8.
     let b/closed false.
-    while not /closed do
+    while not /closed
         match kindAt /toks /cur
             case newline set /cur wrapAdd /cur u64:1.
-            case comment commentPayload/cp do
+            case comment commentPayload/cp
                 bufPush /stmts emitComment /cp.
                 set /cur wrapAdd /cur u64:1.
-            ::.
             case eof
                 return
                     parseErrAt /toks
@@ -334,52 +296,44 @@ pub v/parseRes/parseBlockBody l/em3Token/toks u64/bodyStart b/isBraced
                         em3DiagKind:unclosedDelimiter.
             case rBrace
                 if /isBraced
-                    do
-                        set /closed true.
-                        set /cur wrapAdd /cur u64:1.
-                    ::
+                    set /closed true.
+                    set /cur wrapAdd /cur u64:1.
+                else
                     return
                         parseErrAt /toks
                             /cur
                             em3DiagKind:unexpectedToken.
             case doubleColon
                 if not /isBraced
-                    do
-                        set /closed true.
-                        set /cur wrapAdd /cur u64:1.
-                    ::
+                    set /closed true.
+                    set /cur wrapAdd /cur u64:1.
+                else
                     return
                         parseErrAt /toks
                             /cur
                             em3DiagKind:unexpectedToken.
-            else do
+            else
                 const parseStep/st
                     match parseStmtAt /toks /cur /env
                         case err em3Diag/d return parseRes:err /d.
                         case ok parseStep/s /s.
-                    ::.
                 bufPush /stmts field /st code.
                 set /cur field /st nextPos.
-            ::.
-        ::.
-    ::.
-    okParse emitBlock /isBraced bufFreeze /stmts /cur.
+    okParse emitBlock /isBraced bufFreeze /stmts } } /cur.
 
 : Parses `(cond)` when `cStyle` is true, else bare `cond`.
 : @dc l8590008596
 v/parseRes/parseCondExpr l/em3Token/toks u64/cPos b/cStyle
         parseEnv/env
-    if not /cStyle return parseExprAt /toks /cPos /env nop.
+    if not /cStyle } return parseExprAt /toks /cPos /env.
     const parseStep/cs
-        match parseExprAt /toks wrapAdd /cPos u64:1 /env
+        match parseExprAt /toks wrapAdd /cPos u64:1 } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const u64/rp skipTrivia /toks field /cs nextPos.
     match kindAt /toks /rp
-        case rParen okParse field /cs code wrapAdd /rp u64:1.
+        case rParen okParse field /cs code } wrapAdd /rp u64:1.
         else parseErrAt /toks /rp em3DiagKind:unclosedDelimiter.
-    ::.
 
 : Parses `{ ... }` or single branch expression/statement (`set`,
 : `return`, `do`, or expression).
@@ -387,15 +341,16 @@ v/parseRes/parseCondExpr l/em3Token/toks u64/cPos b/cStyle
 v/parseRes/parseBranchBody l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.
     match kindAt /toks /p
-        case lBrace parseBlockBody /toks wrapAdd /p u64:1 true /env.
+        case lBrace parseBlockBody /toks wrapAdd /p u64:1 } true /env.
         case ident l/u8/kw
             if
-                or eqIgnoreAsciiCase /kw b"return"
-                    eqIgnoreAsciiCase /kw b"set"
-                parseStmtAt /toks /p /env
+                    or
+                        eqIgnoreAsciiCase /kw b"return"
+                        eqIgnoreAsciiCase /kw b"set"
+                parseStmtAt /toks /p /env.
+            else
                 parseExprAt /toks /p /env.
         else parseExprAt /toks /p /env.
-    ::.
 
 : Parses `if (...) { ... } elif (...) { ... } else { ... }` as well as
 : StageR Polish-prefix `if cond then elif cond2 then2 else fallback`.
@@ -406,55 +361,43 @@ v/parseRes/parseIfChain l/em3Token/toks u64/ifPos parseEnv/env
         match kindAt /toks /cPos
             case lParen true.
             else false.
-        ::.
     const parseStep/condS
         match parseCondExpr /toks /cPos /cStyle /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const parseStep/thenS
-        match parseBranchBody /toks field /condS nextPos /env
+        match parseBranchBody /toks field /condS nextPos } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const u64/ePos skipTrivia /toks field /thenS nextPos.
     const l/u8/elseKw
         match kindAt /toks /ePos
             case ident l/u8/w /w.
             else b"".
-        ::.
     if eqIgnoreAsciiCase /elseKw b"elif"
-        do
-            const parseStep/elifS
-                match parseIfChain /toks /ePos /env
-                    case err em3Diag/d return parseRes:err /d.
-                    case ok parseStep/s /s.
-                ::.
-            return
-                okParse
-                    emitIf
-                        field /condS code
-                        field /thenS code
-                        field /elifS code
-                    field /elifS nextPos.
-        ::
-        nop.
+        const parseStep/elifS
+            match parseIfChain /toks /ePos /env
+                case err em3Diag/d return parseRes:err /d.
+                case ok parseStep/s /s.
+        return
+            okParse
+                emitIf
+                    field /condS code
+                    field /thenS code
+                    field /elifS code
+                field /elifS nextPos.
     if eqIgnoreAsciiCase /elseKw b"else"
-        do
-            const parseStep/elseS
-                match parseBranchBody /toks wrapAdd /ePos u64:1 /env
-                    case err em3Diag/d return parseRes:err /d.
-                    case ok parseStep/s /s.
-                ::.
-            return
-                okParse
-                    emitIf
-                        field /condS code
-                        field /thenS code
-                        field /elseS code
-                    field /elseS nextPos.
-        ::
-        nop.
+        const parseStep/elseS
+            match parseBranchBody /toks wrapAdd /ePos u64:1 } /env
+                case err em3Diag/d return parseRes:err /d.
+                case ok parseStep/s /s.
+        return
+            okParse
+                emitIf
+                    field /condS code
+                    field /thenS code
+                    field /elseS code
+                field /elseS nextPos.
     if /cStyle
         return
             okParse
@@ -462,15 +405,13 @@ v/parseRes/parseIfChain l/em3Token/toks u64/ifPos parseEnv/env
                     field /condS code
                     field /thenS code
                     oneDc dc:2455
-                field /thenS nextPos
-        nop.
+                field /thenS nextPos.
     const parseStep/fbS
         match parseBranchBody /toks /ePos /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     okParse
-        emitIf field /condS code field /thenS code field /fbS code
+        emitIf field /condS code } field /thenS code } field /fbS code
         field /fbS nextPos.
 
 : Parses `while (...) { ... }` or `while cond body`.
@@ -481,54 +422,45 @@ v/parseRes/parseWhileForm l/em3Token/toks u64/wPos parseEnv/env
         match kindAt /toks /cPos
             case lParen true.
             else false.
-        ::.
     const parseStep/cs
         match parseCondExpr /toks /cPos /cStyle /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const parseStep/bs
-        match parseBranchBody /toks field /cs nextPos /env
+        match parseBranchBody /toks field /cs nextPos } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
-    okParse emitWhile field /cs code field /bs code field /bs nextPos.
+    okParse
+        emitWhile field /cs code } field /bs code
+        field /bs nextPos.
 
 : Parses C-style `foreach (seq as [T] $x) { ... }` starting at `'('`.
 : @dc l8590008600
 v/parseRes/parseCStyleForEach l/em3Token/toks u64/lpPos parseEnv/env
     const parseStep/seqS
-        match parseExprAt /toks wrapAdd /lpPos u64:1 /env
+        match parseExprAt /toks wrapAdd /lpPos u64:1 } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const u64/asPos skipTrivia /toks field /seqS nextPos.
     const b/hasAs
         match kindAt /toks /asPos
             case ident l/u8/akw eqIgnoreAsciiCase /akw b"as".
             else false.
-        ::.
     if not /hasAs
-        return parseErrAt /toks /asPos em3DiagKind:unexpectedToken
-        nop.
+        return parseErrAt /toks /asPos em3DiagKind:unexpectedToken.
     let u64/cur skipTrivia /toks wrapAdd /asPos u64:1.
     let dcs/elemTy oneDc dc:275.
     const b/isDirectVar
         match kindAt /toks /cur
             case dollarVar l/u8/v true.
             else false.
-        ::.
     if not /isDirectVar
-        do
-            const parseStep/ts
-                match parseTypeAt /toks /cur /env
-                    case err em3Diag/d return parseRes:err /d.
-                    case ok parseStep/s /s.
-                ::.
-            set /elemTy field /ts code.
-            set /cur skipTrivia /toks field /ts nextPos.
-        ::
-        nop.
+        const parseStep/ts
+            match parseTypeAt /toks /cur /env
+                case err em3Diag/d return parseRes:err /d.
+                case ok parseStep/s /s.
+        set /elemTy field /ts code.
+        set /cur skipTrivia /toks field /ts nextPos.
     const l/u8/varName
         match kindAt /toks /cur
             case dollarVar l/u8/vn /vn.
@@ -538,20 +470,17 @@ v/parseRes/parseCStyleForEach l/em3Token/toks u64/lpPos parseEnv/env
                     parseErrAt /toks
                         /cur
                         em3DiagKind:expectedIdentifier.
-        ::.
     const u64/rp skipTrivia /toks wrapAdd /cur u64:1.
     match kindAt /toks /rp
         case rParen nop.
         else
             return parseErrAt /toks /rp em3DiagKind:unclosedDelimiter.
-    ::.
     const parseStep/bs
-        match parseBranchBody /toks wrapAdd /rp u64:1 /env
+        match parseBranchBody /toks wrapAdd /rp u64:1 } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     okParse
-        emitForEach /elemTy /varName field /seqS code field /bs code
+        emitForEach /elemTy /varName field /seqS code } field /bs code
         field /bs nextPos.
 
 : Parses StageR `foreach T/x seq body` or dispatches C-style
@@ -562,19 +491,16 @@ v/parseRes/parseForEachForm l/em3Token/toks u64/fPos parseEnv/env
     match kindAt /toks /p1
         case lParen return parseCStyleForEach /toks /p1 /env.
         else nop.
-    ::.
     const parseStep/ts
         match parseTypeAt /toks /p1 /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const u64/slPos field /ts nextPos.
     match kindAt /toks /slPos
         case slash nop.
         else
             return
                 parseErrAt /toks /slPos em3DiagKind:unexpectedToken.
-    ::.
     const l/u8/vn
         match kindAt /toks wrapAdd /slPos u64:1
             case ident l/u8/nm /nm.
@@ -583,17 +509,14 @@ v/parseRes/parseForEachForm l/em3Token/toks u64/fPos parseEnv/env
                     parseErrAt /toks
                         wrapAdd /slPos u64:1
                         em3DiagKind:expectedIdentifier.
-        ::.
     const parseStep/seqS
-        match parseExprAt /toks wrapAdd /slPos u64:2 /env
+        match parseExprAt /toks wrapAdd /slPos u64:2 } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const parseStep/bodyS
-        match parseBranchBody /toks field /seqS nextPos /env
+        match parseBranchBody /toks field /seqS nextPos } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     okParse
         emitForEach
             field /ts code
@@ -610,29 +533,26 @@ v/parseRes/parseTaggedCtorAfterType l/em3Token/toks u64/argPos
         match get /tyCode u64:0
             case some dc/c /c.
             case none dc:0.
-        ::.
     const dcs/innerTy
         match slice /tyCode u64:1 len /tyCode
             case some dcs/s /s.
             case none oneDc dc:275.
-        ::.
-    if and eq /headDc dc:2674 eqIgnoreAsciiCase /vtag b"none"
-        return okParse concat oneDc dc:2234 /innerTy /argPos
-        nop.
+    if and eq /headDc dc:2674 } eqIgnoreAsciiCase /vtag b"none"
+        return okParse concat oneDc dc:2234 } /innerTy } /argPos.
     const parseStep/pay
         match parseExprAt /toks /argPos /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const dc/ctorDc
         if eq /headDc dc:2674
-            dc:2235
+            dc:2235.
         elif eqIgnoreAsciiCase /vtag b"ok"
-            dc:2236
+            dc:2236.
         else
             dc:2237.
     okParse
-        joinDcsChunks l/dcs: oneDc /ctorDc /innerTy field /pay code ::
+        joinDcsChunks
+            l/dcs: oneDc /ctorDc } /innerTy field /pay code } }
         field /pay nextPos.
 
 : Parses `T[]: [...]` or `l/T: ... ::` when `tyCode` starts with
@@ -644,13 +564,11 @@ v/option/parseRes/tryParseTypedListAfterColon l/em3Token/toks
         match get /tyCode u64:0
             case some dc/c /c.
             case none dc:0.
-        ::.
-    if ne /c0 dc:2576 return option/parseRes:none nop.
+    if ne /c0 dc:2576 } return option/parseRes:none.
     const dcs/elTy
         match slice /tyCode u64:1 len /tyCode
             case some dcs/s /s.
             case none oneDc dc:275.
-        ::.
     const u64/nextTok skipTrivia /toks wrapAdd /colonPos u64:1.
     match kindAt /toks /nextTok
         case lBracket
@@ -662,7 +580,6 @@ v/option/parseRes/tryParseTypedListAfterColon l/em3Token/toks
                     wrapAdd /colonPos u64:1
                     /elTy
                     /env.
-    ::.
 
 : Parses StageR `option/T:some`, `result/T:ok`, `error:tag`, `l/T:
 : ...`,
@@ -679,19 +596,16 @@ v/option/parseRes/tryParseTypedHeadExpr l/em3Token/toks u64/identPos
                         return
                             option/parseRes:some
                                 okParse
-                                    concat oneDc dc:2238
+                                    concat
+                                        oneDc dc:2238
                                         emitIdent /tag
                                     wrapAdd /identPos u64:3.
                     else nop.
-                ::.
             else nop.
-        ::
-        nop.
     const parseStep/ts
         match parseTypeAt /toks /identPos /env
             case err em3Diag/ignored return option/parseRes:none.
             case ok parseStep/s /s.
-        ::.
     const u64/afterTy field /ts nextPos.
     const dcs/tyCode field /ts code.
     match kindAt /toks /afterTy
@@ -705,7 +619,6 @@ v/option/parseRes/tryParseTypedHeadExpr l/em3Token/toks u64/identPos
                                 /vname
                             wrapAdd /afterTy u64:2.
                 else option/parseRes:none.
-            ::.
         case colon
             tryParseTypedListAfterColon /toks /afterTy /tyCode /env.
         case tightColon
@@ -718,9 +631,7 @@ v/option/parseRes/tryParseTypedHeadExpr l/em3Token/toks u64/identPos
                             /vtag
                             /env.
                 else option/parseRes:none.
-            ::.
         else option/parseRes:none.
-    ::.
 
 : Parses a Polish-prefix VSO built-in or routine call (`add /a /b`,
 : `add? /a /b`).
@@ -731,23 +642,17 @@ v/parseRes/parsePrefixVerbExpr l/em3Token/toks u64/verbPos l/u8/name
     let b/prop false.
     match kindAt /toks /cur
         case qMark
-            if not field tokAt /toks /cur spaceBefore
-                do
-                    set /prop true.
-                    set /cur wrapAdd /cur u64:1.
-                ::
-                nop.
+            if not field tokAt /toks /cur } spaceBefore
+                set /prop true.
+                set /cur wrapAdd /cur u64:1.
         case slash
             if
-                and not field tokAt /toks /cur spaceBefore
-                    field tokAt /toks /cur spaceAfter
-                do
-                    set /prop true.
-                    set /cur wrapAdd /cur u64:1.
-                ::
-                nop.
+                    and
+                        not field tokAt /toks /cur } spaceBefore
+                        field tokAt /toks /cur } spaceAfter
+                set /prop true.
+                set /cur wrapAdd /cur u64:1.
         else nop.
-    ::.
     const u64/arity
         match unaryBuiltinDc /name
             case some dc/u u64:1.
@@ -758,23 +663,18 @@ v/parseRes/parsePrefixVerbExpr l/em3Token/toks u64/verbPos l/u8/name
                         match ternaryBuiltinDc /name
                             case some dc/t u64:3.
                             case none u64:0.
-                        ::.
-                ::.
-        ::.
     let buf/dcs/args bufNew dcs /arity.
     let u64/k u64:0.
-    while lt /k /arity do
+    while lt /k /arity
         const parseStep/as
             match parseExprAt /toks /cur /env
                 case err em3Diag/d return parseRes:err /d.
                 case ok parseStep/s /s.
-            ::.
         bufPush /args field /as code.
         set /cur field /as nextPos.
         set /k wrapAdd /k u64:1.
-    ::.
     const dcs/callCode emitCallOrBuiltin /name bufFreeze /args.
-    okParse if /prop emitPropagate /callCode /callCode /cur.
+    okParse if /prop emitPropagate /callCode } /callCode } /cur.
 
 : Dispatches identifier-headed primary expressions (`true`, `false`,
 : `nop`, `do`, `if`, `while`, `foreach`, `var`, typed heads, calls).
@@ -783,67 +683,48 @@ v/parseRes/parseIdentPrimary l/em3Token/toks u64/p l/u8/word
         parseEnv/env
     const u64/p1 wrapAdd /p u64:1.
     if eqIgnoreAsciiCase /word b"true"
-        return okParse emitBoolLit true /p1
-        nop.
+        return okParse emitBoolLit true } /p1.
     if eqIgnoreAsciiCase /word b"false"
-        return okParse emitBoolLit false /p1
-        nop.
+        return okParse emitBoolLit false } /p1.
     if eqIgnoreAsciiCase /word b"nop"
-        return okParse oneDc dc:2455 /p1
-        nop.
+        return okParse oneDc dc:2455 } /p1.
     if eqIgnoreAsciiCase /word b"break"
-        return okParse oneDc dc:2451 /p1
-        nop.
+        return okParse oneDc dc:2451 } /p1.
     if eqIgnoreAsciiCase /word b"continue"
-        return okParse oneDc dc:2452 /p1
-        nop.
+        return okParse oneDc dc:2452 } /p1.
     if eqIgnoreAsciiCase /word b"do"
-        return parseBlockBody /toks /p1 false /env
-        nop.
+        return parseBlockBody /toks /p1 false /env.
     if eqIgnoreAsciiCase /word b"if"
-        return parseIfChain /toks /p /env
-        nop.
+        return parseIfChain /toks /p /env.
     if eqIgnoreAsciiCase /word b"while"
-        return parseWhileForm /toks /p /env
-        nop.
+        return parseWhileForm /toks /p /env.
     if eqIgnoreAsciiCase /word b"foreach"
-        return parseForEachForm /toks /p /env
-        nop.
+        return parseForEachForm /toks /p /env.
     if eqIgnoreAsciiCase /word b"var"
-        return parseSpeakableVarRef /toks /p /env
-        nop.
+        return parseSpeakableVarRef /toks /p /env.
     if eqIgnoreAsciiCase /word b"conv"
-        do
-            let u64/argStart /p1.
-            let b/convProp false.
-            match kindAt /toks /p1
-                case qMark
-                    if not field tokAt /toks /p1 spaceBefore
-                        do
-                            set /convProp true.
-                            set /argStart wrapAdd /p1 u64:1.
-                        ::
-                        nop.
-                else nop.
-            ::.
-            const parseStep/valS
-                match parseExprAt /toks /argStart /env
-                    case err em3Diag/d return parseRes:err /d.
-                    case ok parseStep/s /s.
-                ::.
-            const parseStep/tyS
-                match parseTypeAt /toks field /valS nextPos /env
-                    case err em3Diag/d return parseRes:err /d.
-                    case ok parseStep/s /s.
-                ::.
-            const dcs/convCode
-                emitTotalConv field /valS code field /tyS code.
-            return
-                okParse
-                    if /convProp emitPropagate /convCode /convCode
-                    field /tyS nextPos.
-        ::
-        nop.
+        let u64/argStart /p1.
+        let b/convProp false.
+        match kindAt /toks /p1
+            case qMark
+                if not field tokAt /toks /p1 } spaceBefore
+                    set /convProp true.
+                    set /argStart wrapAdd /p1 u64:1.
+            else nop.
+        const parseStep/valS
+            match parseExprAt /toks /argStart /env
+                case err em3Diag/d return parseRes:err /d.
+                case ok parseStep/s /s.
+        const parseStep/tyS
+            match parseTypeAt /toks field /valS nextPos } /env
+                case err em3Diag/d return parseRes:err /d.
+                case ok parseStep/s /s.
+        const dcs/convCode
+            emitTotalConv field /valS code } field /tyS code.
+        return
+            okParse
+                if /convProp emitPropagate /convCode } /convCode
+                field /tyS nextPos.
     match kindAt /toks /p1
         case lParen
             return
@@ -853,13 +734,10 @@ v/parseRes/parseIdentPrimary l/em3Token/toks u64/p l/u8/word
                         okParse
                             emitCallOrBuiltin /word field /as args
                             field /as nextPos.
-                ::.
         else nop.
-    ::.
     match tryParseTypedHeadExpr /toks /p /word /env
         case some parseRes/tr return /tr.
         case none nop.
-    ::.
     parsePrefixVerbExpr /toks /p /word /env.
 
 : Parses primary expressions (literals, sigils, blocks, conditionals,
@@ -869,11 +747,11 @@ v/parseRes/parsePrimaryExpr l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.
     const u64/p1 wrapAdd /p u64:1.
     match kindAt /toks /p
-        case intLit intLitPayload/il okParse emitIntLit /il /p1.
-        case bytesLit l/u8/bs okParse emitBytesLit /bs /p1.
-        case rawStr dcs/s okParse emitStringLit /s /p1.
-        case rawDcs dcs/s okParse emitDcsLit /s /p1.
-        case dcScalar dc/c okParse emitDcScalarLit /c /p1.
+        case intLit intLitPayload/il okParse emitIntLit /il } /p1.
+        case bytesLit l/u8/bs okParse emitBytesLit /bs } /p1.
+        case rawStr dcs/s okParse emitStringLit /s } /p1.
+        case rawDcs dcs/s okParse emitDcsLit /s } /p1.
+        case dcScalar dc/c okParse emitDcScalarLit /c } /p1.
         case interpStr l/interpPiece/ps
             lowerInterpPieces /toks /p /ps false false /env.
         case interpDcs l/interpPiece/ps
@@ -883,19 +761,18 @@ v/parseRes/parsePrimaryExpr l/em3Token/toks u64/pos parseEnv/env
         case rawDcBlock l/interpPiece/ps
             lowerInterpPieces /toks /p /ps true false /env.
         case dollarVar l/u8/vn
-            okParse emitValueRef option/dcs:none /vn /p1.
+            okParse emitValueRef option/dcs:none /vn } /p1.
         case ampVar l/u8/vn
-            okParse emitValueRef option/dcs:none /vn /p1.
+            okParse emitValueRef option/dcs:none /vn } /p1.
         case ampSecretVar l/u8/vn
-            okParse emitValueRef option/dcs:none /vn /p1.
+            okParse emitValueRef option/dcs:none /vn } /p1.
         case slashVar l/u8/vn
-            okParse emitValueRef option/dcs:none /vn /p1.
+            okParse emitValueRef option/dcs:none /vn } /p1.
         case lParen parseCondExpr /toks /p true /env.
-        case lBracket parseBracketList /toks /p oneDc dc:275 /env.
+        case lBracket parseBracketList /toks /p oneDc dc:275 } /env.
         case lBrace parseBlockBody /toks /p1 true /env.
         case ident l/u8/word parseIdentPrimary /toks /p /word /env.
         else parseErrAt /toks /p em3DiagKind:expectedExpression.
-    ::.
 
 : Tries `.to/<T>()` explicit UFCS conversion starting at `/<`
 : (`slPos`).
@@ -903,16 +780,14 @@ v/parseRes/parsePrimaryExpr l/em3Token/toks u64/pos parseEnv/env
 v/option/parseRes/tryParseDotToConv l/em3Token/toks u64/slPos dcs/recv
         parseEnv/env
     const parseStep/ts
-        match parseTypeAt /toks wrapAdd /slPos u64:1 /env
+        match parseTypeAt /toks wrapAdd /slPos u64:1 } /env
             case err em3Diag/d
                 return option/parseRes:some parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const u64/gtPos skipTrivia /toks field /ts nextPos.
     match kindAt /toks /gtPos
         case gt nop.
         else return option/parseRes:none.
-    ::.
     match kindAt /toks wrapAdd /gtPos u64:1
         case lParen
             match kindAt /toks wrapAdd /gtPos u64:2
@@ -922,9 +797,7 @@ v/option/parseRes/tryParseDotToConv l/em3Token/toks u64/slPos dcs/recv
                             emitTotalConv /recv field /ts code
                             wrapAdd /gtPos u64:3.
                 else option/parseRes:none.
-            ::.
         else option/parseRes:none.
-    ::.
 
 : Completes `.to/<T>()`, `.fnName(args...)` UFCS, or `.field` access.
 : @dc l8590008609
@@ -939,7 +812,6 @@ v/parseRes/parseDotSuffix l/em3Token/toks u64/dotPos dcs/recv
                     parseErrAt /toks
                         /mPos
                         em3DiagKind:expectedIdentifier.
-        ::.
     const u64/afterM wrapAdd /mPos u64:1.
     if eqIgnoreAsciiCase /mname b"to"
         match kindAt /toks /afterM
@@ -947,28 +819,22 @@ v/parseRes/parseDotSuffix l/em3Token/toks u64/dotPos dcs/recv
                 match tryParseDotToConv /toks /afterM /recv /env
                     case some parseRes/r return /r.
                     case none nop.
-                ::.
             else nop.
-        ::
-        nop.
     match kindAt /toks /afterM
         case lParen
             match parseParenArgs /toks /afterM /env
                 case err em3Diag/d parseRes:err /d.
-                case ok argsStep/as do
+                case ok argsStep/as
                     const l/dcs/fullArgs
-                        concat l/dcs: /recv :: field /as args.
+                        concat l/dcs: /recv } field /as args.
                     okParse
                         emitCallOrBuiltin /mname /fullArgs
                         field /as nextPos.
-                ::.
-            ::.
         else
             okParse
                 joinDcsChunks
-                    l/dcs: oneDc dc:2549 /recv emitIdent /mname ::
+                    l/dcs: oneDc dc:2549 } /recv emitIdent /mname } }
                 /afterM.
-    ::.
 
 : Parses tight `.` UFCS/field/conversion chains and postfix `?`
 : propagation.
@@ -978,28 +844,22 @@ v/parseRes/parsePostfixExpr l/em3Token/toks u64/pos parseEnv/env
         match parsePrimaryExpr /toks /pos /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     let dcs/acc field /base code.
     let u64/cur field /base nextPos.
     let b/more true.
-    while /more do
+    while /more
         match kindAt /toks /cur
-            case qMark do
+            case qMark
                 set /acc emitPropagate /acc.
                 set /cur wrapAdd /cur u64:1.
-            ::.
-            case tightDot do
+            case tightDot
                 const parseStep/ds
                     match parseDotSuffix /toks /cur /acc /env
                         case err em3Diag/d return parseRes:err /d.
                         case ok parseStep/s /s.
-                    ::.
                 set /acc field /ds code.
                 set /cur field /ds nextPos.
-            ::.
             else set /more false.
-        ::.
-    ::.
     okParse /acc /cur.
 
 : Parses prefix unary operators (`-`, `!`, `~'`).
@@ -1012,20 +872,16 @@ v/parseRes/parseUnaryExpr l/em3Token/toks u64/pos parseEnv/env
             case bitNot option/dc:some dc:2524.
             case tightMinus option/dc:some dc:2559.
             else option/dc:none.
-        ::.
     match /uopOpt
         case none parsePostfixExpr /toks /p /env.
-        case some dc/opDc do
+        case some dc/opDc
             const parseStep/sub
-                match parseUnaryExpr /toks wrapAdd /p u64:1 /env
+                match parseUnaryExpr /toks wrapAdd /p u64:1 } /env
                     case err em3Diag/d return parseRes:err /d.
                     case ok parseStep/s /s.
-                ::.
             okParse
                 emitUnaryOp /opDc field /sub code
                 field /sub nextPos.
-        ::.
-    ::.
 
 : Precedence-climbing infix expression parser (`minPrec >= 1`).
 : @dc l8590008612
@@ -1035,46 +891,39 @@ v/parseRes/parseExprPrec l/em3Token/toks u64/pos u8/minPrec
         match parseUnaryExpr /toks /pos /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     let dcs/lhs field /lhsStep code.
     let u64/cur field /lhsStep nextPos.
     let b/more true.
-    while /more do
+    while /more
         const u64/opPos skipInlineComments /toks /cur.
         const infixInfo/info classifyInfix kindAt /toks /opPos.
-        if or eq field /info prec u8:0 lt field /info prec /minPrec
-            set /more false
+        if
+                or
+                    eq field /info prec } u8:0
+                    lt field /info prec } /minPrec
+            set /more false.
         elif field /info isPipe
-            do
-                const u64/fnPos skipTrivia /toks wrapAdd /opPos u64:1.
-                match kindAt /toks /fnPos
-                    case ident l/u8/pipeFn do
-                        set /lhs
-                            emitCallOrBuiltin /pipeFn l/dcs: /lhs ::.
-                        set /cur wrapAdd /fnPos u64:1.
-                    ::.
-                    else
-                        return
-                            parseErrAt /toks
-                                /fnPos
-                                em3DiagKind:expectedIdentifier.
-                ::.
-            ::
+            const u64/fnPos skipTrivia /toks wrapAdd /opPos u64:1.
+            match kindAt /toks /fnPos
+                case ident l/u8/pipeFn
+                    set /lhs emitCallOrBuiltin /pipeFn l/dcs: /lhs }.
+                    set /cur wrapAdd /fnPos u64:1.
+                else
+                    return
+                        parseErrAt /toks
+                            /fnPos
+                            em3DiagKind:expectedIdentifier.
         else
-            do
-                const parseStep/rhsStep
-                    match
+            const parseStep/rhsStep
+                match
                         parseExprPrec /toks
                             wrapAdd /opPos u64:1
-                            wrapAdd field /info prec u8:1
+                            wrapAdd field /info prec } u8:1
                             /env
-                        case err em3Diag/d return parseRes:err /d.
-                        case ok parseStep/s /s.
-                    ::.
-                set /lhs applyInfixOp /info /lhs field /rhsStep code.
-                set /cur field /rhsStep nextPos.
-            ::.
-    ::.
+                    case err em3Diag/d return parseRes:err /d.
+                    case ok parseStep/s /s.
+            set /lhs applyInfixOp /info /lhs field /rhsStep code.
+            set /cur field /rhsStep nextPos.
     okParse /lhs /cur.
 
 : Parses any EM3 expression starting at `pos`.
@@ -1087,19 +936,16 @@ pub v/parseRes/parseExprAt l/em3Token/toks u64/pos parseEnv/env
 v/parseRes/parseSpeakableBinding l/em3Token/toks u64/varPos b/isConst
         b/isPub parseEnv/env
     const parseStep/ts
-        match parseTypeAt /toks wrapAdd /varPos u64:1 /env
+        match parseTypeAt /toks wrapAdd /varPos u64:1 } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const u64/v2Pos skipTrivia /toks field /ts nextPos.
     const b/okVar
         match kindAt /toks /v2Pos
             case ident l/u8/vw eqIgnoreAsciiCase /vw b"var".
             else false.
-        ::.
     if not /okVar
-        return parseErrAt /toks /v2Pos em3DiagKind:unexpectedToken
-        nop.
+        return parseErrAt /toks /v2Pos em3DiagKind:unexpectedToken.
     const u64/nmPos skipTrivia /toks wrapAdd /v2Pos u64:1.
     const l/u8/nm
         match kindAt /toks /nmPos
@@ -1109,16 +955,18 @@ v/parseRes/parseSpeakableBinding l/em3Token/toks u64/varPos b/isConst
                     parseErrAt /toks
                         /nmPos
                         em3DiagKind:expectedIdentifier.
-        ::.
     const parseStep/vs
-        match parseExprAt /toks wrapAdd /nmPos u64:1 /env
+        match parseExprAt /toks wrapAdd /nmPos u64:1 } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const dcs/outCode
         if /isConst
-            emitConst /isPub field /ts code /nm field /vs code
-            emitLet field /ts code /nm option/dcs:some field /vs code.
+            emitConst /isPub field /ts code } /nm field /vs code.
+        else
+            emitLet
+                field /ts code
+                /nm
+                option/dcs:some field /vs code.
     okParse /outCode consumeOptTerminator /toks field /vs nextPos.
 
 : Parses `let` or `const` local/top binding (`let [T] [$]x [= init]`,
@@ -1131,38 +979,30 @@ pub v/parseRes/parseLocalBinding l/em3Token/toks u64/kwPos b/isConst
         match kindAt /toks /cur
             case ident l/u8/w1 eqIgnoreAsciiCase /w1 b"var".
             else false.
-        ::.
     if /isSpeakable
-        return parseSpeakableBinding /toks /cur /isConst /isPub /env
-        nop.
+        return parseSpeakableBinding /toks /cur /isConst /isPub /env.
     let dcs/bindTy oneDc dc:275.
     const b/needsType
         match kindAt /toks /cur
             case dollarVar l/u8/dv false.
             case ident l/u8/id1
                 match
-                    kindAt /toks
-                        skipInlineComments /toks wrapAdd /cur u64:1
+                        kindAt /toks
+                            skipInlineComments /toks
+                                wrapAdd /cur u64:1
                     case eq false.
                     else true.
-                ::.
             else false.
-        ::.
     if /needsType
-        do
-            const parseStep/ts
-                match parseTypeAt /toks /cur /env
-                    case err em3Diag/d return parseRes:err /d.
-                    case ok parseStep/s /s.
-                ::.
-            set /bindTy field /ts code.
-            set /cur field /ts nextPos.
-            match kindAt /toks /cur
-                case slash set /cur wrapAdd /cur u64:1.
-                else set /cur skipTrivia /toks /cur.
-            ::.
-        ::
-        nop.
+        const parseStep/ts
+            match parseTypeAt /toks /cur /env
+                case err em3Diag/d return parseRes:err /d.
+                case ok parseStep/s /s.
+        set /bindTy field /ts code.
+        set /cur field /ts nextPos.
+        match kindAt /toks /cur
+            case slash set /cur wrapAdd /cur u64:1.
+            else set /cur skipTrivia /toks /cur.
     const l/u8/bname
         match kindAt /toks /cur
             case dollarVar l/u8/vn /vn.
@@ -1172,32 +1012,28 @@ pub v/parseRes/parseLocalBinding l/em3Token/toks u64/kwPos b/isConst
                     parseErrAt /toks
                         /cur
                         em3DiagKind:expectedIdentifier.
-        ::.
     set /cur skipInlineComments /toks wrapAdd /cur u64:1.
     const b/uninitEnd
         match kindAt /toks /cur
             case semi true.
             case dotTerm true.
             else false.
-        ::.
-    if and not /isConst /uninitEnd
+    if and not /isConst } /uninitEnd
         return
             okParse
                 emitLet /bindTy /bname option/dcs:none
-                wrapAdd /cur u64:1
-        nop.
+                wrapAdd /cur u64:1.
     match kindAt /toks /cur
         case eq set /cur wrapAdd /cur u64:1.
         else nop.
-    ::.
     const parseStep/valS
         match parseExprAt /toks /cur /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const dcs/codeOut
         if /isConst
-            emitConst /isPub /bindTy /bname field /valS code
+            emitConst /isPub /bindTy /bname field /valS code.
+        else
             emitLet /bindTy /bname option/dcs:some field /valS code.
     okParse /codeOut consumeOptTerminator /toks field /valS nextPos.
 
@@ -1206,29 +1042,24 @@ pub v/parseRes/parseLocalBinding l/em3Token/toks u64/kwPos b/isConst
 v/parseRes/parseSetStmt l/em3Token/toks u64/setPos parseEnv/env
     const u64/p1 skipTrivia /toks wrapAdd /setPos u64:1.
     match kindAt /toks /p1
-        case slashVar l/u8/vn do
+        case slashVar l/u8/vn
             const parseStep/vs
-                match parseExprAt /toks wrapAdd /p1 u64:1 /env
+                match parseExprAt /toks wrapAdd /p1 u64:1 } /env
                     case err em3Diag/d return parseRes:err /d.
                     case ok parseStep/s /s.
-                ::.
             return
                 okParse
                     emitSet option/dcs:none /vn field /vs code
                     consumeOptTerminator /toks field /vs nextPos.
-        ::.
         else nop.
-    ::.
     const parseStep/ts
         match parseTypeAt /toks /p1 /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     const u64/sl field /ts nextPos.
     match kindAt /toks /sl
         case slash nop.
         else return parseErrAt /toks /sl em3DiagKind:unexpectedToken.
-    ::.
     const l/u8/vn
         match kindAt /toks wrapAdd /sl u64:1
             case ident l/u8/nm /nm.
@@ -1237,14 +1068,12 @@ v/parseRes/parseSetStmt l/em3Token/toks u64/setPos parseEnv/env
                     parseErrAt /toks
                         wrapAdd /sl u64:1
                         em3DiagKind:expectedIdentifier.
-        ::.
     const parseStep/vs
-        match parseExprAt /toks wrapAdd /sl u64:2 /env
+        match parseExprAt /toks wrapAdd /sl u64:2 } /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     okParse
-        emitSet option/dcs:some field /ts code /vn field /vs code
+        emitSet option/dcs:some field /ts code } } /vn field /vs code
         consumeOptTerminator /toks field /vs nextPos.
 
 : Parses `return [expr]` statement starting at `return` (`retPos`).
@@ -1263,16 +1092,14 @@ v/parseRes/parseReturnStmt l/em3Token/toks u64/retPos parseEnv/env
                     emitReturn option/dcs:none
                     wrapAdd /afterRet u64:1.
         case newline
-            return okParse emitReturn option/dcs:none /afterRet.
+            return okParse emitReturn option/dcs:none } /afterRet.
         case rBrace
-            return okParse emitReturn option/dcs:none /afterRet.
+            return okParse emitReturn option/dcs:none } /afterRet.
         else nop.
-    ::.
     const parseStep/rv
         match parseExprAt /toks /afterRet /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     okParse
         emitReturn option/dcs:some field /rv code
         consumeOptTerminator /toks field /rv nextPos.
@@ -1286,48 +1113,41 @@ pub v/parseRes/parseStmtAt l/em3Token/toks u64/pos parseEnv/env
     match kindAt /toks /p
         case dollarVar l/u8/vn
             match kindAt /toks /nextInline
-                case eq do
+                case eq
                     const parseStep/vs
                         match
-                            parseExprAt /toks
-                                wrapAdd /nextInline u64:1
-                                /env
+                                parseExprAt /toks
+                                    wrapAdd /nextInline u64:1
+                                    /env
                             case err em3Diag/d return parseRes:err /d.
                             case ok parseStep/s /s.
-                        ::.
                     return
                         okParse
                             emitSet option/dcs:none /vn field /vs code
                             consumeOptTerminator /toks
                                 field /vs nextPos.
-                ::.
                 else nop.
-            ::.
-        case ident l/u8/kw do
+        case ident l/u8/kw
             if
-                or eqIgnoreAsciiCase /kw b"let"
-                    eqIgnoreAsciiCase /kw b"dim"
-                return parseLocalBinding /toks /p false false /env
-                nop.
+                    or
+                        eqIgnoreAsciiCase /kw b"let"
+                        eqIgnoreAsciiCase /kw b"dim"
+                return parseLocalBinding /toks /p false false /env.
             if eqIgnoreAsciiCase /kw b"const"
-                return parseLocalBinding /toks /p true false /env
-                nop.
+                return parseLocalBinding /toks /p true false /env.
             if eqIgnoreAsciiCase /kw b"set"
-                return parseSetStmt /toks /p /env
-                nop.
+                return parseSetStmt /toks /p /env.
             if eqIgnoreAsciiCase /kw b"return"
-                return parseReturnStmt /toks /p /env
-                nop.
+                return parseReturnStmt /toks /p /env.
             match kindAt /toks /nextInline
-                case eq do
+                case eq
                     const parseStep/vs
                         match
-                            parseExprAt /toks
-                                wrapAdd /nextInline u64:1
-                                /env
+                                parseExprAt /toks
+                                    wrapAdd /nextInline u64:1
+                                    /env
                             case err em3Diag/d return parseRes:err /d.
                             case ok parseStep/s /s.
-                        ::.
                     return
                         okParse
                             emitConst false
@@ -1336,17 +1156,12 @@ pub v/parseRes/parseStmtAt l/em3Token/toks u64/pos parseEnv/env
                                 field /vs code
                             consumeOptTerminator /toks
                                 field /vs nextPos.
-                ::.
                 else nop.
-            ::.
-        ::.
         else nop.
-    ::.
     const parseStep/es
         match parseExprAt /toks /p /env
             case err em3Diag/d return parseRes:err /d.
             case ok parseStep/s /s.
-        ::.
     okParse
         field /es code
         consumeOptTerminator /toks field /es nextPos.

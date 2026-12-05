@@ -22,15 +22,15 @@
 : System-graph format converter discovery, shortest-path BFS,
 : and Option B `Dc 1940` multi-step converter chain execution.
 ns std/formats/dcstring/converter_chain.
-use std/dctf: dcShortId ::.
+use std/dctf: dcShortId }.
 use std/utilities/seq:
     dcAtOr listContainsU128 emptyU128Set u128SetContains u128SetInsert
     isSysRegionId
-::.
+}.
 use std/formats/dcstring/framing:
     strStep errRecord stripLeadingComments isTransformationCategoryDcs
     readStringLiteralAt
-::.
+}.
 use std/formats/dcdata/graph_client:
     capClient capCallRes capRawBytesRes capOptNodeRes wasmDecompRes
     capU128ListRes capTripleListRes tripleRec capBoolRes propEntry
@@ -40,11 +40,11 @@ use std/formats/dcdata/graph_client:
     resolveStageLOrRDecomp resolveWasmDecomp
     execPureWasmBytesToRawBytes execPureWasmToRawBytes
     execPureWasmBytesStep execPureWasmStep
-::.
+}.
 use std/formats/dcstring/bundler:
     bundleDcModuleDeps prependStage0KvMap
     buildStageLConverterEntryModule
-::.
+}.
 
 : Single converter step `(src, dst, routineDc, isStageL, ...)`.
 : @dc l8589992782
@@ -84,15 +84,14 @@ pub struct convStepOptRes
 : @dc l8589992845
 v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
     const u128/su u128FromDc /subj.
-    if or lt /su u128:2228224 gt /su u128:3342335
+    if or lt /su u128:2228224 } gt /su u128:3342335
         return
             structNew capBoolRes:
                 cli /cli
                 ok true
                 val false
-                errTokens l/dc: ::
-            ::
-        nop.
+                errTokens l/dc: }
+            }.
     const capTripleListRes/inst
         queryTriples /cli true dc:586 true /subj false dc:0.
     let capClient/curCli field /inst cli.
@@ -103,108 +102,82 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                 ok false
                 val false
                 errTokens field /inst errTokens
-            ::
-        nop.
-    foreach tripleRec/t field /inst triples do
+            }.
+    foreach tripleRec/t: field /inst triples
         const u128/ou u128FromDc field /t obj.
         if isSysRegionId /ou
-            do
-                const capOptNodeRes/nr queryNodeExpanded /curCli /ou.
-                set /curCli field /nr cli.
-                if eq field /nr tag u8:2
-                    return
-                        structNew capBoolRes:
-                            cli /curCli
-                            ok false
-                            val false
-                            errTokens field /nr payload
-                        ::
-                    nop.
-                if
-                    and eq field /nr tag u8:1
+            const capOptNodeRes/nr queryNodeExpanded /curCli /ou.
+            set /curCli field /nr cli.
+            if eq field /nr tag } u8:2
+                return
+                    structNew capBoolRes:
+                        cli /curCli
+                        ok false
+                        val false
+                        errTokens field /nr payload
+                    }.
+            if
+                    and
+                        eq field /nr tag } u8:1
                         isTransformationCategoryDcs field /nr payload
-                    return
-                        structNew capBoolRes:
-                            cli /curCli
-                            ok true
-                            val true
-                            errTokens l/dc: ::
-                        ::
-                    nop.
-                const capPropListRes/cn
-                    queryMultiProperty /curCli field /t obj dc:572.
-                set /curCli field /cn cli.
-                if not field /cn ok
-                    return
-                        structNew capBoolRes:
-                            cli /curCli
-                            ok false
-                            val false
-                            errTokens field /cn errTokens
-                        ::
-                    nop.
-                foreach propEntry/pe field /cn props do
-                    const u128/vu u128FromDc field /pe val.
-                    if isSysRegionId /vu
-                        do
-                            const capOptNodeRes/vnr
-                                queryNodeExpanded /curCli /vu.
-                            set /curCli field /vnr cli.
-                            if eq field /vnr tag u8:2
-                                return
-                                    structNew capBoolRes:
-                                        cli /curCli
-                                        ok false
-                                        val false
-                                        errTokens field /vnr payload
-                                    ::
-                                nop.
-                            if eq field /vnr tag u8:1
-                                do
-                                    let l/dc/candChars
-                                        field /vnr payload.
-                                    if
-                                        and gt len /candChars u64:0
-                                            eq
-                                                dcAtOr /candChars
-                                                    u64:0
-                                                    dc:0
-                                                dc:260
-                                        match
-                                            readStringLiteralAt
-                                                /candChars
-                                                u64:0
-                                            case ok strStep/st
-                                                set /candChars
-                                                    field /st payload.
-                                            case err l/dc/_e nop.
-                                        ::
-                                        nop.
-                                    if
-                                        isTransformationCategoryDcs
-                                            /candChars
-                                        return
-                                            structNew capBoolRes:
-                                                cli /curCli
-                                                ok true
-                                                val true
-                                                errTokens l/dc: ::
-                                            ::
-                                        nop.
-                                ::
-                                nop.
-                        ::
-                        nop.
-                ::.
-            ::
-            nop.
-    ::.
+                return
+                    structNew capBoolRes:
+                        cli /curCli
+                        ok true
+                        val true
+                        errTokens l/dc: }
+                    }.
+            const capPropListRes/cn
+                queryMultiProperty /curCli field /t obj } dc:572.
+            set /curCli field /cn cli.
+            if not field /cn ok
+                return
+                    structNew capBoolRes:
+                        cli /curCli
+                        ok false
+                        val false
+                        errTokens field /cn errTokens
+                    }.
+            foreach propEntry/pe: field /cn props
+                const u128/vu u128FromDc field /pe val.
+                if isSysRegionId /vu
+                    const capOptNodeRes/vnr
+                        queryNodeExpanded /curCli /vu.
+                    set /curCli field /vnr cli.
+                    if eq field /vnr tag } u8:2
+                        return
+                            structNew capBoolRes:
+                                cli /curCli
+                                ok false
+                                val false
+                                errTokens field /vnr payload
+                            }.
+                    if eq field /vnr tag } u8:1
+                        let l/dc/candChars field /vnr payload.
+                        if
+                                and
+                                    gt len /candChars } u64:0
+                                    eq
+                                        dcAtOr /candChars u64:0 dc:0
+                                        dc:260
+                            match readStringLiteralAt /candChars u64:0
+                                case ok strStep/st
+                                    set /candChars field /st payload.
+                                case err l/dc/_e nop.
+                        if isTransformationCategoryDcs /candChars
+                            return
+                                structNew capBoolRes:
+                                    cli /curCli
+                                    ok true
+                                    val true
+                                    errTokens l/dc: }
+                                }.
     structNew capBoolRes:
         cli /curCli
         ok true
         val false
-        errTokens l/dc: ::
-    ::.
+        errTokens l/dc: }
+    }.
 
 : Returns true iff converter `subj` is marked preferred.
 : @dc l8589992846
@@ -212,10 +185,10 @@ v/capBoolRes/isConverterPreferred capClient/cli dc/subj
     const capBoolRes/ep
         isDirectStatementPresent /cli dc:584 /subj dc:570.
     let capClient/curCli field /ep cli.
-    if not field /ep ok return /ep nop.
-    if field /ep val return /ep nop.
-    const l/dc/preds l/dc: dc:611 dc:571 dc:614 ::.
-    foreach dc/pred /preds do
+    if not field /ep ok } } return /ep.
+    if field /ep val } return /ep.
+    const l/dc/preds l/dc: dc:611 dc:571 dc:614 }.
+    foreach dc/pred: /preds
         const capPropListRes/pr
             queryMultiProperty /curCli /subj /pred.
         set /curCli field /pr cli.
@@ -226,69 +199,62 @@ v/capBoolRes/isConverterPreferred capClient/cli dc/subj
                     ok false
                     val false
                     errTokens field /pr errTokens
-                ::
-            nop.
-        foreach propEntry/pe field /pr props do
+                }.
+        foreach propEntry/pe: field /pr props
             const capBoolRes/p
                 hasAnyPreferenceOrPrefCheck /curCli field /pe hasAId.
             set /curCli field /p cli.
-            if not field /p ok return /p nop.
-            if field /p val return /p nop.
-        ::.
-    ::.
+            if not field /p ok } } return /p.
+            if field /p val } return /p.
     structNew capBoolRes:
         cli /curCli
         ok true
         val false
-        errTokens l/dc: ::
-    ::.
+        errTokens l/dc: }
+    }.
 
 : Returns true iff statement `stmtId` carries preference metadata.
 : @dc l8589992847
 v/capBoolRes/hasAnyPreferenceOrPrefCheck capClient/cli u128/stmtId
-    isDirectStatementPresent /cli dc:584 dcFromU128 /stmtId dc:570.
+    isDirectStatementPresent /cli dc:584 dcFromU128 /stmtId } dc:570.
 
 : Deterministically sorts converter steps by priority and ID.
 : @dc l8589992848
 v/l/convStep/sortConverterSteps l/convStep/steps
     const u64/n len /steps.
-    if le /n u64:1 return /steps nop.
+    if le /n u64:1 } return /steps.
     let buf/convStep/arr bufNew convStep /n.
     bufExtend /arr /steps.
     let u64/i u64:1.
-    while lt /i /n do
+    while lt /i /n
         const convStep/key
             match get /arr /i
                 case some convStep/s /s.
                 case none break.
-            ::.
         let u64/j /i.
-        while gt /j u64:0 do
+        while gt /j u64:0
             const u64/jm1 wrapSub /j u64:1.
             const convStep/prev
                 match get /arr /jm1
                     case some convStep/s /s.
                     case none break.
-                ::.
             const b/keyPref field /key preferred.
             const b/prevPref field /prev preferred.
             const b/earlier
-                or and /keyPref not /prevPref
-                    and eq /keyPref /prevPref
-                        lt field /key subjId field /prev subjId.
-            if not /earlier break nop.
+                or
+                    and /keyPref not /prevPref
+                    and
+                        eq /keyPref /prevPref
+                        lt field /key subjId } field /prev subjId.
+            if not /earlier } break.
             match bufSet /arr /j /prev
                 case ok nop.
                 case err error/_e break.
-            ::.
             set /j /jm1.
-        ::.
         match bufSet /arr /j /key
             case ok nop.
             case err error/_e break.
-        ::.
         set /i wrapAdd /i u64:1.
-    ::.
     bufFreeze /arr.
 
 : Lists all active format converter steps from the graph.
@@ -302,32 +268,26 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
             structNew convListRes:
                 cli /curCli
                 ok false
-                steps l/convStep: ::
+                steps l/convStep: }
                 errTokens field /fmtHasA errTokens
-            ::
-        nop.
+            }.
     let buf/convStep/out bufNew convStep u64:16.
     let buf/u128/seenSubj bufNew u128 u64:16.
-    foreach tripleRec/t field /fmtHasA triples do
+    foreach tripleRec/t: field /fmtHasA triples
         const dc/subj field /t subj.
         const u128/sid u128FromDc /subj.
         let b/seenS false.
         let u64/si u64:0.
-        while lt /si len /seenSubj do
+        while lt /si len /seenSubj
             const u128/sx
                 match get /seenSubj /si
                     case some u128/v /v.
                     case none break.
-                ::.
             if eq /sx /sid
-                do
-                    set /seenS true.
-                    break.
-                ::
-                nop.
+                set /seenS true.
+                break.
             set /si wrapAdd /si u64:1.
-        ::.
-        if /seenS continue nop.
+        if /seenS continue.
         bufPush /seenSubj /sid.
         : Read `Dc 610` value attached to the `Dc 584` (`Data format
         : description`) statement.
@@ -345,36 +305,33 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
                 structNew convListRes:
                     cli /curCli
                     ok false
-                    steps l/convStep: ::
+                    steps l/convStep: }
                     errTokens field /valQ errTokens
-                ::
-            nop.
-        if eq len field /valQ triples u64:0 continue nop.
+                }.
+        if eq len field /valQ triples } } u64:0 } continue.
         const u128/fmtNid
             u128FromDc
-                match get field /valQ triples u64:0
+                match get field /valQ triples } u64:0
                     case some tripleRec/vt field /vt obj.
                     case none continue.
-                ::.
-        if not isSysRegionId /fmtNid continue nop.
+        if not isSysRegionId /fmtNid } } continue.
         const capOptNodeRes/fnr queryNodeRaw /curCli /fmtNid.
         set /curCli field /fnr cli.
-        if eq field /fnr tag u8:2
+        if eq field /fnr tag } u8:2
             return
                 structNew convListRes:
                     cli /curCli
                     ok false
-                    steps l/convStep: ::
+                    steps l/convStep: }
                     errTokens field /fnr payload
-                ::
-            nop.
-        if ne field /fnr tag u8:1 continue nop.
+                }.
+        if ne field /fnr tag } u8:1 } continue.
         const l/dc/fmtToks field /fnr payload.
         if
-            or ne len /fmtToks u64:3
-                ne dcAtOr /fmtToks u64:0 dc:0 dc:302
-            continue
-            nop.
+                or
+                    ne len /fmtToks } u64:3
+                    ne dcAtOr /fmtToks u64:0 dc:0 } dc:302
+            continue.
         const dc/src dcAtOr /fmtToks u64:1 dc:0.
         const dc/dst dcAtOr /fmtToks u64:2 dc:0.
         bufPush /out
@@ -387,16 +344,15 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
                 bodyLoaded false
                 kind u8:0
                 hasRawWasm false
-                bodyTokens l/dc: ::
+                bodyTokens l/dc: }
                 rawWasmBytes b""
-            ::.
-    ::.
+            }.
     structNew convListRes:
         cli /curCli
         ok true
         steps bufFreeze /out
-        errTokens l/dc: ::
-    ::.
+        errTokens l/dc: }
+    }.
 
 : Resolves the executable body of a converter step.
 : @dc l8589993367
@@ -408,88 +364,78 @@ pub v/convStepOptRes/resolveConverterStepBody capClient/cli
                 cli /cli
                 tag u8:1
                 step /st
-                errTokens l/dc: ::
-            ::
-        nop.
+                errTokens l/dc: }
+            }.
     const wasmDecompRes/wb resolveWasmDecomp /cli field /st subj.
     let capClient/curCli field /wb cli.
-    if eq field /wb tag u8:2
+    if eq field /wb tag } u8:2
         return
             structNew convStepOptRes:
                 cli /curCli
                 tag u8:2
                 step /st
                 errTokens field /wb payload
-            ::
-        nop.
-    if eq field /wb tag u8:1
-        do
-            const convStep/loaded
+            }.
+    if eq field /wb tag } u8:1
+        const convStep/loaded
+            with
                 with
                     with
                         with
-                            with
-                                with /st bodyLoaded true kind
-                                u8:0 hasRawWasm
-                            field /wb hasRawWasm bodyTokens
-                        field /wb payload rawWasmBytes
-                    field /wb rawWasmBytes.
-            return
-                structNew convStepOptRes:
-                    cli /curCli
-                    tag u8:1
-                    step /loaded
-                    errTokens l/dc: ::
-                ::.
-        ::
-        nop.
+                            with /st bodyLoaded true kind
+                            u8:0 hasRawWasm
+                        field /wb hasRawWasm bodyTokens
+                    field /wb payload rawWasmBytes
+                field /wb rawWasmBytes.
+        return
+            structNew convStepOptRes:
+                cli /curCli
+                tag u8:1
+                step /loaded
+                errTokens l/dc: }
+            }.
     const capOptNodeRes/sb
-        resolveStageLOrRDecomp /curCli field /st subj true.
+        resolveStageLOrRDecomp /curCli field /st subj } true.
     set /curCli field /sb cli.
-    if eq field /sb tag u8:2
+    if eq field /sb tag } u8:2
         return
             structNew convStepOptRes:
                 cli /curCli
                 tag u8:2
                 step /st
                 errTokens field /sb payload
-            ::
-        nop.
-    if eq field /sb tag u8:1
-        do
-            const convStep/loaded
-                with
-                    with with /st bodyLoaded true kind u8:1 bodyTokens
-                    field /sb payload.
-            return
-                structNew convStepOptRes:
-                    cli /curCli
-                    tag u8:1
-                    step /loaded
-                    errTokens l/dc: ::
-                ::.
-        ::
-        nop.
+            }.
+    if eq field /sb tag } u8:1
+        const convStep/loaded
+            with
+                with with /st bodyLoaded true } kind u8:1 bodyTokens
+                field /sb payload.
+        return
+            structNew convStepOptRes:
+                cli /curCli
+                tag u8:1
+                step /loaded
+                errTokens l/dc: }
+            }.
     structNew convStepOptRes:
         cli /curCli
         tag u8:0
         step /st
-        errTokens l/dc: ::
-    ::.
+        errTokens l/dc: }
+    }.
 
 : Finds the shortest converter chain between source and target.
 : @dc l8589992850
 pub v/convListRes/findShortestConverterChain capClient/cli
         l/convStep/allSteps l/u128/srcEqIds dc/dst
-    if eq len /allSteps u64:0
+    if eq len /allSteps } u64:0
         return
             structNew convListRes:
                 cli /cli
                 ok true
-                steps l/convStep: ::
-                errTokens l/dc: ::
-            ::
-        nop.
+                steps l/convStep: }
+                errTokens l/dc: }
+            }.
     let capClient/curCli /cli.
     const capU128ListRes/dstEq collectEquivClass /curCli /dst.
     set /curCli field /dstEq cli.
@@ -498,234 +444,179 @@ pub v/convListRes/findShortestConverterChain capClient/cli
             structNew convListRes:
                 cli /curCli
                 ok false
-                steps l/convStep: ::
+                steps l/convStep: }
                 errTokens field /dstEq errTokens
-            ::
-        nop.
+            }.
     const l/u128/dstIds field /dstEq ids.
     let buf/convStep/loadedSteps bufNew convStep u64:8.
     let buf/u128/qNodes bufNew u128 u64:16.
     let buf/u64/qParentIdx bufNew u64 u64:16.
     let buf/u64/qStepIdx bufNew u64 u64:16.
     let buf/u128/visited bufNew u128 u64:16.
-    foreach u128/su /srcEqIds do
+    foreach u128/su: /srcEqIds
         bufPush /qNodes /su.
         bufPush /qParentIdx u64:18446744073709551615.
         bufPush /qStepIdx u64:18446744073709551615.
         let b/seenV false.
         let u64/vi u64:0.
-        while lt /vi len /visited do
+        while lt /vi len /visited
             const u128/vx
                 match get /visited /vi
                     case some u128/v /v.
                     case none break.
-                ::.
             if eq /vx /su
-                do
-                    set /seenV true.
-                    break.
-                ::
-                nop.
+                set /seenV true.
+                break.
             set /vi wrapAdd /vi u64:1.
-        ::.
-        if not /seenV bufPush /visited /su nop.
-    ::.
+        if not /seenV } bufPush /visited /su.
     let u64/qi u64:0.
-    while lt /qi len /qNodes do
+    while lt /qi len /qNodes
         const u128/curNode
             match get /qNodes /qi
                 case some u128/v /v.
                 case none break.
-            ::.
         let buf/convStep/cands bufNew convStep u64:4.
-        foreach convStep/rawSt /allSteps do
-            if eq u128FromDc field /rawSt src /curNode
-                bufPush /cands /rawSt
-                nop.
-        ::.
-        if gt len /cands u64:0
-            do
-                const l/convStep/candList bufFreeze /cands.
-                let buf/convStep/elig bufNew convStep len /candList.
-                foreach convStep/cst /candList do
-                    const capBoolRes/isRout
-                        hasEntityClassDef /curCli
-                            field /cst subjId
-                            dc:280
-                            true.
-                    set /curCli field /isRout cli.
-                    if not field /isRout ok
+        foreach convStep/rawSt: /allSteps
+            if eq u128FromDc field /rawSt src } } /curNode
+                bufPush /cands /rawSt.
+        if gt len /cands } u64:0
+            const l/convStep/candList bufFreeze /cands.
+            let buf/convStep/elig bufNew convStep len /candList.
+            foreach convStep/cst: /candList
+                const capBoolRes/isRout
+                    hasEntityClassDef /curCli
+                        field /cst subjId
+                        dc:280
+                        true.
+                set /curCli field /isRout cli.
+                if not field /isRout ok
+                    return
+                        structNew convListRes:
+                            cli /curCli
+                            ok false
+                            steps l/convStep: }
+                            errTokens field /isRout errTokens
+                        }.
+                let b/eligible field /isRout val.
+                if not /eligible
+                    const capBoolRes/isFmt
+                        isTransformationFormatSubj /curCli
+                            field /cst subj.
+                    set /curCli field /isFmt cli.
+                    if not field /isFmt ok
                         return
                             structNew convListRes:
                                 cli /curCli
                                 ok false
-                                steps l/convStep: ::
-                                errTokens field /isRout errTokens
-                            ::
-                        nop.
-                    let b/eligible field /isRout val.
-                    if not /eligible
-                        do
-                            const capBoolRes/isFmt
-                                isTransformationFormatSubj /curCli
-                                    field /cst subj.
-                            set /curCli field /isFmt cli.
-                            if not field /isFmt ok
-                                return
-                                    structNew convListRes:
-                                        cli /curCli
-                                        ok false
-                                        steps l/convStep: ::
-                                        errTokens
-                                            field /isFmt errTokens
-                                    ::
-                                nop.
-                            set /eligible field /isFmt val.
-                        ::
-                        nop.
-                    if /eligible bufPush /elig /cst nop.
-                ::.
-                let l/convStep/orderedElig bufFreeze /elig.
-                if gt len /orderedElig u64:1
-                    do
-                        let buf/convStep/withPref
-                            bufNew convStep len /orderedElig.
-                        foreach convStep/est /orderedElig do
-                            const capBoolRes/prefQ
-                                isConverterPreferred /curCli
-                                    field /est subj.
-                            set /curCli field /prefQ cli.
-                            if not field /prefQ ok
-                                return
-                                    structNew convListRes:
-                                        cli /curCli
-                                        ok false
-                                        steps l/convStep: ::
-                                        errTokens
-                                            field /prefQ errTokens
-                                    ::
-                                nop.
-                            bufPush /withPref
-                                with /est preferred field /prefQ val.
-                        ::.
-                        set /orderedElig
-                            sortConverterSteps bufFreeze /withPref.
-                    ::
-                    nop.
-                foreach convStep/candSt /orderedElig do
-                    const convStepOptRes/lr
-                        resolveConverterStepBody /curCli /candSt.
-                    set /curCli field /lr cli.
-                    if eq field /lr tag u8:2
+                                steps l/convStep: }
+                                errTokens field /isFmt errTokens
+                            }.
+                    set /eligible field /isFmt val.
+                if /eligible bufPush /elig /cst.
+            let l/convStep/orderedElig bufFreeze /elig.
+            if gt len /orderedElig } u64:1
+                let buf/convStep/withPref
+                    bufNew convStep len /orderedElig.
+                foreach convStep/est: /orderedElig
+                    const capBoolRes/prefQ
+                        isConverterPreferred /curCli field /est subj.
+                    set /curCli field /prefQ cli.
+                    if not field /prefQ ok
                         return
                             structNew convListRes:
                                 cli /curCli
                                 ok false
-                                steps l/convStep: ::
-                                errTokens field /lr errTokens
-                            ::
-                        nop.
-                    if eq field /lr tag u8:0 continue nop.
-                    const convStep/st field /lr step.
-                    const u64/loadedIdx len /loadedSteps.
-                    bufPush /loadedSteps /st.
-                    const u128/nextDst u128FromDc field /st dst.
-                    if listContainsU128 /dstIds /nextDst
-                        do
-                            let buf/convStep/rev
-                                bufNew convStep u64:4.
-                            bufPush /rev /st.
-                            let u64/back /qi.
-                            while true do
-                                const u64/psi
-                                    match get /qStepIdx /back
-                                        case some u64/v /v.
-                                        case none break.
-                                    ::.
-                                if eq /psi u64:18446744073709551615
-                                    break
-                                    nop.
-                                match get /loadedSteps /psi
-                                    case some convStep/ps
-                                        bufPush /rev /ps.
-                                    case none break.
-                                ::.
-                                set /back
-                                    match get /qParentIdx /back
-                                        case some u64/p /p.
-                                        case none break.
-                                    ::.
-                            ::.
-                            const l/convStep/revList bufFreeze /rev.
-                            let buf/convStep/fwd
-                                bufNew convStep len /revList.
-                            let u64/ri len /revList.
-                            while gt /ri u64:0 do
-                                set /ri wrapSub /ri u64:1.
-                                match get /revList /ri
-                                    case some convStep/cs
-                                        bufPush /fwd /cs.
-                                    case none nop.
-                                ::.
-                            ::.
-                            return
-                                structNew convListRes:
-                                    cli /curCli
-                                    ok true
-                                    steps bufFreeze /fwd
-                                    errTokens l/dc: ::
-                                ::.
-                        ::
-                        nop.
-                    const capU128ListRes/nextEq
-                        collectEquivClass /curCli field /st dst.
-                    set /curCli field /nextEq cli.
-                    if not field /nextEq ok
-                        return
-                            structNew convListRes:
-                                cli /curCli
-                                ok false
-                                steps l/convStep: ::
-                                errTokens field /nextEq errTokens
-                            ::
-                        nop.
-                    foreach u128/cand field /nextEq ids do
-                        let b/seenV false.
-                        let u64/vi u64:0.
-                        while lt /vi len /visited do
-                            const u128/vx
-                                match get /visited /vi
-                                    case some u128/v /v.
-                                    case none break.
-                                ::.
-                            if eq /vx /cand
-                                do
-                                    set /seenV true.
-                                    break.
-                                ::
-                                nop.
-                            set /vi wrapAdd /vi u64:1.
-                        ::.
-                        if not /seenV
-                            do
-                                bufPush /visited /cand.
-                                bufPush /qNodes /cand.
-                                bufPush /qParentIdx /qi.
-                                bufPush /qStepIdx /loadedIdx.
-                            ::
-                            nop.
-                    ::.
-                ::.
-            ::
-            nop.
+                                steps l/convStep: }
+                                errTokens field /prefQ errTokens
+                            }.
+                    bufPush /withPref
+                        with /est preferred field /prefQ val.
+                set /orderedElig
+                    sortConverterSteps bufFreeze /withPref.
+            foreach convStep/candSt: /orderedElig
+                const convStepOptRes/lr
+                    resolveConverterStepBody /curCli /candSt.
+                set /curCli field /lr cli.
+                if eq field /lr tag } u8:2
+                    return
+                        structNew convListRes:
+                            cli /curCli
+                            ok false
+                            steps l/convStep: }
+                            errTokens field /lr errTokens
+                        }.
+                if eq field /lr tag } u8:0 } continue.
+                const convStep/st field /lr step.
+                const u64/loadedIdx len /loadedSteps.
+                bufPush /loadedSteps /st.
+                const u128/nextDst u128FromDc field /st dst.
+                if listContainsU128 /dstIds /nextDst
+                    let buf/convStep/rev bufNew convStep u64:4.
+                    bufPush /rev /st.
+                    let u64/back /qi.
+                    while true
+                        const u64/psi
+                            match get /qStepIdx /back
+                                case some u64/v /v.
+                                case none break.
+                        if eq /psi u64:18446744073709551615 } break.
+                        match get /loadedSteps /psi
+                            case some convStep/ps bufPush /rev /ps.
+                            case none break.
+                        set /back
+                            match get /qParentIdx /back
+                                case some u64/p /p.
+                                case none break.
+                    const l/convStep/revList bufFreeze /rev.
+                    let buf/convStep/fwd bufNew convStep len /revList.
+                    let u64/ri len /revList.
+                    while gt /ri u64:0
+                        set /ri wrapSub /ri u64:1.
+                        match get /revList /ri
+                            case some convStep/cs bufPush /fwd /cs.
+                            case none nop.
+                    return
+                        structNew convListRes:
+                            cli /curCli
+                            ok true
+                            steps bufFreeze /fwd
+                            errTokens l/dc: }
+                        }.
+                const capU128ListRes/nextEq
+                    collectEquivClass /curCli field /st dst.
+                set /curCli field /nextEq cli.
+                if not field /nextEq ok
+                    return
+                        structNew convListRes:
+                            cli /curCli
+                            ok false
+                            steps l/convStep: }
+                            errTokens field /nextEq errTokens
+                        }.
+                foreach u128/cand: field /nextEq ids
+                    let b/seenV false.
+                    let u64/vi u64:0.
+                    while lt /vi len /visited
+                        const u128/vx
+                            match get /visited /vi
+                                case some u128/v /v.
+                                case none break.
+                        if eq /vx /cand
+                            set /seenV true.
+                            break.
+                        set /vi wrapAdd /vi u64:1.
+                    if not /seenV
+                        bufPush /visited /cand.
+                        bufPush /qNodes /cand.
+                        bufPush /qParentIdx /qi.
+                        bufPush /qStepIdx /loadedIdx.
         set /qi wrapAdd /qi u64:1.
-    ::.
     structNew convListRes:
         cli /curCli
         ok true
-        steps l/convStep: ::
-        errTokens l/dc: ::
-    ::.
+        steps l/convStep: }
+        errTokens l/dc: }
+    }.
 
 : Finds a direct one-hop converter from `srcEqIds` to `dst`.
 : @dc l8589993565
@@ -739,32 +630,30 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
             structNew convListRes:
                 cli /curCli
                 ok false
-                steps l/convStep: ::
+                steps l/convStep: }
                 errTokens field /dstEq errTokens
-            ::
-        nop.
+            }.
     let l/l/u128/seenFmts emptyU128Set.
     let l/l/u128/seenSubjs emptyU128Set.
     let buf/convStep/cands bufNew convStep u64:4.
-    foreach u128/su /srcEqIds do
+    foreach u128/su: /srcEqIds
         const dc/srcDc dcFromU128 /su.
-        foreach u128/du field /dstEq ids do
+        foreach u128/du: field /dstEq ids
             const dc/dstDc dcFromU128 /du.
             const capU128ListRes/fRes
                 queryNodesByExactTokens /curCli
-                    l/dc: dc:302 /srcDc /dstDc ::.
+                    l/dc: dc:302 /srcDc /dstDc }.
             set /curCli field /fRes cli.
             if not field /fRes ok
                 return
                     structNew convListRes:
                         cli /curCli
                         ok false
-                        steps l/convStep: ::
+                        steps l/convStep: }
                         errTokens field /fRes errTokens
-                    ::
-                nop.
-            foreach u128/fmtNid field /fRes ids do
-                if u128SetContains /seenFmts /fmtNid continue nop.
+                    }.
+            foreach u128/fmtNid: field /fRes ids
+                if u128SetContains /seenFmts /fmtNid } continue.
                 set /seenFmts u128SetInsert /seenFmts /fmtNid.
                 const capTripleListRes/valQ
                     queryTriples /curCli
@@ -780,41 +669,40 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                         structNew convListRes:
                             cli /curCli
                             ok false
-                            steps l/convStep: ::
+                            steps l/convStep: }
                             errTokens field /valQ errTokens
-                        ::
-                    nop.
-                foreach tripleRec/vt field /valQ triples do
+                        }.
+                foreach tripleRec/vt: field /valQ triples
                     const u128/hasAId u128FromDc field /vt subj.
-                    if not isSysRegionId /hasAId continue nop.
+                    if not isSysRegionId /hasAId } } continue.
                     const capOptNodeRes/stmtNr
                         queryNodeRaw /curCli /hasAId.
                     set /curCli field /stmtNr cli.
-                    if eq field /stmtNr tag u8:2
+                    if eq field /stmtNr tag } u8:2
                         return
                             structNew convListRes:
                                 cli /curCli
                                 ok false
-                                steps l/convStep: ::
+                                steps l/convStep: }
                                 errTokens field /stmtNr payload
-                            ::
-                        nop.
-                    if ne field /stmtNr tag u8:1 continue nop.
+                            }.
+                    if ne field /stmtNr tag } u8:1 } continue.
                     const l/dc/stToks field /stmtNr payload.
-                    if ne len /stToks u64:3 continue nop.
+                    if ne len /stToks } u64:3 } continue.
                     if
-                        or
-                            ne
-                                dcShortId dcAtOr /stToks u64:0 dc:0
-                                u32:584
-                            ne
-                                dcShortId dcAtOr /stToks u64:2 dc:0
-                                u32:595
-                        continue
-                        nop.
+                            or
+                                ne
+                                    dcShortId
+                                        dcAtOr /stToks u64:0 dc:0
+                                    u32:584
+                                ne
+                                    dcShortId
+                                        dcAtOr /stToks u64:2 dc:0
+                                    u32:595
+                        continue.
                     const dc/subj dcAtOr /stToks u64:1 dc:0.
                     const u128/sid u128FromDc /subj.
-                    if u128SetContains /seenSubjs /sid continue nop.
+                    if u128SetContains /seenSubjs /sid } continue.
                     set /seenSubjs u128SetInsert /seenSubjs /sid.
                     const capBoolRes/isRout
                         hasEntityClassDef /curCli /sid dc:280 true.
@@ -824,30 +712,23 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                             structNew convListRes:
                                 cli /curCli
                                 ok false
-                                steps l/convStep: ::
+                                steps l/convStep: }
                                 errTokens field /isRout errTokens
-                            ::
-                        nop.
+                            }.
                     let b/eligible field /isRout val.
                     if not /eligible
-                        do
-                            const capBoolRes/isFmt
-                                isTransformationFormatSubj /curCli
-                                    /subj.
-                            set /curCli field /isFmt cli.
-                            if not field /isFmt ok
-                                return
-                                    structNew convListRes:
-                                        cli /curCli
-                                        ok false
-                                        steps l/convStep: ::
-                                        errTokens
-                                            field /isFmt errTokens
-                                    ::
-                                nop.
-                            set /eligible field /isFmt val.
-                        ::
-                        nop.
+                        const capBoolRes/isFmt
+                            isTransformationFormatSubj /curCli /subj.
+                        set /curCli field /isFmt cli.
+                        if not field /isFmt ok
+                            return
+                                structNew convListRes:
+                                    cli /curCli
+                                    ok false
+                                    steps l/convStep: }
+                                    errTokens field /isFmt errTokens
+                                }.
+                        set /eligible field /isFmt val.
                     if /eligible
                         bufPush /cands
                             structNew convStep:
@@ -859,160 +740,128 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                                 bodyLoaded false
                                 kind u8:0
                                 hasRawWasm false
-                                bodyTokens l/dc: ::
+                                bodyTokens l/dc: }
                                 rawWasmBytes b""
-                            ::
-                        nop.
-                ::.
-            ::.
-        ::.
-    ::.
+                            }.
     let l/convStep/orderedElig bufFreeze /cands.
-    if eq len /orderedElig u64:0
+    if eq len /orderedElig } u64:0
         return
             structNew convListRes:
                 cli /curCli
                 ok true
-                steps l/convStep: ::
-                errTokens l/dc: ::
-            ::
-        nop.
-    if gt len /orderedElig u64:1
-        do
-            let buf/convStep/withPref
-                bufNew convStep len /orderedElig.
-            foreach convStep/est /orderedElig do
-                const capBoolRes/prefQ
-                    isConverterPreferred /curCli field /est subj.
-                set /curCli field /prefQ cli.
-                if not field /prefQ ok
-                    return
-                        structNew convListRes:
-                            cli /curCli
-                            ok false
-                            steps l/convStep: ::
-                            errTokens field /prefQ errTokens
-                        ::
-                    nop.
-                bufPush /withPref
-                    with /est preferred field /prefQ val.
-            ::.
-            set /orderedElig sortConverterSteps bufFreeze /withPref.
-        ::
-        nop.
-    foreach convStep/candSt /orderedElig do
+                steps l/convStep: }
+                errTokens l/dc: }
+            }.
+    if gt len /orderedElig } u64:1
+        let buf/convStep/withPref bufNew convStep len /orderedElig.
+        foreach convStep/est: /orderedElig
+            const capBoolRes/prefQ
+                isConverterPreferred /curCli field /est subj.
+            set /curCli field /prefQ cli.
+            if not field /prefQ ok
+                return
+                    structNew convListRes:
+                        cli /curCli
+                        ok false
+                        steps l/convStep: }
+                        errTokens field /prefQ errTokens
+                    }.
+            bufPush /withPref with /est preferred field /prefQ val.
+        set /orderedElig sortConverterSteps bufFreeze /withPref.
+    foreach convStep/candSt: /orderedElig
         const convStepOptRes/lr
             resolveConverterStepBody /curCli /candSt.
         set /curCli field /lr cli.
-        if eq field /lr tag u8:2
+        if eq field /lr tag } u8:2
             return
                 structNew convListRes:
                     cli /curCli
                     ok false
-                    steps l/convStep: ::
+                    steps l/convStep: }
                     errTokens field /lr errTokens
-                ::
-            nop.
-        if eq field /lr tag u8:1
+                }.
+        if eq field /lr tag } u8:1
             return
                 structNew convListRes:
                     cli /curCli
                     ok true
-                    steps l/convStep: field /lr step ::
-                    errTokens l/dc: ::
-                ::
-            nop.
-    ::.
+                    steps l/convStep: field /lr step } }
+                    errTokens l/dc: }
+                }.
     structNew convListRes:
         cli /curCli
         ok true
-        steps l/convStep: ::
-        errTokens l/dc: ::
-    ::.
+        steps l/convStep: }
+        errTokens l/dc: }
+    }.
 
 : Compiles a StageL converter `step` via the active `2192 -> 1927`
 : WASM
 : converter and runs it on `hopInput`.
 : @dc l8590005249
-pub v/tup: capCallRes l/convStep ::/execStageLConverterStep
+pub v/tup: capCallRes l/convStep }/execStageLConverterStep
         capClient/cliIn convStep/step l/dc/hopInput l/convStep/chain
         l/convStep/poolIn
     let capClient/cli /cliIn.
     let l/convStep/allStepsPool /poolIn.
     let b/hasS2W false.
     let b/hasS2wRaw false.
-    let l/dc/s2wProg l/dc: ::.
+    let l/dc/s2wProg l/dc: }.
     let l/u8/s2wRawBytes b"".
-    foreach convStep/cs /chain do
+    foreach convStep/cs: /chain
         if
-            and eq field /cs kind u8:0
-                and field /cs bodyLoaded
-                and eq dcShortId field /cs src u32:2192
-                eq dcShortId field /cs dst u32:1927
-            do
-                set /hasS2W true.
-                set /hasS2wRaw field /cs hasRawWasm.
-                set /s2wProg field /cs bodyTokens.
-                set /s2wRawBytes field /cs rawWasmBytes.
-                break.
-            ::
-            nop.
-    ::.
+                and
+                    eq field /cs kind } u8:0
+                    and
+                        field /cs bodyLoaded
+                        and
+                            eq dcShortId field /cs src } } u32:2192
+                            eq dcShortId field /cs dst } } u32:1927
+            set /hasS2W true.
+            set /hasS2wRaw field /cs hasRawWasm.
+            set /s2wProg field /cs bodyTokens.
+            set /s2wRawBytes field /cs rawWasmBytes.
+            break.
     if not /hasS2W
-        do
-            if eq len /allStepsPool u64:0
-                do
-                    const convListRes/s2wSteps
-                        listAllActiveConverterSteps /cli.
-                    set /cli field /s2wSteps cli.
-                    if not field /s2wSteps ok
-                        return
-                            tupNew:
-                                structNew capCallRes:
-                                    cli /cli
-                                    ok false
-                                    payload field /s2wSteps errTokens
-                                ::
-                                /allStepsPool
-                            ::
-                        nop.
-                    set /allStepsPool field /s2wSteps steps.
-                ::
-                nop.
-            foreach convStep/cs /allStepsPool do
-                if
-                    and eq dcShortId field /cs src u32:2192
-                        eq dcShortId field /cs dst u32:1927
-                    do
-                        const wasmDecompRes/wb
-                            resolveWasmDecomp /cli field /cs subj.
-                        set /cli field /wb cli.
-                        if eq field /wb tag u8:2
-                            return
-                                tupNew:
-                                    structNew capCallRes:
-                                        cli /cli
-                                        ok false
-                                        payload field /wb payload
-                                    ::
-                                    /allStepsPool
-                                ::
-                            nop.
-                        if eq field /wb tag u8:1
-                            do
-                                set /hasS2W true.
-                                set /hasS2wRaw field /wb hasRawWasm.
-                                set /s2wProg field /wb payload.
-                                set /s2wRawBytes
-                                    field /wb rawWasmBytes.
-                                break.
-                            ::
-                            nop.
-                    ::
-                    nop.
-            ::.
-        ::
-        nop.
+        if eq len /allStepsPool } u64:0
+            const convListRes/s2wSteps
+                listAllActiveConverterSteps /cli.
+            set /cli field /s2wSteps cli.
+            if not field /s2wSteps ok
+                return
+                    tupNew:
+                        structNew capCallRes:
+                            cli /cli
+                            ok false
+                            payload field /s2wSteps errTokens
+                        }
+                        /allStepsPool
+                    }.
+            set /allStepsPool field /s2wSteps steps.
+        foreach convStep/cs: /allStepsPool
+            if
+                    and
+                        eq dcShortId field /cs src } } u32:2192
+                        eq dcShortId field /cs dst } } u32:1927
+                const wasmDecompRes/wb
+                    resolveWasmDecomp /cli field /cs subj.
+                set /cli field /wb cli.
+                if eq field /wb tag } u8:2
+                    return
+                        tupNew:
+                            structNew capCallRes:
+                                cli /cli
+                                ok false
+                                payload field /wb payload
+                            }
+                            /allStepsPool
+                        }.
+                if eq field /wb tag } u8:1
+                    set /hasS2W true.
+                    set /hasS2wRaw field /wb hasRawWasm.
+                    set /s2wProg field /wb payload.
+                    set /s2wRawBytes field /wb rawWasmBytes.
+                    break.
     if not /hasS2W
         return
             tupNew:
@@ -1022,26 +871,27 @@ pub v/tup: capCallRes l/convStep ::/execStageLConverterStep
                     payload
                         errRecord
                             concat
-                                concat b"No active StageL-to-WASM con"
+                                concat
+                                    b"No active StageL-to-WASM con"
                                     b"verter found "
                                 b"in System graph snapshot"
-                ::
+                }
                 /allStepsPool
-            ::
-        nop.
+            }.
     const l/dc/entryMod
         buildStageLConverterEntryModule field /step subj.
     const capCallRes/eBun bundleDcModuleDeps /cli /entryMod false.
     set /cli field /eBun cli.
-    if not field /eBun ok return tupNew: /eBun /allStepsPool :: nop.
+    if not field /eBun ok } } return tupNew: /eBun /allStepsPool }.
     const capCallRes/eKv prependStage0KvMap /cli field /eBun payload.
     set /cli field /eKv cli.
-    if not field /eKv ok return tupNew: /eKv /allStepsPool :: nop.
+    if not field /eKv ok } } return tupNew: /eKv /allStepsPool }.
     const capRawBytesRes/compRaw
         if /hasS2wRaw
             execPureWasmBytesToRawBytes /cli
                 /s2wRawBytes
-                field /eKv payload
+                field /eKv payload.
+        else
             execPureWasmToRawBytes /cli /s2wProg field /eKv payload.
     set /cli field /compRaw cli.
     if not field /compRaw ok
@@ -1051,13 +901,14 @@ pub v/tup: capCallRes l/convStep ::/execStageLConverterStep
                     cli /cli
                     ok false
                     payload field /compRaw errTokens
-                ::
+                }
                 /allStepsPool
-            ::
-        nop.
+            }.
     const capCallRes/runRes
-        execPureWasmBytesStep /cli field /compRaw rawBytes /hopInput.
-    tupNew: /runRes /allStepsPool ::.
+        execPureWasmBytesStep /cli
+            field /compRaw rawBytes
+            /hopInput.
+    tupNew: /runRes /allStepsPool }.
 
 : Executes each converter step in `chain` sequentially via `Dc 1940`.
 : @dc l8590005250
@@ -1066,63 +917,54 @@ pub v/capCallRes/execConverterChain capClient/cliIn l/dc/body
     let capClient/cli /cliIn.
     let l/convStep/allStepsPool /poolIn.
     let l/dc/curTokens /body.
-    foreach convStep/step /chain do
+    foreach convStep/step: /chain
         const l/dc/stripped stripLeadingComments /curTokens.
         const u32/curHeadSid dcShortId dcAtOr /stripped u64:0 dc:0.
-        const b/isWasmDst eq dcShortId field /step dst u32:1927.
+        const b/isWasmDst eq dcShortId field /step dst } } u32:1927.
         const b/isStagelInput eq /curHeadSid u32:2192.
-        const b/isStagerSrc eq dcShortId field /step src u32:2221.
+        const b/isStagerSrc eq dcShortId field /step src } } u32:2221.
         const b/isStagerInput
-            or eq /curHeadSid u32:2221 eq /curHeadSid u32:2192.
+            or eq /curHeadSid u32:2221 } eq /curHeadSid u32:2192.
         let l/dc/hopInput /curTokens.
         if and /isWasmDst /isStagelInput
-            do
-                const capCallRes/bun
-                    bundleDcModuleDeps /cli /curTokens false.
-                set /cli field /bun cli.
-                if not field /bun ok return /bun nop.
-                const capCallRes/kv
-                    prependStage0KvMap /cli field /bun payload.
-                set /cli field /kv cli.
-                if not field /kv ok return /kv nop.
-                set /hopInput field /kv payload.
-            ::
+            const capCallRes/bun
+                bundleDcModuleDeps /cli /curTokens false.
+            set /cli field /bun cli.
+            if not field /bun ok } } return /bun.
+            const capCallRes/kv
+                prependStage0KvMap /cli field /bun payload.
+            set /cli field /kv cli.
+            if not field /kv ok } } return /kv.
+            set /hopInput field /kv payload.
         elif and /isStagerSrc /isStagerInput
-            do
-                const capCallRes/bun
-                    bundleDcModuleDeps /cli /curTokens true.
-                set /cli field /bun cli.
-                if not field /bun ok return /bun nop.
-                set /hopInput field /bun payload.
-            ::
+            const capCallRes/bun
+                bundleDcModuleDeps /cli /curTokens true.
+            set /cli field /bun cli.
+            if not field /bun ok } } return /bun.
+            set /hopInput field /bun payload.
+        if eq field /step kind } u8:0
+            const capCallRes/execRes
+                if field /step hasRawWasm
+                    execPureWasmBytesStep /cli
+                        field /step rawWasmBytes
+                        /hopInput.
+                else
+                    execPureWasmStep /cli
+                        field /step bodyTokens
+                        /hopInput.
+            set /cli field /execRes cli.
+            if not field /execRes ok } } return /execRes.
+            set /curTokens field /execRes payload.
         else
-            nop.
-        if eq field /step kind u8:0
-            do
-                const capCallRes/execRes
-                    if field /step hasRawWasm
-                        execPureWasmBytesStep /cli
-                            field /step rawWasmBytes
-                            /hopInput
-                        execPureWasmStep /cli
-                            field /step bodyTokens
-                            /hopInput.
-                set /cli field /execRes cli.
-                if not field /execRes ok return /execRes nop.
-                set /curTokens field /execRes payload.
-            ::
-            do
-                const tup: capCallRes l/convStep ::/sr
-                    execStageLConverterStep /cli
-                        /step
-                        /hopInput
-                        /chain
-                        /allStepsPool.
-                const capCallRes/sRes field /sr u32:0.
-                set /allStepsPool field /sr u32:1.
-                set /cli field /sRes cli.
-                if not field /sRes ok return /sRes nop.
-                set /curTokens field /sRes payload.
-            ::.
-    ::.
-    structNew capCallRes: cli /cli ok true payload /curTokens ::.
+            const tup: capCallRes l/convStep }/sr
+                execStageLConverterStep /cli
+                    /step
+                    /hopInput
+                    /chain
+                    /allStepsPool.
+            const capCallRes/sRes field /sr u32:0.
+            set /allStepsPool field /sr u32:1.
+            set /cli field /sRes cli.
+            if not field /sRes ok } } return /sRes.
+            set /curTokens field /sRes payload.
+    structNew capCallRes: cli /cli ok true payload /curTokens }.

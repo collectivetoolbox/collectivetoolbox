@@ -23,7 +23,7 @@
 : (`U+0085`
 : line breaks + graphical Unicode scalars) to UTF-8 byte streams.
 ns std/formats/terminal/teletype.
-use std/formats/encoding/unicode/from_dcs: encodeUnicodeDcsToUtf8 ::.
+use std/formats/encoding/unicode/from_dcs: encodeUnicodeDcsToUtf8 }.
 
 : Converts a validated rendered frame (`dc:u85` `U+0085` line breaks +
 : graphical Unicode scalar `dc` code points) into teletype UTF-8 bytes
@@ -31,10 +31,12 @@ use std/formats/encoding/unicode/from_dcs: encodeUnicodeDcsToUtf8 ::.
 : @dc l8590013759
 pub v/l/u8/encodeRenderedFrameToTeletypeUtf8 l/dc/frameChars
     test
-        in l/dc: dc:u48 dc:u69 dc:u85 ::
+        in l/dc: dc:u48 dc:u69 dc:u85 }
         out b"Hi/n"
     let buf/dc/mapped bufNew dc len /frameChars.
-    foreach dc/ch /frameChars do
-        if eq /ch dc:u85 bufPush /mapped dc:ua bufPush /mapped /ch.
-    ::.
+    foreach dc/ch: /frameChars
+        if eq /ch dc:u85
+            bufPush /mapped dc:ua.
+        else
+            bufPush /mapped /ch.
     encodeUnicodeDcsToUtf8 bufFreeze /mapped.

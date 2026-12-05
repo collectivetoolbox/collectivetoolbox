@@ -152,35 +152,6 @@ fn is_control_flow_or_block(expr: &Expr) -> bool {
     }
 }
 
-fn is_associative_chain_op(op: BinaryOp) -> bool {
-    matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Concat)
-}
-
-fn collect_associative_terms<'a>(
-    op: BinaryOp,
-    left: &'a Expr,
-    right: &'a Expr,
-) -> Vec<&'a Expr> {
-    let mut terms = vec![left];
-    let mut cur_right = right;
-    while let Expr::Binary {
-        op: inner_op,
-        left: inner_left,
-        right: inner_right,
-        ..
-    } = cur_right
-    {
-        if *inner_op == op {
-            terms.push(inner_left);
-            cur_right = inner_right;
-        } else {
-            break;
-        }
-    }
-    terms.push(cur_right);
-    terms
-}
-
 /// Verifies that every line in `formatted` obeys the strict `.sl3` / `.sr3`
 /// formatting rules (`<= 70` columns, 4-space indentation, no trailing spaces,
 /// and mandatory blank line before top-level verb definitions).
@@ -1158,12 +1129,54 @@ fn split_dcts_literal_chunks(
     Ok(chunks)
 }
 
+fn write_byte_chunks_binary_concat(
+    out: &mut String,
+    chunks: &[String],
+    indent: usize,
+) {
+    match chunks {
+        [] => out.push_str("b\"\""),
+        [single] => out.push_str(single),
+        [first, second] => {
+            if indent
+                .saturating_add(7)
+                .saturating_add(first.chars().count())
+                <= MAX_STAGEL_LINE_COLS
+            {
+                out.push_str("concat ");
+                out.push_str(first);
+                out.push('\n');
+                write_indent(out, indent.saturating_add(4));
+                out.push_str(second);
+            } else {
+                let child_indent = indent.saturating_add(4);
+                out.push_str("concat\n");
+                write_indent(out, child_indent);
+                out.push_str(first);
+                out.push('\n');
+                write_indent(out, child_indent);
+                out.push_str(second);
+            }
+        }
+        many => {
+            let mid = many.len() / 2;
+            let (left, right) = many.split_at(mid);
+            let child_indent = indent.saturating_add(4);
+            out.push_str("concat\n");
+            write_indent(out, child_indent);
+            write_byte_chunks_binary_concat(out, left, child_indent);
+            out.push('\n');
+            write_indent(out, child_indent);
+            write_byte_chunks_binary_concat(out, right, child_indent);
+        }
+    }
+}
+
 fn write_byte_literal_wrapped(
     out: &mut String,
     bytes: &[u8],
     indent: usize,
     trailing_cols: usize,
-    flat_concat_indent: Option<usize>,
 ) -> Result<()> {
     let full = render_byte_literal(bytes)?;
     let full_cols = full.chars().count();
@@ -1176,8 +1189,7 @@ fn write_byte_literal_wrapped(
     }
 
     let cont_indent = indent.saturating_add(4);
-    if flat_concat_indent.is_none()
-        && cur_col > indent
+    if cur_col > indent
         && cont_indent
             .saturating_add(full_cols)
             .saturating_add(trailing_cols)
@@ -1194,19 +1206,6 @@ fn write_byte_literal_wrapped(
         return Ok(());
     }
 
-    if let Some(chain_indent) = flat_concat_indent {
-        let chunks =
-            split_byte_literal_chunks(bytes, chain_indent, trailing_cols)?;
-        for (idx, ch) in chunks.iter().enumerate() {
-            if idx > 0 {
-                out.push('\n');
-                write_indent(out, chain_indent);
-            }
-            out.push_str(ch);
-        }
-        return Ok(());
-    }
-
     let c_indent = if cur_col > indent {
         out.push('\n');
         write_indent(out, cont_indent);
@@ -1214,14 +1213,12 @@ fn write_byte_literal_wrapped(
     } else {
         indent
     };
-    let elem_indent = c_indent.saturating_add(4);
-    out.push_str("concat");
-    let chunks = split_byte_literal_chunks(bytes, elem_indent, trailing_cols)?;
-    for ch in &chunks {
-        out.push('\n');
-        write_indent(out, elem_indent);
-        out.push_str(ch);
-    }
+    // Reserve worst-case balanced-tree indentation (`c_indent + 4 * ceil(log2(len))`)
+    // so every leaf chunk fits comfortably within 70 columns.
+    let est_leaf_indent = c_indent.saturating_add(16).min(52);
+    let chunks =
+        split_byte_literal_chunks(bytes, est_leaf_indent, trailing_cols)?;
+    write_byte_chunks_binary_concat(out, &chunks, c_indent);
     Ok(())
 }
 
@@ -1230,7 +1227,6 @@ fn write_dcts_literal_wrapped(
     value: &[DcChar],
     indent: usize,
     trailing_cols: usize,
-    flat_concat_indent: Option<usize>,
 ) -> Result<()> {
     let full = render_dcts_literal(value)?;
     let full_cols = full.chars().count();
@@ -1243,8 +1239,7 @@ fn write_dcts_literal_wrapped(
     }
 
     let cont_indent = indent.saturating_add(4);
-    if flat_concat_indent.is_none()
-        && cur_col > indent
+    if cur_col > indent
         && cont_indent
             .saturating_add(full_cols)
             .saturating_add(trailing_cols)
@@ -1262,19 +1257,6 @@ fn write_dcts_literal_wrapped(
         return Ok(());
     }
 
-    if let Some(chain_indent) = flat_concat_indent {
-        let chunks =
-            split_dcts_literal_chunks(&units, chain_indent, trailing_cols)?;
-        for (idx, ch) in chunks.iter().enumerate() {
-            if idx > 0 {
-                out.push('\n');
-                write_indent(out, chain_indent);
-            }
-            out.push_str(ch);
-        }
-        return Ok(());
-    }
-
     let c_indent = if cur_col > indent {
         out.push('\n');
         write_indent(out, cont_indent);
@@ -1282,14 +1264,10 @@ fn write_dcts_literal_wrapped(
     } else {
         indent
     };
-    let elem_indent = c_indent.saturating_add(4);
-    out.push_str("concat");
-    let chunks = split_dcts_literal_chunks(&units, elem_indent, trailing_cols)?;
-    for ch in &chunks {
-        out.push('\n');
-        write_indent(out, elem_indent);
-        out.push_str(ch);
-    }
+    let est_leaf_indent = c_indent.saturating_add(16).min(52);
+    let chunks =
+        split_dcts_literal_chunks(&units, est_leaf_indent, trailing_cols)?;
+    write_byte_chunks_binary_concat(out, &chunks, c_indent);
     Ok(())
 }
 
@@ -1805,22 +1783,6 @@ fn try_write_single_line_expr(
         }
         Expr::Binary {
             op, left, right, ..
-        } if is_associative_chain_op(*op) => {
-            let terms = collect_associative_terms(*op, left, right);
-            write!(out, "{}{qmarks}", op.keyword())?;
-            for (idx, term) in terms.iter().enumerate() {
-                let is_last = idx.saturating_add(1) == terms.len();
-                let child_close = if is_last { close_open_calls } else { true };
-                out.push(' ');
-                if !try_write_single_line_expr(out, term, "", child_close, ctx)? {
-                    return Ok(false);
-                }
-            }
-            push_closer_if(out, close_open_calls);
-            Ok(true)
-        }
-        Expr::Binary {
-            op, left, right, ..
         } => {
             write!(out, "{}{qmarks} ", op.keyword())?;
             if !try_write_single_line_expr(out, left, "", true, ctx)? {
@@ -2081,67 +2043,6 @@ fn write_prefix_call_wrapped(
     Ok(prev_end)
 }
 
-fn write_associative_chain_wrapped(
-    out: &mut String,
-    op: BinaryOp,
-    left: &Expr,
-    right: &Expr,
-    indent: usize,
-    trailing_cols: usize,
-    qmarks: &str,
-    ctx: &mut FormatCtx,
-) -> Result<ExprEnd> {
-    let terms = collect_associative_terms(op, left, right);
-    let head = format!("{}{qmarks}", op.keyword());
-    let op_indent = if cur_line_cols(out) > indent {
-        let next = indent.saturating_add(4);
-        out.push('\n');
-        write_indent(out, next);
-        next
-    } else {
-        indent
-    };
-    let chain_indent = op_indent.saturating_add(4);
-    out.push_str(&head);
-
-    let mut prev_end = ExprEnd::NeedsDot;
-    for (idx, &term) in terms.iter().enumerate() {
-        let is_last = idx.saturating_add(1) == terms.len();
-        let tr = if is_last { trailing_cols } else { 0 };
-        if prev_end == ExprEnd::NeedsDot {
-            out.push('\n');
-        }
-        write_indent(out, chain_indent);
-        if op == BinaryOp::Concat
-            && let Expr::Bytes { value, .. } = term
-        {
-            write_byte_literal_wrapped(
-                out,
-                value,
-                chain_indent,
-                tr,
-                Some(chain_indent),
-            )?;
-            prev_end = ExprEnd::NeedsDot;
-        } else if op == BinaryOp::Concat
-            && let Expr::DctsString { value, .. } = term
-        {
-            write_dcts_literal_wrapped(
-                out,
-                value,
-                chain_indent,
-                tr,
-                Some(chain_indent),
-            )?;
-            prev_end = ExprEnd::NeedsDot;
-        } else {
-            prev_end =
-                write_expr_wrapped(out, term, chain_indent, tr, "", ctx)?;
-        }
-    }
-    Ok(prev_end)
-}
-
 fn write_delimited_seq_wrapped(
     out: &mut String,
     opener: &str,
@@ -2237,36 +2138,6 @@ fn write_header_expr_wrapped(
     }
 
     let cont_indent = header_indent.saturating_add(8);
-    if let Expr::Binary {
-        op, left, right, ..
-    } = expr
-        && matches!(op, BinaryOp::And | BinaryOp::Or)
-    {
-        let kw = op.keyword();
-        if cur_line_cols(out)
-            .saturating_add(1)
-            .saturating_add(kw.chars().count())
-            <= MAX_STAGEL_LINE_COLS
-        {
-            out.push(' ');
-            out.push_str(kw);
-            let terms = collect_associative_terms(*op, left, right);
-            let mut prev_end = ExprEnd::NeedsDot;
-            for term in terms {
-                if prev_end == ExprEnd::NeedsDot {
-                    out.push('\n');
-                }
-                write_indent(out, cont_indent);
-                prev_end =
-                    write_expr_wrapped(out, term, cont_indent, 0, "", ctx)?;
-            }
-            if prev_end == ExprEnd::NeedsDot {
-                out.push('\n');
-            }
-            return Ok(());
-        }
-    }
-
     out.push('\n');
     write_indent(out, cont_indent);
     if write_expr_wrapped(out, expr, cont_indent, 0, "", ctx)?
@@ -2334,12 +2205,12 @@ fn write_expr_wrapped(
             Ok(ExprEnd::NeedsDot)
         }
         Expr::Bytes { value, .. } => {
-            write_byte_literal_wrapped(out, value, indent, trailing_cols, None)?;
+            write_byte_literal_wrapped(out, value, indent, trailing_cols)?;
             out.push_str(qmarks);
             Ok(ExprEnd::NeedsDot)
         }
         Expr::DctsString { value, .. } => {
-            write_dcts_literal_wrapped(out, value, indent, trailing_cols, None)?;
+            write_dcts_literal_wrapped(out, value, indent, trailing_cols)?;
             out.push_str(qmarks);
             Ok(ExprEnd::NeedsDot)
         }
@@ -2787,18 +2658,6 @@ fn write_expr_wrapped(
             }
             Ok(ExprEnd::EndedBlockWithNewline)
         }
-        Expr::Binary {
-            op, left, right, ..
-        } if is_associative_chain_op(*op) => write_associative_chain_wrapped(
-            out,
-            *op,
-            left,
-            right,
-            indent,
-            trailing_cols,
-            qmarks,
-            ctx,
-        ),
         Expr::Binary {
             op, left, right, ..
         } => {

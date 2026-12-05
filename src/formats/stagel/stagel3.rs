@@ -377,10 +377,10 @@ pub fn normalize_with_dialect(
                     dialect == StageDialect::StageR3,
                     "'?' error-propagation alias belongs to StageR 3; StageL 3 does not use '?'"
                 );
-                let prev_is_alnum = pos
+                let prev_is_alnum_or_close = pos
                     .checked_sub(2)
                     .and_then(|i| input.get(i))
-                    .is_some_and(u8::is_ascii_alphanumeric);
+                    .is_some_and(|&b| b.is_ascii_alphanumeric() || b == b'}');
                 let next_byte = input.get(pos).copied();
                 let next_is_delim = matches!(
                     next_byte,
@@ -388,7 +388,7 @@ pub fn normalize_with_dialect(
                 ) || (next_byte == Some(b':')
                     && input.get(pos.saturating_add(1)) == Some(&b':'));
                 ensure!(
-                    !at_expr_boundary && prev_is_alnum && next_is_delim,
+                    !at_expr_boundary && prev_is_alnum_or_close && next_is_delim,
                     "'?' in StageR 3 is only valid as a trailing error-propagation suffix on a verb or value reference"
                 );
                 out.push(b'/');

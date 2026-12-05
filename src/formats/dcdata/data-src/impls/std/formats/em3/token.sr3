@@ -23,7 +23,7 @@
 : definitions
 : for the EM3 (`f658`) StageR 3 compiler (`std/formats/em3`).
 ns std/formats/em3/token.
-use std/formats/em3/diag: em3Span em3Diag ::.
+use std/formats/em3/diag: em3Span em3Diag }.
 
 : Declared `@EM3Syntax(...)` surface profile of an `.em3` document.
 : @dc l8590008362
@@ -170,7 +170,7 @@ pub v/em3Token/makeToken tokKind/kind em3Span/span b/spBefore
         span /span
         spaceBefore /spBefore
         spaceAfter /spAfter
-    ::.
+    }.
 
 : Returns `true` iff `tok` is `tokKind:eof`.
 : @dc l8590008642
@@ -185,12 +185,11 @@ pub v/b/isEofToken em3Token/tok
                         end u64:0
                         line u32:1
                         col u32:1
-                    ::
+                    }
                 spaceBefore false
                 spaceAfter false
-            ::
+            }
         out true
     match field /tok kind
         case eof true.
         else false.
-    ::.

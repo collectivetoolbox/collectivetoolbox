@@ -22,20 +22,20 @@
 : Operator, sigil, delimiter, and punctuation scanners for the EM3
 : (`f658`) mode-aware lexer (`std/formats/em3`).
 ns std/formats/em3/lexer_ops.
-use std/formats/em3/diag: em3Diag em3DiagKind makeDiag ::.
+use std/formats/em3/diag: em3Diag em3DiagKind makeDiag }.
 use std/formats/em3/chars:
     eqIgnoreAsciiCase isHorizSpaceDc isSpaceDc canStartEm3IdentAt
     isAsciiDigitDc
-::.
-use std/formats/em3/token: tokKind ::.
+}.
+use std/formats/em3/token: tokKind }.
 use std/formats/em3/lexer_lit:
     lexCur identStep identScanRes tokStep tokStepRes advanceCurTo
     spanBetween scanEm3Ident scanEm3Number scanLineComment
     scanBlockComment
-::.
+}.
 use std/formats/em3/lexer_str:
     scanSingleQuotedRaw scanDoubleQuotedInterp scanTemplateOrRawBlock
-::.
+}.
 
 : Returns code point at `pos` as `u128` (`u128:9999999` sentinel at
 : EOF).
@@ -44,18 +44,17 @@ pub v/u128/peekU dcs/src u64/pos
     match get /src /pos
         case some dc/c u128FromDc /c.
         case none u128:9999999.
-    ::.
 
 : Returns `true` if `pos` is preceded by horizontal space (`' '` or
 : `'\t'`).
 : @dc l8590008466
 pub v/b/hasHorizBefore dcs/src u64/pos
     if eq /pos u64:0
-        false
+        false.
+    else
         match get /src wrapSub /pos u64:1
             case some dc/c isHorizSpaceDc /c.
             case none false.
-        ::.
 
 : Returns `true` if `pos` is at EOF or begins with horizontal/newline
 : whitespace.
@@ -64,27 +63,25 @@ pub v/b/hasSpaceOrEndAt dcs/src u64/pos
     match get /src /pos
         case none true.
         case some dc/c isSpaceDc /c.
-    ::.
 
 : Advances `cur` past horizontal spaces (`' '` and `'\t'`).
 : @dc l8590008468
 pub v/lexCur/skipHoriz dcs/src lexCur/cur
     let lexCur/c /cur.
     let b/go true.
-    while /go do
+    while /go
         match get /src field /c pos
             case none set /go false.
             case some dc/ch
                 if isHorizSpaceDc /ch
                     set /c
                         structNew lexCur:
-                            pos wrapAdd field /c pos u64:1
+                            pos wrapAdd field /c pos } u64:1
                             line field /c line
-                            col wrapAdd field /c col u32:1
-                        ::
+                            col wrapAdd field /c col } u32:1
+                        }.
+                else
                     set /go false.
-        ::.
-    ::.
     /c.
 
 : Builds an `ok` [`tokStepRes`] advancing `startCur` to `endPos`.
@@ -95,7 +92,7 @@ pub v/tokStepRes/okStep dcs/src lexCur/startCur u64/endPos
         structNew tokStep:
             kind /kind
             cur advanceCurTo /src /startCur /endPos
-        ::.
+        }.
 
 : Builds an `err` [`tokStepRes`] spanning `startCur` to `endPos`.
 : @dc l8590008470
@@ -108,50 +105,43 @@ pub v/tokStepRes/errStep dcs/src lexCur/startCur u64/endPos
 : Scans `&!name` or `&!mut name` starting at `startCur` (`'&'`).
 : @dc l8590008471
 v/tokStepRes/scanAmpSecret dcs/src lexCur/startCur
-    const u64/p2 wrapAdd field /startCur pos u64:2.
+    const u64/p2 wrapAdd field /startCur pos } u64:2.
     if not canStartEm3IdentAt /src /p2
         return
-            errStep /src /startCur /p2 em3DiagKind:expectedIdentifier
-        nop.
+            errStep /src /startCur /p2 em3DiagKind:expectedIdentifier.
     const identStep/id1
         match scanEm3Ident /src /startCur /p2
             case err em3Diag/d return tokStepRes:err /d.
             case ok identStep/s /s.
-        ::.
-    if eq len field /id1 name u64:0
+    if eq len field /id1 name } } u64:0
         return
-            errStep /src /startCur /p2 em3DiagKind:expectedIdentifier
-        nop.
+            errStep /src /startCur /p2 em3DiagKind:expectedIdentifier.
     const u64/after1 field /id1 nextPos.
     if
-        and eqIgnoreAsciiCase field /id1 name b"mut"
-            hasHorizBefore /src wrapAdd /after1 u64:1
-        do
-            const lexCur/afterMut
-                skipHoriz /src advanceCurTo /src /startCur /after1.
-            const u64/mp field /afterMut pos.
-            if not canStartEm3IdentAt /src /mp
-                return
-                    errStep /src
-                        /startCur
-                        /mp
-                        em3DiagKind:expectedIdentifier
-                nop.
-            const identStep/id2
-                match scanEm3Ident /src /startCur /mp
-                    case err em3Diag/d return tokStepRes:err /d.
-                    case ok identStep/s /s.
-                ::.
-            if eq len field /id2 name u64:0
+            and
+                eqIgnoreAsciiCase field /id1 name } b"mut"
+                hasHorizBefore /src wrapAdd /after1 u64:1
+        const lexCur/afterMut
+            skipHoriz /src advanceCurTo /src /startCur /after1.
+        const u64/mp field /afterMut pos.
+        if not canStartEm3IdentAt /src /mp
+            return
                 errStep /src
                     /startCur
                     /mp
-                    em3DiagKind:expectedIdentifier
-                okStep /src
-                    /startCur
-                    field /id2 nextPos
-                    tokKind:ampSecretMutVar field /id2 name.
-        ::
+                    em3DiagKind:expectedIdentifier.
+        const identStep/id2
+            match scanEm3Ident /src /startCur /mp
+                case err em3Diag/d return tokStepRes:err /d.
+                case ok identStep/s /s.
+        if eq len field /id2 name } } u64:0
+            errStep /src /startCur /mp em3DiagKind:expectedIdentifier.
+        else
+            okStep /src
+                /startCur
+                field /id2 nextPos
+                tokKind:ampSecretMutVar field /id2 name.
+    else
         okStep /src
             /startCur
             /after1
@@ -164,53 +154,46 @@ pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
     const u64/p1 wrapAdd /p0 u64:1.
     const u128/u1 peekU /src /p1.
     if eq /u1 u128:38
-        return okStep /src /startCur wrapAdd /p0 u64:2 tokKind:andAnd
-        nop.
+        return
+            okStep /src /startCur wrapAdd /p0 u64:2 } tokKind:andAnd.
     if eq /u1 u128:39
-        return okStep /src /startCur wrapAdd /p0 u64:2 tokKind:bitAnd
-        nop.
-    if eq /u1 u128:33 return scanAmpSecret /src /startCur nop.
+        return
+            okStep /src /startCur wrapAdd /p0 u64:2 } tokKind:bitAnd.
+    if eq /u1 u128:33 } return scanAmpSecret /src /startCur.
     if and /prevTightIdent not hasSpaceOrEndAt /src /p1
-        return okStep /src /startCur /p1 tokKind:tightAmp
-        nop.
+        return okStep /src /startCur /p1 tokKind:tightAmp.
     if not canStartEm3IdentAt /src /p1
-        return okStep /src /startCur /p1 tokKind:spacedAmp
-        nop.
+        return okStep /src /startCur /p1 tokKind:spacedAmp.
     const identStep/id
         match scanEm3Ident /src /startCur /p1
             case err em3Diag/d return tokStepRes:err /d.
             case ok identStep/s /s.
-        ::.
     const u64/after field /id nextPos.
     if
-        and eqIgnoreAsciiCase field /id name b"mut"
-            hasHorizBefore /src wrapAdd /after u64:1
-        do
-            const lexCur/afterMut
-                skipHoriz /src advanceCurTo /src /startCur /after.
-            const u64/mp field /afterMut pos.
-            if not canStartEm3IdentAt /src /mp
-                return
-                    errStep /src
-                        /startCur
-                        /mp
-                        em3DiagKind:expectedIdentifier
-                nop.
-            const identStep/id2
-                match scanEm3Ident /src /startCur /mp
-                    case err em3Diag/d return tokStepRes:err /d.
-                    case ok identStep/s /s.
-                ::.
-            if eq len field /id2 name u64:0
+            and
+                eqIgnoreAsciiCase field /id name } b"mut"
+                hasHorizBefore /src wrapAdd /after u64:1
+        const lexCur/afterMut
+            skipHoriz /src advanceCurTo /src /startCur /after.
+        const u64/mp field /afterMut pos.
+        if not canStartEm3IdentAt /src /mp
+            return
                 errStep /src
                     /startCur
                     /mp
-                    em3DiagKind:expectedIdentifier
-                okStep /src
-                    /startCur
-                    field /id2 nextPos
-                    tokKind:ampMutVar field /id2 name.
-        ::
+                    em3DiagKind:expectedIdentifier.
+        const identStep/id2
+            match scanEm3Ident /src /startCur /mp
+                case err em3Diag/d return tokStepRes:err /d.
+                case ok identStep/s /s.
+        if eq len field /id2 name } } u64:0
+            errStep /src /startCur /mp em3DiagKind:expectedIdentifier.
+        else
+            okStep /src
+                /startCur
+                field /id2 nextPos
+                tokKind:ampMutVar field /id2 name.
+    else
         okStep /src /startCur /after tokKind:ampVar field /id name.
 
 : Scans `.`, `..`, `..=`, `...`, `...^`, tight `.`, or spaced ` . `.
@@ -220,31 +203,37 @@ pub v/tokStepRes/scanDotToken dcs/src lexCur/startCur b/spBefore
     const u128/u1 peekU /src wrapAdd /p0 u64:1.
     const u128/u2 peekU /src wrapAdd /p0 u64:2.
     const u128/u3 peekU /src wrapAdd /p0 u64:3.
-    if and eq /u1 u128:46 eq /u2 u128:46
+    if and eq /u1 u128:46 } eq /u2 u128:46
         if eq /u3 u128:94
             okStep /src
                 /startCur
                 wrapAdd /p0 u64:4
-                tokKind:ellipsisCaret
-            okStep /src /startCur wrapAdd /p0 u64:3 tokKind:ellipsis
+                tokKind:ellipsisCaret.
+        else
+            okStep /src
+                /startCur
+                wrapAdd /p0 u64:3
+                tokKind:ellipsis.
     elif eq /u1 u128:46
         if eq /u2 u128:61
-            okStep /src /startCur wrapAdd /p0 u64:3 tokKind:dotDotEq
-            okStep /src /startCur wrapAdd /p0 u64:2 tokKind:dotDot
+            okStep /src
+                /startCur
+                wrapAdd /p0 u64:3
+                tokKind:dotDotEq.
+        else
+            okStep /src /startCur wrapAdd /p0 u64:2 } tokKind:dotDot.
     else
-        do
-            const u64/p1 wrapAdd /p0 u64:1.
-            const b/spAfter hasSpaceOrEndAt /src /p1.
-            const b/identAfter canStartEm3IdentAt /src /p1.
-            const tokKind/k
-                if and /spBefore /spAfter
-                    tokKind:spacedDot
-                elif and not /spBefore /identAfter
-                    tokKind:tightDot
-                else
-                    tokKind:dotTerm.
-            okStep /src /startCur /p1 /k.
-        ::.
+        const u64/p1 wrapAdd /p0 u64:1.
+        const b/spAfter hasSpaceOrEndAt /src /p1.
+        const b/identAfter canStartEm3IdentAt /src /p1.
+        const tokKind/k
+            if and /spBefore /spAfter
+                tokKind:spacedDot.
+            elif and not /spBefore } /identAfter
+                tokKind:tightDot.
+            else
+                tokKind:dotTerm.
+        okStep /src /startCur /p1 /k.
 
 : Scans `/`, `//`, `//!`, `/*`, `/<`, `/var`, ` / `, or ` /? `.
 : @dc l8590008474
@@ -262,41 +251,38 @@ pub v/tokStepRes/scanSlashToken dcs/src lexCur/startCur b/spBefore
                     /startCur
                     wrapAdd /p0 u64:3
                     not /atLineStart
-                    true
+                    true.
+        else
             tokStepRes:ok
                 scanLineComment /src
                     /startCur
                     /p2
                     not /atLineStart
-                    false
+                    false.
     elif eq /u1 u128:42
-        scanBlockComment /src /startCur not /atLineStart
+        scanBlockComment /src /startCur not /atLineStart.
     elif eq /u1 u128:60
-        okStep /src /startCur /p2 tokKind:slashLt
+        okStep /src /startCur /p2 tokKind:slashLt.
     elif and /spBefore hasSpaceOrEndAt /src /p1
-        okStep /src /startCur /p1 tokKind:spacedDiv
-    elif and /spBefore and eq /u1 u128:63 hasSpaceOrEndAt /src /p2
-        okStep /src /startCur /p2 tokKind:spacedDivProp
+        okStep /src /startCur /p1 tokKind:spacedDiv.
+    elif and /spBefore and eq /u1 u128:63 } hasSpaceOrEndAt /src /p2
+        okStep /src /startCur /p2 tokKind:spacedDivProp.
     else
-        do
-            const b/identNext canStartEm3IdentAt /src /p1.
-            if and not /prevTightIdent /identNext
-                do
-                    const identStep/id
-                        match scanEm3Ident /src /startCur /p1
-                            case err em3Diag/d
-                                return tokStepRes:err /d.
-                            case ok identStep/s /s.
-                        ::.
-                    if eq peekU /src field /id nextPos u128:47
-                        okStep /src /startCur /p1 tokKind:slash
-                        okStep /src
-                            /startCur
-                            field /id nextPos
-                            tokKind:slashVar field /id name.
-                ::
+        const b/identNext canStartEm3IdentAt /src /p1.
+        if and not /prevTightIdent } /identNext
+            const identStep/id
+                match scanEm3Ident /src /startCur /p1
+                    case err em3Diag/d return tokStepRes:err /d.
+                    case ok identStep/s /s.
+            if eq peekU /src field /id nextPos } } u128:47
                 okStep /src /startCur /p1 tokKind:slash.
-        ::.
+            else
+                okStep /src
+                    /startCur
+                    field /id nextPos
+                    tokKind:slashVar field /id name.
+        else
+            okStep /src /startCur /p1 tokKind:slash.
 
 : Scans relational, equality, arrow, and assignment operators (`=`,
 : `==`,
@@ -312,57 +298,54 @@ v/option/tokStepRes/tryScanRelOrArrow dcs/src lexCur/startCur
         if eq /u1 u128:62
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p2 tokKind:fatArrow
+                    okStep /src /startCur /p2 tokKind:fatArrow.
         elif eq /u1 u128:61
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p2 tokKind:eqEq
+                    okStep /src /startCur /p2 tokKind:eqEq.
         elif eq /u1 u128:126
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p2 tokKind:matchTilde
+                    okStep /src /startCur /p2 tokKind:matchTilde.
         else
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p1 tokKind:eq
-        nop.
+                    okStep /src /startCur /p1 tokKind:eq.
     if eq /u0 u128:33
         if eq /u1 u128:61
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p2 tokKind:notEq
+                    okStep /src /startCur /p2 tokKind:notEq.
         elif eq /u1 u128:126
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p2 tokKind:notMatchTilde
+                    okStep /src /startCur /p2 tokKind:notMatchTilde.
         else
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p1 tokKind:bang
-        nop.
+                    okStep /src /startCur /p1 tokKind:bang.
     if eq /u0 u128:60
         if eq /u1 u128:61
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p2 tokKind:le
+                    okStep /src /startCur /p2 tokKind:le.
         elif eq /u1 u128:45
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p2 tokKind:arrowLeft
+                    okStep /src /startCur /p2 tokKind:arrowLeft.
         else
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p1 tokKind:lt
-        nop.
+                    okStep /src /startCur /p1 tokKind:lt.
     if eq /u0 u128:62
         if eq /u1 u128:61
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p2 tokKind:ge
+                    okStep /src /startCur /p2 tokKind:ge.
+        else
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p1 tokKind:gt
-        nop.
+                    okStep /src /startCur /p1 tokKind:gt.
     option/tokStepRes:none.
 
 : Scans arithmetic, bitwise, pipe, and tilde operators (`+`, `+?`,
@@ -384,9 +367,9 @@ v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
         return
             option/tokStepRes:some
                 if eq /u1 u128:63
-                    okStep /src /startCur /p2 tokKind:plusProp
-                    okStep /src /startCur /p1 tokKind:plus
-        nop.
+                    okStep /src /startCur /p2 tokKind:plusProp.
+                else
+                    okStep /src /startCur /p1 tokKind:plus.
     if eq /u0 u128:45
         if eq /u1 u128:62
             return
@@ -395,94 +378,88 @@ v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
                         okStep /src
                             /startCur
                             /p3
-                            tokKind:arrowRightComma
-                        okStep /src /startCur /p2 tokKind:arrowRight
+                            tokKind:arrowRightComma.
+                    else
+                        okStep /src /startCur /p2 tokKind:arrowRight.
         elif eq /u1 u128:63
             return
                 option/tokStepRes:some
-                    okStep /src /startCur /p2 tokKind:minusProp
+                    okStep /src /startCur /p2 tokKind:minusProp.
         else
-            do
-                const b/negDig
-                    match get /src /p1
-                        case some dc/dg
-                            and not hasSpaceOrEndAt /src /p1
-                                isAsciiDigitDc /dg.
-                        case none false.
-                    ::.
-                if /negDig
-                    return
-                        option/tokStepRes:some
-                            scanEm3Number /src
-                                /startCur
-                                /p1
-                                true
-                                u32:0
-                    do
-                        const tokKind/mk
-                            if hasSpaceOrEndAt /src /p1
-                                tokKind:minus
-                                tokKind:tightMinus.
-                        return
-                            option/tokStepRes:some
-                                okStep /src /startCur /p1 /mk.
-                    ::.
-            ::
-        nop.
+            const b/negDig
+                match get /src /p1
+                    case some dc/dg
+                        and
+                            not hasSpaceOrEndAt /src /p1
+                            isAsciiDigitDc /dg.
+                    case none false.
+            if /negDig
+                return
+                    option/tokStepRes:some
+                        scanEm3Number /src /startCur /p1 true u32:0.
+            else
+                const tokKind/mk
+                    if hasSpaceOrEndAt /src /p1
+                        tokKind:minus.
+                    else
+                        tokKind:tightMinus.
+                return
+                    option/tokStepRes:some
+                        okStep /src /startCur /p1 /mk.
     if eq /u0 u128:42
         return
             option/tokStepRes:some
                 if eq /u1 u128:63
-                    okStep /src /startCur /p2 tokKind:starProp
-                    okStep /src /startCur /p1 tokKind:star
-        nop.
+                    okStep /src /startCur /p2 tokKind:starProp.
+                else
+                    okStep /src /startCur /p1 tokKind:star.
     if eq /u0 u128:37
         return
             option/tokStepRes:some
                 if eq /u1 u128:63
-                    okStep /src /startCur /p2 tokKind:percentProp
-                    okStep /src /startCur /p1 tokKind:percent
-        nop.
+                    okStep /src /startCur /p2 tokKind:percentProp.
+                else
+                    okStep /src /startCur /p1 tokKind:percent.
     if eq /u0 u128:94
         return
             option/tokStepRes:some
                 if eq /u1 u128:39
-                    okStep /src /startCur /p2 tokKind:bitXor
-                    okStep /src /startCur /p1 tokKind:caret
-        nop.
+                    okStep /src /startCur /p2 tokKind:bitXor.
+                else
+                    okStep /src /startCur /p1 tokKind:caret.
     if eq /u0 u128:124
         return
             option/tokStepRes:some
                 if eq /u1 u128:124
-                    okStep /src /startCur /p2 tokKind:orOr
+                    okStep /src /startCur /p2 tokKind:orOr.
                 elif eq /u1 u128:39
-                    okStep /src /startCur /p2 tokKind:bitOr
+                    okStep /src /startCur /p2 tokKind:bitOr.
                 else
                     okStep /src
                         /startCur
                         /p1
                         if
-                            and not /spBefore
-                                not hasSpaceOrEndAt /src /p1
-                            tokKind:tightPipe
-                            tokKind:spacedPipe
-        nop.
+                                and
+                                    not /spBefore
+                                    not hasSpaceOrEndAt /src /p1
+                            tokKind:tightPipe.
+                        else
+                            tokKind:spacedPipe.
     if eq /u0 u128:126
         return
             option/tokStepRes:some
                 if eq /u1 u128:39
-                    okStep /src /startCur /p2 tokKind:bitNot
+                    okStep /src /startCur /p2 tokKind:bitNot.
                 elif
-                    and eq /u1 u128:46
-                        and eq /u2 u128:46
-                        eq /u3 u128:46
+                        and
+                            eq /u1 u128:46
+                            and eq /u2 u128:46 } eq /u3 u128:46
                     okStep /src
                         /startCur
                         wrapAdd /p0 u64:4
-                        tokKind:tildeEllipsis
+                        tokKind:tildeEllipsis.
                 else
-                    okStep /src /startCur /p1 tokKind:tilde
-        nop.
+                    okStep /src /startCur /p1 tokKind:tilde.
     option/tokStepRes:none.
 
 : Scans delimiters, `?`, `:`, `::`, `,,,`, `'''`, `'...'`, `"` and
@@ -496,73 +473,63 @@ pub v/tokStepRes/scanDelimOrSym dcs/src lexCur/startCur b/spBefore
     const u128/u1 peekU /src /p1.
     const u128/u2 peekU /src /p2.
     if eq /u0 u128:40
-        return okStep /src /startCur /p1 tokKind:lParen
-        nop.
+        return okStep /src /startCur /p1 tokKind:lParen.
     if eq /u0 u128:41
-        return okStep /src /startCur /p1 tokKind:rParen
-        nop.
+        return okStep /src /startCur /p1 tokKind:rParen.
     if eq /u0 u128:91
-        return okStep /src /startCur /p1 tokKind:lBracket
-        nop.
+        return okStep /src /startCur /p1 tokKind:lBracket.
     if eq /u0 u128:93
-        return okStep /src /startCur /p1 tokKind:rBracket
-        nop.
+        return okStep /src /startCur /p1 tokKind:rBracket.
     if eq /u0 u128:123
-        return okStep /src /startCur /p1 tokKind:lBrace
-        nop.
+        return okStep /src /startCur /p1 tokKind:lBrace.
     if eq /u0 u128:125
-        return okStep /src /startCur /p1 tokKind:rBrace
-        nop.
-    if and eq /u0 u128:96 eq /u1 u128:123
-        return okStep /src /startCur /p2 tokKind:backtickBrace
-        nop.
+        return okStep /src /startCur /p1 tokKind:rBrace.
+    if and eq /u0 u128:96 } eq /u1 u128:123
+        return okStep /src /startCur /p2 tokKind:backtickBrace.
     if eq /u0 u128:34
-        return scanDoubleQuotedInterp /src /startCur /p0 false
-        nop.
+        return scanDoubleQuotedInterp /src /startCur /p0 false.
     if eq /u0 u128:39
-        if and eq /u1 u128:39 eq /u2 u128:39
+        if and eq /u1 u128:39 } eq /u2 u128:39
             return
                 okStep /src
                     /startCur
                     wrapAdd /p0 u64:3
-                    tokKind:shellClose
-            return scanSingleQuotedRaw /src /startCur /p0 false
-        nop.
+                    tokKind:shellClose.
+        else
+            return scanSingleQuotedRaw /src /startCur /p0 false.
     if eq /u0 u128:44
-        if and eq /u1 u128:44 eq /u2 u128:44
+        if and eq /u1 u128:44 } eq /u2 u128:44
             return
                 okStep /src
                     /startCur
                     wrapAdd /p0 u64:3
-                    tokKind:shellOpen
-            return okStep /src /startCur /p1 tokKind:comma
-        nop.
-    if eq /u0 u128:59
-        return okStep /src /startCur /p1 tokKind:semi
-        nop.
+                    tokKind:shellOpen.
+        else
+            return okStep /src /startCur /p1 tokKind:comma.
+    if eq /u0 u128:59 } return okStep /src /startCur /p1 tokKind:semi.
     if eq /u0 u128:63
-        return okStep /src /startCur /p1 tokKind:qMark
-        nop.
-    if and eq /u0 u128:63 eq /u1 u128:62
-        return scanTemplateOrRawBlock /src /startCur /p2 false
-        nop.
+        return okStep /src /startCur /p1 tokKind:qMark.
+    if and eq /u0 u128:63 } eq /u1 u128:62
+        return scanTemplateOrRawBlock /src /startCur /p2 false.
     if eq /u0 u128:58
         return
             if eq /u1 u128:58
-                okStep /src /startCur /p2 tokKind:doubleColon
+                okStep /src /startCur /p2 tokKind:doubleColon.
+            else
                 okStep /src
                     /startCur
                     /p1
-                    if and not /spBefore not hasSpaceOrEndAt /src /p1
-                        tokKind:tightColon
-                        tokKind:colon
-        nop.
+                    if
+                            and
+                                not /spBefore
+                                not hasSpaceOrEndAt /src /p1
+                        tokKind:tightColon.
+                    else
+                        tokKind:colon.
     match tryScanRelOrArrow /src /startCur
         case some tokStepRes/r return /r.
         case none nop.
-    ::.
     match tryScanArithOrBit /src /startCur /spBefore
         case some tokStepRes/a return /a.
         case none nop.
-    ::.
     errStep /src /startCur /p1 em3DiagKind:unexpectedCharacter.

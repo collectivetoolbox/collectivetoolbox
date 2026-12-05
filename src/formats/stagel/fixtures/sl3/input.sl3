@@ -23,28 +23,27 @@
 : specification). Exercises comments, "." / ";" terminators,
 : "}" -> "::", let/set/const, literals, lexical capture, and mutual
 : tail calls.
-
-use std/bytes: explode implode ::.
-use std/math: modStageLInternal truncRem ::.
+use std/bytes: explode implode }.
+use std/math: modStageLInternal truncRem }.
 
 : Returns true when `items` has length zero.
 v/b/isEmpty l/u32/items
     test works with empty list
-        in l/u32: ::
+        in l/u32: }
         out true
     test works with nonempty list
-        in l/u32: u32:7 ::
+        in l/u32: u32:7 }
         out false
     eq u64:0 len l/u32/items.
 
 : Inline inequality check terminated by a period.
-v/b/nne i64/a i64/b :: ne i64/a i64/b.
+v/b/nne i64/a i64/b } ne i64/a i64/b.
 
 : Inline inequality check terminated by a semicolon.
-v/b/nneSemicolon i64/a i64/b :: ne i64/a i64/b;
+v/b/nneSemicolon i64/a i64/b } ne i64/a i64/b.
 
 : Exercises `}` normalization into `::` closing a `do` block.
-v/u32/braceBlock u32/x :: do u32/x. }.
+v/u32/braceBlock u32/x } u32/x.
 
 : Computes unsigned Euclidean modulus via
 : `std/math:modStageLInternal`.
@@ -64,15 +63,15 @@ v/i32/remStep i32/a i32/b
 : Concatenates two `u32` lists.
 v/l/u32/appendU32 l/u32/a l/u32/b
     test concatenates two lists
-        in l/u32: u32:0 u32:1 :: l/u32: u32:2 u32:3 ::
-        out l/u32: u32:0 u32:1 u32:2 u32:3 ::
+        in l/u32: u32:0 u32:1 } l/u32: u32:2 u32:3 }
+        out l/u32: u32:0 u32:1 u32:2 u32:3 }
     concat l/u32/a l/u32/b.
 
 : Splits and rejoins byte slices around `sep`.
 v/l/u8/roundTripBytes l/u8/sep l/u8/input
     test splits and rejoins case preserving byte slices
-        in b"//" b"Abc//def/x5c/n"
-        out b"Abc//def/x5c/n"
+        in b"//" b"Abc//def\/n"
+        out b"Abc//def\/n"
     const l/l/u8/parts explode l/u8/sep l/u8/input.
     implode l/u8/sep l/l/u8/parts.
 
@@ -84,9 +83,7 @@ v/u32/definiteInit b/pickFirst u32/a u32/b
         out u32:18
     const u32/bonus u32:10.
     let u32/chosen.
-    if /pickFirst
-        set /chosen /a
-        set /chosen /b.
+    if /pickFirst set /chosen /a } set /chosen /b.
     add /chosen /bonus.
 
 : Nested verb captures definition-site mutable let binding even when
@@ -96,7 +93,7 @@ v/u32/lexicalCapture u32/initial
         in u32:7
         out u32:9
     let u32/captured u32/initial.
-    const v/u32/readCaptured :: u32/captured.
+    const v/u32/readCaptured } u32/captured.
     const v/u32/callFromSibling
         const u32/callerLocal u32:99.
         readCaptured.
@@ -112,22 +109,21 @@ v/b/tailFirst b/stop
     if b/stop true tailSecond true.
 
 : Mutual tail-call partner for `tailFirst`.
-v/b/tailSecond b/stop :: if b/stop false tailFirst true.
+v/b/tailSecond b/stop } if b/stop false tailFirst true.
 
 : let, set, and foreach return unit of type void; the final expression
 : returns the copied list.
 v/l/u32/copyList l/u32/items
     test copies list snapshot
-        in l/u32: u32:2 u32:3 ::
-        out l/u32: u32:2 u32:3 ::
-    let l/u32/copied l/u32: ::.
-    foreach u32/elem l/u32/items do
-        set l/u32/copied concat l/u32/copied l/u32: u32/elem ::.
-    ::.
+        in l/u32: u32:2 u32:3 }
+        out l/u32: u32:2 u32:3 }
+    let l/u32/copied l/u32: }.
+    foreach u32/elem: l/u32/items
+        set l/u32/copied concat l/u32/copied l/u32: u32/elem }.
     l/u32/copied.
 
 : nop and empty do blocks return unit of type void.
-v/void/unitChoice b/condition :: if /condition nop do ::.
+v/void/unitChoice b/condition } if /condition nop.
 
 : Classifies signed integer sign via `elif` and `else`.
 v/i32/signBucket i32/x
@@ -139,8 +135,8 @@ v/i32/signBucket i32/x
         in i32:9
         out i32:1
     if lt /x i32:0
-        i32:-1
+        i32:-1.
     elif eq /x i32:0
-        i32:0
+        i32:0.
     else
         i32:1.

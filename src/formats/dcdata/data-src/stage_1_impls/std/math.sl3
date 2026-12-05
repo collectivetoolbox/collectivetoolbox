@@ -34,7 +34,7 @@ use std/u128:
     popcnt as u128Popcnt tryAdd as u128TryAdd trySub as u128TrySub
     tryMul as u128TryMul tryDiv as u128TryDiv tryMod as u128TryMod
     tryShl as u128TryShl tryShr as u128TryShr
-::.
+}.
 use std/i128:
     i128Val i128Zero i128Min as i128ConstMin i128Max as i128ConstMax
     eq as i128Eq ne as i128Ne lt as i128Lt le as i128Le gt as i128Gt
@@ -47,7 +47,7 @@ use std/i128:
     tryAdd as i128TryAdd trySub as i128TrySub tryMul as i128TryMul
     tryDiv as i128TryDiv tryTruncRem as i128TryTruncRem
     tryMod as i128TryMod tryShl as i128TryShl tryShr as i128TryShr
-::.
+}.
 use std/bigint:
     bigInt eq as bigIntEq ne as bigIntNe lt as bigIntLt le as bigIntLe
     gt as bigIntGt ge as bigIntGe neg as bigIntNeg add as bigIntAdd
@@ -56,14 +56,14 @@ use std/bigint:
     canDiv as bigIntCanDiv canNeg as bigIntCanNeg
     tryDiv as bigIntTryDiv tryTruncRem as bigIntTryTruncRem
     tryMod as bigIntTryMod
-::.
+}.
 use std/rat:
     ratVal eq as ratEq ne as ratNe lt as ratLt le as ratLe gt as ratGt
     ge as ratGe neg as ratNeg add as ratAdd sub as ratSub
     mul as ratMul canAdd as ratCanAdd canSub as ratCanSub
     canMul as ratCanMul canDiv as ratCanDiv canNeg as ratCanNeg
     tryDiv as ratTryDiv
-::.
+}.
 
 : Minimum unsigned 8-bit integer (0).
 : @dc l8589978541
@@ -103,7 +103,7 @@ pub v/b/canAdd u8/lhs u8/rhs
         out true
         in u8:255 u8:1
         out false
-    ge wrapAdd /lhs /rhs /lhs.
+    ge wrapAdd /lhs /rhs } /lhs.
 
 : Returns true iff checked `sub lhs rhs` will not underflow unsigned
 : 8-bit
@@ -135,7 +135,7 @@ pub v/b/canMul u8/lhs u8/rhs
         out true
         in u8:255 u8:1
         out true
-    if eq /rhs u8:0 true eq div wrapMul /lhs /rhs /rhs /lhs.
+    if eq /rhs u8:0 } true eq div wrapMul /lhs /rhs } /rhs } /lhs.
 
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
@@ -193,19 +193,17 @@ pub v/i32/modStageLInternal i32/lhs i32/rhs
         in i32:-2147483648 i32:0
         out fault
     if eq /rhs i32:0
-        fault
-    elif and eq /lhs /i32Min eq /rhs i32:-1
-        i32:0
+        fault.
+    elif and eq /lhs /i32Min } eq /rhs i32:-1
+        i32:0.
     else
-        do
-            const i32/remVal rem /lhs /rhs.
-            if ge /remVal i32:0
-                /remVal
-            elif gt /rhs i32:0
-                add /remVal /rhs
-            else
-                sub /remVal /rhs.
-        ::.
+        const i32/remVal rem /lhs /rhs.
+        if ge /remVal i32:0
+            /remVal.
+        elif gt /rhs i32:0
+            add /remVal /rhs.
+        else
+            sub /remVal /rhs.
 
 : Returns true iff checked `add lhs rhs` will not overflow signed
 : 32-bit
@@ -226,7 +224,7 @@ pub v/b/canAdd i32/lhs i32/rhs
         in i32:-2147483648 i32:2147483647
         out true
     const i32/sumVal wrapAdd /lhs /rhs.
-    ge bitAnd bitXor /sumVal /lhs bitXor /sumVal /rhs i32:0.
+    ge bitAnd bitXor /sumVal /lhs } bitXor /sumVal /rhs } } i32:0.
 
 : Returns true iff checked `sub lhs rhs` will not overflow signed
 : 32-bit
@@ -247,7 +245,7 @@ pub v/b/canSub i32/lhs i32/rhs
         in i32:2147483647 i32:2147483647
         out true
     const i32/diffVal wrapSub /lhs /rhs.
-    ge bitAnd bitXor /lhs /rhs bitXor /diffVal /lhs i32:0.
+    ge bitAnd bitXor /lhs /rhs } bitXor /diffVal /lhs } } i32:0.
 
 : Returns true iff checked `mul lhs rhs` will not overflow signed
 : 32-bit
@@ -271,8 +269,8 @@ pub v/b/canMul i32/lhs i32/rhs
         out true
         in i32:1073741824 i32:2
         out false
-    const i64/prod mul conv /lhs i64 conv /rhs i64.
-    and ge /prod conv /i32Min i64 le /prod conv /i32Max i64.
+    const i64/prod mul conv /lhs i64 } conv /rhs i64.
+    and ge /prod conv /i32Min i64 } } le /prod conv /i32Max i64.
 
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
@@ -290,7 +288,7 @@ pub v/b/canDiv i32/lhs i32/rhs
         out true
         in i32:-2147483647 i32:-1
         out true
-    and ne /rhs i32:0 not and eq /lhs /i32Min eq /rhs i32:-1.
+    and ne /rhs i32:0 } not and eq /lhs /i32Min } eq /rhs i32:-1.
 
 : Minimum unsigned 32-bit integer (0).
 : @dc l8589978543
@@ -330,7 +328,7 @@ pub v/b/canAdd u32/lhs u32/rhs
         out true
         in u32:2147483648 u32:2147483648
         out false
-    ge wrapAdd /lhs /rhs /lhs.
+    ge wrapAdd /lhs /rhs } /lhs.
 
 : Returns true iff checked `sub lhs rhs` will not underflow unsigned
 : 32-bit
@@ -360,7 +358,7 @@ pub v/b/canMul u32/lhs u32/rhs
         out true
         in u32:4294967295 u32:1
         out true
-    if eq /rhs u32:0 true eq div wrapMul /lhs /rhs /rhs /lhs.
+    if eq /rhs u32:0 } true eq div wrapMul /lhs /rhs } /rhs } /lhs.
 
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
@@ -418,19 +416,17 @@ pub v/i64/modStageLInternal i64/lhs i64/rhs
         in i64:-9223372036854775808 i64:0
         out fault
     if eq /rhs i64:0
-        fault
-    elif and eq /lhs /i64Min eq /rhs i64:-1
-        i64:0
+        fault.
+    elif and eq /lhs /i64Min } eq /rhs i64:-1
+        i64:0.
     else
-        do
-            const i64/remVal rem /lhs /rhs.
-            if ge /remVal i64:0
-                /remVal
-            elif gt /rhs i64:0
-                add /remVal /rhs
-            else
-                sub /remVal /rhs.
-        ::.
+        const i64/remVal rem /lhs /rhs.
+        if ge /remVal i64:0
+            /remVal.
+        elif gt /rhs i64:0
+            add /remVal /rhs.
+        else
+            sub /remVal /rhs.
 
 : Returns true iff checked `add lhs rhs` will not overflow signed
 : 64-bit
@@ -451,7 +447,7 @@ pub v/b/canAdd i64/lhs i64/rhs
         in i64:-9223372036854775808 i64:9223372036854775807
         out true
     const i64/sumVal wrapAdd /lhs /rhs.
-    ge bitAnd bitXor /sumVal /lhs bitXor /sumVal /rhs i64:0.
+    ge bitAnd bitXor /sumVal /lhs } bitXor /sumVal /rhs } } i64:0.
 
 : Returns true iff checked `sub lhs rhs` will not overflow signed
 : 64-bit
@@ -472,7 +468,7 @@ pub v/b/canSub i64/lhs i64/rhs
         in i64:9223372036854775807 i64:9223372036854775807
         out true
     const i64/diffVal wrapSub /lhs /rhs.
-    ge bitAnd bitXor /lhs /rhs bitXor /diffVal /lhs i64:0.
+    ge bitAnd bitXor /lhs /rhs } bitXor /diffVal /lhs } } i64:0.
 
 : Returns true iff checked `mul lhs rhs` will not overflow signed
 : 64-bit
@@ -501,11 +497,11 @@ pub v/b/canMul i64/lhs i64/rhs
         in i64:4611686018427387904 i64:2
         out false
     if eq /rhs i64:0
-        true
+        true.
     elif eq /rhs i64:-1
-        ne /lhs /i64Min
+        ne /lhs /i64Min.
     else
-        eq div wrapMul /lhs /rhs /rhs /lhs.
+        eq div wrapMul /lhs /rhs } /rhs } /lhs.
 
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
@@ -523,7 +519,7 @@ pub v/b/canDiv i64/lhs i64/rhs
         out true
         in i64:-9223372036854775807 i64:-1
         out true
-    and ne /rhs i64:0 not and eq /lhs /i64Min eq /rhs i64:-1.
+    and ne /rhs i64:0 } not and eq /lhs /i64Min } eq /rhs i64:-1.
 
 : Minimum unsigned 64-bit integer (0).
 : @dc l8589978545
@@ -563,7 +559,7 @@ pub v/b/canAdd u64/lhs u64/rhs
         out true
         in u64:9223372036854775808 u64:9223372036854775808
         out false
-    ge wrapAdd /lhs /rhs /lhs.
+    ge wrapAdd /lhs /rhs } /lhs.
 
 : Returns true iff checked `sub lhs rhs` will not underflow unsigned
 : 64-bit
@@ -593,7 +589,7 @@ pub v/b/canMul u64/lhs u64/rhs
         out true
         in u64:18446744073709551615 u64:1
         out true
-    if eq /rhs u64:0 true eq div wrapMul /lhs /rhs /rhs /lhs.
+    if eq /rhs u64:0 } true eq div wrapMul /lhs /rhs } /rhs } /lhs.
 
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
@@ -1452,35 +1448,38 @@ pub v/u32/popcnt u128Val/a
 : @dc l8589984880
 pub v/bigInt/add bigInt/a bigInt/b
     test
-        in structNew bigInt: false l/u32: u32:3 :: ::
-            structNew bigInt: false l/u32: u32:4 :: ::
-        out structNew bigInt: false l/u32: u32:7 :: ::
+        in
+            structNew bigInt: false l/u32: u32:3 } }
+            structNew bigInt: false l/u32: u32:4 } }
+        out structNew bigInt: false l/u32: u32:7 } }
     bigIntAdd /a /b.
 
 : Checked `bigInt` subtraction; faults on overflow or underflow.
 : @dc l8589984881
 pub v/bigInt/sub bigInt/a bigInt/b
     test
-        in structNew bigInt: false l/u32: u32:10 :: ::
-            structNew bigInt: false l/u32: u32:3 :: ::
-        out structNew bigInt: false l/u32: u32:7 :: ::
+        in
+            structNew bigInt: false l/u32: u32:10 } }
+            structNew bigInt: false l/u32: u32:3 } }
+        out structNew bigInt: false l/u32: u32:7 } }
     bigIntSub /a /b.
 
 : Checked `bigInt` multiplication; faults on overflow.
 : @dc l8589984882
 pub v/bigInt/mul bigInt/a bigInt/b
     test
-        in structNew bigInt: false l/u32: u32:6 :: ::
-            structNew bigInt: true l/u32: u32:7 :: ::
-        out structNew bigInt: true l/u32: u32:42 :: ::
+        in
+            structNew bigInt: false l/u32: u32:6 } }
+            structNew bigInt: true l/u32: u32:7 } }
+        out structNew bigInt: true l/u32: u32:42 } }
     bigIntMul /a /b.
 
 : Checked `bigInt` negation; faults on overflow.
 : @dc l8589984883
 pub v/bigInt/neg bigInt/a
     test
-        in structNew bigInt: false l/u32: u32:5 :: ::
-        out structNew bigInt: true l/u32: u32:5 :: ::
+        in structNew bigInt: false l/u32: u32:5 } }
+        out structNew bigInt: true l/u32: u32:5 } }
     bigIntNeg /a.
 
 : Checked `ratVal` addition; faults on overflow.
@@ -1489,18 +1488,18 @@ pub v/ratVal/add ratVal/a ratVal/b
     test
         in
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:1 :: ::
-                structNew bigInt: false l/u32: u32:6 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:1 } }
+                structNew bigInt: false l/u32: u32:6 } }
+            }
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:1 :: ::
-                structNew bigInt: false l/u32: u32:3 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:1 } }
+                structNew bigInt: false l/u32: u32:3 } }
+            }
         out
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:1 :: ::
-                structNew bigInt: false l/u32: u32:2 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:1 } }
+                structNew bigInt: false l/u32: u32:2 } }
+            }
     ratAdd /a /b.
 
 : Checked `ratVal` subtraction; faults on overflow or underflow.
@@ -1509,18 +1508,18 @@ pub v/ratVal/sub ratVal/a ratVal/b
     test
         in
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:1 :: ::
-                structNew bigInt: false l/u32: u32:2 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:1 } }
+                structNew bigInt: false l/u32: u32:2 } }
+            }
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:1 :: ::
-                structNew bigInt: false l/u32: u32:3 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:1 } }
+                structNew bigInt: false l/u32: u32:3 } }
+            }
         out
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:1 :: ::
-                structNew bigInt: false l/u32: u32:6 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:1 } }
+                structNew bigInt: false l/u32: u32:6 } }
+            }
     ratSub /a /b.
 
 : Checked `ratVal` multiplication; faults on overflow.
@@ -1529,18 +1528,18 @@ pub v/ratVal/mul ratVal/a ratVal/b
     test
         in
             structNew ratVal:
-                structNew bigInt: true l/u32: u32:2 :: ::
-                structNew bigInt: false l/u32: u32:3 :: ::
-            ::
+                structNew bigInt: true l/u32: u32:2 } }
+                structNew bigInt: false l/u32: u32:3 } }
+            }
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:9 :: ::
-                structNew bigInt: false l/u32: u32:4 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:9 } }
+                structNew bigInt: false l/u32: u32:4 } }
+            }
         out
             structNew ratVal:
-                structNew bigInt: true l/u32: u32:3 :: ::
-                structNew bigInt: false l/u32: u32:2 :: ::
-            ::
+                structNew bigInt: true l/u32: u32:3 } }
+                structNew bigInt: false l/u32: u32:2 } }
+            }
     ratMul /a /b.
 
 : Checked `ratVal` negation; faults on overflow.
@@ -1549,14 +1548,14 @@ pub v/ratVal/neg ratVal/a
     test
         in
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:3 :: ::
-                structNew bigInt: false l/u32: u32:4 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:3 } }
+                structNew bigInt: false l/u32: u32:4 } }
+            }
         out
             structNew ratVal:
-                structNew bigInt: true l/u32: u32:3 :: ::
-                structNew bigInt: false l/u32: u32:4 :: ::
-            ::
+                structNew bigInt: true l/u32: u32:3 } }
+                structNew bigInt: false l/u32: u32:4 } }
+            }
     ratNeg /a.
 
 : --------------------------------------------------------------------
@@ -1570,7 +1569,7 @@ pub v/u8/add u8/lhs u8/rhs
         out u8:42
         in u8:255 u8:1
         out fault
-    if not canAdd /lhs /rhs fault add /lhs /rhs.
+    if not canAdd /lhs /rhs } } fault add /lhs /rhs.
 
 : Checked `u8` subtraction; faults on overflow or underflow.
 : @dc l8589984889
@@ -1580,7 +1579,7 @@ pub v/u8/sub u8/lhs u8/rhs
         out u8:32
         in u8:0 u8:1
         out fault
-    if not canSub /lhs /rhs fault sub /lhs /rhs.
+    if not canSub /lhs /rhs } } fault sub /lhs /rhs.
 
 : Checked `u8` multiplication; faults on overflow.
 : @dc l8589984890
@@ -1590,7 +1589,7 @@ pub v/u8/mul u8/lhs u8/rhs
         out u8:42
         in u8:16 u8:16
         out fault
-    if not canMul /lhs /rhs fault mul /lhs /rhs.
+    if not canMul /lhs /rhs } } fault mul /lhs /rhs.
 
 : Checked `u8` division; faults on division by zero or overflow.
 : @dc l8589984891
@@ -1600,7 +1599,7 @@ pub v/u8/div u8/lhs u8/rhs
         out u8:8
         in u8:1 u8:0
         out fault
-    if not canDiv /lhs /rhs fault div /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `u8` remainder; faults on division by zero.
 : @dc l8589984892
@@ -1610,7 +1609,7 @@ pub v/u8/rem u8/lhs u8/rhs
         out u8:3
         in u8:1 u8:0
         out fault
-    if not canDiv /lhs /rhs fault rem /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `u8` truncating remainder; faults on division by zero.
 : @dc l8589984893
@@ -1620,7 +1619,7 @@ pub v/u8/truncRem u8/lhs u8/rhs
         out u8:3
         in u8:1 u8:0
         out fault
-    if eq /rhs u8:0 fault rem /lhs /rhs.
+    if eq /rhs u8:0 } fault rem /lhs /rhs.
 
 : Checked `u8` Euclidean modulus; faults on division by zero.
 : @dc l8589984894
@@ -1630,7 +1629,7 @@ pub v/u8/mod u8/lhs u8/rhs
         out u8:3
         in u8:1 u8:0
         out fault
-    if eq /rhs u8:0 fault modStageLInternal /lhs /rhs.
+    if eq /rhs u8:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `u8` left shift; faults if shift count is out of range.
 : @dc l8589984895
@@ -1640,7 +1639,7 @@ pub v/u8/shl u8/lhs u32/cnt
         out u8:128
         in u8:1 u32:8
         out fault
-    if ge /cnt u32:8 fault shl /lhs /cnt.
+    if ge /cnt u32:8 } fault shl /lhs /cnt.
 
 : Checked `u8` right shift; faults if shift count is out of range.
 : @dc l8589984896
@@ -1650,7 +1649,7 @@ pub v/u8/shr u8/lhs u32/cnt
         out u8:1
         in u8:1 u32:8
         out fault
-    if ge /cnt u32:8 fault shr /lhs /cnt.
+    if ge /cnt u32:8 } fault shr /lhs /cnt.
 
 : Checked `i32` negation; faults on overflow.
 : @dc l8589984897
@@ -1660,7 +1659,7 @@ pub v/i32/neg i32/a
         out i32:-5
         in i32:-2147483648
         out fault
-    if not canNeg /a fault neg /a.
+    if not canNeg /a } } fault neg /a.
 
 : Checked `i32` addition; faults on overflow.
 : @dc l8589984898
@@ -1670,7 +1669,7 @@ pub v/i32/add i32/lhs i32/rhs
         out i32:7
         in i32:2147483647 i32:1
         out fault
-    if not canAdd /lhs /rhs fault add /lhs /rhs.
+    if not canAdd /lhs /rhs } } fault add /lhs /rhs.
 
 : Checked `i32` subtraction; faults on overflow or underflow.
 : @dc l8589984899
@@ -1680,7 +1679,7 @@ pub v/i32/sub i32/lhs i32/rhs
         out i32:7
         in i32:-2147483648 i32:1
         out fault
-    if not canSub /lhs /rhs fault sub /lhs /rhs.
+    if not canSub /lhs /rhs } } fault sub /lhs /rhs.
 
 : Checked `i32` multiplication; faults on overflow.
 : @dc l8589984900
@@ -1690,7 +1689,7 @@ pub v/i32/mul i32/lhs i32/rhs
         out i32:42
         in i32:-2147483648 i32:-1
         out fault
-    if not canMul /lhs /rhs fault mul /lhs /rhs.
+    if not canMul /lhs /rhs } } fault mul /lhs /rhs.
 
 : Checked `i32` division; faults on division by zero or overflow.
 : @dc l8589984901
@@ -1702,7 +1701,7 @@ pub v/i32/div i32/lhs i32/rhs
         out fault
         in i32:1 i32:0
         out fault
-    if not canDiv /lhs /rhs fault div /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `i32` remainder; faults on division by zero.
 : @dc l8589984902
@@ -1714,7 +1713,7 @@ pub v/i32/rem i32/lhs i32/rhs
         out fault
         in i32:1 i32:0
         out fault
-    if not canDiv /lhs /rhs fault rem /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `i32` truncating remainder; faults on division by zero.
 : @dc l8589984903
@@ -1727,9 +1726,9 @@ pub v/i32/truncRem i32/lhs i32/rhs
         in i32:1 i32:0
         out fault
     if eq /rhs i32:0
-        fault
-    elif and eq /lhs /i32Min eq /rhs i32:-1
-        i32:0
+        fault.
+    elif and eq /lhs /i32Min } eq /rhs i32:-1
+        i32:0.
     else
         rem /lhs /rhs.
 
@@ -1743,7 +1742,7 @@ pub v/i32/mod i32/lhs i32/rhs
         out i32:0
         in i32:1 i32:0
         out fault
-    if eq /rhs i32:0 fault modStageLInternal /lhs /rhs.
+    if eq /rhs i32:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `i32` left shift; faults if shift count is out of range.
 : @dc l8589984905
@@ -1753,7 +1752,7 @@ pub v/i32/shl i32/lhs u32/cnt
         out i32:1073741824
         in i32:1 u32:32
         out fault
-    if ge /cnt u32:32 fault shl /lhs /cnt.
+    if ge /cnt u32:32 } fault shl /lhs /cnt.
 
 : Checked `i32` right shift; faults if shift count is out of range.
 : @dc l8589984906
@@ -1763,7 +1762,7 @@ pub v/i32/shr i32/lhs u32/cnt
         out i32:-2
         in i32:1 u32:32
         out fault
-    if ge /cnt u32:32 fault shr /lhs /cnt.
+    if ge /cnt u32:32 } fault shr /lhs /cnt.
 
 : Checked `u32` addition; faults on overflow.
 : @dc l8589984907
@@ -1773,7 +1772,7 @@ pub v/u32/add u32/lhs u32/rhs
         out u32:42
         in u32:4294967295 u32:1
         out fault
-    if not canAdd /lhs /rhs fault add /lhs /rhs.
+    if not canAdd /lhs /rhs } } fault add /lhs /rhs.
 
 : Checked `u32` subtraction; faults on overflow or underflow.
 : @dc l8589984908
@@ -1783,7 +1782,7 @@ pub v/u32/sub u32/lhs u32/rhs
         out u32:32
         in u32:0 u32:1
         out fault
-    if not canSub /lhs /rhs fault sub /lhs /rhs.
+    if not canSub /lhs /rhs } } fault sub /lhs /rhs.
 
 : Checked `u32` multiplication; faults on overflow.
 : @dc l8589984909
@@ -1793,7 +1792,7 @@ pub v/u32/mul u32/lhs u32/rhs
         out u32:42
         in u32:65536 u32:65536
         out fault
-    if not canMul /lhs /rhs fault mul /lhs /rhs.
+    if not canMul /lhs /rhs } } fault mul /lhs /rhs.
 
 : Checked `u32` division; faults on division by zero or overflow.
 : @dc l8589984910
@@ -1803,7 +1802,7 @@ pub v/u32/div u32/lhs u32/rhs
         out u32:8
         in u32:1 u32:0
         out fault
-    if not canDiv /lhs /rhs fault div /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `u32` remainder; faults on division by zero.
 : @dc l8589984911
@@ -1813,7 +1812,7 @@ pub v/u32/rem u32/lhs u32/rhs
         out u32:3
         in u32:1 u32:0
         out fault
-    if not canDiv /lhs /rhs fault rem /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `u32` truncating remainder; faults on division by zero.
 : @dc l8589984912
@@ -1823,7 +1822,7 @@ pub v/u32/truncRem u32/lhs u32/rhs
         out u32:3
         in u32:1 u32:0
         out fault
-    if eq /rhs u32:0 fault rem /lhs /rhs.
+    if eq /rhs u32:0 } fault rem /lhs /rhs.
 
 : Checked `u32` Euclidean modulus; faults on division by zero.
 : @dc l8589984913
@@ -1833,7 +1832,7 @@ pub v/u32/mod u32/lhs u32/rhs
         out u32:3
         in u32:1 u32:0
         out fault
-    if eq /rhs u32:0 fault modStageLInternal /lhs /rhs.
+    if eq /rhs u32:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `u32` left shift; faults if shift count is out of range.
 : @dc l8589984914
@@ -1843,7 +1842,7 @@ pub v/u32/shl u32/lhs u32/cnt
         out u32:2147483648
         in u32:1 u32:32
         out fault
-    if ge /cnt u32:32 fault shl /lhs /cnt.
+    if ge /cnt u32:32 } fault shl /lhs /cnt.
 
 : Checked `u32` right shift; faults if shift count is out of range.
 : @dc l8589984915
@@ -1853,7 +1852,7 @@ pub v/u32/shr u32/lhs u32/cnt
         out u32:1
         in u32:1 u32:32
         out fault
-    if ge /cnt u32:32 fault shr /lhs /cnt.
+    if ge /cnt u32:32 } fault shr /lhs /cnt.
 
 : Checked `i64` negation; faults on overflow.
 : @dc l8589984916
@@ -1863,7 +1862,7 @@ pub v/i64/neg i64/a
         out i64:-5
         in i64:-9223372036854775808
         out fault
-    if not canNeg /a fault neg /a.
+    if not canNeg /a } } fault neg /a.
 
 : Checked `i64` addition; faults on overflow.
 : @dc l8589984917
@@ -1873,7 +1872,7 @@ pub v/i64/add i64/lhs i64/rhs
         out i64:7
         in i64:9223372036854775807 i64:1
         out fault
-    if not canAdd /lhs /rhs fault add /lhs /rhs.
+    if not canAdd /lhs /rhs } } fault add /lhs /rhs.
 
 : Checked `i64` subtraction; faults on overflow or underflow.
 : @dc l8589984918
@@ -1883,7 +1882,7 @@ pub v/i64/sub i64/lhs i64/rhs
         out i64:7
         in i64:-9223372036854775808 i64:1
         out fault
-    if not canSub /lhs /rhs fault sub /lhs /rhs.
+    if not canSub /lhs /rhs } } fault sub /lhs /rhs.
 
 : Checked `i64` multiplication; faults on overflow.
 : @dc l8589984919
@@ -1893,7 +1892,7 @@ pub v/i64/mul i64/lhs i64/rhs
         out i64:42
         in i64:-9223372036854775808 i64:-1
         out fault
-    if not canMul /lhs /rhs fault mul /lhs /rhs.
+    if not canMul /lhs /rhs } } fault mul /lhs /rhs.
 
 : Checked `i64` division; faults on division by zero or overflow.
 : @dc l8589984920
@@ -1905,7 +1904,7 @@ pub v/i64/div i64/lhs i64/rhs
         out fault
         in i64:1 i64:0
         out fault
-    if not canDiv /lhs /rhs fault div /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `i64` remainder; faults on division by zero.
 : @dc l8589984921
@@ -1917,7 +1916,7 @@ pub v/i64/rem i64/lhs i64/rhs
         out fault
         in i64:1 i64:0
         out fault
-    if not canDiv /lhs /rhs fault rem /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `i64` truncating remainder; faults on division by zero.
 : @dc l8589984922
@@ -1930,9 +1929,9 @@ pub v/i64/truncRem i64/lhs i64/rhs
         in i64:1 i64:0
         out fault
     if eq /rhs i64:0
-        fault
-    elif and eq /lhs /i64Min eq /rhs i64:-1
-        i64:0
+        fault.
+    elif and eq /lhs /i64Min } eq /rhs i64:-1
+        i64:0.
     else
         rem /lhs /rhs.
 
@@ -1946,7 +1945,7 @@ pub v/i64/mod i64/lhs i64/rhs
         out i64:0
         in i64:1 i64:0
         out fault
-    if eq /rhs i64:0 fault modStageLInternal /lhs /rhs.
+    if eq /rhs i64:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `i64` left shift; faults if shift count is out of range.
 : @dc l8589984924
@@ -1956,7 +1955,7 @@ pub v/i64/shl i64/lhs u32/cnt
         out i64:4611686018427387904
         in i64:1 u32:64
         out fault
-    if ge /cnt u32:64 fault shl /lhs /cnt.
+    if ge /cnt u32:64 } fault shl /lhs /cnt.
 
 : Checked `i64` right shift; faults if shift count is out of range.
 : @dc l8589984925
@@ -1966,7 +1965,7 @@ pub v/i64/shr i64/lhs u32/cnt
         out i64:-2
         in i64:1 u32:64
         out fault
-    if ge /cnt u32:64 fault shr /lhs /cnt.
+    if ge /cnt u32:64 } fault shr /lhs /cnt.
 
 : Checked `u64` addition; faults on overflow.
 : @dc l8589984926
@@ -1976,7 +1975,7 @@ pub v/u64/add u64/lhs u64/rhs
         out u64:42
         in u64:18446744073709551615 u64:1
         out fault
-    if not canAdd /lhs /rhs fault add /lhs /rhs.
+    if not canAdd /lhs /rhs } } fault add /lhs /rhs.
 
 : Checked `u64` subtraction; faults on overflow or underflow.
 : @dc l8589984927
@@ -1986,7 +1985,7 @@ pub v/u64/sub u64/lhs u64/rhs
         out u64:32
         in u64:0 u64:1
         out fault
-    if not canSub /lhs /rhs fault sub /lhs /rhs.
+    if not canSub /lhs /rhs } } fault sub /lhs /rhs.
 
 : Checked `u64` multiplication; faults on overflow.
 : @dc l8589984928
@@ -1996,7 +1995,7 @@ pub v/u64/mul u64/lhs u64/rhs
         out u64:42
         in u64:4294967296 u64:4294967296
         out fault
-    if not canMul /lhs /rhs fault mul /lhs /rhs.
+    if not canMul /lhs /rhs } } fault mul /lhs /rhs.
 
 : Checked `u64` division; faults on division by zero or overflow.
 : @dc l8589984929
@@ -2006,7 +2005,7 @@ pub v/u64/div u64/lhs u64/rhs
         out u64:8
         in u64:1 u64:0
         out fault
-    if not canDiv /lhs /rhs fault div /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `u64` remainder; faults on division by zero.
 : @dc l8589984930
@@ -2016,7 +2015,7 @@ pub v/u64/rem u64/lhs u64/rhs
         out u64:3
         in u64:1 u64:0
         out fault
-    if not canDiv /lhs /rhs fault rem /lhs /rhs.
+    if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `u64` truncating remainder; faults on division by zero.
 : @dc l8589984931
@@ -2026,7 +2025,7 @@ pub v/u64/truncRem u64/lhs u64/rhs
         out u64:3
         in u64:1 u64:0
         out fault
-    if eq /rhs u64:0 fault rem /lhs /rhs.
+    if eq /rhs u64:0 } fault rem /lhs /rhs.
 
 : Checked `u64` Euclidean modulus; faults on division by zero.
 : @dc l8589984932
@@ -2036,7 +2035,7 @@ pub v/u64/mod u64/lhs u64/rhs
         out u64:3
         in u64:1 u64:0
         out fault
-    if eq /rhs u64:0 fault modStageLInternal /lhs /rhs.
+    if eq /rhs u64:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `u64` left shift; faults if shift count is out of range.
 : @dc l8589984933
@@ -2046,7 +2045,7 @@ pub v/u64/shl u64/lhs u32/cnt
         out u64:9223372036854775808
         in u64:1 u32:64
         out fault
-    if ge /cnt u32:64 fault shl /lhs /cnt.
+    if ge /cnt u32:64 } fault shl /lhs /cnt.
 
 : Checked `u64` right shift; faults if shift count is out of range.
 : @dc l8589984934
@@ -2056,50 +2055,52 @@ pub v/u64/shr u64/lhs u32/cnt
         out u64:1
         in u64:1 u32:64
         out fault
-    if ge /cnt u32:64 fault shr /lhs /cnt.
+    if ge /cnt u32:64 } fault shr /lhs /cnt.
 
 : Checked `i128Val` negation; faults on overflow.
 : @dc l8589984935
 pub v/i128Val/neg i128Val/a
     test
-        in structNew i128Val: u64:5 u64:0 ::
+        in structNew i128Val: u64:5 u64:0 }
         out
             structNew i128Val:
                 u64:18446744073709551611 u64:18446744073709551615
-            ::
-        in structNew i128Val: u64:0 u64:9223372036854775808 ::
+            }
+        in structNew i128Val: u64:0 u64:9223372036854775808 }
         out fault
-    const tup: b i128Val u8 ::/r i128TryNeg /a.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b i128Val u8 }/r i128TryNeg /a.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `i128Val` addition; faults on overflow.
 : @dc l8589984936
 pub v/i128Val/add i128Val/a i128Val/b
     test
-        in structNew i128Val: u64:10 u64:0 ::
+        in
+            structNew i128Val: u64:10 u64:0 }
             structNew i128Val:
                 u64:18446744073709551613 u64:18446744073709551615
-            ::
-        out structNew i128Val: u64:7 u64:0 ::
+            }
+        out structNew i128Val: u64:7 u64:0 }
         in
             structNew i128Val:
                 u64:18446744073709551615 u64:9223372036854775807
-            :: structNew i128Val: u64:1 u64:0 ::
+            }
+            structNew i128Val: u64:1 u64:0 }
         out fault
-    const tup: b i128Val u8 ::/r i128TryAdd /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b i128Val u8 }/r i128TryAdd /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `i128Val` subtraction; faults on overflow or underflow.
 : @dc l8589984937
 pub v/i128Val/sub i128Val/a i128Val/b
-    const tup: b i128Val u8 ::/r i128TrySub /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b i128Val u8 }/r i128TrySub /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `i128Val` multiplication; faults on overflow.
 : @dc l8589984938
 pub v/i128Val/mul i128Val/a i128Val/b
-    const tup: b i128Val u8 ::/r i128TryMul /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b i128Val u8 }/r i128TryMul /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `i128Val` division; faults on division by zero or overflow.
 : @dc l8589984939
@@ -2108,18 +2109,20 @@ pub v/i128Val/div i128Val/a i128Val/b
         in
             structNew i128Val:
                 u64:18446744073709551609 u64:18446744073709551615
-            :: structNew i128Val: u64:3 u64:0 ::
+            }
+            structNew i128Val: u64:3 u64:0 }
         out
             structNew i128Val:
                 u64:18446744073709551614 u64:18446744073709551615
-            ::
-        in structNew i128Val: u64:0 u64:9223372036854775808 ::
+            }
+        in
+            structNew i128Val: u64:0 u64:9223372036854775808 }
             structNew i128Val:
                 u64:18446744073709551615 u64:18446744073709551615
-            ::
+            }
         out fault
-    const tup: b i128Val u8 ::/r i128TryDiv /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b i128Val u8 }/r i128TryDiv /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `i128Val` remainder; faults on division by zero.
 : @dc l8589984940
@@ -2128,32 +2131,39 @@ pub v/i128Val/rem i128Val/a i128Val/b
         in
             structNew i128Val:
                 u64:18446744073709551609 u64:18446744073709551615
-            :: structNew i128Val: u64:3 u64:0 ::
+            }
+            structNew i128Val: u64:3 u64:0 }
         out
             structNew i128Val:
                 u64:18446744073709551615 u64:18446744073709551615
-            ::
-        in structNew i128Val: u64:0 u64:9223372036854775808 ::
+            }
+        in
+            structNew i128Val: u64:0 u64:9223372036854775808 }
             structNew i128Val:
                 u64:18446744073709551615 u64:18446744073709551615
-            ::
+            }
         out fault
-    if not i128CanDiv /a /b fault field i128TryTruncRem /a /b u32:1.
+    if not i128CanDiv /a /b
+        fault.
+    else
+        field i128TryTruncRem /a /b } u32:1.
 
 : Checked `i128Val` truncating remainder; faults on division by zero.
 : @dc l8589984941
 pub v/i128Val/truncRem i128Val/a i128Val/b
     test
-        in structNew i128Val: u64:0 u64:9223372036854775808 ::
+        in
+            structNew i128Val: u64:0 u64:9223372036854775808 }
             structNew i128Val:
                 u64:18446744073709551615 u64:18446744073709551615
-            ::
-        out structNew i128Val: u64:0 u64:0 ::
-        in structNew i128Val: u64:1 u64:0 ::
-            structNew i128Val: u64:0 u64:0 ::
+            }
+        out structNew i128Val: u64:0 u64:0 }
+        in
+            structNew i128Val: u64:1 u64:0 }
+            structNew i128Val: u64:0 u64:0 }
         out fault
-    const tup: b i128Val u8 ::/r i128TryTruncRem /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b i128Val u8 }/r i128TryTruncRem /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `i128Val` Euclidean modulus; faults on division by zero.
 : @dc l8589984942
@@ -2162,165 +2172,178 @@ pub v/i128Val/mod i128Val/a i128Val/b
         in
             structNew i128Val:
                 u64:18446744073709551609 u64:18446744073709551615
-            :: structNew i128Val: u64:3 u64:0 ::
-        out structNew i128Val: u64:2 u64:0 ::
-        in structNew i128Val: u64:0 u64:9223372036854775808 ::
+            }
+            structNew i128Val: u64:3 u64:0 }
+        out structNew i128Val: u64:2 u64:0 }
+        in
+            structNew i128Val: u64:0 u64:9223372036854775808 }
             structNew i128Val:
                 u64:18446744073709551615 u64:18446744073709551615
-            ::
-        out structNew i128Val: u64:0 u64:0 ::
-        in structNew i128Val: u64:1 u64:0 ::
-            structNew i128Val: u64:0 u64:0 ::
+            }
+        out structNew i128Val: u64:0 u64:0 }
+        in
+            structNew i128Val: u64:1 u64:0 }
+            structNew i128Val: u64:0 u64:0 }
         out fault
-    const tup: b i128Val u8 ::/r i128TryMod /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b i128Val u8 }/r i128TryMod /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `i128Val` left shift; faults if shift count is out of range.
 : @dc l8589984943
 pub v/i128Val/shl i128Val/a u32/cnt
     test
-        in structNew i128Val: u64:1 u64:0 :: u32:127
-        out structNew i128Val: u64:0 u64:9223372036854775808 ::
-        in structNew i128Val: u64:1 u64:0 :: u32:128
+        in structNew i128Val: u64:1 u64:0 } u32:127
+        out structNew i128Val: u64:0 u64:9223372036854775808 }
+        in structNew i128Val: u64:1 u64:0 } u32:128
         out fault
-    const tup: b i128Val u8 ::/r i128TryShl /a /cnt.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b i128Val u8 }/r i128TryShl /a /cnt.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `i128Val` right shift; faults if shift count is out of
 : range.
 : @dc l8589984944
 pub v/i128Val/shr i128Val/a u32/cnt
     test
-        in structNew i128Val: u64:0 u64:9223372036854775808 :: u32:127
+        in structNew i128Val: u64:0 u64:9223372036854775808 } u32:127
         out
             structNew i128Val:
                 u64:18446744073709551615 u64:18446744073709551615
-            ::
-        in structNew i128Val: u64:0 u64:9223372036854775808 :: u32:128
+            }
+        in structNew i128Val: u64:0 u64:9223372036854775808 } u32:128
         out fault
-    const tup: b i128Val u8 ::/r i128TryShr /a /cnt.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b i128Val u8 }/r i128TryShr /a /cnt.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `u128Val` addition; faults on overflow.
 : @dc l8589984945
 pub v/u128Val/add u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:10 u64:0 ::
-            structNew u128Val: u64:32 u64:0 ::
-        out structNew u128Val: u64:42 u64:0 ::
+        in
+            structNew u128Val: u64:10 u64:0 }
+            structNew u128Val: u64:32 u64:0 }
+        out structNew u128Val: u64:42 u64:0 }
         in
             structNew u128Val:
                 u64:18446744073709551615 u64:18446744073709551615
-            :: structNew u128Val: u64:1 u64:0 ::
+            }
+            structNew u128Val: u64:1 u64:0 }
         out fault
-    const tup: b u128Val u8 ::/r u128TryAdd /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b u128Val u8 }/r u128TryAdd /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `u128Val` subtraction; faults on overflow or underflow.
 : @dc l8589984946
 pub v/u128Val/sub u128Val/a u128Val/b
-    const tup: b u128Val u8 ::/r u128TrySub /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b u128Val u8 }/r u128TrySub /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `u128Val` multiplication; faults on overflow.
 : @dc l8589984947
 pub v/u128Val/mul u128Val/a u128Val/b
-    const tup: b u128Val u8 ::/r u128TryMul /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b u128Val u8 }/r u128TryMul /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `u128Val` division; faults on division by zero or overflow.
 : @dc l8589984948
 pub v/u128Val/div u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:43 u64:0 ::
-            structNew u128Val: u64:5 u64:0 ::
-        out structNew u128Val: u64:8 u64:0 ::
-        in structNew u128Val: u64:1 u64:0 ::
-            structNew u128Val: u64:0 u64:0 ::
+        in
+            structNew u128Val: u64:43 u64:0 }
+            structNew u128Val: u64:5 u64:0 }
+        out structNew u128Val: u64:8 u64:0 }
+        in
+            structNew u128Val: u64:1 u64:0 }
+            structNew u128Val: u64:0 u64:0 }
         out fault
-    const tup: b u128Val u8 ::/r u128TryDiv /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b u128Val u8 }/r u128TryDiv /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `u128Val` remainder; faults on division by zero.
 : @dc l8589984949
 pub v/u128Val/rem u128Val/a u128Val/b
-    const tup: b u128Val u8 ::/r u128TryMod /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b u128Val u8 }/r u128TryMod /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `u128Val` truncating remainder; faults on division by zero.
 : @dc l8589984950
 pub v/u128Val/truncRem u128Val/a u128Val/b
-    const tup: b u128Val u8 ::/r u128TryMod /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b u128Val u8 }/r u128TryMod /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `u128Val` Euclidean modulus; faults on division by zero.
 : @dc l8589984951
 pub v/u128Val/mod u128Val/a u128Val/b
     test
-        in structNew u128Val: u64:43 u64:0 ::
-            structNew u128Val: u64:5 u64:0 ::
-        out structNew u128Val: u64:3 u64:0 ::
-        in structNew u128Val: u64:1 u64:0 ::
-            structNew u128Val: u64:0 u64:0 ::
+        in
+            structNew u128Val: u64:43 u64:0 }
+            structNew u128Val: u64:5 u64:0 }
+        out structNew u128Val: u64:3 u64:0 }
+        in
+            structNew u128Val: u64:1 u64:0 }
+            structNew u128Val: u64:0 u64:0 }
         out fault
-    const tup: b u128Val u8 ::/r u128TryMod /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b u128Val u8 }/r u128TryMod /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `u128Val` left shift; faults if shift count is out of range.
 : @dc l8589984952
 pub v/u128Val/shl u128Val/a u32/cnt
     test
-        in structNew u128Val: u64:3 u64:0 :: u32:64
-        out structNew u128Val: u64:0 u64:3 ::
-        in structNew u128Val: u64:1 u64:0 :: u32:128
+        in structNew u128Val: u64:3 u64:0 } u32:64
+        out structNew u128Val: u64:0 u64:3 }
+        in structNew u128Val: u64:1 u64:0 } u32:128
         out fault
-    const tup: b u128Val u8 ::/r u128TryShl /a /cnt.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b u128Val u8 }/r u128TryShl /a /cnt.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `u128Val` right shift; faults if shift count is out of
 : range.
 : @dc l8589984953
 pub v/u128Val/shr u128Val/a u32/cnt
-    const tup: b u128Val u8 ::/r u128TryShr /a /cnt.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b u128Val u8 }/r u128TryShr /a /cnt.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `bigInt` division; faults on division by zero or overflow.
 : @dc l8589984954
 pub v/bigInt/div bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:7 :: ::
-            structNew bigInt: false l/u32: u32:3 :: ::
-        out structNew bigInt: true l/u32: u32:2 :: ::
-        in structNew bigInt: false l/u32: u32:5 :: ::
-            structNew bigInt: false l/u32: :: ::
+        in
+            structNew bigInt: true l/u32: u32:7 } }
+            structNew bigInt: false l/u32: u32:3 } }
+        out structNew bigInt: true l/u32: u32:2 } }
+        in
+            structNew bigInt: false l/u32: u32:5 } }
+            structNew bigInt: false l/u32: } }
         out fault
-    const tup: b bigInt u8 ::/r bigIntTryDiv /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b bigInt u8 }/r bigIntTryDiv /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `bigInt` remainder; faults on division by zero.
 : @dc l8589984955
 pub v/bigInt/rem bigInt/a bigInt/b
-    const tup: b bigInt u8 ::/r bigIntTryTruncRem /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b bigInt u8 }/r bigIntTryTruncRem /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `bigInt` truncating remainder; faults on division by zero.
 : @dc l8589984956
 pub v/bigInt/truncRem bigInt/a bigInt/b
-    const tup: b bigInt u8 ::/r bigIntTryTruncRem /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b bigInt u8 }/r bigIntTryTruncRem /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `bigInt` Euclidean modulus; faults on division by zero.
 : @dc l8589984957
 pub v/bigInt/mod bigInt/a bigInt/b
     test
-        in structNew bigInt: true l/u32: u32:7 :: ::
-            structNew bigInt: false l/u32: u32:3 :: ::
-        out structNew bigInt: false l/u32: u32:2 :: ::
-        in structNew bigInt: false l/u32: u32:5 :: ::
-            structNew bigInt: false l/u32: :: ::
+        in
+            structNew bigInt: true l/u32: u32:7 } }
+            structNew bigInt: false l/u32: u32:3 } }
+        out structNew bigInt: false l/u32: u32:2 } }
+        in
+            structNew bigInt: false l/u32: u32:5 } }
+            structNew bigInt: false l/u32: } }
         out fault
-    const tup: b bigInt u8 ::/r bigIntTryMod /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b bigInt u8 }/r bigIntTryMod /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked `ratVal` division; faults on division by zero or overflow.
 : @dc l8589984958
@@ -2328,27 +2351,27 @@ pub v/ratVal/div ratVal/a ratVal/b
     test
         in
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:3 :: ::
-                structNew bigInt: false l/u32: u32:4 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:3 } }
+                structNew bigInt: false l/u32: u32:4 } }
+            }
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:3 :: ::
-                structNew bigInt: false l/u32: u32:2 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:3 } }
+                structNew bigInt: false l/u32: u32:2 } }
+            }
         out
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:1 :: ::
-                structNew bigInt: false l/u32: u32:2 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:1 } }
+                structNew bigInt: false l/u32: u32:2 } }
+            }
         in
             structNew ratVal:
-                structNew bigInt: false l/u32: u32:3 :: ::
-                structNew bigInt: false l/u32: u32:4 :: ::
-            ::
+                structNew bigInt: false l/u32: u32:3 } }
+                structNew bigInt: false l/u32: u32:4 } }
+            }
             structNew ratVal:
-                structNew bigInt: false l/u32: :: ::
-                structNew bigInt: false l/u32: u32:1 :: ::
-            ::
+                structNew bigInt: false l/u32: } }
+                structNew bigInt: false l/u32: u32:1 } }
+            }
         out fault
-    const tup: b ratVal u8 ::/r ratTryDiv /a /b.
-    if not field /r u32:0 fault field /r u32:1.
+    const tup: b ratVal u8 }/r ratTryDiv /a /b.
+    if not field /r u32:0 } } fault field /r u32:1.

@@ -161,7 +161,7 @@ impl StageLType {
                 } else {
                     let inner: Vec<String> =
                         elems.iter().map(Self::display_name).collect();
-                    format!("tup: {} }", inner.join(" "))
+                    format!("tup: {} }}", inner.join(" "))
                 }
             }
             Self::Struct(StructTypeRef::Ident(name))
