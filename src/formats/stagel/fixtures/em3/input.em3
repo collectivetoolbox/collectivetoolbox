@@ -38,6 +38,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use std/bytes: explode, implode.
 use std/float: f64, ieeeDiv.
 use std/math: mod, truncRem, wrapMul.
+use std/sync: Channel, HostLock.
 
 # Returns true when `items` has length zero (`:`, `//`, `/* */`, and `#` all attach as docblocks when on the line before a declaration).
 fn isEmpty(u32[] $items): bool {
@@ -430,6 +431,21 @@ pureDcBanner = dcs"Café π \u{1F680} @256@";
 
 tauApprox = 3.141592653589793_f64 *? 2.0_f64;
 ieeeInfSample = ieeeDiv(1.0_f64, 0.0_f64);
+
+// Deterministic multi-core `parScope` (`spawn`/`join` & `l/ par from foreach` — pure `&`/`$` captures only, lowest-index error semantics, sequential WASM polyfill) vs. `Dc 2616` `std/sync` cross-job coordination (`Channel`, `HostLock.withLock` recorded in `WasmTraceEvent::CapabilityInteraction`):
+let u32 $parLeft, u32 $parRight from parScope {
+    tA = spawn { DoubleFoo::double(10_u32) };
+    tB = spawn { DoubleFoo::double(20_u32) };
+    [$tA.join(), $tB.join()]
+};
+parSquares = l/ par from foreach (1_u32..=4_u32 as $k) {
+    yield $k *? $k;
+};
+
+sharedCounter = HostLock::open/<u64>("demo/counter", initial: 0_u64)?;
+sharedCounter.withLock((u64 &mut n): void throws error => {
+    &mut n = n +? 1_u64;
+})?;
 
 new VBox(
     Label(
