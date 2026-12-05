@@ -335,6 +335,9 @@ Maybe it could print the surrounding area, like Rust does.
 - `README.dc-blocks.csv` and `README.format-blocks.csv` are weird. I keep seeing agents edit them but they are just documentation; they should be managed by the same script that assigns and allocates Dcs into blocks. Confirm that's working as intended and makes sense.
 
 
+- scan_first_pin_description and prepare_display_frame_with_resolver rely on FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID and PIN_DESCRIPTION_INTRODUCED_NODE_ID. Seems like something isn't in the graph that should be, since if the logic for running documents were all properly in the graph, this would all be handled by the underlying document's original pin. I guess it should be a high priority to get all of this logic migrated into the graph, because the longer it stays outside, the more hacks like that will need to accumulate, probably.
+
+
 # EM3 to-do/TBD
 
 ## TBD features

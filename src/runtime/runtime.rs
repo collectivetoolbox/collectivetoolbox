@@ -96,6 +96,16 @@ pub fn load_document(
     convert_bytes_to_dcmstring(bytes, filename_hint, &options)
 }
 
+/// Fixed System-block graph revision at which `std/runtime/runtime::prepareDisplayFrame`
+/// was introduced, used when rendering documents pinned to earlier historical revisions
+/// so future live-graph updates cannot alter historical document behavior.
+const FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID: u128 = 8_590_015_381;
+
+/// Fixed System-block graph revision at which the `pin_description` named syntax
+/// construct (`:[641:]`) was introduced, used when scanning documents under a
+/// resolver pinned to an earlier historical revision.
+const PIN_DESCRIPTION_INTRODUCED_NODE_ID: u128 = 8_589_979_091;
+
 /// Constructs a validated drawable display frame from an evaluated [`DcMstr`]
 /// document by delegating directly to the graph-resident StageR 3
 /// `std/runtime/runtime::prepareDisplayFrame` routine.
@@ -124,14 +134,16 @@ pub fn prepare_display_frame_with_resolver(
             resolver
         };
 
-    let default_holder;
+    let fallback_holder;
     let exec_resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
         if lookup_graph_runtime_display_routine(candidate_resolver).is_some() {
             candidate_resolver
         } else {
-            default_holder =
-                ctb_formats_dcstring::syntax::default_syntax_resolver();
-            default_holder.as_ref()
+            fallback_holder =
+                ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
+                    FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID,
+                )?;
+            fallback_holder.as_ref()
         };
     let routine_dc = lookup_graph_runtime_display_routine(exec_resolver)
         .context(
@@ -692,34 +704,54 @@ impl SystemSupervisorAdmission {
             DcByteSpan, DcCharExt, DcDocumentNavigator, SyntaxEvalContext,
         };
 
+        let pin_scan_holder;
+        let scan_resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
+            if resolver
+                .resolve_named_type_tokens("pin_description")
+                .is_some()
+            {
+                resolver
+            } else {
+                pin_scan_holder =
+                    ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
+                        PIN_DESCRIPTION_INTRODUCED_NODE_ID,
+                    )?;
+                pin_scan_holder.as_ref()
+            };
+
         let chars: Vec<DcChar> = doc.to_dc_string()?.chars().collect();
         let mut idx = 0usize;
         while let Some(&ch) = chars.get(idx) {
-            if ch.fills_role_with(DcRole::Escape, resolver) {
+            if ch.fills_role_with(DcRole::Escape, scan_resolver) {
                 idx = idx.saturating_add(2);
                 continue;
             }
             let skip_closer_role = if ch
-                .fills_role_with(DcRole::BeginLiteral, resolver)
+                .fills_role_with(DcRole::BeginLiteral, scan_resolver)
             {
                 Some(DcRole::EndLiteral)
-            } else if ch.fills_role_with(DcRole::BeginIdentifier, resolver) {
+            } else if ch.fills_role_with(DcRole::BeginIdentifier, scan_resolver)
+            {
                 Some(DcRole::EndIdentifier)
-            } else if ch
-                .fills_role_with(DcRole::StartEncapsulationBinary, resolver)
-            {
+            } else if ch.fills_role_with(
+                DcRole::StartEncapsulationBinary,
+                scan_resolver,
+            ) {
                 Some(DcRole::EndEncapsulationBinary)
-            } else if ch
-                .fills_role_with(DcRole::BeginSingleLineComment, resolver)
-                || ch.fills_role_with(
-                    DcRole::BeginSingleLineCommentNewLine,
-                    resolver,
-                )
-            {
+            } else if ch.fills_role_with(
+                DcRole::BeginSingleLineComment,
+                scan_resolver,
+            ) || ch.fills_role_with(
+                DcRole::BeginSingleLineCommentNewLine,
+                scan_resolver,
+            ) {
                 Some(DcRole::EndSingleLineComment)
-            } else if ch.fills_role_with(DcRole::BeginBlockComment, resolver)
-                || ch
-                    .fills_role_with(DcRole::BeginBlockCommentNewLine, resolver)
+            } else if ch
+                .fills_role_with(DcRole::BeginBlockComment, scan_resolver)
+                || ch.fills_role_with(
+                    DcRole::BeginBlockCommentNewLine,
+                    scan_resolver,
+                )
             {
                 Some(DcRole::EndBlockComment)
             } else {
@@ -728,12 +760,12 @@ impl SystemSupervisorAdmission {
             if let Some(closer_role) = skip_closer_role {
                 idx = idx.saturating_add(1);
                 while let Some(&inner_ch) = chars.get(idx) {
-                    if inner_ch.fills_role_with(DcRole::Escape, resolver) {
+                    if inner_ch.fills_role_with(DcRole::Escape, scan_resolver) {
                         idx = idx.saturating_add(2);
                         continue;
                     }
                     idx = idx.saturating_add(1);
-                    if inner_ch.fills_role_with(closer_role, resolver) {
+                    if inner_ch.fills_role_with(closer_role, scan_resolver) {
                         break;
                     }
                 }
@@ -741,7 +773,7 @@ impl SystemSupervisorAdmission {
             }
             if ch.fills_role_with(
                 DcRole::GlobalGraphSystemBlockMostRecentNodeId,
-                resolver,
+                scan_resolver,
             ) {
                 let mut tail_mstr = DcMstring::new();
                 for &tok in chars.get(idx..).into_iter().flatten() {
@@ -749,7 +781,7 @@ impl SystemSupervisorAdmission {
                 }
                 let mut nav = DcDocumentNavigator::from_mstr(&tail_mstr);
                 let start_pos = nav.position();
-                let mut ctx = SyntaxEvalContext::new(resolver, None);
+                let mut ctx = SyntaxEvalContext::new(scan_resolver, None);
                 let matched = nav.eval_term_single(
                     &SyntaxTerm::NamedConstruct {
                         name: "pin_description".to_owned(),
@@ -770,10 +802,11 @@ impl SystemSupervisorAdmission {
                 let second = pin_tokens.get(1).copied().context(
                     "Missing System-block node ID operand after Dc 641",
                 )?;
-                let pin_id = if second.fills_role_with(DcRole::Escape, resolver)
+                let pin_id = if second
+                    .fills_role_with(DcRole::Escape, scan_resolver)
                     || second.fills_role_with(
                         DcRole::QuoteFollowingDcAsAtom,
-                        resolver,
+                        scan_resolver,
                     ) {
                     pin_tokens
                         .get(2)

@@ -135,6 +135,12 @@ pub fn render_dc_document_with_resolver(
     }
 }
 
+/// Fixed System-block graph revision at which
+/// `std/renderer/renderer::renderFrameToTeletypeDcs` was finalized, used when
+/// rendering documents pinned to earlier historical revisions so future
+/// live-graph updates cannot alter historical rendering behavior.
+const FIRST_GRAPH_RENDERER_NODE_ID: u128 = 8_590_015_381;
+
 fn render_teletype_dc_document(
     doc: &DcMstr,
     resolver: &dyn SyntaxRuleResolver,
@@ -152,14 +158,16 @@ fn render_teletype_dc_document(
     }
 
     let chars: Vec<DcChar> = doc.to_dc_string()?.chars().collect();
-    let default_holder;
+    let fallback_holder;
     let exec_resolver: &dyn SyntaxRuleResolver =
         if lookup_graph_renderer_routine(resolver).is_some() {
             resolver
         } else {
-            default_holder =
-                ctb_formats_dcstring::syntax::default_syntax_resolver();
-            default_holder.as_ref()
+            fallback_holder =
+                ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
+                    FIRST_GRAPH_RENDERER_NODE_ID,
+                )?;
+            fallback_holder.as_ref()
         };
     let routine_dc = lookup_graph_renderer_routine(exec_resolver).context(
         "Missing std/renderer/renderer::renderFrameToTeletypeDcs in System graph",
