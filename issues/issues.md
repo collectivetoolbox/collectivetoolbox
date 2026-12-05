@@ -326,7 +326,7 @@ Candidates Ranked by Likelihood:
 
 ## TBD features
 
-- Selecting parts of a document like jQuery?
+- Selecting parts of a document like jQuery? Blocks of code and graphical document regions are both tree-ish structures. Doesn't necessarily need to be restricted to graphical elements.
 - Graph queries.
 - Spreadsheet-style table operations?
 - Math, maybe something like Wolfram Language.
