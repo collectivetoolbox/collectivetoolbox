@@ -391,7 +391,9 @@ fn is_top_level_decl_line(
             || lower.starts_with("v/")
             || lower.starts_with("const ")
             || lower.starts_with("struct ")
+            || lower.starts_with("alias ")
             || lower.starts_with("brand ")
+            || lower.starts_with("opaque ")
             || lower.starts_with("type ")
             || lower.starts_with("enum ")
             || lower.starts_with("class ")
@@ -1399,6 +1401,18 @@ mod tests {
                 .style_and_fn_violations
                 .len(),
             1
+        );
+        let missing_alias_and_opaque_doc =
+            "@EM3Syntax(Default 3.0)\nalias A = u32;\nopaque B = u32;\n";
+        assert_eq!(
+            lint_lang_source(
+                "b7.em3",
+                LangFileKind::Em3,
+                missing_alias_and_opaque_doc
+            )
+            .style_and_fn_violations
+            .len(),
+            2
         );
     }
 

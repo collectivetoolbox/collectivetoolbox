@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add?(3_i32)`), checked generics (`/<T: Bound>`), scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), tight `.` member access, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
+//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add?(3_i32)`), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), tight `.` member access, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`result` checked errors, value/copy-on-write classes, nodes and files, and task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -354,18 +354,38 @@ grammar SupersessionChain over Node {
 
 parsedKv = KeyValGrammar.parse("alpha = 10; beta = -3")?;
 
-// COBOL-style computational `pic` types (exact base-10 scaled decimal & fixed-width character fields, checked overflow + explicit rounding) and separated `.formatPic(...)` edit masks:
-let pic"S9(7)V99" $unitPrice = 19.95d;
-let pic"S9(7)V99" $taxAmount = ($unitPrice *? 0.0825d).roundHalfEven/<"S9(7)V99">()?;
-let pic"S9(7)V99" $lineTotal = $unitPrice +? $taxAmount;
+// COBOL-style computational `pic` types paired with nominal `brand` (`Dc 2223`), module-private `opaque`, structural `alias`, `.d.ts`-style literal unions + `keyof`/`Pick`, and `where` compile-time refinements:
+
+# Distinct nominal currency brands over `pic"S9(7)V99"`: `Usd +? Usd -> Usd` works, whereas mixing `Usd +? Eur` is a compile-time error!
+brand Usd = pic"S9(7)V99" deriving (Add, Sub, Ord, Eq);
+
+# Separate nominal Euro brand that cannot be mixed with `Usd`.
+brand Eur = pic"S9(7)V99" deriving (Add, Sub, Ord, Eq);
+
+# Compile-time-checked `where` range refinement (`TaxRate(1.5000d)` is a compile-time error; dynamic inputs use `TaxRate.tryFrom($x)?`).
+brand TaxRate = pic"9V9999" where 0.0000d..=1.0000d;
+
+# Module-opaque SKU code whose constructor is private to this module.
+opaque ValidatedSku = pic"X(12)" where rx { ^ <[A..Z 0..9 -]>+ ' '* $ };
+
+let Usd $unitPrice = Usd(19.95d);
+# Validated at compile time against `0.0000d..=1.0000d`.
+const TaxRate $nyTax = TaxRate(0.0825d);
+let Usd $taxAmount = Usd(($unitPrice.unwrap() *? $nyTax.unwrap()).roundHalfEven/<"S9(7)V99">()?);
+let Usd $lineTotal = $unitPrice +? $taxAmount;
 formattedTotal = $lineTotal.formatPic("$$$,$$9.99CR");
 
-# Sales input row using fixed-width `pic"X(12)"` department code and exact `pic"S9(7)V99"` amount.
+# Sales input row using fixed-width `pic"X(8)"` / `pic"X(12)"` codes and nominal `Usd` amount.
 struct SaleRow {
     pic"X(8)" $region;
     pic"X(12)" $dept;
-    pic"S9(7)V99" $amount;
+    Usd $amount;
 }
+
+# `.d.ts`-style structural `alias` with singleton literal discriminated union, `Pick`, and indexed `SaleRow["dept"]` field lookup.
+alias SaleEvent =
+    | r/{kind: "paid", summary: Pick/<SaleRow, "region"|"amount">}
+    | r/{kind: "void", dept: SaleRow["dept"]};
 
 # Declarative COBOL-style streaming `report` (verifies monotonic `control` keys, rolls up `sum`/`count` across breaks, and emits semantic Dc report/table frames in `s`).
 report DeptSalesReport over SaleRow {
@@ -395,8 +415,8 @@ report DeptSalesReport over SaleRow {
 }
 
 salesRows = [
-    SaleRow(region: "EAST"?, dept: "BOOKS"?, amount: 19.95d),
-    SaleRow(region: "EAST"?, dept: "MUSIC"?, amount: 42.50d)
+    SaleRow(region: "EAST"?, dept: "BOOKS"?, amount: Usd(19.95d)),
+    SaleRow(region: "EAST"?, dept: "MUSIC"?, amount: Usd(42.50d))
 ];
 salesSummary = ($salesRows | DeptSalesReport)?;
 
