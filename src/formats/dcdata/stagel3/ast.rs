@@ -816,9 +816,9 @@ pub enum UnaryOp {
     DcFromU128,
     /// Infallible `dc -> u128` extraction (`u128FromDc`, `Dc 2611`, StageR 3 only).
     U128FromDc,
-    /// Fallible `s -> result/dcs` validation (`dcsFromS`, `Dc 2612`, StageR 3 only).
+    /// Fallible `s -> result/dcs` validation and conversion (`dcsFromS`, `Dc 2612`, StageR 3 only).
     DcsFromS,
-    /// Infallible `dcs -> s` widening (`sFromDcs`, `Dc 2613`, StageR 3 only).
+    /// Infallible `dcs -> s` conversion (`sFromDcs`, `Dc 2613`, StageR 3 only).
     SFromDcs,
     /// Host capability RPC (`requestCapability`, `Dc 2616`: `l/u8 -> l/u8` in StageL 3, `s -> result/s` or `dcs -> result/dcs` in StageR 3).
     RequestCapability,

@@ -73,49 +73,100 @@ fn decoded_base64_len(tokens: &[DcChar]) -> Result<u64> {
             );
         }
     }
+    anyhow::ensure!(
+        padding <= 2,
+        "Excessive Base64 padding inside binary encapsulation frame"
+    );
     let groups = u64::try_from(tokens.len() >> 2)
         .context("Binary Base64 length overflow")?;
     Ok(groups.saturating_mul(3).saturating_sub(padding))
 }
 
-fn parse_binary_frame(chars: &[DcChar], start: usize) -> Result<(usize, u64)> {
+fn parse_binary_frame_depth(
+    chars: &[DcChar],
+    start: usize,
+    depth: usize,
+) -> Result<(usize, u64)> {
+    anyhow::ensure!(
+        depth < 16,
+        "Nested Dc 203 binary encapsulation metadata exceeds depth limit"
+    );
     let mut idx = start.saturating_add(1);
-    let mut inner: Vec<DcChar> = Vec::new();
+    let mut meta_bytes = 0u64;
+    let mut has_meta = false;
+    let mut b64_tokens: Vec<DcChar> = Vec::new();
+    let mut in_b64 = false;
     let mut found_end = false;
+
     while let Some(&ch) = chars.get(idx) {
-        idx = idx.saturating_add(1);
         if ch == DC_END_ENCAPSULATION_BINARY {
+            idx = idx.saturating_add(1);
             found_end = true;
             break;
         }
-        inner.push(ch);
+        if !in_b64 && ch == DC_ESCAPE {
+            let next_idx = idx.saturating_add(1);
+            let escaped = *chars.get(next_idx).context(
+                "Trailing Dc 255 escape inside binary frame metadata",
+            )?;
+            let esc_len = u64::try_from(len_dctf(DC_ESCAPE.to_u128()))
+                .context("len_dctf overflow")?;
+            let val_len = u64::try_from(len_dctf(escaped.to_u128()))
+                .context("len_dctf overflow")?;
+            meta_bytes = meta_bytes.saturating_add(esc_len).saturating_add(val_len);
+            has_meta = true;
+            idx = idx.saturating_add(2);
+            continue;
+        }
+        if !in_b64 && ch == DC_START_ENCAPSULATION_BINARY {
+            let (next_idx, _) =
+                parse_binary_frame_depth(chars, idx, depth.saturating_add(1))?;
+            let nested = chars
+                .get(idx..next_idx)
+                .context("Nested binary metadata slice bounds error")?;
+            for &m in nested {
+                let l = u64::try_from(len_dctf(m.to_u128()))
+                    .context("len_dctf overflow")?;
+                meta_bytes = meta_bytes.saturating_add(l);
+            }
+            has_meta = true;
+            idx = next_idx;
+            continue;
+        }
+        if is_b64_digit_or_pad(ch) {
+            in_b64 = true;
+            b64_tokens.push(ch);
+            idx = idx.saturating_add(1);
+            continue;
+        }
+        anyhow::ensure!(
+            !in_b64,
+            "Non-Base64 token {ch} inside binary encapsulation payload"
+        );
+        let l = u64::try_from(len_dctf(ch.to_u128()))
+            .context("len_dctf overflow")?;
+        meta_bytes = meta_bytes.saturating_add(l);
+        has_meta = true;
+        idx = idx.saturating_add(1);
     }
     anyhow::ensure!(
         found_end,
         "Unclosed Dc 203 binary encapsulation frame (missing Dc 204)"
     );
 
-    // Reason for fallback: an encapsulation frame with an empty base64 payload has no base64 digit or pad tokens, so all inner tokens are metadata and the payload slice starts at inner.len().
-    let first_b64 = inner
-        .iter()
-        .position(|&c| is_b64_digit_or_pad(c))
-        .unwrap_or(inner.len());
-    let (meta_tokens, b64_tokens) = inner.split_at(first_b64);
-    let b64_decoded_len = decoded_base64_len(b64_tokens)?;
-    let frame_len = if meta_tokens.is_empty() {
+    let b64_decoded_len = decoded_base64_len(&b64_tokens)?;
+    let frame_len = if !has_meta {
         RAW_BINARY_HEADER_BYTES.saturating_add(b64_decoded_len)
     } else {
-        let mut meta_bytes = 0u64;
-        for &m in meta_tokens {
-            let l = u64::try_from(len_dctf(m.to_u128()))
-                .context("len_dctf overflow")?;
-            meta_bytes = meta_bytes.saturating_add(l);
-        }
         TYPED_BINARY_HEADER_BYTES
             .saturating_add(meta_bytes)
             .saturating_add(b64_decoded_len)
     };
     Ok((idx, frame_len))
+}
+
+fn parse_binary_frame(chars: &[DcChar], start: usize) -> Result<(usize, u64)> {
+    parse_binary_frame_depth(chars, start, 0)
 }
 
 /// Validates a mixed-mode `s` (`DcMst`) `DcChar` sequence and computes its
@@ -160,9 +211,11 @@ pub fn validate_and_measure_s_byte_len(chars: &[DcChar]) -> Result<u64> {
     Ok(total)
 }
 
-/// Validates and converts an `s` (`DcMst`) `DcChar` slice into a pure `dcs`
-/// sequence (`Err(())` corresponds to `error:invalidEncoding` when binary
-/// encapsulation frames or invalid escapes are present).
+/// Validates and converts an `s` (`DcMst`) `DcChar` slice into a `dcs`
+/// sequence, preserving valid `Dc 203..Dc 204` binary encapsulation frames and
+/// `Dc 255` escape pairs (matching `DcMstr::to_dc_string`), and returning
+/// `Err(())` (`error:invalidEncoding`) on malformed binary frames, unmatched
+/// `Dc 204` closers, or trailing `Dc 255` escapes.
 pub fn dcs_from_s(chars: &[DcChar]) -> std::result::Result<Vec<DcChar>, ()> {
     let mut out = Vec::with_capacity(chars.len());
     let mut idx = 0usize;
@@ -172,13 +225,23 @@ pub fn dcs_from_s(chars: &[DcChar]) -> std::result::Result<Vec<DcChar>, ()> {
             let Some(&escaped) = chars.get(next_idx) else {
                 return Err(());
             };
+            out.push(DC_ESCAPE);
             out.push(escaped);
             idx = idx.saturating_add(2);
             continue;
         }
-        if ch == DC_START_ENCAPSULATION_BINARY
-            || ch == DC_END_ENCAPSULATION_BINARY
-        {
+        if ch == DC_START_ENCAPSULATION_BINARY {
+            let Ok((next_idx, _)) = parse_binary_frame(chars, idx) else {
+                return Err(());
+            };
+            let Some(frame) = chars.get(idx..next_idx) else {
+                return Err(());
+            };
+            out.extend_from_slice(frame);
+            idx = next_idx;
+            continue;
+        }
+        if ch == DC_END_ENCAPSULATION_BINARY {
             return Err(());
         }
         out.push(ch);
@@ -187,19 +250,49 @@ pub fn dcs_from_s(chars: &[DcChar]) -> std::result::Result<Vec<DcChar>, ()> {
     Ok(out)
 }
 
-/// Widens a pure `dcs` `DcChar` slice into an `s` (`DcMst`) sequence, escaping
-/// any structural `Dc 255` / `Dc 203` / `Dc 204` markers so `dcsFromS(sFromDcs(x)) == ok x`.
+/// Converts a `dcs` `DcChar` slice infallibly into an `s` (`DcMst`) sequence,
+/// preserving valid `Dc 203..Dc 204` binary encapsulation frames and `Dc 255`
+/// escape pairs (matching `DcMstring::from_dc_str`), while escaping any
+/// standalone non-frame `Dc 203`/`Dc 204` markers or trailing `Dc 255`.
 #[must_use]
 pub fn s_from_dcs(chars: &[DcChar]) -> Vec<DcChar> {
     let mut out = Vec::with_capacity(chars.len());
-    for &ch in chars {
-        if ch == DC_ESCAPE
-            || ch == DC_START_ENCAPSULATION_BINARY
-            || ch == DC_END_ENCAPSULATION_BINARY
-        {
+    let mut idx = 0usize;
+    while let Some(&ch) = chars.get(idx) {
+        if ch == DC_ESCAPE {
+            let next_idx = idx.saturating_add(1);
+            if let Some(&escaped) = chars.get(next_idx) {
+                out.push(DC_ESCAPE);
+                out.push(escaped);
+                idx = idx.saturating_add(2);
+            } else {
+                out.push(DC_ESCAPE);
+                out.push(DC_ESCAPE);
+                idx = idx.saturating_add(1);
+            }
+            continue;
+        }
+        if ch == DC_START_ENCAPSULATION_BINARY {
+            if let Ok((next_idx, _)) = parse_binary_frame(chars, idx)
+                && let Some(frame) = chars.get(idx..next_idx)
+            {
+                out.extend_from_slice(frame);
+                idx = next_idx;
+                continue;
+            }
             out.push(DC_ESCAPE);
+            out.push(ch);
+            idx = idx.saturating_add(1);
+            continue;
+        }
+        if ch == DC_END_ENCAPSULATION_BINARY {
+            out.push(DC_ESCAPE);
+            out.push(ch);
+            idx = idx.saturating_add(1);
+            continue;
         }
         out.push(ch);
+        idx = idx.saturating_add(1);
     }
     out
 }
@@ -309,17 +402,47 @@ mod tests {
     use super::*;
 
     #[crate::ctb_test]
-    fn test_s_from_dcs_roundtrip_with_binary_marker() {
-        let pure = vec![
+    fn test_s_and_dcs_roundtrip_with_binary_frames_and_escapes() {
+        let escaped_markers = vec![
             DcChar::from(b'a'),
+            DC_ESCAPE,
             DC_START_ENCAPSULATION_BINARY,
+            DC_ESCAPE,
+            DC_ESCAPE,
             DC_ESCAPE,
             DC_END_ENCAPSULATION_BINARY,
             DcChar::from(b'z'),
         ];
-        let widened = s_from_dcs(&pure);
+        let widened = s_from_dcs(&escaped_markers);
+        assert_eq!(widened, escaped_markers);
         assert!(validate_and_measure_s_byte_len(&widened).unwrap() > 0);
-        assert_eq!(dcs_from_s(&widened), Ok(pure));
+        assert_eq!(dcs_from_s(&widened), Ok(escaped_markers));
+
+        let with_bin = vec![
+            DcChar::from(b'p'),
+            DC_START_ENCAPSULATION_BINARY,
+            DC_BASE64_START,
+            DC_BASE64_START,
+            DC_BASE64_START,
+            DC_BASE64_PADDING,
+            DC_END_ENCAPSULATION_BINARY,
+            DcChar::from(b'q'),
+        ];
+        assert_eq!(dcs_from_s(&with_bin), Ok(with_bin.clone()));
+        assert_eq!(s_from_dcs(&with_bin), with_bin);
+
+        // Malformed binary frames and trailing escapes fail with Err(()).
+        assert_eq!(dcs_from_s(&[DC_START_ENCAPSULATION_BINARY]), Err(()));
+        assert_eq!(dcs_from_s(&[DC_END_ENCAPSULATION_BINARY]), Err(()));
+        assert_eq!(dcs_from_s(&[DC_ESCAPE]), Err(()));
+        assert_eq!(
+            dcs_from_s(&[
+                DC_START_ENCAPSULATION_BINARY,
+                DC_BASE64_START,
+                DC_END_ENCAPSULATION_BINARY,
+            ]),
+            Err(())
+        );
     }
 
     #[crate::ctb_test]

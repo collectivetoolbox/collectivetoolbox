@@ -41,6 +41,89 @@ v/b/isB64DigitOrPad dcVal/c
     const u32/sid dcShortId /c.
     or eq /sid u32:195 and ge /sid u32:127 le /sid u32:190.
 
+: Validates and measures a `Dc 203 .. Dc 204` binary encapsulation
+: frame starting at `start` up to `depth`, returning
+: `(valid, nextIdx, frameByteLen)`.
+v/tup: b u64 u64 ::/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
+        u64/depth
+    if ge /depth u64:16 return tupNew: false u64:0 u64:0 :: nop.
+    const u64/clen len /chars.
+    let u64/idx add /start u64:1.
+    let u64/metaBytes u64:0.
+    let b/hasMeta false.
+    let u64/b64Len u64:0.
+    let u64/padding u64:0.
+    let b/inB64 false.
+    let b/foundEnd false.
+    while and not /foundEnd lt /idx /clen do
+        const dcVal/ch get /chars /idx.
+        const u32/sid dcShortId /ch.
+        if eq /sid u32:204
+            do
+                set /idx add /idx u64:1.
+                set /foundEnd true.
+            ::
+        elif and not /inB64 eq /sid u32:255
+            do
+                const u64/nextIdx add /idx u64:1.
+                if ge /nextIdx /clen
+                    return tupNew: false u64:0 u64:0 ::
+                    nop.
+                set /metaBytes
+                    add /metaBytes
+                        add lenDctf /ch lenDctf get /chars /nextIdx.
+                set /hasMeta true.
+                set /idx add /idx u64:2.
+            ::
+        elif and not /inB64 eq /sid u32:203
+            do
+                const tup: b u64 u64 ::/sub
+                    rec /chars /idx add /depth u64:1.
+                if not field /sub u32:0
+                    return tupNew: false u64:0 u64:0 ::
+                    nop.
+                const u64/subEnd field /sub u32:1.
+                let u64/mScan /idx.
+                while lt /mScan /subEnd do
+                    set /metaBytes
+                        add /metaBytes lenDctf get /chars /mScan.
+                    set /mScan add /mScan u64:1.
+                ::.
+                set /hasMeta true.
+                set /idx /subEnd.
+            ::
+        elif isB64DigitOrPad /ch
+            do
+                set /inB64 true.
+                if eq /sid u32:195
+                    set /padding add /padding u64:1
+                    if gt /padding u64:0
+                        return tupNew: false u64:0 u64:0 ::
+                        nop.
+                set /b64Len add /b64Len u64:1.
+                set /idx add /idx u64:1.
+            ::
+        elif /inB64
+            return tupNew: false u64:0 u64:0 ::
+        else
+            do
+                set /metaBytes add /metaBytes lenDctf /ch.
+                set /hasMeta true.
+                set /idx add /idx u64:1.
+            ::.
+    ::.
+    if not /foundEnd return tupNew: false u64:0 u64:0 :: nop.
+    if ne bitAnd /b64Len u64:3 u64:0
+        return tupNew: false u64:0 u64:0 ::
+        nop.
+    if gt /padding u64:2 return tupNew: false u64:0 u64:0 :: nop.
+    const u64/decodedLen sub mul shr /b64Len u32:2 u64:3 /padding.
+    const u64/frameBytes
+        if /hasMeta
+            add u64:37 add /metaBytes /decodedLen
+            add u64:21 /decodedLen.
+    tupNew: true /idx /frameBytes ::.
+
 : Parses a `Dc 203 .. Dc 204` binary encapsulation frame starting at
 : `start`
 : (`get chars start == Dc 203`),
@@ -49,49 +132,18 @@ v/b/isB64DigitOrPad dcVal/c
 : decoded Base64 payload sizes.
 : @dc l8589982133
 v/tup: u64 u64 ::/measureBinaryFrame l/dcVal/chars u64/start
+    const tup: b u64 u64 ::/r
+        tryMeasureBinaryFrameDepth /chars /start u64:0.
+    if field /r u32:0
+        return tupNew: field /r u32:1 field /r u32:2 ::
+        nop.
     const u64/clen len /chars.
     let u64/endIdx add /start u64:1.
     while
         and lt /endIdx /clen ne dcShortId get /chars /endIdx u32:204
         do set /endIdx add /endIdx u64:1 ::.
-    const u64/innerStart add /start u64:1.
-    let u64/firstB64 /endIdx.
-    let u64/scan /innerStart.
-    while and lt /scan /endIdx eq /firstB64 /endIdx do
-        if isB64DigitOrPad get /chars /scan
-            set /firstB64 /scan
-            set /scan add /scan u64:1.
-    ::.
-    const u64/b64Len sub /endIdx /firstB64.
-    let u64/padding u64:0.
-    if gt /b64Len u64:0
-        do
-            if eq dcShortId get /chars sub /endIdx u64:1 u32:195
-                set /padding add /padding u64:1
-                nop.
-            if
-                and gt /b64Len u64:1
-                    eq dcShortId get /chars sub /endIdx u64:2 u32:195
-                set /padding add /padding u64:1
-                nop.
-        ::
-        nop.
-    const u64/decodedLen sub mul shr /b64Len u32:2 u64:3 /padding.
-    let u64/frameBytes.
-    if eq /firstB64 /innerStart
-        set /frameBytes add u64:21 /decodedLen
-        do
-            let u64/metaBytes u64:0.
-            let u64/mIdx /innerStart.
-            while lt /mIdx /firstB64 do
-                set /metaBytes
-                    add /metaBytes lenDctf get /chars /mIdx.
-                set /mIdx add /mIdx u64:1.
-            ::.
-            set /frameBytes add u64:37 add /metaBytes /decodedLen.
-        ::.
     const u64/nextIdx if lt /endIdx /clen add /endIdx u64:1 /clen.
-    tupNew: /nextIdx /frameBytes ::.
+    tupNew: /nextIdx u64:21 ::.
 
 : Computes `byteLen` of a validated mixed-mode `s` (`DcMst`) `l/dcVal`
 : sequence.
@@ -150,11 +202,8 @@ pub v/u64/byteLen l/dcVal/chars
     /total.
 
 : Total `dcsFromS` conversion (`l/dcVal -> tup: b l/dcVal u8 ::`),
-: returning
-: `errInvalidEncoding` (`u8:4`)
-: when unescaped binary encapsulation markers (`Dc 203`/`Dc 204`) or
-: trailing
-: escapes appear.
+: validating `Dc 203..Dc 204` binary encapsulation frames and `Dc 255`
+: escapes and returning `errInvalidEncoding` (`u8:4`) when malformed.
 : @dc l8589982135
 pub v/tup: b l/dcVal u8 ::/tryDcsFromS l/dcVal/chars
     test
@@ -169,6 +218,7 @@ pub v/tup: b l/dcVal u8 ::/tryDcsFromS l/dcVal/chars
                 true
                 l/dcVal:
                     structNew dcVal: u64:104 u64:0 ::
+                    structNew dcVal: u64:1114367 u64:0 ::
                     structNew dcVal: u64:1114315 u64:0 ::
                 ::
                 u8:0
@@ -182,6 +232,29 @@ pub v/tup: b l/dcVal u8 ::/tryDcsFromS l/dcVal/chars
         in
             l/dcVal:
                 structNew dcVal: u64:1114315 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
+                structNew dcVal: u64:1114307 u64:0 ::
+                structNew dcVal: u64:1114316 u64:0 ::
+            ::
+        out
+            tupNew:
+                true
+                l/dcVal:
+                    structNew dcVal: u64:1114315 u64:0 ::
+                    structNew dcVal: u64:1114239 u64:0 ::
+                    structNew dcVal: u64:1114239 u64:0 ::
+                    structNew dcVal: u64:1114239 u64:0 ::
+                    structNew dcVal: u64:1114307 u64:0 ::
+                    structNew dcVal: u64:1114316 u64:0 ::
+                ::
+                u8:0
+            ::
+        in
+            l/dcVal:
+                structNew dcVal: u64:1114315 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
                 structNew dcVal: u64:1114316 u64:0 ::
             ::
         out tupNew: false l/dcVal: :: u8:4 ::
@@ -200,11 +273,25 @@ pub v/tup: b l/dcVal u8 ::/tryDcsFromS l/dcVal/chars
                             false l/dcVal: :: /errInvalidEncoding
                         ::
                     nop.
-                const dcVal/esc get /chars /nextIdx.
-                bufPush /out /esc.
+                bufPush /out /ch.
+                bufPush /out get /chars /nextIdx.
                 set /idx add /idx u64:2.
             ::
-        elif or eq /sid u32:203 eq /sid u32:204
+        elif eq /sid u32:203
+            do
+                const tup: b u64 u64 ::/fb
+                    tryMeasureBinaryFrameDepth /chars /idx u64:0.
+                if not field /fb u32:0
+                    return
+                        tupNew:
+                            false l/dcVal: :: /errInvalidEncoding
+                        ::
+                    nop.
+                const u64/nextIdx field /fb u32:1.
+                bufExtend /out slice /chars /idx /nextIdx.
+                set /idx /nextIdx.
+            ::
+        elif eq /sid u32:204
             return tupNew: false l/dcVal: :: /errInvalidEncoding ::
         else
             do
@@ -214,9 +301,10 @@ pub v/tup: b l/dcVal u8 ::/tryDcsFromS l/dcVal/chars
     ::.
     tupNew: true bufFreeze /out u8:0 ::.
 
-: Infallible `sFromDcs` widening (`l/dcVal -> l/dcVal`), escaping `Dc
-: 255`, `Dc
-: 203`, and `Dc 204` with `Dc 255`.
+: Infallible `sFromDcs` conversion (`l/dcVal -> l/dcVal`), preserving
+: valid `Dc 203..Dc 204` binary encapsulation frames and `Dc 255`
+: escape pairs while escaping standalone `Dc 203`/`Dc 204` or trailing
+: `Dc 255`.
 : @dc l8589982136
 pub v/l/dcVal/sFromDcs l/dcVal/chars
     test
@@ -234,13 +322,72 @@ pub v/l/dcVal/sFromDcs l/dcVal/chars
                 structNew dcVal: u64:1114367 u64:0 ::
                 structNew dcVal: u64:1114367 u64:0 ::
             ::
-    const buf/dcVal/out bufNew dcVal len /chars.
-    foreach dcVal/ch /chars do
+        in
+            l/dcVal:
+                structNew dcVal: u64:1114315 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
+                structNew dcVal: u64:1114307 u64:0 ::
+                structNew dcVal: u64:1114316 u64:0 ::
+            ::
+        out
+            l/dcVal:
+                structNew dcVal: u64:1114315 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
+                structNew dcVal: u64:1114239 u64:0 ::
+                structNew dcVal: u64:1114307 u64:0 ::
+                structNew dcVal: u64:1114316 u64:0 ::
+            ::
+    const u64/clen len /chars.
+    const buf/dcVal/out bufNew dcVal /clen.
+    let u64/idx u64:0.
+    while lt /idx /clen do
+        const dcVal/ch get /chars /idx.
         const u32/sid dcShortId /ch.
-        if or eq /sid u32:255 or eq /sid u32:203 eq /sid u32:204
-            bufPush /out dcShort u32:255
-            nop.
-        bufPush /out /ch.
+        if eq /sid u32:255
+            do
+                const u64/nextIdx add /idx u64:1.
+                if lt /nextIdx /clen
+                    do
+                        bufPush /out /ch.
+                        bufPush /out get /chars /nextIdx.
+                        set /idx add /idx u64:2.
+                    ::
+                    do
+                        bufPush /out dcShort u32:255.
+                        bufPush /out /ch.
+                        set /idx add /idx u64:1.
+                    ::.
+            ::
+        elif eq /sid u32:203
+            do
+                const tup: b u64 u64 ::/fb
+                    tryMeasureBinaryFrameDepth /chars /idx u64:0.
+                if field /fb u32:0
+                    do
+                        const u64/nextIdx field /fb u32:1.
+                        bufExtend /out slice /chars /idx /nextIdx.
+                        set /idx /nextIdx.
+                    ::
+                    do
+                        bufPush /out dcShort u32:255.
+                        bufPush /out /ch.
+                        set /idx add /idx u64:1.
+                    ::.
+            ::
+        elif eq /sid u32:204
+            do
+                bufPush /out dcShort u32:255.
+                bufPush /out /ch.
+                set /idx add /idx u64:1.
+            ::
+        else
+            do
+                bufPush /out /ch.
+                set /idx add /idx u64:1.
+            ::.
     ::.
     bufFreeze /out.
 
@@ -401,11 +548,8 @@ pub v/l/u8/requestCapabilityBytes l/u8/req
     requestCapability /req.
 
 : Checked StageL `dcsFromS` conversion (`l/dcVal -> l/dcVal`),
-: faulting when
-: unescaped binary
-: encapsulation markers (`Dc 203`/`Dc 204`), trailing escapes, or
-: surrogates
-: appear.
+: faulting when malformed `Dc 203..Dc 204` binary encapsulation frames,
+: unmatched `Dc 204` closers, or trailing `Dc 255` escapes appear.
 : @dc l8589984707
 pub v/l/dcVal/dcsFromS l/dcVal/chars
     test
@@ -418,6 +562,7 @@ pub v/l/dcVal/dcsFromS l/dcVal/chars
         out
             l/dcVal:
                 structNew dcVal: u64:104 u64:0 ::
+                structNew dcVal: u64:1114367 u64:0 ::
                 structNew dcVal: u64:1114315 u64:0 ::
             ::
         in l/dcVal: structNew dcVal: u64:1114315 u64:0 :: ::

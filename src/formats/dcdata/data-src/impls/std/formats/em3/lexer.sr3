@@ -438,8 +438,8 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
         makeToken tokKind:eof spanBetween /cur /cur true true.
     em3LexRes:ok bufFreeze /out.
 
-: Tokenizes a mixed-mode `s` EM3 source string (rejecting raw binary
-: segments).
+: Tokenizes a mixed-mode `s` EM3 source string after validating its
+: encoding.
 : @dc l8590008450
 pub v/em3LexRes/lexEm3 s/src
     match dcsFromS /src

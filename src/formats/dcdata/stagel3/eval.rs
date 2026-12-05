@@ -857,7 +857,8 @@ pub v/result/b/checkDcAndStrings
 
     : Embedded valid Base64 binary run Dc 203..204 (21-byte header + 3 payload bytes = 24 bytes)
     const s/withBin "pre:@203@@127@@127@@127@@127@@204@:post".
-    const b/binRejected eq dcsFromS /withBin result/dcs:err error:invalidEncoding.
+    const dcs/binDcs dcsFromS? /withBin.
+    const b/binRoundtrip eq sFromDcs /binDcs /withBin.
     const u64/blen byteLen /withBin.
     const l/s/parts explode ":" /withBin.
     const s/rejoined implode ":" /parts.
@@ -879,7 +880,7 @@ pub v/result/b/checkDcAndStrings
     const l/i32/frozen bufFreeze /mbuf.
     const b/okFrozen and eq get /frozen u64:0 option/i32:some i32:11 eq get /frozen u64:1 option/i32:some i32:99.
 
-    result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /binRejected and gt /blen u64:24 and /okBinSplit and /okIntList and /okSet0 and /okMatchSet and /badSet /okFrozen.
+    result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /binRoundtrip and gt /blen u64:24 and /okBinSplit and /okIntList and /okSet0 and /okMatchSet and /badSet /okFrozen.
 "#;
         let report = run_sr3_module_inline_tests(src)?;
         assert_eq!(report.ensure_all_passed()?, 1);

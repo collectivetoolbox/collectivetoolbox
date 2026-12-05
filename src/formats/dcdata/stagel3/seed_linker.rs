@@ -4167,7 +4167,8 @@ pub v/result/b/checkDcAndStrings
     const b/okDcsSplit eq sFromDcs /drejoined "a-b-c".
 
     const s/withBin "pre:@203@@127@@127@@127@@127@@204@:post".
-    const b/binRejected eq dcsFromS /withBin result/dcs:err error:invalidEncoding.
+    const dcs/binDcs dcsFromS? /withBin.
+    const b/binRoundtrip eq sFromDcs /binDcs /withBin.
     const u64/blen byteLen /withBin.
     const l/s/parts explode ":" /withBin.
     const s/rejoined implode ":" /parts.
@@ -4179,7 +4180,7 @@ pub v/result/b/checkDcAndStrings
     const l/l/i32/charsSplit explode l/i32: :: l/i32: i32:7 i32:8 ::.
     const b/okListSplit and eq /ljoined l/i32: i32:1 i32:9 i32:2 i32:3 :: eq len /charsSplit u64:2.
 
-    result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /okDcsSplit and /binRejected and gt /blen u64:24 and /okBinSplit /okListSplit.
+    result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /okDcsSplit and /binRoundtrip and gt /blen u64:24 and /okBinSplit /okListSplit.
 "#;
                 verify_workspace(
                     "dc_and_strings",
