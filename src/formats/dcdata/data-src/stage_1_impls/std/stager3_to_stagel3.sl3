@@ -35,6 +35,7 @@ use std/dctf:
 ::.
 use std/u128: u128Val u128New le as u128Le ::.
 use std/bigint: bigInt intFromBase64Digits ::.
+use std/dcmst: tryDcsFromS ::.
 
 : --------------------------------------------------------------------
 : 0. AST, Canonical Type, and Symbol-Table Struct Definitions
@@ -1140,22 +1141,25 @@ v/tup: b exprNode u64 ::/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p
             const u32/tsid dcShortId field /lit u32:1.
             const l/dcVal/pay field /lit u32:2.
             if eq /tsid u32:264
-                return
-                    tupNew:
-                        true
-                        makeExpr u8:3
-                            u32:0
-                            dcZero
-                            b""
-                            /pay
-                            emptySym
-                            l/rawType: ::
-                            l/exprNode: ::
-                            l/fieldInit: ::
-                            l/matchArm: ::
-                            l/rawRoutine: ::
-                        field /lit u32:3
-                    ::
+                do
+                    if not field tryDcsFromS /pay u32:0 fault nop.
+                    return
+                        tupNew:
+                            true
+                            makeExpr u8:3
+                                u32:0
+                                dcZero
+                                b""
+                                /pay
+                                emptySym
+                                l/rawType: ::
+                                l/exprNode: ::
+                                l/fieldInit: ::
+                                l/matchArm: ::
+                                l/rawRoutine: ::
+                            field /lit u32:3
+                        ::.
+                ::
                 nop.
             if and eq /tsid u32:640 eq len /pay u64:1
                 return
@@ -5525,7 +5529,7 @@ v/rType/inferUnaryOpType compEnv/env modScope/mScope fnCtx/fctx
         nop.
     if eq /aux u32:2610 return primType u8:12 nop.
     if eq /aux u32:2611 return primType u8:9 nop.
-    if eq /aux u32:2612 return unaryRType u8:20 primType u8:13 nop.
+    if eq /aux u32:2612 return primType u8:13 nop.
     if eq /aux u32:2613 return primType u8:14 nop.
     if eq /aux u32:2616 return unaryRType u8:20 /xt nop.
     fault.
@@ -6921,7 +6925,7 @@ v/void/lowerUnaryOp buf/dcVal/out compEnv/env modScope/mScope
                 /selfNsKey
                 /uses
                 u8:5
-                u64:8589982135
+                u64:8589984707
                 /env
                 /mScope
                 /fctx

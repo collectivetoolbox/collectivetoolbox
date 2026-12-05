@@ -416,11 +416,7 @@ pub v/result/formatId/formatIdFromShorthand s/txt
         out result/formatId:err error:parseFailure
         in ""
         out result/formatId:err error:parseFailure
-    match dcsFromS /txt
-        case err error/ignoredErr
-            result/formatId:err error:parseFailure.
-        case ok dcs/chars parseFormatIdDcs /chars.
-    ::.
+    parseFormatIdDcs dcsFromS /txt.
 
 : Formats an opaque `formatId` as `"f<decimal>"`.
 : @dc l8589987665
@@ -522,10 +518,7 @@ pub v/result/dc/parseDcShorthand s/txt
         out result/dc:err error:parseFailure
         in ""
         out result/dc:err error:parseFailure
-    match dcsFromS /txt
-        case err error/ignoredErr result/dc:err error:parseFailure.
-        case ok dcs/chars parseDcDcs /chars.
-    ::.
+    parseDcDcs dcsFromS /txt.
 
 : Formats any `dc` into its canonical Dc shorthand (`"<N>"`,
 : `"u<hex>"`,

@@ -551,11 +551,17 @@ impl<'a> ModuleValidator<'a> {
                 }
                 Ok(dst_ty)
             }
-            Expr::DctsString { span, .. } => {
+            Expr::DctsString { value, span } => {
                 ensure!(
                     self.dialect == StageDialect::StageR3,
                     "StageR 3 's' string literal is not supported in StageL 3 at {span}"
                 );
+                crate::stagel3::stager_strings::validate_and_measure_s_byte_len(
+                    value,
+                )
+                .with_context(|| {
+                    format!("Invalid StageR 3 's' string literal at {span}")
+                })?;
                 Ok(StageLType::S)
             }
             Expr::DcLit { span, .. } => {
@@ -1315,7 +1321,7 @@ impl<'a> ModuleValidator<'a> {
             UnaryOp::DcsFromS => self.check_unary_exact(
                 operand,
                 &StageLType::S,
-                StageLType::Result(Box::new(StageLType::Dcs)),
+                StageLType::Dcs,
                 "dcsFromS",
                 span,
                 state,

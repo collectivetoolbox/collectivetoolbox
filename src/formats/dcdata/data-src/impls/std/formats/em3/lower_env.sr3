@@ -1019,7 +1019,7 @@ pub v/dcs/inferUnaryOpTypeDc u32/opSid dcs/xt
         nop.
     if eq /opSid u32:2610 return oneDc dc:640 nop.
     if eq /opSid u32:2611 return oneDc dc:f211 nop.
-    if eq /opSid u32:2612 return conv l/dc: dc:2675 dc:264 :: dcs nop.
+    if eq /opSid u32:2612 return oneDc dc:264 nop.
     if eq /opSid u32:2613 return oneDc dc:f484 nop.
     if eq /opSid u32:2616 return concat oneDc dc:2675 /xt nop.
     oneDc dc:275.

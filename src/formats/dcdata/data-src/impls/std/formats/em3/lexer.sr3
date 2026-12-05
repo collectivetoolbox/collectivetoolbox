@@ -439,18 +439,10 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
         makeToken tokKind:eof spanBetween /cur /cur true true.
     em3LexRes:ok bufFreeze /out.
 
-: Tokenizes a mixed-mode `s` EM3 source string after validating its
-: encoding.
+: Tokenizes a validated mixed-mode `s` EM3 source string.
 : @dc l8590008450
 pub v/em3LexRes/lexEm3 s/src
-    match dcsFromS /src
-        case err error/e
-            em3LexRes:err
-                makeDiag
-                    em3DiagKind:invalidEncoding
-                    makeSpan u64:0 u64:0 u32:1 u32:1.
-        case ok dcs/chars lexEm3Dcs /chars.
-    ::.
+    lexEm3Dcs dcsFromS /src.
 
 : Counts non-EOF tokens emitted by [`lexEm3`] (returns `0` on lex
 : error)

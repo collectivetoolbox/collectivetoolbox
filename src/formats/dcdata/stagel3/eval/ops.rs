@@ -273,10 +273,10 @@ pub(super) fn eval_unary(
             let Value::S(chars) = val else {
                 bail!("'dcsFromS' expected 's', got {val:?} at {span}");
             };
-            match dcs_from_s(&chars) {
-                Ok(dcs) => Ok(ok_res(Value::Dcs(Rc::new(dcs)))),
-                Err(()) => Ok(err_res(StageRErrorTag::InvalidEncoding)),
-            }
+            let dcs = dcs_from_s(&chars).map_err(|()| {
+                anyhow!("'dcsFromS' received unvalidated 's' value")
+            })?;
+            Ok(EvalSignal::Value(Value::Dcs(Rc::new(dcs))))
         }
         UnaryOp::SFromDcs => {
             let Value::Dcs(chars) = val else {

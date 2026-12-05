@@ -529,16 +529,17 @@ pub v/l/dcVal/implode l/dcVal/sep l/l/dcVal/parts
 : encoding the request to DcTF, calling StageL `requestCapability`
 : (`Dc 2616`),
 : and
-: decoding the response DcTF bytes (returning `errInvalidEncoding` if
-: malformed).
+: decoding and validating the response DcTF bytes (returning
+: `errInvalidEncoding` if malformed).
 : @dc l8589992731
 pub v/tup: b l/dcVal u8 ::/requestCapabilityS l/dcVal/req
     const l/u8/reqBytes encodeDcStream /req.
     const l/u8/respBytes requestCapability /reqBytes.
     const tup: b l/dcVal ::/dec decodeDcStream /respBytes.
-    if field /dec u32:0
-        tupNew: true field /dec u32:1 u8:0 ::
-        tupNew: false l/dcVal: :: /errInvalidEncoding ::.
+    if not field /dec u32:0
+        return tupNew: false l/dcVal: :: /errInvalidEncoding ::
+        nop.
+    tryDcsFromS field /dec u32:1.
 
 : Raw DcTF-byte host capability RPC (`l/u8 -> l/u8`), invoking StageL
 : `Dc 2616`
@@ -547,9 +548,9 @@ pub v/tup: b l/dcVal u8 ::/requestCapabilityS l/dcVal/req
 pub v/l/u8/requestCapabilityBytes l/u8/req
     requestCapability /req.
 
-: Checked StageL `dcsFromS` conversion (`l/dcVal -> l/dcVal`),
-: faulting when malformed `Dc 203..Dc 204` binary encapsulation frames,
-: unmatched `Dc 204` closers, or trailing `Dc 255` escapes appear.
+: Infallible `dcsFromS` conversion (`l/dcVal -> l/dcVal`) on a
+: validated `s` (`DcMst`) value, preserving `Dc 203..Dc 204` binary
+: encapsulation frames and `Dc 255` escapes.
 : @dc l8589984707
 pub v/l/dcVal/dcsFromS l/dcVal/chars
     test
@@ -565,7 +566,4 @@ pub v/l/dcVal/dcsFromS l/dcVal/chars
                 structNew dcVal: u64:1114367 u64:0 ::
                 structNew dcVal: u64:1114315 u64:0 ::
             ::
-        in l/dcVal: structNew dcVal: u64:1114315 u64:0 :: ::
-        out fault
-    const tup: b l/dcVal u8 ::/r tryDcsFromS /chars.
-    if not field /r u32:0 fault field /r u32:1.
+    /chars.

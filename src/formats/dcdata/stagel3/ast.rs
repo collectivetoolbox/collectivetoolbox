@@ -816,7 +816,7 @@ pub enum UnaryOp {
     DcFromU128,
     /// Infallible `dc -> u128` extraction (`u128FromDc`, `Dc 2611`, StageR 3 only).
     U128FromDc,
-    /// Fallible `s -> result/dcs` validation and conversion (`dcsFromS`, `Dc 2612`, StageR 3 only).
+    /// Infallible `s -> dcs` conversion (`dcsFromS`, `Dc 2612`, StageR 3 only).
     DcsFromS,
     /// Infallible `dcs -> s` conversion (`sFromDcs`, `Dc 2613`, StageR 3 only).
     SFromDcs,
