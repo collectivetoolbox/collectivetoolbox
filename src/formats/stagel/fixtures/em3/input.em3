@@ -216,14 +216,15 @@ sixtySixNode = $sixtySixJob.wait()?;
 // Return values of backgrounded jobs block if read:
 
 ,,,
-let s/res = cat, ./bigFile.txt &
+let s/res = cat ./bigFile.txt &
 // do some stuff
-echo, Started\ reading...
-sleep, 10 // no &, so this is blocking
-echo, "$(tail -n 10 $res)" // if s/res isn't ready yet, blocks until it is and then prints
-cat, ./1 &
-cat, ./2 &
-wait, all
+echo Started\ reading...
+sleep 10 // no &, so this is blocking
+echo "$(tail -n 10 $res)" // if s/res isn't ready yet, blocks until it is and then prints
+cat ./1 &
+cat ./2 &
+wait all
+'''
 
 // Prefix/shell-style calls also work; variables are one argument unless explicitly split:
 formatGreeting $wholeFileParameter true.
