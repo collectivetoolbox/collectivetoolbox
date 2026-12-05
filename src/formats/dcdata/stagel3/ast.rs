@@ -157,11 +157,11 @@ impl StageLType {
             Self::Result(inner) => format!("result/{}", inner.display_name()),
             Self::Tuple(elems) => {
                 if elems.is_empty() {
-                    String::from("tup: ::")
+                    String::from("tup: }")
                 } else {
                     let inner: Vec<String> =
                         elems.iter().map(Self::display_name).collect();
-                    format!("tup: {} ::", inner.join(" "))
+                    format!("tup: {} }", inner.join(" "))
                 }
             }
             Self::Struct(StructTypeRef::Ident(name))

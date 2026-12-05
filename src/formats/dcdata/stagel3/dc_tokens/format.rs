@@ -63,6 +63,14 @@ enum CallOperand<'a> {
     Raw(String),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ExprEnd {
+    /// Expression ended at the final token on its current line without `.` or `\n`.
+    NeedsDot,
+    /// Expression ended an indented block whose leaf statements already emitted `.\n`.
+    EndedBlockWithNewline,
+}
+
 fn cur_line_cols(out: &str) -> usize {
     if let Some(nl_idx) = out.rfind('\n')
         && let Some(tail) = out.get(nl_idx.saturating_add(1)..)
@@ -96,6 +104,81 @@ fn is_atomic_expr(expr: &Expr) -> bool {
         Expr::Propagate { expr: inner, .. } => is_atomic_expr(inner),
         _ => false,
     }
+}
+
+fn opens_inline_arglist(expr: &Expr) -> bool {
+    match expr {
+        Expr::Bool { .. }
+        | Expr::Int { .. }
+        | Expr::Bytes { .. }
+        | Expr::DctsString { .. }
+        | Expr::DcLit { .. }
+        | Expr::ErrorTag { .. }
+        | Expr::OptionNone { .. }
+        | Expr::ValueRef { .. }
+        | Expr::Break { .. }
+        | Expr::Continue { .. }
+        | Expr::Fault { .. }
+        | Expr::Nop { .. }
+        | Expr::List { .. }
+        | Expr::TupleNew { .. }
+        | Expr::StructNew { .. }
+        | Expr::NamedStructNew { .. }
+        | Expr::Match { .. }
+        | Expr::AnonRoutine(_) => false,
+        Expr::Propagate { expr: inner, .. } => opens_inline_arglist(inner),
+        _ => true,
+    }
+}
+
+fn is_empty_or_nop(expr: &Expr) -> bool {
+    match expr {
+        Expr::Nop { .. } => true,
+        Expr::Block { stmts, .. } => stmts.is_empty(),
+        _ => false,
+    }
+}
+
+fn is_control_flow_or_block(expr: &Expr) -> bool {
+    match expr {
+        Expr::If { .. }
+        | Expr::While { .. }
+        | Expr::ForEach { .. }
+        | Expr::Match { .. }
+        | Expr::RoutineDecl(_) => true,
+        Expr::Block { stmts, .. } => !stmts.is_empty(),
+        Expr::Propagate { expr: inner, .. } => is_control_flow_or_block(inner),
+        _ => false,
+    }
+}
+
+fn is_associative_chain_op(op: BinaryOp) -> bool {
+    matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Concat)
+}
+
+fn collect_associative_terms<'a>(
+    op: BinaryOp,
+    left: &'a Expr,
+    right: &'a Expr,
+) -> Vec<&'a Expr> {
+    let mut terms = vec![left];
+    let mut cur_right = right;
+    while let Expr::Binary {
+        op: inner_op,
+        left: inner_left,
+        right: inner_right,
+        ..
+    } = cur_right
+    {
+        if *inner_op == op {
+            terms.push(inner_left);
+            cur_right = inner_right;
+        } else {
+            break;
+        }
+    }
+    terms.push(cur_right);
+    terms
 }
 
 /// Verifies that every line in `formatted` obeys the strict `.sl3` / `.sr3`
@@ -263,7 +346,7 @@ fn write_use_import(out: &mut String, u: &UseImport) -> Result<()> {
         item_strs.push(s);
     }
     let head = format!("use {}:", u.path.join("/"));
-    let single = format!("{head} {} ::.", item_strs.join(" "));
+    let single = format!("{head} {} }}.", item_strs.join(" "));
     if single.chars().count() <= MAX_STAGEL_LINE_COLS {
         writeln!(out, "{single}")?;
         return Ok(());
@@ -293,7 +376,7 @@ fn write_use_import(out: &mut String, u: &UseImport) -> Result<()> {
     if !cur_line.is_empty() {
         writeln!(out, "{cur_line}")?;
     }
-    writeln!(out, "::.")?;
+    writeln!(out, "}}.")?;
     Ok(())
 }
 
@@ -447,7 +530,7 @@ fn write_top_decl(
             )?;
             write!(out, "struct {}", s.name)?;
             if s.inline_body {
-                let mut inline_tail = String::from(" ::");
+                let mut inline_tail = String::from(" }");
                 for fty in &s.fields {
                     write!(inline_tail, " {fty}")?;
                 }
@@ -477,7 +560,7 @@ fn write_top_decl(
                 private_kw,
             )?;
             write!(out, "{}/{}", v.ty, v.name)?;
-            if let Some(single) = try_single_line_expr(&v.value, ctx)?
+            if let Some(single) = try_single_line_expr(&v.value, false, ctx)?
                 && cur_line_cols(out)
                     .saturating_add(1)
                     .saturating_add(single.chars().count())
@@ -488,8 +571,11 @@ fn write_top_decl(
             } else {
                 writeln!(out)?;
                 write_indent(out, 4);
-                write_expr_wrapped(out, &v.value, 4, 1, "", ctx)?;
-                writeln!(out, ".")?;
+                if write_expr_wrapped(out, &v.value, 4, 1, "", ctx)?
+                    == ExprEnd::NeedsDot
+                {
+                    writeln!(out, ".")?;
+                }
             }
         }
         TopDecl::Routine(r) => {
@@ -525,7 +611,7 @@ fn write_top_decl(
             let has_field_comments =
                 s.fields.iter().any(|f| !f.comments_before.is_empty());
             if s.inline_body && !has_field_comments {
-                let mut inline_tail = String::from(" ::");
+                let mut inline_tail = String::from(" }");
                 for f in &s.fields {
                     write!(inline_tail, " {}/{}", f.ty, f.name)?;
                 }
@@ -560,11 +646,11 @@ fn write_top_decl(
             let has_var_comments =
                 e.variants.iter().any(|v| !v.comments_before.is_empty());
             if e.variants.is_empty() {
-                writeln!(out, " ::.")?;
+                writeln!(out, " }}.")?;
                 return Ok(());
             }
             if e.inline_body && !has_var_comments {
-                let mut inline_tail = String::from(" ::");
+                let mut inline_tail = String::from(" }");
                 for v in &e.variants {
                     match &v.payload {
                         Some(ty) => write!(inline_tail, " {ty}/{}", v.name)?,
@@ -595,6 +681,30 @@ fn write_top_decl(
     Ok(())
 }
 
+fn write_branch_as_indented_stmts(
+    out: &mut String,
+    branch: &Expr,
+    branch_indent: usize,
+    ctx: &mut FormatCtx,
+) -> Result<()> {
+    if let Expr::Block { stmts, .. } = branch {
+        if stmts.is_empty() {
+            write_indent(out, branch_indent);
+            writeln!(out, "nop.")?;
+        } else {
+            write_block_items(out, stmts, branch_indent, ctx)?;
+        }
+        return Ok(());
+    }
+    write_indent(out, branch_indent);
+    if write_expr_wrapped(out, branch, branch_indent, 1, "", ctx)?
+        == ExprEnd::NeedsDot
+    {
+        writeln!(out, ".")?;
+    }
+    Ok(())
+}
+
 fn write_block_items(
     out: &mut String,
     stmts: &[BlockItem],
@@ -609,10 +719,33 @@ fn write_block_items(
             BlockItem::Expr(Expr::RoutineDecl(nested)) => {
                 write_routine(out, nested, inner_indent, true, ctx)?;
             }
+            BlockItem::Expr(Expr::Block {
+                stmts: nested_stmts,
+                ..
+            }) => {
+                if nested_stmts.is_empty() {
+                    write_indent(out, inner_indent);
+                    writeln!(out, "nop.")?;
+                } else {
+                    write_block_items(out, nested_stmts, inner_indent, ctx)?;
+                }
+            }
+            BlockItem::Expr(Expr::InlineCall {
+                routine,
+                args,
+                span,
+            }) if ctx.dialect == StageDialect::StageL3 => {
+                let desugared =
+                    build_sl3_desugared_inline_call_items(routine, args, *span, ctx);
+                write_block_items(out, &desugared, inner_indent, ctx)?;
+            }
             BlockItem::Expr(e) => {
                 write_indent(out, inner_indent);
-                write_expr_wrapped(out, e, inner_indent, 1, "", ctx)?;
-                writeln!(out, ".")?;
+                if write_expr_wrapped(out, e, inner_indent, 1, "", ctx)?
+                    == ExprEnd::NeedsDot
+                {
+                    writeln!(out, ".")?;
+                }
             }
         }
     }
@@ -651,50 +784,24 @@ fn write_anon_routine(
     trailing_cols: usize,
     qmarks: &str,
     ctx: &mut FormatCtx,
-) -> Result<()> {
+) -> Result<ExprEnd> {
     let ret_str = r.return_type.to_string();
-    if !qmarks.is_empty() && ret_str.contains(' ') {
-        // Tuple return type on a propagated inline routine: wrap in `do? ... ::`
-        // so `?` stays on the `do` keyword rather than splitting `tup:`.
-        write!(out, "do{qmarks}")?;
-        if cur_line_cols(out) > MAX_STAGEL_LINE_COLS {
-            out.push('\n');
-            write_indent(out, indent.saturating_add(4));
-        } else {
-            out.push('\n');
-            write_indent(out, indent.saturating_add(4));
-        }
-        write_anon_routine(
-            out,
-            r,
-            args,
-            indent.saturating_add(4),
-            1,
-            "",
-            ctx,
-        )?;
-        out.push_str(".\n");
-        write_indent(out, indent);
-        out.push_str("::");
-        return Ok(());
-    }
-
     let base_indent = active_line_indent(out, indent);
     let close_indent = base_indent.saturating_add(4);
     let body_indent = base_indent.saturating_add(8);
 
-    // Check if the entire `v/RET[?] p* :: body :: arg*` fits on the current line.
     if !matches!(r.body, Expr::Block { .. })
-        && let Some(single_body) = try_single_line_expr(&r.body, ctx)?
+        && let Some(single_body) = try_single_line_expr(&r.body, true, ctx)?
     {
         let mut single = format!("v/{ret_str}{qmarks}");
         for p in &r.params {
             write!(single, " {}/{}", p.ty, p.name)?;
         }
-        write!(single, " :: {single_body} ::")?;
+        write!(single, " }} {single_body} }}")?;
         let mut args_all_single = true;
-        for arg in args {
-            if let Some(sa) = try_single_line_expr(arg, ctx)? {
+        for (idx, arg) in args.iter().enumerate() {
+            let is_last = idx.saturating_add(1) == args.len();
+            if let Some(sa) = try_single_line_expr(arg, !is_last, ctx)? {
                 write!(single, " {sa}")?;
             } else {
                 args_all_single = false;
@@ -708,40 +815,30 @@ fn write_anon_routine(
                 <= MAX_STAGEL_LINE_COLS
         {
             out.push_str(&single);
-            return Ok(());
+            return Ok(ExprEnd::NeedsDot);
         }
     }
 
     write!(out, "v/{ret_str}{qmarks}")?;
     write_routine_params_wrapped(out, &r.params, close_indent)?;
-    if cur_line_cols(out).saturating_add(3) <= MAX_STAGEL_LINE_COLS {
-        out.push_str(" ::\n");
+    if cur_line_cols(out).saturating_add(2) <= MAX_STAGEL_LINE_COLS {
+        out.push_str(" }\n");
     } else {
         out.push('\n');
         write_indent(out, close_indent);
-        out.push_str("::\n");
+        out.push_str("}\n");
     }
 
-    match &r.body {
-        Expr::Block { stmts, .. } if !stmts.is_empty() => {
-            write_block_items(out, stmts, body_indent, ctx)?;
-        }
-        other => {
-            write_indent(out, body_indent);
-            write_expr_wrapped(out, other, body_indent, 1, "", ctx)?;
-            out.push_str(".\n");
-        }
-    }
+    write_branch_as_indented_stmts(out, &r.body, body_indent, ctx)?;
     write_indent(out, close_indent);
-    out.push_str("::");
+    out.push('}');
 
+    let mut last_end = ExprEnd::NeedsDot;
     for (idx, arg) in args.iter().enumerate() {
-        let arg_trailing = if idx.saturating_add(1) == args.len() {
-            trailing_cols
-        } else {
-            0
-        };
-        if let Some(sa) = try_single_line_expr(arg, ctx)?
+        let is_last = idx.saturating_add(1) == args.len();
+        let arg_trailing = if is_last { trailing_cols } else { 0 };
+        if last_end == ExprEnd::NeedsDot
+            && let Some(sa) = try_single_line_expr(arg, !is_last, ctx)?
             && cur_line_cols(out)
                 .saturating_add(1)
                 .saturating_add(sa.chars().count())
@@ -750,13 +847,17 @@ fn write_anon_routine(
         {
             out.push(' ');
             out.push_str(&sa);
+            last_end = ExprEnd::NeedsDot;
         } else {
-            out.push('\n');
+            if last_end == ExprEnd::NeedsDot {
+                out.push('\n');
+            }
             write_indent(out, close_indent);
-            write_expr_wrapped(out, arg, close_indent, arg_trailing, "", ctx)?;
+            last_end =
+                write_expr_wrapped(out, arg, close_indent, arg_trailing, "", ctx)?;
         }
     }
-    Ok(())
+    Ok(last_end)
 }
 
 fn write_routine(
@@ -780,13 +881,13 @@ fn write_routine(
 
     if r.tests.is_empty()
         && r.inline_body
-        && let Some(single_body) = try_single_line_expr(&r.body, ctx)?
+        && let Some(single_body) = try_single_line_expr(&r.body, false, ctx)?
     {
         let mut inline_attempt = String::new();
         for p in &r.params {
             write!(inline_attempt, " {}/{}", p.ty, p.name)?;
         }
-        write!(inline_attempt, " :: {single_body}.")?;
+        write!(inline_attempt, " }} {single_body}.")?;
         if cur_line_cols(out)
             .saturating_add(inline_attempt.chars().count())
             <= MAX_STAGEL_LINE_COLS
@@ -813,11 +914,14 @@ fn write_routine(
         for tc in &tb.cases {
             write_indent(out, case_indent);
             write!(out, "in")?;
-            if !tc.inputs.is_empty() {
+            if tc.inputs.is_empty() {
+                writeln!(out)?;
+            } else {
                 let mut single_inputs = String::new();
                 let mut all_single = true;
-                for inp in &tc.inputs {
-                    if let Some(si) = try_single_line_expr(inp, ctx)? {
+                for (idx, inp) in tc.inputs.iter().enumerate() {
+                    let is_last = idx.saturating_add(1) == tc.inputs.len();
+                    if let Some(si) = try_single_line_expr(inp, !is_last, ctx)? {
                         write!(single_inputs, " {si}")?;
                     } else {
                         all_single = false;
@@ -829,31 +933,24 @@ fn write_routine(
                         .saturating_add(single_inputs.chars().count())
                         <= MAX_STAGEL_LINE_COLS
                 {
-                    out.push_str(&single_inputs);
+                    writeln!(out, "{single_inputs}")?;
                 } else {
+                    writeln!(out)?;
                     for inp in &tc.inputs {
-                        if let Some(si) = try_single_line_expr(inp, ctx)?
-                            && cur_line_cols(out)
-                                .saturating_add(1)
-                                .saturating_add(si.chars().count())
-                                <= MAX_STAGEL_LINE_COLS
+                        write_indent(out, cont_indent);
+                        if write_expr_wrapped(out, inp, cont_indent, 0, "", ctx)?
+                            == ExprEnd::NeedsDot
                         {
-                            out.push(' ');
-                            out.push_str(&si);
-                        } else {
-                            out.push('\n');
-                            write_indent(out, cont_indent);
-                            write_expr_wrapped(out, inp, cont_indent, 0, "", ctx)?;
+                            writeln!(out)?;
                         }
                     }
                 }
             }
-            writeln!(out)?;
             match &tc.expected {
                 TestExpected::Expr(e) => {
                     write_indent(out, case_indent);
                     write!(out, "out")?;
-                    if let Some(se) = try_single_line_expr(e, ctx)?
+                    if let Some(se) = try_single_line_expr(e, false, ctx)?
                         && cur_line_cols(out)
                             .saturating_add(1)
                             .saturating_add(se.chars().count())
@@ -863,8 +960,11 @@ fn write_routine(
                     } else {
                         writeln!(out)?;
                         write_indent(out, cont_indent);
-                        write_expr_wrapped(out, e, cont_indent, 0, "", ctx)?;
-                        writeln!(out)?;
+                        if write_expr_wrapped(out, e, cont_indent, 0, "", ctx)?
+                            == ExprEnd::NeedsDot
+                        {
+                            writeln!(out)?;
+                        }
                     }
                 }
                 TestExpected::Fault(_) => {
@@ -885,8 +985,11 @@ fn write_routine(
         }
         other => {
             write_indent(out, body_indent);
-            write_expr_wrapped(out, other, body_indent, 1, "", ctx)?;
-            writeln!(out, ".")?;
+            if write_expr_wrapped(out, other, body_indent, 1, "", ctx)?
+                == ExprEnd::NeedsDot
+            {
+                writeln!(out, ".")?;
+            }
         }
     }
     Ok(())
@@ -938,6 +1041,123 @@ fn render_dcts_literal(value: &[DcChar]) -> Result<String> {
     Ok(out)
 }
 
+fn split_byte_literal_chunks(
+    bytes: &[u8],
+    chunk_indent: usize,
+    last_trailing_cols: usize,
+) -> Result<Vec<String>> {
+    let mut chunks = Vec::new();
+    let mut pos = 0usize;
+    while pos < bytes.len() {
+        let Some(rem_slice) = bytes.get(pos..) else {
+            break;
+        };
+        let rem_lit = render_byte_literal(rem_slice)?;
+        if !chunks.is_empty()
+            && chunk_indent
+                .saturating_add(rem_lit.chars().count())
+                .saturating_add(last_trailing_cols)
+                <= MAX_STAGEL_LINE_COLS
+        {
+            chunks.push(rem_lit);
+            break;
+        }
+        let avail = MAX_STAGEL_LINE_COLS
+            .saturating_sub(chunk_indent)
+            .max(4);
+        let max_end = if chunks.is_empty() {
+            bytes.len().saturating_sub(1).max(1)
+        } else {
+            bytes.len()
+        };
+        let mut end = pos.saturating_add(1).min(bytes.len());
+        while end < max_end {
+            let next_end = end.saturating_add(1);
+            let Some(cand_slice) = bytes.get(pos..next_end) else {
+                break;
+            };
+            let cand_lit = render_byte_literal(cand_slice)?;
+            let tr = if next_end == bytes.len() {
+                last_trailing_cols
+            } else {
+                0
+            };
+            if cand_lit.chars().count().saturating_add(tr) <= avail {
+                end = next_end;
+            } else {
+                break;
+            }
+        }
+        let slice = bytes
+            .get(pos..end)
+            .context("Internal byte literal chunk slice out of bounds")?;
+        chunks.push(render_byte_literal(slice)?);
+        pos = end;
+    }
+    Ok(chunks)
+}
+
+fn split_dcts_literal_chunks(
+    units: &[Vec<DcChar>],
+    chunk_indent: usize,
+    last_trailing_cols: usize,
+) -> Result<Vec<String>> {
+    let mut chunks = Vec::new();
+    let mut pos = 0usize;
+    while pos < units.len() {
+        let Some(rem_units) = units.get(pos..) else {
+            break;
+        };
+        let rem_chars: Vec<DcChar> =
+            rem_units.iter().flat_map(|u| u.iter().copied()).collect();
+        let rem_lit = render_dcts_literal(&rem_chars)?;
+        if !chunks.is_empty()
+            && chunk_indent
+                .saturating_add(rem_lit.chars().count())
+                .saturating_add(last_trailing_cols)
+                <= MAX_STAGEL_LINE_COLS
+        {
+            chunks.push(rem_lit);
+            break;
+        }
+        let avail = MAX_STAGEL_LINE_COLS
+            .saturating_sub(chunk_indent)
+            .max(3);
+        let max_end = if chunks.is_empty() {
+            units.len().saturating_sub(1).max(1)
+        } else {
+            units.len()
+        };
+        let Some(first_unit) = units.get(pos) else {
+            break;
+        };
+        let mut chunk_chars = first_unit.clone();
+        let mut end = pos.saturating_add(1).min(units.len());
+        while end < max_end {
+            let Some(next_unit) = units.get(end) else {
+                break;
+            };
+            let prev_len = chunk_chars.len();
+            chunk_chars.extend_from_slice(next_unit);
+            let cand_lit = render_dcts_literal(&chunk_chars)?;
+            let tr = if end.saturating_add(1) == units.len() {
+                last_trailing_cols
+            } else {
+                0
+            };
+            if cand_lit.chars().count().saturating_add(tr) <= avail {
+                end = end.saturating_add(1);
+            } else {
+                chunk_chars.truncate(prev_len);
+                break;
+            }
+        }
+        chunks.push(render_dcts_literal(&chunk_chars)?);
+        pos = end;
+    }
+    Ok(chunks)
+}
+
 fn write_byte_literal_wrapped(
     out: &mut String,
     bytes: &[u8],
@@ -974,75 +1194,33 @@ fn write_byte_literal_wrapped(
         return Ok(());
     }
 
-    let (start_col, chain_indent) = if let Some(ci) = flat_concat_indent {
-        (cur_col, ci)
-    } else {
-        // Ensure enough room on the starting line for `concat b"<at least 1 byte>"`.
-        if cur_col > indent
-            && cur_col.saturating_add(16) > MAX_STAGEL_LINE_COLS
-        {
-            out.push('\n');
-            write_indent(out, cont_indent);
-        }
-        let sc = cur_line_cols(out);
-        let ci = if sc <= indent {
-            indent.saturating_add(4)
-        } else {
-            cont_indent
-        };
-        (sc, ci)
-    };
-
-    let mut pos = 0usize;
-    let mut first_chunk = true;
-    while pos < bytes.len() {
-        let cur_prefix = if first_chunk { start_col } else { chain_indent };
-        // Test if ALL remaining bytes fit as the final chunk without another `concat `.
-        let Some(rem_slice) = bytes.get(pos..) else {
-            break;
-        };
-        let rem_lit = render_byte_literal(rem_slice)?;
-        if !first_chunk
-            && cur_prefix
-                .saturating_add(rem_lit.chars().count())
-                .saturating_add(trailing_cols)
-                <= MAX_STAGEL_LINE_COLS
-        {
-            out.push('\n');
-            write_indent(out, chain_indent);
-            out.push_str(&rem_lit);
-            break;
-        }
-
-        // Otherwise we need `concat <chunk>` on this line, leaving >= 1 byte for the tail.
-        if !first_chunk {
-            out.push('\n');
-            write_indent(out, chain_indent);
-        }
-        out.push_str("concat ");
-        let avail_for_lit = MAX_STAGEL_LINE_COLS
-            .saturating_sub(cur_line_cols(out))
-            .max(4);
-        let max_end = bytes.len().saturating_sub(1);
-        let mut end = pos.saturating_add(1);
-        while end < max_end {
-            let next_end = end.saturating_add(1);
-            let Some(cand_slice) = bytes.get(pos..next_end) else {
-                break;
-            };
-            let cand_lit = render_byte_literal(cand_slice)?;
-            if cand_lit.chars().count() <= avail_for_lit {
-                end = next_end;
-            } else {
-                break;
+    if let Some(chain_indent) = flat_concat_indent {
+        let chunks =
+            split_byte_literal_chunks(bytes, chain_indent, trailing_cols)?;
+        for (idx, ch) in chunks.iter().enumerate() {
+            if idx > 0 {
+                out.push('\n');
+                write_indent(out, chain_indent);
             }
+            out.push_str(ch);
         }
-        let chunk_slice = bytes
-            .get(pos..end)
-            .context("Internal byte literal chunk slice out of bounds")?;
-        out.push_str(&render_byte_literal(chunk_slice)?);
-        pos = end;
-        first_chunk = false;
+        return Ok(());
+    }
+
+    let c_indent = if cur_col > indent {
+        out.push('\n');
+        write_indent(out, cont_indent);
+        cont_indent
+    } else {
+        indent
+    };
+    let elem_indent = c_indent.saturating_add(4);
+    out.push_str("concat");
+    let chunks = split_byte_literal_chunks(bytes, elem_indent, trailing_cols)?;
+    for ch in &chunks {
+        out.push('\n');
+        write_indent(out, elem_indent);
+        out.push_str(ch);
     }
     Ok(())
 }
@@ -1084,93 +1262,57 @@ fn write_dcts_literal_wrapped(
         return Ok(());
     }
 
-    let (start_col, chain_indent) = if let Some(ci) = flat_concat_indent {
-        (cur_col, ci)
-    } else {
-        if cur_col > indent
-            && cur_col.saturating_add(16) > MAX_STAGEL_LINE_COLS
-        {
-            out.push('\n');
-            write_indent(out, cont_indent);
-        }
-        let sc = cur_line_cols(out);
-        let ci = if sc <= indent {
-            indent.saturating_add(4)
-        } else {
-            cont_indent
-        };
-        (sc, ci)
-    };
-
-    let mut pos = 0usize;
-    let mut first_chunk = true;
-    while pos < units.len() {
-        let cur_prefix = if first_chunk { start_col } else { chain_indent };
-        let Some(rem_units) = units.get(pos..) else {
-            break;
-        };
-        let rem_chars: Vec<DcChar> =
-            rem_units.iter().flat_map(|u| u.iter().copied()).collect();
-        let rem_lit = render_dcts_literal(&rem_chars)?;
-        if !first_chunk
-            && cur_prefix
-                .saturating_add(rem_lit.chars().count())
-                .saturating_add(trailing_cols)
-                <= MAX_STAGEL_LINE_COLS
-        {
-            out.push('\n');
-            write_indent(out, chain_indent);
-            out.push_str(&rem_lit);
-            break;
-        }
-
-        if !first_chunk {
-            out.push('\n');
-            write_indent(out, chain_indent);
-        }
-        out.push_str("concat ");
-        let avail_for_lit = MAX_STAGEL_LINE_COLS
-            .saturating_sub(cur_line_cols(out))
-            .max(3);
-        let max_end = units.len().saturating_sub(1);
-        let mut end = pos.saturating_add(1);
-        let Some(first_unit) = units.get(pos) else {
-            break;
-        };
-        let mut chunk_chars: Vec<DcChar> = first_unit.clone();
-        while end < max_end {
-            let Some(next_unit) = units.get(end) else {
-                break;
-            };
-            let prev_len = chunk_chars.len();
-            chunk_chars.extend_from_slice(next_unit);
-            let cand_lit = render_dcts_literal(&chunk_chars)?;
-            if cand_lit.chars().count() <= avail_for_lit {
-                end = end.saturating_add(1);
-            } else {
-                chunk_chars.truncate(prev_len);
-                break;
+    if let Some(chain_indent) = flat_concat_indent {
+        let chunks =
+            split_dcts_literal_chunks(&units, chain_indent, trailing_cols)?;
+        for (idx, ch) in chunks.iter().enumerate() {
+            if idx > 0 {
+                out.push('\n');
+                write_indent(out, chain_indent);
             }
+            out.push_str(ch);
         }
-        out.push_str(&render_dcts_literal(&chunk_chars)?);
-        pos = end;
-        first_chunk = false;
+        return Ok(());
+    }
+
+    let c_indent = if cur_col > indent {
+        out.push('\n');
+        write_indent(out, cont_indent);
+        cont_indent
+    } else {
+        indent
+    };
+    let elem_indent = c_indent.saturating_add(4);
+    out.push_str("concat");
+    let chunks = split_dcts_literal_chunks(&units, elem_indent, trailing_cols)?;
+    for ch in &chunks {
+        out.push('\n');
+        write_indent(out, elem_indent);
+        out.push_str(ch);
     }
     Ok(())
 }
 
-/// Attempts to render `expr` onto a single line without newlines. Returns
-/// `Ok(None)` if `expr` inherently requires multiple lines (e.g. non-empty
-/// `Match`, multi-statement/commented `Block`, or `RoutineDecl`).
+/// Attempts to render `expr` onto a single line without newlines. When
+/// `close_open_calls` is `true` (because another sibling token follows `expr`
+/// on the same line), any open inline parameter lists in `expr` are closed
+/// with ` }`.
 fn try_single_line_expr(
     expr: &Expr,
+    close_open_calls: bool,
     ctx: &FormatCtx,
 ) -> Result<Option<String>> {
     let mut s = String::new();
-    if try_write_single_line_expr(&mut s, expr, "", ctx)? {
+    if try_write_single_line_expr(&mut s, expr, "", close_open_calls, ctx)? {
         Ok(Some(s))
     } else {
         Ok(None)
+    }
+}
+
+fn push_closer_if(out: &mut String, close_open_calls: bool) {
+    if close_open_calls {
+        out.push_str(" }");
     }
 }
 
@@ -1182,6 +1324,7 @@ fn try_write_single_line_expr(
     out: &mut String,
     expr: &Expr,
     qmarks: &str,
+    close_open_calls: bool,
     ctx: &FormatCtx,
 ) -> Result<bool> {
     match expr {
@@ -1221,22 +1364,22 @@ fn try_write_single_line_expr(
             write!(out, "l/{elem_ty}:{qmarks}")?;
             for el in elements {
                 out.push(' ');
-                if !try_write_single_line_expr(out, el, "", ctx)? {
+                if !try_write_single_line_expr(out, el, "", true, ctx)? {
                     return Ok(false);
                 }
             }
-            out.push_str(" ::");
+            out.push_str(" }");
             Ok(true)
         }
         Expr::TupleNew { elements, .. } => {
             write!(out, "tupNew:{qmarks}")?;
             for el in elements {
                 out.push(' ');
-                if !try_write_single_line_expr(out, el, "", ctx)? {
+                if !try_write_single_line_expr(out, el, "", true, ctx)? {
                     return Ok(false);
                 }
             }
-            out.push_str(" ::");
+            out.push_str(" }");
             Ok(true)
         }
         Expr::StructNew { target, fields, .. } => {
@@ -1248,11 +1391,11 @@ fn try_write_single_line_expr(
             out.push(':');
             for f in fields {
                 out.push(' ');
-                if !try_write_single_line_expr(out, f, "", ctx)? {
+                if !try_write_single_line_expr(out, f, "", true, ctx)? {
                     return Ok(false);
                 }
             }
-            out.push_str(" ::");
+            out.push_str(" }");
             Ok(true)
         }
         Expr::NamedStructNew { target, fields, .. } => {
@@ -1264,11 +1407,11 @@ fn try_write_single_line_expr(
             out.push(':');
             for (fname, fval, _) in fields {
                 write!(out, " {fname} ")?;
-                if !try_write_single_line_expr(out, fval, "", ctx)? {
+                if !try_write_single_line_expr(out, fval, "", true, ctx)? {
                     return Ok(false);
                 }
             }
-            out.push_str(" ::");
+            out.push_str(" }");
             Ok(true)
         }
         Expr::EnumVariant {
@@ -1292,10 +1435,17 @@ fn try_write_single_line_expr(
             }
             if let Some(p) = payload {
                 out.push(' ');
-                if !try_write_single_line_expr(out, p, "", ctx)? {
+                if !try_write_single_line_expr(
+                    out,
+                    p,
+                    "",
+                    close_open_calls,
+                    ctx,
+                )? {
                     return Ok(false);
                 }
             }
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::OptionNone { inner_ty, .. } => {
@@ -1306,15 +1456,30 @@ fn try_write_single_line_expr(
             inner_ty, value, ..
         } => {
             write!(out, "option/{inner_ty}:some{qmarks} ")?;
-            try_write_single_line_expr(out, value, "", ctx)
+            if !try_write_single_line_expr(out, value, "", close_open_calls, ctx)?
+            {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::ResultOk { ok_ty, value, .. } => {
             write!(out, "result/{ok_ty}:ok{qmarks} ")?;
-            try_write_single_line_expr(out, value, "", ctx)
+            if !try_write_single_line_expr(out, value, "", close_open_calls, ctx)?
+            {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::ResultErr { ok_ty, error, .. } => {
             write!(out, "result/{ok_ty}:err{qmarks} ")?;
-            try_write_single_line_expr(out, error, "", ctx)
+            if !try_write_single_line_expr(out, error, "", close_open_calls, ctx)?
+            {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::ErrorTag { tag, .. } => {
             write!(out, "error:{}{qmarks}", tag.keyword())?;
@@ -1322,45 +1487,67 @@ fn try_write_single_line_expr(
         }
         Expr::Field { base, index, .. } => {
             write!(out, "field{qmarks} ")?;
-            if !try_write_single_line_expr(out, base, "", ctx)? {
+            if !try_write_single_line_expr(out, base, "", true, ctx)? {
                 return Ok(false);
             }
             write!(out, " u32:{index}")?;
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::NamedField { base, field, .. } => {
             write!(out, "field{qmarks} ")?;
-            if !try_write_single_line_expr(out, base, "", ctx)? {
+            if !try_write_single_line_expr(out, base, "", true, ctx)? {
                 return Ok(false);
             }
             write!(out, " {field}")?;
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::With {
             base, index, value, ..
         } => {
             write!(out, "with{qmarks} ")?;
-            if !try_write_single_line_expr(out, base, "", ctx)? {
+            if !try_write_single_line_expr(out, base, "", true, ctx)? {
                 return Ok(false);
             }
             write!(out, " u32:{index} ")?;
-            try_write_single_line_expr(out, value, "", ctx)
+            if !try_write_single_line_expr(out, value, "", close_open_calls, ctx)?
+            {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::NamedWith {
             base, field, value, ..
         } => {
             write!(out, "with{qmarks} ")?;
-            if !try_write_single_line_expr(out, base, "", ctx)? {
+            if !try_write_single_line_expr(out, base, "", true, ctx)? {
                 return Ok(false);
             }
             write!(out, " {field} ")?;
-            try_write_single_line_expr(out, value, "", ctx)
+            if !try_write_single_line_expr(out, value, "", close_open_calls, ctx)?
+            {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::BufNew {
             elem_ty, capacity, ..
         } => {
             write!(out, "bufNew{qmarks} {elem_ty} ")?;
-            try_write_single_line_expr(out, capacity, "", ctx)
+            if !try_write_single_line_expr(
+                out,
+                capacity,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::ValueRef { ty, target, .. } => {
             if let Some(t) = ty {
@@ -1379,10 +1566,17 @@ fn try_write_single_line_expr(
             write!(out, "let {ty}/{name}")?;
             if let Some(e) = init {
                 out.push(' ');
-                if !try_write_single_line_expr(out, e, "", ctx)? {
+                if !try_write_single_line_expr(
+                    out,
+                    e,
+                    "",
+                    close_open_calls,
+                    ctx,
+                )? {
                     return Ok(false);
                 }
             }
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::Const {
@@ -1392,7 +1586,17 @@ fn try_write_single_line_expr(
                 return Ok(false);
             }
             write!(out, "const {ty}/{name} ")?;
-            try_write_single_line_expr(out, value, "", ctx)
+            if !try_write_single_line_expr(
+                out,
+                value,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::Set {
             ty, name, value, ..
@@ -1404,25 +1608,33 @@ fn try_write_single_line_expr(
                 Some(t) => write!(out, "set {t}/{name} ")?,
                 None => write!(out, "set /{name} ")?,
             }
-            try_write_single_line_expr(out, value, "", ctx)
+            if !try_write_single_line_expr(
+                out,
+                value,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::RoutineDecl(_) => Ok(false),
         Expr::AnonRoutine(r) => {
             let ret_str = r.return_type.to_string();
-            if (!qmarks.is_empty() && ret_str.contains(' '))
-                || matches!(r.body, Expr::Block { .. })
-            {
+            if matches!(r.body, Expr::Block { .. }) {
                 return Ok(false);
             }
             write!(out, "v/{ret_str}{qmarks}")?;
             for p in &r.params {
                 write!(out, " {}/{}", p.ty, p.name)?;
             }
-            out.push_str(" :: ");
-            if !try_write_single_line_expr(out, &r.body, "", ctx)? {
+            out.push_str(" } ");
+            if !try_write_single_line_expr(out, &r.body, "", true, ctx)? {
                 return Ok(false);
             }
-            out.push_str(" ::");
+            out.push_str(" }");
             Ok(true)
         }
         Expr::InlineCall { routine, args, .. } => {
@@ -1433,16 +1645,20 @@ fn try_write_single_line_expr(
                 out,
                 &Expr::AnonRoutine(routine.clone()),
                 qmarks,
+                false,
                 ctx,
             )? {
                 return Ok(false);
             }
-            for arg in args {
+            for (idx, arg) in args.iter().enumerate() {
+                let is_last = idx.saturating_add(1) == args.len();
+                let child_close = if is_last { close_open_calls } else { true };
                 out.push(' ');
-                if !try_write_single_line_expr(out, arg, "", ctx)? {
+                if !try_write_single_line_expr(out, arg, "", child_close, ctx)? {
                     return Ok(false);
                 }
             }
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::Call { target, args, .. } => {
@@ -1454,33 +1670,37 @@ fn try_write_single_line_expr(
                 write_symbol_target(out, target);
             }
             out.push_str(qmarks);
-            for arg in args {
+            for (idx, arg) in args.iter().enumerate() {
+                let is_last = idx.saturating_add(1) == args.len();
+                let child_close = if is_last { close_open_calls } else { true };
                 out.push(' ');
-                if !try_write_single_line_expr(out, arg, "", ctx)? {
+                if !try_write_single_line_expr(out, arg, "", child_close, ctx)? {
                     return Ok(false);
                 }
             }
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::Block { stmts, .. } => {
-            if stmts.is_empty() {
-                if qmarks.is_empty() {
-                    out.push_str("nop");
-                    return Ok(true);
-                }
-                write!(out, "do{qmarks} ::")?;
+            if stmts.is_empty() && qmarks.is_empty() {
+                out.push_str("nop");
                 return Ok(true);
             }
             if stmts.len() == 1
+                && qmarks.is_empty()
                 && let Some(BlockItem::Expr(e)) = stmts.first()
-                && !matches!(e, Expr::RoutineDecl(_))
+                && !matches!(
+                    e,
+                    Expr::Let { .. } | Expr::Const { .. } | Expr::RoutineDecl(_)
+                )
             {
-                write!(out, "do{qmarks} ")?;
-                if !try_write_single_line_expr(out, e, "", ctx)? {
-                    return Ok(false);
-                }
-                out.push_str(" ::");
-                return Ok(true);
+                return try_write_single_line_expr(
+                    out,
+                    e,
+                    "",
+                    close_open_calls,
+                    ctx,
+                );
             }
             Ok(false)
         }
@@ -1490,63 +1710,52 @@ fn try_write_single_line_expr(
             else_branch,
             ..
         } => {
-            write!(out, "if{qmarks} ")?;
-            if !try_write_single_line_expr(out, cond, "", ctx)? {
-                return Ok(false);
-            }
-            out.push(' ');
-            if !try_write_single_line_expr(out, then_branch, "", ctx)? {
-                return Ok(false);
-            }
-            let mut cur_else = else_branch.as_ref();
-            let mut has_elif = false;
-            while let Expr::If {
-                cond: ec,
-                then_branch: et,
-                else_branch: ee,
-                ..
-            } = cur_else
+            if is_control_flow_or_block(cond)
+                || is_control_flow_or_block(then_branch)
+                || is_control_flow_or_block(else_branch)
             {
-                has_elif = true;
-                out.push_str(" elif ");
-                if !try_write_single_line_expr(out, ec, "", ctx)? {
-                    return Ok(false);
-                }
-                out.push(' ');
-                if !try_write_single_line_expr(out, et, "", ctx)? {
-                    return Ok(false);
-                }
-                cur_else = ee.as_ref();
+                return Ok(false);
             }
-            if has_elif {
-                out.push_str(" else ");
+            write!(out, "if{qmarks} ")?;
+            if !try_write_single_line_expr(out, cond, "", true, ctx)? {
+                return Ok(false);
+            }
+            out.push(' ');
+            if is_empty_or_nop(else_branch) {
+                if !try_write_single_line_expr(
+                    out,
+                    then_branch,
+                    "",
+                    close_open_calls,
+                    ctx,
+                )? {
+                    return Ok(false);
+                }
             } else {
+                if !try_write_single_line_expr(
+                    out,
+                    then_branch,
+                    "",
+                    true,
+                    ctx,
+                )? {
+                    return Ok(false);
+                }
                 out.push(' ');
+                if !try_write_single_line_expr(
+                    out,
+                    else_branch,
+                    "",
+                    close_open_calls,
+                    ctx,
+                )? {
+                    return Ok(false);
+                }
             }
-            try_write_single_line_expr(out, cur_else, "", ctx)
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
-        Expr::While { cond, body, .. } => {
-            write!(out, "while{qmarks} ")?;
-            if !try_write_single_line_expr(out, cond, "", ctx)? {
-                return Ok(false);
-            }
-            out.push(' ');
-            try_write_single_line_expr(out, body, "", ctx)
-        }
-        Expr::ForEach {
-            elem_ty,
-            elem_name,
-            list,
-            body,
-            ..
-        } => {
-            write!(out, "foreach{qmarks} {elem_ty}/{elem_name} ")?;
-            if !try_write_single_line_expr(out, list, "", ctx)? {
-                return Ok(false);
-            }
-            out.push(' ');
-            try_write_single_line_expr(out, body, "", ctx)
-        }
+        Expr::While { .. } | Expr::ForEach { .. } => Ok(false),
         Expr::Break { .. } => {
             write!(out, "break{qmarks}")?;
             Ok(true)
@@ -1559,10 +1768,17 @@ fn try_write_single_line_expr(
             write!(out, "return{qmarks}")?;
             if let Some(e) = value {
                 out.push(' ');
-                if !try_write_single_line_expr(out, e, "", ctx)? {
+                if !try_write_single_line_expr(
+                    out,
+                    e,
+                    "",
+                    close_open_calls,
+                    ctx,
+                )? {
                     return Ok(false);
                 }
             }
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::Fault { .. } => {
@@ -1575,17 +1791,53 @@ fn try_write_single_line_expr(
         }
         Expr::Unary { op, operand, .. } => {
             write!(out, "{}{qmarks} ", op.keyword())?;
-            try_write_single_line_expr(out, operand, "", ctx)
+            if !try_write_single_line_expr(
+                out,
+                operand,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
+        }
+        Expr::Binary {
+            op, left, right, ..
+        } if is_associative_chain_op(*op) => {
+            let terms = collect_associative_terms(*op, left, right);
+            write!(out, "{}{qmarks}", op.keyword())?;
+            for (idx, term) in terms.iter().enumerate() {
+                let is_last = idx.saturating_add(1) == terms.len();
+                let child_close = if is_last { close_open_calls } else { true };
+                out.push(' ');
+                if !try_write_single_line_expr(out, term, "", child_close, ctx)? {
+                    return Ok(false);
+                }
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::Binary {
             op, left, right, ..
         } => {
             write!(out, "{}{qmarks} ", op.keyword())?;
-            if !try_write_single_line_expr(out, left, "", ctx)? {
+            if !try_write_single_line_expr(out, left, "", true, ctx)? {
                 return Ok(false);
             }
             out.push(' ');
-            try_write_single_line_expr(out, right, "", ctx)
+            if !try_write_single_line_expr(
+                out,
+                right,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::Ternary {
             op,
@@ -1595,49 +1847,72 @@ fn try_write_single_line_expr(
             ..
         } => {
             write!(out, "{}{qmarks} ", op.keyword())?;
-            if !try_write_single_line_expr(out, first, "", ctx)? {
+            if !try_write_single_line_expr(out, first, "", true, ctx)? {
                 return Ok(false);
             }
             out.push(' ');
-            if !try_write_single_line_expr(out, second, "", ctx)? {
+            if !try_write_single_line_expr(out, second, "", true, ctx)? {
                 return Ok(false);
             }
             out.push(' ');
-            try_write_single_line_expr(out, third, "", ctx)
+            if !try_write_single_line_expr(
+                out,
+                third,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::Conv {
             expr, target_ty, ..
         } => {
             write!(out, "conv{qmarks} ")?;
-            if !try_write_single_line_expr(out, expr, "", ctx)? {
+            if !try_write_single_line_expr(out, expr, "", true, ctx)? {
                 return Ok(false);
             }
             write!(out, " {target_ty}")?;
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::Bitcast {
             expr, target_ty, ..
         } => {
             write!(out, "bitcast{qmarks} ")?;
-            if !try_write_single_line_expr(out, expr, "", ctx)? {
+            if !try_write_single_line_expr(out, expr, "", true, ctx)? {
                 return Ok(false);
             }
             write!(out, " {target_ty}")?;
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::WrapNominal {
             expr, target_ty, ..
         } => {
             write!(out, "wrap{qmarks} ")?;
-            if !try_write_single_line_expr(out, expr, "", ctx)? {
+            if !try_write_single_line_expr(out, expr, "", true, ctx)? {
                 return Ok(false);
             }
             write!(out, " {target_ty}")?;
+            push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::UnwrapNominal { expr, .. } => {
             write!(out, "unwrap{qmarks} ")?;
-            try_write_single_line_expr(out, expr, "", ctx)
+            if !try_write_single_line_expr(
+                out,
+                expr,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
+                return Ok(false);
+            }
+            push_closer_if(out, close_open_calls);
+            Ok(true)
         }
         Expr::Match {
             scrutinee,
@@ -1649,29 +1924,32 @@ fn try_write_single_line_expr(
                 return Ok(false);
             }
             write!(out, "match{qmarks} ")?;
-            if !try_write_single_line_expr(out, scrutinee, "", ctx)? {
+            if !try_write_single_line_expr(out, scrutinee, "", true, ctx)? {
                 return Ok(false);
             }
-            out.push_str(" ::");
+            out.push_str(" }");
             Ok(true)
         }
         Expr::Propagate { expr: inner, .. } => {
             let mut combined = String::from("?");
             combined.push_str(qmarks);
-            try_write_single_line_expr(out, inner, &combined, ctx)
+            try_write_single_line_expr(
+                out,
+                inner,
+                &combined,
+                close_open_calls,
+                ctx,
+            )
         }
     }
 }
 
-fn write_sl3_desugared_inline_call(
-    out: &mut String,
+fn build_sl3_desugared_inline_call_items(
     routine: &AnonRoutine,
     args: &[Expr],
     span: super::super::ast::Span,
-    indent: usize,
-    trailing_cols: usize,
     ctx: &mut FormatCtx,
-) -> Result<()> {
+) -> Vec<BlockItem> {
     let idx = ctx.anon_counter;
     ctx.anon_counter = ctx.anon_counter.saturating_add(1);
     let synth_name = format!("__sl3_anon_{idx}");
@@ -1693,14 +1971,10 @@ fn write_sl3_desugared_inline_call(
         args: args.to_vec(),
         span,
     };
-    let desugared = Expr::Block {
-        stmts: vec![
-            BlockItem::Expr(Expr::RoutineDecl(Box::new(synth_decl))),
-            BlockItem::Expr(synth_call),
-        ],
-        span,
-    };
-    write_expr_wrapped(out, &desugared, indent, trailing_cols, "", ctx)
+    vec![
+        BlockItem::Expr(Expr::RoutineDecl(Box::new(synth_decl))),
+        BlockItem::Expr(synth_call),
+    ]
 }
 
 fn write_prefix_call_wrapped(
@@ -1710,20 +1984,24 @@ fn write_prefix_call_wrapped(
     indent: usize,
     trailing_cols: usize,
     ctx: &mut FormatCtx,
-) -> Result<()> {
-    let cont_indent = indent.saturating_add(4);
-    if cur_line_cols(out) > indent
-        && cur_line_cols(out).saturating_add(head.chars().count())
-            > MAX_STAGEL_LINE_COLS
-    {
+) -> Result<ExprEnd> {
+    let call_indent = if cur_line_cols(out) > indent {
+        let next = indent.saturating_add(4);
         out.push('\n');
-        write_indent(out, cont_indent);
-    }
+        write_indent(out, next);
+        next
+    } else {
+        indent
+    };
+    let cont_indent = call_indent.saturating_add(4);
     out.push_str(head);
 
     if operands.is_empty() {
-        return Ok(());
+        return Ok(ExprEnd::NeedsDot);
     }
+
+    let mut on_head_line = true;
+    let mut prev_end = ExprEnd::NeedsDot;
 
     for (idx, op) in operands.iter().enumerate() {
         let is_last = idx.saturating_add(1) == operands.len();
@@ -1749,53 +2027,47 @@ fn write_prefix_call_wrapped(
             CallOperand::Raw(raw_tok) => {
                 let raw_cols = raw_tok.chars().count();
                 let tr = if is_last { trailing_cols } else { 0 };
-                if cur_line_cols(out)
-                    .saturating_add(1)
-                    .saturating_add(raw_cols)
-                    .saturating_add(tr)
-                    <= MAX_STAGEL_LINE_COLS
+                if prev_end == ExprEnd::NeedsDot
+                    && cur_line_cols(out)
+                        .saturating_add(1)
+                        .saturating_add(raw_cols)
+                        .saturating_add(tr)
+                        <= MAX_STAGEL_LINE_COLS
                 {
                     out.push(' ');
                     out.push_str(raw_tok);
                 } else {
-                    out.push('\n');
+                    if prev_end == ExprEnd::NeedsDot {
+                        out.push('\n');
+                    }
                     write_indent(out, cont_indent);
                     out.push_str(raw_tok);
+                    on_head_line = false;
                 }
+                prev_end = ExprEnd::NeedsDot;
             }
             CallOperand::Expr(arg) => {
-                if idx == 0
+                if on_head_line
+                    && idx == 0
                     && is_atomic_expr(arg)
-                    && let Some(sa) = try_single_line_expr(arg, ctx)?
+                    && let Some(sa) = try_single_line_expr(arg, false, ctx)?
                     && cur_line_cols(out)
                         .saturating_add(1)
                         .saturating_add(sa.chars().count())
-                        .saturating_add(if is_last { trailing_cols } else { 0 })
+                        .saturating_add(op_trailing)
                         <= MAX_STAGEL_LINE_COLS
                 {
                     out.push(' ');
                     out.push_str(&sa);
+                    prev_end = ExprEnd::NeedsDot;
                     continue;
                 }
-                if is_last
-                    && matches!(arg, Expr::Block { stmts, .. } if !stmts.is_empty())
-                    && cur_line_cols(out).saturating_add(3)
-                        <= MAX_STAGEL_LINE_COLS
-                {
-                    out.push(' ');
-                    write_expr_wrapped(
-                        out,
-                        arg,
-                        indent,
-                        trailing_cols,
-                        "",
-                        ctx,
-                    )?;
-                    continue;
+                if prev_end == ExprEnd::NeedsDot {
+                    out.push('\n');
                 }
-                out.push('\n');
                 write_indent(out, cont_indent);
-                write_expr_wrapped(
+                on_head_line = false;
+                prev_end = write_expr_wrapped(
                     out,
                     arg,
                     cont_indent,
@@ -1806,11 +2078,7 @@ fn write_prefix_call_wrapped(
             }
         }
     }
-    Ok(())
-}
-
-fn is_associative_chain_op(op: BinaryOp) -> bool {
-    matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Concat)
+    Ok(prev_end)
 }
 
 fn write_associative_chain_wrapped(
@@ -1822,89 +2090,39 @@ fn write_associative_chain_wrapped(
     trailing_cols: usize,
     qmarks: &str,
     ctx: &mut FormatCtx,
-) -> Result<()> {
-    let mut terms: Vec<&Expr> = vec![left];
-    let mut cur_right = right;
-    while let Expr::Binary {
-        op: inner_op,
-        left: inner_left,
-        right: inner_right,
-        ..
-    } = cur_right
-    {
-        if *inner_op == op {
-            terms.push(inner_left);
-            cur_right = inner_right;
-        } else {
-            break;
-        }
-    }
-    terms.push(cur_right);
-
-    let kw = op.keyword();
-    let head = format!("{kw}{qmarks}");
-    let cont_indent = indent.saturating_add(4);
-    if cur_line_cols(out) > indent
-        && cur_line_cols(out).saturating_add(head.chars().count())
-            > MAX_STAGEL_LINE_COLS
-    {
+) -> Result<ExprEnd> {
+    let terms = collect_associative_terms(op, left, right);
+    let head = format!("{}{qmarks}", op.keyword());
+    let op_indent = if cur_line_cols(out) > indent {
+        let next = indent.saturating_add(4);
         out.push('\n');
-        write_indent(out, cont_indent);
-    }
-    let start_col = cur_line_cols(out);
-    let chain_indent = if start_col <= indent {
-        indent.saturating_add(4)
+        write_indent(out, next);
+        next
     } else {
-        cont_indent
+        indent
     };
-
+    let chain_indent = op_indent.saturating_add(4);
     out.push_str(&head);
-    if let Some(first_term) = terms.first().copied() {
-        if let Some(s0) = try_single_line_expr(first_term, ctx)?
-            && cur_line_cols(out)
-                .saturating_add(1)
-                .saturating_add(s0.chars().count())
-                <= MAX_STAGEL_LINE_COLS
-        {
-            out.push(' ');
-            out.push_str(&s0);
-        } else {
-            out.push('\n');
-            write_indent(out, chain_indent);
-            write_expr_wrapped(out, first_term, chain_indent, 0, "", ctx)?;
-        }
-    }
 
-    let last_idx = terms.len().saturating_sub(1);
-    for (idx, &term) in terms.iter().enumerate().skip(1) {
-        out.push('\n');
+    let mut prev_end = ExprEnd::NeedsDot;
+    for (idx, &term) in terms.iter().enumerate() {
+        let is_last = idx.saturating_add(1) == terms.len();
+        let tr = if is_last { trailing_cols } else { 0 };
+        if prev_end == ExprEnd::NeedsDot {
+            out.push('\n');
+        }
         write_indent(out, chain_indent);
-        if idx < last_idx {
-            out.push_str(kw);
-            if let Some(st) = try_single_line_expr(term, ctx)?
-                && cur_line_cols(out)
-                    .saturating_add(1)
-                    .saturating_add(st.chars().count())
-                    <= MAX_STAGEL_LINE_COLS
-            {
-                out.push(' ');
-                out.push_str(&st);
-            } else {
-                let sub_indent = chain_indent.saturating_add(4);
-                out.push('\n');
-                write_indent(out, sub_indent);
-                write_expr_wrapped(out, term, sub_indent, 0, "", ctx)?;
-            }
-        } else if op == BinaryOp::Concat
+        if op == BinaryOp::Concat
             && let Expr::Bytes { value, .. } = term
         {
             write_byte_literal_wrapped(
                 out,
                 value,
                 chain_indent,
-                trailing_cols,
+                tr,
                 Some(chain_indent),
             )?;
+            prev_end = ExprEnd::NeedsDot;
         } else if op == BinaryOp::Concat
             && let Expr::DctsString { value, .. } = term
         {
@@ -1912,21 +2130,16 @@ fn write_associative_chain_wrapped(
                 out,
                 value,
                 chain_indent,
-                trailing_cols,
+                tr,
                 Some(chain_indent),
             )?;
+            prev_end = ExprEnd::NeedsDot;
         } else {
-            write_expr_wrapped(
-                out,
-                term,
-                chain_indent,
-                trailing_cols,
-                "",
-                ctx,
-            )?;
+            prev_end =
+                write_expr_wrapped(out, term, chain_indent, tr, "", ctx)?;
         }
     }
-    Ok(())
+    Ok(prev_end)
 }
 
 fn write_delimited_seq_wrapped(
@@ -1949,22 +2162,25 @@ fn write_delimited_seq_wrapped(
     };
     out.push_str(opener);
     if elements.is_empty() {
-        if cur_line_cols(out).saturating_add(3) <= MAX_STAGEL_LINE_COLS {
-            out.push_str(" ::");
+        if cur_line_cols(out).saturating_add(2) <= MAX_STAGEL_LINE_COLS {
+            out.push_str(" }");
         } else {
             out.push('\n');
             write_indent(out, box_indent);
-            out.push_str("::");
+            out.push('}');
         }
         return Ok(());
     }
 
     let elem_indent = box_indent.saturating_add(4);
     let mut on_elem_line = false;
+    let mut prev_end = ExprEnd::NeedsDot;
     for el in elements {
-        if let Some(se) = try_single_line_expr(el, ctx)? {
+        let can_pack_same_line =
+            on_elem_line && !opens_inline_arglist(el) && prev_end == ExprEnd::NeedsDot;
+        if let Some(se) = try_single_line_expr(el, false, ctx)? {
             let se_cols = se.chars().count();
-            if on_elem_line
+            if can_pack_same_line
                 && cur_line_cols(out)
                     .saturating_add(1)
                     .saturating_add(se_cols)
@@ -1972,24 +2188,92 @@ fn write_delimited_seq_wrapped(
             {
                 out.push(' ');
                 out.push_str(&se);
+                on_elem_line = !opens_inline_arglist(el);
+                prev_end = ExprEnd::NeedsDot;
                 continue;
             }
             if elem_indent.saturating_add(se_cols) <= MAX_STAGEL_LINE_COLS {
-                out.push('\n');
+                if prev_end == ExprEnd::NeedsDot {
+                    out.push('\n');
+                }
                 write_indent(out, elem_indent);
                 out.push_str(&se);
-                on_elem_line = true;
+                on_elem_line = !opens_inline_arglist(el);
+                prev_end = ExprEnd::NeedsDot;
                 continue;
             }
         }
-        out.push('\n');
+        if prev_end == ExprEnd::NeedsDot {
+            out.push('\n');
+        }
         write_indent(out, elem_indent);
-        write_expr_wrapped(out, el, elem_indent, 0, "", ctx)?;
+        prev_end = write_expr_wrapped(out, el, elem_indent, 0, "", ctx)?;
         on_elem_line = false;
     }
-    out.push('\n');
+    if prev_end == ExprEnd::NeedsDot {
+        out.push('\n');
+    }
     write_indent(out, box_indent);
-    out.push_str("::");
+    out.push('}');
+    Ok(())
+}
+
+fn write_header_expr_wrapped(
+    out: &mut String,
+    expr: &Expr,
+    header_indent: usize,
+    ctx: &mut FormatCtx,
+) -> Result<()> {
+    if let Some(sc) = try_single_line_expr(expr, false, ctx)?
+        && cur_line_cols(out)
+            .saturating_add(1)
+            .saturating_add(sc.chars().count())
+            <= MAX_STAGEL_LINE_COLS
+    {
+        out.push(' ');
+        out.push_str(&sc);
+        out.push('\n');
+        return Ok(());
+    }
+
+    let cont_indent = header_indent.saturating_add(8);
+    if let Expr::Binary {
+        op, left, right, ..
+    } = expr
+        && matches!(op, BinaryOp::And | BinaryOp::Or)
+    {
+        let kw = op.keyword();
+        if cur_line_cols(out)
+            .saturating_add(1)
+            .saturating_add(kw.chars().count())
+            <= MAX_STAGEL_LINE_COLS
+        {
+            out.push(' ');
+            out.push_str(kw);
+            let terms = collect_associative_terms(*op, left, right);
+            let mut prev_end = ExprEnd::NeedsDot;
+            for term in terms {
+                if prev_end == ExprEnd::NeedsDot {
+                    out.push('\n');
+                }
+                write_indent(out, cont_indent);
+                prev_end =
+                    write_expr_wrapped(out, term, cont_indent, 0, "", ctx)?;
+            }
+            if prev_end == ExprEnd::NeedsDot {
+                out.push('\n');
+            }
+            return Ok(());
+        }
+    }
+
+    out.push('\n');
+    write_indent(out, cont_indent);
+    if write_expr_wrapped(out, expr, cont_indent, 0, "", ctx)?
+        == ExprEnd::NeedsDot
+    {
+        out.push('\n');
+    }
     Ok(())
 }
 
@@ -2004,9 +2288,9 @@ fn write_expr_wrapped(
     trailing_cols: usize,
     qmarks: &str,
     ctx: &mut FormatCtx,
-) -> Result<()> {
+) -> Result<ExprEnd> {
     let mut single_try = String::new();
-    if try_write_single_line_expr(&mut single_try, expr, qmarks, ctx)? {
+    if try_write_single_line_expr(&mut single_try, expr, qmarks, false, ctx)? {
         let single_cols = single_try.chars().count();
         let cur_col = cur_line_cols(out);
         if cur_col
@@ -2015,14 +2299,14 @@ fn write_expr_wrapped(
             <= MAX_STAGEL_LINE_COLS
         {
             out.push_str(&single_try);
-            return Ok(());
+            return Ok(ExprEnd::NeedsDot);
         }
         if cur_col > indent && is_atomic_expr(expr) {
             let cont = indent.saturating_add(4);
             out.push('\n');
             write_indent(out, cont);
             out.push_str(&single_try);
-            return Ok(());
+            return Ok(ExprEnd::NeedsDot);
         }
     }
 
@@ -2037,32 +2321,39 @@ fn write_expr_wrapped(
                 trailing_cols,
                 &combined,
                 ctx,
-            )?;
+            )
         }
         Expr::Bool { value, .. } => {
             out.push_str(if *value { "true" } else { "false" });
             out.push_str(qmarks);
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::Int { value, .. } => {
             out.push_str(&value.display_literal());
             out.push_str(qmarks);
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::Bytes { value, .. } => {
             write_byte_literal_wrapped(out, value, indent, trailing_cols, None)?;
             out.push_str(qmarks);
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::DctsString { value, .. } => {
             write_dcts_literal_wrapped(out, value, indent, trailing_cols, None)?;
             out.push_str(qmarks);
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::DcLit { value, .. } => {
             write!(out, "dc:{}{qmarks}", format_dc_shorthand(*value))?;
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::ErrorTag { tag, .. } => {
             write!(out, "error:{}{qmarks}", tag.keyword())?;
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::OptionNone { inner_ty, .. } => {
             write!(out, "option/{inner_ty}:none{qmarks}")?;
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::ValueRef { ty, target, .. } => {
             if let Some(t) = ty {
@@ -2072,14 +2363,30 @@ fn write_expr_wrapped(
             }
             write_symbol_target(out, target);
             out.push_str(qmarks);
+            Ok(ExprEnd::NeedsDot)
         }
-        Expr::Break { .. } => write!(out, "break{qmarks}")?,
-        Expr::Continue { .. } => write!(out, "continue{qmarks}")?,
-        Expr::Fault { .. } => write!(out, "fault{qmarks}")?,
-        Expr::Nop { .. } => write!(out, "nop{qmarks}")?,
-        Expr::RoutineDecl(r) => write_routine(out, r, indent, true, ctx)?,
+        Expr::Break { .. } => {
+            write!(out, "break{qmarks}")?;
+            Ok(ExprEnd::NeedsDot)
+        }
+        Expr::Continue { .. } => {
+            write!(out, "continue{qmarks}")?;
+            Ok(ExprEnd::NeedsDot)
+        }
+        Expr::Fault { .. } => {
+            write!(out, "fault{qmarks}")?;
+            Ok(ExprEnd::NeedsDot)
+        }
+        Expr::Nop { .. } => {
+            write!(out, "nop{qmarks}")?;
+            Ok(ExprEnd::NeedsDot)
+        }
+        Expr::RoutineDecl(r) => {
+            write_routine(out, r, indent, true, ctx)?;
+            Ok(ExprEnd::EndedBlockWithNewline)
+        }
         Expr::AnonRoutine(r) => {
-            write_anon_routine(out, r, &[], indent, trailing_cols, qmarks, ctx)?;
+            write_anon_routine(out, r, &[], indent, trailing_cols, qmarks, ctx)
         }
         Expr::InlineCall {
             routine,
@@ -2087,15 +2394,27 @@ fn write_expr_wrapped(
             span,
         } => {
             if ctx.dialect == StageDialect::StageL3 {
-                write_sl3_desugared_inline_call(
-                    out,
-                    routine,
-                    args,
-                    *span,
-                    indent,
-                    trailing_cols,
-                    ctx,
-                )?;
+                let items =
+                    build_sl3_desugared_inline_call_items(routine, args, *span, ctx);
+                let block_indent = if cur_line_cols(out) > indent {
+                    let next = indent.saturating_add(4);
+                    out.push('\n');
+                    next
+                } else {
+                    indent
+                };
+                for (idx, item) in items.iter().enumerate() {
+                    if idx > 0 || cur_line_cols(out) == 0 {
+                        // write_block_items handles indent per line
+                    }
+                    let _ = item;
+                }
+                if cur_line_cols(out) == block_indent {
+                    // Trim pre-written indent on current line so write_block_items indents cleanly.
+                    out.truncate(out.len().saturating_sub(block_indent));
+                }
+                write_block_items(out, &items, block_indent, ctx)?;
+                Ok(ExprEnd::EndedBlockWithNewline)
             } else {
                 write_anon_routine(
                     out,
@@ -2105,7 +2424,7 @@ fn write_expr_wrapped(
                     trailing_cols,
                     qmarks,
                     ctx,
-                )?;
+                )
             }
         }
         Expr::List {
@@ -2113,15 +2432,18 @@ fn write_expr_wrapped(
         } => {
             let opener = format!("l/{elem_ty}:{qmarks}");
             write_delimited_seq_wrapped(out, &opener, elements, indent, ctx)?;
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::TupleNew { elements, .. } => {
             let opener = format!("tupNew:{qmarks}");
             write_delimited_seq_wrapped(out, &opener, elements, indent, ctx)?;
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::StructNew { target, fields, .. } => {
             let opener =
                 format!("structNew {}:{qmarks}", symbol_target_str(target));
             write_delimited_seq_wrapped(out, &opener, fields, indent, ctx)?;
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::NamedStructNew { target, fields, .. } => {
             let opener =
@@ -2139,11 +2461,14 @@ fn write_expr_wrapped(
             };
             out.push_str(&opener);
             let field_indent = box_indent.saturating_add(4);
+            let mut prev_end = ExprEnd::NeedsDot;
             for (fname, fval, _) in fields {
-                out.push('\n');
+                if prev_end == ExprEnd::NeedsDot {
+                    out.push('\n');
+                }
                 write_indent(out, field_indent);
                 out.push_str(fname);
-                if let Some(sv) = try_single_line_expr(fval, ctx)?
+                if let Some(sv) = try_single_line_expr(fval, false, ctx)?
                     && cur_line_cols(out)
                         .saturating_add(1)
                         .saturating_add(sv.chars().count())
@@ -2151,76 +2476,54 @@ fn write_expr_wrapped(
                 {
                     out.push(' ');
                     out.push_str(&sv);
-                } else if matches!(fval, Expr::Block { stmts, .. } if !stmts.is_empty())
-                    && cur_line_cols(out).saturating_add(3)
-                        <= MAX_STAGEL_LINE_COLS
-                {
-                    out.push(' ');
-                    write_expr_wrapped(out, fval, field_indent, 0, "", ctx)?;
+                    prev_end = ExprEnd::NeedsDot;
                 } else {
                     let val_indent = field_indent.saturating_add(4);
                     out.push('\n');
                     write_indent(out, val_indent);
-                    write_expr_wrapped(out, fval, val_indent, 0, "", ctx)?;
+                    prev_end =
+                        write_expr_wrapped(out, fval, val_indent, 0, "", ctx)?;
                 }
             }
-            out.push('\n');
+            if prev_end == ExprEnd::NeedsDot {
+                out.push('\n');
+            }
             write_indent(out, box_indent);
-            out.push_str("::");
+            out.push('}');
+            Ok(ExprEnd::NeedsDot)
         }
         Expr::Let { ty, name, init, .. } => {
-            let head = format!("let {ty}/{name}");
-            out.push_str(&head);
-            if let Some(e) = init {
-                if matches!(e.as_ref(), Expr::Block { stmts, .. } if !stmts.is_empty())
-                    && cur_line_cols(out).saturating_add(3)
-                        <= MAX_STAGEL_LINE_COLS
-                {
-                    out.push(' ');
-                    write_expr_wrapped(out, e, indent, trailing_cols, "", ctx)?;
-                } else {
-                    let val_indent = indent.saturating_add(4);
-                    out.push('\n');
-                    write_indent(out, val_indent);
-                    write_expr_wrapped(
-                        out,
-                        e,
-                        val_indent,
-                        trailing_cols,
-                        "",
-                        ctx,
-                    )?;
-                }
+            write!(out, "let {ty}/{name}")?;
+            let Some(e) = init else {
+                return Ok(ExprEnd::NeedsDot);
+            };
+            let val_indent = indent.saturating_add(4);
+            if let Expr::Block { stmts, .. } = e.as_ref()
+                && !stmts.is_empty()
+            {
+                out.push('\n');
+                write_block_items(out, stmts, val_indent, ctx)?;
+                return Ok(ExprEnd::EndedBlockWithNewline);
             }
+            out.push('\n');
+            write_indent(out, val_indent);
+            write_expr_wrapped(out, e, val_indent, trailing_cols, "", ctx)
         }
         Expr::Const {
             ty, name, value, ..
         } => {
             write!(out, "const {ty}/{name}")?;
-            if matches!(value.as_ref(), Expr::Block { stmts, .. } if !stmts.is_empty())
-                && cur_line_cols(out).saturating_add(3) <= MAX_STAGEL_LINE_COLS
+            let val_indent = indent.saturating_add(4);
+            if let Expr::Block { stmts, .. } = value.as_ref()
+                && !stmts.is_empty()
             {
-                out.push(' ');
-                write_expr_wrapped(out, value, indent, trailing_cols, "", ctx)?;
-            } else if let Expr::Propagate { expr: inner, .. } = value.as_ref()
-                && matches!(inner.as_ref(), Expr::Block { stmts, .. } if !stmts.is_empty())
-                && cur_line_cols(out).saturating_add(4) <= MAX_STAGEL_LINE_COLS
-            {
-                out.push(' ');
-                write_expr_wrapped(out, value, indent, trailing_cols, "", ctx)?;
-            } else {
-                let val_indent = indent.saturating_add(4);
                 out.push('\n');
-                write_indent(out, val_indent);
-                write_expr_wrapped(
-                    out,
-                    value,
-                    val_indent,
-                    trailing_cols,
-                    "",
-                    ctx,
-                )?;
+                write_block_items(out, stmts, val_indent, ctx)?;
+                return Ok(ExprEnd::EndedBlockWithNewline);
             }
+            out.push('\n');
+            write_indent(out, val_indent);
+            write_expr_wrapped(out, value, val_indent, trailing_cols, "", ctx)
         }
         Expr::Set {
             ty, name, value, ..
@@ -2229,51 +2532,58 @@ fn write_expr_wrapped(
                 Some(t) => write!(out, "set {t}/{name}")?,
                 None => write!(out, "set /{name}")?,
             }
-            if matches!(value.as_ref(), Expr::Block { stmts, .. } if !stmts.is_empty())
-                && cur_line_cols(out).saturating_add(3) <= MAX_STAGEL_LINE_COLS
+            let val_indent = indent.saturating_add(4);
+            if let Expr::Block { stmts, .. } = value.as_ref()
+                && !stmts.is_empty()
             {
-                out.push(' ');
-                write_expr_wrapped(out, value, indent, trailing_cols, "", ctx)?;
-            } else {
-                let val_indent = indent.saturating_add(4);
                 out.push('\n');
-                write_indent(out, val_indent);
-                write_expr_wrapped(
-                    out,
-                    value,
-                    val_indent,
-                    trailing_cols,
-                    "",
-                    ctx,
-                )?;
+                write_block_items(out, stmts, val_indent, ctx)?;
+                return Ok(ExprEnd::EndedBlockWithNewline);
             }
+            out.push('\n');
+            write_indent(out, val_indent);
+            write_expr_wrapped(out, value, val_indent, trailing_cols, "", ctx)
         }
-        Expr::Block { stmts, .. } => {
+        Expr::Block { stmts, span } => {
             if stmts.is_empty() {
-                if qmarks.is_empty() {
-                    out.push_str("nop");
-                } else {
-                    write!(out, "do{qmarks} ::")?;
-                }
-                return Ok(());
+                out.push_str("nop");
+                out.push_str(qmarks);
+                return Ok(ExprEnd::NeedsDot);
             }
-            let do_kw = format!("do{qmarks}");
-            let block_indent = if cur_line_cols(out) > indent
-                && cur_line_cols(out).saturating_add(do_kw.chars().count())
-                    > MAX_STAGEL_LINE_COLS
-            {
+            if !qmarks.is_empty() && ctx.dialect == StageDialect::StageR3 {
+                // Propagated multi-statement value block in StageR 3 lowers cleanly
+                // to a 0-arg inline routine call `v/*? } ... }` without `do`.
+                let synth_anon = AnonRoutine {
+                    return_type: StageLType::Void,
+                    params: Vec::new(),
+                    body: Expr::Block {
+                        stmts: stmts.clone(),
+                        span: *span,
+                    },
+                    span: *span,
+                };
+                return write_anon_routine(
+                    out,
+                    &synth_anon,
+                    &[],
+                    indent,
+                    trailing_cols,
+                    qmarks,
+                    ctx,
+                );
+            }
+            let block_indent = if cur_line_cols(out) > indent {
                 let next = indent.saturating_add(4);
                 out.push('\n');
-                write_indent(out, next);
                 next
             } else {
+                if cur_line_cols(out) == indent {
+                    out.truncate(out.len().saturating_sub(indent));
+                }
                 indent
             };
-            writeln!(out, "{do_kw}")?;
-            let inner_indent = block_indent.saturating_add(4);
-            write_block_items(out, stmts, inner_indent, ctx)?;
-            write_indent(out, block_indent);
-            out.push_str("::");
+            write_block_items(out, stmts, block_indent, ctx)?;
+            Ok(ExprEnd::EndedBlockWithNewline)
         }
         Expr::If {
             cond,
@@ -2281,13 +2591,8 @@ fn write_expr_wrapped(
             else_branch,
             ..
         } => {
-            let is_elif_chain = matches!(else_branch.as_ref(), Expr::If { .. });
             let head = format!("if{qmarks}");
-            let if_indent = if cur_line_cols(out) > indent
-                && (is_elif_chain
-                    || cur_line_cols(out).saturating_add(head.chars().count())
-                        > MAX_STAGEL_LINE_COLS)
-            {
+            let if_indent = if cur_line_cols(out) > indent {
                 let next = indent.saturating_add(4);
                 out.push('\n');
                 write_indent(out, next);
@@ -2297,22 +2602,8 @@ fn write_expr_wrapped(
             };
             out.push_str(&head);
             let branch_indent = if_indent.saturating_add(4);
-            if let Some(sc) = try_single_line_expr(cond, ctx)?
-                && cur_line_cols(out)
-                    .saturating_add(1)
-                    .saturating_add(sc.chars().count())
-                    <= MAX_STAGEL_LINE_COLS
-            {
-                out.push(' ');
-                out.push_str(&sc);
-            } else {
-                out.push('\n');
-                write_indent(out, branch_indent);
-                write_expr_wrapped(out, cond, branch_indent, 0, "", ctx)?;
-            }
-            out.push('\n');
-            write_indent(out, branch_indent);
-            write_expr_wrapped(out, then_branch, branch_indent, 0, "", ctx)?;
+            write_header_expr_wrapped(out, cond, if_indent, ctx)?;
+            write_branch_as_indented_stmts(out, then_branch, branch_indent, ctx)?;
 
             let mut cur_else = else_branch.as_ref();
             while let Expr::If {
@@ -2322,50 +2613,28 @@ fn write_expr_wrapped(
                 ..
             } = cur_else
             {
-                out.push('\n');
                 write_indent(out, if_indent);
                 out.push_str("elif");
-                if let Some(sc) = try_single_line_expr(ec, ctx)?
-                    && cur_line_cols(out)
-                        .saturating_add(1)
-                        .saturating_add(sc.chars().count())
-                        <= MAX_STAGEL_LINE_COLS
-                {
-                    out.push(' ');
-                    out.push_str(&sc);
-                } else {
-                    out.push('\n');
-                    write_indent(out, branch_indent);
-                    write_expr_wrapped(out, ec, branch_indent, 0, "", ctx)?;
-                }
-                out.push('\n');
-                write_indent(out, branch_indent);
-                write_expr_wrapped(out, et, branch_indent, 0, "", ctx)?;
+                write_header_expr_wrapped(out, ec, if_indent, ctx)?;
+                write_branch_as_indented_stmts(out, et, branch_indent, ctx)?;
                 cur_else = ee.as_ref();
             }
 
-            if is_elif_chain {
-                out.push('\n');
+            if !is_empty_or_nop(cur_else) {
                 write_indent(out, if_indent);
-                out.push_str("else");
+                writeln!(out, "else")?;
+                write_branch_as_indented_stmts(
+                    out,
+                    cur_else,
+                    branch_indent,
+                    ctx,
+                )?;
             }
-            out.push('\n');
-            write_indent(out, branch_indent);
-            write_expr_wrapped(
-                out,
-                cur_else,
-                branch_indent,
-                trailing_cols,
-                "",
-                ctx,
-            )?;
+            Ok(ExprEnd::EndedBlockWithNewline)
         }
         Expr::While { cond, body, .. } => {
             let head = format!("while{qmarks}");
-            let w_indent = if cur_line_cols(out) > indent
-                && cur_line_cols(out).saturating_add(head.chars().count())
-                    > MAX_STAGEL_LINE_COLS
-            {
+            let w_indent = if cur_line_cols(out) > indent {
                 let next = indent.saturating_add(4);
                 out.push('\n');
                 write_indent(out, next);
@@ -2374,46 +2643,14 @@ fn write_expr_wrapped(
                 indent
             };
             out.push_str(&head);
-            let inner_indent = w_indent.saturating_add(4);
-            let body_is_multiline_do =
-                matches!(body.as_ref(), Expr::Block { stmts, .. } if !stmts.is_empty());
-            let do_reserve = if body_is_multiline_do { 3usize } else { 0usize };
-            if let Some(sc) = try_single_line_expr(cond, ctx)?
-                && cur_line_cols(out)
-                    .saturating_add(1)
-                    .saturating_add(sc.chars().count())
-                    .saturating_add(do_reserve)
-                    <= MAX_STAGEL_LINE_COLS
-            {
-                out.push(' ');
-                out.push_str(&sc);
-                if body_is_multiline_do {
-                    out.push(' ');
-                    write_expr_wrapped(
-                        out,
-                        body,
-                        w_indent,
-                        trailing_cols,
-                        "",
-                        ctx,
-                    )?;
-                    return Ok(());
-                }
-            } else {
-                out.push('\n');
-                write_indent(out, inner_indent);
-                write_expr_wrapped(out, cond, inner_indent, 0, "", ctx)?;
-            }
-            out.push('\n');
-            write_indent(out, inner_indent);
-            write_expr_wrapped(
+            write_header_expr_wrapped(out, cond, w_indent, ctx)?;
+            write_branch_as_indented_stmts(
                 out,
                 body,
-                inner_indent,
-                trailing_cols,
-                "",
+                w_indent.saturating_add(4),
                 ctx,
             )?;
+            Ok(ExprEnd::EndedBlockWithNewline)
         }
         Expr::ForEach {
             elem_ty,
@@ -2422,11 +2659,7 @@ fn write_expr_wrapped(
             body,
             ..
         } => {
-            let head = format!("foreach{qmarks} {elem_ty}/{elem_name}");
-            let f_indent = if cur_line_cols(out) > indent
-                && cur_line_cols(out).saturating_add(head.chars().count())
-                    > MAX_STAGEL_LINE_COLS
-            {
+            let w_indent = if cur_line_cols(out) > indent {
                 let next = indent.saturating_add(4);
                 out.push('\n');
                 write_indent(out, next);
@@ -2434,47 +2667,28 @@ fn write_expr_wrapped(
             } else {
                 indent
             };
-            out.push_str(&head);
-            let inner_indent = f_indent.saturating_add(4);
-            let body_is_multiline_do =
-                matches!(body.as_ref(), Expr::Block { stmts, .. } if !stmts.is_empty());
-            let do_reserve = if body_is_multiline_do { 3usize } else { 0usize };
-            if let Some(sl) = try_single_line_expr(list, ctx)?
-                && cur_line_cols(out)
-                    .saturating_add(1)
-                    .saturating_add(sl.chars().count())
-                    .saturating_add(do_reserve)
-                    <= MAX_STAGEL_LINE_COLS
+            write!(out, "foreach{qmarks}")?;
+            let bind_tok = format!("{elem_ty}/{elem_name}:");
+            if cur_line_cols(out)
+                .saturating_add(1)
+                .saturating_add(bind_tok.chars().count())
+                <= MAX_STAGEL_LINE_COLS
             {
                 out.push(' ');
-                out.push_str(&sl);
-                if body_is_multiline_do {
-                    out.push(' ');
-                    write_expr_wrapped(
-                        out,
-                        body,
-                        f_indent,
-                        trailing_cols,
-                        "",
-                        ctx,
-                    )?;
-                    return Ok(());
-                }
+                out.push_str(&bind_tok);
             } else {
                 out.push('\n');
-                write_indent(out, inner_indent);
-                write_expr_wrapped(out, list, inner_indent, 0, "", ctx)?;
+                write_indent(out, w_indent.saturating_add(8));
+                out.push_str(&bind_tok);
             }
-            out.push('\n');
-            write_indent(out, inner_indent);
-            write_expr_wrapped(
+            write_header_expr_wrapped(out, list, w_indent, ctx)?;
+            write_branch_as_indented_stmts(
                 out,
                 body,
-                inner_indent,
-                trailing_cols,
-                "",
+                w_indent.saturating_add(4),
                 ctx,
             )?;
+            Ok(ExprEnd::EndedBlockWithNewline)
         }
         Expr::Match {
             scrutinee,
@@ -2483,10 +2697,7 @@ fn write_expr_wrapped(
             ..
         } => {
             let head = format!("match{qmarks}");
-            let m_indent = if cur_line_cols(out) > indent
-                && cur_line_cols(out).saturating_add(head.chars().count())
-                    > MAX_STAGEL_LINE_COLS
-            {
+            let m_indent = if cur_line_cols(out) > indent {
                 let next = indent.saturating_add(4);
                 out.push('\n');
                 write_indent(out, next);
@@ -2495,141 +2706,99 @@ fn write_expr_wrapped(
                 indent
             };
             out.push_str(&head);
-            let arm_indent = m_indent.saturating_add(4);
-            let empty_reserve = if arms.is_empty() && fallback.is_none() {
-                3usize
-            } else {
-                0usize
-            };
-            if let Some(ss) = try_single_line_expr(scrutinee, ctx)?
-                && cur_line_cols(out)
-                    .saturating_add(1)
-                    .saturating_add(ss.chars().count())
-                    .saturating_add(empty_reserve)
-                    <= MAX_STAGEL_LINE_COLS
-            {
-                out.push(' ');
-                out.push_str(&ss);
-            } else {
-                out.push('\n');
-                write_indent(out, arm_indent);
-                write_expr_wrapped(out, scrutinee, arm_indent, 0, "", ctx)?;
-            }
             if arms.is_empty() && fallback.is_none() {
-                if cur_line_cols(out).saturating_add(3) <= MAX_STAGEL_LINE_COLS
-                {
-                    out.push_str(" ::");
-                } else {
-                    out.push('\n');
-                    write_indent(out, m_indent);
-                    out.push_str("::");
-                }
-            } else {
+                let cont_indent = m_indent.saturating_add(4);
                 out.push('\n');
-                for arm in arms {
-                    for c in &arm.comments_before {
-                        write_comment_line(out, arm_indent, c)?;
-                    }
-                    write_indent(out, arm_indent);
-                    write!(out, "case {}", arm.variant)?;
-                    if let Some((ty, bname, _)) = &arm.binding {
-                        let b_str = format!("{ty}/{bname}");
-                        if cur_line_cols(out)
-                            .saturating_add(1)
-                            .saturating_add(b_str.chars().count())
-                            <= MAX_STAGEL_LINE_COLS
-                        {
-                            out.push(' ');
-                            out.push_str(&b_str);
-                        } else {
-                            out.push('\n');
-                            write_indent(out, arm_indent.saturating_add(4));
-                            out.push_str(&b_str);
-                        }
-                    }
-                    if let Some(sb) = try_single_line_expr(&arm.body, ctx)?
-                        && cur_line_cols(out)
-                            .saturating_add(1)
-                            .saturating_add(sb.chars().count())
-                            .saturating_add(1)
-                            <= MAX_STAGEL_LINE_COLS
-                    {
-                        writeln!(out, " {sb}.")?;
-                    } else if matches!(arm.body, Expr::Block { ref stmts, .. } if !stmts.is_empty())
-                        && cur_line_cols(out).saturating_add(3)
-                            <= MAX_STAGEL_LINE_COLS
-                    {
-                        out.push(' ');
-                        write_expr_wrapped(
-                            out, &arm.body, arm_indent, 1, "", ctx,
-                        )?;
-                        writeln!(out, ".")?;
-                    } else {
-                        let body_indent = arm_indent.saturating_add(4);
-                        out.push('\n');
-                        write_indent(out, body_indent);
-                        write_expr_wrapped(
-                            out,
-                            &arm.body,
-                            body_indent,
-                            1,
-                            "",
-                            ctx,
-                        )?;
-                        writeln!(out, ".")?;
-                    }
-                }
-                if let Some(fb) = fallback {
-                    write_indent(out, arm_indent);
-                    out.push_str("else");
-                    if let Some(sfb) = try_single_line_expr(fb, ctx)?
-                        && cur_line_cols(out)
-                            .saturating_add(1)
-                            .saturating_add(sfb.chars().count())
-                            .saturating_add(1)
-                            <= MAX_STAGEL_LINE_COLS
-                    {
-                        writeln!(out, " {sfb}.")?;
-                    } else if matches!(fb.as_ref(), Expr::Block { stmts, .. } if !stmts.is_empty())
-                        && cur_line_cols(out).saturating_add(3)
-                            <= MAX_STAGEL_LINE_COLS
-                    {
-                        out.push(' ');
-                        write_expr_wrapped(out, fb, arm_indent, 1, "", ctx)?;
-                        writeln!(out, ".")?;
-                    } else {
-                        let body_indent = arm_indent.saturating_add(4);
-                        out.push('\n');
-                        write_indent(out, body_indent);
-                        write_expr_wrapped(
-                            out,
-                            fb,
-                            body_indent,
-                            1,
-                            "",
-                            ctx,
-                        )?;
-                        writeln!(out, ".")?;
-                    }
+                write_indent(out, cont_indent);
+                if write_expr_wrapped(out, scrutinee, cont_indent, 0, "", ctx)?
+                    == ExprEnd::NeedsDot
+                {
+                    out.push('\n');
                 }
                 write_indent(out, m_indent);
-                out.push_str("::");
+                out.push('}');
+                return Ok(ExprEnd::NeedsDot);
             }
+
+            write_header_expr_wrapped(out, scrutinee, m_indent, ctx)?;
+            let arm_indent = m_indent.saturating_add(4);
+            for arm in arms {
+                for c in &arm.comments_before {
+                    write_comment_line(out, arm_indent, c)?;
+                }
+                write_indent(out, arm_indent);
+                write!(out, "case {}", arm.variant)?;
+                if let Some((ty, bname, _)) = &arm.binding {
+                    let b_str = format!("{ty}/{bname}");
+                    if cur_line_cols(out)
+                        .saturating_add(1)
+                        .saturating_add(b_str.chars().count())
+                        <= MAX_STAGEL_LINE_COLS
+                    {
+                        out.push(' ');
+                        out.push_str(&b_str);
+                    } else {
+                        out.push('\n');
+                        write_indent(out, arm_indent.saturating_add(8));
+                        out.push_str(&b_str);
+                    }
+                }
+                if !matches!(arm.body, Expr::Block { .. })
+                    && let Some(sb) =
+                        try_single_line_expr(&arm.body, false, ctx)?
+                    && cur_line_cols(out)
+                        .saturating_add(1)
+                        .saturating_add(sb.chars().count())
+                        .saturating_add(1)
+                        <= MAX_STAGEL_LINE_COLS
+                {
+                    writeln!(out, " {sb}.")?;
+                } else {
+                    writeln!(out)?;
+                    write_branch_as_indented_stmts(
+                        out,
+                        &arm.body,
+                        arm_indent.saturating_add(4),
+                        ctx,
+                    )?;
+                }
+            }
+            if let Some(fb) = fallback {
+                write_indent(out, arm_indent);
+                out.push_str("else");
+                if !matches!(fb.as_ref(), Expr::Block { .. })
+                    && let Some(sfb) = try_single_line_expr(fb, false, ctx)?
+                    && cur_line_cols(out)
+                        .saturating_add(1)
+                        .saturating_add(sfb.chars().count())
+                        .saturating_add(1)
+                        <= MAX_STAGEL_LINE_COLS
+                {
+                    writeln!(out, " {sfb}.")?;
+                } else {
+                    writeln!(out)?;
+                    write_branch_as_indented_stmts(
+                        out,
+                        fb,
+                        arm_indent.saturating_add(4),
+                        ctx,
+                    )?;
+                }
+            }
+            Ok(ExprEnd::EndedBlockWithNewline)
         }
         Expr::Binary {
             op, left, right, ..
-        } if is_associative_chain_op(*op) => {
-            write_associative_chain_wrapped(
-                out,
-                *op,
-                left,
-                right,
-                indent,
-                trailing_cols,
-                qmarks,
-                ctx,
-            )?;
-        }
+        } if is_associative_chain_op(*op) => write_associative_chain_wrapped(
+            out,
+            *op,
+            left,
+            right,
+            indent,
+            trailing_cols,
+            qmarks,
+            ctx,
+        ),
         Expr::Binary {
             op, left, right, ..
         } => {
@@ -2641,7 +2810,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::Unary { op, operand, .. } => {
             let head = format!("{}{qmarks}", op.keyword());
@@ -2652,7 +2821,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::Ternary {
             op,
@@ -2673,7 +2842,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::Call { target, args, .. } => {
             let base = if let SymbolTarget::Dc(dc) = target
@@ -2693,10 +2862,27 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::Return { value, .. } => {
             let head = format!("return{qmarks}");
+            if let Some(v) = value
+                && let Expr::Block { stmts, .. } = v.as_ref()
+                && !stmts.is_empty()
+            {
+                let r_indent = if cur_line_cols(out) > indent {
+                    let next = indent.saturating_add(4);
+                    out.push('\n');
+                    write_indent(out, next);
+                    next
+                } else {
+                    indent
+                };
+                out.push_str(&head);
+                out.push('\n');
+                write_block_items(out, stmts, r_indent.saturating_add(4), ctx)?;
+                return Ok(ExprEnd::EndedBlockWithNewline);
+            }
             let ops: Vec<CallOperand<'_>> =
                 value.iter().map(|v| CallOperand::Expr(v)).collect();
             write_prefix_call_wrapped(
@@ -2706,7 +2892,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::OptionSome {
             inner_ty, value, ..
@@ -2719,7 +2905,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::ResultOk { ok_ty, value, .. } => {
             let head = format!("result/{ok_ty}:ok{qmarks}");
@@ -2730,7 +2916,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::ResultErr { ok_ty, error, .. } => {
             let head = format!("result/{ok_ty}:err{qmarks}");
@@ -2741,7 +2927,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::EnumVariant {
             enum_ty,
@@ -2768,7 +2954,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::Field { base, index, .. } => {
             let head = format!("field{qmarks}");
@@ -2782,7 +2968,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::NamedField { base, field, .. } => {
             let head = format!("field{qmarks}");
@@ -2793,7 +2979,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::With {
             base, index, value, ..
@@ -2810,7 +2996,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::NamedWith {
             base, field, value, ..
@@ -2827,7 +3013,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::BufNew {
             elem_ty, capacity, ..
@@ -2843,7 +3029,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::Conv {
             expr, target_ty, ..
@@ -2859,7 +3045,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::Bitcast {
             expr, target_ty, ..
@@ -2875,7 +3061,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::WrapNominal {
             expr, target_ty, ..
@@ -2891,7 +3077,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
         Expr::UnwrapNominal { expr, .. } => {
             let head = format!("unwrap{qmarks}");
@@ -2902,8 +3088,7 @@ fn write_expr_wrapped(
                 indent,
                 trailing_cols,
                 ctx,
-            )?;
+            )
         }
     }
-    Ok(())
 }
