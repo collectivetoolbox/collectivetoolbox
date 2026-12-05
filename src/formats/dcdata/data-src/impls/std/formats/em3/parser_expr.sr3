@@ -32,8 +32,8 @@ use std/formats/em3/token:
 use std/formats/em3/lexer: lexEm3Dcs ::.
 use std/formats/em3/dc_emit:
     joinDcsChunks oneDc emitIdent emitComment emitIntLit emitBoolLit
-    emitStringLit emitDcScalarLit emitBytesLit emitValueRef emitLet
-    emitConst emitSet emitBlock emitIf emitWhile emitForEach
+    emitStringLit emitDcsLit emitDcScalarLit emitBytesLit emitValueRef
+    emitLet emitConst emitSet emitBlock emitIf emitWhile emitForEach
     emitReturn emitPropagate emitUnaryOp emitBinaryOp emitTotalConv
     emitListLit
 ::.
@@ -47,24 +47,29 @@ use std/formats/em3/parser_ops:
 ::.
 
 : Parsed list of argument `dcs` chunks and next token index.
+: @dc l8590008356
 pub struct argsStep
     l/dcs/args.
     u64/nextPos.
 
 : Result of parsing a parenthesized argument list.
+: @dc l8590008357
 pub enum argsRes
     argsStep/ok.
     em3Diag/err.
 
 : Constructs a successful [`parseRes:ok`] step.
+: @dc l8590008584
 pub v/parseRes/okParse dcs/code u64/nextPos
     parseRes:ok structNew parseStep: code /code nextPos /nextPos ::.
 
 : Builds an `argsRes:err` diagnostic at token `pos`.
+: @dc l8590008585
 v/argsRes/argsErrAt l/em3Token/toks u64/pos em3DiagKind/kind
     argsRes:err makeDiag /kind field tokAt /toks /pos span.
 
 : Consumes optional `.` or `;` statement terminator at `pos`.
+: @dc l8590008586
 pub v/u64/consumeOptTerminator l/em3Token/toks u64/pos
     const u64/p skipInlineComments /toks /pos.
     match kindAt /toks /p
@@ -75,6 +80,7 @@ pub v/u64/consumeOptTerminator l/em3Token/toks u64/pos
 
 : Lexes and parses an embedded expression snippet (`$(...)`, `{$...}`,
 : `{{...}}`).
+: @dc l8590008587
 v/parseRes/parseEmbeddedSnippet dcs/snippet parseEnv/env
     match lexEm3Dcs /snippet
         case err em3Diag/d parseRes:err /d.
@@ -82,6 +88,7 @@ v/parseRes/parseEmbeddedSnippet dcs/snippet parseEnv/env
     ::.
 
 : Lowers `@>...<?` raw Dc passthrough pieces into unquoted `dcs`.
+: @dc l8590008588
 v/parseRes/lowerRawDcPieces l/interpPiece/pieces u64/nextP
         parseEnv/env
     let buf/dcs/rawChunks bufNew dcs len /pieces.
@@ -100,19 +107,24 @@ v/parseRes/lowerRawDcPieces l/interpPiece/pieces u64/nextP
     ::.
     okParse joinDcsChunks bufFreeze /rawChunks /nextP.
 
-: Lowers `"..."`, `dcs"..."`, or `?>...<?` pieces into `s` literals or
-: left-folded `concat` (`Dc 2546`).
+: Lowers `"..."`, `dcs"..."`, or `?>...<?` pieces into `s`/`dcs`
+: literals or left-folded `concat` (`Dc 2546`).
+: @dc l8590008589
 v/parseRes/lowerInterpPieces l/em3Token/toks u64/tokPos
-        l/interpPiece/pieces b/isRawDc parseEnv/env
+        l/interpPiece/pieces b/isRawDc b/isPureDcs parseEnv/env
     const u64/nextP wrapAdd /tokPos u64:1.
     if /isRawDc return lowerRawDcPieces /pieces /nextP /env nop.
-    if eq len /pieces u64:0
-        return okParse emitStringLit conv l/dc: :: dcs /nextP
-        nop.
+    const dcs/emptyLit
+        if /isPureDcs
+            emitDcsLit conv l/dc: :: dcs
+            emitStringLit conv l/dc: :: dcs.
+    if eq len /pieces u64:0 return okParse /emptyLit /nextP nop.
     let buf/dcs/parts bufNew dcs len /pieces.
     foreach interpPiece/pc /pieces do
         match /pc
-            case lit dcs/s bufPush /parts emitStringLit /s.
+            case lit dcs/s
+                bufPush /parts
+                    if /isPureDcs emitDcsLit /s emitStringLit /s.
             case varRef l/u8/vn
                 bufPush /parts emitValueRef option/dcs:none /vn.
             case exprSrc dcs/es
@@ -127,7 +139,7 @@ v/parseRes/lowerInterpPieces l/em3Token/toks u64/tokPos
     let dcs/acc
         match get /built u64:0
             case some dcs/f /f.
-            case none emitStringLit conv l/dc: :: dcs.
+            case none /emptyLit.
         ::.
     let u64/k u64:1.
     while lt /k len /built do
@@ -140,6 +152,7 @@ v/parseRes/lowerInterpPieces l/em3Token/toks u64/tokPos
     okParse /acc /nextP.
 
 : Skips an optional `label:` named argument prefix inside `(...)`.
+: @dc l8590008590
 v/u64/skipOptionalNamedArgLabel l/em3Token/toks u64/pos
     match kindAt /toks /pos
         case ident l/u8/lbl
@@ -152,6 +165,7 @@ v/u64/skipOptionalNamedArgLabel l/em3Token/toks u64/pos
 
 : Parses `( [label:] expr, ... )` starting at `openPos` (`'('`),
 : treating newlines like commas per EM3 Section 2.4.
+: @dc l8590008591
 pub v/argsRes/parseParenArgs l/em3Token/toks u64/openPos parseEnv/env
     let u64/cur skipTrivia /toks wrapAdd /openPos u64:1.
     let buf/dcs/out bufNew dcs u64:4.
@@ -189,6 +203,7 @@ pub v/argsRes/parseParenArgs l/em3Token/toks u64/openPos parseEnv/env
         structNew argsStep: args bufFreeze /out nextPos /cur ::.
 
 : Parses `[e1, e2, ...]` list literal starting at `openPos` (`'['`).
+: @dc l8590008592
 v/parseRes/parseBracketList l/em3Token/toks u64/openPos dcs/elemTy
         parseEnv/env
     let u64/cur skipTrivia /toks wrapAdd /openPos u64:1.
@@ -225,6 +240,7 @@ v/parseRes/parseBracketList l/em3Token/toks u64/openPos dcs/elemTy
 
 : Parses StageR `l/T: e1 e2 ::` list literal starting after `:`
 : (`bodyPos`).
+: @dc l8590008593
 v/parseRes/parseColonListBody l/em3Token/toks u64/bodyPos dcs/elemTy
         parseEnv/env
     let u64/cur /bodyPos.
@@ -257,6 +273,7 @@ v/parseRes/parseColonListBody l/em3Token/toks u64/bodyPos dcs/elemTy
 
 : Parses Speakable `var T var x` or `var x` starting at `var`
 : (`varPos`).
+: @dc l8590008594
 v/parseRes/parseSpeakableVarRef l/em3Token/toks u64/varPos
         parseEnv/env
     const u64/p1 skipInlineComments /toks wrapAdd /varPos u64:1.
@@ -297,6 +314,7 @@ v/parseRes/parseSpeakableVarRef l/em3Token/toks u64/varPos
 
 : Parses `{ stmt* }` (`isBraced = true`) or `do stmt* ::` (`isBraced =
 : false`) starting after opener (`bodyStart`).
+: @dc l8590008595
 pub v/parseRes/parseBlockBody l/em3Token/toks u64/bodyStart b/isBraced
         parseEnv/env
     let u64/cur /bodyStart.
@@ -348,6 +366,7 @@ pub v/parseRes/parseBlockBody l/em3Token/toks u64/bodyStart b/isBraced
     okParse emitBlock /isBraced bufFreeze /stmts /cur.
 
 : Parses `(cond)` when `cStyle` is true, else bare `cond`.
+: @dc l8590008596
 v/parseRes/parseCondExpr l/em3Token/toks u64/cPos b/cStyle
         parseEnv/env
     if not /cStyle return parseExprAt /toks /cPos /env nop.
@@ -364,6 +383,7 @@ v/parseRes/parseCondExpr l/em3Token/toks u64/cPos b/cStyle
 
 : Parses `{ ... }` or single branch expression/statement (`set`,
 : `return`, `do`, or expression).
+: @dc l8590008597
 v/parseRes/parseBranchBody l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.
     match kindAt /toks /p
@@ -379,6 +399,7 @@ v/parseRes/parseBranchBody l/em3Token/toks u64/pos parseEnv/env
 
 : Parses `if (...) { ... } elif (...) { ... } else { ... }` as well as
 : StageR Polish-prefix `if cond then elif cond2 then2 else fallback`.
+: @dc l8590008598
 v/parseRes/parseIfChain l/em3Token/toks u64/ifPos parseEnv/env
     const u64/cPos skipTrivia /toks wrapAdd /ifPos u64:1.
     const b/cStyle
@@ -453,6 +474,7 @@ v/parseRes/parseIfChain l/em3Token/toks u64/ifPos parseEnv/env
         field /fbS nextPos.
 
 : Parses `while (...) { ... }` or `while cond body`.
+: @dc l8590008599
 v/parseRes/parseWhileForm l/em3Token/toks u64/wPos parseEnv/env
     const u64/cPos skipTrivia /toks wrapAdd /wPos u64:1.
     const b/cStyle
@@ -473,6 +495,7 @@ v/parseRes/parseWhileForm l/em3Token/toks u64/wPos parseEnv/env
     okParse emitWhile field /cs code field /bs code field /bs nextPos.
 
 : Parses C-style `foreach (seq as [T] $x) { ... }` starting at `'('`.
+: @dc l8590008600
 v/parseRes/parseCStyleForEach l/em3Token/toks u64/lpPos parseEnv/env
     const parseStep/seqS
         match parseExprAt /toks wrapAdd /lpPos u64:1 /env
@@ -533,6 +556,7 @@ v/parseRes/parseCStyleForEach l/em3Token/toks u64/lpPos parseEnv/env
 
 : Parses StageR `foreach T/x seq body` or dispatches C-style
 : `foreach`.
+: @dc l8590008601
 v/parseRes/parseForEachForm l/em3Token/toks u64/fPos parseEnv/env
     const u64/p1 skipTrivia /toks wrapAdd /fPos u64:1.
     match kindAt /toks /p1
@@ -579,6 +603,7 @@ v/parseRes/parseForEachForm l/em3Token/toks u64/fPos parseEnv/env
         field /bodyS nextPos.
 
 : Completes `option/T:none|some` and `result/T:ok|err` constructors.
+: @dc l8590008602
 v/parseRes/parseTaggedCtorAfterType l/em3Token/toks u64/argPos
         dcs/tyCode l/u8/vtag parseEnv/env
     const dc/headDc
@@ -612,6 +637,7 @@ v/parseRes/parseTaggedCtorAfterType l/em3Token/toks u64/argPos
 
 : Parses `T[]: [...]` or `l/T: ... ::` when `tyCode` starts with
 : `Dc 2576` (`StageL list type`).
+: @dc l8590008603
 v/option/parseRes/tryParseTypedListAfterColon l/em3Token/toks
         u64/colonPos dcs/tyCode parseEnv/env
     const dc/c0
@@ -641,6 +667,7 @@ v/option/parseRes/tryParseTypedListAfterColon l/em3Token/toks
 : Parses StageR `option/T:some`, `result/T:ok`, `error:tag`, `l/T:
 : ...`,
 : or typed `T/var` reference starting at `identPos`.
+: @dc l8590008604
 v/option/parseRes/tryParseTypedHeadExpr l/em3Token/toks u64/identPos
         l/u8/headName parseEnv/env
     const u64/p1 wrapAdd /identPos u64:1.
@@ -697,6 +724,7 @@ v/option/parseRes/tryParseTypedHeadExpr l/em3Token/toks u64/identPos
 
 : Parses a Polish-prefix VSO built-in or routine call (`add /a /b`,
 : `add? /a /b`).
+: @dc l8590008605
 v/parseRes/parsePrefixVerbExpr l/em3Token/toks u64/verbPos l/u8/name
         parseEnv/env
     let u64/cur wrapAdd /verbPos u64:1.
@@ -750,6 +778,7 @@ v/parseRes/parsePrefixVerbExpr l/em3Token/toks u64/verbPos l/u8/name
 
 : Dispatches identifier-headed primary expressions (`true`, `false`,
 : `nop`, `do`, `if`, `while`, `foreach`, `var`, typed heads, calls).
+: @dc l8590008606
 v/parseRes/parseIdentPrimary l/em3Token/toks u64/p l/u8/word
         parseEnv/env
     const u64/p1 wrapAdd /p u64:1.
@@ -785,8 +814,20 @@ v/parseRes/parseIdentPrimary l/em3Token/toks u64/p l/u8/word
         nop.
     if eqIgnoreAsciiCase /word b"conv"
         do
+            let u64/argStart /p1.
+            let b/convProp false.
+            match kindAt /toks /p1
+                case qMark
+                    if not field tokAt /toks /p1 spaceBefore
+                        do
+                            set /convProp true.
+                            set /argStart wrapAdd /p1 u64:1.
+                        ::
+                        nop.
+                else nop.
+            ::.
             const parseStep/valS
-                match parseExprAt /toks /p1 /env
+                match parseExprAt /toks /argStart /env
                     case err em3Diag/d return parseRes:err /d.
                     case ok parseStep/s /s.
                 ::.
@@ -795,9 +836,11 @@ v/parseRes/parseIdentPrimary l/em3Token/toks u64/p l/u8/word
                     case err em3Diag/d return parseRes:err /d.
                     case ok parseStep/s /s.
                 ::.
+            const dcs/convCode
+                emitTotalConv field /valS code field /tyS code.
             return
                 okParse
-                    emitTotalConv field /valS code field /tyS code
+                    if /convProp emitPropagate /convCode /convCode
                     field /tyS nextPos.
         ::
         nop.
@@ -821,6 +864,7 @@ v/parseRes/parseIdentPrimary l/em3Token/toks u64/p l/u8/word
 
 : Parses primary expressions (literals, sigils, blocks, conditionals,
 : loops, parenthesized calls, and VSO prefix verbs).
+: @dc l8590008607
 v/parseRes/parsePrimaryExpr l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.
     const u64/p1 wrapAdd /p u64:1.
@@ -828,16 +872,16 @@ v/parseRes/parsePrimaryExpr l/em3Token/toks u64/pos parseEnv/env
         case intLit intLitPayload/il okParse emitIntLit /il /p1.
         case bytesLit l/u8/bs okParse emitBytesLit /bs /p1.
         case rawStr dcs/s okParse emitStringLit /s /p1.
-        case rawDcs dcs/s okParse emitStringLit /s /p1.
+        case rawDcs dcs/s okParse emitDcsLit /s /p1.
         case dcScalar dc/c okParse emitDcScalarLit /c /p1.
         case interpStr l/interpPiece/ps
-            lowerInterpPieces /toks /p /ps false /env.
+            lowerInterpPieces /toks /p /ps false false /env.
         case interpDcs l/interpPiece/ps
-            lowerInterpPieces /toks /p /ps false /env.
+            lowerInterpPieces /toks /p /ps false true /env.
         case templateBlock l/interpPiece/ps
-            lowerInterpPieces /toks /p /ps false /env.
+            lowerInterpPieces /toks /p /ps false false /env.
         case rawDcBlock l/interpPiece/ps
-            lowerInterpPieces /toks /p /ps true /env.
+            lowerInterpPieces /toks /p /ps true false /env.
         case dollarVar l/u8/vn
             okParse emitValueRef option/dcs:none /vn /p1.
         case ampVar l/u8/vn
@@ -855,6 +899,7 @@ v/parseRes/parsePrimaryExpr l/em3Token/toks u64/pos parseEnv/env
 
 : Tries `.to/<T>()` explicit UFCS conversion starting at `/<`
 : (`slPos`).
+: @dc l8590008608
 v/option/parseRes/tryParseDotToConv l/em3Token/toks u64/slPos dcs/recv
         parseEnv/env
     const parseStep/ts
@@ -882,6 +927,7 @@ v/option/parseRes/tryParseDotToConv l/em3Token/toks u64/slPos dcs/recv
     ::.
 
 : Completes `.to/<T>()`, `.fnName(args...)` UFCS, or `.field` access.
+: @dc l8590008609
 v/parseRes/parseDotSuffix l/em3Token/toks u64/dotPos dcs/recv
         parseEnv/env
     const u64/mPos wrapAdd /dotPos u64:1.
@@ -926,6 +972,7 @@ v/parseRes/parseDotSuffix l/em3Token/toks u64/dotPos dcs/recv
 
 : Parses tight `.` UFCS/field/conversion chains and postfix `?`
 : propagation.
+: @dc l8590008610
 v/parseRes/parsePostfixExpr l/em3Token/toks u64/pos parseEnv/env
     const parseStep/base
         match parsePrimaryExpr /toks /pos /env
@@ -956,6 +1003,7 @@ v/parseRes/parsePostfixExpr l/em3Token/toks u64/pos parseEnv/env
     okParse /acc /cur.
 
 : Parses prefix unary operators (`-`, `!`, `~'`).
+: @dc l8590008611
 v/parseRes/parseUnaryExpr l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.
     const option/dc/uopOpt
@@ -980,6 +1028,7 @@ v/parseRes/parseUnaryExpr l/em3Token/toks u64/pos parseEnv/env
     ::.
 
 : Precedence-climbing infix expression parser (`minPrec >= 1`).
+: @dc l8590008612
 v/parseRes/parseExprPrec l/em3Token/toks u64/pos u8/minPrec
         parseEnv/env
     const parseStep/lhsStep
@@ -1029,10 +1078,12 @@ v/parseRes/parseExprPrec l/em3Token/toks u64/pos u8/minPrec
     okParse /lhs /cur.
 
 : Parses any EM3 expression starting at `pos`.
+: @dc l8590008613
 pub v/parseRes/parseExprAt l/em3Token/toks u64/pos parseEnv/env
     parseExprPrec /toks /pos u8:1 /env.
 
 : Parses Speakable `Let var T var name initExpr.` binding.
+: @dc l8590008614
 v/parseRes/parseSpeakableBinding l/em3Token/toks u64/varPos b/isConst
         b/isPub parseEnv/env
     const parseStep/ts
@@ -1072,6 +1123,7 @@ v/parseRes/parseSpeakableBinding l/em3Token/toks u64/varPos b/isConst
 
 : Parses `let` or `const` local/top binding (`let [T] [$]x [= init]`,
 : `let T/x [init]`, or Speakable `Let var T var x init`).
+: @dc l8590008615
 pub v/parseRes/parseLocalBinding l/em3Token/toks u64/kwPos b/isConst
         b/isPub parseEnv/env
     let u64/cur skipTrivia /toks wrapAdd /kwPos u64:1.
@@ -1150,6 +1202,7 @@ pub v/parseRes/parseLocalBinding l/em3Token/toks u64/kwPos b/isConst
     okParse /codeOut consumeOptTerminator /toks field /valS nextPos.
 
 : Parses StageR `set [T]/name val` mutation statement.
+: @dc l8590008616
 v/parseRes/parseSetStmt l/em3Token/toks u64/setPos parseEnv/env
     const u64/p1 skipTrivia /toks wrapAdd /setPos u64:1.
     match kindAt /toks /p1
@@ -1195,6 +1248,7 @@ v/parseRes/parseSetStmt l/em3Token/toks u64/setPos parseEnv/env
         consumeOptTerminator /toks field /vs nextPos.
 
 : Parses `return [expr]` statement starting at `return` (`retPos`).
+: @dc l8590008617
 v/parseRes/parseReturnStmt l/em3Token/toks u64/retPos parseEnv/env
     const u64/afterRet skipInlineComments /toks wrapAdd /retPos u64:1.
     match kindAt /toks /afterRet
@@ -1225,6 +1279,7 @@ v/parseRes/parseReturnStmt l/em3Token/toks u64/retPos parseEnv/env
 
 : Parses one statement inside a routine or block (`return`, `let`,
 : `const`, `$x = val`, `set /x val`, `name = val`, or expression).
+: @dc l8590008618
 pub v/parseRes/parseStmtAt l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.
     const u64/nextInline skipInlineComments /toks wrapAdd /p u64:1.

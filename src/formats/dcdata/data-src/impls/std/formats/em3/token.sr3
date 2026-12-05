@@ -26,6 +26,7 @@ ns std/formats/em3/token.
 use std/formats/em3/diag: em3Span em3Diag ::.
 
 : Declared `@EM3Syntax(...)` surface profile of an `.em3` document.
+: @dc l8590008362
 pub enum em3Profile
     default30.
     shell30.
@@ -34,6 +35,7 @@ pub enum em3Profile
 : Segment within an interpolated string (`"..."`, `dcs"..."`),
 : template
 : (`?>...<?`), or raw Dc passthrough (`@>...<?`).
+: @dc l8590008363
 pub enum interpPiece
     dcs/lit.
     l/u8/varRef.
@@ -41,12 +43,14 @@ pub enum interpPiece
 
 : Arbitrary-precision integer literal payload (`fmtId = 0` when
 : unsuffixed, otherwise Format ID such as `207` for `u32`).
+: @dc l8590008364
 pub struct intLitPayload
     u32/fmtId.
     b/isNeg.
     int/mag.
 
 : Normalized comment or docblock token payload.
+: @dc l8590008365
 pub struct commentPayload
     b/isBlock.
     b/inline.
@@ -55,6 +59,7 @@ pub struct commentPayload
 
 : Disambiguated EM3 lexical token kind (separating tight member/type
 : tokens from whitespace-delimited binary operators).
+: @dc l8590008366
 pub enum tokKind
     eof.
     newline.
@@ -143,6 +148,7 @@ pub enum tokKind
 
 : Single lexed EM3 token with its source span and adjacent horizontal
 : whitespace flags.
+: @dc l8590008367
 pub struct em3Token
     tokKind/kind.
     em3Span/span.
@@ -150,11 +156,13 @@ pub struct em3Token
     b/spaceAfter.
 
 : Result of tokenizing an EM3 source document.
+: @dc l8590008368
 pub enum em3LexRes
     l/em3Token/ok.
     em3Diag/err.
 
 : Constructs an [`em3Token`] with explicit whitespace flags.
+: @dc l8590008641
 pub v/em3Token/makeToken tokKind/kind em3Span/span b/spBefore
         b/spAfter
     structNew em3Token:
@@ -165,6 +173,7 @@ pub v/em3Token/makeToken tokKind/kind em3Span/span b/spBefore
     ::.
 
 : Returns `true` iff `tok` is `tokKind:eof`.
+: @dc l8590008642
 pub v/b/isEofToken em3Token/tok
     test
         in

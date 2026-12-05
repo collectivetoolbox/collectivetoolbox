@@ -38,6 +38,7 @@ use std/formats/em3/lexer_str:
 
 : Returns code point at `pos` as `u128` (`u128:9999999` sentinel at
 : EOF).
+: @dc l8590008465
 pub v/u128/peekU dcs/src u64/pos
     match get /src /pos
         case some dc/c u128FromDc /c.
@@ -46,6 +47,7 @@ pub v/u128/peekU dcs/src u64/pos
 
 : Returns `true` if `pos` is preceded by horizontal space (`' '` or
 : `'\t'`).
+: @dc l8590008466
 pub v/b/hasHorizBefore dcs/src u64/pos
     if eq /pos u64:0
         false
@@ -56,6 +58,7 @@ pub v/b/hasHorizBefore dcs/src u64/pos
 
 : Returns `true` if `pos` is at EOF or begins with horizontal/newline
 : whitespace.
+: @dc l8590008467
 pub v/b/hasSpaceOrEndAt dcs/src u64/pos
     match get /src /pos
         case none true.
@@ -63,6 +66,7 @@ pub v/b/hasSpaceOrEndAt dcs/src u64/pos
     ::.
 
 : Advances `cur` past horizontal spaces (`' '` and `'\t'`).
+: @dc l8590008468
 pub v/lexCur/skipHoriz dcs/src lexCur/cur
     let lexCur/c /cur.
     let b/go true.
@@ -83,6 +87,7 @@ pub v/lexCur/skipHoriz dcs/src lexCur/cur
     /c.
 
 : Builds an `ok` [`tokStepRes`] advancing `startCur` to `endPos`.
+: @dc l8590008469
 pub v/tokStepRes/okStep dcs/src lexCur/startCur u64/endPos
         tokKind/kind
     tokStepRes:ok
@@ -92,6 +97,7 @@ pub v/tokStepRes/okStep dcs/src lexCur/startCur u64/endPos
         ::.
 
 : Builds an `err` [`tokStepRes`] spanning `startCur` to `endPos`.
+: @dc l8590008470
 pub v/tokStepRes/errStep dcs/src lexCur/startCur u64/endPos
         em3DiagKind/kind
     tokStepRes:err
@@ -99,6 +105,7 @@ pub v/tokStepRes/errStep dcs/src lexCur/startCur u64/endPos
             spanBetween /startCur advanceCurTo /src /startCur /endPos.
 
 : Scans `&!name` or `&!mut name` starting at `startCur` (`'&'`).
+: @dc l8590008471
 v/tokStepRes/scanAmpSecret dcs/src lexCur/startCur
     const u64/p2 wrapAdd field /startCur pos u64:2.
     const identStep/id1 scanIdentBytes /src /p2.
@@ -131,6 +138,7 @@ v/tokStepRes/scanAmpSecret dcs/src lexCur/startCur
             tokKind:ampSecretVar field /id1 name.
 
 : Scans `&`, `&mut`, `&!`, `&!mut`, `&&`, `&'`, or tight/spaced `&`.
+: @dc l8590008472
 pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
     const u64/p0 field /startCur pos.
     const u64/p1 wrapAdd /p0 u64:1.
@@ -176,6 +184,7 @@ pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
         okStep /src /startCur /after tokKind:ampVar field /id name.
 
 : Scans `.`, `..`, `..=`, `...`, `...^`, tight `.`, or spaced ` . `.
+: @dc l8590008473
 pub v/tokStepRes/scanDotToken dcs/src lexCur/startCur b/spBefore
     const u64/p0 field /startCur pos.
     const u128/u1 peekU /src wrapAdd /p0 u64:1.
@@ -212,6 +221,7 @@ pub v/tokStepRes/scanDotToken dcs/src lexCur/startCur b/spBefore
         ::.
 
 : Scans `/`, `//`, `//!`, `/*`, `/<`, `/var`, ` / `, or ` /? `.
+: @dc l8590008474
 pub v/tokStepRes/scanSlashToken dcs/src lexCur/startCur b/spBefore
         b/atLineStart b/prevTightIdent
     const u64/p0 field /startCur pos.
@@ -264,6 +274,7 @@ pub v/tokStepRes/scanSlashToken dcs/src lexCur/startCur b/spBefore
 : Scans relational, equality, arrow, and assignment operators (`=`,
 : `==`,
 : `=>`, `=~`, `!`, `!=`, `!~`, `<`, `<=`, `<-`, `>`, `>=`).
+: @dc l8590008475
 v/option/tokStepRes/tryScanRelOrArrow dcs/src lexCur/startCur
     const u64/p0 field /startCur pos.
     const u64/p1 wrapAdd /p0 u64:1.
@@ -331,6 +342,7 @@ v/option/tokStepRes/tryScanRelOrArrow dcs/src lexCur/startCur
 : `-`,
 : `-?`, `->`, `->,`, `*`, `*?`, `%`, `%?`, `^`, `^'`, `|`, `||`, `|'`,
 : `~`, `~'`, `~...`).
+: @dc l8590008476
 v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
         b/spBefore
     const u64/p0 field /startCur pos.
@@ -448,6 +460,7 @@ v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
 
 : Scans delimiters, `?`, `:`, `::`, `,,,`, `'''`, `'...'`, `"` and
 : dispatches to relational/arithmetic operator helpers.
+: @dc l8590008477
 pub v/tokStepRes/scanDelimOrSym dcs/src lexCur/startCur b/spBefore
     const u64/p0 field /startCur pos.
     const u64/p1 wrapAdd /p0 u64:1.

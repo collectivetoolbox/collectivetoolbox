@@ -37,37 +37,44 @@ use std/formats/em3/token:
 ::.
 
 : Lexer cursor tracking Document Character index and 1-based line/col.
+: @dc l8590008333
 pub struct lexCur
     u64/pos.
     u32/line.
     u32/col.
 
 : Successful single-token scan step `(kind, nextCur)`.
+: @dc l8590008334
 pub struct tokStep
     tokKind/kind.
     lexCur/cur.
 
 : Scanned identifier bytes and next cursor position.
+: @dc l8590008335
 pub struct identStep
     l/u8/name.
     u64/nextPos.
 
 : Scanned integer magnitude and next cursor position.
+: @dc l8590008336
 struct radixStep
     int/val.
     u64/nextPos.
 
 : Result of scanning a complex literal, comment, or block token.
+: @dc l8590008337
 pub enum tokStepRes
     tokStep/ok.
     em3Diag/err.
 
 : Constructs an initial [`lexCur`] at index `0` (`1:1`).
+: @dc l8590008452
 pub v/lexCur/startLexCur
     structNew lexCur: pos u64:0 line u32:1 col u32:1 ::.
 
 : Advances `cur` over a single character `ch`, updating line and
 : column.
+: @dc l8590008453
 pub v/lexCur/stepCur lexCur/cur dc/ch
     if eq u128FromDc /ch u128:10
         structNew lexCur:
@@ -82,6 +89,7 @@ pub v/lexCur/stepCur lexCur/cur dc/ch
         ::.
 
 : Advances `cur` through `src` until `field cur pos == targetPos`.
+: @dc l8590008454
 pub v/lexCur/advanceCurTo dcs/src lexCur/cur u64/targetPos
     let lexCur/c /cur.
     while lt field /c pos /targetPos do
@@ -93,6 +101,7 @@ pub v/lexCur/advanceCurTo dcs/src lexCur/cur u64/targetPos
     /c.
 
 : Builds an [`em3Span`] from `startCur` to `endCur`.
+: @dc l8590008455
 pub v/em3Span/spanBetween lexCur/startCur lexCur/endCur
     makeSpan
         field /startCur pos
@@ -101,6 +110,7 @@ pub v/em3Span/spanBetween lexCur/startCur lexCur/endCur
         field /startCur col.
 
 : Scans an identifier starting at `pos`, returning `(bytes, nextPos)`.
+: @dc l8590008456
 pub v/identStep/scanIdentBytes dcs/src u64/pos
     const u64/n len /src.
     let buf/u8/out bufNew u8 u64:16.
@@ -125,6 +135,7 @@ pub v/identStep/scanIdentBytes dcs/src u64/pos
 
 : Maps a lowercase integer type suffix/prefix name to its Format ID
 : (`0` if unrecognized).
+: @dc l8590008457
 pub v/u32/intTypeFormatId l/u8/name
     test
         in b"u32"
@@ -144,6 +155,7 @@ pub v/u32/intTypeFormatId l/u8/name
     u32:0.
 
 : Checks whether `(isNeg, mag)` fits within integer format `fmtId`.
+: @dc l8590008458
 pub v/b/intFitsFormat u32/fmtId b/isNeg int/mag
     if and /isNeg eq /mag int:0 return false nop.
     if eq /fmtId u32:199 return true nop.
@@ -178,6 +190,7 @@ pub v/b/intFitsFormat u32/fmtId b/isNeg int/mag
 
 : Returns `true` when character at `pos` is a valid separator follow
 : digit for `radix`.
+: @dc l8590008459
 v/b/hasValidDigitAt dcs/src u64/pos u32/radix
     match get /src /pos
         case none false.
@@ -189,6 +202,7 @@ v/b/hasValidDigitAt dcs/src u64/pos u32/radix
 
 : Scans digits (`radix` 10 or 16, allowing `_` separators) from `pos`,
 : returning `option/radixStep`.
+: @dc l8590008460
 v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
     const u64/n len /src.
     let u64/i /pos.
@@ -264,6 +278,7 @@ v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
 : Scans an EM3 integer literal (`17_u32`, `0xFF_u8`, `-5_i64`)
 : starting
 : at `cur` (with optional `isNeg` already consumed or at `cur`).
+: @dc l8590008461
 pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
         b/isNeg u32/presetFmt
     const u64/p1 wrapAdd /digitPos u64:1.
@@ -345,6 +360,7 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
     ::.
 
 : Builds a [`tokStep`] for a scanned single-line or block comment.
+: @dc l8590008462
 v/tokStep/makeCommentTokStep dcs/src lexCur/startCur u64/bodyStart
         u64/bodyEnd u64/afterPos b/isBlock b/inline b/isInnerDoc
     const dcs/txt
@@ -366,6 +382,7 @@ v/tokStep/makeCommentTokStep dcs/src lexCur/startCur u64/bodyStart
 
 : Scans a single-line comment (`//`, `//!`, `#`, `: `) starting at
 : `bodyPos`, stopping before `\n` or `\r`.
+: @dc l8590008463
 pub v/tokStep/scanLineComment dcs/src lexCur/startCur u64/bodyPos
         b/inline b/isInnerDoc
     const u64/n len /src.
@@ -392,6 +409,7 @@ pub v/tokStep/scanLineComment dcs/src lexCur/startCur u64/bodyPos
 : Scans a nestable `/* ... */` block comment (`get src startCur.pos ==
 : '/'`
 : and next is `'*'`).
+: @dc l8590008464
 pub v/tokStepRes/scanBlockComment dcs/src lexCur/startCur b/inline
     const u64/bodyStart wrapAdd field /startCur pos u64:2.
     const u64/n len /src.

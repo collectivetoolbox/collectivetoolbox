@@ -32,6 +32,7 @@ use std/formats/em3/dc_emit:
 
 : Descriptor for a binary infix token (`prec = 0` when not an infix
 : op).
+: @dc l8590008358
 pub struct infixInfo
     u8/prec.
     dc/opDc.
@@ -39,6 +40,7 @@ pub struct infixInfo
     b/isPipe.
 
 : Looks up a 1-argument StageR built-in operator `dc` by name.
+: @dc l8590008619
 pub v/option/dc/unaryBuiltinDc l/u8/name
     test
         in b"len"
@@ -104,6 +106,7 @@ pub v/option/dc/unaryBuiltinDc l/u8/name
     option/dc:none.
 
 : Looks up a 2-argument StageR built-in operator `dc` by name.
+: @dc l8590008620
 pub v/option/dc/binaryBuiltinDc l/u8/name
     test
         in b"add"
@@ -217,6 +220,7 @@ pub v/option/dc/binaryBuiltinDc l/u8/name
     option/dc:none.
 
 : Looks up a 3-argument StageR built-in operator `dc` by name.
+: @dc l8590008621
 pub v/option/dc/ternaryBuiltinDc l/u8/name
     if eqIgnoreAsciiCase /name b"slice"
         return option/dc:some dc:2564
@@ -228,6 +232,7 @@ pub v/option/dc/ternaryBuiltinDc l/u8/name
 
 : Emits a built-in operator Dc when `(fnName, len args)` matches a
 : StageR built-in, or a `Dc 2211 .. Dc 2212` routine call otherwise.
+: @dc l8590008622
 pub v/dcs/emitCallOrBuiltin l/u8/fnName l/dcs/args
     const u64/arity len /args.
     if eq /arity u64:1
@@ -284,6 +289,7 @@ pub v/dcs/emitCallOrBuiltin l/u8/fnName l/dcs/args
     emitCall /fnName /args.
 
 : Constructs an [`infixInfo`] descriptor.
+: @dc l8590008623
 v/infixInfo/mkInfix u8/prec dc/opDc b/prop b/pipe
     structNew infixInfo:
         prec /prec
@@ -295,6 +301,7 @@ v/infixInfo/mkInfix u8/prec dc/opDc b/prop b/pipe
 : Maps an infix [`tokKind`] to its binding power (`1..=8`) and
 : canonical
 : VSO operator Dc (`prec = 0` if not an infix operator).
+: @dc l8590008624
 pub v/infixInfo/classifyInfix tokKind/tk
     match /tk
         case spacedPipe mkInfix u8:1 dc:0 false true.
@@ -325,6 +332,7 @@ pub v/infixInfo/classifyInfix tokKind/tk
 
 : Combines `lhs` and `rhs` using `info` (emitting `Dc 2459` around
 : `+?`/`-?`/`*?`/`/?`/`%?`).
+: @dc l8590008625
 pub v/dcs/applyInfixOp infixInfo/info dcs/lhs dcs/rhs
     const dcs/base emitBinaryOp field /info opDc /lhs /rhs.
     if field /info propagates emitPropagate /base /base.

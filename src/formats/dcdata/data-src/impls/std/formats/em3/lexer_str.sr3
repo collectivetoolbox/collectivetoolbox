@@ -35,33 +35,39 @@ use std/formats/em3/lexer_lit:
 ::.
 
 : Scanned balanced `dcs` slice and next cursor index.
+: @dc l8590008338
 struct sliceStep
     dcs/inner.
     u64/nextPos.
 
 : Literal character run inside `"..."` or `?>...<?` paired with stop
 : cursor index.
+: @dc l8590008339
 struct litRunStep
     dcs/chars.
     u64/nextPos.
 
 : Outcome of scanning one literal run up to closing delimiter or
 : interpolation marker.
+: @dc l8590008340
 enum litRunRes
     litRunStep/ok.
     em3Diag/err.
 
 : Builds an [`em3Diag`] spanning from `startCur` up to `endPos`.
+: @dc l8590008478
 v/em3Diag/diagToPos dcs/src lexCur/startCur u64/endPos em3DiagKind/k
     makeDiag /k
         spanBetween /startCur advanceCurTo /src /startCur /endPos.
 
 : Wraps [`diagToPos`] as a [`tokStepRes:err`] result.
+: @dc l8590008479
 v/tokStepRes/tokErrAt dcs/src lexCur/startCur u64/endPos em3DiagKind/k
     tokStepRes:err diagToPos /src /startCur /endPos /k.
 
 : Scans balanced `(` .. `)` starting at `openParenPos` (`'('`),
 : returning `option/sliceStep`.
+: @dc l8590008480
 v/option/sliceStep/scanBalancedParens dcs/src u64/openParenPos
     const u64/bodyStart wrapAdd /openParenPos u64:1.
     const u64/n len /src.
@@ -96,6 +102,7 @@ v/option/sliceStep/scanBalancedParens dcs/src u64/openParenPos
 
 : Scans balanced `{` .. `}` starting at `bodyStart` (after opening
 : `'{'`), returning `option/sliceStep`.
+: @dc l8590008481
 v/option/sliceStep/scanBalancedBraceExpr dcs/src u64/bodyStart
     const u64/n len /src.
     let u64/i /bodyStart.
@@ -129,6 +136,7 @@ v/option/sliceStep/scanBalancedBraceExpr dcs/src u64/bodyStart
 
 : Scans a raw single-quoted `'...'` or `dcs'...'` literal (`openPos`
 : points at the opening `'`).
+: @dc l8590008482
 pub v/tokStepRes/scanSingleQuotedRaw dcs/src lexCur/startCur
         u64/openPos b/isDcs
     const u64/bodyStart wrapAdd /openPos u64:1.
@@ -165,6 +173,7 @@ pub v/tokStepRes/scanSingleQuotedRaw dcs/src lexCur/startCur
     tokErrAt /src /startCur /n em3DiagKind:unterminatedString.
 
 : Scans a raw byte literal `b"..."` (`openPos` points at `"`).
+: @dc l8590008483
 pub v/tokStepRes/scanBytesLiteral dcs/src lexCur/startCur u64/openPos
     const u64/n len /src.
     let buf/u8/out bufNew u8 u64:16.
@@ -220,6 +229,7 @@ pub v/tokStepRes/scanBytesLiteral dcs/src lexCur/startCur u64/openPos
 
 : Scans `dc'...'` or `dc"..."` (`quotePos` points at `'` or `"`),
 : validating that the decoded payload is strictly 1 `dc` scalar.
+: @dc l8590008484
 pub v/tokStepRes/scanDcScalarLiteral dcs/src lexCur/startCur
         u64/quotePos b/isDouble
     const u128/delim if /isDouble u128:34 u128:39.
@@ -299,6 +309,7 @@ pub v/tokStepRes/scanDcScalarLiteral dcs/src lexCur/startCur
 
 : Returns `true` when `pos` in a `"..."` literal begins a `$` or `{$`
 : interpolation.
+: @dc l8590008485
 v/b/isQuoteInterpStart dcs/src u64/pos
     match get /src /pos
         case none false.
@@ -323,6 +334,7 @@ v/b/isQuoteInterpStart dcs/src u64/pos
     ::.
 
 : Wraps an escape diagnostic at `endPos` as `litRunRes:err`.
+: @dc l8590008486
 v/litRunRes/litErrEsc dcs/src lexCur/startCur u64/endPos
     litRunRes:err
         diagToPos /src
@@ -331,6 +343,7 @@ v/litRunRes/litErrEsc dcs/src lexCur/startCur u64/endPos
             em3DiagKind:invalidEscapeSequence.
 
 : Wraps a Dc shorthand diagnostic at `endPos` as `litRunRes:err`.
+: @dc l8590008487
 v/litRunRes/litErrDc dcs/src lexCur/startCur u64/endPos
     litRunRes:err
         diagToPos /src
@@ -341,6 +354,7 @@ v/litRunRes/litErrDc dcs/src lexCur/startCur u64/endPos
 : Scans one decoded literal run inside `"..."` stopping before `"` or
 : an
 : active `$` / `{$` interpolation.
+: @dc l8590008488
 v/litRunRes/scanQuoteLitRun dcs/src lexCur/startCur u64/pos
     const u64/n len /src.
     let buf/dc/out bufNew dc u64:16.
@@ -386,16 +400,19 @@ v/litRunRes/scanQuoteLitRun dcs/src lexCur/startCur u64/pos
         ::.
 
 : Scanned interpolation piece paired with next cursor index.
+: @dc l8590008341
 struct interpStep
     interpPiece/piece.
     u64/nextPos.
 
 : Result of scanning a single `$` or `{$` interpolation segment.
+: @dc l8590008342
 enum interpStepRes
     interpStep/ok.
     em3Diag/err.
 
 : Scans `$` or `{$` interpolation at `pos` into `interpStepRes`.
+: @dc l8590008489
 v/interpStepRes/scanQuoteInterpPiece dcs/src lexCur/startCur u64/pos
     const dc/ch
         match get /src /pos
@@ -460,6 +477,7 @@ v/interpStepRes/scanQuoteInterpPiece dcs/src lexCur/startCur u64/pos
 
 : Scans double-quoted `"..."` or `dcs"..."` (`openPos` points at `"`),
 : splitting `$var`, `{$expr}`, `$(expr)`, `\` escapes, and `@dc@`.
+: @dc l8590008490
 pub v/tokStepRes/scanDoubleQuotedInterp dcs/src lexCur/startCur
         u64/openPos b/isDcs
     const u64/n len /src.
@@ -513,6 +531,7 @@ pub v/tokStepRes/scanDoubleQuotedInterp dcs/src lexCur/startCur
 
 : Scans one literal run inside `?>...<?` or `@>...<?`, stopping before
 : `<?` or `{{`.
+: @dc l8590008491
 v/litRunRes/scanTemplateLitRun dcs/src lexCur/startCur u64/pos
     const u64/n len /src.
     let buf/dc/out bufNew dc u64:16.
@@ -558,6 +577,7 @@ v/litRunRes/scanTemplateLitRun dcs/src lexCur/startCur u64/pos
 : Scans `{{expr}}` inside `?>...<?` or `@>...<?` starting at `openPos`
 : (`'{'`), returning `option/sliceStep` `(inner,
 : posAfterDoubleClose)`.
+: @dc l8590008492
 v/option/sliceStep/scanDoubleMustache dcs/src u64/openPos
     const u64/exprStart wrapAdd /openPos u64:2.
     const u64/n len /src.
@@ -579,6 +599,7 @@ v/option/sliceStep/scanDoubleMustache dcs/src u64/openPos
 : Scans `?>...<?` (`isRawDc = false`) or `@>...<?` (`isRawDc = true`)
 : starting at `bodyPos` (immediately after `?>` or `@>`), closing on
 : `<?`.
+: @dc l8590008493
 pub v/tokStepRes/scanTemplateOrRawBlock dcs/src lexCur/startCur
         u64/bodyPos b/isRawDc
     const u64/n len /src.

@@ -19,13 +19,12 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: Module-header, `use`, `fn` / `v/`, `test`, `struct`, `enum`, `brand`,
+: Module-header, `use`, `fn` / `v/`, `test`, `struct`, `enum`,
+: `brand`,
 : and `opaque` declaration parser (`parser_decl`) emitting normalized
 : VSO Token Document Characters (`dcs`).
 ns std/formats/em3/parser_decl.
-use std/formats/em3/diag:
-    em3Diag em3DiagKind em3DcsRes makeDiag
-::.
+use std/formats/em3/diag: em3Diag em3DiagKind em3DcsRes makeDiag ::.
 use std/formats/em3/chars: eqIgnoreAsciiCase ::.
 use std/formats/em3/token:
     em3Profile commentPayload tokKind em3Token em3LexRes
@@ -46,18 +45,28 @@ use std/formats/em3/parser_expr:
     parseLocalBinding parseStmtAt
 ::.
 
-: Parsed slash-separated module path (`std/math`) and next token index.
+: Parsed slash-separated module path (`std/math`) and next token
+: index.
+: @dc l8590008354
 struct pathStep
     l/l/u8/segs.
     u64/nextPos.
 
 : Result of parsing a slash-separated module path.
+: @dc l8590008355
 enum pathRes
     pathStep/ok.
     em3Diag/err.
 
+: Returns the 1-based column of token `pos` in `toks`.
+: @dc l8590008563
+v/u32/colAt l/em3Token/toks u64/pos
+    field field tokAt /toks /pos span col.
+
 : Pre-scans declared `struct` names in `toks` so forward struct
-: references emit `Dc 2673` (`struct`) rather than `Dc 2679` (`nominal`).
+: references emit `Dc 2673` (`struct`) rather than `Dc 2679`
+: (`nominal`).
+: @dc l8590008564
 v/l/l/u8/prescanStructNames l/em3Token/toks
     const u64/n len /toks.
     let buf/l/u8/out bufNew l/u8 u64:8.
@@ -81,7 +90,9 @@ v/l/l/u8/prescanStructNames l/em3Token/toks
     ::.
     bufFreeze /out.
 
-: Parses a `'/'`-separated namespace path (`std/math`) starting at `pos`.
+: Parses a `'/'`-separated namespace path (`std/math`) starting at
+: `pos`.
+: @dc l8590008565
 v/pathRes/parseSlashPath l/em3Token/toks u64/pos
     const u64/p skipTrivia /toks /pos.
     const l/u8/first
@@ -90,7 +101,8 @@ v/pathRes/parseSlashPath l/em3Token/toks u64/pos
             else
                 return
                     pathRes:err
-                        makeDiag em3DiagKind:expectedIdentifier
+                        makeDiag
+                            em3DiagKind:expectedIdentifier
                             field tokAt /toks /p span.
         ::.
     let buf/l/u8/segs bufNew l/u8 u64:4.
@@ -108,18 +120,51 @@ v/pathRes/parseSlashPath l/em3Token/toks u64/pos
                     else
                         return
                             pathRes:err
-                                makeDiag em3DiagKind:expectedIdentifier
+                                makeDiag
+                                    em3DiagKind:expectedIdentifier
                                     field
-                                        tokAt /toks wrapAdd /cur u64:1
-                                        span.
+                                        tokAt /toks
+                                            wrapAdd /cur u64:1 span.
                 ::.
             else set /more false.
         ::.
     ::.
-    pathRes:ok structNew pathStep: segs bufFreeze /segs nextPos /cur ::.
+    pathRes:ok
+        structNew pathStep: segs bufFreeze /segs nextPos /cur ::.
 
-: Parses `use path/to/mod: item1, item2 as alias.` (supporting both EM3
+: Parses a single `sym [as alias]` item inside `use path: ...`.
+: @dc l8590008566
+v/parseRes/parseOneUseItem l/em3Token/toks u64/cur l/u8/sym
+    let u64/after wrapAdd /cur u64:1.
+    let option/l/u8/alOpt option/l/u8:none.
+    const u64/asCheck skipInlineComments /toks /after.
+    const b/hasAs
+        match kindAt /toks /asCheck
+            case ident l/u8/akw eqIgnoreAsciiCase /akw b"as".
+            else false.
+        ::.
+    if /hasAs
+        do
+            const u64/alPos skipTrivia /toks wrapAdd /asCheck u64:1.
+            match kindAt /toks /alPos
+                case ident l/u8/al do
+                    set /alOpt option/l/u8:some /al.
+                    set /after wrapAdd /alPos u64:1.
+                ::.
+                else
+                    return
+                        parseErrAt /toks
+                            /alPos
+                            em3DiagKind:expectedIdentifier.
+            ::.
+        ::
+        nop.
+    okParse emitUseItem /sym /alOpt /after.
+
+: Parses `use path/to/mod: item1, item2 as alias.` (supporting both
+: EM3
 : comma/dot and StageR space/`::.` forms).
+: @dc l8590008567
 v/parseRes/parseUseImport l/em3Token/toks u64/usePos l/dcs/comments
     const pathStep/ps
         match parseSlashPath /toks wrapAdd /usePos u64:1
@@ -143,8 +188,11 @@ v/parseRes/parseUseImport l/em3Token/toks u64/usePos l/dcs/comments
                 ::.
             return
                 okParse
-                    emitUseDecl /comments /segs
-                        l/dcs: emitUseItem /lastSeg option/l/u8:none ::
+                    emitUseDecl /comments
+                        /segs
+                        l/dcs:
+                            emitUseItem /lastSeg option/l/u8:none
+                        ::
                     consumeOptTerminator /toks /cur.
         ::
         nop.
@@ -169,33 +217,13 @@ v/parseRes/parseUseImport l/em3Token/toks u64/usePos l/dcs/comments
                 set /done true.
             ::.
             case ident l/u8/sym do
-                let u64/after wrapAdd /cur u64:1.
-                let option/l/u8/alOpt option/l/u8:none.
-                const u64/asCheck skipInlineComments /toks /after.
-                match kindAt /toks /asCheck
-                    case ident l/u8/akw
-                        if eqIgnoreAsciiCase /akw b"as"
-                            do
-                                const u64/alPos
-                                    skipTrivia /toks
-                                        wrapAdd /asCheck u64:1.
-                                match kindAt /toks /alPos
-                                    case ident l/u8/al do
-                                        set /alOpt option/l/u8:some /al.
-                                        set /after
-                                            wrapAdd /alPos u64:1.
-                                    ::.
-                                    else
-                                        return
-                                            parseErrAt /toks /alPos
-                                                em3DiagKind:expectedIdentifier.
-                                ::.
-                            ::
-                            nop.
-                    else nop.
-                ::.
-                bufPush /items emitUseItem /sym /alOpt.
-                set /cur skipInlineComments /toks /after.
+                const parseStep/uis
+                    match parseOneUseItem /toks /cur /sym
+                        case err em3Diag/d return parseRes:err /d.
+                        case ok parseStep/s /s.
+                    ::.
+                bufPush /items field /uis code.
+                set /cur skipInlineComments /toks field /uis nextPos.
                 match kindAt /toks /cur
                     case comma set /cur wrapAdd /cur u64:1.
                     case dotTerm do
@@ -214,10 +242,88 @@ v/parseRes/parseUseImport l/em3Token/toks u64/usePos l/dcs/comments
                     parseErrAt /toks /cur em3DiagKind:unexpectedToken.
         ::.
     ::.
-    okParse emitUseDecl /comments field /ps segs bufFreeze /items /cur.
+    okParse
+        emitUseDecl /comments field /ps segs bufFreeze /items
+        /cur.
 
-: Parses one `test [desc...] in expr* out [expr]` block starting at
-: `test` (`testPos`), returning `(testCasesDcs, nextPos)`.
+: Parses one `in expr* out [expr]` test case starting at `in`
+: (`inPos`).
+: @dc l8590008568
+v/parseRes/parseSingleInOutCase l/em3Token/toks u64/inPos parseEnv/env
+    let u64/scan wrapAdd /inPos u64:1.
+    let buf/dcs/ins bufNew dcs u64:4.
+    let b/readIns true.
+    while /readIns do
+        set /scan skipInlineComments /toks /scan.
+        const b/stopIn
+            match kindAt /toks /scan
+                case newline true.
+                case eof true.
+                case ident l/u8/mw eqIgnoreAsciiCase /mw b"out".
+                else false.
+            ::.
+        if /stopIn
+            set /readIns false
+            do
+                const parseStep/is
+                    match parseExprAt /toks /scan /env
+                        case err em3Diag/d return parseRes:err /d.
+                        case ok parseStep/s /s.
+                    ::.
+                bufPush /ins field /is code.
+                set /scan field /is nextPos.
+            ::.
+    ::.
+    set /scan skipTrivia /toks /scan.
+    const b/hasOut
+        match kindAt /toks /scan
+            case ident l/u8/ow eqIgnoreAsciiCase /ow b"out".
+            else false.
+        ::.
+    const l/dcs/inList bufFreeze /ins.
+    if not /hasOut
+        return parseErrAt /toks /scan em3DiagKind:unexpectedToken
+        nop.
+    set /scan skipInlineComments /toks wrapAdd /scan u64:1.
+    const b/voidOut
+        match kindAt /toks /scan
+            case newline true.
+            case eof true.
+            else false.
+        ::.
+    if /voidOut
+        return okParse emitTestCase /inList option/dcs:none /scan
+        nop.
+    const parseStep/os
+        match parseExprAt /toks /scan /env
+            case err em3Diag/d return parseRes:err /d.
+            case ok parseStep/s /s.
+        ::.
+    okParse
+        emitTestCase /inList option/dcs:some field /os code
+        field /os nextPos.
+
+: Skips optional unquoted test description words up to newline after
+: `test`.
+: @dc l8590008569
+v/u64/skipTestHeaderLine l/em3Token/toks u64/afterTest
+    let u64/scan /afterTest.
+    let b/go true.
+    while /go do
+        match kindAt /toks /scan
+            case newline do
+                set /scan wrapAdd /scan u64:1.
+                set /go false.
+            ::.
+            case eof set /go false.
+            else set /scan wrapAdd /scan u64:1.
+        ::.
+    ::.
+    /scan.
+
+: Parses zero or more `test ... in ... out ...` blocks starting at
+: `pos`.
+: @dc l8590008570
 v/parseRes/parseTestCasesAt l/em3Token/toks u64/pos parseEnv/env
     let u64/cur /pos.
     let buf/dcs/cases bufNew dcs u64:4.
@@ -232,19 +338,8 @@ v/parseRes/parseTestCasesAt l/em3Token/toks u64/pos parseEnv/env
         if not /isTestKw
             set /moreTests false
             do
-                let u64/scan wrapAdd /p u64:1.
-                let b/skipDesc true.
-                while /skipDesc do
-                    match kindAt /toks /scan
-                        case newline
-                            do
-                                set /scan wrapAdd /scan u64:1.
-                                set /skipDesc false.
-                            ::.
-                        case eof set /skipDesc false.
-                        else set /scan wrapAdd /scan u64:1.
-                    ::.
-                ::.
+                let u64/scan
+                    skipTestHeaderLine /toks wrapAdd /p u64:1.
                 let b/morePairs true.
                 while /morePairs do
                     set /scan skipTrivia /toks /scan.
@@ -257,93 +352,17 @@ v/parseRes/parseTestCasesAt l/em3Token/toks u64/pos parseEnv/env
                     if not /isInKw
                         set /morePairs false
                         do
-                            set /scan wrapAdd /scan u64:1.
-                            let buf/dcs/ins bufNew dcs u64:4.
-                            let b/readIns true.
-                            while /readIns do
-                                set /scan skipInlineComments /toks /scan.
-                                match kindAt /toks /scan
-                                    case newline set /readIns false.
-                                    case eof set /readIns false.
-                                    case ident l/u8/maybeOut
-                                        if
-                                            eqIgnoreAsciiCase /maybeOut
-                                                b"out"
-                                            set /readIns false
-                                            do
-                                                const parseStep/is
-                                                    match
-                                                        parseExprAt /toks
-                                                            /scan
-                                                            /env
-                                                        case err
-                                                                em3Diag/d
-                                                            return
-                                                                parseRes:err
-                                                                    /d.
-                                                        case ok
-                                                                parseStep/s
-                                                            /s.
-                                                    ::.
-                                                bufPush /ins
-                                                    field /is code.
-                                                set /scan
-                                                    field /is nextPos.
-                                            ::.
-                                    else do
-                                        const parseStep/is
-                                            match
-                                                parseExprAt /toks /scan
-                                                    /env
-                                                case err em3Diag/d
-                                                    return
-                                                        parseRes:err /d.
-                                                case ok parseStep/s /s.
-                                            ::.
-                                        bufPush /ins field /is code.
-                                        set /scan field /is nextPos.
-                                    ::.
+                            const parseStep/cs
+                                match
+                                    parseSingleInOutCase /toks
+                                        /scan
+                                        /env
+                                    case err em3Diag/d
+                                        return parseRes:err /d.
+                                    case ok parseStep/s /s.
                                 ::.
-                            ::.
-                            set /scan skipTrivia /toks /scan.
-                            const b/hasOut
-                                match kindAt /toks /scan
-                                    case ident l/u8/ow
-                                        eqIgnoreAsciiCase /ow b"out".
-                                    else false.
-                                ::.
-                            if not /hasOut
-                                return
-                                    parseErrAt /toks /scan
-                                        em3DiagKind:unexpectedToken
-                                nop.
-                            set /scan
-                                skipInlineComments /toks
-                                    wrapAdd /scan u64:1.
-                            const b/voidOut
-                                match kindAt /toks /scan
-                                    case newline true.
-                                    case eof true.
-                                    else false.
-                                ::.
-                            if /voidOut
-                                bufPush /cases
-                                    emitTestCase bufFreeze /ins
-                                        option/dcs:none
-                                do
-                                    const parseStep/os
-                                        match
-                                            parseExprAt /toks /scan /env
-                                            case err em3Diag/d
-                                                return parseRes:err /d.
-                                            case ok parseStep/s /s.
-                                        ::.
-                                    bufPush /cases
-                                        emitTestCase bufFreeze /ins
-                                            option/dcs:some
-                                                field /os code.
-                                    set /scan field /os nextPos.
-                                ::.
+                            bufPush /cases field /cs code.
+                            set /scan field /cs nextPos.
                         ::.
                 ::.
                 set /cur /scan.
@@ -352,6 +371,7 @@ v/parseRes/parseTestCasesAt l/em3Token/toks u64/pos parseEnv/env
     okParse joinDcsChunks bufFreeze /cases /cur.
 
 : Parses `(T $p1, U $p2)` parameter list on an EM3 `fn` declaration.
+: @dc l8590008571
 v/parseRes/parseFnParams l/em3Token/toks u64/lpPos parseEnv/env
     let u64/cur skipTrivia /toks wrapAdd /lpPos u64:1.
     let buf/dcs/params bufNew dcs u64:4.
@@ -361,7 +381,9 @@ v/parseRes/parseFnParams l/em3Token/toks u64/lpPos parseEnv/env
         match kindAt /toks /cur
             case eof
                 return
-                    parseErrAt /toks /cur em3DiagKind:unclosedDelimiter.
+                    parseErrAt /toks
+                        /cur
+                        em3DiagKind:unclosedDelimiter.
             case rParen do
                 set /closed true.
                 set /cur wrapAdd /cur u64:1.
@@ -383,12 +405,13 @@ v/parseRes/parseFnParams l/em3Token/toks u64/lpPos parseEnv/env
                         case ident l/u8/inm /inm.
                         else
                             return
-                                parseErrAt /toks /nmPos
+                                parseErrAt /toks
+                                    /nmPos
                                     em3DiagKind:expectedIdentifier.
                     ::.
-                bufPush /params
-                    emitRoutineParam field /ts code /pnm.
-                set /cur skipInlineComments /toks wrapAdd /nmPos u64:1.
+                bufPush /params emitRoutineParam field /ts code /pnm.
+                set /cur
+                    skipInlineComments /toks wrapAdd /nmPos u64:1.
                 match kindAt /toks /cur
                     case comma set /cur wrapAdd /cur u64:1.
                     else nop.
@@ -400,6 +423,7 @@ v/parseRes/parseFnParams l/em3Token/toks u64/lpPos parseEnv/env
 
 : Parses `fn name(params): Ret [throws E] { [test...] body }` into
 : canonical `Dc 2203 .. Dc 2204`.
+: @dc l8590008572
 v/parseRes/parseFnDecl l/em3Token/toks u64/fnPos l/dcs/docs b/isPub
         parseEnv/env
     const u64/nmPos skipTrivia /toks wrapAdd /fnPos u64:1.
@@ -408,13 +432,16 @@ v/parseRes/parseFnDecl l/em3Token/toks u64/fnPos l/dcs/docs b/isPub
             case ident l/u8/nm /nm.
             else
                 return
-                    parseErrAt /toks /nmPos
+                    parseErrAt /toks
+                        /nmPos
                         em3DiagKind:expectedIdentifier.
         ::.
     const u64/lpPos skipTrivia /toks wrapAdd /nmPos u64:1.
     match kindAt /toks /lpPos
         case lParen nop.
-        else return parseErrAt /toks /lpPos em3DiagKind:unexpectedToken.
+        else
+            return
+                parseErrAt /toks /lpPos em3DiagKind:unexpectedToken.
     ::.
     const parseStep/paramsS
         match parseFnParams /toks /lpPos /env
@@ -438,7 +465,8 @@ v/parseRes/parseFnDecl l/em3Token/toks u64/fnPos l/dcs/docs b/isPub
                 ::.
             const parseStep/thS
                 match
-                    parseOptionalThrows /toks field /rtS nextPos
+                    parseOptionalThrows /toks
+                        field /rtS nextPos
                         field /rtS code
                         /env
                     case err em3Diag/d return parseRes:err /d.
@@ -467,7 +495,10 @@ v/parseRes/parseFnDecl l/em3Token/toks u64/fnPos l/dcs/docs b/isPub
             l/dcs: ::
             l/dcs: field /testsS code ::.
     okParse
-        emitRoutineDecl /docs /isPub /retTy /fnName
+        emitRoutineDecl /docs
+            /isPub
+            /retTy
+            /fnName
             l/dcs: field /paramsS code ::
             /tList
             field /bodyS code
@@ -475,6 +506,7 @@ v/parseRes/parseFnDecl l/em3Token/toks u64/fnPos l/dcs/docs b/isPub
 
 : Parses StageR `v/Ret/name T/p1 ... [::] [test...] body` routine
 : declaration into `Dc 2203 .. Dc 2204`.
+: @dc l8590008573
 v/parseRes/parseStageRRoutineDecl l/em3Token/toks u64/vPos l/dcs/docs
         b/isPub parseEnv/env
     const u64/sl1 wrapAdd /vPos u64:1.
@@ -497,7 +529,8 @@ v/parseRes/parseStageRRoutineDecl l/em3Token/toks u64/vPos l/dcs/docs
             case ident l/u8/nm /nm.
             else
                 return
-                    parseErrAt /toks wrapAdd /sl2 u64:1
+                    parseErrAt /toks
+                        wrapAdd /sl2 u64:1
                         em3DiagKind:expectedIdentifier.
         ::.
     let u64/cur wrapAdd /sl2 u64:2.
@@ -518,24 +551,24 @@ v/parseRes/parseStageRRoutineDecl l/em3Token/toks u64/vPos l/dcs/docs
                     ::.
                 const u64/psl field /pts nextPos.
                 match kindAt /toks /psl
-                    case slash
-                        match kindAt /toks wrapAdd /psl u64:1
-                            case ident l/u8/pnm do
-                                bufPush /params
-                                    emitRoutineParam field /pts code
-                                        /pnm.
-                                set /cur wrapAdd /psl u64:2.
-                            ::.
-                            else
-                                return
-                                    parseErrAt /toks wrapAdd /psl u64:1
-                                        em3DiagKind:expectedIdentifier.
-                        ::.
+                    case slash nop.
                     else
                         return
-                            parseErrAt /toks /psl
+                            parseErrAt /toks
+                                /psl
                                 em3DiagKind:unexpectedToken.
                 ::.
+                const l/u8/pnm
+                    match kindAt /toks wrapAdd /psl u64:1
+                        case ident l/u8/nm /nm.
+                        else
+                            return
+                                parseErrAt /toks
+                                    wrapAdd /psl u64:1
+                                    em3DiagKind:expectedIdentifier.
+                    ::.
+                bufPush /params emitRoutineParam field /pts code /pnm.
+                set /cur wrapAdd /psl u64:2.
             ::.
         ::.
     ::.
@@ -550,7 +583,9 @@ v/parseRes/parseStageRRoutineDecl l/em3Token/toks u64/vPos l/dcs/docs
                 ::.
             return
                 okParse
-                    emitRoutineDecl /docs /isPub field /rtS code
+                    emitRoutineDecl /docs
+                        /isPub
+                        field /rtS code
                         /fnName
                         /paramList
                         l/dcs: ::
@@ -576,11 +611,10 @@ v/parseRes/parseStageRRoutineDecl l/em3Token/toks u64/vPos l/dcs/docs
     let b/moreBody true.
     while /moreBody do
         const u64/peekP skipTrivia /toks /bCur.
-        const u32/col field tokAt /toks /peekP col.
         match kindAt /toks /peekP
             case eof set /moreBody false.
             else
-                if eq /col u32:1
+                if eq colAt /toks /peekP u32:1
                     set /moreBody false
                     do
                         const parseStep/ns
@@ -607,13 +641,18 @@ v/parseRes/parseStageRRoutineDecl l/em3Token/toks u64/vPos l/dcs/docs
             l/dcs: ::
             l/dcs: field /testsS code ::.
     okParse
-        emitRoutineDecl /docs /isPub field /rtS code /fnName /paramList
+        emitRoutineDecl /docs
+            /isPub
+            field /rtS code
+            /fnName
+            /paramList
             /tList
             /bodyCode
         /bCur.
 
 : Parses `brand Name = Base;` / `opaque Name = Base;` or StageR
 : `brand Base/name.` / `type Base/name.`.
+: @dc l8590008574
 v/parseRes/parseBrandOrOpaque l/em3Token/toks u64/kwPos l/dcs/docs
         b/isPub b/isOpaque parseEnv/env
     const u64/p1 skipTrivia /toks wrapAdd /kwPos u64:1.
@@ -641,7 +680,10 @@ v/parseRes/parseBrandOrOpaque l/em3Token/toks u64/kwPos l/dcs/docs
                 ::.
             return
                 okParse
-                    emitBrandDecl /docs /isPub /isOpaque field /ts code
+                    emitBrandDecl /docs
+                        /isPub
+                        /isOpaque
+                        field /ts code
                         /bname
                     consumeOptTerminator /toks field /ts nextPos.
         ::
@@ -661,24 +703,55 @@ v/parseRes/parseBrandOrOpaque l/em3Token/toks u64/kwPos l/dcs/docs
             case ident l/u8/nm /nm.
             else
                 return
-                    parseErrAt /toks wrapAdd /sl u64:1
+                    parseErrAt /toks
+                        wrapAdd /sl u64:1
                         em3DiagKind:expectedIdentifier.
         ::.
     okParse
         emitBrandDecl /docs /isPub /isOpaque field /ts code /bname
         consumeOptTerminator /toks wrapAdd /sl u64:2.
 
-: Parses `struct Name { T $field; ... }` or StageR `struct Name T/field.`
+: Parses one field (`T $field;` or `T/field.`) inside a `struct`.
+: @dc l8590008575
+v/parseRes/parseOneStructField l/em3Token/toks u64/cur parseEnv/env
+    const parseStep/fts
+        match parseTypeAt /toks /cur /env
+            case err em3Diag/d return parseRes:err /d.
+            case ok parseStep/s /s.
+        ::.
+    let u64/fnPos field /fts nextPos.
+    match kindAt /toks /fnPos
+        case slash set /fnPos wrapAdd /fnPos u64:1.
+        else set /fnPos skipTrivia /toks /fnPos.
+    ::.
+    const l/u8/fname
+        match kindAt /toks /fnPos
+            case dollarVar l/u8/vn /vn.
+            case ident l/u8/inm /inm.
+            else
+                return
+                    parseErrAt /toks
+                        /fnPos
+                        em3DiagKind:expectedIdentifier.
+        ::.
+    okParse
+        emitNamedFieldDecl l/dcs: :: field /fts code /fname
+        consumeOptTerminator /toks wrapAdd /fnPos u64:1.
+
+: Parses `struct Name { T $field; ... }` or StageR `struct Name
+: T/field.`
 : into `Dc 2224 .. Dc 2225`.
-v/parseRes/parseStructDecl l/em3Token/toks u64/kwPos l/dcs/docs b/isPub
-        parseEnv/env
+: @dc l8590008576
+v/parseRes/parseStructDecl l/em3Token/toks u64/kwPos l/dcs/docs
+        b/isPub parseEnv/env
     const u64/nmPos skipTrivia /toks wrapAdd /kwPos u64:1.
     const l/u8/sname
         match kindAt /toks /nmPos
             case ident l/u8/nm /nm.
             else
                 return
-                    parseErrAt /toks /nmPos
+                    parseErrAt /toks
+                        /nmPos
                         em3DiagKind:expectedIdentifier.
         ::.
     let u64/cur skipTrivia /toks wrapAdd /nmPos u64:1.
@@ -696,7 +769,8 @@ v/parseRes/parseStructDecl l/em3Token/toks u64/kwPos l/dcs/docs b/isPub
             case eof
                 if /braced
                     return
-                        parseErrAt /toks /cur
+                        parseErrAt /toks
+                            /cur
                             em3DiagKind:unclosedDelimiter
                     set /more false.
             case rBrace
@@ -706,39 +780,21 @@ v/parseRes/parseStructDecl l/em3Token/toks u64/kwPos l/dcs/docs b/isPub
                         set /more false.
                     ::
                     return
-                        parseErrAt /toks /cur
+                        parseErrAt /toks
+                            /cur
                             em3DiagKind:unexpectedToken.
             else
-                if and not /braced eq field tokAt /toks /cur col u32:1
+                if and not /braced eq colAt /toks /cur u32:1
                     set /more false
                     do
-                        const parseStep/fts
-                            match parseTypeAt /toks /cur /env
+                        const parseStep/fs
+                            match parseOneStructField /toks /cur /env
                                 case err em3Diag/d
                                     return parseRes:err /d.
                                 case ok parseStep/s /s.
                             ::.
-                        let u64/fnPos field /fts nextPos.
-                        match kindAt /toks /fnPos
-                            case slash set /fnPos wrapAdd /fnPos u64:1.
-                            else set /fnPos skipTrivia /toks /fnPos.
-                        ::.
-                        const l/u8/fname
-                            match kindAt /toks /fnPos
-                                case dollarVar l/u8/vn /vn.
-                                case ident l/u8/inm /inm.
-                                else
-                                    return
-                                        parseErrAt /toks /fnPos
-                                            em3DiagKind:expectedIdentifier.
-                            ::.
-                        bufPush /fields
-                            emitNamedFieldDecl l/dcs: ::
-                                field /fts code
-                                /fname.
-                        set /cur
-                            consumeOptTerminator /toks
-                                wrapAdd /fnPos u64:1.
+                        bufPush /fields field /fs code.
+                        set /cur field /fs nextPos.
                     ::.
         ::.
     ::.
@@ -746,8 +802,97 @@ v/parseRes/parseStructDecl l/em3Token/toks u64/kwPos l/dcs/docs b/isPub
         emitNamedStructDecl /docs /isPub /sname bufFreeze /fields
         consumeOptTerminator /toks /cur.
 
+: Parses one braced `Variant` or `Variant(T)` inside `enum Name { ...
+: }`.
+: @dc l8590008577
+v/parseRes/parseBracedEnumVariant l/em3Token/toks u64/cur parseEnv/env
+    const l/u8/vnm
+        match kindAt /toks /cur
+            case ident l/u8/nm /nm.
+            else
+                return
+                    parseErrAt /toks
+                        /cur
+                        em3DiagKind:expectedIdentifier.
+        ::.
+    let u64/afterV wrapAdd /cur u64:1.
+    let option/dcs/payOpt option/dcs:none.
+    match kindAt /toks /afterV
+        case lParen do
+            const parseStep/pts
+                match parseTypeAt /toks wrapAdd /afterV u64:1 /env
+                    case err em3Diag/d return parseRes:err /d.
+                    case ok parseStep/s /s.
+                ::.
+            const u64/rp skipTrivia /toks field /pts nextPos.
+            match kindAt /toks /rp
+                case rParen do
+                    set /payOpt option/dcs:some field /pts code.
+                    set /afterV wrapAdd /rp u64:1.
+                ::.
+                else
+                    return
+                        parseErrAt /toks
+                            /rp
+                            em3DiagKind:unclosedDelimiter.
+            ::.
+        ::.
+        else nop.
+    ::.
+    let u64/nextP consumeOptTerminator /toks /afterV.
+    match kindAt /toks /nextP
+        case comma set /nextP wrapAdd /nextP u64:1.
+        else nop.
+    ::.
+    okParse emitEnumVariantDecl l/dcs: :: /payOpt /vnm /nextP.
+
+: Parses one indented StageR `T/var.` or `unitVar.` inside `enum
+: Name`.
+: @dc l8590008578
+v/parseRes/parseVsoEnumVariant l/em3Token/toks u64/cur parseEnv/env
+    const parseStep/maybeTy
+        match parseTypeAt /toks /cur /env
+            case err em3Diag/d return parseRes:err /d.
+            case ok parseStep/s /s.
+        ::.
+    const u64/slPos field /maybeTy nextPos.
+    match kindAt /toks /slPos
+        case slash do
+            const l/u8/vnm
+                match kindAt /toks wrapAdd /slPos u64:1
+                    case ident l/u8/nm /nm.
+                    else
+                        return
+                            parseErrAt /toks
+                                /cur
+                                em3DiagKind:expectedIdentifier.
+                ::.
+            return
+                okParse
+                    emitEnumVariantDecl
+                        l/dcs: ::
+                        option/dcs:some field /maybeTy code
+                        /vnm
+                    consumeOptTerminator /toks wrapAdd /slPos u64:2.
+        ::.
+        else nop.
+    ::.
+    const l/u8/uvnm
+        match kindAt /toks /cur
+            case ident l/u8/nm /nm.
+            else
+                return
+                    parseErrAt /toks
+                        /cur
+                        em3DiagKind:expectedIdentifier.
+        ::.
+    okParse
+        emitEnumVariantDecl l/dcs: :: option/dcs:none /uvnm
+        consumeOptTerminator /toks wrapAdd /cur u64:1.
+
 : Parses `enum Name { Variant(T), Unit }` or StageR `enum Name T/var.`
 : into `Dc 2230 .. Dc 2231`.
+: @dc l8590008579
 v/parseRes/parseEnumDecl l/em3Token/toks u64/kwPos l/dcs/docs b/isPub
         parseEnv/env
     const u64/nmPos skipTrivia /toks wrapAdd /kwPos u64:1.
@@ -756,7 +901,8 @@ v/parseRes/parseEnumDecl l/em3Token/toks u64/kwPos l/dcs/docs b/isPub
             case ident l/u8/nm /nm.
             else
                 return
-                    parseErrAt /toks /nmPos
+                    parseErrAt /toks
+                        /nmPos
                         em3DiagKind:expectedIdentifier.
         ::.
     let u64/cur skipTrivia /toks wrapAdd /nmPos u64:1.
@@ -774,7 +920,8 @@ v/parseRes/parseEnumDecl l/em3Token/toks u64/kwPos l/dcs/docs b/isPub
             case eof
                 if /braced
                     return
-                        parseErrAt /toks /cur
+                        parseErrAt /toks
+                            /cur
                             em3DiagKind:unclosedDelimiter
                     set /more false.
             case rBrace
@@ -784,118 +931,26 @@ v/parseRes/parseEnumDecl l/em3Token/toks u64/kwPos l/dcs/docs b/isPub
                         set /more false.
                     ::
                     return
-                        parseErrAt /toks /cur
+                        parseErrAt /toks
+                            /cur
                             em3DiagKind:unexpectedToken.
             else
-                if and not /braced eq field tokAt /toks /cur col u32:1
+                if and not /braced eq colAt /toks /cur u32:1
                     set /more false
-                    if /braced
-                        do
-                            const l/u8/vnm
-                                match kindAt /toks /cur
-                                    case ident l/u8/nm /nm.
-                                    else
-                                        return
-                                            parseErrAt /toks /cur
-                                                em3DiagKind:expectedIdentifier.
-                                ::.
-                            let u64/afterV wrapAdd /cur u64:1.
-                            let option/dcs/payOpt option/dcs:none.
-                            match kindAt /toks /afterV
-                                case lParen do
-                                    const parseStep/pts
-                                        match
-                                            parseTypeAt /toks
-                                                wrapAdd /afterV u64:1
-                                                /env
-                                            case err em3Diag/d
-                                                return parseRes:err /d.
-                                            case ok parseStep/s /s.
-                                        ::.
-                                    const u64/rp
-                                        skipTrivia /toks
-                                            field /pts nextPos.
-                                    match kindAt /toks /rp
-                                        case rParen do
-                                            set /payOpt
-                                                option/dcs:some
-                                                    field /pts code.
-                                            set /afterV
-                                                wrapAdd /rp u64:1.
-                                        ::.
-                                        else
-                                            return
-                                                parseErrAt /toks /rp
-                                                    em3DiagKind:unclosedDelimiter.
-                                    ::.
-                                ::.
-                                else nop.
+                    do
+                        const parseRes/vr
+                            if /braced
+                                parseBracedEnumVariant /toks /cur /env
+                                parseVsoEnumVariant /toks /cur /env.
+                        const parseStep/vs
+                            match /vr
+                                case err em3Diag/d
+                                    return parseRes:err /d.
+                                case ok parseStep/s /s.
                             ::.
-                            bufPush /vars
-                                emitEnumVariantDecl l/dcs: :: /payOpt
-                                    /vnm.
-                            set /cur
-                                consumeOptTerminator /toks /afterV.
-                            match kindAt /toks /cur
-                                case comma set /cur wrapAdd /cur u64:1.
-                                else nop.
-                            ::.
-                        ::
-                        do
-                            const parseStep/maybeTy
-                                match parseTypeAt /toks /cur /env
-                                    case err em3Diag/d
-                                        return parseRes:err /d.
-                                    case ok parseStep/s /s.
-                                ::.
-                            match kindAt /toks field /maybeTy nextPos
-                                case slash
-                                    match
-                                        kindAt /toks
-                                            wrapAdd
-                                                field /maybeTy nextPos
-                                                u64:1
-                                        case ident l/u8/vnm do
-                                            bufPush /vars
-                                                emitEnumVariantDecl
-                                                    l/dcs: ::
-                                                    option/dcs:some
-                                                        field /maybeTy
-                                                            code
-                                                    /vnm.
-                                            set /cur
-                                                consumeOptTerminator
-                                                    /toks
-                                                    wrapAdd
-                                                        field /maybeTy
-                                                            nextPos
-                                                        u64:2.
-                                        ::.
-                                        else
-                                            return
-                                                parseErrAt /toks /cur
-                                                    em3DiagKind:expectedIdentifier.
-                                    ::.
-                                else
-                                    match kindAt /toks /cur
-                                        case ident l/u8/uvnm do
-                                            bufPush /vars
-                                                emitEnumVariantDecl
-                                                    l/dcs: ::
-                                                    option/dcs:none
-                                                    /uvnm.
-                                            set /cur
-                                                consumeOptTerminator
-                                                    /toks
-                                                    wrapAdd /cur u64:1.
-                                        ::.
-                                        else
-                                            return
-                                                parseErrAt /toks /cur
-                                                    em3DiagKind:expectedIdentifier.
-                                    ::.
-                            ::.
-                        ::.
+                        bufPush /vars field /vs code.
+                        set /cur field /vs nextPos.
+                    ::.
         ::.
     ::.
     okParse
@@ -904,6 +959,7 @@ v/parseRes/parseEnumDecl l/em3Token/toks u64/kwPos l/dcs/docs b/isPub
 
 : Dispatches one top-level item declaration (`fn`, `v/`, `struct`,
 : `enum`, `brand`, `opaque`, `type`, `const`, `pub`, or statement).
+: @dc l8590008580
 v/parseRes/parseTopItemAt l/em3Token/toks u64/pos l/dcs/docs
         parseEnv/env
     let u64/cur /pos.
@@ -923,14 +979,19 @@ v/parseRes/parseTopItemAt l/em3Token/toks u64/pos l/dcs/docs
             if eqIgnoreAsciiCase /kw b"fn"
                 return parseFnDecl /toks /cur /docs /isPub /env
                 nop.
-            if
+            const b/isVerbHead
                 and eqIgnoreAsciiCase /kw b"v"
                     match kindAt /toks wrapAdd /cur u64:1
                         case slash true.
                         else false.
-                    ::
+                    ::.
+            if /isVerbHead
                 return
-                    parseStageRRoutineDecl /toks /cur /docs /isPub /env
+                    parseStageRRoutineDecl /toks
+                        /cur
+                        /docs
+                        /isPub
+                        /env
                 nop.
             if eqIgnoreAsciiCase /kw b"struct"
                 return parseStructDecl /toks /cur /docs /isPub /env
@@ -940,20 +1001,32 @@ v/parseRes/parseTopItemAt l/em3Token/toks u64/pos l/dcs/docs
                 nop.
             if eqIgnoreAsciiCase /kw b"brand"
                 return
-                    parseBrandOrOpaque /toks /cur /docs /isPub false
+                    parseBrandOrOpaque /toks
+                        /cur
+                        /docs
+                        /isPub
+                        false
                         /env
                 nop.
             if
                 or eqIgnoreAsciiCase /kw b"opaque"
                     eqIgnoreAsciiCase /kw b"type"
                 return
-                    parseBrandOrOpaque /toks /cur /docs /isPub true /env
+                    parseBrandOrOpaque /toks
+                        /cur
+                        /docs
+                        /isPub
+                        true
+                        /env
                 nop.
             if eqIgnoreAsciiCase /kw b"const"
                 do
                     const parseStep/cs
                         match
-                            parseLocalBinding /toks /cur true /isPub
+                            parseLocalBinding /toks
+                                /cur
+                                true
+                                /isPub
                                 /env
                             case err em3Diag/d return parseRes:err /d.
                             case ok parseStep/s /s.
@@ -994,7 +1067,9 @@ v/parseRes/parseTopItemAt l/em3Token/toks u64/pos l/dcs/docs
         concat joinDcsChunks /docs field /st code
         field /st nextPos.
 
-: Parses a lexed EM3 token stream into normalized VSO Token Dcs (`dcs`).
+: Parses a lexed EM3 token stream into normalized VSO Token Dcs
+: (`dcs`).
+: @dc l8590008581
 pub v/em3DcsRes/parseEm3Tokens l/em3Token/toks
     const parseEnv/env makeParseEnv prescanStructNames /toks.
     let u64/cur u64:0.
@@ -1002,7 +1077,7 @@ pub v/em3DcsRes/parseEm3Tokens l/em3Token/toks
     let option/l/l/u8/nsOpt option/l/l/u8:none.
     let buf/dcs/uses bufNew dcs u64:4.
     let buf/dcs/items bufNew dcs u64:16.
-    let buf/dcs/pendingDocs bufNew dcs u64:4.
+    let l/dcs/pendingDocs l/dcs: ::.
     let u32/consecutiveNewlines u32:0.
     let b/inHeader true.
     let b/done false.
@@ -1016,11 +1091,10 @@ pub v/em3DcsRes/parseEm3Tokens l/em3Token/toks
                     wrapAdd /consecutiveNewlines u32:1.
                 if gt /consecutiveNewlines u32:1
                     do
-                        const l/dcs/detached bufFreeze /pendingDocs.
                         if /inHeader
-                            bufExtend /leadComments /detached
-                            bufExtend /items /detached.
-                        set /pendingDocs bufNew dcs u64:4.
+                            bufExtend /leadComments /pendingDocs
+                            bufExtend /items /pendingDocs.
+                        set /pendingDocs l/dcs: ::.
                     ::
                     nop.
                 set /cur wrapAdd /cur u64:1.
@@ -1029,13 +1103,14 @@ pub v/em3DcsRes/parseEm3Tokens l/em3Token/toks
                 set /consecutiveNewlines u32:0.
                 if field /cp isInnerDoc
                     bufPush /leadComments emitComment /cp
-                    bufPush /pendingDocs emitComment /cp.
+                    set /pendingDocs
+                        concat /pendingDocs l/dcs: emitComment /cp ::.
                 set /cur wrapAdd /cur u64:1.
             ::.
             else do
                 set /consecutiveNewlines u32:0.
-                const l/dcs/docs bufFreeze /pendingDocs.
-                set /pendingDocs bufNew dcs u64:4.
+                const l/dcs/docs /pendingDocs.
+                set /pendingDocs l/dcs: ::.
                 const b/isNs
                     match kindAt /toks /cur
                         case ident l/u8/w eqIgnoreAsciiCase /w b"ns".
@@ -1051,7 +1126,8 @@ pub v/em3DcsRes/parseEm3Tokens l/em3Token/toks
                         bufExtend /leadComments /docs.
                         const pathStep/ps
                             match
-                                parseSlashPath /toks wrapAdd /cur u64:1
+                                parseSlashPath /toks
+                                    wrapAdd /cur u64:1
                                 case err em3Diag/d
                                     return em3DcsRes:err /d.
                                 case ok pathStep/s /s.
@@ -1087,19 +1163,25 @@ pub v/em3DcsRes/parseEm3Tokens l/em3Token/toks
             ::.
         ::.
     ::.
-    bufExtend /items bufFreeze /pendingDocs.
+    bufExtend /items /pendingDocs.
     em3DcsRes:ok
-        emitModuleFrame bufFreeze /leadComments /nsOpt bufFreeze /uses
+        emitModuleFrame
+            bufFreeze /leadComments
+            /nsOpt
+            bufFreeze /uses
             bufFreeze /items.
 
 : Parses pure `dcs` EM3 source into normalized VSO Token Dcs (`dcs`).
+: @dc l8590008582
 pub v/em3DcsRes/parseEm3DcsToDcs dcs/src
     match lexEm3Dcs /src
         case err em3Diag/d em3DcsRes:err /d.
         case ok l/em3Token/toks parseEm3Tokens /toks.
     ::.
 
-: Parses mixed-mode `s` EM3 source into normalized VSO Token Dcs (`dcs`).
+: Parses mixed-mode `s` EM3 source into normalized VSO Token Dcs
+: (`dcs`).
+: @dc l8590008583
 pub v/em3DcsRes/parseEm3ToDcs s/src
     match lexEm3 /src
         case err em3Diag/d em3DcsRes:err /d.

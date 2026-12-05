@@ -27,17 +27,20 @@ use std/dcs: dcFromUnicode parseDcShorthand ::.
 
 : Decoded escape or shorthand step `(ch, nextPos)` or `none` on syntax
 : error.
+: @dc l8590008327
 pub struct escStep
     dc/ch.
     u64/nextPos.
 
 : Decoded byte escape step `(byteVal, nextPos)` for `b"..."` literals.
+: @dc l8590008328
 pub struct byteEscStep
     u8/val.
     u64/nextPos.
 
 : Converts an ASCII uppercase byte (`65..=90`) to lowercase
 : (`97..=122`).
+: @dc l8590008371
 pub v/u8/asciiLowerByte u8/b
     test
         in u8:65
@@ -50,6 +53,7 @@ pub v/u8/asciiLowerByte u8/b
 
 : Converts an ASCII byte list to lowercase for case-insensitive EM3
 : identifier and keyword comparison.
+: @dc l8590008372
 pub v/l/u8/asciiLowerBytes l/u8/bs
     test
         in b"FooBar_32"
@@ -59,6 +63,7 @@ pub v/l/u8/asciiLowerBytes l/u8/bs
     bufFreeze /out.
 
 : Tests ASCII case-insensitive equality of two byte slices.
+: @dc l8590008373
 pub v/b/eqIgnoreAsciiCase l/u8/a l/u8/b
     test
         in b"Let" b"let"
@@ -88,6 +93,7 @@ pub v/b/eqIgnoreAsciiCase l/u8/a l/u8/b
 
 : Returns an ASCII byte (`0..=127`) if `c` is an ASCII character, else
 : `none`.
+: @dc l8590008374
 pub v/option/u8/dcAsciiByte dc/c
     test
         in dc:u41
@@ -105,6 +111,7 @@ pub v/option/u8/dcAsciiByte dc/c
 : Converts an ASCII `dcs` slice into `option/l/u8` (`none` if any
 : scalar
 : exceeds `127`).
+: @dc l8590008375
 pub v/option/l/u8/dcsToAsciiBytes dcs/chars
     const u64/n len /chars.
     let buf/u8/out bufNew u8 /n.
@@ -123,6 +130,7 @@ pub v/option/l/u8/dcsToAsciiBytes dcs/chars
     option/l/u8:some bufFreeze /out.
 
 : Converts ASCII bytes into a pure `dcs` sequence.
+: @dc l8590008376
 pub v/dcs/asciiBytesToDcs l/u8/bytes
     let buf/dc/out bufNew dc len /bytes.
     foreach u8/b /bytes do bufPush /out dcFromU128 conv /b u128 ::.
@@ -130,11 +138,13 @@ pub v/dcs/asciiBytesToDcs l/u8/bytes
 
 : Returns `true` iff `c` is horizontal ASCII whitespace (`' '` or
 : `'\t'`).
+: @dc l8590008377
 pub v/b/isHorizSpaceDc dc/c
     const u128/u u128FromDc /c.
     or eq /u u128:32 eq /u u128:9.
 
 : Returns `true` iff `c` is a line break (`'\n'` or `'\r'`).
+: @dc l8590008378
 pub v/b/isNewlineDc dc/c
     const u128/u u128FromDc /c.
     or eq /u u128:10 eq /u u128:13.
@@ -142,34 +152,40 @@ pub v/b/isNewlineDc dc/c
 : Returns `true` iff `c` is any ASCII whitespace (`' '`, `'\t'`,
 : `'\n'`,
 : `'\r'`).
+: @dc l8590008379
 pub v/b/isSpaceDc dc/c
     or isHorizSpaceDc /c isNewlineDc /c.
 
 : Returns `true` iff `c` is an ASCII alphabetic letter (`A..Z` or
 : `a..z`).
+: @dc l8590008380
 pub v/b/isAsciiAlphaDc dc/c
     const u128/u u128FromDc /c.
     or and ge /u u128:65 le /u u128:90
         and ge /u u128:97 le /u u128:122.
 
 : Returns `true` iff `c` is an ASCII decimal digit (`0..9`).
+: @dc l8590008381
 pub v/b/isAsciiDigitDc dc/c
     const u128/u u128FromDc /c.
     and ge /u u128:48 le /u u128:57.
 
 : Returns `true` iff `c` can start an EM3 identifier (`A..Z`, `a..z`,
 : `_`).
+: @dc l8590008382
 pub v/b/isIdentStartDc dc/c
     or isAsciiAlphaDc /c eq u128FromDc /c u128:95.
 
 : Returns `true` iff `c` can continue an EM3 identifier (`A..Z`,
 : `a..z`,
 : `0..9`, `_`).
+: @dc l8590008383
 pub v/b/isIdentContDc dc/c
     or isIdentStartDc /c isAsciiDigitDc /c.
 
 : Parses a single hexadecimal digit (`0..9`, `a..f`, `A..F`) into
 : `0..=15`.
+: @dc l8590008384
 pub v/option/u32/hexDigitVal dc/c
     test
         in dc:u39
@@ -200,6 +216,7 @@ pub v/option/u32/hexDigitVal dc/c
         option/u32:none.
 
 : Parses two consecutive hexadecimal digits at `pos` into `0..=255`.
+: @dc l8590008385
 pub v/option/u32/decodeHexByteAt dcs/src u64/pos
     test
         in conv l/dc: dc:u37 dc:u66 :: dcs u64:0
@@ -212,6 +229,7 @@ pub v/option/u32/decodeHexByteAt dcs/src u64/pos
 
 : Decodes `\u{HEX}` starting after `\u` (`get src bracePos == '{'`),
 : accepting `0..=0x10FFFF` (including WTF-8 surrogates).
+: @dc l8590008386
 v/option/escStep/decodeBraceUnicodeEsc dcs/src u64/bracePos
     if ne u128FromDc get? /src /bracePos u128:123
         return option/escStep:none
@@ -257,6 +275,7 @@ v/option/escStep/decodeBraceUnicodeEsc dcs/src u64/bracePos
 : `slashPos`
 : (`get src slashPos == '\'`). Enforces `\x00`..`\x7F` ASCII bound on
 : text strings.
+: @dc l8590008387
 pub v/option/escStep/decodeEm3CharEscape dcs/src u64/slashPos
     test
         in conv l/dc: dc:u5c dc:u6e :: dcs u64:0
@@ -310,6 +329,7 @@ pub v/option/escStep/decodeEm3CharEscape dcs/src u64/slashPos
 
 : Decodes a byte-string (`b"..."`) backslash escape starting at
 : `slashPos`, allowing full `\x00`..`\xFF`.
+: @dc l8590008388
 pub v/option/byteEscStep/decodeEm3ByteEscape dcs/src u64/slashPos
     test
         in conv l/dc: dc:u5c dc:u78 dc:u66 dc:u66 :: dcs u64:0
@@ -357,6 +377,7 @@ pub v/option/byteEscStep/decodeEm3ByteEscape dcs/src u64/slashPos
 : handling
 : `@@` -> literal `@` and `@shorthand@` via
 : `std/dcs:parseDcShorthand`.
+: @dc l8590008389
 pub v/option/escStep/decodeAtShorthand dcs/src u64/atPos
     const u64/p1 wrapAdd /atPos u64:1.
     match get /src /p1

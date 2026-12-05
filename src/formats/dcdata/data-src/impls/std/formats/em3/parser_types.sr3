@@ -35,27 +35,32 @@ use std/formats/em3/dc_emit:
 ::.
 
 : Parsed `dcs` fragment paired with the next token index.
+: @dc l8590008359
 pub struct parseStep
     dcs/code.
     u64/nextPos.
 
 : Result of parsing a type, expression, statement, or declaration.
+: @dc l8590008360
 pub enum parseRes
     parseStep/ok.
     em3Diag/err.
 
 : Environment tracking declared struct names in the active module so
 : type references emit `Dc 2673` (`struct`) vs `Dc 2679` (`nominal`).
+: @dc l8590008361
 pub struct parseEnv
     l/l/u8/structNames.
     l/u8/fnNames.
 
 : Constructs an empty [`parseEnv`] with declared `structNames`.
+: @dc l8590008626
 pub v/parseEnv/makeParseEnv l/l/u8/structNames
     structNew parseEnv: structNames /structNames fnNames b"" ::.
 
 : Returns `true` iff `name` matches an entry in `names`
 : (case-insensitive).
+: @dc l8590008627
 pub v/b/containsNameIgnoreCase l/l/u8/names l/u8/name
     foreach l/u8/cand /names do
         if eqIgnoreAsciiCase /cand /name return true nop.
@@ -63,6 +68,7 @@ pub v/b/containsNameIgnoreCase l/l/u8/names l/u8/name
     false.
 
 : Returns token at `pos` in `toks`, or a synthetic `eof` token.
+: @dc l8590008628
 pub v/em3Token/tokAt l/em3Token/toks u64/pos
     match get /toks /pos
         case some em3Token/t /t.
@@ -70,14 +76,17 @@ pub v/em3Token/tokAt l/em3Token/toks u64/pos
     ::.
 
 : Returns [`tokKind`] at `pos` in `toks`.
+: @dc l8590008629
 pub v/tokKind/kindAt l/em3Token/toks u64/pos
     field tokAt /toks /pos kind.
 
 : Builds a [`parseRes:err`] at token `pos` with diagnostic `kind`.
+: @dc l8590008630
 pub v/parseRes/parseErrAt l/em3Token/toks u64/pos em3DiagKind/kind
     parseRes:err makeDiag /kind field tokAt /toks /pos span.
 
 : Advances `pos` past `newline` and non-inner-doc `comment` trivia.
+: @dc l8590008631
 pub v/u64/skipTrivia l/em3Token/toks u64/pos
     let u64/i /pos.
     let b/go true.
@@ -93,6 +102,7 @@ pub v/u64/skipTrivia l/em3Token/toks u64/pos
 : Advances `pos` past `comment` tokens on the same logical line
 : (leaving
 : `newline` intact for line-sensitive VSO/statement checks).
+: @dc l8590008632
 pub v/u64/skipInlineComments l/em3Token/toks u64/pos
     let u64/i /pos.
     let b/go true.
@@ -106,6 +116,7 @@ pub v/u64/skipInlineComments l/em3Token/toks u64/pos
 
 : Maps a built-in scalar type identifier to its canonical `dc`, or
 : `none`.
+: @dc l8590008633
 pub v/option/dc/primTypeDcByName l/u8/name
     test
         in b"bool"
@@ -169,6 +180,7 @@ pub v/option/dc/primTypeDcByName l/u8/name
     option/dc:none.
 
 : Parses `tup: T1 T2 ... ::` starting after `tup` (`colonPos` = `:`).
+: @dc l8590008634
 v/parseRes/parseTupleTypeBody l/em3Token/toks u64/colonPos
         parseEnv/env
     let u64/i wrapAdd /colonPos u64:1.
@@ -201,6 +213,7 @@ v/parseRes/parseTupleTypeBody l/em3Token/toks u64/colonPos
         ::.
 
 : Parses `/<T>` or `/<T, error>` starting at `/<` (`slashLtPos`).
+: @dc l8590008635
 v/parseRes/parseAngleUnaryType l/em3Token/toks u64/slashLtPos
         dc/ctorDc b/allowErrArg parseEnv/env
     const u64/innerStart skipTrivia /toks wrapAdd /slashLtPos u64:1.
@@ -239,6 +252,7 @@ v/parseRes/parseAngleUnaryType l/em3Token/toks u64/slashLtPos
     ::.
 
 : Parses `ctor/T` or `ctor/<T>` starting at `p` (`ctor` ident).
+: @dc l8590008636
 v/option/parseRes/tryParseUnaryTypeHead l/em3Token/toks u64/p
         dc/ctorDc b/allowErrArg parseEnv/env
     const u64/p1 wrapAdd /p u64:1.
@@ -268,6 +282,7 @@ v/option/parseRes/tryParseUnaryTypeHead l/em3Token/toks u64/p
 
 : Parses one atomic type (scalar, `l/T`, `option`, `result`, `tup`,
 : struct/nominal) plus any trailing `[]` array suffixes.
+: @dc l8590008637
 v/parseRes/parseTypeAtom l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.
     match kindAt /toks /p
@@ -335,6 +350,7 @@ v/parseRes/parseTypeAtom l/em3Token/toks u64/pos parseEnv/env
     ::.
 
 : Parses tight conjoined-constraint types `A&B` (`Dc 300`).
+: @dc l8590008638
 v/parseRes/parseTypeConj l/em3Token/toks u64/pos parseEnv/env
     match parseTypeAtom /toks /pos /env
         case err em3Diag/d parseRes:err /d.
@@ -368,6 +384,7 @@ v/parseRes/parseTypeConj l/em3Token/toks u64/pos parseEnv/env
 
 : Parses a full EM3 or StageR type expression including tight
 : alternative `A|B` (`Dc 516`) and conjoined `A&B` (`Dc 300`).
+: @dc l8590008639
 pub v/parseRes/parseTypeAt l/em3Token/toks u64/pos parseEnv/env
     match parseTypeConj /toks /pos /env
         case err em3Diag/d parseRes:err /d.
@@ -402,6 +419,7 @@ pub v/parseRes/parseTypeAt l/em3Token/toks u64/pos parseEnv/env
 : Parses optional `throws ErrorType` clause after a routine return
 : type,
 : wrapping `retTy` in `Dc 2675` (`result/T`) when present.
+: @dc l8590008640
 pub v/parseRes/parseOptionalThrows l/em3Token/toks u64/pos dcs/retTy
         parseEnv/env
     const u64/p skipInlineComments /toks /pos.
