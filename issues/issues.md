@@ -322,6 +322,26 @@ Candidates Ranked by Likelihood:
 
 - should PPC mac binary re-launch itself automatically on startup with ulimit -n 4096 set?
 
+# EM3 to-do/TBD
+
+Selecting parts of a document like jQuery?
+
+Graph queries.
+
+Spreadsheet-style table operations?
+
+Math like Wolfram Language.
+
+Note that any Dcs can be used by Dc shorthand @123@ in identifiers, module names, file names, etc.
+
+Note that in Dc native gui terminal, cat of a document would show it rendered/interactive like in Mathematica, since everything is a string. To inspect a file… maybe bat?
+
+Notebook syntax - special kind of comment maybe, like the template mode but it’s documentation/notes instead of template content?
+Chart definitions; drawings.
+Maybe it should warn or error if it can’t roundtrip a source file perfectly.
+Encoding for em3 files is dctf (in other words, literal Dcs in their native encoding can be used in place of @123@.
+
+
 - > 1116724,2612,Convert mixed-mode string to Dc string,0,BN,,!Cx,.EM Builtins,"@ident(""DcsFromSOp""), : ~ [el_expr]","Validates that an s (DcMst) value contains no encapsulated binary runs, returning result/dcs (err invalidEncoding if binary segments are present)."
 ??? There's nothing special about binary segments in DcMM that would make them invalid strings. This should be changed to validate only the encoding and convert properly, since there's no legitimate use case for the documented behavior and it could only ever lead to weird and confusing bugs. Also check calls/references to it, e.g. I found this because the incorrect behavior had been copied into a docblock somewhere in the EM3 implementation.
 
