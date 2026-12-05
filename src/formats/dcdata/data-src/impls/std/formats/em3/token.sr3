@@ -1,0 +1,181 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Lexical token, profile, comment, and interpolation payload definitions
+: for the EM3 (`f658`) StageR 3 compiler (`std/formats/em3`).
+ns std/formats/em3/token.
+use std/formats/em3/diag: em3Span em3Diag ::.
+
+: Declared `@EM3Syntax(...)` surface profile of an `.em3` document.
+pub enum em3Profile
+    default30.
+    shell30.
+    speakable30.
+
+: Segment within an interpolated string (`"..."`, `dcs"..."`), template
+: (`?>...<?`), or raw Dc passthrough (`@>...<?`).
+pub enum interpPiece
+    dcs/lit.
+    l/u8/varRef.
+    dcs/exprSrc.
+
+: Arbitrary-precision integer literal payload (`fmtId = 0` when
+: unsuffixed, otherwise Format ID such as `207` for `u32`).
+pub struct intLitPayload
+    u32/fmtId.
+    b/isNeg.
+    int/mag.
+
+: Normalized comment or docblock token payload.
+pub struct commentPayload
+    b/isBlock.
+    b/inline.
+    b/isInnerDoc.
+    dcs/text.
+
+: Disambiguated EM3 lexical token kind (separating tight member/type
+: tokens from whitespace-delimited binary operators).
+pub enum tokKind
+    eof.
+    newline.
+    commentPayload/comment.
+    em3Profile/syntaxHeader.
+    l/u8/ident.
+    l/u8/dollarVar.
+    l/u8/ampVar.
+    l/u8/ampMutVar.
+    l/u8/ampSecretVar.
+    l/u8/ampSecretMutVar.
+    l/u8/slashVar.
+    l/u8/verbComma.
+    l/u8/verbQuote.
+    intLitPayload/intLit.
+    l/u8/bytesLit.
+    dcs/rawStr.
+    dcs/rawDcs.
+    l/interpPiece/interpStr.
+    l/interpPiece/interpDcs.
+    dc/dcScalar.
+    l/interpPiece/templateBlock.
+    l/interpPiece/rawDcBlock.
+    lParen.
+    rParen.
+    lBracket.
+    rBracket.
+    lBrace.
+    rBrace.
+    backtickBrace.
+    comma.
+    semi.
+    dotTerm.
+    tightDot.
+    spacedDot.
+    colon.
+    tightColon.
+    doubleColon.
+    slash.
+    slashLt.
+    spacedDiv.
+    spacedDivProp.
+    eq.
+    fatArrow.
+    eqEq.
+    notEq.
+    lt.
+    le.
+    gt.
+    ge.
+    plus.
+    plusProp.
+    minus.
+    minusProp.
+    tightMinus.
+    star.
+    starProp.
+    percent.
+    percentProp.
+    caret.
+    andAnd.
+    orOr.
+    bang.
+    bitOr.
+    bitXor.
+    bitAnd.
+    bitNot.
+    tightPipe.
+    spacedPipe.
+    tightAmp.
+    spacedAmp.
+    qMark.
+    tilde.
+    tildeEllipsis.
+    dotDot.
+    dotDotEq.
+    ellipsis.
+    ellipsisCaret.
+    arrowRight.
+    arrowRightComma.
+    arrowLeft.
+    matchTilde.
+    notMatchTilde.
+    shellOpen.
+    shellClose.
+
+: Single lexed EM3 token with its source span and adjacent horizontal
+: whitespace flags.
+pub struct em3Token
+    tokKind/kind.
+    em3Span/span.
+    b/spaceBefore.
+    b/spaceAfter.
+
+: Result of tokenizing an EM3 source document.
+pub enum em3LexRes
+    l/em3Token/ok.
+    em3Diag/err.
+
+: Constructs an [`em3Token`] with explicit whitespace flags.
+pub v/em3Token/makeToken tokKind/kind em3Span/span b/spBefore b/spAfter
+    structNew em3Token:
+        kind /kind
+        span /span
+        spaceBefore /spBefore
+        spaceAfter /spAfter
+    ::.
+
+: Returns `true` iff `tok` is `tokKind:eof`.
+pub v/b/isEofToken em3Token/tok
+    test
+        in
+            structNew em3Token:
+                kind tokKind:eof
+                span
+                    structNew em3Span:
+                        start u64:0 end u64:0 line u32:1 col u32:1
+                    ::
+                spaceBefore false
+                spaceAfter false
+            ::
+        out true
+    match field /tok kind
+        case eof true.
+        else false.
+    ::.
