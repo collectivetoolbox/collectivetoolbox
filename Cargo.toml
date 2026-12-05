@@ -199,6 +199,18 @@ debug = 0
 [profile.dev.package.ctb-wasm-sub-85900-13992-1]
 opt-level = 2
 debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85899-99792-4]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85900-04292-2]
+opt-level = 2
+debug = 0
+
+[profile.dev.package.ctb-wasm-sub-85900-13992-2]
+opt-level = 2
+debug = 0
 # @generated-wasm-substitutes-dev-profiles-end
 
 [profile.dev.package.cpufeatures]
@@ -442,6 +454,18 @@ opt-level = 2
 debug = 0
 
 [profile.test.package.ctb-wasm-sub-85900-13992-1]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85899-99792-4]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85900-04292-2]
+opt-level = 2
+debug = 0
+
+[profile.test.package.ctb-wasm-sub-85900-13992-2]
 opt-level = 2
 debug = 0
 # @generated-wasm-substitutes-test-profiles-end

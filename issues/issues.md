@@ -322,6 +322,19 @@ Candidates Ranked by Likelihood:
 
 - should PPC mac binary re-launch itself automatically on startup with ulimit -n 4096 set?
 
+- Error message could be more helpful in finding the problem:
+
+```Error: Invalid Dc shorthand token 'l' in Dcsh input
+
+Caused by:
+    Invalid long Dc shorthand 'l': prefix 'l' must be followed by decimal digits [0-9]+
+```
+
+Maybe it could print the surrounding area, like Rust does.
+
+- `README.dc-blocks.csv` and `README.format-blocks.csv` are weird. I keep seeing agents edit them but they are just documentation; they should be managed by the same script that assigns and allocates Dcs into blocks. Confirm that's working as intended and makes sense.
+
+
 # EM3 to-do/TBD
 
 ## TBD features
