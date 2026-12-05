@@ -19,6 +19,7 @@
 
 EM3 (`f658` `.em3`) is the full daily-use programming, scripting, UI-authoring, and semantic VSO language built atop [StageR 3 (`sr3.md`)](./sr3.md) and [StageL 3 (`sl3.md`)](./sl3.md):
 
+0. **It's a Dc transformation format**, and should be round-trippable to Dcs and back (guaranteed same round-trip for a given graph pin, and generally should try to keep the round-trip stable, but that may not always be possible). In other words, any Dc document can be represented as a EM3 source file, and an EM3 source file can in principle be losslessly represented as a Dc document (again, may not be lossless across revisions of the implementation, as more features are implemented).
 1. **Transpiled to StageR 3 in StageR 3**: Every EM3 construct lowers deterministically to strictly total StageR 3 routines, monomorphized nominal `struct`/`enum` value types, and explicit `result`/`option` control flow via a transpiler written in StageR 3 (`impls/`). Resolved high-level semantic Dc constructs are preserved until target selection so native backends (Rust, JS) can emit idiomatic target constructs directly when semantics match, while always having a complete StageR 3 fallback path.
 2. **Whole-File Routine & CLI Argument Mapping**:
    - An `.em3` file declares an executable routine named after the file (rather than only passive declarations), with an optional `//!` inner file docblock, optional leading parameter list, return type, and checked `throws` clause before `use` imports and body statements:
