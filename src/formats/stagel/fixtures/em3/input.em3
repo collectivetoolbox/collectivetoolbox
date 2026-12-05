@@ -224,6 +224,10 @@ echo "$(tail -n 10 $res)" // if s/res isn't ready yet, blocks until it is and th
 cat ./1 &
 cat ./2 &
 wait all
+cat ./3 &
+let job = $%
+cat ./4 &
+wait $job // only wait until ./3 is done reading
 '''
 
 // Prefix/shell-style calls also work; variables are one argument unless explicitly split:
