@@ -1138,25 +1138,13 @@ fn write_byte_chunks_binary_concat(
         [] => out.push_str("b\"\""),
         [single] => out.push_str(single),
         [first, second] => {
-            if indent
-                .saturating_add(7)
-                .saturating_add(first.chars().count())
-                <= MAX_STAGEL_LINE_COLS
-            {
-                out.push_str("concat ");
-                out.push_str(first);
-                out.push('\n');
-                write_indent(out, indent.saturating_add(4));
-                out.push_str(second);
-            } else {
-                let child_indent = indent.saturating_add(4);
-                out.push_str("concat\n");
-                write_indent(out, child_indent);
-                out.push_str(first);
-                out.push('\n');
-                write_indent(out, child_indent);
-                out.push_str(second);
-            }
+            let child_indent = indent.saturating_add(4);
+            out.push_str("concat\n");
+            write_indent(out, child_indent);
+            out.push_str(first);
+            out.push('\n');
+            write_indent(out, child_indent);
+            out.push_str(second);
         }
         many => {
             let mid = many.len() / 2;
@@ -1609,7 +1597,7 @@ fn try_write_single_line_expr(
                 write!(out, " {}/{}", p.ty, p.name)?;
             }
             out.push_str(" } ");
-            if !try_write_single_line_expr(out, &r.body, "", true, ctx)? {
+            if !try_write_single_line_expr(out, &r.body, "", false, ctx)? {
                 return Ok(false);
             }
             out.push_str(" }");

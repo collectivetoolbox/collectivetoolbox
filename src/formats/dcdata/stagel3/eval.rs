@@ -522,7 +522,7 @@ v/u32/testWrappingAndBitops
     let u32/rotLeft rotl u32:1 u32:4.
     let u32/rotRight rotr u32/rotLeft u32:3.
     : 31 + 3 + 27 + 16 + 2 + 1 = 80
-    add add u32/pop u32/tz add u32/lz add u32/rotLeft add u32/rotRight u32:1.
+    add add u32/pop u32/tz } add u32/lz add u32/rotLeft add u32/rotRight u32:1.
 
 v/i32/testSignedShiftAndBitcast
     test shifted
@@ -597,15 +597,13 @@ v/u32/foreachSnapshot
     : dyn has [4, 1, 2, 3], frozen snapshot has sum 10
     let l/u32/snap bufFreeze buf/u32/dynBuf.
     let buf/u32/otherBuf bufNew u32 u64:0.
-    foreach u32/itemX l/u32/snap do
+    foreach u32/itemX: l/u32/snap
         : Mutating another buffer while iterating snap does not disturb snap
         bufPush buf/u32/otherBuf u32:99.
         set u32/sum add u32/sum u32/itemX.
-    ::.
     : Check snap again equals 10 -> total 20
-    foreach u32/itemY l/u32/snap do
+    foreach u32/itemY: l/u32/snap
         set u32/sum add u32/sum u32/itemY.
-    ::.
     u32/sum.
 "#;
         let report = run_module_inline_tests(src).unwrap();
@@ -624,10 +622,10 @@ pub u32/zeroConst u32:0.
 pub dc/257 u32/oneConst u32:1.
 
 pub v/b/isEven u32/n
-    if eq u32/n u32/zeroConst true isOdd sub u32/n u32/oneConst.
+    if eq u32/n u32/zeroConst } true isOdd sub u32/n u32/oneConst.
 
 pub v/b/isOdd u32/n
-    if eq u32/n u32/zeroConst false isEven sub u32/n u32/oneConst.
+    if eq u32/n u32/zeroConst } false isEven sub u32/n u32/oneConst.
 
 pub dc/256 v/u32/incByOne u32/argVal :: add u32/argVal u32/oneConst.
 
@@ -702,49 +700,48 @@ v/u32/testQuota
                 source_path: Some("geo/types.sl3"),
                 source: r#"ns geo/types.
 
-pub struct point :: i32 i32.
-pub struct tree :: point l/tree.
+pub struct point } i32 i32.
+pub struct tree } point l/tree.
 
-pub point/ORIGIN structNew point: i32:0 i32:0 ::.
+pub point/ORIGIN structNew point: i32:0 i32:0 }.
 
 pub v/i32/sumTree tree/node
     test leaf
-        in structNew tree: structNew point: i32:3 i32:4 :: l/tree: :: ::
-        out i32:7.
-    let i32/acc add field field /node u32:0 u32:0 field field /node u32:0 u32:1.
-    foreach tree/child field /node u32:1 do
+        in structNew tree: structNew point: i32:3 i32:4 } l/tree: } }
+        out i32:7
+    let i32/acc add field field /node u32:0 } u32:0 } field field /node u32:0 } u32:1.
+    foreach tree/child: field /node u32:1
         set /acc add /acc sumTree /child.
-    ::.
     /acc.
 "#,
             },
             ModuleInput {
                 source_path: Some("geo/runner.sl3"),
                 source: r#"ns geo/runner.
-use geo/types: point as pt tree ORIGIN sumTree ::.
+use geo/types: point as pt tree ORIGIN sumTree }.
 
 pub v/b/verifyAll
     test fullCheck
-        in.
-        out true.
-    const tup: ::/u1 tupNew: ::.
-    const tup: ::/u2 tupNew: ::.
-    const tup: i32 ::/one tupNew: i32:42 ::.
-    const tup: i32 b l/u8 ::/tri tupNew: i32:10 false b"ab" ::.
-    const tup: i32 b l/u8 ::/triUpdated with /tri u32:1 true.
+        in
+        out true
+    const tup: }/u1 tupNew: }.
+    const tup: }/u2 tupNew: }.
+    const tup: i32 }/one tupNew: i32:42 }.
+    const tup: i32 b l/u8 }/tri tupNew: i32:10 false b"ab" }.
+    const tup: i32 b l/u8 }/triUpdated with /tri u32:1 true.
     : Original 'tri' must remain unchanged (value semantics)
-    if field /tri u32:1 do return false. :: nop.
-    if not field /triUpdated u32:1 do return false. :: nop.
+    if field /tri u32:1 } return false.
+    if not field /triUpdated u32:1 } } return false.
 
     const pt/p1 with /ORIGIN u32:0 i32:5.
     const pt/p2 with /p1 u32:1 i32:8.
-    if ne field /ORIGIN u32:0 i32:0 do return false. :: nop.
+    if ne field /ORIGIN u32:0 } i32:0 } return false.
 
-    const tree/leafA structNew tree: /p1 l/tree: :: ::.
-    const tree/leafB structNew tree: /p2 l/tree: :: ::.
-    const tree/root1 structNew tree: /ORIGIN l/tree: /leafA /leafB :: ::.
-    const tree/root2 structNew tree: structNew pt: i32:0 i32:0 :: l/tree: structNew tree: structNew pt: i32:5 i32:0 :: l/tree: :: :: structNew tree: structNew pt: i32:5 i32:8 :: l/tree: :: :: :: ::.
-    and eq /u1 /u2 and eq field /one u32:0 i32:42 and eq /root1 /root2 eq sumTree /root1 i32:18.
+    const tree/leafA structNew tree: /p1 l/tree: } }.
+    const tree/leafB structNew tree: /p2 l/tree: } }.
+    const tree/root1 structNew tree: /ORIGIN l/tree: /leafA /leafB } }.
+    const tree/root2 structNew tree: structNew pt: i32:0 i32:0 } l/tree: structNew tree: structNew pt: i32:5 i32:0 } l/tree: } } structNew tree: structNew pt: i32:5 i32:8 } l/tree: } } } }.
+    and eq /u1 /u2 } and eq field /one u32:0 } i32:42 } and eq /root1 /root2 } eq sumTree /root1 } i32:18.
 "#,
             },
         ];
@@ -763,31 +760,32 @@ pub v/b/checkWideLimits
         in.
         out true
     const i128/min i128:-170141183460469231731687303715884105728.
-    const b/ok1 eq neg /min result/i128:err error:overflow.
-    const b/ok2 eq div /min i128:-1 result/i128:err error:overflow.
-    const b/ok3 eq mod /min i128:-1 result/i128:ok i128:0.
-    const b/ok4 eq truncRem /min i128:-1 result/i128:ok i128:0.
-    const b/ok5 eq sub u128:0 u128:1 result/u128:err error:overflow.
-    const b/ok6 eq shl u32:1 u32:31 result/u32:ok u32:2147483648.
-    const b/ok7 eq shl u32:1 u32:32 result/u32:err error:overflow.
-    const b/ok8 eq shr u128:8 u32:127 result/u128:ok u128:0.
-    const b/ok9 eq shr u128:8 u32:128 result/u128:err error:overflow.
+    const b/ok1 eq neg /min } result/i128:err error:overflow.
+    const b/ok2 eq div /min i128:-1 } result/i128:err error:overflow.
+    const b/ok3 eq mod /min i128:-1 } result/i128:ok i128:0.
+    const b/ok4 eq truncRem /min i128:-1 } result/i128:ok i128:0.
+    const b/ok5 eq sub u128:0 u128:1 } result/u128:err error:overflow.
+    const b/ok6 eq shl u32:1 u32:31 } result/u32:ok u32:2147483648.
+    const b/ok7 eq shl u32:1 u32:32 } result/u32:err error:overflow.
+    const b/ok8 eq shr u128:8 u32:127 } result/u128:ok u128:0.
+    const b/ok9 eq shr u128:8 u32:128 } result/u128:err error:overflow.
     and /ok1 and /ok2 and /ok3 and /ok4 and /ok5 and /ok6 and /ok7 and /ok8 /ok9.
 
 pub v/result/b/checkBigIntAndRat
     test checks arbitrary int and canonical rational arithmetic
-        in.
+        in
         out result/b:ok true
     const int/big mul int:100000000000000000000000000000 int:200000000000000000000000000000.
-    const b/okInt and
-        eq /big int:20000000000000000000000000000000000000000000000000000000000
-        eq div int:5 int:0 result/int:err error:divisionByZero.
+    const b/okInt
+        and
+            eq /big int:20000000000000000000000000000000000000000000000000000000000
+            eq div int:5 int:0 } result/int:err error:divisionByZero.
     const rat/r1 makeRat? int:6 int:-4.
     const rat/r2 makeRat? int:-3 int:2.
-    const rat/r3 add makeRat? int:1 int:3 makeRat? int:1 int:6.
+    const rat/r3 add makeRat? int:1 int:3 } makeRat? int:1 int:6.
     const rat/half makeRat? int:1 int:2.
-    const b/badDen eq makeRat int:1 int:0 result/rat:err error:divisionByZero.
-    result/b:ok and /okInt and eq /r1 /r2 and eq /r3 /half /badDen.
+    const b/badDen eq makeRat int:1 int:0 } result/rat:err error:divisionByZero.
+    result/b:ok and /okInt and eq /r1 /r2 } and eq /r3 /half } /badDen.
 "#;
         let report = run_sr3_module_inline_tests(src)?;
         assert_eq!(report.ensure_all_passed()?, 2);
@@ -809,21 +807,21 @@ pub v/result/b/checkModAndTruncRem
     const i32/t2 truncRem? i32:-7 i32:-3.
     const i32/m0 mod? i32:5 i32:-1.
     const i32/t0 truncRem? i32:5 i32:-1.
-    const b/okMod and eq /m1 i32:2 and eq /m2 i32:2 eq /m0 i32:0.
-    const b/okRem and eq /t1 i32:-1 and eq /t2 i32:-1 eq /t0 i32:0.
+    const b/okMod and eq /m1 i32:2 } and eq /m2 i32:2 } eq /m0 i32:0.
+    const b/okRem and eq /t1 i32:-1 } and eq /t2 i32:-1 } eq /t0 i32:0.
     result/b:ok and /okMod /okRem.
 
 pub v/result/b/checkExactConv
     test checks exact value-preserving conv rules
-        in.
+        in
         out result/b:ok true
     const rat/exactIntRat makeRat? int:6 int:2.
     const rat/nonIntRat makeRat? int:5 int:2.
     const int/fromRat conv? /exactIntRat int.
     const b/okExact eq /fromRat int:3.
-    const b/failNonInt eq conv /nonIntRat int result/int:err error:overflow.
-    const b/okNarrow eq conv int:255 u8 result/u8:ok u8:255.
-    const b/failRange eq conv int:256 u8 result/u8:err error:overflow.
+    const b/failNonInt eq conv /nonIntRat int } result/int:err error:overflow.
+    const b/okNarrow eq conv int:255 u8 } result/u8:ok u8:255.
+    const b/failRange eq conv int:256 u8 } result/u8:err error:overflow.
     const rat/wide conv int:-42 rat.
     const b/okWide eq /wide makeRat? int:-42 int:1.
     result/b:ok and /okExact and /failNonInt and /okNarrow and /failRange /okWide.
@@ -845,12 +843,12 @@ pub v/result/b/checkDcAndStrings
     const dc/cu100 dcFromU128 u128:256.
     const dc/c256 dcFromU128 u128:1114368.
     const dc/csur dcFromU128 u128:55296.
-    const b/okDc and eq /cu100 dc:u100 and eq /c256 dc:256 and eq u128FromDc /c256 u128:1114368 eq u128FromDc /csur u128:55296.
-    const b/okSurrLit and eq /csur dc:ud800 eq len dcsFromS "@ud800@" u64:1.
+    const b/okDc and eq /cu100 dc:u100 } and eq /c256 dc:256 } and eq u128FromDc /c256 } u128:1114368 } eq u128FromDc /csur } u128:55296.
+    const b/okSurrLit and eq /csur dc:ud800 } eq len dcsFromS "@ud800@" } } u64:1.
 
     const dcs/pure dcsFromS "hi @256@".
-    const b/okLen and eq len /pure u64:4 eq get /pure u64:3 option/dc:some dc:256.
-    const b/okOob and eq get /pure u64:9 option/dc:none eq slice /pure u64:3 u64:1 option/dcs:none.
+    const b/okLen and eq len /pure } u64:4 } eq get /pure u64:3 } option/dc:some dc:256.
+    const b/okOob and eq get /pure u64:9 } option/dc:none } eq slice /pure u64:3 u64:1 } option/dcs:none.
     const dcs/sl slice? /pure u64:1 u64:3.
     const s/back sFromDcs /sl.
     const b/okRound eq /back "i ".
@@ -858,29 +856,28 @@ pub v/result/b/checkDcAndStrings
     : Embedded valid Base64 binary run Dc 203..204 (21-byte header + 3 payload bytes = 24 bytes)
     const s/withBin "pre:@203@@127@@127@@127@@127@@204@:post".
     const dcs/binDcs dcsFromS /withBin.
-    const b/binRoundtrip eq sFromDcs /binDcs /withBin.
+    const b/binRoundtrip eq sFromDcs /binDcs } /withBin.
     const u64/blen byteLen /withBin.
     const l/s/parts explode ":" /withBin.
     const s/rejoined implode ":" /parts.
     const l/s/chars explode "" "a@256@@203@@127@@127@@127@@127@@204@".
-    const b/okBinSplit and eq /rejoined /withBin and eq len /parts u64:3 and eq len /chars u64:3 eq get /parts u64:1 option/s:some "@203@@127@@127@@127@@127@@204@".
+    const b/okBinSplit and eq /rejoined /withBin } and eq len /parts } u64:3 } and eq len /chars } u64:3 } eq get /parts u64:1 } option/s:some "@203@@127@@127@@127@@127@@204@".
 
-    const l/i32/ints l/i32: i32:10 i32:20 i32:30 ::.
-    const l/l/i32/iParts explode l/i32: i32:20 :: /ints.
-    const b/okIntList and eq implode l/i32: i32:20 :: /iParts /ints eq len /iParts u64:2.
+    const l/i32/ints l/i32: i32:10 i32:20 i32:30 }.
+    const l/l/i32/iParts explode l/i32: i32:20 } /ints.
+    const b/okIntList and eq implode l/i32: i32:20 } /iParts } /ints } eq len /iParts } u64:2.
 
     let buf/i32/mbuf bufFill i32:0 u64:2.
-    const b/okSet0 eq bufSet /mbuf u64:0 i32:11 result/void:ok nop.
+    const b/okSet0 eq bufSet /mbuf u64:0 i32:11 } result/void:ok nop.
     const b/okMatchSet
         match bufSet /mbuf u64:1 i32:99
             case ok true.
             case err error/_ev false.
-        ::.
-    const b/badSet eq bufSet /mbuf u64:5 i32:1 result/void:err error:outOfBounds.
+    const b/badSet eq bufSet /mbuf u64:5 i32:1 } result/void:err error:outOfBounds.
     const l/i32/frozen bufFreeze /mbuf.
-    const b/okFrozen and eq get /frozen u64:0 option/i32:some i32:11 eq get /frozen u64:1 option/i32:some i32:99.
+    const b/okFrozen and eq get /frozen u64:0 } option/i32:some i32:11 } eq get /frozen u64:1 } option/i32:some i32:99.
 
-    result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /binRoundtrip and gt /blen u64:24 and /okBinSplit and /okIntList and /okSet0 and /okMatchSet and /badSet /okFrozen.
+    result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /binRoundtrip and gt /blen u64:24 } and /okBinSplit and /okIntList and /okSet0 and /okMatchSet and /badSet /okFrozen.
 "#;
         let report = run_sr3_module_inline_tests(src)?;
         assert_eq!(report.ensure_all_passed()?, 1);
@@ -926,24 +923,25 @@ v/result/i32/optToRes option/i32/x
 v/int/countRec step/st int/acc
     match /st
         case done int/fin /fin.
-        case next int/n if le /n int:0
-            countRec step:done /acc int:0
-            countRec step:next sub /n int:1 add /acc /n.
-    ::.
+        case next int/n
+            if le /n int:0
+                countRec step:done /acc } int:0.
+            else
+                countRec step:next sub /n int:1 } } add /acc /n.
 
 pub v/int/tailMatchSum int/n
     test deep match tail call with tight max_call_depth
         in int:500
         out int:125250
-    countRec step:next /n int:0.
+    countRec step:next /n } int:0.
 
 pub v/b/checkPropagation
     test verifies option and result propagation conversions
-        in.
+        in
         out true
-    const b/o1 eq optPropagate option/i32:none option/i32:none.
-    const b/o2 eq optToRes option/i32:none result/i32:err error:unexpectedNone.
-    const b/o3 eq optToRes option/i32:some i32:7 result/i32:ok i32:7.
+    const b/o1 eq optPropagate option/i32:none } option/i32:none.
+    const b/o2 eq optToRes option/i32:none } result/i32:err error:unexpectedNone.
+    const b/o3 eq optToRes option/i32:some i32:7 } } result/i32:ok i32:7.
     and /o1 and /o2 /o3.
 "#;
         let report = run_sr3_module_inline_tests_with_config(
@@ -1004,17 +1002,17 @@ pub v/u64/boom
     #[crate::ctb_test]
     fn stager_eval_get_on_buf_in_and_out_of_bounds() -> Result<()> {
         let src = r#"ns eval/bufget.
-pub v/tup: i32 b ::/getBufAndFreeze
+pub v/tup: i32 b }/getBufAndFreeze
     test verifies StageR get on live buf/i32 before bufFreeze
-        in.
-        out tupNew: i32:42 true ::
+        in
+        out tupNew: i32:42 true }
     let buf/i32/b bufNew i32 u64:2.
     bufPush /b i32:42.
     const option/i32/hit get /b u64:0.
     const option/i32/miss get /b u64:5.
     const l/i32/out bufFreeze /b.
     const u64/_n len /out.
-    tupNew: unwrapOr /hit i32:0 eq /miss option/i32:none ::.
+    tupNew: unwrapOr /hit i32:0 } eq /miss option/i32:none } }.
 "#;
         let report = run_sr3_module_inline_tests(src)?;
         assert_eq!(report.ensure_all_passed()?, 1);

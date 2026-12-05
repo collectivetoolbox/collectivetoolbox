@@ -6080,24 +6080,22 @@ v/u32/arithAndMin i32/x u32/y
         in i32:-16 u32:10
         out u32:102.
     let u32/branchOut.
-    if gt u32/y u32:5 do
+    if gt u32/y u32:5
         set u32/branchOut u32/forwardRef.
-    :: do
+    else
         fault.
-    ::.
     let i32/shifted shr i32/x u32:2.
     let u32/negSign.
     let i64/minWide i64:-9223372036854775808.
     let i32/minSmall i32:-2147483648.
-    if lt i64/minWide i64:0 do
-        set u32/negSign add popcnt bitcast i32/minSmall u32 bitcast i32/shifted u32.
-    :: do
+    if lt i64/minWide i64:0
+        set u32/negSign add popcnt bitcast i32/minSmall u32 } } bitcast i32/shifted u32.
+    else
         set u32/negSign u32:0.
-    ::.
     : match Rust keyword identifiers too!
     let u32/match add u32/branchOut u32:64.
     : wrapAdd(1 + 4294967292) overflows -4u32 cleanly when using wrapSub:
-    wrapSub wrapAdd u32/match u32/negSign wrapAdd u32:1 u32:0.
+    wrapSub wrapAdd u32/match u32/negSign } wrapAdd u32:1 u32:0.
 
 v/l/u8/bufWorkflow u8/fillByte
     test ok
@@ -6121,19 +6119,17 @@ v/u32/capturesAndLoops u32/limit
         in u32:4
         out u32:24.
     let u32/acc u32:0.
-    const v/void/addAcc u32/d :: set u32/acc add u32/acc u32/d.
+    const v/void/addAcc u32/d } set u32/acc add u32/acc u32/d.
     const v/u32/factAcc u32/n
-        if le u32/n u32:1 u32:1 add u32/n factAcc sub u32/n u32:1.
+        if le u32/n u32:1 } u32:1 else add u32/n factAcc sub u32/n u32:1.
     let u32/i u32:0.
-    while lt u32/i u32/limit do
+    while lt u32/i u32/limit
         set u32/i add u32/i u32:1.
-        if eq u32/i u32:2 continue do ::.
+        if eq u32/i u32:2 } continue.
         addAcc u32/i.
-    ::.
-    let l/u32/xs l/u32: u32:2 u32:4 u32:6 ::.
-    foreach u32/el slice l/u32/xs u64:1 u64:3 do
+    let l/u32/xs l/u32: u32:2 u32:4 u32:6 }.
+    foreach u32/el: slice l/u32/xs u64:1 u64:3
         addAcc u32/el.
-    ::.
     : i=1,3,4 -> 8; slice [4,6] -> 10; factAcc(3) -> 6 => 24
     add u32/acc factAcc u32:3.
 
@@ -6141,7 +6137,7 @@ v/void/voidReturn u32/x
     test ok
         in u32:5
         out.
-    if eq u32/x u32:0 fault do ::.
+    if eq u32/x u32:0 } fault.
 "#;
         // Verify StageL 3 VM agrees first.
         let vm_report = run_module_inline_tests(src).expect("VM inline tests");
@@ -6170,21 +6166,21 @@ pub u32/zeroConst u32:0.
 pub dc/257 u32/oneConst u32:1.
 
 pub v/b/isEven u32/n
-    if eq u32/n u32/zeroConst true isOdd sub u32/n u32/oneConst.
+    if eq u32/n u32/zeroConst } true else isOdd sub u32/n u32/oneConst.
 
 pub v/b/isOdd u32/n
-    if eq u32/n u32/zeroConst false isEven sub u32/n u32/oneConst.
+    if eq u32/n u32/zeroConst } false else isEven sub u32/n u32/oneConst.
 
-pub dc/256 v/u32/incByOne u32/argVal :: add u32/argVal u32/oneConst.
+pub dc/256 v/u32/incByOne u32/argVal } add u32/argVal u32/oneConst.
 
 : @dc l9000100
-pub v/u32/doubleIt u32/argVal :: mul u32/argVal u32:2.
+pub v/u32/doubleIt u32/argVal } mul u32/argVal u32:2.
 "#,
             },
             ModuleInput {
                 source_path: Some("app/runner.sl3"),
                 source: r#"ns app/runner.
-use math/parity: isEven doubleIt as timesTwo dc/256 dc/257 ::.
+use math/parity: isEven doubleIt as timesTwo dc/256 dc/257 }.
 
 pub v/b/checkDeepTail
     test even50k
@@ -6259,29 +6255,33 @@ v/u64/sumDown u32/cnt u64/acc
         in u32:120000 u64:0
         out u64:7200060000.
     if eq u32/cnt u32:0
-        u64/acc
-        sumDown sub u32/cnt u32:1 add u64/acc conv u32/cnt u64.
+        u64/acc.
+    else
+        sumDown sub u32/cnt u32:1 } add u64/acc conv u32/cnt u64.
 
 : Non-step leaf routine tail-called at end of 3-way mutual recursion
-v/u32/directLeaf u32/val :: add u32/val u32:7.
+v/u32/directLeaf u32/val } add u32/val u32:7.
 
 v/u32/triA u32/cnt u32/acc
     test deepTri120k
         in u32:120000 u32:0
         out u32:240007.
     if eq u32/cnt u32:0
-        directLeaf u32/acc
-        triB sub u32/cnt u32:1 add u32/acc u32:1.
+        directLeaf u32/acc.
+    else
+        triB sub u32/cnt u32:1 } add u32/acc u32:1.
 
 v/u32/triB u32/cnt u32/acc
     if eq u32/cnt u32:0
-        directLeaf u32/acc
-        triC sub u32/cnt u32:1 add u32/acc u32:2.
+        directLeaf u32/acc.
+    else
+        triC sub u32/cnt u32:1 } add u32/acc u32:2.
 
 v/u32/triC u32/cnt u32/acc
     if eq u32/cnt u32:0
-        directLeaf u32/acc
-        triA sub u32/cnt u32:1 add u32/acc u32:3.
+        directLeaf u32/acc.
+    else
+        triA sub u32/cnt u32:1 } add u32/acc u32:3.
 
 : Tail call via 'return CALL' inside while and foreach loops
 v/u32/loopEarlyTail u32/limit
@@ -6289,43 +6289,37 @@ v/u32/loopEarlyTail u32/limit
         in u32:90000
         out u32:180030.
     let u32/idx u32:0.
-    while lt u32/idx u32:5 do
+    while lt u32/idx u32:5
         set u32/idx add u32/idx u32:1.
-        if eq u32/idx u32:3 do
-            foreach u32/item l/u32: u32:10 u32:20 :: do
-                if eq u32/item u32:20 do
+        if eq u32/idx u32:3
+            foreach u32/item: l/u32: u32:10 u32:20 }
+                if eq u32/item u32:20
                     return triA u32/limit add u32/idx u32/item.
-                :: do ::.
-            ::.
-        :: do ::.
-    ::.
     u32:0.
 
 : Top-level -> nested and sibling mutual tail recursion with SlCap, ImmVal, l/u8, and buf/u8
 v/l/u8/nestedPingPong u32/steps u8/tagByte
     test pingPong100k
         in u32:100000 u8:33
-        out l/u8: u8:79 u8:75 u8:58 u8:33 u8:153 ::.
+        out l/u8: u8:79 u8:75 u8:58 u8:33 u8:153 }.
     let u32/sharedHits u32:0.
     let buf/u8/outBuf bufNew u8 u64:6.
     const l/u8/prefixBytes b"OK:".
     bufExtend buf/u8/outBuf l/u8/prefixBytes.
     const v/l/u8/pingStep u32/leftCount
-        if eq u32/leftCount u32:0 do
+        if eq u32/leftCount u32:0
             bufPush buf/u8/outBuf u8/tagByte.
-            bufPush buf/u8/outBuf conv rem u32/sharedHits u32:251 u8.
+            bufPush buf/u8/outBuf conv rem u32/sharedHits u32:251 } u8.
             bufFreeze buf/u8/outBuf.
-        :: do
+        else
             set u32/sharedHits add u32/sharedHits u32:1.
             pongStep sub u32/leftCount u32:1.
-        ::.
     const v/l/u8/pongStep u32/leftCount
-        if eq u32/leftCount u32:0 do
+        if eq u32/leftCount u32:0
             pingStep u32:0.
-        :: do
+        else
             set u32/sharedHits add u32/sharedHits u32:2.
             pingStep sub u32/leftCount u32:1.
-        ::.
     pingStep u32/steps.
 
 : Child if-block nested routine mutating outer let + doubly-nested routine tail-calling enclosing nested routine
@@ -6334,20 +6328,18 @@ v/u32/enclosingAndChildBlockCaps u32/baseVal u32/steps
         in u32:5 u32:90000
         out u32:90015.
     let u32/tally u32:0.
-    if gt u32/baseVal u32:0 do
-        const v/void/bumpFromIfBranch u32/deltaVal :: set u32/tally add u32/tally u32/deltaVal.
+    if gt u32/baseVal u32:0
+        const v/void/bumpFromIfBranch u32/deltaVal } set u32/tally add u32/tally u32/deltaVal.
         bumpFromIfBranch u32:10.
-    :: do
+    else
         set u32/tally u32:1.
-    ::.
     const v/u32/outerLoop u32/cnt
         if eq u32/cnt u32:0
-            add u32/baseVal u32/tally
-            do
-                set u32/tally add u32/tally u32:1.
-                const v/u32/innerStep u32/nextCnt :: outerLoop sub u32/nextCnt u32:1.
-                innerStep u32/cnt.
-            ::.
+            add u32/baseVal u32/tally.
+        else
+            set u32/tally add u32/tally u32:1.
+            const v/u32/innerStep u32/nextCnt } outerLoop sub u32/nextCnt u32:1.
+            innerStep u32/cnt.
     outerLoop u32/steps.
 
 : Void-returning deep mutual tail recursion (both top-level and nested side-effecting)
@@ -6355,16 +6347,16 @@ v/void/voidStepA u32/cnt
     test void100k
         in u32:100000
         out.
-    if eq u32/cnt u32:0 do :: do
+    if eq u32/cnt u32:0
+        nop.
+    else
         voidStepB sub u32/cnt u32:1.
-    ::.
 
 v/void/voidStepB u32/cnt
-    if eq u32/cnt u32:0 do
+    if eq u32/cnt u32:0
         return.
-    :: do
+    else
         voidStepA sub u32/cnt u32:1.
-    ::.
 
 v/u32/verifyVoidTail u32/steps
     test ticks100k
@@ -6372,32 +6364,32 @@ v/u32/verifyVoidTail u32/steps
         out u32:100000.
     let u32/ticks u32:0.
     const v/void/voidTickA u32/cnt
-        if eq u32/cnt u32:0 do :: do
+        if gt u32/cnt u32:0
             set u32/ticks add u32/ticks u32:1.
             voidTickB sub u32/cnt u32:1.
-        ::.
     const v/void/voidTickB u32/cnt
-        if eq u32/cnt u32:0 do :: do
+        if gt u32/cnt u32:0
             set u32/ticks add u32/ticks u32:1.
             voidTickA sub u32/cnt u32:1.
-        ::.
     voidTickA u32/steps.
     u32/ticks.
 
 : Never-returning deep mutual tail recursion and Value -> Never tail transition
-v/never/haltNow u32/errCode :: fault.
+v/never/haltNow u32/errCode } fault.
 
 v/never/neverSpinA u32/cnt
     test deepNeverFault
         in u32:90000
         out fault.
     if eq u32/cnt u32:0
-        haltNow u32:1
+        haltNow u32:1.
+    else
         neverSpinB sub u32/cnt u32:1.
 
 v/never/neverSpinB u32/cnt
     if eq u32/cnt u32:0
-        haltNow u32:2
+        haltNow u32:2.
+    else
         neverSpinA sub u32/cnt u32:1.
 
 v/u32/maybeNeverTail u32/modeFlag
@@ -6408,7 +6400,8 @@ v/u32/maybeNeverTail u32/modeFlag
         in u32:1
         out fault.
     if eq u32/modeFlag u32:0
-        u32:77
+        u32:77.
+    else
         neverSpinA u32:80000.
 
 : 10-parameter tail recursion exercising boxed tuple variant payloads (>8 fields)
@@ -6417,8 +6410,9 @@ v/u32/wideTail10 u32/cnt u32/a1 u32/a2 u32/a3 u32/a4 u32/a5 u32/a6 u32/a7 u32/a8
         in u32:80000 u32:3 u32:0 u32:0 u32:0 u32:0 u32:0 u32:0 u32:4 u32:0
         out u32:80007.
     if eq u32/cnt u32:0
-        add u32/acc add u32/a1 u32/a8
-        wideTail10 sub u32/cnt u32:1 u32/a2 u32/a3 u32/a4 u32/a5 u32/a6 u32/a7 u32/a8 u32/a1 add u32/acc u32:1.
+        add u32/acc add u32/a1 u32/a8.
+    else
+        wideTail10 sub u32/cnt u32:1 } u32/a2 u32/a3 u32/a4 u32/a5 u32/a6 u32/a7 u32/a8 u32/a1 add u32/acc u32:1.
 
 : Diverging ('never') operands inside conv, bitcast, list, binary, and call arguments
 v/u32/divergingExprSmoke u32/which
@@ -6429,17 +6423,16 @@ v/u32/divergingExprSmoke u32/which
         in u32:2
         out fault.
     if eq u32/which u32:0
-        u32:19
-        if eq u32/which u32:1
-            conv haltNow u32:1 u32
-            if eq u32/which u32:2
-                add u32:5 bitcast haltNow u32:2 u32
-                if eq u32/which u32:3
-                    directLeaf haltNow u32:3
-                    do
-                        let l/u32/deadList l/u32: u32:1 haltNow u32:4 u32:2 ::.
-                        get l/u32/deadList u64:0.
-                    ::.
+        u32:19.
+    elif eq u32/which u32:1
+        conv haltNow u32:1 } u32.
+    elif eq u32/which u32:2
+        add u32:5 bitcast haltNow u32:2 } u32.
+    elif eq u32/which u32:3
+        directLeaf haltNow u32:3.
+    else
+        let l/u32/deadList l/u32: u32:1 haltNow u32:4 } u32:2 }.
+        get l/u32/deadList u64:0.
 "#;
 
         let ws = parse_and_validate_workspace(&[ModuleInput {
@@ -6482,30 +6475,33 @@ v/u32/divergingExprSmoke u32/which
 
 pub v/u32/coreEven u32/cnt u32/acc
     if eq u32/cnt u32:0
-        u32/acc
-        coreOdd sub u32/cnt u32:1 add u32/acc u32:2.
+        u32/acc.
+    else
+        coreOdd sub u32/cnt u32:1 } add u32/acc u32:2.
 
 pub dc/256 v/u32/coreOdd u32/cnt u32/acc
     if eq u32/cnt u32:0
-        u32/acc
-        coreEven sub u32/cnt u32:1 add u32/acc u32:1.
+        u32/acc.
+    else
+        coreEven sub u32/cnt u32:1 } add u32/acc u32:1.
 "#,
             },
             ModuleInput {
                 source_path: Some("chain/mid.sl3"),
                 source: r#"ns chain/mid.
-use chain/core: coreEven as stepEven dc/256 ::.
+use chain/core: coreEven as stepEven dc/256 }.
 
 pub dc/257 v/u32/bounceMid u32/cnt u32/acc
-    if eq rem u32/cnt u32:2 u32:0
-        stepEven u32/cnt u32/acc
+    if eq rem u32/cnt u32:2 } u32:0
+        stepEven u32/cnt u32/acc.
+    else
         dc/256 u32/cnt u32/acc.
 "#,
             },
             ModuleInput {
                 source_path: Some("chain/entry.sl3"),
                 source: r#"ns chain/entry.
-use chain/mid: bounceMid as launchChain dc/257 ::.
+use chain/mid: bounceMid as launchChain dc/257 }.
 
 pub v/u32/runCrossModuleTail u32/cnt
     test even100k
@@ -6514,8 +6510,9 @@ pub v/u32/runCrossModuleTail u32/cnt
     test odd100k1
         in u32:100001
         out u32:150001.
-    if eq rem u32/cnt u32:2 u32:0
-        launchChain u32/cnt u32:0
+    if eq rem u32/cnt u32:2 } u32:0
+        launchChain u32/cnt u32:0.
+    else
         dc/257 u32/cnt u32:0.
 "#,
             },
@@ -6552,28 +6549,28 @@ pub v/u32/runCrossModuleTail u32/cnt
 
 pub v/u32/count_down u32/steps u32/acc
     if eq u32/steps u32:0
-        u32/acc
-        count_down_alt sub u32/steps u32:1 add u32/acc u32:1.
+        u32/acc.
+    else
+        count_down_alt sub u32/steps u32:1 } add u32/acc u32:1.
 
 pub v/u32/count_down_alt u32/steps u32/acc
     if eq u32/steps u32:0
-        do
-            const v/u32/nested_finish u32/cur
-                if eq u32/cur u32:0 u32/acc nested_finish sub u32/cur u32:1.
-            nested_finish u32:3.
-        ::
-        count_down sub u32/steps u32:1 add u32/acc u32:2.
+        const v/u32/nested_finish u32/cur
+            if eq u32/cur u32:0 } u32/acc else nested_finish sub u32/cur u32:1.
+        nested_finish u32:3.
+    else
+        count_down sub u32/steps u32:1 } add u32/acc u32:2.
 
 pub v/void/spin_void u32/steps
-    if eq u32/steps u32:0 do :: do
+    if gt u32/steps u32:0
         spin_void sub u32/steps u32:1.
-    ::.
 
-pub v/never/abort_now :: fault.
+pub v/never/abort_now } fault.
 
 pub v/u32/guard_or_abort u32/val
     if eq u32/val u32:0
-        abort_now
+        abort_now.
+    else
         count_down u32/val u32:0.
 "#;
         let strict_rust = transpile_sl3_source_to_rust(
@@ -6620,18 +6617,20 @@ pub v/u32/guard_or_abort u32/val
         // Standalone `.sl3` linking `std/*` + direct `dc/l8589978237` from `SeedGraphIndex::shared()`
         // without needing `as` import aliases across integer types.
         let linked_client_sl3 = r#"
-use std/bytes: explode implode ::.
-use std/math: u8Min u8Max i32Min i64Min u32Min u32Max u64Min u64Max modStageLInternal canAdd canSub canMul canDiv canNeg wrapNeg bitAnd rotl clz ::.
+use std/bytes: explode implode }.
+use std/math: u8Min u8Max i32Min i64Min u32Min u32Max u64Min u64Max modStageLInternal canAdd canSub canMul canDiv canNeg wrapNeg bitAnd rotl clz }.
 
 v/u32/stepCount u32/steps u32/acc
     if eq /steps u32:0
-        /acc
-        stepCount sub /steps u32:1 add /acc u32:1.
+        /acc.
+    else
+        stepCount sub /steps u32:1 } add /acc u32:1.
 
 v/u64/stepCount u64/steps u64/acc
     if eq /steps u64:0
-        /acc
-        stepCount sub /steps u64:1 add /acc u64:1.
+        /acc.
+    else
+        stepCount sub /steps u64:1 } add /acc u64:1.
 
 v/l/u8/roundtripJoin l/u8/s
     test roundtrip
@@ -6643,20 +6642,20 @@ v/b/checkLinkedMath
     test edgeBounds
         in.
         out true.
-    if true nop fault.
-    dc/l8589978237 and eq /u8Min u8:0 eq modStageLInternal u8:255 u8:10 u8:5.
-    dc/l8589978237 and eq /u32Min u32:0 eq modStageLInternal /u32Max u32:10 u32:5.
-    dc/l8589978237 and eq /u64Min u64:0 eq modStageLInternal /u64Max u64:10 u64:5.
-    dc/l8589978237 eq modStageLInternal /i32Min i32:-1 i32:0.
-    dc/l8589978237 eq modStageLInternal /i64Min i64:-1 i64:0.
-    dc/l8589978237 and not canMul /i32Min i32:-1 not canMul /i64Min i64:-1.
-    dc/l8589978237 and not canSub /i32Min i32:1 not canDiv /i64Min i64:-1.
-    dc/l8589978237 and not canAdd /u8Max u8:1 not canAdd /u64Max u64:1.
-    dc/l8589978237 and not canNeg /i32Min and not canNeg /i64Min eq wrapNeg /i32Min /i32Min.
+    if true } nop else fault.
+    dc/l8589978237 and eq /u8Min u8:0 } eq modStageLInternal u8:255 u8:10 } u8:5.
+    dc/l8589978237 and eq /u32Min u32:0 } eq modStageLInternal /u32Max u32:10 } u32:5.
+    dc/l8589978237 and eq /u64Min u64:0 } eq modStageLInternal /u64Max u64:10 } u64:5.
+    dc/l8589978237 eq modStageLInternal /i32Min i32:-1 } i32:0.
+    dc/l8589978237 eq modStageLInternal /i64Min i64:-1 } i64:0.
+    dc/l8589978237 and not canMul /i32Min i32:-1 } not canMul /i64Min i64:-1.
+    dc/l8589978237 and not canSub /i32Min i32:1 } not canDiv /i64Min i64:-1.
+    dc/l8589978237 and not canAdd /u8Max u8:1 } not canAdd /u64Max u64:1.
+    dc/l8589978237 and not canNeg /i32Min } and not canNeg /i64Min } eq wrapNeg /i32Min } /i32Min.
     let u64/maskBits u64:15.
-    dc/l8589978237 and eq bitAnd /maskBits u64:6 u64:6 and eq rotl u8:1 u32:7 u8:128 eq clz u8:1 u32:7.
-    dc/l8589978237 and eq stepCount u32:5 u32:0 u32:5 eq stepCount u64:5 u64:0 u64:5.
-    dc/l8589978237 eq implode b"-" explode b"" b"abc" b"a-b-c".
+    dc/l8589978237 and eq bitAnd /maskBits u64:6 } u64:6 } and eq rotl u8:1 u32:7 } u8:128 } eq clz u8:1 } u32:7.
+    dc/l8589978237 and eq stepCount u32:5 u32:0 } u32:5 } eq stepCount u64:5 u64:0 } u64:5.
+    dc/l8589978237 eq implode b"-" explode b"" b"abc" } b"a-b-c".
     true.
 "#;
         let shared_idx =
@@ -6680,90 +6679,88 @@ v/b/checkLinkedMath
                 source_path: Some("geo/shapes.sl3"),
                 source: r#"ns geo/shapes.
 
-pub struct point :: i32 i32.
-pub struct tree :: point l/tree l/u8.
+pub struct point } i32 i32.
+pub struct tree } point l/tree l/u8.
 
-pub point/origin structNew point: i32:0 i32:0 ::.
+pub point/origin structNew point: i32:0 i32:0 }.
 
 pub v/point/shiftPoint point/p i32/dx i32/dy
     with
-        with /p u32:0 add field /p u32:0 /dx
+        with /p u32:0 add field /p u32:0 } /dx
         u32:1
-        add field /p u32:1 /dy.
+        add field /p u32:1 } /dy.
 
 pub v/i32/sumTree tree/node
-    do
-        let i32/total add field field /node u32:0 u32:0 field field /node u32:0 u32:1.
-        foreach tree/child field /node u32:1 do
-            set /total add /total sumTree /child.
-        ::.
-        /total.
-    ::.
+    let i32/total add field field /node u32:0 } u32:0 } field field /node u32:0 } u32:1.
+    foreach tree/child: field /node u32:1
+        set /total add /total sumTree /child.
+    /total.
 "#,
             },
             ModuleInput {
                 source_path: Some("app/tup_struct_runner.sl3"),
                 source: r#"ns app/tup_struct_runner.
-use geo/shapes: point as pt tree origin shiftPoint sumTree ::.
+use geo/shapes: point as pt tree origin shiftPoint sumTree }.
 
-struct singleSlot :: l/u8.
-struct bufHolder :: buf/u32 u32.
+struct singleSlot } l/u8.
+struct bufHolder } buf/u32 u32.
 
 v/pt/walkTail u32/steps pt/cur
     if eq /steps u32:0
-        /cur
-        walkTail sub /steps u32:1 shiftPoint /cur i32:1 i32:2.
+        /cur.
+    else
+        walkTail sub /steps u32:1 } shiftPoint /cur i32:1 i32:2.
 
 pub v/b/verifyTuplesAndStructs
     test fullSuite
         in.
         out true.
     : 0-tuple, 1-tuple, 3-tuple, and 13-tuple (>12 arity)
-    let tup: ::/unitTup tupNew: ::.
-    if ne /unitTup tupNew: :: fault nop.
-    let tup: l/u8 ::/oneTup tupNew: b"hi" ::.
-    let tup: l/u8 ::/oneTup2 with /oneTup u32:0 b"bye".
-    if ne field /oneTup u32:0 b"hi" fault nop.
-    if ne field /oneTup2 u32:0 b"bye" fault nop.
-    let tup: u8 i32 l/u8 ::/tri tupNew: u8:7 i32:-5 b"tag" ::.
-    let tup: u8 i32 l/u8 ::/triUpdated with /tri u32:1 i32:42.
-    if ne field /tri u32:1 i32:-5 fault nop.
-    if ne field /triUpdated u32:1 i32:42 fault nop.
-    if ne field /triUpdated u32:2 b"tag" fault nop.
-    let tup: u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 ::/big13
-        tupNew: u32:1 u32:2 u32:3 u32:4 u32:5 u32:6 u32:7 u32:8 u32:9 u32:10 u32:11 u32:12 u32:13 ::.
-    let tup: u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 ::/big13Mod
+    let tup: }/unitTup tupNew: }.
+    if ne /unitTup tupNew: } } fault.
+    let tup: l/u8 }/oneTup tupNew: b"hi" }.
+    let tup: l/u8 }/oneTup2 with /oneTup u32:0 b"bye".
+    if ne field /oneTup u32:0 } b"hi" } fault.
+    if ne field /oneTup2 u32:0 } b"bye" } fault.
+    let tup: u8 i32 l/u8 }/tri tupNew: u8:7 i32:-5 b"tag" }.
+    let tup: u8 i32 l/u8 }/triUpdated with /tri u32:1 i32:42.
+    if ne field /tri u32:1 } i32:-5 } fault.
+    if ne field /triUpdated u32:1 } i32:42 } fault.
+    if ne field /triUpdated u32:2 } b"tag" } fault.
+    let tup: u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 }/big13
+        tupNew: u32:1 u32:2 u32:3 u32:4 u32:5 u32:6 u32:7 u32:8 u32:9 u32:10 u32:11 u32:12 u32:13 }.
+    let tup: u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 }/big13Mod
         with /big13 u32:12 u32:99.
-    if ne field /big13Mod u32:12 u32:99 fault nop.
+    if ne field /big13Mod u32:12 } u32:99 } fault.
 
     : Left-to-right evaluation of 'with' when value expression mutates base variable
-    let pt/mutBase structNew pt: i32:10 i32:20 ::.
-    let pt/fromOld with /mutBase u32:1 do
-        set /mutBase structNew pt: i32:999 i32:888 ::.
+    let pt/mutBase structNew pt: i32:10 i32:20 }.
+    const v/i32/mutateAndGive30
+        set /mutBase structNew pt: i32:999 i32:888 }.
         i32:30.
-    ::.
-    if ne /fromOld structNew pt: i32:10 i32:30 :: fault nop.
-    if ne /mutBase structNew pt: i32:999 i32:888 :: fault nop.
+    let pt/fromOld with /mutBase u32:1 mutateAndGive30.
+    if ne /fromOld structNew pt: i32:10 i32:30 } } fault.
+    if ne /mutBase structNew pt: i32:999 i32:888 } } fault.
 
     : Single-slot struct 'with' + rvalue field projection
-    let singleSlot/ss with structNew singleSlot: b"a" :: u32:0 b"b".
-    if ne field /ss u32:0 b"b" fault nop.
+    let singleSlot/ss with structNew singleSlot: b"a" } u32:0 b"b".
+    if ne field /ss u32:0 } b"b" } fault.
 
     : Private struct containing buf/u32 and buf/pt
-    let bufHolder/bh structNew bufHolder: bufNew u32 u64:4 u32:7 ::.
-    bufPush field /bh u32:0 u32:55.
-    if ne get field /bh u32:0 u64:0 u32:55 fault nop.
+    let bufHolder/bh structNew bufHolder: bufNew u32 u64:4 } u32:7 }.
+    bufPush field /bh u32:0 } u32:55.
+    if ne get field /bh u32:0 } u64:0 } u32:55 } fault.
     let buf/pt/ptBuf bufNew pt u64:2.
     bufPush /ptBuf /origin.
     bufPush /ptBuf walkTail u32:50000 /origin.
     let l/pt/frozenPts bufFreeze /ptBuf.
-    if ne get /frozenPts u64:1 structNew pt: i32:50000 i32:100000 :: fault nop.
+    if ne get /frozenPts u64:1 } structNew pt: i32:50000 i32:100000 } } fault.
 
     : Recursive tree struct + structural equality
-    let tree/leafA structNew tree: structNew pt: i32:1 i32:2 :: l/tree: :: b"a" ::.
-    let tree/leafB structNew tree: structNew pt: i32:3 i32:4 :: l/tree: :: b"b" ::.
-    let tree/root structNew tree: structNew pt: i32:5 i32:6 :: l/tree: /leafA /leafB :: b"root" ::.
-    if ne sumTree /root i32:21 fault nop.
+    let tree/leafA structNew tree: structNew pt: i32:1 i32:2 } l/tree: } b"a" }.
+    let tree/leafB structNew tree: structNew pt: i32:3 i32:4 } l/tree: } b"b" }.
+    let tree/root structNew tree: structNew pt: i32:5 i32:6 } l/tree: /leafA /leafB } b"root" }.
+    if ne sumTree /root } i32:21 } fault.
     eq /root with /root u32:2 b"root".
 "#,
             },
@@ -6795,10 +6792,10 @@ pub v/b/verifyTuplesAndStructs
 
         let strict_lib = transpile_sl3_source_to_rust(
             r#"ns clean/tuples_and_structs.
-pub struct pair_i32 :: i32 i32.
-pub v/tup: ::/unit_tup :: tupNew: ::.
+pub struct pair_i32 } i32 i32.
+pub v/tup: }/unit_tup } tupNew: }.
 pub v/pair_i32/swap_pair pair_i32/inp
-    with with /inp u32:0 field /inp u32:1 u32:1 field /inp u32:0.
+    with with /inp u32:0 field /inp u32:1 } u32:1 field /inp u32:0.
 "#,
             &RustTranspileOptions {
                 standalone_smoke_harness: false,
@@ -6822,28 +6819,31 @@ pub v/pair_i32/swap_pair pair_i32/inp
 
 pub v/u32/topSelfLoop u32/rem u32/acc
     if eq /rem u32:0
-        /acc
-        rec wrapSub /rem u32:1 wrapAdd /acc u32:2.
+        /acc.
+    else
+        rec wrapSub /rem u32:1 } wrapAdd /acc u32:2.
 
 pub v/u32/exerciseInlineAndSelf u32/seed
     test deep tail calls and mutable capture
         in u32:7
         out u32:60017.
     let u32/captured /seed.
-    v/void u32/bump ::
+    v/void u32/bump }
             set /captured wrapAdd /captured /bump.
-        :: u32:10.
+        } u32:10.
     const v/u32/nestedSelf u32/rem u32/acc
         if eq /rem u32:0
-            /acc
-            rec wrapSub /rem u32:1 wrapAdd /acc u32:1.
+            /acc.
+        else
+            rec wrapSub /rem u32:1 } wrapAdd /acc u32:1.
     const u32/a topSelfLoop u32:10000 /captured.
     const u32/b nestedSelf u32:10000 /a.
-    v/u32 u32/rem u32/acc ::
+    v/u32 u32/rem u32/acc }
             if eq /rem u32:0
-                /acc
-                rec wrapSub /rem u32:1 wrapAdd /acc u32:3.
-        :: u32:10000 /b.
+                /acc.
+            else
+                rec wrapSub /rem u32:1 } wrapAdd /acc u32:3.
+        } u32:10000 /b.
 "#;
         let mut parsed_mod = super::super::parser::parse_sr3_module(sr3_src)
             .expect("parse sr3 inline_exec");

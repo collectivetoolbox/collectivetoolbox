@@ -1280,56 +1280,65 @@ impl Parser {
                 "then-branch",
             )?;
             this.inline_if_stop_lines.push(span.line);
-            let branch_res: Result<Expr> = (|| {
-                let then_branch =
-                    Box::new(this.parse_expr(enclosing_is_void)?);
-                let mut clauses = vec![(cond, then_branch, span)];
-                loop {
-                    if this.peek_call_close(span.line, cont_threshold)?.is_some()
-                    {
-                        let mut acc = Expr::Nop { span };
-                        while let Some((c, t, s)) = clauses.pop() {
-                            acc = Expr::If {
-                                cond: c,
-                                then_branch: t,
-                                else_branch: Box::new(acc),
-                                span: s,
-                            };
+            let clauses_and_else: Result<(Vec<(Box<Expr>, Box<Expr>, Span)>, bool)> =
+                (|| {
+                    let then_branch =
+                        Box::new(this.parse_expr(enclosing_is_void)?);
+                    let mut clauses = vec![(cond, then_branch, span)];
+                    let mut saw_else = false;
+                    loop {
+                        if let Some((kw, kw_span)) =
+                            this.peek_elif_or_else_at_col(None)?
+                            && kw_span.line == span.line
+                        {
+                            let _ = this.consume_comments(false)?;
+                            this.pos = this.pos.saturating_add(1);
+                            if kw == "elif" {
+                                let ec =
+                                    Box::new(this.with_open_call_line(span.line, |p| {
+                                        p.parse_expr(enclosing_is_void)
+                                    })?);
+                                let et = Box::new(this.parse_expr(enclosing_is_void)?);
+                                clauses.push((ec, et, kw_span));
+                                continue;
+                            }
+                            saw_else = true;
+                            break;
                         }
-                        return Ok(acc);
+                        if this.peek_call_close(span.line, cont_threshold)?.is_some()
+                        {
+                            ensure!(
+                                clauses.len() == 1,
+                                "Inline 'if' with 'elif' starting at {span} requires an 'else' branch"
+                            );
+                            return Ok((clauses, false));
+                        }
+                        ensure!(
+                            clauses.len() == 1 || saw_else,
+                            "Expected 'else' before final branch after 'elif' in inline 'if' starting at {span}"
+                        );
+                        break;
                     }
-                    if let Some(("elif", elif_span)) =
-                        this.peek_elif_or_else_at_col(None)?
-                    {
-                        let _ = this.consume_comments(false)?;
-                        this.pos = this.pos.saturating_add(1);
-                        let ec = Box::new(this.parse_expr(enclosing_is_void)?);
-                        let et = Box::new(this.parse_expr(enclosing_is_void)?);
-                        clauses.push((ec, et, elif_span));
-                        continue;
-                    }
-                    break;
-                }
-
-                if let Some(("else", _)) = this.peek_elif_or_else_at_col(None)? {
-                    let _ = this.consume_comments(false)?;
-                    this.pos = this.pos.saturating_add(1);
-                }
+                    Ok((clauses, true))
+                })();
+            let _ = this.inline_if_stop_lines.pop();
+            let (mut clauses, has_else) = clauses_and_else?;
+            let mut acc = if has_else {
                 let else_expr = this.parse_expr(enclosing_is_void)?;
                 this.finish_fixed_call("if", span, cont_threshold)?;
-                let mut acc = else_expr;
-                while let Some((c, t, s)) = clauses.pop() {
-                    acc = Expr::If {
-                        cond: c,
-                        then_branch: t,
-                        else_branch: Box::new(acc),
-                        span: s,
-                    };
-                }
-                Ok(acc)
-            })();
-            let _ = this.inline_if_stop_lines.pop();
-            branch_res
+                else_expr
+            } else {
+                Expr::Nop { span }
+            };
+            while let Some((c, t, s)) = clauses.pop() {
+                acc = Expr::If {
+                    cond: c,
+                    then_branch: t,
+                    else_branch: Box::new(acc),
+                    span: s,
+                };
+            }
+            Ok(acc)
         })
     }
 

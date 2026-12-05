@@ -705,40 +705,50 @@ pub v/u32/roundTripDemo u32/x i32/y l/u8/raw
     : Local bindings and literals
     let u32/acc.
     const b/flag true.
-    const l/u32/items l/u32: u32:1 u32:2 u32:3 ::.
+    const l/u32/items l/u32: u32:1 u32:2 u32:3 }.
     const i32/minSigned i32:-2147483648.
     const i64/minWide i64:-9223372036854775808.
-    const v/u32/helper u32/n :: add /n /baseOffset.
-    if /flag do
+    const v/u32/helper u32/n } add /n /baseOffset.
+    if /flag
         set /acc /x.
         /acc.
-    :: do
+    else
         set u32/acc u32:0.
         u32/acc.
-    ::.
     let buf/u8/scratch bufNew u8 u64:4.
     bufPush /scratch u8:65.
     let l/u8/frozen bufFreeze /scratch.
     let u32/extra u32:0.
-    foreach u8/itemByte /frozen do
+    foreach u8/itemByte: /frozen
         set /extra wrapAdd /extra conv /itemByte u32.
-    ::.
-    if lt len /raw u64:1 fault nop.
+    if lt len /raw } u64:1 } fault nop.
     let u8/first get /raw u64:0.
-    let u32/discard1 add bitcast /minSigned u32 wrapSub u32:0 bitcast /y u32.
+    let u32/discard1 add bitcast /minSigned u32 } wrapSub u32:0 bitcast /y u32.
     set /acc helper /acc.
     let u32/discard2 add /discard1 /acc.
-    add /extra sub get /items u64:1 u32:2.
+    add /extra sub get /items u64:1 } u32:2.
 
 v/void/voidRoutine u32/inputVal
     test voidCase
         in u32:1
-        out.
-    if eq /inputVal u32:0 fault do ::.
+        out
+    if eq /inputVal u32:0 } fault.
 "#;
 
-        let module1 = parse_module(src).expect("parse_module failed");
+        let mut module1 = parse_module(src).expect("parse_module failed");
         validate_module(&module1).expect("validate_module failed");
+        // Inject an explicit empty `Expr::Block` on `voidRoutine`'s `if` else-branch so we also
+        // verify empty `2213..2214` Token-Dc blocks normalize cleanly to `DC_NO_OP` on decode.
+        if let Some(TopDecl::Routine(vr)) = module1.items.last_mut()
+            && let Expr::Block { stmts, .. } = &mut vr.body
+            && let Some(crate::stagel3::ast::BlockItem::Expr(Expr::If { else_branch, span, .. })) =
+                stmts.first_mut()
+        {
+            **else_branch = Expr::Block {
+                stmts: Vec::new(),
+                span: *span,
+            };
+        }
 
         let tokens1 =
             encode_module_to_dc_tokens(&module1).expect("encode to dc tokens");
@@ -799,8 +809,7 @@ v/void/voidRoutine u32/inputVal
         assert!(formatted1.contains("voidRoutine"));
         assert!(formatted1.contains("set /acc /x."));
         assert!(formatted1.contains("set u32/acc u32:0."));
-        assert!(formatted1.contains("if eq /inputVal u32:0 fault nop."));
-        assert!(!formatted1.contains("do ::"));
+        assert!(formatted1.contains("if eq /inputVal u32:0 } fault."));
 
         // Re-encoding normalized text produces DC_NO_OP for both 'nop' sites and is idempotent thereafter.
         let tokens2 = sl3_to_dc_tokens(&formatted1).expect("re-encode failed");
@@ -858,22 +867,21 @@ v/void/voidRoutine u32/inputVal
         let src = r#"ns demo/shapes.
 
 : @dc l9000111
-pub struct point :: i32 i32.
+pub struct point } i32 i32.
 
 : @dc l9000112
-pub struct treeNode ::
-    point
-    l/treeNode
-.
+pub struct treeNode
+    point.
+    l/treeNode.
 
-pub tup: ::/UNIT tupNew: ::.
-pub point/ORIGIN structNew point: i32:0 i32:0 ::.
+pub tup: }/UNIT tupNew: }.
+pub point/ORIGIN structNew point: i32:0 i32:0 }.
 
-pub v/tup: i32 b l/u8 ::/step point/p
-    let tup: i32 ::/single tupNew: field /p u32:0 ::.
-    const point/moved with /p u32:1 add field /single u32:0 i32:5.
-    const treeNode/root structNew treeNode: /moved l/treeNode: :: ::.
-    tupNew: field field /root u32:0 u32:1 eq /moved /ORIGIN b"ok" ::.
+pub v/tup: i32 b l/u8 }/step point/p
+    let tup: i32 }/single tupNew: field /p u32:0 } }.
+    const point/moved with /p u32:1 add field /single u32:0 } i32:5.
+    const treeNode/root structNew treeNode: /moved l/treeNode: } }.
+    tupNew: field field /root u32:0 } u32:1 } eq /moved /ORIGIN } b"ok" }.
 "#;
         let tokens1 = sl3_to_dc_tokens(src).expect("encode tuples/structs");
         assert_module_token_dc_framing_balanced(
@@ -917,15 +925,15 @@ pub struct point
     i32/x.
     i32/y.
 
-struct inlinePair :: s/label dcs/key.
+struct inlinePair } s/label dcs/key.
 
 pub enum choice
     empty.
     point/pt.
 
-enum inlineTag :: noneVal i128/big.
+enum inlineTag } noneVal i128/big.
 
-pub enum neverTag ::.
+pub enum neverTag }.
 
 pub i128/WIDE_CONST i128:-123456789012345678901234567890.
 const dc/ATOM_CONST dc:256.
@@ -933,7 +941,7 @@ const dc/FMT_CONST dc:f657.
 const s/EMPTY_STR "".
 const s/DCTS_STR "Hi @256@ /" // /n".
 
-v/never/absurd neverTag/n :: match /n ::.
+v/never/absurd neverTag/n } match /n }.
 
 pub v/result/i32/exerciseOps i32/a i32/rhs
     test checks roundtrip ops
@@ -941,33 +949,32 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
         out result/i32:ok i32:6
     const meter/m wrap /a meter.
     const i32/unw unwrap /m.
-    const point/p structNew point: x /unw y /rhs ::.
+    const point/p structNew point: x /unw y /rhs }.
     const point/p2 with /p x field /p y.
     const dcs/k dcsFromS "k".
-    const inlinePair/ip structNew inlinePair: label sFromDcs /k key /k ::.
+    const inlinePair/ip structNew inlinePair: label sFromDcs /k } key /k }.
     const u64/blen byteLen field /ip label.
     const dc/rd dcFromU128 u128FromDc /ATOM_CONST.
     const option/dc/missing option/dc:none.
     const option/dc/present option/dc:some /FMT_CONST.
-    const b/chk1 and eq /rd /ATOM_CONST and isSome /present isNone /missing.
+    const b/chk1 and eq /rd /ATOM_CONST } and isSome /present } isNone /missing.
     const choice/c choice:empty.
     const choice/c2 choice:pt /p2.
     const result/rat/r makeRat int:123456789012345678901234567890 int:-4.
-    const i32/m1 neg? shl? shr? /unw u32:1 u32:1.
-    const i32/m2 truncRem? mod? /m1 /rhs /rhs.
-    const result/i32/fin okOr get l/i32: i32:1 i32:2 :: u64:0 error:parseFailure.
+    const i32/m1 neg? shl? shr? /unw u32:1 } u32:1.
+    const i32/m2 truncRem? mod? /m1 /rhs } /rhs.
+    const result/i32/fin okOr get l/i32: i32:1 i32:2 } u64:0 } error:parseFailure.
     const i32/finUnw unwrapOr /fin i32:0.
-    const option/l/i32/sl slice l/i32: i32:1 i32:2 :: u64:0 u64:1.
+    const option/l/i32/sl slice l/i32: i32:1 i32:2 } u64:0 u64:1.
     const l/s/parts explode ":" "a:b".
     const s/joined implode ":" /parts.
-    const b/bok and isOk /fin isErr result/i32:err error:overflow.
+    const b/bok and isOk /fin } isErr result/i32:err error:overflow.
     let buf/i32/scratch bufNew i32 u64:2.
     const result/void/bw bufSet /scratch u64:0 /m2.
     const i32/matched
         match /c2
             case empty i32:0.
             case pt point/inner field /inner x.
-        ::.
     const i32/errVal
         match error:invalidEncoding
             case overflow i32:1.
@@ -978,16 +985,17 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
             case unexpectedNone i32:6.
             case frozenBuffer i32:7.
             else i32:8.
-        ::.
     const result/i32/tailCheck
         if or /chk1 /bok
-            result/i32:ok /matched
+            result/i32:ok /matched.
+        else
             result/i32:err error:unexpectedNone.
-    const i32/finv do?
-        const i32/tcVal /tailCheck?.
-        result/i32:ok add? /tcVal conv? int:5 i32.
-    ::.
-    result/i32:ok add? add? /finv /finUnw /errVal.
+    const i32/finv
+        v/result/i32? }
+                const i32/tcVal /tailCheck?.
+                result/i32:ok add? /tcVal conv? int:5 i32.
+            }.
+    result/i32:ok add? add? /finv /finUnw } /errVal.
 "#;
         let tokens1 = sr3_to_dc_tokens(roundtrip_src)
             .expect("encode StageR 3 module to Token Dcs");
@@ -1020,7 +1028,7 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
         assert!(formatted1.contains("\"Hi @256@ /\" // /n\""));
         assert!(formatted1.contains("brand i32/meter."));
         assert!(formatted1.contains("type u64/opaqueId."));
-        assert!(formatted1.contains("enum neverTag ::."));
+        assert!(formatted1.contains("enum neverTag }."));
     }
 
     #[crate::ctb_test]
@@ -1041,7 +1049,7 @@ pub v/u32/runInline u32/x
         // StageL 3 named routines support `rec` (`Dc 2242`) directly, while rejecting `dc/599`.
         let sl3_rec_src = r#"ns demo/sl3_rec.
 
-pub v/u32/countDown u32/n :: if eq /n u32:0 u32:0 rec sub /n u32:1.
+pub v/u32/countDown u32/n } if eq /n u32:0 } u32:0 rec sub /n u32:1.
 "#;
         let sl3_rec_toks =
             sl3_to_dc_tokens(sl3_rec_src).expect("encode sl3 rec");
@@ -1055,15 +1063,17 @@ pub v/u32/countDown u32/n :: if eq /n u32:0 u32:0 rec sub /n u32:1.
 
 pub v/result/u32/runSr3Inline u32/x
     let u32/acc /x.
-    v/void u32/delta ::
+    v/void u32/delta }
             set /acc wrapAdd /acc /delta.
-        :: u32:5.
-    const u32/zeroArg v/u32 :: u32:7 ::.
-    const u32/summed v/result/u32? u32/n u32/cur ::
+            set /acc wrapAdd /acc u32:0.
+        } u32:5.
+    const u32/zeroArg v/u32 } u32:7 }.
+    const u32/summed v/result/u32? u32/n u32/cur }
             if eq /n u32:0
-                result/u32:ok /cur
-                rec sub? /n u32:1 add? /cur /n.
-        :: u32:4 /acc.
+                result/u32:ok /cur.
+            else
+                rec sub? /n u32:1 } add? /cur /n.
+        } u32:4 /acc.
     add /summed /zeroArg.
 "#;
         let sr3_tokens = sr3_to_dc_tokens(sr3_src).expect("encode inline sr3");
@@ -1084,12 +1094,12 @@ pub v/result/u32/runSr3Inline u32/x
             dc_tokens_to_sr3(&sr3_tokens).expect("decode inline sr3");
         assert!(
             sr3_fmt1.contains(
-                "    v/void u32/delta ::\n            set /acc wrapAdd /acc /delta.\n        :: u32:5."
+                "    v/void u32/delta }\n            set /acc wrapAdd /acc /delta.\n            set /acc wrapAdd /acc u32:0.\n        } u32:5."
             ),
-            "Formatted StageR 3 multi-line inline routine must indent body +8 and closing '::' +4:\n{sr3_fmt1}"
+            "Formatted StageR 3 multi-line inline routine must indent body +8 and closing '}}' +4:\n{sr3_fmt1}"
         );
         assert!(
-            sr3_fmt1.contains("rec sub? /n u32:1 add? /cur /n."),
+            sr3_fmt1.contains("rec sub? /n u32:1 } add? /cur /n."),
             "Formatted StageR 3 recursive call must emit 'rec':\n{sr3_fmt1}"
         );
         let sr3_tokens2 =
@@ -1115,15 +1125,14 @@ pub v/u32/recur u32/n
         in u32:4
         out u32:24.
     if eq /n u32:0
-        u32:1
-        do
-            const v/u32/nestedHelper u32/k
-                if eq /k u32:0 u32:1 rec wrapSub /k u32:1.
-            const u32/innerSelf v/u32 u32/m ::
-                    if eq /m u32:0 nestedHelper u32:2 rec wrapSub /m u32:1.
-                :: u32:1.
-            wrapMul wrapAdd /n wrapSub /innerSelf u32:1 recur wrapSub /n u32:1.
-        ::.
+        u32:1.
+    else
+        const v/u32/nestedHelper u32/k
+            if eq /k u32:0 } u32:1 rec wrapSub /k u32:1.
+        const u32/innerSelf v/u32 u32/m }
+                if eq /m u32:0 } nestedHelper u32:2 } rec wrapSub /m u32:1.
+            } u32:1.
+        wrapMul wrapAdd /n wrapSub /innerSelf u32:1 } } recur wrapSub /n u32:1.
 "#;
         let parsed =
             parse_sr3_module(shadow_src).expect("parse sr3 decomp module");
@@ -1209,7 +1218,8 @@ pub v/l/u8/longMsg u32/firstParam u32/secondParam u32/thirdParam u32/fourthParam
         out b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-extra-tail-bytes!/n".
     const u32/sum wrapAdd /firstParam wrapAdd /secondParam wrapAdd /thirdParam wrapAdd /fourthParam /fifthParam.
     if eq /sum u32:15
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-extra-tail-bytes!/n"
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-extra-tail-bytes!/n".
+    else
         b"short".
 "#;
         let formatted_sl3 =
@@ -1223,7 +1233,7 @@ pub v/l/u8/longMsg u32/firstParam u32/secondParam u32/thirdParam u32/fourthParam
             );
         }
         assert!(
-            formatted_sl3.contains("concat b\""),
+            formatted_sl3.contains("concat\n") && formatted_sl3.contains("b\""),
             "Expected overlong byte literal to split into concat chain:\n{formatted_sl3}"
         );
         let formatted_sl3_2 = format_sl3_source_strict(&formatted_sl3)
@@ -1239,8 +1249,9 @@ pub v/s/longDcts u64/alphaParam u64/betaParam u64/gammaParam u64/deltaParam u64/
     test splits overlong dcts literal losslessly
         in u64:1 u64:2 u64:3 u64:4 u64:5
         out "Prefix @256@ middle text that is intentionally well over seventy-nine columns long with /n and /" quotes @f657@ end!".
-    if eq wrapAdd /alphaParam /betaParam u64:3
-        "Prefix @256@ middle text that is intentionally well over seventy-nine columns long with /n and /" quotes @f657@ end!"
+    if eq wrapAdd /alphaParam /betaParam } u64:3
+        "Prefix @256@ middle text that is intentionally well over seventy-nine columns long with /n and /" quotes @f657@ end!".
+    else
         "fallback".
 "#;
         let formatted_sr3 =
@@ -1254,7 +1265,7 @@ pub v/s/longDcts u64/alphaParam u64/betaParam u64/gammaParam u64/deltaParam u64/
             );
         }
         assert!(
-            formatted_sr3.contains("concat \""),
+            formatted_sr3.contains("concat\n") && formatted_sr3.contains("\""),
             "Expected overlong Dcts literal to split into concat chain:\n{formatted_sr3}"
         );
         let formatted_sr3_2 = format_sr3_source_strict(&formatted_sr3)
@@ -1289,11 +1300,11 @@ pub v/u32/classify u32/x
         in u32:9
         out u32:40
     if eq /x u32:0
-        u32:10
+        u32:10.
     elif eq /x u32:1
-        u32:20
+        u32:20.
     elif eq /x u32:2
-        u32:30
+        u32:30.
     else
         u32:40.
 "#;
@@ -1313,11 +1324,14 @@ pub v/u32/classify u32/x
         in u32:9
         out u32:40
     if eq /x u32:0
-        u32:10
+        u32:10.
+    else
         if eq /x u32:1
-            u32:20
+            u32:20.
+        else
             if eq /x u32:2
-                u32:30
+                u32:30.
+            else
                 u32:40.
 "#;
         let mod_elif = parse_module(sl3_elif).expect("parse sl3 elif");
@@ -1349,36 +1363,35 @@ pub v/u32/classify u32/x
         let sr3_src = r#"ns demo/elif_sr3.
 
 pub enum tag
-    a
-    b
+    a.
+    b.
     c.
 
 pub v/result/u32/step tag/t u32/x
     test branches and propagates
-        in tag:a u32:1
+        in tag:a } u32:1
         out result/u32:ok u32:21
     test match fallback untouched by inner two-way if
-        in tag:c u32:5
+        in tag:c } u32:5
         out result/u32:ok u32:99
     match /t
         case a
             add u32:1
                 if? eq /x u32:0
-                    result/u32:ok u32:10
+                    result/u32:ok u32:10.
                 elif eq /x u32:1
-                    result/u32:ok u32:20
+                    result/u32:ok u32:20.
                 else
-                    result/u32:ok u32:30
+                    result/u32:ok u32:30.
         case b
-            if eq /x u32:0 u32:1 else u32:2
+            if eq /x u32:0 } u32:1 else u32:2.
         else
-            result/u32:ok u32:99
-    ::.
+            result/u32:ok u32:99.
 "#;
         // Fix `case b` type to `result/u32` so all arms unify.
         let sr3_valid = sr3_src.replace(
-            "if eq /x u32:0 u32:1 else u32:2",
-            "if eq /x u32:0 result/u32:ok u32:1 result/u32:ok u32:2",
+            "if eq /x u32:0 } u32:1 else u32:2.",
+            "if eq /x u32:0 } result/u32:ok u32:1 } result/u32:ok u32:2.",
         );
         let fmt_sr3 = format_sr3_source_strict(&sr3_valid).expect("format sr3");
         assert_eq!(

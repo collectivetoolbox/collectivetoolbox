@@ -1042,7 +1042,7 @@ pub v/buf/u8/badRet :: bufNew u8 u64:4.
         // Nested list of buf (l/buf/u8) fails
         let nested_buf_src = r#"
 v/u32/badNested
-    let l/buf/u8/xs l/buf/u8: bufNew u8 u64:1 ::.
+    let l/buf/u8/xs l/buf/u8: bufNew u8 u64:1 } }.
     u32:0.
 "#;
         let err = validate_module(&parse_module(nested_buf_src).unwrap())
@@ -1069,10 +1069,11 @@ v/u32/f
         // Shadowing outer variable in nested block fails
         let shadow_src = r#"
 v/u32/f u32/p
-    if true do
+    if true
         let u32/p u32:3.
         u32/p.
-    :: u32:0.
+    else
+        u32:0.
 "#;
         let err = validate_module(&parse_module(shadow_src).unwrap())
             .expect_err("Shadowing param must fail");
@@ -1113,10 +1114,8 @@ v/u32/f
         let one_branch_src = r#"
 v/u32/f b/cond
     let u32/x.
-    if b/cond do
+    if b/cond
         set u32/x u32:1.
-        u32:0.
-    :: u32:0.
     u32/x.
 "#;
         validate_module(&parse_module(one_branch_src).unwrap())
@@ -1126,9 +1125,8 @@ v/u32/f b/cond
         let while_init_src = r#"
 v/u32/f b/cond
     let u32/x.
-    while b/cond do
+    while b/cond
         set u32/x u32:1.
-    ::.
     u32/x.
 "#;
         validate_module(&parse_module(while_init_src).unwrap())
@@ -1138,11 +1136,10 @@ v/u32/f b/cond
         let both_or_never_ok = r#"
 v/u32/f b/cond
     let u32/x.
-    if b/cond do
+    if b/cond
         set u32/x u32:42.
-    :: do
+    else
         fault.
-    ::.
     u32/x.
 "#;
         validate_module(&parse_module(both_or_never_ok).unwrap())
@@ -1222,10 +1219,9 @@ v/l/u32/f :: l/u8: u8:1 u8:2 ::.
         // break outside loop or inside nested verb fails
         let bad_break_nested = r#"
 v/u32/f
-    while true do
-        const v/void/stopper :: break.
+    while true
+        const v/void/stopper } break.
         stopper.
-    ::.
     u32:0.
 "#;
         let err = validate_module(&parse_module(bad_break_nested).unwrap())
@@ -1272,17 +1268,16 @@ v/u8/stepAdd u8/x u8/y :: add /x /y.
 
 pub v/b/checkAll b/abortEarly
     if /abortEarly
-        eq solo fault i32:0
-        do
-            let i32/acc i32:0.
-            set /acc modStageLInternal i32:41 i32:42.
-            if eq /acc i32:41 nop fault.
-            const u8/res8 stepAdd u8:2 /u8Unit.
-            const i32/res32 stepAdd i32:40 /i32Unit.
-            const i64/res64 stepAdd i64:99 /i64Unit.
-            const l/u8/resBytes stepAdd b"abcdef" u64:3.
-            and eq /res8 u8:3 and eq /res32 i32:41 and eq /res64 i64:100 eq /resBytes b"abc".
-        ::.
+        eq solo fault } i32:0.
+    else
+        let i32/acc i32:0.
+        set /acc modStageLInternal i32:41 i32:42.
+        if eq /acc i32:41 } nop fault.
+        const u8/res8 stepAdd u8:2 /u8Unit.
+        const i32/res32 stepAdd i32:40 /i32Unit.
+        const i64/res64 stepAdd i64:99 /i64Unit.
+        const l/u8/resBytes stepAdd b"abcdef" u64:3.
+        and eq /res8 u8:3 } and eq /res32 i32:41 } and eq /res64 i64:100 } eq /resBytes b"abc".
 "#;
         let ws = parse_and_validate_workspace(&[
             ModuleInput {
@@ -1462,21 +1457,21 @@ v/i32/outer i32/x
     fn test_tuples_and_positional_structs_validation() {
         // 1. Valid: 0/1/3-ary tuples, recursive `l/node`, coinductive `eq`/`ne`, cross-module alias + overloading.
         let lib_src = r#"ns geo/core.
-pub struct point :: i32 i32.
-pub struct tree :: point l/tree.
-pub point/ORIGIN structNew point: i32:0 i32:0 ::.
-pub v/i32/norm point/p :: add field /p u32:0 field /p u32:1.
-pub v/i32/norm i32/x :: /x.
+pub struct point } i32 i32.
+pub struct tree } point l/tree.
+pub point/ORIGIN structNew point: i32:0 i32:0 }.
+pub v/i32/norm point/p } add field /p u32:0 } field /p u32:1.
+pub v/i32/norm i32/x } /x.
 "#;
         let app_src = r#"ns geo/app.
-use geo/core: point as pt tree ORIGIN norm ::.
+use geo/core: point as pt tree ORIGIN norm }.
 
 pub v/b/check pt/a
-    const tup: ::/u tupNew: ::.
-    const tup: pt b ::/pair tupNew: with /a u32:0 i32:9 true ::.
-    const tree/t1 structNew tree: field /pair u32:0 l/tree: :: ::.
-    const tree/t2 structNew tree: structNew pt: i32:9 field /a u32:1 :: l/tree: :: ::.
-    and eq /u tupNew: :: and eq /t1 /t2 eq norm /ORIGIN norm i32:0.
+    const tup: }/u tupNew: }.
+    const tup: pt b }/pair tupNew: with /a u32:0 i32:9 } true }.
+    const tree/t1 structNew tree: field /pair u32:0 } l/tree: } }.
+    const tree/t2 structNew tree: structNew pt: i32:9 field /a u32:1 } } l/tree: } }.
+    and eq /u tupNew: } } and eq /t1 /t2 } eq norm /ORIGIN } norm i32:0.
 "#;
         let ws = parse_and_validate_workspace(&[
             ModuleInput {
@@ -1516,10 +1511,10 @@ v/b/cmp :: eq structNew p1: i32:1 i32:2 :: structNew p2: i32:1 i32:2 ::.
 
         // 4. Transitive `buf/T` prohibitions (`pub struct`, `l/holder`, `eq`, `const`).
         for bad_buf in [
-            "pub struct holder :: buf/u8.",
-            "struct holder :: buf/u8.\nv/u64/f :: len l/holder: ::.",
-            "struct holder :: buf/u8.\nv/b/f :: eq structNew holder: bufNew u8 u64:0 :: structNew holder: bufNew u8 u64:0 ::.",
-            "struct holder :: buf/u8.\nconst holder/H structNew holder: bufNew u8 u64:0 ::.",
+            "pub struct holder } buf/u8.",
+            "struct holder } buf/u8.\nv/u64/f } len l/holder: }.",
+            "struct holder } buf/u8.\nv/b/f } eq structNew holder: bufNew u8 u64:0 } } structNew holder: bufNew u8 u64:0 } }.",
+            "struct holder } buf/u8.\nconst holder/H structNew holder: bufNew u8 u64:0 } }.",
         ] {
             assert!(
                 validate_module(&parse_module(bad_buf).unwrap()).is_err(),
@@ -1546,30 +1541,27 @@ v/b/cmp :: eq structNew p1: i32:1 i32:2 :: structNew p2: i32:1 i32:2 ::.
         // definite assignment along every non-never arm and 0-variant enum.
         let valid = r#"ns demo/matchok.
 
-enum emptyEnum ::.
+enum emptyEnum }.
 
 enum color
     red.
     i32/rgb.
 
-v/never/absurd emptyEnum/e :: match /e ::.
+v/never/absurd emptyEnum/e } match /e }.
 
 v/i32/allArms color/c option/i32/opt error/e result/void/rv
     let i32/assigned.
     match /c
         case red set /assigned i32:1.
         case rgb i32/val set /assigned /val.
-    ::.
     const i32/optVal
         match /opt
             case none i32:0.
             case some i32/x /x.
-        ::.
     const i32/rvVal
         match /rv
             case ok i32:0.
             case err error/_ev i32:1.
-        ::.
     const i32/errVal
         match /e
             case overflow i32:1.
@@ -1583,7 +1575,6 @@ v/i32/allArms color/c option/i32/opt error/e result/void/rv
             case numberOutsideShortDcRange i32:9.
             case numberOutsideFormatRange i32:10.
             case numberOutsideUnicodeRange i32:11.
-        ::.
     wrapAdd /assigned wrapAdd /optVal wrapAdd /rvVal /errVal.
 "#;
         validate_sr3(valid)?;
@@ -1595,7 +1586,6 @@ v/i32/f option/i32/opt
     match /opt
         case none nop.
         case some i32/val set /x /val.
-    ::.
     /x.
 "#;
         assert!(validate_sr3(missing_assign).is_err());
@@ -1606,7 +1596,6 @@ v/i32/f result/void/rv
     match /rv
         case ok i32/x /x.
         case err error/_ev i32:0.
-    ::.
 "#;
         assert!(validate_sr3(bad_res_void_bind).is_err());
 
@@ -1616,7 +1605,6 @@ v/i32/f error/e
     match /e
         case overflow i32:1.
         case divisionByZero i32:2.
-    ::.
 "#;
         assert!(validate_sr3(missing_err_tag).is_err());
 
@@ -1626,7 +1614,6 @@ v/i32/f option/i32/opt
         case none i32:0.
         case none i32:1.
         case some i32/x /x.
-    ::.
 "#;
         assert!(validate_sr3(dup_arm).is_err());
 
@@ -1636,7 +1623,6 @@ v/i32/f option/i32/opt
         case none i32:0.
         case some i32/x /x.
         else i32:2.
-    ::.
 "#;
         assert!(validate_sr3(redundant_else).is_err());
         Ok(())
@@ -1681,12 +1667,12 @@ pub v/secretId/make u64/n :: wrap /n secretId.
 pub v/u64/expose secretId/sec :: unwrap /sec.
 "#;
         let ok_caller = r#"ns demo/user.
-use demo/opaque: secretId publicTag make expose ::.
+use demo/opaque: secretId publicTag make expose }.
 
 pub v/result/u64/useBoth u64/x
     const secretId/sec make /x.
     const publicTag/pubVal wrap /x publicTag.
-    add expose /sec unwrap /pubVal.
+    add expose /sec } unwrap /pubVal.
 "#;
         parse_and_validate_stager_workspace(&[
             ModuleInput {
@@ -1798,20 +1784,19 @@ v/u32/bad i32/x :: conv /x u32.
 
         // Widening `conv` (`u8 -> i32 -> i128 -> int -> rat`) is directly typed!
         let valid_conv = r#"ns demo/c2.
-v/rat/widen u8/x :: conv conv conv conv /x i32 i128 int rat.
-v/result/i64/narrow rat/r :: conv /r i64.
+v/rat/widen u8/x } conv conv conv conv /x i32 } i128 } int } rat.
+v/result/i64/narrow rat/r } conv /r i64.
 "#;
         validate_sr3(valid_conv)?;
 
         // Linear `buf/T`: `bufSet` after `bufFreeze` fails statically, as does
         // placing `buf/T` in a `pub struct` or `l/buf/T`!
         let use_after_freeze = r#"ns demo/b1.
-v/result/void/bad :: do
+v/result/void/bad
     let buf/i32/mbuf bufNew i32 u64:2.
     const l/i32/frozen bufFreeze /mbuf.
     const u64/_len len /frozen.
     bufSet /mbuf u64:0 i32:9.
-::.
 "#;
         assert!(validate_sr3(use_after_freeze).is_err());
 
@@ -1875,21 +1860,21 @@ pub v/option/i32/maybeNone :: option/i32:none.
     -> Result<()> {
         let stage1_src = r#"ns demo/s1types.
 
-pub struct posPair :: i32 i32.
-pub struct internalPairStageLInternal :: i32 i32.
+pub struct posPair } i32 i32.
+pub struct internalPairStageLInternal } i32 i32.
 
-pub v/posPair/mkPair i32/a i32/b :: structNew posPair: /a /b ::.
-pub v/i32/sumPair posPair/p :: add field /p u32:0 field /p u32:1.
+pub v/posPair/mkPair i32/a i32/b } structNew posPair: /a /b }.
+pub v/i32/sumPair posPair/p } add field /p u32:0 } field /p u32:1.
 "#;
 
         let sr3_valid = r#"ns demo/sruser.
-use demo/s1types: posPair mkPair sumPair ::.
+use demo/s1types: posPair mkPair sumPair }.
 
 pub struct holder
     posPair/item.
 
 pub v/i32/useOpaque i32/a i32/b
-    const holder/h structNew holder: item mkPair /a /b ::.
+    const holder/h structNew holder: item mkPair /a /b } }.
     sumPair field /h item.
 "#;
         let ws = parse_and_validate_workspace(&[
@@ -1919,9 +1904,9 @@ pub v/i32/useOpaque i32/a i32/b
 
         // Constructing or projecting an opaque Stage 1 positional struct in `.sr3` fails.
         for bad_sr3 in [
-            "ns demo/srbad1.\nuse demo/s1types: internalPairStageLInternal ::.\nv/i32/f :: i32:0.\n",
-            "ns demo/srbad2.\nuse demo/s1types: posPair mkPair ::.\nv/i32/f :: field mkPair i32:1 i32:2 u32:0.\n",
-            "ns demo/srbad3.\nuse demo/s1types: posPair ::.\nv/posPair/f :: structNew posPair: i32:1 i32:2 ::.\n",
+            "ns demo/srbad1.\nuse demo/s1types: internalPairStageLInternal }.\nv/i32/f } i32:0.\n",
+            "ns demo/srbad2.\nuse demo/s1types: posPair mkPair }.\nv/i32/f } field mkPair i32:1 i32:2 } u32:0.\n",
+            "ns demo/srbad3.\nuse demo/s1types: posPair }.\nv/posPair/f } structNew posPair: i32:1 i32:2 }.\n",
         ] {
             let res = parse_and_validate_workspace(&[
                 ModuleInput {
@@ -1950,25 +1935,23 @@ pub v/i32/useOpaque i32/a i32/b
     #[crate::ctb_test]
     fn stager_get_accepts_live_buf_and_rejects_frozen_buf() -> Result<()> {
         let valid_src = r#"ns demo/bufget_ok.
-v/result/i32/peekFirst :: do
+v/result/i32/peekFirst
     let buf/i32/b bufNew i32 u64:2.
     bufPush /b i32:7.
     let option/i32/x get /b u64:0.
     let l/i32/out bufFreeze /b.
     const u64/_n len /out.
     okOr /x error:unexpectedNone.
-::.
 "#;
         validate_sr3(valid_src)?;
 
         let frozen_src = r#"ns demo/bufget_frozen.
-v/option/i32/peekAfterFreeze :: do
+v/option/i32/peekAfterFreeze
     let buf/i32/b bufNew i32 u64:2.
     bufPush /b i32:7.
     let l/i32/out bufFreeze /b.
     const u64/_n len /out.
     get /b u64:0.
-::.
 "#;
         let err = validate_sr3(frozen_src)
             .expect_err("get after bufFreeze must fail validation")
@@ -1994,8 +1977,8 @@ v/option/s/bad :: slice "hello" u64:0 u64:2.
         );
 
         let valid_src = r#"ns demo/slice_ok.
-v/option/dcs/subDcs dcs/xs :: slice /xs u64:0 u64:2.
-v/option/l/u8/subList :: slice l/u8: u8:1 u8:2 :: u64:0 u64:1.
+v/option/dcs/subDcs dcs/xs } slice /xs u64:0 u64:2.
+v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
 "#;
         validate_sr3(valid_src)?;
         Ok(())
@@ -2013,22 +1996,22 @@ v/option/l/u8/subList :: slice l/u8: u8:1 u8:2 :: u64:0 u64:1.
         );
         let s2_src = concat!(
             "ns std/mxs.\n",
-            "use std/mxs: box baseInc ::.\n",
+            "use std/mxs: box baseInc }.\n",
             "pub type u32/tag.\n",
-            "pub enum kind :: small large.\n",
+            "pub enum kind } small large.\n",
             "pub i32/STEP i32:2.\n",
-            "pub v/i32/over i32/x :: unwrapOr add baseInc /x /STEP i32:0.\n",
-            "pub v/u32/over u32/x :: /x.\n",
-            "pub v/dcs/toDcs l/dc/xs :: conv /xs dcs.\n",
-            "pub v/l/dc/toList dcs/xs :: conv /xs l/dc.\n",
-            "pub v/dc/mkSurr :: dcFromU128 u128:55296.\n",
+            "pub v/i32/over i32/x } unwrapOr add baseInc /x } /STEP } i32:0.\n",
+            "pub v/u32/over u32/x } /x.\n",
+            "pub v/dcs/toDcs l/dc/xs } conv /xs dcs.\n",
+            "pub v/l/dc/toList dcs/xs } conv /xs l/dc.\n",
+            "pub v/dc/mkSurr } dcFromU128 u128:55296.\n",
         );
         let clean_caller = concat!(
             "ns app/caller.\n",
-            "use std/mxs: baseInc STEP over toDcs toList mkSurr ::.\n",
+            "use std/mxs: baseInc STEP over toDcs toList mkSurr }.\n",
             "pub v/i32/run\n",
             "    const dc/surr mkSurr.\n",
-            "    const dcs/chars toDcs l/dc: /surr dc:ud800 ::.\n",
+            "    const dcs/chars toDcs l/dc: /surr dc:ud800 }.\n",
             "    const l/dc/back toList /chars.\n",
             "    const error/e1 error:numberOutsideDcRange.\n",
             "    const error/e2 error:numberOutsideShortDcRange.\n",
@@ -2036,7 +2019,7 @@ v/option/l/u8/subList :: slice l/u8: u8:1 u8:2 :: u64:0 u64:1.
             "    const error/e4 error:numberOutsideUnicodeRange.\n",
             "    const i32/o1 over baseInc i32:3.\n",
             "    const u32/o2 over u32:9.\n",
-            "    const b/chk and eq len /back u64:2 and eq /o2 u32:9 and ne /e1 /e2 ne /e3 /e4.\n",
+            "    const b/chk and eq len /back } u64:2 } and eq /o2 u32:9 } and ne /e1 /e2 } ne /e3 /e4.\n",
             "    if /chk /o1 /STEP.\n",
         );
         parse_and_validate_workspace(&[

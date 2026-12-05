@@ -281,40 +281,45 @@ v/l/u8/step l/u8/input
         let sg = SeedGraphIndex::shared()?;
         let src = r#"
 v/l/u8/step l/u8/mode
-    do
-        if eq /mode b"TRAP_ADD_U8" do let u8/x add u8:200 u8:56. return b"bad". :: nop.
-        if eq /mode b"TRAP_REM_MIN" do let i32/x rem i32:-2147483648 i32:-1. return b"bad". :: nop.
-        if eq /mode b"TRAP_SHL_WIDE" do let u8/x shl u8:1 u32:8. return b"bad". :: nop.
-        if eq /mode b"TRAP_CONV_NEG" do let u8/x conv i32:-1 u8. return b"bad". :: nop.
-        if eq /mode b"TRAP_BUF_FROZEN" do
-            let buf/u8/bf bufFill u8:1 u64:2.
-            let l/u8/fr bufFreeze /bf.
-            bufPush /bf u8:9.
-            return /fr.
-        :: nop.
+    if eq /mode b"TRAP_ADD_U8"
+        let u8/x add u8:200 u8:56.
+        return b"bad".
+    if eq /mode b"TRAP_REM_MIN"
+        let i32/x rem i32:-2147483648 i32:-1.
+        return b"bad".
+    if eq /mode b"TRAP_SHL_WIDE"
+        let u8/x shl u8:1 u32:8.
+        return b"bad".
+    if eq /mode b"TRAP_CONV_NEG"
+        let u8/x conv i32:-1 u8.
+        return b"bad".
+    if eq /mode b"TRAP_BUF_FROZEN"
+        let buf/u8/bf bufFill u8:1 u64:2.
+        let l/u8/fr bufFreeze /bf.
+        bufPush /bf u8:9.
+        return /fr.
 
-        if ne add u8:200 u8:55 u8:255 fault nop.
-        if ne sub u8:10 u8:3 u8:7 fault nop.
-        if ne mul u8:15 u8:17 u8:255 fault nop.
-        if ne add mul i32:7 i32:-3 sub i32:7 i32:-3 i32:-11 fault nop.
-        if ne rem i32:-17 i32:5 i32:-2 fault nop.
-        if ne neg i32:42 i32:-42 fault nop.
-        if ne add rem i64:-19 i64:5 neg i64:5 i64:-9 fault nop.
-        if ne div mul u64:9 u64:10 u64:3 u64:30 fault nop.
-        if ne bitXor wrapAdd u8:250 u8:10 bitNot wrapMul u8:250 wrapSub u8:250 u8:10 u8:155 fault nop.
-        if ne bitXor shl u8:171 u32:2 bitOr shr u8:171 u32:2 bitXor rotl u8:171 u32:11 rotr u8:171 u32:11 u8:134 fault nop.
-        if ne shr i32:-16 u32:2 i32:-4 fault nop.
-        if ne add mul clz u8:24 u32:100 add mul ctz u8:24 u32:10 popcnt u8:24 u32:332 fault nop.
-        if ne add clz u64:1 add ctz u64:1 popcnt u64:1 u32:64 fault nop.
-        if ne conv u64:2147483647 i32 i32:2147483647 fault nop.
-        if ne bitcast i32:-1 u32 u32:4294967295 fault nop.
-        if ne bitcast u64:18446744073709551615 i64 i64:-1 fault nop.
-        : Short-circuit boolean ops must not divide by zero
-        let i32/zero i32:0.
-        if not or eq /zero i32:0 gt div i32:100 /zero i32:1 fault nop.
-        if and ne /zero i32:0 eq div i32:100 /zero i32:1 fault nop.
-        b"SCALARS_OK".
-    ::.
+    if ne add u8:200 u8:55 } u8:255 } fault.
+    if ne sub u8:10 u8:3 } u8:7 } fault.
+    if ne mul u8:15 u8:17 } u8:255 } fault.
+    if ne add mul i32:7 i32:-3 } sub i32:7 i32:-3 } i32:-11 } fault.
+    if ne rem i32:-17 i32:5 } i32:-2 } fault.
+    if ne neg i32:42 } i32:-42 } fault.
+    if ne add rem i64:-19 i64:5 } neg i64:5 } i64:-9 } fault.
+    if ne div mul u64:9 u64:10 } u64:3 } u64:30 } fault.
+    if ne bitXor wrapAdd u8:250 u8:10 } bitNot wrapMul u8:250 wrapSub u8:250 u8:10 } } } u8:155 } fault.
+    if ne bitXor shl u8:171 u32:2 } bitOr shr u8:171 u32:2 } bitXor rotl u8:171 u32:11 } rotr u8:171 u32:11 } } } u8:134 } fault.
+    if ne shr i32:-16 u32:2 } i32:-4 } fault.
+    if ne add mul clz u8:24 } u32:100 } add mul ctz u8:24 } u32:10 } popcnt u8:24 } } u32:332 } fault.
+    if ne add clz u64:1 } add ctz u64:1 } popcnt u64:1 } } u32:64 } fault.
+    if ne conv u64:2147483647 i32 } i32:2147483647 } fault.
+    if ne bitcast i32:-1 u32 } u32:4294967295 } fault.
+    if ne bitcast u64:18446744073709551615 i64 } i64:-1 } fault.
+    : Short-circuit boolean ops must not divide by zero
+    let i32/zero i32:0.
+    if not or eq /zero i32:0 } gt div i32:100 /zero } i32:1 } } fault.
+    if and ne /zero i32:0 } eq div i32:100 /zero } i32:1 } fault.
+    b"SCALARS_OK".
 "#;
         let ok_out = assert_self_hosted_matches_rust_wasm(
             src,
@@ -344,43 +349,41 @@ v/l/u8/step l/u8/mode
     -> Result<()> {
         let sg = SeedGraphIndex::shared()?;
         let src = r#"
-use std/assert: assertStageLInternal ::.
-use std/bytes: explode implode ::.
-use std/u128: u128Val u128New ::.
-use std/math: u8Min u8Max i32Min i32Max u32Min u32Max i64Min i64Max u64Min u64Max u128Max modStageLInternal canAdd canSub canMul canDiv canNeg wrapNeg add rotl clz ::.
+use std/assert: assertStageLInternal }.
+use std/bytes: explode implode }.
+use std/u128: u128Val u128New }.
+use std/math: u8Min u8Max i32Min i32Max u32Min u32Max i64Min i64Max u64Min u64Max u128Max modStageLInternal canAdd canSub canMul canDiv canNeg wrapNeg add rotl clz }.
 
 : Out-of-order intra-module top-level constants
 const i32/derivedConst add /baseConst i32:22.
 const i32/baseConst i32:20.
 
 v/l/u8/step l/u8/input
-    do
-        assertStageLInternal eq /derivedConst i32:42.
-        assertStageLInternal eq implode b"|" explode b"" b"abc" b"a|b|c".
-        assertStageLInternal eq modStageLInternal i32:-7 i32:3 i32:2.
-        assertStageLInternal eq dc/l8589978243 /i32Min i32:-1 i32:0.
-        assertStageLInternal eq dc/l8589978243 i32:-1 /i32Min /i32Max.
-        assertStageLInternal and not canAdd /i32Max i32:1 not canSub /i32Min i32:1.
-        assertStageLInternal and not canMul /i32Min i32:-1 not canDiv /i32Min i32:-1.
-        assertStageLInternal and not canNeg /i32Min eq wrapNeg /i32Min /i32Min.
-        assertStageLInternal eq modStageLInternal /i64Min i64:-1 i64:0.
-        assertStageLInternal and eq /u8Min u8:0 eq modStageLInternal /u8Max u8:10 u8:5.
-        assertStageLInternal and eq /u32Min u32:0 eq modStageLInternal /u32Max u32:10 u32:5.
-        assertStageLInternal and eq /u64Min u64:0 eq modStageLInternal /u64Max u64:10 u64:5.
-        assertStageLInternal not canAdd /u128Max u128New u64:1 u64:0.
-        assertStageLInternal eq add u128New u64:10 u64:0 u128New u64:32 u64:0 u128New u64:42 u64:0.
-        assertStageLInternal eq rotl u128New u64:1 u64:0 u32:64 u128New u64:0 u64:1.
-        assertStageLInternal eq clz u128New u64:1 u64:0 u32:127.
+    assertStageLInternal eq /derivedConst i32:42.
+    assertStageLInternal eq implode b"|" explode b"" b"abc" } b"a|b|c".
+    assertStageLInternal eq modStageLInternal i32:-7 i32:3 } i32:2.
+    assertStageLInternal eq dc/l8589978243 /i32Min i32:-1 } i32:0.
+    assertStageLInternal eq dc/l8589978243 i32:-1 /i32Min } /i32Max.
+    assertStageLInternal and not canAdd /i32Max i32:1 } not canSub /i32Min i32:1.
+    assertStageLInternal and not canMul /i32Min i32:-1 } not canDiv /i32Min i32:-1.
+    assertStageLInternal and not canNeg /i32Min } eq wrapNeg /i32Min } /i32Min.
+    assertStageLInternal eq modStageLInternal /i64Min i64:-1 } i64:0.
+    assertStageLInternal and eq /u8Min u8:0 } eq modStageLInternal /u8Max u8:10 } u8:5.
+    assertStageLInternal and eq /u32Min u32:0 } eq modStageLInternal /u32Max u32:10 } u32:5.
+    assertStageLInternal and eq /u64Min u64:0 } eq modStageLInternal /u64Max u64:10 } u64:5.
+    assertStageLInternal not canAdd /u128Max u128New u64:1 u64:0.
+    assertStageLInternal eq add u128New u64:10 u64:0 } u128New u64:32 u64:0 } u128New u64:42 u64:0.
+    assertStageLInternal eq rotl u128New u64:1 u64:0 } u32:64 } u128New u64:0 u64:1.
+    assertStageLInternal eq clz u128New u64:1 u64:0 } u32:127.
 
-        let l/l/u8/pieces explode b"," /input.
-        let buf/l/u8/mapped bufNew l/u8 len /pieces.
-        foreach l/u8/part /pieces do
-            if eq len /part u64:0
-                bufPush /mapped b"empty"
-                bufPush /mapped /part.
-        ::.
-        implode b"|" bufFreeze /mapped.
-    ::.
+    let l/l/u8/pieces explode b"," /input.
+    let buf/l/u8/mapped bufNew l/u8 len /pieces.
+    foreach l/u8/part: /pieces
+        if eq len /part } u64:0
+            bufPush /mapped b"empty".
+        else
+            bufPush /mapped /part.
+    implode b"|" bufFreeze /mapped.
 "#;
         let out = assert_self_hosted_matches_rust_wasm(
             src,
@@ -395,25 +398,22 @@ v/l/u8/step l/u8/input
     fn test_self_hosted_tuples_structs_captures_and_tail_calls() -> Result<()> {
         let geo_src = r#"ns geo/shapes.
 
-pub struct point :: u8 i32 i64.
-pub struct tree :: point l/tree l/u8.
+pub struct point } u8 i32 i64.
+pub struct tree } point l/tree l/u8.
 
-pub point/origin structNew point: u8:1 i32:0 i64:0 ::.
+pub point/origin structNew point: u8:1 i32:0 i64:0 }.
 
 pub v/point/shiftPoint point/p i32/dx i64/dz
     with
-        with /p u32:1 add field /p u32:1 /dx
+        with /p u32:1 add field /p u32:1 } /dx
         u32:2
-        add field /p u32:2 /dz.
+        add field /p u32:2 } /dz.
 
 pub v/i64/sumTree tree/node
-    do
-        let i64/total add conv field field /node u32:0 u32:1 i64 field field /node u32:0 u32:2.
-        foreach tree/child field /node u32:1 do
-            set /total add /total sumTree /child.
-        ::.
-        /total.
-    ::.
+    let i64/total add conv field field /node u32:0 } u32:1 } i64 } field field /node u32:0 } u32:2.
+    foreach tree/child: field /node u32:1
+        set /total add /total sumTree /child.
+    /total.
 "#;
         let mut files = vec![DiscoveredStagelFile {
             stage: ImplStage::Stage1,
@@ -460,17 +460,15 @@ pub v/i64/sumTree tree/node
         // Subcase A: n-ary tuples (0, 1, 4, 13 slots)
         let tup_only_src = r#"
 v/l/u8/step l/u8/input
-    do
-        let tup: ::/u0 tupNew: ::.
-        if ne /u0 tupNew: :: fault nop.
-        let tup: i64 ::/u1 tupNew: i64:99 ::.
-        if ne field /u1 u32:0 i64:99 fault nop.
-        let tup: u8 i64 b l/u8 ::/mix tupNew: u8:9 i64:-777 true b"tag" ::.
-        let tup: u8 i64 b l/u8 ::/mix2 with /mix u32:1 i64:424242.
-        if ne field /mix2 u32:1 i64:424242 fault nop.
-        if eq /mix /mix2 fault nop.
-        /input.
-    ::.
+    let tup: }/u0 tupNew: }.
+    if ne /u0 tupNew: } } fault.
+    let tup: i64 }/u1 tupNew: i64:99 }.
+    if ne field /u1 u32:0 } i64:99 } fault.
+    let tup: u8 i64 b l/u8 }/mix tupNew: u8:9 i64:-777 true b"tag" }.
+    let tup: u8 i64 b l/u8 }/mix2 with /mix u32:1 i64:424242.
+    if ne field /mix2 u32:1 } i64:424242 } fault.
+    if eq /mix /mix2 } fault.
+    /input.
 "#;
         let _ = assert_self_hosted_matches_rust_wasm(
             tup_only_src,
@@ -482,22 +480,17 @@ v/l/u8/step l/u8/input
         // Subcase B: captures & mutual tail recursion
         let cap_only_src = r#"
 v/u64/mutualOuter u64/n u64/acc
-    do
-        let u64/sharedStep u64:1.
-        const v/u64/nestedStep u64/leftover
-            if eq u64/leftover u64:0
-                u64/acc
-                do
-                    set u64/sharedStep u64:1.
-                    mutualOuter sub u64/leftover u64/sharedStep add u64/acc u64:1.
-                ::.
-        nestedStep u64/n.
-    ::.
+    let u64/sharedStep u64:1.
+    const v/u64/nestedStep u64/leftover
+        if eq u64/leftover u64:0
+            u64/acc.
+        else
+            set u64/sharedStep u64:1.
+            mutualOuter sub u64/leftover u64/sharedStep } add u64/acc u64:1.
+    nestedStep u64/n.
 v/l/u8/step l/u8/input
-    do
-        if ne mutualOuter u64:100 u64:0 u64:100 fault nop.
-        /input.
-    ::.
+    if ne mutualOuter u64:100 u64:0 } u64:100 } fault.
+    /input.
 "#;
         let _ = assert_self_hosted_matches_rust_wasm(
             cap_only_src,
@@ -508,34 +501,32 @@ v/l/u8/step l/u8/input
 
         // Subcase C: local struct + buf/struct + local nested routine + rec / dc/2242 tail recursion
         let loc_struct_src = r#"
-struct locPt :: u8 i32 i64.
-struct bufBox :: buf/i32 u32.
+struct locPt } u8 i32 i64.
+struct bufBox } buf/i32 u32.
 v/u64/topSelfTail u64/rem u64/acc
     if eq /rem u64:0
-        /acc
-        rec sub /rem u64:1 add /acc u64:1.
+        /acc.
+    else
+        rec sub /rem u64:1 } add /acc u64:1.
 v/l/u8/step l/u8/input
-    do
-        let bufBox/bb structNew bufBox: bufNew i32 u64:2 u32:7 ::.
-        bufPush field /bb u32:0 i32:-19.
-        let buf/locPt/pb bufNew locPt u64:2.
-        bufPush /pb structNew locPt: u8:1 i32:2 i64:3 ::.
-        let l/locPt/pts bufFreeze /pb.
-        if ne get /pts u64:0 structNew locPt: u8:1 i32:2 i64:3 :: fault nop.
-        let u64/capTicks u64:0.
-        const v/u64/localTail u64/rem u64/acc
-            if eq /rem u64:0
-                /acc
-                do
-                    set /capTicks add /capTicks u64:1.
-                    dc/2242 sub /rem u64:1 add /acc u64:2.
-                ::.
-        const u64/inlineTail localTail u64:20000 u64:0.
-        if ne /inlineTail u64:40000 fault nop.
-        if ne /capTicks u64:20000 fault nop.
-        if ne topSelfTail u64:10000 u64:5 u64:10005 fault nop.
-        /input.
-    ::.
+    let bufBox/bb structNew bufBox: bufNew i32 u64:2 } u32:7 }.
+    bufPush field /bb u32:0 } i32:-19.
+    let buf/locPt/pb bufNew locPt u64:2.
+    bufPush /pb structNew locPt: u8:1 i32:2 i64:3 }.
+    let l/locPt/pts bufFreeze /pb.
+    if ne get /pts u64:0 } structNew locPt: u8:1 i32:2 i64:3 } } fault.
+    let u64/capTicks u64:0.
+    const v/u64/localTail u64/rem u64/acc
+        if eq /rem u64:0
+            /acc.
+        else
+            set /capTicks add /capTicks u64:1.
+            dc/2242 sub /rem u64:1 } add /acc u64:2.
+    const u64/inlineTail localTail u64:20000 u64:0.
+    if ne /inlineTail u64:40000 } fault.
+    if ne /capTicks u64:20000 } fault.
+    if ne topSelfTail u64:10000 u64:5 } u64:10005 } fault.
+    /input.
 "#;
         let _ = assert_self_hosted_matches_rust_wasm(
             loc_struct_src,
@@ -545,84 +536,80 @@ v/l/u8/step l/u8/input
         .context("subcase C (local struct + buf/struct)")?;
 
         let app_src = r#"
-use geo/shapes: point as pt tree origin shiftPoint sumTree ::.
+use geo/shapes: point as pt tree origin shiftPoint sumTree }.
 
-struct bufBox :: buf/i32 u32.
+struct bufBox } buf/i32 u32.
 
 v/pt/walkTail u32/steps pt/cur
     if eq /steps u32:0
-        /cur
-        walkTail sub /steps u32:1 shiftPoint /cur i32:2 i64:3.
+        /cur.
+    else
+        walkTail sub /steps u32:1 } shiftPoint /cur i32:2 i64:3.
 
 v/u64/mutualOuter u64/n u64/acc
-    do
-        let u64/sharedStep u64:1.
-        const v/u64/nestedStep u64/leftover
-            if eq u64/leftover u64:0
-                u64/acc
-                do
-                    set u64/sharedStep u64:1.
-                    mutualOuter sub u64/leftover u64/sharedStep add u64/acc u64:1.
-                ::.
-        nestedStep u64/n.
-    ::.
+    let u64/sharedStep u64:1.
+    const v/u64/nestedStep u64/leftover
+        if eq u64/leftover u64:0
+            u64/acc.
+        else
+            set u64/sharedStep u64:1.
+            mutualOuter sub u64/leftover u64/sharedStep } add u64/acc u64:1.
+    nestedStep u64/n.
 
 v/l/u8/step l/u8/input
-    do
-        : 0-tuple, 1-tuple, mixed-alignment 4-tuple, and 13-slot wide n-ary tuple
-        let tup: ::/u0 tupNew: ::.
-        if ne /u0 tupNew: :: fault nop.
-        let tup: i64 ::/u1 tupNew: i64:99 ::.
-        if ne field /u1 u32:0 i64:99 fault nop.
-        let tup: u8 i64 b l/u8 ::/mix tupNew: u8:9 i64:-777 true b"tag" ::.
-        let tup: u8 i64 b l/u8 ::/mix2 with /mix u32:1 i64:424242.
-        if ne field /mix2 u32:1 i64:424242 fault nop.
-        if eq /mix /mix2 fault nop.
+    : 0-tuple, 1-tuple, mixed-alignment 4-tuple, and 13-slot wide n-ary tuple
+    let tup: }/u0 tupNew: }.
+    if ne /u0 tupNew: } } fault.
+    let tup: i64 }/u1 tupNew: i64:99 }.
+    if ne field /u1 u32:0 } i64:99 } fault.
+    let tup: u8 i64 b l/u8 }/mix tupNew: u8:9 i64:-777 true b"tag" }.
+    let tup: u8 i64 b l/u8 }/mix2 with /mix u32:1 i64:424242.
+    if ne field /mix2 u32:1 } i64:424242 } fault.
+    if eq /mix /mix2 } fault.
 
-        let tup: u8 u8 u8 u8 u8 u8 u8 u8 u8 u8 u8 u8 i64 ::/wide
-            tupNew: u8:1 u8:2 u8:3 u8:4 u8:5 u8:6 u8:7 u8:8 u8:9 u8:10 u8:11 u8:12 i64:1300 ::.
-        if ne field /wide u32:12 i64:1300 fault nop.
+    let tup: u8 u8 u8 u8 u8 u8 u8 u8 u8 u8 u8 u8 i64 }/wide
+        tupNew: u8:1 u8:2 u8:3 u8:4 u8:5 u8:6 u8:7 u8:8 u8:9 u8:10 u8:11 u8:12 i64:1300 }.
+    if ne field /wide u32:12 } i64:1300 } fault.
 
-        : Definite initialization across branches + nested mutable capture
-        let u32/chosen.
-        if eq len /input u64:0
-            set /chosen u32:11
-            set /chosen u32:22.
-        if ne /chosen u32:22 fault nop.
+    : Definite initialization across branches + nested mutable capture
+    let u32/chosen.
+    if eq len /input } u64:0
+        set /chosen u32:11.
+    else
+        set /chosen u32:22.
+    if ne /chosen u32:22 } fault.
 
-        : Left-to-right evaluation of 'with' when value expression mutates base variable AND captured cell
-        let pt/capPt /origin.
-        const v/void/resetCap :: set /capPt structNew pt: u8:99 i32:888 i64:999 ::.
-        let pt/updated with /capPt u32:1 do
-            resetCap.
-            i32:50.
-        ::.
-        if ne /updated structNew pt: u8:1 i32:50 i64:0 :: fault nop.
-        if ne /capPt structNew pt: u8:99 i32:888 i64:999 :: fault nop.
+    : Left-to-right evaluation of 'with' when value expression mutates base variable AND captured cell
+    let pt/capPt /origin.
+    const v/i32/resetCapAnd50
+        set /capPt structNew pt: u8:99 i32:888 i64:999 }.
+        i32:50.
+    let pt/updated with /capPt u32:1 resetCapAnd50.
+    if ne /updated structNew pt: u8:1 i32:50 i64:0 } } fault.
+    if ne /capPt structNew pt: u8:99 i32:888 i64:999 } } fault.
 
-        : Private struct with buf/i32 + buf/pt + 20,000-deep return_call tail recursion
-        let bufBox/bb structNew bufBox: bufNew i32 u64:2 u32:7 ::.
-        bufPush field /bb u32:0 i32:-19.
-        if ne get field /bb u32:0 u64:0 i32:-19 fault nop.
-        let buf/pt/pb bufNew pt u64:2.
-        bufPush /pb /origin.
-        bufPush /pb walkTail u32:20000 /origin.
-        let l/pt/pts bufFreeze /pb.
-        if ne get /pts u64:1 structNew pt: u8:1 i32:40000 i64:60000 :: fault nop.
+    : Private struct with buf/i32 + buf/pt + 20,000-deep return_call tail recursion
+    let bufBox/bb structNew bufBox: bufNew i32 u64:2 } u32:7 }.
+    bufPush field /bb u32:0 } i32:-19.
+    if ne get field /bb u32:0 } u64:0 } i32:-19 } fault.
+    let buf/pt/pb bufNew pt u64:2.
+    bufPush /pb /origin.
+    bufPush /pb walkTail u32:20000 /origin.
+    let l/pt/pts bufFreeze /pb.
+    if ne get /pts u64:1 } structNew pt: u8:1 i32:40000 i64:60000 } } fault.
 
-        : 25,000-deep mutual outer/nested return_call tail recursion with captured shadow-stack cell
-        if ne mutualOuter u64:25000 u64:0 u64:25000 fault nop.
+    : 25,000-deep mutual outer/nested return_call tail recursion with captured shadow-stack cell
+    if ne mutualOuter u64:25000 u64:0 } u64:25000 } fault.
 
-        : Recursive tree struct + structural equality
-        let tree/leafA structNew tree: structNew pt: u8:1 i32:2 i64:3 :: l/tree: :: b"a" ::.
-        let tree/leafB structNew tree: structNew pt: u8:1 i32:4 i64:5 :: l/tree: :: b"b" ::.
-        let tree/root structNew tree: structNew pt: u8:1 i32:6 i64:7 :: l/tree: /leafA /leafB :: b"root" ::.
-        if ne sumTree /root i64:27 fault nop.
-        if ne /root with /root u32:2 b"root" fault nop.
-        if eq /root with /root u32:2 b"diff" fault nop.
+    : Recursive tree struct + structural equality
+    let tree/leafA structNew tree: structNew pt: u8:1 i32:2 i64:3 } l/tree: } b"a" }.
+    let tree/leafB structNew tree: structNew pt: u8:1 i32:4 i64:5 } l/tree: } b"b" }.
+    let tree/root structNew tree: structNew pt: u8:1 i32:6 i64:7 } l/tree: /leafA /leafB } b"root" }.
+    if ne sumTree /root } i64:27 } fault.
+    if ne /root with /root u32:2 b"root" } } fault.
+    if eq /root with /root u32:2 b"diff" } } fault.
 
-        concat /input b":ALL_OK".
-    ::.
+    concat /input b":ALL_OK".
 "#;
         let out = assert_self_hosted_matches_rust_wasm(
             app_src,
@@ -665,12 +652,12 @@ v/l/u8/step l/u8/input
         )?;
         // 6. `eq` on `buf`-containing struct
         assert_self_hosted_compile_traps_sl3(
-            "struct bbox :: buf/u8.\nv/b/bad :: do let bbox/x structNew bbox: bufNew u8 u64:1 ::. eq /x /x. ::.\n",
+            "struct bbox } buf/u8.\nv/b/bad\n    let bbox/x structNew bbox: bufNew u8 u64:1 }.\n    eq /x /x.\n",
             sg,
         )?;
         // 7. Capturing `buf/u8` in a nested routine
         assert_self_hosted_compile_traps_sl3(
-            "v/u64/bad :: do let buf/u8/bufVar bufNew u8 u64:2. const v/u64/inner :: len /bufVar. inner. ::.\n",
+            "v/u64/bad\n    let buf/u8/bufVar bufNew u8 u64:2.\n    const v/u64/inner } len /bufVar.\n    inner.\n",
             sg,
         )?;
         // 8. Top-level constant cycle
@@ -763,8 +750,8 @@ v/l/u8/step l/u8/input
         // 2. End-to-end StageR 3 -> `f1681` (WASM) -> `f1680` (WASM) -> `tinywasm` execution,
         //    including 5,000-depth constant-stack tail-recursive `match`, `use std/math:`, `int`/`rat`, `dcs`/`s`, and `?`.
         let sr3_prog = r#"ns app/e2e_stager.
-use std/math: canAdd canNeg wrapNeg bitAnd rotl i128Min u128Max ::.
-use std/bigint: gcd ::.
+use std/math: canAdd canNeg wrapNeg bitAnd rotl i128Min u128Max }.
+use std/bigint: gcd }.
 
 brand u64/countTag.
 
@@ -780,40 +767,40 @@ v/u64/tailSum tailStep/st
     match /st
         case halt u64:0.
         case cont accState/s
-            do
-                const u64/n unwrap field /s rem.
-                const u64/cur field /s acc.
-                if eq /n u64:0
-                    /cur
-                    tailSum tailStep:cont structNew accState:
-                        acc wrapAdd /cur u64:1
-                        rem wrap wrapSub /n u64:1 countTag
-                    ::
-            ::.
-    ::.
+            const u64/n unwrap field /s rem.
+            const u64/cur field /s acc.
+            if eq /n u64:0
+                /cur.
+            else
+                tailSum tailStep:cont structNew accState:
+                    acc wrapAdd /cur u64:1
+                    rem wrap wrapSub /n u64:1 } countTag
+                }.
 
 v/result/b/verifyAll
     const u64/ts tailSum tailStep:cont structNew accState:
         rem wrap u64:5000 countTag
         acc u64:0
-    ::.
-    const rat/r add makeRat? int:-6 int:8 makeRat? int:5 int:4.
-    const int/two conv? mul /r makeRat? int:4 int:1 int.
+    }.
+    const rat/r add makeRat? int:-6 int:8 } makeRat? int:5 int:4.
+    const int/two conv? mul /r makeRat? int:4 int:1 } int.
     const dcs/pure dcsFromS "x:y".
     const s/joined implode "-" explode ":" sFromDcs /pure.
-    const b/okMath and canAdd int:1 int:2
-        and not canAdd /i128Min i128:-1
-        and not canAdd /u128Max u128:1
-        and not canNeg /i128Min
-        and eq wrapNeg /i128Min /i128Min
-        and eq bitAnd i128:15 i128:7 i128:7
-        and eq rotl u128:1 u32:64 u128:18446744073709551616
-        eq gcd int:-12 int:18 int:6.
-    result/b:ok and /okMath and eq /ts u64:5000 and eq /two int:2 eq /joined "x-y".
+    const b/okMath
+        and canAdd int:1 int:2 }
+            and not canAdd /i128Min i128:-1 }
+                and not canAdd /u128Max u128:1 }
+                    and not canNeg /i128Min }
+                        and eq wrapNeg /i128Min } /i128Min }
+                            and eq bitAnd i128:15 i128:7 } i128:7 }
+                                and eq rotl u128:1 u32:64 } u128:18446744073709551616 }
+                                    eq gcd int:-12 int:18 } int:6.
+    result/b:ok and /okMath } and eq /ts u64:5000 } and eq /two int:2 } eq /joined "x-y".
 
 pub v/l/u8/step l/u8/input
-    if unwrapOr verifyAll false
-        concat b"OK:" /input
+    if unwrapOr verifyAll } false
+        concat b"OK:" /input.
+    else
         b"FAIL".
 "#;
         let sr3_tokens =
@@ -840,24 +827,25 @@ pub v/l/u8/step l/u8/input
         let sr3_anon_prog = r#"ns app/e2e_stager_anon.
 v/u64/topSelf u64/rem u64/acc
     if eq /rem u64:0
-        /acc
-        rec wrapSub /rem u64:1 wrapAdd /acc u64:1.
+        /acc.
+    else
+        rec wrapSub /rem u64:1 } wrapAdd /acc u64:1.
 
 v/result/u64/checkInline u64/n
     let u64/ticks u64:0.
-    const u64/doubled v/result/u64? u64/rem u64/acc ::
+    const u64/doubled v/result/u64? u64/rem u64/acc }
             if eq /rem u64:0
-                result/u64:ok /acc
-                do
-                    set /ticks wrapAdd /ticks u64:1.
-                    rec wrapSub /rem u64:1 wrapAdd /acc u64:2.
-                ::
-        :: /n u64:0.
+                result/u64:ok /acc.
+            else
+                set /ticks wrapAdd /ticks u64:1.
+                rec wrapSub /rem u64:1 } wrapAdd /acc u64:2.
+        } /n u64:0.
     result/u64:ok wrapAdd /doubled wrapAdd /ticks topSelf u64:5000 u64:0.
 
 pub v/l/u8/step l/u8/input
-    if eq unwrapOr checkInline u64:10000 u64:0 u64:35000
-        concat b"ANON:" /input
+    if eq unwrapOr checkInline u64:10000 } u64:0 } u64:35000
+        concat b"ANON:" /input.
+    else
         b"FAIL".
 "#;
         let sr3_anon_tokens =
@@ -892,7 +880,7 @@ pub v/l/u8/step l/u8/input
             "ns app/bad_match.\n",
             "enum pair\n    a.\n    b.\n\n",
             "pub v/l/u8/step l/u8/input\n",
-            "    const i32/_x match pair:a\n        case a i32:1.\n    ::.\n",
+            "    const i32/_x\n        match pair:a\n            case a i32:1.\n",
             "    /input.\n",
         ))?;
         let bad_sr3_tokens = encode_module_to_dc_tokens(&bad_sr3_mod)?;
@@ -926,8 +914,8 @@ pub v/l/u8/step l/u8/input
         // 4. End-to-end Stage 2 overlays (`std/math` + `std/dcs`), surrogate `0xD800` DcTF roundtrip,
         //    and all 4 `numberOutside*Range` errors through WASM `f1681` -> WASM `f1680` -> `tinywasm`.
         let sr3_stage2_prog = r#"ns app/e2e_stage2_dcs.
-use std/math: canAdd min max signum abs gcd lcm ::.
-use std/dcs: dcFromU128 u128FromDc classifyDc dcKind dcIsUnicode dcUnicode dcShort dcFormat dcLong formatId dcFromInt dcFromUnicode dcFromShort dcFromFormat formatIdFromShorthand formatIdShorthand parseDcShorthand formatDcShorthand dcsSingleton dcsFromList dcsToList encodeDcsDctf decodeDcsDctf ::.
+use std/math: canAdd min max signum abs gcd lcm }.
+use std/dcs: dcFromU128 u128FromDc classifyDc dcKind dcIsUnicode dcUnicode dcShort dcFormat dcLong formatId dcFromInt dcFromUnicode dcFromShort dcFromFormat formatIdFromShorthand formatIdShorthand parseDcShorthand formatDcShorthand dcsSingleton dcsFromList dcsToList encodeDcsDctf decodeDcsDctf }.
 
 v/u32/errCode error/e
     match /e
@@ -936,59 +924,71 @@ v/u32/errCode error/e
         case numberOutsideFormatRange u32:3.
         case numberOutsideUnicodeRange u32:4.
         else u32:0.
-    ::.
 
 v/b/checkStage2AndSurr
-    const b/okMath and canAdd u64:1 u64:2
-        and eq min i32:-5 i32:3 i32:-5
-        and eq max u64:4 u64:9 u64:9
-        and eq signum i64:-7 i64:-1
-        and eq gcd int:-12 int:18 int:6
-        and eq lcm int:-12 int:18 int:36
-        eq abs i32:-2147483648 result/i32:err error:overflow.
+    const b/okMath
+        and canAdd u64:1 u64:2 }
+            and eq min i32:-5 i32:3 } i32:-5 }
+                and eq max u64:4 u64:9 } u64:9 }
+                    and eq signum i64:-7 } i64:-1 }
+                        and eq gcd int:-12 int:18 } int:6 }
+                            and eq lcm int:-12 int:18 } int:36 }
+                                eq abs i32:-2147483648 } result/i32:err error:overflow.
     const dc/s1 dcFromU128 u128:55296.
     const dc/s2 dc:ud800.
-    const dc/sp unwrapOr parseDcShorthand "ud800" dc:u0.
-    const dcs/seq dcsFromList l/dc: /s1 dc:256 dc:f657 ::.
+    const dc/sp unwrapOr parseDcShorthand "ud800" } dc:u0.
+    const dcs/seq dcsFromList l/dc: /s1 dc:256 dc:f657 }.
     const b/okDctf
         match decodeDcsDctf encodeDcsDctf /seq
             case ok dcs/dec eq /dec /seq.
             case err error/ignoredErr false.
-        ::.
     const b/okKind
         match classifyDc /s2
             case unicode u32/cp eq /cp u32:55296.
             else false.
-        ::.
     const b/okFmt
         match formatIdFromShorthand "f657"
-            case ok formatId/fid and eq formatIdShorthand /fid "f657" eq dcFromFormat /fid dc:f657.
+            case ok formatId/fid and eq formatIdShorthand /fid } "f657" } eq dcFromFormat /fid } dc:f657.
             case err error/ignoredErr false.
-        ::.
-    const b/okOpts and eq dcUnicode /s1 option/u32:some u32:55296
-        and eq dcShort dc:256 option/u32:some u32:256
-        and isSome dcFormat dc:f657
-        and eq dcLong dc:l8589934592 option/u128:some u128:8589934592
-        and eq len dcsToList dcsSingleton /s1 u64:1
-        dcIsUnicode /s1.
-    const b/okErrs and match dcFromInt int:-1 case err error/e eq errCode /e u32:1. else false. ::
-        and match dcFromShort u32:1114112 case err error/e eq errCode /e u32:2. else false. ::
-        and match formatIdFromShorthand "f1114112" case err error/e eq errCode /e u32:3. else false. ::
-        match dcFromUnicode u32:1114112 case err error/e eq errCode /e u32:4. else false. ::.
-    and /okMath
-        and eq /s1 /s2
-            and eq /sp /s1
-                and eq u128FromDc /s1 u128:55296
-                    and eq formatDcShorthand /s1 "ud800"
-                        and /okKind
-                            and /okOpts
-                                and /okDctf
-                                    and /okFmt
+    const b/okOpts
+        and eq dcUnicode /s1 } option/u32:some u32:55296 }
+            and eq dcShort dc:256 } option/u32:some u32:256 }
+                and isSome dcFormat dc:f657 }
+                    and eq dcLong dc:l8589934592 } option/u128:some u128:8589934592 }
+                        and eq len dcsToList dcsSingleton /s1 } u64:1 }
+                            dcIsUnicode /s1.
+    const b/e1
+        match dcFromInt int:-1
+            case err error/e eq errCode /e } u32:1.
+            else false.
+    const b/e2
+        match dcFromShort u32:1114112
+            case err error/e eq errCode /e } u32:2.
+            else false.
+    const b/e3
+        match formatIdFromShorthand "f1114112"
+            case err error/e eq errCode /e } u32:3.
+            else false.
+    const b/e4
+        match dcFromUnicode u32:1114112
+            case err error/e eq errCode /e } u32:4.
+            else false.
+    const b/okErrs and /e1 } and /e2 } and /e3 /e4.
+    and /okMath }
+        and eq /s1 /s2 }
+            and eq /sp /s1 }
+                and eq u128FromDc /s1 } u128:55296 }
+                    and eq formatDcShorthand /s1 } "ud800" }
+                        and /okKind }
+                            and /okOpts }
+                                and /okDctf }
+                                    and /okFmt }
                                         /okErrs.
 
 pub v/l/u8/step l/u8/input
     if checkStage2AndSurr
-        concat b"OVL:" /input
+        concat b"OVL:" /input.
+    else
         b"FAIL".
 "#;
         let s2_tokens =
@@ -1093,23 +1093,20 @@ pub v/l/u8/step l/u8/input
         // 6. StageR 3 `Dc 2616` (`requestCapability`) on BOTH `dcs -> result/dcs` and `s -> result/s`
         //    lowered via self-hosted `f1681` + `f1680` and driven by Option B graph capabilities.
         let sr3_cap_prog = r#"ns app/cap_sr3.
-use std/dcs: decodeDcsDctf encodeDcsDctf ::.
+use std/dcs: decodeDcsDctf encodeDcsDctf }.
 
 v/dcs/stepDcs dcs/req
     match requestCapability /req
-        case err error/e1 conv l/dc: dc:u21 :: dcs.
+        case err error/e1 conv l/dc: dc:u21 } dcs.
         case ok dcs/r1
             match requestCapability sFromDcs /req
-                case err error/e2 conv l/dc: dc:u22 :: dcs.
+                case err error/e2 conv l/dc: dc:u22 } dcs.
                 case ok s/r2 concat /r1 dcsFromS /r2.
-            ::
-    ::.
 
 pub v/l/u8/step l/u8/input
     match decodeDcsDctf /input
-        case err error/ignored l/u8: u8:63 ::.
+        case err error/ignored l/u8: u8:63 }.
         case ok dcs/req encodeDcsDctf stepDcs /req.
-    ::.
 "#;
         let sr3_cap_tokens =
             ctb_formats_dcdata::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(

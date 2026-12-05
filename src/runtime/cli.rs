@@ -405,7 +405,7 @@ mod tests {
         let sr3_src = concat!(
             "ns app/cli_hello.\n",
             "pub v/l/u8/step l/u8/input\n",
-            "    concat concat b\"Hello, \" /input b\"!/n\".\n",
+            "    concat concat b\"Hello, \" /input } b\"!/n\".\n",
         );
         let mut sr3_args =
             run_args_from_str(sr3_src, SupportedDcInputFormat::StageR3);

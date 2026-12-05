@@ -892,60 +892,6 @@ pub fn check_stagel_files_need_no_dc_updates(repo_root: &Path) -> Result<()> {
     Ok(())
 }
 
-const LEGACY_UNWRAPPED_STAGEL_AGPL_HEADER: &str = r": SPDX-License-Identifier: AGPL-3.0-or-later
-:
-: This file is part of Collective Toolbox, a database and document workspace and utilities.
-: Copyright (C) 2026 Collective Toolbox Developers
-: Contact: info@collectivetoolbox.com
-:
-: This program is free software: you can redistribute it and/or modify it under
-: the terms of the GNU Affero General Public License as published by the Free
-: Software Foundation, either version 3 of the License, or (at your option) any
-: later version.
-:
-: This program is distributed in the hope that it will be useful, but WITHOUT ANY
-: WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
-: A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
-:
-: You should have received a copy of the GNU Affero General Public License along
-: with this program.  If not, see <https://www.gnu.org/licenses/>.";
-
-const LEGACY_79_COL_STAGEL_AGPL_HEADER: &str = r": SPDX-License-Identifier: AGPL-3.0-or-later
-:
-: This file is part of Collective Toolbox, a database and document workspace
-: and utilities.
-: Copyright (C) 2026 Collective Toolbox Developers
-: Contact: info@collectivetoolbox.com
-:
-: This program is free software: you can redistribute it and/or modify it under
-: the terms of the GNU Affero General Public License as published by the Free
-: Software Foundation, either version 3 of the License, or (at your option) any
-: later version.
-:
-: This program is distributed in the hope that it will be useful, but WITHOUT
-: ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-: FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more
-: details.
-:
-: You should have received a copy of the GNU Affero General Public License
-: along with this program.  If not, see <https://www.gnu.org/licenses/>.";
-
-fn upgrade_legacy_stagel_header(src: &str) -> String {
-    let norm = src.replace("\r\n", "\n");
-    for legacy in [
-        LEGACY_UNWRAPPED_STAGEL_AGPL_HEADER,
-        LEGACY_79_COL_STAGEL_AGPL_HEADER,
-    ] {
-        if let Some(rest) = norm.strip_prefix(legacy) {
-            return format!(
-                "{}{rest}",
-                ctb_build_support::license_consts::STAGEL_AGPL_HEADER
-            );
-        }
-    }
-    norm
-}
-
 /// Strictly auto-formats (or checks formatting of) all `.sl3` and `.sr3`
 /// namespace files in `src/formats/dcdata/data-src/` to `<= 70` columns,
 /// re-validating and running all inline tests before writing any changes.
@@ -959,16 +905,10 @@ pub fn format_all_stagel_files_in_repo(
         return Ok(0);
     }
 
-    let upgraded_sources: Vec<String> = files
-        .iter()
-        .map(|f| upgrade_legacy_stagel_header(&f.source))
-        .collect();
-
     let inputs: Vec<ModuleInput<'_>> = files
         .iter()
-        .zip(upgraded_sources.iter())
-        .map(|(f, s)| ModuleInput {
-            source: s.as_str(),
+        .map(|f| ModuleInput {
+            source: f.source.as_str(),
             source_path: Some(f.repo_rel_path.as_str()),
         })
         .collect();
@@ -3031,12 +2971,12 @@ mod tests {
                     "ns std/demo/base.\n\n",
                     ": Helper constant\n",
                     "pub i32/OFFSET i32:10.\n\n",
-                    "v/i32/double i32/x :: mul i32/x i32:2.\n\n",
+                    "v/i32/double i32/x } mul i32/x i32:2.\n\n",
                     "pub v/i32/compute i32/x\n",
                     "    test\n",
                     "        in i32:4\n",
                     "        out i32:18\n",
-                    "    add double i32/x i32/OFFSET.\n",
+                    "    add double i32/x } i32/OFFSET.\n",
                 ),
             ),
             make_mem_file(
@@ -3044,12 +2984,12 @@ mod tests {
                 "std/demo/caller.sl3",
                 concat!(
                     "ns std/demo/caller.\n",
-                    "use std/demo/base: compute OFFSET ::.\n\n",
+                    "use std/demo/base: compute OFFSET }.\n\n",
                     "pub v/i32/run i32/n\n",
                     "    test\n",
                     "        in i32:3\n",
                     "        out i32:26\n",
-                    "    add compute i32/n i32/OFFSET.\n",
+                    "    add compute i32/n } i32/OFFSET.\n",
                 ),
             ),
         ];
@@ -3141,8 +3081,8 @@ mod tests {
         // 3. Edit `compute`'s body (keeping its `: @dc l<id>`) -> supersedes only `Dc 610` (`Has value`) via `Dc 591`!
         let pin_before_edit = idx1.system_block_most_recent_node_id().unwrap();
         files[0].source = files[0].source.replace("i32:18", "i32:19").replace(
-            "add double i32/x i32/OFFSET.",
-            "add add double i32/x i32/OFFSET i32:1.",
+            "add double i32/x } i32/OFFSET.",
+            "add add double i32/x } i32/OFFSET } i32:1.",
         );
         files[0].raw_bytes = files[0].source.as_bytes().to_vec();
         files[1].source = files[1].source.replace("i32:26", "i32:27");
@@ -3311,15 +3251,14 @@ mod tests {
                     "use std/geo/types: point as pt tree ORIGIN ::.\n\n",
                     "pub v/i32/sumTree tree/node\n",
                     "    test baseCase\n",
-                    "        in structNew tree: /ORIGIN l/tree: :: ::\n",
-                    "        out i32:0.\n",
-                    "    let i32/acc add field field /node u32:0 u32:0 field field /node u32:0 u32:1.\n",
-                    "    foreach tree/ch field /node u32:1 do\n",
+                    "        in structNew tree: /ORIGIN l/tree: } }\n",
+                    "        out i32:0\n",
+                    "    let i32/acc add field field /node u32:0 } u32:0 } field field /node u32:0 } u32:1.\n",
+                    "    foreach tree/ch: field /node u32:1\n",
                     "        set /acc add /acc sumTree /ch.\n",
-                    "    ::.\n",
                     "    /acc.\n\n",
-                    "pub v/pt/translate pt/p tup: i32 i32 ::/delta\n",
-                    "    with with /p u32:0 add field /p u32:0 field /delta u32:0 u32:1 add field /p u32:1 field /delta u32:1.\n",
+                    "pub v/pt/translate pt/p tup: i32 i32 }/delta\n",
+                    "    with with /p u32:0 add field /p u32:0 } field /delta u32:0 } } } u32:1 add field /p u32:1 } field /delta u32:1.\n",
                 ),
             ),
         ];
@@ -3355,17 +3294,17 @@ mod tests {
         let idx =
             SeedGraphIndex::from_nodes_with_single_props(nodes2, &single_props);
         let caller_src = r#"ns app/check.
-use std/geo/types: point as vec2 tree ORIGIN ::.
-use std/geo/ops: sumTree translate ::.
+use std/geo/types: point as vec2 tree ORIGIN }.
+use std/geo/ops: sumTree translate }.
 
 pub v/b/runCheck
     test linkedGraphStructs
-        in.
-        out true.
-    const vec2/p1 translate /ORIGIN tupNew: i32:4 i32:6 ::.
-    const tree/child structNew tree: /p1 l/tree: :: ::.
-    const tree/root structNew tree: structNew vec2: i32:1 i32:2 :: l/tree: /child :: ::.
-    eq sumTree /root i32:13.
+        in
+        out true
+    const vec2/p1 translate /ORIGIN tupNew: i32:4 i32:6 }.
+    const tree/child structNew tree: /p1 l/tree: } }.
+    const tree/root structNew tree: structNew vec2: i32:1 i32:2 } l/tree: /child } }.
+    eq sumTree /root } i32:13.
 "#;
         let report =
             crate::stagel3::seed_linker::eval_sl3_inline_tests_with_seed_graph(
@@ -3389,19 +3328,19 @@ pub v/b/runCheck
                 "pub enum shape\n",
                 "    empty.\n",
                 "    rect/boxShape.\n\n",
-                "pub rect/UNIT_SQUARE structNew rect: w wrap u64:1 meter h wrap u64:1 meter ::.\n\n",
+                "pub rect/UNIT_SQUARE structNew rect: w wrap u64:1 meter } h wrap u64:1 meter } }.\n\n",
                 "pub v/result/nonZero/mkNz u64/n\n",
                 "    if eq /n u64:0\n",
-                "        result/nonZero:err error:parseFailure\n",
+                "        result/nonZero:err error:parseFailure.\n",
+                "    else\n",
                 "        result/nonZero:ok wrap /n nonZero.\n\n",
                 "pub v/u64/area shape/sh\n",
                 "    test computes box area\n",
-                "        in shape:boxShape structNew rect: w wrap u64:3 meter h wrap u64:4 meter ::\n",
+                "        in shape:boxShape structNew rect: w wrap u64:3 meter } h wrap u64:4 meter } }\n",
                 "        out u64:12\n",
                 "    match /sh\n",
                 "        case empty u64:0.\n",
-                "        case boxShape rect/r wrapMul unwrap field /r w unwrap field /r h.\n",
-                "    ::.\n",
+                "        case boxShape rect/r wrapMul unwrap field /r w } } unwrap field /r h.\n",
             ),
         )];
 
@@ -3466,15 +3405,15 @@ pub v/b/runCheck
         let idx =
             SeedGraphIndex::from_nodes_with_single_props(nodes3, &single_props);
         let caller_sr3 = r#"ns app/use_model.
-use impls_demo/model: nonZero rect shape UNIT_SQUARE area mkNz ::.
+use impls_demo/model: nonZero rect shape UNIT_SQUARE area mkNz }.
 
 pub v/result/u64/runCheck
     test links graph StageR nominal types
-        in.
+        in
         out result/u64:ok u64:2
     const nonZero/_nz mkNz? u64:5.
     const shape/sq shape:boxShape /UNIT_SQUARE.
-    result/u64:ok wrapAdd area /sq u64:1.
+    result/u64:ok wrapAdd area /sq } u64:1.
 "#;
         let report =
             crate::stagel3::seed_linker::eval_sr3_inline_tests_with_seed_graph(
@@ -3633,7 +3572,7 @@ pub v/result/u64/runCheck
                     "        in.\n",
                     "        out true.\n",
                     "    const u32/a addOne u32:2.\n",
-                    "    const u32/b unwrapOr safeAddOne u32:2 u32:0.\n",
+                    "    const u32/b unwrapOr safeAddOne u32:2 } u32:0.\n",
                     "    eq /a /b.\n",
                 ),
             ),
@@ -3707,12 +3646,14 @@ pub v/result/u64/runCheck
                 "        in i32:5\n",
                 "        out i32:120\n",
                 "    if le /n i32:1\n",
-                "        i32:1\n",
+                "        i32:1.\n",
+                "    else\n",
                 "        wrapMul /n factPub wrapSub /n i32:1.\n\n",
                 ": Private helper factorial\n",
                 "v/i32/factPriv i32/n\n",
                 "    if le /n i32:1\n",
-                "        i32:1\n",
+                "        i32:1.\n",
+                "    else\n",
                 "        wrapMul /n factPriv wrapSub /n i32:1.\n",
             ),
         )];
@@ -3799,7 +3740,7 @@ pub v/result/u64/runCheck
         let caller = format!(
             concat!(
                 "ns app/check_eq.\n",
-                "use std/demo/dedup: factPub ::.\n\n",
+                "use std/demo/dedup: factPub }}.\n\n",
                 "pub v/b/verifyEquiv i32/x\n",
                 "    test all four invocation forms evaluate identically\n",
                 "        in i32:6\n",
@@ -3808,8 +3749,8 @@ pub v/result/u64/runCheck
                 "    const i32/bVal dc/{pub_sh} /x.\n",
                 "    const i32/c dc/{priv_sh} /x.\n",
                 "    const i32/d dc/l{val_id} /x.\n",
-                "    const i32/e v/i32 i32/n :: if le /n i32:1 i32:1 wrapMul /n rec wrapSub /n i32:1 :: /x.\n",
-                "    and eq /a i32:720 and eq /a /bVal and eq /a /c and eq /a /d eq /a /e.\n",
+                "    const i32/e v/i32 i32/n }} if le /n i32:1 }} i32:1 else wrapMul /n rec wrapSub /n i32:1 }} /x.\n",
+                "    and eq /a i32:720 }} and eq /a /bVal }} and eq /a /c }} and eq /a /d }} eq /a /e.\n",
             ),
             pub_sh = pub_sh,
             priv_sh = priv_sh,

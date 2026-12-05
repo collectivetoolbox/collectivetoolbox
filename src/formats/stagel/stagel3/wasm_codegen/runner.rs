@@ -298,7 +298,7 @@ v/i32/arithI32 i32/lhs i32/rhs
     test overflow
         in i32:2147483647 i32:1
         out fault.
-    add mul i32/lhs i32/rhs sub i32/lhs i32/rhs.
+    add mul i32/lhs i32/rhs } sub i32/lhs i32/rhs.
 
 v/i32/remI32 i32/lhs i32/rhs
     test ok
@@ -328,7 +328,7 @@ v/i64/remNegI64 i64/lhs i64/rhs
     test minMinusOne
         in i64:-9223372036854775808 i64:-1
         out fault.
-    add rem i64/lhs i64/rhs neg i64/rhs.
+    add rem i64/lhs i64/rhs } neg i64/rhs.
 
 v/u64/arithU64 u64/lhs u64/rhs
     test ok
@@ -337,13 +337,13 @@ v/u64/arithU64 u64/lhs u64/rhs
     test overflow
         in u64:18446744073709551615 u64:2
         out fault.
-    div mul u64/lhs u64/rhs u64:3.
+    div mul u64/lhs u64/rhs } u64:3.
 
 v/u8/wrapAndBitsU8 u8/lhs u8/rhs
     test wraps
         in u8:250 u8:10
         out u8:155.
-    bitXor wrapAdd u8/lhs u8/rhs bitNot wrapMul u8/lhs wrapSub u8/lhs u8/rhs.
+    bitXor wrapAdd u8/lhs u8/rhs } bitNot wrapMul u8/lhs wrapSub u8/lhs u8/rhs.
 
 v/u8/shiftsRotatesU8 u8/x u32/c
     test ok
@@ -352,7 +352,7 @@ v/u8/shiftsRotatesU8 u8/x u32/c
     test shiftTooWide
         in u8:1 u32:8
         out fault.
-    bitXor shl u8/x u32/c bitOr shr u8/x u32/c bitXor rotl u8/x u32:11 rotr u8/x u32:11.
+    bitXor shl u8/x u32/c } bitOr shr u8/x u32/c } bitXor rotl u8/x u32:11 } rotr u8/x u32:11.
 
 v/i32/sarI32 i32/x u32/c
     test ok
@@ -373,7 +373,7 @@ v/u32/bitCountsU8 u8/x
     test mid
         in u8:24
         out u32:332.
-    add mul clz u8/x u32:100 add mul ctz u8/x u32:10 popcnt u8/x.
+    add mul clz u8/x } u32:100 } add mul ctz u8/x } u32:10 } popcnt u8/x.
 
 v/u32/bitCountsU64 u64/x
     test zero
@@ -382,7 +382,7 @@ v/u32/bitCountsU64 u64/x
     test one
         in u64:1
         out u32:64.
-    add clz u64/x add ctz u64/x popcnt u64/x.
+    add clz u64/x } add ctz u64/x } popcnt u64/x.
 
 v/i32/convU64ToI32 u64/x
     test ok
@@ -425,8 +425,8 @@ v/b/shortCircuitOps i32/x
         in i32:100
         out false.
     and
-        or eq i32/x i32:0 gt div i32:100 i32/x i32:1
-        not and ne i32/x i32:0 eq div i32:100 i32/x i32:999.
+        or eq i32/x i32:0 } gt div i32:100 i32/x } i32:1
+        not and ne i32/x i32:0 } eq div i32:100 i32/x } i32:999.
 "#;
         let eval_rep = run_module_inline_tests(src)?;
         let eval_passed = eval_rep.ensure_all_passed()?;
@@ -450,7 +450,7 @@ v/l/u8/buildBytes u8/tag
     bufExtend buf/u8/buf1 b"hi".
     bufSet buf/u8/buf1 u64:1 u8:72.
     let l/u8/frozen bufFreeze buf/u8/buf1.
-    concat slice l/u8/frozen u64:0 len l/u8/frozen b"!".
+    concat slice l/u8/frozen u64:0 len l/u8/frozen } } b"!".
 
 v/u8/mutateAfterFreeze
     test frozenPushTraps
@@ -474,10 +474,10 @@ v/b/nestedListEq
     test deepCompare
         in.
         out true.
-    let l/l/i32/listA l/l/i32: l/i32: i32:1 i32:2 :: l/i32: i32:3 :: ::.
-    let l/l/i32/listB l/l/i32: l/i32: i32:1 i32:2 :: l/i32: i32:3 :: ::.
-    let l/l/i32/listC l/l/i32: l/i32: i32:1 i32:9 :: l/i32: i32:3 :: ::.
-    and eq l/l/i32/listA l/l/i32/listB ne l/l/i32/listA l/l/i32/listC.
+    let l/l/i32/listA l/l/i32: l/i32: i32:1 i32:2 } l/i32: i32:3 } }.
+    let l/l/i32/listB l/l/i32: l/i32: i32:1 i32:2 } l/i32: i32:3 } }.
+    let l/l/i32/listC l/l/i32: l/i32: i32:1 i32:9 } l/i32: i32:3 } }.
+    and eq l/l/i32/listA l/l/i32/listB } ne l/l/i32/listA l/l/i32/listC.
 "#;
         let eval_rep = run_module_inline_tests(src)?;
         let eval_passed = eval_rep.ensure_all_passed()?;
@@ -494,14 +494,13 @@ v/b/nestedListEq
         let src = r#"
 v/i32/foreachContinueBreak l/i32/xs
     test loopControl
-        in l/i32: i32:3 i32:-5 i32:7 i32:200 i32:9 ::
+        in l/i32: i32:3 i32:-5 i32:7 i32:200 i32:9 }
         out i32:10.
     let i32/sum i32:0.
-    foreach i32/x l/i32/xs do
-        if lt i32/x i32:0 continue do ::.
-        if gt i32/x i32:100 break do ::.
+    foreach i32/x: l/i32/xs
+        if lt i32/x i32:0 } continue.
+        if gt i32/x i32:100 } break.
         set i32/sum add i32/sum i32/x.
-    ::.
     i32/sum.
 
 v/i32/whileAndEarlyReturn i32/limit
@@ -510,11 +509,10 @@ v/i32/whileAndEarlyReturn i32/limit
         out i32:15.
     let i32/cur i32:0.
     let i32/acc i32:0.
-    while lt i32/cur i32/limit do
+    while lt i32/cur i32/limit
         set i32/cur add i32/cur i32:1.
         set i32/acc add i32/acc i32/cur.
-        if eq i32/cur i32:5 return i32/acc do ::.
-    ::.
+        if eq i32/cur i32:5 } return i32/acc.
     i32/acc.
 
 v/i32/sharedMutableCapture i32/start
@@ -522,8 +520,8 @@ v/i32/sharedMutableCapture i32/start
         in i32:10
         out i32:44.
     let i32/acc i32/start.
-    const v/void/bump i32/delta :: set i32/acc add i32/acc i32/delta.
-    const v/i32/readTwice :: add i32/acc i32/acc.
+    const v/void/bump i32/delta } set i32/acc add i32/acc i32/delta.
+    const v/i32/readTwice } add i32/acc i32/acc.
     bump i32:5.
     bump i32:7.
     readTwice.
@@ -547,8 +545,9 @@ v/u64/selfTailSum u64/n u64/acc
         in u64:100000 u64:0
         out u64:5000050000.
     if eq u64/n u64:0
-        u64/acc
-        selfTailSum sub u64/n u64:1 add u64/acc u64/n.
+        u64/acc.
+    else
+        selfTailSum sub u64/n u64:1 } add u64/acc u64/n.
 
 v/u64/mutualOuter u64/n u64/acc
     test mutual60k
@@ -557,11 +556,10 @@ v/u64/mutualOuter u64/n u64/acc
     let u64/sharedStep u64:1.
     const v/u64/nestedStep u64/leftover
         if eq u64/leftover u64:0
-            u64/acc
-            do
-                set u64/sharedStep u64:1.
-                mutualOuter sub u64/leftover u64/sharedStep add u64/acc u64:1.
-            ::.
+            u64/acc.
+        else
+            set u64/sharedStep u64:1.
+            mutualOuter sub u64/leftover u64/sharedStep } add u64/acc u64:1.
     nestedStep u64/n.
 "#;
         let wasm_rep = run_sl3_inline_tests_wasm(
@@ -590,8 +588,8 @@ pub dc/1936 v/i32/scaleAdd i32/x i32/y
     test baseCase
         in i32:2 i32:5
         out i32:65.
-    add mul i32/x i32/scaleVal i32/y.
-"#;
+    add mul i32/x i32/scaleVal } i32/y.
+"#,
         let app_mod = r#"ns demo/app.
 use demo/math: baseVal dc/1936 as scaleFn ::.
 
@@ -637,7 +635,8 @@ v/u32/definiteInit b/pickFirst u32/firstOpt u32/secondOpt
     const u32/bonus u32:10.
     let u32/chosen.
     if b/pickFirst
-        set u32/chosen u32/firstOpt
+        set u32/chosen u32/firstOpt.
+    else
         set u32/chosen u32/secondOpt.
     add u32/chosen u32/bonus.
 
@@ -695,16 +694,16 @@ v/b/unsignedHighBitComparisons u8/hi u8/lo u64/big u64/small
         in u8:200 u8:50 u64:18446744073709551610 u64:7
         out true.
     and
-        and gt u8/hi u8/lo ge u8/hi u8:200
+        and gt u8/hi u8/lo } ge u8/hi u8:200
         and
-            and lt u8/lo u8/hi le u8/lo u8:50
-            and gt u64/big u64/small le u64/small u64/big.
+            and lt u8/lo u8/hi } le u8/lo u8:50
+            and gt u64/big u64/small } le u64/small u64/big.
 
 v/b/signedComparisons i64/negVal i64/posVal
     test negativeLessThanPositive
         in i64:-5 i64:3
         out true.
-    and lt i64/negVal i64/posVal and le i64/negVal i64:-5 ge i64/posVal i64:3.
+    and lt i64/negVal i64/posVal } and le i64/negVal i64:-5 } ge i64/posVal i64:3.
 
 v/u32/bitAndU32 u32/lhs u32/rhs
     test masksBits
@@ -722,13 +721,13 @@ v/b/listEqTypes
     test bytesBoolsU64Lists
         in.
         out true.
-    let l/b/boolsA l/b: true false true ::.
-    let l/b/boolsB l/b: true false false ::.
-    let l/u64/u64A l/u64: u64:1 u64:999999999999 ::.
-    let l/u64/u64B l/u64: u64:1 u64:999999999999 ::.
+    let l/b/boolsA l/b: true false true }.
+    let l/b/boolsB l/b: true false false }.
+    let l/u64/u64A l/u64: u64:1 u64:999999999999 }.
+    let l/u64/u64B l/u64: u64:1 u64:999999999999 }.
     and
-        and eq b"abc" b"abc" ne b"abc" b"abd"
-        and ne l/b/boolsA l/b/boolsB eq l/u64/u64A l/u64/u64B.
+        and eq b"abc" b"abc" } ne b"abc" b"abd"
+        and ne l/b/boolsA l/b/boolsB } eq l/u64/u64A l/u64/u64B.
 
 v/l/u8/sliceBounds l/u8/xs u64/startIdx u64/endIdx
     test validSlice
@@ -752,7 +751,7 @@ v/u32/bufSetOobAndExplicitFault b/triggerFault u64/idx
     test explicitFault
         in true u64:0
         out fault.
-    if b/triggerFault fault do ::.
+    if b/triggerFault } fault.
     let buf/u32/buf32 bufFill u32:11 u64:2.
     bufSet buf/u32/buf32 u64/idx u32:77.
     get buf/u32/buf32 u64/idx.
@@ -827,9 +826,9 @@ v/u32/bufSetOobAndExplicitFault b/triggerFault u64/idx
         // infallible empty-separator `explode`, `/name` & `set /name`, `nop`, plus
         // a direct `dc/l8589978243` call to `std/math::modStageLInternal` `(i32, i32)`).
         let client_src = r#"
-use std/assert: assertStageLInternal ::.
-use std/bytes: explode implode ::.
-use std/math: u8Min u8Max i32Min i32Max u32Min u32Max i64Min i64Max u64Min u64Max modStageLInternal canAdd canSub canMul canDiv canNeg wrapNeg bitAnd rotl clz ::.
+use std/assert: assertStageLInternal }.
+use std/bytes: explode implode }.
+use std/math: u8Min u8Max i32Min i32Max u32Min u32Max i64Min i64Max u64Min u64Max modStageLInternal canAdd canSub canMul canDiv canNeg wrapNeg bitAnd rotl clz }.
 
 v/l/u8/rejoinNormalize l/u8/raw
     test csvRoundtrip
@@ -839,15 +838,14 @@ v/l/u8/rejoinNormalize l/u8/raw
         in b"SPLIT:abc"
         out b"a|b|c".
     if eq /raw b"SPLIT:abc"
-        return implode b"|" explode b"" b"abc"
-        nop.
+        return implode b"|" explode b"" b"abc".
     let l/l/u8/pieces explode b"," /raw.
     let buf/l/u8/mapped bufNew l/u8 len /pieces.
-    foreach l/u8/part /pieces do
-        if eq len /part u64:0
-            bufPush /mapped b"empty"
+    foreach l/u8/part: /pieces
+        if eq len /part } u64:0
+            bufPush /mapped b"empty".
+        else
             bufPush /mapped /part.
-    ::.
     implode b"|" bufFreeze /mapped.
 
 v/b/exerciseAllStdMath
@@ -855,26 +853,31 @@ v/b/exerciseAllStdMath
         in.
         out true.
     let i32/tmp i32:0.
-    set /tmp if true do let i32/inner i32:7. /inner. :: i32:0.
+    set /tmp
+        if true
+            let i32/inner i32:7.
+            /inner.
+        else
+            i32:0.
     assertStageLInternal eq /tmp i32:7.
-    assertStageLInternal eq modStageLInternal i32:-7 i32:3 i32:2.
-    assertStageLInternal eq dc/l8589978243 /i32Min i32:-1 i32:0.
-    assertStageLInternal eq dc/l8589978243 i32:-1 /i32Min /i32Max.
-    assertStageLInternal and not canAdd /i32Max i32:1 not canSub /i32Min i32:1.
-    assertStageLInternal and not canMul /i32Min i32:-1 not canDiv /i32Min i32:-1.
-    assertStageLInternal eq modStageLInternal /i64Min i64:-1 i64:0.
-    assertStageLInternal eq modStageLInternal i64:-1 /i64Min /i64Max.
-    assertStageLInternal and not canAdd /i64Max i64:1 not canSub /i64Min i64:1.
-    assertStageLInternal and not canMul /i64Min i64:-1 not canDiv /i64Min i64:-1.
-    assertStageLInternal and eq /u8Min u8:0 eq modStageLInternal /u8Max u8:10 u8:5.
-    assertStageLInternal and eq /u32Min u32:0 eq modStageLInternal /u32Max u32:10 u32:5.
-    assertStageLInternal and eq /u64Min u64:0 eq modStageLInternal /u64Max u64:10 u64:5.
-    assertStageLInternal and not canAdd /u8Max u8:1 and not canSub /u8Min u8:1 and not canMul u8:16 u8:16 not canDiv u8:1 u8:0.
-    assertStageLInternal and not canAdd /u32Max u32:1 and not canSub /u32Min u32:1 and not canMul u32:65536 u32:65536 not canDiv u32:1 u32:0.
-    assertStageLInternal and not canAdd /u64Max u64:1 and not canSub /u64Min u64:1 and not canMul u64:4294967296 u64:4294967296 not canDiv u64:1 u64:0.
-    assertStageLInternal and not canNeg /i32Min and canNeg /i32Max eq wrapNeg /i32Min /i32Min.
-    assertStageLInternal and not canNeg /i64Min and canNeg /i64Max eq wrapNeg /i64Min /i64Min.
-    assertStageLInternal and eq bitAnd u32:15 u32:6 u32:6 and eq rotl u8:1 u32:7 u8:128 eq clz u8:1 u32:7.
+    assertStageLInternal eq modStageLInternal i32:-7 i32:3 } i32:2.
+    assertStageLInternal eq dc/l8589978243 /i32Min i32:-1 } i32:0.
+    assertStageLInternal eq dc/l8589978243 i32:-1 /i32Min } /i32Max.
+    assertStageLInternal and not canAdd /i32Max i32:1 } not canSub /i32Min i32:1.
+    assertStageLInternal and not canMul /i32Min i32:-1 } not canDiv /i32Min i32:-1.
+    assertStageLInternal eq modStageLInternal /i64Min i64:-1 } i64:0.
+    assertStageLInternal eq modStageLInternal i64:-1 /i64Min } /i64Max.
+    assertStageLInternal and not canAdd /i64Max i64:1 } not canSub /i64Min i64:1.
+    assertStageLInternal and not canMul /i64Min i64:-1 } not canDiv /i64Min i64:-1.
+    assertStageLInternal and eq /u8Min u8:0 } eq modStageLInternal /u8Max u8:10 } u8:5.
+    assertStageLInternal and eq /u32Min u32:0 } eq modStageLInternal /u32Max u32:10 } u32:5.
+    assertStageLInternal and eq /u64Min u64:0 } eq modStageLInternal /u64Max u64:10 } u64:5.
+    assertStageLInternal and not canAdd /u8Max u8:1 } and not canSub /u8Min u8:1 } and not canMul u8:16 u8:16 } not canDiv u8:1 u8:0.
+    assertStageLInternal and not canAdd /u32Max u32:1 } and not canSub /u32Min u32:1 } and not canMul u32:65536 u32:65536 } not canDiv u32:1 u32:0.
+    assertStageLInternal and not canAdd /u64Max u64:1 } and not canSub /u64Min u64:1 } and not canMul u64:4294967296 u64:4294967296 } not canDiv u64:1 u64:0.
+    assertStageLInternal and not canNeg /i32Min } and canNeg /i32Max } eq wrapNeg /i32Min } /i32Min.
+    assertStageLInternal and not canNeg /i64Min } and canNeg /i64Max } eq wrapNeg /i64Min } /i64Min.
+    assertStageLInternal and eq bitAnd u32:15 u32:6 } u32:6 } and eq rotl u8:1 u32:7 } u8:128 } eq clz u8:1 } u32:7.
     true.
 "#;
         let shared_idx = SeedGraphIndex::shared()?;
@@ -981,9 +984,9 @@ v/l/u8/step l/u8/input
         let scripts = BTreeSet::new();
         let v1_lib_src = concat!(
             "ns demo/ver.\n\n",
-            "v/u32/privScale u32/x :: mul u32/x u32:2.\n\n",
-            "pub v/u32/versioned u32/x :: add privScale u32/x u32:10.\n\n",
-            "pub v/u32/doomed u32/x :: add u32/x u32:7.\n",
+            "v/u32/privScale u32/x } mul u32/x u32:2.\n\n",
+            "pub v/u32/versioned u32/x } add privScale u32/x } u32:10.\n\n",
+            "pub v/u32/doomed u32/x } add u32/x u32:7.\n",
         );
         let mut files = vec![DiscoveredStagelFile {
             stage: ImplStage::Stage1,
@@ -1061,7 +1064,7 @@ v/u32/checkV1 u32/x
     test v1Behavior
         in u32:5
         out u32:32.
-    add versioned u32/x doomed u32/x.
+    add versioned u32/x } doomed u32/x.
 "#;
         let rep_pinned = run_sl3_inline_tests_wasm_with_seed_graph(
             caller_v1_expect,
@@ -1133,25 +1136,22 @@ v/u32/checkV2 u32/x
 
         let geo_src = r#"ns geo/shapes.
 
-pub struct point :: u8 i32 i64.
-pub struct tree :: point l/tree l/u8.
+pub struct point } u8 i32 i64.
+pub struct tree } point l/tree l/u8.
 
-pub point/origin structNew point: u8:1 i32:0 i64:0 ::.
+pub point/origin structNew point: u8:1 i32:0 i64:0 }.
 
 pub v/point/shiftPoint point/p i32/dx i64/dz
     with
-        with /p u32:1 add field /p u32:1 /dx
+        with /p u32:1 add field /p u32:1 } /dx
         u32:2
-        add field /p u32:2 /dz.
+        add field /p u32:2 } /dz.
 
 pub v/i64/sumTree tree/node
-    do
-        let i64/total add conv field field /node u32:0 u32:1 i64 field field /node u32:0 u32:2.
-        foreach tree/child field /node u32:1 do
-            set /total add /total sumTree /child.
-        ::.
-        /total.
-    ::.
+    let i64/total add conv field field /node u32:0 } u32:1 } i64 } field field /node u32:0 } u32:2.
+    foreach tree/child: field /node u32:1
+        set /total add /total sumTree /child.
+    /total.
 "#;
 
         let mut files = vec![DiscoveredStagelFile {
@@ -1180,58 +1180,58 @@ pub v/i64/sumTree tree/node
         let idx = SeedGraphIndex::from_nodes(nodes);
 
         let app_src = r#"
-use geo/shapes: point as pt tree origin shiftPoint sumTree ::.
+use geo/shapes: point as pt tree origin shiftPoint sumTree }.
 
-struct bufBox :: buf/i32 u32.
+struct bufBox } buf/i32 u32.
 
 v/pt/walkTail u32/steps pt/cur
     if eq /steps u32:0
-        /cur
-        walkTail sub /steps u32:1 shiftPoint /cur i32:2 i64:3.
+        /cur.
+    else
+        walkTail sub /steps u32:1 } shiftPoint /cur i32:2 i64:3.
 
 v/b/checkTuplesStructsAndCaptures
     test fullCheck
         in.
         out true.
     : 0-tuple, 1-tuple, mixed-alignment 4-tuple, and nested list/buf of tuples/structs
-    let tup: ::/u0 tupNew: ::.
-    if ne /u0 tupNew: :: fault nop.
-    let tup: u8 i64 b l/u8 ::/mix tupNew: u8:9 i64:-777 true b"tag" ::.
-    let tup: u8 i64 b l/u8 ::/mix2 with /mix u32:1 i64:424242.
-    if ne field /mix u32:1 i64:-777 fault nop.
-    if ne field /mix2 u32:0 u8:9 fault nop.
-    if ne field /mix2 u32:1 i64:424242 fault nop.
-    if ne field /mix2 u32:2 true fault nop.
-    if ne field /mix2 u32:3 b"tag" fault nop.
-    if eq /mix /mix2 fault nop.
+    let tup: }/u0 tupNew: }.
+    if ne /u0 tupNew: } } fault.
+    let tup: u8 i64 b l/u8 }/mix tupNew: u8:9 i64:-777 true b"tag" }.
+    let tup: u8 i64 b l/u8 }/mix2 with /mix u32:1 i64:424242.
+    if ne field /mix u32:1 } i64:-777 } fault.
+    if ne field /mix2 u32:0 } u8:9 } fault.
+    if ne field /mix2 u32:1 } i64:424242 } fault.
+    if ne field /mix2 u32:2 } true } fault.
+    if ne field /mix2 u32:3 } b"tag" } fault.
+    if eq /mix /mix2 } fault.
 
     : Left-to-right evaluation of 'with' when value expression mutates base variable AND captured cell
     let pt/capPt /origin.
-    const v/void/resetCap :: set /capPt structNew pt: u8:99 i32:888 i64:999 ::.
-    let pt/updated with /capPt u32:1 do
-        resetCap.
+    const v/i32/resetCapAnd50
+        set /capPt structNew pt: u8:99 i32:888 i64:999 }.
         i32:50.
-    ::.
-    if ne /updated structNew pt: u8:1 i32:50 i64:0 :: fault nop.
-    if ne /capPt structNew pt: u8:99 i32:888 i64:999 :: fault nop.
+    let pt/updated with /capPt u32:1 resetCapAnd50.
+    if ne /updated structNew pt: u8:1 i32:50 i64:0 } } fault.
+    if ne /capPt structNew pt: u8:99 i32:888 i64:999 } } fault.
 
     : Private struct with buf/i32 + buf/pt + return_call tail recursion
-    let bufBox/bb structNew bufBox: bufNew i32 u64:2 u32:7 ::.
-    bufPush field /bb u32:0 i32:-19.
-    if ne get field /bb u32:0 u64:0 i32:-19 fault nop.
+    let bufBox/bb structNew bufBox: bufNew i32 u64:2 } u32:7 }.
+    bufPush field /bb u32:0 } i32:-19.
+    if ne get field /bb u32:0 } u64:0 } i32:-19 } fault.
     let buf/pt/pb bufNew pt u64:2.
     bufPush /pb /origin.
     bufPush /pb walkTail u32:20000 /origin.
     let l/pt/pts bufFreeze /pb.
-    if ne get /pts u64:1 structNew pt: u8:1 i32:40000 i64:60000 :: fault nop.
+    if ne get /pts u64:1 } structNew pt: u8:1 i32:40000 i64:60000 } } fault.
 
     : Recursive tree struct + structural equality
-    let tree/leafA structNew tree: structNew pt: u8:1 i32:2 i64:3 :: l/tree: :: b"a" ::.
-    let tree/leafB structNew tree: structNew pt: u8:1 i32:4 i64:5 :: l/tree: :: b"b" ::.
-    let tree/root structNew tree: structNew pt: u8:1 i32:6 i64:7 :: l/tree: /leafA /leafB :: b"root" ::.
-    if ne sumTree /root i64:27 fault nop.
-    if ne /root with /root u32:2 b"root" fault nop.
-    if eq /root with /root u32:2 b"diff" fault nop.
+    let tree/leafA structNew tree: structNew pt: u8:1 i32:2 i64:3 } l/tree: } b"a" }.
+    let tree/leafB structNew tree: structNew pt: u8:1 i32:4 i64:5 } l/tree: } b"b" }.
+    let tree/root structNew tree: structNew pt: u8:1 i32:6 i64:7 } l/tree: /leafA /leafB } b"root" }.
+    if ne sumTree /root } i64:27 } fault.
+    if ne /root with /root u32:2 b"root" } } fault.
+    if eq /root with /root u32:2 b"diff" } } fault.
     true.
 "#;
 
