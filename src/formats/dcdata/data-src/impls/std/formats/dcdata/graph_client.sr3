@@ -3697,13 +3697,26 @@ v/capBoolRes/categoryEntityHasControlCode capClient/cli u128/objId
 pub v/capBoolRes/isControlCategoryDc capClient/cli dc/ch
     const u128/gid u128FromDc /ch.
     if le /gid /maxUnicodeU128
-        return
-            structNew capBoolRes:
-                cli /cli
-                ok true
-                val isUnicodeControlOrFormatU128 /gid
-                errTokens l/dc: ::
-            ::
+        do
+            if and ge /gid u128:32 le /gid u128:126
+                return
+                    structNew capBoolRes:
+                        cli /cli
+                        ok true
+                        val false
+                        errTokens l/dc: ::
+                    ::
+                nop.
+            if isUnicodeControlOrFormatU128 /gid
+                return
+                    structNew capBoolRes:
+                        cli /cli
+                        ok true
+                        val true
+                        errTokens l/dc: ::
+                    ::
+                nop.
+        ::
         nop.
     const capTripleListRes/tr
         queryTriples /cli true dc:586 true /ch false dc:0.

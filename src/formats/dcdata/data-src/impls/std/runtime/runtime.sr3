@@ -30,7 +30,9 @@ use std/utilities/seq: dcAtOr u8sToUnicodeDcs formatDecimalU128 ::.
 use std/formats/dcstring/framing:
     u128Step skipAllComments skipBalancedFrame parsePinDescriptionAt
 ::.
-use std/formats/dcdata/graph_client: isUnicodeControlOrFormatU128 ::.
+use std/formats/dcdata/graph_client:
+    capClient capBoolRes emptyClient isControlCategoryDc
+::.
 use std/formats/encoding/unicode/from_dcs: isUnicodeScalarU128 ::.
 use std/formats/transformations/semantic_to_text:
     lowerSemanticTokensToUnicode
@@ -232,6 +234,7 @@ pub v/l/dc/normalizeUnicodeToDrawableFrame l/dc/chars
         in l/dc: dc:u48 dc:u9 dc:u69 dc:ud dc:ua ::
         out l/dc: dc:u48 dc:u20 dc:u20 dc:u20 dc:u20 dc:u69 dc:u85 ::
     const u64/n len /chars.
+    let capClient/cli emptyClient.
     let buf/dc/out bufNew dc wrapAdd /n u64:8.
     let u64/i u64:0.
     while lt /i /n do
@@ -264,11 +267,15 @@ pub v/l/dc/normalizeUnicodeToDrawableFrame l/dc/chars
             ::
             nop.
         const u128/gid u128FromDc /ch.
-        if
-            or not isUnicodeScalarU128 /gid
-                isUnicodeControlOrFormatU128 /gid
+        if not isUnicodeScalarU128 /gid
             bufPush /out dc:ufffd
-            bufPush /out /ch.
+            do
+                const capBoolRes/ctrl isControlCategoryDc /cli /ch.
+                set /cli field /ctrl cli.
+                if or not field /ctrl ok field /ctrl val
+                    bufPush /out dc:ufffd
+                    bufPush /out /ch.
+            ::.
         set /i wrapAdd /i u64:1.
     ::.
     bufFreeze /out.

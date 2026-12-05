@@ -398,9 +398,7 @@ pub fn convert_bytes_to_dcmstring(
                 )?;
             let default_res =
                 ctb_formats_dcstring::syntax::default_syntax_resolver();
-            let sg = default_res
-                .seed_graph()
-                .context("Default syntax resolver lacks SeedGraphIndex")?;
+            let sg = ctb_formats_dcstring::SeedGraphIndex::shared()?;
             let exports = sg.resolve_stagel_namespace_exports(&[
                 "std".to_string(),
                 "formats".to_string(),

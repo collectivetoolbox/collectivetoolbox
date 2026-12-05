@@ -2395,22 +2395,53 @@ impl SeedGraphIndex {
 
         let mut out = Vec::new();
         if let Some(opt_indices) = indexed_lookup {
-            // Absent key in a secondary triple index means zero active triples
-            // match the constrained term(s), so returning an empty result is exact.
-            let Some(indices) = opt_indices else {
-                return out;
-            };
-            for &idx in indices {
-                if let Some(triple) = self.all_active_triples.get(idx)
-                    && matches_pin_and_filter(triple)
-                {
-                    out.push(*triple);
+            if let Some(indices) = opt_indices {
+                for &idx in indices {
+                    if let Some(triple) = self.all_active_triples.get(idx)
+                        && matches_pin_and_filter(triple)
+                    {
+                        out.push(*triple);
+                    }
                 }
             }
         } else {
             for triple in &self.all_active_triples {
                 if matches_pin_and_filter(triple) {
                     out.push(*triple);
+                }
+            }
+        }
+
+        if let Some(DcShorthand::Unicode(cp)) = subj
+            && cp <= 0x10_FFFF
+            && verb.is_none_or(|want_v| want_v == sh(DC_IS_INSTANCE_OF))
+        {
+            let has_explicit_gen_cat = out.iter().any(|&(_, v, _, o)| {
+                v == sh(DC_IS_INSTANCE_OF)
+                    && matches!(
+                        o,
+                        DcShorthand::Long(oid)
+                            if matches!(
+                                self.get_seed_entity(oid),
+                                Some(SeedEntityKey::GeneralCategory(_))
+                            )
+                    )
+            });
+            if !has_explicit_gen_cat {
+                let cat_code = ctb_formats_unicode::general_category_code(cp);
+                if let Some(&cat_id) = self
+                    .seed_entity_ids
+                    .get(&SeedEntityKey::GeneralCategory(cat_code.to_string()))
+                {
+                    let syn_triple = (
+                        cat_id,
+                        sh(DC_IS_INSTANCE_OF),
+                        DcShorthand::Unicode(cp),
+                        DcShorthand::Long(cat_id),
+                    );
+                    if matches_pin_and_filter(&syn_triple) {
+                        out.push(syn_triple);
+                    }
                 }
             }
         }

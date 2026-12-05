@@ -528,12 +528,8 @@ mod tests {
         let pin = 8_589_958_834u128;
         let hist_res =
             ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(pin)?;
-        let mut hist_doc = DcMstring::new();
-        hist_doc.push_char(DcChar::from_short(641));
-        hist_doc.push_char(DcChar::from_u128(pin));
-        for id in [57u32, 86, 120] {
-            hist_doc.push_char(DcChar::from_short(id));
-        }
+        let hist_doc =
+            ctb_formats_dcstring::dcsh_to_dcmstring("641 l8589958834 57 86 120")?;
         let hist_frame = prepare_display_frame_with_resolver(
             &hist_doc,
             hist_res.as_ref(),
