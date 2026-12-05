@@ -216,7 +216,7 @@ sixtySixNode = $sixtySixJob.wait()?;
 // Return values of backgrounded jobs block if read:
 
 ,,,
-let s/res = cat ./bigFile.txt &
+let s/res = cat ./bigFile.txt & // NOTE: parsed like (let s/res = cat ./bigFile.txt) &. & returns a Job. Variables must be declared before they can be used; the sixtySixJob examples above would be a syntax error, and should really be written like let sixtySixJob = (double 33_u32 &) to capture the Job into the variable instead of its value.
 // do some stuff
 echo Started\ reading...
 sleep 10 // no &, so this is blocking
