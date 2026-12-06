@@ -28,9 +28,9 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::super::ast::{
-    AnonRoutine, BlockItem, Comment, Expr, ImportTarget, Module, RoutineDecl,
-    StageDialect, StageLType, StructTypeRef, SymbolTarget, TestBlock, TestCase,
-    TestExpected, TopDecl, TypedIntLit,
+    AnonRoutine, BlockItem, Comment, Expr, ImportTarget, Module, Param,
+    RoutineDecl, StageDialect, StageLType, StructTypeRef, SymbolTarget,
+    TestBlock, TestCase, TestExpected, TopDecl, TypedIntLit,
 };
 use super::{
     BINARY_OPS, TERNARY_OPS, UNARY_OPS, format_dc_char_opt, lookup_op_dc,
@@ -63,9 +63,9 @@ use crate::dc::{
     DC_IF_CONDITIONAL, DC_LIST_ELEMENT_SEPARATOR, DC_MATCH_CASE_ARM,
     DC_NAMED_STRUCT_FIELD_DECL, DC_NAMED_STRUCT_FIELD_INIT, DC_NAMESPACE_DECL,
     DC_NEGATIVE, DC_NO_OP, DC_OPTION_NONE_VALUE, DC_OPTION_SOME_VALUE,
-    DC_OPTIONAL_ABSENT, DC_PROPAGATE_OP, DC_QUOTE_FOLLOWING_DC_AS_ATOM,
-    DC_RESULT_ERR_VALUE, DC_RESULT_OK_VALUE, DC_RETURN_ROUTINE,
-    DC_ROUTINE_PARAM, DC_STAGEL_BUF_NEW, DC_STAGEL_BUF_TYPE,
+    DC_OPTIONAL_ABSENT, DC_PARAM_SLURPY, DC_PROPAGATE_OP,
+    DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RESULT_ERR_VALUE, DC_RESULT_OK_VALUE,
+    DC_RETURN_ROUTINE, DC_ROUTINE_PARAM, DC_STAGEL_BUF_NEW, DC_STAGEL_BUF_TYPE,
     DC_STAGEL_LIST_TYPE, DC_START_ENCAPSULATION_BINARY, DC_TEST_EXPECTED_OUT,
     DC_TOTAL_CONVERT_OP, DC_TYPE_ANY, DC_TYPE_ATOM_DC, DC_TYPE_CURSOR,
     DC_TYPE_ERROR, DC_TYPE_INTERSECTION, DC_TYPE_NOMINAL, DC_TYPE_OPTION,
@@ -85,6 +85,17 @@ use std::collections::HashSet;
 pub(super) fn encode_module_to_dc_tokens(
     module: &Module,
 ) -> Result<Vec<DcChar>> {
+    if module.dialect == StageDialect::StageL3 {
+        for item in &module.items {
+            if let TopDecl::Routine(r) = item {
+                ensure!(
+                    !r.is_slurpy,
+                    "Slurpy routine '{}' belongs exclusively to StageR 3 and cannot be encoded in a StageL 3 module",
+                    r.name
+                );
+            }
+        }
+    }
     let mut out = Vec::new();
     push_module_tokens(&mut out, module)?;
     Ok(out)
@@ -132,6 +143,7 @@ pub(super) fn encode_routine_decomp_to_dc_tokens(
     let anon = AnonRoutine {
         return_type: r.return_type.clone(),
         params: r.params.clone(),
+        is_slurpy: r.is_slurpy,
         body,
         span: r.span,
     };
@@ -870,14 +882,34 @@ fn push_test_blocks(out: &mut Vec<DcChar>, tests: &[TestBlock]) -> Result<()> {
     Ok(())
 }
 
-fn push_anon_routine(out: &mut Vec<DcChar>, r: &AnonRoutine) -> Result<()> {
-    out.push(DC_BEGIN_ROUTINE);
-    push_stagel_type(out, &r.return_type)?;
-    for p in &r.params {
+fn push_routine_params(
+    out: &mut Vec<DcChar>,
+    params: &[Param],
+    is_slurpy: bool,
+) -> Result<()> {
+    if is_slurpy {
+        ensure!(
+            !params.is_empty()
+                && matches!(params.last(), Some(Param { ty: StageLType::List(_), .. })),
+            "Slurpy routine must declare a final 'l/<TYPE>/<name>' list parameter"
+        );
+    }
+    let total = params.len();
+    for (idx, p) in params.iter().enumerate() {
+        if is_slurpy && idx.saturating_add(1) == total {
+            out.push(DC_PARAM_SLURPY);
+        }
         out.push(DC_ROUTINE_PARAM);
         push_stagel_type(out, &p.ty)?;
         push_identifier(out, &p.name)?;
     }
+    Ok(())
+}
+
+fn push_anon_routine(out: &mut Vec<DcChar>, r: &AnonRoutine) -> Result<()> {
+    out.push(DC_BEGIN_ROUTINE);
+    push_stagel_type(out, &r.return_type)?;
+    push_routine_params(out, &r.params, r.is_slurpy)?;
     push_expr(out, &r.body)?;
     out.push(DC_END_ROUTINE);
     Ok(())
@@ -892,11 +924,7 @@ fn push_routine(out: &mut Vec<DcChar>, r: &RoutineDecl) -> Result<()> {
     push_optional_atom_dc(out, r.dc_id);
     push_stagel_type(out, &r.return_type)?;
     push_identifier(out, &r.name)?;
-    for p in &r.params {
-        out.push(DC_ROUTINE_PARAM);
-        push_stagel_type(out, &p.ty)?;
-        push_identifier(out, &p.name)?;
-    }
+    push_routine_params(out, &r.params, r.is_slurpy)?;
 
     push_test_blocks(out, &r.tests)?;
 

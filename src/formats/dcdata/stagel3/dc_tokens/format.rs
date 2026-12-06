@@ -852,7 +852,16 @@ fn write_routine(
         r.dc_id,
         private_kw,
     )?;
-    write!(out, "v/{}/{}", r.return_type, r.name)?;
+    if r.is_slurpy {
+        ensure!(
+            ctx.dialect == StageDialect::StageR3,
+            "Slurpy routine '{}' belongs exclusively to StageR 3 and cannot be formatted as StageL 3",
+            r.name
+        );
+        write!(out, "v/{}/{}:", r.return_type, r.name)?;
+    } else {
+        write!(out, "v/{}/{}", r.return_type, r.name)?;
+    }
 
     if r.tests.is_empty()
         && r.inline_body
@@ -1948,6 +1957,7 @@ fn build_sl3_desugared_inline_call_items(
         return_type: routine.return_type.clone(),
         name: synth_name.clone(),
         params: routine.params.clone(),
+        is_slurpy: routine.is_slurpy,
         tests: Vec::new(),
         inline_body: !matches!(routine.body, Expr::Block { .. }),
         body: routine.body.clone(),
@@ -2457,6 +2467,7 @@ fn write_expr_wrapped(
                 let synth_anon = AnonRoutine {
                     return_type: StageLType::Void,
                     params: Vec::new(),
+                    is_slurpy: false,
                     body: Expr::Block {
                         stmts: stmts.clone(),
                         span: *span,

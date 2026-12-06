@@ -70,19 +70,119 @@ pub struct ModuleInput<'a> {
     pub source: &'a str,
 }
 
-/// Signature of a validated routine (`v/RET/name PARAM...`).
+/// Signature of a validated routine (`v/RET/name[:] PARAM...`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoutineSig {
     /// Return type (`void` allowed; `never` allowed).
     pub return_type: StageLType,
-    /// Ordered parameter types.
+    /// Ordered formal parameter types.
     pub params: Vec<StageLType>,
+    /// StageR 3-only: `true` if the final `l/ELEM` parameter is slurpy (`Dc 274`).
+    pub is_slurpy: bool,
     /// Export visibility.
     pub is_pub: bool,
     /// Optional Dc anchor.
     pub dc_id: Option<DcChar>,
     /// Whether the routine (or any Stage 1 routine it calls) can execute `fault`.
     pub may_fault: bool,
+}
+
+impl RoutineSig {
+    /// Returns the number of fixed (non-slurpy) prefix parameters.
+    #[must_use]
+    pub fn fixed_arity(&self) -> usize {
+        if self.is_slurpy {
+            self.params.len().saturating_sub(1)
+        } else {
+            self.params.len()
+        }
+    }
+
+    /// Returns `true` if `arg_tys` satisfies this signature (including slurpy
+    /// trailing arguments when `self.is_slurpy` is `true`).
+    #[must_use]
+    pub fn matches_arg_types(&self, arg_tys: &[StageLType]) -> bool {
+        if self.is_slurpy {
+            let Some(StageLType::List(elem_ty)) = self.params.last() else {
+                return false;
+            };
+            let fixed = self.fixed_arity();
+            if arg_tys.len() < fixed {
+                return false;
+            }
+            let prefix_ok = self
+                .params
+                .iter()
+                .take(fixed)
+                .zip(arg_tys.iter().take(fixed))
+                .all(|(p, a)| types::types_compatible(a, p));
+            prefix_ok
+                && arg_tys
+                    .iter()
+                    .skip(fixed)
+                    .all(|a| types::types_compatible(a, elem_ty))
+        } else {
+            self.params.len() == arg_tys.len()
+                && self
+                    .params
+                    .iter()
+                    .zip(arg_tys)
+                    .all(|(p, a)| types::types_compatible(a, p))
+        }
+    }
+
+    /// Validates call argument count and types against this signature.
+    pub fn check_call_arg_types(
+        &self,
+        arg_tys: &[StageLType],
+        arity_owner: &str,
+        mismatch_owner: &str,
+        span: Span,
+    ) -> Result<()> {
+        if self.is_slurpy {
+            let Some(StageLType::List(elem_ty)) = self.params.last() else {
+                bail!("Internal error: slurpy routine missing final list parameter at {span}");
+            };
+            let fixed = self.fixed_arity();
+            ensure!(
+                arg_tys.len() >= fixed,
+                "{arity_owner} at {span} expects at least {fixed} argument(s), found {}",
+                arg_tys.len()
+            );
+            for (idx, aty) in arg_tys.iter().enumerate() {
+                let pty = if let Some(fp) = self.params.get(idx)
+                    && idx < fixed
+                {
+                    fp
+                } else {
+                    elem_ty.as_ref()
+                };
+                let arg_pos = idx.checked_add(1).unwrap_or(idx); // Reason for fallback: formatting-only 1-based position on usize::MAX
+                ensure!(
+                    types::types_compatible(aty, pty),
+                    "Call argument type mismatch at argument {arg_pos} of {mismatch_owner} at {span}: expected '{pty}', found '{aty}'"
+                );
+            }
+            Ok(())
+        } else {
+            ensure!(
+                arg_tys.len() == self.params.len(),
+                "{arity_owner} at {span} expects {} argument(s), found {}",
+                self.params.len(),
+                arg_tys.len()
+            );
+            for (idx, (aty, pty)) in
+                arg_tys.iter().zip(&self.params).enumerate()
+            {
+                let arg_pos = idx.checked_add(1).unwrap_or(idx); // Reason for fallback: formatting-only 1-based position on usize::MAX
+                ensure!(
+                    types::types_compatible(aty, pty),
+                    "Call argument type mismatch at argument {arg_pos} of {mismatch_owner} at {span}: expected '{pty}', found '{aty}'"
+                );
+            }
+            Ok(())
+        }
+    }
 }
 
 /// Unique signature key for a top-level routine within a module (`name` + exact

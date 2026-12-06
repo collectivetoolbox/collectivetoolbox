@@ -856,34 +856,84 @@ impl<'a> ModuleValidator<'a> {
 
         for tb in &r.tests {
             for tc in &tb.cases {
-                ensure!(
-                    tc.inputs.len() == canon_params.len(),
-                    "Test case in routine '{}' at {} provides {} arguments, expected {}",
-                    r.name,
-                    tc.span,
-                    tc.inputs.len(),
-                    canon_params.len()
-                );
-                for (arg, param_ty) in tc.inputs.iter().zip(&canon_params) {
-                    self.check_const_purity(arg)?;
-                    let mut state = FlowState::new();
-                    let mut ctx = BodyCtx::new(param_ty.clone(), false);
-                    let calls_before = self.resolved_calls.len();
-                    let arg_ty = self.check_expr(arg, &mut state, &mut ctx)?;
+                if r.is_slurpy {
+                    let Some(StageLType::List(elem_ty)) = canon_params.last()
+                    else {
+                        bail!(
+                            "Slurpy routine '{}' at {} must end with a list parameter",
+                            r.name,
+                            r.span
+                        );
+                    };
+                    let fixed = canon_params.len().saturating_sub(1);
                     ensure!(
-                        self.resolved_calls.len() == calls_before,
-                        "Routine/overloaded operator calls are not allowed in constant test input for '{}' at {}",
-                        r.name,
-                        tc.span
-                    );
-                    ensure!(
-                        types_compatible(&arg_ty, param_ty),
-                        "Test input in routine '{}' at {} has type '{}', expected '{}'",
+                        tc.inputs.len() >= fixed,
+                        "Test case in slurpy routine '{}' at {} provides {} arguments, expected at least {}",
                         r.name,
                         tc.span,
-                        arg_ty,
-                        param_ty
+                        tc.inputs.len(),
+                        fixed
                     );
+                    for (idx, arg) in tc.inputs.iter().enumerate() {
+                        let param_ty = if let Some(fp) = canon_params.get(idx)
+                            && idx < fixed
+                        {
+                            fp
+                        } else {
+                            elem_ty.as_ref()
+                        };
+                        self.check_const_purity(arg)?;
+                        let mut state = FlowState::new();
+                        let mut ctx = BodyCtx::new(param_ty.clone(), false);
+                        let calls_before = self.resolved_calls.len();
+                        let arg_ty =
+                            self.check_expr(arg, &mut state, &mut ctx)?;
+                        ensure!(
+                            self.resolved_calls.len() == calls_before,
+                            "Routine/overloaded operator calls are not allowed in constant test input for '{}' at {}",
+                            r.name,
+                            tc.span
+                        );
+                        ensure!(
+                            types_compatible(&arg_ty, param_ty),
+                            "Test input in routine '{}' at {} has type '{}', expected '{}'",
+                            r.name,
+                            tc.span,
+                            arg_ty,
+                            param_ty
+                        );
+                    }
+                } else {
+                    ensure!(
+                        tc.inputs.len() == canon_params.len(),
+                        "Test case in routine '{}' at {} provides {} arguments, expected {}",
+                        r.name,
+                        tc.span,
+                        tc.inputs.len(),
+                        canon_params.len()
+                    );
+                    for (arg, param_ty) in tc.inputs.iter().zip(&canon_params) {
+                        self.check_const_purity(arg)?;
+                        let mut state = FlowState::new();
+                        let mut ctx = BodyCtx::new(param_ty.clone(), false);
+                        let calls_before = self.resolved_calls.len();
+                        let arg_ty =
+                            self.check_expr(arg, &mut state, &mut ctx)?;
+                        ensure!(
+                            self.resolved_calls.len() == calls_before,
+                            "Routine/overloaded operator calls are not allowed in constant test input for '{}' at {}",
+                            r.name,
+                            tc.span
+                        );
+                        ensure!(
+                            types_compatible(&arg_ty, param_ty),
+                            "Test input in routine '{}' at {} has type '{}', expected '{}'",
+                            r.name,
+                            tc.span,
+                            arg_ty,
+                            param_ty
+                        );
+                    }
                 }
                 match &tc.expected {
                     TestExpected::Expr(expected_expr) => {

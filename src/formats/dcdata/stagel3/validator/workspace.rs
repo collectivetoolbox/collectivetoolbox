@@ -883,13 +883,15 @@ fn expr_uses_stager(expr: &Expr) -> bool {
 }
 
 fn anon_routine_uses_stager(r: &super::super::ast::AnonRoutine) -> bool {
-    type_uses_stager(&r.return_type)
+    r.is_slurpy
+        || type_uses_stager(&r.return_type)
         || r.params.iter().any(|p| type_uses_stager(&p.ty))
         || expr_uses_stager(&r.body)
 }
 
 fn routine_uses_stager(r: &RoutineDecl) -> bool {
-    type_uses_stager(&r.return_type)
+    r.is_slurpy
+        || type_uses_stager(&r.return_type)
         || r.params.iter().any(|p| type_uses_stager(&p.ty))
         || r.tests.iter().any(|tb| {
             tb.cases.iter().any(|tc| {

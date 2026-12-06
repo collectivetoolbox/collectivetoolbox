@@ -252,6 +252,7 @@ fn sig_for_routine_decl(r: &RoutineDecl) -> RoutineSig {
     RoutineSig {
         return_type: r.return_type.clone(),
         params: r.params.iter().map(|p| p.ty.clone()).collect(),
+        is_slurpy: r.is_slurpy,
         is_pub: true,
         dc_id: r.dc_id,
         may_fault: expr_syntactically_contains_fault(&r.body),
@@ -455,6 +456,7 @@ fn decode_graph_stagel_entry_at_line(
             return_type: anon.return_type,
             name,
             params: anon.params,
+            is_slurpy: anon.is_slurpy,
             inline_body: false,
             tests,
             body: anon.body,
@@ -2538,6 +2540,7 @@ fn record_caller_prelim_exports(
                 let sig = RoutineSig {
                     return_type: r.return_type.clone(),
                     params: r.params.iter().map(|p| p.ty.clone()).collect(),
+                    is_slurpy: r.is_slurpy,
                     is_pub: true,
                     dc_id: r.dc_id,
                     may_fault: expr_syntactically_contains_fault(&r.body),
@@ -4246,6 +4249,7 @@ pub v/result/b/checkDcAndStrings
                             ),
                         ),
                         params: vec![StageLType::U64],
+                        is_slurpy: false,
                         is_pub: true,
                         dc_id: None,
                         may_fault: false,

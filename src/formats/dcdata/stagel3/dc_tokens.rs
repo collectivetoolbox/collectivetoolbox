@@ -1187,6 +1187,7 @@ pub v/u32/recur u32/n
                 return_type: decoded_anon.return_type,
                 name: String::from("recur"),
                 params: decoded_anon.params,
+                is_slurpy: decoded_anon.is_slurpy,
                 inline_body: false,
                 tests: decoded_tests,
                 body: decoded_anon.body,
@@ -1579,5 +1580,415 @@ pub v/result/u32/step tag/t u32/x
                 );
             }
         }
+    }
+
+    #[crate::ctb_test]
+    fn test_stager3_slurpy_param_tokens_vm_lowering_and_stagel_rejection() {
+        use std::rc::Rc;
+
+        use super::super::ast::{
+            BinaryOp, Expr, Module, Param, RoutineDecl, Span, StageDialect,
+            StageLType, SymbolTarget, TestBlock, TestCase, TestExpected,
+            TopDecl,
+        };
+        use super::super::eval::{
+            EvalConfig, RoutineOutcome, StageLWorkspaceVm, Value,
+        };
+        use super::super::seed_linker::{
+            bundle_dc_module_dependencies,
+            parse_and_validate_module_with_seed_graph,
+            validate_dc_tokens_with_seed_graph,
+        };
+        use super::super::validator::validate_module;
+        use super::decode::{
+            decode_anon_routine_from_dc_tokens_at_line,
+            decode_module_from_dc_tokens, decode_modules_from_dc_tokens,
+        };
+        use super::encode::{
+            encode_module_to_dc_tokens, encode_routine_decomp_to_dc_tokens,
+        };
+        use super::format::{format_module_to_sl3, format_module_to_sr3};
+        use crate::dc::{DC_BEGIN_MODULE, DC_END_MODULE, DC_PARAM_SLURPY};
+        use crate::seed_graph::SeedGraphIndex;
+
+        let sp = Span { line: 1, col: 1 };
+        let s_lit = |txt: &str| Expr::DctsString {
+            value: txt.chars().map(DcChar::from_char).collect(),
+            raw_dcts: String::from(txt),
+            span: sp,
+        };
+        let b_lit = |bs: &[u8]| Expr::Bytes {
+            value: bs.to_vec(),
+            span: sp,
+        };
+
+        // `pub v/s/cat: l/s/parts` -> `implode "" /parts`
+        let cat_s = RoutineDecl {
+            is_pub: true,
+            dc_id: None,
+            pub_dc_syntax: false,
+            return_type: StageLType::S,
+            name: String::from("cat"),
+            params: vec![Param {
+                ty: StageLType::List(Box::new(StageLType::S)),
+                name: String::from("parts"),
+                span: sp,
+            }],
+            is_slurpy: true,
+            inline_body: false,
+            tests: vec![TestBlock {
+                label: None,
+                cases: vec![
+                    TestCase {
+                        inputs: vec![],
+                        expected: TestExpected::Expr(s_lit("")),
+                        span: sp,
+                    },
+                    TestCase {
+                        inputs: vec![s_lit("solo")],
+                        expected: TestExpected::Expr(s_lit("solo")),
+                        span: sp,
+                    },
+                    TestCase {
+                        inputs: vec![
+                            s_lit("foo"),
+                            s_lit("bar"),
+                            s_lit("baz"),
+                            s_lit("qux"),
+                        ],
+                        expected: TestExpected::Expr(s_lit("foobarbazqux")),
+                        span: sp,
+                    },
+                ],
+                span: sp,
+            }],
+            body: Expr::Binary {
+                op: BinaryOp::Implode,
+                left: Box::new(s_lit("")),
+                right: Box::new(Expr::ValueRef {
+                    ty: None,
+                    target: SymbolTarget::Ident(String::from("parts")),
+                    span: sp,
+                }),
+                span: sp,
+            },
+            comments_before: vec![],
+            span: sp,
+        };
+
+        // Overloaded `pub v/l/u8/cat: l/l/u8/parts` -> `implode b"" /parts`
+        let cat_bytes = RoutineDecl {
+            is_pub: true,
+            dc_id: None,
+            pub_dc_syntax: false,
+            return_type: StageLType::List(Box::new(StageLType::U8)),
+            name: String::from("cat"),
+            params: vec![Param {
+                ty: StageLType::List(Box::new(StageLType::List(Box::new(
+                    StageLType::U8,
+                )))),
+                name: String::from("parts"),
+                span: sp,
+            }],
+            is_slurpy: true,
+            inline_body: false,
+            tests: vec![TestBlock {
+                label: None,
+                cases: vec![TestCase {
+                    inputs: vec![b_lit(b"x"), b_lit(b"y"), b_lit(b"z")],
+                    expected: TestExpected::Expr(b_lit(b"xyz")),
+                    span: sp,
+                }],
+                span: sp,
+            }],
+            body: Expr::Binary {
+                op: BinaryOp::Implode,
+                left: Box::new(b_lit(b"")),
+                right: Box::new(Expr::ValueRef {
+                    ty: None,
+                    target: SymbolTarget::Ident(String::from("parts")),
+                    span: sp,
+                }),
+                span: sp,
+            },
+            comments_before: vec![],
+            span: sp,
+        };
+
+        // Fixed prefix + slurpy tail: `pub v/s/joinWith: s/sep l/s/parts` -> `implode /sep /parts`
+        let join_with = RoutineDecl {
+            is_pub: true,
+            dc_id: None,
+            pub_dc_syntax: false,
+            return_type: StageLType::S,
+            name: String::from("joinWith"),
+            params: vec![
+                Param {
+                    ty: StageLType::S,
+                    name: String::from("sep"),
+                    span: sp,
+                },
+                Param {
+                    ty: StageLType::List(Box::new(StageLType::S)),
+                    name: String::from("parts"),
+                    span: sp,
+                },
+            ],
+            is_slurpy: true,
+            inline_body: false,
+            tests: vec![TestBlock {
+                label: None,
+                cases: vec![
+                    TestCase {
+                        inputs: vec![s_lit("-")],
+                        expected: TestExpected::Expr(s_lit("")),
+                        span: sp,
+                    },
+                    TestCase {
+                        inputs: vec![
+                            s_lit("-"),
+                            s_lit("a"),
+                            s_lit("b"),
+                            s_lit("c"),
+                        ],
+                        expected: TestExpected::Expr(s_lit("a-b-c")),
+                        span: sp,
+                    },
+                ],
+                span: sp,
+            }],
+            body: Expr::Binary {
+                op: BinaryOp::Implode,
+                left: Box::new(Expr::ValueRef {
+                    ty: None,
+                    target: SymbolTarget::Ident(String::from("sep")),
+                    span: sp,
+                }),
+                right: Box::new(Expr::ValueRef {
+                    ty: None,
+                    target: SymbolTarget::Ident(String::from("parts")),
+                    span: sp,
+                }),
+                span: sp,
+            },
+            comments_before: vec![],
+            span: sp,
+        };
+
+        // Caller exercising 0-arg, multi-arg, overloaded slurpy, and prefix+slurpy calls:
+        let caller = RoutineDecl {
+            is_pub: true,
+            dc_id: None,
+            pub_dc_syntax: false,
+            return_type: StageLType::B,
+            name: String::from("verifySlurpy"),
+            params: vec![],
+            is_slurpy: false,
+            inline_body: false,
+            tests: vec![TestBlock {
+                label: None,
+                cases: vec![TestCase {
+                    inputs: vec![],
+                    expected: TestExpected::Expr(Expr::Bool {
+                        value: true,
+                        span: sp,
+                    }),
+                    span: sp,
+                }],
+                span: sp,
+            }],
+            body: Expr::Binary {
+                op: BinaryOp::And,
+                left: Box::new(Expr::Binary {
+                    op: BinaryOp::Eq,
+                    left: Box::new(Expr::Call {
+                        target: SymbolTarget::Ident(String::from("cat")),
+                        args: vec![s_lit("a"), s_lit("b"), s_lit("c")],
+                        span: sp,
+                    }),
+                    right: Box::new(Expr::Call {
+                        target: SymbolTarget::Ident(String::from("joinWith")),
+                        args: vec![
+                            s_lit(""),
+                            s_lit("a"),
+                            s_lit("b"),
+                            s_lit("c"),
+                        ],
+                        span: sp,
+                    }),
+                    span: sp,
+                }),
+                right: Box::new(Expr::Binary {
+                    op: BinaryOp::Eq,
+                    left: Box::new(Expr::Call {
+                        target: SymbolTarget::Ident(String::from("cat")),
+                        args: vec![b_lit(b"hi"), b_lit(b"!")],
+                        span: sp,
+                    }),
+                    right: Box::new(b_lit(b"hi!")),
+                    span: sp,
+                }),
+                span: sp,
+            },
+            comments_before: vec![],
+            span: sp,
+        };
+
+        let sr3_mod = Module {
+            dialect: StageDialect::StageR3,
+            namespace: Some(vec![String::from("demo"), String::from("slurpy")]),
+            uses: vec![],
+            items: vec![
+                TopDecl::Routine(cat_s.clone()),
+                TopDecl::Routine(cat_bytes),
+                TopDecl::Routine(join_with),
+                TopDecl::Routine(caller),
+            ],
+            leading_comments: vec![],
+        };
+
+        // 1. Token Dc roundtrip + formatting + AnonRoutine decomposition roundtrip.
+        let sr3_toks =
+            encode_module_to_dc_tokens(&sr3_mod).expect("encode slurpy sr3");
+        assert!(
+            sr3_toks.contains(&DC_PARAM_SLURPY),
+            "Encoded StageR Token Dcs must contain Dc 274"
+        );
+        let decoded_sr3 =
+            decode_module_from_dc_tokens(&sr3_toks).expect("decode slurpy sr3");
+        let formatted_sr3 =
+            format_module_to_sr3(&decoded_sr3).expect("format slurpy sr3");
+        assert!(
+            formatted_sr3.contains("pub v/s/cat: l/s/parts")
+                && formatted_sr3.contains("pub v/s/joinWith: s/sep l/s/parts"),
+            "Formatted StageR source must emit trailing ':' on slurpy routine names:\n{formatted_sr3}"
+        );
+        let anon_toks = encode_routine_decomp_to_dc_tokens(&cat_s)
+            .expect("encode slurpy anon decomp");
+        let decoded_anon =
+            decode_anon_routine_from_dc_tokens_at_line(&anon_toks, 1)
+                .expect("decode slurpy anon decomp");
+        assert!(decoded_anon.is_slurpy);
+
+        // 2. Host validator + StageR VM execution.
+        let sg = SeedGraphIndex::shared().expect("seed graph");
+        let sr3_ws = validate_dc_tokens_with_seed_graph(&sr3_toks, sg)
+            .expect("validate slurpy sr3");
+        let sr3_vm = StageLWorkspaceVm::from_validated_workspace(
+            &sr3_ws,
+            EvalConfig::default(),
+        )
+        .expect("build sr3 vm");
+        assert_eq!(
+            sr3_vm.run_all_tests(&sr3_ws).unwrap().ensure_all_passed().unwrap(),
+            7
+        );
+
+        // 3. Lowering via working-tree `stage_1_impls/std/stager3_to_stagel3.sl3`.
+        let compiler_src = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data-src/stage_1_impls/std/stager3_to_stagel3.sl3"
+        ))
+        .expect("read stager3_to_stagel3.sl3");
+        let compiler_ws =
+            parse_and_validate_module_with_seed_graph(&compiler_src, sg)
+                .expect("validate stager3_to_stagel3");
+        let compiler_mod_idx = compiler_ws
+            .modules
+            .iter()
+            .position(|m| m.exports.routines.contains_key("stager3ToStagel3"))
+            .expect("stager3ToStagel3 module");
+        let compiler_vm = StageLWorkspaceVm::from_validated_workspace(
+            &compiler_ws,
+            EvalConfig {
+                compute_quota: 100_000_000,
+                max_call_depth: 256,
+                max_bigint_bits: 1_048_576,
+                max_seq_elems: 4_194_304,
+            },
+        )
+        .expect("compiler vm");
+        let bundled =
+            bundle_dc_module_dependencies(&sr3_toks, sg).expect("bundle sr3");
+        let mut in_bytes = Vec::with_capacity(bundled.len() * 4);
+        for t in &bundled {
+            in_bytes.extend_from_slice(&ctb_formats_dctf::encode_dctf(t.0));
+        }
+        let arg = Value::List(Rc::new(
+            in_bytes.into_iter().map(Value::U8).collect(),
+        ));
+        let lowered_out = compiler_vm
+            .call_routine(compiler_mod_idx, "stager3ToStagel3", vec![arg])
+            .expect("run stager3ToStagel3");
+        let RoutineOutcome::Returned(Value::List(out_byte_vals)) = lowered_out
+        else {
+            panic!("Expected lowered DcTF bytes, got {lowered_out:?}");
+        };
+        let out_bytes: Vec<u8> = out_byte_vals
+            .iter()
+            .map(|b| match b {
+                Value::U8(x) => *x,
+                other => panic!("Unexpected byte {other:?}"),
+            })
+            .collect();
+        let mut lowered_toks = Vec::new();
+        let mut pos = 0usize;
+        while pos < out_bytes.len() {
+            let (cp, used) =
+                ctb_formats_dctf::decode_dctf_buf(&out_bytes[pos..])
+                    .expect("decode lowered DcTF");
+            lowered_toks.push(DcChar(cp));
+            pos += used;
+        }
+        assert!(
+            !lowered_toks.contains(&DC_PARAM_SLURPY),
+            "Lowered StageL 3 Token Dcs must never contain Dc 274"
+        );
+        let lowered_mods =
+            decode_modules_from_dc_tokens(&lowered_toks).expect("decode lowered");
+        assert!(
+            lowered_mods
+                .iter()
+                .all(|m| m.dialect == StageDialect::StageL3)
+        );
+        let sl3_ws = validate_dc_tokens_with_seed_graph(&lowered_toks, sg)
+            .expect("validate lowered StageL 3");
+        let sl3_vm = StageLWorkspaceVm::from_validated_workspace(
+            &sl3_ws,
+            EvalConfig::default(),
+        )
+        .expect("build lowered sl3 vm");
+        assert!(
+            sl3_vm.run_all_tests(&sl3_ws).unwrap().ensure_all_passed().unwrap() >= 7
+        );
+
+        // 4. StageL 3 strictly rejects slurpy parameters everywhere!
+        let mut illegal_sl3 = sr3_mod.clone();
+        illegal_sl3.dialect = StageDialect::StageL3;
+        illegal_sl3.items = vec![TopDecl::Routine(RoutineDecl {
+            return_type: StageLType::List(Box::new(StageLType::U8)),
+            params: vec![Param {
+                ty: StageLType::List(Box::new(StageLType::List(Box::new(
+                    StageLType::U8,
+                )))),
+                name: String::from("parts"),
+                span: sp,
+            }],
+            tests: vec![],
+            body: b_lit(b""),
+            ..cat_s
+        })];
+        assert!(encode_module_to_dc_tokens(&illegal_sl3).is_err());
+        assert!(format_module_to_sl3(&illegal_sl3).is_err());
+        assert!(validate_module(&illegal_sl3).is_err());
+
+        let mut forged_sl3_toks = sr3_toks.clone();
+        forged_sl3_toks[0] = DC_BEGIN_MODULE;
+        let last_idx = forged_sl3_toks.len() - 1;
+        forged_sl3_toks[last_idx] = DC_END_MODULE;
+        assert!(
+            decode_module_from_dc_tokens(&forged_sl3_toks).is_err(),
+            "StageL 3 module decoder must reject Dc 274"
+        );
     }
 }

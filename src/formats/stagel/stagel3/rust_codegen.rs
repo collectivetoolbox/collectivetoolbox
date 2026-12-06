@@ -1436,6 +1436,7 @@ impl WorkspaceRoutineIndex {
                         let sig = RoutineSig {
                             return_type: ret_ty,
                             params,
+                            is_slurpy: false,
                             is_pub: r.is_pub,
                             dc_id: r.dc_id,
                             may_fault: false,
@@ -3729,6 +3730,7 @@ impl<'a> ModuleEmitter<'a> {
                     .iter()
                     .map(|p| self.canon_type(&p.ty))
                     .collect(),
+                is_slurpy: false,
                 is_pub: false,
                 dc_id: None,
                 may_fault: false,
@@ -6911,6 +6913,7 @@ pub v/u32/exerciseInlineAndSelf u32/seed
                 ctb_formats_dcdata::stagel3::ast::AnonRoutine {
                     return_type: r.return_type.clone(),
                     params: Vec::new(),
+                    is_slurpy: false,
                     body: r.body.clone(),
                     span: r.span,
                 },

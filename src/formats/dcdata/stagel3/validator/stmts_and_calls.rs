@@ -102,6 +102,7 @@ impl<'a> ModuleValidator<'a> {
             RoutineSig {
                 return_type: canon_ret.clone(),
                 params: canon_params.to_vec(),
+                is_slurpy: r.is_slurpy,
                 is_pub: r.is_pub,
                 dc_id: r.dc_id,
                 may_fault: self.dialect == StageDialect::StageL3
@@ -718,21 +719,12 @@ impl<'a> ModuleValidator<'a> {
                 }
 
                 if let Some(verb) = self.lookup_nested_routine(name).cloned() {
-                    ensure!(
-                        arg_tys.len() == verb.sig.params.len(),
-                        "Nested routine '{name}' at {span} expects {} argument(s), found {}",
-                        verb.sig.params.len(),
-                        arg_tys.len()
-                    );
-                    for (idx, (aty, pty)) in
-                        arg_tys.iter().zip(&verb.sig.params).enumerate()
-                    {
-                        let arg_pos = idx.checked_add(1).unwrap_or(idx); // Reason for fallback: formatting-only 1-based position on usize::MAX
-                        ensure!(
-                            types_compatible(aty, pty),
-                            "Call argument type mismatch for nested routine '{name}' argument {arg_pos} at {span}: expected '{pty}', found '{aty}'"
-                        );
-                    }
+                    verb.sig.check_call_arg_types(
+                        &arg_tys,
+                        &format!("Nested routine '{name}'"),
+                        &format!("nested routine '{name}'"),
+                        span,
+                    )?;
                     ctx.called_nested.insert(verb.id);
                     self.pending_nested_calls.push((
                         verb.id,
@@ -790,21 +782,12 @@ impl<'a> ModuleValidator<'a> {
                             "Faulting routine '{orig_name}' cannot be called in total StageR/Stage 2 module at {span}"
                         );
                     }
-                    ensure!(
-                        arg_tys.len() == sig.params.len(),
-                        "Self-recursive call to '{orig_name}' at {span} expects {} argument(s), found {}",
-                        sig.params.len(),
-                        arg_tys.len()
-                    );
-                    for (idx, (aty, pty)) in
-                        arg_tys.iter().zip(&sig.params).enumerate()
-                    {
-                        let arg_pos = idx.checked_add(1).unwrap_or(idx); // Reason for fallback: formatting-only 1-based position on usize::MAX
-                        ensure!(
-                            types_compatible(aty, pty),
-                            "Call argument type mismatch at argument {arg_pos} of self-call to '{orig_name}' at {span}: expected '{pty}', found '{aty}'"
-                        );
-                    }
+                    sig.check_call_arg_types(
+                        &arg_tys,
+                        &format!("Self-recursive call to '{orig_name}'"),
+                        &format!("self-call to '{orig_name}'"),
+                        span,
+                    )?;
                     self.resolved_calls.insert(
                         (span.line, span.col),
                         ResolvedCallTarget {
@@ -835,21 +818,12 @@ impl<'a> ModuleValidator<'a> {
                             "Faulting routine '{orig_name}' cannot be called in total StageR/Stage 2 module at {span}"
                         );
                     }
-                    ensure!(
-                        arg_tys.len() == sig.params.len(),
-                        "Routine Dc reference at {span} expects {} argument(s), found {}",
-                        sig.params.len(),
-                        arg_tys.len()
-                    );
-                    for (idx, (aty, pty)) in
-                        arg_tys.iter().zip(&sig.params).enumerate()
-                    {
-                        let arg_pos = idx.checked_add(1).unwrap_or(idx); // Reason for fallback: formatting-only 1-based position on usize::MAX
-                        ensure!(
-                            types_compatible(aty, pty),
-                            "Call argument type mismatch at argument {arg_pos} of Dc call at {span}: expected '{pty}', found '{aty}'"
-                        );
-                    }
+                    sig.check_call_arg_types(
+                        &arg_tys,
+                        "Routine Dc reference",
+                        "Dc call",
+                        span,
+                    )?;
                     self.resolved_calls.insert(
                         (span.line, span.col),
                         ResolvedCallTarget {
@@ -900,21 +874,12 @@ impl<'a> ModuleValidator<'a> {
                                     span,
                                 )?;
                             }
-                            ensure!(
-                                arg_tys.len() == sig.params.len(),
-                                "Imported routine '{original_name}' at {span} expects {} argument(s), found {}",
-                                sig.params.len(),
-                                arg_tys.len()
-                            );
-                            for (idx, (aty, pty)) in
-                                arg_tys.iter().zip(&sig.params).enumerate()
-                            {
-                                let arg_pos = idx.checked_add(1).unwrap_or(idx); // Reason for fallback: formatting-only 1-based position on usize::MAX
-                                ensure!(
-                                    types_compatible(aty, pty),
-                                    "Call argument type mismatch at argument {arg_pos} of '{original_name}' at {span}: expected '{pty}', found '{aty}'"
-                                );
-                            }
+                            sig.check_call_arg_types(
+                                &arg_tys,
+                                &format!("Imported routine '{original_name}'"),
+                                &format!("'{original_name}'"),
+                                span,
+                            )?;
                             self.resolved_calls.insert(
                                 (span.line, span.col),
                                 ResolvedCallTarget {
@@ -955,22 +920,25 @@ impl<'a> ModuleValidator<'a> {
         let Some(first_cand) = cands.first() else {
             bail!("Unknown routine '{name}' at {span}");
         };
-        let expected_arity = first_cand.sig.params.len();
-        ensure!(
-            arg_tys.len() == expected_arity,
-            "Routine '{name}' at {span} expects {expected_arity} argument(s), found {}",
-            arg_tys.len()
-        );
+        if first_cand.sig.is_slurpy {
+            let min_arity = first_cand.sig.fixed_arity();
+            ensure!(
+                arg_tys.len() >= min_arity,
+                "Slurpy routine '{name}' at {span} expects at least {min_arity} argument(s), found {}",
+                arg_tys.len()
+            );
+        } else {
+            let expected_arity = first_cand.sig.params.len();
+            ensure!(
+                arg_tys.len() == expected_arity,
+                "Routine '{name}' at {span} expects {expected_arity} argument(s), found {}",
+                arg_tys.len()
+            );
+        }
 
         let matches: Vec<&ResolvedCallTarget> = cands
             .iter()
-            .filter(|cand| {
-                cand.sig
-                    .params
-                    .iter()
-                    .zip(arg_tys)
-                    .all(|(p, a)| types_compatible(a, p))
-            })
+            .filter(|cand| cand.sig.matches_arg_types(arg_tys))
             .collect();
 
         if matches.is_empty() {
@@ -1121,6 +1089,20 @@ impl<'a> ModuleValidator<'a> {
                     }
                     param_tys.push(canon_pty);
                 }
+                if r.is_slurpy {
+                    ensure!(
+                        self.dialect == StageDialect::StageR3,
+                        "Slurpy nested routine '{}' at {} is only allowed in StageR 3 (.sr3), not StageL 3",
+                        r.name,
+                        r.span
+                    );
+                    ensure!(
+                        matches!(param_tys.last(), Some(StageLType::List(_))),
+                        "Slurpy nested routine '{}' at {} must end with a list parameter 'l/<TYPE>/<name>'",
+                        r.name,
+                        r.span
+                    );
+                }
 
                 let nid = self.alloc_binding_id()?;
                 self.nested_summaries
@@ -1133,6 +1115,7 @@ impl<'a> ModuleValidator<'a> {
                             sig: RoutineSig {
                                 return_type: canon_ret,
                                 params: param_tys,
+                                is_slurpy: r.is_slurpy,
                                 is_pub: false,
                                 dc_id: r.dc_id,
                                 may_fault: self.dialect

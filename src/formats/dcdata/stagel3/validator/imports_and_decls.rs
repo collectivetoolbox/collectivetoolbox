@@ -1830,9 +1830,29 @@ impl ModuleSymbolReg {
                         );
                         param_tys.push(canon_pty);
                     }
+                    if r.is_slurpy {
+                        ensure!(
+                            self.dialect == StageDialect::StageR3,
+                            "Slurpy routine '{}' at {} is only allowed in StageR 3 (.sr3), not StageL 3",
+                            r.name,
+                            r.span
+                        );
+                        ensure!(
+                            matches!(param_tys.last(), Some(StageLType::List(_))),
+                            "Slurpy routine '{}' at {} must end with a list parameter 'l/<TYPE>/<name>'",
+                            r.name,
+                            r.span
+                        );
+                    }
 
                     if let Some(rlist) = self.routine_candidates.get(&r.name) {
                         if let Some(first_existing) = rlist.first() {
+                            ensure!(
+                                first_existing.sig.is_slurpy == r.is_slurpy,
+                                "Cannot mix slurpy and non-slurpy overloads for routine '{}' at {}",
+                                r.name,
+                                r.span
+                            );
                             ensure!(
                                 first_existing.sig.params.len()
                                     == param_tys.len(),
@@ -1862,6 +1882,7 @@ impl ModuleSymbolReg {
                     let sig = RoutineSig {
                         return_type: canon_ret,
                         params: param_tys,
+                        is_slurpy: r.is_slurpy,
                         is_pub: r.is_pub,
                         dc_id: r.dc_id,
                         may_fault: self.dialect == StageDialect::StageL3
@@ -2511,6 +2532,7 @@ fn lower_routine_body_expr(
                 return_type: routine.return_type,
                 name: anon_name.clone(),
                 params: routine.params,
+                is_slurpy: routine.is_slurpy,
                 tests: Vec::new(),
                 body: routine.body,
                 inline_body: true,

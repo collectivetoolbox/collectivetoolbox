@@ -247,11 +247,32 @@ impl StageLWorkspaceVm {
             .collect();
         if by_name.len() > 1 {
             by_name.retain(|k| {
-                k.params.len() == args.len()
-                    && args
-                        .iter()
-                        .zip(&k.params)
-                        .all(|(v, ty)| v.matches_stagel_type(ty))
+                let is_slurpy = mod_rt
+                    .routines
+                    .get(*k)
+                    .is_some_and(|decl| decl.is_slurpy);
+                if is_slurpy {
+                    let Some(StageLType::List(elem_ty)) = k.params.last() else {
+                        return false;
+                    };
+                    let fixed = k.params.len().saturating_sub(1);
+                    args.len() >= fixed
+                        && args
+                            .iter()
+                            .take(fixed)
+                            .zip(k.params.iter().take(fixed))
+                            .all(|(v, ty)| v.matches_stagel_type(ty))
+                        && args
+                            .iter()
+                            .skip(fixed)
+                            .all(|v| v.matches_stagel_type(elem_ty))
+                } else {
+                    k.params.len() == args.len()
+                        && args
+                            .iter()
+                            .zip(&k.params)
+                            .all(|(v, ty)| v.matches_stagel_type(ty))
+                }
             });
         }
         ensure!(
@@ -528,23 +549,64 @@ impl StageLWorkspaceVm {
                 }
             };
 
-            ensure!(
-                args.len() == decl.params.len(),
-                "Runtime argument count mismatch calling '{}': expected {}, got {}",
-                decl.name,
-                decl.params.len(),
-                args.len()
-            );
             let mut frame = LexFrame::with_capacity_and_return_ty(
                 parent_frame,
                 decl.params.len(),
                 Some(decl.return_type.clone()),
             );
-            for (param, val) in decl.params.iter().zip(args.drain(..)) {
-                frame.vars.insert(
-                    param.name.clone(),
-                    Rc::new(RefCell::new(Some(val))),
+            if decl.is_slurpy {
+                let fixed = decl
+                    .params
+                    .len()
+                    .checked_sub(1)
+                    .context("Slurpy routine missing formal list parameter")?;
+                ensure!(
+                    args.len() >= fixed,
+                    "Runtime argument count mismatch calling slurpy '{}': expected at least {fixed}, got {}",
+                    decl.name,
+                    args.len()
                 );
+                let rest_vals: Vec<Value> = args.split_off(fixed);
+                if let Some(EvalSignal::Fault(msg)) =
+                    self.check_seq_limit(rest_vals.len(), "slurpy argument list")
+                {
+                    return Ok(RoutineOutcome::Trapped(format!(
+                        "{msg} <- {}",
+                        decl.name
+                    )));
+                }
+                for (param, val) in
+                    decl.params.iter().take(fixed).zip(args.drain(..))
+                {
+                    frame.vars.insert(
+                        param.name.clone(),
+                        Rc::new(RefCell::new(Some(val))),
+                    );
+                }
+                let rest_param = decl
+                    .params
+                    .last()
+                    .context("Missing final slurpy parameter")?;
+                frame.vars.insert(
+                    rest_param.name.clone(),
+                    Rc::new(RefCell::new(Some(Value::List(Rc::new(
+                        rest_vals,
+                    ))))),
+                );
+            } else {
+                ensure!(
+                    args.len() == decl.params.len(),
+                    "Runtime argument count mismatch calling '{}': expected {}, got {}",
+                    decl.name,
+                    decl.params.len(),
+                    args.len()
+                );
+                for (param, val) in decl.params.iter().zip(args.drain(..)) {
+                    frame.vars.insert(
+                        param.name.clone(),
+                        Rc::new(RefCell::new(Some(val))),
+                    );
+                }
             }
             let frame_rc = Rc::new(frame);
 

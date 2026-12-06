@@ -604,15 +604,17 @@ pub struct TestBlock {
 pub struct AnonRoutine {
     /// Declared return type (`void` allowed; `never` allowed for diverging verbs).
     pub return_type: StageLType,
-    /// Fixed-arity formal parameter list.
+    /// Formal parameter list.
     pub params: Vec<Param>,
+    /// StageR 3-only: `true` if the final parameter is slurpy (`Dc 274`).
+    pub is_slurpy: bool,
     /// Routine body expression.
     pub body: Expr,
     /// Source location.
     pub span: Span,
 }
 
-/// Routine declaration (`v/RET/name ...`, top-level or nested).
+/// Routine declaration (`v/RET/name[:] ...`, top-level or nested).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoutineDecl {
     /// Export visibility (`true` for top-level `pub v/...`).
@@ -625,8 +627,11 @@ pub struct RoutineDecl {
     pub return_type: StageLType,
     /// Routine name.
     pub name: String,
-    /// Fixed-arity formal parameter list.
+    /// Formal parameter list.
     pub params: Vec<Param>,
+    /// StageR 3-only: `true` if declared with `v/RET/name:` so its final
+    /// `l/ELEM` parameter is slurpy (`Dc 274`). Always `false` in StageL 3.
+    pub is_slurpy: bool,
     /// Attached inline test blocks.
     pub tests: Vec<TestBlock>,
     /// Routine body expression (often `Expr::Block`).

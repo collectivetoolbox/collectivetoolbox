@@ -682,7 +682,17 @@ impl Decoder<'_> {
                 break;
             }
             let comments_before = std::mem::take(&mut carried_comments);
-            items.push(self.read_top_decl(comments_before)?);
+            let item = self.read_top_decl(comments_before)?;
+            if dialect == StageDialect::StageL3
+                && let TopDecl::Routine(r) = &item
+            {
+                ensure!(
+                    !r.is_slurpy,
+                    "Decoded Dc 274 ParamSlurpy on routine '{}' inside a Dc 2192 StageL 3 module (slurpy parameters belong exclusively to StageR 3)",
+                    r.name
+                );
+            }
+            items.push(item);
         }
 
         Ok(Module {
@@ -1335,7 +1345,7 @@ impl Decoder<'_> {
         Ok(bytes)
     }
 
-    fn read_routine_params(&mut self) -> Result<Vec<Param>> {
+    fn read_routine_params(&mut self) -> Result<(Vec<Param>, bool)> {
         let mut params = Vec::new();
         while self.peek_fills_role(DcRole::RoutineParam) {
             let psp = self.span();
@@ -1348,7 +1358,33 @@ impl Decoder<'_> {
                 span: psp,
             });
         }
-        Ok(params)
+        let is_slurpy = if self.consume_if_role(DcRole::ParamSlurpy) {
+            let psp = self.span();
+            self.expect_role(
+                DcRole::RoutineParam,
+                "Expected Dc 2205 RoutineParam immediately after Dc 274 ParamSlurpy",
+            )?;
+            let pty = self.read_stagel_type()?;
+            ensure!(
+                matches!(pty, StageLType::List(_)),
+                "Slurpy Dc 274 parameter must have list type 'l/<TYPE>', found '{pty}'"
+            );
+            let pname = self.read_identifier()?;
+            params.push(Param {
+                ty: pty,
+                name: pname,
+                span: psp,
+            });
+            ensure!(
+                !self.peek_fills_role(DcRole::RoutineParam)
+                    && !self.peek_fills_role(DcRole::ParamSlurpy),
+                "Slurpy Dc 274 parameter must be the final formal parameter of a routine"
+            );
+            true
+        } else {
+            false
+        };
+        Ok((params, is_slurpy))
     }
 
     fn read_test_block(&mut self) -> Result<TestBlock> {
@@ -1413,12 +1449,13 @@ impl Decoder<'_> {
             "Expected Dc 2240 BeginRoutine",
         )?;
         let return_type = self.read_stagel_type()?;
-        let params = self.read_routine_params()?;
+        let (params, is_slurpy) = self.read_routine_params()?;
         let body = self.read_expr()?;
         self.expect_role(DcRole::EndRoutine, "Expected Dc 2241 EndRoutine")?;
         Ok(AnonRoutine {
             return_type,
             params,
+            is_slurpy,
             body,
             span: sp,
         })
@@ -1439,7 +1476,7 @@ impl Decoder<'_> {
         let pub_dc_syntax = is_pub_dc_syntax(is_pub, dc_id);
         let return_type = self.read_stagel_type()?;
         let name = self.read_identifier()?;
-        let params = self.read_routine_params()?;
+        let (params, is_slurpy) = self.read_routine_params()?;
 
         let mut tests = Vec::new();
         if self.peek_fills_role(DcRole::BeginTestBlock) {
@@ -1461,6 +1498,7 @@ impl Decoder<'_> {
             return_type,
             name,
             params,
+            is_slurpy,
             tests,
             body,
             inline_body,

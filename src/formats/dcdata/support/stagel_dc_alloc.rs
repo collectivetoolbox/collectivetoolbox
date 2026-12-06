@@ -1353,6 +1353,7 @@ fn rewrite_anon_routine_refs(
                 span: p.span,
             })
             .collect(),
+        is_slurpy: r.is_slurpy,
         body: rewritten_body,
         span: r.span,
     }
@@ -1415,6 +1416,7 @@ fn rewrite_routine_refs(
                 span: p.span,
             })
             .collect(),
+        is_slurpy: r.is_slurpy,
         tests: rewritten_tests,
         body: rewritten_body,
         inline_body: r.inline_body,
@@ -2262,6 +2264,7 @@ pub(crate) fn compile_stagel_files_into_desired_state(
                     return_type: decoded_anon.return_type,
                     name: r.name.clone(),
                     params: decoded_anon.params,
+                    is_slurpy: decoded_anon.is_slurpy,
                     inline_body: false,
                     tests: Vec::new(),
                     body: decoded_anon.body,
@@ -2588,6 +2591,7 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                                     return_type: anon.return_type,
                                     name: String::from("__anon"),
                                     params: anon.params,
+                                    is_slurpy: anon.is_slurpy,
                                     inline_body: false,
                                     tests: Vec::new(),
                                     body: anon.body,
@@ -3069,6 +3073,7 @@ mod tests {
                 return_type: decoded_anon.return_type,
                 name: String::from("compute"),
                 params: decoded_anon.params,
+                is_slurpy: decoded_anon.is_slurpy,
                 inline_body: false,
                 tests: Vec::new(),
                 body: decoded_anon.body,

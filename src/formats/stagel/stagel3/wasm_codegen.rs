@@ -490,6 +490,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                         let sig = RoutineSig {
                             return_type: ret_ty,
                             params,
+                            is_slurpy: false,
                             is_pub: r.is_pub,
                             dc_id: r.dc_id,
                             may_fault: false,
@@ -2200,6 +2201,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             let sig = RoutineSig {
                 return_type: self.canon_type(fctx.mod_idx, &nr.return_type)?,
                 params: canon_params,
+                is_slurpy: false,
                 is_pub: false,
                 dc_id: nr.dc_id,
                 may_fault: false,
@@ -3652,6 +3654,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                                         &r.return_type,
                                     )?,
                                     params: canon_params,
+                                    is_slurpy: false,
                                     is_pub: false,
                                     dc_id: r.dc_id,
                                     may_fault: false,

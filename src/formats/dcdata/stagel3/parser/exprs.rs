@@ -2083,6 +2083,7 @@ impl Parser {
             routine: Box::new(AnonRoutine {
                 return_type,
                 params,
+                is_slurpy: false,
                 body,
                 span,
             }),

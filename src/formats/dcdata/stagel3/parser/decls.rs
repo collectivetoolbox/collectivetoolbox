@@ -1212,6 +1212,7 @@ impl Parser {
             return_type,
             name,
             params,
+            is_slurpy: false,
             tests,
             body,
             inline_body,

@@ -111,8 +111,7 @@ struct matchArm: l/u8 b rawType l/u8 exprNode.
 struct testCase: l/exprNode u8 exprNode.
 
 : Routine declaration (`isPub`, `optDc`, `retTy`, `name`, `params`,
-: `tests`,
-: `body`).
+: `tests`, `body`, `isSlurpy`).
 : @dc l8589982992
 struct rawRoutine:
     b.
@@ -122,6 +121,7 @@ struct rawRoutine:
     l/paramDecl.
     l/testCase.
     exprNode.
+    b.
 
 : Top-level constant declaration (`isPub`, `optDc`, `ty`, `name`,
 : `valExpr`).
@@ -227,7 +227,7 @@ struct valDef: u32 b tup: b dcVal } l/u8 rType.
 
 : Resolved top-level StageR routine signature metadata.
 : @dc l8589983003
-struct routDef: u32 b tup: b dcVal } l/u8 l/u8 rType l/rType.
+struct routDef: u32 b tup: b dcVal } l/u8 l/u8 rType l/rType b.
 
 : Global read-only compilation environment across all modules.
 : @dc l8589983004
@@ -267,7 +267,7 @@ struct localVar: l/u8 rType.
 
 : Signature metadata for a lexically nested routine.
 : @dc l8589983009
-struct nestedSig: l/u8 rType l/rType.
+struct nestedSig: l/u8 rType l/rType b.
 
 : Per-routine typechecking context (return type, locals, nested sigs).
 : @dc l8589983010
@@ -872,6 +872,30 @@ v/tup: exprNode u64 }/readStageRInlineCall l/dcVal/tokens u64/headPos
             set /pcur field /pnr u32:1.
         else
             set /pdone true.
+    let b/anonSlurpy false.
+    set /pcur skipComments /tokens /pcur.
+    if
+            and
+                lt /pcur len /tokens
+                eq dcShortId get /tokens /pcur } } u32:274
+        set /pcur expectShort /tokens add /pcur u64:1 } u32:2205.
+        const tup: rawType u64 }/sptr readRawType /tokens /pcur.
+        const tup: l/u8 u64 }/spnr
+            mustReadIdent /tokens field /sptr u32:1.
+        bufPush /params
+            structNew paramDecl:
+                field /sptr u32:0
+                field /spnr u32:0
+            }.
+        set /pcur skipComments /tokens field /spnr u32:1.
+        if
+                and
+                    lt /pcur len /tokens
+                    or
+                        eq dcShortId get /tokens /pcur } } u32:2205
+                        eq dcShortId get /tokens /pcur } } u32:274
+            fault.
+        set /anonSlurpy true.
     const tup: exprNode u64 }/bodyRes readStageRExpr /tokens /pcur.
     let u64/acur expectShort /tokens field /bodyRes u32:1 } u32:2241.
     const l/u8/anonName concat b"__sr_anon_" u64ToAsciiDec /headPos.
@@ -884,7 +908,7 @@ v/tup: exprNode u64 }/readStageRInlineCall l/dcVal/tokens u64/headPos
             field /rtr u32:0
             /anonName
             bufFreeze /params
-            l/testCase: } /rewBody
+            l/testCase: } /rewBody /anonSlurpy
         }.
     const buf/exprNode/args bufNew exprNode: u64:4.
     let b/adone false.
@@ -1881,6 +1905,30 @@ v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
             set /cur field /pnr u32:1.
         else
             set /pdone true.
+    let b/isSlurpy false.
+    set /cur skipComments /tokens /cur.
+    if
+            and
+                lt /cur len /tokens
+                eq dcShortId get /tokens /cur } } u32:274
+        set /cur expectShort /tokens add /cur u64:1 } u32:2205.
+        const tup: rawType u64 }/sptr readRawType /tokens /cur.
+        const tup: l/u8 u64 }/spnr
+            mustReadIdent /tokens field /sptr u32:1.
+        bufPush /params
+            structNew paramDecl:
+                field /sptr u32:0
+                field /spnr u32:0
+            }.
+        set /cur skipComments /tokens field /spnr u32:1.
+        if
+                and
+                    lt /cur len /tokens
+                    or
+                        eq dcShortId get /tokens /cur } } u32:2205
+                        eq dcShortId get /tokens /cur } } u32:274
+            fault.
+        set /isSlurpy true.
     const tup: b dcVal }/optDcVal field /odr u32:0.
     const symRef/selfSym
         if field /optDcVal u32:0
@@ -1962,6 +2010,7 @@ v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
             bufFreeze /params
             bufFreeze /tests
             rewriteSelfRefInExpr field /br u32:0 } /selfSym
+            /isSlurpy
         }
         /cur
     }.
@@ -2589,6 +2638,7 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid
                 bufFreeze /params
                 l/testCase: }
                 field /scanRes u32:0
+                false
             }.
         return field /scanRes u32:1.
     fault.
@@ -4356,6 +4406,18 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
                         bridgeS1TypeForSr /nsKeysList /s1List /rawPty.
                 bufPush /ptys /pty.
             const l/rType/pList bufFreeze /ptys.
+            const b/isSlurpy field /rr u32:7.
+            if /isSlurpy
+                if not /isSr } fault.
+                if eq len /pList } u64:0 } fault.
+                if
+                        ne
+                            field
+                                get /pList
+                                    sub len /pList } u64:1
+                                u32:0
+                            u8:16
+                    fault.
             const l/u8/origName field /rr u32:3.
             let l/u8/emitName /origName.
             let u64/rk u64:0.
@@ -4382,6 +4444,8 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
                                         and
                                             field /rr u32:0
                                             field /prev u32:1.
+                    if or /sameMod /sameOverlayNs
+                        if ne field /prev u32:7 } /isSlurpy } fault.
                     if /sameOverlayNs
                         if ne len field /prev u32:6 } } len /pList
                             fault.
@@ -4409,7 +4473,7 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
                     /mIdx
                     field /rr u32:0
                     field /rr u32:1
-                    /origName /emitName /retTy /pList
+                    /origName /emitName /retTy /pList /isSlurpy
                 }.
             const exprNode/rBody field /rr u32:6.
             const b/initFault
@@ -4574,6 +4638,7 @@ v/l/routDef/propagateStageLFaults l/parsedMod/mods l/b/isSrList
                 /finalEmit
                 field /curRd u32:5
                 field /curRd u32:6
+                field /curRd u32:7
             }.
         set /rfi add /rfi u64:1.
     bufFreeze /rFinal.
@@ -4847,9 +4912,25 @@ v/rType/resolveValueRefType compEnv/env modScope/mScope fnCtx/fctx
         fault.
 
 : Returns true iff argument types `argTys` match parameter types
-: `paramTys`.
+: `paramTys` (accounting for slurpy final `l/T` when `isSlurpy` is
+: true).
 : @dc l8589983087
-v/b/paramsMatchArgs l/rType/paramTys l/rType/argTys
+v/b/paramsMatchArgs b/isSlurpy l/rType/paramTys l/rType/argTys
+    if /isSlurpy
+        if eq len /paramTys } u64:0 } return false.
+        const u64/fixed sub len /paramTys } u64:1.
+        if lt len /argTys } /fixed } return false.
+        const rType/lastP get /paramTys /fixed.
+        if ne field /lastP u32:0 } u8:16 } return false.
+        const rType/elemTy get field /lastP u32:2 } u64:0.
+        let u64/i u64:0.
+        while lt /i len /argTys
+            const rType/expTy
+                if lt /i /fixed } get /paramTys /i } /elemTy.
+            if not rTypeCompat get /argTys /i } /expTy
+                return false.
+            set /i add /i u64:1.
+        return true.
     if ne len /paramTys } len /argTys } } return false.
     let u64/i u64:0.
     while lt /i len /paramTys
@@ -4873,7 +4954,12 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
             const tup: b dcVal }/od field /rd u32:2.
             if and field /od u32:0 } eq field /od u32:1 } /tdc
                 if eq len field /rd u32:4 } } u64:0 } fault.
-                if not paramsMatchArgs field /rd u32:6 } /argTys
+                if
+                        not
+                            paramsMatchArgs
+                                field /rd u32:7
+                                field /rd u32:6
+                                /argTys
                     fault.
                 return
                     tupNew: false conv u32: /i } field /rd u32:5 } }.
@@ -4886,7 +4972,12 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
             set /ni sub /ni u64:1.
             const nestedSig/ns get field /fctx u32:2 } /ni.
             if eq field /ns u32:0 } /name
-                if not paramsMatchArgs field /ns u32:2 } /argTys
+                if
+                        not
+                            paramsMatchArgs
+                                field /ns u32:3
+                                field /ns u32:2
+                                /argTys
                     fault.
                 return
                     tupNew: true conv u32: /ni } field /ns u32:1 } }.
@@ -4901,7 +4992,11 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
                     and
                         eq field /rd u32:0 } /mIdx
                         eq field /rd u32:3 } /name
-                if paramsMatchArgs field /rd u32:6 } /argTys
+                if
+                        paramsMatchArgs
+                            field /rd u32:7
+                            field /rd u32:6
+                            /argTys
                     set /matchCount add /matchCount u32:1.
                     set /matchedIdx conv u32: /i.
                     set /matchedRet field /rd u32:5.
@@ -4913,7 +5008,11 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
                         eq field /ae u32:1 } u8:5
                 const u32/rIdx field /ae u32:2.
                 const routDef/rd get /rs conv u64: /rIdx.
-                if paramsMatchArgs field /rd u32:6 } /argTys
+                if
+                        paramsMatchArgs
+                            field /rd u32:7
+                            field /rd u32:6
+                            /argTys
                     set /matchCount add /matchCount u32:1.
                     set /matchedIdx /rIdx.
                     set /matchedRet field /rd u32:5.
@@ -4952,6 +5051,17 @@ v/rType/inferBlockExprType compEnv/env modScope/mScope fnCtx/fctx
             foreach paramDecl/npd: field /nr u32:4
                 bufPush /nps
                     canonType /env /mScope true field /npd u32:0.
+            const l/rType/npList bufFreeze /nps.
+            if field /nr u32:7
+                if eq len /npList } u64:0 } fault.
+                if
+                        ne
+                            field
+                                get /npList
+                                    sub len /npList } u64:1
+                                u32:0
+                            u8:16
+                    fault.
             set /nsigs
                 concat /nsigs
                     l/nestedSig:
@@ -4961,7 +5071,8 @@ v/rType/inferBlockExprType compEnv/env modScope/mScope fnCtx/fctx
                                 /mScope
                                 true
                                 field /nr u32:2
-                            bufFreeze /nps
+                            /npList
+                            field /nr u32:7
                         }
                     }.
     let rType/lastTy primType u8:0.
@@ -8779,12 +8890,20 @@ v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope
         bufPush /atys inferExprType /env /mScope /fctx /a.
     const tup: b u32 rType }/cr
         resolveCallTarget /env /mScope /fctx /sym bufFreeze /atys.
+    let b/calleeSlurpy false.
+    let l/rType/calleeParams l/rType: }.
     emitShort /out u32:2211.
     if field /cr u32:0
+        const nestedSig/ns
+            get field /fctx u32:2 } conv u64: field /cr u32:1.
+        set /calleeSlurpy field /ns u32:3.
+        set /calleeParams field /ns u32:2.
         emitIdent /out field /sym u32:2.
     else
         const u32/rIdx field /cr u32:1.
         const routDef/rd get field /env u32:8 } conv u64: /rIdx.
+        set /calleeSlurpy field /rd u32:7.
+        set /calleeParams field /rd u32:6.
         const u32/defMod field /rd u32:0.
         const tup: b dcVal }/optDc field /rd u32:2.
         const l/u8/origName field /rd u32:3.
@@ -8815,18 +8934,61 @@ v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope
                     /rIdx
                     /nsSegs
                     /emitName.
-    foreach exprNode/a: /args
-        lowerExpr /out
+    if /calleeSlurpy
+        const u64/fixed sub len /calleeParams } u64:1.
+        const rType/elemTy
+            get field get /calleeParams /fixed } u32:2 } u64:0.
+        let u64/ai u64:0.
+        while lt /ai /fixed
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args /ai.
+            set /ai add /ai u64:1.
+        emitShort /out u32:2578.
+        emitLoweredType /out
             /env
             /mScope
-            /fctx
             /selfNsKey
             /uses
             /stdImports
             /crossDcs
             /synths
-            /gensym
-            /a.
+            /elemTy.
+        while lt /ai len /args
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args /ai.
+            set /ai add /ai u64:1.
+        emitShort /out u32:2579.
+    else
+        foreach exprNode/a: /args
+            lowerExpr /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /a.
     emitShort /out u32:2212.
 
 : Lowers a StageR 3 `do ... ::` block (`exprNode` kind 17).
@@ -8858,6 +9020,17 @@ v/void/lowerBlockExpr buf/dcVal/out compEnv/env modScope/mScope
             foreach paramDecl/npd: field /nr u32:4
                 bufPush /nps
                     canonType /env /mScope true field /npd u32:0.
+            const l/rType/npList bufFreeze /nps.
+            if field /nr u32:7
+                if eq len /npList } u64:0 } fault.
+                if
+                        ne
+                            field
+                                get /npList
+                                    sub len /npList } u64:1
+                                u32:0
+                            u8:16
+                    fault.
             set /nsigs
                 concat /nsigs
                     l/nestedSig:
@@ -8867,7 +9040,8 @@ v/void/lowerBlockExpr buf/dcVal/out compEnv/env modScope/mScope
                                 /mScope
                                 true
                                 field /nr u32:2
-                            bufFreeze /nps
+                            /npList
+                            field /nr u32:7
                         }
                     }.
     emitShort /out u32:2213.
@@ -10449,6 +10623,9 @@ v/void/lowerRoutine buf/dcVal/out compEnv/env modScope/mScope
         emitIdent /out field /pd u32:1.
         bufPush /pVarsBuf
             structNew localVar: field /pd u32:1 } /pty }.
+    const b/isSlurpy field /rr u32:7.
+    if /isSlurpy
+        if eq len /params } u64:0 } fault.
     const l/testCase/tests field /rr u32:5.
     if gt len /tests } u64:0
         const fnCtx/testFctx
@@ -10459,18 +10636,68 @@ v/void/lowerRoutine buf/dcVal/out compEnv/env modScope/mScope
         emitShort /out u32:2206.
         foreach testCase/tc: /tests
             emitShort /out u32:2208.
-            foreach exprNode/inExpr: field /tc u32:0
-                lowerExpr /out
+            const l/exprNode/ins field /tc u32:0.
+            if /isSlurpy
+                const u64/fixed sub len /params } u64:1.
+                if lt len /ins } /fixed } fault.
+                const rType/lastPty
+                    canonType /env
+                        /mScope
+                        true
+                        field get /params /fixed } u32:0.
+                if ne field /lastPty u32:0 } u8:16 } fault.
+                const rType/elemTy get field /lastPty u32:2 } u64:0.
+                let u64/ti u64:0.
+                while lt /ti /fixed
+                    lowerExpr /out
+                        /env
+                        /mScope
+                        /testFctx
+                        /selfNsKey
+                        /uses
+                        /stdImports
+                        /crossDcs
+                        /synths
+                        /gensym
+                        get /ins /ti.
+                    set /ti add /ti u64:1.
+                emitShort /out u32:2578.
+                emitLoweredType /out
                     /env
                     /mScope
-                    /testFctx
                     /selfNsKey
                     /uses
                     /stdImports
                     /crossDcs
                     /synths
-                    /gensym
-                    /inExpr.
+                    /elemTy.
+                while lt /ti len /ins
+                    lowerExpr /out
+                        /env
+                        /mScope
+                        /testFctx
+                        /selfNsKey
+                        /uses
+                        /stdImports
+                        /crossDcs
+                        /synths
+                        /gensym
+                        get /ins /ti.
+                    set /ti add /ti u64:1.
+                emitShort /out u32:2579.
+            else
+                foreach exprNode/inExpr: /ins
+                    lowerExpr /out
+                        /env
+                        /mScope
+                        /testFctx
+                        /selfNsKey
+                        /uses
+                        /stdImports
+                        /crossDcs
+                        /synths
+                        /gensym
+                        /inExpr.
             emitShort /out u32:2209.
             if eq field /tc u32:1 } u8:0
                 emitShort /out u32:316.
