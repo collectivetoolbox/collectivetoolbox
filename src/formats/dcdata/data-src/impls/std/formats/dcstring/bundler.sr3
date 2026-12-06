@@ -279,11 +279,20 @@ v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
 : encodings.
 : @dc l8589992855
 v/capU128ListRes/findFilePathContextNodes capClient/cli l/l/u8/segs
+    const v/l/l/u128/expandCombos l/l/u128/perSeg
+        let l/l/u128/acc l/l/u128: l/u128: } }.
+        foreach l/u128/choices: /perSeg
+            if eq len /choices } u64:0 } return l/l/u128: }.
+            let buf/l/u128/next
+                bufNew l/u128: wrapMul len /acc } len /choices.
+            foreach l/u128/prefix: /acc
+                foreach u128/cid: /choices
+                    bufPush /next concat /prefix l/u128: /cid }.
+            set /acc bufFreeze /next.
+        /acc.
     let capClient/curCli /cli.
-    let buf/u128/strIds bufNew u128: len /segs.
-    let buf/u128/uniIds bufNew u128: len /segs.
-    let b/allStrHit true.
-    let b/allUniHit true.
+    let buf/l/u128/strPerSeg bufNew l/u128: len /segs.
+    let buf/l/u128/uniPerSeg bufNew l/u128: len /segs.
     foreach l/u8/seg: /segs
         const l/dc/uChars u8sToUnicodeDcs /seg.
         const l/dc/strLit tokEscapedLiteral dc:264 /uChars.
@@ -291,32 +300,18 @@ v/capU128ListRes/findFilePathContextNodes capClient/cli l/l/u8/segs
             queryNodesByExactTokens /curCli /strLit.
         set /curCli field /sr cli:.
         if not field /sr ok: } } return /sr.
-        if gt len field /sr ids: } } u64:0
-            bufPush /strIds
-                match get field /sr ids: } u64:0
-                    case some u128/v: /v.
-                    case none: u128:0.
-        else
-            set /allStrHit false.
-            bufPush /strIds u128:0.
+        bufPush /strPerSeg field /sr ids:.
         const capU128ListRes/ur
             queryNodesByExactTokens /curCli /uChars.
         set /curCli field /ur cli:.
         if not field /ur ok: } } return /ur.
-        if gt len field /ur ids: } } u64:0
-            bufPush /uniIds
-                match get field /ur ids: } u64:0
-                    case some u128/v: /v.
-                    case none: u128:0.
-        else
-            set /allUniHit false.
-            bufPush /uniIds u128:0.
-    const l/u128/strIdList bufFreeze /strIds.
-    const l/u128/uniIdList bufFreeze /uniIds.
-    let buf/u128/found bufNew u128: u64:4.
+        bufPush /uniPerSeg field /ur ids:.
+    const l/l/u128/strCombos expandCombos bufFreeze /strPerSeg.
+    const l/l/u128/uniCombos expandCombos bufFreeze /uniPerSeg.
+    let l/u128/found l/u128: }.
     const l/u8/hdrModes l/u8: u8:0 u8:1 u8:2 }.
     foreach u8/hm: /hdrModes
-        if /allStrHit
+        foreach l/u128/strIdList: /strCombos
             const l/dc/q1
                 encodeFilePathVariant /segs /strIdList u8:1 /hm.
             const capU128ListRes/r1
@@ -324,19 +319,8 @@ v/capU128ListRes/findFilePathContextNodes capClient/cli l/l/u8/segs
             set /curCli field /r1 cli:.
             if not field /r1 ok: } } return /r1.
             foreach u128/id: field /r1 ids:
-                let b/seenF false.
-                let u64/fi u64:0.
-                while lt /fi len /found
-                    const u128/fx
-                        match get /found /fi
-                            case some u128/v: /v.
-                            case none: break.
-                    if eq /fx /id
-                        set /seenF true.
-                        break.
-                    set /fi wrapAdd /fi u64:1.
-                if not /seenF } bufPush /found /id.
-        if /allUniHit
+                set /found appendUniqueU128 /found /id.
+        foreach l/u128/uniIdList: /uniCombos
             const l/dc/q2
                 encodeFilePathVariant /segs /uniIdList u8:2 /hm.
             const capU128ListRes/r2
@@ -344,39 +328,17 @@ v/capU128ListRes/findFilePathContextNodes capClient/cli l/l/u8/segs
             set /curCli field /r2 cli:.
             if not field /r2 ok: } } return /r2.
             foreach u128/id: field /r2 ids:
-                let b/seenF false.
-                let u64/fi u64:0.
-                while lt /fi len /found
-                    const u128/fx
-                        match get /found /fi
-                            case some u128/v: /v.
-                            case none: break.
-                    if eq /fx /id
-                        set /seenF true.
-                        break.
-                    set /fi wrapAdd /fi u64:1.
-                if not /seenF } bufPush /found /id.
+                set /found appendUniqueU128 /found /id.
         const l/dc/q0 encodeFilePathVariant /segs l/u128: } u8:0 /hm.
         const capU128ListRes/r0 queryNodesByExactTokens /curCli /q0.
         set /curCli field /r0 cli:.
         if not field /r0 ok: } } return /r0.
         foreach u128/id: field /r0 ids:
-            let b/seenF false.
-            let u64/fi u64:0.
-            while lt /fi len /found
-                const u128/fx
-                    match get /found /fi
-                        case some u128/v: /v.
-                        case none: break.
-                if eq /fx /id
-                    set /seenF true.
-                    break.
-                set /fi wrapAdd /fi u64:1.
-            if not /seenF } bufPush /found /id.
+            set /found appendUniqueU128 /found /id.
     structNew capU128ListRes:
         cli: /curCli
         ok: true
-        ids: bufFreeze /found
+        ids: /found
         errTokens: l/dc: }
     }.
 

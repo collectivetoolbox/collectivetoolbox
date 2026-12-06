@@ -294,7 +294,11 @@ fn skip_escaped_frame(
 ) -> Result<usize> {
     let mut i = start.checked_add(1).context("Frame start overflow")?;
     while let Some(&tok) = tokens.get(i) {
-        if tok == DC_ESCAPE {
+        if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+            ensure!(
+                tokens.get(i.saturating_add(1)).is_some(),
+                "Trailing Dc 255/2239 escape inside Token-Dc frame starting at index {start}"
+            );
             i = i.checked_add(2).context("Escape skip overflow")?;
             continue;
         }
@@ -311,10 +315,10 @@ fn skip_atom_or_opt_dc(tokens: &[DcChar], pos: usize) -> Result<(Option<DcChar>,
     if tok == DC_OPTIONAL_ABSENT {
         return Ok((None, pos.checked_add(1).context("Index overflow")?));
     }
-    if tok == DC_ESCAPE {
+    if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
         let val = *tokens
             .get(pos.checked_add(1).context("Index overflow")?)
-            .context("Trailing Dc 255 escape")?;
+            .context("Trailing Dc 255/2239 escape")?;
         return Ok((
             Some(val),
             pos.checked_add(2).context("Index overflow")?,

@@ -44,17 +44,20 @@ use super::parser::parse_module;
 use super::stager_host_bridge;
 use crate::DcChar;
 use crate::dc::{
-    DC_ADD_OP, DC_BEGIN_SINGLE_LINE_COMMENT,
+    DC_ADD_OP, DC_BEGIN_BLOCK_COMMENT, DC_BEGIN_BLOCK_COMMENT_NEW_LINE,
+    DC_BEGIN_IDENTIFIER, DC_BEGIN_LITERAL, DC_BEGIN_SINGLE_LINE_COMMENT,
     DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE, DC_BIT_AND_OP, DC_BIT_NOT_OP,
     DC_BIT_OR_OP, DC_BIT_XOR_OP, DC_CLZ_OP, DC_CTZ_OP, DC_DIV_OP,
-    DC_END_SINGLE_LINE_COMMENT, DC_EQ_OP, DC_ESCAPE, DC_GE_OP, DC_GT_OP,
-    DC_LE_OP, DC_LOGICAL_AND_OP, DC_LOGICAL_NOT_OP, DC_LOGICAL_OR_OP, DC_LT_OP,
-    DC_MUL_OP, DC_NE_OP, DC_NEG_OP, DC_POPCNT_OP, DC_REM_OP,
-    DC_REQUEST_HOST_CAPABILITY_OP, DC_ROTL_OP, DC_ROTR_OP, DC_SEQ_CONCAT_OP,
-    DC_SEQ_GET_OP, DC_SEQ_LEN_OP, DC_SEQ_SLICE_OP, DC_SHL_OP, DC_SHR_OP,
-    DC_STAGEL_BUF_EXTEND, DC_STAGEL_BUF_FILL, DC_STAGEL_BUF_FREEZE,
-    DC_STAGEL_BUF_PUSH, DC_STAGEL_BUF_SET, DC_SUB_OP, DC_WRAP_ADD_OP,
-    DC_WRAP_MUL_OP, DC_WRAP_SUB_OP,
+    DC_END_BLOCK_COMMENT, DC_END_ENCAPSULATION_BINARY, DC_END_IDENTIFIER,
+    DC_END_LITERAL, DC_END_SINGLE_LINE_COMMENT, DC_EQ_OP, DC_ESCAPE,
+    DC_GE_OP, DC_GT_OP, DC_LE_OP, DC_LOGICAL_AND_OP, DC_LOGICAL_NOT_OP,
+    DC_LOGICAL_OR_OP, DC_LT_OP, DC_MUL_OP, DC_NE_OP, DC_NEG_OP, DC_POPCNT_OP,
+    DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_REM_OP, DC_REQUEST_HOST_CAPABILITY_OP,
+    DC_ROTL_OP, DC_ROTR_OP, DC_SEQ_CONCAT_OP, DC_SEQ_GET_OP, DC_SEQ_LEN_OP,
+    DC_SEQ_SLICE_OP, DC_SHL_OP, DC_SHR_OP, DC_STAGEL_BUF_EXTEND,
+    DC_STAGEL_BUF_FILL, DC_STAGEL_BUF_FREEZE, DC_STAGEL_BUF_PUSH,
+    DC_STAGEL_BUF_SET, DC_START_ENCAPSULATION_BINARY, DC_SUB_OP,
+    DC_WRAP_ADD_OP, DC_WRAP_MUL_OP, DC_WRAP_SUB_OP,
 };
 use crate::syntax::{DcRole, SyntaxRuleResolver};
 use ctb_utilities::format_id::FormatId;
@@ -202,24 +205,71 @@ pub fn dc_tokens_to_sr3(tokens: &[DcChar]) -> Result<String> {
         .context("Reconstructed .sr3 is not valid UTF-8")
 }
 
-/// Strips `Dc 246` / `Dc 247`..`Dc 248` single-line source comment frames from
-/// a Token Dc slice (for structural validation and content-hash computation).
+/// Strips `Dc 246`/`Dc 247`..`Dc 248` single-line and `Dc 249`/`Dc 250`..`Dc 251`
+/// block source comment frames from a Token Dc slice while preserving literal,
+/// identifier, binary-encapsulation, and escaped-atom payloads verbatim.
 #[must_use]
 pub fn strip_comment_frames(tokens: &[DcChar]) -> Vec<DcChar> {
     let mut out = Vec::with_capacity(tokens.len());
     let mut idx = 0usize;
     while let Some(&tok) = tokens.get(idx) {
-        if tok == DC_BEGIN_SINGLE_LINE_COMMENT
-            || tok == DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE
-        {
+        if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+            out.push(tok);
+            if let Some(&esc) = tokens.get(idx.saturating_add(1)) {
+                out.push(esc);
+            }
+            idx = idx.saturating_add(2);
+            continue;
+        }
+        let passthrough_close = if tok == DC_BEGIN_LITERAL {
+            Some(DC_END_LITERAL)
+        } else if tok == DC_BEGIN_IDENTIFIER {
+            Some(DC_END_IDENTIFIER)
+        } else if tok == DC_START_ENCAPSULATION_BINARY {
+            Some(DC_END_ENCAPSULATION_BINARY)
+        } else {
+            None
+        };
+        if let Some(close_dc) = passthrough_close {
+            out.push(tok);
             idx = idx.saturating_add(1);
             while let Some(&inner) = tokens.get(idx) {
-                idx = idx.saturating_add(1);
-                if inner == DC_ESCAPE {
-                    idx = idx.saturating_add(1);
+                if inner == DC_ESCAPE || inner == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+                    out.push(inner);
+                    if let Some(&esc) = tokens.get(idx.saturating_add(1)) {
+                        out.push(esc);
+                    }
+                    idx = idx.saturating_add(2);
                     continue;
                 }
-                if inner == DC_END_SINGLE_LINE_COMMENT {
+                out.push(inner);
+                idx = idx.saturating_add(1);
+                if inner == close_dc {
+                    break;
+                }
+            }
+            continue;
+        }
+        let comment_close = if tok == DC_BEGIN_SINGLE_LINE_COMMENT
+            || tok == DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE
+        {
+            Some(DC_END_SINGLE_LINE_COMMENT)
+        } else if tok == DC_BEGIN_BLOCK_COMMENT
+            || tok == DC_BEGIN_BLOCK_COMMENT_NEW_LINE
+        {
+            Some(DC_END_BLOCK_COMMENT)
+        } else {
+            None
+        };
+        if let Some(end_comment) = comment_close {
+            idx = idx.saturating_add(1);
+            while let Some(&inner) = tokens.get(idx) {
+                if inner == DC_ESCAPE || inner == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+                    idx = idx.saturating_add(2);
+                    continue;
+                }
+                idx = idx.saturating_add(1);
+                if inner == end_comment {
                     break;
                 }
             }

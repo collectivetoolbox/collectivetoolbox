@@ -874,7 +874,7 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
     if and ne /openSid /noRegionId } ne /closeSid /noRegionId
         while and lt /i /n } gt /depth u64:0
             const u32/tsid dcShortId dcAtOr /tokens /i dc:0.
-            if eq /tsid u32:255
+            if or eq /tsid u32:255 } eq /tsid u32:2239
                 set /i wrapAdd /i u64:2.
                 if gt /i /n } set /i /n.
                 continue.
@@ -886,7 +886,8 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
         return /i.
     while and lt /i /n } gt /depth u64:0
         const dc/t dcAtOr /tokens /i dc:0.
-        if eq dcShortId /t } u32:255
+        const u32/tsid dcShortId /t.
+        if or eq /tsid u32:255 } eq /tsid u32:2239
             set /i wrapAdd /i u64:2.
             if gt /i /n } set /i /n.
             continue.
