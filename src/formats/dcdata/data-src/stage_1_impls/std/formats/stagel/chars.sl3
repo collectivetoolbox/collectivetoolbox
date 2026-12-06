@@ -34,6 +34,7 @@ use std/dctf:
 }.
 
 : Returns true iff `b` is an ASCII decimal digit `'0'..='9'`.
+: @dc l8590015578
 pub v/b/isAsciiDigit u8/ch
     test
         in u8:48
@@ -43,16 +44,19 @@ pub v/b/isAsciiDigit u8/ch
     and ge /ch u8:48 } le /ch u8:57.
 
 : Returns true iff `ch` is an ASCII letter or `'_'`.
+: @dc l8590015579
 pub v/b/isAsciiIdentStart u8/ch
     or
         and ge /ch u8:65 } le /ch u8:90
         or and ge /ch u8:97 } le /ch u8:122 } } eq /ch u8:95.
 
 : Returns true iff `ch` is an ASCII alphanumeric or `'_'`.
+: @dc l8590015580
 pub v/b/isAsciiIdentCont u8/ch
     or isAsciiIdentStart /ch } isAsciiDigit /ch.
 
 : Decodes a hex nibble `'0'..='9'`, `'a'..='f'`, or `'A'..='F'`.
+: @dc l8590015581
 pub v/tup: b u8 }/hexNibble u8/ch
     test
         in u8:57
@@ -73,10 +77,12 @@ pub v/tup: b u8 }/hexNibble u8/ch
         tupNew: false u8:0 }.
 
 : Converts one ASCII byte to lowercase.
+: @dc l8590015582
 pub v/u8/toLowerAscii u8/ch
     if and ge /ch u8:65 } le /ch u8:90 } } add /ch u8:32 } /ch.
 
 : ASCII case-insensitive equality on two byte slices.
+: @dc l8590015583
 pub v/b/eqAsciiCi l/u8/a l/u8/b
     test
         in b"BufNew" b"bufnew"
@@ -94,18 +100,21 @@ pub v/b/eqAsciiCi l/u8/a l/u8/b
 
 : Returns true iff `word` matches any entry in `table` ASCII
 : case-insensitively.
+: @dc l8590015584
 pub v/b/containsAsciiCi l/l/u8/table l/u8/word
     foreach l/u8/entry: /table
         if eqAsciiCi /entry /word } return true.
     false.
 
 : Returns true iff `hay` begins with `prefix`.
+: @dc l8590015585
 pub v/b/startsWithBytes l/u8/hay l/u8/prefix
     const u64/plen len /prefix.
     if lt len /hay } /plen } return false.
     eq slice /hay u64:0 /plen } /prefix.
 
 : Returns true iff `hay` ends with `suffix`.
+: @dc l8590015586
 pub v/b/endsWithBytes l/u8/hay l/u8/suffix
     const u64/hlen len /hay.
     const u64/slen len /suffix.
@@ -113,6 +122,7 @@ pub v/b/endsWithBytes l/u8/hay l/u8/suffix
     eq slice /hay sub /hlen /slen } /hlen } /suffix.
 
 : Strips `prefix` from `hay`, returning `(matched, rest)`.
+: @dc l8590015587
 pub v/tup: b l/u8 }/stripPrefixBytes l/u8/hay l/u8/prefix
     if not startsWithBytes /hay /prefix
         return tupNew: false b"" }.
@@ -120,12 +130,14 @@ pub v/tup: b l/u8 }/stripPrefixBytes l/u8/hay l/u8/prefix
     tupNew: true slice /hay len /prefix } /hlen } }.
 
 : Strips `suffix` from `hay`, returning `(matched, head)`.
+: @dc l8590015588
 pub v/tup: b l/u8 }/stripSuffixBytes l/u8/hay l/u8/suffix
     if not endsWithBytes /hay /suffix } } return tupNew: false b"" }.
     const u64/end sub len /hay } len /suffix.
     tupNew: true slice /hay u64:0 /end } }.
 
 : Finds the first occurrence of `needle` in `hay` -> `(found, idx)`.
+: @dc l8590015589
 pub v/tup: b u64 }/findByte l/u8/hay u8/needle
     const u64/n len /hay.
     let u64/i u64:0.
@@ -135,6 +147,7 @@ pub v/tup: b u64 }/findByte l/u8/hay u8/needle
     tupNew: false u64:0 }.
 
 : Finds the last occurrence of `needle` in `hay` -> `(found, idx)`.
+: @dc l8590015590
 pub v/tup: b u64 }/rfindByte l/u8/hay u8/needle
     let u64/i len /hay.
     while gt /i u64:0
@@ -144,6 +157,7 @@ pub v/tup: b u64 }/rfindByte l/u8/hay u8/needle
 
 : Trims leading and trailing ASCII whitespace (`' '`, `\t`, `\r`,
 : `\n`).
+: @dc l8590015591
 pub v/l/u8/trimAscii l/u8/raw
     let u64/start u64:0.
     let u64/end len /raw.
@@ -168,6 +182,7 @@ pub v/l/u8/trimAscii l/u8/raw
     slice /raw /start /end.
 
 : Returns true iff `raw` contains any ASCII whitespace byte.
+: @dc l8590015592
 pub v/b/hasAsciiWhitespace l/u8/raw
     foreach u8/c: /raw
         if
@@ -178,6 +193,7 @@ pub v/b/hasAsciiWhitespace l/u8/raw
     false.
 
 : Formats `val` in decimal ASCII.
+: @dc l8590015593
 pub v/l/u8/u64ToAscii u64/val
     test
         in u64:0
@@ -198,11 +214,13 @@ pub v/l/u8/u64ToAscii u64/val
     bufFreeze /out.
 
 : Formats a 1-based `line:col` diagnostic span.
+: @dc l8590015594
 pub v/l/u8/fmtSpan u64/line u64/col
     implode b"" l/l/u8: u64ToAscii /line } b":" u64ToAscii /col } }.
 
 : Strictly decodes UTF-8 `bytes` into Unicode `dcVal` codepoints,
 : rejecting invalid sequences, overlongs, and UTF-16 surrogates.
+: @dc l8590015595
 pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
     test
         in b"A/xc3/xa9"
@@ -292,6 +310,7 @@ pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
 
 : Encodes a single-line comment (`Dc 246` inline or `Dc 247` newline
 : .. `Dc 248`) from UTF-8 `text`.
+: @dc l8590015596
 pub v/tup: b l/dcVal }/tokComment b/inline l/u8/text
     const dcVal/openDc if /inline dcShort u32:246 } dcShort u32:247.
     if eq len /text } u64:0
@@ -318,6 +337,7 @@ pub v/tup: b l/dcVal }/tokComment b/inline l/u8/text
     tupNew: true bufFreeze /out } }.
 
 : Built-in type keywords unified across StageL 3 and StageR 3.
+: @dc l8590015598
 const l/l/u8/builtinTypeWords
     l/l/u8:
         b"b" b"u8" b"i32" b"u32" b"i64" b"u64" b"i128" b"u128" b"int"
@@ -327,6 +347,7 @@ const l/l/u8/builtinTypeWords
 
 : Built-in head keywords and core verbs unified across StageL 3 and
 : StageR 3.
+: @dc l8590015599
 const l/l/u8/builtinHeadWords
     l/l/u8:
         b"ns" b"use" b"pub" b"struct" b"brand" b"type" b"enum" b"test"
@@ -347,6 +368,7 @@ const l/l/u8/builtinHeadWords
     }.
 
 : Overloadable standard-library operator verbs in StageL 3 `std/*`.
+: @dc l8590015600
 const l/l/u8/overloadableStdVerbs
     l/l/u8:
         b"neg" b"bitNot" b"clz" b"ctz" b"popcnt" b"byteLen"
@@ -358,6 +380,7 @@ const l/l/u8/overloadableStdVerbs
     }.
 
 : Validates `[A-Za-z_][A-Za-z0-9_]*` identifier syntax.
+: @dc l8590015601
 pub v/b/isValidIdent l/u8/name
     test
         in b"foo_1"
@@ -377,6 +400,7 @@ pub v/b/isValidIdent l/u8/name
 
 : Validates an identifier, returning `b""` on success or an error
 : message.
+: @dc l8590015602
 pub v/l/u8/checkValidIdent l/u8/name u64/line u64/col l/u8/role
     if isValidIdent /name } return b"".
     implode
@@ -387,6 +411,7 @@ pub v/l/u8/checkValidIdent l/u8/name u64/line u64/col l/u8/role
         }.
 
 : Validates a `struct`, `brand`, `type`, or `enum` declaration name.
+: @dc l8590015603
 pub v/l/u8/checkTypeDeclIdent l/u8/name u64/line u64/col l/u8/role
     const l/u8/err checkValidIdent /name /line /col /role.
     if gt len /err } u64:0 } return /err.
@@ -402,6 +427,7 @@ pub v/l/u8/checkTypeDeclIdent l/u8/name u64/line u64/col l/u8/role
     b"".
 
 : Validates a `v/RET/name` routine declaration name.
+: @dc l8590015604
 pub v/l/u8/checkRoutineDeclIdent l/u8/name u64/line u64/col
         b/allowStdOverloads
     const l/u8/err checkValidIdent /name /line /col b"routine".
@@ -422,6 +448,7 @@ pub v/l/u8/checkRoutineDeclIdent l/u8/name u64/line u64/col
     b"".
 
 : Parses non-empty unsigned decimal ASCII digits into `u128Val`.
+: @dc l8590015605
 pub v/tup: b u128Val }/parseDecimalU128 l/u8/digits
     test
         in b"0"
@@ -449,6 +476,7 @@ pub v/tup: b u128Val }/parseDecimalU128 l/u8/digits
 
 : Parses a persistent Dc shorthand (`123`, `f203`, `l859...`, `u1a3`),
 : rejecting `L<id>` local graph IDs.
+: @dc l8590015606
 pub v/tup: b dcVal l/u8 }/parseDcShorthand l/u8/raw
     test
         in b"256"
@@ -516,11 +544,13 @@ pub v/tup: b dcVal l/u8 }/parseDcShorthand l/u8/raw
     tupNew: true dcShort field /u u32:1 } } b"" }.
 
 : Returns true iff `dc` denotes `Dc 2242` (`Enclosing routine`).
+: @dc l8590015607
 pub v/b/isEnclosingRoutineDc dcVal/dc
     eq dcShortId /dc } u32:2242.
 
 : Strips an optional leading `'+'` or `'-'` sign from `valPart`,
 : returning `(ok, isNeg, digits)`.
+: @dc l8590015608
 v/tup: b b l/u8 }/splitSignDigits l/u8/valPart b/allowNeg
     const u64/n len /valPart.
     if eq /n u64:0 } return tupNew: false false b"" }.
@@ -535,6 +565,7 @@ v/tup: b b l/u8 }/splitSignDigits l/u8/valPart b/allowNeg
 : Parses fixed-width typed integer literals (`u8`, `i32`, `u32`,
 : `i64`, `u64`, plus `i128`/`u128` when `allow128` is true) into Token
 : Dcs -> `(matchedTypePrefix, ok, tokens, errMsg)`.
+: @dc l8590015609
 pub v/tup: b b l/dcVal l/u8 }/parseFixedTypedIntTokens l/u8/word
         u64/line u64/col b/allow128
     test

@@ -41,10 +41,12 @@ use std/formats/stagel/types:
 : slot 2 = `true` when imported via `use` (cross-module arity checked
 : during validation), `false` when declared in-module (fixed arity
 : checked immediately at parse time).
+: @dc l8590015575
 pub struct verbSig: l/u8 u64 b.
 
 : Looks up `name` from innermost to outermost scope ->
 : `(found, arity, isImported)`.
+: @dc l8590015659
 pub v/tup: b u64 b }/lookupSl3Verb l/l/verbSig/scopes l/u8/name
     let u64/si len /scopes.
     while gt /si u64:0
@@ -62,6 +64,7 @@ pub v/tup: b u64 b }/lookupSl3Verb l/l/verbSig/scopes l/u8/name
 
 : Detects `const v/...` on the same line at `idx` -> `(matched,
 : sigIdx)`.
+: @dc l8590015660
 pub v/tup: b u64 }/detectNestedRoutineConstAt l/lexTok/tokens u64/idx
     const u64/n len /tokens.
     if ge add /idx u64:1 } /n } return tupNew: false u64:0 }.
@@ -83,6 +86,7 @@ pub v/tup: b u64 }/detectNestedRoutineConstAt l/lexTok/tokens u64/idx
 
 : Scans one StageL 3 routine header (`v/RET/name [T/p]*`) ->
 : `(ok, name, arity, afterHeaderIdx, errMsg)`.
+: @dc l8590015661
 pub v/tup: b l/u8 u64 u64 l/u8 }/scanSl3RoutineHeader l/lexTok/tokens
         u64/sigIdx u64/declCol b/allowStdOverloads
     const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/sig
@@ -126,6 +130,7 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanSl3RoutineHeader l/lexTok/tokens
 
 : Skips over a routine body after `afterHeaderIdx` during pass-1
 : prescan -> `(ok, nextIdx, errMsg)`.
+: @dc l8590015662
 pub v/tup: b u64 l/u8 }/skipSl3RoutineBody l/lexTok/tokens
         u64/afterHeaderIdx u64/declCol b/allowStdOverloads
     const u64/n len /tokens.
@@ -185,6 +190,7 @@ pub v/tup: b u64 l/u8 }/skipSl3RoutineBody l/lexTok/tokens
 
 : Merges a newly scanned `verbSig` into `sigs`, checking conflicting
 : intra-module overload arities.
+: @dc l8590015663
 v/tup: b l/verbSig l/u8 }/mergeModuleVerbSig l/verbSig/sigs l/u8/name
         u64/arity
     foreach verbSig/existing: /sigs
@@ -226,6 +232,7 @@ v/tup: b l/verbSig l/u8 }/mergeModuleVerbSig l/verbSig/sigs l/u8/name
 
 : Pre-scans module-level `v/...` and `pub [dc/<sh>] v/...` routine
 : headers starting at `startPos`, seeding `importedNames` from `use`.
+: @dc l8590015664
 pub v/tup: b l/verbSig l/u8 }/prescanSl3ModuleVerbs l/lexTok/tokens
         u64/startPos l/l/u8/importedNames b/allowStdOverloads
     const buf/verbSig/seedBuf bufNew verbSig: len /importedNames.
@@ -295,6 +302,7 @@ pub v/tup: b l/verbSig l/u8 }/prescanSl3ModuleVerbs l/lexTok/tokens
 
 : Pre-scans nested `const v/...` declarations at `bodyCol` inside an
 : indented block (`col > stopCol`).
+: @dc l8590015665
 pub v/tup: b l/verbSig l/u8 }/prescanSl3NestedVerbs l/lexTok/tokens
         u64/startPos u64/stopCol u64/bodyCol b/allowStdOverloads
         l/u8/ownerDesc

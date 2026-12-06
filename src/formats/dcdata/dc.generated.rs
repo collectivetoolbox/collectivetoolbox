@@ -104,6 +104,8 @@ pub const DC_ASSIGN: DcChar = DcChar::from_short(269);
 pub const DC_BEGIN_IDENTIFIER: DcChar = DcChar::from_short(270);
 /// Terminates an identifier begun by 270 unless protected by Dc 255 within its payload. (Dc 271).
 pub const DC_END_IDENTIFIER: DcChar = DcChar::from_short(271);
+/// Marks the final formal routine parameter (which must have list type l/T) as slurpy in StageR 3, collecting zero or more trailing call arguments into a list. (Dc 274).
+pub const DC_PARAM_SLURPY: DcChar = DcChar::from_short(274);
 /// Built-in type identifier: * (Object or any subtype) (Dc 275).
 pub const DC_TYPE_ANY: DcChar = DcChar::from_short(275);
 /// References the named object with an optional explicit type. Both forms begin with 276 and end with the complete framed identifier. Resolve the reference only in an evaluation context; quoting it does not perform a lookup. (Dc 276).
@@ -446,7 +448,7 @@ pub const DC_DECLARE_PUB: DcChar = DcChar::from_short(2200);
 pub const DC_ASSIGN_SET: DcChar = DcChar::from_short(2201);
 /// References a lexically bound variable or constant (by identifier or resolved graph Dc) with an optional explicit static type. (Dc 2202).
 pub const DC_TYPED_VALUE_REF: DcChar = DcChar::from_short(2202);
-/// Declares a named routine with a boolean export visibility flag (true for public, false for private), optional assigned graph Dc identity, return type, name, typed parameters, optional test block, and body expression. (Dc 2203).
+/// Declares a named routine with a boolean export visibility flag (true for public, false for private), optional assigned graph Dc identity, return type, name, typed parameters (with an optional Dc 274 slurpy final parameter in StageR 3), optional test block, and body expression. (Dc 2203).
 pub const DC_BEGIN_ROUTINE_DECL: DcChar = DcChar::from_short(2203);
 /// Terminates a routine declaration begun by Dc 2203. (Dc 2204).
 pub const DC_END_ROUTINE_DECL: DcChar = DcChar::from_short(2204);
@@ -520,7 +522,7 @@ pub const DC_RESULT_ERR_VALUE: DcChar = DcChar::from_short(2237);
 pub const DC_ERROR_TAG_VALUE: DcChar = DcChar::from_short(2238);
 /// Quotes the single immediately following Document Character as an unnormalized and unevaluated atom without decomposing or evaluating it. (Dc 2239).
 pub const DC_QUOTE_FOLLOWING_DC_AS_ATOM: DcChar = DcChar::from_short(2239);
-/// Defines an anonymous inline routine value with its return type, zero or more typed formal parameters, and body expression. (Dc 2240).
+/// Defines an anonymous inline routine value with its return type, zero or more typed formal parameters (with an optional Dc 274 slurpy final parameter in StageR 3), and body expression. (Dc 2240).
 pub const DC_BEGIN_ROUTINE: DcChar = DcChar::from_short(2240);
 /// Terminates a routine value begun by Dc 2240. (Dc 2241).
 pub const DC_END_ROUTINE: DcChar = DcChar::from_short(2241);

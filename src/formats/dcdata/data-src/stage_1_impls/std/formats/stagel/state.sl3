@@ -34,6 +34,7 @@ use std/formats/stagel/lexer:
 
 : Returns the 1-based column of the first token on the same line as
 : `tokens[tokIdx]`.
+: @dc l8590015666
 pub v/u64/lineStartColForIdx l/lexTok/tokens u64/tokIdx
     if ge /tokIdx len /tokens } } return u64:1.
     const lexTok/anchor get /tokens /tokIdx.
@@ -48,6 +49,7 @@ pub v/u64/lineStartColForIdx l/lexTok/tokens u64/tokIdx
     /firstCol.
 
 : Counts how many open calls in `openCallLines` started on `line`.
+: @dc l8590015667
 pub v/u64/sameLineOpenDepth l/u64/openCallLines u64/line
     let u64/cnt u64:0.
     foreach u64/ln: /openCallLines
@@ -56,6 +58,7 @@ pub v/u64/sameLineOpenDepth l/u64/openCallLines u64/line
 
 : Computes `(lineIndentCol, sameLineDepth, contThreshold)` for a head
 : token at `headTokIdx` on `headLine`.
+: @dc l8590015668
 pub v/tup: u64 u64 u64 }/computeCallContThreshold l/lexTok/tokens
         l/u64/openCallLines u64/headTokIdx u64/headLine
     const u64/lineIndentCol lineStartColForIdx /tokens /headTokIdx.
@@ -65,6 +68,7 @@ pub v/tup: u64 u64 u64 }/computeCallContThreshold l/lexTok/tokens
 
 : Finds the index of the next non-comment token at or after `pos` ->
 : `(found, tokIdx)`.
+: @dc l8590015669
 pub v/tup: b u64 }/peekSkipCommentsIdx l/lexTok/tokens u64/pos
     const u64/n len /tokens.
     let u64/i /pos.
@@ -77,6 +81,7 @@ pub v/tup: b u64 }/peekSkipCommentsIdx l/lexTok/tokens u64/pos
 : Consumes consecutive comment tokens at `col > minExclusiveCol`,
 : encoding them as `Dc 247 .. Dc 248` Token Dcs ->
 : `(ok, commentToks, hasDcDir, dcDir, nextPos, errMsg)`.
+: @dc l8590015670
 pub v/tup: b l/dcVal b dcVal u64 l/u8 }/consumeCommentsIndentedPast
         l/lexTok/tokens u64/pos u64/minExclusiveCol b/allowDc
     const dcVal/zeroDc dcNew u64:0 u64:0.
@@ -149,6 +154,7 @@ pub v/tup: b l/dcVal b dcVal u64 l/u8 }/consumeCommentsIndentedPast
 
 : Skips any non-`: @dc` comments and consumes a required `.` (`;`)
 : delimiter -> `(ok, dotLine, dotCol, nextPos, errMsg)`.
+: @dc l8590015671
 pub v/tup: b u64 u64 u64 l/u8 }/expectDot l/lexTok/tokens u64/pos
         l/u8/ctxDesc
     const tup: b l/dcVal b dcVal u64 l/u8 }/pc
@@ -191,6 +197,7 @@ pub v/tup: b u64 u64 u64 l/u8 }/expectDot l/lexTok/tokens u64/pos
 
 : Strips trailing `?` / `/` propagation characters when `allowProp` is
 : true -> `(baseWord, propCount)`.
+: @dc l8590015672
 pub v/tup: l/u8 u64 }/stripWordProps l/u8/word b/allowProp
     if not /allowProp } return tupNew: /word u64:0 }.
     let u64/end len /word.
@@ -210,6 +217,7 @@ pub v/tup: l/u8 u64 }/stripWordProps l/u8/word b/allowProp
 : `status`: `0 = continues`, `1 = closed (unconsumed)`,
 : `2 = closed by '}' / '::' (consumed)` ->
 : `(ok, status, nextPos, errMsg)`.
+: @dc l8590015673
 pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
         u64/headLine u64/contThreshold l/u64/inlineIfStops b/allowProp
     const tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
@@ -274,6 +282,7 @@ pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
 
 : Returns true iff the next token after `afterLine` begins an indented
 : block at `expectedBodyCol`.
+: @dc l8590015674
 pub v/b/nextStartsIndentedBlock l/lexTok/tokens u64/pos u64/afterLine
         u64/expectedBodyCol
     if ge /pos len /tokens } } return false.
@@ -300,6 +309,7 @@ pub v/b/nextStartsIndentedBlock l/lexTok/tokens u64/pos u64/afterLine
 : Collapses a single non-declaration expression block item (`not Let /
 : Const / RoutineDecl / Comment`), or wraps `items` in `Dc 2213 ..
 : Dc 2214`.
+: @dc l8590015675
 pub v/l/dcVal/collapseSingleExprBlock l/tup: b l/dcVal }/items
     if eq len /items } u64:1
         const tup: b l/dcVal }/only get /items u64:0.
@@ -316,6 +326,7 @@ pub v/l/dcVal/collapseSingleExprBlock l/tup: b l/dcVal }/items
 : expression (i.e. does not start with `Dc 2198`, `Dc 2199`, `Dc
 : 2203`,
 : `Dc 246`, or `Dc 247`).
+: @dc l8590015676
 pub v/b/isCollapsibleBlockExpr l/dcVal/exprToks
     if eq len /exprToks } u64:0 } return false.
     const u32/sid dcShortId get /exprToks u64:0.
@@ -329,6 +340,7 @@ pub v/b/isCollapsibleBlockExpr l/dcVal/exprToks
                     or eq /sid u32:246 } eq /sid u32:247.
 
 : Formats an arity mismatch error if `actual != expected`, else `b""`.
+: @dc l8590015677
 pub v/l/u8/checkExactArity l/u8/label u64/line u64/col u64/expected
         u64/actual
     if eq /actual /expected } return b"".
@@ -346,6 +358,7 @@ pub v/l/u8/checkExactArity l/u8/label u64/line u64/col u64/expected
 
 : Wraps `(isCollapsible, toks)` block items unconditionally in
 : `Dc 2213 .. Dc 2214`.
+: @dc l8590015678
 pub v/l/dcVal/wrapCodeBlockItems l/tup: b l/dcVal }/items
     const buf/dcVal/out
         bufNew dcVal: add mul len /items } u64:4 } u64:2.
@@ -357,6 +370,7 @@ pub v/l/dcVal/wrapCodeBlockItems l/tup: b l/dcVal }/items
 
 : Right-folds `(condToks, thenToks)` pairs over `elseToks` into nested
 : `Dc 2448` (`If`) Token Dcs.
+: @dc l8590015679
 pub v/l/dcVal/foldIfClauses l/tup: l/dcVal l/dcVal }/clauses
         l/dcVal/elseToks
     let l/dcVal/acc /elseToks.
@@ -377,6 +391,7 @@ pub v/l/dcVal/foldIfClauses l/tup: l/dcVal l/dcVal }/clauses
 : Peeks `elif` or `else` at optional `expectedCol` (`0` = any col) ->
 : `kind`: `0 = neither`, `1 = elif`, `2 = else` ->
 : `(kind, kwLine, kwCol, propCount)`.
+: @dc l8590015680
 pub v/tup: u8 u64 u64 u64 }/peekElifOrElse l/lexTok/tokens u64/pos
         u64/expectedCol b/allowProp
     const tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
@@ -410,6 +425,7 @@ pub v/tup: u8 u64 u64 u64 }/peekElifOrElse l/lexTok/tokens u64/pos
 
 : Parses `u32:<index>` positional slot selector and encodes untyped
 : `Dc 6 f199` numeral -> `(ok, numToks, nextPos, errMsg)`.
+: @dc l8590015681
 pub v/tup: b l/dcVal u64 l/u8 }/parseU32SlotIndex l/lexTok/tokens
         u64/pos u64/opLine u64/opCol l/u8/opName
     const tup: b l/dcVal b dcVal u64 l/u8 }/pc

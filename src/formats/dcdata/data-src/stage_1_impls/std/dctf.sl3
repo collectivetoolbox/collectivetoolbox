@@ -802,10 +802,7 @@ pub v/l/dcVal/tokEscapedLiteral dcVal/typeDc l/dcVal/payload
     bufPush /out dcShort u32:263.
     foreach dcVal/ch: /payload
         const u32/sid dcShortId /ch.
-        if
-                or
-                    eq /sid u32:261
-                    or eq /sid u32:255 } eq /sid u32:2239
+        if or eq /sid u32:261 } or eq /sid u32:255 } eq /sid u32:2239
             bufPush /out dcShort u32:255.
         bufPush /out /ch.
     bufPush /out dcShort u32:261.

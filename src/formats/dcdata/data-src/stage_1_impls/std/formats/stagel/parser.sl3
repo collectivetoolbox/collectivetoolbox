@@ -48,6 +48,7 @@ use std/formats/stagel/exprs:
 
 : Parses one `use <path>: <items...> }.` import ->
 : `(ok, useToks, importedLocalNames, nextPos, errMsg)`.
+: @dc l8590015652
 pub v/tup: b l/dcVal l/l/u8 u64 l/u8 }/parseUseImport l/lexTok/tokens
         u64/pos l/dcVal/commentsBefore
     const lexTok/kwTok get /tokens /pos.
@@ -300,6 +301,7 @@ pub v/tup: b l/dcVal l/l/u8 u64 l/u8 }/parseUseImport l/lexTok/tokens
 
 : Parses a StageL 3 positional `struct <name>:` declaration ->
 : `(ok, structToks, nextPos, errMsg)`.
+: @dc l8590015653
 v/tup: b l/dcVal u64 l/u8 }/parseSl3StructDecl l/lexTok/tokens u64/pos
         b/isPub b/hasDc dcVal/dcId l/dcVal/commentsBefore u64/declLine
         u64/declCol
@@ -593,6 +595,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSl3StructDecl l/lexTok/tokens u64/pos
     tupNew: true bufFreeze /out } /cur b"" }.
 
 : Parses a top-level `const TYPE/name VALUE.` declaration in StageL 3.
+: @dc l8590015654
 v/tup: b l/dcVal slState l/u8 }/parseSl3TopConstDecl l/lexTok/tokens
         slState/st u64/p0 u64/fLine u64/fCol l/dcVal/commentsBefore
         b/hasDirDc dcVal/dirDc
@@ -672,6 +675,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopConstDecl l/lexTok/tokens
     tupNew: true bufFreeze /out } /stAfter b"" }.
 
 : Parses a top-level `pub ...` declaration in StageL 3.
+: @dc l8590015655
 v/tup: b l/dcVal slState l/u8 }/parseSl3PubTopDecl l/lexTok/tokens
         slState/st u64/p0 u64/fLine u64/fCol l/dcVal/commentsBefore
         b/hasDirDc dcVal/dirDc
@@ -848,6 +852,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3PubTopDecl l/lexTok/tokens
     tupNew: true bufFreeze /out } /stAfter b"" }.
 
 : Parses one top-level StageL 3 declaration starting at `st.pos`.
+: @dc l8590015656
 v/tup: b l/dcVal slState l/u8 }/parseSl3TopDecl l/lexTok/tokens
         slState/st l/dcVal/commentsBefore b/hasDirDc dcVal/dirDc
     const u64/p0 field /st u32:0.
@@ -962,6 +967,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopDecl l/lexTok/tokens
 
 : Parses a tokenized StageL 3 `.sl3` module into `Dc 2192 .. Dc 2193`
 : Token Dcs -> `(ok, moduleTokens, errMsg)`.
+: @dc l8590015657
 pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
     const dcVal/zeroDc dcNew u64:0 u64:0.
     const tup: b l/dcVal b dcVal u64 l/u8 }/pc0
@@ -1200,6 +1206,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
 
 : Parses raw StageL 3 `.sl3` UTF-8 bytes into `Dc 2192 .. Dc 2193`
 : Token Dcs -> `(ok, moduleTokens, errMsg)`.
+: @dc l8590015658
 pub v/tup: b l/dcVal l/u8 }/tryParseSl3ToDcVals l/u8/source
     const tup: b l/lexTok l/u8 }/lx tokenizeSl3 /source.
     if not field /lx u32:0

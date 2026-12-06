@@ -106,6 +106,8 @@ pub enum DcRole {
     BeginIdentifier,
     /// Terminates an identifier begun by 270 unless protected by Dc 255 within its payload. (`271`).
     EndIdentifier,
+    /// Marks the final formal routine parameter (which must have list type l/T) as slurpy in StageR 3, collecting zero or more trailing call arguments into a list. (`274`).
+    ParamSlurpy,
     /// Built-in type identifier: * (Object or any subtype) (`275`).
     TypeAny,
     /// References the named object with an optional explicit type. Both forms begin with 276 and end with the complete framed identifier. Resolve the reference only in an evaluation context; quoting it does not perform a lookup. (`276`).
@@ -448,7 +450,7 @@ pub enum DcRole {
     AssignSet,
     /// References a lexically bound variable or constant (by identifier or resolved graph Dc) with an optional explicit static type. (`2202`).
     TypedValueRef,
-    /// Declares a named routine with a boolean export visibility flag (true for public, false for private), optional assigned graph Dc identity, return type, name, typed parameters, optional test block, and body expression. (`2203`).
+    /// Declares a named routine with a boolean export visibility flag (true for public, false for private), optional assigned graph Dc identity, return type, name, typed parameters (with an optional Dc 274 slurpy final parameter in StageR 3), optional test block, and body expression. (`2203`).
     BeginRoutineDecl,
     /// Terminates a routine declaration begun by Dc 2203. (`2204`).
     EndRoutineDecl,
@@ -522,7 +524,7 @@ pub enum DcRole {
     ErrorTagValue,
     /// Quotes the single immediately following Document Character as an unnormalized and unevaluated atom without decomposing or evaluating it. (`2239`).
     QuoteFollowingDcAsAtom,
-    /// Defines an anonymous inline routine value with its return type, zero or more typed formal parameters, and body expression. (`2240`).
+    /// Defines an anonymous inline routine value with its return type, zero or more typed formal parameters (with an optional Dc 274 slurpy final parameter in StageR 3), and body expression. (`2240`).
     BeginRoutine,
     /// Terminates a routine value begun by Dc 2240. (`2241`).
     EndRoutine,
@@ -776,6 +778,7 @@ match self {
             Self::Assign => Some(269),
             Self::BeginIdentifier => Some(270),
             Self::EndIdentifier => Some(271),
+            Self::ParamSlurpy => Some(274),
             Self::TypeAny => Some(275),
             Self::ReferenceNamedObject => Some(276),
             Self::TypeNumber => Some(278),
@@ -1138,6 +1141,7 @@ match self {
             Self::Assign => short == Some(269),
             Self::BeginIdentifier => short == Some(270),
             Self::EndIdentifier => short == Some(271),
+            Self::ParamSlurpy => short == Some(274),
             Self::TypeAny => short == Some(275),
             Self::ReferenceNamedObject => short == Some(276),
             Self::TypeNumber => short == Some(278),

@@ -28,11 +28,13 @@ use std/formats/stagel/parser: tryParseSl3ToDcVals }.
 
 : Parses `.sl3` source bytes into `dcVal` Token Dcs ->
 : `(ok, tokens, errMsg)`.
+: @dc l8590015708
 pub v/tup: b l/dcVal l/u8 }/tryCompileSl3SourceToDcVals l/u8/source
     tryParseSl3ToDcVals /source.
 
 : Parses `.sl3` source bytes into `DcTF`-encoded StageL 3 Token Dcs ->
 : `(ok, dctfBytes, errMsg)`.
+: @dc l8590015709
 pub v/tup: b l/u8 l/u8 }/tryCompileSl3SourceToDctf l/u8/source
     const tup: b l/dcVal l/u8 }/res tryParseSl3ToDcVals /source.
     if not field /res u32:0
@@ -41,12 +43,14 @@ pub v/tup: b l/u8 l/u8 }/tryCompileSl3SourceToDctf l/u8/source
 
 : Parses `.sl3` source bytes into `DcTF`-encoded StageL 3 Token Dcs,
 : faulting on syntax error.
+: @dc l8590015710
 pub v/l/u8/compileSl3SourceToDctf l/u8/source
     const tup: b l/u8 l/u8 }/res tryCompileSl3SourceToDctf /source.
     if not field /res u32:0 } } fault field /res u32:1.
 
 : Self-test verifying StageL 3 module parsing and negative syntax
 : diagnostics (no bare strings, no `{`, mandatory colons, no varargs).
+: @dc l8590015711
 v/b/checkSl3ParserSelfTest
     test
         in

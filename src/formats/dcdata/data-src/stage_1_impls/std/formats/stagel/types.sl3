@@ -37,6 +37,7 @@ use std/formats/stagel/lexer:
 }.
 
 : Validates `/` segments of a namespace path (`use a/b:` or `ns`).
+: @dc l8590015682
 pub v/tup: b l/l/u8 l/u8 }/parseNsSegments l/u8/raw u64/line u64/col
     test
         in b"std//dctf" u64:1 u64:4
@@ -96,6 +97,7 @@ pub v/tup: b l/l/u8 l/u8 }/parseNsSegments l/u8/raw u64/line u64/col
 
 : Parses `ns <path>.` segments, requiring `:` on single-segment paths
 : (`ns foo:.`) and forbidding `:` on multi-segment paths (`ns a/b.`).
+: @dc l8590015683
 pub v/tup: b l/l/u8 l/u8 }/parseNsDeclSegments l/u8/raw u64/line
         u64/col
     test
@@ -144,6 +146,7 @@ pub v/tup: b l/l/u8 l/u8 }/parseNsDeclSegments l/u8/raw u64/line
 
 : Encodes non-empty ASCII namespace segments into canonical `f229`
 : (`FilePath`) Token Dcs.
+: @dc l8590015684
 pub v/l/dcVal/tokFilePath l/l/u8/segs
     const u64/scount len /segs.
     const buf/dcVal/out bufNew dcVal: add mul /scount u64:10 } u64:8.
@@ -174,12 +177,14 @@ pub v/l/dcVal/tokFilePath l/l/u8/segs
     bufFreeze /out.
 
 : Returns true iff `tyToks` encodes `void` (`f1425`).
+: @dc l8590015685
 pub v/b/isVoidTypeTokens l/dcVal/tyToks
     and
         eq len /tyToks } u64:1
         eq dcFormatId get /tyToks u64:0 } } u32:1425.
 
 : Unwraps `l/<elem>` (`Dc 2576 <elem>`) -> `(isList, elemTyToks)`.
+: @dc l8590015686
 pub v/tup: b l/dcVal }/unwrapListTypeTokens l/dcVal/tyToks
     const u64/n len /tyToks.
     if or lt /n u64:2 } ne dcShortId get /tyToks u64:0 } } u32:2576
@@ -188,6 +193,7 @@ pub v/tup: b l/dcVal }/unwrapListTypeTokens l/dcVal/tyToks
 
 : Advances `pos` past non-directive comments, rejecting misplaced
 : `@dc` directives -> `(ok, nextPos, errMsg)`.
+: @dc l8590015687
 pub v/tup: b u64 l/u8 }/skipNonDcComments l/lexTok/tokens u64/pos
     const u64/n len /tokens.
     let u64/cur /pos.
@@ -217,6 +223,7 @@ pub v/tup: b u64 l/u8 }/skipNonDcComments l/lexTok/tokens u64/pos
     tupNew: true /cur b"" }.
 
 : Parses StageL 3 slash-separated type segments into Token Dcs.
+: @dc l8590015688
 pub v/tup: b l/dcVal l/u8 }/parseSl3TypeSegs l/l/u8/segs u64/line
         u64/col
     test
@@ -345,6 +352,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3TypeSegs l/l/u8/segs u64/line
 
 : Matches `[l/|buf/]*tup:` (plus `option/`/`result/` when `allowSr` is
 : true) -> `(matched, outerCtors)`.
+: @dc l8590015689
 pub v/tup: b l/l/u8 }/parseTupOuterCtors l/u8/word b/allowSr
     const tup: b l/u8 }/ss stripSuffixBytes /word b":".
     if not field /ss u32:0 } } return tupNew: false l/l/u8: } }.
@@ -365,6 +373,7 @@ pub v/tup: b l/l/u8 }/parseTupOuterCtors l/u8/word b/allowSr
 
 : Wraps `tyToks` in `outer` constructors (`l`, `buf`, `option`,
 : `result`) from innermost to outermost.
+: @dc l8590015690
 pub v/l/dcVal/wrapOuterTypeCtors l/dcVal/tyToks l/l/u8/outer
     let l/dcVal/acc /tyToks.
     let u64/i len /outer.
@@ -385,6 +394,7 @@ pub v/l/dcVal/wrapOuterTypeCtors l/dcVal/tyToks l/l/u8/outer
 
 : Encodes `tup: <slotTypes...> }` Token Dcs (`Dc 2672 Dc 310 Dc 262
 : Dc 275 Dc 263 ... Dc 311`).
+: @dc l8590015691
 pub v/l/dcVal/encodeTupleTypeTokens l/l/dcVal/elems
     const u64/ecount len /elems.
     const buf/dcVal/out bufNew dcVal: add mul /ecount u64:3 } u64:6.
@@ -402,6 +412,7 @@ pub v/l/dcVal/encodeTupleTypeTokens l/l/dcVal/elems
     bufFreeze /out.
 
 : Dummy empty `lexTok` for error returns.
+: @dc l8590015693
 pub lexTok/dummyTok
     structNew lexTok:
         u8:0 b"" l/dcVal: } false structNew dcVal: u64:0 u64:0 } u64:1
@@ -410,6 +421,7 @@ pub lexTok/dummyTok
 
 : Parses one StageL 3 type starting at `pos` ->
 : `(ok, tyToks, closeOrTypeTok, nextPos, errMsg)`.
+: @dc l8590015694
 pub v/tup: b l/dcVal lexTok u64 l/u8 }/parseSl3Type l/lexTok/tokens
         u64/pos l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -498,6 +510,7 @@ pub v/tup: b l/dcVal lexTok u64 l/u8 }/parseSl3Type l/lexTok/tokens
     tupNew: true field /ty u32:1 } /tok add /p0 u64:1 } b"" }.
 
 : Parses `<TYPE>:` operand for `bufNew`, `conv`, `bitcast`.
+: @dc l8590015695
 pub v/tup: b l/dcVal u64 l/u8 }/parseSl3ColonType l/lexTok/tokens
         u64/pos l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -622,6 +635,7 @@ pub v/tup: b l/dcVal u64 l/u8 }/parseSl3ColonType l/lexTok/tokens
 
 : Parses attached `/name` after `tup: ... }` close token ->
 : `(ok, name, nextPos, errMsg)`.
+: @dc l8590015696
 pub v/tup: b l/u8 u64 l/u8 }/parseAttachedTupSuffixName
         l/lexTok/tokens u64/pos lexTok/closeTok b/isRoutine
         b/allowStdOverloads
@@ -715,6 +729,7 @@ pub v/tup: b l/u8 u64 l/u8 }/parseAttachedTupSuffixName
     tupNew: true /name add /pos u64:1 } b"" }.
 
 : Parses `TYPE/name` from a single word in StageL 3.
+: @dc l8590015697
 pub v/tup: b l/dcVal l/u8 l/u8 }/parseSl3TypedNameWord l/u8/word
         u64/line u64/col
     const l/l/u8/segs explode b"//" /word.
@@ -746,6 +761,7 @@ pub v/tup: b l/dcVal l/u8 l/u8 }/parseSl3TypedNameWord l/u8/word
 
 : Parses `TYPE/name` starting at `pos` ->
 : `(ok, tyToks, name, startLine, startCol, nextPos, errMsg)`.
+: @dc l8590015698
 pub v/tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/parseSl3TypedName
         l/lexTok/tokens u64/pos l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -836,6 +852,7 @@ pub v/tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/parseSl3TypedName
 
 : Parses `TYPE/name:` binding (e.g. `foreach T/x:`) ->
 : `(ok, tyToks, name, nextPos, errMsg)`.
+: @dc l8590015699
 pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSl3ColonTypedName
         l/lexTok/tokens u64/pos l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -1016,6 +1033,7 @@ pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSl3ColonTypedName
 
 : Parses `/name` or `TYPE/name` after `set` ->
 : `(ok, optTyToks, name, nextPos, errMsg)`.
+: @dc l8590015700
 pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSl3OptTypedName
         l/lexTok/tokens u64/pos l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -1106,6 +1124,7 @@ pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSl3OptTypedName
 
 : Parses a StageL 3 value reference (`/x`, `/dc/<sh>`, `T/x`,
 : `T/dc/<sh>`) into `Dc 2202` Token Dcs.
+: @dc l8590015701
 pub v/tup: b l/dcVal l/u8 }/parseSl3ValueRefWord l/u8/word u64/line
         u64/col
     const tup: b l/u8 }/dcPref stripPrefixBytes /word b"//dc//".
@@ -1189,6 +1208,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3ValueRefWord l/u8/word u64/line
 : Parses a StageL 3 routine signature `v/RETURN/name` (strictly fixed
 : arity; no slurpy `:` in StageL 3) ->
 : `(ok, retTyToks, name, sigLine, sigCol, nextPos, errMsg)`.
+: @dc l8590015702
 pub v/tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/parseSl3RoutineSig
         l/lexTok/tokens u64/pos b/allowStdOverloads
     if ge /pos len /tokens
@@ -1321,6 +1341,7 @@ pub v/tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/parseSl3RoutineSig
 : Returns true iff `tokens[idx]` begins a named `v/RET/name` routine
 : signature in StageL 3 (rather than an inline `v/RET` anonymous
 : call).
+: @dc l8590015703
 pub v/b/isSl3NamedRoutineSigAt l/lexTok/tokens u64/idx
         b/allowStdOverloads
     if ge /idx len /tokens } } return false.
@@ -1344,6 +1365,7 @@ pub v/b/isSl3NamedRoutineSigAt l/lexTok/tokens u64/idx
 
 : Parses `l/<ELEM>:` list literal opener (excluding `l/tup:`) ->
 : `(matched, ok, elemTyToks, errMsg)`.
+: @dc l8590015704
 pub v/tup: b b l/dcVal l/u8 }/parseSl3ListOpener l/u8/word u64/line
         u64/col
     const tup: b l/u8 }/ss stripSuffixBytes /word b":".
@@ -1365,6 +1387,7 @@ pub v/tup: b b l/dcVal l/u8 }/parseSl3ListOpener l/u8/word u64/line
     tupNew: true true field /ty u32:1 } b"" }.
 
 : Matches StageL 3 unary built-in operators -> `(matched, opDc)`.
+: @dc l8590015705
 pub v/tup: b dcVal }/matchSl3UnaryOp l/u8/word
     const dcVal/z dcNew u64:0 u64:0.
     if eq /word b"neg" } return tupNew: true dcShort u32:2517 } }.
@@ -1381,6 +1404,7 @@ pub v/tup: b dcVal }/matchSl3UnaryOp l/u8/word
     tupNew: false /z }.
 
 : Matches StageL 3 binary built-in operators -> `(matched, opDc)`.
+: @dc l8590015706
 pub v/tup: b dcVal }/matchSl3BinaryOp l/u8/word
     const dcVal/z dcNew u64:0 u64:0.
     if eq /word b"add" } return tupNew: true dcShort u32:2512 } }.
@@ -1415,6 +1439,7 @@ pub v/tup: b dcVal }/matchSl3BinaryOp l/u8/word
     tupNew: false /z }.
 
 : Matches StageL 3 ternary built-in operators -> `(matched, opDc)`.
+: @dc l8590015707
 pub v/tup: b dcVal }/matchSl3TernaryOp l/u8/word
     const dcVal/z dcNew u64:0 u64:0.
     if eq /word b"slice" } return tupNew: true dcShort u32:2545 } }.

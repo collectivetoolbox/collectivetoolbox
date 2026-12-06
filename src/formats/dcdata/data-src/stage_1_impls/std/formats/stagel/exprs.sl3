@@ -57,6 +57,7 @@ use std/formats/stagel/state:
 : slot 0 = `pos`, slot 1 = `verbScopes`, slot 2 = `enclosingArities`,
 : slot 3 = `openCallLines`, slot 4 = `inlineIfStops`,
 : slot 5 = `lastEndedWithBlock`, slot 6 = `allowStdOverloads`.
+: @dc l8590015573
 pub struct slState:
     u64.
     l/l/verbSig.
@@ -67,19 +68,23 @@ pub struct slState:
     b.
 
 : Updates `pos` and `lastEndedWithBlock` on `st`.
+: @dc l8590015610
 pub v/slState/setPosAndBlock slState/st u64/pos b/endedBlock
     with with /st u32:0 /pos } u32:5 /endedBlock.
 
 : Pushes `headLine` onto `openCallLines` of `st`.
+: @dc l8590015611
 v/slState/pushOpenCall slState/st u64/headLine
     with /st u32:3 concat field /st u32:3 } l/u64: /headLine }.
 
 : Restores `openCallLines` on `st`.
+: @dc l8590015612
 v/slState/restoreOpenCalls slState/st l/u64/saved
     with /st u32:3 /saved.
 
 : Ensures an open call is not closed before a required operand ->
 : `(ok, nextState, errMsg)`.
+: @dc l8590015613
 v/tup: b slState l/u8 }/ensureOpenBeforeOperand l/lexTok/tokens
         slState/st u64/headLine u64/headCol u64/contThresh l/u8/opName
         l/u8/opDesc
@@ -114,6 +119,7 @@ v/tup: b slState l/u8 }/ensureOpenBeforeOperand l/lexTok/tokens
 
 : Consumes the call-close boundary after a fixed-operand special form
 : -> `(ok, nextState, errMsg)`.
+: @dc l8590015614
 v/tup: b slState l/u8 }/finishFixedCall l/lexTok/tokens slState/st
         u64/headLine u64/headCol u64/contThresh l/u8/opName
     const tup: b u8 u64 l/u8 }/cl
@@ -163,6 +169,7 @@ v/tup: b slState l/u8 }/finishFixedCall l/lexTok/tokens slState/st
 
 : Collects open-call argument expressions until closed ->
 : `(ok, argTokenLists, nextState, errMsg)`.
+: @dc l8590015615
 v/tup: b l/l/dcVal slState l/u8 }/collectRemainingArgs l/lexTok/tokens
         slState/st u64/headLine u64/contThresh b/enclosingIsVoid
     const buf/l/dcVal/args bufNew l/dcVal: u64:4.
@@ -206,6 +213,7 @@ v/tup: b l/l/dcVal slState l/u8 }/collectRemainingArgs l/lexTok/tokens
 
 : Collects open-call arguments pushing `headLine` onto
 : `openCallLines`.
+: @dc l8590015616
 v/tup: b l/l/dcVal slState l/u8 }/collectOpenCallArgs l/lexTok/tokens
         slState/st u64/headTokIdx u64/headLine b/enclosingIsVoid
     const l/u64/saved field /st u32:3.
@@ -226,6 +234,7 @@ v/tup: b l/l/dcVal slState l/u8 }/collectOpenCallArgs l/lexTok/tokens
 
 : Parses expressions until `}` (`::`), resetting `inlineIfStops` ->
 : `(ok, elemTokenLists, nextState, errMsg)`.
+: @dc l8590015617
 v/tup: b l/l/dcVal slState l/u8 }/parseExprsUntilClose l/lexTok/tokens
         slState/st l/u8/unclosedMsg b/enclosingIsVoid
     const l/u64/savedStops field /st u32:4.
@@ -280,6 +289,7 @@ v/tup: b l/l/dcVal slState l/u8 }/parseExprsUntilClose l/lexTok/tokens
 : Parses an indented statement sequence (`col > parentCol`, statements
 : at `bodyCol`) -> `(ok, items[(isCollapsible, toks)], nextState,
 : err)`.
+: @dc l8590015618
 v/tup: b l/tup: b l/dcVal } slState l/u8 }/parseSl3IndentedItems
         l/lexTok/tokens slState/st u64/parentCol u64/bodyCol
         l/u8/ownerDesc u64/ownerLine u64/ownerCol b/enclosingIsVoid
@@ -396,6 +406,7 @@ v/tup: b l/tup: b l/dcVal } slState l/u8 }/parseSl3IndentedItems
 
 : Parses an indented value-or-block, collapsing single non-declaration
 : expressions.
+: @dc l8590015619
 v/tup: b l/dcVal slState l/u8 }/parseSl3IndentedValueOrBlock
         l/lexTok/tokens slState/st u64/parentCol u64/bodyCol
         l/u8/ownerDesc u64/ownerLine u64/ownerCol b/enclosingIsVoid
@@ -424,6 +435,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3IndentedValueOrBlock
 
 : Parses one statement inside an indented block (including nested
 : `const v/...` routines).
+: @dc l8590015620
 pub v/tup: b l/dcVal slState l/u8 }/parseSl3BlockStmt l/lexTok/tokens
         slState/st b/enclosingIsVoid
     const u64/p0 field /st u32:0.
@@ -520,6 +532,7 @@ pub v/tup: b l/dcVal slState l/u8 }/parseSl3BlockStmt l/lexTok/tokens
     }.
 
 : Parses indented `if` / `elif` / `else` branches in StageL 3.
+: @dc l8590015621
 v/tup: b l/dcVal slState l/u8 }/parseSl3IndentedIfBranches
         l/lexTok/tokens slState/cur0 l/dcVal/condToks u64/lineIndent
         u64/bodyCol u64/line u64/col b/enclosingIsVoid
@@ -621,6 +634,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3IndentedIfBranches
     }.
 
 : Parses inline `if` / `elif` / `else` branches in StageL 3.
+: @dc l8590015622
 v/tup: b l/dcVal slState l/u8 }/parseSl3InlineIfBranches
         l/lexTok/tokens slState/cur0 l/dcVal/condToks l/u64/savedOpen
         u64/contThresh u64/line u64/col b/enclosingIsVoid
@@ -836,6 +850,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3InlineIfBranches
     }.
 
 : Parses StageL 3 `if` / `elif` / `else` (indented or inline).
+: @dc l8590015623
 v/tup: b l/dcVal slState l/u8 }/parseSl3IfExpr l/lexTok/tokens
         slState/st u64/headTokIdx u64/line u64/col b/enclosingIsVoid
     const l/u64/savedOpen field /st u32:3.
@@ -899,6 +914,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3IfExpr l/lexTok/tokens
         /enclosingIsVoid.
 
 : Parses StageL 3 `while` loop (indented or inline).
+: @dc l8590015624
 v/tup: b l/dcVal slState l/u8 }/parseSl3WhileExpr l/lexTok/tokens
         slState/st u64/headTokIdx u64/line u64/col b/enclosingIsVoid
     const l/u64/savedOpen field /st u32:3.
@@ -993,6 +1009,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3WhileExpr l/lexTok/tokens
     }.
 
 : Parses StageL 3 `foreach TYPE/name: LIST` loop (indented or inline).
+: @dc l8590015625
 v/tup: b l/dcVal slState l/u8 }/parseSl3ForEachExpr l/lexTok/tokens
         slState/st u64/headTokIdx u64/line u64/col b/enclosingIsVoid
     const l/u64/savedOpen field /st u32:3.
@@ -1102,6 +1119,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3ForEachExpr l/lexTok/tokens
 
 : Parses `return` or `rec` keyword forms in StageL 3 ->
 : `(matched, ok, toks, nextState, errMsg)`.
+: @dc l8590015626
 v/tup: b b l/dcVal slState l/u8 }/parseSl3ReturnOrRecExpr
         l/lexTok/tokens slState/st u64/headTokIdx l/u8/word u64/line
         u64/col b/enclosingIsVoid
@@ -1256,6 +1274,7 @@ v/tup: b b l/dcVal slState l/u8 }/parseSl3ReturnOrRecExpr
 
 : Parses `let` or local `const` in StageL 3 ->
 : `(matched, ok, toks, nextState, errMsg)`.
+: @dc l8590015627
 v/tup: b b l/dcVal slState l/u8 }/parseSl3LetOrConstExpr
         l/lexTok/tokens slState/st u64/headTokIdx l/u8/word u64/line
         u64/col b/enclosingIsVoid
@@ -1484,6 +1503,7 @@ v/tup: b b l/dcVal slState l/u8 }/parseSl3LetOrConstExpr
 
 : Parses `set` assignment in StageL 3 ->
 : `(matched, ok, toks, nextState, errMsg)`.
+: @dc l8590015628
 v/tup: b b l/dcVal slState l/u8 }/parseSl3SetOnlyExpr l/lexTok/tokens
         slState/st u64/headTokIdx l/u8/word u64/line u64/col
         b/enclosingIsVoid
@@ -1591,6 +1611,7 @@ v/tup: b b l/dcVal slState l/u8 }/parseSl3SetOnlyExpr l/lexTok/tokens
 
 : Parses `return`, `rec`, `let`, `const`, or `set` in StageL 3 ->
 : `(matched, ok, toks, nextState, errMsg)`.
+: @dc l8590015629
 v/tup: b b l/dcVal slState l/u8 }/parseSl3BindingOrControlExpr
         l/lexTok/tokens slState/st u64/headTokIdx l/u8/word u64/line
         u64/col b/enclosingIsVoid
@@ -1622,6 +1643,7 @@ v/tup: b b l/dcVal slState l/u8 }/parseSl3BindingOrControlExpr
 
 : Parses `bufNew <TYPE>:`, `conv <TYPE>:`, or `bitcast <TYPE>:` in
 : StageL 3 -> `(ok, toks, nextState, errMsg)`.
+: @dc l8590015630
 v/tup: b l/dcVal slState l/u8 }/parseSl3TypeArgOpExpr l/lexTok/tokens
         slState/st u64/headTokIdx l/u8/word u64/line u64/col
         b/enclosingIsVoid
@@ -1713,6 +1735,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TypeArgOpExpr l/lexTok/tokens
 
 : Parses `tupNew:`, `tupNew`, or `structNew <name>:` in StageL 3 ->
 : `(ok, toks, nextState, errMsg)`.
+: @dc l8590015631
 v/tup: b l/dcVal slState l/u8 }/parseSl3TupOrStructNewExpr
         l/lexTok/tokens slState/st l/u8/word u64/line u64/col
         b/enclosingIsVoid
@@ -1868,6 +1891,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TupOrStructNewExpr
 
 : Parses `field` or `with` in StageL 3 ->
 : `(ok, toks, nextState, errMsg)`.
+: @dc l8590015632
 v/tup: b l/dcVal slState l/u8 }/parseSl3FieldOrWithExpr
         l/lexTok/tokens slState/st u64/headTokIdx l/u8/word u64/line
         u64/col b/enclosingIsVoid
@@ -2001,6 +2025,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3FieldOrWithExpr
 
 : Parses `bufNew`, `conv`, `bitcast`, `tupNew:`, `structNew`, `field`,
 : and `with` in StageL 3 -> `(matched, ok, toks, nextState, errMsg)`.
+: @dc l8590015633
 v/tup: b b l/dcVal slState l/u8 }/parseSl3CompositeExpr
         l/lexTok/tokens slState/st u64/headTokIdx l/u8/word u64/line
         u64/col b/enclosingIsVoid
@@ -2064,6 +2089,7 @@ v/tup: b b l/dcVal slState l/u8 }/parseSl3CompositeExpr
 
 : Parses a `tup:`-prefixed list literal or typed value reference in
 : StageL 3 -> `(ok, toks, nextState, errMsg)`.
+: @dc l8590015634
 v/tup: b l/dcVal slState l/u8 }/parseSl3TupPrefixedExpr
         l/lexTok/tokens slState/st u64/line u64/col b/enclosingIsVoid
     const tup: b l/dcVal lexTok u64 l/u8 }/tp
@@ -2252,6 +2278,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TupPrefixedExpr
 
 : Parses a `dc/<shorthand>` routine call in StageL 3 ->
 : `(ok, toks, nextState, errMsg)`.
+: @dc l8590015635
 v/tup: b l/dcVal slState l/u8 }/parseSl3DcCallExpr l/lexTok/tokens
         slState/st u64/headTokIdx l/u8/word l/u8/shRaw u64/line
         u64/col b/enclosingIsVoid
@@ -2313,6 +2340,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3DcCallExpr l/lexTok/tokens
 
 : Parses literals, list openers, tuple-prefixed forms, value refs, and
 : routine calls in StageL 3.
+: @dc l8590015636
 v/tup: b l/dcVal slState l/u8 }/parseSl3TailWordExpr l/lexTok/tokens
         slState/st u64/headTokIdx l/u8/word u64/line u64/col
         b/enclosingIsVoid
@@ -2451,6 +2479,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TailWordExpr l/lexTok/tokens
     tupNew: true bufFreeze /out } field /ca u32:2 } b"" }.
 
 : Parses one StageL 3 expression starting at `st.pos`.
+: @dc l8590015637
 pub v/tup: b l/dcVal slState l/u8 }/parseSl3Expr l/lexTok/tokens
         slState/st b/enclosingIsVoid
     const tup: b l/dcVal b dcVal u64 l/u8 }/pc
@@ -2719,6 +2748,7 @@ pub v/tup: b l/dcVal slState l/u8 }/parseSl3Expr l/lexTok/tokens
 : Parses one `test` block (`in ... out ...`) inside a StageL 3
 : routine,
 : returning `Dc 2208 .. Dc 2210` test-case Token Dcs.
+: @dc l8590015638
 v/tup: b l/dcVal slState l/u8 }/parseSl3TestBlock l/lexTok/tokens
         slState/st u64/testCol b/routineIsVoid
     const u64/kwPos field /st u32:0.
@@ -2977,6 +3007,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TestBlock l/lexTok/tokens
 : Parses an indented StageL 3 routine body (`test` blocks +
 : statements)
 : -> `(ok, testCasesToks, bodyToks, nextState, errMsg)`.
+: @dc l8590015639
 v/tup: b l/dcVal l/dcVal slState l/u8 }/parseSl3IndentedRoutineBody
         l/lexTok/tokens slState/cur0 l/u64/savedEnc l/u8/name
         u64/sigLine u64/sigCol u64/declCol b/isVoid
@@ -3229,6 +3260,7 @@ v/tup: b l/dcVal l/dcVal slState l/u8 }/parseSl3IndentedRoutineBody
 : Parses a StageL 3 routine declaration (`v/RET/name ...`, top-level
 : or
 : nested) into `Dc 2203 .. Dc 2204` Token Dcs.
+: @dc l8590015640
 pub v/tup: b l/dcVal slState l/u8 }/parseSl3RoutineDecl
         l/lexTok/tokens slState/st b/isPub b/hasDc dcVal/dcId
         l/dcVal/commentsBefore u64/declCol

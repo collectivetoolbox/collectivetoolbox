@@ -30,28 +30,36 @@ use std/formats/stagel/chars:
 }.
 
 : Token kind `0`: identifier, keyword, or compound word.
+: @dc l8590015641
 pub u8/tokWord u8:0.
 
 : Token kind `1`: `b"..."` binary byte literal.
+: @dc l8590015642
 pub u8/tokBytes u8:1.
 
 : Token kind `2`: `"..."` StageR 3 Dcts string literal.
+: @dc l8590015643
 pub u8/tokDcts u8:2.
 
 : Token kind `3`: `.` or `;` statement terminator.
+: @dc l8590015644
 pub u8/tokDot u8:3.
 
 : Token kind `4`: `}` or `::` call/list/inline-body delimiter.
+: @dc l8590015645
 pub u8/tokDoubleColon u8:4.
 
 : Token kind `5`: `: ...` line comment or `@dc` directive.
+: @dc l8590015646
 pub u8/tokCommentKind u8:5.
 
 : Lexical token with kind, byte/Dc payloads, optional `@dc` anchor,
 : and 1-based `(line, col, endCol)` coordinates.
+: @dc l8590015574
 pub struct lexTok: u8 l/u8 l/dcVal b dcVal u64 u64 u64.
 
 : Constructs a non-Dcts, non-directive `lexTok`.
+: @dc l8590015647
 pub v/lexTok/makeTok u8/kind l/u8/payload u64/line u64/col u64/endCol
     structNew lexTok:
         /kind /payload l/dcVal: } false
@@ -61,6 +69,7 @@ pub v/lexTok/makeTok u8/kind l/u8/payload u64/line u64/col u64/endCol
 
 : Parses optional `@dc <shorthand>` inside a comment line ->
 : `(ok, hasDir, dcDir, errMsg)`.
+: @dc l8590015648
 pub v/tup: b b dcVal l/u8 }/parseDcDirectiveComment l/u8/text
     test
         in b"@dc 256"
@@ -108,6 +117,7 @@ pub v/tup: b b dcVal l/u8 }/parseDcDirectiveComment l/u8/text
 
 : Scans `/` escapes inside `b"..."` or `"..."` after the opening quote
 : -> `(ok, decodedBytes, nextIdx, nextCol, errMsg)`.
+: @dc l8590015649
 pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
         u64/startIdx u64/startCol u64/line b/allowRawUtf8 l/u8/label
     test
@@ -250,6 +260,7 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
     }.
 
 : Returns true iff `ch` is a word delimiter in `.sl3` / `.sr3`.
+: @dc l8590015650
 pub v/b/isWordBreakByte u8/ch
     or
         eq /ch u8:32
@@ -268,6 +279,7 @@ pub v/b/isWordBreakByte u8/ch
 : Tokenizes pure StageL 3 (`.sl3`) source bytes, enforcing 4-space
 : indentation and rejecting `\t`, `{`, non-ASCII tokens, and bare
 : `"..."` string literals.
+: @dc l8590015651
 pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
     test
         in b"ns a//b./n"
