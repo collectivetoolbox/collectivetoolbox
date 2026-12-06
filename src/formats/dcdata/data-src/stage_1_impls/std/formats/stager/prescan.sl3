@@ -1,0 +1,668 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pass-1 module and nested block pre-scanners for StageR 3 (`.sr3`),
+: collecting intra-module named structs, enum variants, and fixed/slurpy
+: routine signatures.
+ns std/formats/stager/prescan.
+use std/bytes: implode }.
+use std/dctf: dcVal }.
+use std/formats/stagel/chars:
+    startsWithBytes endsWithBytes findByte stripPrefixBytes
+    stripSuffixBytes u64ToAscii fmtSpan
+}.
+use std/formats/stagel/lexer:
+    lexTok tokWord tokDot tokDoubleColon tokCommentKind
+}.
+use std/formats/stagel/types:
+    unwrapListTypeTokens parseTupOuterCtors
+}.
+use std/formats/stagel/prescan: detectNestedRoutineConstAt }.
+use std/formats/stagel/state: checkExactArity }.
+use std/formats/stager/types:
+    containsBytes parseSr3TypedName parseSr3RoutineSig
+    isSr3NamedRoutineSigAt
+}.
+
+: Scoped StageR 3 routine signature:
+: slot 0 = local routine name,
+: slot 1 = declared parameter count (`fixedArity + 1` when slurpy),
+: slot 2 = `isSlurpy` (`true` for `v/RET/name: ... l/ELEM/rest`),
+: slot 3 = `isImported` (`true` when seeded from `use`).
+pub struct srVerbSig: l/u8 u64 b b.
+
+: Intra-module StageR 3 enum variant metadata:
+: slot 0 = enum name, slot 1 = variant name, slot 2 = `hasPayload`.
+pub struct srEnumVar: l/u8 l/u8 b.
+
+: Module-level StageR 3 prescan summary:
+: slot 0 = `localStructs`, slot 1 = `localEnums`,
+: slot 2 = `enumVars`, slot 3 = `verbSigs`.
+pub struct srPrescan: l/l/u8 l/l/u8 l/srEnumVar l/srVerbSig.
+
+: Looks up `name` from innermost to outermost scope ->
+: `(found, paramCount, isSlurpy, isImported)`.
+pub v/tup: b u64 b b }/lookupSr3Verb l/l/srVerbSig/scopes l/u8/name
+    let u64/si len /scopes.
+    while gt /si u64:0
+        set /si sub /si u64:1.
+        const l/srVerbSig/scope get /scopes /si.
+        foreach srVerbSig/entry: /scope
+            if eq field /entry u32:0 } /name
+                return
+                    tupNew:
+                        true
+                        field /entry u32:1
+                        field /entry u32:2
+                        field /entry u32:3
+                    }.
+    tupNew: false u64:0 false false }.
+
+: Looks up `enumName:variantName` among intra-module `localEnums` ->
+: `(isLocalEnum, foundVariant, hasPayload)`.
+pub v/tup: b b b }/lookupSr3LocalEnumVariant l/l/u8/localEnums
+        l/srEnumVar/enumVars l/u8/enumName l/u8/variantName
+    if not containsBytes /localEnums /enumName
+        return tupNew: false false false }.
+    foreach srEnumVar/ev: /enumVars
+        if
+                and
+                    eq field /ev u32:0 } /enumName
+                    eq field /ev u32:1 } /variantName
+            return tupNew: true true field /ev u32:2 } }.
+    tupNew: true false false }.
+
+: Validates call argument count against a fixed or slurpy `srVerbSig`,
+: returning `b""` on success or an error message.
+pub v/l/u8/checkSr3CallArity l/u8/label u64/line u64/col
+        u64/paramCount b/isSlurpy u64/actual
+    if not /isSlurpy
+        return checkExactArity /label /line /col /paramCount /actual.
+    const u64/fixed
+        if gt /paramCount u64:0
+            sub /paramCount u64:1.
+        else
+            u64:0.
+    if ge /actual /fixed } return b"".
+    implode
+        b""
+        l/l/u8:
+            /label b" at "
+            fmtSpan /line /col
+            b" expects at least "
+            u64ToAscii /fixed
+            b" argument(s), found "
+            u64ToAscii /actual
+        }.
+
+: Advances past optional `pub [dc/<sh>]` at `idx`, returning the
+: declaration keyword index.
+v/u64/skipOptionalPubPrefix l/lexTok/tokens u64/idx
+    const u64/n len /tokens.
+    if ge /idx /n } return /idx.
+    const lexTok/tok get /tokens /idx.
+    if or ne field /tok u32:0 } /tokWord } ne field /tok u32:1 } b"pub"
+        return /idx.
+    let u64/kwIdx add /idx u64:1.
+    if lt /kwIdx /n
+        const lexTok/nt get /tokens /kwIdx.
+        if eq field /nt u32:0 } /tokWord
+            const tup: b l/u8 }/sp
+                stripPrefixBytes field /nt u32:1 } b"dc//".
+            if field /sp u32:0
+                const l/u8/sh field /sp u32:1.
+                const tup: b u64 }/sl findByte /sh u8:47.
+                if and not field /sl u32:0 } } not endsWithBytes /sh b":"
+                    set /kwIdx add /kwIdx u64:1.
+    /kwIdx.
+
+: Scans one variant token inside `enum <enumName>:` during prescan,
+: appending to `vars` and returning `nextIdx`.
+v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
+        buf/srEnumVar/vars
+    const u64/n len /tokens.
+    const lexTok/vt get /tokens /pos.
+    const l/u8/vw field /vt u32:1.
+    const tup: b l/u8 }/unit stripPrefixBytes /vw b":".
+    if field /unit u32:0
+        bufPush /vars
+            structNew srEnumVar: /enumName field /unit u32:1 } false }.
+        return add /pos u64:1.
+    const tup: b l/l/u8 }/tc parseTupOuterCtors /vw true.
+    if field /tc u32:0
+        let u64/depth u64:1.
+        let u64/j add /pos u64:1.
+        while and lt /j /n } gt /depth u64:0
+            const lexTok/t get /tokens /j.
+            if eq field /t u32:0 } /tokDoubleColon
+                set /depth sub /depth u64:1.
+            elif eq field /t u32:0 } /tokWord
+                const tup: b l/l/u8 }/sub
+                    parseTupOuterCtors field /t u32:1 } true.
+                if field /sub u32:0 } set /depth add /depth u64:1.
+            set /j add /j u64:1.
+        if and lt /j /n } eq field get /tokens /j } u32:0 } /tokWord
+            const tup: b l/u8 }/sp
+                stripPrefixBytes field get /tokens /j } u32:1 } b"//".
+            if field /sp u32:0
+                bufPush /vars
+                    structNew srEnumVar:
+                        /enumName
+                        field /sp u32:1
+                        true
+                    }.
+                return add /j u64:1.
+        return /j.
+    const l/l/u8/segs
+        if gt len /vw } u64:0
+            const tup: b u64 }/rf findByte /vw u8:47.
+            if field /rf u32:0
+                let u64/last len /vw.
+                while gt /last u64:0
+                    set /last sub /last u64:1.
+                    if eq get /vw /last } u8:47
+                        bufPush /vars
+                            structNew srEnumVar:
+                                /enumName
+                                slice /vw add /last u64:1 } len /vw
+                                true
+                            }.
+                        return add /pos u64:1.
+                l/l/u8: }.
+            else
+                l/l/u8: }.
+        else
+            l/l/u8: }.
+    const u64/ign len /segs.
+    add /pos add u64:1 mul /ign u64:0.
+
+: Scans variants of `enum <enumName>:` starting at `nameIdx`, appending
+: to `vars` and returning `nextIdx`.
+v/u64/prescanEnumDeclVariants l/lexTok/tokens u64/nameIdx
+        u64/headerLine l/u8/enumName buf/srEnumVar/vars
+    const u64/n len /tokens.
+    let u64/j add /nameIdx u64:1.
+    while and lt /j /n } eq field get /tokens /j } u32:0 } /tokCommentKind
+        set /j add /j u64:1.
+    const b/isInline
+        and lt /j /n } eq field get /tokens /j } u32:5 } /headerLine.
+    if
+            and /isInline
+                and
+                    lt /j /n
+                    eq field get /tokens /j } u32:0 } /tokDoubleColon
+        set /j add /j u64:1.
+        if and lt /j /n } eq field get /tokens /j } u32:0 } /tokDot
+            set /j add /j u64:1.
+        return /j.
+    while lt /j /n
+        const lexTok/vt get /tokens /j.
+        if /isInline
+            if eq field /vt u32:0 } /tokCommentKind
+                set /j add /j u64:1.
+            elif eq field /vt u32:0 } /tokDot
+                return add /j u64:1.
+            elif eq field /vt u32:0 } /tokWord
+                set /j
+                    scanEnumVarTokenInPrescan /tokens
+                        /j
+                        /enumName
+                        /vars.
+            else
+                set /j add /j u64:1.
+        else
+            if le field /vt u32:6 } u64:1 } break.
+            if
+                    or
+                        eq field /vt u32:0 } /tokCommentKind
+                        eq field /vt u32:0 } /tokDot
+                set /j add /j u64:1.
+            elif eq field /vt u32:0 } /tokWord
+                set /j
+                    scanEnumVarTokenInPrescan /tokens
+                        /j
+                        /enumName
+                        /vars.
+            else
+                set /j add /j u64:1.
+    /j.
+
+: Pre-scans intra-module `struct` and `enum` declarations ->
+: `(localStructs, localEnums, enumVars)`.
+v/tup: l/l/u8 l/l/u8 l/srEnumVar }/prescanSr3ModuleTypes
+        l/lexTok/tokens u64/startPos
+    const u64/n len /tokens.
+    const buf/l/u8/structs bufNew l/u8: u64:8.
+    const buf/l/u8/enums bufNew l/u8: u64:8.
+    const buf/srEnumVar/vars bufNew srEnumVar: u64:16.
+    let u64/i /startPos.
+    while lt /i /n
+        const lexTok/tok get /tokens /i.
+        if
+                or
+                    eq field /tok u32:0 } /tokCommentKind
+                    or
+                        ne field /tok u32:6 } u64:1
+                        ne field /tok u32:0 } /tokWord
+            set /i add /i u64:1.
+            continue.
+        const u64/kwIdx skipOptionalPubPrefix /tokens /i.
+        if ge /kwIdx /n } break.
+        const lexTok/kt get /tokens /kwIdx.
+        if ne field /kt u32:0 } /tokWord
+            set /i add /kwIdx u64:1.
+            continue.
+        const l/u8/kw field /kt u32:1.
+        const u64/nameIdx add /kwIdx u64:1.
+        if
+                and
+                    eq /kw b"struct"
+                    and
+                        lt /nameIdx /n
+                        eq
+                            field get /tokens /nameIdx } u32:0
+                            /tokWord
+            const tup: b l/u8 }/ss
+                stripSuffixBytes
+                    field get /tokens /nameIdx } u32:1
+                    b":".
+            if field /ss u32:0
+                bufPush /structs field /ss u32:1.
+            set /i add /nameIdx u64:1.
+            continue.
+        if
+                and
+                    eq /kw b"enum"
+                    and
+                        lt /nameIdx /n
+                        eq
+                            field get /tokens /nameIdx } u32:0
+                            /tokWord
+            const lexTok/nt get /tokens /nameIdx.
+            const tup: b l/u8 }/ss
+                stripSuffixBytes field /nt u32:1 } b":".
+            if field /ss u32:0
+                const l/u8/ename field /ss u32:1.
+                bufPush /enums /ename.
+                set /i
+                    prescanEnumDeclVariants /tokens
+                        /nameIdx
+                        field /nt u32:5
+                        /ename
+                        /vars.
+                continue.
+        set /i add /kwIdx u64:1.
+    tupNew:
+        bufFreeze /structs
+        bufFreeze /enums
+        bufFreeze /vars
+    }.
+
+: Scans one StageR 3 routine header (`v/RET/name[:] [T/p]*`) ->
+: `(ok, name, arity, isSlurpy, afterHeaderIdx, errMsg)`.
+pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader l/lexTok/tokens
+        u64/sigIdx u64/declCol l/l/u8/localStructs
+    const tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/sig
+        parseSr3RoutineSig /tokens /sigIdx /localStructs.
+    if not field /sig u32:0
+        return
+            tupNew:
+                false b"" u64:0 false
+                field /sig u32:6
+                field /sig u32:7
+            }.
+    const l/u8/rname field /sig u32:2.
+    const b/isSlurpy field /sig u32:3.
+    const u64/sigLine field /sig u32:4.
+    const u64/sigCol field /sig u32:5.
+    const u64/n len /tokens.
+    const u64/paramContCol add /declCol u64:8.
+    let u64/j field /sig u32:6.
+    let u64/headerLine field get /tokens sub /j u64:1 } } u32:5.
+    let u64/arity u64:0.
+    let l/dcVal/lastParamTy l/dcVal: }.
+    while lt /j /n
+        const lexTok/tok get /tokens /j.
+        if ne field /tok u32:5 } /headerLine
+            if
+                    and
+                        eq field /tok u32:6 } /paramContCol
+                        ne field /tok u32:0 } /tokCommentKind
+                set /headerLine field /tok u32:5.
+            else
+                break.
+        if eq field /tok u32:0 } /tokDoubleColon } break.
+        const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/p
+            parseSr3TypedName /tokens
+                /j
+                /localStructs
+                b"on routine header".
+        if not field /p u32:0
+            return
+                tupNew:
+                    false b"" u64:0 false
+                    field /p u32:5
+                    field /p u32:6
+                }.
+        set /lastParamTy field /p u32:1.
+        set /j field /p u32:5.
+        set /headerLine field get /tokens sub /j u64:1 } } u32:5.
+        set /arity add /arity u64:1.
+    if /isSlurpy
+        const tup: b l/dcVal }/ul unwrapListTypeTokens /lastParamTy.
+        if or eq /arity u64:0 } not field /ul u32:0
+            return
+                tupNew:
+                    false b"" u64:0 false /j
+                    implode
+                        b""
+                        l/l/u8:
+                            b"Slurpy routine '" /rname b":' at "
+                            fmtSpan /sigLine /sigCol
+                            concat
+                                b" must declare a final 'l"
+                                b"//<TYPE>//<name>' list parameter"
+                        }
+                }.
+    tupNew: true /rname /arity /isSlurpy /j b"" }.
+
+: Skips over a StageR 3 routine body after `afterHeaderIdx` during
+: prescan -> `(ok, nextIdx, errMsg)`.
+pub v/tup: b u64 l/u8 }/skipSr3RoutineBody l/lexTok/tokens
+        u64/afterHeaderIdx u64/declCol l/l/u8/localStructs
+    const u64/n len /tokens.
+    let u64/i /afterHeaderIdx.
+    if
+            and
+                lt /i /n
+                eq field get /tokens /i } u32:0 } /tokDoubleColon
+        set /i add /i u64:1.
+        let u64/inlineDepth u64:1.
+        while lt /i /n
+            const lexTok/t get /tokens /i.
+            const tup: b u64 }/nc
+                detectNestedRoutineConstAt /tokens /i.
+            if field /nc u32:0
+                const tup: b l/u8 u64 b u64 l/u8 }/sh
+                    scanSr3RoutineHeader /tokens
+                        field /nc u32:1
+                        field /t u32:6
+                        /localStructs.
+                if not field /sh u32:0
+                    return
+                        tupNew:
+                            false
+                            field /sh u32:4
+                            field /sh u32:5
+                        }.
+                const u64/after field /sh u32:4.
+                if
+                        and
+                            lt /after /n
+                            eq
+                                field get /tokens /after } u32:0
+                                /tokDoubleColon
+                    set /inlineDepth add /inlineDepth u64:1.
+                    set /i add /after u64:1.
+                else
+                    set /i /after.
+                continue.
+            if eq field /t u32:0 } /tokDot
+                set /i add /i u64:1.
+                set /inlineDepth sub /inlineDepth u64:1.
+                if eq /inlineDepth u64:0
+                    return tupNew: true /i b"" }.
+                continue.
+            set /i add /i u64:1.
+        return tupNew: true /i b"" }.
+    while lt /i /n
+        const lexTok/t get /tokens /i.
+        if
+                and
+                    ne field /t u32:0 } /tokCommentKind
+                    le field /t u32:6 } /declCol
+            break.
+        set /i add /i u64:1.
+    tupNew: true /i b"" }.
+
+: Merges a newly scanned `srVerbSig` into `sigs`, checking conflicting
+: intra-module overload arities or mixed slurpy/non-slurpy overloads.
+v/tup: b l/srVerbSig l/u8 }/mergeSr3ModuleVerbSig l/srVerbSig/sigs
+        l/u8/name u64/arity b/isSlurpy
+    foreach srVerbSig/existing: /sigs
+        if eq field /existing u32:0 } /name
+            if field /existing u32:3
+                const buf/srVerbSig/upd bufNew srVerbSig: len /sigs.
+                foreach srVerbSig/e: /sigs
+                    if eq field /e u32:0 } /name
+                        bufPush /upd
+                            structNew srVerbSig:
+                                /name /arity /isSlurpy false
+                            }.
+                    else
+                        bufPush /upd /e.
+                return tupNew: true bufFreeze /upd } b"" }.
+            if ne field /existing u32:2 } /isSlurpy
+                return
+                    tupNew:
+                        false /sigs
+                        implode
+                            b""
+                            l/l/u8:
+                                concat
+                                    b"Overloaded routine '"
+                                    /name
+                                concat
+                                    b"' cannot mix slurpy "
+                                    b"and non-slurpy declarations"
+                            }
+                    }.
+            if ne field /existing u32:1 } /arity
+                return
+                    tupNew:
+                        false /sigs
+                        implode
+                            b""
+                            l/l/u8:
+                                concat
+                                    b"Conflicting paramet"
+                                    b"er count for overloaded routine '"
+                                /name b"' in module scope: expected "
+                                u64ToAscii field /existing u32:1
+                                b" parameter(s), found "
+                                u64ToAscii /arity
+                            }
+                    }.
+            return tupNew: true /sigs b"" }.
+    tupNew:
+        true
+        concat /sigs
+            l/srVerbSig:
+                structNew srVerbSig: /name /arity /isSlurpy false }
+            }
+        b""
+    }.
+
+: Pre-scans module-level types, enums, and routines starting at
+: `startPos`, seeding `importedNames` from `use`.
+pub v/tup: b srPrescan l/u8 }/prescanSr3Module l/lexTok/tokens
+        u64/startPos l/l/u8/importedNames
+    const srPrescan/empty
+        structNew srPrescan:
+            l/l/u8: } l/l/u8: } l/srEnumVar: } l/srVerbSig: }
+        }.
+    const tup: l/l/u8 l/l/u8 l/srEnumVar }/tyScan
+        prescanSr3ModuleTypes /tokens /startPos.
+    const l/l/u8/localStructs field /tyScan u32:0.
+    const buf/srVerbSig/seedBuf bufNew srVerbSig: len /importedNames.
+    foreach l/u8/impName: /importedNames
+        bufPush /seedBuf
+            structNew srVerbSig: /impName u64:0 false true }.
+    let l/srVerbSig/sigs bufFreeze /seedBuf.
+    const u64/n len /tokens.
+    let u64/i /startPos.
+    while lt /i /n
+        const lexTok/tok get /tokens /i.
+        if
+                or
+                    eq field /tok u32:0 } /tokCommentKind
+                    or
+                        ne field /tok u32:6 } u64:1
+                        ne field /tok u32:0 } /tokWord
+            set /i add /i u64:1.
+            continue.
+        const u64/kwIdx skipOptionalPubPrefix /tokens /i.
+        if ge /kwIdx /n } break.
+        const lexTok/kwTok get /tokens /kwIdx.
+        if
+                and
+                    eq field /kwTok u32:0 } /tokWord
+                    startsWithBytes field /kwTok u32:1 } b"v//"
+            const tup: b l/u8 u64 b u64 l/u8 }/sh
+                scanSr3RoutineHeader /tokens
+                    /kwIdx
+                    u64:1
+                    /localStructs.
+            if not field /sh u32:0
+                return tupNew: false /empty field /sh u32:5 } }.
+            const tup: b l/srVerbSig l/u8 }/mg
+                mergeSr3ModuleVerbSig /sigs
+                    field /sh u32:1
+                    field /sh u32:2
+                    field /sh u32:3.
+            if not field /mg u32:0
+                return tupNew: false /empty field /mg u32:2 } }.
+            set /sigs field /mg u32:1.
+            const tup: b u64 l/u8 }/sk
+                skipSr3RoutineBody /tokens
+                    field /sh u32:4
+                    u64:1
+                    /localStructs.
+            if not field /sk u32:0
+                return tupNew: false /empty field /sk u32:2 } }.
+            set /i field /sk u32:1.
+        else
+            set /i add /kwIdx u64:1.
+    tupNew:
+        true
+        structNew srPrescan:
+            /localStructs
+            field /tyScan u32:1
+            field /tyScan u32:2
+            /sigs
+        }
+        b""
+    }.
+
+: Pre-scans nested `const v/...` declarations at `bodyCol` inside an
+: indented block or multi-line inline routine (`col > stopCol`).
+pub v/tup: b l/srVerbSig l/u8 }/prescanSr3NestedVerbs l/lexTok/tokens
+        u64/startPos u64/stopCol u64/bodyCol l/l/u8/localStructs
+        l/u8/ownerDesc
+    const u64/n len /tokens.
+    const buf/srVerbSig/out bufNew srVerbSig: u64:4.
+    let l/l/u8/seenNames l/l/u8: }.
+    let u64/i /startPos.
+    while lt /i /n
+        const lexTok/tok get /tokens /i.
+        if eq field /tok u32:0 } /tokCommentKind
+            set /i add /i u64:1.
+            continue.
+        if le field /tok u32:6 } /stopCol } break.
+        if eq field /tok u32:6 } /bodyCol
+            const tup: b u64 }/nc
+                detectNestedRoutineConstAt /tokens /i.
+            if field /nc u32:0
+                const tup: b l/u8 u64 b u64 l/u8 }/sh
+                    scanSr3RoutineHeader /tokens
+                        field /nc u32:1
+                        /bodyCol
+                        /localStructs.
+                if not field /sh u32:0
+                    return
+                        tupNew:
+                            false l/srVerbSig: }
+                            field /sh u32:5
+                        }.
+                const l/u8/rname field /sh u32:1.
+                if containsBytes /seenNames /rname
+                    return
+                        tupNew:
+                            false l/srVerbSig: }
+                            implode
+                                b""
+                                l/l/u8:
+                                    concat
+                                        b"Duplicate nested"
+                                        b" routine name '"
+                                    /rname b"' inside " /ownerDesc
+                                }
+                        }.
+                set /seenNames concat /seenNames l/l/u8: /rname }.
+                bufPush /out
+                    structNew srVerbSig:
+                        /rname
+                        field /sh u32:2
+                        field /sh u32:3
+                        false
+                    }.
+                const tup: b u64 l/u8 }/sk
+                    skipSr3RoutineBody /tokens
+                        field /sh u32:4
+                        /bodyCol
+                        /localStructs.
+                if not field /sk u32:0
+                    return
+                        tupNew:
+                            false l/srVerbSig: }
+                            field /sk u32:2
+                        }.
+                set /i field /sk u32:1.
+                continue.
+            if
+                    and
+                        eq field /tok u32:0 } /tokWord
+                        and
+                            startsWithBytes field /tok u32:1 } b"v//"
+                            isSr3NamedRoutineSigAt /tokens
+                                /i
+                                /localStructs
+                return
+                    tupNew:
+                        false l/srVerbSig: }
+                        implode
+                            b""
+                            l/l/u8:
+                                b"Nested routine declaration '"
+                                field /tok u32:1
+                                b"' at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                                concat
+                                    b" must be prefixed with 'const' "
+                                    b"inside a block (write 'const "
+                                field /tok u32:1
+                                b" ...')"
+                            }
+                    }.
+        set /i add /i u64:1.
+    tupNew: true bufFreeze /out } b"" }.

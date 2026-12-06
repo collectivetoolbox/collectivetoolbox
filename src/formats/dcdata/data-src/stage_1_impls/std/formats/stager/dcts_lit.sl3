@@ -1,0 +1,231 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: StageR 3 strict Dcts string literal (`"..."`) and arbitrary-precision
+: `int:` literal Token Dc encoders.
+ns std/formats/stager/dcts_lit.
+use std/bytes: implode }.
+use std/u128: u128Val }.
+use std/bigint:
+    bigInt intZero from as bigFrom add as bigAdd mul as bigMul
+}.
+use std/dctf:
+    dcVal dcShort dcFormat dcUnicode tokTypedNumberU128
+}.
+use std/formats/stagel/chars:
+    isAsciiDigit stripPrefixBytes u64ToAscii fmtSpan decodeUtf8ToDcVals
+    parseDecimalU128 parseDcShorthand
+}.
+
+: Strictly parses decoded UTF-8 bytes of a StageR 3 `"..."` Dcts string
+: literal into `dcVal` Document Characters -> `(ok, chars, errMsg)`.
+pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
+        u64/line
+    test
+        in b"a@ud800@@256@@@b" u64:1
+        out
+            tupNew:
+                true
+                l/dcVal:
+                    structNew dcVal: u64:97 u64:0 }
+                    structNew dcVal: u64:55296 u64:0 }
+                    structNew dcVal: u64:1114368 u64:0 }
+                    structNew dcVal: u64:64 u64:0 }
+                    structNew dcVal: u64:98 u64:0 }
+                }
+                b""
+            }
+        in b"bad @unclosed" u64:3
+        out
+            tupNew:
+                false l/dcVal: }
+                b"Invalid Dcts string literal on line 3"
+            }
+    const tup: b l/dcVal }/utf decodeUtf8ToDcVals /bytes.
+    if not field /utf u32:0
+        return
+            tupNew:
+                false l/dcVal: }
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"StageR 3 Dcts string literal on line "
+                            u64ToAscii /line
+                        b" is not valid UTF-8"
+                    }
+            }.
+    const l/dcVal/rawChars field /utf u32:1.
+    const u64/n len /rawChars.
+    const buf/dcVal/out bufNew dcVal: /n.
+    const l/u8/dctsErr
+        implode
+            b""
+            l/l/u8:
+                b"Invalid Dcts string literal on line "
+                u64ToAscii /line
+            }.
+    let u64/i u64:0.
+    while lt /i /n
+        const dcVal/ch get /rawChars /i.
+        set /i add /i u64:1.
+        if ne field /ch u32:0 } u64:64
+            bufPush /out /ch.
+            continue.
+        const buf/u8/tokBuf bufNew u8: u64:16.
+        let b/closed false.
+        while lt /i /n
+            const dcVal/ic get /rawChars /i.
+            set /i add /i u64:1.
+            const u64/cp field /ic u32:0.
+            if eq /cp u64:64
+                set /closed true.
+                break.
+            if ge /cp u64:128
+                return tupNew: false l/dcVal: } /dctsErr }.
+            bufPush /tokBuf conv u8: /cp.
+        if not /closed } return tupNew: false l/dcVal: } /dctsErr }.
+        const l/u8/tokBytes bufFreeze /tokBuf.
+        if eq len /tokBytes } u64:0
+            bufPush /out dcUnicode u32:64.
+            continue.
+        const tup: b l/u8 }/loc stripPrefixBytes /tokBytes b"L".
+        if field /loc u32:0
+            const tup: b u128Val }/lid
+                parseDecimalU128 field /loc u32:1.
+            if not field /lid u32:0
+                return tupNew: false l/dcVal: } /dctsErr }.
+            bufPush /out dcShort u32:296.
+            bufExtend /out
+                tokTypedNumberU128 u32:199 false field /lid u32:1.
+            continue.
+        const tup: b dcVal l/u8 }/sh parseDcShorthand /tokBytes.
+        if not field /sh u32:0
+            return tupNew: false l/dcVal: } /dctsErr }.
+        bufPush /out field /sh u32:1.
+    tupNew: true bufFreeze /out } b"" }.
+
+: Extracts canonical big-endian 6-bit Base64 encapsulation digits from
+: non-empty little-endian `u32` `limbs` into `[Dc 6, f199, (Dc 11), ...
+: Dc 7]`.
+v/l/dcVal/encodeBigIntDcNumber b/isNeg l/u32/limbs
+    const u64/m len /limbs.
+    if eq /m u64:0
+        return
+            l/dcVal:
+                dcShort u32:6
+                dcFormat u32:199
+                dcShort u32:127
+                dcShort u32:7
+            }.
+    const u32/top get /limbs sub /m u64:1.
+    const u64/topBits sub u64:32 conv u64: clz /top.
+    const u64/totalBits add mul sub /m u64:1 } u64:32 } /topBits.
+    const u64/digitCount div add /totalBits u64:5 } u64:6.
+    const buf/dcVal/out bufNew dcVal: add /digitCount u64:4.
+    bufPush /out dcShort u32:6.
+    bufPush /out dcFormat u32:199.
+    if /isNeg } bufPush /out dcShort u32:11.
+    let u64/di /digitCount.
+    while gt /di u64:0
+        set /di sub /di u64:1.
+        const u64/bitPos mul /di u64:6.
+        const u64/limbIdx div /bitPos u64:32.
+        const u32/bitOff conv u32: rem /bitPos u64:32.
+        let u32/chunk shr get /limbs /limbIdx } /bitOff.
+        if and gt /bitOff u32:26 } lt add /limbIdx u64:1 } /m
+            set /chunk
+                bitOr /chunk
+                    shl
+                        get /limbs add /limbIdx u64:1
+                        sub u32:32 /bitOff.
+        bufPush /out dcShort add u32:127 bitAnd /chunk u32:63.
+    bufPush /out dcShort u32:7.
+    bufFreeze /out.
+
+: Parses an arbitrary-precision `int:<decimal>` literal into `f199`
+: `DcNumber` Token Dcs -> `(matchedIntPrefix, ok, tokens, errMsg)`.
+pub v/tup: b b l/dcVal l/u8 }/parseBigIntLiteralTokens l/u8/word
+        u64/line u64/col
+    test
+        in b"int:0" u64:1 u64:1
+        out
+            tupNew:
+                true true
+                l/dcVal:
+                    structNew dcVal: u64:1114118 u64:0 }
+                    structNew dcVal: u64:2228423 u64:0 }
+                    structNew dcVal: u64:1114239 u64:0 }
+                    structNew dcVal: u64:1114119 u64:0 }
+                }
+                b""
+            }
+        in b"int:-64" u64:1 u64:1
+        out
+            tupNew:
+                true true
+                l/dcVal:
+                    structNew dcVal: u64:1114118 u64:0 }
+                    structNew dcVal: u64:2228423 u64:0 }
+                    structNew dcVal: u64:1114123 u64:0 }
+                    structNew dcVal: u64:1114240 u64:0 }
+                    structNew dcVal: u64:1114239 u64:0 }
+                    structNew dcVal: u64:1114119 u64:0 }
+                }
+                b""
+            }
+    const tup: b l/u8 }/sp stripPrefixBytes /word b"int:".
+    if not field /sp u32:0
+        return tupNew: false true l/dcVal: } b"" }.
+    const l/u8/valPart field /sp u32:1.
+    if eq len /valPart } u64:0
+        return tupNew: false true l/dcVal: } b"" }.
+    const l/u8/errMsg
+        implode
+            b""
+            l/l/u8:
+                b"Invalid int literal '" /word b"' at "
+                fmtSpan /line /col
+            }.
+    let b/rawNeg false.
+    let l/u8/digits /valPart.
+    const u8/c0 get /valPart u64:0.
+    if eq /c0 u8:45
+        set /rawNeg true.
+        set /digits slice /valPart u64:1 len /valPart.
+    const u64/dn len /digits.
+    if eq /dn u64:0
+        return tupNew: true false l/dcVal: } /errMsg }.
+    const bigInt/ten bigFrom u32:10.
+    let bigInt/mag /intZero.
+    let u64/i u64:0.
+    while lt /i /dn
+        const u8/ch get /digits /i.
+        if not isAsciiDigit /ch
+            return tupNew: true false l/dcVal: } /errMsg }.
+        set /mag
+            bigAdd
+                bigMul /mag /ten
+                bigFrom sub /ch u8:48.
+        set /i add /i u64:1.
+    const l/u32/limbs field /mag u32:1.
+    const b/effNeg and /rawNeg gt len /limbs } u64:0.
+    tupNew: true true encodeBigIntDcNumber /effNeg /limbs } b"" }.
