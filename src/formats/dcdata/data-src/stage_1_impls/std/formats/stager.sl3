@@ -23,7 +23,16 @@
 : Dcs) public entry points and contract tests.
 ns std/formats/stager.
 use std/dctf: dcVal dcShortId encodeDcStream }.
-use std/formats/stager/parser: tryParseSr3ToDcVals }.
+use std/formats/stager/parser:
+    tryParseSr3ToDcVals tryParseSr3WithDeclLines
+}.
+
+: Parses `.sr3` source bytes into `dcVal` Token Dcs plus 1-based
+: top-level declaration line numbers ->
+: `(ok, tokens, declLines, errMsg)`.
+pub v/tup: b l/dcVal l/u64 l/u8 }/tryCompileSr3SourceWithLines
+        l/u8/source
+    tryParseSr3WithDeclLines /source.
 
 : Parses `.sr3` source bytes into `dcVal` Token Dcs ->
 : `(ok, tokens, errMsg)`.

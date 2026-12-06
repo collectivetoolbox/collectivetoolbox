@@ -1426,12 +1426,14 @@ v/srPreamble/parseSr3ModulePreamble l/lexTok/tokens
     }.
 
 : Parses a tokenized StageR 3 `.sr3` module into `Dc 2221 .. Dc 2222`
-: Token Dcs -> `(ok, moduleTokens, errMsg)`.
-pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
+: Token Dcs plus 1-based top-level declaration line numbers ->
+: `(ok, moduleTokens, declLines, errMsg)`.
+pub v/tup: b l/dcVal l/u64 l/u8 }/parseSr3FromLexTokensWithLines
+        l/lexTok/tokens
     const dcVal/zeroDc dcNew u64:0 u64:0.
     const srPreamble/pre parseSr3ModulePreamble /tokens.
     if not field /pre u32:0
-        return tupNew: false l/dcVal: } field /pre u32:9 } }.
+        return tupNew: false l/dcVal: } l/u64: } field /pre u32:9 } }.
     let l/dcVal/carryComments field /pre u32:5.
     let b/pendingHasDc field /pre u32:6.
     let dcVal/pendingDc field /pre u32:7.
@@ -1439,7 +1441,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
     const tup: b srPrescan l/u8 }/ps
         prescanSr3Module /tokens /startPos field /pre u32:4.
     if not field /ps u32:0
-        return tupNew: false l/dcVal: } field /ps u32:2 } }.
+        return tupNew: false l/dcVal: } l/u64: } field /ps u32:2 } }.
     const srPrescan/scan field /ps u32:1.
     let srState/st
         structNew srState:
@@ -1450,6 +1452,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
             field /scan u32:2
         }.
     const buf/dcVal/itemToks bufNew dcVal: u64:128.
+    const buf/u64/declLines bufNew u64: u64:16.
     while true
         const tup: b l/dcVal b dcVal u64 l/u8 }/pcI
             consumeCommentsIndentedPast /tokens
@@ -1457,14 +1460,15 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
                 u64:0
                 true.
         if not field /pcI u32:0
-            return tupNew: false l/dcVal: } field /pcI u32:5 } }.
+            return
+                tupNew: false l/dcVal: } l/u64: } field /pcI u32:5 } }.
         if gt len field /pcI u32:1 } } u64:0
             set /carryComments concat /carryComments field /pcI u32:1.
         if field /pcI u32:2
             if /pendingHasDc
                 return
                     tupNew:
-                        false l/dcVal: }
+                        false l/dcVal: } l/u64: }
                         concat
                             b"Duplicate ': @dc' directive"
                             b" before declaration"
@@ -1476,7 +1480,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
             if /pendingHasDc
                 return
                     tupNew:
-                        false l/dcVal: }
+                        false l/dcVal: } l/u64: }
                         concat
                             b"Dangling ': @dc' directive "
                             b"at EOF without declaration"
@@ -1487,7 +1491,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
         if ne field /dtok u32:6 } u64:1
             return
                 tupNew:
-                    false l/dcVal: }
+                    false l/dcVal: } l/u64: }
                     implode
                         b""
                         l/l/u8:
@@ -1507,8 +1511,13 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
                 /pendingHasDc
                 /pendingDc.
         if not field /decl u32:0
-            return tupNew: false l/dcVal: } field /decl u32:3 } }.
+            return
+                tupNew:
+                    false l/dcVal: } l/u64: }
+                    field /decl u32:3
+                }.
         bufExtend /itemToks field /decl u32:1.
+        bufPush /declLines field /dtok u32:5.
         set /st field /decl u32:2.
         set /carryComments l/dcVal: }.
         set /pendingHasDc false.
@@ -1528,12 +1537,27 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
     bufExtend /modOut /uToks.
     bufExtend /modOut /itFrozen.
     bufPush /modOut dcShort u32:2222.
-    tupNew: true bufFreeze /modOut } b"" }.
+    tupNew: true bufFreeze /modOut } bufFreeze /declLines } b"" }.
+
+: Parses a tokenized StageR 3 `.sr3` module into `Dc 2221 .. Dc 2222`
+: Token Dcs -> `(ok, moduleTokens, errMsg)`.
+pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
+    const tup: b l/dcVal l/u64 l/u8 }/res
+        parseSr3FromLexTokensWithLines /tokens.
+    tupNew: field /res u32:0 } field /res u32:1 } field /res u32:3 } }.
+
+: Parses raw StageR 3 `.sr3` UTF-8 bytes into `Dc 2221 .. Dc 2222`
+: Token Dcs plus 1-based top-level declaration line numbers ->
+: `(ok, moduleTokens, declLines, errMsg)`.
+pub v/tup: b l/dcVal l/u64 l/u8 }/tryParseSr3WithDeclLines l/u8/source
+    const tup: b l/lexTok l/u8 }/lx tokenizeSr3 /source.
+    if not field /lx u32:0
+        return tupNew: false l/dcVal: } l/u64: } field /lx u32:2 } }.
+    parseSr3FromLexTokensWithLines field /lx u32:1.
 
 : Parses raw StageR 3 `.sr3` UTF-8 bytes into `Dc 2221 .. Dc 2222`
 : Token Dcs -> `(ok, moduleTokens, errMsg)`.
 pub v/tup: b l/dcVal l/u8 }/tryParseSr3ToDcVals l/u8/source
-    const tup: b l/lexTok l/u8 }/lx tokenizeSr3 /source.
-    if not field /lx u32:0
-        return tupNew: false l/dcVal: } field /lx u32:2 } }.
-    parseSr3FromLexTokens field /lx u32:1.
+    const tup: b l/dcVal l/u64 l/u8 }/res
+        tryParseSr3WithDeclLines /source.
+    tupNew: field /res u32:0 } field /res u32:1 } field /res u32:3 } }.

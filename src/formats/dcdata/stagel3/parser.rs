@@ -377,12 +377,24 @@ pub fn parse_module_with_imports(
 
 /// Parses a StageR 3 `.sr3` module source without external `use` imports.
 pub fn parse_sr3_module(source: &str) -> Result<Module> {
-    parse_sr3_module_with_imports(source, &StageRImportContext::default())
+    parse_sr3_module_via_self_hosted(source)
 }
 
-/// Parses a StageR 3 `.sr3` module using imported verb arities, type kinds,
-/// and enum variant payload arities.
+/// Parses a StageR 3 `.sr3` module using the Stage 1 self-hosted
+/// `std/formats/stager` compiler (`_imports` retained temporarily for call-site
+/// compatibility until Phase B removes legacy StageR parser plumbing).
 pub fn parse_sr3_module_with_imports(
+    source: &str,
+    _imports: &StageRImportContext,
+) -> Result<Module> {
+    parse_sr3_module_via_self_hosted(source)
+}
+
+/// Legacy Rust StageR 3 parser retained temporarily during Phase A as a test
+/// oracle for non-slurpy `.sr3` files before Phase B removes all StageR code
+/// from Rust.
+#[cfg(test)]
+pub(crate) fn parse_sr3_module_legacy_with_imports(
     source: &str,
     imports: &StageRImportContext,
 ) -> Result<Module> {
@@ -394,6 +406,279 @@ pub fn parse_sr3_module_with_imports(
         imports.type_kinds_by_dc.clone(),
         imports.enum_variants.clone(),
     )
+}
+
+const STAGE1_STAGER_PARSER_SOURCES: &[(&str, &str)] = &[
+    (
+        "stage_1_impls/std/assert.sl3",
+        include_str!("../data-src/stage_1_impls/std/assert.sl3"),
+    ),
+    (
+        "stage_1_impls/std/bytes.sl3",
+        include_str!("../data-src/stage_1_impls/std/bytes.sl3"),
+    ),
+    (
+        "stage_1_impls/std/u128.sl3",
+        include_str!("../data-src/stage_1_impls/std/u128.sl3"),
+    ),
+    (
+        "stage_1_impls/std/i128.sl3",
+        include_str!("../data-src/stage_1_impls/std/i128.sl3"),
+    ),
+    (
+        "stage_1_impls/std/bigint.sl3",
+        include_str!("../data-src/stage_1_impls/std/bigint.sl3"),
+    ),
+    (
+        "stage_1_impls/std/rat.sl3",
+        include_str!("../data-src/stage_1_impls/std/rat.sl3"),
+    ),
+    (
+        "stage_1_impls/std/math.sl3",
+        include_str!("../data-src/stage_1_impls/std/math.sl3"),
+    ),
+    (
+        "stage_1_impls/std/dctf.sl3",
+        include_str!("../data-src/stage_1_impls/std/dctf.sl3"),
+    ),
+    (
+        "stage_1_impls/std/dcs.sl3",
+        include_str!("../data-src/stage_1_impls/std/dcs.sl3"),
+    ),
+    (
+        "stage_1_impls/std/dcmst.sl3",
+        include_str!("../data-src/stage_1_impls/std/dcmst.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stagel/chars.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stagel/chars.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stagel/lexer.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stagel/lexer.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stagel/types.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stagel/types.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stagel/state.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stagel/state.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stagel/prescan.sl3",
+        include_str!(
+            "../data-src/stage_1_impls/std/formats/stagel/prescan.sl3"
+        ),
+    ),
+    (
+        "stage_1_impls/std/formats/stagel/exprs.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stagel/exprs.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stagel/parser.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stagel/parser.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stagel.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stagel.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stager/dcts_lit.sl3",
+        include_str!(
+            "../data-src/stage_1_impls/std/formats/stager/dcts_lit.sl3"
+        ),
+    ),
+    (
+        "stage_1_impls/std/formats/stager/lexer.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stager/lexer.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stager/types.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stager/types.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stager/state.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stager/state.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stager/prescan.sl3",
+        include_str!(
+            "../data-src/stage_1_impls/std/formats/stager/prescan.sl3"
+        ),
+    ),
+    (
+        "stage_1_impls/std/formats/stager/exprs.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stager/exprs.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stager/parser.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stager/parser.sl3"),
+    ),
+    (
+        "stage_1_impls/std/formats/stager.sl3",
+        include_str!("../data-src/stage_1_impls/std/formats/stager.sl3"),
+    ),
+];
+
+fn build_self_hosted_sr3_parser_vm()
+-> Result<(super::eval::StageLWorkspaceVm, usize)> {
+    use super::eval::{EvalConfig, StageLWorkspaceVm};
+    use super::validator::{ModuleInput, parse_and_validate_workspace};
+
+    let inputs: Vec<ModuleInput<'_>> = STAGE1_STAGER_PARSER_SOURCES
+        .iter()
+        .map(|&(path, src)| ModuleInput {
+            source_path: Some(path),
+            source: src,
+        })
+        .collect();
+    let ws = parse_and_validate_workspace(&inputs)
+        .context("Failed to compile Stage 1 std/formats/stager workspace")?;
+    let mod_idx = ws
+        .modules
+        .iter()
+        .position(|m| {
+            m.module.namespace.as_ref().is_some_and(|ns| {
+                ns.iter()
+                    .map(String::as_str)
+                    .eq(["std", "formats", "stager"])
+            })
+        })
+        .context("Missing std/formats/stager module in Stage 1 workspace")?;
+    let vm = StageLWorkspaceVm::from_validated_workspace(
+        &ws,
+        EvalConfig {
+            compute_quota: 500_000_000,
+            max_call_depth: 512,
+            max_bigint_bits: 1_048_576,
+            max_seq_elems: 4_194_304,
+        },
+    )?;
+    Ok((vm, mod_idx))
+}
+
+fn parse_sr3_module_via_self_hosted(source: &str) -> Result<Module> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::ast::TopDecl;
+    use super::dc_tokens::decode_module_from_dc_tokens;
+    use super::eval::{RoutineOutcome, StageLWorkspaceVm, Value};
+
+    thread_local! {
+        static SR3_PARSER_VM: RefCell<Option<(StageLWorkspaceVm, usize)>> =
+            const { RefCell::new(None) };
+    }
+
+    let (tokens, decl_lines) = SR3_PARSER_VM.with(|cell| -> Result<_> {
+        let mut guard = cell.borrow_mut();
+        if guard.is_none() {
+            *guard = Some(build_self_hosted_sr3_parser_vm()?);
+        }
+        let (vm, mod_idx) = guard
+            .as_ref()
+            .context("Self-hosted StageR parser VM missing after init")?;
+        let arg = Value::List(Rc::new(
+            source.as_bytes().iter().copied().map(Value::U8).collect(),
+        ));
+        let outcome = vm.call_routine(
+            *mod_idx,
+            "tryCompileSr3SourceWithLines",
+            vec![arg],
+        )?;
+        let RoutineOutcome::Returned(Value::Tuple(fields)) = outcome else {
+            bail!(
+                "Unexpected StageL VM outcome from tryCompileSr3SourceWithLines"
+            );
+        };
+        let Some(Value::Bool(ok)) = fields.first() else {
+            bail!("Missing boolean status from tryCompileSr3SourceWithLines");
+        };
+        if !*ok {
+            let Some(Value::List(err_bytes)) = fields.get(3) else {
+                bail!("Missing error bytes from tryCompileSr3SourceWithLines");
+            };
+            let mut raw_msg = Vec::with_capacity(err_bytes.len());
+            for b in err_bytes.iter() {
+                let Value::U8(byte) = b else {
+                    bail!("Non-u8 byte in StageR parser diagnostic");
+                };
+                raw_msg.push(*byte);
+            }
+            bail!("{}", String::from_utf8_lossy(&raw_msg));
+        }
+        let Some(Value::List(dc_vals)) = fields.get(1) else {
+            bail!("Missing Token Dc list from tryCompileSr3SourceWithLines");
+        };
+        let Some(Value::List(line_vals)) = fields.get(2) else {
+            bail!(
+                "Missing declaration lines from tryCompileSr3SourceWithLines"
+            );
+        };
+        let mut out_toks = Vec::with_capacity(dc_vals.len());
+        for v in dc_vals.iter() {
+            let Value::Struct { fields: slots, .. } = v else {
+                bail!("Expected dcVal struct in StageR parser output");
+            };
+            let (Some(Value::U64(lo)), Some(Value::U64(hi))) =
+                (slots.first(), slots.get(1))
+            else {
+                bail!("Expected (u64, u64) slots in dcVal struct");
+            };
+            out_toks.push(DcChar((u128::from(*hi) << 64) | u128::from(*lo)));
+        }
+        let mut out_lines = Vec::with_capacity(line_vals.len());
+        for lv in line_vals.iter() {
+            let Value::U64(line_no) = lv else {
+                bail!("Expected u64 declaration line number");
+            };
+            out_lines.push(
+                usize::try_from(*line_no)
+                    .context("Declaration line number exceeds usize")?,
+            );
+        }
+        Ok((out_toks, out_lines))
+    })?;
+
+    let mut module = decode_module_from_dc_tokens(&tokens)?;
+    let mut line_iter = decl_lines.into_iter();
+    for item in &mut module.items {
+        match item {
+            TopDecl::Struct(s) => {
+                if let Some(ln) = line_iter.next() {
+                    s.span.line = ln;
+                }
+            }
+            TopDecl::Value(v) => {
+                if let Some(ln) = line_iter.next() {
+                    v.span.line = ln;
+                }
+            }
+            TopDecl::Routine(r) => {
+                if let Some(ln) = line_iter.next() {
+                    r.span.line = ln;
+                }
+            }
+            TopDecl::BrandType(b) => {
+                if let Some(ln) = line_iter.next() {
+                    b.span.line = ln;
+                }
+            }
+            TopDecl::NamedStruct(s) => {
+                if let Some(ln) = line_iter.next() {
+                    s.span.line = ln;
+                }
+            }
+            TopDecl::Enum(e) => {
+                if let Some(ln) = line_iter.next() {
+                    e.span.line = ln;
+                }
+            }
+            TopDecl::Comment(_) => {}
+        }
+    }
+    Ok(module)
 }
 
 /// Parses a `.sl3` or `.sr3` module source according to `dialect`.

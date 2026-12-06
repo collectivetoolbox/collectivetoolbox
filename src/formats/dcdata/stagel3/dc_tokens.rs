@@ -2020,7 +2020,9 @@ pub v/result/u32/step tag/t u32/x
         use super::super::eval::{
             EvalConfig, RoutineOutcome, StageLWorkspaceVm, Value,
         };
-        use super::super::parser::{StageRImportContext, parse_sr3_module_with_imports};
+        use super::super::parser::{
+            StageRImportContext, parse_sr3_module_legacy_with_imports,
+        };
         use super::super::validator::{
             ImportedSymbol, ModuleInput, parse_and_validate_workspace,
         };
@@ -2114,10 +2116,27 @@ pub v/result/u32/step tag/t u32/x
                     }
                 }
             }
-            let raw_parsed = parse_sr3_module_with_imports(src, &ctx)
-                .unwrap_or_else(|e| panic!("Rust parse_sr3_module({rel}): {e}"));
-            let expected = encode_module_to_dc_tokens(&raw_parsed)
-                .unwrap_or_else(|e| panic!("Rust encode({rel}): {e}"));
+            let has_slurpy_decl = src.lines().any(|l| {
+                let t = l.trim_start();
+                let after_pub = t.strip_prefix("pub ").unwrap_or(t);
+                after_pub.starts_with("v/")
+                    && after_pub
+                        .split_whitespace()
+                        .next()
+                        .is_some_and(|head| head.ends_with(':'))
+            });
+            let expected = if has_slurpy_decl {
+                None
+            } else {
+                let raw_parsed = parse_sr3_module_legacy_with_imports(src, &ctx)
+                    .unwrap_or_else(|e| {
+                        panic!("Rust parse_sr3_module_legacy({rel}): {e}")
+                    });
+                Some(
+                    encode_module_to_dc_tokens(&raw_parsed)
+                        .unwrap_or_else(|e| panic!("Rust encode({rel}): {e}")),
+                )
+            };
             let arg = Value::List(Rc::new(
                 src.as_bytes().iter().copied().map(Value::U8).collect(),
             ));
@@ -2167,7 +2186,9 @@ pub v/result/u32/step tag/t u32/x
                     other => panic!("Unexpected dcVal {other:?}"),
                 })
                 .collect();
-            if actual != expected {
+            if let Some(expected) = expected
+                && actual != expected
+            {
                 let mismatch = actual
                     .iter()
                     .zip(expected.iter())
