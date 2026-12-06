@@ -28,6 +28,9 @@ pub mod insecure_curl;
 pub mod patches;
 pub mod runner;
 pub mod stagel;
+#[rustfmt::skip]
+#[path = "lint/stagel_linter.generated.rs"]
+pub mod stagel_linter;
 pub mod test_boilerplate;
 pub mod unwrap_or;
 pub mod vendor_versions;

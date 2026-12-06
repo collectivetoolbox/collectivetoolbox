@@ -52,6 +52,7 @@ pub(crate) use workspace::{
 pub use workspace::{
     parse_and_validate_stager_workspace, parse_and_validate_workspace,
     parse_and_validate_workspace_with_dialect,
+    validate_ordered_stagel3_modules,
 };
 
 use super::ast::{

@@ -6,6 +6,11 @@ edition = "2024"
 path="stagel.rs"
 crate-type = ["lib"]
 
+[[bin]]
+name = "generate-stager-tools"
+path = "bin/generate_stager_tools.rs"
+test = false
+
 [dependencies]
 ctb-utilities = { path = "../../utilities" }
 ctb-formats-dcdata = { path = "../dcdata" }

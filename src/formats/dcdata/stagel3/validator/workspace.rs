@@ -303,6 +303,58 @@ pub fn parse_and_validate_workspace_with_dialect(
     })
 }
 
+/// Validates an already topologically ordered list of pure StageL 3
+/// [`Module`]s (including multi-stage namespace overlays) without requiring
+/// `SeedGraphIndex`.
+pub fn validate_ordered_stagel3_modules(
+    modules: &[Module],
+) -> Result<ValidatedWorkspace> {
+    let mut ns_exports: HashMap<String, NamespaceExports> = HashMap::new();
+    let mut validated_by_dc: HashMap<DcChar, ImportedSymbol> = HashMap::new();
+    let mut validated_modules = Vec::with_capacity(modules.len());
+    for (idx, m) in modules.iter().enumerate() {
+        ensure!(
+            m.dialect == StageDialect::StageL3,
+            "Expected pure StageL 3 module at index {idx}"
+        );
+        let mut mod_dc_imports = validated_by_dc.clone();
+        for item in &m.items {
+            if let Some(dc) = match item {
+                TopDecl::Struct(s) => s.dc_id,
+                TopDecl::Value(v) => v.dc_id,
+                TopDecl::Routine(r) => r.dc_id,
+                TopDecl::Comment(_)
+                | TopDecl::BrandType(_)
+                | TopDecl::NamedStruct(_)
+                | TopDecl::Enum(_) => None,
+            } {
+                mod_dc_imports.remove(&dc);
+            }
+        }
+        let mut vm = validate_module_with_registry_and_dc_imports_and_options(
+            m,
+            &ns_exports,
+            &mod_dc_imports,
+            false,
+        )?;
+        vm.input_index = idx;
+        for (&dc, sym) in &vm.exports.by_dc {
+            validated_by_dc.insert(dc, sym.clone());
+        }
+        if let Some(ref key) = vm.namespace_key {
+            if let Some(existing) = ns_exports.get_mut(key) {
+                existing.merge_overlay(vm.exports.clone(), key)?;
+            } else {
+                ns_exports.insert(key.clone(), vm.exports.clone());
+            }
+        }
+        validated_modules.push(vm);
+    }
+    Ok(ValidatedWorkspace {
+        modules: validated_modules,
+    })
+}
+
 /// Resolves the active [`StageDialect`] for `source_path`, falling back to
 /// `default_dialect` when `source_path` is omitted or lacks a known suffix.
 #[must_use]

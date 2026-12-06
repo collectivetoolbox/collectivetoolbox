@@ -2321,6 +2321,361 @@ pub(crate) fn compile_stagel_files_into_desired_state(
     Ok(())
 }
 
+fn decode_dctf_to_shorthands(bytes: &[u8]) -> Result<Vec<DcShorthand>> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    while pos < bytes.len() {
+        let tail = bytes.get(pos..).context("DcTF slice out of bounds")?;
+        let (cp, used) = crate::dctf::decode_dctf_buf(tail)
+            .with_context(|| format!("Invalid DcTF at byte {pos}"))?;
+        out.push(DcShorthand::from_global_id(cp));
+        pos = pos.checked_add(used).context("DcTF offset overflow")?;
+    }
+    Ok(out)
+}
+
+fn format_type_shorthands_at(
+    toks: &[DcShorthand],
+    pos: usize,
+) -> Result<(String, usize)> {
+    let cur = *toks.get(pos).context("Unexpected end of type Token Dcs")?;
+    let next = pos.checked_add(1).context("Type index overflow")?;
+    match cur {
+        DcShorthand::Format(1424) => Ok((String::from("b"), next)),
+        DcShorthand::Format(203) => Ok((String::from("u8"), next)),
+        DcShorthand::Format(208) => Ok((String::from("i32"), next)),
+        DcShorthand::Format(207) => Ok((String::from("u32"), next)),
+        DcShorthand::Format(210) => Ok((String::from("i64"), next)),
+        DcShorthand::Format(209) => Ok((String::from("u64"), next)),
+        DcShorthand::Format(212) => Ok((String::from("i128"), next)),
+        DcShorthand::Format(211) => Ok((String::from("u128"), next)),
+        DcShorthand::Format(199) => Ok((String::from("int"), next)),
+        DcShorthand::Format(345) => Ok((String::from("rat"), next)),
+        DcShorthand::Format(484) => Ok((String::from("s"), next)),
+        DcShorthand::Format(1425) => Ok((String::from("void"), next)),
+        DcShorthand::Format(1426) => Ok((String::from("never"), next)),
+        DcShorthand::Short(640) => Ok((String::from("dc"), next)),
+        DcShorthand::Short(264) => Ok((String::from("dcs"), next)),
+        DcShorthand::Short(2676) => Ok((String::from("error"), next)),
+        DcShorthand::Short(2677) => Ok((String::from("view"), next)),
+        DcShorthand::Short(2678) => Ok((String::from("cursor"), next)),
+        DcShorthand::Short(2576) => {
+            let (inner, p2) = format_type_shorthands_at(toks, next)?;
+            Ok((format!("l/{inner}"), p2))
+        }
+        DcShorthand::Short(2577) => {
+            let (inner, p2) = format_type_shorthands_at(toks, next)?;
+            Ok((format!("buf/{inner}"), p2))
+        }
+        DcShorthand::Short(2674) => {
+            let (inner, p2) = format_type_shorthands_at(toks, next)?;
+            Ok((format!("option/{inner}"), p2))
+        }
+        DcShorthand::Short(2675) => {
+            let (inner, p2) = format_type_shorthands_at(toks, next)?;
+            Ok((format!("result/{inner}"), p2))
+        }
+        DcShorthand::Short(2673 | 2679) => {
+            let target = *toks
+                .get(next)
+                .context("Missing target Dc after struct/nominal type tag")?;
+            let p2 = next.checked_add(1).context("Type index overflow")?;
+            Ok((format!("dc/{target}"), p2))
+        }
+        DcShorthand::Short(2672) => {
+            // `2672 310 262 275 263 [t0 (312 ti)*] 311`
+            let mut cur_p = pos.checked_add(5).context("Tuple header overflow")?;
+            let mut elems = Vec::new();
+            while let Some(&t) = toks.get(cur_p) {
+                if t == DcShorthand::Short(311) {
+                    let end_p = cur_p.checked_add(1).context("Tuple end overflow")?;
+                    if elems.is_empty() {
+                        return Ok((String::from("tup: }"), end_p));
+                    }
+                    return Ok((format!("tup: {} }}", elems.join(" ")), end_p));
+                }
+                if !elems.is_empty() && t == DcShorthand::Short(312) {
+                    cur_p = cur_p.checked_add(1).context("Tuple sep overflow")?;
+                }
+                let (es, next_p) = format_type_shorthands_at(toks, cur_p)?;
+                elems.push(es);
+                cur_p = next_p;
+            }
+            bail!("Unclosed tuple type Token Dc sequence")
+        }
+        other => bail!("Unsupported type shorthand {other} in class_tokens"),
+    }
+}
+
+pub(crate) fn class_value_spec_from_shorthands(
+    shorthands: Vec<DcShorthand>,
+) -> Result<ValueSpec> {
+    if shorthands.len() == 1
+        && let Some(&only) = shorthands.first()
+    {
+        Ok(ValueSpec::Direct(only))
+    } else {
+        let (disp, _) = format_type_shorthands_at(&shorthands, 0)?;
+        Ok(ValueSpec::ValueNode {
+            tokens: shorthands,
+            comment: format!("StageL type {disp}"),
+        })
+    }
+}
+
+/// In-memory `: @dc` entity allocator delegating site discovery and directive
+/// insertion to `stager_host_bridge` (`std/formats/stager/graph`).
+pub fn assign_stagel_dc_ids_in_memory_via_bridge(
+    mut existing_nodes: Vec<LedgerNode>,
+    files: &mut [DiscoveredStagelFile],
+) -> Result<(Vec<LedgerNode>, StagelAllocStats)> {
+    let mut total_entities_allocated = 0usize;
+    let mut touched_file_indices = BTreeSet::new();
+
+    for only_structs in [true, false] {
+        let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> =
+            files
+                .iter()
+                .map(|f| {
+                    (
+                        std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                        std::sync::Arc::from(f.source.as_bytes()),
+                    )
+                })
+                .collect();
+        let (ok, unassigned, err_utf8) =
+            crate::stagel3::stager_host_bridge::scan_unassigned(
+                &raw_files,
+                only_structs,
+            );
+        if !ok {
+            bail!("{}", String::from_utf8_lossy(&err_utf8));
+        }
+        if unassigned.is_empty() {
+            continue;
+        }
+
+        let mut specs = Vec::with_capacity(unassigned.len());
+        for (_, _, class_dctf, label_utf8) in unassigned.iter() {
+            let class_shs = decode_dctf_to_shorthands(class_dctf)?;
+            let class_spec = class_value_spec_from_shorthands(class_shs)?;
+            let label = String::from_utf8(label_utf8.to_vec())?;
+            specs.push((class_spec, label));
+        }
+        let (updated_nodes, allocated_ids) =
+            allocate_stagel_entities_in_memory(existing_nodes, &specs)?;
+        existing_nodes = updated_nodes;
+
+        let mut per_file_insertions: BTreeMap<usize, BTreeMap<u64, u128>> =
+            BTreeMap::new();
+        for ((fidx_u64, line_u64, _, _), &entity_id) in
+            unassigned.iter().zip(allocated_ids.iter())
+        {
+            let fidx = usize::try_from(*fidx_u64)
+                .context("File index exceeds usize")?;
+            per_file_insertions
+                .entry(fidx)
+                .or_default()
+                .insert(*line_u64, entity_id);
+        }
+
+        for (fidx, line_map) in per_file_insertions {
+            let fmeta = files.get_mut(fidx).context("Invalid file index")?;
+            let ins_vec: Vec<(u64, std::sync::Arc<[u8]>)> = line_map
+                .into_iter()
+                .map(|(ln, eid)| {
+                    (ln, std::sync::Arc::from(eid.to_string().into_bytes()))
+                })
+                .collect();
+            let (ins_ok, upd_bytes) =
+                crate::stagel3::stager_host_bridge::insert_dc_directives(
+                    fmeta.source.as_bytes(),
+                    &ins_vec,
+                );
+            if !ins_ok {
+                bail!(
+                    "bridgeInsertDcDirectives failed on {}: {}",
+                    fmeta.repo_rel_path,
+                    String::from_utf8_lossy(&upd_bytes)
+                );
+            }
+            fmeta.source = String::from_utf8(upd_bytes.to_vec())?;
+            fmeta.raw_bytes = fmeta.source.as_bytes().to_vec();
+            touched_file_indices.insert(fidx);
+        }
+        total_entities_allocated =
+            total_entities_allocated.saturating_add(allocated_ids.len());
+    }
+
+    Ok((
+        existing_nodes,
+        StagelAllocStats {
+            entities_allocated: total_entities_allocated,
+            files_updated: touched_file_indices.len(),
+        },
+    ))
+}
+
+/// Compiles `files` into `desired` by delegating to the transpiled in-graph
+/// `std/formats/stager/graph::compileValidatedWorkspaceArtifacts` implementation.
+pub(crate) fn compile_stagel_files_into_desired_state_via_bridge(
+    files: &[DiscoveredStagelFile],
+    desired: &mut DesiredDatasetState,
+) -> Result<()> {
+    if files.is_empty() {
+        return Ok(());
+    }
+    let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> = files
+        .iter()
+        .map(|f| {
+            (
+                std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                std::sync::Arc::from(f.source.as_bytes()),
+            )
+        })
+        .collect();
+    let (ok, artifacts, err_utf8) =
+        crate::stagel3::stager_host_bridge::compile_artifacts(&raw_files);
+    if !ok {
+        bail!(
+            "{}",
+            String::from_utf8_lossy(&err_utf8)
+        );
+    }
+
+    for art in artifacts.iter() {
+        ensure!(
+            art.len() == 11,
+            "Expected 11-slot artifact from bridgeCompileArtifacts, found {}",
+            art.len()
+        );
+        let subj_shs = decode_dctf_to_shorthands(
+            art.first().context("Missing slot 0")?.as_ref(),
+        )?;
+        let subj_sh = *subj_shs.first().context("Empty subject Dc slot")?;
+        let ns_key = String::from_utf8(
+            art.get(1).context("Missing slot 1")?.to_vec(),
+        )?;
+        let fp_shorthands = decode_dctf_to_shorthands(
+            art.get(2).context("Missing slot 2")?.as_ref(),
+        )?;
+        let ns_ctx_spec = ValueSpec::ValueNode {
+            tokens: fp_shorthands,
+            comment: format!("FilePath {ns_key:?}"),
+        };
+        let item_name = String::from_utf8(
+            art.get(3).context("Missing slot 3")?.to_vec(),
+        )?;
+        let label = String::from_utf8(
+            art.get(4).context("Missing slot 4")?.to_vec(),
+        )?;
+        let flags = *art
+            .get(5)
+            .and_then(|s| s.first())
+            .context("Missing flags byte in slot 5")?;
+        let is_pub = (flags & 1) != 0;
+        let pub_dc_syntax = (flags & 2) != 0;
+        let is_routine = (flags & 4) != 0;
+        let has_doc = (flags & 8) != 0;
+        let has_suite = (flags & 16) != 0;
+
+        let class_shorthands = decode_dctf_to_shorthands(
+            art.get(6).context("Missing slot 6")?.as_ref(),
+        )?;
+        let doc_text = String::from_utf8(
+            art.get(7).context("Missing slot 7")?.to_vec(),
+        )?;
+        let pred_shs = decode_dctf_to_shorthands(
+            art.get(8).context("Missing slot 8")?.as_ref(),
+        )?;
+        let decomp_pred_sh = *pred_shs.first().context("Empty decomp pred slot")?;
+        let decomp_shorthands = decode_dctf_to_shorthands(
+            art.get(9).context("Missing slot 9")?.as_ref(),
+        )?;
+        let suite_bytes = art.get(10).context("Missing slot 10")?.as_ref();
+
+        if !pub_dc_syntax {
+            let DcShorthand::Long(entity_id) = subj_sh else {
+                bail!("Expected Long entity ID for {label}, found {subj_sh}");
+            };
+            let class_spec = class_value_spec_from_shorthands(class_shorthands)?;
+            desired
+                .allocated_entities
+                .insert(entity_id, (class_spec, label.clone()));
+
+            if is_pub {
+                let prop_key = (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
+                desired.single_properties.insert(
+                    prop_key,
+                    (
+                        make_string_value_spec(&item_name),
+                        format!(
+                            "{subj_sh} StageL export {item_name:?} in {ns_key}"
+                        ),
+                    ),
+                );
+                desired.single_property_contexts.insert(
+                    (prop_key, ns_ctx_spec.clone()),
+                    format!("In context of ({ns_key})"),
+                );
+            } else if is_routine {
+                let prop_key = (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
+                desired.single_properties.insert(
+                    prop_key,
+                    (
+                        make_string_value_spec(&item_name),
+                        format!(
+                            "{subj_sh} StageL private routine {item_name:?}"
+                        ),
+                    ),
+                );
+                desired.direct_statements.insert(
+                    (sh(DC_IS_ASSOCIATED_WITH), subj_sh, ns_ctx_spec),
+                    format!("{subj_sh} associated with module ({ns_key})"),
+                );
+            }
+
+            if is_routine && has_doc {
+                desired.single_properties.insert(
+                    (subj_sh, sh(DC_DESCRIPTION)),
+                    (
+                        make_string_value_spec(&doc_text),
+                        format!("{subj_sh} description ({label})"),
+                    ),
+                );
+            }
+        }
+
+        if is_routine && has_suite {
+            let suite_shorthands = decode_dctf_to_shorthands(suite_bytes)?;
+            let suite_spec = ValueSpec::ValueNode {
+                tokens: suite_shorthands,
+                comment: format!("StageL 3 test suite {label}"),
+            };
+            desired.multi_properties.insert(
+                (subj_sh, sh(DC_ROUTINE_TEST_SUITE), suite_spec),
+                format!("{subj_sh} routine test suite ({label})"),
+            );
+        }
+
+        let body_comment = if is_routine {
+            format!("StageL 3 routine {label}")
+        } else {
+            format!("StageL 3 Token-Dc {label}")
+        };
+        let body_spec = ValueSpec::ValueNode {
+            tokens: decomp_shorthands,
+            comment: body_comment,
+        };
+        desired.multi_properties.insert(
+            (subj_sh, decomp_pred_sh, body_spec),
+            format!("{subj_sh} StageL 3 decomposition ({label})"),
+        );
+    }
+
+    Ok(())
+}
+
 /// Emits standalone `@converts(<src> <dst>)` routine entities (`Dc 280 "Built-in type identifier: Routine"`)
 /// and their `Dc 595 "Data format or type description"` `[Dc 302 "Type conversion" <src> <dst>]`
 /// and `.WASM` / Token-Dc decompositions into `desired`.
@@ -3980,5 +4335,101 @@ pub v/result/u64/runCheck
 
     fn priv_dc_str(s: &str) -> &str {
         s
+    }
+
+    #[crate::ctb_test]
+    fn test_host_bridge_graph_canonicalizer_matches_stagel_dc_alloc() -> Result<()> {
+        let handle = std::thread::Builder::new()
+            .name(String::from("bridge_graph_parity"))
+            .stack_size(64 * 1024 * 1024)
+            .spawn(|| -> Result<()> {
+                let repo_root = crate::find_repository_root()?;
+                let existing_nodes =
+                    load_ledger_nodes_from_dir(&repo_root.join("assets/data/graph"))?;
+                let data_src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("data-src");
+                let all_files = discover_stagel_namespace_files(&data_src_dir)?;
+                assert!(
+                    all_files.len() >= 77,
+                    "Expected >= 77 staged files, found {}",
+                    all_files.len()
+                );
+
+                // 1. Run in-memory `: @dc` allocation on BOTH copies across all 77 files!
+                let mut files_rust = all_files.clone();
+                let mut files_bridge = all_files;
+                let (nodes_rust, stats_rust) =
+                    assign_stagel_dc_ids_in_memory(existing_nodes.clone(), &mut files_rust)?;
+                let (nodes_bridge, stats_bridge) =
+                    assign_stagel_dc_ids_in_memory_via_bridge(existing_nodes, &mut files_bridge)?;
+
+                assert_eq!(stats_bridge, stats_rust, "StagelAllocStats mismatch");
+                assert_eq!(
+                    nodes_bridge.len(),
+                    nodes_rust.len(),
+                    "Allocated ledger node count mismatch"
+                );
+                for (nb, nr) in nodes_bridge.iter().zip(nodes_rust.iter()) {
+                    assert_eq!(nb.id, nr.id);
+                    assert_eq!(nb.tokens, nr.tokens);
+                    assert_eq!(nb.comment, nr.comment);
+                }
+                for (fb, fr) in files_bridge.iter().zip(files_rust.iter()) {
+                    assert_eq!(
+                        fb.source, fr.source,
+                        "Updated ': @dc' source mismatch on {}",
+                        fb.repo_rel_path
+                    );
+                }
+
+                // 2. Compare full DesiredDatasetState maps byte-for-byte across all 77 allocated files!
+                let mut desired_rust = DesiredDatasetState::default();
+                compile_stagel_files_into_desired_state(&files_rust, &mut desired_rust)?;
+
+                let mut desired_bridge = DesiredDatasetState::default();
+                compile_stagel_files_into_desired_state_via_bridge(
+                    &files_bridge,
+                    &mut desired_bridge,
+                )?;
+
+                assert_eq!(
+                    desired_bridge.allocated_entities,
+                    desired_rust.allocated_entities,
+                    "allocated_entities mismatch"
+                );
+                assert_eq!(
+                    desired_bridge.single_properties,
+                    desired_rust.single_properties,
+                    "single_properties mismatch"
+                );
+                assert_eq!(
+                    desired_bridge.single_property_contexts,
+                    desired_rust.single_property_contexts,
+                    "single_property_contexts mismatch"
+                );
+                assert_eq!(
+                    desired_bridge.direct_statements,
+                    desired_rust.direct_statements,
+                    "direct_statements mismatch"
+                );
+                if desired_bridge.multi_properties != desired_rust.multi_properties {
+                    for (k, v) in &desired_rust.multi_properties {
+                        if !desired_bridge.multi_properties.contains_key(k) {
+                            panic!("Missing in bridge multi_properties: {v} -> {k:?}");
+                        }
+                    }
+                    for (k, v) in &desired_bridge.multi_properties {
+                        if !desired_rust.multi_properties.contains_key(k) {
+                            panic!("Extra in bridge multi_properties: {v} -> {k:?}");
+                        }
+                    }
+                }
+                assert_eq!(
+                    desired_bridge.multi_properties,
+                    desired_rust.multi_properties,
+                    "multi_properties mismatch"
+                );
+                Ok(())
+            })?;
+        handle.join().unwrap()
     }
 }

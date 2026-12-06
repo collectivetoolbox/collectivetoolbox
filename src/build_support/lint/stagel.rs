@@ -1444,5 +1444,162 @@ mod tests {
         assert_eq!(rep_good.unwrap_or_verified, 1);
         assert!(rep_good.unwrap_or_unverified.is_empty());
     }
+
+    fn run_bridge_lint(
+        rel_path: &str,
+        kind: LangFileKind,
+        source: &str,
+    ) -> StagelLintReport {
+        let k = match kind {
+            LangFileKind::StageL3 => 0u8,
+            LangFileKind::StageR3 => 1u8,
+            LangFileKind::Em3 => 2u8,
+        };
+        let (counts, lists) = crate::lint::stagel_linter::bridge_lint_source(
+            k,
+            rel_path.as_bytes(),
+            source.as_bytes(),
+        );
+        let style_and_fn_violations = lists[0]
+            .iter()
+            .map(|(f, ln, m)| StagelLintViolation {
+                file: String::from_utf8(f.to_vec()).unwrap(),
+                line: usize::try_from(*ln).unwrap(),
+                message: String::from_utf8(m.to_vec()).unwrap(),
+            })
+            .collect();
+        let unwrap_or_unverified = lists[1]
+            .iter()
+            .map(|(f, ln, c)| {
+                (
+                    String::from_utf8(f.to_vec()).unwrap(),
+                    usize::try_from(*ln).unwrap(),
+                    String::from_utf8(c.to_vec()).unwrap(),
+                )
+            })
+            .collect();
+        let unwrap_or_warnings = lists[2]
+            .iter()
+            .map(|(f, ln, w)| {
+                (
+                    String::from_utf8(f.to_vec()).unwrap(),
+                    usize::try_from(*ln).unwrap(),
+                    String::from_utf8(w.to_vec()).unwrap(),
+                )
+            })
+            .collect();
+        StagelLintReport {
+            files_checked: usize::try_from(counts[0]).unwrap(),
+            style_and_fn_violations,
+            unwrap_or_total: usize::try_from(counts[1]).unwrap(),
+            unwrap_or_verified: usize::try_from(counts[2]).unwrap(),
+            unwrap_or_unverified,
+            unwrap_or_warnings,
+        }
+    }
+
+    #[test]
+    fn test_transpiled_stagel_linter_parity_across_workspace_and_edge_cases() {
+        let ws_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        let files = discover_lang_files(ws_root).unwrap();
+        assert!(
+            files.len() >= 80,
+            "expected >= 80 SL3/SR3/EM3 files, found {}",
+            files.len()
+        );
+        for file_path in &files {
+            let kind = LangFileKind::from_path(file_path).unwrap();
+            let rel = file_path
+                .strip_prefix(ws_root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            let src = fs::read_to_string(file_path).unwrap();
+            let expected = lint_lang_source(&rel, kind, &src);
+            let actual = run_bridge_lint(&rel, kind, &src);
+            assert_eq!(actual.files_checked, expected.files_checked, "{rel}");
+            assert_eq!(
+                actual.style_and_fn_violations,
+                expected.style_and_fn_violations,
+                "violations mismatch on {rel}"
+            );
+            assert_eq!(
+                actual.unwrap_or_total, expected.unwrap_or_total,
+                "unwrap_or_total mismatch on {rel}"
+            );
+            assert_eq!(
+                actual.unwrap_or_verified, expected.unwrap_or_verified,
+                "unwrap_or_verified mismatch on {rel}"
+            );
+            assert_eq!(
+                actual.unwrap_or_unverified, expected.unwrap_or_unverified,
+                "unwrap_or_unverified mismatch on {rel}"
+            );
+            assert_eq!(
+                actual.unwrap_or_warnings, expected.unwrap_or_warnings,
+                "unwrap_or_warnings mismatch on {rel}"
+            );
+        }
+
+        // Also check synthetic edge cases head-to-head across all 3 dialects:
+        let mut huge =
+            String::from("ns demo/big.\n\n: Doc.\npub v/u32/huge u32/x\n");
+        for _ in 0..301 {
+            huge.push_str("    const u32/tmp /x.\n");
+        }
+        huge.push_str("    /x.\n");
+        let within_bounds = concat!(
+            "ns demo/wb.\n\n: Doc.\npub v/u32/f option/u32/x\n",
+            "    : Reason for fallback: index is always within bounds.\n",
+            "    unwrapOr /x u32:0.\n",
+        );
+        let cases: &[(&str, LangFileKind, &str)] = &[
+            ("huge.sl3", LangFileKind::StageL3, &huge),
+            ("huge.sr3", LangFileKind::StageR3, &huge),
+            ("huge.em3", LangFileKind::Em3, &huge),
+            ("wb.sr3", LangFileKind::StageR3, within_bounds),
+            (
+                "tabs.sl3",
+                LangFileKind::StageL3,
+                "ns a/b.\n\n: Doc.\npub v/u32/f u32/x\n\t/x. \n",
+            ),
+            (
+                "ind.sr3",
+                LangFileKind::StageR3,
+                "ns a/b.\n\n: Doc.\npub v/u32/f u32/x\n  /x.\n",
+            ),
+            (
+                "inner.em3",
+                LangFileKind::Em3,
+                "//! Early\n@EM3Syntax(Default 3.0)\nfn f(): void {}\n",
+            ),
+        ];
+        for &(name, kind, src) in cases {
+            let expected = lint_lang_source(name, kind, src);
+            let actual = run_bridge_lint(name, kind, src);
+            assert_eq!(
+                actual.style_and_fn_violations,
+                expected.style_and_fn_violations,
+                "synthetic violations mismatch on {name}"
+            );
+            assert_eq!(actual.unwrap_or_total, expected.unwrap_or_total, "{name}");
+            assert_eq!(
+                actual.unwrap_or_verified, expected.unwrap_or_verified,
+                "{name}"
+            );
+            assert_eq!(
+                actual.unwrap_or_unverified, expected.unwrap_or_unverified,
+                "{name}"
+            );
+            assert_eq!(
+                actual.unwrap_or_warnings, expected.unwrap_or_warnings,
+                "{name}"
+            );
+        }
+    }
 }
 

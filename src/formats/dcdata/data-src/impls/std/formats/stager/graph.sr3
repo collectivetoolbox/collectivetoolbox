@@ -33,7 +33,7 @@ use std/formats/stager/ast:
     srTopValueDecl srTopDecl srModule srExpr ekStructNew
     ekNamedStructNew ekEnumVariant ekValueRef ekLet ekConst
     ekRoutineDecl ekAnonRoutine ekInlineCall ekCall ekBlock ekForEach
-    ekMatch nonNegIntToDecS formatSrType
+    ekMatch ekUnary ekBinary ekTernary nonNegIntToDecS formatSrType
 }.
 use std/formats/stager/decode:
     decodeTopDeclAtLine decodeAnonRoutineAtLine decodeTestSuiteAtLine
@@ -1132,6 +1132,8 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
         bufNew srAnonRoutine: len field /expr anonRoutines:.
     foreach srAnonRoutine/ar: field /expr anonRoutines:
         bufPush /arbuf rewriteAnonRoutineRefs /ar /maps /shadows.
+    let u8/newKind /k.
+    let u32/newAux field /expr auxU32:.
     let srSymTarget/newSym field /expr sym:.
     if eq /k /ekValueRef
         match /newSym
@@ -1154,6 +1156,13 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                             set /newSym srSymTarget:dcId /d.
                         case none: nop.
             case dcId dc/_d: nop.
+    elif or eq /k /ekUnary } or eq /k /ekBinary } eq /k /ekTernary
+        match lookupSpanDc field /maps routineDcsBySpan: } /sp
+            case some dc/d:
+                set /newKind /ekCall.
+                set /newAux u32:0.
+                set /newSym srSymTarget:dcId /d.
+            case none: nop.
     elif or eq /k /ekStructNew } eq /k /ekNamedStructNew
         set /newSym rewriteStructSymTarget /newSym /maps.
     elif eq /k /ekEnumVariant
@@ -1165,7 +1174,13 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                     with
                         with
                             with
-                                with /expr types: /newTypes
+                                with
+                                    with
+                                        with /expr kind: /newKind
+                                        auxU32:
+                                        /newAux
+                                    types:
+                                    /newTypes
                                 sym:
                                 /newSym
                             args:

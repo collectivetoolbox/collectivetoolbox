@@ -48,18 +48,15 @@ pub u64/maxSr3RoutineLines u64:300.
 : bounds
 : check rather than genuine domain fallback logic.
 pub s/withinBoundsWarning
-    implode
-        ""
-        l/s:
+    concat
+        concat
+            "Warning: This fallback reason mentions "
+            "/"within bounds/". This suggests that may represent an"
+        concat
+            " infallible case; if so, ensure!(), assert()!,"
             concat
-                "Warning: This fallback reason mentions "
-                "/"within bounds/"."
-            concat
-                " This suggests that may represent an inf"
-                "allible case; if so,"
-            " ensure!(), assert()!, unreachable!(), .expect() with a"
-            " Clippy exception, or similar should be used instead."
-        }.
+                " unreachable!(), .expect() with a Clippy exception,"
+                " or similar should be used instead.".
 
 : A single style, docblock, or routine-size lint violation.
 pub struct srLintViolation: s/file u64/line s/message.

@@ -401,9 +401,9 @@ pub u8/ekUnwrapNominal u8:46.
 : order.
 pub l/s/allSrErrorKeywords
     l/s:
-        "overflow" "divisionByZero" "outOfBounds" "invalidEncoding"
-        "numberOutsideDcRange" "unexpectedNone" "frozenBuffer"
-        "parseFailure" "numberOutsideShortDcRange"
+        "overflow" "divisionByZero" "outOfBounds" "frozenBuffer"
+        "invalidEncoding" "numberOutsideDcRange" "parseFailure"
+        "unexpectedNone" "numberOutsideShortDcRange"
         "numberOutsideFormatRange" "numberOutsideUnicodeRange"
     }.
 
@@ -717,3 +717,27 @@ pub v/b/isStageRBinaryOpSid u32/sid
 : Dc.
 pub v/b/isStageRTernaryOpSid u32/sid
     or eq /sid u32:2564 } eq /sid u32:2565.
+
+: Returns `true` iff `sid` is a StageR 3-only unary operator Short Dc
+: (`UnaryOp::dialect_restriction == Some(StageR3)`).
+pub v/b/isStageROnlyUnaryOpSid u32/sid
+    or
+        or eq /sid u32:2559 } eq /sid u32:2572
+        or
+            and ge /sid u32:2566 } le /sid u32:2569
+            and ge /sid u32:2610 } le /sid u32:2613.
+
+: Returns `true` iff `sid` is a StageR 3-only binary operator Short Dc
+: (`BinaryOp::dialect_restriction == Some(StageR3)`).
+pub v/b/isStageROnlyBinaryOpSid u32/sid
+    or
+        or
+            and ge /sid u32:2553 } le /sid u32:2558
+            or eq /sid u32:2560 } eq /sid u32:2561
+        or
+            or
+                eq /sid u32:2563
+                or eq /sid u32:2570 } eq /sid u32:2571
+            or
+                eq /sid u32:2609
+                or eq /sid u32:2614 } eq /sid u32:2615.

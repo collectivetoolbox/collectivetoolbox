@@ -1,0 +1,142 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Minimal pure, deterministic primitive-ABI (`u8`, `u64`, `l/u8`,
+: tuples) entry-point adapter for `std/formats/stager/lint`
+: (`std/formats/stager/lint_bridge`), allowing `ctb-lint` in Rust to
+: invoke the multi-dialect `.sl3`/`.sr3`/`.em3` linter with a compact
+: stdlib dependency closure. Strictly one-way (Rust calling pure
+: StageR
+: code); never invokes host callbacks or capability requests.
+ns std/formats/stager/lint_bridge.
+use std/dcs: encodeDcsDctf decodeDcsDctf }.
+use std/formats/stager/lint:
+    langKindSr3 srLintViolation srUnverifiedUnwrap srLintWarning
+    srLintReport langKindFromPath lintLangSource
+}.
+
+: Encodes `text` into UTF-8 / DcTF `l/u8`.
+v/l/u8/sToBytes s/text
+    encodeDcsDctf dcsFromS /text.
+
+: Decodes UTF-8 / DcTF `bytes` into `option/s`.
+v/option/s/bytesToS l/u8/bytes
+    match decodeDcsDctf /bytes
+        case ok dcs/d: option/s:some sFromDcs /d.
+        case err error/_e: option/s:none.
+
+: Lints a `.sl3` (`0`), `.sr3` (`1`), `.em3` (`2`), or auto-detected
+: (`255`) source file, returning
+: `([filesChecked, unwrapOrTotal, unwrapOrVerified],
+: [violations, unwrapOrUnverified, unwrapOrWarnings])`.
+pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
+        u8/langKind l/u8/relPathUtf8 l/u8/sourceUtf8
+    const s/relPath
+        match bytesToS /relPathUtf8
+            case some s/p: /p.
+            case none: "<invalid-utf8-path>".
+    const s/source
+        match bytesToS /sourceUtf8
+            case some s/s: /s.
+            case none:
+                return
+                    tupNew:
+                        l/u64: u64:1 u64:0 u64:0 }
+                        l/l/tup: l/u8 u64 l/u8 }:
+                            l/tup: l/u8 u64 l/u8 }:
+                                tupNew:
+                                    /relPathUtf8 u64:1
+                                    concat
+                                        b"Invalid UTF-8//"
+                                        concat
+                                            b"DcTF source byt"
+                                            b"es"
+                                }
+                            }
+                            l/tup: l/u8 u64 l/u8 }: }
+                            l/tup: l/u8 u64 l/u8 }: }
+                        }
+                    }.
+    const u8/effKind
+        if eq /langKind u8:255
+            : Reason for fallback: extensionless source snippets
+            : default
+            : to StageR 3 rules.
+            unwrapOr langKindFromPath /relPath } /langKindSr3.
+        else
+            /langKind.
+    const srLintReport/rep lintLangSource /relPath /effKind /source.
+    let buf/tup: l/u8 u64 l/u8 }/vbuf
+        bufNew tup: l/u8 u64 l/u8 }: len field /rep violations:.
+    foreach srLintViolation/v: field /rep violations:
+        bufPush /vbuf
+            tupNew:
+                sToBytes field /v file:
+                field /v line:
+                sToBytes field /v message:
+            }.
+    let buf/tup: l/u8 u64 l/u8 }/ubuf
+        bufNew tup: l/u8 u64 l/u8 }:
+            len field /rep unwrapOrUnverified:.
+    foreach srUnverifiedUnwrap/u: field /rep unwrapOrUnverified:
+        bufPush /ubuf
+            tupNew:
+                sToBytes field /u file:
+                field /u line:
+                sToBytes field /u code:
+            }.
+    let buf/tup: l/u8 u64 l/u8 }/wbuf
+        bufNew tup: l/u8 u64 l/u8 }: len field /rep unwrapOrWarnings:.
+    foreach srLintWarning/w: field /rep unwrapOrWarnings:
+        bufPush /wbuf
+            tupNew:
+                sToBytes field /w file:
+                field /w line:
+                sToBytes field /w message:
+            }.
+    tupNew:
+        l/u64:
+            field /rep filesChecked:
+            field /rep unwrapOrTotal:
+            field /rep unwrapOrVerified:
+        }
+        l/l/tup: l/u8 u64 l/u8 }:
+            bufFreeze /vbuf
+            bufFreeze /ubuf
+            bufFreeze /wbuf
+        }
+    }.
+
+: Self-test verifying `lint_bridge::bridgeLintSource` on valid and
+: invalid inputs.
+v/b/checkLintBridgeSelfTest
+    test
+        in
+        out true
+    const tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/okRep
+        bridgeLintSource u8:0
+            b"demo//lb.sl3"
+            concat
+                b": Demo/nns demo//lb./n/n: Fn/n"
+                b"pub v//u32//f u32//x/n    //x./n".
+    match get field /okRep u32:1 } u64:0
+        case some l/tup: l/u8 u64 l/u8 }/vs: eq len /vs } u64:0.
+        case none: false.

@@ -41,8 +41,8 @@ use std/formats/stager/ast:
     ekConst ekSet ekRoutineDecl ekAnonRoutine ekInlineCall ekCall
     ekBlock ekIf ekWhile ekForEach ekMatch ekBreak ekContinue ekReturn
     ekFault ekNop ekPropagate ekUnary ekBinary ekTernary ekConv
-    ekBitcast ekWrapNominal ekUnwrapNominal isStageRUnaryOpSid
-    isStageRBinaryOpSid isStageRTernaryOpSid
+    ekBitcast ekWrapNominal ekUnwrapNominal isStageROnlyUnaryOpSid
+    isStageROnlyBinaryOpSid isStageRTernaryOpSid
 }.
 use std/formats/stager/decode: decodeModuleFromDcTokens }.
 use std/formats/stager/lint: u64ToDecS }.
@@ -200,7 +200,110 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                         with /d span: with field /d span: } line: /ln.
     with /module items: bufFreeze /out.
 
-: Parses StageL 3 `.sl3` source text into an AST `srModule`.
+: Returns byte `idx` of `w` or `0` when out of bounds.
+v/u8/byteAtOrZero l/u8/w u64/idx
+    match get /w /idx
+        case some u8/b: /b.
+        case none: u8:0.
+
+: Returns `xs[start..end]` or empty `l/u8` when out of bounds.
+v/l/u8/subsliceBytes l/u8/xs u64/start u64/end
+    match slice /xs /start /end
+        case some l/u8/v: /v.
+        case none: l/u8: }.
+
+: Returns `true` when `w` can start a StageL 3 top-level declaration
+: (`struct`, `const`, `pub`, or `v/...`).
+v/b/isSl3TopDeclWord l/u8/w
+    if or eq /w b"struct" } or eq /w b"const" } eq /w b"pub"
+        return true.
+    and
+        ge len /w } u64:2
+        and
+            eq byteAtOrZero /w u64:0 } u8:118
+            eq byteAtOrZero /w u64:1 } u8:47.
+
+: Returns `true` when non-comment `.sl3` `line` ends with `.` or `;`
+: (ignoring trailing spaces or `\r`).
+v/b/sl3LineEndsStmt l/u8/line
+    let u64/i len /line.
+    while gt /i u64:0
+        set /i wrapSub /i u64:1.
+        const u8/b byteAtOrZero /line /i.
+        if or eq /b u8:32 } or eq /b u8:9 } eq /b u8:13
+            continue.
+        return or eq /b u8:46 } eq /b u8:59.
+    false.
+
+: Extracts the leading column-0 word of `line` up to whitespace or
+: statement/block punctuation.
+v/l/u8/sl3Col0Word l/u8/line
+    let u64/end u64:0.
+    while lt /end len /line
+        const u8/b byteAtOrZero /line /end.
+        if
+                or
+                    or eq /b u8:32 } eq /b u8:9
+                    or eq /b u8:13 } or eq /b u8:46 } eq /b u8:59
+            break.
+        set /end wrapAdd /end u64:1.
+    subsliceBytes /line u64:0 /end.
+
+: Scans 1-based line numbers of non-comment top-level declarations in
+: valid `.sl3` UTF-8 `bytes`.
+v/l/u64/scanSl3TopDeclLines l/u8/bytes
+    let u64/pos u64:0.
+    let u64/lineNo u64:1.
+    let b/inHeader false.
+    let buf/u64/out bufNew u64: u64:16.
+    while le /pos len /bytes
+        let u64/end /pos.
+        while
+                and
+                    lt /end len /bytes
+                    ne byteAtOrZero /bytes /end } u8:10
+            set /end wrapAdd /end u64:1.
+        const l/u8/line subsliceBytes /bytes /pos /end.
+        const u8/b0 byteAtOrZero /line u64:0.
+        const b/isComment
+            and
+                gt len /line } u64:0
+                and
+                    eq /b0 u8:58
+                    or
+                        eq len /line } u64:1
+                        or
+                            eq byteAtOrZero /line u64:1 } u8:32
+                            eq byteAtOrZero /line u64:1 } u8:13.
+        if or eq len /line } u64:0 } /isComment
+            nop.
+        elif /inHeader
+            if sl3LineEndsStmt /line
+                set /inHeader false.
+            else
+                nop.
+        elif or eq /b0 u8:32 } eq /b0 u8:9
+            nop.
+        else
+            const l/u8/w sl3Col0Word /line.
+            if or eq /w b"ns" } eq /w b"use"
+                if not sl3LineEndsStmt /line
+                    set /inHeader true.
+                else
+                    nop.
+            elif isSl3TopDeclWord /w
+                bufPush /out /lineNo.
+            else
+                nop.
+        set /lineNo wrapAdd /lineNo u64:1.
+        if ge /end len /bytes
+            break.
+        else
+            set /pos wrapAdd /end u64:1.
+    bufFreeze /out.
+
+: Parses StageL 3 `.sl3` source text into an AST `srModule` with
+: 1-based top-level declaration line numbers.
 pub v/vParsedModRes/parseSl3SourceToModule s/source
     const l/u8/bytes
         encodeUnicodeDcsToUtf8 conv l/dc: dcsFromS /source.
@@ -208,7 +311,9 @@ pub v/vParsedModRes/parseSl3SourceToModule s/source
     if not field /res u32:0
         return vParsedModRes:err bytesToLossyS field /res u32:2.
     match decodeModuleFromDcTokens field /res u32:1
-        case ok srModule/m: vParsedModRes:ok /m.
+        case ok srModule/m:
+            vParsedModRes:ok
+                applyDeclLinesToModule /m scanSl3TopDeclLines /bytes.
         case err error/_e:
             vParsedModRes:err "Failed to decode StageL 3 Token Dcs".
 
@@ -1033,9 +1138,15 @@ pub v/b/exprUsesStager srExpr/expr
     if or /srKindA /srKindB } return true.
     if and eq /k /ekConv } ne field /expr auxU32: } u32:0
         return true.
-    if and eq /k /ekUnary } isStageRUnaryOpSid field /expr auxU32:
+    if
+            and
+                eq /k /ekUnary
+                isStageROnlyUnaryOpSid field /expr auxU32:
         return true.
-    if and eq /k /ekBinary } isStageRBinaryOpSid field /expr auxU32:
+    if
+            and
+                eq /k /ekBinary
+                isStageROnlyBinaryOpSid field /expr auxU32:
         return true.
     if and eq /k /ekTernary } isStageRTernaryOpSid field /expr auxU32:
         return true.

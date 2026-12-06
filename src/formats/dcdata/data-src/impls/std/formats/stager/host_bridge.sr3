@@ -51,13 +51,13 @@ use std/formats/stager/graph:
     collectUnassignedAndValidateAssignedDcs
     insertDcDirectivesIntoSource compileValidatedWorkspaceArtifacts
 }.
-use std/formats/stager/lint:
-    langKindSr3 srLintViolation srUnverifiedUnwrap srLintWarning
-    srLintReport langKindFromPath lintLangSource
+use std/formats/stager/lint_bridge:
+    bridgeLintSource as runLintBridge
 }.
 use std/formats/stager/normalize:
     normalizeStagel3 normalizeStager3 decodeSri3LiteralBody
 }.
+use std/formats/stager/parser: tryParseSr3WithDeclLines }.
 use std/formats/stager/validator_workspace:
     srWorkspaceInput srValidatedWorkspace vParsedModRes vWorkspaceRes
     parseSl3SourceToModule parseSr3SourceToModule
@@ -135,81 +135,7 @@ pub v/tup: b l/u8 }/bridgeDecodeSri3Body l/u8/body
 : [violations, unwrapOrUnverified, unwrapOrWarnings])`.
 pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
         u8/langKind l/u8/relPathUtf8 l/u8/sourceUtf8
-    const s/relPath
-        match dctfBytesToS /relPathUtf8
-            case some s/p: /p.
-            case none: "<invalid-utf8-path>".
-    const s/source
-        match dctfBytesToS /sourceUtf8
-            case some s/s: /s.
-            case none:
-                return
-                    tupNew:
-                        l/u64: u64:1 u64:0 u64:0 }
-                        l/l/tup: l/u8 u64 l/u8 }:
-                            l/tup: l/u8 u64 l/u8 }:
-                                tupNew:
-                                    /relPathUtf8 u64:1
-                                    concat
-                                        b"Invalid UTF-8//"
-                                        concat
-                                            b"DcTF source byt"
-                                            b"es"
-                                }
-                            }
-                            l/tup: l/u8 u64 l/u8 }: }
-                            l/tup: l/u8 u64 l/u8 }: }
-                        }
-                    }.
-    const u8/effKind
-        if eq /langKind u8:255
-            : Reason for fallback: extensionless source snippets
-            : default
-            : to StageR 3 rules.
-            unwrapOr langKindFromPath /relPath } /langKindSr3.
-        else
-            /langKind.
-    const srLintReport/rep lintLangSource /relPath /effKind /source.
-    let buf/tup: l/u8 u64 l/u8 }/vbuf
-        bufNew tup: l/u8 u64 l/u8 }: len field /rep violations:.
-    foreach srLintViolation/v: field /rep violations:
-        bufPush /vbuf
-            tupNew:
-                sToDctfBytes field /v file:
-                field /v line:
-                sToDctfBytes field /v message:
-            }.
-    let buf/tup: l/u8 u64 l/u8 }/ubuf
-        bufNew tup: l/u8 u64 l/u8 }:
-            len field /rep unwrapOrUnverified:.
-    foreach srUnverifiedUnwrap/u: field /rep unwrapOrUnverified:
-        bufPush /ubuf
-            tupNew:
-                sToDctfBytes field /u file:
-                field /u line:
-                sToDctfBytes field /u code:
-            }.
-    let buf/tup: l/u8 u64 l/u8 }/wbuf
-        bufNew tup: l/u8 u64 l/u8 }: len field /rep unwrapOrWarnings:.
-    foreach srLintWarning/w: field /rep unwrapOrWarnings:
-        bufPush /wbuf
-            tupNew:
-                sToDctfBytes field /w file:
-                field /w line:
-                sToDctfBytes field /w message:
-            }.
-    tupNew:
-        l/u64:
-            field /rep filesChecked:
-            field /rep unwrapOrTotal:
-            field /rep unwrapOrVerified:
-        }
-        l/l/tup: l/u8 u64 l/u8 }:
-            bufFreeze /vbuf
-            bufFreeze /ubuf
-            bufFreeze /wbuf
-        }
-    }.
+    runLintBridge /langKind /relPathUtf8 /sourceUtf8.
 
 : Formats a Token-Dc module stream (`dctfBytes`) to `.sl3`
 : (`isSr=false`)
@@ -395,6 +321,22 @@ pub v/tup: b l/u8 }/bridgeParseSourceToModuleDcTokens l/u8/sourceUtf8
                 case ok l/dc/ts:
                     tupNew: true tokensToDctfBytes /ts } }.
                 case err error/e: tupNew: false errorToBytes /e } }.
+
+: Parses raw `.sr3` source bytes directly via
+: `std/formats/stager/parser::tryParseSr3WithDeclLines` ->
+: `(ok, dctfBytes, declLines, errUtf8)`.
+pub v/tup: b l/u8 l/u64 l/u8 }/bridgeParseSr3WithDeclLines
+        l/u8/sourceBytes
+    const tup: b l/dc l/u64 l/u8 }/res
+        tryParseSr3WithDeclLines /sourceBytes.
+    if not field /res u32:0
+        return tupNew: false b"" l/u64: } field /res u32:3 } }.
+    tupNew:
+        true
+        tokensToDctfBytes field /res u32:1
+        field /res u32:2
+        b""
+    }.
 
 : Returns `true` iff standalone top-level declaration `dctfBytes` uses
 : any StageR-only type, construct, or slurpy parameter.

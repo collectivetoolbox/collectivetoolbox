@@ -26,5 +26,8 @@ pub mod dc_tokens;
 pub mod eval;
 pub mod parser;
 pub mod seed_linker;
+#[rustfmt::skip]
+#[path = "stagel3/stager_host_bridge.generated.rs"]
+pub mod stager_host_bridge;
 pub mod stager_strings;
 pub mod validator;

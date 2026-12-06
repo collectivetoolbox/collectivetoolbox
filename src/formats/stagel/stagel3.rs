@@ -33,9 +33,11 @@ use crate::utilities::*;
 
 pub use ctb_formats_dcdata::stagel3::ast::StageDialect;
 pub use ctb_formats_dcdata::stagel3::{
-    ast, dc_tokens, eval, parser, seed_linker, stager_strings, validator,
+    ast, dc_tokens, eval, parser, seed_linker, stager_host_bridge,
+    stager_strings, validator,
 };
 pub mod rust_codegen;
+pub mod stager_codegen;
 pub mod wasm_codegen;
 
 /// Returns `true` iff `b` belongs to the 32-character StageL 3 intermediate
