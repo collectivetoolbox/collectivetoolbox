@@ -19,7 +19,7 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: Lexical token representation, quoted literal scanner, `: @dc`
+: Lexical token representation, quoted literal scanner, `@dc`
 : directive parser, and pure StageL 3 (`.sl3`) tokenizer.
 ns std/formats/stagel/lexer.
 use std/bytes: implode }.
@@ -44,17 +44,18 @@ pub u8/tokDot u8:3.
 : Token kind `4`: `}` or `::` call/list/inline-body delimiter.
 pub u8/tokDoubleColon u8:4.
 
-: Token kind `5`: `: ...` line comment or `: @dc` directive.
+: Token kind `5`: `: ...` line comment or `@dc` directive.
 pub u8/tokCommentKind u8:5.
 
-: Lexical token with kind, byte/Dc payloads, optional `: @dc` anchor,
+: Lexical token with kind, byte/Dc payloads, optional `@dc` anchor,
 : and 1-based `(line, col, endCol)` coordinates.
 pub struct lexTok: u8 l/u8 l/dcVal b dcVal u64 u64 u64.
 
 : Constructs a non-Dcts, non-directive `lexTok`.
 pub v/lexTok/makeTok u8/kind l/u8/payload u64/line u64/col u64/endCol
     structNew lexTok:
-        /kind /payload l/dcVal: } false dcNew u64:0 u64:0 }
+        /kind /payload l/dcVal: } false
+        dcNew u64:0 u64:0
         /line /col /endCol
     }.
 
@@ -68,10 +69,7 @@ pub v/tup: b b dcVal l/u8 }/parseDcDirectiveComment l/u8/text
                 true true structNew dcVal: u64:1114368 u64:0 } b""
             }
         in b"ordinary comment"
-        out
-            tupNew:
-                true false structNew dcVal: u64:0 u64:0 } b""
-            }
+        out tupNew: true false structNew dcVal: u64:0 u64:0 } b"" }
     const dcVal/zeroDc dcNew u64:0 u64:0.
     const l/u8/trimmed trimAscii /text.
     const tup: b l/u8 }/sp stripPrefixBytes /trimmed b"@dc".
@@ -88,16 +86,18 @@ pub v/tup: b b dcVal l/u8 }/parseDcDirectiveComment l/u8/text
         return
             tupNew:
                 false false /zeroDc
-                b"Expected Dc shorthand after ': @dc' directive comment"
+                concat
+                    b"Expected Dc shorthand after ': @dc'"
+                    b" directive comment"
             }.
     if hasAsciiWhitespace /arg
         return
             tupNew:
                 false false /zeroDc
-                implode b""
+                implode
+                    b""
                     l/l/u8:
-                        b"Unexpected extra tokens after ': @dc "
-                        /arg
+                        b"Unexpected extra tokens after ': @dc " /arg
                         b"'"
                     }
             }.
@@ -127,10 +127,12 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
             return
                 tupNew:
                     false b"" /idx /col
-                    implode b""
+                    implode
+                        b""
                         l/l/u8:
                             b"Unescaped newline in " /label
-                            b" literal on line " u64ToAscii /line
+                            b" literal on line "
+                            u64ToAscii /line
                         }
                 }.
         if eq /ch u8:47
@@ -138,10 +140,12 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                 return
                     tupNew:
                         false b"" /idx /col
-                        implode b""
+                        implode
+                            b""
                             l/l/u8:
                                 b"Truncated '//' escape in " /label
-                                b" on line " u64ToAscii /line
+                                b" on line "
+                                u64ToAscii /line
                             }
                     }.
             const u8/esc get /bytes /idx.
@@ -172,9 +176,14 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                     return
                         tupNew:
                             false b"" /idx /col
-                            implode b""
+                            implode
+                                b""
                                 l/l/u8:
-                                    b"Expected two hex digits after '//x' on line "
+                                    concat
+                                        b"Expected two he"
+                                        concat
+                                            b"x digits after "
+                                            b"'//x' on line "
                                     u64ToAscii /line
                                 }
                         }.
@@ -187,9 +196,14 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                     return
                         tupNew:
                             false b"" /idx /col
-                            implode b""
+                            implode
+                                b""
                                 l/l/u8:
-                                    b"Invalid hex digit in '//x' on line "
+                                    concat
+                                        b"Invalid hex dig"
+                                        concat
+                                            b"it in '//x' on "
+                                            b"line "
                                     u64ToAscii /line
                                 }
                         }.
@@ -201,12 +215,11 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                 return
                     tupNew:
                         false b"" /idx /col
-                        implode b""
+                        implode
+                            b""
                             l/l/u8:
-                                b"Invalid escape '//"
-                                l/u8: /esc }
-                                b"' in " /label
-                                b" literal on line "
+                                b"Invalid escape '//" l/u8: /esc }
+                                b"' in " /label b" literal on line "
                                 u64ToAscii /line
                             }
                     }.
@@ -218,15 +231,18 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
             return
                 tupNew:
                     false b"" /idx /col
-                    implode b""
+                    implode
+                        b""
                         l/l/u8:
                             b"Disallowed raw byte inside " /label
-                            b" literal on line " u64ToAscii /line
+                            b" literal on line "
+                            u64ToAscii /line
                         }
                 }.
     tupNew:
         false b"" /idx /col
-        implode b""
+        implode
+            b""
             l/l/u8:
                 b"Unclosed " /label b" literal on line "
                 u64ToAscii /line
@@ -286,8 +302,7 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
     while lt /idx /n
         const u8/ch get /input /idx.
         if
-                and
-                    /onlySpaces
+                and /onlySpaces
                     not
                         or
                             eq /ch u8:32
@@ -299,11 +314,16 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                 return
                     tupNew:
                         false l/lexTok: }
-                        implode b""
+                        implode
+                            b""
                             l/l/u8:
                                 b"Invalid indentation at "
                                 fmtSpan /line /col
-                                b": expected a multiple of 4 spaces, found "
+                                concat
+                                    b": expected a multip"
+                                    concat
+                                        b"le of 4 spaces, fou"
+                                        b"nd "
                                 u64ToAscii /lead
                             }
                     }.
@@ -330,7 +350,8 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
             return
                 tupNew:
                     false l/lexTok: }
-                    implode b""
+                    implode
+                        b""
                         l/l/u8:
                             b"Tab character at "
                             fmtSpan /line /col
@@ -341,7 +362,8 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
             return
                 tupNew:
                     false l/lexTok: }
-                    implode b""
+                    implode
+                        b""
                         l/l/u8:
                             b"Opening brace '{' at "
                             fmtSpan /line /col
@@ -349,7 +371,8 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                         }
                 }.
         elif or eq /ch u8:46 } eq /ch u8:59
-            bufPush /out makeTok /tokDot b"" /line /col add /col u64:1.
+            bufPush /out
+                makeTok /tokDot b"" /line /col add /col u64:1.
             set /idx add /idx u64:1.
             set /col add /col u64:1.
             set /onlySpaces false.
@@ -362,11 +385,9 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
         elif
                 and
                     eq /ch u8:58
-                    and
-                        /onlySpaces
-                        if ge add /idx u64:1 } /n
-                            true
-                        else
+                    and /onlySpaces
+                        or
+                            ge add /idx u64:1 } /n
                             or
                                 eq get /input add /idx u64:1 } } u8:32
                                 or
@@ -383,16 +404,18 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
             const u64/cStart /idx.
             while lt /idx /n
                 const u8/cb get /input /idx.
-                if or eq /cb u8:13 } eq /cb u8:10 } break.
+                if or eq /cb u8:13 } eq /cb u8:10 } } break.
                 set /idx add /idx u64:1.
             const l/u8/rawC slice /input /cStart /idx.
-            const tup: b b dcVal l/u8 }/dir parseDcDirectiveComment /rawC.
+            const tup: b b dcVal l/u8 }/dir
+                parseDcDirectiveComment /rawC.
             if not field /dir u32:0
                 return tupNew: false l/lexTok: } field /dir u32:3 } }.
             bufPush /out
                 structNew lexTok:
                     /tokCommentKind /rawC l/dcVal: }
-                    field /dir u32:1 } field /dir u32:2 }
+                    field /dir u32:1
+                    field /dir u32:2
                     /line /startCol /startCol
                 }.
             set /onlySpaces false.
@@ -411,11 +434,14 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
             return
                 tupNew:
                     false l/lexTok: }
-                    implode b""
+                    implode
+                        b""
                         l/l/u8:
                             b"Bare string literal '/".../"' at "
                             fmtSpan /line /col
-                            b" belongs to StageR 3; use b/".../" in StageL 3"
+                            concat
+                                b" belongs to StageR 3; u"
+                                b"se b/".../" in StageL 3"
                         }
                 }.
         elif
@@ -426,8 +452,7 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                         eq get /input add /idx u64:1 } } u8:34
             const u64/startCol /col.
             const tup: b l/u8 u64 u64 l/u8 }/q
-                scanQuotedLiteralBytes
-                    /input
+                scanQuotedLiteralBytes /input
                     add /idx u64:2
                     add /col u64:2
                     /line
@@ -438,7 +463,11 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
             set /idx field /q u32:2.
             set /col field /q u32:3.
             bufPush /out
-                makeTok /tokBytes field /q u32:1 } /line /startCol /col.
+                makeTok /tokBytes
+                    field /q u32:1
+                    /line
+                    /startCol
+                    /col.
             set /onlySpaces false.
         else
             const u64/startCol /col.
@@ -457,9 +486,14 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                     return
                         tupNew:
                             false l/lexTok: }
-                            implode b""
+                            implode
+                                b""
                                 l/l/u8:
-                                    b"Unexpected '/"' inside token at "
+                                    concat
+                                        b"Unexpected '/"'"
+                                        concat
+                                            b" inside token a"
+                                            b"t "
                                     fmtSpan /line /col
                                 }
                         }.
@@ -467,7 +501,8 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                     return
                         tupNew:
                             false l/lexTok: }
-                            implode b""
+                            implode
+                                b""
                                 l/l/u8:
                                     b"Non-ASCII token at "
                                     fmtSpan /line /startCol
@@ -477,8 +512,7 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                 set /idx add /idx u64:1.
                 set /col add /col u64:1.
             bufPush /out
-                makeTok
-                    /tokWord
+                makeTok /tokWord
                     slice /input /wStart /idx
                     /line
                     /startCol

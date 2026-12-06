@@ -26,8 +26,7 @@ ns std/formats/stagel/chars.
 use std/bytes: implode }.
 use std/u128:
     u128Val u128Zero u128New from as u128From le as u128Le
-    tryAdd as u128TryAdd tryMul as u128TryMul
-    tryToU32 as u128ToU32
+    tryAdd as u128TryAdd tryMul as u128TryMul tryToU32 as u128ToU32
 }.
 use std/dctf:
     dcVal dcNew dcShort dcFormat dcUnicode dcFromU128Raw dcShortId
@@ -75,10 +74,7 @@ pub v/tup: b u8 }/hexNibble u8/ch
 
 : Converts one ASCII byte to lowercase.
 pub v/u8/toLowerAscii u8/ch
-    if and ge /ch u8:65 } le /ch u8:90
-        add /ch u8:32.
-    else
-        /ch.
+    if and ge /ch u8:65 } le /ch u8:90 } } add /ch u8:32 } /ch.
 
 : ASCII case-insensitive equality on two byte slices.
 pub v/b/eqAsciiCi l/u8/a l/u8/b
@@ -125,8 +121,7 @@ pub v/tup: b l/u8 }/stripPrefixBytes l/u8/hay l/u8/prefix
 
 : Strips `suffix` from `hay`, returning `(matched, head)`.
 pub v/tup: b l/u8 }/stripSuffixBytes l/u8/hay l/u8/suffix
-    if not endsWithBytes /hay /suffix
-        return tupNew: false b"" }.
+    if not endsWithBytes /hay /suffix } } return tupNew: false b"" }.
     const u64/end sub len /hay } len /suffix.
     tupNew: true slice /hay u64:0 /end } }.
 
@@ -239,7 +234,7 @@ pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
                 return tupNew: false l/dcVal: } }.
             const u32/cp
                 bitOr
-                    shl conv u32: bitAnd /b0 u8:31 } u32:6
+                    shl conv u32: bitAnd /b0 u8:31 } } u32:6
                     conv u32: bitAnd /b1 u8:63.
             bufPush /out dcUnicode /cp.
             set /i add /i u64:2.
@@ -255,9 +250,9 @@ pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
                 return tupNew: false l/dcVal: } }.
             const u32/cp
                 bitOr
-                    shl conv u32: bitAnd /b0 u8:15 } u32:12
+                    shl conv u32: bitAnd /b0 u8:15 } } u32:12
                     bitOr
-                        shl conv u32: bitAnd /b1 u8:63 } u32:6
+                        shl conv u32: bitAnd /b1 u8:63 } } u32:6
                         conv u32: bitAnd /b2 u8:63.
             if
                     or
@@ -281,11 +276,11 @@ pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
                 return tupNew: false l/dcVal: } }.
             const u32/cp
                 bitOr
-                    shl conv u32: bitAnd /b0 u8:7 } u32:18
+                    shl conv u32: bitAnd /b0 u8:7 } } u32:18
                     bitOr
-                        shl conv u32: bitAnd /b1 u8:63 } u32:12
+                        shl conv u32: bitAnd /b1 u8:63 } } u32:12
                         bitOr
-                            shl conv u32: bitAnd /b2 u8:63 } u32:6
+                            shl conv u32: bitAnd /b2 u8:63 } } u32:6
                             conv u32: bitAnd /b3 u8:63.
             if or lt /cp u32:65536 } gt /cp u32:1114111
                 return tupNew: false l/dcVal: } }.
@@ -298,26 +293,25 @@ pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
 : Encodes a single-line comment (`Dc 246` inline or `Dc 247` newline
 : .. `Dc 248`) from UTF-8 `text`.
 pub v/tup: b l/dcVal }/tokComment b/inline l/u8/text
-    const dcVal/openDc
-        if /inline dcShort u32:246 } dcShort u32:247.
+    const dcVal/openDc if /inline dcShort u32:246 } dcShort u32:247.
     if eq len /text } u64:0
         return
             tupNew:
                 true
-                l/dcVal: /openDc dcUnicode u32:32 } dcShort u32:248 }
+                l/dcVal:
+                    /openDc
+                    dcUnicode u32:32
+                    dcShort u32:248
+                }
             }.
     const tup: b l/dcVal }/dec decodeUtf8ToDcVals /text.
-    if not field /dec u32:0
-        return tupNew: false l/dcVal: } }.
+    if not field /dec u32:0 } } return tupNew: false l/dcVal: } }.
     const l/dcVal/chars field /dec u32:1.
     const buf/dcVal/out bufNew dcVal: add len /chars } u64:2.
     bufPush /out /openDc.
     foreach dcVal/ch: /chars
         const u32/sid dcShortId /ch.
-        if
-                or
-                    eq /sid u32:248
-                    or eq /sid u32:255 } eq /sid u32:2239
+        if or eq /sid u32:248 } or eq /sid u32:255 } eq /sid u32:2239
             bufPush /out dcShort u32:255.
         bufPush /out /ch.
     bufPush /out dcShort u32:248.
@@ -326,31 +320,30 @@ pub v/tup: b l/dcVal }/tokComment b/inline l/u8/text
 : Built-in type keywords unified across StageL 3 and StageR 3.
 const l/l/u8/builtinTypeWords
     l/l/u8:
-        b"b" b"u8" b"i32" b"u32" b"i64" b"u64" b"i128" b"u128"
-        b"int" b"rat" b"void" b"never" b"dc" b"dcs" b"s" b"error"
-        b"view" b"cursor" b"l" b"buf" b"tup" b"option" b"result" b"v"
+        b"b" b"u8" b"i32" b"u32" b"i64" b"u64" b"i128" b"u128" b"int"
+        b"rat" b"void" b"never" b"dc" b"dcs" b"s" b"error" b"view"
+        b"cursor" b"l" b"buf" b"tup" b"option" b"result" b"v"
     }.
 
 : Built-in head keywords and core verbs unified across StageL 3 and
 : StageR 3.
 const l/l/u8/builtinHeadWords
     l/l/u8:
-        b"ns" b"use" b"pub" b"struct" b"brand" b"type" b"enum"
-        b"test" b"let" b"const" b"set" b"if" b"elif" b"while"
-        b"foreach" b"match" b"case" b"else" b"break" b"continue"
-        b"return" b"rec" b"fault" b"nop" b"true" b"false"
-        b"unimplemented" b"bufNew" b"tupNew" b"structNew" b"field"
-        b"with" b"wrap" b"unwrap" b"conv" b"bitcast" b"neg" b"bitNot"
-        b"not" b"clz" b"ctz" b"popcnt" b"len" b"bufFreeze" b"isSome"
-        b"isNone" b"isOk" b"isErr" b"byteLen" b"dcFromU128"
-        b"u128FromDc" b"dcsFromS" b"sFromDcs" b"requestCapability"
-        b"unwrapSome" b"unwrapOk" b"unwrapErr" b"add" b"sub" b"mul"
-        b"div" b"rem" b"mod" b"truncRem" b"wrapAdd" b"wrapSub"
-        b"wrapMul" b"bitAnd" b"bitOr" b"bitXor" b"shl" b"shr" b"rotl"
-        b"rotr" b"and" b"or" b"eq" b"ne" b"lt" b"le" b"gt" b"ge"
-        b"get" b"concat" b"bufFill" b"bufPush" b"bufExtend"
-        b"unwrapOr" b"okOr" b"makeRat" b"explode" b"implode" b"slice"
-        b"bufSet"
+        b"ns" b"use" b"pub" b"struct" b"brand" b"type" b"enum" b"test"
+        b"let" b"const" b"set" b"if" b"elif" b"while" b"foreach"
+        b"match" b"case" b"else" b"break" b"continue" b"return" b"rec"
+        b"fault" b"nop" b"true" b"false" b"unimplemented" b"bufNew"
+        b"tupNew" b"structNew" b"field" b"with" b"wrap" b"unwrap"
+        b"conv" b"bitcast" b"neg" b"bitNot" b"not" b"clz" b"ctz"
+        b"popcnt" b"len" b"bufFreeze" b"isSome" b"isNone" b"isOk"
+        b"isErr" b"byteLen" b"dcFromU128" b"u128FromDc" b"dcsFromS"
+        b"sFromDcs" b"requestCapability" b"unwrapSome" b"unwrapOk"
+        b"unwrapErr" b"add" b"sub" b"mul" b"div" b"rem" b"mod"
+        b"truncRem" b"wrapAdd" b"wrapSub" b"wrapMul" b"bitAnd"
+        b"bitOr" b"bitXor" b"shl" b"shr" b"rotl" b"rotr" b"and" b"or"
+        b"eq" b"ne" b"lt" b"le" b"gt" b"ge" b"get" b"concat"
+        b"bufFill" b"bufPush" b"bufExtend" b"unwrapOr" b"okOr"
+        b"makeRat" b"explode" b"implode" b"slice" b"bufSet"
     }.
 
 : Overloadable standard-library operator verbs in StageL 3 `std/*`.
@@ -375,10 +368,10 @@ pub v/b/isValidIdent l/u8/name
         out false
     const u64/n len /name.
     if eq /n u64:0 } return false.
-    if not isAsciiIdentStart get /name u64:0 } } return false.
+    if not isAsciiIdentStart get /name u64:0 } } } return false.
     let u64/i u64:1.
     while lt /i /n
-        if not isAsciiIdentCont get /name /i } } return false.
+        if not isAsciiIdentCont get /name /i } } } return false.
         set /i add /i u64:1.
     true.
 
@@ -386,7 +379,8 @@ pub v/b/isValidIdent l/u8/name
 : message.
 pub v/l/u8/checkValidIdent l/u8/name u64/line u64/col l/u8/role
     if isValidIdent /name } return b"".
-    implode b""
+    implode
+        b""
         l/l/u8:
             b"Invalid " /role b" identifier '" /name b"' at "
             fmtSpan /line /col
@@ -398,11 +392,12 @@ pub v/l/u8/checkTypeDeclIdent l/u8/name u64/line u64/col l/u8/role
     if gt len /err } u64:0 } return /err.
     if containsAsciiCi /builtinTypeWords /name
         return
-            implode b""
+            implode
+                b""
                 l/l/u8:
                     b"Built-in type keyword '" /name
-                    b"' cannot be used as " /role
-                    b" identifier at " fmtSpan /line /col
+                    b"' cannot be used as " /role b" identifier at "
+                    fmtSpan /line /col
                 }.
     b"".
 
@@ -411,11 +406,14 @@ pub v/l/u8/checkRoutineDeclIdent l/u8/name u64/line u64/col
         b/allowStdOverloads
     const l/u8/err checkValidIdent /name /line /col b"routine".
     if gt len /err } u64:0 } return /err.
-    if and /allowStdOverloads containsAsciiCi /overloadableStdVerbs /name
+    if
+            and /allowStdOverloads
+                containsAsciiCi /overloadableStdVerbs /name
         return b"".
     if containsAsciiCi /builtinHeadWords /name
         return
-            implode b""
+            implode
+                b""
                 l/l/u8:
                     b"Built-in keyword or verb '" /name
                     b"' cannot be used as routine identifier at "
@@ -439,12 +437,12 @@ pub v/tup: b u128Val }/parseDecimalU128 l/u8/digits
     let u64/i u64:0.
     while lt /i /n
         const u8/ch get /digits /i.
-        if not isAsciiDigit /ch } return tupNew: false /u128Zero }.
+        if not isAsciiDigit /ch } } return tupNew: false /u128Zero }.
         const tup: b u128Val u8 }/m u128TryMul /acc /ten.
-        if not field /m u32:0 } return tupNew: false /u128Zero }.
+        if not field /m u32:0 } } return tupNew: false /u128Zero }.
         const tup: b u128Val u8 }/a
             u128TryAdd field /m u32:1 } u128From sub /ch u8:48.
-        if not field /a u32:0 } return tupNew: false /u128Zero }.
+        if not field /a u32:0 } } return tupNew: false /u128Zero }.
         set /acc field /a u32:1.
         set /i add /i u64:1.
     tupNew: true /acc }.
@@ -460,7 +458,11 @@ pub v/tup: b dcVal l/u8 }/parseDcShorthand l/u8/raw
         in b"u41"
         out tupNew: true structNew dcVal: u64:65 u64:0 } b"" }
         in b"L5"
-        out tupNew: false structNew dcVal: u64:0 u64:0 } b"Invalid Dc shorthand 'L5'" }
+        out
+            tupNew:
+                false structNew dcVal: u64:0 u64:0 }
+                b"Invalid Dc shorthand 'L5'"
+            }
     const dcVal/zeroDc dcNew u64:0 u64:0.
     const l/u8/trimmed trimAscii /raw.
     const l/u8/errMsg
@@ -478,8 +480,7 @@ pub v/tup: b dcVal l/u8 }/parseDcShorthand l/u8/raw
         while lt /i /hlen
             const u8/hc get /hex /i.
             if isAsciiDigit /hc
-                set /cp
-                    add mul /cp u64:16 } conv u64: sub /hc u8:48.
+                set /cp add mul /cp u64:16 } conv u64: sub /hc u8:48.
             elif and ge /hc u8:97 } le /hc u8:102
                 set /cp
                     add
@@ -540,8 +541,7 @@ pub v/tup: b b l/dcVal l/u8 }/parseFixedTypedIntTokens l/u8/word
         in b"u32:42" u64:1 u64:1 false
         out
             tupNew:
-                true
-                true
+                true true
                 l/dcVal:
                     structNew dcVal: u64:1114118 u64:0 }
                     structNew dcVal: u64:2228431 u64:0 }
@@ -600,7 +600,8 @@ pub v/tup: b b l/dcVal l/u8 }/parseFixedTypedIntTokens l/u8/word
     else
         return tupNew: false true l/dcVal: } b"" }.
     const l/u8/errMsg
-        implode b""
+        implode
+            b""
             l/l/u8:
                 b"Invalid " /tyPart b" literal '" /word b"' at "
                 fmtSpan /line /col
@@ -617,9 +618,4 @@ pub v/tup: b b l/dcVal l/u8 }/parseFixedTypedIntTokens l/u8/word
     if not u128Le /mag /lim
         return tupNew: true false l/dcVal: } /errMsg }.
     const b/effNeg and /rawNeg ne /mag /u128Zero.
-    tupNew:
-        true
-        true
-        tokTypedNumberU128 /fmtId /effNeg /mag
-        b""
-    }.
+    tupNew: true true tokTypedNumberU128 /fmtId /effNeg /mag } b"" }.

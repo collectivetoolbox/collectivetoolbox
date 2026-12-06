@@ -1137,18 +1137,32 @@ fn write_byte_chunks_binary_concat(
     out: &mut String,
     chunks: &[String],
     indent: usize,
+    trailing_cols: usize,
 ) {
     match chunks {
         [] => out.push_str("b\"\""),
         [single] => out.push_str(single),
         [first, second] => {
-            let child_indent = indent.saturating_add(4);
-            out.push_str("concat\n");
-            write_indent(out, child_indent);
-            out.push_str(first);
-            out.push('\n');
-            write_indent(out, child_indent);
-            out.push_str(second);
+            let inline_cols = cur_line_cols(out)
+                .saturating_add(7)
+                .saturating_add(first.chars().count())
+                .saturating_add(1)
+                .saturating_add(second.chars().count())
+                .saturating_add(trailing_cols);
+            if inline_cols <= MAX_STAGEL_LINE_COLS {
+                out.push_str("concat ");
+                out.push_str(first);
+                out.push(' ');
+                out.push_str(second);
+            } else {
+                let child_indent = indent.saturating_add(4);
+                out.push_str("concat\n");
+                write_indent(out, child_indent);
+                out.push_str(first);
+                out.push('\n');
+                write_indent(out, child_indent);
+                out.push_str(second);
+            }
         }
         many => {
             let mid = many.len() / 2;
@@ -1156,10 +1170,15 @@ fn write_byte_chunks_binary_concat(
             let child_indent = indent.saturating_add(4);
             out.push_str("concat\n");
             write_indent(out, child_indent);
-            write_byte_chunks_binary_concat(out, left, child_indent);
+            write_byte_chunks_binary_concat(out, left, child_indent, 0);
             out.push('\n');
             write_indent(out, child_indent);
-            write_byte_chunks_binary_concat(out, right, child_indent);
+            write_byte_chunks_binary_concat(
+                out,
+                right,
+                child_indent,
+                trailing_cols,
+            );
         }
     }
 }
@@ -1210,7 +1229,7 @@ fn write_byte_literal_wrapped(
     let est_leaf_indent = c_indent.saturating_add(16).min(52);
     let chunks =
         split_byte_literal_chunks(bytes, est_leaf_indent, trailing_cols)?;
-    write_byte_chunks_binary_concat(out, &chunks, c_indent);
+    write_byte_chunks_binary_concat(out, &chunks, c_indent, trailing_cols);
     Ok(())
 }
 
@@ -1259,7 +1278,7 @@ fn write_dcts_literal_wrapped(
     let est_leaf_indent = c_indent.saturating_add(16).min(52);
     let chunks =
         split_dcts_literal_chunks(&units, est_leaf_indent, trailing_cols)?;
-    write_byte_chunks_binary_concat(out, &chunks, c_indent);
+    write_byte_chunks_binary_concat(out, &chunks, c_indent, trailing_cols);
     Ok(())
 }
 

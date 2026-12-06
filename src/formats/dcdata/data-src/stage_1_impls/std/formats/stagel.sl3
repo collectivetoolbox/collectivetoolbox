@@ -19,7 +19,8 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: Stage 1 self-hosted StageL 3 (`.sl3` -> `Dc 2192..Dc 2193` Token Dcs)
+: Stage 1 self-hosted StageL 3 (`.sl3` -> `Dc 2192..Dc 2193` Token
+: Dcs)
 : public entry points and contract tests.
 ns std/formats/stagel.
 use std/dctf: dcVal dcShort dcShortId encodeDcStream }.
@@ -42,7 +43,7 @@ pub v/tup: b l/u8 l/u8 }/tryCompileSl3SourceToDctf l/u8/source
 : faulting on syntax error.
 pub v/l/u8/compileSl3SourceToDctf l/u8/source
     const tup: b l/u8 l/u8 }/res tryCompileSl3SourceToDctf /source.
-    if not field /res u32:0 } fault field /res u32:1.
+    if not field /res u32:0 } } fault field /res u32:1.
 
 : Self-test verifying StageL 3 module parsing and negative syntax
 : diagnostics (no bare strings, no `{`, mandatory colons, no varargs).
@@ -52,8 +53,12 @@ v/b/checkSl3ParserSelfTest
         out true
     const tup: b l/dcVal l/u8 }/okMod
         tryParseSl3ToDcVals
-            b"ns demo//box./nstruct pt: u32 u32./npub v//u32//sumPt pt//p/n    add field //p u32:0 } field //p u32:1./n".
-    if not field /okMod u32:0 } return false.
+            concat
+                b"ns demo//box./nstruct pt: u32 u32./npub"
+                concat
+                    b" v//u32//sumPt pt//p/n    add field //p"
+                    b" u32:0 } field //p u32:1./n".
+    if not field /okMod u32:0 } } return false.
     const l/dcVal/toks field /okMod u32:1.
     if
             or
