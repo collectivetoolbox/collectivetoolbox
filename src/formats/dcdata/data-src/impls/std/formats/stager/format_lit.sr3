@@ -1,0 +1,885 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Literal rendering (`b"..."`, `"..."` Dcts), `<= 70`-column balanced
+: `concat` literal wrapping, comment/header formatting, and strict
+: line-style verification for `std/formats/stager/format`
+: (`std/formats/stager/format_lit`).
+ns std/formats/stager/format_lit.
+use std/dcs: cat formatDcShorthand dcShort }.
+use std/formats/stager/ast:
+    srComment srSymTarget srUseItem srUseDecl formatSymTarget
+    nonNegIntToDecS
+}.
+use std/formats/stager/decode_prim:
+    bytesStep shortSidAt formatIdAt readBinaryBytes
+}.
+use std/formats/stager/lint: splitSourceLines }.
+
+: Strict maximum line length (in Unicode scalar columns) for `.sr3`.
+pub u64/maxSrLineCols u64:70.
+
+: Decoded `(u128, nextPos)` step when scanning `@L<num>@` in Dcts.
+struct u128Step: u128/val u64/nextPos.
+
+: Returns the number of Unicode scalar columns in `text`.
+pub v/u64/sCols s/text
+    len dcsFromS /text.
+
+: Returns the current line column count of `out` (characters after the
+: last `'\n'`, or total characters if `out` has no newline).
+pub v/u64/curLineCols s/out
+    const l/dc/chars conv l/dc: dcsFromS /out.
+    const u64/n len /chars.
+    let u64/i /n.
+    while gt /i u64:0
+        set /i wrapSub /i u64:1.
+        if eq get /chars /i } option/dc:some dc:ua
+            return wrapSub /n wrapAdd /i u64:1.
+    /n.
+
+: Returns the leading space indent of the active trailing line of
+: `out`,
+: or `fallbackIndent` when `out` contains no newline yet.
+pub v/u64/activeLineIndent s/out u64/fallbackIndent
+    const l/dc/chars conv l/dc: dcsFromS /out.
+    const u64/n len /chars.
+    let u64/i /n.
+    let b/foundNl false.
+    let u64/lineStart u64:0.
+    while gt /i u64:0
+        set /i wrapSub /i u64:1.
+        if eq get /chars /i } option/dc:some dc:ua
+            set /foundNl true.
+            set /lineStart wrapAdd /i u64:1.
+            break.
+    if not /foundNl } return /fallbackIndent.
+    let u64/sp u64:0.
+    let u64/k /lineStart.
+    while lt /k /n
+        if eq get /chars /k } option/dc:some dc:u20
+            set /sp wrapAdd /sp u64:1.
+            set /k wrapAdd /k u64:1.
+        else
+            break.
+    /sp.
+
+: Trims the last `count` ASCII spaces from `out` when `out` ends with
+: a
+: freshly indented line of width `count`.
+pub v/s/trimTrailingIndent s/out u64/count
+    const l/dc/chars conv l/dc: dcsFromS /out.
+    const u64/n len /chars.
+    if lt /n /count } return /out.
+    match slice /chars u64:0 wrapSub /n /count
+        case some l/dc/prefix: sFromDcs conv dcs: /prefix.
+        case none: /out.
+
+: Builds an `s` containing `count` copies of scalar `ch`.
+pub v/s/repeatDc s/unit u64/count
+    if eq /count u64:0 } return "".
+    let buf/s/parts bufNew s: /count.
+    let u64/i u64:0.
+    while lt /i /count
+        bufPush /parts /unit.
+        set /i wrapAdd /i u64:1.
+    implode "" bufFreeze /parts.
+
+: Builds an `s` of `indent` ASCII space characters.
+pub v/s/indentSpaces u64/indent
+    repeatDc " " /indent.
+
+: Formats a `u128` integer as lowercase hexadecimal `l/dc`.
+v/l/dc/u128ToLowerHexDcs u128/val
+    if eq /val u128:0 } return l/dc: dc:u30 }.
+    let buf/dc/rev bufNew dc: u64:32.
+    let u128/cur /val.
+    while gt /cur u128:0
+        const u128/nib bitAnd /cur u128:15.
+        const dc/hd
+            if lt /nib u128:10
+                dcFromU128 wrapAdd u128:48 /nib.
+            else
+                dcFromU128 wrapAdd u128:87 /nib.
+        bufPush /rev /hd.
+        : Reason for fallback: shift count u32:4 < 128-bit width of
+        : u128.
+        set /cur unwrapOr shr /cur u32:4 } u128:0.
+    const l/dc/rlist bufFreeze /rev.
+    let buf/dc/out bufNew dc: len /rlist.
+    let u64/i len /rlist.
+    while gt /i u64:0
+        set /i wrapSub /i u64:1.
+        match get /rlist /i
+            case some dc/d: bufPush /out /d.
+            case none: nop.
+    bufFreeze /out.
+
+: Formats a `u8` byte as a 2-digit lowercase hex `l/dc`.
+v/l/dc/u8ToHex2Dcs u8/b
+    : Reason for fallback: shift count u32:4 < 8-bit width of u8.
+    const u8/hi unwrapOr shr /b u32:4 } u8:0.
+    const u8/lo bitAnd /b u8:15.
+    const dc/h0
+        if lt /hi u8:10
+            dcFromU128 conv u128: wrapAdd u8:48 /hi.
+        else
+            dcFromU128 conv u128: wrapAdd u8:87 /hi.
+    const dc/h1
+        if lt /lo u8:10
+            dcFromU128 conv u128: wrapAdd u8:48 /lo.
+        else
+            dcFromU128 conv u128: wrapAdd u8:87 /lo.
+    l/dc: /h0 /h1 }.
+
+: Tries reading an unsigned `u128` Dc numeral (`Dc 6 [f199] <digits>
+: Dc 7`)
+: starting at `pos` in `dclist` (for `@L<id>@` local references).
+v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
+    if ne shortSidAt /dclist /pos } u32:6
+        return option/u128Step:none.
+    let u64/cur wrapAdd /pos u64:1.
+    if eq formatIdAt /dclist /cur } u32:199
+        set /cur wrapAdd /cur u64:1.
+    if eq shortSidAt /dclist /cur } u32:11
+        return option/u128Step:none.
+    const u64/n len /dclist.
+    let u128/acc u128:0.
+    let u64/digits u64:0.
+    while lt /cur /n
+        const u32/sid shortSidAt /dclist /cur.
+        if eq /sid u32:7
+            if eq /digits u64:0 } return option/u128Step:none.
+            return
+                option/u128Step:some
+                    structNew u128Step:
+                        val: /acc
+                        nextPos: wrapAdd /cur u64:1
+                    }.
+        if or lt /sid u32:127 } gt /sid u32:190
+            return option/u128Step:none.
+        const u128/dig conv u128: wrapSub /sid u32:127.
+        match mul /acc u128:64
+            case err error/_e: return option/u128Step:none.
+            case ok u128/prod:
+                match add /prod /dig
+                    case err error/_e2: return option/u128Step:none.
+                    case ok u128/sum: set /acc /sum.
+        set /digits wrapAdd /digits u64:1.
+        set /cur wrapAdd /cur u64:1.
+    option/u128Step:none.
+
+: Converts `dclist` to canonical Dcts characters matching
+: `dclist_to_dcts_string` in `dcts.rs`.
+pub v/l/dc/dcsToDctsChars l/dc/dclist
+    let buf/dc/out bufNew dc: wrapAdd len /dclist } u64:8.
+    const u64/n len /dclist.
+    let u64/i u64:0.
+    while lt /i /n
+        const dc/c
+            match get /dclist /i
+                case some dc/v: /v.
+                case none: break.
+        const u128/dcid u128FromDc /c.
+        if eq /dcid u128:64
+            bufPush /out dc:u40.
+            bufPush /out dc:u40.
+            set /i wrapAdd /i u64:1.
+        elif le /dcid u128:1114111
+            if and ge /dcid u128:55296 } le /dcid u128:57343
+                bufPush /out dc:u40.
+                bufPush /out dc:u75.
+                bufExtend /out u128ToLowerHexDcs /dcid.
+                bufPush /out dc:u40.
+            else
+                bufPush /out /c.
+            set /i wrapAdd /i u64:1.
+        elif eq /dcid u128:1114408
+            match tryReadDcNumberU128 /dclist wrapAdd /i u64:1
+                case some u128Step/ns:
+                    bufPush /out dc:u40.
+                    bufPush /out dc:u4c.
+                    bufExtend /out
+                        conv l/dc:
+                            dcsFromS
+                                nonNegIntToDecS
+                                    conv int: field /ns val:.
+                    bufPush /out dc:u40.
+                    set /i field /ns nextPos:.
+                case none:
+                    bufExtend /out
+                        l/dc: dc:u40 dc:u32 dc:u39 dc:u36 dc:u40 }.
+                    set /i wrapAdd /i u64:1.
+        elif and ge /dcid u128:1114112 } le /dcid u128:2228223
+            const u128/sid wrapSub /dcid u128:1114112.
+            bufPush /out dc:u40.
+            bufExtend /out
+                conv l/dc: dcsFromS nonNegIntToDecS conv int: /sid.
+            bufPush /out dc:u40.
+            set /i wrapAdd /i u64:1.
+        elif and ge /dcid u128:2228224 } le /dcid u128:3342335
+            const u128/fid wrapSub /dcid u128:2228224.
+            bufPush /out dc:u40.
+            bufPush /out dc:u66.
+            bufExtend /out
+                conv l/dc: dcsFromS nonNegIntToDecS conv int: /fid.
+            bufPush /out dc:u40.
+            set /i wrapAdd /i u64:1.
+        else
+            bufPush /out dc:u40.
+            bufPush /out dc:u6c.
+            bufExtend /out
+                conv l/dc: dcsFromS nonNegIntToDecS conv int: /dcid.
+            bufPush /out dc:u40.
+            set /i wrapAdd /i u64:1.
+    bufFreeze /out.
+
+: Renders `chars` with StageL/StageR `/`-escapes (`hexAbove7e` escapes
+: bytes `> 0x7E` as `/xHH` for `b"..."`).
+v/l/dc/slashEscapeChars l/dc/chars b/hexAbove7e
+    let buf/dc/out bufNew dc: wrapAdd len /chars } u64:8.
+    foreach dc/c: /chars
+        const u128/u u128FromDc /c.
+        if eq /u u128:34
+            bufExtend /out l/dc: dc:u2f dc:u22 }.
+        elif eq /u u128:47
+            bufExtend /out l/dc: dc:u2f dc:u2f }.
+        elif eq /u u128:0
+            bufExtend /out l/dc: dc:u2f dc:u30 }.
+        elif eq /u u128:7
+            bufExtend /out l/dc: dc:u2f dc:u61 }.
+        elif eq /u u128:8
+            bufExtend /out l/dc: dc:u2f dc:u62 }.
+        elif eq /u u128:9
+            bufExtend /out l/dc: dc:u2f dc:u74 }.
+        elif eq /u u128:10
+            bufExtend /out l/dc: dc:u2f dc:u6e }.
+        elif eq /u u128:11
+            bufExtend /out l/dc: dc:u2f dc:u76 }.
+        elif eq /u u128:12
+            bufExtend /out l/dc: dc:u2f dc:u66 }.
+        elif eq /u u128:13
+            bufExtend /out l/dc: dc:u2f dc:u72 }.
+        elif
+                or
+                    lt /u u128:32
+                    or eq /u u128:127 } and /hexAbove7e gt /u u128:126
+            : Reason for fallback: u <= 255 in byte literals and
+            : control
+            : range (< 32 or == 127) in Dcts strings.
+            const u8/b unwrapOr conv u8: /u } u8:0.
+            bufExtend /out l/dc: dc:u2f dc:u78 }.
+            bufExtend /out u8ToHex2Dcs /b.
+        else
+            bufPush /out /c.
+    bufFreeze /out.
+
+: Renders a `b"..."` byte literal into StageL/StageR source text.
+pub v/s/renderByteLiteral l/u8/bytes
+    test
+        in b"a/0/n/"//"
+        out "b/"a//0//n///"/////""
+    let buf/dc/raw bufNew dc: len /bytes.
+    foreach u8/b: /bytes
+        bufPush /raw dcFromU128 conv u128: /b.
+    const l/dc/esc slashEscapeChars bufFreeze /raw } true.
+    let buf/dc/out bufNew dc: wrapAdd len /esc } u64:3.
+    bufPush /out dc:u62.
+    bufPush /out dc:u22.
+    bufExtend /out /esc.
+    bufPush /out dc:u22.
+    sFromDcs conv dcs: bufFreeze /out.
+
+: Renders a `"..."` Dcts `s` literal into StageR 3 source text.
+pub v/s/renderDctsLiteral l/dc/value
+    test
+        in l/dc: dc:u48 dc:u69 dc:u20 dc:u40 dc:256 }
+        out "/"Hi @@@@@@256@@/""
+    const l/dc/dcts dcsToDctsChars /value.
+    const l/dc/esc slashEscapeChars /dcts false.
+    let buf/dc/out bufNew dc: wrapAdd len /esc } u64:2.
+    bufPush /out dc:u22.
+    bufExtend /out /esc.
+    bufPush /out dc:u22.
+    sFromDcs conv dcs: bufFreeze /out.
+
+: Segments a validated mixed-mode `s` character list into atomic units
+: (`[Dc 255, escaped]`, `Dc 203..Dc 204` binary frames, or single
+: Dcs).
+pub v/result/l/l/dc/sAtomicUnits l/dc/chars
+    let buf/l/dc/units bufNew l/dc: len /chars.
+    const u64/n len /chars.
+    let u64/idx u64:0.
+    while lt /idx /n
+        const dc/ch okOr? get /chars /idx } error:invalidEncoding.
+        const u32/sid shortSidAt /chars /idx.
+        if eq /sid u32:255
+            const dc/esc
+                okOr?
+                    get /chars wrapAdd /idx u64:1
+                    error:invalidEncoding.
+            bufPush /units l/dc: dc:255 /esc }.
+            set /idx wrapAdd /idx u64:2.
+        elif eq /sid u32:203
+            const bytesStep/bs readBinaryBytes? /chars /idx.
+            const u64/nextIdx field /bs nextPos:.
+            const l/dc/frame
+                okOr?
+                    slice /chars /idx /nextIdx
+                    error:invalidEncoding.
+            bufPush /units /frame.
+            set /idx /nextIdx.
+        elif eq /sid u32:204
+            return result/l/l/dc:err error:invalidEncoding.
+        else
+            bufPush /units l/dc: /ch }.
+            set /idx wrapAdd /idx u64:1.
+    result/l/l/dc:ok bufFreeze /units.
+
+: Splits `bytes` into `b"..."` literal chunks fitting within
+: `maxSrLineCols` at `chunkIndent`.
+v/result/l/s/splitByteLiteralChunks l/u8/bytes u64/chunkIndent
+        u64/lastTrailingCols
+    let buf/s/chunks bufNew s: u64:4.
+    const u64/n len /bytes.
+    let u64/pos u64:0.
+    while lt /pos /n
+        const l/u8/remSlice
+            okOr? slice /bytes /pos /n } error:outOfBounds.
+        const s/remLit renderByteLiteral /remSlice.
+        if
+                and
+                    gt len /chunks } u64:0
+                    le
+                        wrapAdd
+                            wrapAdd /chunkIndent sCols /remLit
+                            /lastTrailingCols
+                        /maxSrLineCols
+            bufPush /chunks /remLit.
+            break.
+        const u64/rawAvail
+            if gt /maxSrLineCols /chunkIndent
+                wrapSub /maxSrLineCols /chunkIndent.
+            else
+                u64:0.
+        const u64/avail if lt /rawAvail u64:4 } u64:4 /rawAvail.
+        const u64/maxEnd
+            if eq len /chunks } u64:0
+                if gt /n u64:1 } wrapSub /n u64:1 } u64:1.
+            else
+                /n.
+        let u64/end
+            if lt wrapAdd /pos u64:1 } /n } wrapAdd /pos u64:1 } /n.
+        while lt /end /maxEnd
+            const u64/nextEnd wrapAdd /end u64:1.
+            const l/u8/candSlice
+                okOr? slice /bytes /pos /nextEnd } error:outOfBounds.
+            const s/candLit renderByteLiteral /candSlice.
+            const u64/tr if eq /nextEnd /n } /lastTrailingCols u64:0.
+            if le wrapAdd sCols /candLit } /tr } /avail
+                set /end /nextEnd.
+            else
+                break.
+        const l/u8/piece
+            okOr? slice /bytes /pos /end } error:outOfBounds.
+        bufPush /chunks renderByteLiteral /piece.
+        set /pos /end.
+    result/l/s:ok bufFreeze /chunks.
+
+: Flattens `units[start..end]` into a single `l/dc`.
+v/l/dc/flattenUnitSlice l/l/dc/units u64/start u64/end
+    let buf/dc/out bufNew dc: wrapSub /end /start.
+    let u64/i /start.
+    while lt /i /end
+        match get /units /i
+            case some l/dc/u: bufExtend /out /u.
+            case none: nop.
+        set /i wrapAdd /i u64:1.
+    bufFreeze /out.
+
+: Splits atomic `s` `units` into `"..."` Dcts chunks fitting within
+: `maxSrLineCols` at `chunkIndent`.
+v/l/s/splitDctsLiteralChunks l/l/dc/units u64/chunkIndent
+        u64/lastTrailingCols
+    let buf/s/chunks bufNew s: u64:4.
+    const u64/n len /units.
+    let u64/pos u64:0.
+    while lt /pos /n
+        const s/remLit
+            renderDctsLiteral flattenUnitSlice /units /pos /n.
+        if
+                and
+                    gt len /chunks } u64:0
+                    le
+                        wrapAdd
+                            wrapAdd /chunkIndent sCols /remLit
+                            /lastTrailingCols
+                        /maxSrLineCols
+            bufPush /chunks /remLit.
+            break.
+        const u64/rawAvail
+            if gt /maxSrLineCols /chunkIndent
+                wrapSub /maxSrLineCols /chunkIndent.
+            else
+                u64:0.
+        const u64/avail if lt /rawAvail u64:3 } u64:3 /rawAvail.
+        const u64/maxEnd
+            if eq len /chunks } u64:0
+                if gt /n u64:1 } wrapSub /n u64:1 } u64:1.
+            else
+                /n.
+        let u64/end
+            if lt wrapAdd /pos u64:1 } /n } wrapAdd /pos u64:1 } /n.
+        while lt /end /maxEnd
+            const u64/nextEnd wrapAdd /end u64:1.
+            const s/candLit
+                renderDctsLiteral
+                    flattenUnitSlice /units /pos /nextEnd.
+            const u64/tr if eq /nextEnd /n } /lastTrailingCols u64:0.
+            if le wrapAdd sCols /candLit } /tr } /avail
+                set /end /nextEnd.
+            else
+                break.
+        bufPush /chunks
+            renderDctsLiteral flattenUnitSlice /units /pos /end.
+        set /pos /end.
+    bufFreeze /chunks.
+
+: Appends a balanced binary `concat` tree of rendered literal `chunks`
+: onto `out`.
+v/s/appendChunksBinaryConcat s/out l/s/chunks u64/indent
+        u64/trailingCols s/emptyLit
+    const u64/n len /chunks.
+    if eq /n u64:0 } return cat /out /emptyLit.
+    if eq /n u64:1
+        match get /chunks u64:0
+            case some s/single: return cat /out /single.
+            case none: return cat /out /emptyLit.
+    if eq /n u64:2
+        const s/first
+            match get /chunks u64:0
+                case some s/v: /v.
+                case none: "".
+        const s/second
+            match get /chunks u64:1
+                case some s/v: /v.
+                case none: "".
+        const u64/inlineCols
+            wrapAdd
+                wrapAdd
+                    wrapAdd
+                        wrapAdd curLineCols /out } u64:7
+                        sCols /first
+                    wrapAdd u64:1 sCols /second
+                /trailingCols.
+        if le /inlineCols /maxSrLineCols
+            return cat /out "concat " /first " " /second.
+        const u64/childIndent wrapAdd /indent u64:4.
+        const s/pad indentSpaces /childIndent.
+        return cat /out "concat/n" /pad /first "/n" /pad /second.
+    : Reason for fallback: divisor u64:2 is a non-zero constant.
+    const u64/mid unwrapOr div /n u64:2 } u64:1.
+    : Reason for fallback: 0 <= mid <= n is guaranteed by mid = n / 2.
+    const l/s/left unwrapOr slice /chunks u64:0 /mid } l/s: }.
+    : Reason for fallback: 0 <= mid <= n is guaranteed by mid = n / 2.
+    const l/s/right unwrapOr slice /chunks /mid /n } l/s: }.
+    const u64/childIndent wrapAdd /indent u64:4.
+    const s/pad indentSpaces /childIndent.
+    const s/afterLeft
+        appendChunksBinaryConcat
+            cat /out "concat/n" /pad
+            /left
+            /childIndent
+            u64:0
+            /emptyLit.
+    appendChunksBinaryConcat
+        cat /afterLeft "/n" /pad
+        /right
+        /childIndent
+        /trailingCols
+        /emptyLit.
+
+: Appends a `b"..."` literal onto `out`, wrapping into a balanced
+: `concat` tree when exceeding `maxSrLineCols`.
+pub v/result/s/appendByteLiteralWrapped s/out l/u8/bytes u64/indent
+        u64/trailingCols
+    const s/full renderByteLiteral /bytes.
+    const u64/fullCols sCols /full.
+    const u64/curCol curLineCols /out.
+    if
+            le
+                wrapAdd wrapAdd /curCol /fullCols } /trailingCols
+                /maxSrLineCols
+        return result/s:ok cat /out /full.
+    const u64/contIndent wrapAdd /indent u64:4.
+    if
+            and
+                gt /curCol /indent
+                le
+                    wrapAdd
+                        wrapAdd /contIndent /fullCols
+                        /trailingCols
+                    /maxSrLineCols
+        return
+            result/s:ok
+                cat /out "/n" indentSpaces /contIndent } /full.
+    if le len /bytes } u64:1 } return result/s:ok cat /out /full.
+    let s/curOut /out.
+    let u64/cIndent /indent.
+    if gt /curCol /indent
+        set /curOut cat /curOut "/n" indentSpaces /contIndent.
+        set /cIndent /contIndent.
+    const u64/rawLeaf wrapAdd /cIndent u64:16.
+    const u64/estLeaf if gt /rawLeaf u64:52 } u64:52 /rawLeaf.
+    const l/s/chunks
+        splitByteLiteralChunks? /bytes /estLeaf /trailingCols.
+    result/s:ok
+        appendChunksBinaryConcat /curOut
+            /chunks
+            /cIndent
+            /trailingCols
+            "b/"/"".
+
+: Appends a `"..."` Dcts `s` literal onto `out`, wrapping into a
+: balanced `concat` tree along atomic `s` unit boundaries when
+: exceeding
+: `maxSrLineCols`.
+pub v/result/s/appendDctsLiteralWrapped s/out l/dc/value u64/indent
+        u64/trailingCols
+    const s/full renderDctsLiteral /value.
+    const u64/fullCols sCols /full.
+    const u64/curCol curLineCols /out.
+    if
+            le
+                wrapAdd wrapAdd /curCol /fullCols } /trailingCols
+                /maxSrLineCols
+        return result/s:ok cat /out /full.
+    const u64/contIndent wrapAdd /indent u64:4.
+    if
+            and
+                gt /curCol /indent
+                le
+                    wrapAdd
+                        wrapAdd /contIndent /fullCols
+                        /trailingCols
+                    /maxSrLineCols
+        return
+            result/s:ok
+                cat /out "/n" indentSpaces /contIndent } /full.
+    const l/l/dc/units sAtomicUnits? /value.
+    if le len /units } u64:1 } return result/s:ok cat /out /full.
+    let s/curOut /out.
+    let u64/cIndent /indent.
+    if gt /curCol /indent
+        set /curOut cat /curOut "/n" indentSpaces /contIndent.
+        set /cIndent /contIndent.
+    const u64/rawLeaf wrapAdd /cIndent u64:16.
+    const u64/estLeaf if gt /rawLeaf u64:52 } u64:52 /rawLeaf.
+    const l/s/chunks
+        splitDctsLiteralChunks /units /estLeaf /trailingCols.
+    result/s:ok
+        appendChunksBinaryConcat /curOut
+            /chunks
+            /cIndent
+            /trailingCols
+            "/"/"".
+
+: Returns `true` iff `c` is Unicode whitespace for comment
+: word-wrapping.
+v/b/isCommentWsDc dc/c
+    const u128/u u128FromDc /c.
+    or
+        eq /u u128:32
+        or eq /u u128:9 } or eq /u u128:13 } eq /u u128:10.
+
+: Trims trailing whitespace from `text`.
+pub v/s/trimEndWsS s/text
+    const l/dc/chars conv l/dc: dcsFromS /text.
+    let u64/end len /chars.
+    while gt /end u64:0
+        match get /chars wrapSub /end u64:1
+            case none: break.
+            case some dc/c:
+                if isCommentWsDc /c
+                    set /end wrapSub /end u64:1.
+                else
+                    break.
+    match slice /chars u64:0 /end
+        case some l/dc/pre: sFromDcs conv dcs: /pre.
+        case none: "".
+
+: Trims leading whitespace from `text`.
+v/s/trimStartWsS s/text
+    const l/dc/chars conv l/dc: dcsFromS /text.
+    const u64/n len /chars.
+    let u64/st u64:0.
+    while lt /st /n
+        match get /chars /st
+            case none: break.
+            case some dc/c:
+                if isCommentWsDc /c
+                    set /st wrapAdd /st u64:1.
+                else
+                    break.
+    match slice /chars /st /n
+        case some l/dc/suf: sFromDcs conv dcs: /suf.
+        case none: "".
+
+: Splits `text` on runs of whitespace into non-empty words.
+v/l/s/splitWsWordsS s/text
+    const l/dc/chars conv l/dc: dcsFromS /text.
+    const u64/n len /chars.
+    let buf/s/words bufNew s: u64:8.
+    let u64/i u64:0.
+    while lt /i /n
+        while lt /i /n
+            match get /chars /i
+                case none: break.
+                case some dc/c:
+                    if isCommentWsDc /c
+                        set /i wrapAdd /i u64:1.
+                    else
+                        break.
+        if ge /i /n } break.
+        const u64/ws /i.
+        while lt /i /n
+            match get /chars /i
+                case none: break.
+                case some dc/c:
+                    if isCommentWsDc /c
+                        break.
+                    else
+                        set /i wrapAdd /i u64:1.
+        match slice /chars /ws /i
+            case some l/dc/w: bufPush /words sFromDcs conv dcs: /w.
+            case none: nop.
+    bufFreeze /words.
+
+: Returns `true` iff `s` starts with `prefix`.
+pub v/b/sStartsWith s/text s/prefix
+    const l/dc/tc conv l/dc: dcsFromS /text.
+    const l/dc/pc conv l/dc: dcsFromS /prefix.
+    if lt len /tc } len /pc } } return false.
+    match slice /tc u64:0 len /pc
+        case some l/dc/head: eq /head /pc.
+        case none: false.
+
+: Returns `true` iff `text` ends with `suffix`.
+pub v/b/sEndsWith s/text s/suffix
+    const l/dc/tc conv l/dc: dcsFromS /text.
+    const l/dc/sc conv l/dc: dcsFromS /suffix.
+    if lt len /tc } len /sc } } return false.
+    match slice /tc wrapSub len /tc } len /sc } } len /tc
+        case some l/dc/tail: eq /tail /sc.
+        case none: false.
+
+: Formats one `: ...` comment (wrapping to `<= 70` columns, clamping
+: divider rules, and preserving `@dc` directives).
+pub v/s/formatCommentLine u64/indent srComment/comment
+    const s/pad indentSpaces /indent.
+    const s/trimmedEnd trimEndWsS field /comment text:.
+    if eq byteLen /trimmedEnd } u64:0 } return cat /pad ":/n".
+    const s/trimmedRule trimStartWsS /trimmedEnd.
+    if sStartsWith /trimmedRule "@@dc"
+        return cat /pad ": " /trimmedEnd "/n".
+    const u64/prefixCols wrapAdd /indent u64:2.
+    if le wrapAdd /prefixCols sCols /trimmedEnd } } /maxSrLineCols
+        return cat /pad ": " /trimmedEnd "/n".
+    const u64/maxBodyCols
+        if gt /maxSrLineCols /prefixCols
+            wrapSub /maxSrLineCols /prefixCols.
+        else
+            u64:1.
+    const l/dc/ruleChars conv l/dc: dcsFromS /trimmedRule.
+    if ge len /ruleChars } u64:4
+        let b/allDash true.
+        let b/allEq true.
+        foreach dc/rc: /ruleChars
+            if ne /rc dc:u2d } set /allDash false.
+            if ne /rc dc:u3d } set /allEq false.
+        if or /allDash /allEq
+            const s/unit if /allDash "-" "=".
+            return cat /pad ": " repeatDc /unit /maxBodyCols } "/n".
+    const l/dc/endChars conv l/dc: dcsFromS /trimmedEnd.
+    let u64/leadSp u64:0.
+    while lt /leadSp len /endChars
+        if eq get /endChars /leadSp } option/dc:some dc:u20
+            set /leadSp wrapAdd /leadSp u64:1.
+        else
+            break.
+    const u64/keepInner if gt /leadSp u64:4 } u64:4 /leadSp.
+    const s/innerPad indentSpaces /keepInner.
+    let buf/s/lines bufNew s: u64:4.
+    let s/current /innerPad.
+    foreach s/word: splitWsWordsS /trimmedEnd
+        const u64/wCols sCols /word.
+        if eq byteLen trimStartWsS /current } } u64:0
+            set /current cat /current /word.
+        elif
+                le
+                    wrapAdd wrapAdd sCols /current } u64:1 } /wCols
+                    /maxBodyCols
+            set /current cat /current " " /word.
+        else
+            bufPush /lines cat /pad ": " trimEndWsS /current } "/n".
+            set /current cat /innerPad /word.
+    if gt byteLen trimStartWsS /current } } u64:0
+        bufPush /lines cat /pad ": " trimEndWsS /current } "/n".
+    implode "" bufFreeze /lines.
+
+: Formats a declaration header prefix (comments, `: @dc ...`, indent,
+: `const` / `pub [dc/<sh>]`).
+pub v/s/formatDeclHeaderPrefix u64/indent l/srComment/commentsBefore
+        b/isPub b/pubDcSyntax option/dc/dcId option/s/privateKw
+    let buf/s/parts bufNew s: wrapAdd len /commentsBefore } u64:4.
+    foreach srComment/c: /commentsBefore
+        bufPush /parts formatCommentLine /indent /c.
+    if not /pubDcSyntax
+        match /dcId
+            case some dc/d:
+                bufPush /parts
+                    cat
+                        indentSpaces /indent
+                        ": @@dc "
+                        formatDcShorthand /d
+                        "/n".
+            case none: nop.
+    bufPush /parts indentSpaces /indent.
+    match /privateKw
+        case some s/kw: bufPush /parts cat /kw " ".
+        case none:
+            if /isPub
+                bufPush /parts "pub ".
+                if /pubDcSyntax
+                    match /dcId
+                        case some dc/d:
+                            bufPush /parts
+                                cat "dc//" formatDcShorthand /d } " ".
+                        case none: nop.
+    implode "" bufFreeze /parts.
+
+: Formats a top-level `use path: items }.` import statement, wrapping
+: to
+: 4-space indented lines when exceeding `maxSrLineCols`.
+pub v/s/formatUseImport srUseDecl/u
+    let buf/s/out bufNew s: u64:8.
+    foreach srComment/c: field /u commentsBefore:
+        bufPush /out formatCommentLine u64:0 /c.
+    let buf/s/itemStrs bufNew s: len field /u items:.
+    foreach srUseItem/item: field /u items:
+        const s/tstr formatSymTarget field /item target:.
+        const s/fullItem
+            match field /item alias:
+                case some s/al: cat /tstr " as " /al.
+                case none: /tstr.
+        bufPush /itemStrs /fullItem.
+    const l/s/istrs bufFreeze /itemStrs.
+    const s/head cat "use " implode "//" field /u path: } } ":".
+    const s/single cat /head " " implode " " /istrs } " }.".
+    if le sCols /single } /maxSrLineCols
+        bufPush /out cat /single "/n".
+        return implode "" bufFreeze /out.
+    bufPush /out cat /head "/n".
+    let s/curLine "".
+    foreach s/is: /istrs
+        if eq byteLen /curLine } u64:0
+            set /curLine cat "    " /is.
+        elif
+                le
+                    wrapAdd wrapAdd sCols /curLine } u64:1 } sCols /is
+                    /maxSrLineCols
+            set /curLine cat /curLine " " /is.
+        else
+            bufPush /out cat /curLine "/n".
+            set /curLine cat "    " /is.
+    if gt byteLen /curLine } u64:0 } bufPush /out cat /curLine "/n".
+    bufPush /out "}./n".
+    implode "" bufFreeze /out.
+
+: Returns `true` iff `line` starts a top-level verb header (`v/...`,
+: `pub v/...`, or `pub dc/<sh> v/...`).
+v/b/isTopLevelVerbHeaderLine s/line
+    if or sStartsWith /line "v//" } sStartsWith /line "pub v//"
+        return true.
+    if sStartsWith /line "pub dc//"
+        const l/dc/chars conv l/dc: dcsFromS /line.
+        const u64/n len /chars.
+        let u64/i u64:7.
+        while lt /i /n
+            if eq get /chars /i } option/dc:some dc:u20
+                match slice /chars wrapAdd /i u64:1 } /n
+                    case some l/dc/rest:
+                        return
+                            sStartsWith
+                                sFromDcs conv dcs: /rest
+                                "v//".
+                    case none: return false.
+            set /i wrapAdd /i u64:1.
+    false.
+
+: Verifies that every line in `formatted` obeys strict `<= 70`-column,
+: 4-space indentation, no-trailing-space, and blank-line-before-verb
+: rules (`verify_strict_formatted_lines` in `format.rs`).
+pub v/result/void/verifyStrictFormattedLines s/formatted
+    const l/s/lines splitSourceLines /formatted.
+    const u64/n len /lines.
+    let u64/idx u64:0.
+    while lt /idx /n
+        const s/line
+            match get /lines /idx
+                case some s/l: /l.
+                case none: "".
+        if gt sCols /line } /maxSrLineCols
+            return result/void:err error:outOfBounds.
+        if sEndsWith /line " "
+            return result/void:err error:invalidEncoding.
+        const l/dc/chars conv l/dc: dcsFromS /line.
+        if gt len /chars } u64:0
+            let u64/lead u64:0.
+            while lt /lead len /chars
+                if eq get /chars /lead } option/dc:some dc:u20
+                    set /lead wrapAdd /lead u64:1.
+                else
+                    break.
+            : Reason for fallback: divisor u64:4 is non-zero.
+            if ne unwrapOr mod /lead u64:4 } u64:0 } u64:0
+                return result/void:err error:invalidEncoding.
+        if isTopLevelVerbHeaderLine /line
+            let u64/above /idx.
+            while gt /above u64:0
+                const u64/prevIdx wrapSub /above u64:1.
+                const s/prevLine
+                    match get /lines /prevIdx
+                        case some s/pl: /pl.
+                        case none: "".
+                if sStartsWith /prevLine ":"
+                    set /above /prevIdx.
+                else
+                    break.
+            if gt /above u64:0
+                const s/beforeBlock
+                    match get /lines wrapSub /above u64:1
+                        case some s/bl: /bl.
+                        case none: "".
+                if gt byteLen /beforeBlock } u64:0
+                    return result/void:err error:parseFailure.
+        set /idx wrapAdd /idx u64:1.
+    result/void:ok nop.

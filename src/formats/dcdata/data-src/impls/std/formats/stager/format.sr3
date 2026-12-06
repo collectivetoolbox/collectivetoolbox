@@ -1,0 +1,347 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Canonical `<= 70`-column StageR 3 (`.sr3`) top-level declaration and
+: module formatter (`std/formats/stager/format`), matching
+: `dc_tokens/format.rs`.
+ns std/formats/stager/format.
+use std/dcs: cat }.
+use std/formats/stager/ast:
+    srComment srType srFieldDecl srEnumVarDecl srUseDecl srRoutineDecl
+    srPosStructDecl srNamedStructDecl srBrandDecl srEnumDecl
+    srTopValueDecl srTopDecl srModule formatSrType
+}.
+use std/formats/stager/decode: decodeModuleFromDcTokens }.
+use std/formats/stager/encode: encodeModuleToDcTokens }.
+use std/formats/stager/format_lit:
+    maxSrLineCols sCols curLineCols indentSpaces sEndsWith
+    formatCommentLine formatDeclHeaderPrefix formatUseImport
+    verifyStrictFormattedLines
+}.
+use std/formats/stager/format_expr:
+    fmtOut trySingleLineExpr appendExprWrapped appendRoutine
+}.
+
+: Formats a single top-level item (`srTopDecl`) into canonical `.sr3`
+: source lines (always ending with `'\n'`).
+pub v/result/s/formatTopDeclToSr3 srTopDecl/item
+    match /item
+        case comment srComment/c:
+            result/s:ok formatCommentLine u64:0 /c.
+        case routine srRoutineDecl/r: appendRoutine "" /r u64:0 false.
+        case brandType srBrandDecl/b:
+            const s/pre
+                formatDeclHeaderPrefix u64:0
+                    field /b commentsBefore:
+                    field /b isPub:
+                    field /b pubDcSyntax:
+                    field /b dcId:
+                    option/s:none.
+            const s/kw if field /b isOpaque: } "type" "brand".
+            result/s:ok
+                cat /pre
+                    /kw
+                    " "
+                    formatSrType field /b innerTy:
+                    "//"
+                    field /b name:
+                    "./n".
+        case posStruct srPosStructDecl/s:
+            const s/head
+                cat
+                    formatDeclHeaderPrefix u64:0
+                        field /s commentsBefore:
+                        field /s isPub:
+                        field /s pubDcSyntax:
+                        field /s dcId:
+                        option/s:none
+                    "struct "
+                    field /s name:
+                    ":".
+            if field /s inlineBody:
+                let buf/s/tp
+                    bufNew s: wrapAdd len field /s fields: } } u64:2.
+                foreach srType/fty: field /s fields:
+                    bufPush /tp cat " " formatSrType /fty.
+                bufPush /tp ".".
+                const s/inlineTail implode "" bufFreeze /tp.
+                if
+                        le
+                            wrapAdd
+                                curLineCols /head
+                                sCols /inlineTail
+                            /maxSrLineCols
+                    return result/s:ok cat /head /inlineTail "/n".
+            let buf/s/lines
+                bufNew s: wrapAdd len field /s fields: } } u64:2.
+            bufPush /lines cat /head "/n".
+            foreach srType/fty: field /s fields:
+                bufPush /lines cat "    " formatSrType /fty } "./n".
+            result/s:ok implode "" bufFreeze /lines.
+        case namedStruct srNamedStructDecl/s:
+            const s/head
+                cat
+                    formatDeclHeaderPrefix u64:0
+                        field /s commentsBefore:
+                        field /s isPub:
+                        field /s pubDcSyntax:
+                        field /s dcId:
+                        option/s:none
+                    "struct "
+                    field /s name:
+                    ":".
+            let b/hasFieldComments false.
+            foreach srFieldDecl/fd: field /s fields:
+                if gt len field /fd commentsBefore: } } u64:0
+                    set /hasFieldComments true.
+            if and field /s inlineBody: } not /hasFieldComments
+                let buf/s/tp
+                    bufNew s: wrapAdd len field /s fields: } } u64:2.
+                foreach srFieldDecl/fd: field /s fields:
+                    bufPush /tp
+                        cat
+                            " "
+                            formatSrType field /fd ty:
+                            "//"
+                            field /fd name:.
+                bufPush /tp ".".
+                const s/inlineTail implode "" bufFreeze /tp.
+                if
+                        le
+                            wrapAdd
+                                curLineCols /head
+                                sCols /inlineTail
+                            /maxSrLineCols
+                    return result/s:ok cat /head /inlineTail "/n".
+            let buf/s/lines
+                bufNew s: wrapAdd len field /s fields: } } u64:4.
+            bufPush /lines cat /head "/n".
+            foreach srFieldDecl/fd: field /s fields:
+                foreach srComment/c: field /fd commentsBefore:
+                    bufPush /lines formatCommentLine u64:4 /c.
+                bufPush /lines
+                    cat
+                        "    "
+                        formatSrType field /fd ty:
+                        "//"
+                        field /fd name:
+                        "./n".
+            result/s:ok implode "" bufFreeze /lines.
+        case enumDecl srEnumDecl/e:
+            const s/head
+                cat
+                    formatDeclHeaderPrefix u64:0
+                        field /e commentsBefore:
+                        field /e isPub:
+                        field /e pubDcSyntax:
+                        field /e dcId:
+                        option/s:none
+                    "enum "
+                    field /e name:
+                    ":".
+            const l/srEnumVarDecl/vars field /e variants:.
+            if eq len /vars } u64:0
+                return result/s:ok cat /head " }./n".
+            let b/hasVarComments false.
+            foreach srEnumVarDecl/vd: /vars
+                if gt len field /vd commentsBefore: } } u64:0
+                    set /hasVarComments true.
+            if and field /e inlineBody: } not /hasVarComments
+                let buf/s/tp bufNew s: wrapAdd len /vars } u64:2.
+                foreach srEnumVarDecl/vd: /vars
+                    match field /vd payload:
+                        case some srType/ty:
+                            bufPush /tp
+                                cat
+                                    " "
+                                    formatSrType /ty
+                                    "//"
+                                    field /vd name:.
+                        case none:
+                            bufPush /tp cat " :" field /vd name:.
+                bufPush /tp ".".
+                const s/inlineTail implode "" bufFreeze /tp.
+                if
+                        le
+                            wrapAdd
+                                curLineCols /head
+                                sCols /inlineTail
+                            /maxSrLineCols
+                    return result/s:ok cat /head /inlineTail "/n".
+            let buf/s/lines bufNew s: wrapAdd len /vars } u64:4.
+            bufPush /lines cat /head "/n".
+            foreach srEnumVarDecl/vd: /vars
+                foreach srComment/c: field /vd commentsBefore:
+                    bufPush /lines formatCommentLine u64:4 /c.
+                match field /vd payload:
+                    case some srType/ty:
+                        bufPush /lines
+                            cat
+                                "    "
+                                formatSrType /ty
+                                "//"
+                                field /vd name:
+                                "./n".
+                    case none:
+                        bufPush /lines
+                            cat "    :" field /vd name: } "./n".
+            result/s:ok implode "" bufFreeze /lines.
+        case topValue srTopValueDecl/v:
+            const option/s/privKw
+                if field /v isPub:
+                    option/s:none.
+                else
+                    option/s:some "const".
+            const s/head
+                cat
+                    formatDeclHeaderPrefix u64:0
+                        field /v commentsBefore:
+                        field /v isPub:
+                        field /v pubDcSyntax:
+                        field /v dcId:
+                        /privKw
+                    formatSrType field /v ty:
+                    "//"
+                    field /v name:.
+            match trySingleLineExpr? field /v value: } "" false
+                case none: nop.
+                case some s/single:
+                    if
+                            le
+                                wrapAdd
+                                    wrapAdd curLineCols /head } u64:2
+                                    sCols /single
+                                /maxSrLineCols
+                        return
+                            result/s:ok cat /head " " /single "./n".
+            const fmtOut/fo
+                appendExprWrapped?
+                    cat /head "/n" indentSpaces u64:4
+                    field /v value:
+                    u64:4
+                    u64:1
+                    "".
+            if field /fo needsDot:
+                result/s:ok cat field /fo out: } "./n".
+            else
+                result/s:ok field /fo out:.
+
+: Formats a StageR 3 `srModule` into canonical `.sr3` source text.
+pub v/result/s/formatModuleToSr3 srModule/module
+    if not field /module isStageR:
+        return result/s:err error:parseFailure.
+    let buf/s/parts bufNew s: u64:32.
+    const l/srComment/leading field /module leadingComments:.
+    const u64/leadLen len /leading.
+    let u64/idx u64:0.
+    while lt /idx /leadLen
+        const srComment/c
+            okOr? get /leading /idx } error:parseFailure.
+        bufPush /parts formatCommentLine u64:0 /c.
+        const b/isLicenseEnd
+            sEndsWith
+                field /c text:
+                "<https:////www.gnu.org//licenses//>.".
+        const b/hasMoreHeader
+            or
+                lt wrapAdd /idx u64:1 } /leadLen
+                or
+                    isSome field /module namespace:
+                    gt len field /module uses: } } u64:0.
+        if and /isLicenseEnd /hasMoreHeader } bufPush /parts "/n".
+        set /idx wrapAdd /idx u64:1.
+    match field /module namespace:
+        case none: nop.
+        case some l/s/segs:
+            if eq len /segs } u64:1
+                const s/single
+                    okOr? get /segs u64:0 } error:parseFailure.
+                bufPush /parts cat "ns " /single ":./n".
+            else
+                bufPush /parts cat "ns " implode "//" /segs } "./n".
+    foreach srUseDecl/u: field /module uses:
+        bufPush /parts formatUseImport /u.
+    const l/srTopDecl/items field /module items:.
+    const u64/itemLen len /items.
+    if
+            and
+                gt /itemLen u64:0
+                or
+                    gt /leadLen u64:0
+                    or
+                        isSome field /module namespace:
+                        gt len field /module uses: } } u64:0
+        bufPush /parts "/n".
+    let u64/ii u64:0.
+    while lt /ii /itemLen
+        const srTopDecl/item
+            okOr? get /items /ii } error:parseFailure.
+        bufPush /parts formatTopDeclToSr3? /item.
+        if lt wrapAdd /ii u64:1 } /itemLen } bufPush /parts "/n".
+        set /ii wrapAdd /ii u64:1.
+    result/s:ok implode "" bufFreeze /parts.
+
+: Formats a StageR 3 `srModule` into canonical `.sr3` source text and
+: enforces strict `<= 70`-column / 4-space / verb-blank-line
+: invariants.
+pub v/result/s/formatModuleToSr3Strict srModule/module
+    const s/out formatModuleToSr3? /module.
+    verifyStrictFormattedLines? /out.
+    result/s:ok /out.
+
+: Formats a StageR 3 Token Dc stream (`Dc 2221..2222`) directly into
+: strict `<= 70`-column `.sr3` source text.
+pub v/result/s/formatDcTokensToSr3Strict l/dc/tokens
+    const srModule/m decodeModuleFromDcTokens? /tokens.
+    formatModuleToSr3Strict /m.
+
+: Self-test verifying `decodeModuleFromDcTokens` ->
+: `formatModuleToSr3Strict` and `encodeModuleToDcTokens` on a sample
+: StageR 3 module.
+v/b/checkFormatSampleModule
+    test
+        in
+        out true
+    const l/dc/sample
+        l/dc:
+            dc:2221 dc:2194 dc:511 dc:f229 dc:310 dc:516 dc:f228
+            dc:513 dc:511 dc:f228 dc:260 dc:262 dc:264 dc:263 dc:u64
+            dc:261 dc:512 dc:311 dc:512 dc:247 dc:u48 dc:u69 dc:248
+            dc:2203 dc:517 dc:316 dc:f484 dc:270 dc:u67 dc:271 dc:260
+            dc:262 dc:264 dc:263 dc:u6f dc:u6b dc:261 dc:2204 dc:2222
+        }.
+    match decodeModuleFromDcTokens /sample
+        case err error/_e: false.
+        case ok srModule/m:
+            match formatModuleToSr3Strict /m
+                case err error/_e2: false.
+                case ok s/txt:
+                    match encodeModuleToDcTokens /m
+                        case err error/_e3: false.
+                        case ok l/dc/reenc:
+                            and
+                                eq /reenc /sample
+                                eq /txt
+                                    concat
+                                        "ns d:./n/n: Hi/n"
+                                        concat
+                                            "pub v//s//g } /""
+                                            "ok/"./n".

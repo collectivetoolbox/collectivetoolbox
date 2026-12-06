@@ -1,0 +1,2157 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Single-line and `<= 70`-column wrapped StageR 3 expression, block,
+: and
+: routine formatter (`std/formats/stager/format_expr`), matching
+: `dc_tokens/format.rs`.
+ns std/formats/stager/format_expr.
+use std/dcs: cat formatDcShorthand }.
+use std/formats/stager/ast:
+    srComment srSymTarget srTypeKind srType srParam srFieldInit
+    srMatchArm srBlockItem srTestCase srTestBlock srAnonRoutine
+    srRoutineDecl srExpr ekBool ekInt ekBytes ekDctsString ekDcLit
+    ekErrorTag ekList ekTupleNew ekStructNew ekNamedStructNew
+    ekEnumVariant ekOptionNone ekOptionSome ekResultOk ekResultErr
+    ekField ekNamedField ekWith ekNamedWith ekBufNew ekValueRef ekLet
+    ekConst ekSet ekRoutineDecl ekAnonRoutine ekInlineCall ekCall
+    ekBlock ekIf ekWhile ekForEach ekMatch ekBreak ekContinue ekReturn
+    ekFault ekNop ekPropagate ekUnary ekBinary ekTernary ekConv
+    ekBitcast ekWrapNominal ekUnwrapNominal mkPrimType mkBaseExpr
+    isEnclosingRoutineTokenDc formatSrIntLit formatSymTarget
+    formatSrType unaryKeywordFromSid binaryKeywordFromSid
+    ternaryKeywordFromSid
+}.
+use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/format_lit:
+    maxSrLineCols sCols curLineCols activeLineIndent
+    trimTrailingIndent indentSpaces renderByteLiteral
+    renderDctsLiteral appendByteLiteralWrapped
+    appendDctsLiteralWrapped formatCommentLine formatDeclHeaderPrefix
+}.
+
+: Output state `(out, needsDot)` after appending a formatted
+: expression
+: (`needsDot = false` when an indented block already ended with
+: `.\n`).
+pub struct fmtOut: s/out b/needsDot.
+
+: Prefix-call operand (either a child `srExpr` or a pre-rendered raw
+: token like `u32:0` or `field:`).
+enum callOperand: srExpr/exprOp s/rawOp.
+
+: Returns ` }"` when `closeOpenCalls` is `true`, or `""` otherwise.
+v/s/closerIf b/closeOpenCalls
+    if /closeOpenCalls " }" "".
+
+: Formats a routine call target (`rec` for `Dc 2242` / `Dc 599`, else
+: `formatSymTarget`).
+v/s/callTargetHead srSymTarget/target
+    match /target
+        case dcId dc/d:
+            if isEnclosingRoutineTokenDc /d
+                "rec".
+            else
+                formatSymTarget /target.
+        case ident s/n: /n.
+
+: Returns `true` iff `expr` formats as a single atomic word token.
+pub v/b/isAtomicExpr srExpr/expr
+    const u8/k field /expr kind:.
+    if
+            or
+                eq /k /ekBool
+                or
+                    eq /k /ekInt
+                    or
+                        eq /k /ekDcLit
+                        or
+                            eq /k /ekErrorTag
+                            or
+                                eq /k /ekOptionNone
+                                or
+                                    eq /k /ekValueRef
+                                    or
+                                        eq /k /ekBreak
+                                        or
+                                            eq /k /ekContinue
+                                            or
+                                                eq /k /ekFault
+                                                eq /k /ekNop
+        return true.
+    if eq /k /ekPropagate
+        match get field /expr args: } u64:0
+            case some srExpr/inE: return isAtomicExpr /inE.
+            case none: return false.
+    false.
+
+: Returns `true` iff `expr` leaves an inline parameter list open when
+: rendered without a trailing `}`.
+pub v/b/opensInlineArglist srExpr/expr
+    const u8/k field /expr kind:.
+    if
+            or
+                isAtomicExpr /expr
+                or
+                    eq /k /ekBytes
+                    or
+                        eq /k /ekDctsString
+                        or
+                            eq /k /ekList
+                            or
+                                eq /k /ekTupleNew
+                                or
+                                    eq /k /ekStructNew
+                                    or
+                                        eq /k /ekNamedStructNew
+                                        or
+                                            eq /k /ekMatch
+                                            eq /k /ekAnonRoutine
+        return false.
+    if eq /k /ekPropagate
+        match get field /expr args: } u64:0
+            case some srExpr/inE: return opensInlineArglist /inE.
+            case none: return false.
+    true.
+
+: Returns `true` iff `expr` is `nop` or an empty `Dc 2213..2214`
+: block.
+pub v/b/isEmptyOrNop srExpr/expr
+    const u8/k field /expr kind:.
+    if eq /k /ekNop } return true.
+    if eq /k /ekBlock } return eq len field /expr stmts: } } u64:0.
+    false.
+
+: Returns `true` iff `expr` is a control-flow construct or non-empty
+: block (disallowed inside single-line `if`).
+pub v/b/isControlFlowOrBlock srExpr/expr
+    const u8/k field /expr kind:.
+    if
+            or
+                eq /k /ekIf
+                or
+                    eq /k /ekWhile
+                    or
+                        eq /k /ekForEach
+                        or eq /k /ekMatch } eq /k /ekRoutineDecl
+        return true.
+    if eq /k /ekBlock } return gt len field /expr stmts: } } u64:0.
+    if eq /k /ekPropagate
+        match get field /expr args: } u64:0
+            case some srExpr/inE: return isControlFlowOrBlock /inE.
+            case none: return false.
+    false.
+
+: Single-line formatter for routines, calls, blocks, and control flow.
+v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
+        b/closeOpenCalls
+    const l/srExpr/args field /expr args:.
+    if eq /k /ekRoutineDecl } return result/option/s:ok option/s:none.
+    if eq /k /ekAnonRoutine
+        const srAnonRoutine/ar
+            okOr?
+                get field /expr anonRoutines: } u64:0
+                error:parseFailure.
+        const srExpr/body
+            okOr? get field /ar bodyBox: } u64:0 } error:parseFailure.
+        if eq field /body kind: } /ekBlock
+            return result/option/s:ok option/s:none.
+        let buf/s/parts bufNew s: u64:8.
+        bufPush /parts
+            cat "v//" formatSrType field /ar returnType: } } /qmarks.
+        foreach srParam/p: field /ar params:
+            bufPush /parts
+                cat
+                    " "
+                    formatSrType field /p ty:
+                    "//"
+                    field /p name:.
+        bufPush /parts " } ".
+        match trySingleLineExpr? /body "" false
+            case none: return result/option/s:ok option/s:none.
+            case some s/sb: bufPush /parts /sb.
+        bufPush /parts ". }".
+        return
+            result/option/s:ok
+                option/s:some implode "" bufFreeze /parts.
+    if eq /k /ekInlineCall
+        const srAnonRoutine/ar
+            okOr?
+                get field /expr anonRoutines: } u64:0
+                error:parseFailure.
+        const srExpr/arExpr
+            with
+                mkBaseExpr /ekAnonRoutine
+                    field /expr span:
+                anonRoutines:
+                l/srAnonRoutine: /ar }.
+        let buf/s/parts bufNew s: wrapAdd len /args } u64:4.
+        match trySingleLineExpr? /arExpr /qmarks false
+            case none: return result/option/s:ok option/s:none.
+            case some s/sh: bufPush /parts /sh.
+        const u64/an len /args.
+        let u64/i u64:0.
+        while lt /i /an
+            const b/isLast eq wrapAdd /i u64:1 } /an.
+            const b/childClose if /isLast /closeOpenCalls true.
+            const srExpr/arg okOr? get /args /i } error:parseFailure.
+            match trySingleLineExpr? /arg "" /childClose
+                case none: return result/option/s:ok option/s:none.
+                case some s/sa: bufPush /parts cat " " /sa.
+            set /i wrapAdd /i u64:1.
+        bufPush /parts closerIf /closeOpenCalls.
+        return
+            result/option/s:ok
+                option/s:some implode "" bufFreeze /parts.
+    if eq /k /ekCall
+        let buf/s/parts bufNew s: wrapAdd len /args } u64:4.
+        bufPush /parts
+            cat callTargetHead field /expr sym: } } /qmarks.
+        const u64/an len /args.
+        let u64/i u64:0.
+        while lt /i /an
+            const b/isLast eq wrapAdd /i u64:1 } /an.
+            const b/childClose if /isLast /closeOpenCalls true.
+            const srExpr/arg okOr? get /args /i } error:parseFailure.
+            match trySingleLineExpr? /arg "" /childClose
+                case none: return result/option/s:ok option/s:none.
+                case some s/sa: bufPush /parts cat " " /sa.
+            set /i wrapAdd /i u64:1.
+        bufPush /parts closerIf /closeOpenCalls.
+        return
+            result/option/s:ok
+                option/s:some implode "" bufFreeze /parts.
+    if eq /k /ekBlock
+        const l/srBlockItem/stmts field /expr stmts:.
+        if and eq len /stmts } u64:0 } eq byteLen /qmarks } u64:0
+            return result/option/s:ok option/s:some "nop".
+        if and eq len /stmts } u64:1 } eq byteLen /qmarks } u64:0
+            match get /stmts u64:0
+                case some srBlockItem/bi:
+                    match /bi
+                        case expr srExpr/se:
+                            const u8/sk field /se kind:.
+                            if
+                                    not
+                                        or
+                                            eq /sk /ekLet
+                                            or
+                                                eq /sk /ekConst
+                                                eq /sk /ekRoutineDecl
+                                return
+                                    trySingleLineExpr /se
+                                        ""
+                                        /closeOpenCalls.
+                        case comment srComment/_c: nop.
+                case none: nop.
+        return result/option/s:ok option/s:none.
+    if eq /k /ekIf
+        const srExpr/c okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/t okOr? get /args u64:1 } error:parseFailure.
+        const srExpr/e okOr? get /args u64:2 } error:parseFailure.
+        if
+                or
+                    isControlFlowOrBlock /c
+                    or
+                        isControlFlowOrBlock /t
+                        isControlFlowOrBlock /e
+            return result/option/s:ok option/s:none.
+        const s/sc
+            match trySingleLineExpr? /c "" true
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        if isEmptyOrNop /e
+            const s/st
+                match trySingleLineExpr? /t "" /closeOpenCalls
+                    case some s/v: /v.
+                    case none:
+                        return result/option/s:ok option/s:none.
+            return
+                result/option/s:ok
+                    option/s:some
+                        cat
+                            "if"
+                            /qmarks
+                            " "
+                            /sc
+                            " "
+                            /st
+                            closerIf /closeOpenCalls.
+        const s/st
+            match trySingleLineExpr? /t "" true
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        const s/se
+            match trySingleLineExpr? /e "" /closeOpenCalls
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        return
+            result/option/s:ok
+                option/s:some
+                    cat
+                        "if"
+                        /qmarks
+                        " "
+                        /sc
+                        " "
+                        /st
+                        " "
+                        /se
+                        closerIf /closeOpenCalls.
+    trySingleLineCompound /expr /k /qmarks /closeOpenCalls.
+
+: Single-line formatter for jumps, operators, casts, `match`, and `?`.
+v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
+        b/closeOpenCalls
+    const l/srExpr/args field /expr args:.
+    const l/srType/types field /expr types:.
+    if or eq /k /ekWhile } eq /k /ekForEach
+        return result/option/s:ok option/s:none.
+    if eq /k /ekBreak
+        return result/option/s:ok option/s:some cat "break" /qmarks.
+    if eq /k /ekContinue
+        return
+            result/option/s:ok option/s:some cat "continue" /qmarks.
+    if eq /k /ekFault
+        return result/option/s:ok option/s:some cat "fault" /qmarks.
+    if eq /k /ekNop
+        return result/option/s:ok option/s:some cat "nop" /qmarks.
+    if eq /k /ekReturn
+        match get /args u64:0
+            case none:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat
+                                "return"
+                                /qmarks
+                                closerIf /closeOpenCalls.
+            case some srExpr/rv:
+                match trySingleLineExpr? /rv "" /closeOpenCalls
+                    case none:
+                        return result/option/s:ok option/s:none.
+                    case some s/sv:
+                        return
+                            result/option/s:ok
+                                option/s:some
+                                    cat
+                                        "return"
+                                        /qmarks
+                                        " "
+                                        /sv
+                                        closerIf /closeOpenCalls.
+    if eq /k /ekUnary
+        const s/kw
+            okOr?
+                unaryKeywordFromSid field /expr auxU32:
+                error:parseFailure.
+        const srExpr/opnd okOr? get /args u64:0 } error:parseFailure.
+        match trySingleLineExpr? /opnd "" /closeOpenCalls
+            case none: return result/option/s:ok option/s:none.
+            case some s/so:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat /kw
+                                /qmarks
+                                " "
+                                /so
+                                closerIf /closeOpenCalls.
+    if eq /k /ekBinary
+        const s/kw
+            okOr?
+                binaryKeywordFromSid field /expr auxU32:
+                error:parseFailure.
+        const srExpr/lhs okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/rhs okOr? get /args u64:1 } error:parseFailure.
+        const s/sl
+            match trySingleLineExpr? /lhs "" true
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        const s/sr
+            match trySingleLineExpr? /rhs "" /closeOpenCalls
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        return
+            result/option/s:ok
+                option/s:some
+                    cat /kw
+                        /qmarks
+                        " "
+                        /sl
+                        " "
+                        /sr
+                        closerIf /closeOpenCalls.
+    if eq /k /ekTernary
+        const s/kw
+            okOr?
+                ternaryKeywordFromSid field /expr auxU32:
+                error:parseFailure.
+        const srExpr/a0 okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/a1 okOr? get /args u64:1 } error:parseFailure.
+        const srExpr/a2 okOr? get /args u64:2 } error:parseFailure.
+        const s/s0
+            match trySingleLineExpr? /a0 "" true
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        const s/s1
+            match trySingleLineExpr? /a1 "" true
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        const s/s2
+            match trySingleLineExpr? /a2 "" /closeOpenCalls
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        return
+            result/option/s:ok
+                option/s:some
+                    cat /kw
+                        /qmarks
+                        " "
+                        /s0
+                        " "
+                        /s1
+                        " "
+                        /s2
+                        closerIf /closeOpenCalls.
+    if or eq /k /ekConv } or eq /k /ekBitcast } eq /k /ekWrapNominal
+        const s/kw
+            if eq /k /ekConv
+                "conv".
+            elif eq /k /ekBitcast
+                "bitcast".
+            else
+                "wrap".
+        const srType/dst okOr? get /types u64:0 } error:parseFailure.
+        const srExpr/inE okOr? get /args u64:0 } error:parseFailure.
+        match trySingleLineExpr? /inE "" /closeOpenCalls
+            case none: return result/option/s:ok option/s:none.
+            case some s/si:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat /kw
+                                /qmarks
+                                " "
+                                formatSrType /dst
+                                ": "
+                                /si
+                                closerIf /closeOpenCalls.
+    if eq /k /ekUnwrapNominal
+        const srExpr/inE okOr? get /args u64:0 } error:parseFailure.
+        match trySingleLineExpr? /inE "" /closeOpenCalls
+            case none: return result/option/s:ok option/s:none.
+            case some s/si:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat
+                                "unwrap"
+                                /qmarks
+                                " "
+                                /si
+                                closerIf /closeOpenCalls.
+    if eq /k /ekMatch
+        if
+                or
+                    gt len field /expr arms: } } u64:0
+                    gt len /args } u64:1
+            return result/option/s:ok option/s:none.
+        const srExpr/sc okOr? get /args u64:0 } error:parseFailure.
+        match trySingleLineExpr? /sc "" true
+            case none: return result/option/s:ok option/s:none.
+            case some s/ss:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat "match" /qmarks " " /ss " }".
+    if eq /k /ekPropagate
+        const srExpr/inE okOr? get /args u64:0 } error:parseFailure.
+        return
+            trySingleLineExpr /inE cat "?" /qmarks } /closeOpenCalls.
+    result/option/s:err error:parseFailure.
+
+: Attempts to render `expr` onto a single line without newlines,
+: closing
+: open inline parameter lists with ` }` when `closeOpenCalls` is
+: `true`.
+pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
+        b/closeOpenCalls
+    const u8/k field /expr kind:.
+    const l/srExpr/args field /expr args:.
+    const l/srType/types field /expr types:.
+    if eq /k /ekBool
+        const s/bstr if field /expr boolVal: } "true" "false".
+        return result/option/s:ok option/s:some cat /bstr /qmarks.
+    if eq /k /ekInt
+        return
+            result/option/s:ok
+                option/s:some
+                    cat
+                        formatSrIntLit field /expr intVal:
+                        /qmarks.
+    if eq /k /ekBytes
+        const s/lit renderByteLiteral field /expr bytesVal:.
+        if
+                or
+                    gt sCols /lit } /maxSrLineCols
+                    gt byteLen /qmarks } u64:0
+            return result/option/s:ok option/s:none.
+        return result/option/s:ok option/s:some /lit.
+    if eq /k /ekDctsString
+        const s/lit renderDctsLiteral field /expr dcsVal:.
+        if
+                or
+                    gt sCols /lit } /maxSrLineCols
+                    gt byteLen /qmarks } u64:0
+            return result/option/s:ok option/s:none.
+        return result/option/s:ok option/s:some /lit.
+    if eq /k /ekDcLit
+        const dc/val
+            okOr?
+                get field /expr dcsVal: } u64:0
+                error:parseFailure.
+        return
+            result/option/s:ok
+                option/s:some
+                    cat "dc:" formatDcShorthand /val } /qmarks.
+    if or eq /k /ekList } eq /k /ekTupleNew
+        const s/head
+            if eq /k /ekList
+                const srType/ety
+                    okOr? get /types u64:0 } error:parseFailure.
+                cat "l//" formatSrType /ety } ":" /qmarks.
+            else
+                cat "tupNew:" /qmarks.
+        let buf/s/parts bufNew s: wrapAdd len /args } u64:2.
+        bufPush /parts /head.
+        foreach srExpr/el: /args
+            match trySingleLineExpr? /el "" true
+                case none: return result/option/s:ok option/s:none.
+                case some s/se: bufPush /parts cat " " /se.
+        bufPush /parts " }".
+        return
+            result/option/s:ok
+                option/s:some implode "" bufFreeze /parts.
+    if eq /k /ekStructNew
+        if gt byteLen /qmarks } u64:0
+            return result/option/s:ok option/s:none.
+        let buf/s/parts bufNew s: wrapAdd len /args } u64:2.
+        bufPush /parts
+            cat "structNew " formatSymTarget field /expr sym: } } ":".
+        foreach srExpr/f: /args
+            match trySingleLineExpr? /f "" true
+                case none: return result/option/s:ok option/s:none.
+                case some s/sf: bufPush /parts cat " " /sf.
+        bufPush /parts " }".
+        return
+            result/option/s:ok
+                option/s:some implode "" bufFreeze /parts.
+    if eq /k /ekNamedStructNew
+        if gt byteLen /qmarks } u64:0
+            return result/option/s:ok option/s:none.
+        let buf/s/parts
+            bufNew s: wrapAdd len field /expr fields: } } u64:2.
+        bufPush /parts
+            cat "structNew " formatSymTarget field /expr sym: } } ":".
+        foreach srFieldInit/fi: field /expr fields:
+            match trySingleLineExpr? field /fi val: } "" true
+                case none: return result/option/s:ok option/s:none.
+                case some s/sv:
+                    bufPush /parts cat " " field /fi name: } ": " /sv.
+        bufPush /parts " }".
+        return
+            result/option/s:ok
+                option/s:some implode "" bufFreeze /parts.
+    if eq /k /ekEnumVariant
+        const s/head
+            cat
+                formatSymTarget field /expr sym:
+                ":"
+                field /expr strVal:
+                /qmarks.
+        match get /args u64:0
+            case none:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat /head closerIf /closeOpenCalls.
+            case some srExpr/p:
+                match trySingleLineExpr? /p "" /closeOpenCalls
+                    case none:
+                        return result/option/s:ok option/s:none.
+                    case some s/sp:
+                        return
+                            result/option/s:ok
+                                option/s:some
+                                    cat /head
+                                        " "
+                                        /sp
+                                        closerIf /closeOpenCalls.
+    if eq /k /ekOptionNone
+        const srType/inTy okOr? get /types u64:0 } error:parseFailure.
+        return
+            result/option/s:ok
+                option/s:some
+                    cat
+                        "option//"
+                        formatSrType /inTy
+                        ":none"
+                        /qmarks.
+    if
+            or
+                eq /k /ekOptionSome
+                or eq /k /ekResultOk } eq /k /ekResultErr
+        const srType/ty okOr? get /types u64:0 } error:parseFailure.
+        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        const s/prefix
+            if eq /k /ekOptionSome
+                cat "option//" formatSrType /ty } ":some" /qmarks " ".
+            elif eq /k /ekResultOk
+                cat "result//" formatSrType /ty } ":ok" /qmarks " ".
+            else
+                cat "result//" formatSrType /ty } ":err" /qmarks " ".
+        match trySingleLineExpr? /val "" /closeOpenCalls
+            case none: return result/option/s:ok option/s:none.
+            case some s/sv:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat /prefix /sv closerIf /closeOpenCalls.
+    if eq /k /ekErrorTag
+        return
+            result/option/s:ok
+                option/s:some
+                    cat "error:" field /expr strVal: } /qmarks.
+    if or eq /k /ekField } eq /k /ekNamedField
+        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        const s/sb
+            match trySingleLineExpr? /base "" true
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        const s/ftok
+            if eq /k /ekField
+                cat " u32:" u64ToDecS conv u64: field /expr auxU32:.
+            else
+                cat " " field /expr strVal: } ":".
+        return
+            result/option/s:ok
+                option/s:some
+                    cat
+                        "field"
+                        /qmarks
+                        " "
+                        /sb
+                        /ftok
+                        closerIf /closeOpenCalls.
+    if or eq /k /ekWith } eq /k /ekNamedWith
+        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/val okOr? get /args u64:1 } error:parseFailure.
+        const s/sb
+            match trySingleLineExpr? /base "" true
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        const s/sv
+            match trySingleLineExpr? /val "" /closeOpenCalls
+                case some s/v: /v.
+                case none: return result/option/s:ok option/s:none.
+        const s/ftok
+            if eq /k /ekWith
+                cat
+                    " u32:"
+                    u64ToDecS conv u64: field /expr auxU32:
+                    " ".
+            else
+                cat " " field /expr strVal: } ": ".
+        return
+            result/option/s:ok
+                option/s:some
+                    cat
+                        "with"
+                        /qmarks
+                        " "
+                        /sb
+                        /ftok
+                        /sv
+                        closerIf /closeOpenCalls.
+    if eq /k /ekBufNew
+        const srType/ety okOr? get /types u64:0 } error:parseFailure.
+        const srExpr/cap okOr? get /args u64:0 } error:parseFailure.
+        match trySingleLineExpr? /cap "" /closeOpenCalls
+            case none: return result/option/s:ok option/s:none.
+            case some s/sc:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat
+                                "bufNew"
+                                /qmarks
+                                " "
+                                formatSrType /ety
+                                ": "
+                                /sc
+                                closerIf /closeOpenCalls.
+    if eq /k /ekValueRef
+        const s/tyPre
+            match get /types u64:0
+                case some srType/t: cat formatSrType /t } "//".
+                case none: "//".
+        return
+            result/option/s:ok
+                option/s:some
+                    cat /tyPre
+                        formatSymTarget field /expr sym:
+                        /qmarks.
+    if eq /k /ekLet
+        if gt byteLen /qmarks } u64:0
+            return result/option/s:ok option/s:none.
+        const srType/ty okOr? get /types u64:0 } error:parseFailure.
+        const s/head
+            cat "let " formatSrType /ty } "//" field /expr strVal:.
+        match get /args u64:0
+            case none:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat /head closerIf /closeOpenCalls.
+            case some srExpr/ie:
+                match trySingleLineExpr? /ie "" /closeOpenCalls
+                    case none:
+                        return result/option/s:ok option/s:none.
+                    case some s/si:
+                        return
+                            result/option/s:ok
+                                option/s:some
+                                    cat /head
+                                        " "
+                                        /si
+                                        closerIf /closeOpenCalls.
+    if eq /k /ekConst
+        if gt byteLen /qmarks } u64:0
+            return result/option/s:ok option/s:none.
+        const srType/ty okOr? get /types u64:0 } error:parseFailure.
+        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        match trySingleLineExpr? /val "" /closeOpenCalls
+            case none: return result/option/s:ok option/s:none.
+            case some s/sv:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat
+                                "const "
+                                formatSrType /ty
+                                "//"
+                                field /expr strVal:
+                                " "
+                                /sv
+                                closerIf /closeOpenCalls.
+    if eq /k /ekSet
+        if gt byteLen /qmarks } u64:0
+            return result/option/s:ok option/s:none.
+        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        const s/lhs
+            match get /types u64:0
+                case some srType/t:
+                    cat
+                        "set "
+                        formatSrType /t
+                        "//"
+                        field /expr strVal:
+                        " ".
+                case none: cat "set //" field /expr strVal: } " ".
+        match trySingleLineExpr? /val "" /closeOpenCalls
+            case none: return result/option/s:ok option/s:none.
+            case some s/sv:
+                return
+                    result/option/s:ok
+                        option/s:some
+                            cat /lhs /sv closerIf /closeOpenCalls.
+    trySingleLineFlowOrRoutine /expr /k /qmarks /closeOpenCalls.
+
+: Appends wrapped formal routine parameters onto `out`.
+pub v/s/appendRoutineParamsWrapped s/out l/srParam/params
+        u64/contIndent
+    let s/cur /out.
+    foreach srParam/p: /params
+        const s/pstr
+            cat formatSrType field /p ty: } } "//" field /p name:.
+        const u64/pcols sCols /pstr.
+        if
+                le
+                    wrapAdd wrapAdd curLineCols /cur } u64:1 } /pcols
+                    /maxSrLineCols
+            set /cur cat /cur " " /pstr.
+        else
+            set /cur cat /cur "/n" indentSpaces /contIndent } /pstr.
+    /cur.
+
+: Appends `branch` as indented statement line(s) at `branchIndent`.
+pub v/result/s/appendBranchAsIndentedStmts s/out srExpr/branch
+        u64/branchIndent
+    if eq field /branch kind: } /ekBlock
+        const l/srBlockItem/stmts field /branch stmts:.
+        if eq len /stmts } u64:0
+            return
+                result/s:ok
+                    cat /out indentSpaces /branchIndent } "nop./n".
+        return appendBlockItems /out /stmts /branchIndent.
+    const fmtOut/fo
+        appendExprWrapped?
+            cat /out indentSpaces /branchIndent
+            /branch
+            /branchIndent
+            u64:1
+            "".
+    if field /fo needsDot:
+        result/s:ok cat field /fo out: } "./n".
+    else
+        result/s:ok field /fo out:.
+
+: Appends `stmts` inside a `Dc 2213..2214` block at `innerIndent`.
+pub v/result/s/appendBlockItems s/out l/srBlockItem/stmts
+        u64/innerIndent
+    let s/cur /out.
+    foreach srBlockItem/item: /stmts
+        match /item
+            case comment srComment/c:
+                set /cur cat /cur formatCommentLine /innerIndent /c.
+            case expr srExpr/e:
+                const u8/ek field /e kind:.
+                if eq /ek /ekRoutineDecl
+                    const srRoutineDecl/nr
+                        okOr?
+                            get field /e nestedRoutines: } u64:0
+                            error:parseFailure.
+                    set /cur
+                        appendRoutine? /cur /nr /innerIndent true.
+                elif eq /ek /ekBlock
+                    const l/srBlockItem/nested field /e stmts:.
+                    if eq len /nested } u64:0
+                        set /cur
+                            cat /cur
+                                indentSpaces /innerIndent
+                                "nop./n".
+                    else
+                        set /cur
+                            appendBlockItems? /cur
+                                /nested
+                                /innerIndent.
+                else
+                    const fmtOut/fo
+                        appendExprWrapped?
+                            cat /cur indentSpaces /innerIndent
+                            /e
+                            /innerIndent
+                            u64:1
+                            "".
+                    if field /fo needsDot:
+                        set /cur cat field /fo out: } "./n".
+                    else
+                        set /cur field /fo out:.
+    result/s:ok /cur.
+
+: Appends an anonymous routine (`Dc 2240..2241`) and optional inline
+: call `args` onto `out`.
+pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
+        l/srExpr/args u64/indent u64/trailingCols s/qmarks
+    const srExpr/body
+        okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
+    const s/retStr formatSrType field /r returnType:.
+    const u64/baseIndent activeLineIndent /out /indent.
+    const u64/closeIndent wrapAdd /baseIndent u64:4.
+    const u64/bodyIndent wrapAdd /baseIndent u64:8.
+    if ne field /body kind: } /ekBlock
+        match trySingleLineExpr? /body "" true
+            case none: nop.
+            case some s/singleBody:
+                let s/single cat "v//" /retStr /qmarks.
+                foreach srParam/p: field /r params:
+                    set /single
+                        cat /single
+                            " "
+                            formatSrType field /p ty:
+                            "//"
+                            field /p name:.
+                set /single cat /single " } " /singleBody " }".
+                let b/argsAllSingle true.
+                const u64/an len /args.
+                let u64/i u64:0.
+                while lt /i /an
+                    const b/isLast eq wrapAdd /i u64:1 } /an.
+                    const srExpr/arg
+                        okOr? get /args /i } error:parseFailure.
+                    match trySingleLineExpr? /arg "" not /isLast
+                        case some s/sa:
+                            set /single cat /single " " /sa.
+                        case none:
+                            set /argsAllSingle false.
+                            break.
+                    set /i wrapAdd /i u64:1.
+                if
+                        and /argsAllSingle
+                            le
+                                wrapAdd
+                                    wrapAdd
+                                        curLineCols /out
+                                        sCols /single
+                                    /trailingCols
+                                /maxSrLineCols
+                    return
+                        result/fmtOut:ok
+                            structNew fmtOut:
+                                out: cat /out /single
+                                needsDot: true
+                            }.
+    let s/cur
+        appendRoutineParamsWrapped
+            cat /out "v//" /retStr /qmarks
+            field /r params:
+            /closeIndent.
+    if le wrapAdd curLineCols /cur } u64:2 } /maxSrLineCols
+        set /cur cat /cur " }/n".
+    else
+        set /cur cat /cur "/n" indentSpaces /closeIndent } "}/n".
+    set /cur appendBranchAsIndentedStmts? /cur /body /bodyIndent.
+    set /cur cat /cur indentSpaces /closeIndent } "}".
+    let b/lastNeedsDot true.
+    const u64/an len /args.
+    let u64/i u64:0.
+    while lt /i /an
+        const b/isLast eq wrapAdd /i u64:1 } /an.
+        const u64/argTr if /isLast /trailingCols u64:0.
+        const srExpr/arg okOr? get /args /i } error:parseFailure.
+        let b/placedInline false.
+        if /lastNeedsDot
+            match trySingleLineExpr? /arg "" not /isLast
+                case none: nop.
+                case some s/sa:
+                    if
+                            le
+                                wrapAdd
+                                    wrapAdd curLineCols /cur } u64:1
+                                    wrapAdd sCols /sa } /argTr
+                                /maxSrLineCols
+                        set /cur cat /cur " " /sa.
+                        set /lastNeedsDot true.
+                        set /placedInline true.
+        if not /placedInline
+            if /lastNeedsDot set /cur cat /cur "/n".
+            const fmtOut/afo
+                appendExprWrapped?
+                    cat /cur indentSpaces /closeIndent
+                    /arg
+                    /closeIndent
+                    /argTr
+                    "".
+            set /cur field /afo out:.
+            set /lastNeedsDot field /afo needsDot:.
+        set /i wrapAdd /i u64:1.
+    result/fmtOut:ok
+        structNew fmtOut: out: /cur needsDot: /lastNeedsDot }.
+
+: Appends a top-level or nested `const v/...` routine declaration onto
+: `out`.
+pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
+        b/isNested
+    const srExpr/body
+        okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
+    const option/s/privKw
+        if /isNested option/s:some "const" } option/s:none.
+    let s/cur
+        cat /out
+            formatDeclHeaderPrefix /indent
+                field /r commentsBefore:
+                field /r isPub:
+                field /r pubDcSyntax:
+                field /r dcId:
+                /privKw.
+    const s/retStr formatSrType field /r returnType:.
+    if field /r isSlurpy:
+        set /cur cat /cur "v//" /retStr "//" field /r name: } ":".
+    else
+        set /cur cat /cur "v//" /retStr "//" field /r name:.
+    if and eq len field /r tests: } } u64:0 } field /r inlineBody:
+        match trySingleLineExpr? /body "" false
+            case none: nop.
+            case some s/singleBody:
+                let s/attempt "".
+                foreach srParam/p: field /r params:
+                    set /attempt
+                        cat /attempt
+                            " "
+                            formatSrType field /p ty:
+                            "//"
+                            field /p name:.
+                set /attempt cat /attempt " } " /singleBody ".".
+                if
+                        le
+                            wrapAdd curLineCols /cur } sCols /attempt
+                            /maxSrLineCols
+                    return result/s:ok cat /cur /attempt "/n".
+    set /cur
+        cat
+            appendRoutineParamsWrapped /cur
+                field /r params:
+                wrapAdd /indent u64:8
+            "/n".
+    const u64/bodyIndent wrapAdd /indent u64:4.
+    foreach srTestBlock/tb: field /r tests:
+        const s/tbHead
+            match field /tb label:
+                case some s/lbl: cat "test " /lbl "/n".
+                case none: "test/n".
+        set /cur cat /cur indentSpaces /bodyIndent } /tbHead.
+        const u64/caseIndent wrapAdd /bodyIndent u64:4.
+        const u64/contIndent wrapAdd /caseIndent u64:4.
+        foreach srTestCase/tc: field /tb cases:
+            set /cur cat /cur indentSpaces /caseIndent } "in".
+            const l/srExpr/ins field /tc inputs:.
+            if eq len /ins } u64:0
+                set /cur cat /cur "/n".
+            else
+                let s/singleIns "".
+                let b/allSingle true.
+                const u64/inLen len /ins.
+                let u64/ii u64:0.
+                while lt /ii /inLen
+                    const b/isLast eq wrapAdd /ii u64:1 } /inLen.
+                    const srExpr/inp
+                        okOr? get /ins /ii } error:parseFailure.
+                    match trySingleLineExpr? /inp "" not /isLast
+                        case some s/si:
+                            set /singleIns cat /singleIns " " /si.
+                        case none:
+                            set /allSingle false.
+                            break.
+                    set /ii wrapAdd /ii u64:1.
+                if
+                        and /allSingle
+                            le
+                                wrapAdd
+                                    curLineCols /cur
+                                    sCols /singleIns
+                                /maxSrLineCols
+                    set /cur cat /cur /singleIns "/n".
+                else
+                    set /cur cat /cur "/n".
+                    foreach srExpr/inp: /ins
+                        const fmtOut/ifo
+                            appendExprWrapped?
+                                cat /cur indentSpaces /contIndent
+                                /inp
+                                /contIndent
+                                u64:0
+                                "".
+                        if field /ifo needsDot:
+                            set /cur cat field /ifo out: } "/n".
+                        else
+                            set /cur field /ifo out:.
+            const u8/ek field /tc expKind:.
+            if eq /ek u8:2
+                const srExpr/exp
+                    okOr?
+                        get field /tc expExpr: } u64:0
+                        error:parseFailure.
+                set /cur cat /cur indentSpaces /caseIndent } "out".
+                let b/placedExp false.
+                match trySingleLineExpr? /exp "" false
+                    case none: nop.
+                    case some s/se:
+                        if
+                                le
+                                    wrapAdd
+                                        wrapAdd
+                                            curLineCols /cur
+                                            u64:1
+                                        sCols /se
+                                    /maxSrLineCols
+                            set /cur cat /cur " " /se "/n".
+                            set /placedExp true.
+                if not /placedExp
+                    const fmtOut/efo
+                        appendExprWrapped?
+                            cat /cur "/n" indentSpaces /contIndent
+                            /exp
+                            /contIndent
+                            u64:0
+                            "".
+                    if field /efo needsDot:
+                        set /cur cat field /efo out: } "/n".
+                    else
+                        set /cur field /efo out:.
+            elif eq /ek u8:1
+                set /cur
+                    cat /cur indentSpaces /caseIndent } "out fault/n".
+            else
+                set /cur cat /cur indentSpaces /caseIndent } "out/n".
+    if
+            and
+                eq field /body kind: } /ekBlock
+                gt len field /body stmts: } } u64:0
+        return appendBlockItems /cur field /body stmts: } /bodyIndent.
+    const fmtOut/bfo
+        appendExprWrapped?
+            cat /cur indentSpaces /bodyIndent
+            /body
+            /bodyIndent
+            u64:1
+            "".
+    if field /bfo needsDot:
+        result/s:ok cat field /bfo out: } "./n".
+    else
+        result/s:ok field /bfo out:.
+
+: Appends a wrapped prefix call (`head` + `operands`) onto `out`.
+v/result/fmtOut/appendPrefixCallWrapped s/out s/head
+        l/callOperand/operands u64/indent u64/trailingCols
+    let s/cur /out.
+    let u64/callIndent /indent.
+    if gt curLineCols /cur } /indent
+        set /callIndent wrapAdd /indent u64:4.
+        set /cur cat /cur "/n" indentSpaces /callIndent.
+    const u64/contIndent wrapAdd /callIndent u64:4.
+    set /cur cat /cur /head.
+    const u64/opLen len /operands.
+    if eq /opLen u64:0
+        return
+            result/fmtOut:ok
+                structNew fmtOut: out: /cur needsDot: true }.
+    let b/onHeadLine true.
+    let b/prevNeedsDot true.
+    let u64/idx u64:0.
+    while lt /idx /opLen
+        const b/isLast eq wrapAdd /idx u64:1 } /opLen.
+        let u64/nextRawReserve u64:0.
+        if and /onHeadLine and eq /idx u64:0 } not /isLast
+            match get /operands wrapAdd /idx u64:1
+                case none: nop.
+                case some callOperand/nx:
+                    match /nx
+                        case rawOp s/r:
+                            const u64/tailTr
+                                if eq wrapAdd /idx u64:2 } /opLen
+                                    /trailingCols.
+                                else
+                                    u64:0.
+                            set /nextRawReserve
+                                wrapAdd
+                                    wrapAdd u64:1 sCols /r
+                                    /tailTr.
+                        case exprOp srExpr/_e: nop.
+        const u64/opTr if /isLast /trailingCols /nextRawReserve.
+        const callOperand/op
+            okOr? get /operands /idx } error:parseFailure.
+        match /op
+            case rawOp s/rawTok:
+                const u64/rawCols sCols /rawTok.
+                const u64/tr if /isLast /trailingCols u64:0.
+                if
+                        and /onHeadLine
+                            and /prevNeedsDot
+                                le
+                                    wrapAdd
+                                        wrapAdd
+                                            curLineCols /cur
+                                            u64:1
+                                        wrapAdd /rawCols /tr
+                                    /maxSrLineCols
+                    set /cur cat /cur " " /rawTok.
+                else
+                    if /prevNeedsDot set /cur cat /cur "/n".
+                    set /cur
+                        cat /cur indentSpaces /contIndent } /rawTok.
+                    set /onHeadLine false.
+                set /prevNeedsDot true.
+            case exprOp srExpr/arg:
+                let b/keptOnHead false.
+                if
+                        and /onHeadLine
+                            and eq /idx u64:0 } isAtomicExpr /arg
+                    match trySingleLineExpr? /arg "" false
+                        case none: nop.
+                        case some s/sa:
+                            if
+                                    le
+                                        wrapAdd
+                                            wrapAdd
+                                                curLineCols /cur
+                                                u64:1
+                                            wrapAdd sCols /sa } /opTr
+                                        /maxSrLineCols
+                                set /cur cat /cur " " /sa.
+                                set /prevNeedsDot true.
+                                set /keptOnHead true.
+                if not /keptOnHead
+                    if /prevNeedsDot set /cur cat /cur "/n".
+                    set /onHeadLine false.
+                    const fmtOut/afo
+                        appendExprWrapped?
+                            cat /cur indentSpaces /contIndent
+                            /arg
+                            /contIndent
+                            /opTr
+                            "".
+                    set /cur field /afo out:.
+                    set /prevNeedsDot field /afo needsDot:.
+        set /idx wrapAdd /idx u64:1.
+    result/fmtOut:ok
+        structNew fmtOut: out: /cur needsDot: /prevNeedsDot }.
+
+: Appends a wrapped `}`-delimited sequence (`l/T:`, `tupNew:`,
+: `structNew:`) onto `out`.
+v/result/s/appendDelimitedSeqWrapped s/out s/opener l/srExpr/elements
+        u64/indent
+    let s/cur /out.
+    let u64/boxIndent /indent.
+    if
+            and
+                gt curLineCols /cur } /indent
+                gt
+                    wrapAdd curLineCols /cur } sCols /opener
+                    /maxSrLineCols
+        set /boxIndent wrapAdd /indent u64:4.
+        set /cur cat /cur "/n" indentSpaces /boxIndent.
+    set /cur cat /cur /opener.
+    if eq len /elements } u64:0
+        if le wrapAdd curLineCols /cur } u64:2 } /maxSrLineCols
+            return result/s:ok cat /cur " }".
+        return
+            result/s:ok cat /cur "/n" indentSpaces /boxIndent } "}".
+    const u64/elemIndent wrapAdd /boxIndent u64:4.
+    let b/onElemLine false.
+    let b/prevNeedsDot true.
+    foreach srExpr/el: /elements
+        const b/canPack
+            and /onElemLine
+                and not opensInlineArglist /el } } /prevNeedsDot.
+        let b/handledSingle false.
+        match trySingleLineExpr? /el "" false
+            case none: nop.
+            case some s/se:
+                const u64/seCols sCols /se.
+                if
+                        and /canPack
+                            le
+                                wrapAdd
+                                    wrapAdd curLineCols /cur } u64:1
+                                    /seCols
+                                /maxSrLineCols
+                    set /cur cat /cur " " /se.
+                    set /onElemLine not opensInlineArglist /el.
+                    set /prevNeedsDot true.
+                    set /handledSingle true.
+                elif le wrapAdd /elemIndent /seCols } /maxSrLineCols
+                    if /prevNeedsDot set /cur cat /cur "/n".
+                    set /cur cat /cur indentSpaces /elemIndent } /se.
+                    set /onElemLine not opensInlineArglist /el.
+                    set /prevNeedsDot true.
+                    set /handledSingle true.
+        if not /handledSingle
+            if /prevNeedsDot set /cur cat /cur "/n".
+            const fmtOut/efo
+                appendExprWrapped?
+                    cat /cur indentSpaces /elemIndent
+                    /el
+                    /elemIndent
+                    u64:0
+                    "".
+            set /cur field /efo out:.
+            set /prevNeedsDot field /efo needsDot:.
+            set /onElemLine false.
+    if /prevNeedsDot set /cur cat /cur "/n".
+    result/s:ok cat /cur indentSpaces /boxIndent } "}".
+
+: Appends a control-flow header expression (`if`, `elif`, `while`,
+: `foreach`, `match`) onto `out`.
+v/result/s/appendHeaderExprWrapped s/out srExpr/expr u64/headerIndent
+    match trySingleLineExpr? /expr "" false
+        case none: nop.
+        case some s/sc:
+            if
+                    le
+                        wrapAdd
+                            wrapAdd curLineCols /out } u64:1
+                            sCols /sc
+                        /maxSrLineCols
+                return result/s:ok cat /out " " /sc "/n".
+    const u64/contIndent wrapAdd /headerIndent u64:8.
+    const fmtOut/fo
+        appendExprWrapped?
+            cat /out "/n" indentSpaces /contIndent
+            /expr
+            /contIndent
+            u64:0
+            "".
+    if field /fo needsDot:
+        result/s:ok cat field /fo out: } "/n".
+    else
+        result/s:ok field /fo out:.
+
+: Wrapped formatter for `let`, `const`, `set`, and `ekBlock`
+: expressions.
+v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
+        u8/k u64/indent u64/trailingCols s/qmarks
+    const l/srExpr/args field /expr args:.
+    const l/srType/types field /expr types:.
+    if or eq /k /ekLet } or eq /k /ekConst } eq /k /ekSet
+        let s/cur /out.
+        if eq /k /ekLet
+            const srType/ty
+                okOr? get /types u64:0 } error:parseFailure.
+            set /cur
+                cat /cur
+                    "let "
+                    formatSrType /ty
+                    "//"
+                    field /expr strVal:.
+            if eq len /args } u64:0
+                return
+                    result/option/fmtOut:ok
+                        option/fmtOut:some
+                            structNew fmtOut:
+                                out: /cur
+                                needsDot: true
+                            }.
+        elif eq /k /ekConst
+            const srType/ty
+                okOr? get /types u64:0 } error:parseFailure.
+            set /cur
+                cat /cur
+                    "const "
+                    formatSrType /ty
+                    "//"
+                    field /expr strVal:.
+        else
+            match get /types u64:0
+                case some srType/t:
+                    set /cur
+                        cat /cur
+                            "set "
+                            formatSrType /t
+                            "//"
+                            field /expr strVal:.
+                case none:
+                    set /cur cat /cur "set //" field /expr strVal:.
+        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        const u64/valIndent wrapAdd /indent u64:4.
+        if
+                and
+                    eq field /val kind: } /ekBlock
+                    gt len field /val stmts: } } u64:0
+            const s/bOut
+                appendBlockItems?
+                    cat /cur "/n"
+                    field /val stmts:
+                    /valIndent.
+            return
+                result/option/fmtOut:ok
+                    option/fmtOut:some
+                        structNew fmtOut:
+                            out: /bOut
+                            needsDot: false
+                        }.
+        const fmtOut/vfo
+            appendExprWrapped?
+                cat /cur "/n" indentSpaces /valIndent
+                /val
+                /valIndent
+                /trailingCols
+                "".
+        return result/option/fmtOut:ok option/fmtOut:some /vfo.
+    if eq /k /ekBlock
+        const l/srBlockItem/stmts field /expr stmts:.
+        if eq len /stmts } u64:0
+            return
+                result/option/fmtOut:ok
+                    option/fmtOut:some
+                        structNew fmtOut:
+                            out: cat /out "nop" /qmarks
+                            needsDot: true
+                        }.
+        if gt byteLen /qmarks } u64:0
+            const srAnonRoutine/synth
+                structNew srAnonRoutine:
+                    returnType: mkPrimType srTypeKind:primVoid
+                    params: l/srParam: }
+                    isSlurpy: false
+                    bodyBox: l/srExpr: /expr }
+                    span: field /expr span:
+                }.
+            const fmtOut/sfo
+                appendAnonRoutine? /out
+                    /synth
+                    l/srExpr: }
+                    /indent
+                    /trailingCols
+                    /qmarks.
+            return result/option/fmtOut:ok option/fmtOut:some /sfo.
+        let s/cur /out.
+        let u64/blockIndent /indent.
+        if gt curLineCols /cur } /indent
+            set /blockIndent wrapAdd /indent u64:4.
+            set /cur cat /cur "/n".
+        elif eq curLineCols /cur } /indent
+            set /cur trimTrailingIndent /cur /indent.
+        const s/bOut appendBlockItems? /cur /stmts /blockIndent.
+        return
+            result/option/fmtOut:ok
+                option/fmtOut:some
+                    structNew fmtOut: out: /bOut needsDot: false }.
+    result/option/fmtOut:ok option/fmtOut:none.
+
+: Wrapped formatter for bindings, blocks, and control-flow
+: expressions.
+v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
+        u64/indent u64/trailingCols s/qmarks
+    match
+            tryAppendBindOrBlockWrapped? /out
+                /expr
+                /k
+                /indent
+                /trailingCols
+                /qmarks
+        case some fmtOut/fo:
+            return result/option/fmtOut:ok option/fmtOut:some /fo.
+        case none: nop.
+    const l/srExpr/args field /expr args:.
+    const l/srType/types field /expr types:.
+    if eq /k /ekIf
+        let s/cur /out.
+        let u64/ifIndent /indent.
+        if gt curLineCols /cur } /indent
+            set /ifIndent wrapAdd /indent u64:4.
+            set /cur cat /cur "/n" indentSpaces /ifIndent.
+        set /cur cat /cur "if" /qmarks.
+        const u64/branchIndent wrapAdd /ifIndent u64:4.
+        const srExpr/cond okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/thenB okOr? get /args u64:1 } error:parseFailure.
+        let srExpr/curElse okOr? get /args u64:2 } error:parseFailure.
+        set /cur appendHeaderExprWrapped? /cur /cond /ifIndent.
+        set /cur
+            appendBranchAsIndentedStmts? /cur /thenB /branchIndent.
+        while eq field /curElse kind: } /ekIf
+            const l/srExpr/eargs field /curElse args:.
+            const srExpr/ec
+                okOr? get /eargs u64:0 } error:parseFailure.
+            const srExpr/et
+                okOr? get /eargs u64:1 } error:parseFailure.
+            const srExpr/ee
+                okOr? get /eargs u64:2 } error:parseFailure.
+            set /cur
+                appendHeaderExprWrapped?
+                    cat /cur indentSpaces /ifIndent } "elif"
+                    /ec
+                    /ifIndent.
+            set /cur
+                appendBranchAsIndentedStmts? /cur /et /branchIndent.
+            set /curElse /ee.
+        if not isEmptyOrNop /curElse
+            set /cur cat /cur indentSpaces /ifIndent } "else/n".
+            set /cur
+                appendBranchAsIndentedStmts? /cur
+                    /curElse
+                    /branchIndent.
+        return
+            result/option/fmtOut:ok
+                option/fmtOut:some
+                    structNew fmtOut: out: /cur needsDot: false }.
+    if eq /k /ekWhile
+        let s/cur /out.
+        let u64/wIndent /indent.
+        if gt curLineCols /cur } /indent
+            set /wIndent wrapAdd /indent u64:4.
+            set /cur cat /cur "/n" indentSpaces /wIndent.
+        const srExpr/cond okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/body okOr? get /args u64:1 } error:parseFailure.
+        set /cur
+            appendHeaderExprWrapped?
+                cat /cur "while" /qmarks
+                /cond
+                /wIndent.
+        set /cur
+            appendBranchAsIndentedStmts? /cur
+                /body
+                wrapAdd /wIndent u64:4.
+        return
+            result/option/fmtOut:ok
+                option/fmtOut:some
+                    structNew fmtOut: out: /cur needsDot: false }.
+    if eq /k /ekForEach
+        let s/cur /out.
+        let u64/wIndent /indent.
+        if gt curLineCols /cur } /indent
+            set /wIndent wrapAdd /indent u64:4.
+            set /cur cat /cur "/n" indentSpaces /wIndent.
+        set /cur cat /cur "foreach" /qmarks.
+        const srType/ety okOr? get /types u64:0 } error:parseFailure.
+        const s/bindTok
+            cat formatSrType /ety } "//" field /expr strVal: } ":".
+        if
+                le
+                    wrapAdd
+                        wrapAdd curLineCols /cur } u64:1
+                        sCols /bindTok
+                    /maxSrLineCols
+            set /cur cat /cur " " /bindTok.
+        else
+            set /cur
+                cat /cur
+                    "/n"
+                    indentSpaces wrapAdd /wIndent u64:8
+                    /bindTok.
+        const srExpr/seq okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/body okOr? get /args u64:1 } error:parseFailure.
+        set /cur appendHeaderExprWrapped? /cur /seq /wIndent.
+        set /cur
+            appendBranchAsIndentedStmts? /cur
+                /body
+                wrapAdd /wIndent u64:4.
+        return
+            result/option/fmtOut:ok
+                option/fmtOut:some
+                    structNew fmtOut: out: /cur needsDot: false }.
+    if eq /k /ekMatch
+        let s/cur /out.
+        let u64/mIndent /indent.
+        if gt curLineCols /cur } /indent
+            set /mIndent wrapAdd /indent u64:4.
+            set /cur cat /cur "/n" indentSpaces /mIndent.
+        set /cur cat /cur "match" /qmarks.
+        const srExpr/scrut okOr? get /args u64:0 } error:parseFailure.
+        const l/srMatchArm/arms field /expr arms:.
+        if and eq len /arms } u64:0 } le len /args } u64:1
+            const u64/contIndent wrapAdd /mIndent u64:4.
+            const fmtOut/sfo
+                appendExprWrapped?
+                    cat /cur "/n" indentSpaces /contIndent
+                    /scrut
+                    /contIndent
+                    u64:0
+                    "".
+            set /cur field /sfo out:.
+            if field /sfo needsDot: } set /cur cat /cur "/n".
+            set /cur cat /cur indentSpaces /mIndent } "}".
+            return
+                result/option/fmtOut:ok
+                    option/fmtOut:some
+                        structNew fmtOut: out: /cur needsDot: true }.
+        set /cur appendHeaderExprWrapped? /cur /scrut /mIndent.
+        const u64/armIndent wrapAdd /mIndent u64:4.
+        foreach srMatchArm/arm: /arms
+            foreach srComment/c: field /arm commentsBefore:
+                set /cur cat /cur formatCommentLine /armIndent /c.
+            set /cur cat /cur indentSpaces /armIndent.
+            match field /arm binding:
+                case none:
+                    set /cur
+                        cat /cur "case " field /arm variant: } ":".
+                case some srParam/bp:
+                    set /cur cat /cur "case " field /arm variant:.
+                    const s/bstr
+                        cat
+                            formatSrType field /bp ty:
+                            "//"
+                            field /bp name:
+                            ":".
+                    if
+                            le
+                                wrapAdd
+                                    wrapAdd curLineCols /cur } u64:1
+                                    sCols /bstr
+                                /maxSrLineCols
+                        set /cur cat /cur " " /bstr.
+                    else
+                        set /cur
+                            cat /cur
+                                "/n"
+                                indentSpaces wrapAdd /armIndent u64:8
+                                /bstr.
+            const srExpr/armBody field /arm body:.
+            let b/inlineArm false.
+            if ne field /armBody kind: } /ekBlock
+                match trySingleLineExpr? /armBody "" false
+                    case none: nop.
+                    case some s/sb:
+                        if
+                                le
+                                    wrapAdd
+                                        wrapAdd
+                                            curLineCols /cur
+                                            u64:2
+                                        sCols /sb
+                                    /maxSrLineCols
+                            set /cur cat /cur " " /sb "./n".
+                            set /inlineArm true.
+            if not /inlineArm
+                set /cur
+                    appendBranchAsIndentedStmts?
+                        cat /cur "/n"
+                        /armBody
+                        wrapAdd /armIndent u64:4.
+        match get /args u64:1
+            case none: nop.
+            case some srExpr/fb:
+                set /cur cat /cur indentSpaces /armIndent } "else".
+                let b/inlineFb false.
+                if ne field /fb kind: } /ekBlock
+                    match trySingleLineExpr? /fb "" false
+                        case none: nop.
+                        case some s/sfb:
+                            if
+                                    le
+                                        wrapAdd
+                                            wrapAdd
+                                                curLineCols /cur
+                                                u64:2
+                                            sCols /sfb
+                                        /maxSrLineCols
+                                set /cur cat /cur " " /sfb "./n".
+                                set /inlineFb true.
+                if not /inlineFb
+                    set /cur
+                        appendBranchAsIndentedStmts?
+                            cat /cur "/n"
+                            /fb
+                            wrapAdd /armIndent u64:4.
+        return
+            result/option/fmtOut:ok
+                option/fmtOut:some
+                    structNew fmtOut: out: /cur needsDot: false }.
+    result/option/fmtOut:ok option/fmtOut:none.
+
+: Wrapped formatter for prefix operators, calls, constructors, and
+: projections.
+v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
+        u64/indent u64/trailingCols s/qmarks
+    const l/srExpr/args field /expr args:.
+    const l/srType/types field /expr types:.
+    if eq /k /ekUnary
+        const s/kw
+            okOr?
+                unaryKeywordFromSid field /expr auxU32:
+                error:parseFailure.
+        const srExpr/opnd okOr? get /args u64:0 } error:parseFailure.
+        return
+            appendPrefixCallWrapped /out
+                cat /kw /qmarks
+                l/callOperand: callOperand:exprOp /opnd } }
+                /indent
+                /trailingCols.
+    if eq /k /ekBinary
+        const s/kw
+            okOr?
+                binaryKeywordFromSid field /expr auxU32:
+                error:parseFailure.
+        const srExpr/lhs okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/rhs okOr? get /args u64:1 } error:parseFailure.
+        return
+            appendPrefixCallWrapped /out
+                cat /kw /qmarks
+                l/callOperand:
+                    callOperand:exprOp /lhs
+                    callOperand:exprOp /rhs
+                }
+                /indent
+                /trailingCols.
+    if eq /k /ekTernary
+        const s/kw
+            okOr?
+                ternaryKeywordFromSid field /expr auxU32:
+                error:parseFailure.
+        const srExpr/a0 okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/a1 okOr? get /args u64:1 } error:parseFailure.
+        const srExpr/a2 okOr? get /args u64:2 } error:parseFailure.
+        return
+            appendPrefixCallWrapped /out
+                cat /kw /qmarks
+                l/callOperand:
+                    callOperand:exprOp /a0
+                    callOperand:exprOp /a1
+                    callOperand:exprOp /a2
+                }
+                /indent
+                /trailingCols.
+    if eq /k /ekCall
+        let buf/callOperand/ops bufNew callOperand: len /args.
+        foreach srExpr/a: /args
+            bufPush /ops callOperand:exprOp /a.
+        return
+            appendPrefixCallWrapped /out
+                cat callTargetHead field /expr sym: } } /qmarks
+                bufFreeze /ops
+                /indent
+                /trailingCols.
+    if eq /k /ekReturn
+        const s/head cat "return" /qmarks.
+        match get /args u64:0
+            case none:
+                return
+                    appendPrefixCallWrapped /out
+                        /head
+                        l/callOperand: }
+                        /indent
+                        /trailingCols.
+            case some srExpr/rv:
+                if
+                        and
+                            eq field /rv kind: } /ekBlock
+                            gt len field /rv stmts: } } u64:0
+                    let s/cur /out.
+                    let u64/rIndent /indent.
+                    if gt curLineCols /cur } /indent
+                        set /rIndent wrapAdd /indent u64:4.
+                        set /cur cat /cur "/n" indentSpaces /rIndent.
+                    const s/bOut
+                        appendBlockItems?
+                            cat /cur /head "/n"
+                            field /rv stmts:
+                            wrapAdd /rIndent u64:4.
+                    return
+                        result/fmtOut:ok
+                            structNew fmtOut:
+                                out: /bOut
+                                needsDot: false
+                            }.
+                return
+                    appendPrefixCallWrapped /out
+                        /head
+                        l/callOperand: callOperand:exprOp /rv } }
+                        /indent
+                        /trailingCols.
+    if
+            or
+                eq /k /ekOptionSome
+                or eq /k /ekResultOk } eq /k /ekResultErr
+        const srType/ty okOr? get /types u64:0 } error:parseFailure.
+        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        const s/head
+            if eq /k /ekOptionSome
+                cat "option//" formatSrType /ty } ":some" /qmarks.
+            elif eq /k /ekResultOk
+                cat "result//" formatSrType /ty } ":ok" /qmarks.
+            else
+                cat "result//" formatSrType /ty } ":err" /qmarks.
+        return
+            appendPrefixCallWrapped /out
+                /head
+                l/callOperand: callOperand:exprOp /val } }
+                /indent
+                /trailingCols.
+    if eq /k /ekEnumVariant
+        const s/head
+            cat
+                formatSymTarget field /expr sym:
+                ":"
+                field /expr strVal:
+                /qmarks.
+        let buf/callOperand/ops bufNew callOperand: len /args.
+        foreach srExpr/p: /args
+            bufPush /ops callOperand:exprOp /p.
+        return
+            appendPrefixCallWrapped /out
+                /head
+                bufFreeze /ops
+                /indent
+                /trailingCols.
+    if or eq /k /ekField } eq /k /ekNamedField
+        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        const s/raw
+            if eq /k /ekField
+                cat "u32:" u64ToDecS conv u64: field /expr auxU32:.
+            else
+                cat field /expr strVal: } ":".
+        return
+            appendPrefixCallWrapped /out
+                cat "field" /qmarks
+                l/callOperand:
+                    callOperand:exprOp /base
+                    callOperand:rawOp /raw
+                }
+                /indent
+                /trailingCols.
+    if or eq /k /ekWith } eq /k /ekNamedWith
+        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        const srExpr/val okOr? get /args u64:1 } error:parseFailure.
+        const s/raw
+            if eq /k /ekWith
+                cat "u32:" u64ToDecS conv u64: field /expr auxU32:.
+            else
+                cat field /expr strVal: } ":".
+        return
+            appendPrefixCallWrapped /out
+                cat "with" /qmarks
+                l/callOperand:
+                    callOperand:exprOp /base
+                    callOperand:rawOp /raw
+                    callOperand:exprOp /val
+                }
+                /indent
+                /trailingCols.
+    if
+            or
+                eq /k /ekBufNew
+                or
+                    eq /k /ekConv
+                    or eq /k /ekBitcast } eq /k /ekWrapNominal
+        const s/kw
+            if eq /k /ekBufNew
+                "bufNew".
+            elif eq /k /ekConv
+                "conv".
+            elif eq /k /ekBitcast
+                "bitcast".
+            else
+                "wrap".
+        const srType/ty okOr? get /types u64:0 } error:parseFailure.
+        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        return
+            appendPrefixCallWrapped /out
+                cat /kw /qmarks
+                l/callOperand:
+                    callOperand:rawOp cat formatSrType /ty } ":"
+                    callOperand:exprOp /val
+                }
+                /indent
+                /trailingCols.
+    if eq /k /ekUnwrapNominal
+        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        return
+            appendPrefixCallWrapped /out
+                cat "unwrap" /qmarks
+                l/callOperand: callOperand:exprOp /val } }
+                /indent
+                /trailingCols.
+    result/fmtOut:err error:parseFailure.
+
+: Appends `expr` onto `out`, wrapping within `<= 70` columns
+: (`indent`,
+: `trailingCols`, `qmarks`) and returning `(out, needsDot)`.
+pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
+        u64/trailingCols s/qmarks
+    match trySingleLineExpr? /expr /qmarks false
+        case none: nop.
+        case some s/singleTry:
+            const u64/singleCols sCols /singleTry.
+            const u64/curCol curLineCols /out.
+            if
+                    le
+                        wrapAdd
+                            wrapAdd /curCol /singleCols
+                            /trailingCols
+                        /maxSrLineCols
+                return
+                    result/fmtOut:ok
+                        structNew fmtOut:
+                            out: cat /out /singleTry
+                            needsDot: true
+                        }.
+            if and gt /curCol /indent } isAtomicExpr /expr
+                const u64/cont wrapAdd /indent u64:4.
+                return
+                    result/fmtOut:ok
+                        structNew fmtOut:
+                            out:
+                                cat /out
+                                    "/n"
+                                    indentSpaces /cont
+                                    /singleTry
+                            needsDot: true
+                        }.
+    const u8/k field /expr kind:.
+    const l/srExpr/args field /expr args:.
+    const l/srType/types field /expr types:.
+    if eq /k /ekPropagate
+        const srExpr/inE okOr? get /args u64:0 } error:parseFailure.
+        return
+            appendExprWrapped /out
+                /inE
+                /indent
+                /trailingCols
+                cat "?" /qmarks.
+    if eq /k /ekBool
+        const s/bs if field /expr boolVal: } "true" "false".
+        return
+            result/fmtOut:ok
+                structNew fmtOut:
+                    out: cat /out /bs /qmarks
+                    needsDot: true
+                }.
+    if eq /k /ekInt
+        return
+            result/fmtOut:ok
+                structNew fmtOut:
+                    out:
+                        cat /out
+                            formatSrIntLit field /expr intVal:
+                            /qmarks
+                    needsDot: true
+                }.
+    if eq /k /ekBytes
+        const s/bOut
+            appendByteLiteralWrapped? /out
+                field /expr bytesVal:
+                /indent
+                /trailingCols.
+        return
+            result/fmtOut:ok
+                structNew fmtOut:
+                    out: cat /bOut /qmarks
+                    needsDot: true
+                }.
+    if eq /k /ekDctsString
+        const s/dOut
+            appendDctsLiteralWrapped? /out
+                field /expr dcsVal:
+                /indent
+                /trailingCols.
+        return
+            result/fmtOut:ok
+                structNew fmtOut:
+                    out: cat /dOut /qmarks
+                    needsDot: true
+                }.
+    if eq /k /ekDcLit
+        const dc/val
+            okOr?
+                get field /expr dcsVal: } u64:0
+                error:parseFailure.
+        return
+            result/fmtOut:ok
+                structNew fmtOut:
+                    out:
+                        cat /out
+                            "dc:"
+                            formatDcShorthand /val
+                            /qmarks
+                    needsDot: true
+                }.
+    if eq /k /ekErrorTag
+        return
+            result/fmtOut:ok
+                structNew fmtOut:
+                    out:
+                        cat /out
+                            "error:"
+                            field /expr strVal:
+                            /qmarks
+                    needsDot: true
+                }.
+    if eq /k /ekOptionNone
+        const srType/inTy okOr? get /types u64:0 } error:parseFailure.
+        return
+            result/fmtOut:ok
+                structNew fmtOut:
+                    out:
+                        cat /out
+                            "option//"
+                            formatSrType /inTy
+                            ":none"
+                            /qmarks
+                    needsDot: true
+                }.
+    if eq /k /ekValueRef
+        const s/tyPre
+            match get /types u64:0
+                case some srType/t: cat formatSrType /t } "//".
+                case none: "//".
+        return
+            result/fmtOut:ok
+                structNew fmtOut:
+                    out:
+                        cat /out
+                            /tyPre
+                            formatSymTarget field /expr sym:
+                            /qmarks
+                    needsDot: true
+                }.
+    if
+            or
+                eq /k /ekBreak
+                or
+                    eq /k /ekContinue
+                    or eq /k /ekFault } eq /k /ekNop
+        const s/kw
+            if eq /k /ekBreak
+                "break".
+            elif eq /k /ekContinue
+                "continue".
+            elif eq /k /ekFault
+                "fault".
+            else
+                "nop".
+        return
+            result/fmtOut:ok
+                structNew fmtOut:
+                    out: cat /out /kw /qmarks
+                    needsDot: true
+                }.
+    if eq /k /ekRoutineDecl
+        const srRoutineDecl/nr
+            okOr?
+                get field /expr nestedRoutines: } u64:0
+                error:parseFailure.
+        const s/rOut appendRoutine? /out /nr /indent true.
+        return
+            result/fmtOut:ok
+                structNew fmtOut: out: /rOut needsDot: false }.
+    if eq /k /ekAnonRoutine
+        const srAnonRoutine/ar
+            okOr?
+                get field /expr anonRoutines: } u64:0
+                error:parseFailure.
+        return
+            appendAnonRoutine /out
+                /ar
+                l/srExpr: }
+                /indent
+                /trailingCols
+                /qmarks.
+    if eq /k /ekInlineCall
+        const srAnonRoutine/ar
+            okOr?
+                get field /expr anonRoutines: } u64:0
+                error:parseFailure.
+        return
+            appendAnonRoutine /out
+                /ar
+                /args
+                /indent
+                /trailingCols
+                /qmarks.
+    match tryAppendContainerWrapped? /out /expr /k /indent /qmarks
+        case some fmtOut/cfo: return result/fmtOut:ok /cfo.
+        case none: nop.
+    match
+            tryAppendControlWrapped? /out
+                /expr
+                /k
+                /indent
+                /trailingCols
+                /qmarks
+        case some fmtOut/fo: return result/fmtOut:ok /fo.
+        case none:
+            appendPrefixOpOrCallWrapped /out
+                /expr
+                /k
+                /indent
+                /trailingCols
+                /qmarks.
+
+: Wrapped formatter for `l/T:`, `tupNew:`, `structNew:`, and named
+: `structNew:`.
+v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
+        u8/k u64/indent s/qmarks
+    const l/srExpr/args field /expr args:.
+    const l/srType/types field /expr types:.
+    if eq /k /ekList
+        const srType/ety okOr? get /types u64:0 } error:parseFailure.
+        const s/sOut
+            appendDelimitedSeqWrapped? /out
+                cat "l//" formatSrType /ety } ":" /qmarks
+                /args
+                /indent.
+        return
+            result/option/fmtOut:ok
+                option/fmtOut:some
+                    structNew fmtOut: out: /sOut needsDot: true }.
+    if eq /k /ekTupleNew
+        const s/sOut
+            appendDelimitedSeqWrapped? /out
+                cat "tupNew:" /qmarks
+                /args
+                /indent.
+        return
+            result/option/fmtOut:ok
+                option/fmtOut:some
+                    structNew fmtOut: out: /sOut needsDot: true }.
+    if eq /k /ekStructNew
+        const s/sOut
+            appendDelimitedSeqWrapped? /out
+                cat
+                    "structNew "
+                    formatSymTarget field /expr sym:
+                    ":"
+                    /qmarks
+                /args
+                /indent.
+        return
+            result/option/fmtOut:ok
+                option/fmtOut:some
+                    structNew fmtOut: out: /sOut needsDot: true }.
+    if eq /k /ekNamedStructNew
+        const s/opener
+            cat
+                "structNew "
+                formatSymTarget field /expr sym:
+                ":"
+                /qmarks.
+        let s/cur /out.
+        let u64/boxIndent /indent.
+        if
+                and
+                    gt curLineCols /cur } /indent
+                    gt
+                        wrapAdd curLineCols /cur } sCols /opener
+                        /maxSrLineCols
+            set /boxIndent wrapAdd /indent u64:4.
+            set /cur cat /cur "/n" indentSpaces /boxIndent.
+        set /cur cat /cur /opener.
+        const u64/fieldIndent wrapAdd /boxIndent u64:4.
+        let b/prevNeedsDot true.
+        foreach srFieldInit/fi: field /expr fields:
+            if /prevNeedsDot set /cur cat /cur "/n".
+            set /cur
+                cat /cur
+                    indentSpaces /fieldIndent
+                    field /fi name:
+                    ":".
+            const srExpr/fval field /fi val:.
+            let b/placedField false.
+            match trySingleLineExpr? /fval "" false
+                case none: nop.
+                case some s/sv:
+                    if
+                            le
+                                wrapAdd
+                                    wrapAdd curLineCols /cur } u64:1
+                                    sCols /sv
+                                /maxSrLineCols
+                        set /cur cat /cur " " /sv.
+                        set /prevNeedsDot true.
+                        set /placedField true.
+            if not /placedField
+                const u64/valIndent wrapAdd /fieldIndent u64:4.
+                const fmtOut/ffo
+                    appendExprWrapped?
+                        cat /cur "/n" indentSpaces /valIndent
+                        /fval
+                        /valIndent
+                        u64:0
+                        "".
+                set /cur field /ffo out:.
+                set /prevNeedsDot field /ffo needsDot:.
+        if /prevNeedsDot set /cur cat /cur "/n".
+        set /cur cat /cur indentSpaces /boxIndent } "}".
+        return
+            result/option/fmtOut:ok
+                option/fmtOut:some
+                    structNew fmtOut: out: /cur needsDot: true }.
+    result/option/fmtOut:ok option/fmtOut:none.
