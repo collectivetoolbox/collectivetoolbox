@@ -39,7 +39,7 @@ use std/bigint:
 : `gcd(|num|,
 : den) == 1`.
 : @dc l8589982083
-pub struct ratVal } bigInt bigInt.
+pub struct ratVal: bigInt bigInt.
 
 : Canonical `rat:0/1`.
 : @dc l8589982148

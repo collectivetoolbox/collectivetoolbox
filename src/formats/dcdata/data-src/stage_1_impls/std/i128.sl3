@@ -33,7 +33,7 @@ use std/u128:
 : 0 = `lo`
 : (`u64`), slot 1 = `hi` (`u64`).
 : @dc l8589980642
-pub struct i128Val } u64 u64.
+pub struct i128Val: u64 u64.
 
 : Constant `0` (`i128:0`).
 : @dc l8589980684
@@ -103,7 +103,7 @@ pub v/b/isNeg i128Val/a
                 u64:18446744073709551615 u64:9223372036854775807
             }
         out false
-    lt bitcast field /a u32:1 } i64 } i64:0.
+    lt bitcast i64: field /a u32:1 } } i64:0.
 
 : Infallible widening `i64 -> i128Val`.
 : @dc l8589980693
@@ -116,7 +116,7 @@ pub v/i128Val/from i64/x
             }
         in i64:5
         out structNew i128Val: u64:5 u64:0 }
-    const u64/lo bitcast /x u64.
+    const u64/lo bitcast u64: /x.
     const u64/hi if lt /x i64:0 } u64:18446744073709551615 u64:0.
     structNew i128Val: /lo /hi }.
 
@@ -129,7 +129,7 @@ pub v/i128Val/from i32/x
             structNew i128Val:
                 u64:18446744073709551615 u64:18446744073709551615
             }
-    from conv /x i64.
+    from conv i64: /x.
 
 : Infallible widening `u64 -> i128Val`.
 : @dc l8589980695
@@ -145,7 +145,7 @@ pub v/i128Val/from u32/x
     test
         in u32:42
         out structNew i128Val: u64:42 u64:0 }
-    structNew i128Val: conv /x u64 } u64:0 }.
+    structNew i128Val: conv u64: /x } u64:0 }.
 
 : Infallible widening `u8 -> i128Val`.
 : @dc l8589980697
@@ -153,7 +153,7 @@ pub v/i128Val/from u8/x
     test
         in u8:255
         out structNew i128Val: u64:255 u64:0 }
-    structNew i128Val: conv /x u64 } u64:0 }.
+    structNew i128Val: conv u64: /x } u64:0 }.
 
 : Checked conversion `u128Val -> result/i128` (`tup: b i128Val u8
 : ::`).
@@ -174,7 +174,7 @@ pub v/tup: b i128Val u8 }/tryFromU128 u128Val/x
             }
         in structNew u128Val: u64:0 u64:9223372036854775808 }
         out tupNew: false structNew i128Val: u64:0 u64:0 } u8:0 }
-    if ge bitcast field /x u32:1 } i64 } i64:0
+    if ge bitcast i64: field /x u32:1 } } i64:0
         tupNew: true fromBits /x } u8:0 }.
     else
         tupNew: false /i128Zero /errOverflow }.
@@ -207,7 +207,7 @@ pub v/tup: b i64 u8 }/tryToI64 i128Val/x
         out tupNew: true i64:-9223372036854775808 u8:0 }
         in structNew i128Val: u64:9223372036854775808 u64:0 }
         out tupNew: false i64:0 u8:0 }
-    const i64/loSigned bitcast field /x u32:0 } i64.
+    const i64/loSigned bitcast i64: field /x u32:0.
     const u64/expectedHi
         if lt /loSigned i64:0 } u64:18446744073709551615 u64:0.
     if eq field /x u32:1 } /expectedHi
@@ -231,7 +231,7 @@ pub v/tup: b i32 u8 }/tryToI32 i128Val/x
         return tupNew: false i32:0 /errOverflow }.
     const i64/v field /asI64 u32:1.
     if and ge /v i64:-2147483648 } le /v i64:2147483647
-        tupNew: true conv /v i32 } u8:0 }.
+        tupNew: true conv i32: /v } u8:0 }.
     else
         tupNew: false i32:0 /errOverflow }.
 
@@ -263,7 +263,7 @@ pub v/tup: b u32 u8 }/tryToU32 i128Val/x
             and
                 eq field /x u32:1 } u64:0
                 le field /x u32:0 } u64:4294967295
-        tupNew: true conv field /x u32:0 } u32 } u8:0 }.
+        tupNew: true conv u32: field /x u32:0 } } u8:0 }.
     else
         tupNew: false u32:0 /errOverflow }.
 
@@ -276,7 +276,7 @@ pub v/tup: b u8 u8 }/tryToU8 i128Val/x
         in structNew i128Val: u64:256 u64:0 }
         out tupNew: false u8:0 u8:0 }
     if and eq field /x u32:1 } u64:0 } le field /x u32:0 } u64:255
-        tupNew: true conv field /x u32:0 } u8 } u8:0 }.
+        tupNew: true conv u8: field /x u32:0 } } u8:0 }.
     else
         tupNew: false u8:0 /errOverflow }.
 
@@ -316,8 +316,8 @@ pub v/b/lt i128Val/a i128Val/b
                 u64:18446744073709551615 u64:9223372036854775807
             }
         out true
-    const i64/ahi bitcast field /a u32:1 } i64.
-    const i64/bhi bitcast field /b u32:1 } i64.
+    const i64/ahi bitcast i64: field /a u32:1.
+    const i64/bhi bitcast i64: field /b u32:1.
     if ne /ahi /bhi
         lt /ahi /bhi.
     else
@@ -459,9 +459,9 @@ pub v/b/canAdd i128Val/a i128Val/b
             }
         out true
     const i128Val/sum wrapAdd /a /b.
-    const i64/shi bitcast field /sum u32:1 } i64.
-    const i64/ahi bitcast field /a u32:1 } i64.
-    const i64/bhi bitcast field /b u32:1 } i64.
+    const i64/shi bitcast i64: field /sum u32:1.
+    const i64/ahi bitcast i64: field /a u32:1.
+    const i64/bhi bitcast i64: field /b u32:1.
     ge bitAnd bitXor /shi /ahi } bitXor /shi /bhi } } i64:0.
 
 : Predicate returning true iff signed `a - b` does not overflow
@@ -480,9 +480,9 @@ pub v/b/canSub i128Val/a i128Val/b
             structNew i128Val: u64:0 u64:9223372036854775808 }
         out true
     const i128Val/diff wrapSub /a /b.
-    const i64/dhi bitcast field /diff u32:1 } i64.
-    const i64/ahi bitcast field /a u32:1 } i64.
-    const i64/bhi bitcast field /b u32:1 } i64.
+    const i64/dhi bitcast i64: field /diff u32:1.
+    const i64/ahi bitcast i64: field /a u32:1.
+    const i64/bhi bitcast i64: field /b u32:1.
     ge bitAnd bitXor /ahi /bhi } bitXor /dhi /ahi } } i64:0.
 
 : Predicate returning true iff signed `a * b` does not overflow
@@ -807,25 +807,25 @@ pub v/tup: b i128Val u8 }/tryShr i128Val/a u32/cnt
     if eq /cnt u32:0 } return tupNew: true /a u8:0 }.
     const u64/lo field /a u32:0.
     const u64/hi field /a u32:1.
-    const i64/hiSigned bitcast /hi i64.
+    const i64/hiSigned bitcast i64: /hi.
     if lt /cnt u32:64
         tupNew:
             true
             structNew i128Val:
                 bitOr shr /lo /cnt } shl /hi sub u32:64 /cnt
-                bitcast shr /hiSigned /cnt } u64
+                bitcast u64: shr /hiSigned /cnt
             }
             u8:0
         }.
     else
-        const u64/signFill bitcast shr /hiSigned u32:63 } u64.
+        const u64/signFill bitcast u64: shr /hiSigned u32:63.
         if eq /cnt u32:64
             tupNew: true structNew i128Val: /hi /signFill } u8:0 }.
         else
             tupNew:
                 true
                 structNew i128Val:
-                    bitcast shr /hiSigned sub /cnt u32:64 } } u64
+                    bitcast u64: shr /hiSigned sub /cnt u32:64
                     /signFill
                 }
                 u8:0

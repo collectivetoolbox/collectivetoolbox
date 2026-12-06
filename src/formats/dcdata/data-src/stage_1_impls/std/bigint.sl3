@@ -39,7 +39,7 @@ use std/i128:
 : (`0` is
 : `false` + `[]`).
 : @dc l8589982082
-pub struct bigInt } b l/u32.
+pub struct bigInt: b l/u32.
 
 : Canonical `int:0`.
 : @dc l8589982087
@@ -97,8 +97,8 @@ pub v/bigInt/from u64/x
     if eq /x u64:0
         /intZero.
     else
-        const u32/lo conv bitAnd /x u64:4294967295 } u32.
-        const u32/hi conv shr /x u32:32 } u32.
+        const u32/lo conv u32: bitAnd /x u64:4294967295.
+        const u32/hi conv u32: shr /x u32:32.
         if eq /hi u32:0
             structNew bigInt: false l/u32: /lo } }.
         else
@@ -118,7 +118,7 @@ pub v/bigInt/from u8/x
     test
         in u8:255
         out structNew bigInt: false l/u32: u32:255 } }
-    from conv /x u32.
+    from conv u32: /x.
 
 : Infallible widening `u128Val -> bigInt`.
 : @dc l8589982096
@@ -130,10 +130,10 @@ pub v/bigInt/from u128Val/x
     const u64/hi field /x u32:1.
     makeBigInt false
         l/u32:
-            conv bitAnd /lo u64:4294967295 } u32
-            conv shr /lo u32:32 } u32
-            conv bitAnd /hi u64:4294967295 } u32
-            conv shr /hi u32:32 } u32
+            conv u32: bitAnd /lo u64:4294967295
+            conv u32: shr /lo u32:32
+            conv u32: bitAnd /hi u64:4294967295
+            conv u32: shr /hi u32:32
         }.
 
 : Infallible widening `i128Val -> bigInt`.
@@ -156,11 +156,11 @@ pub v/bigInt/from i64/x
         in i64:-9223372036854775808
         out structNew bigInt: true l/u32: u32:0 u32:2147483648 } }
     if lt /x i64:0
-        const u64/mag wrapSub u64:0 bitcast /x u64.
+        const u64/mag wrapSub u64:0 bitcast u64: /x.
         const bigInt/pos from /mag.
         makeBigInt true field /pos u32:1.
     else
-        from conv /x u64.
+        from conv u64: /x.
 
 : Infallible widening `i32 -> bigInt`.
 : @dc l8589982099
@@ -168,7 +168,7 @@ pub v/bigInt/from i32/x
     test
         in i32:-42
         out structNew bigInt: true l/u32: u32:42 } }
-    from conv /x i64.
+    from conv i64: /x.
 
 : Extracts unsigned `u128Val` magnitude if `len limbs <= 4` (`(ok,
 : u128Val)`).
@@ -176,10 +176,14 @@ pub v/bigInt/from i32/x
 v/tup: b u128Val }/limbsToU128 l/u32/limbs
     const u64/n len /limbs.
     if gt /n u64:4 } return tupNew: false /u128Zero }.
-    const u64/w0 if gt /n u64:0 } conv get /limbs u64:0 } u64 } u64:0.
-    const u64/w1 if gt /n u64:1 } conv get /limbs u64:1 } u64 } u64:0.
-    const u64/w2 if gt /n u64:2 } conv get /limbs u64:2 } u64 } u64:0.
-    const u64/w3 if gt /n u64:3 } conv get /limbs u64:3 } u64 } u64:0.
+    const u64/w0
+        if gt /n u64:0 } conv u64: get /limbs u64:0 } } u64:0.
+    const u64/w1
+        if gt /n u64:1 } conv u64: get /limbs u64:1 } } u64:0.
+    const u64/w2
+        if gt /n u64:2 } conv u64: get /limbs u64:2 } } u64:0.
+    const u64/w3
+        if gt /n u64:3 } conv u64: get /limbs u64:3 } } u64:0.
     tupNew:
         true
         u128New bitOr /w0 shl /w1 u32:32 } } bitOr /w2 shl /w3 u32:32
@@ -296,18 +300,18 @@ pub v/bigInt/intFromBase64Digits b/isNeg l/u8/digits
         in true b"/x01/0"
         out structNew bigInt: true l/u32: u32:64 } }
     const buf/u32/limbs
-        bufNew u32 add div len /digits } u64:5 } u64:2.
+        bufNew u32: add div len /digits } u64:5 } u64:2.
     foreach u8/dig: /digits
-        let u64/carry conv /dig u64.
+        let u64/carry conv u64: /dig.
         let u64/i u64:0.
         const u64/curLen len /limbs.
         while lt /i /curLen
             const u64/prod
-                add shl conv get /limbs /i } u64 } u32:6 } /carry.
-            bufSet /limbs /i conv bitAnd /prod u64:4294967295 } u32.
+                add shl conv u64: get /limbs /i } } u32:6 } /carry.
+            bufSet /limbs /i conv u32: bitAnd /prod u64:4294967295.
             set /carry shr /prod u32:32.
             set /i add /i u64:1.
-        if ne /carry u64:0 } bufPush /limbs conv /carry u32.
+        if ne /carry u64:0 } bufPush /limbs conv u32: /carry.
     makeBigInt /isNeg bufFreeze /limbs.
 
 : Unsigned limb magnitude comparison (`-1`, `0`, `1`).
@@ -400,17 +404,17 @@ v/l/u32/addMag l/u32/a l/u32/b
     const u64/la len /a.
     const u64/lb len /b.
     const u64/maxLen if gt /la /lb } /la /lb.
-    const buf/u32/out bufNew u32 add /maxLen u64:1.
+    const buf/u32/out bufNew u32: add /maxLen u64:1.
     let u64/carry u64:0.
     let u64/i u64:0.
     while lt /i /maxLen
-        const u64/wa if lt /i /la } conv get /a /i } u64 } u64:0.
-        const u64/wb if lt /i /lb } conv get /b /i } u64 } u64:0.
+        const u64/wa if lt /i /la } conv u64: get /a /i } } u64:0.
+        const u64/wb if lt /i /lb } conv u64: get /b /i } } u64:0.
         const u64/sum add add /wa /wb } /carry.
-        bufPush /out conv bitAnd /sum u64:4294967295 } u32.
+        bufPush /out conv u32: bitAnd /sum u64:4294967295.
         set /carry shr /sum u32:32.
         set /i add /i u64:1.
-    if ne /carry u64:0 } bufPush /out conv /carry u32.
+    if ne /carry u64:0 } bufPush /out conv u32: /carry.
     bufFreeze /out.
 
 : Unsigned magnitude subtraction (`a >= b`).
@@ -418,18 +422,20 @@ v/l/u32/addMag l/u32/a l/u32/b
 v/l/u32/subMag l/u32/a l/u32/b
     const u64/la len /a.
     const u64/lb len /b.
-    const buf/u32/out bufNew u32 /la.
+    const buf/u32/out bufNew u32: /la.
     let u64/borrow u64:0.
     let u64/i u64:0.
     while lt /i /la
-        const u64/wa conv get /a /i } u64.
+        const u64/wa conv u64: get /a /i.
         const u64/wb
-            add if lt /i /lb } conv get /b /i } u64 } u64:0 } /borrow.
+            add
+                if lt /i /lb } conv u64: get /b /i } } u64:0
+                /borrow.
         if ge /wa /wb
-            bufPush /out conv sub /wa /wb } u32.
+            bufPush /out conv u32: sub /wa /wb.
             set /borrow u64:0.
         else
-            bufPush /out conv sub add /wa u64:4294967296 } /wb } u32.
+            bufPush /out conv u32: sub add /wa u64:4294967296 } /wb.
             set /borrow u64:1.
         set /i add /i u64:1.
     normLimbs bufFreeze /out.
@@ -443,21 +449,21 @@ v/l/u32/mulMag l/u32/a l/u32/b
     const buf/u32/out bufFill u32:0 add /la /lb.
     let u64/i u64:0.
     while lt /i /la
-        const u64/ai conv get /a /i } u64.
+        const u64/ai conv u64: get /a /i.
         let u64/carry u64:0.
         let u64/j u64:0.
         while lt /j /lb
             const u64/idx add /i /j.
-            const u64/cur conv get /out /idx } u64.
+            const u64/cur conv u64: get /out /idx.
             const u64/prod
-                add /cur add mul /ai conv get /b /j } u64 } } /carry.
-            bufSet /out /idx conv bitAnd /prod u64:4294967295 } u32.
+                add /cur add mul /ai conv u64: get /b /j } } } /carry.
+            bufSet /out /idx conv u32: bitAnd /prod u64:4294967295.
             set /carry shr /prod u32:32.
             set /j add /j u64:1.
         const u64/topIdx add /i /lb.
         bufSet /out
             /topIdx
-            conv add conv get /out /topIdx } u64 } /carry } u32.
+            conv u32: add conv u64: get /out /topIdx } } /carry.
         set /i add /i u64:1.
     normLimbs bufFreeze /out.
 
@@ -530,31 +536,31 @@ v/tup: l/u32 l/u32 }/divModMag l/u32/a l/u32/b
     const u64/la len /a.
     const u64/lb len /b.
     if eq /lb u64:1
-        const u64/divWord conv get /b u64:0 } u64.
+        const u64/divWord conv u64: get /b u64:0.
         const buf/u32/qBuf bufFill u32:0 /la.
         let u64/remWord u64:0.
         let u64/idx /la.
         while gt /idx u64:0
             set /idx sub /idx u64:1.
             const u64/cur
-                bitOr shl /remWord u32:32 } conv get /a /idx } u64.
-            bufSet /qBuf /idx conv div /cur /divWord } u32.
+                bitOr shl /remWord u32:32 } conv u64: get /a /idx.
+            bufSet /qBuf /idx conv u32: div /cur /divWord.
             set /remWord rem /cur /divWord.
         const l/u32/rOut
             if eq /remWord u64:0
                 l/u32: }.
             else
-                l/u32: conv /remWord u32 } }.
+                l/u32: conv u32: /remWord } }.
         return tupNew: normLimbs bufFreeze /qBuf } } /rOut }.
     const buf/u32/qBuf bufFill u32:0 /la.
     const buf/u32/remBuf bufFill u32:0 add /lb u64:1.
     const u32/topLimb get /a sub /la u64:1.
-    const u64/topBits conv sub u32:32 clz /topLimb } } u64.
+    const u64/topBits conv u64: sub u32:32 clz /topLimb.
     let u64/bitPos add mul sub /la u64:1 } u64:32 } /topBits.
     while gt /bitPos u64:0
         set /bitPos sub /bitPos u64:1.
         const u64/wordIdx shr /bitPos u32:5.
-        const u32/bitOff conv bitAnd /bitPos u64:31 } u32.
+        const u32/bitOff conv u32: bitAnd /bitPos u64:31.
         const u32/inBit bitAnd shr get /a /wordIdx } /bitOff } u32:1.
         let u32/carry /inBit.
         let u64/k u64:0.
@@ -570,20 +576,20 @@ v/tup: l/u32 l/u32 }/divModMag l/u32/a l/u32/b
             let u64/borrow u64:0.
             let u64/m u64:0.
             while lt /m /lb
-                const u64/rw conv get /remBuf /m } u64.
-                const u64/bw add conv get /b /m } u64 } /borrow.
+                const u64/rw conv u64: get /remBuf /m.
+                const u64/bw add conv u64: get /b /m } } /borrow.
                 if ge /rw /bw
-                    bufSet /remBuf /m conv sub /rw /bw } u32.
+                    bufSet /remBuf /m conv u32: sub /rw /bw.
                     set /borrow u64:0.
                 else
                     bufSet /remBuf
                         /m
-                        conv sub add /rw u64:4294967296 } /bw } u32.
+                        conv u32: sub add /rw u64:4294967296 } /bw.
                     set /borrow u64:1.
                 set /m add /m u64:1.
             bufSet /remBuf
                 /lb
-                conv sub conv get /remBuf /lb } u64 } /borrow } u32.
+                conv u32: sub conv u64: get /remBuf /lb } } /borrow.
             bufSet /qBuf
                 /wordIdx
                 bitOr get /qBuf /wordIdx } shl u32:1 /bitOff.

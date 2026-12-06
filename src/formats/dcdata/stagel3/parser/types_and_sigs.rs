@@ -270,6 +270,54 @@ pub(super) fn parse_type_from_tokens_with_ctx(
     Ok((ty, tok))
 }
 
+pub(super) fn parse_colon_type_from_tokens_with_ctx(
+    tokens: &[LexToken],
+    pos: &mut usize,
+    ctx_desc: &str,
+    ctx: &TypeParseCtx<'_>,
+) -> Result<(StageLType, LexToken)> {
+    skip_non_dc_comments(tokens, pos)?;
+    let tok = tokens
+        .get(*pos)
+        .with_context(|| format!("Expected {ctx_desc}, found EOF"))?
+        .clone();
+    let LexKind::Word(ref w) = tok.kind else {
+        bail!("Expected {ctx_desc} at {}, found {:?}", tok.span, tok.kind);
+    };
+    if parse_tup_type_outer_ctors_for(w, ctx.dialect).is_some() {
+        let (ty, close_tok) =
+            parse_type_from_tokens_with_ctx(tokens, pos, ctx_desc, ctx)?;
+        let colon_tok = tokens
+            .get(*pos)
+            .with_context(|| {
+                format!(
+                    "Expected ':' immediately after '{ty}' for {ctx_desc} at {}",
+                    close_tok.span
+                )
+            })?
+            .clone();
+        ensure!(
+            colon_tok.span.line == close_tok.span.line
+                && colon_tok.span.col == close_tok.end_col
+                && matches!(&colon_tok.kind, LexKind::Word(cw) if cw == ":"),
+            "Expected ':' attached immediately after '{ty}' for {ctx_desc} at {} (write '{ty}:')",
+            close_tok.span
+        );
+        *pos = pos.saturating_add(1);
+        return Ok((ty, tok));
+    }
+    let without_colon = w.strip_suffix(':').with_context(|| {
+        format!(
+            "Expected ':' after {ctx_desc} '{w}' at {} (write '{w}:')",
+            tok.span
+        )
+    })?;
+    *pos = pos.saturating_add(1);
+    let segs: Vec<&str> = without_colon.split('/').collect();
+    let ty = parse_type_segments_with_ctx(&segs, tok.span, ctx)?;
+    Ok((ty, tok))
+}
+
 pub(super) fn parse_typed_name_with_ctx(
     word: &str,
     span: Span,
@@ -393,29 +441,28 @@ pub(super) fn parse_typed_name_from_tokens_with_ctx(
     Ok((ty, name, tok.span))
 }
 
-pub(super) fn parse_foreach_binding_from_tokens_with_ctx(
+pub(super) fn parse_colon_typed_name_from_tokens_with_ctx(
     tokens: &[LexToken],
     pos: &mut usize,
+    ctx_desc: &str,
     ctx: &TypeParseCtx<'_>,
 ) -> Result<(StageLType, String, Span)> {
     skip_non_dc_comments(tokens, pos)?;
     let tok = tokens
         .get(*pos)
-        .context("Expected 'TYPE/name:' binding after 'foreach', found EOF")?
+        .with_context(|| {
+            format!("Expected 'TYPE/name:' binding {ctx_desc}, found EOF")
+        })?
         .clone();
     let LexKind::Word(ref tw) = tok.kind else {
         bail!(
-            "Expected 'TYPE/name:' binding after 'foreach' at {}",
+            "Expected 'TYPE/name:' binding {ctx_desc} at {}",
             tok.span
         );
     };
     if parse_tup_type_outer_ctors_for(tw, ctx.dialect).is_some() {
-        let (ty, close_tok) = parse_type_from_tokens_with_ctx(
-            tokens,
-            pos,
-            "foreach binding",
-            ctx,
-        )?;
+        let (ty, close_tok) =
+            parse_type_from_tokens_with_ctx(tokens, pos, ctx_desc, ctx)?;
         let name_tok = tokens
             .get(*pos)
             .with_context(|| {
@@ -445,7 +492,7 @@ pub(super) fn parse_foreach_binding_from_tokens_with_ctx(
         })?;
         let name = raw_after_slash.strip_suffix(':').with_context(|| {
             format!(
-                "Expected ':' after foreach binding '{ty}/{raw_after_slash}' at {} (write '{ty}/{raw_after_slash}:')",
+                "Expected ':' after binding '{ty}/{raw_after_slash}' {ctx_desc} at {} (write '{ty}/{raw_after_slash}:')",
                 name_tok.span
             )
         })?;
@@ -460,7 +507,7 @@ pub(super) fn parse_foreach_binding_from_tokens_with_ctx(
     }
     let without_colon = tw.strip_suffix(':').with_context(|| {
         format!(
-            "Expected ':' after foreach binding '{tw}' at {} (write '{tw}:')",
+            "Expected ':' after binding '{tw}' {ctx_desc} at {} (write '{tw}:')",
             tok.span
         )
     })?;
@@ -777,6 +824,27 @@ pub(super) fn parse_list_opener_with_ctx(
         return Ok(Some(elem_ty));
     }
     Ok(None)
+}
+
+pub(super) fn parse_ns_decl_segments(
+    raw: &str,
+    span: Span,
+) -> Result<Vec<String>> {
+    if raw.contains('/') {
+        ensure!(
+            !raw.ends_with(':'),
+            "Multi-segment 'ns {raw}' at {span} must not end with ':' (write 'ns {}.')",
+            raw.trim_end_matches(':')
+        );
+        parse_namespace_segments(raw, span)
+    } else {
+        let single = raw.strip_suffix(':').with_context(|| {
+            format!(
+                "Single-segment 'ns {raw}' at {span} requires a trailing ':' (write 'ns {raw}:.')"
+            )
+        })?;
+        parse_namespace_segments(single, span)
+    }
 }
 
 pub(super) fn parse_namespace_segments(

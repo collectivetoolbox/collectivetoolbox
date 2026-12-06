@@ -46,7 +46,7 @@ v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
         encodeDcStream escapeDcsForMixedOutput /outDcs.
     if eq len /outBytes } u64:0
         return l/dc: dc:1927 dc:648 dc:1928 }.
-    let buf/dc/out bufNew dc u64:96.
+    let buf/dc/out bufNew dc: u64:96.
     bufPush /out dc:1927.
     bufPush /out dc:559.
     bufPush /out dc:264.
@@ -104,57 +104,57 @@ pub v/tup: capCallRes l/convStep }/lowerStageR3TokensToStageL3
     let l/convStep/pool /poolIn.
     const convListRes/dir
         findDirectOneHopConverter /cli l/u128: u128:1116333 } dc:2192.
-    set /cli field /dir cli.
-    if not field /dir ok
+    set /cli field /dir cli:.
+    if not field /dir ok:
         return
             tupNew:
                 structNew capCallRes:
-                    cli /cli
-                    ok false
-                    payload field /dir errTokens
+                    cli: /cli
+                    ok: false
+                    payload: field /dir errTokens:
                 }
                 /pool
             }.
-    let l/convStep/chain field /dir steps.
+    let l/convStep/chain field /dir steps:.
     if eq len /chain } u64:0
         if eq len /pool } u64:0
             const convListRes/all listAllActiveConverterSteps /cli.
-            set /cli field /all cli.
-            if not field /all ok
+            set /cli field /all cli:.
+            if not field /all ok:
                 return
                     tupNew:
                         structNew capCallRes:
-                            cli /cli
-                            ok false
-                            payload field /all errTokens
+                            cli: /cli
+                            ok: false
+                            payload: field /all errTokens:
                         }
                         /pool
                     }.
-            set /pool field /all steps.
+            set /pool field /all steps:.
         const convListRes/ch
             findShortestConverterChain /cli
                 /pool
                 l/u128: u128:1116333 }
                 dc:2192.
-        set /cli field /ch cli.
-        if not field /ch ok
+        set /cli field /ch cli:.
+        if not field /ch ok:
             return
                 tupNew:
                     structNew capCallRes:
-                        cli /cli
-                        ok false
-                        payload field /ch errTokens
+                        cli: /cli
+                        ok: false
+                        payload: field /ch errTokens:
                     }
                     /pool
                 }.
-        set /chain field /ch steps.
+        set /chain field /ch steps:.
     if eq len /chain } u64:0
         return
             tupNew:
                 structNew capCallRes:
-                    cli /cli
-                    ok false
-                    payload
+                    cli: /cli
+                    ok: false
+                    payload:
                         errRecord
                             concat
                                 b"No active StageR-to-StageL "
@@ -177,57 +177,57 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
     let l/convStep/pool /poolIn.
     const convListRes/dir
         findDirectOneHopConverter /cli l/u128: u128:1116304 } dc:1927.
-    set /cli field /dir cli.
-    if not field /dir ok
+    set /cli field /dir cli:.
+    if not field /dir ok:
         return
             tupNew:
                 structNew capCallRes:
-                    cli /cli
-                    ok false
-                    payload field /dir errTokens
+                    cli: /cli
+                    ok: false
+                    payload: field /dir errTokens:
                 }
                 /pool
             }.
-    let l/convStep/chain field /dir steps.
+    let l/convStep/chain field /dir steps:.
     if eq len /chain } u64:0
         if eq len /pool } u64:0
             const convListRes/all listAllActiveConverterSteps /cli.
-            set /cli field /all cli.
-            if not field /all ok
+            set /cli field /all cli:.
+            if not field /all ok:
                 return
                     tupNew:
                         structNew capCallRes:
-                            cli /cli
-                            ok false
-                            payload field /all errTokens
+                            cli: /cli
+                            ok: false
+                            payload: field /all errTokens:
                         }
                         /pool
                     }.
-            set /pool field /all steps.
+            set /pool field /all steps:.
         const convListRes/ch
             findShortestConverterChain /cli
                 /pool
                 l/u128: u128:1116304 }
                 dc:1927.
-        set /cli field /ch cli.
-        if not field /ch ok
+        set /cli field /ch cli:.
+        if not field /ch ok:
             return
                 tupNew:
                     structNew capCallRes:
-                        cli /cli
-                        ok false
-                        payload field /ch errTokens
+                        cli: /cli
+                        ok: false
+                        payload: field /ch errTokens:
                     }
                     /pool
                 }.
-        set /chain field /ch steps.
+        set /chain field /ch steps:.
     if eq len /chain } u64:0
         return
             tupNew:
                 structNew capCallRes:
-                    cli /cli
-                    ok false
-                    payload
+                    cli: /cli
+                    ok: false
+                    payload:
                         errRecord
                             concat
                                 b"No active StageL-to-WASM "
@@ -237,9 +237,9 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
             }.
     const capCallRes/execRes
         execConverterChain /cli /sl3Tokens /chain /pool.
-    set /cli field /execRes cli.
-    if not field /execRes ok } } return tupNew: /execRes /pool }.
-    const l/dc/curTokens field /execRes payload.
+    set /cli field /execRes cli:.
+    if not field /execRes ok: } } return tupNew: /execRes /pool }.
+    const l/dc/curTokens field /execRes payload:.
     const u64/cn len /curTokens.
     const b/validWasm
         or
@@ -255,9 +255,9 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
         return
             tupNew:
                 structNew capCallRes:
-                    cli /cli
-                    ok false
-                    payload
+                    cli: /cli
+                    ok: false
+                    payload:
                         errRecord
                             concat
                                 concat

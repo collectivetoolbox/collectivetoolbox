@@ -291,7 +291,7 @@ v/l/u8/step l/u8/mode
         let u8/x shl u8:1 u32:8.
         return b"bad".
     if eq /mode b"TRAP_CONV_NEG"
-        let u8/x conv i32:-1 u8.
+        let u8/x conv u8: i32:-1.
         return b"bad".
     if eq /mode b"TRAP_BUF_FROZEN"
         let buf/u8/bf bufFill u8:1 u64:2.
@@ -312,9 +312,9 @@ v/l/u8/step l/u8/mode
     if ne shr i32:-16 u32:2 } i32:-4 } fault.
     if ne add mul clz u8:24 } u32:100 } add mul ctz u8:24 } u32:10 } popcnt u8:24 } } } u32:332 } fault.
     if ne add clz u64:1 } add ctz u64:1 } popcnt u64:1 } } } u32:64 } fault.
-    if ne conv u64:2147483647 i32 } i32:2147483647 } fault.
-    if ne bitcast i32:-1 u32 } u32:4294967295 } fault.
-    if ne bitcast u64:18446744073709551615 i64 } i64:-1 } fault.
+    if ne conv i32: u64:2147483647 } i32:2147483647 } fault.
+    if ne bitcast u32: i32:-1 } u32:4294967295 } fault.
+    if ne bitcast i64: u64:18446744073709551615 } i64:-1 } fault.
     : Short-circuit boolean ops must not divide by zero
     let i32/zero i32:0.
     if not or eq /zero i32:0 } gt div i32:100 /zero } i32:1 } } } fault.
@@ -377,7 +377,7 @@ v/l/u8/step l/u8/input
     assertStageLInternal eq clz u128New u64:1 u64:0 } } u32:127.
 
     let l/l/u8/pieces explode b"," /input.
-    let buf/l/u8/mapped bufNew l/u8 len /pieces.
+    let buf/l/u8/mapped bufNew l/u8: len /pieces.
     foreach l/u8/part: /pieces
         if eq len /part } u64:0
             bufPush /mapped b"empty".
@@ -398,8 +398,8 @@ v/l/u8/step l/u8/input
     fn test_self_hosted_tuples_structs_captures_and_tail_calls() -> Result<()> {
         let geo_src = r#"ns geo/shapes.
 
-pub struct point } u8 i32 i64.
-pub struct tree } point l/tree l/u8.
+pub struct point: u8 i32 i64.
+pub struct tree: point l/tree l/u8.
 
 pub point/origin structNew point: u8:1 i32:0 i64:0 }.
 
@@ -410,7 +410,7 @@ pub v/point/shiftPoint point/p i32/dx i64/dz
         add field /p u32:2 } /dz.
 
 pub v/i64/sumTree tree/node
-    let i64/total add conv field field /node u32:0 } u32:1 } i64 } field field /node u32:0 } u32:2.
+    let i64/total add conv i64: field field /node u32:0 } u32:1 } } field field /node u32:0 } u32:2.
     foreach tree/child: field /node u32:1
         set /total add /total sumTree /child.
     /total.
@@ -501,17 +501,17 @@ v/l/u8/step l/u8/input
 
         // Subcase C: local struct + buf/struct + local nested routine + rec / dc/2242 tail recursion
         let loc_struct_src = r#"
-struct locPt } u8 i32 i64.
-struct bufBox } buf/i32 u32.
+struct locPt: u8 i32 i64.
+struct bufBox: buf/i32 u32.
 v/u64/topSelfTail u64/rem u64/acc
     if eq /rem u64:0
         /acc.
     else
         rec sub /rem u64:1 } add /acc u64:1.
 v/l/u8/step l/u8/input
-    let bufBox/bb structNew bufBox: bufNew i32 u64:2 } u32:7 }.
+    let bufBox/bb structNew bufBox: bufNew i32: u64:2 } u32:7 }.
     bufPush field /bb u32:0 } i32:-19.
-    let buf/locPt/pb bufNew locPt u64:2.
+    let buf/locPt/pb bufNew locPt: u64:2.
     bufPush /pb structNew locPt: u8:1 i32:2 i64:3 }.
     let l/locPt/pts bufFreeze /pb.
     if ne get /pts u64:0 } structNew locPt: u8:1 i32:2 i64:3 } } fault.
@@ -538,7 +538,7 @@ v/l/u8/step l/u8/input
         let app_src = r#"
 use geo/shapes: point as pt tree origin shiftPoint sumTree }.
 
-struct bufBox } buf/i32 u32.
+struct bufBox: buf/i32 u32.
 
 v/pt/walkTail u32/steps pt/cur
     if eq /steps u32:0
@@ -589,10 +589,10 @@ v/l/u8/step l/u8/input
     if ne /capPt structNew pt: u8:99 i32:888 i64:999 } } fault.
 
     : Private struct with buf/i32 + buf/pt + 20,000-deep return_call tail recursion
-    let bufBox/bb structNew bufBox: bufNew i32 u64:2 } u32:7 }.
+    let bufBox/bb structNew bufBox: bufNew i32: u64:2 } u32:7 }.
     bufPush field /bb u32:0 } i32:-19.
     if ne get field /bb u32:0 } u64:0 } i32:-19 } fault.
-    let buf/pt/pb bufNew pt u64:2.
+    let buf/pt/pb bufNew pt: u64:2.
     bufPush /pb /origin.
     bufPush /pb walkTail u32:20000 /origin.
     let l/pt/pts bufFreeze /pb.
@@ -627,22 +627,22 @@ v/l/u8/step l/u8/input
 
         // 1. Direct unguarded struct cycle
         assert_self_hosted_compile_traps_sl3(
-            "struct bad :: bad.\nv/i32/main :: i32:0.\n",
+            "struct bad: bad.\nv/i32/main :: i32:0.\n",
             sg,
         )?;
         // 2. Tuple-mediated unguarded struct cycle
         assert_self_hosted_compile_traps_sl3(
-            "struct nodeA :: tup: i32 nodeB ::.\nstruct nodeB :: nodeA.\nv/i32/main :: i32:0.\n",
+            "struct nodeA: tup: i32 nodeB }.\nstruct nodeB: nodeA.\nv/i32/main :: i32:0.\n",
             sg,
         )?;
         // 3. Nominal struct distinction (`p1` vs `p2` with identical slot types)
         assert_self_hosted_compile_traps_sl3(
-            "struct p1 :: i32 i32.\nstruct p2 :: i32 i32.\nv/p2/bad :: structNew p1: i32:1 i32:2 ::.\n",
+            "struct p1: i32 i32.\nstruct p2: i32 i32.\nv/p2/bad :: structNew p1: i32:1 i32:2 ::.\n",
             sg,
         )?;
         // 4. `pub struct` containing `buf/u8`
         assert_self_hosted_compile_traps_sl3(
-            "ns bad/mod.\npub struct leak :: buf/u8 u32.\n",
+            "ns bad/mod.\npub struct leak: buf/u8 u32.\n",
             sg,
         )?;
         // 5. `l/buf/u8` (list over mutable buffer)
@@ -652,12 +652,12 @@ v/l/u8/step l/u8/input
         )?;
         // 6. `eq` on `buf`-containing struct
         assert_self_hosted_compile_traps_sl3(
-            "struct bbox } buf/u8.\nv/b/bad\n    let bbox/x structNew bbox: bufNew u8 u64:1 } }.\n    eq /x /x.\n",
+            "struct bbox: buf/u8.\nv/b/bad\n    let bbox/x structNew bbox: bufNew u8: u64:1 } }.\n    eq /x /x.\n",
             sg,
         )?;
         // 7. Capturing `buf/u8` in a nested routine
         assert_self_hosted_compile_traps_sl3(
-            "v/u64/bad\n    let buf/u8/bufVar bufNew u8 u64:2.\n    const v/u64/inner } len /bufVar.\n    inner.\n",
+            "v/u64/bad\n    let buf/u8/bufVar bufNew u8: u64:2.\n    const v/u64/inner } len /bufVar.\n    inner.\n",
             sg,
         )?;
         // 8. Top-level constant cycle
@@ -667,7 +667,7 @@ v/l/u8/step l/u8/input
         )?;
         // 9. Impure top-level constant (`bufNew` inside `const`)
         assert_self_hosted_compile_traps_sl3(
-            "const l/u8/bad bufFreeze bufNew u8 u64:2.\nv/u64/main :: len /bad.\n",
+            "const l/u8/bad bufFreeze bufNew u8: u64:2.\nv/u64/main :: len /bad.\n",
             sg,
         )?;
         // 10. Truncated raw Token-Dc stream (`[Dc 2192]` without `Dc 2193`)
@@ -755,35 +755,35 @@ use std/bigint: gcd }.
 
 brand u64/countTag.
 
-struct accState
+struct accState:
     countTag/rem.
     u64/acc.
 
-enum tailStep
-    halt.
+enum tailStep:
+    :halt.
     accState/cont.
 
 v/u64/tailSum tailStep/st
     match /st
-        case halt u64:0.
-        case cont accState/s
-            const u64/n unwrap field /s rem.
-            const u64/cur field /s acc.
+        case halt: u64:0.
+        case cont accState/s:
+            const u64/n unwrap field /s rem:.
+            const u64/cur field /s acc:.
             if eq /n u64:0
                 /cur.
             else
                 tailSum tailStep:cont structNew accState:
-                    acc wrapAdd /cur u64:1
-                    rem wrap wrapSub /n u64:1 } countTag
+                    acc: wrapAdd /cur u64:1
+                    rem: wrap countTag: wrapSub /n u64:1
                 }.
 
 v/result/b/verifyAll
     const u64/ts tailSum tailStep:cont structNew accState:
-        rem wrap u64:5000 countTag
-        acc u64:0
+        rem: wrap countTag: u64:5000
+        acc: u64:0
     }.
     const rat/r add makeRat? int:-6 int:8 } makeRat? int:5 int:4.
-    const int/two conv? mul /r makeRat? int:4 int:1 } } int.
+    const int/two conv? int: mul /r makeRat? int:4 int:1.
     const dcs/pure dcsFromS "x:y".
     const s/joined implode "-" explode ":" sFromDcs /pure.
     const b/okMath
@@ -878,9 +878,9 @@ pub v/l/u8/step l/u8/input
         //    (a) Non-exhaustive StageR `enum` `match` traps cleanly inside WASM `f1681`.
         let bad_sr3_mod = crate::stagel3::parser::parse_sr3_module(concat!(
             "ns app/bad_match.\n",
-            "enum pair\n    a.\n    b.\n\n",
+            "enum pair:\n    :a.\n    :b.\n\n",
             "pub v/l/u8/step l/u8/input\n",
-            "    const i32/_x\n        match pair:a\n            case a i32:1.\n",
+            "    const i32/_x\n        match pair:a\n            case a: i32:1.\n",
             "    /input.\n",
         ))?;
         let bad_sr3_tokens = encode_module_to_dc_tokens(&bad_sr3_mod)?;
@@ -919,10 +919,10 @@ use std/dcs: dcFromU128 u128FromDc classifyDc dcKind dcIsUnicode dcUnicode dcSho
 
 v/u32/errCode error/e
     match /e
-        case numberOutsideDcRange u32:1.
-        case numberOutsideShortDcRange u32:2.
-        case numberOutsideFormatRange u32:3.
-        case numberOutsideUnicodeRange u32:4.
+        case numberOutsideDcRange: u32:1.
+        case numberOutsideShortDcRange: u32:2.
+        case numberOutsideFormatRange: u32:3.
+        case numberOutsideUnicodeRange: u32:4.
         else u32:0.
 
 v/b/checkStage2AndSurr
@@ -940,16 +940,16 @@ v/b/checkStage2AndSurr
     const dcs/seq dcsFromList l/dc: /s1 dc:256 dc:f657 }.
     const b/okDctf
         match decodeDcsDctf encodeDcsDctf /seq
-            case ok dcs/dec eq /dec /seq.
-            case err error/ignoredErr false.
+            case ok dcs/dec: eq /dec /seq.
+            case err error/ignoredErr: false.
     const b/okKind
         match classifyDc /s2
-            case unicode u32/cp eq /cp u32:55296.
+            case unicode u32/cp: eq /cp u32:55296.
             else false.
     const b/okFmt
         match formatIdFromShorthand "f657"
-            case ok formatId/fid and eq formatIdShorthand /fid } "f657" } eq dcFromFormat /fid } dc:f657.
-            case err error/ignoredErr false.
+            case ok formatId/fid: and eq formatIdShorthand /fid } "f657" } eq dcFromFormat /fid } dc:f657.
+            case err error/ignoredErr: false.
     const b/okOpts
         and eq dcUnicode /s1 } option/u32:some u32:55296 } }
             and eq dcShort dc:256 } option/u32:some u32:256 } }
@@ -959,19 +959,19 @@ v/b/checkStage2AndSurr
                             dcIsUnicode /s1.
     const b/e1
         match dcFromInt int:-1
-            case err error/e eq errCode /e } u32:1.
+            case err error/e: eq errCode /e } u32:1.
             else false.
     const b/e2
         match dcFromShort u32:1114112
-            case err error/e eq errCode /e } u32:2.
+            case err error/e: eq errCode /e } u32:2.
             else false.
     const b/e3
         match formatIdFromShorthand "f1114112"
-            case err error/e eq errCode /e } u32:3.
+            case err error/e: eq errCode /e } u32:3.
             else false.
     const b/e4
         match dcFromUnicode u32:1114112
-            case err error/e eq errCode /e } u32:4.
+            case err error/e: eq errCode /e } u32:4.
             else false.
     const b/okErrs and /e1 and /e2 and /e3 /e4.
     and /okMath
@@ -1064,7 +1064,7 @@ pub v/l/u8/step l/u8/input
             ),
             (
                 "pub type",
-                "ns app/wcol.\npub struct item :: u32.\n",
+                "ns app/wcol.\npub struct item: u32.\n",
                 "ns app/wcol.\npub type u32/item.\n",
             ),
         ] {
@@ -1080,7 +1080,7 @@ pub v/l/u8/step l/u8/input
 
             // Lower `s2_col` as pure StageL 3 to confirm WASM `f1680` also traps directly on cross-stratum `pub` collisions.
             let m2_sl_src = s2_col
-                .replace("pub type u32/item.\n", "pub struct item :: u32.\n");
+                .replace("pub type u32/item.\n", "pub struct item: u32.\n");
             let m2_sl = parse_module(&m2_sl_src)?;
             let mut sl_col_tokens = encode_module_to_dc_tokens(&m1)?;
             sl_col_tokens.extend(encode_module_to_dc_tokens(&m2_sl)?);
@@ -1097,16 +1097,16 @@ use std/dcs: decodeDcsDctf encodeDcsDctf }.
 
 v/dcs/stepDcs dcs/req
     match requestCapability /req
-        case err error/e1 conv l/dc: dc:u21 } dcs.
-        case ok dcs/r1
+        case err error/e1: conv dcs: l/dc: dc:u21 }.
+        case ok dcs/r1:
             match requestCapability sFromDcs /req
-                case err error/e2 conv l/dc: dc:u22 } dcs.
-                case ok s/r2 concat /r1 dcsFromS /r2.
+                case err error/e2: conv dcs: l/dc: dc:u22 }.
+                case ok s/r2: concat /r1 dcsFromS /r2.
 
 pub v/l/u8/step l/u8/input
     match decodeDcsDctf /input
-        case err error/ignored l/u8: u8:63 }.
-        case ok dcs/req encodeDcsDctf stepDcs /req.
+        case err error/ignored: l/u8: u8:63 }.
+        case ok dcs/req: encodeDcsDctf stepDcs /req.
 "#;
         let sr3_cap_tokens =
             ctb_formats_dcdata::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(

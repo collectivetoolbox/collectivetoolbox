@@ -33,7 +33,7 @@ use std/formats/em3/dc_emit:
 : Descriptor for a binary infix token (`prec = 0` when not an infix
 : op).
 : @dc l8590008358
-pub struct infixInfo
+pub struct infixInfo:
     u8/prec.
     dc/opDc.
     b/propagates.
@@ -162,55 +162,52 @@ pub v/dcs/emitCallOrBuiltin l/u8/fnName l/dcs/args
     const u64/arity len /args.
     if eq /arity u64:1
         match unaryBuiltinDc /fnName
-            case none nop.
-            case some dc/opDc
+            case none: nop.
+            case some dc/opDc:
                 match get /args u64:0
-                    case some dcs/a0 return emitUnaryOp /opDc /a0.
-                    case none nop.
+                    case some dcs/a0: return emitUnaryOp /opDc /a0.
+                    case none: nop.
     elif eq /arity u64:2
         match binaryBuiltinDc /fnName
-            case none nop.
-            case some dc/opDc
+            case none: nop.
+            case some dc/opDc:
                 match get /args u64:0
-                    case none nop.
-                    case some dcs/a0
+                    case none: nop.
+                    case some dcs/a0:
                         match get /args u64:1
-                            case some dcs/a1
+                            case some dcs/a1:
                                 return emitBinaryOp /opDc /a0 /a1.
-                            case none nop.
+                            case none: nop.
     elif eq /arity u64:3
         match ternaryBuiltinDc /fnName
-            case none nop.
-            case some dc/opDc
+            case none: nop.
+            case some dc/opDc:
                 match get /args u64:0
-                    case none nop.
-                    case some dcs/a0
+                    case none: nop.
+                    case some dcs/a0:
                         match get /args u64:1
-                            case none nop.
-                            case some dcs/a1
+                            case none: nop.
+                            case some dcs/a1:
                                 match get /args u64:2
-                                    case some dcs/a2
+                                    case some dcs/a2:
                                         return
                                             joinDcsChunks
                                                 l/dcs:
-                                                    conv
-                                                        l/dc:
-                                                            /opDc
-                                                        }
-                                                        dcs
+                                                    conv dcs:
+                                                        l/dc: /opDc }
                                                     /a0 /a1 /a2
                                                 }.
-                                    case none nop.
+                                    case none: nop.
     emitCall /fnName /args.
 
 : Constructs an [`infixInfo`] descriptor.
 : @dc l8590008623
 v/infixInfo/mkInfix u8/prec dc/opDc b/prop b/pipe
     structNew infixInfo:
-        prec /prec
-        opDc /opDc
-        propagates /prop
-        isPipe /pipe
+        prec: /prec
+        opDc: /opDc
+        propagates: /prop
+        isPipe: /pipe
     }.
 
 : Maps an infix [`tokKind`] to its binding power (`1..=8`) and
@@ -219,34 +216,34 @@ v/infixInfo/mkInfix u8/prec dc/opDc b/prop b/pipe
 : @dc l8590008624
 pub v/infixInfo/classifyInfix tokKind/tk
     match /tk
-        case spacedPipe mkInfix u8:1 dc:0 false true.
-        case orOr mkInfix u8:2 dc:2534 false false.
-        case andAnd mkInfix u8:3 dc:2533 false false.
-        case eqEq mkInfix u8:4 dc:2535 false false.
-        case notEq mkInfix u8:4 dc:2536 false false.
-        case lt mkInfix u8:4 dc:2537 false false.
-        case le mkInfix u8:4 dc:2538 false false.
-        case gt mkInfix u8:4 dc:2539 false false.
-        case ge mkInfix u8:4 dc:2540 false false.
-        case bitOr mkInfix u8:5 dc:2522 false false.
-        case bitXor mkInfix u8:6 dc:2523 false false.
-        case bitAnd mkInfix u8:7 dc:2521 false false.
-        case plus mkInfix u8:8 dc:2553 false false.
-        case plusProp mkInfix u8:8 dc:2553 true false.
-        case minus mkInfix u8:8 dc:2554 false false.
-        case minusProp mkInfix u8:8 dc:2554 true false.
-        case spacedDot mkInfix u8:8 dc:2546 false false.
-        case star mkInfix u8:9 dc:2555 false false.
-        case starProp mkInfix u8:9 dc:2555 true false.
-        case spacedDiv mkInfix u8:9 dc:2556 false false.
-        case spacedDivProp mkInfix u8:9 dc:2556 true false.
-        case percent mkInfix u8:9 dc:2558 false false.
-        case percentProp mkInfix u8:9 dc:2558 true false.
+        case spacedPipe: mkInfix u8:1 dc:0 false true.
+        case orOr: mkInfix u8:2 dc:2534 false false.
+        case andAnd: mkInfix u8:3 dc:2533 false false.
+        case eqEq: mkInfix u8:4 dc:2535 false false.
+        case notEq: mkInfix u8:4 dc:2536 false false.
+        case lt: mkInfix u8:4 dc:2537 false false.
+        case le: mkInfix u8:4 dc:2538 false false.
+        case gt: mkInfix u8:4 dc:2539 false false.
+        case ge: mkInfix u8:4 dc:2540 false false.
+        case bitOr: mkInfix u8:5 dc:2522 false false.
+        case bitXor: mkInfix u8:6 dc:2523 false false.
+        case bitAnd: mkInfix u8:7 dc:2521 false false.
+        case plus: mkInfix u8:8 dc:2553 false false.
+        case plusProp: mkInfix u8:8 dc:2553 true false.
+        case minus: mkInfix u8:8 dc:2554 false false.
+        case minusProp: mkInfix u8:8 dc:2554 true false.
+        case spacedDot: mkInfix u8:8 dc:2546 false false.
+        case star: mkInfix u8:9 dc:2555 false false.
+        case starProp: mkInfix u8:9 dc:2555 true false.
+        case spacedDiv: mkInfix u8:9 dc:2556 false false.
+        case spacedDivProp: mkInfix u8:9 dc:2556 true false.
+        case percent: mkInfix u8:9 dc:2558 false false.
+        case percentProp: mkInfix u8:9 dc:2558 true false.
         else mkInfix u8:0 dc:0 false false.
 
 : Combines `lhs` and `rhs` using `info` (emitting `Dc 2459` around
 : `+?`/`-?`/`*?`/`/?`/`%?`).
 : @dc l8590008625
 pub v/dcs/applyInfixOp infixInfo/info dcs/lhs dcs/rhs
-    const dcs/base emitBinaryOp field /info opDc } /lhs /rhs.
-    if field /info propagates } emitPropagate /base } /base.
+    const dcs/base emitBinaryOp field /info opDc: } /lhs /rhs.
+    if field /info propagates: } emitPropagate /base } /base.

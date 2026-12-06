@@ -95,8 +95,8 @@ pub v/int/min int/a int/b
 : @dc l8589987682
 pub v/rat/min rat/a rat/b
     test
-        in conv int:1 rat } conv int:2 rat
-        out conv int:1 rat
+        in conv rat: int:1 } conv rat: int:2
+        out conv rat: int:1
     if le /a /b } /a /b.
 
 : Returns the larger of two `u8` values.
@@ -167,8 +167,8 @@ pub v/int/max int/a int/b
 : @dc l8589987691
 pub v/rat/max rat/a rat/b
     test
-        in conv int:1 rat } conv int:2 rat
-        out conv int:2 rat
+        in conv rat: int:1 } conv rat: int:2
+        out conv rat: int:2
     if ge /a /b } /a /b.
 
 : Returns `-1`, `0`, or `1` encoding the sign of an `i32`.
@@ -244,17 +244,17 @@ pub v/int/signum int/x
 : @dc l8589987696
 pub v/rat/signum rat/x
     test
-        in conv int:-3 rat
-        out conv int:-1 rat
-        in conv int:0 rat
-        out conv int:0 rat
-        in conv int:3 rat
-        out conv int:1 rat
-    const rat/zero conv int:0 rat.
+        in conv rat: int:-3
+        out conv rat: int:-1
+        in conv rat: int:0
+        out conv rat: int:0
+        in conv rat: int:3
+        out conv rat: int:1
+    const rat/zero conv rat: int:0.
     if lt /x /zero
-        conv int:-1 rat.
+        conv rat: int:-1.
     elif gt /x /zero
-        conv int:1 rat.
+        conv rat: int:1.
     else
         /zero.
 
@@ -309,11 +309,11 @@ pub v/int/abs int/x
 : @dc l8589987701
 pub v/rat/abs rat/x
     test
-        in conv int:-7 rat
-        out conv int:7 rat
-        in conv int:0 rat
-        out conv int:0 rat
-    if lt /x conv int:0 rat } } neg /x } /x.
+        in conv rat: int:-7
+        out conv rat: int:7
+        in conv rat: int:0
+        out conv rat: int:0
+    if lt /x conv rat: int:0 } } neg /x } /x.
 
 : Euclidean greatest common divisor of two `u32` values (`gcd 0 0 ==
 : 0`).

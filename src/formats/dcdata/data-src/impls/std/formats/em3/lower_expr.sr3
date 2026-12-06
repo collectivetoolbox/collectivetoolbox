@@ -37,7 +37,7 @@ use std/formats/em3/lower_env:
 : Lowered expression `dcs`, inferred StageR type `dcs`, updated scope
 : `nextEnv`, and next token offset `nextPos`.
 : @dc l8590008352
-pub struct exprOutStep
+pub struct exprOutStep:
     dcs/code.
     dcs/inferredTy.
     lowerEnv/nextEnv.
@@ -45,7 +45,7 @@ pub struct exprOutStep
 
 : Result of lowering one Token-Dc expression.
 : @dc l8590008353
-pub enum exprOutRes
+pub enum exprOutRes:
     exprOutStep/ok.
     em3Diag/err.
 
@@ -54,10 +54,10 @@ pub enum exprOutRes
 pub v/exprOutRes/okExpr dcs/code dcs/ty lowerEnv/env u64/nextPos
     exprOutRes:ok
         structNew exprOutStep:
-            code /code
-            inferredTy /ty
-            nextEnv /env
-            nextPos /nextPos
+            code: /code
+            inferredTy: /ty
+            nextEnv: /env
+            nextPos: /nextPos
         }.
 
 : Constructs an [`exprOutRes:err`] diagnostic with `kind`.
@@ -131,14 +131,14 @@ v/option/identAtStep/sliceEscapedFrame l/dc/toks u64/p u32/closeSid
             const u64/endP wrapAdd /i u64:1.
             const dcs/raw
                 match slice /toks /p /endP
-                    case some l/dc/s conv /s dcs.
-                    case none conv l/dc: } dcs.
+                    case some l/dc/s: conv dcs: /s.
+                    case none: conv dcs: l/dc: }.
             return
                 option/identAtStep:some
                     structNew identAtStep:
-                        name b""
-                        rawSym /raw
-                        nextPos /endP
+                        name: b""
+                        rawSym: /raw
+                        nextPos: /endP
                     }.
         elif eq /sid u32:255
             set /i wrapAdd /i u64:2.
@@ -158,36 +158,36 @@ v/exprOutRes/lowerListExpr l/dc/toks u64/next lowerEnv/env
         option/dcs/expectedTyOpt dcs/fnRetTy
     const typeSpanStep/ts
         match readTypeSpanDc /toks /next
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok typeSpanStep/s /s.
-    let dcs/elemTy field /ts ty.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok typeSpanStep/s: /s.
+    let dcs/elemTy field /ts ty:.
     const option/dcs/ctxElemOpt
         match /expectedTyOpt
-            case some dcs/exp unwrapUnaryType /exp u32:2576.
-            case none option/dcs:none.
-    if not field /ts hasWildcard
+            case some dcs/exp: unwrapUnaryType /exp u32:2576.
+            case none: option/dcs:none.
+    if not field /ts hasWildcard:
         nop.
     else
         match /ctxElemOpt
-            case some dcs/ce set /elemTy /ce.
-            case none nop.
-    let u64/cur field /ts nextPos.
-    let buf/dcs/elCodes bufNew dcs u64:4.
+            case some dcs/ce: set /elemTy /ce.
+            case none: nop.
+    let u64/cur field /ts nextPos:.
+    let buf/dcs/elCodes bufNew dcs: u64:4.
     let b/first true.
     let b/done false.
     while not /done
         const identAtStep/cm takeCommentsDc /toks /cur.
-        set /cur field /cm nextPos.
+        set /cur field /cm nextPos:.
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         if eq shortAt /toks /cur } u32:2579
-            if gt len field /cm rawSym } } u64:0
-                bufPush /elCodes field /cm rawSym.
+            if gt len field /cm rawSym: } } u64:0
+                bufPush /elCodes field /cm rawSym:.
             set /cur wrapAdd /cur u64:1.
             set /done true.
         else
-            if gt len field /cm rawSym } } u64:0
-                bufPush /elCodes field /cm rawSym.
+            if gt len field /cm rawSym: } } u64:0
+                bufPush /elCodes field /cm rawSym:.
             const option/dcs/elExp
                 if typeHasWildcard /elemTy
                     option/dcs:none.
@@ -195,13 +195,13 @@ v/exprOutRes/lowerListExpr l/dc/toks u64/next lowerEnv/env
                     option/dcs:some /elemTy.
             const exprOutStep/es
                 match lowerExprAt /toks /cur /env /elExp /fnRetTy
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok exprOutStep/s /s.
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok exprOutStep/s: /s.
             if and /first typeHasWildcard /elemTy
-                set /elemTy field /es inferredTy.
+                set /elemTy field /es inferredTy:.
             set /first false.
-            bufPush /elCodes field /es code.
-            set /cur field /es nextPos.
+            bufPush /elCodes field /es code:.
+            set /cur field /es nextPos:.
     if typeHasWildcard /elemTy
         return errExpr em3DiagKind:cannotInferLocalType.
     okExpr
@@ -223,68 +223,69 @@ v/exprOutRes/lowerBindingExpr l/dc/toks u32/headSid u64/next
         lowerEnv/env dcs/fnRetTy
     const b/isConst eq /headSid u32:2199.
     let u64/cur /next.
-    let dcs/optAtomDcs conv l/dc: } dcs.
+    let dcs/optAtomDcs conv dcs: l/dc: }.
     if /isConst
         match readOptAtomDc /toks /cur
-            case none return errExpr em3DiagKind:unexpectedToken.
-            case some identAtStep/oa
-                set /optAtomDcs field /oa rawSym.
-                set /cur field /oa nextPos.
+            case none: return errExpr em3DiagKind:unexpectedToken.
+            case some identAtStep/oa:
+                set /optAtomDcs field /oa rawSym:.
+                set /cur field /oa nextPos:.
     const typeSpanStep/ts
         match readTypeSpanDc /toks /cur
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok typeSpanStep/s /s.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok typeSpanStep/s: /s.
     const identAtStep/nmS
-        match readIdentDc /toks field /ts nextPos
-            case none return errExpr em3DiagKind:expectedIdentifier.
-            case some identAtStep/id /id.
-    set /cur skipCommentsDc /toks field /nmS nextPos.
+        match readIdentDc /toks field /ts nextPos:
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+            case some identAtStep/id: /id.
+    set /cur skipCommentsDc /toks field /nmS nextPos:.
     if and not /isConst } eq shortAt /toks /cur } u32:316
-        if field /ts hasWildcard
+        if field /ts hasWildcard:
             return errExpr em3DiagKind:cannotInferLocalType.
         const lowerEnv/env2
-            envWithVar /env field /nmS name } field /ts ty.
+            envWithVar /env field /nmS name: } field /ts ty:.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2198
-                        field /ts ty
-                        field /nmS rawSym
+                        field /ts ty:
+                        field /nmS rawSym:
                         oneDc dc:316
                     }
                 oneDc dc:f1425
                 /env2
                 wrapAdd /cur u64:1.
     const option/dcs/valExp
-        if field /ts hasWildcard
+        if field /ts hasWildcard:
             option/dcs:none.
         else
-            option/dcs:some field /ts ty.
+            option/dcs:some field /ts ty:.
     const exprOutStep/vs
         match lowerExprAt /toks /cur /env /valExp /fnRetTy
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok exprOutStep/s /s.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok exprOutStep/s: /s.
     const dcs/resolvedTy
-        if field /ts hasWildcard
-            field /vs inferredTy.
+        if field /ts hasWildcard:
+            field /vs inferredTy:.
         else
-            field /ts ty.
+            field /ts ty:.
     if typeHasWildcard /resolvedTy
         return errExpr em3DiagKind:cannotInferLocalType.
-    const lowerEnv/env2 envWithVar /env field /nmS name } /resolvedTy.
+    const lowerEnv/env2
+        envWithVar /env field /nmS name: } /resolvedTy.
     const dc/headDc if /isConst dc:2199 dc:2198.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc /headDc
                 /optAtomDcs /resolvedTy
-                field /nmS rawSym
-                field /vs code
+                field /nmS rawSym:
+                field /vs code:
             }
         oneDc dc:f1425
         /env2
-        field /vs nextPos.
+        field /vs nextPos:.
 
 : Lowers `Dc 2201` (`set` / `$x = val`) variable mutation.
 : @dc l8590008535
@@ -297,63 +298,63 @@ v/exprOutRes/lowerSetExpr l/dc/toks u64/next lowerEnv/env dcs/fnRetTy
     else
         const typeSpanStep/ts
             match readTypeSpanDc /toks /cur
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok typeSpanStep/s /s.
-        if field /ts hasWildcard
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok typeSpanStep/s: /s.
+        if field /ts hasWildcard:
             return errExpr em3DiagKind:cannotInferLocalType.
-        set /optTyCode field /ts ty.
-        set /expOpt option/dcs:some field /ts ty.
-        set /cur field /ts nextPos.
+        set /optTyCode field /ts ty:.
+        set /expOpt option/dcs:some field /ts ty:.
+        set /cur field /ts nextPos:.
     const identAtStep/nmS
         match readIdentDc /toks /cur
-            case none return errExpr em3DiagKind:expectedIdentifier.
-            case some identAtStep/id /id.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+            case some identAtStep/id: /id.
     if isNone /expOpt
-        set /expOpt lookupVarType /env field /nmS name.
+        set /expOpt lookupVarType /env field /nmS name:.
     const exprOutStep/vs
         match
                 lowerExprAt /toks
-                    field /nmS nextPos
+                    field /nmS nextPos:
                     /env
                     /expOpt
                     /fnRetTy
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok exprOutStep/s /s.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok exprOutStep/s: /s.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2201
                 /optTyCode
-                field /nmS rawSym
-                field /vs code
+                field /nmS rawSym:
+                field /vs code:
             }
         oneDc dc:f1425
         /env
-        field /vs nextPos.
+        field /vs nextPos:.
 
 : Lowers `Dc 2211 .. Dc 2212` routine call.
 : @dc l8590008536
 v/exprOutRes/lowerCallExpr l/dc/toks u64/next lowerEnv/env dcs/fnRetTy
     const identAtStep/symS
         match readSymDc /toks /next
-            case none return errExpr em3DiagKind:expectedIdentifier.
-            case some identAtStep/s /s.
-    let u64/cur field /symS nextPos.
-    let buf/dcs/args bufNew dcs u64:4.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+            case some identAtStep/s: /s.
+    let u64/cur field /symS nextPos:.
+    let buf/dcs/args bufNew dcs: u64:4.
     let b/done false.
     while not /done
         const identAtStep/cm takeCommentsDc /toks /cur.
-        set /cur field /cm nextPos.
+        set /cur field /cm nextPos:.
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         if eq shortAt /toks /cur } u32:2212
-            if gt len field /cm rawSym } } u64:0
-                bufPush /args field /cm rawSym.
+            if gt len field /cm rawSym: } } u64:0
+                bufPush /args field /cm rawSym:.
             set /cur wrapAdd /cur u64:1.
             set /done true.
         else
-            if gt len field /cm rawSym } } u64:0
-                bufPush /args field /cm rawSym.
+            if gt len field /cm rawSym: } } u64:0
+                bufPush /args field /cm rawSym:.
             const exprOutStep/as
                 match
                         lowerExprAt /toks
@@ -361,19 +362,19 @@ v/exprOutRes/lowerCallExpr l/dc/toks u64/next lowerEnv/env dcs/fnRetTy
                             /env
                             option/dcs:none
                             /fnRetTy
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok exprOutStep/s /s.
-            bufPush /args field /as code.
-            set /cur field /as nextPos.
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok exprOutStep/s: /s.
+            bufPush /args field /as code:.
+            set /cur field /as nextPos:.
     const dcs/retTy
-        match lookupFnRetType /env field /symS name
-            case some dcs/rt /rt.
-            case none oneDc dc:275.
+        match lookupFnRetType /env field /symS name:
+            case some dcs/rt: /rt.
+            case none: oneDc dc:275.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2211
-                field /symS rawSym
+                field /symS rawSym:
                 joinDcsChunks bufFreeze /args
                 oneDc dc:2212
             }
@@ -390,7 +391,7 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
         option/dcs/expectedTyOpt dcs/fnRetTy
     let u64/cur /next.
     let lowerEnv/curEnv /outerEnv.
-    let buf/dcs/parts bufNew dcs u64:8.
+    let buf/dcs/parts bufNew dcs: u64:8.
     let u64/stmtCount u64:0.
     let b/hasComments false.
     let b/firstIsBinding false.
@@ -400,10 +401,10 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
     let b/done false.
     while not /done
         const identAtStep/cm takeCommentsDc /toks /cur.
-        if gt len field /cm rawSym } } u64:0
+        if gt len field /cm rawSym: } } u64:0
             set /hasComments true.
-            bufPush /parts field /cm rawSym.
-        set /cur field /cm nextPos.
+            bufPush /parts field /cm rawSym:.
+        set /cur field /cm nextPos:.
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
@@ -426,14 +427,14 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
                             /curEnv
                             /expectedTyOpt
                             /fnRetTy
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok exprOutStep/s /s.
-            bufPush /parts field /st code.
-            set /lastCode field /st code.
-            set /lastTy field /st inferredTy.
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok exprOutStep/s: /s.
+            bufPush /parts field /st code:.
+            set /lastCode field /st code:.
+            set /lastTy field /st inferredTy:.
             if isNeverType /lastTy } set /terminated true.
-            set /curEnv field /st nextEnv.
-            set /cur field /st nextPos.
+            set /curEnv field /st nextEnv:.
+            set /cur field /st nextPos:.
             set /stmtCount wrapAdd /stmtCount u64:1.
     const l/dcs/partList bufFreeze /parts.
     const dcs/blockTy if /terminated oneDc dc:f1426 } /lastTy.
@@ -463,52 +464,52 @@ v/exprOutRes/lowerForEachExpr l/dc/toks u64/next lowerEnv/env
         dcs/fnRetTy
     const typeSpanStep/ts
         match readTypeSpanDc /toks /next
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok typeSpanStep/s /s.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok typeSpanStep/s: /s.
     const identAtStep/nmS
-        match readIdentDc /toks field /ts nextPos
-            case none return errExpr em3DiagKind:expectedIdentifier.
-            case some identAtStep/id /id.
+        match readIdentDc /toks field /ts nextPos:
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+            case some identAtStep/id: /id.
     const exprOutStep/seqS
         match
                 lowerExprAt /toks
-                    field /nmS nextPos
+                    field /nmS nextPos:
                     /env
                     option/dcs:none
                     /fnRetTy
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok exprOutStep/s /s.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok exprOutStep/s: /s.
     const dcs/elemTy
-        if field /ts hasWildcard
-            match inferSeqElemType field /seqS inferredTy
-                case some dcs/et /et.
-                case none oneDc dc:275.
+        if field /ts hasWildcard:
+            match inferSeqElemType field /seqS inferredTy:
+                case some dcs/et: /et.
+                case none: oneDc dc:275.
         else
-            field /ts ty.
+            field /ts ty:.
     if typeHasWildcard /elemTy
         return errExpr em3DiagKind:cannotInferLocalType.
-    const lowerEnv/bodyEnv envWithVar /env field /nmS name } /elemTy.
+    const lowerEnv/bodyEnv envWithVar /env field /nmS name: } /elemTy.
     const exprOutStep/bodyS
         match
                 lowerExprAt /toks
-                    field /seqS nextPos
+                    field /seqS nextPos:
                     /bodyEnv
                     option/dcs:none
                     /fnRetTy
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok exprOutStep/s /s.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok exprOutStep/s: /s.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2450
                 /elemTy
-                field /nmS rawSym
-                field /seqS code
-                field /bodyS code
+                field /nmS rawSym:
+                field /seqS code:
+                field /bodyS code:
             }
         oneDc dc:f1425
         /env
-        field /bodyS nextPos.
+        field /bodyS nextPos:.
 
 : Lowers `Dc 2227 <sym> (Dc 2229 <field> <val>)+ Dc 2228`
 : (`structNew`).
@@ -517,11 +518,11 @@ v/exprOutRes/lowerNamedStructNew l/dc/toks u64/next lowerEnv/env
         dcs/fnRetTy
     const identAtStep/symS
         match readSymDc /toks /next
-            case none return errExpr em3DiagKind:expectedIdentifier.
-            case some identAtStep/s /s.
-    const dcs/stTy concat oneDc dc:2673 } field /symS rawSym.
-    let u64/cur field /symS nextPos.
-    let buf/dcs/inits bufNew dcs u64:4.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+            case some identAtStep/s: /s.
+    const dcs/stTy concat oneDc dc:2673 } field /symS rawSym:.
+    let u64/cur field /symS nextPos:.
+    let buf/dcs/inits bufNew dcs: u64:4.
     let b/done false.
     while not /done
         set /cur skipCommentsDc /toks /cur.
@@ -534,35 +535,35 @@ v/exprOutRes/lowerNamedStructNew l/dc/toks u64/next lowerEnv/env
         elif eq /sid u32:2229
             const identAtStep/fnS
                 match readIdentDc /toks wrapAdd /cur u64:1
-                    case none
+                    case none:
                         return errExpr em3DiagKind:expectedIdentifier.
-                    case some identAtStep/id /id.
+                    case some identAtStep/id: /id.
             const option/dcs/fExp
-                lookupStructFieldType /env /stTy field /fnS name.
+                lookupStructFieldType /env /stTy field /fnS name:.
             const exprOutStep/fvS
                 match
                         lowerExprAt /toks
-                            field /fnS nextPos
+                            field /fnS nextPos:
                             /env
                             /fExp
                             /fnRetTy
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok exprOutStep/s /s.
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok exprOutStep/s: /s.
             bufPush /inits
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2229
-                        field /fnS rawSym
-                        field /fvS code
+                        field /fnS rawSym:
+                        field /fvS code:
                     }.
-            set /cur field /fvS nextPos.
+            set /cur field /fvS nextPos:.
         else
             return errExpr em3DiagKind:unexpectedToken.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2227
-                field /symS rawSym
+                field /symS rawSym:
                 joinDcsChunks bufFreeze /inits
                 oneDc dc:2228
             }
@@ -577,44 +578,44 @@ v/exprOutRes/lowerOneMatchArm l/dc/toks u64/armPos lowerEnv/env
         option/dcs/expectedTyOpt dcs/fnRetTy
     const identAtStep/vnS
         match readIdentDc /toks wrapAdd /armPos u64:1
-            case none return errExpr em3DiagKind:expectedIdentifier.
-            case some identAtStep/id /id.
-    let u64/cur skipCommentsDc /toks field /vnS nextPos.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+            case some identAtStep/id: /id.
+    let u64/cur skipCommentsDc /toks field /vnS nextPos:.
     let lowerEnv/armEnv /env.
-    let dcs/bindHeader conv l/dc: dc:316 dc:316 } dcs.
+    let dcs/bindHeader conv dcs: l/dc: dc:316 dc:316 }.
     if eq shortAt /toks /cur } u32:316
         set /cur
             wrapAdd skipCommentsDc /toks wrapAdd /cur u64:1 } } u64:1.
     else
         const typeSpanStep/bts
             match readTypeSpanDc /toks /cur
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok typeSpanStep/s /s.
-        if field /bts hasWildcard
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok typeSpanStep/s: /s.
+        if field /bts hasWildcard:
             return errExpr em3DiagKind:cannotInferLocalType.
         const identAtStep/bnS
-            match readIdentDc /toks field /bts nextPos
-                case none
+            match readIdentDc /toks field /bts nextPos:
+                case none:
                     return errExpr em3DiagKind:expectedIdentifier.
-                case some identAtStep/id /id.
-        set /armEnv envWithVar /env field /bnS name } field /bts ty.
-        set /bindHeader concat field /bts ty } field /bnS rawSym.
-        set /cur field /bnS nextPos.
+                case some identAtStep/id: /id.
+        set /armEnv envWithVar /env field /bnS name: } field /bts ty:.
+        set /bindHeader concat field /bts ty: } field /bnS rawSym:.
+        set /cur field /bnS nextPos:.
     const exprOutStep/brS
         match lowerExprAt /toks /cur /armEnv /expectedTyOpt /fnRetTy
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok exprOutStep/s /s.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok exprOutStep/s: /s.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2458
-                field /vnS rawSym
+                field /vnS rawSym:
                 /bindHeader
-                field /brS code
+                field /brS code:
             }
-        field /brS inferredTy
+        field /brS inferredTy:
         /env
-        field /brS nextPos.
+        field /brS nextPos:.
 
 : Lowers `Dc 2456 .. Dc 2457` (`match`) expression.
 : @dc l8590008541
@@ -622,10 +623,10 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
         option/dcs/expectedTyOpt dcs/fnRetTy
     const exprOutStep/scrS
         match lowerExprAt /toks /next /env option/dcs:none /fnRetTy
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok exprOutStep/s /s.
-    let u64/cur field /scrS nextPos.
-    let buf/dcs/arms bufNew dcs u64:4.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok exprOutStep/s: /s.
+    let u64/cur field /scrS nextPos:.
+    let buf/dcs/arms bufNew dcs: u64:4.
     let dcs/accTy oneDc dc:f1426.
     let b/moreArms true.
     while /moreArms
@@ -640,11 +641,12 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
                             /env
                             /expectedTyOpt
                             /fnRetTy
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok exprOutStep/s /s.
-            if isNeverType /accTy } set /accTy field /armS inferredTy.
-            bufPush /arms field /armS code.
-            set /cur field /armS nextPos.
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok exprOutStep/s: /s.
+            if isNeverType /accTy
+                set /accTy field /armS inferredTy:.
+            bufPush /arms field /armS code:.
+            set /cur field /armS nextPos:.
     set /cur skipCommentsDc /toks /cur.
     let dcs/fbCode oneDc dc:316.
     if eq shortAt /toks /cur } u32:316
@@ -652,11 +654,11 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
     else
         const exprOutStep/fbS
             match lowerExprAt /toks /cur /env /expectedTyOpt /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
-        if isNeverType /accTy } set /accTy field /fbS inferredTy.
-        set /fbCode field /fbS code.
-        set /cur field /fbS nextPos.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
+        if isNeverType /accTy } set /accTy field /fbS inferredTy:.
+        set /fbCode field /fbS code:.
+        set /cur field /fbS nextPos:.
     set /cur skipCommentsDc /toks /cur.
     if ne shortAt /toks /cur } u32:2457
         return errExpr em3DiagKind:unclosedDelimiter.
@@ -664,7 +666,7 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
         joinDcsChunks
             l/dcs:
                 oneDc dc:2456
-                field /scrS code
+                field /scrS code:
                 joinDcsChunks bufFreeze /arms
                 /fbCode
                 oneDc dc:2457
@@ -688,31 +690,31 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const identAtStep/fs
-            match readIdentDc /toks field /bs nextPos
-                case none
+            match readIdentDc /toks field /bs nextPos:
+                case none:
                     return errExpr em3DiagKind:expectedIdentifier.
-                case some identAtStep/id /id.
+                case some identAtStep/id: /id.
         const dcs/fty
             match
                     lookupStructFieldType /env
-                        field /bs inferredTy
-                        field /fs name
-                case some dcs/t /t.
-                case none oneDc dc:275.
+                        field /bs inferredTy:
+                        field /fs name:
+                case some dcs/t: /t.
+                case none: oneDc dc:275.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2549
-                        field /bs code
-                        field /fs rawSym
+                        field /bs code:
+                        field /fs rawSym:
                     }
                 /fty
                 /env
-                field /fs nextPos.
+                field /fs nextPos:.
     if eq /sid u32:2550
         const exprOutStep/bs
             match
@@ -721,59 +723,59 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const identAtStep/fs
-            match readIdentDc /toks field /bs nextPos
-                case none
+            match readIdentDc /toks field /bs nextPos:
+                case none:
                     return errExpr em3DiagKind:expectedIdentifier.
-                case some identAtStep/id /id.
+                case some identAtStep/id: /id.
         const option/dcs/fExp
             lookupStructFieldType /env
-                field /bs inferredTy
-                field /fs name.
+                field /bs inferredTy:
+                field /fs name:.
         const exprOutStep/vs
             match
                     lowerExprAt /toks
-                        field /fs nextPos
+                        field /fs nextPos:
                         /env
                         /fExp
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2550
-                        field /bs code
-                        field /fs rawSym
-                        field /vs code
+                        field /bs code:
+                        field /fs rawSym:
+                        field /vs code:
                     }
-                field /bs inferredTy
+                field /bs inferredTy:
                 /env
-                field /vs nextPos.
+                field /vs nextPos:.
     if eq /sid u32:2233
         const identAtStep/es
             match readSymDc /toks /next
-                case none
+                case none:
                     return errExpr em3DiagKind:expectedIdentifier.
-                case some identAtStep/s /s.
+                case some identAtStep/s: /s.
         const identAtStep/vs
-            match readIdentDc /toks field /es nextPos
-                case none
+            match readIdentDc /toks field /es nextPos:
+                case none:
                     return errExpr em3DiagKind:expectedIdentifier.
-                case some identAtStep/id /id.
-        const u64/pPay skipCommentsDc /toks field /vs nextPos.
-        const dcs/enumTy concat oneDc dc:2679 } field /es rawSym.
+                case some identAtStep/id: /id.
+        const u64/pPay skipCommentsDc /toks field /vs nextPos:.
+        const dcs/enumTy concat oneDc dc:2679 } field /es rawSym:.
         if eq shortAt /toks /pPay } u32:316
             return
                 okExpr
                     joinDcsChunks
                         l/dcs:
                             oneDc dc:2233
-                            field /es rawSym
-                            field /vs rawSym
+                            field /es rawSym:
+                            field /vs rawSym:
                             oneDc dc:316
                         }
                     /enumTy
@@ -786,54 +788,54 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2233
-                        field /es rawSym
-                        field /vs rawSym
-                        field /ps code
+                        field /es rawSym:
+                        field /vs rawSym:
+                        field /ps code:
                     }
                 /enumTy
                 /env
-                field /ps nextPos.
+                field /ps nextPos:.
     if eq /sid u32:2234
         const typeSpanStep/ts
             match readTypeSpanDc /toks /next
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok typeSpanStep/s /s.
-        if field /ts hasWildcard
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok typeSpanStep/s: /s.
+        if field /ts hasWildcard:
             return errExpr em3DiagKind:cannotInferLocalType.
         return
             okExpr
-                concat oneDc dc:2234 } field /ts ty
-                concat oneDc dc:2674 } field /ts ty
+                concat oneDc dc:2234 } field /ts ty:
+                concat oneDc dc:2674 } field /ts ty:
                 /env
-                field /ts nextPos.
+                field /ts nextPos:.
     if or eq /sid u32:2235 } or eq /sid u32:2236 } eq /sid u32:2237
         const typeSpanStep/ts
             match readTypeSpanDc /toks /next
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok typeSpanStep/s /s.
-        if field /ts hasWildcard
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok typeSpanStep/s: /s.
+        if field /ts hasWildcard:
             return errExpr em3DiagKind:cannotInferLocalType.
         const option/dcs/payExp
             if eq /sid u32:2237
                 option/dcs:some oneDc dc:2676.
             else
-                option/dcs:some field /ts ty.
+                option/dcs:some field /ts ty:.
         const exprOutStep/ps
             match
                     lowerExprAt /toks
-                        field /ts nextPos
+                        field /ts nextPos:
                         /env
                         /payExp
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const dc/headDc
             if eq /sid u32:2235
                 dc:2235.
@@ -847,12 +849,12 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                 joinDcsChunks
                     l/dcs:
                         oneDc /headDc
-                        field /ts ty
-                        field /ps code
+                        field /ts ty:
+                        field /ps code:
                     }
-                concat oneDc /wrapTyDc } field /ts ty
+                concat oneDc /wrapTyDc } field /ts ty:
                 /env
-                field /ps nextPos.
+                field /ps nextPos:.
     if eq /sid u32:2551
         const exprOutStep/es
             match
@@ -861,23 +863,23 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const typeSpanStep/ts
-            match readTypeSpanDc /toks field /es nextPos
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok typeSpanStep/s /s.
+            match readTypeSpanDc /toks field /es nextPos:
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok typeSpanStep/s: /s.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2551
-                        field /es code
-                        field /ts ty
+                        field /es code:
+                        field /ts ty:
                     }
-                field /ts ty
+                field /ts ty:
                 /env
-                field /ts nextPos.
+                field /ts nextPos:.
     if eq /sid u32:2552
         const exprOutStep/es
             match
@@ -886,18 +888,18 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const dcs/inTy
-            match lookupBrandInnerType /env field /es inferredTy
-                case some dcs/t /t.
-                case none oneDc dc:275.
+            match lookupBrandInnerType /env field /es inferredTy:
+                case some dcs/t: /t.
+                case none: oneDc dc:275.
         return
             okExpr
-                concat oneDc dc:2552 } field /es code
+                concat oneDc dc:2552 } field /es code:
                 /inTy
                 /env
-                field /es nextPos.
+                field /es nextPos:.
     if eq /sid u32:2456
         return
             lowerMatchExpr /toks /next /env /expectedTyOpt /fnRetTy.
@@ -909,21 +911,21 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const dcs/unTy
-            if isNeverType field /is inferredTy
+            if isNeverType field /is inferredTy:
                 oneDc dc:f1426.
             else
-                match unwrapPropagatedType field /is inferredTy
-                    case some dcs/u /u.
-                    case none oneDc dc:275.
+                match unwrapPropagatedType field /is inferredTy:
+                    case some dcs/u: /u.
+                    case none: oneDc dc:275.
         return
             okExpr
-                concat oneDc dc:2459 } field /is code
+                concat oneDc dc:2459 } field /is code:
                 /unTy
                 /env
-                field /is nextPos.
+                field /is nextPos:.
     errExpr em3DiagKind:unexpectedToken.
 
 : Lowers one normalized Token-Dc expression starting at `pos` in
@@ -945,32 +947,33 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
                 /next.
     if eq /sid u32:6
         match readNumberSpanDc /toks /p
-            case none return errExpr em3DiagKind:invalidNumberLiteral.
-            case some identAtStep/ns
+            case none:
+                return errExpr em3DiagKind:invalidNumberLiteral.
+            case some identAtStep/ns:
                 const dc/fmtDc
                     match get /toks wrapAdd /p u64:1
-                        case some dc/fc /fc.
-                        case none dc:f199.
+                        case some dc/fc: /fc.
+                        case none: dc:f199.
                 return
                     okExpr
-                        field /ns rawSym
+                        field /ns rawSym:
                         oneDc /fmtDc
                         /env
-                        field /ns nextPos.
+                        field /ns nextPos:.
     if eq /sid u32:203
         match sliceEscapedFrame /toks /p u32:204
-            case none return errExpr em3DiagKind:unexpectedToken.
-            case some identAtStep/bs
+            case none: return errExpr em3DiagKind:unexpectedToken.
+            case some identAtStep/bs:
                 return
                     okExpr
-                        field /bs rawSym
-                        conv l/dc: dc:2576 dc:f203 } dcs
+                        field /bs rawSym:
+                        conv dcs: l/dc: dc:2576 dc:f203 }
                         /env
-                        field /bs nextPos.
+                        field /bs nextPos:.
     if eq /sid u32:260
         match sliceEscapedFrame /toks /p u32:261
-            case none return errExpr em3DiagKind:unterminatedString.
-            case some identAtStep/ls
+            case none: return errExpr em3DiagKind:unterminatedString.
+            case some identAtStep/ls:
                 const u32/tsid shortAt /toks wrapAdd /p u64:2.
                 const dcs/lty
                     if eq /tsid u32:640
@@ -979,88 +982,88 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
                         oneDc dc:f484.
                 return
                     okExpr
-                        field /ls rawSym
+                        field /ls rawSym:
                         /lty
                         /env
-                        field /ls nextPos.
+                        field /ls nextPos:.
     if eq /sid u32:2238
         match readIdentDc /toks /next
-            case none return errExpr em3DiagKind:expectedIdentifier.
-            case some identAtStep/id
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+            case some identAtStep/id:
                 return
                     okExpr
-                        concat oneDc dc:2238 } field /id rawSym
+                        concat oneDc dc:2238 } field /id rawSym:
                         oneDc dc:2676
                         /env
-                        field /id nextPos.
+                        field /id nextPos:.
     if eq /sid u32:2578
         return lowerListExpr /toks /next /env /expectedTyOpt /fnRetTy.
     if eq /sid u32:2580
         const typeSpanStep/ts
             match readTypeSpanDc /toks /next
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok typeSpanStep/s /s.
-        if field /ts hasWildcard
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok typeSpanStep/s: /s.
+        if field /ts hasWildcard:
             return errExpr em3DiagKind:cannotInferLocalType.
         const exprOutStep/cs
             match
                     lowerExprAt /toks
-                        field /ts nextPos
+                        field /ts nextPos:
                         /env
                         option/dcs:some oneDc dc:f209
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2580
-                        field /ts ty
-                        field /cs code
+                        field /ts ty:
+                        field /cs code:
                     }
-                concat oneDc dc:2577 } field /ts ty
+                concat oneDc dc:2577 } field /ts ty:
                 /env
-                field /cs nextPos.
+                field /cs nextPos:.
     if eq /sid u32:2202
         let u64/cur skipCommentsDc /toks /next.
         let dcs/optTyCode oneDc dc:316.
-        let dcs/explicitTy conv l/dc: } dcs.
+        let dcs/explicitTy conv dcs: l/dc: }.
         if eq shortAt /toks /cur } u32:316
             set /cur wrapAdd /cur u64:1.
         else
             const typeSpanStep/ts
                 match readTypeSpanDc /toks /cur
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok typeSpanStep/s /s.
-            if field /ts hasWildcard
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok typeSpanStep/s: /s.
+            if field /ts hasWildcard:
                 return errExpr em3DiagKind:cannotInferLocalType.
-            set /optTyCode field /ts ty.
-            set /explicitTy field /ts ty.
-            set /cur field /ts nextPos.
+            set /optTyCode field /ts ty:.
+            set /explicitTy field /ts ty:.
+            set /cur field /ts nextPos:.
         const identAtStep/sr
             match readSymDc /toks /cur
-                case none
+                case none:
                     return errExpr em3DiagKind:expectedIdentifier.
-                case some identAtStep/s /s.
+                case some identAtStep/s: /s.
         const dcs/refTy
             if gt len /explicitTy } u64:0
                 /explicitTy.
             else
-                match lookupVarType /env field /sr name
-                    case some dcs/vt /vt.
-                    case none oneDc dc:275.
+                match lookupVarType /env field /sr name:
+                    case some dcs/vt: /vt.
+                    case none: oneDc dc:275.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2202
                         /optTyCode
-                        field /sr rawSym
+                        field /sr rawSym:
                     }
                 /refTy
                 /env
-                field /sr nextPos.
+                field /sr nextPos:.
     if or eq /sid u32:2198 } eq /sid u32:2199
         return lowerBindingExpr /toks /sid /next /env /fnRetTy.
     if eq /sid u32:2201
@@ -1091,45 +1094,45 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                         /env
                         option/dcs:some oneDc dc:f1424
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const exprOutStep/ts
             match
                     lowerExprAt /toks
-                        field /cs nextPos
+                        field /cs nextPos:
                         /env
                         /expectedTyOpt
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const exprOutStep/es
             match
                     lowerExprAt /toks
-                        field /ts nextPos
+                        field /ts nextPos:
                         /env
                         /expectedTyOpt
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const dcs/ifTy
-            if isNeverType field /cs inferredTy
+            if isNeverType field /cs inferredTy:
                 oneDc dc:f1426.
-            elif isNeverType field /ts inferredTy
-                field /es inferredTy.
+            elif isNeverType field /ts inferredTy:
+                field /es inferredTy:.
             else
-                field /ts inferredTy.
+                field /ts inferredTy:.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2448
-                        field /cs code
-                        field /ts code
-                        field /es code
+                        field /cs code:
+                        field /ts code:
+                        field /es code:
                     }
                 /ifTy
                 /env
-                field /es nextPos.
+                field /es nextPos:.
     if eq /sid u32:2449
         const exprOutStep/cs
             match
@@ -1138,28 +1141,28 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                         /env
                         option/dcs:some oneDc dc:f1424
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const exprOutStep/bs
             match
                     lowerExprAt /toks
-                        field /cs nextPos
+                        field /cs nextPos:
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2449
-                        field /cs code
-                        field /bs code
+                        field /cs code:
+                        field /bs code:
                     }
                 oneDc dc:f1425
                 /env
-                field /bs nextPos.
+                field /bs nextPos:.
     if eq /sid u32:2450
         return lowerForEachExpr /toks /next /env /fnRetTy.
     if or eq /sid u32:2451 } eq /sid u32:2452
@@ -1174,7 +1177,7 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
         if eq shortAt /toks /cur } u32:316
             return
                 okExpr
-                    conv l/dc: dc:2453 dc:316 } dcs
+                    conv dcs: l/dc: dc:2453 dc:316 }
                     oneDc dc:f1426
                     /env
                     wrapAdd /cur u64:1.
@@ -1185,14 +1188,14 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                         /env
                         option/dcs:some /fnRetTy
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         return
             okExpr
-                concat oneDc dc:2453 } field /vs code
+                concat oneDc dc:2453 } field /vs code:
                 oneDc dc:f1426
                 /env
-                field /vs nextPos.
+                field /vs nextPos:.
     if eq /sid u32:2455
         return okExpr oneDc dc:2455 } oneDc dc:f1425 } /env /next.
     lowerOpOrNominalExpr /toks
@@ -1216,18 +1219,18 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const dc/opDc
             match get /toks /p
-                case some dc/c /c.
-                case none dc:2532.
+                case some dc/c: /c.
+                case none: dc:2532.
         return
             okExpr
-                concat oneDc /opDc } field /xs code
-                inferUnaryOpTypeDc /sid field /xs inferredTy
+                concat oneDc /opDc } field /xs code:
+                inferUnaryOpTypeDc /sid field /xs inferredTy:
                 /env
-                field /xs nextPos.
+                field /xs nextPos:.
     if isBinaryOpSid /sid
         const exprOutStep/ls
             match
@@ -1236,34 +1239,34 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const exprOutStep/rs
             match
                     lowerExprAt /toks
-                        field /ls nextPos
+                        field /ls nextPos:
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const dc/opDc
             match get /toks /p
-                case some dc/c /c.
-                case none dc:2553.
+                case some dc/c: /c.
+                case none: dc:2553.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc /opDc
-                        field /ls code
-                        field /rs code
+                        field /ls code:
+                        field /rs code:
                     }
                 inferBinaryOpTypeDc /sid
-                    field /ls inferredTy
-                    field /rs inferredTy
+                    field /ls inferredTy:
+                    field /rs inferredTy:
                 /env
-                field /rs nextPos.
+                field /rs nextPos:.
     if or eq /sid u32:2564 } eq /sid u32:2565
         const exprOutStep/r1
             match
@@ -1272,44 +1275,44 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const exprOutStep/r2
             match
                     lowerExprAt /toks
-                        field /r1 nextPos
+                        field /r1 nextPos:
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const exprOutStep/r3
             match
                     lowerExprAt /toks
-                        field /r2 nextPos
+                        field /r2 nextPos:
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const dc/opDc if eq /sid u32:2564 } dc:2564 dc:2565.
         const dcs/terTy
             if eq /sid u32:2564
-                concat oneDc dc:2674 } field /r1 inferredTy.
+                concat oneDc dc:2674 } field /r1 inferredTy:.
             else
-                conv l/dc: dc:2675 dc:f1425 } dcs.
+                conv dcs: l/dc: dc:2675 dc:f1425 }.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc /opDc
-                        field /r1 code
-                        field /r2 code
-                        field /r3 code
+                        field /r1 code:
+                        field /r2 code:
+                        field /r3 code:
                     }
                 /terTy
                 /env
-                field /r3 nextPos.
+                field /r3 nextPos:.
     if eq /sid u32:2562
         const exprOutStep/xs
             match
@@ -1318,35 +1321,35 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const typeSpanStep/ts
-            match readTypeSpanDc /toks field /xs nextPos
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok typeSpanStep/s /s.
-        if field /ts hasWildcard
+            match readTypeSpanDc /toks field /xs nextPos:
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok typeSpanStep/s: /s.
+        if field /ts hasWildcard:
             return errExpr em3DiagKind:cannotInferLocalType.
         const dcs/convTy
-            if isNeverType field /xs inferredTy
+            if isNeverType field /xs inferredTy:
                 oneDc dc:f1426.
             elif
                     isWideningTypeConv
-                        field /xs inferredTy
-                        field /ts ty
-                field /ts ty.
+                        field /xs inferredTy:
+                        field /ts ty:
+                field /ts ty:.
             else
-                concat oneDc dc:2675 } field /ts ty.
+                concat oneDc dc:2675 } field /ts ty:.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2562
-                        field /xs code
-                        field /ts ty
+                        field /xs code:
+                        field /ts ty:
                     }
                 /convTy
                 /env
-                field /ts nextPos.
+                field /ts nextPos:.
     if or eq /sid u32:2547 } eq /sid u32:2548
         const exprOutStep/bs
             match
@@ -1355,46 +1358,46 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         const identAtStep/idxS
-            match readNumberSpanDc /toks field /bs nextPos
-                case none
+            match readNumberSpanDc /toks field /bs nextPos:
+                case none:
                     return errExpr em3DiagKind:invalidNumberLiteral.
-                case some identAtStep/ns /ns.
+                case some identAtStep/ns: /ns.
         if eq /sid u32:2547
             return
                 okExpr
                     joinDcsChunks
                         l/dcs:
                             oneDc dc:2547
-                            field /bs code
-                            field /idxS rawSym
+                            field /bs code:
+                            field /idxS rawSym:
                         }
                     oneDc dc:275
                     /env
-                    field /idxS nextPos.
+                    field /idxS nextPos:.
         const exprOutStep/vs
             match
                     lowerExprAt /toks
-                        field /idxS nextPos
+                        field /idxS nextPos:
                         /env
                         option/dcs:none
                         /fnRetTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2548
-                        field /bs code
-                        field /idxS rawSym
-                        field /vs code
+                        field /bs code:
+                        field /idxS rawSym:
+                        field /vs code:
                     }
-                field /bs inferredTy
+                field /bs inferredTy:
                 /env
-                field /vs nextPos.
+                field /vs nextPos:.
     lowerNominalOrSumExpr /toks
         /sid
         /next

@@ -47,8 +47,9 @@ use std::collections::HashMap;
 use types_and_sigs::{
     is_named_routine_sig_at_with_ctx,
     parse_anon_routine_ret_after_head_with_ctx,
-    parse_foreach_binding_from_tokens_with_ctx, parse_namespace_segments,
-    parse_optional_typed_name_from_tokens_with_ctx,
+    parse_colon_type_from_tokens_with_ctx,
+    parse_colon_typed_name_from_tokens_with_ctx, parse_namespace_segments,
+    parse_ns_decl_segments, parse_optional_typed_name_from_tokens_with_ctx,
     parse_routine_sig_from_tokens_with_ctx, parse_type_from_tokens_with_ctx,
     parse_typed_name_from_tokens_with_ctx,
 };
@@ -497,7 +498,7 @@ pub fn scan_module_header_paths_with_dialect(
                         path_tok.span
                     );
                 };
-                ns = Some(parse_namespace_segments(raw_path, path_tok.span)?);
+                ns = Some(parse_ns_decl_segments(raw_path, path_tok.span)?);
                 let dot_tok = tokens
                     .get(p.saturating_add(2))
                     .context("Expected '.' terminating 'ns' declaration")?;
@@ -607,14 +608,32 @@ impl Parser {
         res
     }
 
-    fn parse_foreach_binding_from_tokens(
+    fn parse_colon_type_from_tokens(
         &mut self,
+        ctx_desc: &str,
+    ) -> Result<(StageLType, LexToken)> {
+        let mut pos = self.pos;
+        let ctx = self.type_ctx();
+        let res = parse_colon_type_from_tokens_with_ctx(
+            &self.tokens,
+            &mut pos,
+            ctx_desc,
+            &ctx,
+        );
+        self.pos = pos;
+        res
+    }
+
+    fn parse_colon_typed_name_from_tokens(
+        &mut self,
+        ctx_desc: &str,
     ) -> Result<(StageLType, String, Span)> {
         let mut pos = self.pos;
         let ctx = self.type_ctx();
-        let res = parse_foreach_binding_from_tokens_with_ctx(
+        let res = parse_colon_typed_name_from_tokens_with_ctx(
             &self.tokens,
             &mut pos,
+            ctx_desc,
             &ctx,
         );
         self.pos = pos;
@@ -869,6 +888,23 @@ v/b/has254Indented l/dc/cs
         let parsed = parse_sr3_module(valid_inline_and_indented)
             .expect("explicit '}' and indented forms must parse");
         assert_eq!(parsed.items.len(), 2);
+
+        // Bare non-verb/non-keyword names without ':' must be rejected:
+        assert!(parse_module("ns single.\n").is_err());
+        assert!(parse_module("ns single:.\n").is_ok());
+        assert!(parse_module("ns a/b:.\n").is_err());
+        assert!(parse_module("struct pt i32.\n").is_err());
+        assert!(parse_module("v/u64/f } len bufFreeze bufNew u8 u64:1.\n").is_err());
+        assert!(parse_module("v/u64/f u32/x } conv /x u64.\n").is_err());
+        assert!(parse_module("v/u32/f i32/x } bitcast /x u32.\n").is_err());
+        assert!(parse_sr3_module("enum e :a.\n").is_err());
+        assert!(parse_sr3_module("enum e: a.\n").is_err());
+        assert!(parse_sr3_module("brand u32/tag.\nv/tag/f u32/x } wrap /x tag.\n").is_err());
+        assert!(parse_sr3_module("struct p: i32/x.\nv/p/f } structNew p: x i32:1 }.\n").is_err());
+        assert!(parse_sr3_module("struct p: i32/x.\nv/i32/f p/v } field /v x.\n").is_err());
+        assert!(parse_sr3_module("struct p: i32/x.\nv/p/f p/v } with /v x i32:2.\n").is_err());
+        assert!(parse_sr3_module("v/i32/f option/i32/o\n    match /o\n        case none i32:0.\n        case some i32/x: /x.\n").is_err());
+        assert!(parse_sr3_module("v/i32/f option/i32/o\n    match /o\n        case none: i32:0.\n        case some i32/x /x.\n").is_err());
     }
 
     #[crate::ctb_test]

@@ -615,26 +615,26 @@ v/l/u8/step l/u8/input
 
 brand u32/tag.
 
-struct boxPair
+struct boxPair:
     tag/id.
     i32/delta.
 
-enum op
-    keep.
+enum op:
+    :keep.
     i32/shift.
 
 v/result/i32/applyOp boxPair/bp op/act
-    const u32/raw unwrap field /bp id.
-    const i32/base conv? /raw i32.
-    const i32/sum add? /base field /bp delta.
+    const u32/raw unwrap field /bp id:.
+    const i32/base conv? i32: /raw.
+    const i32/sum add? /base field /bp delta:.
     match /act
-        case keep result/i32:ok /sum.
-        case shift i32/s add /sum /s.
+        case keep: result/i32:ok /sum.
+        case shift i32/s: add /sum /s.
 
 pub v/l/u8/step l/u8/input
     const boxPair/bp structNew boxPair:
-        delta i32:-5
-        id wrap u32:40 tag
+        delta: i32:-5
+        id: wrap tag: u32:40
     }.
     const result/i32/res applyOp /bp op:shift i32:7.
     if isOk /res

@@ -115,13 +115,13 @@ pub v/l/l/dcVal/explode l/dcVal/sep l/dcVal/input
     const u64/ilen len /input.
     if eq /slen u64:0
         if eq /ilen u64:0 } return l/l/dcVal: }.
-        const buf/l/dcVal/out bufNew l/dcVal /ilen.
+        const buf/l/dcVal/out bufNew l/dcVal: /ilen.
         let u64/i u64:0.
         while lt /i /ilen
             bufPush /out l/dcVal: get /input /i } }.
             set /i add /i u64:1.
         return bufFreeze /out.
-    const buf/l/dcVal/out bufNew l/dcVal u64:4.
+    const buf/l/dcVal/out bufNew l/dcVal: u64:4.
     let u64/cursor u64:0.
     while le /cursor /ilen
         const u64/remLen sub /ilen /cursor.
@@ -171,7 +171,7 @@ pub v/l/dcVal/implode l/dcVal/sep l/l/dcVal/parts
     let u64/total mul sub /plen u64:1 } /slen.
     foreach l/dcVal/p: /parts
         set /total add /total len /p.
-    const buf/dcVal/out bufNew dcVal /total.
+    const buf/dcVal/out bufNew dcVal: /total.
     let u64/idx u64:0.
     while lt /idx /plen
         if gt /idx u64:0 } bufExtend /out /sep.

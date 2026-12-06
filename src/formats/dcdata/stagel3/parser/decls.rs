@@ -38,8 +38,9 @@ use super::lexer::{
     LexKind, LexToken, parse_dc_directive_comment, strip_trailing_prop,
 };
 use super::types_and_sigs::{
-    parse_namespace_segments, parse_routine_sig_from_tokens_with_ctx,
-    parse_tup_type_outer_ctors_for, parse_typed_name_from_tokens_with_ctx,
+    parse_namespace_segments, parse_ns_decl_segments,
+    parse_routine_sig_from_tokens_with_ctx, parse_tup_type_outer_ctors_for,
+    parse_typed_name_from_tokens_with_ctx,
 };
 use super::{Parser, StageRTypeKind, check_type_decl_ident, check_valid_ident};
 use crate::DcChar;
@@ -140,8 +141,8 @@ fn scan_enum_variant_token_in_prescan(
         }
         if let Some((_, vname)) = vw.rsplit_once('/') {
             variants.insert(vname.to_owned(), true);
-        } else {
-            variants.insert(vw.clone(), false);
+        } else if let Some(vname) = vw.strip_prefix(':') {
+            variants.insert(vname.to_owned(), false);
         }
     }
     *idx = idx.saturating_add(1);
@@ -177,7 +178,7 @@ impl Parser {
                 );
             };
             self.pos = self.pos.saturating_add(1);
-            let parsed_ns = parse_namespace_segments(&raw_path, path_tok.span)?;
+            let parsed_ns = parse_ns_decl_segments(&raw_path, path_tok.span)?;
             self.allow_std_builtin_overloads = self.dialect
                 == StageDialect::StageL3
                 && parsed_ns
@@ -713,7 +714,10 @@ impl Parser {
         })
     }
 
-    fn parse_type_decl_header(&mut self, kw_name: &str) -> Result<String> {
+    fn parse_type_decl_header(
+        &mut self,
+        kw_name: &str,
+    ) -> Result<(String, usize)> {
         let kw_tok = self
             .peek()
             .with_context(|| format!("Expected '{kw_name}'"))?
@@ -723,26 +727,33 @@ impl Parser {
             .peek()
             .with_context(|| {
                 format!(
-                    "Expected {kw_name} identifier after '{kw_name}' at {}",
+                    "Expected '{kw_name} <name>:' header at {}",
                     kw_tok.span
                 )
             })?
             .clone();
-        let LexKind::Word(name) = name_tok.kind else {
+        let LexKind::Word(raw_name) = name_tok.kind else {
             bail!(
-                "Expected {kw_name} identifier after '{kw_name}' at {}",
+                "Expected '{kw_name} <name>:' header at {}",
                 name_tok.span
             );
         };
-        check_type_decl_ident(&name, name_tok.span, kw_name)?;
+        let name = raw_name.strip_suffix(':').with_context(|| {
+            format!(
+                "Expected ':' after {kw_name} identifier '{raw_name}' at {} (write '{kw_name} {raw_name}:')",
+                name_tok.span
+            )
+        })?;
+        check_type_decl_ident(name, name_tok.span, kw_name)?;
         self.pos = self.pos.saturating_add(1);
-        Ok(name)
+        Ok((name.to_owned(), name_tok.span.line))
     }
 
     fn parse_decl_body_items<T, F>(
         &mut self,
         kw_name: &str,
         name: &str,
+        header_line: usize,
         decl_span: Span,
         item_label: &str,
         empty_line_label: &str,
@@ -752,21 +763,51 @@ impl Parser {
         F: FnMut(&mut Self, Vec<Comment>) -> Result<T>,
     {
         let mut items = Vec::new();
-        if matches!(self.peek().map(|t| &t.kind), Some(LexKind::DoubleColon)) {
-            self.pos = self.pos.saturating_add(1);
+        if let Some(first_after) = self.peek_skip_comments().cloned()
+            && first_after.span.line == header_line
+        {
+            let first_pc = self.consume_comments(false)?;
+            if matches!(
+                self.peek().map(|t| &t.kind),
+                Some(LexKind::DoubleColon)
+            ) {
+                ensure!(
+                    kw_name == "enum",
+                    "Unexpected '}}' after '{kw_name} {name}:' at {} (inline fields follow '{kw_name} {name}:' directly)",
+                    first_after.span
+                );
+                self.pos = self.pos.saturating_add(1);
+                self.expect_dot(&format!("after 'enum {name}: }}'"))?;
+                return Ok((items, true, 0));
+            }
+            let mut carry_comments = first_pc.comments;
             loop {
                 let pc = self.consume_comments(false)?;
+                carry_comments.extend(pc.comments);
                 let next = self.peek().with_context(|| {
                     format!(
-                        "Expected '.' closing inline '{kw_name} {name}' starting at {decl_span}"
+                        "Expected '.' closing inline '{kw_name} {name}:' starting at {decl_span}"
                     )
                 })?;
                 if matches!(next.kind, LexKind::Dot) {
                     break;
                 }
-                items.push(parse_item(self, pc.comments)?);
+                ensure!(
+                    next.span.line == header_line,
+                    "Multi-line '{kw_name} {name}:' starting at {decl_span} must place each {item_label} on its own indented line"
+                );
+                items.push(parse_item(self, std::mem::take(&mut carry_comments))?);
             }
-            self.expect_dot(&format!("after inline '{kw_name}' declaration"))?;
+            ensure!(
+                !items.is_empty(),
+                "Inline '{kw_name} {name}:' at {decl_span} must declare at least one {item_label}{}",
+                if kw_name == "enum" {
+                    format!(" (write 'enum {name}: }}.' for an empty enum)")
+                } else {
+                    String::new()
+                }
+            );
+            self.expect_dot(&format!("after inline '{kw_name} {name}:' declaration"))?;
             return Ok((items, true, 0));
         }
 
@@ -826,10 +867,11 @@ impl Parser {
         comments_before: Vec<Comment>,
         decl_span: Span,
     ) -> Result<PositionalStructDecl> {
-        let name = self.parse_type_decl_header("struct")?;
+        let (name, header_line) = self.parse_type_decl_header("struct")?;
         let (fields, inline_body, _) = self.parse_decl_body_items(
             "struct",
             &name,
+            header_line,
             decl_span,
             "field type",
             "Empty field statement",
@@ -863,10 +905,11 @@ impl Parser {
         comments_before: Vec<Comment>,
         decl_span: Span,
     ) -> Result<NamedStructDecl> {
-        let name = self.parse_type_decl_header("struct")?;
+        let (name, header_line) = self.parse_type_decl_header("struct")?;
         let (fields, inline_body, _) = self.parse_decl_body_items(
             "struct",
             &name,
+            header_line,
             decl_span,
             "field",
             "Empty field line",
@@ -905,10 +948,11 @@ impl Parser {
         comments_before: Vec<Comment>,
         decl_span: Span,
     ) -> Result<EnumDecl> {
-        let name = self.parse_type_decl_header("enum")?;
+        let (name, header_line) = self.parse_type_decl_header("enum")?;
         let (variants, inline_body, line_count) = self.parse_decl_body_items(
             "enum",
             &name,
+            header_line,
             decl_span,
             "variant",
             "Empty variant line",
@@ -917,7 +961,7 @@ impl Parser {
         if !inline_body {
             ensure!(
                 line_count > 0,
-                "Indented 'enum {name}' at {decl_span} has no variants; use 'enum {name} }}.' for an empty enum"
+                "Indented 'enum {name}:' at {decl_span} has no variants; use 'enum {name}: }}.' for an empty enum"
             );
         }
         Ok(EnumDecl {
@@ -947,18 +991,24 @@ impl Parser {
                 tok.kind
             );
         };
-        if !w.contains('/')
-            && parse_tup_type_outer_ctors_for(w, StageDialect::StageR3)
-                .is_none()
-        {
-            check_valid_ident(w, tok.span, "enum variant")?;
+        if let Some(vname) = w.strip_prefix(':') {
+            check_valid_ident(vname, tok.span, "enum variant")?;
             self.pos = self.pos.saturating_add(1);
             return Ok(EnumVariantDecl {
-                name: w.clone(),
+                name: vname.to_owned(),
                 payload: None,
                 comments_before,
                 span: tok.span,
             });
+        }
+        if !w.contains('/')
+            && parse_tup_type_outer_ctors_for(w, StageDialect::StageR3)
+                .is_none()
+        {
+            bail!(
+                "Unit enum variant '{w}' at {} requires a leading ':' (write ':{w}')",
+                tok.span
+            );
         }
         let (ty, vname, vspan) =
             self.parse_typed_name_from_tokens("enum payload variant")?;
@@ -1443,10 +1493,13 @@ impl Parser {
                 "struct" => {
                     let name_idx = decl_kw_idx.saturating_add(1);
                     if let Some(nt) = self.tokens.get(name_idx)
-                        && let LexKind::Word(name) = &nt.kind
+                        && let LexKind::Word(raw_name) = &nt.kind
+                        && let Some(name) = raw_name.strip_suffix(':')
                     {
-                        self.stager_types_by_name
-                            .insert(name.clone(), StageRTypeKind::NamedStruct);
+                        self.stager_types_by_name.insert(
+                            name.to_owned(),
+                            StageRTypeKind::NamedStruct,
+                        );
                         if let Some(dc) = decl_dc {
                             self.stager_types_by_dc
                                 .insert(dc, StageRTypeKind::NamedStruct);
@@ -1457,16 +1510,18 @@ impl Parser {
                 "enum" => {
                     let name_idx = decl_kw_idx.saturating_add(1);
                     if let Some(nt) = self.tokens.get(name_idx).cloned()
-                        && let LexKind::Word(name) = nt.kind
+                        && let LexKind::Word(raw_name) = nt.kind
+                        && let Some(clean_name) = raw_name.strip_suffix(':')
                     {
+                        let name = clean_name.to_owned();
                         self.stager_types_by_name
                             .insert(name.clone(), StageRTypeKind::Nominal);
                         if let Some(dc) = decl_dc {
                             self.stager_types_by_dc
                                 .insert(dc, StageRTypeKind::Nominal);
                         }
-                        let (variants, next_i) =
-                            self.prescan_sr3_enum_variants(name_idx);
+                        let (variants, next_i) = self
+                            .prescan_sr3_enum_variants(name_idx, nt.span.line);
                         self.stager_enum_variants.insert(
                             StructTypeRef::Ident(name),
                             variants.clone(),
@@ -1491,6 +1546,7 @@ impl Parser {
     fn prescan_sr3_enum_variants(
         &self,
         name_idx: usize,
+        header_line: usize,
     ) -> (HashMap<String, bool>, usize) {
         let mut variants = HashMap::new();
         let mut j = name_idx.saturating_add(1);
@@ -1501,12 +1557,24 @@ impl Parser {
             }
             break;
         }
-        let is_inline = matches!(
-            self.tokens.get(j).map(|t| &t.kind),
-            Some(LexKind::DoubleColon)
-        );
-        if is_inline {
+        let is_inline = self
+            .tokens
+            .get(j)
+            .is_some_and(|t| t.span.line == header_line);
+        if is_inline
+            && matches!(
+                self.tokens.get(j).map(|t| &t.kind),
+                Some(LexKind::DoubleColon)
+            )
+        {
             j = j.saturating_add(1);
+            if matches!(
+                self.tokens.get(j).map(|t| &t.kind),
+                Some(LexKind::Dot)
+            ) {
+                j = j.saturating_add(1);
+            }
+            return (variants, j);
         }
         while let Some(vt) = self.tokens.get(j) {
             if is_inline {

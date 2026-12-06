@@ -44,9 +44,9 @@ v/option/identAtStep/readBoolDc l/dc/toks u64/pos
     if or eq /sid u32:517 } eq /sid u32:518
         option/identAtStep:some
             structNew identAtStep:
-                name b""
-                rawSym oneDc if eq /sid u32:517 } dc:517 dc:518
-                nextPos wrapAdd /p u64:1
+                name: b""
+                rawSym: oneDc if eq /sid u32:517 } dc:517 dc:518
+                nextPos: wrapAdd /p u64:1
             }.
     else
         option/identAtStep:none.
@@ -97,18 +97,18 @@ v/u64/stepRawToken l/dc/toks u64/pos
 v/option/structSig/prescanOneStruct l/dc/toks u64/pos
     const identAtStep/bS
         match readBoolDc /toks wrapAdd /pos u64:1
-            case some identAtStep/s /s.
-            case none return option/structSig:none.
+            case some identAtStep/s: /s.
+            case none: return option/structSig:none.
     const identAtStep/oaS
-        match readOptAtomDc /toks field /bS nextPos
-            case some identAtStep/s /s.
-            case none return option/structSig:none.
+        match readOptAtomDc /toks field /bS nextPos:
+            case some identAtStep/s: /s.
+            case none: return option/structSig:none.
     const identAtStep/nmS
-        match readIdentDc /toks field /oaS nextPos
-            case some identAtStep/s /s.
-            case none return option/structSig:none.
-    let u64/cur field /nmS nextPos.
-    let buf/fieldSig/flds bufNew fieldSig u64:4.
+        match readIdentDc /toks field /oaS nextPos:
+            case some identAtStep/s: /s.
+            case none: return option/structSig:none.
+    let u64/cur field /nmS nextPos:.
+    let buf/fieldSig/flds bufNew fieldSig: u64:4.
     let b/done false.
     while and lt /cur len /toks } } not /done
         set /cur skipCommentsDc /toks /cur.
@@ -118,57 +118,57 @@ v/option/structSig/prescanOneStruct l/dc/toks u64/pos
         elif eq /sid u32:2226
             const typeSpanStep/fts
                 match readTypeSpanDc /toks wrapAdd /cur u64:1
-                    case ok typeSpanStep/s /s.
-                    case err em3Diag/d return option/structSig:none.
+                    case ok typeSpanStep/s: /s.
+                    case err em3Diag/d: return option/structSig:none.
             const identAtStep/fnm
-                match readIdentDc /toks field /fts nextPos
-                    case some identAtStep/id /id.
-                    case none return option/structSig:none.
+                match readIdentDc /toks field /fts nextPos:
+                    case some identAtStep/id: /id.
+                    case none: return option/structSig:none.
             bufPush /flds
                 structNew fieldSig:
-                    name field /fnm name
-                    ty field /fts ty
+                    name: field /fnm name:
+                    ty: field /fts ty:
                 }.
-            set /cur field /fnm nextPos.
+            set /cur field /fnm nextPos:.
         else
             return option/structSig:none.
     option/structSig:some
         structNew structSig:
-            name field /nmS name
-            fields bufFreeze /flds
+            name: field /nmS name:
+            fields: bufFreeze /flds
         }.
 
 : Pre-scans one `Dc 2203` routine header `(name, retTy)` at `pos`.
 : @dc l8590008549
 v/option/fnSig/prescanOneFn l/dc/toks u64/pos
     const identAtStep/bS readBoolDc? /toks wrapAdd /pos u64:1.
-    const identAtStep/oaS readOptAtomDc? /toks field /bS nextPos.
+    const identAtStep/oaS readOptAtomDc? /toks field /bS nextPos:.
     const typeSpanStep/rts
-        match readTypeSpanDc /toks field /oaS nextPos
-            case ok typeSpanStep/s /s.
-            case err em3Diag/d return option/fnSig:none.
-    const identAtStep/fnm readIdentDc? /toks field /rts nextPos.
+        match readTypeSpanDc /toks field /oaS nextPos:
+            case ok typeSpanStep/s: /s.
+            case err em3Diag/d: return option/fnSig:none.
+    const identAtStep/fnm readIdentDc? /toks field /rts nextPos:.
     option/fnSig:some
         structNew fnSig:
-            name field /fnm name
-            retTy field /rts ty
+            name: field /fnm name:
+            retTy: field /rts ty:
         }.
 
 : Pre-scans one `Dc 2223` brand/opaque signature at `pos`.
 : @dc l8590008550
 v/option/brandSig/prescanOneBrand l/dc/toks u64/pos
     const identAtStep/b1 readBoolDc? /toks wrapAdd /pos u64:1.
-    const identAtStep/b2 readBoolDc? /toks field /b1 nextPos.
-    const identAtStep/oa readOptAtomDc? /toks field /b2 nextPos.
+    const identAtStep/b2 readBoolDc? /toks field /b1 nextPos:.
+    const identAtStep/oa readOptAtomDc? /toks field /b2 nextPos:.
     const typeSpanStep/ts
-        match readTypeSpanDc /toks field /oa nextPos
-            case ok typeSpanStep/s /s.
-            case err em3Diag/d return option/brandSig:none.
-    const identAtStep/bnm readIdentDc? /toks field /ts nextPos.
+        match readTypeSpanDc /toks field /oa nextPos:
+            case ok typeSpanStep/s: /s.
+            case err em3Diag/d: return option/brandSig:none.
+    const identAtStep/bnm readIdentDc? /toks field /ts nextPos:.
     option/brandSig:some
         structNew brandSig:
-            name field /bnm name
-            innerTy field /ts ty
+            name: field /bnm name:
+            innerTy: field /ts ty:
         }.
 
 : Pre-scans all top-level struct, brand, and routine signatures in
@@ -176,9 +176,9 @@ v/option/brandSig/prescanOneBrand l/dc/toks u64/pos
 : @dc l8590008551
 v/lowerEnv/prescanModuleEnv l/dc/toks u64/itemsStart
     const u64/n len /toks.
-    let buf/structSig/structs bufNew structSig u64:4.
-    let buf/brandSig/brands bufNew brandSig u64:4.
-    let buf/fnSig/fns bufNew fnSig u64:8.
+    let buf/structSig/structs bufNew structSig: u64:4.
+    let buf/brandSig/brands bufNew brandSig: u64:4.
+    let buf/fnSig/fns bufNew fnSig: u64:8.
     let u64/routDepth u64:0.
     let u64/i /itemsStart.
     while lt /i /n
@@ -186,8 +186,8 @@ v/lowerEnv/prescanModuleEnv l/dc/toks u64/itemsStart
         if eq /sid u32:2203
             if eq /routDepth u64:0
                 match prescanOneFn /toks /i
-                    case some fnSig/fs bufPush /fns /fs.
-                    case none nop.
+                    case some fnSig/fs: bufPush /fns /fs.
+                    case none: nop.
             set /routDepth wrapAdd /routDepth u64:1.
             set /i wrapAdd /i u64:1.
         elif eq /sid u32:2204
@@ -196,21 +196,21 @@ v/lowerEnv/prescanModuleEnv l/dc/toks u64/itemsStart
             set /i wrapAdd /i u64:1.
         elif and eq /routDepth u64:0 } eq /sid u32:2224
             match prescanOneStruct /toks /i
-                case some structSig/ss bufPush /structs /ss.
-                case none nop.
+                case some structSig/ss: bufPush /structs /ss.
+                case none: nop.
             set /i wrapAdd /i u64:1.
         elif and eq /routDepth u64:0 } eq /sid u32:2223
             match prescanOneBrand /toks /i
-                case some brandSig/bs bufPush /brands /bs.
-                case none nop.
+                case some brandSig/bs: bufPush /brands /bs.
+                case none: nop.
             set /i wrapAdd /i u64:1.
         else
             set /i stepRawToken /toks /i.
     structNew lowerEnv:
-        structs bufFreeze /structs
-        brands bufFreeze /brands
-        vars l/varSig: }
-        fns bufFreeze /fns
+        structs: bufFreeze /structs
+        brands: bufFreeze /brands
+        vars: l/varSig: }
+        fns: bufFreeze /fns
     }.
 
 : Copies one `Dc 2197 <target> (<alias> | Dc 316)` `use` item at
@@ -219,16 +219,16 @@ v/lowerEnv/prescanModuleEnv l/dc/toks u64/itemsStart
 v/exprOutRes/lowerOneUseItemAt l/dc/toks u64/pos lowerEnv/env
     const identAtStep/tS
         match readIdentDc /toks wrapAdd /pos u64:1
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:expectedIdentifier.
-    const u64/alPos skipCommentsDc /toks field /tS nextPos.
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+    const u64/alPos skipCommentsDc /toks field /tS nextPos:.
     if eq shortAt /toks /alPos } u32:316
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2197
-                        field /tS rawSym
+                        field /tS rawSym:
                         oneDc dc:316
                     }
                 oneDc dc:f1425
@@ -236,18 +236,18 @@ v/exprOutRes/lowerOneUseItemAt l/dc/toks u64/pos lowerEnv/env
                 wrapAdd /alPos u64:1.
     const identAtStep/alS
         match readIdentDc /toks /alPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:expectedIdentifier.
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2197
-                field /tS rawSym
-                field /alS rawSym
+                field /tS rawSym:
+                field /alS rawSym:
             }
         oneDc dc:f1425
         /env
-        field /alS nextPos.
+        field /alS nextPos:.
 
 : Copies a `Dc 2195 .. Dc 2196` `use` declaration starting at
 : `usePos`.
@@ -255,16 +255,16 @@ v/exprOutRes/lowerOneUseItemAt l/dc/toks u64/pos lowerEnv/env
 v/exprOutRes/lowerUseAt l/dc/toks u64/usePos lowerEnv/env
     const identAtStep/fpS
         match readFilePathSpanDc /toks wrapAdd /usePos u64:1
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:invalidHeader.
-    let u64/cur field /fpS nextPos.
-    let buf/dcs/items bufNew dcs u64:4.
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:invalidHeader.
+    let u64/cur field /fpS nextPos:.
+    let buf/dcs/items bufNew dcs: u64:4.
     let b/done false.
     while not /done
         const identAtStep/cm takeCommentsDc /toks /cur.
-        if gt len field /cm rawSym } } u64:0
-            bufPush /items field /cm rawSym.
-        set /cur field /cm nextPos.
+        if gt len field /cm rawSym: } } u64:0
+            bufPush /items field /cm rawSym:.
+        set /cur field /cm nextPos:.
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
@@ -274,17 +274,17 @@ v/exprOutRes/lowerUseAt l/dc/toks u64/usePos lowerEnv/env
         elif eq /sid u32:2197
             const exprOutStep/uiS
                 match lowerOneUseItemAt /toks /cur /env
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok exprOutStep/s /s.
-            bufPush /items field /uiS code.
-            set /cur field /uiS nextPos.
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok exprOutStep/s: /s.
+            bufPush /items field /uiS code:.
+            set /cur field /uiS nextPos:.
         else
             return errExpr em3DiagKind:unexpectedToken.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2195
-                field /fpS rawSym
+                field /fpS rawSym:
                 joinDcsChunks bufFreeze /items
                 oneDc dc:2196
             }
@@ -298,7 +298,7 @@ v/exprOutRes/lowerUseAt l/dc/toks u64/usePos lowerEnv/env
 v/exprOutRes/lowerOneTestCase l/dc/toks u64/casePos lowerEnv/env
         dcs/retTy
     let u64/cur wrapAdd /casePos u64:1.
-    let buf/dcs/ins bufNew dcs u64:4.
+    let buf/dcs/ins bufNew dcs: u64:4.
     let b/readIns true.
     while /readIns
         set /cur skipCommentsDc /toks /cur.
@@ -315,10 +315,10 @@ v/exprOutRes/lowerOneTestCase l/dc/toks u64/casePos lowerEnv/env
                             /env
                             option/dcs:none
                             /retTy
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok exprOutStep/s /s.
-            bufPush /ins field /inS code.
-            set /cur field /inS nextPos.
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok exprOutStep/s: /s.
+            bufPush /ins field /inS code:.
+            set /cur field /inS nextPos:.
     set /cur skipCommentsDc /toks /cur.
     let dcs/expCode oneDc dc:316.
     const u32/esid shortAt /toks /cur.
@@ -335,10 +335,10 @@ v/exprOutRes/lowerOneTestCase l/dc/toks u64/casePos lowerEnv/env
                         /env
                         option/dcs:some /retTy
                         /retTy
-                case err em3Diag/d return exprOutRes:err /d.
-                case ok exprOutStep/s /s.
-        set /expCode field /exS code.
-        set /cur field /exS nextPos.
+                case err em3Diag/d: return exprOutRes:err /d.
+                case ok exprOutStep/s: /s.
+        set /expCode field /exS code:.
+        set /cur field /exS nextPos:.
     set /cur skipCommentsDc /toks /cur.
     if ne shortAt /toks /cur } u32:2210
         return errExpr em3DiagKind:unclosedDelimiter.
@@ -361,9 +361,9 @@ v/exprOutRes/lowerOptTestBlock l/dc/toks u64/pos lowerEnv/env
         dcs/retTy
     const u64/p skipCommentsDc /toks /pos.
     if ne shortAt /toks /p } u32:2206
-        return okExpr conv l/dc: } dcs } oneDc dc:f1425 } /env /pos.
+        return okExpr conv dcs: l/dc: } } oneDc dc:f1425 } /env /pos.
     let u64/cur wrapAdd /p u64:1.
-    let buf/dcs/cases bufNew dcs u64:4.
+    let buf/dcs/cases bufNew dcs: u64:4.
     let b/done false.
     while not /done
         set /cur skipCommentsDc /toks /cur.
@@ -376,10 +376,10 @@ v/exprOutRes/lowerOptTestBlock l/dc/toks u64/pos lowerEnv/env
         elif eq /sid u32:2208
             const exprOutStep/cs
                 match lowerOneTestCase /toks /cur /env /retTy
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok exprOutStep/s /s.
-            bufPush /cases field /cs code.
-            set /cur field /cs nextPos.
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok exprOutStep/s: /s.
+            bufPush /cases field /cs code:.
+            set /cur field /cs nextPos:.
         else
             return errExpr em3DiagKind:unexpectedToken.
     okExpr
@@ -398,25 +398,25 @@ v/exprOutRes/lowerOptTestBlock l/dc/toks u64/pos lowerEnv/env
 v/exprOutRes/lowerRoutineAt l/dc/toks u64/rPos lowerEnv/env
     const identAtStep/pubS
         match readBoolDc /toks wrapAdd /rPos u64:1
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const identAtStep/oaS
-        match readOptAtomDc /toks field /pubS nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+        match readOptAtomDc /toks field /pubS nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const typeSpanStep/rtS
-        match readTypeSpanDc /toks field /oaS nextPos
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok typeSpanStep/s /s.
-    if field /rtS hasWildcard
+        match readTypeSpanDc /toks field /oaS nextPos:
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok typeSpanStep/s: /s.
+    if field /rtS hasWildcard:
         return errExpr em3DiagKind:expectedType.
     const identAtStep/fnS
-        match readIdentDc /toks field /rtS nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:expectedIdentifier.
-    let u64/cur field /fnS nextPos.
+        match readIdentDc /toks field /rtS nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+    let u64/cur field /fnS nextPos:.
     let lowerEnv/fnEnv /env.
-    let buf/dcs/params bufNew dcs u64:4.
+    let buf/dcs/params bufNew dcs: u64:4.
     let b/moreParams true.
     while /moreParams
         set /cur skipCommentsDc /toks /cur.
@@ -425,52 +425,52 @@ v/exprOutRes/lowerRoutineAt l/dc/toks u64/rPos lowerEnv/env
         else
             const typeSpanStep/pts
                 match readTypeSpanDc /toks wrapAdd /cur u64:1
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok typeSpanStep/s /s.
-            if field /pts hasWildcard
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok typeSpanStep/s: /s.
+            if field /pts hasWildcard:
                 return errExpr em3DiagKind:expectedType.
             const identAtStep/pnm
-                match readIdentDc /toks field /pts nextPos
-                    case some identAtStep/s /s.
-                    case none
+                match readIdentDc /toks field /pts nextPos:
+                    case some identAtStep/s: /s.
+                    case none:
                         return errExpr em3DiagKind:expectedIdentifier.
             set /fnEnv
-                envWithVar /fnEnv field /pnm name } field /pts ty.
+                envWithVar /fnEnv field /pnm name: } field /pts ty:.
             bufPush /params
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2205
-                        field /pts ty
-                        field /pnm rawSym
+                        field /pts ty:
+                        field /pnm rawSym:
                     }.
-            set /cur field /pnm nextPos.
+            set /cur field /pnm nextPos:.
     const exprOutStep/tbS
-        match lowerOptTestBlock /toks /cur /env field /rtS ty
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok exprOutStep/s /s.
+        match lowerOptTestBlock /toks /cur /env field /rtS ty:
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok exprOutStep/s: /s.
     const exprOutStep/bodyS
         match
                 lowerExprAt /toks
-                    field /tbS nextPos
+                    field /tbS nextPos:
                     /fnEnv
-                    option/dcs:some field /rtS ty
-                    field /rtS ty
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok exprOutStep/s /s.
-    const u64/endP skipCommentsDc /toks field /bodyS nextPos.
+                    option/dcs:some field /rtS ty:
+                    field /rtS ty:
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok exprOutStep/s: /s.
+    const u64/endP skipCommentsDc /toks field /bodyS nextPos:.
     if ne shortAt /toks /endP } u32:2204
         return errExpr em3DiagKind:unclosedDelimiter.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2203
-                field /pubS rawSym
-                field /oaS rawSym
-                field /rtS ty
-                field /fnS rawSym
+                field /pubS rawSym:
+                field /oaS rawSym:
+                field /rtS ty:
+                field /fnS rawSym:
                 joinDcsChunks bufFreeze /params
-                field /tbS code
-                field /bodyS code
+                field /tbS code:
+                field /bodyS code:
                 oneDc dc:2204
             }
         oneDc dc:f1425
@@ -482,24 +482,24 @@ v/exprOutRes/lowerRoutineAt l/dc/toks u64/rPos lowerEnv/env
 v/exprOutRes/lowerStructDeclAt l/dc/toks u64/sPos lowerEnv/env
     const identAtStep/pubS
         match readBoolDc /toks wrapAdd /sPos u64:1
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const identAtStep/oaS
-        match readOptAtomDc /toks field /pubS nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+        match readOptAtomDc /toks field /pubS nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const identAtStep/nmS
-        match readIdentDc /toks field /oaS nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:expectedIdentifier.
-    let u64/cur field /nmS nextPos.
-    let buf/dcs/flds bufNew dcs u64:4.
+        match readIdentDc /toks field /oaS nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+    let u64/cur field /nmS nextPos:.
+    let buf/dcs/flds bufNew dcs: u64:4.
     let b/done false.
     while not /done
         const identAtStep/cm takeCommentsDc /toks /cur.
-        if gt len field /cm rawSym } } u64:0
-            bufPush /flds field /cm rawSym.
-        set /cur field /cm nextPos.
+        if gt len field /cm rawSym: } } u64:0
+            bufPush /flds field /cm rawSym:.
+        set /cur field /cm nextPos:.
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
@@ -509,32 +509,32 @@ v/exprOutRes/lowerStructDeclAt l/dc/toks u64/sPos lowerEnv/env
         elif eq /sid u32:2226
             const typeSpanStep/fts
                 match readTypeSpanDc /toks wrapAdd /cur u64:1
-                    case err em3Diag/d return exprOutRes:err /d.
-                    case ok typeSpanStep/s /s.
-            if field /fts hasWildcard
+                    case err em3Diag/d: return exprOutRes:err /d.
+                    case ok typeSpanStep/s: /s.
+            if field /fts hasWildcard:
                 return errExpr em3DiagKind:expectedType.
             const identAtStep/fnS
-                match readIdentDc /toks field /fts nextPos
-                    case some identAtStep/s /s.
-                    case none
+                match readIdentDc /toks field /fts nextPos:
+                    case some identAtStep/s: /s.
+                    case none:
                         return errExpr em3DiagKind:expectedIdentifier.
             bufPush /flds
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2226
-                        field /fts ty
-                        field /fnS rawSym
+                        field /fts ty:
+                        field /fnS rawSym:
                     }.
-            set /cur field /fnS nextPos.
+            set /cur field /fnS nextPos:.
         else
             return errExpr em3DiagKind:unexpectedToken.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2224
-                field /pubS rawSym
-                field /oaS rawSym
-                field /nmS rawSym
+                field /pubS rawSym:
+                field /oaS rawSym:
+                field /nmS rawSym:
                 joinDcsChunks bufFreeze /flds
                 oneDc dc:2225
             }
@@ -547,24 +547,24 @@ v/exprOutRes/lowerStructDeclAt l/dc/toks u64/sPos lowerEnv/env
 v/exprOutRes/lowerEnumDeclAt l/dc/toks u64/ePos lowerEnv/env
     const identAtStep/pubS
         match readBoolDc /toks wrapAdd /ePos u64:1
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const identAtStep/oaS
-        match readOptAtomDc /toks field /pubS nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+        match readOptAtomDc /toks field /pubS nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const identAtStep/nmS
-        match readIdentDc /toks field /oaS nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:expectedIdentifier.
-    let u64/cur field /nmS nextPos.
-    let buf/dcs/vars bufNew dcs u64:4.
+        match readIdentDc /toks field /oaS nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
+    let u64/cur field /nmS nextPos:.
+    let buf/dcs/vars bufNew dcs: u64:4.
     let b/done false.
     while not /done
         const identAtStep/cm takeCommentsDc /toks /cur.
-        if gt len field /cm rawSym } } u64:0
-            bufPush /vars field /cm rawSym.
-        set /cur field /cm nextPos.
+        if gt len field /cm rawSym: } } u64:0
+            bufPush /vars field /cm rawSym:.
+        set /cur field /cm nextPos:.
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
@@ -580,34 +580,34 @@ v/exprOutRes/lowerEnumDeclAt l/dc/toks u64/ePos lowerEnv/env
             else
                 const typeSpanStep/pts
                     match readTypeSpanDc /toks /pPay
-                        case err em3Diag/d return exprOutRes:err /d.
-                        case ok typeSpanStep/s /s.
-                if field /pts hasWildcard
+                        case err em3Diag/d: return exprOutRes:err /d.
+                        case ok typeSpanStep/s: /s.
+                if field /pts hasWildcard:
                     return errExpr em3DiagKind:expectedType.
-                set /payCode field /pts ty.
-                set /afterPay field /pts nextPos.
+                set /payCode field /pts ty:.
+                set /afterPay field /pts nextPos:.
             const identAtStep/vnS
                 match readIdentDc /toks /afterPay
-                    case some identAtStep/s /s.
-                    case none
+                    case some identAtStep/s: /s.
+                    case none:
                         return errExpr em3DiagKind:expectedIdentifier.
             bufPush /vars
                 joinDcsChunks
                     l/dcs:
                         oneDc dc:2232
                         /payCode
-                        field /vnS rawSym
+                        field /vnS rawSym:
                     }.
-            set /cur field /vnS nextPos.
+            set /cur field /vnS nextPos:.
         else
             return errExpr em3DiagKind:unexpectedToken.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2230
-                field /pubS rawSym
-                field /oaS rawSym
-                field /nmS rawSym
+                field /pubS rawSym:
+                field /oaS rawSym:
+                field /nmS rawSym:
                 joinDcsChunks bufFreeze /vars
                 oneDc dc:2231
             }
@@ -620,39 +620,39 @@ v/exprOutRes/lowerEnumDeclAt l/dc/toks u64/ePos lowerEnv/env
 v/exprOutRes/lowerBrandDeclAt l/dc/toks u64/bPos lowerEnv/env
     const identAtStep/pubS
         match readBoolDc /toks wrapAdd /bPos u64:1
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const identAtStep/opS
-        match readBoolDc /toks field /pubS nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+        match readBoolDc /toks field /pubS nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const identAtStep/oaS
-        match readOptAtomDc /toks field /opS nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+        match readOptAtomDc /toks field /opS nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const typeSpanStep/ts
-        match readTypeSpanDc /toks field /oaS nextPos
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok typeSpanStep/s /s.
-    if field /ts hasWildcard
+        match readTypeSpanDc /toks field /oaS nextPos:
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok typeSpanStep/s: /s.
+    if field /ts hasWildcard:
         return errExpr em3DiagKind:expectedType.
     const identAtStep/nmS
-        match readIdentDc /toks field /ts nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:expectedIdentifier.
+        match readIdentDc /toks field /ts nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
     okExpr
         joinDcsChunks
             l/dcs:
                 oneDc dc:2223
-                field /pubS rawSym
-                field /opS rawSym
-                field /oaS rawSym
-                field /ts ty
-                field /nmS rawSym
+                field /pubS rawSym:
+                field /opS rawSym:
+                field /oaS rawSym:
+                field /ts ty:
+                field /nmS rawSym:
             }
         oneDc dc:f1425
         /env
-        field /nmS nextPos.
+        field /nmS nextPos:.
 
 : Lowers a top-level `Dc 2199` (`const`) or `Dc 2200` (`pub`) binding.
 : @dc l8590008560
@@ -660,35 +660,35 @@ v/exprOutRes/lowerTopConstAt l/dc/toks u32/headSid u64/cPos
         lowerEnv/env
     const identAtStep/oaS
         match readOptAtomDc /toks wrapAdd /cPos u64:1
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:unexpectedToken.
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:unexpectedToken.
     const typeSpanStep/ts
-        match readTypeSpanDc /toks field /oaS nextPos
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok typeSpanStep/s /s.
+        match readTypeSpanDc /toks field /oaS nextPos:
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok typeSpanStep/s: /s.
     const identAtStep/nmS
-        match readIdentDc /toks field /ts nextPos
-            case some identAtStep/s /s.
-            case none return errExpr em3DiagKind:expectedIdentifier.
+        match readIdentDc /toks field /ts nextPos:
+            case some identAtStep/s: /s.
+            case none: return errExpr em3DiagKind:expectedIdentifier.
     const option/dcs/valExp
-        if field /ts hasWildcard
+        if field /ts hasWildcard:
             option/dcs:none.
         else
-            option/dcs:some field /ts ty.
+            option/dcs:some field /ts ty:.
     const exprOutStep/vs
         match
                 lowerExprAt /toks
-                    field /nmS nextPos
+                    field /nmS nextPos:
                     /env
                     /valExp
                     oneDc dc:f1425
-            case err em3Diag/d return exprOutRes:err /d.
-            case ok exprOutStep/s /s.
+            case err em3Diag/d: return exprOutRes:err /d.
+            case ok exprOutStep/s: /s.
     const dcs/resolvedTy
-        if field /ts hasWildcard
-            field /vs inferredTy.
+        if field /ts hasWildcard:
+            field /vs inferredTy:.
         else
-            field /ts ty.
+            field /ts ty:.
     if typeHasWildcard /resolvedTy
         return errExpr em3DiagKind:cannotInferLocalType.
     const dc/headDc if eq /headSid u32:2200 } dc:2200 dc:2199.
@@ -696,14 +696,14 @@ v/exprOutRes/lowerTopConstAt l/dc/toks u32/headSid u64/cPos
         joinDcsChunks
             l/dcs:
                 oneDc /headDc
-                field /oaS rawSym
+                field /oaS rawSym:
                 /resolvedTy
-                field /nmS rawSym
-                field /vs code
+                field /nmS rawSym:
+                field /vs code:
             }
         oneDc dc:f1425
-        envWithVar /env field /nmS name } /resolvedTy
-        field /vs nextPos.
+        envWithVar /env field /nmS name: } /resolvedTy
+        field /vs nextPos:.
 
 : Lowers one top-level declaration at `cur` inside `Dc 2221 .. Dc
 : 2222`.
@@ -726,30 +726,30 @@ v/exprOutRes/lowerOneTopDecl l/dc/toks u64/cur lowerEnv/env
 : @dc l8590008562
 pub v/em3DcsRes/lowerEm3DcsToStageR3 dcs/em3Tokens
     const dcs/clean normalizeSurfaceHints /em3Tokens.
-    const l/dc/toks conv /clean l/dc.
+    const l/dc/toks conv l/dc: /clean.
     if or eq len /toks } u64:0 } ne shortAt /toks u64:0 } u32:2221
         return
             em3DcsRes:err
                 makeDiag em3DiagKind:invalidHeader } zeroSpan.
-    let buf/dcs/out bufNew dcs u64:32.
+    let buf/dcs/out bufNew dcs: u64:32.
     bufPush /out oneDc dc:2221.
     const identAtStep/leadCm takeCommentsDc /toks u64:1.
-    if gt len field /leadCm rawSym } } u64:0
-        bufPush /out field /leadCm rawSym.
-    let u64/cur field /leadCm nextPos.
+    if gt len field /leadCm rawSym: } } u64:0
+        bufPush /out field /leadCm rawSym:.
+    let u64/cur field /leadCm nextPos:.
     if eq shortAt /toks /cur } u32:316
         bufPush /out oneDc dc:316.
         set /cur wrapAdd /cur u64:1.
     elif eq shortAt /toks /cur } u32:2194
         match readFilePathSpanDc /toks wrapAdd /cur u64:1
-            case none
+            case none:
                 return
                     em3DcsRes:err
                         makeDiag em3DiagKind:invalidHeader } zeroSpan.
-            case some identAtStep/nsFp
+            case some identAtStep/nsFp:
                 bufPush /out
-                    concat oneDc dc:2194 } field /nsFp rawSym.
-                set /cur field /nsFp nextPos.
+                    concat oneDc dc:2194 } field /nsFp rawSym:.
+                set /cur field /nsFp nextPos:.
     else
         return
             em3DcsRes:err
@@ -757,32 +757,32 @@ pub v/em3DcsRes/lowerEm3DcsToStageR3 dcs/em3Tokens
     let b/moreUses true.
     while /moreUses
         const identAtStep/ucm takeCommentsDc /toks /cur.
-        const u64/afterUcm field /ucm nextPos.
+        const u64/afterUcm field /ucm nextPos:.
         if eq shortAt /toks /afterUcm } u32:2195
-            if gt len field /ucm rawSym } } u64:0
-                bufPush /out field /ucm rawSym.
+            if gt len field /ucm rawSym: } } u64:0
+                bufPush /out field /ucm rawSym:.
             const lowerEnv/emptyEnv
                 structNew lowerEnv:
-                    structs l/structSig: }
-                    brands l/brandSig: }
-                    vars l/varSig: }
-                    fns l/fnSig: }
+                    structs: l/structSig: }
+                    brands: l/brandSig: }
+                    vars: l/varSig: }
+                    fns: l/fnSig: }
                 }.
             const exprOutStep/us
                 match lowerUseAt /toks /afterUcm /emptyEnv
-                    case err em3Diag/d return em3DcsRes:err /d.
-                    case ok exprOutStep/s /s.
-            bufPush /out field /us code.
-            set /cur field /us nextPos.
+                    case err em3Diag/d: return em3DcsRes:err /d.
+                    case ok exprOutStep/s: /s.
+            bufPush /out field /us code:.
+            set /cur field /us nextPos:.
         else
             set /moreUses false.
     let lowerEnv/curEnv prescanModuleEnv /toks /cur.
     let b/done false.
     while not /done
         const identAtStep/icm takeCommentsDc /toks /cur.
-        if gt len field /icm rawSym } } u64:0
-            bufPush /out field /icm rawSym.
-        set /cur field /icm nextPos.
+        if gt len field /icm rawSym: } } u64:0
+            bufPush /out field /icm rawSym:.
+        set /cur field /icm nextPos:.
         if ge /cur len /toks
             return
                 em3DcsRes:err
@@ -794,9 +794,9 @@ pub v/em3DcsRes/lowerEm3DcsToStageR3 dcs/em3Tokens
         else
             const exprOutStep/ds
                 match lowerOneTopDecl /toks /cur /curEnv
-                    case err em3Diag/d return em3DcsRes:err /d.
-                    case ok exprOutStep/s /s.
-            bufPush /out field /ds code.
-            set /curEnv field /ds nextEnv.
-            set /cur field /ds nextPos.
+                    case err em3Diag/d: return em3DcsRes:err /d.
+                    case ok exprOutStep/s: /s.
+            bufPush /out field /ds code:.
+            set /curEnv field /ds nextEnv:.
+            set /cur field /ds nextPos:.
     em3DcsRes:ok joinDcsChunks bufFreeze /out.

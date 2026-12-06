@@ -60,8 +60,8 @@ v/lexCur/skipOptionalShebang dcs/src
         let b/go true.
         while and /go lt /i /n
             match get /src /i
-                case none set /go false.
-                case some dc/ch
+                case none: set /go false.
+                case some dc/ch:
                     if eq u128FromDc /ch } u128:10
                         set /i wrapAdd /i u64:1.
                         set /go false.
@@ -75,36 +75,36 @@ v/lexCur/skipOptionalShebang dcs/src
 : known profile names (`Default`, `Shell`, `Speakable`).
 : @dc l8590008441
 v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
-    const u64/p0 field /startCur pos.
+    const u64/p0 field /startCur pos:.
     const identStep/tag scanIdentBytes /src wrapAdd /p0 u64:1.
-    if not eqIgnoreAsciiCase field /tag name } b"EM3Syntax"
+    if not eqIgnoreAsciiCase field /tag name: } b"EM3Syntax"
         return
             errStep /src
                 /startCur
-                field /tag nextPos
+                field /tag nextPos:
                 em3DiagKind:invalidHeader.
-    if ne peekU /src field /tag nextPos } } u128:40
+    if ne peekU /src field /tag nextPos: } } u128:40
         return
             errStep /src
                 /startCur
-                field /tag nextPos
+                field /tag nextPos:
                 em3DiagKind:invalidHeader.
     const lexCur/inParen
         skipHoriz /src
             advanceCurTo /src
                 /startCur
-                wrapAdd field /tag nextPos } u64:1.
-    const identStep/prof scanIdentBytes /src field /inParen pos.
+                wrapAdd field /tag nextPos: } u64:1.
+    const identStep/prof scanIdentBytes /src field /inParen pos:.
     const option/em3Profile/profOpt
-        if eqIgnoreAsciiCase field /prof name } b"Default"
+        if eqIgnoreAsciiCase field /prof name: } b"Default"
             option/em3Profile:some em3Profile:default30.
-        elif eqIgnoreAsciiCase field /prof name } b"Shell"
+        elif eqIgnoreAsciiCase field /prof name: } b"Shell"
             option/em3Profile:some em3Profile:shell30.
-        elif eqIgnoreAsciiCase field /prof name } b"Speakable"
+        elif eqIgnoreAsciiCase field /prof name: } b"Speakable"
             option/em3Profile:some em3Profile:speakable30.
         else
             option/em3Profile:none.
-    let u64/scan field /prof nextPos.
+    let u64/scan field /prof nextPos:.
     const u64/n len /src.
     let b/closed false.
     while and not /closed } lt /scan /n
@@ -116,9 +116,9 @@ v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
     if not /closed
         return errStep /src /startCur /scan em3DiagKind:invalidHeader.
     match /profOpt
-        case none
+        case none:
             errStep /src /startCur /scan em3DiagKind:invalidHeader.
-        case some em3Profile/p
+        case some em3Profile/p:
             okStep /src /startCur /scan tokKind:syntaxHeader /p.
 
 : Scans `dc:<shorthand>` starting after `dc:` (`shPos` = index after
@@ -126,12 +126,12 @@ v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
 : @dc l8590008442
 v/tokStepRes/scanDcColonShorthand dcs/src lexCur/startCur u64/shPos
     const identStep/sh scanIdentBytes /src /shPos.
-    let u64/endPos field /sh nextPos.
+    let u64/endPos field /sh nextPos:.
     if eq /endPos /shPos
         while
                 match get /src /endPos
-                    case some dc/dg isAsciiDigitDc /dg.
-                    case none false.
+                    case some dc/dg: isAsciiDigitDc /dg.
+                    case none: false.
             set /endPos wrapAdd /endPos u64:1.
     if eq /endPos /shPos
         return
@@ -140,19 +140,19 @@ v/tokStepRes/scanDcColonShorthand dcs/src lexCur/startCur u64/shPos
                 /shPos
                 em3DiagKind:invalidDcShorthand.
     match slice /src /shPos /endPos
-        case none
+        case none:
             errStep /src
                 /startCur
                 /endPos
                 em3DiagKind:invalidDcShorthand.
-        case some dcs/shDcs
+        case some dcs/shDcs:
             match parseDcShorthand sFromDcs /shDcs
-                case err error/e
+                case err error/e:
                     errStep /src
                         /startCur
                         /endPos
                         em3DiagKind:invalidDcShorthand.
-                case ok dc/dcv
+                case ok dc/dcv:
                     okStep /src
                         /startCur
                         /endPos
@@ -163,13 +163,13 @@ v/tokStepRes/scanDcColonShorthand dcs/src lexCur/startCur u64/shPos
 : `dc:<shorthand>`, `u32:7`) starting at `startCur`.
 : @dc l8590008443
 v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
-    const u64/p0 field /startCur pos.
+    const u64/p0 field /startCur pos:.
     const identStep/id
         match scanEm3Ident /src /startCur /p0
-            case err em3Diag/d return tokStepRes:err /d.
-            case ok identStep/s /s.
-    const l/u8/name field /id name.
-    const u64/after field /id nextPos.
+            case err em3Diag/d: return tokStepRes:err /d.
+            case ok identStep/s: /s.
+    const l/u8/name field /id name:.
+    const u64/after field /id nextPos:.
     const b/isBareAscii eq wrapSub /after /p0 } len /name.
     const u128/nextU peekU /src /after.
     if
@@ -190,11 +190,11 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
                 and
                     eq /nextU u128:58
                     match get /src wrapAdd /after u64:1
-                        case some dc/sh0
+                        case some dc/sh0:
                             or
                                 isIdentStartDc /sh0
                                 isAsciiDigitDc /sh0.
-                        case none false.
+                        case none: false.
             return
                 scanDcColonShorthand /src
                     /startCur
@@ -212,8 +212,8 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
                     /fmt.
         elif
                 match get /src /afterColon
-                    case some dc/d isAsciiDigitDc /d.
-                    case none false.
+                    case some dc/d: isAsciiDigitDc /d.
+                    case none: false.
             return
                 scanEm3Number /src /startCur /afterColon false /fmt.
     okStep /src /startCur /after tokKind:ident /name.
@@ -222,7 +222,7 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
 : @dc l8590008444
 v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
         b/atLineStart b/prevTightIdent
-    const u64/p0 field /startCur pos.
+    const u64/p0 field /startCur pos:.
     const u64/p1 wrapAdd /p0 u64:1.
     const u64/p2 wrapAdd /p0 u64:2.
     const u128/u0 peekU /src /p0.
@@ -251,7 +251,7 @@ v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
             return scanTemplateOrRawBlock /src /startCur /p2 true.
         else
             const identStep/hTag scanIdentBytes /src /p1.
-            if eqIgnoreAsciiCase field /hTag name } b"EM3Syntax"
+            if eqIgnoreAsciiCase field /hTag name: } b"EM3Syntax"
                 return scanSyntaxHeader /src /startCur.
             else
                 return scanIdentOrPrefixed /src /startCur.
@@ -267,13 +267,13 @@ v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
         else
             const identStep/id
                 match scanEm3Ident /src /startCur /p1
-                    case err em3Diag/d return tokStepRes:err /d.
-                    case ok identStep/s /s.
+                    case err em3Diag/d: return tokStepRes:err /d.
+                    case ok identStep/s: /s.
             return
                 okStep /src
                     /startCur
-                    field /id nextPos
-                    tokKind:dollarVar field /id name.
+                    field /id nextPos:
+                    tokKind:dollarVar field /id name:.
     if eq /u0 u128:38
         return scanAmpToken /src /startCur /prevTightIdent.
     if eq /u0 u128:46 } return scanDotToken /src /startCur /spBefore.
@@ -284,9 +284,9 @@ v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
 : @dc l8590008445
 v/b/isInnerDocViolation tokKind/kind b/sawSyntaxHeader b/sawCodeToken
     match /kind
-        case comment commentPayload/cp
+        case comment commentPayload/cp:
             and
-                field /cp isInnerDoc
+                field /cp isInnerDoc:
                 or not /sawSyntaxHeader } /sawCodeToken.
         else false.
 
@@ -299,10 +299,10 @@ v/b/isTightIdentPredecessor tokKind/tk b/spAfter
         false.
     else
         match /tk
-            case ident l/u8/nm true.
-            case rParen true.
-            case rBracket true.
-            case gt true.
+            case ident l/u8/nm: true.
+            case rParen: true.
+            case rBracket: true.
+            case gt: true.
             else false.
 
 : Scans one non-newline token at `tokStart` in `lexEm3Dcs`.
@@ -314,7 +314,7 @@ v/tokStepRes/scanOneTokenAt dcs/src lexCur/tokStart dc/ch b/spBefore
     elif isAsciiDigitDc /ch
         scanEm3Number /src
             /tokStart
-            field /tokStart pos
+            field /tokStart pos:
             false
             u32:0.
     else
@@ -334,24 +334,24 @@ v/em3LexRes/innerDocErr em3Span/sp
 : @dc l8590008449
 pub v/em3LexRes/lexEm3Dcs dcs/src
     const u64/n len /src.
-    let buf/em3Token/out bufNew em3Token u64:64.
+    let buf/em3Token/out bufNew em3Token: u64:64.
     let lexCur/cur skipOptionalShebang /src.
     let b/atLineStart true.
     let b/prevTightIdent false.
     let b/sawSyntaxHeader false.
     let b/sawCodeToken false.
     let b/scanning true.
-    while and /scanning lt field /cur pos } /n
-        const u64/beforeSkip field /cur pos.
+    while and /scanning lt field /cur pos: } /n
+        const u64/beforeSkip field /cur pos:.
         set /cur skipHoriz /src /cur.
         const b/spBefore
-            or gt field /cur pos } /beforeSkip } /atLineStart.
-        const option/dc/chOpt get /src field /cur pos.
+            or gt field /cur pos: } /beforeSkip } /atLineStart.
+        const option/dc/chOpt get /src field /cur pos:.
         match /chOpt
-            case none set /scanning false.
-            case some dc/ch
+            case none: set /scanning false.
+            case some dc/ch:
                 if isNewlineDc /ch
-                    const u64/nlPos field /cur pos.
+                    const u64/nlPos field /cur pos:.
                     const lexCur/nlStart /cur.
                     if
                             and
@@ -381,10 +381,10 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
                                 /spBefore
                                 /atLineStart
                                 /prevTightIdent
-                        case err em3Diag/d return em3LexRes:err /d.
-                        case ok tokStep/ts
-                            const tokKind/tk field /ts kind.
-                            const lexCur/nextCur field /ts cur.
+                        case err em3Diag/d: return em3LexRes:err /d.
+                        case ok tokStep/ts:
+                            const tokKind/tk field /ts kind:.
+                            const lexCur/nextCur field /ts cur:.
                             const em3Span/sp
                                 spanBetween /cur /nextCur.
                             if
@@ -393,13 +393,13 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
                                         /sawCodeToken
                                 return innerDocErr /sp.
                             match /tk
-                                case syntaxHeader em3Profile/p
+                                case syntaxHeader em3Profile/p:
                                     set /sawSyntaxHeader true.
-                                case comment commentPayload/cp nop.
+                                case comment commentPayload/cp: nop.
                                 else set /sawCodeToken true.
                             const b/spAfter
                                 hasSpaceOrEndAt /src
-                                    field /nextCur pos.
+                                    field /nextCur pos:.
                             set /prevTightIdent
                                 isTightIdentPredecessor /tk /spAfter.
                             bufPush /out
@@ -430,5 +430,5 @@ pub v/u64/countLexedTokens s/src
         in "Foo|Bar $x = a . b;"
         out u64:9
     match lexEm3 /src
-        case err em3Diag/d u64:0.
-        case ok l/em3Token/toks wrapSub len /toks } u64:1.
+        case err em3Diag/d: u64:0.
+        case ok l/em3Token/toks: wrapSub len /toks } u64:1.

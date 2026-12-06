@@ -232,7 +232,7 @@ pub v/tup: b l/dcVal u8 }/tryDcsFromS l/dcVal/chars
             }
         out tupNew: false l/dcVal: } u8:4 }
     const u64/clen len /chars.
-    const buf/dcVal/out bufNew dcVal /clen.
+    const buf/dcVal/out bufNew dcVal: /clen.
     let u64/idx u64:0.
     while lt /idx /clen
         const dcVal/ch get /chars /idx.
@@ -299,7 +299,7 @@ pub v/l/dcVal/sFromDcs l/dcVal/chars
                 structNew dcVal: u64:1114316 u64:0 }
             }
     const u64/clen len /chars.
-    const buf/dcVal/out bufNew dcVal /clen.
+    const buf/dcVal/out bufNew dcVal: /clen.
     let u64/idx u64:0.
     while lt /idx /clen
         const dcVal/ch get /chars /idx.
@@ -340,7 +340,7 @@ pub v/l/dcVal/sFromDcs l/dcVal/chars
 : @dc l8589982137
 v/l/l/dcVal/dcmstAtomicUnits l/dcVal/chars
     const u64/clen len /chars.
-    const buf/l/dcVal/units bufNew l/dcVal /clen.
+    const buf/l/dcVal/units bufNew l/dcVal: /clen.
     let u64/idx u64:0.
     while lt /idx /clen
         const dcVal/ch get /chars /idx.
@@ -370,7 +370,7 @@ v/l/dcVal/flattenUnits l/l/dcVal/units u64/start u64/end
     while lt /i /end
         set /total add /total len get /units /i.
         set /i add /i u64:1.
-    const buf/dcVal/out bufNew dcVal /total.
+    const buf/dcVal/out bufNew dcVal: /total.
     let u64/j /start.
     while lt /j /end
         bufExtend /out get /units /j.
@@ -413,7 +413,7 @@ pub v/l/l/dcVal/explode l/dcVal/sep l/dcVal/input
     const u64/slen len /sepUnits.
     const u64/ilen len /inpUnits.
     if eq /slen u64:0 } return /inpUnits.
-    const buf/l/dcVal/out bufNew l/dcVal u64:4.
+    const buf/l/dcVal/out bufNew l/dcVal: u64:4.
     let u64/cursor u64:0.
     while le /cursor /ilen
         const u64/remLen sub /ilen /cursor.

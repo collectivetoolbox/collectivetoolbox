@@ -468,11 +468,11 @@ fn extract_verb_display_name(v_sig: &str) -> String {
             .split_whitespace()
             .next()
             .unwrap_or(after_dd)
-            .trim_end_matches('.')
+            .trim_end_matches(['.', ':'])
             .to_string();
     }
     if let Some((_, name)) = first_word.rsplit_once('/') {
-        return name.trim_end_matches('.').to_string();
+        return name.trim_end_matches(['.', ':']).to_string();
     }
     first_word.to_string()
 }
@@ -1312,7 +1312,7 @@ mod tests {
             ": @dc l101\n",
             "pub v/u32/onlyDc u32/x :: /x.\n\n",
             ": Detached comment separated by blank line.\n\n",
-            "struct detached\n",
+            "struct detached:\n",
             "    u32/val.\n\n",
             "const u32/bareConst u32:1.\n",
         );

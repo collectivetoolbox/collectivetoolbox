@@ -532,8 +532,8 @@ v/i32/testSignedShiftAndBitcast
     : arithmetic right shift by 2 -> -4
     let i32/shiftedVal shr i32/negVal u32:2.
     : Verify bitcast round-trip preserves bit pattern
-    let u32/bits bitcast i32/shiftedVal u32.
-    bitcast u32/bits i32.
+    let u32/bits bitcast u32: i32/shiftedVal.
+    bitcast i32: u32/bits.
 
 v/i32/trapShiftWidth
     test shiftWidth
@@ -548,7 +548,7 @@ v/u8/testConvSuccessAndTrap u32/n
     test hi
         in u32:256
         out fault.
-    conv u32/n u8.
+    conv u8: u32/n.
 "#;
         let report = run_module_inline_tests(src).unwrap();
         let passed = report.ensure_all_passed().unwrap();
@@ -570,7 +570,7 @@ v/u64/trapPostFreeze
     test frozenWrite
         in.
         out fault.
-    let buf/u8/buf2 bufNew u8 u64:2.
+    let buf/u8/buf2 bufNew u8: u64:2.
     let l/u8/frozen bufFreeze buf/u8/buf2.
     bufSet buf/u8/buf2 u64:0 u8:99.
     len l/u8/frozen.
@@ -591,12 +591,12 @@ v/u32/foreachSnapshot
         out u32:20.
     let l/u32/nums l/u32: u32:1 u32:2 u32:3 ::.
     let u32/sum u32:0.
-    let buf/u32/dynBuf bufNew u32 u64:0.
+    let buf/u32/dynBuf bufNew u32: u64:0.
     bufPush buf/u32/dynBuf u32:4.
     bufExtend buf/u32/dynBuf l/u32/nums.
     : dyn has [4, 1, 2, 3], frozen snapshot has sum 10
     let l/u32/snap bufFreeze buf/u32/dynBuf.
-    let buf/u32/otherBuf bufNew u32 u64:0.
+    let buf/u32/otherBuf bufNew u32: u64:0.
     foreach u32/itemX: l/u32/snap
         : Mutating another buffer while iterating snap does not disturb snap
         bufPush buf/u32/otherBuf u32:99.
@@ -700,8 +700,8 @@ v/u32/testQuota
                 source_path: Some("geo/types.sl3"),
                 source: r#"ns geo/types.
 
-pub struct point } i32 i32.
-pub struct tree } point l/tree.
+pub struct point: i32 i32.
+pub struct tree: point l/tree.
 
 pub point/ORIGIN structNew point: i32:0 i32:0 }.
 
@@ -817,12 +817,12 @@ pub v/result/b/checkExactConv
         out result/b:ok true
     const rat/exactIntRat makeRat? int:6 int:2.
     const rat/nonIntRat makeRat? int:5 int:2.
-    const int/fromRat conv? /exactIntRat int.
+    const int/fromRat conv? int: /exactIntRat.
     const b/okExact eq /fromRat int:3.
-    const b/failNonInt eq conv /nonIntRat int } result/int:err error:overflow.
-    const b/okNarrow eq conv int:255 u8 } result/u8:ok u8:255.
-    const b/failRange eq conv int:256 u8 } result/u8:err error:overflow.
-    const rat/wide conv int:-42 rat.
+    const b/failNonInt eq conv int: /nonIntRat } result/int:err error:overflow.
+    const b/okNarrow eq conv u8: int:255 } result/u8:ok u8:255.
+    const b/failRange eq conv u8: int:256 } result/u8:err error:overflow.
+    const rat/wide conv rat: int:-42.
     const b/okWide eq /wide makeRat? int:-42 int:1.
     result/b:ok and /okExact and /failNonInt and /okNarrow and /failRange /okWide.
 "#;
@@ -871,8 +871,8 @@ pub v/result/b/checkDcAndStrings
     const b/okSet0 eq bufSet /mbuf u64:0 i32:11 } result/void:ok nop.
     const b/okMatchSet
         match bufSet /mbuf u64:1 i32:99
-            case ok true.
-            case err error/_ev false.
+            case ok: true.
+            case err error/_ev: false.
     const b/badSet eq bufSet /mbuf u64:5 i32:1 } result/void:err error:outOfBounds.
     const l/i32/frozen bufFreeze /mbuf.
     const b/okFrozen and eq get /frozen u64:0 } option/i32:some i32:11 } } eq get /frozen u64:1 } option/i32:some i32:99.
@@ -908,7 +908,7 @@ pub v/result/b/checkDcAndStrings
     -> Result<()> {
         let src = r#"ns eval/control.
 
-enum step
+enum step:
     int/done.
     int/next.
 
@@ -922,8 +922,8 @@ v/result/i32/optToRes option/i32/x
 
 v/int/countRec step/st int/acc
     match /st
-        case done int/fin /fin.
-        case next int/n
+        case done int/fin: /fin.
+        case next int/n:
             if le /n int:0
                 countRec step:done /acc } int:0.
             else
@@ -1006,7 +1006,7 @@ pub v/tup: i32 b }/getBufAndFreeze
     test verifies StageR get on live buf/i32 before bufFreeze
         in
         out tupNew: i32:42 true }
-    let buf/i32/b bufNew i32 u64:2.
+    let buf/i32/b bufNew i32: u64:2.
     bufPush /b i32:42.
     const option/i32/hit get /b u64:0.
     const option/i32/miss get /b u64:5.

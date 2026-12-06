@@ -59,8 +59,8 @@ pub v/result/void/validateDrawableFrameTokens l/dc/frameChars
             if not isUnicodeScalarU128 /gid
                 return result/void:err error:invalidEncoding.
             const capBoolRes/ctrl isControlCategoryDc /cli /ch.
-            set /cli field /ctrl cli.
-            if or not field /ctrl ok } } field /ctrl val
+            set /cli field /ctrl cli:.
+            if or not field /ctrl ok: } } field /ctrl val:
                 return result/void:err error:invalidEncoding.
     result/void:ok nop.
 
@@ -82,8 +82,8 @@ pub v/result/l/u8/renderFrameToTeletype dcs/frame
 : @dc l8590015101
 pub v/dcs/renderFrameToTeletypeDcs dcs/frame
     match renderFrameToTeletype /frame
-        case ok l/u8/bytes dcsFromList tokBinaryBytes /bytes.
-        case err error/_e
+        case ok l/u8/bytes: dcsFromList tokBinaryBytes /bytes.
+        case err error/_e:
             dcsFromList
                 errRecord
                     concat
@@ -95,12 +95,12 @@ pub v/dcs/renderFrameToTeletypeDcs dcs/frame
 : @dc l8590004251
 pub v/l/u8/renderTeletypeBytes l/u8/inputDctf
     match decodeDcsDctf /inputDctf
-        case ok dcs/frame
+        case ok dcs/frame:
             match renderFrameToTeletype /frame
-                case ok l/u8/bytes /bytes.
-                case err error/_e
+                case ok l/u8/bytes: /bytes.
+                case err error/_e:
                     concat
                         b"[error: non-drawable character in "
                         b"rendered frame]/n".
-        case err error/_e
+        case err error/_e:
             b"[error: invalid DcTF document snapshot]/n".

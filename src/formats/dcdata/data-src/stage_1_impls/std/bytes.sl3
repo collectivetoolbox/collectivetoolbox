@@ -65,13 +65,13 @@ pub v/l/l/u8/explode l/u8/sep l/u8/input
     const u64/sepLen len /sep.
     const u64/inLen len /input.
     if eq /sepLen u64:0
-        const buf/l/u8/elems bufNew l/u8 /inLen.
+        const buf/l/u8/elems bufNew l/u8: /inLen.
         let u64/idx u64:0.
         while lt /idx /inLen
             bufPush /elems slice /input /idx add /idx u64:1.
             set /idx add /idx u64:1.
         return bufFreeze /elems.
-    const buf/l/u8/outBuf bufNew l/u8 u64:4.
+    const buf/l/u8/outBuf bufNew l/u8: u64:4.
     let u64/segStart u64:0.
     let u64/pos u64:0.
     if le /sepLen /inLen
@@ -111,7 +111,7 @@ pub v/l/u8/implode l/u8/sep l/l/u8/parts
     while lt /i /count
         set /total add /total len get /parts /i.
         set /i add /i u64:1.
-    const buf/u8/outBuf bufNew u8 /total.
+    const buf/u8/outBuf bufNew u8: /total.
     set /i u64:0.
     while lt /i /count
         if gt /i u64:0 } bufExtend /outBuf /sep.

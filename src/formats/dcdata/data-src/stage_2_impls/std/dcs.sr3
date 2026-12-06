@@ -37,7 +37,7 @@ pub type u32/formatId.
 : `DcShorthand`.
 : FIXME: Add opaque types for Unicode and short Dc u32s too
 : @dc l8589987639
-pub enum dcKind
+pub enum dcKind:
     u32/unicode.
     u32/short.
     formatId/format.
@@ -46,17 +46,17 @@ pub enum dcKind
 : Outcome of parsing an unsigned ASCII decimal integer from a `dcs`
 : slice.
 : @dc l8589987640
-enum decParse
-    badSyntax.
-    overflowed.
+enum decParse:
+    :badSyntax.
+    :overflowed.
     u128/okVal.
 
 : Outcome of parsing a lowercase ASCII hexadecimal `u32` from a `dcs`
 : slice.
 : @dc l8589987641
-enum hexU32Parse
-    badSyntax.
-    overflowed.
+enum hexU32Parse:
+    :badSyntax.
+    :overflowed.
     u32/okVal.
 
 : Classifies a `dc` scalar into Unicode, Short Dc, Format Dc, or Long
@@ -71,23 +71,23 @@ pub v/dcKind/classifyDc dc/ch
         in dc:256
         out dcKind:short u32:256
         in dc:f657
-        out dcKind:format wrap u32:657 formatId
+        out dcKind:format wrap formatId: u32:657
         in dc:l8589934592
         out dcKind:long u128:8589934592
     const u128/gid u128FromDc /ch.
     if le /gid u128:1114111
         : Reason for fallback: gid <= 1_114_111 fits in u32.
-        dcKind:unicode unwrapOr conv /gid u32 } u32:0.
+        dcKind:unicode unwrapOr conv u32: /gid } u32:0.
     elif le /gid u128:2228223
         const u128/off wrapSub /gid u128:1114112.
         : Reason for fallback: range 1_114_112..=2_228_223 yields
         : offset 0..=1_114_111, fitting in u32.
-        dcKind:short unwrapOr conv /off u32 } u32:0.
+        dcKind:short unwrapOr conv u32: /off } u32:0.
     elif le /gid u128:3342335
         const u128/off wrapSub /gid u128:2228224.
         : Reason for fallback: range 2_228_224..=3_342_335 yields
         : offset 0..=1_114_111, fitting in u32.
-        dcKind:format wrap unwrapOr conv /off u32 } u32:0 } formatId.
+        dcKind:format wrap formatId: unwrapOr conv u32: /off } u32:0.
     else
         dcKind:long /gid.
 
@@ -115,7 +115,7 @@ pub v/option/u32/dcUnicode dc/ch
         in dc:256
         out option/u32:none
     match classifyDc /ch
-        case unicode u32/cp option/u32:some /cp.
+        case unicode u32/cp: option/u32:some /cp.
         else option/u32:none.
 
 : Returns `some` short Dc ID (`0..=1_114_111`) when `ch` is a short
@@ -128,7 +128,7 @@ pub v/option/u32/dcShort dc/ch
         in dc:u41
         out option/u32:none
     match classifyDc /ch
-        case short u32/sid option/u32:some /sid.
+        case short u32/sid: option/u32:some /sid.
         else option/u32:none.
 
 : Returns `some` opaque `formatId` when `ch` is in the Format Dc
@@ -137,11 +137,11 @@ pub v/option/u32/dcShort dc/ch
 pub v/option/formatId/dcFormat dc/ch
     test
         in dc:f657
-        out option/formatId:some wrap u32:657 formatId
+        out option/formatId:some wrap formatId: u32:657
         in dc:256
         out option/formatId:none
     match classifyDc /ch
-        case format formatId/fid option/formatId:some /fid.
+        case format formatId/fid: option/formatId:some /fid.
         else option/formatId:none.
 
 : Returns `some` 128-bit graph ID when `ch` lies in the long Dc region
@@ -155,7 +155,7 @@ pub v/option/u128/dcLong dc/ch
         in dc:f657
         out option/u128:none
     match classifyDc /ch
-        case long u128/gid option/u128:some /gid.
+        case long u128/gid: option/u128:some /gid.
         else option/u128:none.
 
 : Validates an arbitrary-precision `int` as a `dc` (`0..=2^128 - 1`).
@@ -168,9 +168,9 @@ pub v/result/dc/dcFromInt int/num
         out result/dc:err error:numberOutsideDcRange
         in int:340282366920938463463374607431768211456
         out result/dc:err error:numberOutsideDcRange
-    match conv /num u128
-        case ok u128/raw result/dc:ok dcFromU128 /raw.
-        case err error/ignoredErr
+    match conv u128: /num
+        case ok u128/raw: result/dc:ok dcFromU128 /raw.
+        case err error/ignoredErr:
             result/dc:err error:numberOutsideDcRange.
 
 : Validates a `u32` code point in the Unicode region (`0..=0x10FFFF`,
@@ -188,7 +188,7 @@ pub v/result/dc/dcFromUnicode u32/cp
     if gt /cp u32:1114111
         result/dc:err error:numberOutsideUnicodeRange.
     else
-        result/dc:ok dcFromU128 conv /cp u128.
+        result/dc:ok dcFromU128 conv u128: /cp.
 
 : Validates a short Dc number (`0..=1_114_111`).
 : @dc l8589987656
@@ -201,7 +201,7 @@ pub v/result/dc/dcFromShort u32/id
     if gt /id u32:1114111
         result/dc:err error:numberOutsideShortDcRange.
     else
-        result/dc:ok dcFromU128 add? u128:1114112 conv /id u128.
+        result/dc:ok dcFromU128 add? u128:1114112 conv u128: /id.
 
 : Converts an opaque `formatId` into its Format Dc
 : (`FORMAT_REGION_START +
@@ -209,9 +209,9 @@ pub v/result/dc/dcFromShort u32/id
 : @dc l8589987657
 pub v/dc/dcFromFormat formatId/fid
     test
-        in wrap u32:657 formatId
+        in wrap formatId: u32:657
         out dc:f657
-    dcFromU128 wrapAdd u128:2228224 conv unwrap /fid } u128.
+    dcFromU128 wrapAdd u128:2228224 conv u128: unwrap /fid.
 
 : Parses an unsigned ASCII decimal `u128` starting at `start` in
 : `chars`.
@@ -222,8 +222,8 @@ v/decParse/parseAsciiDecDcs dcs/chars u64/start
     let u64/checkIdx /start.
     while lt /checkIdx /total
         match get /chars /checkIdx
-            case none return decParse:badSyntax.
-            case some dc/ch
+            case none: return decParse:badSyntax.
+            case some dc/ch:
                 const u128/code u128FromDc /ch.
                 if or lt /code u128:48 } gt /code u128:57
                     return decParse:badSyntax.
@@ -232,18 +232,18 @@ v/decParse/parseAsciiDecDcs dcs/chars u64/start
     let u64/idx /start.
     while lt /idx /total
         match get /chars /idx
-            case none return decParse:badSyntax.
-            case some dc/ch
+            case none: return decParse:badSyntax.
+            case some dc/ch:
                 const u128/dig wrapSub u128FromDc /ch } u128:48.
                 const result/u128/scaled mul /acc u128:10.
                 match /scaled
-                    case err error/ignoredErr
+                    case err error/ignoredErr:
                         return decParse:overflowed.
-                    case ok u128/nextMul
+                    case ok u128/nextMul:
                         match add /nextMul /dig
-                            case err error/ignoredErr
+                            case err error/ignoredErr:
                                 return decParse:overflowed.
-                            case ok u128/nextVal set /acc /nextVal.
+                            case ok u128/nextVal: set /acc /nextVal.
         set /idx wrapAdd /idx u64:1.
     decParse:okVal /acc.
 
@@ -256,8 +256,8 @@ v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
     let u64/checkIdx /start.
     while lt /checkIdx /total
         match get /chars /checkIdx
-            case none return hexU32Parse:badSyntax.
-            case some dc/ch
+            case none: return hexU32Parse:badSyntax.
+            case some dc/ch:
                 const u128/code u128FromDc /ch.
                 const b/isDec and ge /code u128:48 } le /code u128:57.
                 const b/isLowHex
@@ -269,8 +269,8 @@ v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
     let u64/idx /start.
     while lt /idx /total
         match get /chars /idx
-            case none return hexU32Parse:badSyntax.
-            case some dc/ch
+            case none: return hexU32Parse:badSyntax.
+            case some dc/ch:
                 const u128/code u128FromDc /ch.
                 const u128/digU128
                     if le /code u128:57
@@ -280,15 +280,15 @@ v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
                 : Reason for fallback: pre-pass restricts /code to
                 : ASCII hex
                 : digits, so /digU128 is 0..=15.
-                const u32/dig unwrapOr conv /digU128 u32 } u32:0.
+                const u32/dig unwrapOr conv u32: /digU128 } u32:0.
                 match mul /acc u32:16
-                    case err error/ignoredErr
+                    case err error/ignoredErr:
                         return hexU32Parse:overflowed.
-                    case ok u32/shifted
+                    case ok u32/shifted:
                         match add /shifted /dig
-                            case err error/ignoredErr
+                            case err error/ignoredErr:
                                 return hexU32Parse:overflowed.
-                            case ok u32/nextVal set /acc /nextVal.
+                            case ok u32/nextVal: set /acc /nextVal.
         set /idx wrapAdd /idx u64:1.
     hexU32Parse:okVal /acc.
 
@@ -296,20 +296,20 @@ v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
 : @dc l8589987660
 v/l/dc/reverseDcList l/dc/xs
     const u64/n len /xs.
-    let buf/dc/out bufNew dc /n.
+    let buf/dc/out bufNew dc: /n.
     let u64/ri /n.
     while gt /ri u64:0
         set /ri wrapSub /ri u64:1.
         match get /xs /ri
-            case some dc/c bufPush /out /c.
-            case none nop.
+            case some dc/c: bufPush /out /c.
+            case none: nop.
     bufFreeze /out.
 
 : Formats `val` as a list of ASCII decimal digit Document Characters.
 : @dc l8589987661
 v/l/dc/u128ToDecDcs u128/val
     if eq /val u128:0 } return l/dc: dcFromU128 u128:48 } }.
-    let buf/dc/rev bufNew dc u64:40.
+    let buf/dc/rev bufNew dc: u64:40.
     let u128/cur /val.
     while gt /cur u128:0
         : Reason for fallback: divisor u128:10 is a non-zero constant,
@@ -328,7 +328,7 @@ v/l/dc/u128ToDecDcs u128/val
 : @dc l8589987662
 v/l/dc/u32ToLowerHexDcs u32/val
     if eq /val u32:0 } return l/dc: dcFromU128 u128:48 } }.
-    let buf/dc/rev bufNew dc u64:8.
+    let buf/dc/rev bufNew dc: u64:8.
     let u32/cur /val.
     while gt /cur u32:0
         const u32/nib bitAnd /cur u32:15.
@@ -337,7 +337,7 @@ v/l/dc/u32ToLowerHexDcs u32/val
                 wrapAdd u32:48 /nib.
             else
                 wrapAdd u32:87 /nib.
-        bufPush /rev dcFromU128 conv /cp u128.
+        bufPush /rev dcFromU128 conv u128: /cp.
         : Reason for fallback: divisor u32:16 is a non-zero constant,
         : so total
         : div never fails.
@@ -350,24 +350,24 @@ v/l/dc/u32ToLowerHexDcs u32/val
 v/result/formatId/parseFormatIdDcs dcs/chars
     const option/dc/first get /chars u64:0.
     match /first
-        case none result/formatId:err error:parseFailure.
-        case some dc/fc
+        case none: result/formatId:err error:parseFailure.
+        case some dc/fc:
             if ne u128FromDc /fc } u128:102
                 result/formatId:err error:parseFailure.
             else
                 match parseAsciiDecDcs /chars u64:1
-                    case badSyntax
+                    case badSyntax:
                         result/formatId:err error:parseFailure.
-                    case overflowed
+                    case overflowed:
                         result/formatId:err
                             error:numberOutsideFormatRange.
-                    case okVal u128/rawId
+                    case okVal u128/rawId:
                         if gt /rawId u128:1114111
                             result/formatId:err
                                 error:numberOutsideFormatRange.
                         else
                             result/formatId:ok
-                                wrap conv? /rawId u32 } formatId.
+                                wrap formatId: conv? u32: /rawId.
 
 : Parses a canonical `"f<decimal>"` format shorthand into an opaque
 : `formatId`.
@@ -375,9 +375,9 @@ v/result/formatId/parseFormatIdDcs dcs/chars
 pub v/result/formatId/formatIdFromShorthand s/txt
     test
         in "f657"
-        out result/formatId:ok wrap u32:657 formatId
+        out result/formatId:ok wrap formatId: u32:657
         in "f0"
-        out result/formatId:ok wrap u32:0 formatId
+        out result/formatId:ok wrap formatId: u32:0
         in "f1114112"
         out result/formatId:err error:numberOutsideFormatRange
         in "F657"
@@ -392,13 +392,13 @@ pub v/result/formatId/formatIdFromShorthand s/txt
 : @dc l8589987665
 pub v/s/formatIdShorthand formatId/fid
     test
-        in wrap u32:657 formatId
+        in wrap formatId: u32:657
         out "f657"
-        in wrap u32:0 formatId
+        in wrap formatId: u32:0
         out "f0"
     const l/dc/prefix l/dc: dc:u66 }.
-    const l/dc/digits u128ToDecDcs conv unwrap /fid } u128.
-    sFromDcs conv concat /prefix /digits } dcs.
+    const l/dc/digits u128ToDecDcs conv u128: unwrap /fid.
+    sFromDcs conv dcs: concat /prefix /digits.
 
 : Parses a canonical Dc shorthand (`f<dec>`, `u<hex>`, `l<dec>`, or
 : `<dec>`)
@@ -406,15 +406,15 @@ pub v/s/formatIdShorthand formatId/fid
 : @dc l8589987666
 v/result/dc/parseDcDcs dcs/chars
     match get /chars u64:0
-        case none result/dc:err error:parseFailure.
-        case some dc/fc
+        case none: result/dc:err error:parseFailure.
+        case some dc/fc:
             const u128/headCode u128FromDc /fc.
             if eq /headCode u128:102
                 match parseAsciiDecDcs /chars u64:1
-                    case badSyntax result/dc:err error:parseFailure.
-                    case overflowed
+                    case badSyntax: result/dc:err error:parseFailure.
+                    case overflowed:
                         result/dc:err error:numberOutsideFormatRange.
-                    case okVal u128/rawFmt
+                    case okVal u128/rawFmt:
                         if gt /rawFmt u128:1114111
                             result/dc:err
                                 error:numberOutsideFormatRange.
@@ -423,28 +423,28 @@ v/result/dc/parseDcDcs dcs/chars
                                 dcFromU128 add? u128:2228224 /rawFmt.
             elif eq /headCode u128:117
                 match parseLowerHexU32Dcs /chars u64:1
-                    case badSyntax result/dc:err error:parseFailure.
-                    case overflowed
+                    case badSyntax: result/dc:err error:parseFailure.
+                    case overflowed:
                         result/dc:err error:numberOutsideUnicodeRange.
-                    case okVal u32/cp
+                    case okVal u32/cp:
                         if gt /cp u32:1114111
                             result/dc:err
                                 error:numberOutsideUnicodeRange.
                         else
-                            result/dc:ok dcFromU128 conv /cp u128.
+                            result/dc:ok dcFromU128 conv u128: /cp.
             elif eq /headCode u128:108
                 match parseAsciiDecDcs /chars u64:1
-                    case badSyntax result/dc:err error:parseFailure.
-                    case overflowed
+                    case badSyntax: result/dc:err error:parseFailure.
+                    case overflowed:
                         result/dc:err error:numberOutsideDcRange.
-                    case okVal u128/rawLong
+                    case okVal u128/rawLong:
                         result/dc:ok dcFromU128 /rawLong.
             else
                 match parseAsciiDecDcs /chars u64:0
-                    case badSyntax result/dc:err error:parseFailure.
-                    case overflowed
+                    case badSyntax: result/dc:err error:parseFailure.
+                    case overflowed:
                         result/dc:err error:numberOutsideShortDcRange.
-                    case okVal u128/rawShort
+                    case okVal u128/rawShort:
                         if gt /rawShort u128:1114111
                             result/dc:err
                                 error:numberOutsideShortDcRange.
@@ -503,52 +503,52 @@ pub v/s/formatDcShorthand dc/ch
         out "l8589934592"
     const l/dc/tokens
         match classifyDc /ch
-            case unicode u32/cp
+            case unicode u32/cp:
                 concat l/dc: dc:u75 } u32ToLowerHexDcs /cp.
-            case short u32/sid u128ToDecDcs conv /sid u128.
-            case format formatId/fid
+            case short u32/sid: u128ToDecDcs conv u128: /sid.
+            case format formatId/fid:
                 concat
                     l/dc: dc:u66 }
-                    u128ToDecDcs conv unwrap /fid } u128.
-            case long u128/gid
+                    u128ToDecDcs conv u128: unwrap /fid.
+            case long u128/gid:
                 concat l/dc: dc:u6c } u128ToDecDcs /gid.
-    sFromDcs conv /tokens dcs.
+    sFromDcs conv dcs: /tokens.
 
 : Constructs a single-character `dcs` from a `dc` scalar.
 : @dc l8589987669
 pub v/dcs/dcsSingleton dc/ch
     test
         in dc:ud800
-        out conv l/dc: dc:ud800 } dcs
-    conv l/dc: /ch } dcs.
+        out conv dcs: l/dc: dc:ud800 }
+    conv dcs: l/dc: /ch }.
 
 : Converts an `l/dc` sequence into `dcs` at zero runtime cost.
 : @dc l8589987670
 pub v/dcs/dcsFromList l/dc/xs
     test
         in l/dc: dc:u41 dc:ud800 dc:256 }
-        out conv l/dc: dc:u41 dc:ud800 dc:256 } dcs
-    conv /xs dcs.
+        out conv dcs: l/dc: dc:u41 dc:ud800 dc:256 }
+    conv dcs: /xs.
 
 : Converts `dcs` into `l/dc` at zero runtime cost.
 : @dc l8589987671
 pub v/l/dc/dcsToList dcs/val
     test
-        in conv l/dc: dc:u41 dc:ud800 dc:256 } dcs
+        in conv dcs: l/dc: dc:u41 dc:ud800 dc:256 }
         out l/dc: dc:u41 dc:ud800 dc:256 }
-    conv /val l/dc.
+    conv l/dc: /val.
 
 : Encodes a `dcs` stream into DcTF (`f641`) bytes via `std/dctf`.
 : @dc l8589987672
 pub v/l/u8/encodeDcsDctf dcs/val
     test
-        in conv l/dc: dc:u41 dc:ud800 dc:256 dc:f657 } dcs
+        in conv dcs: l/dc: dc:u41 dc:ud800 dc:256 dc:f657 }
         out
             l/u8:
                 u8:65 u8:237 u8:160 u8:128 u8:244 u8:144 u8:132 u8:128
                 u8:248 u8:136 u8:160 u8:138 u8:145
             }
-    encodeDcStream conv /val l/dc.
+    encodeDcStream conv l/dc: /val.
 
 : Decodes DcTF (`f641`) bytes into `dcs` (`error:invalidEncoding` on
 : malformed
@@ -563,11 +563,11 @@ pub v/result/dcs/decodeDcsDctf l/u8/bytes
             }
         out
             result/dcs:ok
-                conv l/dc: dc:u41 dc:ud800 dc:256 dc:f657 } dcs
+                conv dcs: l/dc: dc:u41 dc:ud800 dc:256 dc:f657 }
         in l/u8: u8:255 }
         out result/dcs:err error:invalidEncoding
     const tup: b l/dc }/dec decodeDcStream /bytes.
     if field /dec u32:0
-        result/dcs:ok conv field /dec u32:1 } dcs.
+        result/dcs:ok conv dcs: field /dec u32:1.
     else
         result/dcs:err error:invalidEncoding.

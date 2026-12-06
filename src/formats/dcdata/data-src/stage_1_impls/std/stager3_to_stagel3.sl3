@@ -42,7 +42,7 @@ use std/dcmst: tryDcsFromS }.
 : --------------------------------------------------------------------
 : Identifier or `@dc` atom reference (`isDc`, `dcAtom`, `identBytes`).
 : @dc l8589982979
-struct symRef } b dcVal l/u8.
+struct symRef: b dcVal l/u8.
 
 : Syntactic StageL/StageR type tree:
 : `kind`: 0=void, 1=never, 2=b, 3=u8, 4=i32, 5=u32, 6=i64, 7=u64,
@@ -50,71 +50,71 @@ struct symRef } b dcVal l/u8.
 :         16=l/T, 17=buf/T, 18=tup, 19=option/T, 20=result/T,
 :         21=struct(symRef), 22=nominal(symRef).
 : @dc l8589982980
-struct rawType } u8 symRef l/rawType.
+struct rawType: u8 symRef l/rawType.
 
 : Canonical StageR/StageL type tree:
 : `kind`: 0..=20 same as `rawType`;
 :         21=stage1Struct(defIdx), 22=namedStruct(defIdx),
 :         23=brand(defIdx), 24=enum(defIdx).
 : @dc l8589982981
-struct rType } u8 u32 l/rType.
+struct rType: u8 u32 l/rType.
 
 : `use` import item (`nsSegs`, `nsKey`, `target`, `aliasBytes` — empty
 : if
 : unaliased).
 : @dc l8589982982
-struct useItem } l/l/dcVal l/u8 symRef l/u8.
+struct useItem: l/l/dcVal l/u8 symRef l/u8.
 
 : Routine parameter (`ty`, `name`).
 : @dc l8589982983
-struct paramDecl } rawType l/u8.
+struct paramDecl: rawType l/u8.
 
 : Named or positional struct field (`name` — empty on Stage 1
 : positional
 : structs, `ty`).
 : @dc l8589982984
-struct fieldDecl } l/u8 rawType.
+struct fieldDecl: l/u8 rawType.
 
 : Enum variant declaration (`name`, `hasPayload`, `payloadTy`).
 : @dc l8589982985
-struct variantDecl } l/u8 b rawType.
+struct variantDecl: l/u8 b rawType.
 
 : Brand / module-opaque type declaration (`isPub`, `isOpaque`,
 : `optDc`, `name`,
 : `innerTy`).
 : @dc l8589982986
-struct rawBrand } b b tup: b dcVal } l/u8 rawType.
+struct rawBrand: b b tup: b dcVal } l/u8 rawType.
 
 : Named or Stage 1 positional struct declaration (`isPub`, `optDc`,
 : `name`,
 : `fields`).
 : @dc l8589982987
-struct rawStruct } b tup: b dcVal } l/u8 l/fieldDecl.
+struct rawStruct: b tup: b dcVal } l/u8 l/fieldDecl.
 
 : Algebraic enum declaration (`isPub`, `optDc`, `name`, `variants`).
 : @dc l8589982988
-struct rawEnum } b tup: b dcVal } l/u8 l/variantDecl.
+struct rawEnum: b tup: b dcVal } l/u8 l/variantDecl.
 
 : Named struct field initializer (`fieldName`, `valExpr`).
 : @dc l8589982989
-struct fieldInit } l/u8 exprNode.
+struct fieldInit: l/u8 exprNode.
 
 : Match case arm (`variantName`, `hasBind`, `bindTy`, `bindName`,
 : `body`).
 : @dc l8589982990
-struct matchArm } l/u8 b rawType l/u8 exprNode.
+struct matchArm: l/u8 b rawType l/u8 exprNode.
 
 : Inline routine test case (`inputs`, `expectedKind`: 0=void, 1=fault,
 : 2=expr,
 : `expectedExpr`).
 : @dc l8589982991
-struct testCase } l/exprNode u8 exprNode.
+struct testCase: l/exprNode u8 exprNode.
 
 : Routine declaration (`isPub`, `optDc`, `retTy`, `name`, `params`,
 : `tests`,
 : `body`).
 : @dc l8589982992
-struct rawRoutine
+struct rawRoutine:
     b.
     tup: b dcVal }.
     rawType.
@@ -126,7 +126,7 @@ struct rawRoutine
 : Top-level constant declaration (`isPub`, `optDc`, `ty`, `name`,
 : `valExpr`).
 : @dc l8589982993
-struct rawConst } b tup: b dcVal } rawType l/u8 exprNode.
+struct rawConst: b tup: b dcVal } rawType l/u8 exprNode.
 
 : Unified StageR 3 expression AST node:
 : `kind`:
@@ -162,7 +162,7 @@ struct rawConst } b tup: b dcVal } rawType l/u8 exprNode.
 :   39=Match(aux=hasFallback, args=[scr]|[scr,fb], arms),
 :   40=Propagate(args=[inner]).
 : @dc l8589982994
-struct exprNode
+struct exprNode:
     u8.
     u32.
     dcVal.
@@ -181,7 +181,7 @@ struct exprNode
 : `uses`, `s1Structs`, `namedStructs`, `brands`, `enums`, `consts`,
 : `routines`).
 : @dc l8589982995
-struct parsedMod
+struct parsedMod:
     b.
     u64.
     u64.
@@ -199,39 +199,39 @@ struct parsedMod
 : Canonical definition entries across all modules in the compilation
 : unit.
 : @dc l8589982996
-struct s1StructDef } u32 b tup: b dcVal } l/u8 l/rType.
+struct s1StructDef: u32 b tup: b dcVal } l/u8 l/rType.
 
 : Single field definition (name and resolved type) of a StageR struct.
 : @dc l8589982997
-struct namedFieldDef } l/u8 rType.
+struct namedFieldDef: l/u8 rType.
 
 : Resolved StageR named-struct declaration metadata.
 : @dc l8589982998
-struct namedStructDef } u32 b tup: b dcVal } l/u8 l/namedFieldDef.
+struct namedStructDef: u32 b tup: b dcVal } l/u8 l/namedFieldDef.
 
 : Resolved StageR nominal brand/opaque type declaration metadata.
 : @dc l8589982999
-struct brandDef } u32 b b tup: b dcVal } l/u8 rType.
+struct brandDef: u32 b b tup: b dcVal } l/u8 rType.
 
 : Single variant definition of a StageR enum declaration.
 : @dc l8589983000
-struct enumVarDef } l/u8 b rType u32.
+struct enumVarDef: l/u8 b rType u32.
 
 : Resolved StageR enum declaration metadata.
 : @dc l8589983001
-struct enumDef } u32 b tup: b dcVal } l/u8 l/enumVarDef l/rType.
+struct enumDef: u32 b tup: b dcVal } l/u8 l/enumVarDef l/rType.
 
 : Resolved top-level StageR value/constant declaration metadata.
 : @dc l8589983002
-struct valDef } u32 b tup: b dcVal } l/u8 rType.
+struct valDef: u32 b tup: b dcVal } l/u8 rType.
 
 : Resolved top-level StageR routine signature metadata.
 : @dc l8589983003
-struct routDef } u32 b tup: b dcVal } l/u8 l/u8 rType l/rType.
+struct routDef: u32 b tup: b dcVal } l/u8 l/u8 rType l/rType.
 
 : Global read-only compilation environment across all modules.
 : @dc l8589983004
-struct compEnv
+struct compEnv:
     l/b.
     l/l/l/dcVal.
     l/l/u8.
@@ -247,31 +247,31 @@ struct compEnv
 : 1=namedStruct,
 : 2=brand, 3=enum, 4=val, 5=rout, `defIdx`).
 : @dc l8589983005
-struct aliasEntry } l/u8 u8 u32.
+struct aliasEntry: l/u8 u8 u32.
 
 : Per-module scope (`modIdx`, `aliases`, `synthTypeImports`: `(kind,
 : defIdx,
 : synthAlias)`).
 : @dc l8589983006
-struct synthImport } u8 u32 l/u8 l/l/dcVal l/u8.
+struct synthImport: u8 u32 l/u8 l/l/dcVal l/u8.
 
 : Per-module name resolution scope (aliases and synthesized imports).
 : @dc l8589983007
-struct modScope } u32 l/aliasEntry l/synthImport.
+struct modScope: u32 l/aliasEntry l/synthImport.
 
 : Local lexical binding inside a routine (`name`, `ty`) and nested
 : routine
 : (`name`, `retTy`, `paramTys`).
 : @dc l8589983008
-struct localVar } l/u8 rType.
+struct localVar: l/u8 rType.
 
 : Signature metadata for a lexically nested routine.
 : @dc l8589983009
-struct nestedSig } l/u8 rType l/rType.
+struct nestedSig: l/u8 rType l/rType.
 
 : Per-routine typechecking context (return type, locals, nested sigs).
 : @dc l8589983010
-struct fnCtx } rType l/localVar l/nestedSig.
+struct fnCtx: rType l/localVar l/nestedSig.
 
 : --------------------------------------------------------------------
 : 1. Foundational Constructors, @dc Constants, and Token Emission
@@ -396,12 +396,12 @@ v/void/emitTypedU64 buf/dcVal/out u32/fmtId u64/val
 : @dc l8589983032
 v/l/u8/u64ToAsciiDec u64/n
     if eq /n u64:0 } return b"0".
-    const buf/u8/rev bufNew u8 u64:20.
+    const buf/u8/rev bufNew u8: u64:20.
     let u64/cur /n.
     while gt /cur u64:0
-        bufPush /rev add u8:48 conv rem /cur u64:10 } u8.
+        bufPush /rev add u8:48 conv u8: rem /cur u64:10.
         set /cur div /cur u64:10.
-    const buf/u8/out bufNew u8 len /rev.
+    const buf/u8/out bufNew u8: len /rev.
     let u64/i len /rev.
     while gt /i u64:0
         set /i sub /i u64:1.
@@ -419,18 +419,17 @@ v/l/u8/freshTemp buf/u64/gensym
 : `'/'`-joined byte key.
 : @dc l8589983034
 v/l/u8/joinFilePathKey l/l/dcVal/segs
-    const buf/u8/out bufNew u8 u64:32.
+    const buf/u8/out bufNew u8: u64:32.
     let u64/si u64:0.
     while lt /si len /segs
         if gt /si u64:0 } bufPush /out u8:47.
         const l/dcVal/seg get /segs /si.
         foreach dcVal/ch: /seg
             const u64/lo field /ch u32:0.
-            bufPush /out conv bitAnd /lo u64:255 } u8.
+            bufPush /out conv u8: bitAnd /lo u64:255.
             if gt /lo u64:255
-                bufPush /out conv bitAnd shr /lo u32:8 } u64:255 } u8.
-                bufPush /out
-                    conv bitAnd shr /lo u32:16 } u64:255 } u8.
+                bufPush /out conv u8: bitAnd shr /lo u32:8 } u64:255.
+                bufPush /out conv u8: bitAnd shr /lo u32:16 } u64:255.
         set /si add /si u64:1.
     bufFreeze /out.
 
@@ -573,7 +572,7 @@ v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
                     lt /p len /tokens
                     eq dcShortId get /tokens /p } } u32:513
             set /p add /p u64:1.
-    const buf/l/dcVal/segs bufNew l/dcVal u64:4.
+    const buf/l/dcVal/segs bufNew l/dcVal: u64:4.
     let b/done false.
     while not /done
         set /p skipComments /tokens /p.
@@ -729,7 +728,7 @@ v/tup: rawType u64 }/readRawType l/dcVal/tokens u64/pos
             const tup: u64 u64 }/lenSkip readUntypedU64 /tokens /cur.
             set /cur field /lenSkip u32:1.
         set /cur skipGeneralOrStagelType /tokens /cur.
-        const buf/rawType/slots bufNew rawType u64:4.
+        const buf/rawType/slots bufNew rawType: u64:4.
         let b/expectElem true.
         let b/done false.
         while not /done
@@ -853,7 +852,7 @@ v/tup: exprNode u64 }/readStageRInlineCall l/dcVal/tokens u64/headPos
     const tup: rawType u64 }/rtr
         readRawType /tokens add /headPos u64:1.
     let u64/pcur field /rtr u32:1.
-    const buf/paramDecl/params bufNew paramDecl u64:4.
+    const buf/paramDecl/params bufNew paramDecl: u64:4.
     let b/pdone false.
     while not /pdone
         set /pcur skipComments /tokens /pcur.
@@ -887,7 +886,7 @@ v/tup: exprNode u64 }/readStageRInlineCall l/dcVal/tokens u64/headPos
             bufFreeze /params
             l/testCase: } /rewBody
         }.
-    const buf/exprNode/args bufNew exprNode u64:4.
+    const buf/exprNode/args bufNew exprNode: u64:4.
     let b/adone false.
     while not /adone
         set /acur skipComments /tokens /acur.
@@ -949,7 +948,7 @@ v/tup: exprNode u64 }/readStageRCallExpr l/dcVal/tokens u64/next
         return readStageRInlineCall /tokens /headPos.
     const tup: symRef u64 }/sr readSymRef /tokens /next.
     let u64/cur field /sr u32:1.
-    const buf/exprNode/args bufNew exprNode u64:4.
+    const buf/exprNode/args bufNew exprNode: u64:4.
     let b/done false.
     while not /done
         set /cur skipComments /tokens /cur.
@@ -981,7 +980,7 @@ v/tup: exprNode u64 }/readStageRCallExpr l/dcVal/tokens u64/next
 v/tup: exprNode u64 }/readStageRMatchExpr l/dcVal/tokens u64/next
     const tup: exprNode u64 }/scr readStageRExpr /tokens /next.
     let u64/cur field /scr u32:1.
-    const buf/matchArm/arms bufNew matchArm u64:4.
+    const buf/matchArm/arms bufNew matchArm: u64:4.
     let b/done false.
     while not /done
         set /cur skipComments /tokens /cur.
@@ -1161,7 +1160,7 @@ v/tup: b exprNode u64 }/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p
     if eq /sid u32:2578
         const tup: rawType u64 }/tr readRawType /tokens /next.
         let u64/cur field /tr u32:1.
-        const buf/exprNode/elems bufNew exprNode u64:4.
+        const buf/exprNode/elems bufNew exprNode: u64:4.
         let b/done false.
         while not /done
             set /cur skipComments /tokens /cur.
@@ -1198,7 +1197,7 @@ v/tup: b exprNode u64 }/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p
         while and lt /skipped /arity } peekStartsType /tokens /cur
             set /cur skipGeneralOrStagelType /tokens /cur.
             set /skipped add /skipped u64:1.
-        const buf/exprNode/elems bufNew exprNode /arity.
+        const buf/exprNode/elems bufNew exprNode: /arity.
         let u64/i u64:0.
         while lt /i /arity
             if gt /i u64:0
@@ -1223,7 +1222,7 @@ v/tup: b exprNode u64 }/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p
             tupNew:
                 true
                 simpleExpr u8:8
-                    conv field /ir u32:0 } u32
+                    conv u32: field /ir u32:0
                     l/exprNode: field /br u32:0 } }
                 field /ir u32:1
             }.
@@ -1238,7 +1237,7 @@ v/tup: b exprNode u64 }/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p
             tupNew:
                 true
                 simpleExpr u8:9
-                    conv field /ir u32:0 } u32
+                    conv u32: field /ir u32:0
                     l/exprNode: field /br u32:0 } field /vr u32:0 } }
                 field /vr u32:1
             }.
@@ -1410,7 +1409,7 @@ v/tup: b exprNode u64 }/readStageRBindingOrControlExpr l/dcVal/tokens
         return tupNew: true field /cr u32:0 } field /cr u32:1 } }.
     if eq /sid u32:2213
         let u64/cur /next.
-        const buf/exprNode/stmts bufNew exprNode u64:8.
+        const buf/exprNode/stmts bufNew exprNode: u64:8.
         let b/done false.
         while not /done
             set /cur skipComments /tokens /cur.
@@ -1585,7 +1584,7 @@ v/tup: exprNode u64 }/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
     if eq /sid u32:2227
         const tup: symRef u64 }/sr readSymRef /tokens /next.
         let u64/cur field /sr u32:1.
-        const buf/fieldInit/inits bufNew fieldInit u64:4.
+        const buf/fieldInit/inits bufNew fieldInit: u64:4.
         let b/done false.
         while not /done
             set /cur skipComments /tokens /cur.
@@ -1799,14 +1798,14 @@ v/exprNode/rewriteSelfRefInExpr exprNode/e symRef/selfSym
     const l/exprNode/inArgs field /e u32:7.
     let l/exprNode/outArgs /inArgs.
     if gt len /inArgs } u64:0
-        const buf/exprNode/ab bufNew exprNode len /inArgs.
+        const buf/exprNode/ab bufNew exprNode: len /inArgs.
         foreach exprNode/sub: /inArgs
             bufPush /ab rewriteSelfRefInExpr /sub /selfSym.
         set /outArgs bufFreeze /ab.
     const l/fieldInit/inFields field /e u32:8.
     let l/fieldInit/outFields /inFields.
     if gt len /inFields } u64:0
-        const buf/fieldInit/fb bufNew fieldInit len /inFields.
+        const buf/fieldInit/fb bufNew fieldInit: len /inFields.
         foreach fieldInit/fi: /inFields
             bufPush /fb
                 structNew fieldInit:
@@ -1817,7 +1816,7 @@ v/exprNode/rewriteSelfRefInExpr exprNode/e symRef/selfSym
     const l/matchArm/inArms field /e u32:9.
     let l/matchArm/outArms /inArms.
     if gt len /inArms } u64:0
-        const buf/matchArm/mb bufNew matchArm len /inArms.
+        const buf/matchArm/mb bufNew matchArm: len /inArms.
         foreach matchArm/ma: /inArms
             bufPush /mb
                 structNew matchArm:
@@ -1862,7 +1861,7 @@ v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
     const tup: rawType u64 }/rtr readRawType /tokens field /odr u32:1.
     const tup: l/u8 u64 }/nr mustReadIdent /tokens field /rtr u32:1.
     set /cur field /nr u32:1.
-    const buf/paramDecl/params bufNew paramDecl u64:4.
+    const buf/paramDecl/params bufNew paramDecl: u64:4.
     let b/pdone false.
     while not /pdone
         set /cur skipComments /tokens /cur.
@@ -1888,7 +1887,7 @@ v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
             structNew symRef: true field /optDcVal u32:1 } b"" }.
         else
             structNew symRef: false dcZero } field /nr u32:0 } }.
-    const buf/testCase/tests bufNew testCase u64:4.
+    const buf/testCase/tests bufNew testCase: u64:4.
     let b/tdone false.
     while not /tdone
         set /cur skipComments /tokens /cur.
@@ -1908,7 +1907,7 @@ v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
                 else
                     if ne /tsid u32:2208 } fault.
                     set /cur add /cur u64:1.
-                    const buf/exprNode/ins bufNew exprNode u64:4.
+                    const buf/exprNode/ins bufNew exprNode: u64:4.
                     let b/idone false.
                     while not /idone
                         set /cur skipComments /tokens /cur.
@@ -2330,7 +2329,7 @@ v/tup: exprNode u64 }/scanStageLRoutineTail l/dcVal/tokens
     let u64/depth u64:1.
     let u64/testDepth u64:0.
     let b/hasFault false.
-    const buf/exprNode/calls bufNew exprNode u64:8.
+    const buf/exprNode/calls bufNew exprNode: u64:8.
     while gt /depth u64:0
         set /cur skipComments /tokens /cur.
         if ge /cur len /tokens } } fault.
@@ -2372,8 +2371,8 @@ v/rType/bridgeS1TypeForSr l/l/u8/nsKeysList l/s1StructDef/s1List
         rType/ty
     const u8/k field /ty u32:0.
     if eq /k u8:21
-        const s1StructDef/sd get /s1List conv field /ty u32:1 } u64.
-        const l/u8/nsKey get /nsKeysList conv field /sd u32:0 } u64.
+        const s1StructDef/sd get /s1List conv u64: field /ty u32:1.
+        const l/u8/nsKey get /nsKeysList conv u64: field /sd u32:0.
         const l/u8/sname field /sd u32:3.
         if and eq /nsKey b"std//i128" } eq /sname b"i128Val"
             return primType u8:8.
@@ -2398,7 +2397,7 @@ v/rType/bridgeS1TypeForSr l/l/u8/nsKeysList l/s1StructDef/s1List
             }.
     if eq /k u8:18
         const l/rType/subs field /ty u32:2.
-        const buf/rType/mapped bufNew rType len /subs.
+        const buf/rType/mapped bufNew rType: len /subs.
         foreach rType/sub: /subs
             bufPush /mapped
                 bridgeS1TypeForSr /nsKeysList /s1List /sub.
@@ -2442,7 +2441,7 @@ v/tup: b l/l/dcVal l/u8 l/useItem u64 }/readModHeader l/dcVal/tokens
         set /cur field /fpr u32:1.
     else
         set /cur expectShort /tokens /cur u32:316.
-    const buf/useItem/uses bufNew useItem u64:4.
+    const buf/useItem/uses bufNew useItem: u64:4.
     let b/udone false.
     while not /udone
         set /cur skipComments /tokens /cur.
@@ -2504,7 +2503,7 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid
         const tup: l/u8 u64 }/nr
             mustReadIdent /tokens field /odr u32:1.
         let u64/fcur field /nr u32:1.
-        const buf/fieldDecl/flds bufNew fieldDecl u64:4.
+        const buf/fieldDecl/flds bufNew fieldDecl: u64:4.
         let b/fdone false.
         while not /fdone
             set /fcur skipComments /tokens /fcur.
@@ -2553,7 +2552,7 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid
         const tup: l/u8 u64 }/nr
             mustReadIdent /tokens field /rtr u32:1.
         let u64/pcur field /nr u32:1.
-        const buf/paramDecl/params bufNew paramDecl u64:4.
+        const buf/paramDecl/params bufNew paramDecl: u64:4.
         let b/pdone false.
         while not /pdone
             set /pcur skipComments /tokens /pcur.
@@ -2603,9 +2602,9 @@ v/tup: parsedMod u64 }/parseStage1Module l/dcVal/tokens u64/startPos
     const tup: b l/l/dcVal l/u8 l/useItem u64 }/hdr
         readModHeader /tokens /afterOpen.
     let u64/cur field /hdr u32:4.
-    const buf/rawStruct/s1Structs bufNew rawStruct u64:4.
-    const buf/rawConst/consts bufNew rawConst u64:4.
-    const buf/rawRoutine/routs bufNew rawRoutine u64:8.
+    const buf/rawStruct/s1Structs bufNew rawStruct: u64:4.
+    const buf/rawConst/consts bufNew rawConst: u64:4.
+    const buf/rawRoutine/routs bufNew rawRoutine: u64:8.
     let b/done false.
     while not /done
         set /cur skipComments /tokens /cur.
@@ -2668,7 +2667,7 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
         const tup: l/u8 u64 }/nr
             mustReadIdent /tokens field /odr u32:1.
         let u64/fcur field /nr u32:1.
-        const buf/fieldDecl/flds bufNew fieldDecl u64:4.
+        const buf/fieldDecl/flds bufNew fieldDecl: u64:4.
         let b/fdone false.
         while not /fdone
             set /fcur skipComments /tokens /fcur.
@@ -2704,7 +2703,7 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
         const tup: l/u8 u64 }/nr
             mustReadIdent /tokens field /odr u32:1.
         let u64/vcur field /nr u32:1.
-        const buf/variantDecl/vars bufNew variantDecl u64:4.
+        const buf/variantDecl/vars bufNew variantDecl: u64:4.
         let b/vdone false.
         while not /vdone
             set /vcur skipComments /tokens /vcur.
@@ -2776,11 +2775,11 @@ v/tup: parsedMod u64 }/parseStageRModule l/dcVal/tokens u64/startPos
     const tup: b l/l/dcVal l/u8 l/useItem u64 }/hdr
         readModHeader /tokens /afterOpen.
     let u64/cur field /hdr u32:4.
-    const buf/rawStruct/nStructs bufNew rawStruct u64:4.
-    const buf/rawBrand/brands bufNew rawBrand u64:4.
-    const buf/rawEnum/enums bufNew rawEnum u64:4.
-    const buf/rawConst/consts bufNew rawConst u64:4.
-    const buf/rawRoutine/routs bufNew rawRoutine u64:8.
+    const buf/rawStruct/nStructs bufNew rawStruct: u64:4.
+    const buf/rawBrand/brands bufNew rawBrand: u64:4.
+    const buf/rawEnum/enums bufNew rawEnum: u64:4.
+    const buf/rawConst/consts bufNew rawConst: u64:4.
+    const buf/rawRoutine/routs bufNew rawRoutine: u64:8.
     let b/done false.
     while not /done
         set /cur skipComments /tokens /cur.
@@ -2822,9 +2821,9 @@ v/tup: parsedMod u64 }/parseStageRModule l/dcVal/tokens u64/startPos
 : --------------------------------------------------------------------
 : @dc l8589983057
 v/l/dcVal/asciiToDcSeg l/u8/ascii
-    const buf/dcVal/out bufNew dcVal len /ascii.
+    const buf/dcVal/out bufNew dcVal: len /ascii.
     foreach u8/ch: /ascii
-        bufPush /out dcNew conv /ch u64 } u64:0.
+        bufPush /out dcNew conv u64: /ch } u64:0.
     bufFreeze /out.
 
 : Returns the canonical namespace key bytes for a standard library
@@ -2959,7 +2958,7 @@ v/tup: b l/u8 }/findAliasForDef l/aliasEntry/aliases u8/kind
 : @dc l8589983066
 v/tup: u32 b tup: b dcVal } l/u8 }/typeDefHeader compEnv/env u8/kind
         u32/defIdx
-    const u64/idx conv /defIdx u64.
+    const u64/idx conv u64: /defIdx.
     if eq /kind u8:0
         const s1StructDef/d get field /env u32:3 } /idx.
         return
@@ -3012,7 +3011,7 @@ v/void/emitTypeDefSym buf/dcVal/out compEnv/env modScope/mScope
     if eq /defMod field /mScope u32:0
         emitIdent /out /origName.
         return.
-    const l/l/dcVal/nsSegs get field /env u32:1 } conv /defMod u64.
+    const l/l/dcVal/nsSegs get field /env u32:1 } conv u64: /defMod.
     if field /optDc u32:0
         recordCrossDcImport /crossDcs
             /uses
@@ -3396,7 +3395,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
         return.
     if eq /k u8:21
         const s1StructDef/sd
-            get field /env u32:3 } conv field /ty u32:1 } u64.
+            get field /env u32:3 } conv u64: field /ty u32:1.
         const l/rType/flds field /sd u32:4.
         if eq len /flds } u64:0 } fault.
         emitShort /out u32:2219.
@@ -3422,7 +3421,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
         return.
     if eq /k u8:22
         const namedStructDef/nd
-            get field /env u32:4 } conv field /ty u32:1 } u64.
+            get field /env u32:4 } conv u64: field /ty u32:1.
         emitShort /out u32:2219.
         emitTypeDefSym /out
             /env
@@ -3446,7 +3445,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
         return.
     if eq /k u8:23
         const brandDef/bd
-            get field /env u32:5 } conv field /ty u32:1 } u64.
+            get field /env u32:5 } conv u64: field /ty u32:1.
         emitShort /out u32:2219.
         emitTypeDefSym /out
             /env
@@ -3469,7 +3468,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
         return.
     if eq /k u8:24
         const enumDef/ed
-            get field /env u32:6 } conv field /ty u32:1 } u64.
+            get field /env u32:6 } conv u64: field /ty u32:1.
         emitShort /out u32:2219.
         emitTypeDefSym /out
             /env
@@ -3509,7 +3508,7 @@ v/tup: u8 u32 }/resolveTypeSym compEnv/env modScope/mScope b/isStageR
             const s1StructDef/d get /s1s /i.
             const tup: b dcVal }/od field /d u32:2.
             if and field /od u32:0 } eq field /od u32:1 } /targetDc
-                return tupNew: u8:21 conv /i u32 } }.
+                return tupNew: u8:21 conv u32: /i } }.
             set /i add /i u64:1.
         if not /isStageR } fault.
         set /i u64:0.
@@ -3518,7 +3517,7 @@ v/tup: u8 u32 }/resolveTypeSym compEnv/env modScope/mScope b/isStageR
             const namedStructDef/d get /nss /i.
             const tup: b dcVal }/od field /d u32:2.
             if and field /od u32:0 } eq field /od u32:1 } /targetDc
-                return tupNew: u8:22 conv /i u32 } }.
+                return tupNew: u8:22 conv u32: /i } }.
             set /i add /i u64:1.
         set /i u64:0.
         const l/brandDef/bs field /env u32:5.
@@ -3526,7 +3525,7 @@ v/tup: u8 u32 }/resolveTypeSym compEnv/env modScope/mScope b/isStageR
             const brandDef/d get /bs /i.
             const tup: b dcVal }/od field /d u32:3.
             if and field /od u32:0 } eq field /od u32:1 } /targetDc
-                return tupNew: u8:23 conv /i u32 } }.
+                return tupNew: u8:23 conv u32: /i } }.
             set /i add /i u64:1.
         set /i u64:0.
         const l/enumDef/es field /env u32:6.
@@ -3534,7 +3533,7 @@ v/tup: u8 u32 }/resolveTypeSym compEnv/env modScope/mScope b/isStageR
             const enumDef/d get /es /i.
             const tup: b dcVal }/od field /d u32:2.
             if and field /od u32:0 } eq field /od u32:1 } /targetDc
-                return tupNew: u8:24 conv /i u32 } }.
+                return tupNew: u8:24 conv u32: /i } }.
             set /i add /i u64:1.
         fault.
     else
@@ -3547,7 +3546,7 @@ v/tup: u8 u32 }/resolveTypeSym compEnv/env modScope/mScope b/isStageR
                     and
                         eq field /d u32:0 } /modIdx
                         eq field /d u32:3 } /name
-                return tupNew: u8:21 conv /i u32 } }.
+                return tupNew: u8:21 conv u32: /i } }.
             set /i add /i u64:1.
         if /isStageR
             set /i u64:0.
@@ -3558,7 +3557,7 @@ v/tup: u8 u32 }/resolveTypeSym compEnv/env modScope/mScope b/isStageR
                         and
                             eq field /d u32:0 } /modIdx
                             eq field /d u32:3 } /name
-                    return tupNew: u8:22 conv /i u32 } }.
+                    return tupNew: u8:22 conv u32: /i } }.
                 set /i add /i u64:1.
             set /i u64:0.
             const l/brandDef/bs field /env u32:5.
@@ -3568,7 +3567,7 @@ v/tup: u8 u32 }/resolveTypeSym compEnv/env modScope/mScope b/isStageR
                         and
                             eq field /d u32:0 } /modIdx
                             eq field /d u32:4 } /name
-                    return tupNew: u8:23 conv /i u32 } }.
+                    return tupNew: u8:23 conv u32: /i } }.
                 set /i add /i u64:1.
             set /i u64:0.
             const l/enumDef/es field /env u32:6.
@@ -3578,7 +3577,7 @@ v/tup: u8 u32 }/resolveTypeSym compEnv/env modScope/mScope b/isStageR
                         and
                             eq field /d u32:0 } /modIdx
                             eq field /d u32:3 } /name
-                    return tupNew: u8:24 conv /i u32 } }.
+                    return tupNew: u8:24 conv u32: /i } }.
                 set /i add /i u64:1.
         foreach aliasEntry/ae: field /mScope u32:1
             if
@@ -3602,7 +3601,7 @@ v/rType/canonType compEnv/env modScope/mScope b/isStageR rawType/rt
     if le /k u8:15 } return primType /k.
     if and ge /k u8:16 } le /k u8:20
         const l/rawType/subs field /rt u32:2.
-        const buf/rType/csubs bufNew rType len /subs.
+        const buf/rType/csubs bufNew rType: len /subs.
         foreach rawType/sub: /subs
             if and /isStageR eq field /sub u32:0 } u8:17 } } fault.
             bufPush /csubs canonType /env /mScope /isStageR /sub.
@@ -3728,8 +3727,8 @@ v/void/collectDirectTypeEdges rType/ty buf/u64/edges
     if and ge /k u8:21 } le /k u8:24
         const u64/node
             bitOr
-                shl conv sub /k u8:21 } u64 } u32:32
-                conv field /ty u32:1 } u64.
+                shl conv u64: sub /k u8:21 } } u32:32
+                conv u64: field /ty u32:1.
         bufPush /edges /node.
 
 : Returns true iff `target` appears in `xs`.
@@ -3745,9 +3744,9 @@ v/b/u64ListContains l/u64/xs u64/target
 v/void/checkTypeNoCycleFrom compEnv/env u64/node l/u64/stack
     if u64ListContains /stack /node } fault.
     const l/u64/nextStack concat /stack l/u64: /node }.
-    const u8/kind conv shr /node u32:32 } u8.
+    const u8/kind conv u8: shr /node u32:32.
     const u64/idx bitAnd /node u64:4294967295.
-    const buf/u64/edges bufNew u64 u64:4.
+    const buf/u64/edges bufNew u64: u64:4.
     if eq /kind u8:0
         const s1StructDef/d get field /env u32:3 } /idx.
         foreach rType/ft: field /d u32:4
@@ -3796,17 +3795,17 @@ v/void/checkAllTypeCycles compEnv/env
 : @dc l8590005186
 v/compEnv/collectCompEnvStubs l/parsedMod/mods
     const u64/mCount len /mods.
-    const buf/b/isSrBuf bufNew b /mCount.
-    const buf/l/l/dcVal/nsSegsBuf bufNew l/l/dcVal /mCount.
-    const buf/l/u8/nsKeysBuf bufNew l/u8 /mCount.
-    const buf/s1StructDef/s1Stubs bufNew s1StructDef u64:8.
-    const buf/namedStructDef/nsStubs bufNew namedStructDef u64:8.
-    const buf/brandDef/bStubs bufNew brandDef u64:8.
-    const buf/enumDef/eStubs bufNew enumDef u64:8.
+    const buf/b/isSrBuf bufNew b: /mCount.
+    const buf/l/l/dcVal/nsSegsBuf bufNew l/l/dcVal: /mCount.
+    const buf/l/u8/nsKeysBuf bufNew l/u8: /mCount.
+    const buf/s1StructDef/s1Stubs bufNew s1StructDef: u64:8.
+    const buf/namedStructDef/nsStubs bufNew namedStructDef: u64:8.
+    const buf/brandDef/bStubs bufNew brandDef: u64:8.
+    const buf/enumDef/eStubs bufNew enumDef: u64:8.
     let u64/mi u64:0.
     while lt /mi /mCount
         const parsedMod/pm get /mods /mi.
-        const u32/mIdx conv /mi u32.
+        const u32/mIdx conv u32: /mi.
         if field /pm u32:3
             let u64/prev u64:0.
             while lt /prev /mi
@@ -3910,7 +3909,10 @@ v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv
                                 field /od u32:0
                                 eq field /od u32:1 } /tdc
                 bufPush /als
-                    structNew aliasEntry: /alRaw u8:0 conv /k u32 } }.
+                    structNew aliasEntry:
+                        /alRaw u8:0
+                        conv u32: /k
+                    }.
             set /k add /k u64:1.
         set /k u64:0.
         while lt /k len /nsStubList
@@ -3925,7 +3927,10 @@ v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv
                                 field /od u32:0
                                 eq field /od u32:1 } /tdc
                 bufPush /als
-                    structNew aliasEntry: /alRaw u8:1 conv /k u32 } }.
+                    structNew aliasEntry:
+                        /alRaw u8:1
+                        conv u32: /k
+                    }.
             set /k add /k u64:1.
         set /k u64:0.
         while lt /k len /bStubList
@@ -3940,7 +3945,10 @@ v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv
                                 field /od u32:0
                                 eq field /od u32:1 } /tdc
                 bufPush /als
-                    structNew aliasEntry: /alRaw u8:2 conv /k u32 } }.
+                    structNew aliasEntry:
+                        /alRaw u8:2
+                        conv u32: /k
+                    }.
             set /k add /k u64:1.
         set /k u64:0.
         while lt /k len /eStubList
@@ -3955,7 +3963,10 @@ v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv
                                 field /od u32:0
                                 eq field /od u32:1 } /tdc
                 bufPush /als
-                    structNew aliasEntry: /alRaw u8:3 conv /k u32 } }.
+                    structNew aliasEntry:
+                        /alRaw u8:3
+                        conv u32: /k
+                    }.
             set /k add /k u64:1.
         return.
     const l/u8/orig field /ts u32:2.
@@ -3968,7 +3979,10 @@ v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv
                     eq field /d u32:0 } /depMod
                     and field /d u32:1 } eq field /d u32:3 } /orig
             bufPush /als
-                structNew aliasEntry: /localName u8:0 conv /k u32 } }.
+                structNew aliasEntry:
+                    /localName u8:0
+                    conv u32: /k
+                }.
         set /k add /k u64:1.
     set /k u64:0.
     while lt /k len /nsStubList
@@ -3978,7 +3992,10 @@ v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv
                     eq field /d u32:0 } /depMod
                     and field /d u32:1 } eq field /d u32:3 } /orig
             bufPush /als
-                structNew aliasEntry: /localName u8:1 conv /k u32 } }.
+                structNew aliasEntry:
+                    /localName u8:1
+                    conv u32: /k
+                }.
         set /k add /k u64:1.
     set /k u64:0.
     while lt /k len /bStubList
@@ -3988,7 +4005,10 @@ v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv
                     eq field /d u32:0 } /depMod
                     and field /d u32:1 } eq field /d u32:4 } /orig
             bufPush /als
-                structNew aliasEntry: /localName u8:2 conv /k u32 } }.
+                structNew aliasEntry:
+                    /localName u8:2
+                    conv u32: /k
+                }.
         set /k add /k u64:1.
     set /k u64:0.
     while lt /k len /eStubList
@@ -3998,7 +4018,10 @@ v/void/pushDepModTypeAliases buf/aliasEntry/als compEnv/stubEnv
                     eq field /d u32:0 } /depMod
                     and field /d u32:1 } eq field /d u32:3 } /orig
             bufPush /als
-                structNew aliasEntry: /localName u8:3 conv /k u32 } }.
+                structNew aliasEntry:
+                    /localName u8:3
+                    conv u32: /k
+                }.
         set /k add /k u64:1.
 
 : Resolves imported type aliases per module before type
@@ -4008,11 +4031,11 @@ v/l/l/aliasEntry/resolveModuleTypeAliases l/parsedMod/mods
         compEnv/stubEnv
     const u64/mCount len /mods.
     const buf/l/aliasEntry/typeAliasesPerMod
-        bufNew l/aliasEntry /mCount.
+        bufNew l/aliasEntry: /mCount.
     let u64/mi u64:0.
     while lt /mi /mCount
         const parsedMod/pm get /mods /mi.
-        const buf/aliasEntry/als bufNew aliasEntry u64:8.
+        const buf/aliasEntry/als bufNew aliasEntry: u64:8.
         foreach useItem/ui: field /pm u32:6
             const l/u8/depKey field /ui u32:1.
             let b/foundDep false.
@@ -4028,7 +4051,7 @@ v/l/l/aliasEntry/resolveModuleTypeAliases l/parsedMod/mods
                     set /foundDep true.
                     pushDepModTypeAliases /als
                         /stubEnv
-                        conv /di u32
+                        conv u32: /di
                         /ts
                         /alRaw.
                 set /di add /di u64:1.
@@ -4046,16 +4069,17 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
     const u64/mCount len /mods.
     const l/l/u8/nsKeysList field /stubEnv u32:2.
     const buf/s1StructDef/s1Full
-        bufNew s1StructDef len field /stubEnv u32:3.
+        bufNew s1StructDef: len field /stubEnv u32:3.
     const buf/namedStructDef/nsFull
-        bufNew namedStructDef len field /stubEnv u32:4.
-    const buf/brandDef/bFull bufNew brandDef len field /stubEnv u32:5.
-    const buf/enumDef/eFull bufNew enumDef len field /stubEnv u32:6.
+        bufNew namedStructDef: len field /stubEnv u32:4.
+    const buf/brandDef/bFull
+        bufNew brandDef: len field /stubEnv u32:5.
+    const buf/enumDef/eFull bufNew enumDef: len field /stubEnv u32:6.
     let u64/mi u64:0.
     while lt /mi /mCount
         const parsedMod/pm get /mods /mi.
         const b/isSr field /pm u32:0.
-        const u32/mIdx conv /mi u32.
+        const u32/mIdx conv u32: /mi.
         const modScope/tScope
             structNew modScope:
                 /mIdx
@@ -4063,7 +4087,7 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 l/synthImport: }
             }.
         foreach rawStruct/rs: field /pm u32:7
-            const buf/rType/fts bufNew rType len field /rs u32:3.
+            const buf/rType/fts bufNew rType: len field /rs u32:3.
             foreach fieldDecl/fd: field /rs u32:3
                 bufPush /fts
                     canonType /stubEnv /tScope /isSr field /fd u32:1.
@@ -4077,7 +4101,7 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 }.
         foreach rawStruct/ns: field /pm u32:8
             const buf/namedFieldDef/nfs
-                bufNew namedFieldDef len field /ns u32:3.
+                bufNew namedFieldDef: len field /ns u32:3.
             let u64/fi u64:0.
             while lt /fi len field /ns u32:3
                 const fieldDecl/fd get field /ns u32:3 } /fi.
@@ -4120,8 +4144,8 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 }.
         foreach rawEnum/re: field /pm u32:10
             const l/variantDecl/rawVars field /re u32:3.
-            const buf/enumVarDef/evs bufNew enumVarDef len /rawVars.
-            const buf/rType/slots bufNew rType len /rawVars.
+            const buf/enumVarDef/evs bufNew enumVarDef: len /rawVars.
+            const buf/rType/slots bufNew rType: len /rawVars.
             let u64/vi u64:0.
             while lt /vi len /rawVars
                 const variantDecl/vd get /rawVars /vi.
@@ -4140,7 +4164,7 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                             true
                             field /vd u32:2.
                     if eq field /pty u32:0 } u8:17 } fault.
-                    const u32/slotIdx conv len /slots } u32.
+                    const u32/slotIdx conv u32: len /slots.
                     bufPush /slots /pty.
                     bufPush /evs
                         structNew enumVarDef:
@@ -4180,13 +4204,13 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
     checkAllTypeCycles /typedEnv.
     : Reject duplicate `pub` type names across namespace strata.
     const buf/tup: u32 l/u8 }/pubTypeBuf
-        bufNew tup: u32 l/u8 } u64:32.
+        bufNew tup: u32 l/u8 }: u64:32.
     foreach s1StructDef/d: /s1List
         if
                 and
                     field /d u32:1
                     field
-                        get /mods conv field /d u32:0 } u64
+                        get /mods conv u64: field /d u32:0
                         u32:3
             bufPush /pubTypeBuf
                 tupNew: field /d u32:0 } field /d u32:3 } }.
@@ -4195,7 +4219,7 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 and
                     field /d u32:1
                     field
-                        get /mods conv field /d u32:0 } u64
+                        get /mods conv u64: field /d u32:0
                         u32:3
             bufPush /pubTypeBuf
                 tupNew: field /d u32:0 } field /d u32:3 } }.
@@ -4204,7 +4228,7 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 and
                     field /d u32:1
                     field
-                        get /mods conv field /d u32:0 } u64
+                        get /mods conv u64: field /d u32:0
                         u32:3
             bufPush /pubTypeBuf
                 tupNew: field /d u32:0 } field /d u32:4 } }.
@@ -4213,7 +4237,7 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                 and
                     field /d u32:1
                     field
-                        get /mods conv field /d u32:0 } u64
+                        get /mods conv u64: field /d u32:0
                         u32:3
             bufPush /pubTypeBuf
                 tupNew: field /d u32:0 } field /d u32:3 } }.
@@ -4230,9 +4254,9 @@ v/compEnv/canonicalizeCompEnvTypes l/parsedMod/mods compEnv/stubEnv
                         and
                             eq
                                 get /nsKeysList
-                                    conv field /ta u32:0 } u64
+                                    conv u64: field /ta u32:0
                                 get /nsKeysList
-                                    conv field /tb u32:0 } u64
+                                    conv u64: field /tb u32:0
                             eq field /ta u32:1 } field /tb u32:1
                 fault.
             set /ptj add /ptj u64:1.
@@ -4254,7 +4278,7 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
     while lt /mi /mCount
         const parsedMod/pm get /mods /mi.
         const b/isSr field /pm u32:0.
-        const u32/mIdx conv /mi u32.
+        const u32/mIdx conv u32: /mi.
         const modScope/tScope
             structNew modScope:
                 /mIdx
@@ -4274,20 +4298,18 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
                                     and
                                         field
                                             get /mods
-                                                conv
+                                                conv u64:
                                                     field
                                                         /pvd
                                                         u32:0
-                                                    u64
                                             u32:3
                                         and
                                             eq
                                                 get /nsKeysList
-                                                    conv
+                                                    conv u64:
                                                         field
                                                             /pvd
                                                             u32:0
-                                                        u64
                                                 field /pm u32:5
                                             eq
                                                 field /pvd u32:3
@@ -4322,7 +4344,7 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
                     /rawRet.
                 else
                     bridgeS1TypeForSr /nsKeysList /s1List /rawRet.
-            const buf/rType/ptys bufNew rType len field /rr u32:4.
+            const buf/rType/ptys bufNew rType: len field /rr u32:4.
             foreach paramDecl/pd: field /rr u32:4
                 const rType/rawPty
                     canonType /typedEnv /tScope /isSr field /pd u32:0.
@@ -4350,12 +4372,12 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
                                 and
                                     field
                                         get /mods
-                                            conv /prevMod u64
+                                            conv u64: /prevMod
                                         u32:3
                                     and
                                         eq
                                             get /nsKeysList
-                                                conv /prevMod u64
+                                                conv u64: /prevMod
                                             field /pm u32:5
                                         and
                                             field /rr u32:0
@@ -4375,7 +4397,7 @@ v/void/registerModuleConstsAndRoutines l/parsedMod/mods
                             concat
                                 b"__sr_ovl_"
                                 concat
-                                    u64ToAsciiDec conv /mIdx u64
+                                    u64ToAsciiDec conv u64: /mIdx
                                     concat
                                         b"_"
                                         concat
@@ -4460,9 +4482,7 @@ v/b/calleeMayFault l/parsedMod/mods l/b/isSrList l/routDef/rRawList
             const tup: b dcVal }/cod1 field /cand1 u32:2.
             if
                     and
-                        not
-                            get /isSrList
-                                conv field /cand1 u32:0 } u64
+                        not get /isSrList conv u64: field /cand1 u32:0
                         and
                             field /cod1 u32:0
                             eq field /cod1 u32:1 } /tdc
@@ -4484,13 +4504,13 @@ v/b/calleeMayFault l/parsedMod/mods l/b/isSrList l/routDef/rRawList
         const symRef/ts field /ui u32:2.
         const l/u8/alRaw field /ui u32:3.
         let u64/di u64:0.
-        while lt /di conv /cMod u64
+        while lt /di conv u64: /cMod
             const parsedMod/dpm get /mods /di.
             if and field /dpm u32:3 } eq field /dpm u32:5 } /depKey
                 if
                         depModExportMayFault /rRawList
                             /s1Fault
-                            conv /di u32
+                            conv u32: /di
                             /ts
                             /alRaw
                             /cname
@@ -4514,9 +4534,9 @@ v/l/routDef/propagateStageLFaults l/parsedMod/mods l/b/isSrList
             const u32/cMod field /caller u32:0.
             if
                     and
-                        not get /isSrList conv /cMod u64
+                        not get /isSrList conv u64: /cMod
                         not get /s1Fault /rci
-                const parsedMod/cpm get /mods conv /cMod u64.
+                const parsedMod/cpm get /mods conv u64: /cMod.
                 const l/exprNode/calls get /s1Calls /rci.
                 let b/hitsFault false.
                 foreach exprNode/ce: /calls
@@ -4533,16 +4553,14 @@ v/l/routDef/propagateStageLFaults l/parsedMod/mods l/b/isSrList
                     bufSet /s1Fault /rci true.
                     set /mfChanged true.
             set /rci add /rci u64:1.
-    const buf/routDef/rFinal bufNew routDef /rCount.
+    const buf/routDef/rFinal bufNew routDef: /rCount.
     let u64/rfi u64:0.
     while lt /rfi /rCount
         const routDef/curRd get /rRawList /rfi.
         const l/u8/finalEmit
             if
                     and
-                        not
-                            get /isSrList
-                                conv field /curRd u32:0 } u64
+                        not get /isSrList conv u64: field /curRd u32:0
                         get /s1Fault /rfi
                 b"".
             else
@@ -4582,7 +4600,10 @@ v/void/pushDepModSymAliases buf/aliasEntry/als l/valDef/vList
                                 field /od u32:0
                                 eq field /od u32:1 } /tdc
                 bufPush /als
-                    structNew aliasEntry: /alRaw u8:4 conv /k u32 } }.
+                    structNew aliasEntry:
+                        /alRaw u8:4
+                        conv u32: /k
+                    }.
             set /k add /k u64:1.
         set /k u64:0.
         while lt /k len /rList
@@ -4597,7 +4618,10 @@ v/void/pushDepModSymAliases buf/aliasEntry/als l/valDef/vList
                                 field /od u32:0
                                 eq field /od u32:1 } /tdc
                 bufPush /als
-                    structNew aliasEntry: /alRaw u8:5 conv /k u32 } }.
+                    structNew aliasEntry:
+                        /alRaw u8:5
+                        conv u32: /k
+                    }.
             set /k add /k u64:1.
         return.
     const l/u8/orig field /ts u32:2.
@@ -4610,7 +4634,10 @@ v/void/pushDepModSymAliases buf/aliasEntry/als l/valDef/vList
                     eq field /vd u32:0 } /depMod
                     and field /vd u32:1 } eq field /vd u32:3 } /orig
             bufPush /als
-                structNew aliasEntry: /localName u8:4 conv /k u32 } }.
+                structNew aliasEntry:
+                    /localName u8:4
+                    conv u32: /k
+                }.
         set /k add /k u64:1.
     set /k u64:0.
     while lt /k len /rList
@@ -4620,7 +4647,10 @@ v/void/pushDepModSymAliases buf/aliasEntry/als l/valDef/vList
                     eq field /rd u32:0 } /depMod
                     and field /rd u32:1 } eq field /rd u32:3 } /orig
             bufPush /als
-                structNew aliasEntry: /localName u8:5 conv /k u32 } }.
+                structNew aliasEntry:
+                    /localName u8:5
+                    conv u32: /k
+                }.
         set /k add /k u64:1.
 
 : Builds the per-module `modScope` list combining type, value, and
@@ -4630,12 +4660,12 @@ v/void/pushDepModSymAliases buf/aliasEntry/als l/valDef/vList
 v/l/modScope/buildModuleScopes l/parsedMod/mods
         l/l/aliasEntry/typeAliasLists l/valDef/vList l/routDef/rList
     const u64/mCount len /mods.
-    const buf/modScope/scopesBuf bufNew modScope /mCount.
+    const buf/modScope/scopesBuf bufNew modScope: /mCount.
     let u64/mi u64:0.
     while lt /mi /mCount
         const parsedMod/pm get /mods /mi.
-        const u32/mIdx conv /mi u32.
-        const buf/aliasEntry/als bufNew aliasEntry u64:16.
+        const u32/mIdx conv u32: /mi.
+        const buf/aliasEntry/als bufNew aliasEntry: u64:16.
         bufExtend /als get /typeAliasLists /mi.
         foreach useItem/ui: field /pm u32:6
             const l/u8/depKey field /ui u32:1.
@@ -4651,7 +4681,7 @@ v/l/modScope/buildModuleScopes l/parsedMod/mods
                     pushDepModSymAliases /als
                         /vList
                         /rList
-                        conv /di u32
+                        conv u32: /di
                         /ts
                         /alRaw.
                 set /di add /di u64:1.
@@ -4673,10 +4703,10 @@ v/tup: compEnv l/modScope }/buildCompEnv l/parsedMod/mods
         resolveModuleTypeAliases /mods /stubEnv.
     const compEnv/typedEnv
         canonicalizeCompEnvTypes /mods /stubEnv /typeAliasLists.
-    const buf/valDef/vFull bufNew valDef u64:16.
-    const buf/routDef/rFull bufNew routDef u64:32.
-    const buf/b/s1Fault bufNew b u64:32.
-    const buf/l/exprNode/s1Calls bufNew l/exprNode u64:32.
+    const buf/valDef/vFull bufNew valDef: u64:16.
+    const buf/routDef/rFull bufNew routDef: u64:32.
+    const buf/b/s1Fault bufNew b: u64:32.
+    const buf/l/exprNode/s1Calls bufNew l/exprNode: u64:32.
     registerModuleConstsAndRoutines /mods
         /typedEnv
         /typeAliasLists
@@ -4812,7 +4842,7 @@ v/rType/resolveValueRefType compEnv/env modScope/mScope fnCtx/fctx
                     field
                         get
                             field /env u32:7
-                            conv field /ae u32:2 } u64
+                            conv u64: field /ae u32:2
                         u32:4.
         fault.
 
@@ -4846,7 +4876,7 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
                 if not paramsMatchArgs field /rd u32:6 } /argTys
                     fault.
                 return
-                    tupNew: false conv /i u32 } field /rd u32:5 } }.
+                    tupNew: false conv u32: /i } field /rd u32:5 } }.
             set /i add /i u64:1.
         fault.
     else
@@ -4859,7 +4889,7 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
                 if not paramsMatchArgs field /ns u32:2 } /argTys
                     fault.
                 return
-                    tupNew: true conv /ni u32 } field /ns u32:1 } }.
+                    tupNew: true conv u32: /ni } field /ns u32:1 } }.
         let u32/matchCount u32:0.
         let u32/matchedIdx u32:0.
         let rType/matchedRet primType u8:0.
@@ -4873,7 +4903,7 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
                         eq field /rd u32:3 } /name
                 if paramsMatchArgs field /rd u32:6 } /argTys
                     set /matchCount add /matchCount u32:1.
-                    set /matchedIdx conv /i u32.
+                    set /matchedIdx conv u32: /i.
                     set /matchedRet field /rd u32:5.
             set /i add /i u64:1.
         foreach aliasEntry/ae: field /mScope u32:1
@@ -4882,7 +4912,7 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
                         eq field /ae u32:0 } /name
                         eq field /ae u32:1 } u8:5
                 const u32/rIdx field /ae u32:2.
-                const routDef/rd get /rs conv /rIdx u64.
+                const routDef/rd get /rs conv u64: /rIdx.
                 if paramsMatchArgs field /rd u32:6 } /argTys
                     set /matchCount add /matchCount u32:1.
                     set /matchedIdx /rIdx.
@@ -4890,7 +4920,7 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
         if ne /matchCount u32:1 } fault.
         if
                 eq
-                    len field get /rs conv /matchedIdx u64 } } u32:4
+                    len field get /rs conv u64: /matchedIdx } } u32:4
                     u64:0
             fault.
         tupNew: false /matchedIdx /matchedRet }.
@@ -4918,7 +4948,7 @@ v/rType/inferBlockExprType compEnv/env modScope/mScope fnCtx/fctx
     foreach exprNode/st: /args
         if eq field /st u32:0 } u8:15
             const rawRoutine/nr get field /st u32:10 } u64:0.
-            const buf/rType/nps bufNew rType len field /nr u32:4.
+            const buf/rType/nps bufNew rType: len field /nr u32:4.
             foreach paramDecl/npd: field /nr u32:4
                 bufPush /nps
                     canonType /env /mScope true field /npd u32:0.
@@ -5125,7 +5155,7 @@ v/rType/inferExprType compEnv/env modScope/mScope fnCtx/fctx
             unaryRType u8:16
                 canonType /env /mScope true get /rts u64:0.
     if eq /k u8:7
-        const buf/rType/slots bufNew rType len /args.
+        const buf/rType/slots bufNew rType: len /args.
         let b/anyNever false.
         foreach exprNode/el: /args
             const rType/et inferExprType /env /mScope /fctx /el.
@@ -5140,16 +5170,16 @@ v/rType/inferExprType compEnv/env modScope/mScope fnCtx/fctx
             inferExprType /env /mScope /fctx get /args u64:0.
         if eq field /bt u32:0 } u8:1 } return primType u8:1.
         if eq field /bt u32:0 } u8:18
-            return get field /bt u32:2 } conv /aux u64.
+            return get field /bt u32:2 } conv u64: /aux.
         if eq field /bt u32:0 } u8:21
             return
                 get
                     field
                         get
                             field /env u32:3
-                            conv field /bt u32:1 } u64
+                            conv u64: field /bt u32:1
                         u32:4
-                    conv /aux u64.
+                    conv u64: /aux.
         fault.
     if eq /k u8:9
         return inferExprType /env /mScope /fctx get /args u64:0.
@@ -5162,7 +5192,7 @@ v/rType/inferExprType compEnv/env modScope/mScope fnCtx/fctx
             resolveValueRefType /env /mScope /fctx field /node u32:5.
     if and ge /k u8:12 } le /k u8:15 } } return primType u8:0.
     if eq /k u8:16
-        const buf/rType/atys bufNew rType len /args.
+        const buf/rType/atys bufNew rType: len /args.
         foreach exprNode/a: /args
             bufPush /atys inferExprType /env /mScope /fctx /a.
         const tup: b u32 rType }/cr
@@ -5224,7 +5254,7 @@ v/rType/inferExprType compEnv/env modScope/mScope fnCtx/fctx
         if eq field /bt u32:0 } u8:1 } return primType u8:1.
         if ne field /bt u32:0 } u8:22 } fault.
         const namedStructDef/nd
-            get field /env u32:4 } conv field /bt u32:1 } u64.
+            get field /env u32:4 } conv u64: field /bt u32:1.
         foreach namedFieldDef/nf: field /nd u32:4
             if eq field /nf u32:0 } field /node u32:3
                 return field /nf u32:1.
@@ -5252,7 +5282,7 @@ v/rType/inferExprType compEnv/env modScope/mScope fnCtx/fctx
         if eq field /bt u32:0 } u8:1 } return primType u8:1.
         if ne field /bt u32:0 } u8:23 } fault.
         const brandDef/bd
-            get field /env u32:5 } conv field /bt u32:1 } u64.
+            get field /env u32:5 } conv u64: field /bt u32:1.
         if
                 and
                     field /bd u32:2
@@ -5347,7 +5377,7 @@ v/void/emitResultErrScalar buf/dcVal/out u8/k u8/errTag
     emitShort /out u32:312.
     emitTypedU64 /out scalarFormatId /k } u64:0.
     emitShort /out u32:312.
-    emitTypedU64 /out u32:203 conv /errTag u64.
+    emitTypedU64 /out u32:203 conv u64: /errTag.
     emitShort /out u32:2216.
 
 : Emits a local variable reference (`/name`) to `out`.
@@ -5502,7 +5532,7 @@ v/void/lowerTypedIntLit buf/dcVal/out l/u8/selfNsKey l/useItem/uses
         emitShort /out u32:2578.
         emitFormat /out u32:207.
         foreach u32/limb: field /bi u32:1
-            emitTypedU64 /out u32:207 conv /limb u64.
+            emitTypedU64 /out u32:207 conv u64: /limb.
         emitShort /out u32:2579.
         emitShort /out u32:2220.
         return.
@@ -6452,7 +6482,7 @@ v/void/lowerTotalAddSubMulOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op u8/lk exprNode/a exprNode/b
-    const u64/ofs conv sub /op u32:2553 } u64.
+    const u64/ofs conv u64: sub /op u32:2553.
     if eq /lk u8:10
         emitStdCall2 /out
             /stdImports
@@ -7654,7 +7684,7 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
                 /gensym
                 /b.
             return true.
-        const u64/ofs conv sub /op u32:2537 } u64.
+        const u64/ofs conv u64: sub /op u32:2537.
         if eq /lk u8:8
             emitStdCall2 /out
                 /stdImports
@@ -7796,7 +7826,7 @@ v/void/lowerTotalShiftOp buf/dcVal/out compEnv/env modScope/mScope
     emitShort /out u32:2448.
     emitShort /out u32:2540.
     emitLocalVarRef /out /tc.
-    emitTypedU64 /out u32:207 conv fixedBitWidth /lk } u64.
+    emitTypedU64 /out u32:207 conv u64: fixedBitWidth /lk.
     emitResultErrScalar /out /lk u8:0.
     emitShort /out u32:2215.
     emitDcNumU64 /out u64:3.
@@ -8626,7 +8656,7 @@ v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
             }.
     if eq /sk u8:24
         const enumDef/ed
-            get field /env u32:6 } conv field /st u32:1 } u64.
+            get field /env u32:6 } conv u64: field /st u32:1.
         return field /ed u32:4.
     fault.
 
@@ -8684,7 +8714,7 @@ v/void/emitMatchArmBody buf/dcVal/out compEnv/env modScope/mScope
         const rType/bTy canonType /env /mScope true field /arm u32:2.
         if ne /bTy field /vDef u32:2 } } fault.
         const l/u8/bName field /arm u32:3.
-        const u64/slot add u64:1 conv field /vDef u32:3 } u64.
+        const u64/slot add u64:1 conv u64: field /vDef u32:3.
         emitShort /out u32:2213.
         emitShort /out u32:2199.
         emitShort /out u32:316.
@@ -8744,7 +8774,7 @@ v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym symRef/sym l/exprNode/args
-    const buf/rType/atys bufNew rType len /args.
+    const buf/rType/atys bufNew rType: len /args.
     foreach exprNode/a: /args
         bufPush /atys inferExprType /env /mScope /fctx /a.
     const tup: b u32 rType }/cr
@@ -8754,7 +8784,7 @@ v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope
         emitIdent /out field /sym u32:2.
     else
         const u32/rIdx field /cr u32:1.
-        const routDef/rd get field /env u32:8 } conv /rIdx u64.
+        const routDef/rd get field /env u32:8 } conv u64: /rIdx.
         const u32/defMod field /rd u32:0.
         const tup: b dcVal }/optDc field /rd u32:2.
         const l/u8/origName field /rd u32:3.
@@ -8763,7 +8793,7 @@ v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope
             if ne /defMod field /mScope u32:0
                 recordCrossDcImport /crossDcs
                     /uses
-                    get field /env u32:1 } conv /defMod u64
+                    get field /env u32:1 } conv u64: /defMod
                     field /sym u32:1.
             emitAtom /out field /sym u32:1.
         elif eq /defMod field /mScope u32:0
@@ -8771,14 +8801,14 @@ v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope
         elif field /optDc u32:0
             recordCrossDcImport /crossDcs
                 /uses
-                get field /env u32:1 } conv /defMod u64
+                get field /env u32:1 } conv u64: /defMod
                 field /optDc u32:1.
             emitAtom /out field /optDc u32:1.
         elif eq /emitName /origName
             emitIdent /out field /sym u32:2.
         else
             const l/l/dcVal/nsSegs
-                get field /env u32:1 } conv /defMod u64.
+                get field /env u32:1 } conv u64: /defMod.
             emitIdent /out
                 findOrAddSynthImport /synths
                     u8:5
@@ -8824,7 +8854,7 @@ v/void/lowerBlockExpr buf/dcVal/out compEnv/env modScope/mScope
                     }.
         elif eq /psk u8:15
             const rawRoutine/nr get field /st u32:10 } u64:0.
-            const buf/rType/nps bufNew rType len field /nr u32:4.
+            const buf/rType/nps bufNew rType: len field /nr u32:4.
             foreach paramDecl/npd: field /nr u32:4
                 bufPush /nps
                     canonType /env /mScope true field /npd u32:0.
@@ -8881,7 +8911,7 @@ v/void/lowerNamedStructNewExpr buf/dcVal/out compEnv/env
         resolveTypeSym /env /mScope true field /node u32:5.
     if ne field /sr u32:0 } u8:22 } fault.
     const u32/defIdx field /sr u32:1.
-    const namedStructDef/nd get field /env u32:4 } conv /defIdx u64.
+    const namedStructDef/nd get field /env u32:4 } conv u64: /defIdx.
     const l/namedFieldDef/declFields field /nd u32:4.
     const l/fieldInit/inits field /node u32:8.
     const u64/m len /declFields.
@@ -8897,7 +8927,7 @@ v/void/lowerNamedStructNewExpr buf/dcVal/out compEnv/env
                 fault.
             set /ij add /ij u64:1.
         set /ii add /ii u64:1.
-    const buf/u64/permBuf bufNew u64 /m.
+    const buf/u64/permBuf bufNew u64: /m.
     let b/inOrder true.
     let u64/di u64:0.
     while lt /di /m
@@ -8941,7 +8971,7 @@ v/void/lowerNamedStructNewExpr buf/dcVal/out compEnv/env
             set /j add /j u64:1.
         emitShort /out u32:2220.
         return.
-    const buf/l/u8/tmpsBuf bufNew l/u8 /m.
+    const buf/l/u8/tmpsBuf bufNew l/u8: /m.
     emitShort /out u32:2213.
     let u64/si u64:0.
     while lt /si /m
@@ -9019,7 +9049,7 @@ v/void/lowerEnumVariantExpr buf/dcVal/out compEnv/env modScope/mScope
         resolveTypeSym /env /mScope true field /node u32:5.
     if ne field /sr u32:0 } u8:24 } fault.
     const u32/defIdx field /sr u32:1.
-    const enumDef/ed get field /env u32:6 } conv /defIdx u64.
+    const enumDef/ed get field /env u32:6 } conv u64: /defIdx.
     const u64/vi resolveEnumVariantIndex /ed field /node u32:3.
     const enumVarDef/ev get field /ed u32:4 } /vi.
     if field /ev u32:1
@@ -9055,7 +9085,7 @@ v/void/lowerEnumVariantExpr buf/dcVal/out compEnv/env modScope/mScope
     const l/rType/slots field /ed u32:5.
     let u64/si u64:0.
     while lt /si len /slots
-        if and field /ev u32:1 } eq conv /si u32 } field /ev u32:3
+        if and field /ev u32:1 } eq conv u32: /si } field /ev u32:3
             lowerExpr /out
                 /env
                 /mScope
@@ -9272,7 +9302,7 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
             canonType /env /mScope true get /rts u64:0.
         if ne field /targetTy u32:0 } u8:23 } fault.
         const brandDef/bd
-            get field /env u32:5 } conv field /targetTy u32:1 } u64.
+            get field /env u32:5 } conv u64: field /targetTy u32:1.
         if
                 and
                     field /bd u32:2
@@ -9332,7 +9362,7 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
         return.
     if ne field /bt u32:0 } u8:23 } fault.
     const brandDef/bd
-        get field /env u32:5 } conv field /bt u32:1 } u64.
+        get field /env u32:5 } conv u64: field /bt u32:1.
     if and field /bd u32:2 } ne field /bd u32:0 } field /mScope u32:0
         fault.
     emitShort /out u32:2547.
@@ -9373,7 +9403,7 @@ v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope
         return.
     const u8/stKind field /st u32:0.
     const l/enumVarDef/domainVars matchDomainVariants /env /st.
-    const buf/u64/armVisBuf bufNew u64 len /arms.
+    const buf/u64/armVisBuf bufNew u64: len /arms.
     let u64/ai u64:0.
     while lt /ai len /arms
         const u64/vi
@@ -9734,7 +9764,7 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
         emitShort /out u32:2220.
         return.
     if eq /k u8:5
-        emitTypedU64 /out u32:203 conv /aux u64.
+        emitTypedU64 /out u32:203 conv u64: /aux.
         return.
     if eq /k u8:6
         emitShort /out u32:2578.
@@ -9794,7 +9824,7 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
             /synths
             /gensym
             get /args u64:0.
-        emitDcNumU64 /out conv /aux u64.
+        emitDcNumU64 /out conv u64: /aux.
         return.
     if eq /k u8:9
         emitShort /out u32:2548.
@@ -9809,7 +9839,7 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
             /synths
             /gensym
             get /args u64:0.
-        emitDcNumU64 /out conv /aux u64.
+        emitDcNumU64 /out conv u64: /aux.
         lowerExpr /out
             /env
             /mScope
@@ -10256,7 +10286,7 @@ v/void/lowerExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             return.
         if ne field /bt u32:0 } u8:22 } fault.
         const namedStructDef/nd
-            get field /env u32:4 } conv field /bt u32:1 } u64.
+            get field /env u32:4 } conv u64: field /bt u32:1.
         const u64/fIdx resolveNamedFieldIndex /nd field /node u32:3.
         emitShort /out u32:2547.
         lowerExpr /out
@@ -10290,7 +10320,7 @@ v/void/lowerExpr buf/dcVal/out compEnv/env modScope/mScope fnCtx/fctx
             return.
         if ne field /bt u32:0 } u8:22 } fault.
         const namedStructDef/nd
-            get field /env u32:4 } conv field /bt u32:1 } u64.
+            get field /env u32:4 } conv u64: field /bt u32:1.
         const u64/fIdx resolveNamedFieldIndex /nd field /node u32:3.
         emitShort /out u32:2548.
         lowerExpr /out
@@ -10401,7 +10431,7 @@ v/void/lowerRoutine buf/dcVal/out compEnv/env modScope/mScope
     emitIdent /out /emitName.
     const l/paramDecl/params field /rr u32:4.
     const buf/localVar/pVarsBuf
-        bufNew localVar add len /outerVars } len /params.
+        bufNew localVar: add len /outerVars } len /params.
     bufExtend /pVarsBuf /outerVars.
     foreach paramDecl/pd: /params
         const rType/pty canonType /env /mScope true field /pd u32:0.
@@ -10482,11 +10512,12 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
     const u32/mIdx field /mScope u32:0.
     const l/u8/selfNsKey field /pm u32:5.
     const l/useItem/uses field /pm u32:6.
-    const buf/dcVal/bodyBuf bufNew dcVal u64:256.
-    const buf/tup: u8 dcVal }/stdImports bufNew tup: u8 dcVal } u64:8.
+    const buf/dcVal/bodyBuf bufNew dcVal: u64:256.
+    const buf/tup: u8 dcVal }/stdImports
+        bufNew tup: u8 dcVal }: u64:8.
     const buf/tup: l/l/dcVal dcVal }/crossDcs
-        bufNew tup: l/l/dcVal dcVal } u64:4.
-    const buf/synthImport/synths bufNew synthImport u64:4.
+        bufNew tup: l/l/dcVal dcVal }: u64:4.
+    const buf/synthImport/synths bufNew synthImport: u64:4.
     const buf/u64/gensym bufFill u64:0 u64:1.
     : 1. Named structs -> positional StageL 3 structs (`Dc 2217 .. Dc
     : 2218`).
@@ -10579,7 +10610,7 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
     : 5. Top-level routines (`Dc 2203 .. Dc 2204`), using
     : disambiguated
     : `emitName` from `compEnv`.
-    const buf/l/u8/emitNamesBuf bufNew l/u8 len field /pm u32:12.
+    const buf/l/u8/emitNamesBuf bufNew l/u8: len field /pm u32:12.
     foreach routDef/rd: field /env u32:8
         if eq field /rd u32:0 } /mIdx
             bufPush /emitNamesBuf field /rd u32:4.
@@ -10648,7 +10679,7 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
 v/l/parsedMod/parseAllModules l/dcVal/tokens
     let u64/cur skipComments /tokens u64:0.
     if ge /cur len /tokens } } fault.
-    const buf/parsedMod/mods bufNew parsedMod u64:4.
+    const buf/parsedMod/mods bufNew parsedMod: u64:4.
     while lt /cur len /tokens
         const u32/sid dcShortId get /tokens /cur.
         if eq /sid u32:2192
@@ -10679,7 +10710,7 @@ v/l/dcVal/stager3ToStagel3Tokens l/dcVal/tokens
     const tup: compEnv l/modScope }/built buildCompEnv /mods.
     const compEnv/env field /built u32:0.
     const l/modScope/scopes field /built u32:1.
-    const buf/dcVal/out bufNew dcVal len /tokens.
+    const buf/dcVal/out bufNew dcVal: len /tokens.
     let u64/mi u64:0.
     while lt /mi len /mods
         const parsedMod/pm get /mods /mi.

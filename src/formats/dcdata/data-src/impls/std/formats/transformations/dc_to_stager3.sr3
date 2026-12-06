@@ -52,14 +52,14 @@ use std/formats/dcstring/converter_chain:
 
 : Declarative document evaluation variable binding `(name, value)`.
 : @dc l8590004216
-pub struct docBinding
+pub struct docBinding:
     u64/scopeDepth.
     l/dc/identName.
     l/dc/valTokens.
 
 : Result of evaluating a declarative document value expression.
 : @dc l8590004217
-pub struct docValStepRes
+pub struct docValStepRes:
     capClient/cli.
     b/ok.
     l/dc/valTokens.
@@ -68,7 +68,7 @@ pub struct docValStepRes
 
 : Result of evaluating a declarative document token range.
 : @dc l8590004218
-pub struct docStreamRes
+pub struct docStreamRes:
     capClient/cli.
     b/ok.
     l/dc/outTokens.
@@ -83,7 +83,7 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
         l/docBinding/initEnv
     let capClient/curCli /cli.
     let l/docBinding/env /initEnv.
-    let buf/dc/out bufNew dc wrapSub len /tokens } /startPos.
+    let buf/dc/out bufNew dc: wrapSub len /tokens } /startPos.
     let u64/pos /startPos.
     let b/foundCloser false.
     const u64/n len /tokens.
@@ -105,14 +105,14 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
         if /expectCloser
             const capBoolRes/clMatch
                 docTokMatchesRole /curCli /tok /closerRoleDc.
-            set /curCli field /clMatch cli.
-            if not field /clMatch ok
+            set /curCli field /clMatch cli:.
+            if not field /clMatch ok:
                 return
                     docStreamFail /curCli
                         /env
                         /pos
-                        field /clMatch errTokens.
-            if field /clMatch val
+                        field /clMatch errTokens:.
+            if field /clMatch val:
                 set /foundCloser true.
                 set /pos wrapAdd /pos u64:1.
                 break.
@@ -120,9 +120,9 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
         if or eq /sid u32:255 } eq /sid u32:2239
             const docStreamRes/esc
                 evalDocEscapeStepAt /curCli /tokens /sid /pos /n /env.
-            if not field /esc ok } } return /esc.
-            bufExtend /out field /esc outTokens.
-            set /pos field /esc nextPos.
+            if not field /esc ok: } } return /esc.
+            bufExtend /out field /esc outTokens:.
+            set /pos field /esc nextPos:.
             continue.
         if lt u128FromDc /tok } /u128ShortBase
             bufPush /out /tok.
@@ -130,23 +130,23 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
             continue.
         const capBoolRes/clChk
             rejectUnmatchedScopeCloser /curCli /tok.
-        set /curCli field /clChk cli.
-        if not field /clChk ok
+        set /curCli field /clChk cli:.
+        if not field /clChk ok:
             return
                 docStreamFail /curCli
                     /env
                     /pos
-                    field /clChk errTokens.
+                    field /clChk errTokens:.
         const capBoolRes/isDoc235
             docTokMatchesRole /curCli /tok dc:235.
-        set /curCli field /isDoc235 cli.
-        if not field /isDoc235 ok
+        set /curCli field /isDoc235 cli:.
+        if not field /isDoc235 ok:
             return
                 docStreamFail /curCli
                     /env
                     /pos
-                    field /isDoc235 errTokens.
-        if field /isDoc235 val
+                    field /isDoc235 errTokens:.
+        if field /isDoc235 val:
             const docStreamRes/sub
                 rec /curCli
                     /tokens
@@ -155,22 +155,22 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                     dc:236
                     wrapAdd /scopeDepth u64:1
                     /env.
-            set /curCli field /sub cli.
-            if not field /sub ok } } return /sub.
-            bufExtend /out field /sub outTokens.
-            set /env pruneDocEnv field /sub env } /scopeDepth.
-            set /pos field /sub nextPos.
+            set /curCli field /sub cli:.
+            if not field /sub ok: } } return /sub.
+            bufExtend /out field /sub outTokens:.
+            set /env pruneDocEnv field /sub env: } /scopeDepth.
+            set /pos field /sub nextPos:.
             continue.
         const capBoolRes/isScope541
             docTokMatchesRole /curCli /tok dc:541.
-        set /curCli field /isScope541 cli.
-        if not field /isScope541 ok
+        set /curCli field /isScope541 cli:.
+        if not field /isScope541 ok:
             return
                 docStreamFail /curCli
                     /env
                     /pos
-                    field /isScope541 errTokens.
-        if field /isScope541 val
+                    field /isScope541 errTokens:.
+        if field /isScope541 val:
             const docStreamRes/sub
                 rec /curCli
                     /tokens
@@ -179,11 +179,11 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                     dc:542
                     wrapAdd /scopeDepth u64:1
                     /env.
-            set /curCli field /sub cli.
-            if not field /sub ok } } return /sub.
-            bufExtend /out field /sub outTokens.
-            set /env pruneDocEnv field /sub env } /scopeDepth.
-            set /pos field /sub nextPos.
+            set /curCli field /sub cli:.
+            if not field /sub ok: } } return /sub.
+            bufExtend /out field /sub outTokens:.
+            set /env pruneDocEnv field /sub env: } /scopeDepth.
+            set /pos field /sub nextPos:.
             continue.
         if eq /sid u32:270
             const docStreamRes/ir
@@ -193,22 +193,22 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                     /n
                     /scopeDepth
                     /env.
-            set /curCli field /ir cli.
-            if not field /ir ok } } return /ir.
-            bufExtend /out field /ir outTokens.
-            set /env field /ir env.
-            set /pos field /ir nextPos.
+            set /curCli field /ir cli:.
+            if not field /ir ok: } } return /ir.
+            bufExtend /out field /ir outTokens:.
+            set /env field /ir env:.
+            set /pos field /ir nextPos:.
             continue.
         const capBoolRes/isLangAsg
             docTokMatchesRole /curCli /tok dc:268.
-        set /curCli field /isLangAsg cli.
-        if not field /isLangAsg ok
+        set /curCli field /isLangAsg cli:.
+        if not field /isLangAsg ok:
             return
                 docStreamFail /curCli
                     /env
                     /pos
-                    field /isLangAsg errTokens.
-        if field /isLangAsg val
+                    field /isLangAsg errTokens:.
+        if field /isLangAsg val:
             const docStreamRes/ar
                 evalPrefixLangAssignAt /curCli
                     /tokens
@@ -216,66 +216,69 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                     /n
                     /scopeDepth
                     /env.
-            set /curCli field /ar cli.
-            if not field /ar ok } } return /ar.
-            set /env field /ar env.
-            set /pos field /ar nextPos.
+            set /curCli field /ar cli:.
+            if not field /ar ok: } } return /ar.
+            set /env field /ar env:.
+            set /pos field /ar nextPos:.
             continue.
         const capBoolRes/isSay docTokMatchesRole /curCli /tok dc:256.
-        set /curCli field /isSay cli.
-        if not field /isSay ok
+        set /curCli field /isSay cli:.
+        if not field /isSay ok:
             return
                 docStreamFail /curCli
                     /env
                     /pos
-                    field /isSay errTokens.
-        if field /isSay val
+                    field /isSay errTokens:.
+        if field /isSay val:
             const docStreamRes/sr
                 evalStreamLangSayAt /curCli /tokens /tok /pos /env.
-            set /curCli field /sr cli.
-            if not field /sr ok } } return /sr.
-            bufExtend /out field /sr outTokens.
-            set /pos field /sr nextPos.
+            set /curCli field /sr cli:.
+            if not field /sr ok: } } return /sr.
+            bufExtend /out field /sr outTokens:.
+            set /pos field /sr nextPos:.
             continue.
         const capBoolRes/sExpr checkStreamExprRole /curCli /tok.
-        set /curCli field /sExpr cli.
-        if not field /sExpr ok
+        set /curCli field /sExpr cli:.
+        if not field /sExpr ok:
             return
                 docStreamFail /curCli
                     /env
                     /pos
-                    field /sExpr errTokens.
-        if field /sExpr val
+                    field /sExpr errTokens:.
+        if field /sExpr val:
             const docValStepRes/ev
                 evalDocValueExprAt /curCli /tokens /pos /env false.
-            set /curCli field /ev cli.
-            if not field /ev ok
+            set /curCli field /ev cli:.
+            if not field /ev ok:
                 return
                     docStreamFail /curCli
                         /env
                         /pos
-                        field /ev errTokens.
-            match readStringLiteralAt field /ev valTokens } u64:0
-                case ok strStep/st
-                    if eq field /st nextPos } len field /ev valTokens
-                        bufExtend /out field /st payload.
+                        field /ev errTokens:.
+            match readStringLiteralAt field /ev valTokens: } u64:0
+                case ok strStep/st:
+                    if
+                            eq
+                                field /st nextPos:
+                                len field /ev valTokens:
+                        bufExtend /out field /st payload:.
                     else
-                        bufExtend /out field /ev valTokens.
-                case err l/dc/_e bufExtend /out field /ev valTokens.
-            set /pos field /ev nextPos.
+                        bufExtend /out field /ev valTokens:.
+                case err l/dc/_e: bufExtend /out field /ev valTokens:.
+            set /pos field /ev nextPos:.
             continue.
         if or eq /sid u32:260 } or eq /sid u32:6 } eq /sid u32:203
             match scanFramedValueEnd /tokens /pos
-                case some u128Step/fs
-                    match slice /tokens /pos field /fs nextPos
-                        case some l/dc/litSlice
+                case some u128Step/fs:
+                    match slice /tokens /pos field /fs nextPos:
+                        case some l/dc/litSlice:
                             bufExtend /out /litSlice.
-                        case none nop.
-                    set /pos field /fs nextPos.
+                        case none: nop.
+                    set /pos field /fs nextPos:.
                     continue.
-                case err l/dc/e
+                case err l/dc/e:
                     return docStreamFail /curCli /env /pos /e.
-                case none nop.
+                case none: nop.
         bufPush /out /tok.
         set /pos wrapAdd /pos u64:1.
     if and /expectCloser not /foundCloser
@@ -290,12 +293,12 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                             b"ainer in Dc do"
                         b"cument".
     structNew docStreamRes:
-        cli /curCli
-        ok true
-        outTokens bufFreeze /out
-        env /env
-        nextPos /pos
-        errTokens l/dc: }
+        cli: /curCli
+        ok: true
+        outTokens: bufFreeze /out
+        env: /env
+        nextPos: /pos
+        errTokens: l/dc: }
     }.
 
 : Returns true iff `c` is an uncompiled code/expression token.
@@ -314,26 +317,26 @@ v/capBoolRes/docTokMatchesRole capClient/cli dc/tok dc/canonRoleDc
     if eq /tok /canonRoleDc
         return
             structNew capBoolRes:
-                cli /cli
-                ok true
-                val true
-                errTokens l/dc: }
+                cli: /cli
+                ok: true
+                val: true
+                errTokens: l/dc: }
             }.
     if lt u128FromDc /tok } /u128ShortBase
         return
             structNew capBoolRes:
-                cli /cli
-                ok true
-                val false
-                errTokens l/dc: }
+                cli: /cli
+                ok: true
+                val: false
+                errTokens: l/dc: }
             }.
     if ne dcFormatId /tok } /noRegionId
         return
             structNew capBoolRes:
-                cli /cli
-                ok true
-                val false
-                errTokens l/dc: }
+                cli: /cli
+                ok: true
+                val: false
+                errTokens: l/dc: }
             }.
     dcIsEquiv /cli /tok /canonRoleDc.
 
@@ -344,18 +347,18 @@ v/option/l/dc/lookupDocBinding l/docBinding/env l/dc/identName
     while gt /ri u64:0
         set /ri wrapSub /ri u64:1.
         match get /env /ri
-            case some docBinding/b
-                if dcListEq field /b identName } /identName
-                    return option/l/dc:some field /b valTokens.
-            case none nop.
+            case some docBinding/b:
+                if dcListEq field /b identName: } /identName
+                    return option/l/dc:some field /b valTokens:.
+            case none: nop.
     option/l/dc:none.
 
 : Prunes declarative document bindings deeper than `maxDepth`.
 : @dc l8590004230
 v/l/docBinding/pruneDocEnv l/docBinding/env u64/maxDepth
-    let buf/docBinding/out bufNew docBinding len /env.
+    let buf/docBinding/out bufNew docBinding: len /env.
     foreach docBinding/b: /env
-        if le field /b scopeDepth } /maxDepth } bufPush /out /b.
+        if le field /b scopeDepth: } /maxDepth } bufPush /out /b.
     bufFreeze /out.
 
 : Scans to the closing token of a framed value expression.
@@ -369,8 +372,8 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
         return
             optU128Step:some
                 structNew u128Step:
-                    val u128:0
-                    nextPos wrapAdd /pos u64:1
+                    val: u128:0
+                    nextPos: wrapAdd /pos u64:1
                 }.
     if eq /sid u32:203
         let u64/i wrapAdd /pos u64:1.
@@ -379,8 +382,8 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
                 return
                     optU128Step:some
                         structNew u128Step:
-                            val u128:0
-                            nextPos wrapAdd /i u64:1
+                            val: u128:0
+                            nextPos: wrapAdd /i u64:1
                         }.
             set /i wrapAdd /i u64:1.
         return
@@ -478,7 +481,7 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
         return
             optU128Step:err
                 errRecord b"Unclosed framed value container".
-    optU128Step:some structNew u128Step: val u128:0 nextPos /i }.
+    optU128Step:some structNew u128Step: val: u128:0 nextPos: /i }.
 
 : Evaluates a declarative language `say`/call expression at `pos`.
 : @dc l8590004232
@@ -489,33 +492,33 @@ v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
     if ge /p len /tokens
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens:
                     errRecord b"lang.say is missing its parameter"
             }.
     const capBoolRes/pOpen
         docTokMatchesRole /curCli dcAtOr /tokens /p dc:0 } dc:258.
-    set /curCli field /pOpen cli.
-    if not field /pOpen ok
+    set /curCli field /pOpen cli:.
+    if not field /pOpen ok:
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens field /pOpen errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /pOpen errTokens:
             }.
-    if not field /pOpen val
+    if not field /pOpen val:
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens:
                     errRecord
                         concat
                             concat
@@ -526,21 +529,24 @@ v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
     set /p skipAllComments /tokens wrapAdd /p u64:1.
     const docValStepRes/argRes
         evalDocValueExprAt /curCli /tokens /p /env true.
-    set /curCli field /argRes cli.
-    if not field /argRes ok } } return /argRes.
+    set /curCli field /argRes cli:.
+    if not field /argRes ok: } } return /argRes.
     const strStepRes/strRes
-        readStringLiteralAt field /argRes valTokens } u64:0.
+        readStringLiteralAt field /argRes valTokens: } u64:0.
     const l/dc/payload
         match /strRes
-            case ok strStep/st
-                if ne field /st nextPos } len field /argRes valTokens
+            case ok strStep/st:
+                if
+                        ne
+                            field /st nextPos:
+                            len field /argRes valTokens:
                     return
                         structNew docValStepRes:
-                            cli /curCli
-                            ok false
-                            valTokens l/dc: }
-                            nextPos /pos
-                            errTokens
+                            cli: /curCli
+                            ok: false
+                            valTokens: l/dc: }
+                            nextPos: /pos
+                            errTokens:
                                 errRecord
                                     concat
                                         concat
@@ -548,25 +554,25 @@ v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
                                             b"single [strin"
                                         b"g] argument"
                         }.
-                field /st payload.
-            case err l/dc/e
+                field /st payload:.
+            case err l/dc/e:
                 return
                     structNew docValStepRes:
-                        cli /curCli
-                        ok false
-                        valTokens l/dc: }
-                        nextPos /pos
-                        errTokens /e
+                        cli: /curCli
+                        ok: false
+                        valTokens: l/dc: }
+                        nextPos: /pos
+                        errTokens: /e
                     }.
-    set /p skipAllComments /tokens field /argRes nextPos.
+    set /p skipAllComments /tokens field /argRes nextPos:.
     if ge /p len /tokens
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens:
                     errRecord
                         concat
                             b"Unclosed Dc 258..Dc 259 parameter in"
@@ -574,24 +580,24 @@ v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
             }.
     const capBoolRes/pClose
         docTokMatchesRole /curCli dcAtOr /tokens /p dc:0 } dc:259.
-    set /curCli field /pClose cli.
-    if not field /pClose ok
+    set /curCli field /pClose cli:.
+    if not field /pClose ok:
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens field /pClose errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /pClose errTokens:
             }.
-    if not field /pClose val
+    if not field /pClose val:
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens:
                     errRecord
                         concat
                             concat
@@ -605,26 +611,26 @@ v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
         const dc/lastCh
             dcAtOr /payload wrapSub len /payload } u64:1 } dc:0.
         const capBoolRes/lfEq dcIsEquiv /curCli /lastCh dc:ua.
-        set /curCli field /lfEq cli.
-        if not field /lfEq ok
+        set /curCli field /lfEq cli:.
+        if not field /lfEq ok:
             return
                 structNew docValStepRes:
-                    cli /curCli
-                    ok false
-                    valTokens l/dc: }
-                    nextPos /pos
-                    errTokens field /lfEq errTokens
+                    cli: /curCli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens: field /lfEq errTokens:
                 }.
-        set /alreadyLf field /lfEq val.
-    let buf/dc/emitted bufNew dc wrapAdd len /payload } u64:1.
+        set /alreadyLf field /lfEq val:.
+    let buf/dc/emitted bufNew dc: wrapAdd len /payload } u64:1.
     bufExtend /emitted /payload.
     if not /alreadyLf } bufPush /emitted dc:ua.
     structNew docValStepRes:
-        cli /curCli
-        ok true
-        valTokens bufFreeze /emitted
-        nextPos /afterSay
-        errTokens l/dc: }
+        cli: /curCli
+        ok: true
+        valTokens: bufFreeze /emitted
+        nextPos: /afterSay
+        errTokens: l/dc: }
     }.
 
 : Evaluates a `Dc 540` or `Dc 276` bound identifier reference at `p`.
@@ -636,9 +642,10 @@ v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos
         const dc/th dcAtOr /tokens /ip dc:0.
         if eq dcShortId /th } u32:262
             match scanFramedValueEnd /tokens /ip
-                case some u128Step/ts
-                    set /ip skipAllComments /tokens field /ts nextPos.
-                case none
+                case some u128Step/ts:
+                    set /ip
+                        skipAllComments /tokens field /ts nextPos:.
+                case none:
                     : Skip `262 .. 263` type def before
                     : `[identifier]`.
                     let u64/td u64:1.
@@ -655,47 +662,47 @@ v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos
                                 set /td wrapSub /td u64:1.
                             set /ip wrapAdd /ip u64:1.
                     set /ip skipAllComments /tokens /ip.
-                case err l/dc/e
+                case err l/dc/e:
                     return
                         structNew docValStepRes:
-                            cli /cli
-                            ok false
-                            valTokens l/dc: }
-                            nextPos /pos
-                            errTokens /e
+                            cli: /cli
+                            ok: false
+                            valTokens: l/dc: }
+                            nextPos: /pos
+                            errTokens: /e
                         }.
         elif ne dcFormatId /th } /noRegionId
             set /ip skipAllComments /tokens wrapAdd /ip u64:1.
     match readIdentNameAt /tokens /ip
-        case ok strStep/ist
-            match lookupDocBinding /env field /ist payload
-                case some l/dc/bound
+        case ok strStep/ist:
+            match lookupDocBinding /env field /ist payload:
+                case some l/dc/bound:
                     structNew docValStepRes:
-                        cli /cli
-                        ok true
-                        valTokens /bound
-                        nextPos field /ist nextPos
-                        errTokens l/dc: }
+                        cli: /cli
+                        ok: true
+                        valTokens: /bound
+                        nextPos: field /ist nextPos:
+                        errTokens: l/dc: }
                     }.
-                case none
+                case none:
                     structNew docValStepRes:
-                        cli /cli
-                        ok false
-                        valTokens l/dc: }
-                        nextPos /pos
-                        errTokens
+                        cli: /cli
+                        ok: false
+                        valTokens: l/dc: }
+                        nextPos: /pos
+                        errTokens:
                             errRecord
                                 concat
                                     b"Unbound identifier reference"
                                     b" in Dc document"
                     }.
-        case err l/dc/e
+        case err l/dc/e:
             structNew docValStepRes:
-                cli /cli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens /e
+                cli: /cli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: /e
             }.
 
 : Evaluates a `Dc 397` or `Dc 561` representation-set `[list]`
@@ -712,11 +719,11 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
                 ne dcShortId dcAtOr /tokens /lp dc:0 } } u32:310
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens:
                     errRecord
                         concat
                             concat
@@ -726,28 +733,28 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
             }.
     const u64/listEnd
         match scanFramedValueEnd /tokens /lp
-            case some u128Step/ls field /ls nextPos.
-            case none
+            case some u128Step/ls: field /ls nextPos:.
+            case none:
                 return
                     structNew docValStepRes:
-                        cli /curCli
-                        ok false
-                        valTokens l/dc: }
-                        nextPos /pos
-                        errTokens
+                        cli: /curCli
+                        ok: false
+                        valTokens: l/dc: }
+                        nextPos: /pos
+                        errTokens:
                             errRecord
                                 concat
                                     b"Malformed [list] in represen"
                                     b"tation set"
                     }.
-            case err l/dc/e
+            case err l/dc/e:
                 return
                     structNew docValStepRes:
-                        cli /curCli
-                        ok false
-                        valTokens l/dc: }
-                        nextPos /pos
-                        errTokens /e
+                        cli: /curCli
+                        ok: false
+                        valTokens: l/dc: }
+                        nextPos: /pos
+                        errTokens: /e
                     }.
     const u64/bodyLimit wrapSub /listEnd u64:1.
     let u64/ep skipAllComments /tokens wrapAdd /lp u64:1.
@@ -756,38 +763,38 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
                 lt /ep /bodyLimit
                 eq dcShortId dcAtOr /tokens /ep dc:0 } } u32:6
         match scanFramedValueEnd /tokens /ep
-            case some u128Step/ns
-                set /ep skipAllComments /tokens field /ns nextPos.
-            case none
+            case some u128Step/ns:
+                set /ep skipAllComments /tokens field /ns nextPos:.
+            case none:
                 return
                     structNew docValStepRes:
-                        cli /curCli
-                        ok false
-                        valTokens l/dc: }
-                        nextPos /pos
-                        errTokens
+                        cli: /curCli
+                        ok: false
+                        valTokens: l/dc: }
+                        nextPos: /pos
+                        errTokens:
                             errRecord
                                 concat
                                     b"Malformed length in represen"
                                     b"tation set list"
                     }.
-            case err l/dc/e
+            case err l/dc/e:
                 return
                     structNew docValStepRes:
-                        cli /curCli
-                        ok false
-                        valTokens l/dc: }
-                        nextPos /pos
-                        errTokens /e
+                        cli: /curCli
+                        ok: false
+                        valTokens: l/dc: }
+                        nextPos: /pos
+                        errTokens: /e
                     }.
     if ge /ep /bodyLimit
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens:
                     errRecord
                         concat
                             b"Missing element [type] in representa"
@@ -818,52 +825,52 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
             continue.
         const docValStepRes/cand
             evalDocValueExprAt /curCli /tokens /ep /env /wantString.
-        set /curCli field /cand cli.
-        if not field /cand ok } } return /cand.
-        set /ep field /cand nextPos.
+        set /curCli field /cand cli:.
+        if not field /cand ok: } } return /cand.
+        set /ep field /cand nextPos:.
         if /wantString
-            match readStringLiteralAt field /cand valTokens } u64:0
-                case ok strStep/st
+            match readStringLiteralAt field /cand valTokens: } u64:0
+                case ok strStep/st:
                     if
                             eq
-                                field /st nextPos
-                                len field /cand valTokens
+                                field /st nextPos:
+                                len field /cand valTokens:
                         return
                             structNew docValStepRes:
-                                cli /curCli
-                                ok true
-                                valTokens field /cand valTokens
-                                nextPos /listEnd
-                                errTokens l/dc: }
+                                cli: /curCli
+                                ok: true
+                                valTokens: field /cand valTokens:
+                                nextPos: /listEnd
+                                errTokens: l/dc: }
                             }.
-                case err l/dc/_e nop.
+                case err l/dc/_e: nop.
         else
             return
                 structNew docValStepRes:
-                    cli /curCli
-                    ok true
-                    valTokens field /cand valTokens
-                    nextPos /listEnd
-                    errTokens l/dc: }
+                    cli: /curCli
+                    ok: true
+                    valTokens: field /cand valTokens:
+                    nextPos: /listEnd
+                    errTokens: l/dc: }
                 }.
         if not /hasFallback
             set /hasFallback true.
-            set /fallbackVal field /cand valTokens.
+            set /fallbackVal field /cand valTokens:.
     if and not /wantString } /hasFallback
         return
             structNew docValStepRes:
-                cli /curCli
-                ok true
-                valTokens /fallbackVal
-                nextPos /listEnd
-                errTokens l/dc: }
+                cli: /curCli
+                ok: true
+                valTokens: /fallbackVal
+                nextPos: /listEnd
+                errTokens: l/dc: }
             }.
     structNew docValStepRes:
-        cli /curCli
-        ok false
-        valTokens l/dc: }
-        nextPos /pos
-        errTokens
+        cli: /curCli
+        ok: false
+        valTokens: l/dc: }
+        nextPos: /pos
+        errTokens:
             errRecord
                 concat
                     b"No matching representation found in Dc 397 o"
@@ -879,73 +886,73 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
     if ge /p len /tokens
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens errRecord b"Missing value expression"
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: errRecord b"Missing value expression"
             }.
     const dc/head dcAtOr /tokens /p dc:0.
     match scanFramedValueEnd /tokens /p
-        case some u128Step/fs
-            match slice /tokens /p field /fs nextPos
-                case some l/dc/valSlice
+        case some u128Step/fs:
+            match slice /tokens /p field /fs nextPos:
+                case some l/dc/valSlice:
                     return
                         structNew docValStepRes:
-                            cli /curCli
-                            ok true
-                            valTokens /valSlice
-                            nextPos field /fs nextPos
-                            errTokens l/dc: }
+                            cli: /curCli
+                            ok: true
+                            valTokens: /valSlice
+                            nextPos: field /fs nextPos:
+                            errTokens: l/dc: }
                         }.
-                case none
+                case none:
                     return
                         structNew docValStepRes:
-                            cli /curCli
-                            ok false
-                            valTokens l/dc: }
-                            nextPos /pos
-                            errTokens
+                            cli: /curCli
+                            ok: false
+                            valTokens: l/dc: }
+                            nextPos: /pos
+                            errTokens:
                                 errRecord
                                     b"Invalid framed value slice"
                         }.
-        case err l/dc/e
+        case err l/dc/e:
             return
                 structNew docValStepRes:
-                    cli /curCli
-                    ok false
-                    valTokens l/dc: }
-                    nextPos /pos
-                    errTokens /e
+                    cli: /curCli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens: /e
                 }.
-        case none nop.
+        case none: nop.
     const capBoolRes/isRef540 docTokMatchesRole /curCli /head dc:540.
-    set /curCli field /isRef540 cli.
-    if not field /isRef540 ok
+    set /curCli field /isRef540 cli:.
+    if not field /isRef540 ok:
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens field /isRef540 errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /isRef540 errTokens:
             }.
-    let b/isRef field /isRef540 val.
+    let b/isRef field /isRef540 val:.
     let b/allowOuterType false.
     if not /isRef
         const capBoolRes/isRef276
             docTokMatchesRole /curCli /head dc:276.
-        set /curCli field /isRef276 cli.
-        if not field /isRef276 ok
+        set /curCli field /isRef276 cli:.
+        if not field /isRef276 ok:
             return
                 structNew docValStepRes:
-                    cli /curCli
-                    ok false
-                    valTokens l/dc: }
-                    nextPos /pos
-                    errTokens field /isRef276 errTokens
+                    cli: /curCli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens: field /isRef276 errTokens:
                 }.
-        set /isRef field /isRef276 val.
+        set /isRef field /isRef276 val:.
         set /allowOuterType true.
     if /isRef
         return
@@ -956,65 +963,65 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                 /allowOuterType
                 /env.
     const capBoolRes/isEq397 docTokMatchesRole /curCli /head dc:397.
-    set /curCli field /isEq397 cli.
-    if not field /isEq397 ok
+    set /curCli field /isEq397 cli:.
+    if not field /isEq397 ok:
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens field /isEq397 errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /isEq397 errTokens:
             }.
-    let b/isRepSet field /isEq397 val.
+    let b/isRepSet field /isEq397 val:.
     if not /isRepSet
         const capBoolRes/isEq561
             docTokMatchesRole /curCli /head dc:561.
-        set /curCli field /isEq561 cli.
-        if not field /isEq561 ok
+        set /curCli field /isEq561 cli:.
+        if not field /isEq561 ok:
             return
                 structNew docValStepRes:
-                    cli /curCli
-                    ok false
-                    valTokens l/dc: }
-                    nextPos /pos
-                    errTokens field /isEq561 errTokens
+                    cli: /curCli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens: field /isEq561 errTokens:
                 }.
-        set /isRepSet field /isEq561 val.
+        set /isRepSet field /isEq561 val:.
     if /isRepSet
         return
             evalDocRepSetAt /curCli /tokens /pos /p /env /wantString.
     const capBoolRes/isSay docTokMatchesRole /curCli /head dc:256.
-    set /curCli field /isSay cli.
-    if not field /isSay ok
+    set /curCli field /isSay cli:.
+    if not field /isSay ok:
         return
             structNew docValStepRes:
-                cli /curCli
-                ok false
-                valTokens l/dc: }
-                nextPos /pos
-                errTokens field /isSay errTokens
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /isSay errTokens:
             }.
-    if field /isSay val
+    if field /isSay val:
         const docValStepRes/sayRes
             evalLangSayCallAt /curCli /tokens /p /env.
-        set /curCli field /sayRes cli.
-        if not field /sayRes ok } } return /sayRes.
+        set /curCli field /sayRes cli:.
+        if not field /sayRes ok: } } return /sayRes.
         return
             structNew docValStepRes:
-                cli /curCli
-                ok true
-                valTokens
-                    tokEscapedLiteral dc:264 field /sayRes valTokens
-                nextPos field /sayRes nextPos
-                errTokens l/dc: }
+                cli: /curCli
+                ok: true
+                valTokens:
+                    tokEscapedLiteral dc:264 field /sayRes valTokens:
+                nextPos: field /sayRes nextPos:
+                errTokens: l/dc: }
             }.
     structNew docValStepRes:
-        cli /curCli
-        ok false
-        valTokens l/dc: }
-        nextPos /pos
-        errTokens
+        cli: /curCli
+        ok: false
+        valTokens: l/dc: }
+        nextPos: /pos
+        errTokens:
             errRecord b"Unsupported value expression in Dc document"
     }.
 
@@ -1027,81 +1034,81 @@ v/docStreamRes/evalInfixIdentOrAssignAt capClient/cli l/dc/tokens
     let capClient/curCli /cli.
     const strStep/ist
         match readIdentNameAt /tokens /pos
-            case ok strStep/s /s.
-            case err l/dc/e
+            case ok strStep/s: /s.
+            case err l/dc/e:
                 return
                     structNew docStreamRes:
-                        cli /curCli
-                        ok false
-                        outTokens l/dc: }
-                        env /env
-                        nextPos /pos
-                        errTokens /e
+                        cli: /curCli
+                        ok: false
+                        outTokens: l/dc: }
+                        env: /env
+                        nextPos: /pos
+                        errTokens: /e
                     }.
-    const u64/afterId skipAllComments /tokens field /ist nextPos.
+    const u64/afterId skipAllComments /tokens field /ist nextPos:.
     if lt /afterId /n
         const capBoolRes/isAsg
             docTokMatchesRole /curCli
                 dcAtOr /tokens /afterId dc:0
                 dc:269.
-        set /curCli field /isAsg cli.
-        if not field /isAsg ok
+        set /curCli field /isAsg cli:.
+        if not field /isAsg ok:
             return
                 structNew docStreamRes:
-                    cli /curCli
-                    ok false
-                    outTokens l/dc: }
-                    env /env
-                    nextPos /pos
-                    errTokens field /isAsg errTokens
+                    cli: /curCli
+                    ok: false
+                    outTokens: l/dc: }
+                    env: /env
+                    nextPos: /pos
+                    errTokens: field /isAsg errTokens:
                 }.
-        if field /isAsg val
+        if field /isAsg val:
             const docValStepRes/rhs
                 evalDocValueExprAt /curCli
                     /tokens
                     wrapAdd /afterId u64:1
                     /env
                     false.
-            set /curCli field /rhs cli.
-            if not field /rhs ok
+            set /curCli field /rhs cli:.
+            if not field /rhs ok:
                 return
                     structNew docStreamRes:
-                        cli /curCli
-                        ok false
-                        outTokens l/dc: }
-                        env /env
-                        nextPos /pos
-                        errTokens field /rhs errTokens
+                        cli: /curCli
+                        ok: false
+                        outTokens: l/dc: }
+                        env: /env
+                        nextPos: /pos
+                        errTokens: field /rhs errTokens:
                     }.
             let buf/docBinding/nb
-                bufNew docBinding wrapAdd len /env } u64:1.
+                bufNew docBinding: wrapAdd len /env } u64:1.
             bufExtend /nb /env.
             bufPush /nb
                 structNew docBinding:
-                    scopeDepth /scopeDepth
-                    identName field /ist payload
-                    valTokens field /rhs valTokens
+                    scopeDepth: /scopeDepth
+                    identName: field /ist payload:
+                    valTokens: field /rhs valTokens:
                 }.
             return
                 structNew docStreamRes:
-                    cli /curCli
-                    ok true
-                    outTokens l/dc: }
-                    env bufFreeze /nb
-                    nextPos field /rhs nextPos
-                    errTokens l/dc: }
+                    cli: /curCli
+                    ok: true
+                    outTokens: l/dc: }
+                    env: bufFreeze /nb
+                    nextPos: field /rhs nextPos:
+                    errTokens: l/dc: }
                 }.
     const l/dc/idOut
-        match slice /tokens /pos field /ist nextPos
-            case some l/dc/idSlice /idSlice.
-            case none l/dc: }.
+        match slice /tokens /pos field /ist nextPos:
+            case some l/dc/idSlice: /idSlice.
+            case none: l/dc: }.
     structNew docStreamRes:
-        cli /curCli
-        ok true
-        outTokens /idOut
-        env /env
-        nextPos field /ist nextPos
-        errTokens l/dc: }
+        cli: /curCli
+        ok: true
+        outTokens: /idOut
+        env: /env
+        nextPos: field /ist nextPos:
+        errTokens: l/dc: }
     }.
 
 : Evaluates prefix `Dc 268` (`lang.assign([identifier], [value])`) in
@@ -1121,18 +1128,18 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
         set /ap skipAllComments /tokens wrapAdd /ap u64:1.
     const strStep/idSt
         match readIdentNameAt /tokens /ap
-            case ok strStep/s /s.
-            case err l/dc/e
+            case ok strStep/s: /s.
+            case err l/dc/e:
                 return
                     structNew docStreamRes:
-                        cli /curCli
-                        ok false
-                        outTokens l/dc: }
-                        env /env
-                        nextPos /pos
-                        errTokens /e
+                        cli: /curCli
+                        ok: false
+                        outTokens: l/dc: }
+                        env: /env
+                        nextPos: /pos
+                        errTokens: /e
                     }.
-    set /ap skipAllComments /tokens field /idSt nextPos.
+    set /ap skipAllComments /tokens field /idSt nextPos:.
     if /wrap1
         if
                 or
@@ -1140,12 +1147,12 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
                     ne dcShortId dcAtOr /tokens /ap dc:0 } } u32:259
             return
                 structNew docStreamRes:
-                    cli /curCli
-                    ok false
-                    outTokens l/dc: }
-                    env /env
-                    nextPos /pos
-                    errTokens
+                    cli: /curCli
+                    ok: false
+                    outTokens: l/dc: }
+                    env: /env
+                    nextPos: /pos
+                    errTokens:
                         errRecord
                             concat
                                 concat
@@ -1163,18 +1170,18 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
         set /ap skipAllComments /tokens wrapAdd /ap u64:1.
     const docValStepRes/valSt
         evalDocValueExprAt /curCli /tokens /ap /env false.
-    set /curCli field /valSt cli.
-    if not field /valSt ok
+    set /curCli field /valSt cli:.
+    if not field /valSt ok:
         return
             structNew docStreamRes:
-                cli /curCli
-                ok false
-                outTokens l/dc: }
-                env /env
-                nextPos /pos
-                errTokens field /valSt errTokens
+                cli: /curCli
+                ok: false
+                outTokens: l/dc: }
+                env: /env
+                nextPos: /pos
+                errTokens: field /valSt errTokens:
             }.
-    set /ap skipAllComments /tokens field /valSt nextPos.
+    set /ap skipAllComments /tokens field /valSt nextPos:.
     if /wrap2
         if
                 or
@@ -1182,12 +1189,12 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
                     ne dcShortId dcAtOr /tokens /ap dc:0 } } u32:259
             return
                 structNew docStreamRes:
-                    cli /curCli
-                    ok false
-                    outTokens l/dc: }
-                    env /env
-                    nextPos /pos
-                    errTokens
+                    cli: /curCli
+                    ok: false
+                    outTokens: l/dc: }
+                    env: /env
+                    nextPos: /pos
+                    errTokens:
                         errRecord
                             concat
                                 concat
@@ -1196,21 +1203,21 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
                                 b"ter in lang.assign"
                 }.
         set /ap wrapAdd /ap u64:1.
-    let buf/docBinding/nb bufNew docBinding wrapAdd len /env } u64:1.
+    let buf/docBinding/nb bufNew docBinding: wrapAdd len /env } u64:1.
     bufExtend /nb /env.
     bufPush /nb
         structNew docBinding:
-            scopeDepth /scopeDepth
-            identName field /idSt payload
-            valTokens field /valSt valTokens
+            scopeDepth: /scopeDepth
+            identName: field /idSt payload:
+            valTokens: field /valSt valTokens:
         }.
     structNew docStreamRes:
-        cli /curCli
-        ok true
-        outTokens l/dc: }
-        env bufFreeze /nb
-        nextPos /ap
-        errTokens l/dc: }
+        cli: /curCli
+        ok: true
+        outTokens: l/dc: }
+        env: bufFreeze /nb
+        nextPos: /ap
+        errTokens: l/dc: }
     }.
 
 : Evaluates `Dc 256` (`lang.say`) in stream position (preferring any
@@ -1221,70 +1228,70 @@ v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok
         u64/pos l/docBinding/env
     let capClient/curCli /cli.
     const wasmDecompRes/sayWasm resolveWasmDecomp /curCli /tok.
-    set /curCli field /sayWasm cli.
-    if eq field /sayWasm tag } u8:2
+    set /curCli field /sayWasm cli:.
+    if eq field /sayWasm tag: } u8:2
         return
             structNew docStreamRes:
-                cli /curCli
-                ok false
-                outTokens l/dc: }
-                env /env
-                nextPos /pos
-                errTokens field /sayWasm payload
+                cli: /curCli
+                ok: false
+                outTokens: l/dc: }
+                env: /env
+                nextPos: /pos
+                errTokens: field /sayWasm payload:
             }.
     const docValStepRes/sayRes
         evalLangSayCallAt /curCli /tokens /pos /env.
-    set /curCli field /sayRes cli.
-    if not field /sayRes ok
+    set /curCli field /sayRes cli:.
+    if not field /sayRes ok:
         return
             structNew docStreamRes:
-                cli /curCli
-                ok false
-                outTokens l/dc: }
-                env /env
-                nextPos /pos
-                errTokens field /sayRes errTokens
+                cli: /curCli
+                ok: false
+                outTokens: l/dc: }
+                env: /env
+                nextPos: /pos
+                errTokens: field /sayRes errTokens:
             }.
-    if eq field /sayWasm tag } u8:1
-        match slice /tokens /pos field /sayRes nextPos
-            case some l/dc/callSlice
+    if eq field /sayWasm tag: } u8:1
+        match slice /tokens /pos field /sayRes nextPos:
+            case some l/dc/callSlice:
                 const capCallRes/wRes
-                    if field /sayWasm hasRawWasm
+                    if field /sayWasm hasRawWasm:
                         execPureWasmBytesStep /curCli
-                            field /sayWasm rawWasmBytes
+                            field /sayWasm rawWasmBytes:
                             /callSlice.
                     else
                         execPureWasmStep /curCli
-                            field /sayWasm payload
+                            field /sayWasm payload:
                             /callSlice.
-                set /curCli field /wRes cli.
-                if not field /wRes ok
+                set /curCli field /wRes cli:.
+                if not field /wRes ok:
                     return
                         structNew docStreamRes:
-                            cli /curCli
-                            ok false
-                            outTokens l/dc: }
-                            env /env
-                            nextPos /pos
-                            errTokens field /wRes payload
+                            cli: /curCli
+                            ok: false
+                            outTokens: l/dc: }
+                            env: /env
+                            nextPos: /pos
+                            errTokens: field /wRes payload:
                         }.
                 return
                     structNew docStreamRes:
-                        cli /curCli
-                        ok true
-                        outTokens field /wRes payload
-                        env /env
-                        nextPos field /sayRes nextPos
-                        errTokens l/dc: }
+                        cli: /curCli
+                        ok: true
+                        outTokens: field /wRes payload:
+                        env: /env
+                        nextPos: field /sayRes nextPos:
+                        errTokens: l/dc: }
                     }.
-            case none nop.
+            case none: nop.
     structNew docStreamRes:
-        cli /curCli
-        ok true
-        outTokens field /sayRes valTokens
-        env /env
-        nextPos field /sayRes nextPos
-        errTokens l/dc: }
+        cli: /curCli
+        ok: true
+        outTokens: field /sayRes valTokens:
+        env: /env
+        nextPos: field /sayRes nextPos:
+        errTokens: l/dc: }
     }.
 
 : Checks whether `tok` matches any stream-level value expression role
@@ -1296,13 +1303,13 @@ v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
     const l/dc/roles l/dc: dc:540 dc:276 dc:397 dc:561 }.
     foreach dc/role: /roles
         const capBoolRes/mr docTokMatchesRole /curCli /tok /role.
-        set /curCli field /mr cli.
-        if or not field /mr ok } } field /mr val } } return /mr.
+        set /curCli field /mr cli:.
+        if or not field /mr ok: } } field /mr val: } } return /mr.
     structNew capBoolRes:
-        cli /curCli
-        ok true
-        val false
-        errTokens l/dc: }
+        cli: /curCli
+        ok: true
+        val: false
+        errTokens: l/dc: }
     }.
 
 : Builds a failed `docStreamRes` at `pos` with `errTokens`.
@@ -1310,12 +1317,12 @@ v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
 v/docStreamRes/docStreamFail capClient/cli l/docBinding/env u64/pos
         l/dc/errTokens
     structNew docStreamRes:
-        cli /cli
-        ok false
-        outTokens l/dc: }
-        env /env
-        nextPos /pos
-        errTokens /errTokens
+        cli: /cli
+        ok: false
+        outTokens: l/dc: }
+        env: /env
+        nextPos: /pos
+        errTokens: /errTokens
     }.
 
 : Steps an escape sequence (`Dc 255` or `Dc 2239`) in `tokens` at
@@ -1344,20 +1351,20 @@ v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens u32/sid
                             b" Dc document".
         return
             structNew docStreamRes:
-                cli /cli
-                ok true
-                outTokens l/dc: dcAtOr /tokens /p2 dc:0 } }
-                env /env
-                nextPos wrapAdd /p2 u64:1
-                errTokens l/dc: }
+                cli: /cli
+                ok: true
+                outTokens: l/dc: dcAtOr /tokens /p2 dc:0 } }
+                env: /env
+                nextPos: wrapAdd /p2 u64:1
+                errTokens: l/dc: }
             }.
     structNew docStreamRes:
-        cli /cli
-        ok true
-        outTokens l/dc: /nx }
-        env /env
-        nextPos wrapAdd /p1 u64:1
-        errTokens l/dc: }
+        cli: /cli
+        ok: true
+        outTokens: l/dc: /nx }
+        env: /env
+        nextPos: wrapAdd /p1 u64:1
+        errTokens: l/dc: }
     }.
 
 : Rejects unmatched `Dc 236` or `Dc 542` scope closers (`ok = false`
@@ -1366,15 +1373,15 @@ v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens u32/sid
 v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
     let capClient/curCli /cli.
     const capBoolRes/unexp236 docTokMatchesRole /curCli /tok dc:236.
-    set /curCli field /unexp236 cli.
-    if not field /unexp236 ok } } return /unexp236.
-    if field /unexp236 val
+    set /curCli field /unexp236 cli:.
+    if not field /unexp236 ok: } } return /unexp236.
+    if field /unexp236 val:
         return
             structNew capBoolRes:
-                cli /curCli
-                ok false
-                val false
-                errTokens
+                cli: /curCli
+                ok: false
+                val: false
+                errTokens:
                     errRecord
                         concat
                             concat
@@ -1383,15 +1390,15 @@ v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
                             b"ing Dc 235"
             }.
     const capBoolRes/unexp542 docTokMatchesRole /curCli /tok dc:542.
-    set /curCli field /unexp542 cli.
-    if not field /unexp542 ok } } return /unexp542.
-    if field /unexp542 val
+    set /curCli field /unexp542 cli:.
+    if not field /unexp542 ok: } } return /unexp542.
+    if field /unexp542 val:
         return
             structNew capBoolRes:
-                cli /curCli
-                ok false
-                val false
-                errTokens
+                cli: /curCli
+                ok: false
+                val: false
+                errTokens:
                     errRecord
                         concat
                             concat
@@ -1400,10 +1407,10 @@ v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
                             b"out matching Dc 541"
             }.
     structNew capBoolRes:
-        cli /curCli
-        ok true
-        val false
-        errTokens l/dc: }
+        cli: /curCli
+        ok: true
+        val: false
+        errTokens: l/dc: }
     }.
 
 : Builds a StageR 3 Token-Dc module (`Dc 2221 .. Dc 2222`) whose
@@ -1412,7 +1419,7 @@ v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
 pub v/l/dc/buildStaticOutputStageR3Module l/dc/outDcs
     const l/u8/outBytes
         encodeDcStream escapeDcsForMixedOutput /outDcs.
-    let buf/dc/out bufNew dc wrapAdd len /outDcs } u64:32.
+    let buf/dc/out bufNew dc: wrapAdd len /outDcs } u64:32.
     bufPush /out dc:2221.
     bufPush /out dc:316.
     bufPush /out dc:2203.
@@ -1445,7 +1452,11 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
     if listContainsU128 /srcEqIds u128:1116333
         return
             tupNew:
-                structNew capCallRes: cli /cli ok true payload /body }
+                structNew capCallRes:
+                    cli: /cli
+                    ok: true
+                    payload: /body
+                }
                 /pool
             }.
     let b/canHaveConv false.
@@ -1454,52 +1465,52 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
     if /canHaveConv
         const convListRes/dirRes
             findDirectOneHopConverter /cli /srcEqIds dc:2221.
-        set /cli field /dirRes cli.
-        if not field /dirRes ok
+        set /cli field /dirRes cli:.
+        if not field /dirRes ok:
             return
                 tupNew:
                     structNew capCallRes:
-                        cli /cli
-                        ok false
-                        payload field /dirRes errTokens
+                        cli: /cli
+                        ok: false
+                        payload: field /dirRes errTokens:
                     }
                     /pool
                 }.
-        let l/convStep/chain field /dirRes steps.
+        let l/convStep/chain field /dirRes steps:.
         if eq len /chain } u64:0
             if eq len /pool } u64:0
                 const convListRes/allRes
                     listAllActiveConverterSteps /cli.
-                set /cli field /allRes cli.
-                const l/dc/allErr field /allRes errTokens.
-                if not field /allRes ok
+                set /cli field /allRes cli:.
+                const l/dc/allErr field /allRes errTokens:.
+                if not field /allRes ok:
                     return
                         tupNew:
                             structNew capCallRes:
-                                cli /cli
-                                ok false
-                                payload /allErr
+                                cli: /cli
+                                ok: false
+                                payload: /allErr
                             }
                             /pool
                         }.
-                set /pool field /allRes steps.
+                set /pool field /allRes steps:.
             const convListRes/chRes
                 findShortestConverterChain /cli
                     /pool
                     /srcEqIds
                     dc:2221.
-            set /cli field /chRes cli.
-            if not field /chRes ok
+            set /cli field /chRes cli:.
+            if not field /chRes ok:
                 return
                     tupNew:
                         structNew capCallRes:
-                            cli /cli
-                            ok false
-                            payload field /chRes errTokens
+                            cli: /cli
+                            ok: false
+                            payload: field /chRes errTokens:
                         }
                         /pool
                     }.
-            set /chain field /chRes steps.
+            set /chain field /chRes steps:.
         if gt len /chain } u64:0
             const capCallRes/execRes
                 execConverterChain /cli /body /chain /pool.
@@ -1512,24 +1523,24 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
             dc:0
             u64:0
             l/docBinding: }.
-    set /cli field /docEval cli.
-    if not field /docEval ok
+    set /cli field /docEval cli:.
+    if not field /docEval ok:
         return
             tupNew:
                 structNew capCallRes:
-                    cli /cli
-                    ok false
-                    payload field /docEval errTokens
+                    cli: /cli
+                    ok: false
+                    payload: field /docEval errTokens:
                 }
                 /pool
             }.
     tupNew:
         structNew capCallRes:
-            cli /cli
-            ok true
-            payload
+            cli: /cli
+            ok: true
+            payload:
                 buildStaticOutputStageR3Module
-                    field /docEval outTokens
+                    field /docEval outTokens:
         }
         /pool
     }.
@@ -1542,47 +1553,47 @@ pub dc/f1682 v/dcs/dcStringToStageR3 dcs/input
     if hasAnySysRegionToken /raw
         const capOptNodeRes/exp
             expandInternedNodesInner /cli /raw l/u128: }.
-        set /cli field /exp cli.
-        if eq field /exp tag } u8:2
-            return dcsFromList field /exp payload.
+        set /cli field /exp cli:.
+        if eq field /exp tag: } u8:2
+            return dcsFromList field /exp payload:.
         const capCallRes/pin1
-            stripConvertTargetPin /cli field /exp payload.
-        set /cli field /pin1 cli.
-        if not field /pin1 ok
+            stripConvertTargetPin /cli field /exp payload:.
+        set /cli field /pin1 cli:.
+        if not field /pin1 ok:
             return
                 if eq len /raw } u64:0
                     dcsFromList
                         buildStaticOutputStageR3Module l/dc: }.
                 else
-                    dcsFromList field /pin1 payload.
-        const l/dc/body1 field /pin1 payload.
+                    dcsFromList field /pin1 payload:.
+        const l/dc/body1 field /pin1 payload:.
         const capU128ListRes/eq1
             collectEquivClass /cli dcAtOr /body1 u64:0 dc:0.
-        set /cli field /eq1 cli.
-        if not field /eq1 ok
-            return dcsFromList field /eq1 errTokens.
+        set /cli field /eq1 cli:.
+        if not field /eq1 ok:
+            return dcsFromList field /eq1 errTokens:.
         const tup: capCallRes l/convStep }/r1
             lowerDcTokensToStageR3 /cli
                 /body1
-                field /eq1 ids
+                field /eq1 ids:
                 l/convStep: }.
-        return dcsFromList field field /r1 u32:0 } payload.
+        return dcsFromList field field /r1 u32:0 } payload:.
     const l/dc/stripped stripLeadingComments /raw.
     if eq len /stripped } u64:0
         return dcsFromList buildStaticOutputStageR3Module l/dc: }.
     const capCallRes/pinRes stripConvertTargetPin /cli /raw.
-    set /cli field /pinRes cli.
-    if not field /pinRes ok
-        return dcsFromList field /pinRes payload.
-    const l/dc/body field /pinRes payload.
+    set /cli field /pinRes cli:.
+    if not field /pinRes ok:
+        return dcsFromList field /pinRes payload:.
+    const l/dc/body field /pinRes payload:.
     const capU128ListRes/eqRes
         collectEquivClass /cli dcAtOr /body u64:0 dc:0.
-    set /cli field /eqRes cli.
-    if not field /eqRes ok
-        return dcsFromList field /eqRes errTokens.
+    set /cli field /eqRes cli:.
+    if not field /eqRes ok:
+        return dcsFromList field /eqRes errTokens:.
     const tup: capCallRes l/convStep }/res
         lowerDcTokensToStageR3 /cli
             /body
-            field /eqRes ids
+            field /eqRes ids:
             l/convStep: }.
-    dcsFromList field field /res u32:0 } payload.
+    dcsFromList field field /res u32:0 } payload:.

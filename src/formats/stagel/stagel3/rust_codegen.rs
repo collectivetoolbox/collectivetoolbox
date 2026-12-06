@@ -6089,7 +6089,7 @@ v/u32/arithAndMin i32/x u32/y
     let i64/minWide i64:-9223372036854775808.
     let i32/minSmall i32:-2147483648.
     if lt i64/minWide i64:0
-        set u32/negSign add popcnt bitcast i32/minSmall u32 } } bitcast i32/shifted u32.
+        set u32/negSign add popcnt bitcast u32: i32/minSmall } } bitcast u32: i32/shifted.
     else
         set u32/negSign u32:0.
     : match Rust keyword identifiers too!
@@ -6109,7 +6109,7 @@ v/u64/trapFrozen
     test frozen
         in.
         out fault.
-    let buf/u8/b2 bufNew u8 u64:2.
+    let buf/u8/b2 bufNew u8: u64:2.
     let l/u8/frozen bufFreeze buf/u8/b2.
     bufSet buf/u8/b2 u64:0 u8:77.
     len l/u8/frozen.
@@ -6257,7 +6257,7 @@ v/u64/sumDown u32/cnt u64/acc
     if eq u32/cnt u32:0
         u64/acc.
     else
-        sumDown sub u32/cnt u32:1 } add u64/acc conv u32/cnt u64.
+        sumDown sub u32/cnt u32:1 } add u64/acc conv u64: u32/cnt.
 
 : Non-step leaf routine tail-called at end of 3-way mutual recursion
 v/u32/directLeaf u32/val } add u32/val u32:7.
@@ -6303,13 +6303,13 @@ v/l/u8/nestedPingPong u32/steps u8/tagByte
         in u32:100000 u8:33
         out l/u8: u8:79 u8:75 u8:58 u8:33 u8:153 }.
     let u32/sharedHits u32:0.
-    let buf/u8/outBuf bufNew u8 u64:6.
+    let buf/u8/outBuf bufNew u8: u64:6.
     const l/u8/prefixBytes b"OK:".
     bufExtend buf/u8/outBuf l/u8/prefixBytes.
     const v/l/u8/pingStep u32/leftCount
         if eq u32/leftCount u32:0
             bufPush buf/u8/outBuf u8/tagByte.
-            bufPush buf/u8/outBuf conv rem u32/sharedHits u32:251 } u8.
+            bufPush buf/u8/outBuf conv u8: rem u32/sharedHits u32:251.
             bufFreeze buf/u8/outBuf.
         else
             set u32/sharedHits add u32/sharedHits u32:1.
@@ -6425,9 +6425,9 @@ v/u32/divergingExprSmoke u32/which
     if eq u32/which u32:0
         u32:19.
     elif eq u32/which u32:1
-        conv haltNow u32:1 } u32.
+        conv u32: haltNow u32:1.
     elif eq u32/which u32:2
-        add u32:5 bitcast haltNow u32:2 } u32.
+        add u32:5 bitcast u32: haltNow u32:2.
     elif eq u32/which u32:3
         directLeaf haltNow u32:3.
     else
@@ -6679,8 +6679,8 @@ v/b/checkLinkedMath
                 source_path: Some("geo/shapes.sl3"),
                 source: r#"ns geo/shapes.
 
-pub struct point } i32 i32.
-pub struct tree } point l/tree l/u8.
+pub struct point: i32 i32.
+pub struct tree: point l/tree l/u8.
 
 pub point/origin structNew point: i32:0 i32:0 }.
 
@@ -6702,8 +6702,8 @@ pub v/i32/sumTree tree/node
                 source: r#"ns app/tup_struct_runner.
 use geo/shapes: point as pt tree origin shiftPoint sumTree }.
 
-struct singleSlot } l/u8.
-struct bufHolder } buf/u32 u32.
+struct singleSlot: l/u8.
+struct bufHolder: buf/u32 u32.
 
 v/pt/walkTail u32/steps pt/cur
     if eq /steps u32:0
@@ -6747,10 +6747,10 @@ pub v/b/verifyTuplesAndStructs
     if ne field /ss u32:0 } b"b" } fault.
 
     : Private struct containing buf/u32 and buf/pt
-    let bufHolder/bh structNew bufHolder: bufNew u32 u64:4 } u32:7 }.
+    let bufHolder/bh structNew bufHolder: bufNew u32: u64:4 } u32:7 }.
     bufPush field /bh u32:0 } u32:55.
     if ne get field /bh u32:0 } u64:0 } u32:55 } fault.
-    let buf/pt/ptBuf bufNew pt u64:2.
+    let buf/pt/ptBuf bufNew pt: u64:2.
     bufPush /ptBuf /origin.
     bufPush /ptBuf walkTail u32:50000 /origin.
     let l/pt/frozenPts bufFreeze /ptBuf.
@@ -6792,7 +6792,7 @@ pub v/b/verifyTuplesAndStructs
 
         let strict_lib = transpile_sl3_source_to_rust(
             r#"ns clean/tuples_and_structs.
-pub struct pair_i32 } i32 i32.
+pub struct pair_i32: i32 i32.
 pub v/tup: }/unit_tup } tupNew: }.
 pub v/pair_i32/swap_pair pair_i32/inp
     with with /inp u32:0 field /inp u32:1 } } u32:1 field /inp u32:0.

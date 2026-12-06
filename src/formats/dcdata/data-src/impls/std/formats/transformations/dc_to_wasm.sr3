@@ -57,45 +57,47 @@ v/dcRes/runConvertDcStringToWasm l/dc/inputTokens
     let capClient/cli emptyClient.
     const capCallRes/inv
         parseConvertInvocationTarget /cli /inputTokens.
-    set /cli field /inv cli.
-    if not field /inv ok } } return dcRes:err field /inv payload.
+    set /cli field /inv cli:.
+    if not field /inv ok: } } return dcRes:err field /inv payload:.
     const capCallRes/pinRes
-        stripConvertTargetPin /cli field /inv payload.
-    set /cli field /pinRes cli.
-    if not field /pinRes ok
-        return dcRes:err field /pinRes payload.
-    const l/dc/body field /pinRes payload.
+        stripConvertTargetPin /cli field /inv payload:.
+    set /cli field /pinRes cli:.
+    if not field /pinRes ok:
+        return dcRes:err field /pinRes payload:.
+    const l/dc/body field /pinRes payload:.
     const dc/firstBody dcAtOr /body u64:0 dc:0.
     if or eq /firstBody dc:1927 } isRoutineNamedConstruct /body
         const capCallRes/exp expandWasmTokens /cli /body.
-        if not field /exp ok } } return dcRes:err field /exp payload.
-        return dcRes:ok field /exp payload.
+        if not field /exp ok:
+            return dcRes:err field /exp payload:.
+        return dcRes:ok field /exp payload:.
     if eq len /body } u64:1
         const capOptNodeRes/hd
             decodeWasmDecompTokens resolveWasmDecomp /cli /firstBody.
-        set /cli field /hd cli.
-        if eq field /hd tag } u8:2
-            return dcRes:err field /hd payload.
-        if eq field /hd tag } u8:1
+        set /cli field /hd cli:.
+        if eq field /hd tag: } u8:2
+            return dcRes:err field /hd payload:.
+        if eq field /hd tag: } u8:1
             const capCallRes/exp
-                expandWasmTokens /cli field /hd payload.
-            if not field /exp ok
-                return dcRes:err field /exp payload.
-            return dcRes:ok field /exp payload.
+                expandWasmTokens /cli field /hd payload:.
+            if not field /exp ok:
+                return dcRes:err field /exp payload:.
+            return dcRes:ok field /exp payload:.
     const capU128ListRes/srcEqRes collectEquivClass /cli /firstBody.
-    set /cli field /srcEqRes cli.
-    if not field /srcEqRes ok
-        return dcRes:err field /srcEqRes errTokens.
-    const l/u128/srcEqIds field /srcEqRes ids.
+    set /cli field /srcEqRes cli:.
+    if not field /srcEqRes ok:
+        return dcRes:err field /srcEqRes errTokens:.
+    const l/u128/srcEqIds field /srcEqRes ids:.
     if listContainsU128 /srcEqIds /u128Dc1927
         const capCallRes/exp expandWasmTokens /cli /body.
-        if not field /exp ok } } return dcRes:err field /exp payload.
-        return dcRes:ok field /exp payload.
+        if not field /exp ok:
+            return dcRes:err field /exp payload:.
+        return dcRes:ok field /exp payload:.
     const capU128ListRes/wmChk queryWatermark /cli.
-    set /cli field /wmChk cli.
-    if not field /wmChk ok
-        return dcRes:err field /wmChk errTokens.
-    if eq len field /wmChk ids } } u64:0
+    set /cli field /wmChk cli:.
+    if not field /wmChk ok:
+        return dcRes:err field /wmChk errTokens:.
+    if eq len field /wmChk ids: } } u64:0
         return
             failMsg
                 concat
@@ -109,10 +111,10 @@ v/dcRes/runConvertDcStringToWasm l/dc/inputTokens
             compileStageL3TokensToWasm /cli /body /pool.
         const capCallRes/wr field /wRes u32:0.
         return
-            if field /wr ok
-                dcRes:ok field /wr payload.
+            if field /wr ok:
+                dcRes:ok field /wr payload:.
             else
-                dcRes:err field /wr payload.
+                dcRes:err field /wr payload:.
     if not listContainsU128 /srcEqIds u128:1116333
         let b/canHaveDirect false.
         foreach u128/eqId: /srcEqIds
@@ -120,33 +122,33 @@ v/dcRes/runConvertDcStringToWasm l/dc/inputTokens
         if /canHaveDirect
             const convListRes/dirWasm
                 findDirectOneHopConverter /cli /srcEqIds dc:1927.
-            set /cli field /dirWasm cli.
-            if not field /dirWasm ok
-                return dcRes:err field /dirWasm errTokens.
-            let l/convStep/wChain field /dirWasm steps.
+            set /cli field /dirWasm cli:.
+            if not field /dirWasm ok:
+                return dcRes:err field /dirWasm errTokens:.
+            let l/convStep/wChain field /dirWasm steps:.
             if eq len /wChain } u64:0
                 const convListRes/allSteps
                     listAllActiveConverterSteps /cli.
-                set /cli field /allSteps cli.
-                if not field /allSteps ok
-                    return dcRes:err field /allSteps errTokens.
-                set /pool field /allSteps steps.
+                set /cli field /allSteps cli:.
+                if not field /allSteps ok:
+                    return dcRes:err field /allSteps errTokens:.
+                set /pool field /allSteps steps:.
                 const convListRes/chRes
                     findShortestConverterChain /cli
                         /pool
                         /srcEqIds
                         dc:1927.
-                set /cli field /chRes cli.
-                if not field /chRes ok
-                    return dcRes:err field /chRes errTokens.
-                set /wChain field /chRes steps.
+                set /cli field /chRes cli:.
+                if not field /chRes ok:
+                    return dcRes:err field /chRes errTokens:.
+                set /wChain field /chRes steps:.
             if gt len /wChain } u64:0
                 const capCallRes/cExec
                     execConverterChain /cli /body /wChain /pool.
-                set /cli field /cExec cli.
-                if not field /cExec ok
-                    return dcRes:err field /cExec payload.
-                const l/dc/cToks field /cExec payload.
+                set /cli field /cExec cli:.
+                if not field /cExec ok:
+                    return dcRes:err field /cExec payload:.
+                const l/dc/cToks field /cExec payload:.
                 const u64/cn len /cToks.
                 const b/validW
                     or
@@ -170,37 +172,39 @@ v/dcRes/runConvertDcStringToWasm l/dc/inputTokens
                                     b"Dc-WASM program".
                 const capCallRes/exp expandWasmTokens /cli /cToks.
                 return
-                    if field /exp ok
-                        dcRes:ok field /exp payload.
+                    if field /exp ok:
+                        dcRes:ok field /exp payload:.
                     else
-                        dcRes:err field /exp payload.
+                        dcRes:err field /exp payload:.
     : Standard 3-stage pipeline: Dc string -> StageR 3 -> StageL 3 ->
     : WASM.
     const tup: capCallRes l/convStep }/sr3Step
         lowerDcTokensToStageR3 /cli /body /srcEqIds /pool.
     const capCallRes/sr3Res field /sr3Step u32:0.
     set /pool field /sr3Step u32:1.
-    set /cli field /sr3Res cli.
-    if not field /sr3Res ok
-        return dcRes:err field /sr3Res payload.
+    set /cli field /sr3Res cli:.
+    if not field /sr3Res ok:
+        return dcRes:err field /sr3Res payload:.
     const tup: capCallRes l/convStep }/sl3Step
         lowerStageR3TokensToStageL3 /cli
-            field /sr3Res payload
+            field /sr3Res payload:
             /pool.
     const capCallRes/sl3Res field /sl3Step u32:0.
     set /pool field /sl3Step u32:1.
-    set /cli field /sl3Res cli.
-    if not field /sl3Res ok
-        return dcRes:err field /sl3Res payload.
+    set /cli field /sl3Res cli:.
+    if not field /sl3Res ok:
+        return dcRes:err field /sl3Res payload:.
     const tup: capCallRes l/convStep }/wasmStep
-        compileStageL3TokensToWasm /cli field /sl3Res payload } /pool.
+        compileStageL3TokensToWasm /cli
+            field /sl3Res payload:
+            /pool.
     const capCallRes/wasmRes field /wasmStep u32:0.
-    if not field /wasmRes ok
-        return dcRes:err field /wasmRes payload.
-    dcRes:ok field /wasmRes payload.
+    if not field /wasmRes ok:
+        return dcRes:err field /wasmRes payload:.
+    dcRes:ok field /wasmRes payload:.
 
 : Graph-resident `Dc 2608` (`Convert Dc string to WASM`) entry point.
 pub dc/2608 v/dcs/convertDcStringToWasm dcs/input
     match runConvertDcStringToWasm dcsToList /input
-        case ok l/dc/toks dcsFromList /toks.
-        case err l/dc/e dcsFromList /e.
+        case ok l/dc/toks: dcsFromList /toks.
+        case err l/dc/e: dcsFromList /e.

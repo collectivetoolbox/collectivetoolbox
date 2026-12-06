@@ -488,17 +488,17 @@ impl Parser {
                         "conv",
                         span,
                         cont_threshold,
-                        "source expression",
+                        "target type",
                     )?;
-                    let expr = Box::new(this.parse_expr(enclosing_is_void)?);
+                    let target_ty =
+                        this.parse_colon_type_operand(span, "conv")?;
                     this.ensure_call_not_closed_before_operand(
                         "conv",
                         span,
                         cont_threshold,
-                        "target type",
+                        "source expression",
                     )?;
-                    let target_ty = this.parse_type_operand(span, "conv")?;
-                    this.last_expr_ended_with_block = false;
+                    let expr = Box::new(this.parse_expr(enclosing_is_void)?);
                     this.finish_fixed_call("conv", span, cont_threshold)?;
                     Ok(Expr::Conv {
                         total: this.dialect == StageDialect::StageR3,
@@ -516,17 +516,17 @@ impl Parser {
                         "bitcast",
                         span,
                         cont_threshold,
-                        "source expression",
+                        "target type",
                     )?;
-                    let expr = Box::new(this.parse_expr(enclosing_is_void)?);
+                    let target_ty =
+                        this.parse_colon_type_operand(span, "bitcast")?;
                     this.ensure_call_not_closed_before_operand(
                         "bitcast",
                         span,
                         cont_threshold,
-                        "target type",
+                        "source expression",
                     )?;
-                    let target_ty = this.parse_type_operand(span, "bitcast")?;
-                    this.last_expr_ended_with_block = false;
+                    let expr = Box::new(this.parse_expr(enclosing_is_void)?);
                     this.finish_fixed_call("bitcast", span, cont_threshold)?;
                     Ok(Expr::Bitcast {
                         expr,
@@ -953,7 +953,8 @@ impl Parser {
                         cont_threshold,
                         "element type",
                     )?;
-                    let elem_ty = this.parse_type_operand(span, "bufNew")?;
+                    let elem_ty =
+                        this.parse_colon_type_operand(span, "bufNew")?;
                     this.ensure_call_not_closed_before_operand(
                         "bufNew",
                         span,
@@ -992,17 +993,17 @@ impl Parser {
                         "wrap",
                         span,
                         cont_threshold,
-                        "inner expression",
+                        "target brand/nominal type",
                     )?;
-                    let expr = Box::new(this.parse_expr(enclosing_is_void)?);
+                    let target_ty =
+                        this.parse_colon_type_operand(span, "wrap")?;
                     this.ensure_call_not_closed_before_operand(
                         "wrap",
                         span,
                         cont_threshold,
-                        "target brand/nominal type",
+                        "inner expression",
                     )?;
-                    let target_ty = this.parse_type_operand(span, "wrap")?;
-                    this.last_expr_ended_with_block = false;
+                    let expr = Box::new(this.parse_expr(enclosing_is_void)?);
                     this.finish_fixed_call("wrap", span, cont_threshold)?;
                     Ok(Expr::WrapNominal {
                         expr,
@@ -1092,7 +1093,8 @@ impl Parser {
     ) -> Result<Expr> {
         let (line_indent_col, same_line_depth, cont_threshold) =
             self.compute_call_cont_threshold(head_tok_idx, span.line);
-        let (elem_ty, elem_name, _) = self.parse_foreach_binding_from_tokens()?;
+        let (elem_ty, elem_name, _) =
+            self.parse_colon_typed_name_from_tokens("after 'foreach'")?;
         let bind_line = self
             .pos
             .checked_sub(1)
@@ -1414,20 +1416,26 @@ impl Parser {
                             self.pos = self.pos.saturating_add(1);
                             break;
                         }
-                        let LexKind::Word(fname) = next.kind else {
+                        let LexKind::Word(raw_fname) = next.kind else {
                             bail!(
-                                "Expected field identifier or '}}' in 'structNew {raw_target}' at {}",
+                                "Expected '<field>:' or '}}' in 'structNew {raw_target}' at {}",
                                 next.span
                             );
                         };
+                        let fname = raw_fname.strip_suffix(':').with_context(|| {
+                            format!(
+                                "Expected ':' after field identifier '{raw_fname}' in 'structNew {raw_target}' at {} (write '{raw_fname}:')",
+                                next.span
+                            )
+                        })?;
                         check_valid_ident(
-                            &fname,
+                            fname,
                             next.span,
                             "named struct field",
                         )?;
                         self.pos = self.pos.saturating_add(1);
                         let val = self.parse_expr(enclosing_is_void)?;
-                        fields.push((fname, val, next.span));
+                        fields.push((fname.to_owned(), val, next.span));
                     }
                     Ok(fields)
                 })();
@@ -1477,9 +1485,15 @@ impl Parser {
                 self.parse_u32_slot_index(op_span, op_name)?,
             ));
         }
-        check_valid_ident(&w, next.span, "struct field")?;
+        let fname = w.strip_suffix(':').with_context(|| {
+            format!(
+                "Expected ':' after field identifier '{w}' in '{op_name}' at {} (write '{w}:')",
+                next.span
+            )
+        })?;
+        check_valid_ident(fname, next.span, "struct field")?;
         self.pos = self.pos.saturating_add(1);
-        Ok(FieldSelector::Named(w))
+        Ok(FieldSelector::Named(fname.to_owned()))
     }
 
     fn parse_field_expr(
@@ -2286,14 +2300,14 @@ impl Parser {
         Ok(idx)
     }
 
-    fn parse_type_operand(
+    fn parse_colon_type_operand(
         &mut self,
         op_span: Span,
         op_name: &str,
     ) -> Result<StageLType> {
         let _ = op_span;
         let desc = format!("type operand for '{op_name}'");
-        let (ty, _) = self.parse_type_from_tokens(&desc)?;
+        let (ty, _) = self.parse_colon_type_from_tokens(&desc)?;
         Ok(ty)
     }
 
@@ -2376,23 +2390,52 @@ impl Parser {
                                 )
                             })?
                             .clone();
-                        let LexKind::Word(variant) = var_tok.kind else {
+                        let LexKind::Word(raw_variant) = var_tok.kind else {
                             bail!(
                                 "Expected variant name after 'case' at {}",
                                 var_tok.span
                             );
                         };
-                        check_valid_ident(
-                            &variant,
-                            var_tok.span,
-                            "match case variant",
-                        )?;
-                        self.pos = self.pos.saturating_add(1);
-
-                        let binding = self.try_parse_match_arm_binding(
-                            var_tok.span.line,
-                            arm_col,
-                        )?;
+                        let (variant, binding) = if let Some(unit_var) =
+                            raw_variant.strip_suffix(':')
+                        {
+                            check_valid_ident(
+                                unit_var,
+                                var_tok.span,
+                                "match case variant",
+                            )?;
+                            self.pos = self.pos.saturating_add(1);
+                            (unit_var.to_owned(), None)
+                        } else {
+                            check_valid_ident(
+                                &raw_variant,
+                                var_tok.span,
+                                "match case variant",
+                            )?;
+                            self.pos = self.pos.saturating_add(1);
+                            if let Some(cand_tok) = self.peek_skip_comments()
+                                && cand_tok.span.line > var_tok.span.line
+                            {
+                                let expected_bind_col =
+                                    arm_col.saturating_add(8);
+                                ensure!(
+                                    cand_tok.span.col == expected_bind_col,
+                                    "Multi-line 'case {raw_variant}' binding at {} must be indented to column {expected_bind_col} (+8 spaces from 'case' column {arm_col})",
+                                    cand_tok.span
+                                );
+                            }
+                            let bind = self
+                                .parse_colon_typed_name_from_tokens(
+                                    "in 'case' arm",
+                                )
+                                .with_context(|| {
+                                    format!(
+                                        "Expected ':' after unit variant ('case {raw_variant}:') or 'TYPE/name:' payload binding after 'case {raw_variant}' at {}",
+                                        var_tok.span
+                                    )
+                                })?;
+                            (raw_variant, Some(bind))
+                        };
                         let head_end_line = self
                             .pos
                             .checked_sub(1)
@@ -2482,57 +2525,5 @@ impl Parser {
             fallback,
             span,
         })
-    }
-
-    fn try_parse_match_arm_binding(
-        &mut self,
-        var_line: usize,
-        arm_col: usize,
-    ) -> Result<Option<(StageLType, String, Span)>> {
-        let Some(cand_tok) = self.peek_skip_comments().cloned() else {
-            return Ok(None);
-        };
-        if cand_tok.span.line > var_line
-            && cand_tok.span.col != arm_col.saturating_add(8)
-        {
-            return Ok(None);
-        }
-        let LexKind::Word(ref cw) = cand_tok.kind else {
-            return Ok(None);
-        };
-        let looks_like_typed_binding = !cw.starts_with('/')
-            && (parse_tup_type_outer_ctors_for(cw, StageDialect::StageR3)
-                .is_some()
-                || (cw.contains('/')
-                    && !(cw.starts_with("dc/")
-                        && self.lookup_verb_arity(cw).is_some())));
-        if !looks_like_typed_binding {
-            return Ok(None);
-        }
-        let saved_pos = self.pos;
-        let _ = self.consume_comments(false)?;
-        let parsed =
-            self.parse_typed_name_from_tokens("match arm payload binding");
-        let Ok(binding) = parsed else {
-            self.pos = saved_pos;
-            return Ok(None);
-        };
-        let arm_continues = match self.peek_skip_comments() {
-            None => false,
-            Some(after) => {
-                after.span.col >= arm_col.saturating_add(4)
-                    || (after.span.line == binding.2.line
-                        && !matches!(
-                            &after.kind,
-                            LexKind::Dot | LexKind::DoubleColon
-                        ))
-            }
-        };
-        if arm_continues {
-            Ok(Some(binding))
-        } else {
-            self.pos = saved_pos;
-            Ok(None)
-        }
     }
 }

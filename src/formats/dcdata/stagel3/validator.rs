@@ -1025,7 +1025,7 @@ const u32/bad runtimeFn.
 
         // Module-level constant holding buf/u8 fails
         let pub_buf_src = r#"
-pub buf/u8/badBuf bufNew u8 u64:4.
+pub buf/u8/badBuf bufNew u8: u64:4.
 "#;
         let err = validate_module(&parse_module(pub_buf_src).unwrap())
             .expect_err("buf in pub const must fail");
@@ -1033,7 +1033,7 @@ pub buf/u8/badBuf bufNew u8 u64:4.
 
         // Exporting pub routine returning buf/u8 fails
         let ret_buf_src = r#"
-pub v/buf/u8/badRet :: bufNew u8 u64:4.
+pub v/buf/u8/badRet :: bufNew u8: u64:4.
 "#;
         let err = validate_module(&parse_module(ret_buf_src).unwrap())
             .expect_err("Exporting pub buf/T return must fail");
@@ -1042,7 +1042,7 @@ pub v/buf/u8/badRet :: bufNew u8 u64:4.
         // Nested list of buf (l/buf/u8) fails
         let nested_buf_src = r#"
 v/u32/badNested
-    let l/buf/u8/xs l/buf/u8: bufNew u8 u64:1 } }.
+    let l/buf/u8/xs l/buf/u8: bufNew u8: u64:1 } }.
     u32:0.
 "#;
         let err = validate_module(&parse_module(nested_buf_src).unwrap())
@@ -1331,7 +1331,7 @@ v/i32/helperStageLInternal i32/x :: /x.
         // 2. Return-type-only routine overload is rejected.
         let ret_only_src = r#"
 v/i32/foo i32/x :: /x.
-v/i64/foo i32/x :: conv /x i64.
+v/i64/foo i32/x :: conv i64: /x.
 "#;
         let err = validate_module(&parse_module(ret_only_src).unwrap())
             .expect_err("return-type-only overload must fail");
@@ -1457,8 +1457,8 @@ v/i32/outer i32/x
     fn test_tuples_and_positional_structs_validation() {
         // 1. Valid: 0/1/3-ary tuples, recursive `l/node`, coinductive `eq`/`ne`, cross-module alias + overloading.
         let lib_src = r#"ns geo/core.
-pub struct point } i32 i32.
-pub struct tree } point l/tree.
+pub struct point: i32 i32.
+pub struct tree: point l/tree.
 pub point/ORIGIN structNew point: i32:0 i32:0 }.
 pub v/i32/norm point/p } add field /p u32:0 } field /p u32:1.
 pub v/i32/norm i32/x } /x.
@@ -1488,8 +1488,8 @@ pub v/b/check pt/a
 
         // 2. Unguarded direct and tuple-mediated cycles must fail.
         for bad_cycle in [
-            "struct bad :: bad.",
-            "struct a :: tup: i32 bStruct ::.\nstruct bStruct :: a.",
+            "struct bad: bad.",
+            "struct a: tup: i32 bStruct }.\nstruct bStruct: a.",
         ] {
             let err = validate_module(&parse_module(bad_cycle).unwrap())
                 .expect_err("unguarded struct cycle must fail");
@@ -1501,8 +1501,8 @@ pub v/b/check pt/a
 
         // 3. Nominal distinction: two structs with identical slots are distinct types.
         let nominal_mismatch = r#"
-struct p1 :: i32 i32.
-struct p2 :: i32 i32.
+struct p1: i32 i32.
+struct p2: i32 i32.
 v/b/cmp :: eq structNew p1: i32:1 i32:2 :: structNew p2: i32:1 i32:2 ::.
 "#;
         assert!(
@@ -1511,10 +1511,10 @@ v/b/cmp :: eq structNew p1: i32:1 i32:2 :: structNew p2: i32:1 i32:2 ::.
 
         // 4. Transitive `buf/T` prohibitions (`pub struct`, `l/holder`, `eq`, `const`).
         for bad_buf in [
-            "pub struct holder } buf/u8.",
-            "struct holder } buf/u8.\nv/u64/f } len l/holder: }.",
-            "struct holder } buf/u8.\nv/b/f } eq structNew holder: bufNew u8 u64:0 } } structNew holder: bufNew u8 u64:0 } }.",
-            "struct holder } buf/u8.\nconst holder/H structNew holder: bufNew u8 u64:0 } }.",
+            "pub struct holder: buf/u8.",
+            "struct holder: buf/u8.\nv/u64/f } len l/holder: }.",
+            "struct holder: buf/u8.\nv/b/f } eq structNew holder: bufNew u8: u64:0 } } structNew holder: bufNew u8: u64:0 } }.",
+            "struct holder: buf/u8.\nconst holder/H structNew holder: bufNew u8: u64:0 } }.",
         ] {
             assert!(
                 validate_module(&parse_module(bad_buf).unwrap()).is_err(),
@@ -1525,7 +1525,7 @@ v/b/cmp :: eq structNew p1: i32:1 i32:2 :: structNew p2: i32:1 i32:2 ::.
         // 5. Out-of-bounds field index and `with` type mismatch must fail.
         for bad_field in [
             "v/i32/f :: field tupNew: i32:1 i32:2 :: u32:2.",
-            "struct pt :: i32 i32.\nv/pt/f :: with structNew pt: i32:1 i32:2 :: u32:1 true.",
+            "struct pt: i32 i32.\nv/pt/f :: with structNew pt: i32:1 i32:2 :: u32:1 true.",
         ] {
             assert!(
                 validate_module(&parse_module(bad_field).unwrap()).is_err(),
@@ -1541,10 +1541,10 @@ v/b/cmp :: eq structNew p1: i32:1 i32:2 :: structNew p2: i32:1 i32:2 ::.
         // definite assignment along every non-never arm and 0-variant enum.
         let valid = r#"ns demo/matchok.
 
-enum emptyEnum }.
+enum emptyEnum: }.
 
-enum color
-    red.
+enum color:
+    :red.
     i32/rgb.
 
 v/never/absurd emptyEnum/e } match /e }.
@@ -1552,29 +1552,29 @@ v/never/absurd emptyEnum/e } match /e }.
 v/i32/allArms color/c option/i32/opt error/e result/void/rv
     let i32/assigned.
     match /c
-        case red set /assigned i32:1.
-        case rgb i32/val set /assigned /val.
+        case red: set /assigned i32:1.
+        case rgb i32/val: set /assigned /val.
     const i32/optVal
         match /opt
-            case none i32:0.
-            case some i32/x /x.
+            case none: i32:0.
+            case some i32/x: /x.
     const i32/rvVal
         match /rv
-            case ok i32:0.
-            case err error/_ev i32:1.
+            case ok: i32:0.
+            case err error/_ev: i32:1.
     const i32/errVal
         match /e
-            case overflow i32:1.
-            case divisionByZero i32:2.
-            case outOfBounds i32:3.
-            case invalidEncoding i32:4.
-            case numberOutsideDcRange i32:5.
-            case unexpectedNone i32:6.
-            case frozenBuffer i32:7.
-            case parseFailure i32:8.
-            case numberOutsideShortDcRange i32:9.
-            case numberOutsideFormatRange i32:10.
-            case numberOutsideUnicodeRange i32:11.
+            case overflow: i32:1.
+            case divisionByZero: i32:2.
+            case outOfBounds: i32:3.
+            case invalidEncoding: i32:4.
+            case numberOutsideDcRange: i32:5.
+            case unexpectedNone: i32:6.
+            case frozenBuffer: i32:7.
+            case parseFailure: i32:8.
+            case numberOutsideShortDcRange: i32:9.
+            case numberOutsideFormatRange: i32:10.
+            case numberOutsideUnicodeRange: i32:11.
     wrapAdd /assigned wrapAdd /optVal wrapAdd /rvVal /errVal.
 "#;
         validate_sr3(valid)?;
@@ -1584,8 +1584,8 @@ v/i32/allArms color/c option/i32/opt error/e result/void/rv
 v/i32/f option/i32/opt
     let i32/x.
     match /opt
-        case none nop.
-        case some i32/val set /x /val.
+        case none: nop.
+        case some i32/val: set /x /val.
     /x.
 "#;
         assert!(validate_sr3(missing_assign).is_err());
@@ -1594,8 +1594,8 @@ v/i32/f option/i32/opt
         let bad_res_void_bind = r#"ns demo/badresvoid.
 v/i32/f result/void/rv
     match /rv
-        case ok i32/x /x.
-        case err error/_ev i32:0.
+        case ok i32/x: /x.
+        case err error/_ev: i32:0.
 "#;
         assert!(validate_sr3(bad_res_void_bind).is_err());
 
@@ -1603,25 +1603,25 @@ v/i32/f result/void/rv
         let missing_err_tag = r#"ns demo/misserr.
 v/i32/f error/e
     match /e
-        case overflow i32:1.
-        case divisionByZero i32:2.
+        case overflow: i32:1.
+        case divisionByZero: i32:2.
 "#;
         assert!(validate_sr3(missing_err_tag).is_err());
 
         let dup_arm = r#"ns demo/duparm.
 v/i32/f option/i32/opt
     match /opt
-        case none i32:0.
-        case none i32:1.
-        case some i32/x /x.
+        case none: i32:0.
+        case none: i32:1.
+        case some i32/x: /x.
 "#;
         assert!(validate_sr3(dup_arm).is_err());
 
         let redundant_else = r#"ns demo/redelse.
 v/i32/f option/i32/opt
     match /opt
-        case none i32:0.
-        case some i32/x /x.
+        case none: i32:0.
+        case some i32/x: /x.
         else i32:2.
 "#;
         assert!(validate_sr3(redundant_else).is_err());
@@ -1634,25 +1634,25 @@ v/i32/f option/i32/opt
         // Direct struct cycle and mutual brand/struct cycle must fail, even
         // through option/T (since only l/T and buf/T heap-indirect).
         let direct_cycle = r#"ns demo/cycledirect.
-struct bad
+struct bad:
     option/bad/next.
 "#;
         assert!(validate_sr3(direct_cycle).is_err());
 
         let mutual_cycle = r#"ns demo/cyclemut.
 brand bWrap/wrapped.
-struct bWrap
+struct bWrap:
     wrapped/inner.
 "#;
         assert!(validate_sr3(mutual_cycle).is_err());
 
         // List-guarded recursion on both named struct and enum is valid!
         let valid_rec = r#"ns demo/recok.
-pub struct tree
+pub struct tree:
     i32/val.
     l/tree/children.
-pub enum ast
-    leaf.
+pub enum ast:
+    :leaf.
     l/ast/seq.
 "#;
         validate_sr3(valid_rec)?;
@@ -1663,7 +1663,7 @@ pub enum ast
 pub type u64/secretId.
 pub brand u64/publicTag.
 
-pub v/secretId/make u64/n :: wrap /n secretId.
+pub v/secretId/make u64/n :: wrap secretId: /n.
 pub v/u64/expose secretId/sec :: unwrap /sec.
 "#;
         let ok_caller = r#"ns demo/user.
@@ -1671,7 +1671,7 @@ use demo/opaque: secretId publicTag make expose }.
 
 pub v/result/u64/useBoth u64/x
     const secretId/sec make /x.
-    const publicTag/pubVal wrap /x publicTag.
+    const publicTag/pubVal wrap publicTag: /x.
     add expose /sec } unwrap /pubVal.
 "#;
         parse_and_validate_stager_workspace(&[
@@ -1687,7 +1687,7 @@ pub v/result/u64/useBoth u64/x
 
         let bad_wrap_caller = r#"ns demo/badwrap.
 use demo/opaque: secretId ::.
-v/secretId/forge u64/x :: wrap /x secretId.
+v/secretId/forge u64/x :: wrap secretId: /x.
 "#;
         assert!(
             parse_and_validate_stager_workspace(&[
@@ -1778,14 +1778,14 @@ v/i32/bad i32/a i32/b :: div /a /b.
         assert!(validate_sr3(wrong_div_ret).is_err());
 
         let wrong_narrow_conv = r#"ns demo/c1.
-v/u32/bad i32/x :: conv /x u32.
+v/u32/bad i32/x :: conv u32: /x.
 "#;
         assert!(validate_sr3(wrong_narrow_conv).is_err());
 
         // Widening `conv` (`u8 -> i32 -> i128 -> int -> rat`) is directly typed!
         let valid_conv = r#"ns demo/c2.
-v/rat/widen u8/x } conv conv conv conv /x i32 } i128 } int } rat.
-v/result/i64/narrow rat/r } conv /r i64.
+v/rat/widen u8/x } conv rat: conv int: conv i128: conv i32: /x.
+v/result/i64/narrow rat/r } conv i64: /r.
 "#;
         validate_sr3(valid_conv)?;
 
@@ -1793,7 +1793,7 @@ v/result/i64/narrow rat/r } conv /r i64.
         // placing `buf/T` in a `pub struct` or `l/buf/T`!
         let use_after_freeze = r#"ns demo/b1.
 v/result/void/bad
-    let buf/i32/mbuf bufNew i32 u64:2.
+    let buf/i32/mbuf bufNew i32: u64:2.
     const l/i32/frozen bufFreeze /mbuf.
     const u64/_len len /frozen.
     bufSet /mbuf u64:0 i32:9.
@@ -1801,7 +1801,7 @@ v/result/void/bad
         assert!(validate_sr3(use_after_freeze).is_err());
 
         let pub_struct_buf = r#"ns demo/b2.
-pub struct leaky
+pub struct leaky:
     buf/u8/raw.
 "#;
         assert!(validate_sr3(pub_struct_buf).is_err());
@@ -1820,10 +1820,10 @@ v/u64/bad l/buf/u8/xs :: len /xs.
 pub s/GREETING "hello".
 pub int/BIG int:42.
 pub brand u64/tag.
-pub struct rec
+pub struct rec:
     i32/a.
-pub enum kind
-    one.
+pub enum kind:
+    :one.
 
 pub v/int/idInt int/x :: /x.
 pub v/option/i32/maybeNone :: option/i32:none.
@@ -1860,8 +1860,8 @@ pub v/option/i32/maybeNone :: option/i32:none.
     -> Result<()> {
         let stage1_src = r#"ns demo/s1types.
 
-pub struct posPair } i32 i32.
-pub struct internalPairStageLInternal } i32 i32.
+pub struct posPair: i32 i32.
+pub struct internalPairStageLInternal: i32 i32.
 
 pub v/posPair/mkPair i32/a i32/b } structNew posPair: /a /b }.
 pub v/i32/sumPair posPair/p } add field /p u32:0 } field /p u32:1.
@@ -1870,12 +1870,12 @@ pub v/i32/sumPair posPair/p } add field /p u32:0 } field /p u32:1.
         let sr3_valid = r#"ns demo/sruser.
 use demo/s1types: posPair mkPair sumPair }.
 
-pub struct holder
+pub struct holder:
     posPair/item.
 
 pub v/i32/useOpaque i32/a i32/b
-    const holder/h structNew holder: item mkPair /a /b } }.
-    sumPair field /h item.
+    const holder/h structNew holder: item: mkPair /a /b } }.
+    sumPair field /h item:.
 "#;
         let ws = parse_and_validate_workspace(&[
             ModuleInput {
@@ -1936,7 +1936,7 @@ pub v/i32/useOpaque i32/a i32/b
     fn stager_get_accepts_live_buf_and_rejects_frozen_buf() -> Result<()> {
         let valid_src = r#"ns demo/bufget_ok.
 v/result/i32/peekFirst
-    let buf/i32/b bufNew i32 u64:2.
+    let buf/i32/b bufNew i32: u64:2.
     bufPush /b i32:7.
     let option/i32/x get /b u64:0.
     let l/i32/out bufFreeze /b.
@@ -1947,7 +1947,7 @@ v/result/i32/peekFirst
 
         let frozen_src = r#"ns demo/bufget_frozen.
 v/option/i32/peekAfterFreeze
-    let buf/i32/b bufNew i32 u64:2.
+    let buf/i32/b bufNew i32: u64:2.
     bufPush /b i32:7.
     let l/i32/out bufFreeze /b.
     const u64/_n len /out.
@@ -1991,19 +1991,19 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
         // supports `dcs <-> l/dc` `conv`, infallible `dcFromU128`, and all 4 `numberOutside*Range` errors.
         let s1_src = concat!(
             "ns std/mxs.\n",
-            "pub struct box :: i32.\n",
+            "pub struct box: i32.\n",
             "pub v/i32/baseInc i32/x :: add /x i32:1.\n",
         );
         let s2_src = concat!(
             "ns std/mxs.\n",
             "use std/mxs: box baseInc }.\n",
             "pub type u32/tag.\n",
-            "pub enum kind } small large.\n",
+            "pub enum kind: :small :large.\n",
             "pub i32/STEP i32:2.\n",
             "pub v/i32/over i32/x } unwrapOr add baseInc /x } /STEP } i32:0.\n",
             "pub v/u32/over u32/x } /x.\n",
-            "pub v/dcs/toDcs l/dc/xs } conv /xs dcs.\n",
-            "pub v/l/dc/toList dcs/xs } conv /xs l/dc.\n",
+            "pub v/dcs/toDcs l/dc/xs } conv dcs: /xs.\n",
+            "pub v/l/dc/toList dcs/xs } conv l/dc: /xs.\n",
             "pub v/dc/mkSurr } dcFromU128 u128:55296.\n",
         );
         let clean_caller = concat!(
@@ -2077,7 +2077,7 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
         for (label, col_s1, col_s2) in [
             (
                 "pub type",
-                "ns std/col.\npub struct item :: i32.\n",
+                "ns std/col.\npub struct item: i32.\n",
                 "ns std/col.\npub type u32/item.\n",
             ),
             (

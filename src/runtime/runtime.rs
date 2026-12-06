@@ -5185,7 +5185,7 @@ mod tests {
 use std/bytes: explode implode }.
 use std/math: canAdd }.
 
-struct pairTag } l/u8 u32.
+struct pairTag: l/u8 u32.
 
 v/l/u8/step l/u8/input
     let tup: l/l/u8 b }/parts tupNew: explode b"," /input } canAdd u32:10 u32:20 } }.
@@ -5442,7 +5442,7 @@ v/l/u8/step l/u8/inp
     let u32/i u32:0.
     let u64/acc u64:0.
     while lt /i u32:600
-        set /acc wrapAdd /acc conv /i u64.
+        set /acc wrapAdd /acc conv u64: /i.
         set /i add /i u32:1.
     if eq /acc u64:0 } fault.
     concat /inp b":done".
@@ -5576,25 +5576,25 @@ v/l/u8/step l/u8/inp
 
 brand u32/tagId.
 
-struct jobSpec
+struct jobSpec:
     tagId/id.
     i32/offset.
 
-enum jobMode
-    echo.
+enum jobMode:
+    :echo.
     i32/boost.
 
 v/result/i32/evalJob jobSpec/spec jobMode/mode
-    const i32/base conv? unwrap field /spec id } } i32.
-    const i32/sum add? /base field /spec offset.
+    const i32/base conv? i32: unwrap field /spec id:.
+    const i32/sum add? /base field /spec offset:.
     match /mode
-        case echo result/i32:ok /sum.
-        case boost i32/k add /sum /k.
+        case echo: result/i32:ok /sum.
+        case boost i32/k: add /sum /k.
 
 pub v/l/u8/step l/u8/input
     const jobSpec/spec structNew jobSpec:
-        offset i32:-3
-        id wrap u32:40 tagId
+        offset: i32:-3
+        id: wrap tagId: u32:40
     }.
     const i32/score unwrapOr evalJob /spec jobMode:boost i32:5 } } i32:0.
     const s/joined implode ":" explode "," "left,right".

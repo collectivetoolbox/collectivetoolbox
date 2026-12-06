@@ -715,15 +715,15 @@ pub v/u32/roundTripDemo u32/x i32/y l/u8/raw
     else
         set u32/acc u32:0.
         u32/acc.
-    let buf/u8/scratch bufNew u8 u64:4.
+    let buf/u8/scratch bufNew u8: u64:4.
     bufPush /scratch u8:65.
     let l/u8/frozen bufFreeze /scratch.
     let u32/extra u32:0.
     foreach u8/itemByte: /frozen
-        set /extra wrapAdd /extra conv /itemByte u32.
+        set /extra wrapAdd /extra conv u32: /itemByte.
     if lt len /raw } u64:1 } fault nop.
     let u8/first get /raw u64:0.
-    let u32/discard1 add bitcast /minSigned u32 } wrapSub u32:0 bitcast /y u32.
+    let u32/discard1 add bitcast u32: /minSigned } wrapSub u32:0 bitcast u32: /y.
     set /acc helper /acc.
     let u32/discard2 add /discard1 /acc.
     add /extra sub get /items u64:1 } u32:2.
@@ -867,10 +867,10 @@ v/void/voidRoutine u32/inputVal
         let src = r#"ns demo/shapes.
 
 : @dc l9000111
-pub struct point } i32 i32.
+pub struct point: i32 i32.
 
 : @dc l9000112
-pub struct treeNode
+pub struct treeNode:
     point.
     l/treeNode.
 
@@ -921,19 +921,19 @@ ns std/sr3demo.
 pub brand i32/meter.
 type u64/opaqueId.
 
-pub struct point
+pub struct point:
     i32/x.
     i32/y.
 
-struct inlinePair } s/label dcs/key.
+struct inlinePair: s/label dcs/key.
 
-pub enum choice
-    empty.
+pub enum choice:
+    :empty.
     point/pt.
 
-enum inlineTag } noneVal i128/big.
+enum inlineTag: :noneVal i128/big.
 
-pub enum neverTag }.
+pub enum neverTag: }.
 
 pub i128/WIDE_CONST i128:-123456789012345678901234567890.
 const dc/ATOM_CONST dc:256.
@@ -947,13 +947,13 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
     test checks roundtrip ops
         in i32:4 i32:2
         out result/i32:ok i32:6
-    const meter/m wrap /a meter.
+    const meter/m wrap meter: /a.
     const i32/unw unwrap /m.
-    const point/p structNew point: x /unw y /rhs }.
-    const point/p2 with /p x field /p y.
+    const point/p structNew point: x: /unw y: /rhs }.
+    const point/p2 with /p x: field /p y:.
     const dcs/k dcsFromS "k".
-    const inlinePair/ip structNew inlinePair: label sFromDcs /k } key /k }.
-    const u64/blen byteLen field /ip label.
+    const inlinePair/ip structNew inlinePair: label: sFromDcs /k } key: /k }.
+    const u64/blen byteLen field /ip label:.
     const dc/rd dcFromU128 u128FromDc /ATOM_CONST.
     const option/dc/missing option/dc:none.
     const option/dc/present option/dc:some /FMT_CONST.
@@ -969,21 +969,21 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
     const l/s/parts explode ":" "a:b".
     const s/joined implode ":" /parts.
     const b/bok and isOk /fin } isErr result/i32:err error:overflow.
-    let buf/i32/scratch bufNew i32 u64:2.
+    let buf/i32/scratch bufNew i32: u64:2.
     const result/void/bw bufSet /scratch u64:0 /m2.
     const i32/matched
         match /c2
-            case empty i32:0.
-            case pt point/inner field /inner x.
+            case empty: i32:0.
+            case pt point/inner: field /inner x:.
     const i32/errVal
         match error:invalidEncoding
-            case overflow i32:1.
-            case divisionByZero i32:2.
-            case outOfBounds i32:3.
-            case invalidEncoding i32:4.
-            case numberOutsideDcRange i32:5.
-            case unexpectedNone i32:6.
-            case frozenBuffer i32:7.
+            case overflow: i32:1.
+            case divisionByZero: i32:2.
+            case outOfBounds: i32:3.
+            case invalidEncoding: i32:4.
+            case numberOutsideDcRange: i32:5.
+            case unexpectedNone: i32:6.
+            case frozenBuffer: i32:7.
             else i32:8.
     const result/i32/tailCheck
         if or /chk1 /bok
@@ -993,7 +993,7 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
     const i32/finv
         v/result/i32? }
                 const i32/tcVal /tailCheck?.
-                result/i32:ok add? /tcVal conv? int:5 i32.
+                result/i32:ok add? /tcVal conv? i32: int:5.
             }.
     result/i32:ok add? add? /finv /finUnw } /errVal.
 "#;
@@ -1028,7 +1028,7 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
         assert!(formatted1.contains("\"Hi @256@ /\" // /n\""));
         assert!(formatted1.contains("brand i32/meter."));
         assert!(formatted1.contains("type u64/opaqueId."));
-        assert!(formatted1.contains("enum neverTag }."));
+        assert!(formatted1.contains("enum neverTag: }."));
     }
 
     #[crate::ctb_test]
@@ -1362,10 +1362,10 @@ pub v/u32/classify u32/x
         // 2. StageR 3 `if? .. elif .. else` propagation and `if` inside `match` arms.
         let sr3_src = r#"ns demo/elif_sr3.
 
-pub enum tag
-    a.
-    b.
-    c.
+pub enum tag:
+    :a.
+    :b.
+    :c.
 
 pub v/result/u32/step tag/t u32/x
     test branches and propagates
@@ -1375,7 +1375,7 @@ pub v/result/u32/step tag/t u32/x
         in tag:c } u32:5
         out result/u32:ok u32:99
     match /t
-        case a
+        case a:
             add u32:1
                 if? eq /x u32:0
                     result/u32:ok u32:10.
@@ -1383,7 +1383,7 @@ pub v/result/u32/step tag/t u32/x
                     result/u32:ok u32:20.
                 else
                     result/u32:ok u32:30.
-        case b
+        case b:
             if eq /x u32:0 } u32:1 else u32:2.
         else
             result/u32:ok u32:99.

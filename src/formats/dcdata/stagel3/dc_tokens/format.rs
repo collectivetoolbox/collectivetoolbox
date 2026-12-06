@@ -279,7 +279,11 @@ fn format_module_inner(module: &Module, ctx: &mut FormatCtx) -> Result<String> {
         }
     }
     if let Some(ns_segs) = &module.namespace {
-        writeln!(out, "ns {}.", ns_segs.join("/"))?;
+        if let [single] = ns_segs.as_slice() {
+            writeln!(out, "ns {single}:.")?;
+        } else {
+            writeln!(out, "ns {}.", ns_segs.join("/"))?;
+        }
     }
     for u in &module.uses {
         write_use_import(&mut out, u)?;
@@ -499,9 +503,9 @@ fn write_top_decl(
                 s.dc_id,
                 None,
             )?;
-            write!(out, "struct {}", s.name)?;
+            write!(out, "struct {}:", s.name)?;
             if s.inline_body {
-                let mut inline_tail = String::from(" }");
+                let mut inline_tail = String::new();
                 for fty in &s.fields {
                     write!(inline_tail, " {fty}")?;
                 }
@@ -578,11 +582,11 @@ fn write_top_decl(
                 s.dc_id,
                 None,
             )?;
-            write!(out, "struct {}", s.name)?;
+            write!(out, "struct {}:", s.name)?;
             let has_field_comments =
                 s.fields.iter().any(|f| !f.comments_before.is_empty());
             if s.inline_body && !has_field_comments {
-                let mut inline_tail = String::from(" }");
+                let mut inline_tail = String::new();
                 for f in &s.fields {
                     write!(inline_tail, " {}/{}", f.ty, f.name)?;
                 }
@@ -613,7 +617,7 @@ fn write_top_decl(
                 e.dc_id,
                 None,
             )?;
-            write!(out, "enum {}", e.name)?;
+            write!(out, "enum {}:", e.name)?;
             let has_var_comments =
                 e.variants.iter().any(|v| !v.comments_before.is_empty());
             if e.variants.is_empty() {
@@ -621,11 +625,11 @@ fn write_top_decl(
                 return Ok(());
             }
             if e.inline_body && !has_var_comments {
-                let mut inline_tail = String::from(" }");
+                let mut inline_tail = String::new();
                 for v in &e.variants {
                     match &v.payload {
                         Some(ty) => write!(inline_tail, " {ty}/{}", v.name)?,
-                        None => write!(inline_tail, " {}", v.name)?,
+                        None => write!(inline_tail, " :{}", v.name)?,
                     }
                 }
                 inline_tail.push('.');
@@ -644,7 +648,7 @@ fn write_top_decl(
                 }
                 match &v.payload {
                     Some(ty) => writeln!(out, "    {ty}/{}.", v.name)?,
-                    None => writeln!(out, "    {}.", v.name)?,
+                    None => writeln!(out, "    :{}.", v.name)?,
                 }
             }
         }
@@ -1372,7 +1376,7 @@ fn try_write_single_line_expr(
             write_symbol_target(out, target);
             out.push(':');
             for (fname, fval, _) in fields {
-                write!(out, " {fname} ")?;
+                write!(out, " {fname}: ")?;
                 if !try_write_single_line_expr(out, fval, "", true, ctx)? {
                     return Ok(false);
                 }
@@ -1465,7 +1469,7 @@ fn try_write_single_line_expr(
             if !try_write_single_line_expr(out, base, "", true, ctx)? {
                 return Ok(false);
             }
-            write!(out, " {field}")?;
+            write!(out, " {field}:")?;
             push_closer_if(out, close_open_calls);
             Ok(true)
         }
@@ -1491,7 +1495,7 @@ fn try_write_single_line_expr(
             if !try_write_single_line_expr(out, base, "", true, ctx)? {
                 return Ok(false);
             }
-            write!(out, " {field} ")?;
+            write!(out, " {field}: ")?;
             if !try_write_single_line_expr(out, value, "", close_open_calls, ctx)?
             {
                 return Ok(false);
@@ -1502,7 +1506,7 @@ fn try_write_single_line_expr(
         Expr::BufNew {
             elem_ty, capacity, ..
         } => {
-            write!(out, "bufNew{qmarks} {elem_ty} ")?;
+            write!(out, "bufNew{qmarks} {elem_ty}: ")?;
             if !try_write_single_line_expr(
                 out,
                 capacity,
@@ -1820,33 +1824,48 @@ fn try_write_single_line_expr(
         Expr::Conv {
             expr, target_ty, ..
         } => {
-            write!(out, "conv{qmarks} ")?;
-            if !try_write_single_line_expr(out, expr, "", true, ctx)? {
+            write!(out, "conv{qmarks} {target_ty}: ")?;
+            if !try_write_single_line_expr(
+                out,
+                expr,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
                 return Ok(false);
             }
-            write!(out, " {target_ty}")?;
             push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::Bitcast {
             expr, target_ty, ..
         } => {
-            write!(out, "bitcast{qmarks} ")?;
-            if !try_write_single_line_expr(out, expr, "", true, ctx)? {
+            write!(out, "bitcast{qmarks} {target_ty}: ")?;
+            if !try_write_single_line_expr(
+                out,
+                expr,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
                 return Ok(false);
             }
-            write!(out, " {target_ty}")?;
             push_closer_if(out, close_open_calls);
             Ok(true)
         }
         Expr::WrapNominal {
             expr, target_ty, ..
         } => {
-            write!(out, "wrap{qmarks} ")?;
-            if !try_write_single_line_expr(out, expr, "", true, ctx)? {
+            write!(out, "wrap{qmarks} {target_ty}: ")?;
+            if !try_write_single_line_expr(
+                out,
+                expr,
+                "",
+                close_open_calls,
+                ctx,
+            )? {
                 return Ok(false);
             }
-            write!(out, " {target_ty}")?;
             push_closer_if(out, close_open_calls);
             Ok(true)
         }
@@ -2330,6 +2349,7 @@ fn write_expr_wrapped(
                 }
                 write_indent(out, field_indent);
                 out.push_str(fname);
+                out.push(':');
                 if let Some(sv) = try_single_line_expr(fval, false, ctx)?
                     && cur_line_cols(out)
                         .saturating_add(1)
@@ -2589,9 +2609,9 @@ fn write_expr_wrapped(
                     write_comment_line(out, arm_indent, c)?;
                 }
                 write_indent(out, arm_indent);
-                write!(out, "case {}", arm.variant)?;
                 if let Some((ty, bname, _)) = &arm.binding {
-                    let b_str = format!("{ty}/{bname}");
+                    write!(out, "case {}", arm.variant)?;
+                    let b_str = format!("{ty}/{bname}:");
                     if cur_line_cols(out)
                         .saturating_add(1)
                         .saturating_add(b_str.chars().count())
@@ -2604,6 +2624,8 @@ fn write_expr_wrapped(
                         write_indent(out, arm_indent.saturating_add(8));
                         out.push_str(&b_str);
                     }
+                } else {
+                    write!(out, "case {}:", arm.variant)?;
                 }
                 if !matches!(arm.body, Expr::Block { .. })
                     && let Some(sb) =
@@ -2825,7 +2847,10 @@ fn write_expr_wrapped(
             write_prefix_call_wrapped(
                 out,
                 &head,
-                &[CallOperand::Expr(base), CallOperand::Raw(field.clone())],
+                &[
+                    CallOperand::Expr(base),
+                    CallOperand::Raw(format!("{field}:")),
+                ],
                 indent,
                 trailing_cols,
                 ctx,
@@ -2857,7 +2882,7 @@ fn write_expr_wrapped(
                 &head,
                 &[
                     CallOperand::Expr(base),
-                    CallOperand::Raw(field.clone()),
+                    CallOperand::Raw(format!("{field}:")),
                     CallOperand::Expr(value),
                 ],
                 indent,
@@ -2873,7 +2898,7 @@ fn write_expr_wrapped(
                 out,
                 &head,
                 &[
-                    CallOperand::Raw(elem_ty.to_string()),
+                    CallOperand::Raw(format!("{elem_ty}:")),
                     CallOperand::Expr(capacity),
                 ],
                 indent,
@@ -2889,8 +2914,8 @@ fn write_expr_wrapped(
                 out,
                 &head,
                 &[
+                    CallOperand::Raw(format!("{target_ty}:")),
                     CallOperand::Expr(expr),
-                    CallOperand::Raw(target_ty.to_string()),
                 ],
                 indent,
                 trailing_cols,
@@ -2905,8 +2930,8 @@ fn write_expr_wrapped(
                 out,
                 &head,
                 &[
+                    CallOperand::Raw(format!("{target_ty}:")),
                     CallOperand::Expr(expr),
-                    CallOperand::Raw(target_ty.to_string()),
                 ],
                 indent,
                 trailing_cols,
@@ -2921,8 +2946,8 @@ fn write_expr_wrapped(
                 out,
                 &head,
                 &[
+                    CallOperand::Raw(format!("{target_ty}:")),
                     CallOperand::Expr(expr),
-                    CallOperand::Raw(target_ty.to_string()),
                 ],
                 indent,
                 trailing_cols,

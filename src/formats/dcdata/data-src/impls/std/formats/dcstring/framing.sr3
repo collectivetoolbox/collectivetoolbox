@@ -30,45 +30,45 @@ use std/utilities/seq:
 
 : Result of lowering or compiling a Dc token sequence (`ok` or `err`).
 : @dc l8589992764
-pub enum dcRes
+pub enum dcRes:
     l/dc/ok.
     l/dc/err.
 
 : Parsed string payload paired with the next token cursor index.
 : @dc l8589992765
-pub struct strStep
+pub struct strStep:
     l/dc/payload.
     u64/nextPos.
 
 : Result of reading a string or identifier literal at a token index.
 : @dc l8589992766
-pub enum strStepRes
+pub enum strStepRes:
     strStep/ok.
     l/dc/err.
 
 : Parsed `u128` value paired with the next token cursor index.
 : @dc l8589992767
-pub struct u128Step
+pub struct u128Step:
     u128/val.
     u64/nextPos.
 
 : Optional parsed `u128` step result (found, absent, or error).
 : @dc l8589992768
-pub enum optU128Step
+pub enum optU128Step:
     u128Step/some.
-    none.
+    :none.
     l/dc/err.
 
 : Parsed top-level declaration token slice and next cursor index.
 : @dc l8589992770
-pub struct declSliceStep
+pub struct declSliceStep:
     l/dc/tokens.
     u64/nextPos.
     b/ok.
 
 : Extracted `use` import statements and remaining body tokens.
 : @dc l8589992771
-pub struct useExtractRes
+pub struct useExtractRes:
     l/u8/key.
     l/dc/tokens.
     u64/nextPos.
@@ -81,7 +81,7 @@ pub v/l/dc/errRecord l/u8/msg
         in b"bad"
         out l/dc: dc:552 dc:u62 dc:u61 dc:u64 dc:553 }
     const l/dc/chars u8sToUnicodeDcs /msg.
-    let buf/dc/out bufNew dc wrapAdd len /chars } u64:4.
+    let buf/dc/out bufNew dc: wrapAdd len /chars } u64:4.
     bufPush /out dc:552.
     foreach dc/c: /chars
         if or eq /c dc:255 } eq /c dc:553 } } bufPush /out dc:255.
@@ -169,8 +169,8 @@ pub v/u64/skipAllComments l/dc/tokens u64/pos
 pub v/l/dc/stripLeadingComments l/dc/tokens
     const u64/p skipAllComments /tokens u64:0.
     match slice /tokens /p len /tokens
-        case some l/dc/rest /rest.
-        case none l/dc: }.
+        case some l/dc/rest: /rest.
+        case none: l/dc: }.
 
 : Checks whether Unicode Dcs encode `.Formats:transformation` (after
 : trimming
@@ -190,13 +190,13 @@ pub v/b/isTransformationCategoryDcs l/dc/chars
     test
         in l/dc: dc:u6f dc:u74 dc:u68 dc:u65 dc:u72 }
         out false
-    let buf/u8/raw bufNew u8 len /chars.
+    let buf/u8/raw bufNew u8: len /chars.
     foreach dc/c: /chars
         const u128/u u128FromDc /c.
         if gt /u u128:127 } return false.
-        match conv /u u8
-            case ok u8/b bufPush /raw /b.
-            case err error/_e return false.
+        match conv u8: /u
+            case ok u8/b: bufPush /raw /b.
+            case err error/_e: return false.
     const l/u8/bytes bufFreeze /raw.
     let u64/s u64:0.
     let u64/e len /bytes.
@@ -221,8 +221,8 @@ pub v/b/isTransformationCategoryDcs l/dc/chars
             break.
     const l/u8/trimmed
         match slice /bytes /s /e
-            case some l/u8/sl /sl.
-            case none return false.
+            case some l/u8/sl: /sl.
+            case none: return false.
     const u64/tlen len /trimmed.
     const l/u8/p1 b".Formats:".
     const l/u8/p2 b"Formats:".
@@ -231,20 +231,20 @@ pub v/b/isTransformationCategoryDcs l/dc/chars
     if ge /tlen len /p1
         const b/m
             match slice /trimmed u64:0 len /p1
-                case some l/u8/hd u8ListEq /hd /p1.
-                case none false.
+                case some l/u8/hd: u8ListEq /hd /p1.
+                case none: false.
         if /m set /off len /p1.
     if and eq /off u64:0 } ge /tlen len /p2
         const b/m
             match slice /trimmed u64:0 len /p2
-                case some l/u8/hd u8ListEq /hd /p2.
-                case none false.
+                case some l/u8/hd: u8ListEq /hd /p2.
+                case none: false.
         if /m set /off len /p2.
     if and eq /off u64:0 } ge /tlen len /p3
         const b/m
             match slice /trimmed u64:0 len /p3
-                case some l/u8/hd u8ListEq /hd /p3.
-                case none false.
+                case some l/u8/hd: u8ListEq /hd /p3.
+                case none: false.
         if /m set /off len /p3.
     const l/u8/want b"transformation".
     if ne wrapSub /tlen /off } len /want } } return false.
@@ -272,24 +272,24 @@ pub v/strStepRes/readStringLiteralAt l/dc/tokens u64/pos
         out
             strStepRes:ok
                 structNew strStep:
-                    payload l/dc: dc:u65 dc:261 }
-                    nextPos u64:8
+                    payload: l/dc: dc:u65 dc:261 }
+                    nextPos: u64:8
                 }
     test
         in l/dc: dc:260 dc:u66 dc:261 } u64:0
         out
             strStepRes:ok
                 structNew strStep:
-                    payload l/dc: dc:u66 }
-                    nextPos u64:3
+                    payload: l/dc: dc:u66 }
+                    nextPos: u64:3
                 }
     test
         in l/dc: dc:260 dc:2239 dc:255 dc:261 dc:261 } u64:0
         out
             strStepRes:ok
                 structNew strStep:
-                    payload l/dc: dc:261 }
-                    nextPos u64:5
+                    payload: l/dc: dc:261 }
+                    nextPos: u64:5
                 }
     const u64/n len /tokens.
     if ge /pos /n
@@ -322,10 +322,10 @@ pub v/strStepRes/readStringLiteralAt l/dc/tokens u64/pos
         return
             strStepRes:ok
                 structNew strStep:
-                    payload field /lit u32:2
-                    nextPos field /lit u32:3
+                    payload: field /lit u32:2
+                    nextPos: field /lit u32:3
                 }.
-    let buf/dc/out bufNew dc u64:32.
+    let buf/dc/out bufNew dc: u64:32.
     let u64/i /p1.
     let b/closed false.
     while lt /i /n
@@ -385,7 +385,7 @@ pub v/strStepRes/readStringLiteralAt l/dc/tokens u64/pos
             strStepRes:err
                 errRecord b"Unclosed [string] literal argument".
     strStepRes:ok
-        structNew strStep: payload bufFreeze /out } nextPos /i }.
+        structNew strStep: payload: bufFreeze /out } nextPos: /i }.
 
 : Reads an identifier name token sequence starting at `pos`.
 : @dc l8590004228
@@ -395,16 +395,16 @@ pub v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
         out
             strStepRes:ok
                 structNew strStep:
-                    payload l/dc: dc:u78 dc:u31 }
-                    nextPos u64:4
+                    payload: l/dc: dc:u78 dc:u31 }
+                    nextPos: u64:4
                 }
     test
         in l/dc: dc:270 dc:262 dc:264 dc:263 dc:u78 dc:271 } u64:0
         out
             strStepRes:ok
                 structNew strStep:
-                    payload l/dc: dc:u78 }
-                    nextPos u64:6
+                    payload: l/dc: dc:u78 }
+                    nextPos: u64:6
                 }
     const u64/n len /tokens.
     if
@@ -444,7 +444,7 @@ pub v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
                             b"e [identifier]".
     elif ne dcFormatId /firstIn } /noRegionId
         set /i wrapAdd /i u64:1.
-    let buf/dc/nameBuf bufNew dc u64:16.
+    let buf/dc/nameBuf bufNew dc: u64:16.
     let b/closed false.
     while lt /i /n
         const dc/ch dcAtOr /tokens /i dc:0.
@@ -497,7 +497,8 @@ pub v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
             strStepRes:err
                 errRecord
                     b"Malformed or empty Dc 270..Dc 271 [identifier]".
-    strStepRes:ok structNew strStep: payload /identName nextPos /i }.
+    strStepRes:ok
+        structNew strStep: payload: /identName nextPos: /i }.
 
 : Returns true iff `tokens` is a closed string literal node.
 : @dc l8589992812
@@ -632,13 +633,13 @@ pub v/l/u8/extractAsciiStringFromNodeTokens l/dc/strToks
             field /lit u32:2.
         else
             /strToks.
-    let buf/u8/out bufNew u8 len /chars.
+    let buf/u8/out bufNew u8: len /chars.
     foreach dc/ch: /chars
         const u128/cu u128FromDc /ch.
         if and gt /cu u128:0 } lt /cu u128:128
-            match conv /cu u8
-                case ok u8/b bufPush /out /b.
-                case err error/_e nop.
+            match conv u8: /cu
+                case ok u8/b: bufPush /out /b.
+                case err error/_e: nop.
     bufFreeze /out.
 
 : Returns true iff `tokens` is a KV-map WASM program.
@@ -665,13 +666,13 @@ pub v/b/isKvMapWasmBytes l/u8/bs
     if lt /n u64:16 } return false.
     const b/pre
         match slice /bs u64:0 u64:8
-            case some l/u8/s
+            case some l/u8/s:
                 eq /s b"/xf4/x90/x9e/x87/xf4/x90/x88/xaf".
-            case none false.
+            case none: false.
     if not /pre } return false.
     match slice /bs wrapSub /n u64:8 } /n
-        case some l/u8/s eq /s b"/xf4/x90/x88/xb0/xf4/x90/x9e/x88".
-        case none false.
+        case some l/u8/s: eq /s b"/xf4/x90/x88/xb0/xf4/x90/x9e/x88".
+        case none: false.
 
 : Returns `true` iff `tokens` starts a `.WASM` program or `[Routine]`.
 : @dc l8589992836
@@ -772,16 +773,16 @@ pub v/b/isBuiltInWasmOrSyntaxFormatU32 u32/fid
 : Returns true iff `u128` short ID `sid` is built-in WASM/syntax.
 : @dc l8589992815
 pub v/b/isBuiltInWasmOrSyntaxShortId u128/sid
-    match conv /sid u32
-        case ok u32/s isBuiltInWasmOrSyntaxShortU32 /s.
-        case err error/_e false.
+    match conv u32: /sid
+        case ok u32/s: isBuiltInWasmOrSyntaxShortU32 /s.
+        case err error/_e: false.
 
 : Returns true iff `u128` format ID `fid` is built-in WASM/syntax.
 : @dc l8589993365
 pub v/b/isBuiltInWasmOrSyntaxFormatId u128/fid
-    match conv /fid u32
-        case ok u32/f isBuiltInWasmOrSyntaxFormatU32 /f.
-        case err error/_e false.
+    match conv u32: /fid
+        case ok u32/f: isBuiltInWasmOrSyntaxFormatU32 /f.
+        case err error/_e: false.
 
 : Returns true iff short Dc `sid` is an entity-ID prefix token.
 : @dc l8589993560
@@ -931,24 +932,24 @@ pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
         out
             optU128Step:some
                 structNew u128Step:
-                    val u128:8589934592
-                    nextPos u64:2
+                    val: u128:8589934592
+                    nextPos: u64:2
                 }
     test
         in l/dc: dc:641 dc:255 dcFromU128 u128:8589934592 } } u64:0
         out
             optU128Step:some
                 structNew u128Step:
-                    val u128:8589934592
-                    nextPos u64:3
+                    val: u128:8589934592
+                    nextPos: u64:3
                 }
     test
         in l/dc: dc:641 dc:2239 dcFromU128 u128:8589934592 } } u64:0
         out
             optU128Step:some
                 structNew u128Step:
-                    val u128:8589934592
-                    nextPos u64:3
+                    val: u128:8589934592
+                    nextPos: u64:3
                 }
     const u64/n len /tokens.
     if ge /pos /n } return optU128Step:none.
@@ -997,7 +998,8 @@ pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
                             b"Invalid System-block most recent nod"
                             b"e ID in Dc 64"
                         b"1 pin_description".
-    optU128Step:some structNew u128Step: val /pinId nextPos /nextP }.
+    optU128Step:some
+        structNew u128Step: val: /pinId nextPos: /nextP }.
 
 : Escapes Dc tokens for embedding in mixed-mode document output.
 : @dc l8590004224
@@ -1005,7 +1007,7 @@ pub v/l/dc/escapeDcsForMixedOutput l/dc/chars
     test
         in l/dc: dc:u41 dc:255 dc:261 dc:203 }
         out l/dc: dc:u41 dc:255 dc:255 dc:261 dc:255 dc:203 }
-    let buf/dc/out bufNew dc wrapAdd len /chars } u64:4.
+    let buf/dc/out bufNew dc: wrapAdd len /chars } u64:4.
     foreach dc/ch: /chars
         const u32/sid dcShortId /ch.
         if or eq /sid u32:255 } or eq /sid u32:203 } eq /sid u32:204

@@ -91,20 +91,20 @@ v/u64/skipStatementOperandAt l/dc/tokens u64/pos
 : @dc l8590013769
 v/l/dc/filterMixedSemanticStatements l/dc/tokens
     const u64/n len /tokens.
-    let buf/dc/contentOnly bufNew dc /n.
+    let buf/dc/contentOnly bufNew dc: /n.
     let b/sawStatement false.
     let b/sawContent false.
     let u64/i skipAllComments /tokens u64:0.
     if lt /i /n
         match parsePinDescriptionAt /tokens /i
-            case some u128Step/ps
-                match slice /tokens /i field /ps nextPos
-                    case some l/dc/pinSlice
+            case some u128Step/ps:
+                match slice /tokens /i field /ps nextPos:
+                    case some l/dc/pinSlice:
                         bufExtend /contentOnly /pinSlice.
-                    case none nop.
-                set /i field /ps nextPos.
-            case none nop.
-            case err l/dc/_e nop.
+                    case none: nop.
+                set /i field /ps nextPos:.
+            case none: nop.
+            case err l/dc/_e: nop.
     while lt /i /n
         set /i skipAllComments /tokens /i.
         if ge /i /n } break.
@@ -145,7 +145,7 @@ v/l/dc/filterMixedSemanticStatements l/dc/tokens
 : @dc l8590013770
 v/l/dc/replaceBinaryFramesForDisplay l/dc/tokens
     const u64/n len /tokens.
-    let buf/dc/out bufNew dc /n.
+    let buf/dc/out bufNew dc: /n.
     let u64/i u64:0.
     while lt /i /n
         const dc/tok dcAtOr /tokens /i dc:0.
@@ -166,7 +166,7 @@ v/l/dc/replaceBinaryFramesForDisplay l/dc/tokens
                 bufExtend /out
                     u8sToUnicodeDcs
                         formatDecimalU128
-                            conv len field /br u32:1 } } u128.
+                            conv u128: len field /br u32:1.
                 bufExtend /out u8sToUnicodeDcs b" bytes]".
                 set /i field /br u32:2.
                 continue.
@@ -199,7 +199,7 @@ pub v/l/dc/normalizeUnicodeToDrawableFrame l/dc/chars
         out l/dc: dc:u48 dc:u20 dc:u20 dc:u20 dc:u20 dc:u69 dc:u85 }
     const u64/n len /chars.
     let capClient/cli emptyClient.
-    let buf/dc/out bufNew dc wrapAdd /n u64:8.
+    let buf/dc/out bufNew dc: wrapAdd /n u64:8.
     let u64/i u64:0.
     while lt /i /n
         const dc/ch dcAtOr /chars /i dc:0.
@@ -227,8 +227,8 @@ pub v/l/dc/normalizeUnicodeToDrawableFrame l/dc/chars
             bufPush /out dc:ufffd.
         else
             const capBoolRes/ctrl isControlCategoryDc /cli /ch.
-            set /cli field /ctrl cli.
-            if or not field /ctrl ok } } field /ctrl val
+            set /cli field /ctrl cli:.
+            if or not field /ctrl ok: } } field /ctrl val:
                 bufPush /out dc:ufffd.
             else
                 bufPush /out /ch.

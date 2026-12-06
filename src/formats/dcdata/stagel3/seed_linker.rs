@@ -3249,8 +3249,8 @@ pub fn build_stager_dcs_entry_module_for_graph_routine_dc(
             "use std/dcs: decodeDcsDctf encodeDcsDctf }}.\n",
             "v/l/u8/step l/u8/input\n",
             "    match decodeDcsDctf /input\n",
-            "        case ok dcs/d encodeDcsDctf dc/{sh} /d.\n",
-            "        case err error/_e l/u8: }}.\n",
+            "        case ok dcs/d: encodeDcsDctf dc/{sh} /d.\n",
+            "        case err error/_e: l/u8: }}.\n",
         ),
         sh = sh,
     );
@@ -3458,20 +3458,20 @@ mod tests {
                     "use std/base_vals: addBase }.\n\n",
                     "pub brand u64/meter.\n",
                     "pub type u64/nonZero.\n",
-                    "pub struct rect } meter/w meter/h.\n",
-                    "pub enum shape\n",
-                    "    empty.\n",
+                    "pub struct rect: meter/w meter/h.\n",
+                    "pub enum shape:\n",
+                    "    :empty.\n",
                     "    rect/boxShape.\n\n",
-                    "pub rect/UNIT_SQUARE structNew rect: w wrap u64:1 meter } h wrap u64:1 meter } }.\n\n",
+                    "pub rect/UNIT_SQUARE structNew rect: w: wrap meter: u64:1 } h: wrap meter: u64:1 } }.\n\n",
                     "pub v/result/nonZero/mkNz u64/n\n",
                     "    if eq /n u64:0\n",
                     "        result/nonZero:err error:parseFailure.\n",
                     "    else\n",
-                    "        result/nonZero:ok wrap /n nonZero.\n\n",
+                    "        result/nonZero:ok wrap nonZero: /n.\n\n",
                     "pub v/u64/areaPlusBase shape/sh\n",
                     "    match /sh\n",
-                    "        case empty addBase u64:0.\n",
-                    "        case boxShape rect/r addBase wrapMul unwrap field /r w } } unwrap field /r h.\n",
+                    "        case empty: addBase u64:0.\n",
+                    "        case boxShape rect/r: addBase wrapMul unwrap field /r w: } } unwrap field /r h:.\n",
                 ),
             ),
         ];
@@ -3518,7 +3518,7 @@ mod tests {
                 "        in u64:3\n",
                 "        out result/u64:ok u64:27\n",
                 "    const dc/{nz}/_checked dc/{mknz}? /raw.\n",
-                "    const dc/{rect}/r1 structNew dc/{rect}: w wrap u64:3 dc/{meter} }} h wrap u64:2 dc/{meter} }} }}.\n",
+                "    const dc/{rect}/r1 structNew dc/{rect}: w: wrap dc/{meter}: u64:3 }} h: wrap dc/{meter}: u64:2 }} }}.\n",
                 "    const dc/{shape}/s1 dc/{shape}:boxShape /r1.\n",
                 "    const u64/a1 dc/{area} /s1.\n",
                 "    const u64/a2 dc/{area} dc/{shape}:boxShape /dc/{unit_sq}.\n",
@@ -3556,10 +3556,10 @@ mod tests {
                 "        in u64:4 u64:5\n",
                 "        out result/u64:ok u64:41\n",
                 "    const dc/{nz}/_nz dc/{mknz}? /w.\n",
-                "    const rect/r structNew rect: w wrap /w meter }} h wrap /h meter }} }}.\n",
+                "    const rect/r structNew rect: w: wrap meter: /w }} h: wrap meter: /h }} }}.\n",
                 "    const u64/scaled scaledArea /r u64:1.\n",
                 "    const u64/base dc/{area} dc/{shape}:empty.\n",
-                "    result/u64:ok wrapAdd wrapAdd /scaled /base }} unwrap field /dc/{unit_sq} w.\n",
+                "    result/u64:ok wrapAdd wrapAdd /scaled /base }} unwrap field /dc/{unit_sq} w:.\n",
             ),
             nz = nz_dc,
             mknz = mk_nz_dc,
@@ -3852,29 +3852,29 @@ pub v/u8/bad
 
 brand u32/tag.
 
-struct boxPair
+struct boxPair:
     tag/id.
     i32/delta.
 
-enum op
-    keep.
+enum op:
+    :keep.
     i32/shift.
 
 v/result/i32/applyOp boxPair/bp op/act
-    const u32/raw unwrap field /bp id.
-    const i32/base conv? /raw i32.
-    const i32/sum add? /base field /bp delta.
+    const u32/raw unwrap field /bp id:.
+    const i32/base conv? i32: /raw.
+    const i32/sum add? /base field /bp delta:.
     match /act
-        case keep result/i32:ok /sum.
-        case shift i32/s add /sum /s.
+        case keep: result/i32:ok /sum.
+        case shift i32/s: add /sum /s.
 
 pub v/l/u8/step l/u8/input
     test
         in b"hi"
         out b"<hi>".
     const boxPair/bp structNew boxPair:
-        delta i32:-5
-        id wrap u32:40 tag
+        delta: i32:-5
+        id: wrap tag: u32:40
     }.
     const result/i32/res applyOp /bp op:shift i32:7.
     if isOk /res
@@ -3903,14 +3903,14 @@ pub v/l/u8/step l/u8/input
 
                 // 2. Anonymous StageR 3 module + tail-recursive `match` (depth 200 > max_call_depth 50)
                 let anon_tail_src = r#"
-enum counter
-    done.
+enum counter:
+    :done.
     u64/more.
 
 v/u64/sumDown counter/c u64/acc
     match /c
-        case done /acc.
-        case more u64/n
+        case done: /acc.
+        case more u64/n:
             if eq /n u64:0
                 sumDown counter:done } /acc.
             else
@@ -3938,42 +3938,42 @@ use std/math: u8Max ::.
 pub brand u64/meter.
 pub type u64/secretToken.
 
-pub struct point
+pub struct point:
     meter/x.
     meter/y.
 
-pub enum action
-    idle.
+pub enum action:
+    :idle.
     i32/stepBy.
     i32/jumpBy.
     u64/resetTo.
 
-pub meter/unitMeter wrap u64:1 meter.
+pub meter/unitMeter wrap meter: u64:1.
 
 pub v/result/secretToken/mintToken u64/raw
     if eq /raw u64:0
         result/secretToken:err error:outOfBounds.
     else
-        result/secretToken:ok wrap wrapAdd /raw conv /u8Max u64 } } secretToken.
+        result/secretToken:ok wrap secretToken: wrapAdd /raw conv u64: /u8Max.
 
 pub v/u64/revealToken secretToken/tok
     unwrap /tok.
 
 pub v/i64/describe i32/x
-    conv /x i64.
+    conv i64: /x.
 
 pub v/i64/describe u64/x
-    unwrapOr conv /x i64 } i64:-1.
+    unwrapOr conv i64: /x } i64:-1.
 "#;
                 let mod_user = r#"ns demo/user.
 use demo/defs: meter secretToken point action unitMeter mintToken revealToken describe }.
 
 v/i64/evalAction point/p action/a
-    const u64/sumM wrapAdd unwrap field /p x } } unwrap field /p y.
+    const u64/sumM wrapAdd unwrap field /p x: } } unwrap field /p y:.
     match /a
-        case idle describe /sumM.
-        case stepBy i32/dx wrapAdd describe /sumM } describe /dx.
-        case jumpBy i32/jx wrapSub describe /sumM } describe /jx.
+        case idle: describe /sumM.
+        case stepBy i32/dx: wrapAdd describe /sumM } describe /dx.
+        case jumpBy i32/jx: wrapSub describe /sumM } describe /jx.
         else i64:999.
 
 pub v/result/i64/runMulti u64/seed
@@ -3986,11 +3986,11 @@ pub v/result/i64/runMulti u64/seed
     const secretToken/t2 mintToken? /seed.
     if not eq /t /t2
         return result/i64:err error:unexpectedNone.
-    const point/pt structNew point: y wrap u64:7 meter } x /unitMeter }.
+    const point/pt structNew point: y: wrap meter: u64:7 } x: /unitMeter }.
     const i64/a1 evalAction /pt action:stepBy i32:3.
     const i64/a2 evalAction /pt action:jumpBy i32:5.
     const i64/a3 evalAction /pt action:resetTo u64:99.
-    const i64/tokVal conv? revealToken /t } i64.
+    const i64/tokVal conv? i64: revealToken /t.
     result/i64:ok wrapAdd wrapAdd /a1 /a2 } wrapAdd /a3 /tokVal.
 "#;
                 verify_workspace(
@@ -4028,9 +4028,9 @@ v/result/void/checkWriteBounds u64/idx
 
 v/i32/codeForErr error/e
     match /e
-        case divisionByZero i32:10.
-        case overflow i32:20.
-        case outOfBounds i32:30.
+        case divisionByZero: i32:10.
+        case overflow: i32:20.
+        case outOfBounds: i32:30.
         else i32:40.
 
 pub v/b/checkFlow
@@ -4041,19 +4041,19 @@ pub v/b/checkFlow
     const option/i32/o2 doubleOpt option/i32:none.
     const i32/m1
         match /o1
-            case some i32/v /v.
-            case none i32:-1.
+            case some i32/v: /v.
+            case none: i32:-1.
     const i32/m2
         match /o2
-            case some i32/v /v.
+            case some i32/v: /v.
             else i32:77.
     const result/l/i32/wOk buildTwo u64:0 i32:5.
     const result/void/wBad checkWriteBounds u64:3.
     const l/i32/frozen unwrapOr /wOk l/i32: }.
     const i32/wErrCode
         match /wBad
-            case ok i32:0.
-            case err error/e codeForErr /e.
+            case ok: i32:0.
+            case err error/e: codeForErr /e.
     const option/l/i32/slOk slice /frozen u64:0 u64:2.
     const option/l/i32/slBad slice /frozen u64:2 u64:5.
     and eq /m1 i32:42 }
@@ -4112,10 +4112,10 @@ pub v/result/b/checkBigIntAndRat
     const rat/r2 makeRat? int:1 int:4.
     const rat/rSum add /r1 /r2.
     const rat/rWhole mul /rSum makeRat? int:-4 int:1.
-    const result/int/cBad conv /rSum int.
-    const result/int/cGood conv /rWhole int.
+    const result/int/cBad conv int: /rSum.
+    const result/int/cGood conv int: /rWhole.
     const result/rat/rDiv0 div /r1 makeRat? int:0 int:1.
-    const rat/wide conv int:-42 rat.
+    const rat/wide conv rat: int:-42.
     result/b:ok
         and eq /q result/int:ok int:-3 } }
             and eq /em result/int:ok int:2 } }
@@ -4205,9 +4205,9 @@ pub v/result/b/checkDcAndStrings
                 let bad_non_exhaustive = sr3_to_dc_tokens_with_seed_graph(
                     concat!(
                         "ns bad/m.\n",
-                        "enum color\n    red.\n    blue.\n\n",
+                        "enum color:\n    :red.\n    :blue.\n\n",
                         "pub v/i32/f color/c\n",
-                        "    match /c\n        case red i32:1.\n",
+                        "    match /c\n        case red: i32:1.\n",
                     ),
                     &seed_graph,
                 )?;
@@ -4221,7 +4221,7 @@ pub v/result/b/checkDcAndStrings
 
                 // 7c. Cross-module `unwrap` on opaque `type` must trap!
                 let opq_def = parse_sr3_module(
-                    "ns bad/opq.\npub type u64/tok.\npub v/tok/mk u64/x\n    wrap /x tok.\n",
+                    "ns bad/opq.\npub type u64/tok.\npub v/tok/mk u64/x\n    wrap tok: /x.\n",
                 )?;
                 let mut import_ctx = HashMap::new();
                 let mut exp = NamespaceExports::default();
@@ -4496,11 +4496,11 @@ use std/dcs: dcFromU128 u128FromDc classifyDc dcKind dcIsUnicode dcUnicode dcSho
 
 v/u32/errCode error/e
     match /e
-        case divisionByZero u32:0.
-        case numberOutsideDcRange u32:1.
-        case numberOutsideShortDcRange u32:2.
-        case numberOutsideFormatRange u32:3.
-        case numberOutsideUnicodeRange u32:4.
+        case divisionByZero: u32:0.
+        case numberOutsideDcRange: u32:1.
+        case numberOutsideShortDcRange: u32:2.
+        case numberOutsideFormatRange: u32:3.
+        case numberOutsideUnicodeRange: u32:4.
         else u32:0.
 
 pub v/b/verifyAll
@@ -4527,16 +4527,16 @@ pub v/b/verifyAll
     const l/u8/enc encodeDcsDctf /seq.
     const b/okSurrDctf
         match decodeDcsDctf /enc
-            case ok dcs/dec eq /dec /seq.
-            case err error/ignoredErr false.
+            case ok dcs/dec: eq /dec /seq.
+            case err error/ignoredErr: false.
     const b/okKind
         match classifyDc /surr2
-            case unicode u32/cp eq /cp u32:55296.
+            case unicode u32/cp: eq /cp u32:55296.
             else false.
     const b/okFmt
         match formatIdFromShorthand "f657"
-            case ok formatId/fid and eq formatIdShorthand /fid } "f657" } eq dcFromFormat /fid } dc:f657.
-            case err error/ignoredErr false.
+            case ok formatId/fid: and eq formatIdShorthand /fid } "f657" } eq dcFromFormat /fid } dc:f657.
+            case err error/ignoredErr: false.
     const b/okOpts
         and eq dcUnicode /surr1 } option/u32:some u32:55296 } }
             and eq dcShort dc:256 } option/u32:some u32:256 } }
@@ -4546,19 +4546,19 @@ pub v/b/verifyAll
 
     const b/okErr1
         match dcFromInt int:-1
-            case err error/e eq errCode /e } u32:1.
+            case err error/e: eq errCode /e } u32:1.
             else false.
     const b/okErr2
         match dcFromShort u32:1114112
-            case err error/e eq errCode /e } u32:2.
+            case err error/e: eq errCode /e } u32:2.
             else false.
     const b/okErr3
         match formatIdFromShorthand "f1114112"
-            case err error/e eq errCode /e } u32:3.
+            case err error/e: eq errCode /e } u32:3.
             else false.
     const b/okErr4
         match dcFromUnicode u32:1114112
-            case err error/e eq errCode /e } u32:4.
+            case err error/e: eq errCode /e } u32:4.
             else false.
 
     and /okMath
@@ -4650,7 +4650,7 @@ pub v/b/verifyAll
                 for (label, s1_col, s2_col) in [
                     (
                         "pub type",
-                        "ns app/colmod.\npub struct item :: u32.\n",
+                        "ns app/colmod.\npub struct item: u32.\n",
                         "ns app/colmod.\npub type u32/item.\n",
                     ),
                     (

@@ -391,7 +391,7 @@ v/i32/convU64ToI32 u64/x
     test overflow
         in u64:2147483648
         out fault.
-    conv u64/x i32.
+    conv i32: u64/x.
 
 v/u8/convI32ToU8 i32/x
     test lo
@@ -406,13 +406,13 @@ v/u8/convI32ToU8 i32/x
     test hiTrap
         in i32:256
         out fault.
-    conv i32/x u8.
+    conv u8: i32/x.
 
 v/u32/bitcastRoundtrip i32/x
     test negOne
         in i32:-1
         out u32:4294967295.
-    bitcast i32/x u32.
+    bitcast u32: i32/x.
 
 v/b/shortCircuitOps i32/x
     test zeroDoesNotDivide
@@ -445,7 +445,7 @@ v/l/u8/buildBytes u8/tag
     test ok
         in u8:64
         out b"@Hi!".
-    let buf/u8/buf1 bufNew u8 u64:2.
+    let buf/u8/buf1 bufNew u8: u64:2.
     bufPush buf/u8/buf1 u8/tag.
     bufExtend buf/u8/buf1 b"hi".
     bufSet buf/u8/buf1 u64:1 u8:72.
@@ -715,7 +715,7 @@ v/i64/bitcastU64ToI64 u64/x
     test allOnesIsMinusOne
         in u64:18446744073709551615
         out i64:-1.
-    bitcast u64/x i64.
+    bitcast i64: u64/x.
 
 v/b/listEqTypes
     test bytesBoolsU64Lists
@@ -840,7 +840,7 @@ v/l/u8/rejoinNormalize l/u8/raw
     if eq /raw b"SPLIT:abc"
         return implode b"|" explode b"" b"abc".
     let l/l/u8/pieces explode b"," /raw.
-    let buf/l/u8/mapped bufNew l/u8 len /pieces.
+    let buf/l/u8/mapped bufNew l/u8: len /pieces.
     foreach l/u8/part: /pieces
         if eq len /part } u64:0
             bufPush /mapped b"empty".
@@ -1136,8 +1136,8 @@ v/u32/checkV2 u32/x
 
         let geo_src = r#"ns geo/shapes.
 
-pub struct point } u8 i32 i64.
-pub struct tree } point l/tree l/u8.
+pub struct point: u8 i32 i64.
+pub struct tree: point l/tree l/u8.
 
 pub point/origin structNew point: u8:1 i32:0 i64:0 }.
 
@@ -1148,7 +1148,7 @@ pub v/point/shiftPoint point/p i32/dx i64/dz
         add field /p u32:2 } /dz.
 
 pub v/i64/sumTree tree/node
-    let i64/total add conv field field /node u32:0 } u32:1 } i64 } field field /node u32:0 } u32:2.
+    let i64/total add conv i64: field field /node u32:0 } u32:1 } } field field /node u32:0 } u32:2.
     foreach tree/child: field /node u32:1
         set /total add /total sumTree /child.
     /total.
@@ -1182,7 +1182,7 @@ pub v/i64/sumTree tree/node
         let app_src = r#"
 use geo/shapes: point as pt tree origin shiftPoint sumTree }.
 
-struct bufBox } buf/i32 u32.
+struct bufBox: buf/i32 u32.
 
 v/pt/walkTail u32/steps pt/cur
     if eq /steps u32:0
@@ -1216,10 +1216,10 @@ v/b/checkTuplesStructsAndCaptures
     if ne /capPt structNew pt: u8:99 i32:888 i64:999 } } fault.
 
     : Private struct with buf/i32 + buf/pt + return_call tail recursion
-    let bufBox/bb structNew bufBox: bufNew i32 u64:2 } u32:7 }.
+    let bufBox/bb structNew bufBox: bufNew i32: u64:2 } u32:7 }.
     bufPush field /bb u32:0 } i32:-19.
     if ne get field /bb u32:0 } u64:0 } i32:-19 } fault.
-    let buf/pt/pb bufNew pt u64:2.
+    let buf/pt/pb bufNew pt: u64:2.
     bufPush /pb /origin.
     bufPush /pb walkTail u32:20000 /origin.
     let l/pt/pts bufFreeze /pb.
