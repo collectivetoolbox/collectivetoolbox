@@ -571,3 +571,37 @@ pub v/result/dcs/decodeDcsDctf l/u8/bytes
         result/dcs:ok conv dcs: field /dec u32:1.
     else
         result/dcs:err error:invalidEncoding.
+
+: Concatenates zero or more mixed-mode `s` strings in linear time.
+pub v/s/cat: l/s/parts
+    test
+        in
+        out ""
+        in "solo"
+        out "solo"
+        in "alpha" "-" "beta"
+        out "alpha-beta"
+    implode "" /parts.
+
+: Concatenates zero or more pure `dcs` Document Character strings in
+: linear time.
+pub v/dcs/cat: l/dcs/parts
+    test
+        in
+        out conv dcs: l/dc: }
+        in dcsFromS "x"
+        out dcsFromS "x"
+        in dcsFromS "a" } dcsSingleton dc:ud800 } dcsFromS "z"
+        out conv dcs: l/dc: dc:u61 dc:ud800 dc:u7a }
+    implode conv dcs: l/dc: } } /parts.
+
+: Concatenates zero or more `l/u8` byte slices in linear time.
+pub v/l/u8/cat: l/l/u8/parts
+    test
+        in
+        out b""
+        in b"one"
+        out b"one"
+        in b"ab" b"cd" b"ef"
+        out b"abcdef"
+    implode b"" /parts.
