@@ -1630,8 +1630,8 @@ int atexit(void (*func)(void)) {
 
 #define CTB_DARWIN_NSIG 32
 struct ctb_sig_slot {
-    uintptr_t handler;
-    int       is_siginfo;
+    volatile uintptr_t handler;
+    volatile int       is_siginfo;
 };
 static volatile uint8_t s_sig_lock = 0;
 static struct ctb_sig_slot s_sig_slots[CTB_DARWIN_NSIG];
@@ -1641,14 +1641,28 @@ void __ctb_ppc_signal_run(int sig, siginfo_t *info, void *uctx) {
     if (sig <= 0 || sig >= CTB_DARWIN_NSIG) {
         return;
     }
-    ctb_atomic64_lock(&s_sig_lock);
-    uintptr_t h = s_sig_slots[sig].handler;
-    int is_si = s_sig_slots[sig].is_siginfo;
-    ctb_atomic64_unlock(&s_sig_lock);
+    uintptr_t h = __atomic_load_n(&s_sig_slots[sig].handler, __ATOMIC_ACQUIRE);
+    int is_si = __atomic_load_n(&s_sig_slots[sig].is_siginfo, __ATOMIC_ACQUIRE);
     if (h == 0 || h == 1 || h == (uintptr_t)-1) {
         return;
     }
     if (is_si) {
+        siginfo_t fallback_info;
+        if ((uintptr_t)info < 4096u) {
+            /*
+             * Rhapsody 5.3 (Mac OS X Server 1.0) predates POSIX SA_SIGINFO and
+             * invokes 4.4BSD `(int sig, int code, struct sigcontext *)` where
+             * `r4` (`info`) is 0 (NULL) for software signals or a small fault
+             * subcode inside unmapped `__PAGEZERO` (`< 4096`) for traps.
+             * Synthesize a stack-allocated zeroed `siginfo_t` with `si_signo`
+             * and `si_code` so `signal-hook-registry` / `tokio::signal` never
+             * abort on a NULL `siginfo_t *`.
+             */
+            memset(&fallback_info, 0, sizeof(fallback_info));
+            fallback_info.si_signo = sig;
+            fallback_info.si_code = (int)(uintptr_t)info;
+            info = &fallback_info;
+        }
         typedef void (*sa_fn_t)(int, siginfo_t *, void *);
         ((sa_fn_t)h)(sig, info, uctx);
     } else {
@@ -1695,10 +1709,10 @@ int sigaction(int sig, const struct sigaction *act, struct sigaction *oact) {
     }
 
     ctb_atomic64_lock(&s_sig_lock);
-    uintptr_t prev_h = s_sig_slots[sig].handler;
+    uintptr_t prev_h = __atomic_load_n(&s_sig_slots[sig].handler, __ATOMIC_RELAXED);
     if (have_new) {
-        s_sig_slots[sig].handler = new_h;
-        s_sig_slots[sig].is_siginfo = new_si;
+        __atomic_store_n(&s_sig_slots[sig].is_siginfo, new_si, __ATOMIC_RELEASE);
+        __atomic_store_n(&s_sig_slots[sig].handler, new_h, __ATOMIC_RELEASE);
     }
     ctb_atomic64_unlock(&s_sig_lock);
 

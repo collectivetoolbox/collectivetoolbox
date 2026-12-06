@@ -512,15 +512,14 @@ static int ctb_raw_fcntl(int fd, int cmd, intptr_t arg) {
 
 static int ctb_raw_close(int fd);
 
-#define CTB_FD_PATH_MAX_FDS 256
+#define CTB_FD_PATH_MAX_FDS 4096
 static pthread_mutex_t s_fd_path_mutex = PTHREAD_MUTEX_INITIALIZER;
 static char *s_fd_paths[CTB_FD_PATH_MAX_FDS];
 
-static void ctb_record_fd_path(int fd, const char *path) {
-    if (fd < 0 || fd >= CTB_FD_PATH_MAX_FDS || path == 0 || path[0] == '\0') {
-        return;
+static const char *ctb_make_abs_path(const char *path, char full[PATH_MAX]) {
+    if (path == 0 || path[0] == '\0') {
+        return 0;
     }
-    char full[PATH_MAX];
     const char *src = path;
     if (path[0] != '/') {
         char cwd[PATH_MAX];
@@ -528,7 +527,7 @@ static void ctb_record_fd_path(int fd, const char *path) {
             size_t clen = strlen(cwd);
             size_t plen = strlen(path);
             int slash = (clen > 0 && cwd[clen - 1] != '/');
-            if (clen + (size_t)slash + plen < sizeof(full)) {
+            if (clen + (size_t)slash + plen < PATH_MAX) {
                 memcpy(full, cwd, clen);
                 size_t p = clen;
                 if (slash) {
@@ -538,6 +537,18 @@ static void ctb_record_fd_path(int fd, const char *path) {
                 src = full;
             }
         }
+    }
+    return src;
+}
+
+static void ctb_record_fd_path(int fd, const char *path) {
+    if (fd < 0 || fd >= CTB_FD_PATH_MAX_FDS || path == 0 || path[0] == '\0') {
+        return;
+    }
+    char full[PATH_MAX];
+    const char *src = ctb_make_abs_path(path, full);
+    if (src == 0) {
+        return;
     }
     size_t slen = strlen(src);
     char *copy = (char *)malloc(slen + 1);
@@ -552,6 +563,46 @@ static void ctb_record_fd_path(int fd, const char *path) {
     if (old != 0) {
         free(old);
     }
+}
+
+static void ctb_rename_fd_paths(const char *old_path, const char *new_path) {
+    char old_full[PATH_MAX];
+    char new_full[PATH_MAX];
+    const char *old_src = ctb_make_abs_path(old_path, old_full);
+    const char *new_src = ctb_make_abs_path(new_path, new_full);
+    if (old_src == 0 || new_src == 0) {
+        return;
+    }
+    size_t old_len = strlen(old_src);
+    size_t new_len = strlen(new_src);
+    while (old_len > 1 && old_src[old_len - 1] == '/') {
+        old_len--;
+    }
+    while (new_len > 1 && new_src[new_len - 1] == '/') {
+        new_len--;
+    }
+    pthread_mutex_lock(&s_fd_path_mutex);
+    for (int i = 0; i < CTB_FD_PATH_MAX_FDS; i++) {
+        char *cur = s_fd_paths[i];
+        if (cur == 0) {
+            continue;
+        }
+        size_t cur_len = strlen(cur);
+        if (cur_len >= old_len && memcmp(cur, old_src, old_len) == 0
+            && (cur[old_len] == '\0' || cur[old_len] == '/')) {
+            size_t tail_len = cur_len - old_len;
+            if (new_len + tail_len < PATH_MAX) {
+                char *updated = (char *)malloc(new_len + tail_len + 1);
+                if (updated != 0) {
+                    memcpy(updated, new_src, new_len);
+                    memcpy(updated + new_len, cur + old_len, tail_len + 1);
+                    s_fd_paths[i] = updated;
+                    free(cur);
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&s_fd_path_mutex);
 }
 
 static void ctb_forget_fd_path(int fd) {
@@ -1086,6 +1137,111 @@ static void ctb_try_fill_birthtime(
     }
 }
 
+static int ctb_pre_darwin8_dev_is_hfs(int32_t dev) {
+    static int volatile s_has_xattr = 0;
+    int hx = __atomic_load_n(&s_has_xattr, __ATOMIC_ACQUIRE);
+    if (hx == 0) {
+        static void *volatile s_gx = 0;
+        hx = (ctb_lookup_libsystem(&s_gx, "getxattr") != 0) ? 1 : -1;
+        __atomic_store_n(&s_has_xattr, hx, __ATOMIC_RELEASE);
+    }
+    if (hx > 0) {
+        return 0;
+    }
+    struct ctb_hfs_dev_slot {
+        int32_t dev;
+        int8_t  state; /* 0 = empty, 1 = hfs, -1 = other */
+    };
+    static struct ctb_hfs_dev_slot s_cache[16];
+    static volatile uint8_t s_cache_lk = 0;
+
+    while (__atomic_test_and_set(&s_cache_lk, __ATOMIC_ACQUIRE)) {}
+    int empty_slot = 0;
+    for (int i = 0; i < 16; i++) {
+        if (s_cache[i].state != 0 && s_cache[i].dev == dev) {
+            int hit = (s_cache[i].state > 0);
+            __atomic_clear(&s_cache_lk, __ATOMIC_RELEASE);
+            return hit;
+        }
+        if (s_cache[i].state == 0) {
+            empty_slot = i;
+        }
+    }
+    __atomic_clear(&s_cache_lk, __ATOMIC_RELEASE);
+
+    /*
+     * Query mounted filesystems via `getfsstat(..., MNT_NOWAIT=2)` so we never
+     * follow dangling symlinks or touch vnode access times.
+     */
+    struct ctb_mount_probe {
+        int16_t  f_otype;
+        int16_t  f_oflags;
+        int32_t  f_bsize;
+        int32_t  f_iosize;
+        int32_t  f_blocks;
+        int32_t  f_bfree;
+        int32_t  f_bavail;
+        int32_t  f_files;
+        int32_t  f_ffree;
+        int32_t  f_fsid[2];
+        uint32_t f_owner;
+        int16_t  f_reserved1;
+        int16_t  f_type;
+        int32_t  f_flags;
+        int32_t  f_reserved2[2];
+        char     f_fstypename[15];
+        char     f_mntonname[90];
+        char     f_mntfromname[90];
+        char     f_reserved3;
+        int32_t  f_reserved4[4];
+    };
+    typedef int (*gfs_fn)(struct ctb_mount_probe *, int, int);
+    static void *volatile s_gfs = 0;
+    int saved_err = errno;
+    int is_hfs = 0;
+    int matched = 0;
+    gfs_fn gfs = (gfs_fn)ctb_lookup_libsystem(&s_gfs, "getfsstat");
+    if (gfs != 0) {
+        struct ctb_mount_probe mounts[32];
+        memset(mounts, 0, sizeof(mounts));
+        int n = CTB_DARWIN_CALL3(int, gfs, mounts, (int)sizeof(mounts), 2);
+        if (n > 32) {
+            n = 32;
+        }
+        for (int i = 0; i < n; i++) {
+            if (mounts[i].f_fsid[0] == dev) {
+                matched = 1;
+                is_hfs = (strncmp(mounts[i].f_fstypename, "hfs", 4) == 0);
+                break;
+            }
+        }
+    }
+    errno = saved_err;
+    if (matched) {
+        while (__atomic_test_and_set(&s_cache_lk, __ATOMIC_ACQUIRE)) {}
+        s_cache[empty_slot].dev = dev;
+        s_cache[empty_slot].state = is_hfs ? 1 : -1;
+        __atomic_clear(&s_cache_lk, __ATOMIC_RELEASE);
+    }
+    return is_hfs;
+}
+
+static void ctb_normalize_pre_darwin8_hfs_stat(struct ctb_stat_inode64 *dst) {
+    /*
+     * Pre-Darwin-8 (Mac OS X 10.0–10.3.9) HFS+ stores 1-second catalog
+     * timestamps (`tv_nsec == 0` after `utimes`/`futimes`/`setattrlist` or
+     * vnode eviction), but `hfs_write` transiently populates `c_mtime` in
+     * memory via `microtime()`. Zero subsecond fields on pre-Darwin-8 HFS+
+     * volumes so `stat` matches Darwin 8+ HFS+ 1-second semantics consistently.
+     */
+    if (ctb_pre_darwin8_dev_is_hfs(dst->st_dev)) {
+        dst->st_atime_nsec = 0;
+        dst->st_mtime_nsec = 0;
+        dst->st_ctime_nsec = 0;
+        dst->st_birthtime_nsec = 0;
+    }
+}
+
 int ctb_stat_inode64(const char *path, struct ctb_stat_inode64 *buf)
     CTB_ASM_SYM("stat$INODE64");
 int ctb_stat_inode64(const char *path, struct ctb_stat_inode64 *buf) {
@@ -1108,8 +1264,11 @@ int ctb_stat_inode64(const char *path, struct ctb_stat_inode64 *buf) {
     }
     ctb_convert_stat32_to_64(&st32, buf);
     if (path != 0) {
+        int saved_err = errno;
         ctb_try_fill_birthtime(path, 0, buf);
+        errno = saved_err;
     }
+    ctb_normalize_pre_darwin8_hfs_stat(buf);
     return 0;
 }
 
@@ -1135,8 +1294,11 @@ int ctb_lstat_inode64(const char *path, struct ctb_stat_inode64 *buf) {
     }
     ctb_convert_stat32_to_64(&st32, buf);
     if (path != 0) {
+        int saved_err = errno;
         ctb_try_fill_birthtime(path, 1, buf);
+        errno = saved_err;
     }
+    ctb_normalize_pre_darwin8_hfs_stat(buf);
     return 0;
 }
 
@@ -1158,10 +1320,17 @@ int ctb_fstat_inode64(int fd, struct ctb_stat_inode64 *buf) {
         return -1;
     }
     ctb_convert_stat32_to_64(&st32, buf);
+    int saved_err = errno;
     char pathbuf[PATH_MAX];
     if (ctb_get_fd_path(fd, pathbuf) == 0) {
-        ctb_try_fill_birthtime(pathbuf, 1, buf);
+        if (ctb_raw_lstat32(pathbuf, &st32) == 0
+            && st32.st_dev == buf->st_dev
+            && (uint64_t)st32.st_ino == buf->st_ino) {
+            ctb_try_fill_birthtime(pathbuf, 1, buf);
+        }
     }
+    errno = saved_err;
+    ctb_normalize_pre_darwin8_hfs_stat(buf);
     return 0;
 }
 
@@ -2092,6 +2261,21 @@ ssize_t readlinkat(int dirfd, const char *path, char *buf, size_t bufsiz) {
         return -1;
     }
     return readlink(resolved, buf, bufsiz);
+}
+
+int rename(const char *old_path, const char *new_path) {
+    typedef int (*fn_t)(const char *, const char *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "rename");
+    if (native == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    int rc = CTB_DARWIN_CALL2(int, native, old_path, new_path);
+    if (rc == 0) {
+        ctb_rename_fd_paths(old_path, new_path);
+    }
+    return rc;
 }
 
 int renameat(int olddirfd, const char *oldpath, int newdirfd, const char *newpath) {
@@ -4723,6 +4907,73 @@ int lchmod(const char *path, mode_t mode) {
     return setattrlist(path, &al, &mask, sizeof(mask), CTB_FSOPT_NOFOLLOW);
 }
 
+static int ctb_resolve_verified_fd_path(
+    int fd,
+    char out_path[PATH_MAX],
+    struct ctb_stat_inode64 *out_st
+) {
+    struct ctb_stat_inode64 fd_st;
+    if (ctb_fstat_inode64(fd, &fd_st) != 0) {
+        return -1;
+    }
+    if (out_st != 0) {
+        *out_st = fd_st;
+    }
+    if (ctb_get_fd_path(fd, out_path) != 0) {
+        errno = EBADF;
+        return -1;
+    }
+    struct ctb_stat_inode64 path_st;
+    if (ctb_lstat_inode64(out_path, &path_st) == 0
+        && path_st.st_dev == fd_st.st_dev
+        && path_st.st_ino == fd_st.st_ino) {
+        return 0;
+    }
+    /* If renamed within the same parent directory, scan parent for matching inode. */
+    char *slash = strrchr(out_path, '/');
+    if (slash != 0) {
+        char parent[PATH_MAX];
+        size_t dir_len = (slash == out_path) ? 1u : (size_t)(slash - out_path);
+        if (dir_len < sizeof(parent)) {
+            memcpy(parent, out_path, dir_len);
+            parent[dir_len] = '\0';
+            void *dp = ctb_opendir_impl(parent);
+            if (dp != 0) {
+                int found = 0;
+                for (;;) {
+                    struct ctb_dirent_inode64 *de = ctb_readdir_inode64(dp);
+                    if (de == 0) {
+                        break;
+                    }
+                    if (de->d_ino == fd_st.st_ino
+                        && strcmp(de->d_name, ".") != 0
+                        && strcmp(de->d_name, "..") != 0) {
+                        size_t nlen = strlen(de->d_name);
+                        int need_slash = (parent[dir_len - 1] != '/');
+                        if (dir_len + (size_t)need_slash + nlen < PATH_MAX) {
+                            memcpy(out_path, parent, dir_len);
+                            size_t p = dir_len;
+                            if (need_slash) {
+                                out_path[p++] = '/';
+                            }
+                            memcpy(out_path + p, de->d_name, nlen + 1);
+                            ctb_record_fd_path(fd, out_path);
+                            found = 1;
+                        }
+                        break;
+                    }
+                }
+                (void)ctb_closedir_u2003(dp);
+                if (found) {
+                    return 0;
+                }
+            }
+        }
+    }
+    errno = ENOENT;
+    return -1;
+}
+
 int futimes(int fd, const struct timeval tv[2]) {
     typedef int (*fn_t)(int, const struct timeval[2]);
     static void *volatile s_fn = 0;
@@ -4731,8 +4982,13 @@ int futimes(int fd, const struct timeval tv[2]) {
         return CTB_DARWIN_CALL2(int, native, fd, tv);
     }
     char pathbuf[PATH_MAX];
-    if (ctb_get_fd_path(fd, pathbuf) != 0) {
-        errno = EBADF;
+    struct ctb_stat_inode64 fd_st;
+    if (ctb_resolve_verified_fd_path(fd, pathbuf, &fd_st) != 0) {
+        if (errno == ENOENT) {
+            /* Open unlinked descriptor on pre-futimes kernel: never touch a
+             * replacement file at the old path. */
+            return 0;
+        }
         return -1;
     }
     return utimes(pathbuf, tv);
@@ -5963,6 +6219,490 @@ int fstatvfs(int fd, struct ctb_darwin_statvfs *buf) {
     return 0;
 }
 
+#define CTB_ENOATTR           93
+#define CTB_XATTR_NOFOLLOW    0x0001
+#define CTB_XATTR_CREATE      0x0002
+#define CTB_XATTR_REPLACE     0x0004
+#define CTB_ATTR_CMN_FNDRINFO 0x00004000u
+
+static int ctb_raw_open3(const char *path, int oflag, int mode) {
+    typedef int (*fn_t)(const char *, int, int);
+    static void *volatile s_base = 0;
+    fn_t raw_open = (fn_t)ctb_lookup_libsystem(&s_base, "open");
+    if (raw_open == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    return CTB_DARWIN_CALL3(int, raw_open, path, oflag, mode);
+}
+
+static int ctb_xattr_resolve_target(
+    const char *path,
+    int fd,
+    int options,
+    char out_path[PATH_MAX],
+    struct ctb_stat_inode64 *out_st
+) {
+    if (fd >= 0) {
+        return ctb_resolve_verified_fd_path(fd, out_path, out_st);
+    }
+    if (path == 0 || path[0] == '\0') {
+        errno = (path == 0) ? EFAULT : ENOENT;
+        return -1;
+    }
+    size_t plen = strlen(path);
+    if (plen >= PATH_MAX) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    int nofollow = (options & CTB_XATTR_NOFOLLOW) != 0;
+    if (nofollow) {
+        if (ctb_lstat_inode64(path, out_st) != 0) {
+            return -1;
+        }
+        memcpy(out_path, path, plen + 1);
+        return 0;
+    }
+    if (ctb_stat_inode64(path, out_st) != 0) {
+        return -1;
+    }
+    struct ctb_stat_inode64 lst;
+    if (ctb_lstat_inode64(path, &lst) == 0 && S_ISLNK(lst.st_mode)) {
+        if (ctb_realpath_extsn(path, out_path) == 0) {
+            memcpy(out_path, path, plen + 1);
+        }
+    } else {
+        memcpy(out_path, path, plen + 1);
+    }
+    return 0;
+}
+
+static int ctb_hfs_get_finder_info(
+    const char *target_path,
+    int nofollow,
+    uint8_t out_fndr[32]
+) {
+    struct ctb_attrlist al;
+    struct {
+        uint32_t length;
+        uint8_t  fndr[32];
+    } abuf;
+    memset(&al, 0, sizeof(al));
+    memset(&abuf, 0, sizeof(abuf));
+    al.bitmapcount = CTB_ATTR_BIT_MAP_COUNT;
+    al.commonattr = CTB_ATTR_CMN_FNDRINFO;
+    unsigned long opts = nofollow ? CTB_FSOPT_NOFOLLOW : 0;
+    if (getattrlist(target_path, &al, &abuf, sizeof(abuf), opts) != 0) {
+        return -1;
+    }
+    memcpy(out_fndr, abuf.fndr, 32);
+    return 0;
+}
+
+static int ctb_fndr_is_nonzero(const uint8_t fndr[32]) {
+    for (int i = 0; i < 32; i++) {
+        if (fndr[i] != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int ctb_open_hfs_rsrc_fork(
+    const char *target_path,
+    const struct ctb_stat_inode64 *st,
+    int oflag
+) {
+    if (!S_ISREG(st->st_mode)) {
+        errno = EPERM;
+        return -1;
+    }
+    size_t len = strlen(target_path);
+    char fork_path[PATH_MAX];
+    if (len + sizeof("/..namedfork/rsrc") <= sizeof(fork_path)) {
+        memcpy(fork_path, target_path, len);
+        memcpy(fork_path + len, "/..namedfork/rsrc", sizeof("/..namedfork/rsrc"));
+        int rfd = ctb_raw_open3(fork_path, oflag, 0666);
+        if (rfd >= 0) {
+            return rfd;
+        }
+    }
+    if (len + sizeof("/rsrc") <= sizeof(fork_path)) {
+        memcpy(fork_path, target_path, len);
+        memcpy(fork_path + len, "/rsrc", sizeof("/rsrc"));
+        int rfd = ctb_raw_open3(fork_path, oflag, 0666);
+        if (rfd >= 0) {
+            return rfd;
+        }
+    }
+    return -1;
+}
+
+static ssize_t ctb_legacy_getxattr_common(
+    const char *path,
+    int fd,
+    const char *name,
+    void *value,
+    size_t size,
+    uint32_t position,
+    int options
+) {
+    if (name == 0 || name[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    char target[PATH_MAX];
+    struct ctb_stat_inode64 st;
+    if (ctb_xattr_resolve_target(path, fd, options, target, &st) != 0) {
+        return -1;
+    }
+    int nofollow = (fd >= 0) ? 1 : ((options & CTB_XATTR_NOFOLLOW) != 0);
+    uint8_t fndr[32];
+    if (ctb_hfs_get_finder_info(target, nofollow, fndr) != 0) {
+        errno = ENOTSUP;
+        return -1;
+    }
+    if (strcmp(name, "com.apple.FinderInfo") == 0) {
+        if (position != 0) {
+            errno = EINVAL;
+            return -1;
+        }
+        if (!ctb_fndr_is_nonzero(fndr)) {
+            errno = CTB_ENOATTR;
+            return -1;
+        }
+        if (value == 0 && size == 0) {
+            return 32;
+        }
+        if (size < 32) {
+            errno = ERANGE;
+            return -1;
+        }
+        if (value == 0) {
+            errno = EFAULT;
+            return -1;
+        }
+        memcpy(value, fndr, 32);
+        return 32;
+    }
+    if (strcmp(name, "com.apple.ResourceFork") == 0) {
+        if (!S_ISREG(st.st_mode)) {
+            errno = CTB_ENOATTR;
+            return -1;
+        }
+        int rfd = ctb_open_hfs_rsrc_fork(target, &st, O_RDONLY);
+        if (rfd < 0) {
+            errno = (errno == ENOENT) ? CTB_ENOATTR : ENOTSUP;
+            return -1;
+        }
+        struct ctb_darwin8_stat rst;
+        if (ctb_raw_fstat32(rfd, &rst) != 0) {
+            int e = errno;
+            (void)ctb_raw_close(rfd);
+            errno = e;
+            return -1;
+        }
+        if (rst.st_size <= 0) {
+            (void)ctb_raw_close(rfd);
+            errno = CTB_ENOATTR;
+            return -1;
+        }
+        uint64_t fsz = (uint64_t)rst.st_size;
+        uint64_t avail = (position >= fsz) ? 0u : (fsz - (uint64_t)position);
+        if (value == 0 && size == 0) {
+            (void)ctb_raw_close(rfd);
+            return (ssize_t)avail;
+        }
+        if ((uint64_t)size < avail) {
+            (void)ctb_raw_close(rfd);
+            errno = ERANGE;
+            return -1;
+        }
+        if (avail == 0) {
+            (void)ctb_raw_close(rfd);
+            return 0;
+        }
+        if (value == 0) {
+            (void)ctb_raw_close(rfd);
+            errno = EFAULT;
+            return -1;
+        }
+        if (lseek(rfd, (off_t)position, SEEK_SET) < 0) {
+            int e = errno;
+            (void)ctb_raw_close(rfd);
+            errno = e;
+            return -1;
+        }
+        size_t got = 0;
+        while (got < (size_t)avail) {
+            ssize_t rn = read(rfd, (uint8_t *)value + got, (size_t)avail - got);
+            if (rn < 0) {
+                int e = errno;
+                (void)ctb_raw_close(rfd);
+                errno = e;
+                return -1;
+            }
+            if (rn == 0) {
+                break;
+            }
+            got += (size_t)rn;
+        }
+        (void)ctb_raw_close(rfd);
+        return (ssize_t)got;
+    }
+    errno = CTB_ENOATTR;
+    return -1;
+}
+
+static int ctb_legacy_setxattr_common(
+    const char *path,
+    int fd,
+    const char *name,
+    const void *value,
+    size_t size,
+    uint32_t position,
+    int options
+) {
+    if (name == 0 || name[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    if ((options & CTB_XATTR_CREATE) != 0 && (options & CTB_XATTR_REPLACE) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    char target[PATH_MAX];
+    struct ctb_stat_inode64 st;
+    if (ctb_xattr_resolve_target(path, fd, options, target, &st) != 0) {
+        return -1;
+    }
+    int nofollow = (fd >= 0) ? 1 : ((options & CTB_XATTR_NOFOLLOW) != 0);
+    uint8_t fndr[32];
+    if (ctb_hfs_get_finder_info(target, nofollow, fndr) != 0) {
+        errno = ENOTSUP;
+        return -1;
+    }
+    if (strcmp(name, "com.apple.FinderInfo") == 0) {
+        if (position != 0 || size != 32) {
+            errno = (position != 0) ? EINVAL : ERANGE;
+            return -1;
+        }
+        if (value == 0) {
+            errno = EFAULT;
+            return -1;
+        }
+        int exists = ctb_fndr_is_nonzero(fndr);
+        if ((options & CTB_XATTR_CREATE) != 0 && exists) {
+            errno = EEXIST;
+            return -1;
+        }
+        if ((options & CTB_XATTR_REPLACE) != 0 && !exists) {
+            errno = CTB_ENOATTR;
+            return -1;
+        }
+        struct ctb_attrlist al;
+        memset(&al, 0, sizeof(al));
+        al.bitmapcount = CTB_ATTR_BIT_MAP_COUNT;
+        al.commonattr = CTB_ATTR_CMN_FNDRINFO;
+        unsigned long opts = nofollow ? CTB_FSOPT_NOFOLLOW : 0;
+        return setattrlist(target, &al, (void *)(uintptr_t)value, 32, opts);
+    }
+    if (strcmp(name, "com.apple.ResourceFork") == 0) {
+        if (!S_ISREG(st.st_mode)) {
+            errno = EPERM;
+            return -1;
+        }
+        if (size > 0 && value == 0) {
+            errno = EFAULT;
+            return -1;
+        }
+        int rfd = ctb_open_hfs_rsrc_fork(target, &st, O_RDWR | O_CREAT);
+        if (rfd < 0) {
+            errno = ENOTSUP;
+            return -1;
+        }
+        struct ctb_darwin8_stat rst;
+        int exists = (ctb_raw_fstat32(rfd, &rst) == 0 && rst.st_size > 0);
+        if ((options & CTB_XATTR_CREATE) != 0 && exists) {
+            (void)ctb_raw_close(rfd);
+            errno = EEXIST;
+            return -1;
+        }
+        if ((options & CTB_XATTR_REPLACE) != 0 && !exists) {
+            (void)ctb_raw_close(rfd);
+            errno = CTB_ENOATTR;
+            return -1;
+        }
+        if (position == 0 && ftruncate(rfd, 0) != 0) {
+            int e = errno;
+            (void)ctb_raw_close(rfd);
+            errno = e;
+            return -1;
+        }
+        if (lseek(rfd, (off_t)position, SEEK_SET) < 0) {
+            int e = errno;
+            (void)ctb_raw_close(rfd);
+            errno = e;
+            return -1;
+        }
+        size_t written = 0;
+        while (written < size) {
+            ssize_t wn = write(rfd, (const uint8_t *)value + written, size - written);
+            if (wn <= 0) {
+                int e = (wn < 0) ? errno : EIO;
+                (void)ctb_raw_close(rfd);
+                errno = e;
+                return -1;
+            }
+            written += (size_t)wn;
+        }
+        (void)ctb_raw_close(rfd);
+        /* Match Darwin 8+ VNOP_SETXATTR: writing resource fork updates ctime,
+         * while preserving the file's data-fork atime and mtime. */
+        struct timeval saved_tv[2];
+        saved_tv[0].tv_sec = st.st_atime_sec;
+        saved_tv[0].tv_usec = st.st_atime_nsec / 1000;
+        saved_tv[1].tv_sec = st.st_mtime_sec;
+        saved_tv[1].tv_usec = st.st_mtime_nsec / 1000;
+        if (fd >= 0) {
+            (void)futimes(fd, saved_tv);
+        } else {
+            (void)utimes(target, saved_tv);
+        }
+        return 0;
+    }
+    errno = ENOTSUP;
+    return -1;
+}
+
+static ssize_t ctb_legacy_listxattr_common(
+    const char *path,
+    int fd,
+    char *namebuf,
+    size_t size,
+    int options
+) {
+    char target[PATH_MAX];
+    struct ctb_stat_inode64 st;
+    if (ctb_xattr_resolve_target(path, fd, options, target, &st) != 0) {
+        return -1;
+    }
+    int nofollow = (fd >= 0) ? 1 : ((options & CTB_XATTR_NOFOLLOW) != 0);
+    uint8_t fndr[32];
+    if (ctb_hfs_get_finder_info(target, nofollow, fndr) != 0) {
+        errno = ENOTSUP;
+        return -1;
+    }
+    char local_buf[64];
+    size_t total = 0;
+    if (ctb_fndr_is_nonzero(fndr)) {
+        const char k_fi[] = "com.apple.FinderInfo";
+        memcpy(local_buf + total, k_fi, sizeof(k_fi));
+        total += sizeof(k_fi);
+    }
+    if (S_ISREG(st.st_mode)) {
+        int rfd = ctb_open_hfs_rsrc_fork(target, &st, O_RDONLY);
+        if (rfd >= 0) {
+            struct ctb_darwin8_stat rst;
+            if (ctb_raw_fstat32(rfd, &rst) == 0 && rst.st_size > 0) {
+                const char k_rf[] = "com.apple.ResourceFork";
+                memcpy(local_buf + total, k_rf, sizeof(k_rf));
+                total += sizeof(k_rf);
+            }
+            (void)ctb_raw_close(rfd);
+        }
+    }
+    if (namebuf == 0 && size == 0) {
+        return (ssize_t)total;
+    }
+    if (size < total) {
+        errno = ERANGE;
+        return -1;
+    }
+    if (total > 0) {
+        if (namebuf == 0) {
+            errno = EFAULT;
+            return -1;
+        }
+        memcpy(namebuf, local_buf, total);
+    }
+    return (ssize_t)total;
+}
+
+static int ctb_legacy_removexattr_common(
+    const char *path,
+    int fd,
+    const char *name,
+    int options
+) {
+    if (name == 0 || name[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    char target[PATH_MAX];
+    struct ctb_stat_inode64 st;
+    if (ctb_xattr_resolve_target(path, fd, options, target, &st) != 0) {
+        return -1;
+    }
+    int nofollow = (fd >= 0) ? 1 : ((options & CTB_XATTR_NOFOLLOW) != 0);
+    uint8_t fndr[32];
+    if (ctb_hfs_get_finder_info(target, nofollow, fndr) != 0) {
+        errno = ENOTSUP;
+        return -1;
+    }
+    if (strcmp(name, "com.apple.FinderInfo") == 0) {
+        if (!ctb_fndr_is_nonzero(fndr)) {
+            errno = CTB_ENOATTR;
+            return -1;
+        }
+        uint8_t zeros[32];
+        memset(zeros, 0, sizeof(zeros));
+        struct ctb_attrlist al;
+        memset(&al, 0, sizeof(al));
+        al.bitmapcount = CTB_ATTR_BIT_MAP_COUNT;
+        al.commonattr = CTB_ATTR_CMN_FNDRINFO;
+        unsigned long opts = nofollow ? CTB_FSOPT_NOFOLLOW : 0;
+        return setattrlist(target, &al, zeros, sizeof(zeros), opts);
+    }
+    if (strcmp(name, "com.apple.ResourceFork") == 0) {
+        if (!S_ISREG(st.st_mode)) {
+            errno = CTB_ENOATTR;
+            return -1;
+        }
+        int rfd = ctb_open_hfs_rsrc_fork(target, &st, O_RDWR);
+        if (rfd < 0) {
+            errno = CTB_ENOATTR;
+            return -1;
+        }
+        struct ctb_darwin8_stat rst;
+        if (ctb_raw_fstat32(rfd, &rst) != 0 || rst.st_size <= 0) {
+            (void)ctb_raw_close(rfd);
+            errno = CTB_ENOATTR;
+            return -1;
+        }
+        int rc = ftruncate(rfd, 0);
+        int e = errno;
+        (void)ctb_raw_close(rfd);
+        if (rc != 0) {
+            errno = e;
+            return -1;
+        }
+        struct timeval saved_tv[2];
+        saved_tv[0].tv_sec = st.st_atime_sec;
+        saved_tv[0].tv_usec = st.st_atime_nsec / 1000;
+        saved_tv[1].tv_sec = st.st_mtime_sec;
+        saved_tv[1].tv_usec = st.st_mtime_nsec / 1000;
+        if (fd >= 0) {
+            (void)futimes(fd, saved_tv);
+        } else {
+            (void)utimes(target, saved_tv);
+        }
+        return 0;
+    }
+    errno = CTB_ENOATTR;
+    return -1;
+}
+
 ssize_t getxattr(
     const char *path,
     const char *name,
@@ -5977,8 +6717,7 @@ ssize_t getxattr(
     if (native != 0) {
         return CTB_DARWIN_CALL6(ssize_t, native, path, name, value, size, position, options);
     }
-    errno = ENOTSUP;
-    return -1;
+    return ctb_legacy_getxattr_common(path, -1, name, value, size, position, options);
 }
 
 ssize_t fgetxattr(
@@ -5995,8 +6734,7 @@ ssize_t fgetxattr(
     if (native != 0) {
         return CTB_DARWIN_CALL6(ssize_t, native, fd, name, value, size, position, options);
     }
-    errno = ENOTSUP;
-    return -1;
+    return ctb_legacy_getxattr_common(0, fd, name, value, size, position, options);
 }
 
 int setxattr(
@@ -6013,8 +6751,7 @@ int setxattr(
     if (native != 0) {
         return CTB_DARWIN_CALL6(int, native, path, name, value, size, position, options);
     }
-    errno = ENOTSUP;
-    return -1;
+    return ctb_legacy_setxattr_common(path, -1, name, value, size, position, options);
 }
 
 int fsetxattr(
@@ -6031,8 +6768,7 @@ int fsetxattr(
     if (native != 0) {
         return CTB_DARWIN_CALL6(int, native, fd, name, value, size, position, options);
     }
-    errno = ENOTSUP;
-    return -1;
+    return ctb_legacy_setxattr_common(0, fd, name, value, size, position, options);
 }
 
 ssize_t listxattr(const char *path, char *namebuf, size_t size, int options) {
@@ -6042,8 +6778,7 @@ ssize_t listxattr(const char *path, char *namebuf, size_t size, int options) {
     if (native != 0) {
         return CTB_DARWIN_CALL4(ssize_t, native, path, namebuf, size, options);
     }
-    errno = ENOTSUP;
-    return -1;
+    return ctb_legacy_listxattr_common(path, -1, namebuf, size, options);
 }
 
 ssize_t flistxattr(int fd, char *namebuf, size_t size, int options) {
@@ -6053,8 +6788,7 @@ ssize_t flistxattr(int fd, char *namebuf, size_t size, int options) {
     if (native != 0) {
         return CTB_DARWIN_CALL4(ssize_t, native, fd, namebuf, size, options);
     }
-    errno = ENOTSUP;
-    return -1;
+    return ctb_legacy_listxattr_common(0, fd, namebuf, size, options);
 }
 
 int removexattr(const char *path, const char *name, int options) {
@@ -6064,8 +6798,18 @@ int removexattr(const char *path, const char *name, int options) {
     if (native != 0) {
         return CTB_DARWIN_CALL3(int, native, path, name, options);
     }
-    errno = ENOTSUP;
-    return -1;
+    return ctb_legacy_removexattr_common(path, -1, name, options);
+}
+
+int fremovexattr(int fd, const char *name, int options);
+int fremovexattr(int fd, const char *name, int options) {
+    typedef int (*fn_t)(int, const char *, int);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "fremovexattr");
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int, native, fd, name, options);
+    }
+    return ctb_legacy_removexattr_common(0, fd, name, options);
 }
 
 ssize_t acl_copy_ext(void *buf_p, void *acl, ssize_t size) {
@@ -6441,6 +7185,14 @@ static void *ctb_ppc_weak_shim_lookup(const char *symbol) {
         return (void *)&fdopendir;
     }
     if (strcmp(symbol, "fstatat$INODE64") == 0) return (void *)&ctb_fstatat_inode64;
+    if (strcmp(symbol, "getxattr") == 0) return (void *)&getxattr;
+    if (strcmp(symbol, "fgetxattr") == 0) return (void *)&fgetxattr;
+    if (strcmp(symbol, "setxattr") == 0) return (void *)&setxattr;
+    if (strcmp(symbol, "fsetxattr") == 0) return (void *)&fsetxattr;
+    if (strcmp(symbol, "listxattr") == 0) return (void *)&listxattr;
+    if (strcmp(symbol, "flistxattr") == 0) return (void *)&flistxattr;
+    if (strcmp(symbol, "removexattr") == 0) return (void *)&removexattr;
+    if (strcmp(symbol, "fremovexattr") == 0) return (void *)&fremovexattr;
     return 0;
 }
 
