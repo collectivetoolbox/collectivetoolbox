@@ -69,7 +69,7 @@ static void *ctb_rhap_ns_lookup(const char *macho_sym) {
 }
 
 static void *ctb_rhap_open_cached(void *volatile *slot, const char *path) {
-    void *h = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
+    void *h = __atomic_load_n(slot, __ATOMIC_RELAXED);
     if (h == 0) {
         h = dlopen(path, CTB_RHAP_RTLD_LAZY | CTB_RHAP_RTLD_LOCAL);
         if (h == 0) {
@@ -94,7 +94,7 @@ static void *ctb_rhap_libsystem_handle(void) {
 }
 
 static void *ctb_rhap_sys_sym(void *volatile *cache, const char *name) {
-    void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    void *fn = __atomic_load_n(cache, __ATOMIC_RELAXED);
     if (fn == 0) {
         void *h = ctb_rhap_libsystem_handle();
         fn = (h != 0) ? dlsym(h, name) : 0;
@@ -115,7 +115,7 @@ static void *ctb_rhap_fw_sym(
     void *volatile *cache,
     const char *name
 ) {
-    void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    void *fn = __atomic_load_n(cache, __ATOMIC_RELAXED);
     if (fn == 0) {
         void *h = ctb_rhap_open_cached(fw_slot, fw_path);
         fn = (h != 0) ? dlsym(h, name) : 0;
@@ -133,6 +133,7 @@ static void *ctb_rhap_fw_sym(
 static void *volatile s_rhap_cf_handle = 0;
 static void *volatile s_rhap_sc_handle = 0;
 static void *volatile s_rhap_sec_handle = 0;
+static void *volatile s_rhap_iokit_handle = 0;
 
 /* ========================================================================== *
  * 1. `___error` (`errno`), `sched_yield`, `nanosleep`, `pread`, `pwrite`     *
@@ -1401,6 +1402,7 @@ const char *gai_strerror(int ecode) {
 
 #define CTB_CF_PATH "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
 #define CTB_SEC_PATH "/System/Library/Frameworks/Security.framework/Security"
+#define CTB_IOKIT_PATH "/System/Library/Frameworks/IOKit.framework/IOKit"
 #define CTB_RHAP_CF_MAGIC 0xC7BCF000u
 
 enum {
@@ -1409,7 +1411,8 @@ enum {
     CTB_RHAP_CF_ARRAY  = 3,
     CTB_RHAP_CF_DICT   = 4,
     CTB_RHAP_CF_DATE   = 5,
-    CTB_RHAP_CF_NUMBER = 6
+    CTB_RHAP_CF_NUMBER = 6,
+    CTB_RHAP_CF_URL    = 8
 };
 
 struct ctb_rhap_cf_obj {
@@ -1993,6 +1996,343 @@ int32_t SecTrustSetVerifyDate(void *trust, const void *verifyDate) {
         return CTB_DARWIN_CALL2(int32_t, native, trust, verifyDate);
     }
     return -4;
+}
+
+unsigned long CFDataGetTypeID(void);
+unsigned long CFDataGetTypeID(void) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFDataGetTypeID"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(unsigned long, native);
+    }
+    return (unsigned long)CTB_RHAP_CF_DATA;
+}
+
+long CFDataGetLength(const void *theData);
+long CFDataGetLength(const void *theData) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFDataGetLength"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(long, native, theData);
+    }
+    if (ctb_is_rhap_cf(theData)) {
+        return (long)((const struct ctb_rhap_cf_obj *)theData)->len;
+    }
+    return 0;
+}
+
+const uint8_t *CFDataGetBytePtr(const void *theData);
+const uint8_t *CFDataGetBytePtr(const void *theData) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFDataGetBytePtr"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(const uint8_t *, native, theData);
+    }
+    if (ctb_is_rhap_cf(theData)) {
+        return ((const struct ctb_rhap_cf_obj *)theData)->bytes;
+    }
+    return 0;
+}
+
+void CFDataGetBytes(
+    const void *theData,
+    struct ctb_cf_range range,
+    uint8_t *buffer
+);
+void CFDataGetBytes(
+    const void *theData,
+    struct ctb_cf_range range,
+    uint8_t *buffer
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFDataGetBytes"
+    );
+    if (native != 0) {
+        /* PowerOpen: `r3 = theData, r4 = range.location, r5 = range.length, r6 = buffer`. */
+        (void)CTB_DARWIN_CALL4(uintptr_t, native, theData, range.location, range.length, buffer);
+        return;
+    }
+    if (!ctb_is_rhap_cf(theData) || buffer == 0 || range.location < 0 || range.length <= 0) {
+        return;
+    }
+    const struct ctb_rhap_cf_obj *o = (const struct ctb_rhap_cf_obj *)theData;
+    size_t start = (size_t)range.location;
+    size_t want = (size_t)range.length;
+    if (start >= o->len) {
+        return;
+    }
+    if (want > o->len - start) {
+        want = o->len - start;
+    }
+    memcpy(buffer, o->bytes + start, want);
+}
+
+unsigned long CFArrayGetTypeID(void);
+unsigned long CFArrayGetTypeID(void) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFArrayGetTypeID"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL0(unsigned long, native);
+    }
+    return (unsigned long)CTB_RHAP_CF_ARRAY;
+}
+
+long CFArrayGetCount(const void *theArray);
+long CFArrayGetCount(const void *theArray) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFArrayGetCount"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(long, native, theArray);
+    }
+    if (ctb_is_rhap_cf(theArray)) {
+        const struct ctb_rhap_cf_obj *o = (const struct ctb_rhap_cf_obj *)theArray;
+        return (long)(o->len / sizeof(void *));
+    }
+    return 0;
+}
+
+const void *CFArrayGetValueAtIndex(const void *theArray, long idx);
+const void *CFArrayGetValueAtIndex(const void *theArray, long idx) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFArrayGetValueAtIndex"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(const void *, native, theArray, idx);
+    }
+    if (ctb_is_rhap_cf(theArray) && idx >= 0) {
+        const struct ctb_rhap_cf_obj *o = (const struct ctb_rhap_cf_obj *)theArray;
+        size_t count = o->len / sizeof(void *);
+        if ((size_t)idx < count) {
+            const void *val = 0;
+            memcpy(&val, o->bytes + ((size_t)idx * sizeof(void *)), sizeof(void *));
+            return val;
+        }
+    }
+    return 0;
+}
+
+uint8_t CFEqual(const void *cf1, const void *cf2);
+uint8_t CFEqual(const void *cf1, const void *cf2) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFEqual"
+    );
+    if (native != 0) {
+        return (uint8_t)CTB_DARWIN_CALL2(uint32_t, native, cf1, cf2);
+    }
+    if (cf1 == cf2) {
+        return cf1 != 0 ? 1u : 0u;
+    }
+    if (ctb_is_rhap_cf(cf1) && ctb_is_rhap_cf(cf2)) {
+        const struct ctb_rhap_cf_obj *a = (const struct ctb_rhap_cf_obj *)cf1;
+        const struct ctb_rhap_cf_obj *b = (const struct ctb_rhap_cf_obj *)cf2;
+        if (a->type_id == b->type_id && a->len == b->len) {
+            return (a->len == 0u || memcmp(a->bytes, b->bytes, a->len) == 0) ? 1u : 0u;
+        }
+    }
+    return 0u;
+}
+
+uint8_t CFStringGetCString(
+    const void *theString,
+    char *buffer,
+    long bufferSize,
+    uint32_t encoding
+);
+uint8_t CFStringGetCString(
+    const void *theString,
+    char *buffer,
+    long bufferSize,
+    uint32_t encoding
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFStringGetCString"
+    );
+    if (native != 0) {
+        return (uint8_t)CTB_DARWIN_CALL4(
+            uint32_t, native, theString, buffer, bufferSize, encoding
+        );
+    }
+    if (!ctb_is_rhap_cf(theString) || buffer == 0 || bufferSize <= 0) {
+        return 0u;
+    }
+    const struct ctb_rhap_cf_obj *o = (const struct ctb_rhap_cf_obj *)theString;
+    if ((size_t)bufferSize <= o->len) {
+        return 0u;
+    }
+    if (o->len > 0u) {
+        memcpy(buffer, o->bytes, o->len);
+    }
+    buffer[o->len] = '\0';
+    return 1u;
+}
+
+const void *CFPreferencesCopyAppValue(
+    const void *key,
+    const void *applicationID
+);
+const void *CFPreferencesCopyAppValue(
+    const void *key,
+    const void *applicationID
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle, CTB_CF_PATH, &s_fn, "CFPreferencesCopyAppValue"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(const void *, native, key, applicationID);
+    }
+    return 0;
+}
+
+const void *CFURLCreateFromFileSystemRepresentation(
+    const void *allocator,
+    const uint8_t *buffer,
+    long bufLen,
+    uint8_t isDirectory
+);
+const void *CFURLCreateFromFileSystemRepresentation(
+    const void *allocator,
+    const uint8_t *buffer,
+    long bufLen,
+    uint8_t isDirectory
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_cf_handle,
+        CTB_CF_PATH,
+        &s_fn,
+        "CFURLCreateFromFileSystemRepresentation"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL4(
+            const void *, native, allocator, buffer, bufLen, isDirectory
+        );
+    }
+    if (buffer == 0 || bufLen <= 0) {
+        return 0;
+    }
+    return ctb_rhap_cf_alloc(CTB_RHAP_CF_URL, buffer, (size_t)bufLen);
+}
+
+void *IOServiceMatching(const char *name);
+void *IOServiceMatching(const char *name) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_iokit_handle, CTB_IOKIT_PATH, &s_fn, "IOServiceMatching"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(void *, native, name);
+    }
+    return 0;
+}
+
+int32_t IOServiceGetMatchingServices(
+    uint32_t mainPort,
+    const void *matching,
+    uint32_t *existing
+);
+int32_t IOServiceGetMatchingServices(
+    uint32_t mainPort,
+    const void *matching,
+    uint32_t *existing
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_iokit_handle,
+        CTB_IOKIT_PATH,
+        &s_fn,
+        "IOServiceGetMatchingServices"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL3(int32_t, native, mainPort, matching, existing);
+    }
+    if (matching != 0) {
+        CFRelease(matching);
+    }
+    if (existing != 0) {
+        *existing = 0u;
+    }
+    return -536870201; /* kIOReturnUnsupported */
+}
+
+uint32_t IOIteratorNext(uint32_t iterator);
+uint32_t IOIteratorNext(uint32_t iterator) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_iokit_handle, CTB_IOKIT_PATH, &s_fn, "IOIteratorNext"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(uint32_t, native, iterator);
+    }
+    return 0u;
+}
+
+int32_t IOObjectRelease(uint32_t object);
+int32_t IOObjectRelease(uint32_t object) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_iokit_handle, CTB_IOKIT_PATH, &s_fn, "IOObjectRelease"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL1(int32_t, native, object);
+    }
+    return 0;
+}
+
+int32_t IORegistryEntryGetName(uint32_t entry, char *name);
+int32_t IORegistryEntryGetName(uint32_t entry, char *name) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_iokit_handle, CTB_IOKIT_PATH, &s_fn, "IORegistryEntryGetName"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL2(int32_t, native, entry, name);
+    }
+    if (name != 0) {
+        name[0] = '\0';
+    }
+    return -536870201;
+}
+
+const void *IORegistryEntryCreateCFProperty(
+    uint32_t entry,
+    const void *key,
+    const void *allocator,
+    uint32_t options
+);
+const void *IORegistryEntryCreateCFProperty(
+    uint32_t entry,
+    const void *key,
+    const void *allocator,
+    uint32_t options
+) {
+    static void *volatile s_fn = 0;
+    void *native = ctb_rhap_fw_sym(
+        &s_rhap_iokit_handle,
+        CTB_IOKIT_PATH,
+        &s_fn,
+        "IORegistryEntryCreateCFProperty"
+    );
+    if (native != 0) {
+        return CTB_DARWIN_CALL4(
+            const void *, native, entry, key, allocator, options
+        );
+    }
+    return 0;
 }
 
 #endif /* __powerpc__ */

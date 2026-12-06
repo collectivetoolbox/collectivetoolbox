@@ -1589,6 +1589,25 @@ static void ctb_convert_dirent32_to_64(
     }
     dst->d_namlen = nlen;
     dst->d_type = src->d_type;
+    if (dst->d_type == 8u) {
+        /*
+         * Pre-Darwin-7 (Mac OS X 10.0–10.2 / Rhapsody) HFS+ stores symbolic
+         * links as catalog file records (`'slnk'`/`'rhap'`), causing `readdir`
+         * in `xnu-103` to report `d_type = DT_REG (8)` for symlinks. Report
+         * `DT_UNKNOWN (0)` on pre-Darwin-7 so callers (`DirEntry::file_type`,
+         * `walkdir`, `remove_dir_all`) confirm via `lstat`.
+         */
+        static int volatile s_pre_d7 = 0;
+        int pd7 = __atomic_load_n(&s_pre_d7, __ATOMIC_RELAXED);
+        if (pd7 == 0) {
+            static void *volatile s_dl = 0;
+            pd7 = (ctb_lookup_libsystem(&s_dl, "dlopen") == 0) ? 1 : -1;
+            __atomic_store_n(&s_pre_d7, pd7, __ATOMIC_RELEASE);
+        }
+        if (pd7 > 0) {
+            dst->d_type = 0u;
+        }
+    }
     memcpy(dst->d_name, src->d_name, nlen);
     dst->d_name[nlen] = '\0';
     dst->d_reclen = (uint16_t)(offsetof(struct ctb_dirent_inode64, d_name) + nlen + 1);
