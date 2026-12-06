@@ -3428,7 +3428,7 @@ pub v/b/checkWideInts
                         and isErr /uOv }
                             and isErr /shBad }
                                 and isOk /shOk }
-                                     eq /pc u32:128.
+                                    eq /pc u32:128.
 
 pub v/result/b/checkBigIntAndRat
     test
