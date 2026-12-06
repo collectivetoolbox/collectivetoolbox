@@ -58,7 +58,7 @@ extern int sched_yield(void);
 
 static void *ctb_ppc_libsystem(void) {
     static void *volatile s_handle = 0;
-    void *h = __atomic_load_n(&s_handle, __ATOMIC_ACQUIRE);
+    void *h = __atomic_load_n(&s_handle, __ATOMIC_RELAXED);
     if (h == 0) {
         h = dlopen("/usr/lib/libSystem.B.dylib", CTB_RTLD_LAZY | CTB_RTLD_LOCAL);
         if (h == 0) {
@@ -76,7 +76,7 @@ static void *ctb_ppc_libsystem(void) {
 }
 
 static void *ctb_ppc_sym(void *volatile *cache, const char *name) {
-    void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    void *fn = __atomic_load_n(cache, __ATOMIC_RELAXED);
     if (fn == 0) {
         void *h = ctb_ppc_libsystem();
         fn = (h != 0) ? dlsym(h, name) : 0;
@@ -98,9 +98,9 @@ static void *ctb_ppc_sym(void *volatile *cache, const char *name) {
 
 static void *ctb_ppc_libobjc_sym(void *volatile *cache, const char *name) {
     static void *volatile s_objc_handle = 0;
-    void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    void *fn = __atomic_load_n(cache, __ATOMIC_RELAXED);
     if (fn == 0) {
-        void *h = __atomic_load_n(&s_objc_handle, __ATOMIC_ACQUIRE);
+        void *h = __atomic_load_n(&s_objc_handle, __ATOMIC_RELAXED);
         if (h == 0) {
             h = dlopen("/usr/lib/libobjc.A.dylib", CTB_RTLD_LAZY | CTB_RTLD_LOCAL);
             if (h == 0) {
@@ -1067,21 +1067,35 @@ extern void __ctb_ppc_cxa_atexit_trampoline(void *arg);
 extern void __ctb_ppc_signal_trampoline(int sig, siginfo_t *info, void *uctx);
 
 struct ctb_ppc_pthread_ctx {
-    void *(*start_routine)(void *);
-    void *arg;
-    int   is_cthread;
+    void  *(*start_routine)(void *);
+    void  *arg;
+    size_t stack_size;
+    int    is_cthread;
 };
 
 static void ctb_rhapsody_tsd_cleanup_self(void);
+static void ctb_fast_tsd_register_thread(
+    uintptr_t cur_sp,
+    size_t    hint_stack_size,
+    int       is_main
+);
+static void ctb_fast_tsd_unregister_by_sp(uintptr_t cur_sp);
 
 void *__ctb_ppc_pthread_run(void *raw_ctx);
 void *__ctb_ppc_pthread_run(void *raw_ctx) {
     struct ctb_ppc_pthread_ctx *ctx = (struct ctb_ppc_pthread_ctx *)raw_ctx;
     void *(*fn)(void *) = ctx->start_routine;
     void *arg = ctx->arg;
+    size_t stack_size = ctx->stack_size;
     int is_ct = ctx->is_cthread;
     free(ctx);
+    ctb_fast_tsd_register_thread(
+        (uintptr_t)__builtin_frame_address(0),
+        stack_size,
+        0
+    );
     void *res = fn(arg);
+    ctb_fast_tsd_unregister_by_sp((uintptr_t)__builtin_frame_address(0));
     if (is_ct) {
         ctb_rhapsody_tsd_cleanup_self();
     }
@@ -1113,6 +1127,7 @@ int pthread_create(
         }
         ctx->start_routine = start_routine;
         ctx->arg = arg;
+        ctx->stack_size = 0;
         ctx->is_cthread = 1;
         void *ct = CTB_DARWIN_CALL2(
             void *, raw_cfork, __ctb_ppc_pthread_trampoline, ctx
@@ -1126,6 +1141,17 @@ int pthread_create(
         }
         return 0;
     }
+    size_t hint_stack_size = 0;
+    if (attr != 0) {
+        static void *volatile s_attr_getsz = 0;
+        void *raw_getsz = ctb_ppc_sym(&s_attr_getsz, "pthread_attr_getstacksize");
+        if (raw_getsz != 0) {
+            size_t sz = 0;
+            if (CTB_DARWIN_CALL2(int, raw_getsz, attr, &sz) == 0) {
+                hint_stack_size = sz;
+            }
+        }
+    }
     struct ctb_ppc_pthread_ctx *ctx = (struct ctb_ppc_pthread_ctx *)malloc(
         sizeof(struct ctb_ppc_pthread_ctx)
     );
@@ -1134,6 +1160,7 @@ int pthread_create(
     }
     ctx->start_routine = start_routine;
     ctx->arg = arg;
+    ctx->stack_size = hint_stack_size;
     ctx->is_cthread = 0;
     int rc = CTB_DARWIN_CALL4(
         int, raw_create, thread, attr, __ctb_ppc_pthread_trampoline, ctx
@@ -1192,8 +1219,248 @@ struct ctb_ppc_tsd_entry {
 static volatile uint8_t s_tsd_lock = 0;
 static struct ctb_ppc_tsd_entry s_tsd_entries[CTB_PPC_TSD_SLOTS];
 
+/*
+ * User-space stack-bounds TSD fast cache for 32-bit PowerPC Darwin/Rhapsody.
+ *
+ * On PowerPC 750/7400 (G3/G4), `SPRG3` is supervisor-only, so `libSystem`'s
+ * `pthread_getspecific` executes a privileged `sc` (`0x7ff2`) kernel trap on
+ * every call (and Rhapsody calls `cthread_self()` + spinlock). Crates such as
+ * `boa_gc` dereference `thread_local!` millions of times per second.
+ *
+ * Each active thread registered by our runtime owns a strictly disjoint stack
+ * address range `[low, low + size)`, packed as `(low_page_4k << 12) | pages_4k`
+ * in a single atomic 32-bit word (`bounds`) so tear-free lockless lookups take
+ * ~10 ALU/load instructions and zero kernel traps. Any uncached stack (such as
+ * `sigaltstack`, foreign OS threads, or destructor teardown after `bounds` is
+ * cleared) falls through to the authoritative `libSystem` / Rhapsody TSD table.
+ */
+#define CTB_FAST_TSD_MAX_THREADS 64u
+#define CTB_FAST_TSD_MAX_KEYS    512u
+
+struct ctb_fast_tsd_slot {
+    uint32_t bounds;
+    void    *vals[CTB_FAST_TSD_MAX_KEYS];
+};
+
+static uint8_t s_fast_key_owned[CTB_FAST_TSD_MAX_KEYS];
+static struct ctb_fast_tsd_slot s_fast_threads[CTB_FAST_TSD_MAX_THREADS];
+static uint32_t s_fast_mru_slot = 0;
+static uint32_t s_fast_slot_limit = 0;
+static int s_fast_main_registered = 0;
+static int s_fast_cleanup_ready = 0;
+static pthread_key_t s_fast_cleanup_key = 0;
+
+static void ctb_fast_tsd_unregister_by_sp(uintptr_t cur_sp) {
+    uint32_t lim = __atomic_load_n(&s_fast_slot_limit, __ATOMIC_RELAXED);
+    for (uint32_t i = 0; i < lim; i++) {
+        uint32_t b = __atomic_load_n(&s_fast_threads[i].bounds, __ATOMIC_RELAXED);
+        if (b == 0) {
+            continue;
+        }
+        uintptr_t low = (uintptr_t)(b & 0xFFFFF000u);
+        uintptr_t sz  = ((uintptr_t)(b & 0x00000FFFu)) << 12;
+        if (cur_sp - low < sz) {
+            ctb_atomic64_lock(&s_tsd_lock);
+            __atomic_store_n(&s_fast_threads[i].bounds, 0u, __ATOMIC_RELEASE);
+            ctb_atomic64_unlock(&s_tsd_lock);
+            return;
+        }
+    }
+}
+
+static void ctb_fast_tsd_ensure_cleanup_key(void) {
+    if (__atomic_load_n(&s_fast_cleanup_ready, __ATOMIC_RELAXED) != 0) {
+        return;
+    }
+    static void *volatile s_fn_kc = 0;
+    void *raw_kc = ctb_ppc_sym(&s_fn_kc, "pthread_key_create");
+    if (raw_kc == 0) {
+        __atomic_store_n(&s_fast_cleanup_ready, -1, __ATOMIC_RELEASE);
+        return;
+    }
+    int slot = -1;
+    ctb_atomic64_lock(&s_tsd_lock);
+    if (s_fast_cleanup_ready == 0) {
+        for (int i = CTB_PPC_TSD_SLOTS - 1; i >= 0; i--) {
+            if (!s_tsd_entries[i].in_use) {
+                s_tsd_entries[i].in_use = 1;
+                s_tsd_entries[i].dtor = 0;
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0) {
+            __atomic_store_n(&s_fast_cleanup_ready, -1, __ATOMIC_RELEASE);
+        }
+    }
+    ctb_atomic64_unlock(&s_tsd_lock);
+    if (slot < 0) {
+        return;
+    }
+    pthread_key_t k = 0;
+    int rc = CTB_DARWIN_CALL2(int, raw_kc, &k, s_tsd_tramps[slot]);
+    ctb_atomic64_lock(&s_tsd_lock);
+    if (rc == 0 && s_fast_cleanup_ready == 0) {
+        s_tsd_entries[slot].key = k;
+        s_fast_cleanup_key = k;
+        __atomic_store_n(&s_fast_cleanup_ready, 1, __ATOMIC_RELEASE);
+    } else {
+        s_tsd_entries[slot].in_use = 0;
+        s_tsd_entries[slot].dtor = 0;
+        if (s_fast_cleanup_ready == 0) {
+            __atomic_store_n(&s_fast_cleanup_ready, -1, __ATOMIC_RELEASE);
+        }
+    }
+    ctb_atomic64_unlock(&s_tsd_lock);
+}
+
+static void *ctb_raw_tsd_get_slow(pthread_key_t key);
+
+static void ctb_fast_tsd_register_thread(
+    uintptr_t cur_sp,
+    size_t    hint_stack_size,
+    int       is_main
+) {
+    uintptr_t sp_low = 0;
+    uintptr_t sp_high = 0;
+
+    static void *volatile s_fn_self = 0;
+    static void *volatile s_fn_saddr = 0;
+    static void *volatile s_fn_ssize = 0;
+    void *fn_self  = ctb_ppc_sym(&s_fn_self, "pthread_self");
+    void *fn_saddr = ctb_ppc_sym(&s_fn_saddr, "pthread_get_stackaddr_np");
+    void *fn_ssize = ctb_ppc_sym(&s_fn_ssize, "pthread_get_stacksize_np");
+    if (fn_self != 0 && fn_saddr != 0 && fn_ssize != 0) {
+        pthread_t self = CTB_DARWIN_CALL0(pthread_t, fn_self);
+        uintptr_t addr = (uintptr_t)CTB_DARWIN_CALL1(void *, fn_saddr, self);
+        size_t sz = CTB_DARWIN_CALL1(size_t, fn_ssize, self);
+        if (sz >= 8192u && addr >= sz && cur_sp >= addr - sz && cur_sp < addr) {
+            sp_low  = (addr - sz + 4095u) & ~(uintptr_t)4095u;
+            sp_high = addr & ~(uintptr_t)4095u;
+        } else if (sz >= 8192u && cur_sp >= addr && cur_sp < addr + sz) {
+            sp_low  = (addr + 4095u) & ~(uintptr_t)4095u;
+            sp_high = (addr + sz) & ~(uintptr_t)4095u;
+        }
+    }
+
+    if (sp_high == 0 || cur_sp < sp_low || cur_sp >= sp_high) {
+        if (is_main) {
+            if (cur_sp >= 0xbf800000UL && cur_sp < 0xc0000000UL) {
+                sp_high = 0xc0000000UL;
+                size_t win = 2u * 1024u * 1024u;
+                sp_low = (cur_sp > win)
+                    ? ((cur_sp - win) & ~(uintptr_t)4095u)
+                    : 0xbf800000UL;
+            } else {
+                sp_high = (cur_sp + 4095u) & ~(uintptr_t)4095u;
+                size_t win = 256u * 1024u;
+                sp_low = (cur_sp > win)
+                    ? ((cur_sp - win) & ~(uintptr_t)4095u)
+                    : 4096u;
+            }
+        } else {
+            sp_high = (cur_sp + 4095u) & ~(uintptr_t)4095u;
+            size_t win = (hint_stack_size >= 16384u)
+                ? (hint_stack_size - 4096u)
+                : (256u * 1024u);
+            sp_low = (sp_high > win)
+                ? ((sp_high - win + 4095u) & ~(uintptr_t)4095u)
+                : 4096u;
+        }
+    }
+
+    if (sp_high <= sp_low || cur_sp < sp_low || cur_sp >= sp_high) {
+        return;
+    }
+
+    uintptr_t max_bytes = (uintptr_t)0xFFFu << 12;
+    if (sp_high - sp_low > max_bytes) {
+        sp_low = sp_high - max_bytes;
+        if (cur_sp < sp_low) {
+            return;
+        }
+    }
+
+    ctb_fast_tsd_ensure_cleanup_key();
+    if (__atomic_load_n(&s_fast_cleanup_ready, __ATOMIC_RELAXED) == 1) {
+        static void *volatile s_fn_set = 0;
+        void *raw_set = ctb_ppc_sym(&s_fn_set, "pthread_setspecific");
+        if (raw_set != 0) {
+            (void)CTB_DARWIN_CALL2(
+                int, raw_set, s_fast_cleanup_key, (const void *)(uintptr_t)1u
+            );
+        }
+    }
+
+    void *initial_vals[CTB_FAST_TSD_MAX_KEYS];
+    memset(initial_vals, 0, sizeof(initial_vals));
+    if (is_main) {
+        for (uint32_t k = 0; k < CTB_FAST_TSD_MAX_KEYS; k++) {
+            if (__atomic_load_n(&s_fast_key_owned[k], __ATOMIC_RELAXED) != 0) {
+                initial_vals[k] = ctb_raw_tsd_get_slow((pthread_key_t)k);
+            }
+        }
+    }
+
+    ctb_atomic64_lock(&s_tsd_lock);
+    for (uint32_t u = 0; u < CTB_FAST_TSD_MAX_THREADS; u++) {
+        uint32_t ub = __atomic_load_n(&s_fast_threads[u].bounds, __ATOMIC_RELAXED);
+        if (ub == 0) {
+            continue;
+        }
+        uintptr_t u_low  = (uintptr_t)(ub & 0xFFFFF000u);
+        uintptr_t u_high = u_low + (((uintptr_t)(ub & 0x00000FFFu)) << 12);
+        if (sp_low < u_high && u_low < sp_high) {
+            if (u_high <= cur_sp && u_high > sp_low) {
+                sp_low = u_high;
+            } else if (u_low > cur_sp && u_low < sp_high) {
+                sp_high = u_low;
+            } else {
+                ctb_atomic64_unlock(&s_tsd_lock);
+                return;
+            }
+        }
+    }
+
+    uintptr_t pages = (sp_high > sp_low) ? ((sp_high - sp_low) >> 12) : 0;
+    if (pages > 0 && pages <= 0xFFFu && cur_sp >= sp_low && cur_sp < sp_high) {
+        for (uint32_t i = 0; i < CTB_FAST_TSD_MAX_THREADS; i++) {
+            if (__atomic_load_n(&s_fast_threads[i].bounds, __ATOMIC_RELAXED) == 0) {
+                memcpy(
+                    s_fast_threads[i].vals,
+                    initial_vals,
+                    sizeof(s_fast_threads[i].vals)
+                );
+                uint32_t packed = (uint32_t)(sp_low & 0xFFFFF000u) | (uint32_t)pages;
+                if (i + 1u > s_fast_slot_limit) {
+                    __atomic_store_n(&s_fast_slot_limit, i + 1u, __ATOMIC_RELEASE);
+                }
+                __atomic_store_n(&s_fast_threads[i].bounds, packed, __ATOMIC_RELEASE);
+                __atomic_store_n(&s_fast_mru_slot, i, __ATOMIC_RELAXED);
+                break;
+            }
+        }
+    }
+    ctb_atomic64_unlock(&s_tsd_lock);
+}
+
+static void ctb_fast_tsd_try_register_main(uintptr_t cur_sp) {
+    int expected = 0;
+    if (__atomic_compare_exchange_n(
+            &s_fast_main_registered,
+            &expected,
+            1,
+            false,
+            __ATOMIC_ACQ_REL,
+            __ATOMIC_RELAXED
+        )) {
+        ctb_fast_tsd_register_thread(cur_sp, 0, 1);
+    }
+}
+
 void __ctb_ppc_tsd_dtor_run(void *value, int slot);
 void __ctb_ppc_tsd_dtor_run(void *value, int slot) {
+    ctb_fast_tsd_unregister_by_sp((uintptr_t)__builtin_frame_address(0));
     if (slot < 0 || slot >= CTB_PPC_TSD_SLOTS) {
         return;
     }
@@ -1253,6 +1520,32 @@ static void ctb_rhapsody_tsd_cleanup_self(void) {
     ctb_atomic64_unlock(&s_tsd_lock);
 }
 
+static void ctb_fast_tsd_mark_key_created(pthread_key_t k) {
+    unsigned long idx = (unsigned long)k;
+    if (idx >= CTB_FAST_TSD_MAX_KEYS) {
+        return;
+    }
+    ctb_atomic64_lock(&s_tsd_lock);
+    for (uint32_t t = 0; t < CTB_FAST_TSD_MAX_THREADS; t++) {
+        __atomic_store_n(&s_fast_threads[t].vals[idx], 0, __ATOMIC_RELAXED);
+    }
+    __atomic_store_n(&s_fast_key_owned[idx], 1u, __ATOMIC_RELEASE);
+    ctb_atomic64_unlock(&s_tsd_lock);
+}
+
+static void ctb_fast_tsd_mark_key_deleted(pthread_key_t k) {
+    unsigned long idx = (unsigned long)k;
+    if (idx >= CTB_FAST_TSD_MAX_KEYS) {
+        return;
+    }
+    ctb_atomic64_lock(&s_tsd_lock);
+    __atomic_store_n(&s_fast_key_owned[idx], 0u, __ATOMIC_RELEASE);
+    for (uint32_t t = 0; t < CTB_FAST_TSD_MAX_THREADS; t++) {
+        __atomic_store_n(&s_fast_threads[t].vals[idx], 0, __ATOMIC_RELAXED);
+    }
+    ctb_atomic64_unlock(&s_tsd_lock);
+}
+
 int pthread_key_create(pthread_key_t *key, void (*destructor)(void *)) {
     static void *volatile s_fn = 0;
     void *raw_create = ctb_ppc_sym(&s_fn, "pthread_key_create");
@@ -1278,10 +1571,15 @@ int pthread_key_create(pthread_key_t *key, void (*destructor)(void *)) {
             return EAGAIN;
         }
         *key = (pthread_key_t)chosen;
+        ctb_fast_tsd_mark_key_created(*key);
         return 0;
     }
     if (destructor == 0) {
-        return CTB_DARWIN_CALL2(int, raw_create, key, 0);
+        int rc0 = CTB_DARWIN_CALL2(int, raw_create, key, 0);
+        if (rc0 == 0 && key != 0) {
+            ctb_fast_tsd_mark_key_created(*key);
+        }
+        return rc0;
     }
     int slot = -1;
     ctb_atomic64_lock(&s_tsd_lock);
@@ -1306,12 +1604,16 @@ int pthread_key_create(pthread_key_t *key, void (*destructor)(void *)) {
         s_tsd_entries[slot].dtor = 0;
     }
     ctb_atomic64_unlock(&s_tsd_lock);
+    if (rc == 0 && key != 0) {
+        ctb_fast_tsd_mark_key_created(*key);
+    }
     return rc;
 }
 
 int pthread_key_delete(pthread_key_t key) {
     static void *volatile s_fn = 0;
     void *raw_del = ctb_ppc_sym(&s_fn, "pthread_key_delete");
+    ctb_fast_tsd_mark_key_deleted(key);
     if (raw_del == 0) {
         unsigned long k = (unsigned long)key;
         if (k == 0 || k > CTB_PPC_TSD_SLOTS) {
@@ -1335,7 +1637,7 @@ int pthread_key_delete(pthread_key_t key) {
     return CTB_DARWIN_CALL1(int, raw_del, key);
 }
 
-void *pthread_getspecific(pthread_key_t key) {
+static void *ctb_raw_tsd_get_slow(pthread_key_t key) {
     static void *volatile s_fn = 0;
     void *raw_get = ctb_ppc_sym(&s_fn, "pthread_getspecific");
     if (raw_get != 0) {
@@ -1360,46 +1662,120 @@ void *pthread_getspecific(pthread_key_t key) {
     return out;
 }
 
-int pthread_setspecific(pthread_key_t key, const void *value) {
-    static void *volatile s_fn = 0;
-    void *raw_set = ctb_ppc_sym(&s_fn, "pthread_setspecific");
-    if (raw_set != 0) {
-        return CTB_DARWIN_CALL2(int, raw_set, key, value);
-    }
+void *pthread_getspecific(pthread_key_t key) {
+    uintptr_t sp = (uintptr_t)__builtin_frame_address(0);
     unsigned long k = (unsigned long)key;
-    if (k == 0 || k > CTB_PPC_TSD_SLOTS) {
-        return EINVAL;
-    }
-    uintptr_t tid = (uintptr_t)pthread_self();
-    int rc = ENOMEM;
-    ctb_atomic64_lock(&s_tsd_lock);
-    if (!s_rhap_key_used[k]) {
-        rc = EINVAL;
-    } else {
-        int slot = -1;
-        for (int t = 0; t < CTB_RHAP_TSD_MAX_THREADS; t++) {
-            if (s_rhap_threads[t].active && s_rhap_threads[t].tid == tid) {
-                slot = t;
-                break;
+    if (__builtin_expect(k < CTB_FAST_TSD_MAX_KEYS, 1)
+        && __builtin_expect(
+            __atomic_load_n(&s_fast_key_owned[k], __ATOMIC_RELAXED) != 0,
+            1
+        )) {
+        uint32_t mru = __atomic_load_n(&s_fast_mru_slot, __ATOMIC_RELAXED);
+        if (mru < CTB_FAST_TSD_MAX_THREADS) {
+            uint32_t b = __atomic_load_n(&s_fast_threads[mru].bounds, __ATOMIC_RELAXED);
+            uintptr_t low = (uintptr_t)(b & 0xFFFFF000u);
+            uintptr_t sz  = ((uintptr_t)(b & 0x00000FFFu)) << 12;
+            if (__builtin_expect(sp - low < sz, 1)) {
+                return __atomic_load_n(&s_fast_threads[mru].vals[k], __ATOMIC_RELAXED);
             }
         }
-        if (slot < 0) {
+        uint32_t lim = __atomic_load_n(&s_fast_slot_limit, __ATOMIC_RELAXED);
+        for (uint32_t i = 0; i < lim; i++) {
+            uint32_t b = __atomic_load_n(&s_fast_threads[i].bounds, __ATOMIC_RELAXED);
+            uintptr_t low = (uintptr_t)(b & 0xFFFFF000u);
+            uintptr_t sz  = ((uintptr_t)(b & 0x00000FFFu)) << 12;
+            if (sp - low < sz) {
+                __atomic_store_n(&s_fast_mru_slot, i, __ATOMIC_RELAXED);
+                return __atomic_load_n(&s_fast_threads[i].vals[k], __ATOMIC_RELAXED);
+            }
+        }
+        if (__builtin_expect(
+                __atomic_load_n(&s_fast_main_registered, __ATOMIC_RELAXED) == 0
+                && sp >= 0xb8000000UL && sp < 0xc0000000UL,
+                0
+            )) {
+            ctb_fast_tsd_try_register_main(sp);
+            uint32_t mru2 = __atomic_load_n(&s_fast_mru_slot, __ATOMIC_RELAXED);
+            if (mru2 < CTB_FAST_TSD_MAX_THREADS) {
+                uint32_t b2 = __atomic_load_n(&s_fast_threads[mru2].bounds, __ATOMIC_RELAXED);
+                uintptr_t low2 = (uintptr_t)(b2 & 0xFFFFF000u);
+                uintptr_t sz2  = ((uintptr_t)(b2 & 0x00000FFFu)) << 12;
+                if (sp - low2 < sz2) {
+                    return __atomic_load_n(&s_fast_threads[mru2].vals[k], __ATOMIC_RELAXED);
+                }
+            }
+        }
+    }
+    return ctb_raw_tsd_get_slow(key);
+}
+
+int pthread_setspecific(pthread_key_t key, const void *value) {
+    uintptr_t sp = (uintptr_t)__builtin_frame_address(0);
+    static void *volatile s_fn = 0;
+    void *raw_set = ctb_ppc_sym(&s_fn, "pthread_setspecific");
+    int rc = ENOMEM;
+    if (raw_set != 0) {
+        rc = CTB_DARWIN_CALL2(int, raw_set, key, value);
+    } else {
+        unsigned long rk = (unsigned long)key;
+        if (rk == 0 || rk > CTB_PPC_TSD_SLOTS) {
+            return EINVAL;
+        }
+        uintptr_t tid = (uintptr_t)pthread_self();
+        ctb_atomic64_lock(&s_tsd_lock);
+        if (!s_rhap_key_used[rk]) {
+            rc = EINVAL;
+        } else {
+            int slot = -1;
             for (int t = 0; t < CTB_RHAP_TSD_MAX_THREADS; t++) {
-                if (!s_rhap_threads[t].active) {
-                    memset(&s_rhap_threads[t], 0, sizeof(s_rhap_threads[t]));
-                    s_rhap_threads[t].active = 1;
-                    s_rhap_threads[t].tid = tid;
+                if (s_rhap_threads[t].active && s_rhap_threads[t].tid == tid) {
                     slot = t;
                     break;
                 }
             }
+            if (slot < 0) {
+                for (int t = 0; t < CTB_RHAP_TSD_MAX_THREADS; t++) {
+                    if (!s_rhap_threads[t].active) {
+                        memset(&s_rhap_threads[t], 0, sizeof(s_rhap_threads[t]));
+                        s_rhap_threads[t].active = 1;
+                        s_rhap_threads[t].tid = tid;
+                        slot = t;
+                        break;
+                    }
+                }
+            }
+            if (slot >= 0) {
+                s_rhap_threads[slot].vals[rk] = (void *)(uintptr_t)value;
+                rc = 0;
+            }
         }
-        if (slot >= 0) {
-            s_rhap_threads[slot].vals[k] = (void *)(uintptr_t)value;
-            rc = 0;
+        ctb_atomic64_unlock(&s_tsd_lock);
+    }
+
+    unsigned long k = (unsigned long)key;
+    if (rc == 0
+        && k < CTB_FAST_TSD_MAX_KEYS
+        && __atomic_load_n(&s_fast_key_owned[k], __ATOMIC_RELAXED) != 0) {
+        if (__atomic_load_n(&s_fast_main_registered, __ATOMIC_RELAXED) == 0
+            && sp >= 0xb8000000UL && sp < 0xc0000000UL) {
+            ctb_fast_tsd_try_register_main(sp);
+        }
+        uint32_t lim = __atomic_load_n(&s_fast_slot_limit, __ATOMIC_RELAXED);
+        for (uint32_t i = 0; i < lim; i++) {
+            uint32_t b = __atomic_load_n(&s_fast_threads[i].bounds, __ATOMIC_RELAXED);
+            uintptr_t low = (uintptr_t)(b & 0xFFFFF000u);
+            uintptr_t sz  = ((uintptr_t)(b & 0x00000FFFu)) << 12;
+            if (sp - low < sz) {
+                __atomic_store_n(
+                    &s_fast_threads[i].vals[k],
+                    (void *)(uintptr_t)value,
+                    __ATOMIC_RELAXED
+                );
+                __atomic_store_n(&s_fast_mru_slot, i, __ATOMIC_RELAXED);
+                break;
+            }
         }
     }
-    ctb_atomic64_unlock(&s_tsd_lock);
     return rc;
 }
 

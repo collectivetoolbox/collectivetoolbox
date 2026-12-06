@@ -122,7 +122,7 @@ extern int fsetxattr(
  * ========================================================================== */
 
 static void *ctb_dlopen_cached(void *volatile *slot, const char *path) {
-    void *h = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
+    void *h = __atomic_load_n(slot, __ATOMIC_RELAXED);
     if (h != 0) {
         return h;
     }
@@ -180,7 +180,7 @@ static void *ctb_native_dlsym_global(const char *symbol);
 #endif
 
 static void *ctb_lookup_libsystem(void *volatile *cache, const char *sym_name) {
-    void *fn = __atomic_load_n(cache, __ATOMIC_ACQUIRE);
+    void *fn = __atomic_load_n(cache, __ATOMIC_RELAXED);
     if (fn == 0) {
         void *h = ctb_libsystem_handle();
         fn = (h != 0) ? dlsym(h, sym_name) : 0;
