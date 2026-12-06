@@ -314,14 +314,19 @@ fn wrap_transpiled_module(raw_transpiled: &str) -> String {
          \x20   dead_code,\n\
          \x20   non_snake_case,\n\
          \x20   non_upper_case_globals,\n\
+         \x20   unused_assignments,\n\
          \x20   unused_imports,\n\
          \x20   unused_variables,\n\
+         \x20   clippy::assign_op_pattern,\n\
+         \x20   clippy::if_same_then_else,\n\
          \x20   clippy::needless_late_init,\n\
+         \x20   clippy::never_loop,\n\
          \x20   clippy::only_used_in_recursion,\n\
+         \x20   clippy::panic,\n\
          \x20   clippy::too_many_arguments,\n\
          \x20   clippy::too_many_lines,\n\
          \x20   clippy::type_complexity,\n\
-         \x20   reason = \"Deterministic StageL 3 -> Rust transpiler output preserves StageL identifiers and tail-call trampolines\"\n\
+         \x20   reason = \"Deterministic StageL 3 -> Rust transpiler output preserves StageL identifiers, breakable while-scopes, tail-call trampolines, and StageL 3 fault-trap semantics\"\n\
          )]\n\
          mod transpiled {\n",
     );

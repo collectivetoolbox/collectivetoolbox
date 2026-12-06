@@ -24,18 +24,23 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
     dead_code,
     non_snake_case,
     non_upper_case_globals,
+    unused_assignments,
     unused_imports,
     unused_variables,
+    clippy::assign_op_pattern,
+    clippy::if_same_then_else,
     clippy::needless_late_init,
+    clippy::never_loop,
     clippy::only_used_in_recursion,
+    clippy::panic,
     clippy::too_many_arguments,
     clippy::too_many_lines,
     clippy::type_complexity,
-    reason = "Deterministic StageL 3 -> Rust transpiler output preserves StageL identifiers and tail-call trampolines"
+    reason = "Deterministic StageL 3 -> Rust transpiler output preserves StageL identifiers, breakable while-scopes, tail-call trampolines, and StageL 3 fault-trap semantics"
 )]
 mod transpiled {
 
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "Transpiled StageL 3 runtime prelude defines shared primitives not called by every module")]
     mod sl3_rt {
         use std::cell::RefCell;
         use std::rc::Rc;

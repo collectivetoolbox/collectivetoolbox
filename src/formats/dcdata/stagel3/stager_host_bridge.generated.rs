@@ -24,18 +24,23 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
     dead_code,
     non_snake_case,
     non_upper_case_globals,
+    unused_assignments,
     unused_imports,
     unused_variables,
+    clippy::assign_op_pattern,
+    clippy::if_same_then_else,
     clippy::needless_late_init,
+    clippy::never_loop,
     clippy::only_used_in_recursion,
+    clippy::panic,
     clippy::too_many_arguments,
     clippy::too_many_lines,
     clippy::type_complexity,
-    reason = "Deterministic StageL 3 -> Rust transpiler output preserves StageL identifiers and tail-call trampolines"
+    reason = "Deterministic StageL 3 -> Rust transpiler output preserves StageL identifiers, breakable while-scopes, tail-call trampolines, and StageL 3 fault-trap semantics"
 )]
 mod transpiled {
 
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "Transpiled StageL 3 runtime prelude defines shared primitives not called by every module")]
     mod sl3_rt {
         use std::cell::RefCell;
         use std::rc::Rc;
@@ -9595,7 +9600,7 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSl3IndentedItems(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct8, sl_v_parentCol: u64, sl_v_bodyCol: u64, sl_v_ownerDesc: sl3_rt::SlList<u8>, sl_v_ownerLine: u64, sl_v_ownerCol: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<(bool, sl3_rt::SlList<sl3_rt::SlStruct5>)>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) {
             let sl_v_ps: (bool, sl3_rt::SlList<sl3_rt::SlStruct10>, sl3_rt::SlList<u8>) = super::sl_mod_13_std_formats_stagel_prescan::sl_fn_prescanSl3NestedVerbs(sl_v_tokens.clone(), sl_v_st.0, sl_v_parentCol, sl_v_bodyCol, sl_v_st.6, super::sl_mod_1_std_bytes::sl_fn_implode(sl3_rt::bytes_lit(&[]), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(vec![sl_v_ownerDesc.clone(), sl3_rt::bytes_lit(&[32u8, 97u8, 116u8, 32u8]), super::sl_mod_10_std_formats_stagel_chars::sl_fn_fmtSpan(sl_v_ownerLine, sl_v_ownerCol)])));
             if !(sl_v_ps.0) {
@@ -9645,7 +9650,7 @@ mod transpiled {
             (true, (sl_v_items.clone()).freeze(), sl_v_cur.clone(), sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSl3IndentedValueOrBlock(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct8, sl_v_parentCol: u64, sl_v_bodyCol: u64, sl_v_ownerDesc: sl3_rt::SlList<u8>, sl_v_ownerLine: u64, sl_v_ownerCol: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) {
             let sl_v_it: (bool, sl3_rt::SlList<(bool, sl3_rt::SlList<sl3_rt::SlStruct5>)>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) = sl_fn_parseSl3IndentedItems(sl_v_tokens.clone(), sl_v_st.clone(), sl_v_parentCol, sl_v_bodyCol, sl_v_ownerDesc.clone(), sl_v_ownerLine, sl_v_ownerCol, sl_v_enclosingIsVoid);
             if !(sl_v_it.0) {
@@ -9690,7 +9695,7 @@ mod transpiled {
             super::sl_trampoline_24(__sl_step_top_10_parseSl3BlockStmt(sl_v_tokens, sl_v_st, sl_v_enclosingIsVoid))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSl3IndentedIfBranches(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_cur0: sl3_rt::SlStruct8, sl_v_condToks: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_lineIndent: u64, sl_v_bodyCol: u64, sl_v_line: u64, sl_v_col: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) {
             let sl_v_thenRes: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) = sl_fn_parseSl3IndentedValueOrBlock(sl_v_tokens.clone(), sl_v_cur0.clone(), sl_v_lineIndent, sl_v_bodyCol, sl3_rt::bytes_lit(&[39u8, 105u8, 102u8, 39u8, 32u8, 98u8, 114u8, 97u8, 110u8, 99u8, 104u8]), sl_v_line, sl_v_col, sl_v_enclosingIsVoid);
             if !(sl_v_thenRes.0) {
@@ -9739,7 +9744,7 @@ mod transpiled {
             (true, super::sl_mod_14_std_formats_stagel_state::sl_fn_foldIfClauses((sl_v_clauses.clone()).freeze(), sl_v_elseToks.clone()), { let __sl_wb_96 = sl_v_cur.clone(); let __sl_wv_97 = true; sl3_rt::SlStruct8(__sl_wb_96.0, __sl_wb_96.1, __sl_wb_96.2, __sl_wb_96.3, __sl_wb_96.4, __sl_wv_97, __sl_wb_96.6) }, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSl3InlineIfBranches(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_cur0: sl3_rt::SlStruct8, sl_v_condToks: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_savedOpen: sl3_rt::SlList<u64>, sl_v_contThresh: u64, sl_v_line: u64, sl_v_col: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) {
             let sl_v_savedStops: sl3_rt::SlList<u64> = sl3_rt::clone_ref(&sl_v_cur0.4);
             let mut sl_v_cur: sl3_rt::SlStruct8 = sl_fn_pushOpenCall(sl_v_cur0.clone(), sl_v_line);
@@ -10344,7 +10349,7 @@ mod transpiled {
             (true, sl3_rt::list_concat(&(sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![super::sl_mod_7_std_dctf::sl_fn_dcShort(2202u32)])), &(sl3_rt::clone_ref(&sl_v_tp.1)))), &(super::sl_mod_7_std_dctf::sl_fn_tokIdent(sl_v_bname.clone()))), { let __sl_wb_234 = sl_v_st.clone(); let __sl_wv_235 = { let Some(__sl_v_233) = (sl_v_pAfter).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_233 }; sl3_rt::SlStruct8(__sl_wv_235, __sl_wb_234.1, __sl_wb_234.2, __sl_wb_234.3, __sl_wb_234.4, __sl_wb_234.5, __sl_wb_234.6) }, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSl3DcCallExpr(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct8, sl_v_headTokIdx: u64, sl_v_word: sl3_rt::SlList<u8>, sl_v_shRaw: sl3_rt::SlList<u8>, sl_v_line: u64, sl_v_col: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) {
             let sl_v_sh: (bool, sl3_rt::SlStruct5, sl3_rt::SlList<u8>) = super::sl_mod_10_std_formats_stagel_chars::sl_fn_parseDcShorthand(sl_v_shRaw.clone());
             if !(sl_v_sh.0) {
@@ -10690,7 +10695,7 @@ mod transpiled {
             (true, (sl_v_cases.clone()).freeze(), sl_v_cur.clone(), sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSl3IndentedRoutineBody(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_cur0: sl3_rt::SlStruct8, sl_v_savedEnc: sl3_rt::SlList<u64>, sl_v_name: sl3_rt::SlList<u8>, sl_v_sigLine: u64, sl_v_sigCol: u64, sl_v_declCol: u64, sl_v_isVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) {
             let mut sl_v_cur: sl3_rt::SlStruct8 = sl_v_cur0.clone();
             let sl_v_testCases: sl3_rt::SlBuf<sl3_rt::SlStruct5> = sl3_rt::SlBuf::<sl3_rt::SlStruct5>::new_with_cap(0u64);
@@ -10988,7 +10993,7 @@ mod transpiled {
             (true, (sl_v_out.clone()).freeze(), (sl_v_localNames.clone()).freeze(), sl_v_dt.3, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSl3StructDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_pos: u64, sl_v_isPub: bool, sl_v_hasDc: bool, sl_v_dcId: sl3_rt::SlStruct5, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_declLine: u64, sl_v_declCol: u64) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, u64, sl3_rt::SlList<u8>) {
             let sl_v_namePos: u64 = { let Some(__sl_v_9) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_9 };
             if (sl_v_namePos) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
@@ -11116,7 +11121,7 @@ mod transpiled {
             (true, (sl_v_out.clone()).freeze(), sl_v_cur, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSl3TopConstDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct8, sl_v_p0: u64, sl_v_fLine: u64, sl_v_fCol: u64, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_hasDirDc: bool, sl_v_dirDc: sl3_rt::SlStruct5) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) {
             let sl_v_p1: u64 = { let Some(__sl_v_21) = (sl_v_p0).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_21 };
             if ((sl_v_p1) < (sl3_rt::list_len(&(sl_v_tokens.clone())))) && (({ let __sl_fb_22 = sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_p1); __sl_fb_22.0 }) == (*super::sl_mod_11_std_formats_stagel_lexer::sl_c_tokWord)) {
@@ -11154,7 +11159,7 @@ mod transpiled {
             (true, (sl_v_out.clone()).freeze(), sl_v_stAfter.clone(), sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_3_parseSl3PubTopDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct8, sl_v_p0: u64, sl_v_fLine: u64, sl_v_fCol: u64, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_hasDirDc: bool, sl_v_dirDc: sl3_rt::SlStruct5) -> sl3_rt::SlStep<(bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>), super::SlTailGroup24> {
             let sl_v_p1: u64 = { let Some(__sl_v_34) = (sl_v_p0).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_34 };
             if (sl_v_p1) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
@@ -11232,7 +11237,7 @@ mod transpiled {
             sl3_rt::SlStep::Done((true, (sl_v_out.clone()).freeze(), sl_v_stAfter.clone(), sl3_rt::bytes_lit(&[])))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_parseSl3PubTopDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct8, sl_v_p0: u64, sl_v_fLine: u64, sl_v_fCol: u64, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_hasDirDc: bool, sl_v_dirDc: sl3_rt::SlStruct5) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct8, sl3_rt::SlList<u8>) {
             super::sl_trampoline_24(__sl_step_top_3_parseSl3PubTopDecl(sl_v_tokens, sl_v_st, sl_v_p0, sl_v_fLine, sl_v_fCol, sl_v_commentsBefore, sl_v_hasDirDc, sl_v_dirDc))
         }
@@ -13121,7 +13126,7 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3IndentedItems(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct92, sl_v_parentCol: u64, sl_v_bodyCol: u64, sl_v_ownerDesc: sl3_rt::SlList<u8>, sl_v_ownerLine: u64, sl_v_ownerCol: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<(bool, sl3_rt::SlList<sl3_rt::SlStruct5>)>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let sl_v_ps: (bool, sl3_rt::SlList<sl3_rt::SlStruct91>, sl3_rt::SlList<u8>) = super::sl_mod_21_std_formats_stager_prescan::sl_fn_prescanSr3NestedVerbs(sl_v_tokens.clone(), sl_v_st.0, sl_v_parentCol, sl_v_bodyCol, sl3_rt::clone_ref(&sl_v_st.7), super::sl_mod_1_std_bytes::sl_fn_implode(sl3_rt::bytes_lit(&[]), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(vec![sl_v_ownerDesc.clone(), sl3_rt::bytes_lit(&[32u8, 97u8, 116u8, 32u8]), super::sl_mod_10_std_formats_stagel_chars::sl_fn_fmtSpan(sl_v_ownerLine, sl_v_ownerCol)])));
             if !(sl_v_ps.0) {
@@ -13171,7 +13176,7 @@ mod transpiled {
             (true, (sl_v_items.clone()).freeze(), sl_v_cur.clone(), sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3IndentedValueOrBlock(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct92, sl_v_parentCol: u64, sl_v_bodyCol: u64, sl_v_ownerDesc: sl3_rt::SlList<u8>, sl_v_ownerLine: u64, sl_v_ownerCol: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let sl_v_it: (bool, sl3_rt::SlList<(bool, sl3_rt::SlList<sl3_rt::SlStruct5>)>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) = sl_fn_parseSr3IndentedItems(sl_v_tokens.clone(), sl_v_st.clone(), sl_v_parentCol, sl_v_bodyCol, sl_v_ownerDesc.clone(), sl_v_ownerLine, sl_v_ownerCol, sl_v_enclosingIsVoid);
             if !(sl_v_it.0) {
@@ -13216,7 +13221,7 @@ mod transpiled {
             super::sl_trampoline_28(__sl_step_top_5_parseSr3BlockStmt(sl_v_tokens, sl_v_st, sl_v_enclosingIsVoid))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3IndentedIfBranches(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_cur0: sl3_rt::SlStruct92, sl_v_condToks: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_lineIndent: u64, sl_v_bodyCol: u64, sl_v_line: u64, sl_v_col: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let sl_v_thenRes: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) = sl_fn_parseSr3IndentedValueOrBlock(sl_v_tokens.clone(), sl_v_cur0.clone(), sl_v_lineIndent, sl_v_bodyCol, sl3_rt::bytes_lit(&[39u8, 105u8, 102u8, 39u8, 32u8, 98u8, 114u8, 97u8, 110u8, 99u8, 104u8]), sl_v_line, sl_v_col, sl_v_enclosingIsVoid);
             if !(sl_v_thenRes.0) {
@@ -13271,7 +13276,7 @@ mod transpiled {
             (true, super::sl_mod_14_std_formats_stagel_state::sl_fn_foldIfClauses((sl_v_clauses.clone()).freeze(), sl_v_elseToks.clone()), { let __sl_wb_74 = sl_v_cur.clone(); let __sl_wv_75 = true; sl3_rt::SlStruct92(__sl_wb_74.0, __sl_wb_74.1, __sl_wb_74.2, __sl_wb_74.3, __sl_wb_74.4, __sl_wb_74.5, __sl_wv_75, __sl_wb_74.7, __sl_wb_74.8, __sl_wb_74.9) }, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3InlineIfBranches(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_cur0: sl3_rt::SlStruct92, sl_v_condToks: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_savedOpen: sl3_rt::SlList<u64>, sl_v_contThresh: u64, sl_v_line: u64, sl_v_col: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let sl_v_savedStops: sl3_rt::SlList<u64> = sl3_rt::clone_ref(&sl_v_cur0.5);
             let mut sl_v_cur: sl3_rt::SlStruct92 = super::sl_mod_22_std_formats_stager_state::sl_fn_pushSrOpenCall(sl_v_cur0.clone(), sl_v_line);
@@ -14068,7 +14073,7 @@ mod transpiled {
             (true, sl3_rt::list_concat(&(sl3_rt::list_concat(&(sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![super::sl_mod_7_std_dctf::sl_fn_dcShort(sl_v_wSid)])), &(sl3_rt::clone_ref(&sl_v_base.1)))), &(sl3_rt::clone_ref(&sl_v_sel.2)))), &(sl3_rt::clone_ref(&sl_v_val.1))), sl_v_doneW.clone(), sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3CompoundCtor(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct92, sl_v_headTokIdx: u64, sl_v_tyToks: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_ctorKind: sl3_rt::SlList<u8>, sl_v_line: u64, sl_v_col: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let sl_v_tn: u64 = sl3_rt::list_len(&(sl_v_tyToks.clone()));
             if (sl_v_tn) < (2u64) {
@@ -14296,7 +14301,7 @@ mod transpiled {
             (true, super::sl_mod_22_std_formats_stager_state::sl_fn_wrapPropagateTokens(sl3_rt::list_concat(&(sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![super::sl_mod_7_std_dctf::sl_fn_dcShort(2202u32)])), &(sl3_rt::clone_ref(&sl_v_tp.1)))), &(super::sl_mod_7_std_dctf::sl_fn_tokIdent(sl_v_bname.clone()))), sl_v_sfxProps), { let __sl_wb_317 = sl_v_st.clone(); let __sl_wv_318 = { let Some(__sl_v_316) = (sl_v_pAfter).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_316 }; sl3_rt::SlStruct92(__sl_wv_318, __sl_wb_317.1, __sl_wb_317.2, __sl_wb_317.3, __sl_wb_317.4, __sl_wb_317.5, __sl_wb_317.6, __sl_wb_317.7, __sl_wb_317.8, __sl_wb_317.9) }, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3SingleLineAnonBody(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct92, sl_v_openLine: u64, sl_v_lineIndent: u64, sl_v_bodyCol: u64, sl_v_spanLine: u64, sl_v_spanCol: u64, sl_v_isVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, u64, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let mut sl_v_cur: sl3_rt::SlStruct92 = sl_v_st.clone();
             let sl_v_items: sl3_rt::SlBuf<(bool, sl3_rt::SlList<sl3_rt::SlStruct5>)> = sl3_rt::SlBuf::<(bool, sl3_rt::SlList<sl3_rt::SlStruct5>)>::new_with_cap(4u64);
@@ -14343,7 +14348,7 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3MultiLineAnonBody(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct92, sl_v_openLine: u64, sl_v_lineIndent: u64, sl_v_closeCol: u64, sl_v_bodyCol: u64, sl_v_spanLine: u64, sl_v_spanCol: u64, sl_v_isVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, u64, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let sl_v_ps: (bool, sl3_rt::SlList<sl3_rt::SlStruct91>, sl3_rt::SlList<u8>) = super::sl_mod_21_std_formats_stager_prescan::sl_fn_prescanSr3NestedVerbs(sl_v_tokens.clone(), sl_v_st.0, sl_v_closeCol, sl_v_bodyCol, sl3_rt::clone_ref(&sl_v_st.7), super::sl_mod_1_std_bytes::sl_fn_implode(sl3_rt::bytes_lit(&[]), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(vec![sl3_rt::bytes_lit(&[105u8, 110u8, 108u8, 105u8, 110u8, 101u8, 32u8, 114u8, 111u8, 117u8, 116u8, 105u8, 110u8, 101u8, 32u8, 97u8, 116u8, 32u8]), super::sl_mod_10_std_formats_stagel_chars::sl_fn_fmtSpan(sl_v_spanLine, sl_v_spanCol)])));
             if !(sl_v_ps.0) {
@@ -14521,7 +14526,7 @@ mod transpiled {
             (true, super::sl_mod_22_std_formats_stager_state::sl_fn_wrapPropagateTokens((sl_v_out.clone()).freeze(), sl_v_extraProps), sl_v_done.clone(), sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3DcCallExpr(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct92, sl_v_headTokIdx: u64, sl_v_word: sl3_rt::SlList<u8>, sl_v_shRaw: sl3_rt::SlList<u8>, sl_v_line: u64, sl_v_col: u64, sl_v_enclosingIsVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let sl_v_sh: (bool, sl3_rt::SlStruct5, sl3_rt::SlList<u8>) = super::sl_mod_10_std_formats_stagel_chars::sl_fn_parseDcShorthand(sl_v_shRaw.clone());
             if !(sl_v_sh.0) {
@@ -14897,7 +14902,7 @@ mod transpiled {
             (true, (sl_v_cases.clone()).freeze(), sl_v_cur.clone(), sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3IndentedRoutineBody(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_cur0: sl3_rt::SlStruct92, sl_v_savedEnc: sl3_rt::SlList<u64>, sl_v_savedSl: sl3_rt::SlList<bool>, sl_v_name: sl3_rt::SlList<u8>, sl_v_sigLine: u64, sl_v_sigCol: u64, sl_v_declCol: u64, sl_v_isVoid: bool) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let mut sl_v_cur: sl3_rt::SlStruct92 = sl_v_cur0.clone();
             let sl_v_testCases: sl3_rt::SlBuf<sl3_rt::SlStruct5> = sl3_rt::SlBuf::<sl3_rt::SlStruct5>::new_with_cap(0u64);
@@ -15135,7 +15140,7 @@ mod transpiled {
             (true, sl_v_tname.clone(), sl_v_nt.5, { let Some(__sl_v_1) = (sl_v_namePos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_1 }, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3BrandTypeDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_pos: u64, sl_v_isPub: bool, sl_v_isOpaque: bool, sl_v_hasDc: bool, sl_v_dcId: sl3_rt::SlStruct5, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_localStructs: sl3_rt::SlList<sl3_rt::SlList<u8>>, sl_v_declLine: u64, sl_v_declCol: u64) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, u64, sl3_rt::SlList<u8>) {
             let sl_v_kwName: sl3_rt::SlList<u8> = if sl_v_isOpaque {
                 sl3_rt::bytes_lit(&[116u8, 121u8, 112u8, 101u8])
@@ -15285,7 +15290,7 @@ mod transpiled {
             (true, (sl_v_fields.clone()).freeze(), sl_v_cur, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3NamedStructDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_pos: u64, sl_v_isPub: bool, sl_v_hasDc: bool, sl_v_dcId: sl3_rt::SlStruct5, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_localStructs: sl3_rt::SlList<sl3_rt::SlList<u8>>, sl_v_declLine: u64, sl_v_declCol: u64) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, u64, sl3_rt::SlList<u8>) {
             let sl_v_hd: (bool, sl3_rt::SlList<u8>, u64, u64, sl3_rt::SlList<u8>) = sl_fn_parseSr3TypeDeclHeader(sl_v_tokens.clone(), sl_v_pos, sl3_rt::bytes_lit(&[115u8, 116u8, 114u8, 117u8, 99u8, 116u8]), sl_v_declLine, sl_v_declCol);
             if !(sl_v_hd.0) {
@@ -15474,7 +15479,7 @@ mod transpiled {
             (true, (sl_v_vars.clone()).freeze(), sl_v_cur, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3EnumDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_pos: u64, sl_v_isPub: bool, sl_v_hasDc: bool, sl_v_dcId: sl3_rt::SlStruct5, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_localStructs: sl3_rt::SlList<sl3_rt::SlList<u8>>, sl_v_declLine: u64, sl_v_declCol: u64) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, u64, sl3_rt::SlList<u8>) {
             let sl_v_hd: (bool, sl3_rt::SlList<u8>, u64, u64, sl3_rt::SlList<u8>) = sl_fn_parseSr3TypeDeclHeader(sl_v_tokens.clone(), sl_v_pos, sl3_rt::bytes_lit(&[101u8, 110u8, 117u8, 109u8]), sl_v_declLine, sl_v_declCol);
             if !(sl_v_hd.0) {
@@ -15504,7 +15509,7 @@ mod transpiled {
             (true, (sl_v_out.clone()).freeze(), sl_v_body.2, sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_parseSr3TopConstDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct92, sl_v_p0: u64, sl_v_fLine: u64, sl_v_fCol: u64, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_hasDirDc: bool, sl_v_dirDc: sl3_rt::SlStruct5) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             let sl_v_p1: u64 = { let Some(__sl_v_28) = (sl_v_p0).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_28 };
             if ((sl_v_p1) < (sl3_rt::list_len(&(sl_v_tokens.clone())))) && (({ let __sl_fb_29 = sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_p1); __sl_fb_29.0 }) == (*super::sl_mod_11_std_formats_stagel_lexer::sl_c_tokWord)) {
@@ -15542,7 +15547,7 @@ mod transpiled {
             (true, (sl_v_out.clone()).freeze(), sl_v_stAfter.clone(), sl3_rt::bytes_lit(&[]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_10_parseSr3PubTopDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct92, sl_v_p0: u64, sl_v_fLine: u64, sl_v_fCol: u64, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_hasDirDc: bool, sl_v_dirDc: sl3_rt::SlStruct5) -> sl3_rt::SlStep<(bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>), super::SlTailGroup28> {
             let sl_v_p1: u64 = { let Some(__sl_v_41) = (sl_v_p0).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_41 };
             if (sl_v_p1) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
@@ -15626,7 +15631,7 @@ mod transpiled {
             sl3_rt::SlStep::Done((true, (sl_v_out.clone()).freeze(), sl_v_stAfter.clone(), sl3_rt::bytes_lit(&[])))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_parseSr3PubTopDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct9>, sl_v_st: sl3_rt::SlStruct92, sl_v_p0: u64, sl_v_fLine: u64, sl_v_fCol: u64, sl_v_commentsBefore: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_hasDirDc: bool, sl_v_dirDc: sl3_rt::SlStruct5) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct92, sl3_rt::SlList<u8>) {
             super::sl_trampoline_28(__sl_step_top_10_parseSr3PubTopDecl(sl_v_tokens, sl_v_st, sl_v_p0, sl_v_fLine, sl_v_fCol, sl_v_commentsBefore, sl_v_hasDirDc, sl_v_dirDc))
         }
@@ -39239,7 +39244,7 @@ mod transpiled {
             super::sl_trampoline_20(__sl_step_top_9_frozenBufUseErr(sl_v_name, sl_v_opName, sl_v_span))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub fn sl_fn_tryCheckLocalBufTarget(sl_v_vst: sl3_rt::SlStruct114, sl_v_flow: sl3_rt::SlStruct113, sl_v_ctx: sl3_rt::SlStruct110, sl_v_optTy: (bool, sl3_rt::SlStruct34), sl_v_name: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_span: sl3_rt::SlStruct28, sl_v_opName: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_isFreeze: bool) -> (bool, sl3_rt::SlStruct120) {
             if !(sl_v_vst.0.0) {
                 return (false, sl3_rt::SlStruct120(0u32, sl3_rt::SlStruct112(sl3_rt::SlStruct114(sl3_rt::SlStruct96(false, false, (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())), sl3_rt::list_from_vec::<sl3_rt::SlStruct102>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct101>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct134>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct128>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct134>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct128>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct138>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct125>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct136>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct129>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct14>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct95>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct94>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct126>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct126>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct127>(Vec::new()), sl3_rt::SlStruct137(sl3_rt::list_from_vec::<sl3_rt::SlStruct145>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct141>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct138>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct125>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct136>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct129>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct138>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct125>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct136>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct129>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct127>(Vec::new())), sl3_rt::list_from_vec::<sl3_rt::SlStruct33>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct27>(Vec::new())), 0u64, sl3_rt::list_from_vec::<sl3_rt::SlStruct118>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct117>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct115>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct116>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct98>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct100>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct99>(Vec::new())), sl3_rt::SlStruct113(sl3_rt::list_from_vec::<u64>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct111>(Vec::new())), sl3_rt::SlStruct110(sl3_rt::SlStruct34(sl3_rt::SlStruct35(0u32, sl3_rt::SlStruct36(0u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::SlStruct5(0u64, 0u64), sl3_rt::SlStruct14((false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))), sl3_rt::SlStruct36(0u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::SlStruct5(0u64, 0u64), sl3_rt::SlStruct14((false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))), sl3_rt::list_from_vec::<sl3_rt::SlStruct34>(Vec::new())), 0u64, false, false, sl3_rt::list_from_vec::<u64>(Vec::new()), sl3_rt::list_from_vec::<u64>(Vec::new()), sl3_rt::list_from_vec::<u64>(Vec::new()), sl3_rt::list_from_vec::<u64>(Vec::new()), sl3_rt::list_from_vec::<u64>(Vec::new()), (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())), (false, sl3_rt::SlStruct142(sl3_rt::SlStruct34(sl3_rt::SlStruct35(0u32, sl3_rt::SlStruct36(0u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::SlStruct5(0u64, 0u64), sl3_rt::SlStruct14((false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))), sl3_rt::SlStruct36(0u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::SlStruct5(0u64, 0u64), sl3_rt::SlStruct14((false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))), sl3_rt::list_from_vec::<sl3_rt::SlStruct34>(Vec::new())), sl3_rt::list_from_vec::<sl3_rt::SlStruct34>(Vec::new()), false, false, (false, sl3_rt::SlStruct5(0u64, 0u64)), false))), sl3_rt::SlStruct34(sl3_rt::SlStruct35(0u32, sl3_rt::SlStruct36(0u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::SlStruct5(0u64, 0u64), sl3_rt::SlStruct14((false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))), sl3_rt::SlStruct36(0u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::SlStruct5(0u64, 0u64), sl3_rt::SlStruct14((false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))), sl3_rt::list_from_vec::<sl3_rt::SlStruct34>(Vec::new()))), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
@@ -40046,7 +40051,7 @@ mod transpiled {
             super::sl_trampoline_44(__sl_step_top_20_checkBinaryOpType(sl_v_vst, sl_v_flow, sl_v_ctx, sl_v_sid, sl_v_lty, sl_v_rty, sl_v_span))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_21_checkShiftCmpBinaryOpType(sl_v_vst: sl3_rt::SlStruct114, sl_v_flow: sl3_rt::SlStruct113, sl_v_ctx: sl3_rt::SlStruct110, sl_v_sid: u32, sl_v_kw: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_lty: sl3_rt::SlStruct34, sl_v_rty: sl3_rt::SlStruct34, sl_v_span: sl3_rt::SlStruct28) -> sl3_rt::SlStep<sl3_rt::SlStruct120, super::SlTailGroup44> {
             let sl_v_reg: sl3_rt::SlStruct96 = sl3_rt::clone_ref(&sl_v_vst.0);
             let sl_v_isSr: bool = sl_v_reg.0;
@@ -40175,12 +40180,12 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_checkShiftCmpBinaryOpType(sl_v_vst: sl3_rt::SlStruct114, sl_v_flow: sl3_rt::SlStruct113, sl_v_ctx: sl3_rt::SlStruct110, sl_v_sid: u32, sl_v_kw: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_lty: sl3_rt::SlStruct34, sl_v_rty: sl3_rt::SlStruct34, sl_v_span: sl3_rt::SlStruct28) -> sl3_rt::SlStruct120 {
             super::sl_trampoline_44(__sl_step_top_21_checkShiftCmpBinaryOpType(sl_v_vst, sl_v_flow, sl_v_ctx, sl_v_sid, sl_v_kw, sl_v_lty, sl_v_rty, sl_v_span))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_22_checkSliceOpType(sl_v_vst: sl3_rt::SlStruct114, sl_v_flow: sl3_rt::SlStruct113, sl_v_ctx: sl3_rt::SlStruct110, sl_v_sid: u32, sl_v_seqTy: sl3_rt::SlStruct34, sl_v_startTy: sl3_rt::SlStruct34, sl_v_endTy: sl3_rt::SlStruct34, sl_v_span: sl3_rt::SlStruct28) -> sl3_rt::SlStep<sl3_rt::SlStruct120, super::SlTailGroup44> {
             let sl_v_reg: sl3_rt::SlStruct96 = sl3_rt::clone_ref(&sl_v_vst.0);
             let sl_v_isSr: bool = sl_v_reg.0;
@@ -40251,7 +40256,7 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub fn sl_fn_checkSliceOpType(sl_v_vst: sl3_rt::SlStruct114, sl_v_flow: sl3_rt::SlStruct113, sl_v_ctx: sl3_rt::SlStruct110, sl_v_sid: u32, sl_v_seqTy: sl3_rt::SlStruct34, sl_v_startTy: sl3_rt::SlStruct34, sl_v_endTy: sl3_rt::SlStruct34, sl_v_span: sl3_rt::SlStruct28) -> sl3_rt::SlStruct120 {
             super::sl_trampoline_44(__sl_step_top_22_checkSliceOpType(sl_v_vst, sl_v_flow, sl_v_ctx, sl_v_sid, sl_v_seqTy, sl_v_startTy, sl_v_endTy, sl_v_span))
         }
@@ -42141,7 +42146,7 @@ mod transpiled {
             super::sl_trampoline_44(__sl_step_top_17_checkMatchExpr(sl_v_initVst, sl_v_initFlow, sl_v_initCtx, sl_v_expr))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_finishMatchExhaustivenessAndJoin(sl_v_initVst: sl3_rt::SlStruct114, sl_v_baseFlow: sl3_rt::SlStruct113, sl_v_initCtx: sl3_rt::SlStruct110, sl_v_dom: sl3_rt::SlStruct123, sl_v_seen: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl_v_armBranches: sl3_rt::SlList<sl3_rt::SlStruct122>, sl_v_fbOpt: (bool, sl3_rt::SlStruct18), sl_v_sp: sl3_rt::SlStruct28) -> sl3_rt::SlStruct120 {
             let mut sl_v_vst: sl3_rt::SlStruct114 = sl_v_initVst.clone();
             let mut sl_v_ctx: sl3_rt::SlStruct110 = sl_v_initCtx.clone();
@@ -46830,7 +46835,7 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_buildUnassignedSite(sl_v_item: sl3_rt::SlStruct32, sl_v_vm: sl3_rt::SlStruct153, sl_v_structDcs: sl3_rt::SlList<sl3_rt::SlStruct74>, sl_v_nominalDcs: sl3_rt::SlList<sl3_rt::SlStruct74>, sl_v_fidx: u64, sl_v_line: u64, sl_v_nsKey: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_nm: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_locDesc: sl3_rt::SlList<sl3_rt::SlStruct5>) -> (bool, sl3_rt::SlStruct77, sl3_rt::SlList<sl3_rt::SlStruct5>) {
             let sl_v_forClass: sl3_rt::SlStruct32 = {
                 let sl_v___sr_g25: sl3_rt::SlStruct32 = sl_v_item.clone();
@@ -46853,7 +46858,7 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_scanOneDeclForDcs(sl_v_item: sl3_rt::SlStruct32, sl_v_vm: sl3_rt::SlStruct153, sl_v_fidx: u64, sl_v_fPath: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_nsKey: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_onlyStructs: bool, sl_v_structDcs: sl3_rt::SlList<sl3_rt::SlStruct74>, sl_v_nominalDcs: sl3_rt::SlList<sl3_rt::SlStruct74>, sl_v_seenDcs: sl3_rt::SlList<sl3_rt::SlStruct71>) -> sl3_rt::SlStruct67 {
             {
                 let sl_v___sr_g27: (bool, (sl3_rt::SlList<sl3_rt::SlStruct5>, sl3_rt::SlStruct28, (bool, sl3_rt::SlStruct5), bool, bool)) = sl_fn_topDeclMeta(sl_v_item.clone());
@@ -47651,7 +47656,7 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_compileOneRewrittenDecl(sl_v_rewritten: sl3_rt::SlStruct32, sl_v_itemDc: sl3_rt::SlStruct5, sl_v_itemName: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_isPub: bool, sl_v_pubDcSyntax: bool, sl_v_modIsStageR: bool, sl_v_nsKey: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_fpTokens: sl3_rt::SlList<sl3_rt::SlStruct5>) -> (bool, sl3_rt::SlStruct75, sl3_rt::SlList<sl3_rt::SlStruct5>) {
             let sl_v_label: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_27_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl_v_nsKey.clone(), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64)]), sl_v_itemName.clone()]));
             let sl_v_classToks: sl3_rt::SlList<sl3_rt::SlStruct5> = if sl_v_pubDcSyntax {
@@ -48943,7 +48948,7 @@ mod transpiled {
             sl3_rt::SlStruct182(sl_v_kind, 0u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct182>(vec![sl_v_inner.clone()]))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_makeExpr(sl_v_kind: u8, sl_v_aux: u32, sl_v_dcAtom: sl3_rt::SlStruct5, sl_v_bytes: sl3_rt::SlList<u8>, sl_v_dcsVal: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_sym: sl3_rt::SlStruct191, sl_v_types: sl3_rt::SlList<sl3_rt::SlStruct188>, sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170>, sl_v_nfields: sl3_rt::SlList<sl3_rt::SlStruct172>, sl_v_arms: sl3_rt::SlList<sl3_rt::SlStruct175>, sl_v_nested: sl3_rt::SlList<sl3_rt::SlStruct186>) -> sl3_rt::SlStruct170 {
             sl3_rt::SlStruct170(sl_v_kind, sl_v_aux, sl_v_dcAtom.clone(), sl_v_bytes.clone(), sl_v_dcsVal.clone(), sl_v_sym.clone(), sl_v_types.clone(), sl_v_args.clone(), sl_v_nfields.clone(), sl_v_arms.clone(), sl_v_nested.clone())
         }
@@ -50671,7 +50676,7 @@ mod transpiled {
             (sl3_rt::SlStruct181(false, sl_v_startPos, sl_v_cur, sl_v_hdr.0, sl3_rt::clone_ref(&sl_v_hdr.1), sl3_rt::clone_ref(&sl_v_hdr.2), sl3_rt::clone_ref(&sl_v_hdr.3), (sl_v_s1Structs.clone()).freeze(), sl3_rt::list_from_vec::<sl3_rt::SlStruct187>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct183>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct185>(Vec::new()), (sl_v_consts.clone()).freeze(), (sl_v_routs.clone()).freeze()), sl_v_cur)
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_readStageRTopDecl(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_cur: u64, sl_v_sid: u32, sl_v_nStructs: sl3_rt::SlBuf<sl3_rt::SlStruct187>, sl_v_brands: sl3_rt::SlBuf<sl3_rt::SlStruct183>, sl_v_enums: sl3_rt::SlBuf<sl3_rt::SlStruct185>, sl_v_consts: sl3_rt::SlBuf<sl3_rt::SlStruct184>, sl_v_routs: sl3_rt::SlBuf<sl3_rt::SlStruct186>) -> u64 {
             if (sl_v_sid) == (2223u32) {
                 let sl_v_p1: (bool, u64) = sl_fn_readBoolTok(sl_v_tokens.clone(), { let Some(__sl_v_115) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_115 });
@@ -50942,7 +50947,7 @@ mod transpiled {
             panic!("explicit fault trap at 3048:5")
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_68_emitTypeDefSym(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_kind: u8, sl_v_defIdx: u32) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_hdr: (u32, bool, (bool, sl3_rt::SlStruct5), sl3_rt::SlList<u8>) = sl_fn_typeDefHeader(sl_v_env.clone(), sl_v_kind, sl_v_defIdx);
             let sl_v_defMod: u32 = sl_v_hdr.0;
@@ -50966,12 +50971,12 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_emitTypeDefSym(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_kind: u8, sl_v_defIdx: u32) {
             super::sl_trampoline_52(__sl_step_top_68_emitTypeDefSym(sl_v_out, sl_v_env, sl_v_mScope, sl_v_uses, sl_v_crossDcs, sl_v_synths, sl_v_kind, sl_v_defIdx))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_emitLoweredType(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_ty: sl3_rt::SlStruct182) {
             let sl_v_k: u8 = sl_v_ty.0;
             if (sl_v_k) == (0u8) {
@@ -51105,7 +51110,7 @@ mod transpiled {
             panic!("explicit fault trap at 3260:5")
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_emitDefaultVal(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_ty: sl3_rt::SlStruct182) {
             let sl_v_k: u8 = sl_v_ty.0;
             if (sl_v_k) == (2u8) {
@@ -52975,7 +52980,7 @@ mod transpiled {
             super::sl_trampoline_52(__sl_step_top_112_emitLocalVarRef(sl_v_out, sl_v_name))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_113_emitStdCall1(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_pkgId: u8, sl_v_longId: u64, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_arg0: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             sl_fn_emitShort(sl_v_out.clone(), 2211u32);
             sl_fn_emitStdDc(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), sl_v_pkgId, sl_v_longId);
@@ -52983,12 +52988,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2212u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_emitStdCall1(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_pkgId: u8, sl_v_longId: u64, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_arg0: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_113_emitStdCall1(sl_v_out, sl_v_stdImports, sl_v_selfNsKey, sl_v_uses, sl_v_pkgId, sl_v_longId, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_arg0))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_114_emitStdCall2(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_pkgId: u8, sl_v_longId: u64, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_arg0: sl3_rt::SlStruct170, sl_v_arg1: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             sl_fn_emitShort(sl_v_out.clone(), 2211u32);
             sl_fn_emitStdDc(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), sl_v_pkgId, sl_v_longId);
@@ -52997,12 +53002,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2212u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_emitStdCall2(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_pkgId: u8, sl_v_longId: u64, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_arg0: sl3_rt::SlStruct170, sl_v_arg1: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_114_emitStdCall2(sl_v_out, sl_v_stdImports, sl_v_selfNsKey, sl_v_uses, sl_v_pkgId, sl_v_longId, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_arg0, sl_v_arg1))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_115_emitStdCall3(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_pkgId: u8, sl_v_longId: u64, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_arg0: sl3_rt::SlStruct170, sl_v_arg1: sl3_rt::SlStruct170, sl_v_arg2: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             sl_fn_emitShort(sl_v_out.clone(), 2211u32);
             sl_fn_emitStdDc(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), sl_v_pkgId, sl_v_longId);
@@ -53012,7 +53017,7 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2212u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_emitStdCall3(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_pkgId: u8, sl_v_longId: u64, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_arg0: sl3_rt::SlStruct170, sl_v_arg1: sl3_rt::SlStruct170, sl_v_arg2: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_115_emitStdCall3(sl_v_out, sl_v_stdImports, sl_v_selfNsKey, sl_v_uses, sl_v_pkgId, sl_v_longId, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_arg0, sl_v_arg1, sl_v_arg2))
         }
@@ -53139,7 +53144,7 @@ mod transpiled {
             (sl_v_out.clone()).extend_list(&(super::sl_mod_7_std_dctf::sl_fn_tokTypedNumberU128(sl_v_fmtId, sl_v_isNeg, sl_v_mag.clone())));
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_lowerWideningConv(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_sk: u8, sl_v_dk: u8, sl_v_srcExpr: sl3_rt::SlStruct170) {
             if ((sl_v_sk) <= (7u8)) && ((sl_v_dk) <= (7u8)) {
                 sl_fn_emitShort(sl_v_out.clone(), 2541u32);
@@ -53216,7 +53221,7 @@ mod transpiled {
             panic!("explicit fault trap at 5848:5")
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_119_lowerTotalConv(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_srcExpr: sl3_rt::SlStruct170, sl_v_dstTy: sl3_rt::SlStruct182) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_srcTy: sl3_rt::SlStruct182 = sl_fn_inferExprType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_srcExpr.clone());
             let sl_v_sk: u8 = sl_v_srcTy.0;
@@ -53374,12 +53379,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerTotalConv(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_srcExpr: sl3_rt::SlStruct170, sl_v_dstTy: sl3_rt::SlStruct182) {
             super::sl_trampoline_52(__sl_step_top_119_lowerTotalConv(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_srcExpr, sl_v_dstTy))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_lowerUnaryOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_x: sl3_rt::SlStruct170) {
             let sl_v_xt: sl3_rt::SlStruct182 = sl_fn_inferExprType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_x.clone());
             let sl_v_xk: u8 = sl_v_xt.0;
@@ -53679,7 +53684,7 @@ mod transpiled {
             super::sl_trampoline_52(__sl_step_top_122_lowerTotalUnsignedAddSubMulOp(sl_v_out, sl_v_gensym, sl_v_op, sl_v_lk, sl_v_fid, sl_v_ta, sl_v_tb))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_123_lowerTotalAddSubMulOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_ofs: u64 = u64::from({ let Some(__sl_v_295) = (sl_v_op).checked_sub(2553u32) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_295 });
             if (sl_v_lk) == (10u8) {
@@ -53733,12 +53738,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerTotalAddSubMulOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_123_lowerTotalAddSubMulOp(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_op, sl_v_lk, sl_v_a, sl_v_b))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_124_lowerTotalDivModOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             if (sl_v_lk) == (11u8) {
                 sl_fn_emitStdCall2(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), 4u8, 8589982173u64, sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_gensym.clone(), sl_v_a.clone(), sl_v_b.clone());
@@ -53893,12 +53898,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerTotalDivModOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_124_lowerTotalDivModOp(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_op, sl_v_lk, sl_v_a, sl_v_b))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_125_lowerSeqGetOptResOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lt: sl3_rt::SlStruct182, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             if (sl_v_op) == (2563u32) {
                 if (sl_v_lk) == (13u8) {
@@ -54033,12 +54038,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerSeqGetOptResOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lt: sl3_rt::SlStruct182, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_125_lowerSeqGetOptResOp(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_op, sl_v_lt, sl_v_lk, sl_v_a, sl_v_b))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_126_lowerExplodeOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_lt: sl3_rt::SlStruct182, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             if (sl_v_lk) == (14u8) {
                 sl_fn_emitStdCall2(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), 5u8, 8589982139u64, sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_gensym.clone(), sl_v_a.clone(), sl_v_b.clone());
@@ -54180,12 +54185,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerExplodeOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_lt: sl3_rt::SlStruct182, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_126_lowerExplodeOp(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_lt, sl_v_lk, sl_v_a, sl_v_b))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_127_lowerImplodeOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_lt: sl3_rt::SlStruct182, sl_v_rt: sl3_rt::SlStruct182, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             if (sl_v_lk) == (14u8) {
                 sl_fn_emitStdCall2(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), 5u8, 8589982140u64, sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_gensym.clone(), sl_v_a.clone(), sl_v_b.clone());
@@ -54254,12 +54259,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerImplodeOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_lt: sl3_rt::SlStruct182, sl_v_rt: sl3_rt::SlStruct182, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_127_lowerImplodeOp(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_lt, sl_v_rt, sl_v_lk, sl_v_a, sl_v_b))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_lowerWrapBitOrCmpBinaryOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) -> bool {
             if (2518u32..=2523u32).contains(&sl_v_op) {
                 if (sl_v_lk) <= (7u8) {
@@ -54342,7 +54347,7 @@ mod transpiled {
             false
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_129_lowerTotalShiftOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             if (sl_v_lk) == (8u8) {
                 sl_fn_emitStdCall2(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), 1u8, if (sl_v_op) == (2560u32) {
@@ -54396,12 +54401,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerTotalShiftOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lk: u8, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_129_lowerTotalShiftOp(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_op, sl_v_lk, sl_v_a, sl_v_b))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_lowerBinaryOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170) {
             if ((sl_v_op) == (2533u32)) || (((sl_v_op) == (2534u32)) || (((sl_v_op) == (2535u32)) || (((sl_v_op) == (2536u32)) || (((sl_v_op) == (2546u32)) || ((2581u32..=2583u32).contains(&sl_v_op)))))) {
                 sl_fn_emitShort(sl_v_out.clone(), sl_v_op);
@@ -54468,7 +54473,7 @@ mod transpiled {
             panic!("explicit fault trap at 8197:5")
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_131_lowerTotalBufSetOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_ta: sl3_rt::SlStruct182, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170, sl_v_c: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_elemTy: sl3_rt::SlStruct182 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_ta.2)), 0u64);
             let sl_v_ti: sl3_rt::SlList<u8> = sl_fn_freshTemp(sl_v_gensym.clone());
@@ -54552,12 +54557,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerTotalBufSetOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_ta: sl3_rt::SlStruct182, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170, sl_v_c: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_131_lowerTotalBufSetOp(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_ta, sl_v_a, sl_v_b, sl_v_c))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_lowerTernaryOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_a: sl3_rt::SlStruct170, sl_v_b: sl3_rt::SlStruct170, sl_v_c: sl3_rt::SlStruct170) {
             let sl_v_ta: sl3_rt::SlStruct182 = sl_fn_inferExprType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_a.clone());
             let sl_v_tb: sl3_rt::SlStruct182 = sl_fn_inferExprType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_b.clone());
@@ -54756,7 +54761,7 @@ mod transpiled {
             panic!("explicit fault trap at 8813:5")
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_138_emitMatchArmBody(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_tscr: sl3_rt::SlList<u8>, sl_v_vDef: sl3_rt::SlStruct169, sl_v_arm: sl3_rt::SlStruct175) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             if sl_v_arm.1 {
                 if !(sl_v_vDef.1) {
@@ -54788,12 +54793,12 @@ mod transpiled {
             }
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_emitMatchArmBody(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_tscr: sl3_rt::SlList<u8>, sl_v_vDef: sl3_rt::SlStruct169, sl_v_arm: sl3_rt::SlStruct175) {
             super::sl_trampoline_52(__sl_step_top_138_emitMatchArmBody(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_tscr, sl_v_vDef, sl_v_arm))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_139_lowerCallExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_sym: sl3_rt::SlStruct191, sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170>) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_atys: sl3_rt::SlBuf<sl3_rt::SlStruct182> = sl3_rt::SlBuf::<sl3_rt::SlStruct182>::new_with_cap(sl3_rt::list_len(&(sl_v_args.clone())));
             { let __sl_fe_312 = sl_v_args.clone(); for sl_v_a in __sl_fe_312.iter() {
@@ -54857,12 +54862,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2212u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerCallExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_sym: sl3_rt::SlStruct191, sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170>) {
             super::sl_trampoline_52(__sl_step_top_139_lowerCallExpr(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_sym, sl_v_args))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_140_lowerBlockExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170>) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let mut sl_v_vars: sl3_rt::SlList<sl3_rt::SlStruct174> = sl3_rt::clone_ref(&sl_v_fctx.1);
             let mut sl_v_routVars: sl3_rt::SlList<sl3_rt::SlStruct174> = sl_v_vars.clone();
@@ -54908,12 +54913,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerBlockExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170>) {
             super::sl_trampoline_52(__sl_step_top_140_lowerBlockExpr(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_args))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_141_lowerNamedStructNewExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_sr: (u8, u32) = sl_fn_resolveTypeSym(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_node.5));
             if (sl_v_sr.0) != (22u8) {
@@ -55008,12 +55013,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerNamedStructNewExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_141_lowerNamedStructNewExpr(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_node))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_142_lowerEnumVariantExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170> = sl3_rt::clone_ref(&sl_v_node.7);
             let sl_v_sr: (u8, u32) = sl_fn_resolveTypeSym(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_node.5));
@@ -55055,12 +55060,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2220u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerEnumVariantExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_142_lowerEnumVariantExpr(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_node))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_143_lowerSumOrNominalExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_k: u8, sl_v_rts: sl3_rt::SlList<sl3_rt::SlStruct188>, sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170>) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             if (sl_v_k) == (33u8) {
                 let sl_v_innerTy: sl3_rt::SlStruct182 = sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::list_get(&(sl_v_rts.clone()), 0u64));
@@ -55192,12 +55197,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Foxtrot5U(sl_v_out.clone(), 0u64))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerSumOrNominalExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_k: u8, sl_v_rts: sl3_rt::SlList<sl3_rt::SlStruct188>, sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170>) {
             super::sl_trampoline_52(__sl_step_top_143_lowerSumOrNominalExpr(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_k, sl_v_rts, sl_v_args))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_144_lowerMatchExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_aux: u32, sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170>, sl_v_arms: sl3_rt::SlList<sl3_rt::SlStruct175>) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_scr: sl3_rt::SlStruct170 = sl3_rt::list_get(&(sl_v_args.clone()), 0u64);
             let sl_v_st: sl3_rt::SlStruct182 = sl_fn_inferExprType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_scr.clone());
@@ -55268,12 +55273,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2214u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerMatchExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_aux: u32, sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct170>, sl_v_arms: sl3_rt::SlList<sl3_rt::SlStruct175>) {
             super::sl_trampoline_52(__sl_step_top_144_lowerMatchExpr(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_aux, sl_v_args, sl_v_arms))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_lowerPropagateExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_inner: sl3_rt::SlStruct170) {
             let sl_v_pt: sl3_rt::SlStruct182 = sl_fn_inferExprType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_inner.clone());
             if (sl_v_pt.0) == (1u8) {
@@ -55383,7 +55388,7 @@ mod transpiled {
             panic!("explicit fault trap at 9875:5")
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_146_lowerAtomOrBindingExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_k: u8 = sl_v_node.0;
             let sl_v_aux: u32 = sl_v_node.1;
@@ -55519,12 +55524,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Golf6V(Box::new(super::SlTailPayloadG52V6 { f0: sl_v_out.clone(), f1: sl_v_env.clone(), f2: sl_v_mScope.clone(), f3: sl3_rt::clone_ref(&sl_v_fctx.1), f4: sl3_rt::clone_ref(&sl_v_fctx.2), f5: sl_v_selfNsKey.clone(), f6: sl_v_uses.clone(), f7: sl_v_stdImports.clone(), f8: sl_v_crossDcs.clone(), f9: sl_v_synths.clone(), f10: sl_v_gensym.clone(), f11: sl_v_nr.clone(), f12: sl3_rt::clone_ref(&sl_v_nr.3) })))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerAtomOrBindingExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_146_lowerAtomOrBindingExpr(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_node))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_147_lowerCallOrControlExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct170) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_k: u8 = sl_v_node.0;
             let sl_v_sym: sl3_rt::SlStruct191 = sl3_rt::clone_ref(&sl_v_node.5);
@@ -55583,12 +55588,12 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2455u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerCallOrControlExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct170) {
             super::sl_trampoline_52(__sl_step_top_147_lowerCallOrControlExpr(sl_v_out, sl_v_env, sl_v_mScope, sl_v_fctx, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_node))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn sl_fn_lowerExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_fctx: sl3_rt::SlStruct173, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct170) {
             let sl_v_k: u8 = sl_v_node.0;
             if (sl_v_k) <= (15u8) {
@@ -55676,7 +55681,7 @@ mod transpiled {
             panic!("explicit fault trap at 10580:5")
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_149_lowerRoutine(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_outerVars: sl3_rt::SlList<sl3_rt::SlStruct174>, sl_v_outerNsigs: sl3_rt::SlList<sl3_rt::SlStruct179>, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_rr: sl3_rt::SlStruct186, sl_v_emitName: sl3_rt::SlList<u8>) -> sl3_rt::SlStep<(), super::SlTailGroup52> {
             let sl_v_retTy: sl3_rt::SlStruct182 = sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_rr.2));
             if (sl_v_retTy.0) == (17u8) {
@@ -55753,7 +55758,7 @@ mod transpiled {
             sl3_rt::SlStep::Tail(super::SlTailGroup52::Alpha0P(sl_v_out.clone(), 2204u32))
         }
 
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters")]
         pub(super) fn sl_fn_lowerRoutine(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5>, sl_v_env: sl3_rt::SlStruct167, sl_v_mScope: sl3_rt::SlStruct176, sl_v_outerVars: sl3_rt::SlList<sl3_rt::SlStruct174>, sl_v_outerNsigs: sl3_rt::SlList<sl3_rt::SlStruct179>, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct194>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct5)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>, sl3_rt::SlStruct5)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct192>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_rr: sl3_rt::SlStruct186, sl_v_emitName: sl3_rt::SlList<u8>) {
             super::sl_trampoline_52(__sl_step_top_149_lowerRoutine(sl_v_out, sl_v_env, sl_v_mScope, sl_v_outerVars, sl_v_outerNsigs, sl_v_selfNsKey, sl_v_uses, sl_v_stdImports, sl_v_crossDcs, sl_v_synths, sl_v_gensym, sl_v_rr, sl_v_emitName))
         }

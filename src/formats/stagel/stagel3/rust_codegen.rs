@@ -227,7 +227,10 @@ fn emit_runtime_prelude(
     trampolines: &WorkspaceTrampolineRegistry,
     ws_index: &WorkspaceRoutineIndex,
 ) -> Result<()> {
-    writeln!(out, "#[allow(dead_code)]")?;
+    writeln!(
+        out,
+        "#[allow(dead_code, reason = \"Transpiled StageL 3 runtime prelude defines shared primitives not called by every module\")]"
+    )?;
     writeln!(out, "mod sl3_rt {{")?;
     writeln!(out, "    use std::cell::RefCell;")?;
     writeln!(out, "    use std::rc::Rc;")?;
@@ -1905,7 +1908,10 @@ impl<'a> ModuleEmitter<'a> {
             call_args.push(vp);
         }
         if sig_params.len() > 7 {
-            writeln!(out, "    #[allow(clippy::too_many_arguments)]")?;
+            writeln!(
+                out,
+                "    #[allow(clippy::too_many_arguments, reason = \"StageL 3 routine parameter list maps 1:1 to transpiled Rust parameters\")]"
+            )?;
         }
         if canon_ret == StageLType::Void {
             writeln!(
@@ -1993,10 +1999,16 @@ impl<'a> ModuleEmitter<'a> {
         }
 
         if !extra_captures.is_empty() {
-            writeln!(out, "{ind}#[allow(clippy::only_used_in_recursion)]")?;
+            writeln!(
+                out,
+                "{ind}#[allow(clippy::only_used_in_recursion, reason = \"StageL 3 recursive nested routine threads explicit capture cells across calls\")]"
+            )?;
         }
         if param_strs.len() > 7 {
-            writeln!(out, "{ind}#[allow(clippy::too_many_arguments)]")?;
+            writeln!(
+                out,
+                "{ind}#[allow(clippy::too_many_arguments, reason = \"StageL 3 routine parameters and capture cells map 1:1 to Rust parameters\")]"
+            )?;
         }
         match &mode {
             ActiveRoutineMode::Direct => {
