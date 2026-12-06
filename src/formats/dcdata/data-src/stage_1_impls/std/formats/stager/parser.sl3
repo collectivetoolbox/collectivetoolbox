@@ -49,6 +49,7 @@ use std/formats/stager/exprs: parseSr3Expr parseSr3RoutineDecl }.
 
 : Parses `<kw> <name>:` header for StageR 3 `struct` or `enum` ->
 : `(ok, name, headerLine, nextPos, errMsg)`.
+: @dc l8590017605
 v/tup: b l/u8 u64 u64 l/u8 }/parseSr3TypeDeclHeader l/lexTok/tokens
         u64/pos l/u8/kwName u64/declLine u64/declCol
     const u64/namePos add /pos u64:1.
@@ -107,6 +108,7 @@ v/tup: b l/u8 u64 u64 l/u8 }/parseSr3TypeDeclHeader l/lexTok/tokens
 : Parses a `brand <TYPE>/<name>.` (`isOpaque = false`) or
 : `type <TYPE>/<name>.` (`isOpaque = true`) declaration ->
 : `(ok, declToks, nextPos, errMsg)`.
+: @dc l8590017606
 v/tup: b l/dcVal u64 l/u8 }/parseSr3BrandTypeDecl l/lexTok/tokens
         u64/pos b/isPub b/isOpaque b/hasDc dcVal/dcId
         l/dcVal/commentsBefore l/l/u8/localStructs u64/declLine
@@ -165,6 +167,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3BrandTypeDecl l/lexTok/tokens
 
 : Parses inline fields on `headerLine` for `struct <sname>:` ->
 : `(ok, fieldToks, nextPos, errMsg)`.
+: @dc l8590017607
 v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineStructFields l/lexTok/tokens
         u64/startPos l/u8/sname u64/headerLine l/l/u8/localStructs
         u64/declLine u64/declCol
@@ -289,6 +292,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineStructFields l/lexTok/tokens
 
 : Parses indented fields for `struct <sname>:` ->
 : `(ok, fieldToks, nextPos, errMsg)`.
+: @dc l8590017608
 v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedStructFields
         l/lexTok/tokens u64/startPos l/u8/sname l/l/u8/localStructs
         u64/declLine u64/declCol
@@ -416,6 +420,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedStructFields
 
 : Parses a StageR 3 named `struct <name>:` declaration ->
 : `(ok, structToks, nextPos, errMsg)`.
+: @dc l8590017609
 v/tup: b l/dcVal u64 l/u8 }/parseSr3NamedStructDecl l/lexTok/tokens
         u64/pos b/isPub b/hasDc dcVal/dcId l/dcVal/commentsBefore
         l/l/u8/localStructs u64/declLine u64/declCol
@@ -473,6 +478,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3NamedStructDecl l/lexTok/tokens
 
 : Parses one StageR 3 enum variant declaration (`:unitVar` or
 : `TYPE/payloadVar`) -> `(ok, varToks, nextPos, errMsg)`.
+: @dc l8590017610
 v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumVariantItem l/lexTok/tokens
         u64/pos l/dcVal/itemComments l/l/u8/localStructs
     if ge /pos len /tokens
@@ -556,6 +562,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumVariantItem l/lexTok/tokens
 
 : Parses inline variants (or empty `}.`) on `headerLine` for
 : `enum <ename>:` -> `(ok, varToks, nextPos, errMsg)`.
+: @dc l8590017611
 v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
         u64/startPos l/u8/ename u64/headerLine l/l/u8/localStructs
         u64/declLine u64/declCol
@@ -668,6 +675,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
 
 : Parses indented variants for `enum <ename>:` ->
 : `(ok, varToks, nextPos, errMsg)`.
+: @dc l8590017612
 v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedEnumVariants
         l/lexTok/tokens u64/startPos l/u8/ename l/l/u8/localStructs
         u64/declLine u64/declCol
@@ -782,6 +790,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedEnumVariants
 
 : Parses a StageR 3 `enum <name>:` declaration ->
 : `(ok, enumToks, nextPos, errMsg)`.
+: @dc l8590017613
 v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumDecl l/lexTok/tokens u64/pos
         b/isPub b/hasDc dcVal/dcId l/dcVal/commentsBefore
         l/l/u8/localStructs u64/declLine u64/declCol
@@ -838,6 +847,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumDecl l/lexTok/tokens u64/pos
     tupNew: true bufFreeze /out } field /body u32:2 } b"" }.
 
 : Parses a top-level `const TYPE/name VALUE.` declaration in StageR 3.
+: @dc l8590017614
 v/tup: b l/dcVal srState l/u8 }/parseSr3TopConstDecl l/lexTok/tokens
         srState/st u64/p0 u64/fLine u64/fCol l/dcVal/commentsBefore
         b/hasDirDc dcVal/dirDc
@@ -920,6 +930,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TopConstDecl l/lexTok/tokens
     tupNew: true bufFreeze /out } /stAfter b"" }.
 
 : Parses a top-level `pub ...` declaration in StageR 3.
+: @dc l8590017615
 v/tup: b l/dcVal srState l/u8 }/parseSr3PubTopDecl l/lexTok/tokens
         srState/st u64/p0 u64/fLine u64/fCol l/dcVal/commentsBefore
         b/hasDirDc dcVal/dirDc
@@ -1122,6 +1133,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3PubTopDecl l/lexTok/tokens
     tupNew: true bufFreeze /out } /stAfter b"" }.
 
 : Parses one top-level StageR 3 declaration starting at `st.pos`.
+: @dc l8590017616
 v/tup: b l/dcVal srState l/u8 }/parseSr3TopDecl l/lexTok/tokens
         srState/st l/dcVal/commentsBefore b/hasDirDc dcVal/dirDc
     const u64/p0 field /st u32:0.
@@ -1264,6 +1276,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TopDecl l/lexTok/tokens
 : Parsed StageR 3 module preamble:
 : `(ok, leadToks, nsToks, useToks, importedNames, carryToks,
 :   pendingHasDc, pendingDc, nextPos, errMsg)`.
+: @dc l8590017411
 struct srPreamble:
     b.
     l/dcVal.
@@ -1277,6 +1290,7 @@ struct srPreamble:
     l/u8.
 
 : Constructs a failed `srPreamble` at `pos` with `errMsg`.
+: @dc l8590017617
 v/srPreamble/errPreamble u64/pos l/u8/errMsg
     structNew srPreamble:
         false l/dcVal: } l/dcVal: } l/dcVal: } l/l/u8: } l/dcVal: }
@@ -1287,6 +1301,7 @@ v/srPreamble/errPreamble u64/pos l/u8/errMsg
 
 : Parses leading module comments, optional `ns`, and `use` imports ->
 : `srPreamble`.
+: @dc l8590017618
 v/srPreamble/parseSr3ModulePreamble l/lexTok/tokens
     const tup: b l/dcVal b dcVal u64 l/u8 }/pc0
         consumeCommentsIndentedPast /tokens u64:0 u64:0 true.
@@ -1428,6 +1443,7 @@ v/srPreamble/parseSr3ModulePreamble l/lexTok/tokens
 : Parses a tokenized StageR 3 `.sr3` module into `Dc 2221 .. Dc 2222`
 : Token Dcs plus 1-based top-level declaration line numbers ->
 : `(ok, moduleTokens, declLines, errMsg)`.
+: @dc l8590017619
 pub v/tup: b l/dcVal l/u64 l/u8 }/parseSr3FromLexTokensWithLines
         l/lexTok/tokens
     const dcVal/zeroDc dcNew u64:0 u64:0.
@@ -1544,6 +1560,7 @@ pub v/tup: b l/dcVal l/u64 l/u8 }/parseSr3FromLexTokensWithLines
 
 : Parses a tokenized StageR 3 `.sr3` module into `Dc 2221 .. Dc 2222`
 : Token Dcs -> `(ok, moduleTokens, errMsg)`.
+: @dc l8590017620
 pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
     const tup: b l/dcVal l/u64 l/u8 }/res
         parseSr3FromLexTokensWithLines /tokens.
@@ -1556,6 +1573,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
 : Parses raw StageR 3 `.sr3` UTF-8 bytes into `Dc 2221 .. Dc 2222`
 : Token Dcs plus 1-based top-level declaration line numbers ->
 : `(ok, moduleTokens, declLines, errMsg)`.
+: @dc l8590017621
 pub v/tup: b l/dcVal l/u64 l/u8 }/tryParseSr3WithDeclLines l/u8/source
     const tup: b l/lexTok l/u8 }/lx tokenizeSr3 /source.
     if not field /lx u32:0
@@ -1564,6 +1582,7 @@ pub v/tup: b l/dcVal l/u64 l/u8 }/tryParseSr3WithDeclLines l/u8/source
 
 : Parses raw StageR 3 `.sr3` UTF-8 bytes into `Dc 2221 .. Dc 2222`
 : Token Dcs -> `(ok, moduleTokens, errMsg)`.
+: @dc l8590017622
 pub v/tup: b l/dcVal l/u8 }/tryParseSr3ToDcVals l/u8/source
     const tup: b l/dcVal l/u64 l/u8 }/res
         tryParseSr3WithDeclLines /source.

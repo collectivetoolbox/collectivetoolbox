@@ -54,34 +54,43 @@ use std/formats/stager/validator_types:
 }.
 
 : Module-scope constant candidate `(localName, target)`.
+: @dc l8590017493
 pub struct srValCandEntry: s/name srResolvedVal/target.
 
 : Module-scope routine overload set `(localName, candidates)`.
+: @dc l8590017494
 pub struct srRoutineCandEntry: s/name l/srResolvedCall/cands.
 
 : Top-level `dc` -> `srType` constant entry.
+: @dc l8590017495
 pub struct srDcValEntry: dc/dcId srType/ty.
 
 : Top-level `dc` -> `srRoutineSig` entry.
+: @dc l8590017496
 pub struct srDcRoutineEntry: dc/dcId srRoutineSig/sig.
 
 : Named `srNsExports` registry entry `(namespace, exports)`.
+: @dc l8590017497
 pub struct srNsExportsEntry: s/namespace srNsExports/exports.
 
 : Resolved call target recorded at `(line, col)`.
+: @dc l8590017498
 pub struct srResolvedCallSite: srSpan/span srResolvedCall/target.
 
 : Resolved constant value target recorded at `(line, col)`.
+: @dc l8590017499
 pub struct srResolvedValSite: srSpan/span srResolvedVal/target.
 
 : Resolved enum constructor `(key, variant)` recorded at `(line,
 : col)`.
+: @dc l8590017500
 pub struct srResolvedEnumSite:
     srSpan/span.
     srCanonTypeKey/key.
     s/variant.
 
 : Accumulated module symbol registry produced by Passes 0-3.
+: @dc l8590017501
 pub struct srModuleSymReg:
     b/isStageR.
     b/forbidSlInternal.
@@ -107,12 +116,15 @@ pub struct srModuleSymReg:
     l/srRoutineDecl/topRoutines.
 
 : Validation outcome returning `srModuleSymReg`.
+: @dc l8590017502
 pub enum vSymRegRes: srModuleSymReg/ok s/err.
 
 : Lowered expression paired with updated anonymous routine counter.
+: @dc l8590017503
 struct lowerExprStep: srExpr/expr u64/nextCounter.
 
 : Returns `true` iff `expr` syntactically contains a `fault` node.
+: @dc l8590018023
 pub v/b/exprSyntacticallyContainsFault srExpr/expr
     if eq field /expr kind: } /ekFault } return true.
     foreach srExpr/a: field /expr args:
@@ -139,6 +151,7 @@ pub v/b/exprSyntacticallyContainsFault srExpr/expr
 : Lowers inline anonymous routine calls (`ekInlineCall` -> `ekBlock`
 : with synthetic `$anon_i` nested routine + call) and rewrites nested
 : `Dc 2242` self-calls to `enclosingNested`.
+: @dc l8590018024
 v/lowerExprStep/lowerRoutineBodyExpr srExpr/expr
         option/s/enclosingNested u64/counter
     const u8/k field /expr kind:.
@@ -318,6 +331,7 @@ v/lowerExprStep/lowerRoutineBodyExpr srExpr/expr
 
 : Lowers inline routine calls and nested `rec` self-calls across all
 : top-level routines of `module`.
+: @dc l8590018025
 pub v/srModule/lowerModuleInlineCalls srModule/module
     let u64/counter u64:0.
     let buf/srTopDecl/items
@@ -341,6 +355,7 @@ pub v/srModule/lowerModuleInlineCalls srModule/module
     with /module items: bufFreeze /items.
 
 : Builds `srTypeDefs` from `reg`.
+: @dc l8590018026
 pub v/srTypeDefs/regTypeDefs srModuleSymReg/reg
     structNew srTypeDefs:
         structDefs: field /reg structDefs:
@@ -350,6 +365,7 @@ pub v/srTypeDefs/regTypeDefs srModuleSymReg/reg
     }.
 
 : Builds `srTypeEnv` from `reg` and `forbidInternal`.
+: @dc l8590018027
 pub v/srTypeEnv/regTypeEnv srModuleSymReg/reg b/forbidInternal
     structNew srTypeEnv:
         isStageR: field /reg isStageR:
@@ -363,6 +379,7 @@ pub v/srTypeEnv/regTypeEnv srModuleSymReg/reg b/forbidInternal
     }.
 
 : Looks up `name` in `valueCandidates`.
+: @dc l8590018028
 pub v/option/srResolvedVal/lookupValCand l/srValCandEntry/list s/name
     foreach srValCandEntry/e: /list
         if eq field /e name: } /name
@@ -370,6 +387,7 @@ pub v/option/srResolvedVal/lookupValCand l/srValCandEntry/list s/name
     option/srResolvedVal:none.
 
 : Looks up `name` in `routineCandidates`.
+: @dc l8590018029
 pub v/option/l/srResolvedCall/lookupRoutineCands
         l/srRoutineCandEntry/list s/name
     foreach srRoutineCandEntry/e: /list
@@ -378,6 +396,7 @@ pub v/option/l/srResolvedCall/lookupRoutineCands
     option/l/srResolvedCall:none.
 
 : Looks up `ns` in `nsExports`.
+: @dc l8590018030
 pub v/option/srNsExports/lookupNsExports l/srNsExportsEntry/list s/ns
     foreach srNsExportsEntry/e: /list
         if eq field /e namespace: } /ns
@@ -385,6 +404,7 @@ pub v/option/srNsExports/lookupNsExports l/srNsExportsEntry/list s/ns
     option/srNsExports:none.
 
 : Looks up `d` in `byDc` / `dcImports`.
+: @dc l8590018031
 pub v/option/srImportedSym/lookupDcSym l/srDcSymEntry/list dc/d
     foreach srDcSymEntry/e: /list
         if eq field /e dcId: } /d
@@ -394,6 +414,7 @@ pub v/option/srImportedSym/lookupDcSym l/srDcSymEntry/list dc/d
 : Returns `true` iff `name` conflicts with any top-level value,
 : routine,
 : struct, or nominal in `reg`.
+: @dc l8590018032
 pub v/b/regNameConflictsTop srModuleSymReg/reg s/name
     if isSome lookupValCand field /reg valueCandidates: } /name
         return true.
@@ -407,6 +428,7 @@ pub v/b/regNameConflictsTop srModuleSymReg/reg s/name
 
 : Registers a top-level `dc` binding on `reg`, enforcing Short/Format
 : `pub dc/` rules and uniqueness.
+: @dc l8590018033
 v/vSymRegRes/regBindTopDc srModuleSymReg/reg dc/d s/name b/pubDcSyntax
         srSpan/span
     if /pubDcSyntax
@@ -436,6 +458,7 @@ v/vSymRegRes/regBindTopDc srModuleSymReg/reg dc/d s/name b/pubDcSyntax
             concat field /reg topDcNames: } l/srDcNameEntry: /ne }.
 
 : Returns the original symbol identifier of `sym`.
+: @dc l8590018034
 pub v/s/importedSymOrigName srImportedSym/sym
     match /sym
         case valSym srImportedVal/v: field /v originalName:.
@@ -447,6 +470,7 @@ pub v/s/importedSymOrigName srImportedSym/sym
         case enumSym srEnumDef/e: field /e originalName:.
 
 : Returns `Some(name)` when `sym` is a StageR-only declaration.
+: @dc l8590018035
 v/option/s/importedSymStageROnly srImportedSym/sym
     match /sym
         case brandSym srBrandDef/b:
@@ -460,6 +484,7 @@ v/option/s/importedSymStageROnly srImportedSym/sym
 : Bridges Stage 1 carrier types inside imported `valSym` /
 : `routineSym`
 : when importing into StageR 3.
+: @dc l8590018036
 v/srImportedSym/bridgeImportedSymIfStageR b/isStageR srImportedSym/sym
     if not /isStageR } return /sym.
     match /sym
@@ -483,6 +508,7 @@ v/srImportedSym/bridgeImportedSymIfStageR b/isStageR srImportedSym/sym
 
 : Appends `sd` to `list` unless `(namespace, originalName)` is already
 : present.
+: @dc l8590018037
 v/l/srPosStructDef/pushUniquePosStruct l/srPosStructDef/list
         srPosStructDef/sd
     const srCanonTypeKey/k
@@ -497,6 +523,7 @@ v/l/srPosStructDef/pushUniquePosStruct l/srPosStructDef/list
 
 : Appends `bd` to `list` unless `(namespace, originalName)` is already
 : present.
+: @dc l8590018038
 v/l/srBrandDef/pushUniqueBrand l/srBrandDef/list srBrandDef/bd
     const srCanonTypeKey/k
         structNew srCanonTypeKey:
@@ -511,6 +538,7 @@ v/l/srBrandDef/pushUniqueBrand l/srBrandDef/list srBrandDef/bd
 : Appends `nsd` to `list` unless `(namespace, originalName)` is
 : already
 : present.
+: @dc l8590018039
 v/l/srNamedStructDef/pushUniqueNamedStruct l/srNamedStructDef/list
         srNamedStructDef/nsd
     const srCanonTypeKey/k
@@ -525,6 +553,7 @@ v/l/srNamedStructDef/pushUniqueNamedStruct l/srNamedStructDef/list
 
 : Appends `ed` to `list` unless `(namespace, originalName)` is already
 : present.
+: @dc l8590018040
 v/l/srEnumDef/pushUniqueEnum l/srEnumDef/list srEnumDef/ed
     const srCanonTypeKey/k
         structNew srCanonTypeKey:
@@ -538,6 +567,7 @@ v/l/srEnumDef/pushUniqueEnum l/srEnumDef/list srEnumDef/ed
 
 : Pass 0: Seeds transitive type definitions from `nsExports` and
 : `extraDcImports`, then canonicalizes and bridges `dcImports`.
+: @dc l8590018041
 pub v/vSymRegRes/seedRegFromExports srModuleSymReg/initReg
         l/srNsExportsEntry/nsExports l/srDcSymEntry/extraDcImports
     let srModuleSymReg/reg /initReg.
@@ -750,6 +780,7 @@ pub v/vSymRegRes/seedRegFromExports srModuleSymReg/initReg
 
 : Validates that imported `ty` is legal in `reg`'s dialect and
 : `*StageLInternal` rules.
+: @dc l8590018042
 v/vVoidRes/checkImportedTypeForReg srModuleSymReg/reg srType/ty
         srSpan/span
     if and field /reg forbidSlInternal: } typeRefsSlInternal /ty
@@ -771,6 +802,7 @@ v/vVoidRes/checkImportedTypeForReg srModuleSymReg/reg srType/ty
                 /span.
 
 : Registers one resolved `srImportedSym` under `localName` in `reg`.
+: @dc l8590018043
 v/vSymRegRes/regImportSymbol srModuleSymReg/reg srImportedSym/sym
         s/localName srSpan/span
     const s/orig importedSymOrigName /sym.
@@ -958,6 +990,7 @@ v/vSymRegRes/regImportSymbol srModuleSymReg/reg srImportedSym/sym
 
 : Registers an imported type definition (`posStructSym`, `brandSym`,
 : `namedStructSym`, or `enumSym`) onto `reg`.
+: @dc l8590018044
 v/vSymRegRes/regImportTypeSymbol srModuleSymReg/reg srImportedSym/sym
         s/localName srSpan/span
     match /sym
@@ -1120,6 +1153,7 @@ v/vSymRegRes/regImportTypeSymbol srModuleSymReg/reg srImportedSym/sym
         else vSymRegRes:err "Expected imported type symbol".
 
 : Resolves a single `srUseItem` against `depExp`.
+: @dc l8590018045
 v/vSymRegRes/resolveUseItem srModuleSymReg/initReg s/targetNs
         srNsExports/depExp srUseItem/item
     let srModuleSymReg/reg /initReg.
@@ -1273,6 +1307,7 @@ v/vSymRegRes/resolveUseItem srModuleSymReg/initReg s/targetNs
     vSymRegRes:ok /reg.
 
 : Pass 1: Resolves all explicit `use` imports in `uses`.
+: @dc l8590018046
 pub v/vSymRegRes/resolveModuleUses srModuleSymReg/initReg
         l/srUseDecl/uses l/srNsExportsEntry/nsExports
     let srModuleSymReg/reg /initReg.
@@ -1298,6 +1333,7 @@ pub v/vSymRegRes/resolveModuleUses srModuleSymReg/initReg
 : Appends `(dc, sym)` onto `exports.byDc`, rejecting duplicate `pub`
 : Dc
 : bindings.
+: @dc l8590018047
 v/vSymRegRes/regExportByDc srModuleSymReg/reg dc/d srImportedSym/sym
         srSpan/span
     const srNsExports/exp field /reg exports:.
@@ -1320,6 +1356,7 @@ v/vSymRegRes/regExportByDc srModuleSymReg/reg dc/d srImportedSym/sym
     vSymRegRes:ok with /reg exports: /newExp.
 
 : Resolves the required `ns` string for a `pub` item in `reg`.
+: @dc l8590018048
 v/option/s/exportNsForPub srModuleSymReg/reg
     if field /reg isStageR:
         field /reg namespaceKey:.
@@ -1329,6 +1366,7 @@ v/option/s/exportNsForPub srModuleSymReg/reg
             case none: option/s:some "".
 
 : Registers one top-level type header onto `reg`.
+: @dc l8590018049
 v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
         option/dc/dcId b/pubDcSyntax b/isStructTable b/isOpaque
         srSpan/span
@@ -1397,6 +1435,7 @@ v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
 
 : Pass 2a: Registers top-level type headers (`struct`, `brand`/`type`,
 : `enum`) onto `reg`.
+: @dc l8590018050
 v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
         l/srTopDecl/items
     let srModuleSymReg/reg /initReg.
@@ -1473,6 +1512,7 @@ v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
     vSymRegRes:ok /reg.
 
 : Returns `true` iff `list` contains `s`.
+: @dc l8590018051
 v/b/strSeen l/s/list s/needle
     foreach s/item: /list
         if eq /item /needle } return true.
@@ -1481,6 +1521,7 @@ v/b/strSeen l/s/list s/needle
 : Pass 2b: Canonicalizes type bodies, checks unguarded cycles,
 : verifies
 : value/buffer shapes, and records exported types on `reg`.
+: @dc l8590018052
 pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
         l/srTopDecl/items
     let srModuleSymReg/reg
@@ -1701,6 +1742,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
 
 : Checks unguarded type cycles, verifies field/variant shapes, and
 : records `pub` type exports on `reg`.
+: @dc l8590018053
 v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
         l/srPosStructDef/posDefs l/srBrandDef/brandDefs
         l/srNamedStructDef/namedDefs l/srEnumDef/enumDefs
@@ -1907,6 +1949,7 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
     vSymRegRes:ok /reg.
 
 : Registers one top-level `const` / `pub` value onto `reg` (Pass 3).
+: @dc l8590018054
 v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
         srTopValueDecl/v
     let srModuleSymReg/reg /initReg.
@@ -2053,6 +2096,7 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
     vSymRegRes:ok /reg.
 
 : Canonicalizes and validates formal `params` of routine `rname`.
+: @dc l8590018055
 pub v/vTypeListRes/canonicalizeRoutineParams srModuleSymReg/reg
         s/rname l/srParam/params u8/retPol
     const b/forbid field /reg forbidSlInternal:.
@@ -2124,6 +2168,7 @@ pub v/vTypeListRes/canonicalizeRoutineParams srModuleSymReg/reg
         vTypeListRes:ok /paramTys.
 
 : Registers one top-level routine signature onto `reg` (Pass 3).
+: @dc l8590018056
 v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
         srRoutineDecl/r
     let srModuleSymReg/reg /initReg.
@@ -2395,6 +2440,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
 : Pass 3: Registers all top-level constants and routine signatures,
 : then
 : populates transitive `all*` type tables on `reg.exports`.
+: @dc l8590018057
 pub v/vSymRegRes/registerTopValuesAndRoutines srModuleSymReg/initReg
         l/srTopDecl/items
     let srModuleSymReg/reg /initReg.

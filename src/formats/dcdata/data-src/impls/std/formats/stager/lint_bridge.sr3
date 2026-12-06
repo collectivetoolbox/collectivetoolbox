@@ -34,10 +34,12 @@ use std/formats/stager/lint:
 }.
 
 : Encodes `text` into UTF-8 / DcTF `l/u8`.
+: @dc l8590018003
 v/l/u8/sToBytes s/text
     encodeDcsDctf dcsFromS /text.
 
 : Decodes UTF-8 / DcTF `bytes` into `option/s`.
+: @dc l8590018004
 v/option/s/bytesToS l/u8/bytes
     match decodeDcsDctf /bytes
         case ok dcs/d: option/s:some sFromDcs /d.
@@ -47,6 +49,7 @@ v/option/s/bytesToS l/u8/bytes
 : (`255`) source file, returning
 : `([filesChecked, unwrapOrTotal, unwrapOrVerified],
 : [violations, unwrapOrUnverified, unwrapOrWarnings])`.
+: @dc l8590018005
 pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
         u8/langKind l/u8/relPathUtf8 l/u8/sourceUtf8
     const s/relPath
@@ -127,6 +130,7 @@ pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
 
 : Self-test verifying `lint_bridge::bridgeLintSource` on valid and
 : invalid inputs.
+: @dc l8590018006
 v/b/checkLintBridgeSelfTest
     test
         in

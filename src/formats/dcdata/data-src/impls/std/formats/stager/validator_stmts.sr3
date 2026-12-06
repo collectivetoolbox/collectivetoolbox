@@ -79,6 +79,7 @@ use std/formats/stager/validator_ops:
 }.
 
 : Match scrutinee domain for `checkMatchExpr`.
+: @dc l8590017522
 enum matchDomain:
     srType/optDom.
     srType/resDom.
@@ -86,9 +87,11 @@ enum matchDomain:
     srEnumDef/enumDom.
 
 : Evaluates one `match` arm `(flow, ty, ctx)`.
+: @dc l8590017523
 struct matchBranchOut: srFlowState/flow srType/ty srBodyCtx/ctx.
 
 : Checks a non-tail subexpression while preserving caller `inTail`.
+: @dc l8590018119
 pub v/vExprCheckRes/checkSubexpr srModValState/vst srFlowState/flow
         srBodyCtx/ctx srExpr/expr
     const b/prevTail field /ctx inTail:.
@@ -101,6 +104,7 @@ pub v/vExprCheckRes/checkSubexpr srModValState/vst srFlowState/flow
 
 : Validates direct buffer target `expr` (for `len`, `bufFreeze`,
 : `bufPush`, `bufExtend`, `get`, `bufSet`).
+: @dc l8590018120
 v/vExprCheckRes/checkBufTargetExpr srModValState/vst srFlowState/flow
         srBodyCtx/ctx srExpr/expr s/opName b/requireBuf b/isFreeze
     const srModuleSymReg/reg field /vst reg:.
@@ -136,6 +140,7 @@ v/vExprCheckRes/checkBufTargetExpr srModValState/vst srFlowState/flow
     checkSubexpr /vst /flow /ctx /expr.
 
 : Validates `let TYPE/name [init]`.
+: @dc l8590018121
 v/vExprCheckRes/checkLetExpr srModValState/vst srFlowState/flow
         srBodyCtx/ctx srExpr/expr
     const srModuleSymReg/reg field /vst reg:.
@@ -316,6 +321,7 @@ v/vExprCheckRes/checkLetExpr srModValState/vst srFlowState/flow
         }.
 
 : Validates `const TYPE/name val` and `set [TYPE/]name val`.
+: @dc l8590018122
 v/vExprCheckRes/checkConstOrSetExpr srModValState/vst srFlowState/flow
         srBodyCtx/ctx srExpr/expr
     const srModuleSymReg/reg field /vst reg:.
@@ -523,6 +529,7 @@ v/vExprCheckRes/checkConstOrSetExpr srModValState/vst srFlowState/flow
 
 : Applies resolved capture/write summaries of nested routine `nid` at
 : call site `sp`.
+: @dc l8590018123
 v/vExprCheckRes/applyNestedCallEffects srModValState/vst
         srFlowState/initFlow srBodyCtx/initCtx u64/nid s/name
         srType/retTy srSpan/sp
@@ -571,6 +578,7 @@ v/vExprCheckRes/applyNestedCallEffects srModValState/vst
 
 : Validates `ekCall` (nested routine, top/imported overload, `rec`, or
 : `dc/<id>`).
+: @dc l8590018124
 v/vExprCheckRes/checkCallExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     let srModValState/vst /initVst.
@@ -781,6 +789,7 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst
 
 : Validates a nested routine body at its declaration point inside a
 : block and records its `srNestedSummary`.
+: @dc l8590018125
 v/vModStateRes/validateNestedRoutineAtDecl srModValState/initVst
         srRoutineDecl/r u64/nid l/srType/canonParams srType/canonRet
         srFlowState/enclosingFlow l/u64/outerIds
@@ -932,6 +941,7 @@ v/vModStateRes/validateNestedRoutineAtDecl srModValState/initVst
 : Pre-declares nested routines in `exprs` onto a fresh
 : `srRoutineScope`
 : frame (Phase 1 of `checkBlockExpr`).
+: @dc l8590018126
 v/vModStateRes/predeclareBlockRoutines srModValState/initVst
         l/srExpr/exprs
     let srModValState/vst /initVst.
@@ -1044,6 +1054,7 @@ v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                 concat field /vst nestedSummaries: } /newSums.
 
 : Validates slurpy parameter invariants for a nested routine.
+: @dc l8590018127
 v/option/s/checkSlurpyParamEnd l/srType/ptys b/isSr b/isSlurpy
     if not /isSlurpy } return option/s:none.
     if not /isSr
@@ -1061,6 +1072,7 @@ v/option/s/checkSlurpyParamEnd l/srType/ptys b/isSr b/isSlurpy
                 "Slurpy nested routine must end with 'l//T'".
 
 : Constructs a private nested `srVerbTarget`.
+: @dc l8590018128
 v/srVerbTarget/mkNestedVerbTarget s/rn u64/nid srType/cret
         l/srType/ptys b/isSlurpy
     structNew srVerbTarget:
@@ -1078,6 +1090,7 @@ v/srVerbTarget/mkNestedVerbTarget s/rn u64/nid srType/cret
     }.
 
 : Appends `vt` onto the innermost `routineScopes` frame of `vst`.
+: @dc l8590018129
 v/srModValState/pushVerbInTopScope srModValState/vst srVerbTarget/vt
     const u64/rlen len field /vst routineScopes:.
     match slice field /vst routineScopes: } u64:0 wrapSub /rlen u64:1
@@ -1099,6 +1112,7 @@ v/srModValState/pushVerbInTopScope srModValState/vst srVerbTarget/vt
 : Propagates nested `capturedReads` transitively and verifies all
 : `pendingNestedCalls` and uncalled nested routines in the current
 : block.
+: @dc l8590018130
 v/vExprCheckRes/verifyBlockNestedCaptures srModValState/initVst
         srFlowState/flow srBodyCtx/initCtx l/srExpr/exprs
         srType/lastTy
@@ -1194,6 +1208,7 @@ v/vExprCheckRes/verifyBlockNestedCaptures srModValState/initVst
 
 : Checks that an uncalled nested routine `nid` does not read an
 : uninitialized `let` in `curLocals`.
+: @dc l8590018131
 v/option/s/checkUncalledNestedCaptures srModValState/vst
         srFlowState/flow l/srBindingEntry/curLocals u64/nid s/rname
     foreach srNestedSummary/sm: field /vst nestedSummaries:
@@ -1217,6 +1232,7 @@ v/option/s/checkUncalledNestedCaptures srModValState/vst
     option/s:none.
 
 : Validates a two-phase `Dc 2213..2214` lexical block.
+: @dc l8590018132
 v/vExprCheckRes/checkBlockExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     let buf/srExpr/ebuf bufNew srExpr: len field /expr stmts:.
@@ -1369,6 +1385,7 @@ v/vExprCheckRes/checkBlockExpr srModValState/initVst
         }.
 
 : Validates `if`, `while`, and `foreach` control-flow expressions.
+: @dc l8590018133
 v/vExprCheckRes/checkIfOrLoopExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const u8/k field /expr kind:.
@@ -1611,6 +1628,7 @@ v/vExprCheckRes/checkIfOrLoopExpr srModValState/initVst
     checkForEachExpr /initVst /initFlow /initCtx /expr.
 
 : Validates an immutable `foreach T/elem: seq body` loop.
+: @dc l8590018134
 v/vExprCheckRes/checkForEachExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const srSpan/sp field /expr span:.
@@ -1766,6 +1784,7 @@ v/vExprCheckRes/checkForEachExpr srModValState/initVst
 : (`Some(None)`
 : = unit variant, `Some(Some(ty))` = payload variant, `None` = unknown
 : variant).
+: @dc l8590018135
 v/option/option/srType/matchArmExpectedPayload matchDomain/dom
         s/variant
     match /dom
@@ -1801,6 +1820,7 @@ v/option/option/srType/matchArmExpectedPayload matchDomain/dom
             option/option/srType:none.
 
 : Validates a StageR 3 shallow exhaustive `match` expression.
+: @dc l8590018136
 v/vExprCheckRes/checkMatchExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const srModuleSymReg/reg field /initVst reg:.
@@ -2060,6 +2080,7 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
 
 : Verifies `match` exhaustiveness (or non-redundant `else`) and joins
 : all non-`never` branch types and flow states.
+: @dc l8590018137
 v/vExprCheckRes/finishMatchExhaustivenessAndJoin srModValState/initVst
         srFlowState/baseFlow srBodyCtx/initCtx matchDomain/dom
         l/s/seen l/matchBranchOut/armBranches option/srExpr/fbOpt
@@ -2231,6 +2252,7 @@ v/vExprCheckRes/finishMatchExhaustivenessAndJoin srModValState/initVst
 : `ekStructNew`,
 : `ekNamedStructNew`, `ekEnumVariant`, `ekOption*`, `ekResult*`,
 : `ekField`, `ekWith`, `ekNamedField`, `ekNamedWith`, `ekBufNew`).
+: @dc l8590018138
 v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const u8/k field /expr kind:.
@@ -2470,6 +2492,7 @@ v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
 
 : Validates StageR 3 `ekNamedStructNew` and `ekEnumVariant`
 : constructors.
+: @dc l8590018139
 v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
         srModValState/initVst srFlowState/initFlow srBodyCtx/initCtx
         srExpr/expr
@@ -2748,6 +2771,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
 
 : Validates `option`/`result` wrappers, tuple/struct projections,
 : `bufNew`, `wrap`/`unwrap`, `conv`, and `bitcast`.
+: @dc l8590018140
 v/option/vExprCheckRes/tryCheckWrapperOrProjExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const u8/k field /expr kind:.
@@ -3032,6 +3056,7 @@ v/option/vExprCheckRes/tryCheckWrapperOrProjExpr srModValState/initVst
 : Validates `ekNamedField`, `ekNamedWith`, `ekBufNew`,
 : `ekWrapNominal`,
 : `ekUnwrapNominal`, `ekConv`, and `ekBitcast`.
+: @dc l8590018141
 v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
         srModValState/initVst srFlowState/initFlow srBodyCtx/initCtx
         srExpr/expr
@@ -3319,6 +3344,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
 
 : Validates `ekUnary` (including `len`, `bufFreeze`, and general unary
 : operators).
+: @dc l8590018142
 v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const u32/sid field /expr auxU32:.
@@ -3410,6 +3436,7 @@ v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
 
 : Validates `ekBinary` (including short-circuit `and`/`or` and
 : `bufPush`/`bufExtend`/`get`).
+: @dc l8590018143
 v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const u32/sid field /expr auxU32:.
@@ -3659,6 +3686,7 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         /sp.
 
 : Dispatches `ekUnary`, `ekBinary`, and `ekTernary` expressions.
+: @dc l8590018144
 v/vExprCheckRes/checkOperatorExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const u8/k field /expr kind:.
@@ -3671,6 +3699,7 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
     checkTernaryOperatorExpr /initVst /initFlow /initCtx /expr.
 
 : Validates `ekTernary` (`slice` and `bufSet`).
+: @dc l8590018145
 v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const u32/sid field /expr auxU32:.
@@ -3788,6 +3817,7 @@ v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
     vExprCheckRes:ok with /o2 ty: /rt.
 
 : Central expression type-checker.
+: @dc l8590018146
 pub v/vExprCheckRes/checkExpr srModValState/vst srFlowState/flow
         srBodyCtx/ctx srExpr/expr
     const u8/k field /expr kind:.
@@ -3966,6 +3996,7 @@ pub v/vExprCheckRes/checkExpr srModValState/vst srFlowState/flow
         cat "Unhandled expression kind at " formatSpan /sp.
 
 : Validates `ekReturn` and `ekPropagate` (`?`) expressions.
+: @dc l8590018147
 v/vExprCheckRes/checkReturnOrPropExpr srModValState/vst
         srFlowState/flow srBodyCtx/ctx srExpr/expr
     const u8/k field /expr kind:.
@@ -4109,6 +4140,7 @@ v/vExprCheckRes/checkReturnOrPropExpr srModValState/vst
 
 : Validates one constant-pure expression `expr` against `expectedTy`
 : (rejecting routine/overloaded calls).
+: @dc l8590018148
 v/vModStateRes/checkPureConstExpr srModValState/vst srExpr/expr
         srType/expectedTy s/ownerDesc srSpan/span
     const srModuleSymReg/reg field /vst reg:.
@@ -4153,6 +4185,7 @@ v/vModStateRes/checkPureConstExpr srModValState/vst srExpr/expr
 
 : Validates inline `test` blocks and body of one top-level routine
 : `r`.
+: @dc l8590018149
 v/vModStateRes/validateOneTopRoutine srModValState/initVst
         srRoutineDecl/r
     let srModValState/vst /initVst.
@@ -4403,6 +4436,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
 
 : Runs Passes 4 and 5 (top-level constant acyclicity/purity/types, top
 : routine inline tests & bodies, and Stage 1 `may_fault` propagation).
+: @dc l8590018150
 pub v/vModStateRes/validateTopValuesAndRoutines srModValState/initVst
     let srModValState/vst /initVst.
     const srModuleSymReg/reg field /vst reg:.

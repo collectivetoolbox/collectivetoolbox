@@ -69,11 +69,13 @@ use std/formats/stager/validator_stmts:
 }.
 
 : Source module input `(sourcePath, source)` for workspace validation.
+: @dc l8590017551
 pub struct srWorkspaceInput: option/s/sourcePath s/source.
 
 : Validated single module with canonical definitions, resolved
 : call/value
 : tables, and `pub` namespace exports (`ValidatedModule` parity).
+: @dc l8590017552
 pub struct srValidatedModule:
     u64/inputIndex.
     srModule/module.
@@ -93,20 +95,25 @@ pub struct srValidatedModule:
     srNsExports/exports.
 
 : Validation outcome returning `srValidatedModule`.
+: @dc l8590017553
 pub enum vValidatedModRes: srValidatedModule/ok s/err.
 
 : Validated multi-module workspace (`ValidatedWorkspace` parity).
+: @dc l8590017554
 pub struct srValidatedWorkspace:
     l/srValidatedModule/modules.
     l/srNsExportsEntry/nsExports.
 
 : Validation outcome returning `srValidatedWorkspace`.
+: @dc l8590017555
 pub enum vWorkspaceRes: srValidatedWorkspace/ok s/err.
 
 : Module parse outcome returning `srModule`.
+: @dc l8590017556
 pub enum vParsedModRes: srModule/ok s/err.
 
 : Pre-parsed workspace item metadata before topological validation.
+: @dc l8590017557
 struct wsPreparedItem:
     b/isStageR.
     option/u8/stageRank.
@@ -115,15 +122,19 @@ struct wsPreparedItem:
     srModule/module.
 
 : Namespace strata entry `(nsKey, orderedIndices)`.
+: @dc l8590017558
 struct nsStrataEntry: s/nsKey l/u64/indices.
 
 : Dependency list `(deps)` for a module index.
+: @dc l8590017559
 struct modDeps: l/u64/deps.
 
 : Topological DFS state `(marks, stack, order, err)`.
+: @dc l8590017560
 struct topoState: l/u8/marks l/u64/stack l/u64/order option/s/err.
 
 : Converts diagnostic `l/u8` ASCII/UTF-8 bytes into `s` lossily.
+: @dc l8590018207
 v/s/bytesToLossyS l/u8/bytes
     let buf/dc/out bufNew dc: len /bytes.
     foreach u8/b: /bytes
@@ -139,6 +150,7 @@ v/s/bytesToLossyS l/u8/bytes
 
 : Attaches 1-based declaration line numbers (`declLines`) onto each
 : non-comment `srTopDecl` of `module`.
+: @dc l8590018208
 pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
     let u64/li u64:0.
     let buf/srTopDecl/out bufNew srTopDecl: len field /module items:.
@@ -202,12 +214,14 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
     with /module items: bufFreeze /out.
 
 : Returns byte `idx` of `w` or `0` when out of bounds.
+: @dc l8590018209
 v/u8/byteAtOrZero l/u8/w u64/idx
     match get /w /idx
         case some u8/b: /b.
         case none: u8:0.
 
 : Returns `xs[start..end]` or empty `l/u8` when out of bounds.
+: @dc l8590018210
 v/l/u8/subsliceBytes l/u8/xs u64/start u64/end
     match slice /xs /start /end
         case some l/u8/v: /v.
@@ -215,6 +229,7 @@ v/l/u8/subsliceBytes l/u8/xs u64/start u64/end
 
 : Returns `true` when `w` can start a StageL 3 top-level declaration
 : (`struct`, `const`, `pub`, or `v/...`).
+: @dc l8590018211
 v/b/isSl3TopDeclWord l/u8/w
     if or eq /w b"struct" } or eq /w b"const" } eq /w b"pub"
         return true.
@@ -226,6 +241,7 @@ v/b/isSl3TopDeclWord l/u8/w
 
 : Returns `true` when non-comment `.sl3` `line` ends with `.` or `;`
 : (ignoring trailing spaces or `\r`).
+: @dc l8590018212
 v/b/sl3LineEndsStmt l/u8/line
     let u64/i len /line.
     while gt /i u64:0
@@ -238,6 +254,7 @@ v/b/sl3LineEndsStmt l/u8/line
 
 : Extracts the leading column-0 word of `line` up to whitespace or
 : statement/block punctuation.
+: @dc l8590018213
 v/l/u8/sl3Col0Word l/u8/line
     let u64/end u64:0.
     while lt /end len /line
@@ -252,6 +269,7 @@ v/l/u8/sl3Col0Word l/u8/line
 
 : Scans 1-based line numbers of non-comment top-level declarations in
 : valid `.sl3` UTF-8 `bytes`.
+: @dc l8590018214
 v/l/u64/scanSl3TopDeclLines l/u8/bytes
     let u64/pos u64:0.
     let u64/lineNo u64:1.
@@ -305,6 +323,7 @@ v/l/u64/scanSl3TopDeclLines l/u8/bytes
 
 : Parses StageL 3 `.sl3` source text into an AST `srModule` with
 : 1-based top-level declaration line numbers.
+: @dc l8590018215
 pub v/vParsedModRes/parseSl3SourceToModule s/source
     const l/u8/bytes
         encodeUnicodeDcsToUtf8 conv l/dc: dcsFromS /source.
@@ -321,6 +340,7 @@ pub v/vParsedModRes/parseSl3SourceToModule s/source
 : Parses StageR 3 `.sr3` source text into an AST `srModule` with
 : 1-based
 : top-level declaration line numbers.
+: @dc l8590018216
 pub v/vParsedModRes/parseSr3SourceToModule s/source
     const l/u8/bytes
         encodeUnicodeDcsToUtf8 conv l/dc: dcsFromS /source.
@@ -340,6 +360,7 @@ pub v/vParsedModRes/parseSr3SourceToModule s/source
 : sigs,
 : Pass 4 constants, Pass 5 routine bodies & inline tests + `may_fault`
 : propagation) on `rawModule`.
+: @dc l8590018217
 pub v/vValidatedModRes/validateModuleWithRegistry srModule/rawModule
         l/srNsExportsEntry/nsExports l/srDcSymEntry/extraDcImports
         b/forbidSlInternal
@@ -417,6 +438,7 @@ pub v/vValidatedModRes/validateModuleWithRegistry srModule/rawModule
         }.
 
 : Validates a standalone `srModule` without external imports.
+: @dc l8590018218
 pub v/vValidatedModRes/validateModuleAlone srModule/rawModule
     validateModuleWithRegistry /rawModule
         l/srNsExportsEntry: }
@@ -424,6 +446,7 @@ pub v/vValidatedModRes/validateModuleAlone srModule/rawModule
         field /rawModule isStageR:.
 
 : Normalizes `'\\'` path separators in `path` to `'/'`.
+: @dc l8590018219
 v/s/normalizeSlashes s/path
     const l/dc/chars conv l/dc: dcsFromS /path.
     let buf/dc/out bufNew dc: len /chars.
@@ -432,6 +455,7 @@ v/s/normalizeSlashes s/path
     sFromDcs conv dcs: bufFreeze /out.
 
 : Splits `/` path segments of `normPath`.
+: @dc l8590018220
 v/l/s/splitSlashSegs s/normPath
     const l/l/dc/parts
         explode l/dc: dc:u2f } conv l/dc: dcsFromS /normPath.
@@ -441,6 +465,7 @@ v/l/s/splitSlashSegs s/normPath
     bufFreeze /out.
 
 : Returns `true` iff `text` ends with `suffix`.
+: @dc l8590018221
 v/b/sHasSuffix s/text s/suffix
     const l/dc/tc conv l/dc: dcsFromS /text.
     const l/dc/sc conv l/dc: dcsFromS /suffix.
@@ -451,6 +476,7 @@ v/b/sHasSuffix s/text s/suffix
 
 : Returns explicit bootstrap stage rank (`1` = `stage_1_impls`,
 : `2` = `stage_2_impls`, `3` = `impls`) when `sourcePath` is staged.
+: @dc l8590018222
 pub v/option/u8/stageRankForSourcePath option/s/sourcePath
     match /sourcePath
         case none: option/u8:none.
@@ -465,6 +491,7 @@ pub v/option/u8/stageRankForSourcePath option/s/sourcePath
 
 : Resolves whether `sourcePath` is StageR 3 (`true`) or StageL 3
 : (`false`), falling back to `defaultIsStageR`.
+: @dc l8590018223
 pub v/b/dialectIsStageRForPath option/s/sourcePath b/defaultIsStageR
     match /sourcePath
         case none: /defaultIsStageR.
@@ -480,6 +507,7 @@ pub v/b/dialectIsStageRForPath option/s/sourcePath b/defaultIsStageR
 : Returns `true` when `sourcePath` is in `stage_2_impls/`, `impls/`,
 : or
 : ends with `.sr3`/`.sri3`.
+: @dc l8590018224
 pub v/b/isStage2OrSr3Path s/sourcePath
     const s/norm normalizeSlashes /sourcePath.
     if or sHasSuffix /norm ".sr3" } sHasSuffix /norm ".sri3"
@@ -490,6 +518,7 @@ pub v/b/isStage2OrSr3Path s/sourcePath
     false.
 
 : Verifies that `sourcePath` matches PSR-4 `nsKey`.
+: @dc l8590018225
 pub v/vVoidRes/verifyPsr4Path s/sourcePath s/nsKey
     const s/norm normalizeSlashes /sourcePath.
     const l/s/exts l/s: ".sl3" ".sli3" ".sr3" ".sri3" }.
@@ -507,6 +536,7 @@ pub v/vVoidRes/verifyPsr4Path s/sourcePath s/nsKey
 
 : Returns `true` iff a second module with `(curRank, curIsSr)` may
 : overlay an earlier stratum `(prevRank, prevIsSr)` of the same `ns`.
+: @dc l8590018226
 pub v/b/canOverlayNamespace option/u8/prevRank b/prevIsSr
         option/u8/curRank b/curIsSr
     match /prevRank
@@ -517,6 +547,7 @@ pub v/b/canOverlayNamespace option/u8/prevRank b/prevIsSr
         case none: ne /prevIsSr /curIsSr.
 
 : Ordering rank for `item` (`255` for unranked caller modules).
+: @dc l8590018227
 v/u8/itemOrderStage wsPreparedItem/item
     : Reason for fallback: unranked caller modules validate after
     : staged
@@ -525,6 +556,7 @@ v/u8/itemOrderStage wsPreparedItem/item
 
 : Compares two stratum indices `(a, b)` by `(stageRank, isStageR,
 : idx)`.
+: @dc l8590018228
 v/b/stratumComesBefore l/wsPreparedItem/items u64/a u64/b
     const wsPreparedItem/ia
         match get /items /a
@@ -543,6 +575,7 @@ v/b/stratumComesBefore l/wsPreparedItem/items u64/a u64/b
     lt /a /b.
 
 : Inserts `idx` into sorted stratum list `strata`.
+: @dc l8590018229
 v/l/u64/insertStratumSorted l/wsPreparedItem/items l/u64/strata
         u64/idx
     let buf/u64/out bufNew u64: wrapAdd len /strata } u64:1.
@@ -556,6 +589,7 @@ v/l/u64/insertStratumSorted l/wsPreparedItem/items l/u64/strata
     bufFreeze /out.
 
 : Looks up `key` in `nsStrata`.
+: @dc l8590018230
 v/option/l/u64/lookupStrata l/nsStrataEntry/nsStrata s/key
     foreach nsStrataEntry/e: /nsStrata
         if eq field /e nsKey: } /key
@@ -563,6 +597,7 @@ v/option/l/u64/lookupStrata l/nsStrataEntry/nsStrata s/key
     option/l/u64:none.
 
 : Inserts or updates `key` in `nsStrata` with `idx` in stratum order.
+: @dc l8590018231
 v/l/nsStrataEntry/upsertStratum l/wsPreparedItem/items
         l/nsStrataEntry/nsStrata s/key u64/idx
     let buf/nsStrataEntry/out
@@ -590,11 +625,13 @@ v/l/nsStrataEntry/upsertStratum l/wsPreparedItem/items
     bufFreeze /out.
 
 : Pre-parse outcome returning `(items, strata)` or diagnostic `s/err`.
+: @dc l8590017561
 enum vPreparedRes: tup: l/wsPreparedItem l/nsStrataEntry }/ok s/err.
 
 : Pre-parses `inputs`, checking stage-1 dialect, PSR-4, and overlay
 : rules, and collects `wsPreparedItem`s + sorted `nsStrataEntry`
 : tables.
+: @dc l8590018232
 v/vPreparedRes/prepareWorkspaceItems l/srWorkspaceInput/inputs
         b/defaultIsStageR
     let buf/wsPreparedItem/ibuf bufNew wsPreparedItem: len /inputs.
@@ -696,6 +733,7 @@ v/vPreparedRes/prepareWorkspaceItems l/srWorkspaceInput/inputs
 : Verifies that `it` may legally overlay all prior strata `prevList`
 : of
 : `nk`.
+: @dc l8590018233
 v/option/s/checkStratumListOverlay l/wsPreparedItem/items
         l/u64/prevList wsPreparedItem/it s/nk
     foreach u64/pi: /prevList
@@ -718,9 +756,11 @@ v/option/s/checkStratumListOverlay l/wsPreparedItem/items
     option/s:none.
 
 : Dependency construction outcome returning `l/modDeps` or `s/err`.
+: @dc l8590017562
 enum vDepsRes: l/modDeps/ok s/err.
 
 : Finds `idx` inside `list`, returning `some pos` or `none`.
+: @dc l8590018234
 v/option/u64/findU64Pos l/u64/list u64/idx
     let u64/pos u64:0.
     while lt /pos len /list
@@ -731,6 +771,7 @@ v/option/u64/findU64Pos l/u64/list u64/idx
 
 : Builds downward-stage prerequisite edges for every module in
 : `items`.
+: @dc l8590018235
 v/vDepsRes/buildWorkspaceDeps l/wsPreparedItem/items
         l/nsStrataEntry/strata
     let buf/modDeps/dbuf bufNew modDeps: len /items.
@@ -831,6 +872,7 @@ v/vDepsRes/buildWorkspaceDeps l/wsPreparedItem/items
         vDepsRes:ok /allDeps.
 
 : Updates `marks[idx] = val` in a new `l/u8`.
+: @dc l8590018236
 v/l/u8/setU8At l/u8/marks u64/idx u8/val
     let buf/u8/out bufNew u8: len /marks.
     let u64/i u64:0.
@@ -845,6 +887,7 @@ v/l/u8/setU8At l/u8/marks u64/idx u8/val
     bufFreeze /out.
 
 : Recursive DFS step for per-stage-bucket topological sorting.
+: @dc l8590018237
 v/topoState/dfsTopo u64/node l/option/s/localNames l/modDeps/localDeps
         topoState/initSt
     const u8/mark
@@ -901,6 +944,7 @@ v/topoState/dfsTopo u64/node l/option/s/localNames l/modDeps/localDeps
 
 : Topologically sorts one stage bucket, returning `ok(order)` or
 : `err`.
+: @dc l8590018238
 v/topoState/topoSortBucket l/option/s/localNames l/modDeps/localDeps
     let buf/u8/mbuf bufFill u8:0 len /localDeps.
     let topoState/st
@@ -920,6 +964,7 @@ v/topoState/topoSortBucket l/option/s/localNames l/modDeps/localDeps
 
 : Inserts or merges `(nsKey, exports)` into `nsExports`, returning
 : `(ok, updatedList, errMsg)`.
+: @dc l8590018239
 v/tup: b l/srNsExportsEntry s }/mergeIntoNsExports
         l/srNsExportsEntry/nsExports s/nsKey srNsExports/exports
     match lookupNsExports /nsExports /nsKey
@@ -955,6 +1000,7 @@ v/tup: b l/srNsExportsEntry s }/mergeIntoNsExports
 : Collects sorted unique stage bucket ranks (`1`, `2`, `3`, `255`)
 : from
 : `items`.
+: @dc l8590018240
 v/l/u8/collectStageBuckets l/wsPreparedItem/items
     const l/u8/candidates l/u8: u8:1 u8:2 u8:3 u8:255 }.
     let buf/u8/out bufNew u8: u64:4.
@@ -967,6 +1013,7 @@ v/l/u8/collectStageBuckets l/wsPreparedItem/items
 
 : Validates a workspace of `.sl3` / `.sr3` modules using
 : `defaultIsStageR` for paths lacking an explicit extension.
+: @dc l8590018241
 pub v/vWorkspaceRes/parseAndValidateWorkspaceWithDialect
         l/srWorkspaceInput/inputs b/defaultIsStageR
     const tup: l/wsPreparedItem l/nsStrataEntry }/prep
@@ -1073,18 +1120,21 @@ pub v/vWorkspaceRes/parseAndValidateWorkspaceWithDialect
 : Validates a mixed `.sl3` / `.sr3` workspace (defaulting
 : extensionless
 : inputs to StageL 3).
+: @dc l8590018242
 pub v/vWorkspaceRes/parseAndValidateWorkspace
         l/srWorkspaceInput/inputs
     parseAndValidateWorkspaceWithDialect /inputs false.
 
 : Validates a StageR 3 workspace (defaulting extensionless inputs to
 : StageR 3).
+: @dc l8590018243
 pub v/vWorkspaceRes/parseAndValidateStagerWorkspace
         l/srWorkspaceInput/inputs
     parseAndValidateWorkspaceWithDialect /inputs true.
 
 : Returns `true` iff `ty` uses a StageR 3-only type constructor or
 : primitive (`workspace.rs::type_uses_stager`).
+: @dc l8590018244
 pub v/b/typeUsesStager srType/ty
     match field /ty kind:
         case primB: false.
@@ -1112,6 +1162,7 @@ pub v/b/typeUsesStager srType/ty
 
 : Returns `true` iff `expr` uses any StageR 3-only syntax, type, or
 : operator (`workspace.rs::expr_uses_stager`).
+: @dc l8590018245
 pub v/b/exprUsesStager srExpr/expr
     const u8/k field /expr kind:.
     if eq /k /ekInt
@@ -1168,6 +1219,7 @@ pub v/b/exprUsesStager srExpr/expr
     false.
 
 : Returns `true` iff `ar` uses any StageR 3-only construct.
+: @dc l8590018246
 pub v/b/anonRoutineUsesStager srAnonRoutine/ar
     if or field /ar isSlurpy: } typeUsesStager field /ar returnType:
         return true.
@@ -1178,6 +1230,7 @@ pub v/b/anonRoutineUsesStager srAnonRoutine/ar
     false.
 
 : Returns `true` iff `r` uses any StageR 3-only construct.
+: @dc l8590018247
 pub v/b/routineUsesStager srRoutineDecl/r
     if or field /r isSlurpy: } typeUsesStager field /r returnType:
         return true.
@@ -1196,6 +1249,7 @@ pub v/b/routineUsesStager srRoutineDecl/r
 
 : Returns `true` iff top-level `decl` uses any StageR 3-only construct
 : (`workspace.rs::top_decl_uses_stager`).
+: @dc l8590018248
 pub v/b/topDeclUsesStager srTopDecl/decl
     match /decl
         case posStruct srPosStructDecl/_s: false.
@@ -1210,12 +1264,14 @@ pub v/b/topDeclUsesStager srTopDecl/decl
         case routine srRoutineDecl/r: routineUsesStager /r.
 
 : Returns `true` iff `list` contains `target`.
+: @dc l8590018249
 v/b/dcListContains l/dc/list dc/target
     foreach dc/item: /list
         if eq /item /target } return true.
     false.
 
 : Collects top-level `dc` identities declared in `module`.
+: @dc l8590018250
 v/l/dc/collectTopDeclDcs srModule/module
     let buf/dc/out bufNew dc: len field /module items:.
     foreach srTopDecl/it: field /module items:
@@ -1248,6 +1304,7 @@ v/l/dc/collectTopDeclDcs srModule/module
     bufFreeze /out.
 
 : Filters `validatedByDc` for `module` (`localDcs`, `refDcs`, `isSr`).
+: @dc l8590018251
 v/l/srDcSymEntry/selectExtraDcImports
         l/srDcSymEntry/validatedByDc l/dc/localDcs l/dc/refDcs b/isSr
     let buf/srDcSymEntry/out
@@ -1273,6 +1330,7 @@ v/l/srDcSymEntry/selectExtraDcImports
     bufFreeze /out.
 
 : Merges `additions` into `acc` keyed by `dcId`.
+: @dc l8590018252
 v/l/srDcSymEntry/upsertValidatedByDc l/srDcSymEntry/acc
         l/srDcSymEntry/additions
     let l/srDcSymEntry/cur /acc.
@@ -1292,6 +1350,7 @@ v/l/srDcSymEntry/upsertValidatedByDc l/srDcSymEntry/acc
 
 : Validates a topologically ordered list of linked `(forbidSlInternal,
 : module, referencedDcs)` entries (`seed_linker` parity).
+: @dc l8590018253
 pub v/vWorkspaceRes/validateOrderedLinkedModules
         l/tup: b srModule l/dc }/ordered
     let l/srNsExportsEntry/nsExports l/srNsExportsEntry: }.
@@ -1357,6 +1416,7 @@ pub v/vWorkspaceRes/validateOrderedLinkedModules
 
 : Helper returning `true` iff StageR workspace `inputs` validates
 : cleanly.
+: @dc l8590018254
 v/b/wsOk l/srWorkspaceInput/inputs
     match parseAndValidateStagerWorkspace /inputs
         case ok srValidatedWorkspace/_w: true.
@@ -1364,6 +1424,7 @@ v/b/wsOk l/srWorkspaceInput/inputs
 
 : Helper returning `true` iff mixed workspace `inputs` validates
 : cleanly.
+: @dc l8590018255
 v/b/mixedWsOk l/srWorkspaceInput/inputs
     match parseAndValidateWorkspace /inputs
         case ok srValidatedWorkspace/_w: true.
@@ -1373,6 +1434,7 @@ v/b/mixedWsOk l/srWorkspaceInput/inputs
 : rules (match exhaustiveness, `result/void`, unguarded type cycles,
 : module-opaque `type` encapsulation, `bufFreeze` linearity, slurpy
 : calls, Stage 1 carrier bridging, and multi-stage overlays).
+: @dc l8590018256
 v/s/checkValidatorWorkspaceSelfTest
     test
         in

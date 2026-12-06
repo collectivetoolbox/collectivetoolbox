@@ -33,26 +33,33 @@ use std/formats/stager/ast:
 use std/formats/stager/lint: u64ToDecS }.
 
 : `buf/T` policy: allowed locally (StageL 3 private positions).
+: @dc l8590018151
 pub u8/bufPolicyLocalAllowed u8:0.
 
 : `buf/T` policy: disallowed anywhere in `ty`.
+: @dc l8590018152
 pub u8/bufPolicyDisallowed u8:1.
 
 : `buf/T` policy: top-level `buf/T` allowed on StageR 3 `let buf/T/x`,
 : while inner `T` forbids `buf/T`.
+: @dc l8590018153
 pub u8/bufPolicyStageRDirectOnly u8:2.
 
 : Void validation outcome (`:ok` or human-readable diagnostic
 : `s/err`).
+: @dc l8590017524
 pub enum vVoidRes: :ok s/err.
 
 : `srType` validation outcome.
+: @dc l8590017525
 pub enum vTypeRes: srType/ok s/err.
 
 : `l/srType` validation outcome.
+: @dc l8590017526
 pub enum vTypeListRes: l/srType/ok s/err.
 
 : Canonicalized StageL 3 positional `struct` definition.
+: @dc l8590017527
 pub struct srPosStructDef:
     option/s/namespace.
     s/originalName.
@@ -62,6 +69,7 @@ pub struct srPosStructDef:
     srSpan/span.
 
 : Canonicalized StageR 3 `brand` / module-opaque `type` definition.
+: @dc l8590017528
 pub struct srBrandDef:
     option/s/namespace.
     s/originalName.
@@ -72,9 +80,11 @@ pub struct srBrandDef:
     srSpan/span.
 
 : Canonicalized field `(name, ty, span)` of a StageR 3 named `struct`.
+: @dc l8590017529
 pub struct srNamedFieldDef: s/name srType/ty srSpan/span.
 
 : Canonicalized StageR 3 named-field `struct` definition.
+: @dc l8590017530
 pub struct srNamedStructDef:
     option/s/namespace.
     s/originalName.
@@ -84,9 +94,11 @@ pub struct srNamedStructDef:
     srSpan/span.
 
 : Canonicalized variant `(name, payload, span)` of a StageR 3 `enum`.
+: @dc l8590017531
 pub struct srEnumVarDef: s/name option/srType/payload srSpan/span.
 
 : Canonicalized StageR 3 closed `enum` definition.
+: @dc l8590017532
 pub struct srEnumDef:
     option/s/namespace.
     s/originalName.
@@ -96,6 +108,7 @@ pub struct srEnumDef:
     srSpan/span.
 
 : Canonicalized routine signature.
+: @dc l8590017533
 pub struct srRoutineSig:
     srType/returnType.
     l/srType/params.
@@ -106,12 +119,14 @@ pub struct srRoutineSig:
 
 : Statically resolved routine call target (`None` namespace = current
 : module).
+: @dc l8590017534
 pub struct srResolvedCall:
     option/s/namespace.
     s/routineName.
     srRoutineSig/sig.
 
 : Statically resolved module/imported constant target.
+: @dc l8590017535
 pub struct srResolvedVal:
     option/s/namespace.
     s/originalName.
@@ -119,6 +134,7 @@ pub struct srResolvedVal:
     option/dc/dcId.
 
 : Imported constant payload inside `srImportedSym`.
+: @dc l8590017536
 pub struct srImportedVal:
     s/namespace.
     s/originalName.
@@ -126,12 +142,14 @@ pub struct srImportedVal:
     option/dc/dcId.
 
 : Imported routine payload inside `srImportedSym`.
+: @dc l8590017537
 pub struct srImportedRoutine:
     s/namespace.
     s/originalName.
     srRoutineSig/sig.
 
 : Resolved imported symbol entry.
+: @dc l8590017538
 pub enum srImportedSym:
     srImportedVal/valSym.
     srImportedRoutine/routineSym.
@@ -141,24 +159,31 @@ pub enum srImportedSym:
     srEnumDef/enumSym.
 
 : Local identifier -> canonical `(namespace, name)` type entry.
+: @dc l8590017539
 pub struct srLocalTypeEntry: s/localName srCanonTypeKey/key.
 
 : `dc` -> canonical `(namespace, name)` type entry.
+: @dc l8590017540
 pub struct srDcTypeEntry: dc/dcId srCanonTypeKey/key.
 
 : `dc` -> original symbol identifier entry.
+: @dc l8590017541
 pub struct srDcNameEntry: dc/dcId s/name.
 
 : `dc` -> `srImportedSym` entry.
+: @dc l8590017542
 pub struct srDcSymEntry: dc/dcId srImportedSym/sym.
 
 : Exported constant `(name, ty, dcId)` entry in `srNsExports`.
+: @dc l8590017543
 pub struct srValExportEntry: s/name srType/ty option/dc/dcId.
 
 : Exported routine overload set `(name, sigs)` entry in `srNsExports`.
+: @dc l8590017544
 pub struct srRoutineExportEntry: s/name l/srRoutineSig/sigs.
 
 : Exported symbol table of a validated namespace stratum.
+: @dc l8590017545
 pub struct srNsExports:
     l/srValExportEntry/values.
     l/srRoutineExportEntry/routines.
@@ -173,10 +198,12 @@ pub struct srNsExports:
     l/srDcSymEntry/byDc.
 
 : `srNsExports` validation outcome.
+: @dc l8590017546
 pub enum vNsExportsRes: srNsExports/ok s/err.
 
 : Canonical definition tables used for type shape, cycle, and `eq`
 : checks.
+: @dc l8590017547
 pub struct srTypeDefs:
     l/srPosStructDef/structDefs.
     l/srBrandDef/brandTypes.
@@ -186,6 +213,7 @@ pub struct srTypeDefs:
 : Symbol-resolution environment used to canonicalize syntactic
 : `srType`
 : nodes.
+: @dc l8590017548
 pub struct srTypeEnv:
     b/isStageR.
     b/forbidSlInternal.
@@ -197,13 +225,16 @@ pub struct srTypeEnv:
     l/srDcNameEntry/topDcNames.
 
 : DFS visit mark for unguarded recursive type-cycle detection.
+: @dc l8590017549
 struct typeCycleMark: srCanonTypeKey/key u8/state.
 
 : Formats a `srSpan` as `<line>:<col>`.
+: @dc l8590018154
 pub v/s/formatSpan srSpan/sp
     cat u64ToDecS field /sp line: } } ":" u64ToDecS field /sp col:.
 
 : Formats a comma-separated parameter type list for diagnostics.
+: @dc l8590018155
 pub v/s/formatParamTypes l/srType/params
     let buf/s/parts bufNew s: len /params.
     foreach srType/p: /params
@@ -211,6 +242,7 @@ pub v/s/formatParamTypes l/srType/params
     implode ", " bufFreeze /parts.
 
 : Constructs an empty `srNsExports` table.
+: @dc l8590018156
 pub v/srNsExports/emptyNsExports
     structNew srNsExports:
         values: l/srValExportEntry: }
@@ -228,6 +260,7 @@ pub v/srNsExports/emptyNsExports
 
 : Returns `true` iff `name` ends with `StageLInternal` (ASCII
 : case-insensitive).
+: @dc l8590018157
 pub v/b/isStagelInternalName s/name
     test
         in "fooStageLInternal"
@@ -267,6 +300,7 @@ pub v/b/isStagelInternalName s/name
 
 : Returns `true` iff `ty` syntactically or canonically names a
 : `*StageLInternal` type.
+: @dc l8590018158
 pub v/b/typeRefsSlInternal srType/ty
     match field /ty kind:
         case structRef srTypeRef/tr:
@@ -287,6 +321,7 @@ pub v/b/typeRefsSlInternal srType/ty
             false.
 
 : Looks up `name` in `entries`.
+: @dc l8590018159
 pub v/option/srCanonTypeKey/lookupLocalTypeKey
         l/srLocalTypeEntry/entries s/name
     foreach srLocalTypeEntry/e: /entries
@@ -295,6 +330,7 @@ pub v/option/srCanonTypeKey/lookupLocalTypeKey
     option/srCanonTypeKey:none.
 
 : Looks up `d` in `entries`.
+: @dc l8590018160
 pub v/option/srCanonTypeKey/lookupDcTypeKey l/srDcTypeEntry/entries
         dc/d
     foreach srDcTypeEntry/e: /entries
@@ -303,6 +339,7 @@ pub v/option/srCanonTypeKey/lookupDcTypeKey l/srDcTypeEntry/entries
     option/srCanonTypeKey:none.
 
 : Looks up `d` in `topDcNames`.
+: @dc l8590018161
 pub v/option/s/lookupDcName l/srDcNameEntry/entries dc/d
     foreach srDcNameEntry/e: /entries
         if eq field /e dcId: } /d
@@ -310,6 +347,7 @@ pub v/option/s/lookupDcName l/srDcNameEntry/entries dc/d
     option/s:none.
 
 : Looks up `key` in `structDefs`.
+: @dc l8590018162
 pub v/option/srPosStructDef/findPosStructDef l/srPosStructDef/defs
         srCanonTypeKey/key
     foreach srPosStructDef/d: /defs
@@ -321,6 +359,7 @@ pub v/option/srPosStructDef/findPosStructDef l/srPosStructDef/defs
     option/srPosStructDef:none.
 
 : Looks up `key` in `brandTypes`.
+: @dc l8590018163
 pub v/option/srBrandDef/findBrandDef l/srBrandDef/defs
         srCanonTypeKey/key
     foreach srBrandDef/d: /defs
@@ -332,6 +371,7 @@ pub v/option/srBrandDef/findBrandDef l/srBrandDef/defs
     option/srBrandDef:none.
 
 : Looks up `key` in `namedStructs`.
+: @dc l8590018164
 pub v/option/srNamedStructDef/findNamedStructDef
         l/srNamedStructDef/defs srCanonTypeKey/key
     foreach srNamedStructDef/d: /defs
@@ -343,6 +383,7 @@ pub v/option/srNamedStructDef/findNamedStructDef
     option/srNamedStructDef:none.
 
 : Looks up `key` in `enums`.
+: @dc l8590018165
 pub v/option/srEnumDef/findEnumDef l/srEnumDef/defs srCanonTypeKey/key
     foreach srEnumDef/d: /defs
         if
@@ -353,6 +394,7 @@ pub v/option/srEnumDef/findEnumDef l/srEnumDef/defs srCanonTypeKey/key
     option/srEnumDef:none.
 
 : Builds a canonical `structRef` `srType`.
+: @dc l8590018166
 pub v/srType/mkCanonStructType srCanonTypeKey/key
     structNew srType:
         kind: srTypeKind:structRef srTypeRef:canon /key
@@ -360,6 +402,7 @@ pub v/srType/mkCanonStructType srCanonTypeKey/key
     }.
 
 : Builds a canonical `nominalRef` `srType`.
+: @dc l8590018167
 pub v/srType/mkCanonNominalType srCanonTypeKey/key
     structNew srType:
         kind: srTypeKind:nominalRef srTypeRef:canon /key
@@ -367,6 +410,7 @@ pub v/srType/mkCanonNominalType srCanonTypeKey/key
     }.
 
 : Resolves a struct/nominal identifier or `dc/` reference in `env`.
+: @dc l8590018168
 v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
         srSpan/span
     const b/forbid field /env forbidSlInternal:.
@@ -550,6 +594,7 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                         formatSpan /span.
 
 : Canonicalizes a list of `srType` nodes in `env`.
+: @dc l8590018169
 pub v/vTypeListRes/canonicalizeSrTypeList l/srType/tys srTypeEnv/env
         srSpan/span
     let buf/srType/out bufNew srType: len /tys.
@@ -568,6 +613,7 @@ pub v/vTypeListRes/canonicalizeSrTypeList l/srType/tys srTypeEnv/env
 
 : Canonicalizes syntactic struct and nominal references inside `ty`
 : according to `env`.
+: @dc l8590018170
 pub v/vTypeRes/canonicalizeSrType srType/ty srTypeEnv/env srSpan/span
     const srTypeKind/k field /ty kind:.
     const l/srType/args field /ty args:.
@@ -650,12 +696,14 @@ pub v/vTypeRes/canonicalizeSrType srType/ty srTypeEnv/env srSpan/span
                 vTypeRes:ok /ty.
 
 : Returns `true` iff `list` contains `key`.
+: @dc l8590018171
 pub v/b/canonKeyListContains l/srCanonTypeKey/list srCanonTypeKey/key
     foreach srCanonTypeKey/item: /list
         if eq /item /key } return true.
     false.
 
 : Returns `true` iff `ty` syntactically is or contains `buf/T`.
+: @dc l8590018172
 pub v/b/typeIsOrContainsBuf srType/ty
     match field /ty kind:
         case buf: true.
@@ -665,6 +713,7 @@ pub v/b/typeIsOrContainsBuf srType/ty
             false.
 
 : Recursive helper for `typeContainsBufWithDefs`.
+: @dc l8590018173
 v/b/visitTypeContainsBuf srType/ty srTypeDefs/defs
         l/srCanonTypeKey/visiting
     match field /ty kind:
@@ -743,6 +792,7 @@ v/b/visitTypeContainsBuf srType/ty srTypeDefs/defs
         else false.
 
 : Returns `true` iff any field of `nsd` transitively holds `buf/T`.
+: @dc l8590018174
 v/b/namedStructFieldsContainBuf srNamedStructDef/nsd srTypeDefs/defs
         l/srCanonTypeKey/nextV
     foreach srNamedFieldDef/nf: field /nsd fields:
@@ -752,6 +802,7 @@ v/b/namedStructFieldsContainBuf srNamedStructDef/nsd srTypeDefs/defs
 
 : Returns `true` iff any variant payload of `ed` transitively holds
 : `buf/T`.
+: @dc l8590018175
 v/b/enumPayloadsContainBuf srEnumDef/ed srTypeDefs/defs
         l/srCanonTypeKey/nextV
     foreach srEnumVarDef/vd: field /ed variants:
@@ -764,12 +815,14 @@ v/b/enumPayloadsContainBuf srEnumDef/ed srTypeDefs/defs
 
 : Returns `true` iff canonical `ty` is `buf/T` or transitively holds
 : one.
+: @dc l8590018176
 pub v/b/typeContainsBufWithDefs srType/ty srTypeDefs/defs
     visitTypeContainsBuf /ty /defs l/srCanonTypeKey: }.
 
 : Returns `true` iff `ty` is neither `void`, `never`, nor
 : syntactically
 : `buf/T`.
+: @dc l8590018177
 pub v/b/typeCanBeElement srType/ty
     match field /ty kind:
         case primVoid: false.
@@ -778,11 +831,13 @@ pub v/b/typeCanBeElement srType/ty
 
 : Returns `true` iff `ty` can appear inside `l/T`, `option/T`,
 : `result/T`, or `buf/T`.
+: @dc l8590018178
 pub v/b/typeCanBeElementWithDefs srType/ty srTypeDefs/defs
     and typeCanBeElement /ty } not typeContainsBufWithDefs /ty /defs.
 
 : Validates StageR 3 stored value, field, parameter, and element
 : shapes.
+: @dc l8590018179
 pub v/vVoidRes/checkStagerValueTypeShape srType/ty srTypeDefs/defs
         srSpan/span
     if not typeCanBeElementWithDefs /ty /defs
@@ -802,6 +857,7 @@ pub v/vVoidRes/checkStagerValueTypeShape srType/ty srTypeDefs/defs
 
 : Validates whether canonicalized `ty` is well-formed under `isStageR`
 : and `bufPolicy`.
+: @dc l8590018180
 pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
         b/isStageR u8/bufPolicy srSpan/span
     const l/srType/args field /ty args:.
@@ -1064,6 +1120,7 @@ pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
 
 : Collects direct unguarded value-size edges from `ty` (`l/T` and
 : `buf/T` heap-indirect and break cycles).
+: @dc l8590018181
 v/l/srCanonTypeKey/collectDirectValueEdges srType/ty
     match field /ty kind:
         case structRef srTypeRef/tr:
@@ -1092,6 +1149,7 @@ v/l/srCanonTypeKey/collectDirectValueEdges srType/ty
         else l/srCanonTypeKey: }.
 
 : Collects all direct value-size neighbor keys of `key` in `defs`.
+: @dc l8590018182
 v/l/srCanonTypeKey/directEdgesForKey srCanonTypeKey/key
         srTypeDefs/defs
     let buf/srCanonTypeKey/out bufNew srCanonTypeKey: u64:4.
@@ -1121,12 +1179,14 @@ v/l/srCanonTypeKey/directEdgesForKey srCanonTypeKey/key
 
 : Looks up `key` in `marks` (`0` = unvisited, `1` = visiting, `2` =
 : visited).
+: @dc l8590018183
 v/u8/lookupCycleMark l/typeCycleMark/marks srCanonTypeKey/key
     foreach typeCycleMark/m: /marks
         if eq field /m key: } /key } return field /m state:.
     u8:0.
 
 : Updates `key` to `newState` in `marks`.
+: @dc l8590018184
 v/l/typeCycleMark/setCycleMark l/typeCycleMark/marks
         srCanonTypeKey/key u8/newState
     let buf/typeCycleMark/out
@@ -1144,9 +1204,11 @@ v/l/typeCycleMark/setCycleMark l/typeCycleMark/marks
     bufFreeze /out.
 
 : DFS result `(marks, optErr)` for `checkUnguardedTypeCycles`.
+: @dc l8590017550
 struct cycleDfsRes: l/typeCycleMark/marks option/s/err.
 
 : Recursive DFS helper for `checkUnguardedTypeCycles`.
+: @dc l8590018185
 v/cycleDfsRes/dfsTypeCycles srCanonTypeKey/key srTypeDefs/defs
         l/typeCycleMark/marks l/s/stack
     const u8/st lookupCycleMark /marks /key.
@@ -1183,6 +1245,7 @@ v/cycleDfsRes/dfsTypeCycles srCanonTypeKey/key srTypeDefs/defs
 
 : Rejects unguarded infinite-size recursive value-type cycles across
 : `defs`.
+: @dc l8590018186
 pub v/vVoidRes/checkUnguardedTypeCycles srTypeDefs/defs
     let buf/srCanonTypeKey/allKeys bufNew srCanonTypeKey: u64:32.
     foreach srPosStructDef/sd: field /defs structDefs:
@@ -1221,6 +1284,7 @@ pub v/vVoidRes/checkUnguardedTypeCycles srTypeDefs/defs
 
 : Validates that `pub dc/<shorthand>` uses only Short Dc or Format Dc
 : IDs.
+: @dc l8590018187
 pub v/vVoidRes/checkPubDcShorthand dc/d srSpan/span
     if or isSome dcShort /d } } isSome dcFormat /d
         return vVoidRes:ok.
@@ -1235,12 +1299,14 @@ pub v/vVoidRes/checkPubDcShorthand dc/d srSpan/span
 
 : Returns `true` when `actual` satisfies `expected` (exact match or
 : `never`).
+: @dc l8590018188
 pub v/b/typesCompatible srType/actual srType/expected
     or
         eq /actual /expected
         eq /actual mkPrimType srTypeKind:primNever.
 
 : Recursive helper for `typeSupportsEq`.
+: @dc l8590018189
 v/b/visitTypeSupportsEq srType/ty srTypeDefs/defs b/isStageR
         l/srCanonTypeKey/visiting
     const l/srType/args field /ty args:.
@@ -1370,6 +1436,7 @@ v/b/visitTypeSupportsEq srType/ty srTypeDefs/defs b/isStageR
                 else false.
 
 : Returns `true` iff all positional fields of `sd` support `eq`.
+: @dc l8590018190
 v/b/posStructFieldsSupportEq srPosStructDef/sd srTypeDefs/defs
         b/isStageR l/srCanonTypeKey/nv
     foreach srType/f: field /sd fields:
@@ -1378,6 +1445,7 @@ v/b/posStructFieldsSupportEq srPosStructDef/sd srTypeDefs/defs
     true.
 
 : Returns `true` iff all variant payloads of `ed` support `eq`.
+: @dc l8590018191
 v/b/enumPayloadsSupportEq srEnumDef/ed srTypeDefs/defs b/isStageR
         l/srCanonTypeKey/nv
     foreach srEnumVarDef/vd: field /ed variants:
@@ -1389,12 +1457,14 @@ v/b/enumPayloadsSupportEq srEnumDef/ed srTypeDefs/defs b/isStageR
     true.
 
 : Returns `true` iff `ty` supports structural `eq` / `ne`.
+: @dc l8590018192
 pub v/b/typeSupportsEq srType/ty srTypeDefs/defs b/isStageR
     visitTypeSupportsEq /ty /defs /isStageR l/srCanonTypeKey: }.
 
 : Returns `true` iff `ty` is a StageR 3 fixed-width integer
 : (`u8`..`u128`,
 : `i32`..`i128`).
+: @dc l8590018193
 pub v/b/isStagerFixedInt srType/ty
     match field /ty kind:
         case primU8: true.
@@ -1407,6 +1477,7 @@ pub v/b/isStagerFixedInt srType/ty
         else false.
 
 : Returns `true` iff `ty` is an unsigned fixed-width StageR 3 integer.
+: @dc l8590018194
 pub v/b/isStagerUnsignedInt srType/ty
     match field /ty kind:
         case primU8: true.
@@ -1417,18 +1488,21 @@ pub v/b/isStagerUnsignedInt srType/ty
 
 : Returns `true` iff `ty` is a StageR 3 integer (`isStagerFixedInt` or
 : `int`).
+: @dc l8590018195
 pub v/b/isStagerInteger srType/ty
     or isStagerFixedInt /ty } eq /ty mkPrimType srTypeKind:primInt.
 
 : Returns `true` iff `ty` is a StageR 3 numeric type
 : (`isStagerInteger`
 : or `rat`).
+: @dc l8590018196
 pub v/b/isStagerNumeric srType/ty
     or isStagerInteger /ty } eq /ty mkPrimType srTypeKind:primRat.
 
 : Returns `true` when `conv dst: src` in StageR 3 is statically
 : lossless
 : (returns `dst` directly rather than `result/dst`).
+: @dc l8590018197
 pub v/b/isStagerWideningConv srType/src srType/dst
     if eq /src /dst } return true.
     const srType/listDc
@@ -1484,6 +1558,7 @@ pub v/b/isStagerWideningConv srType/src srType/dst
 : Bridges Stage 1 carrier structs (`std/i128::i128Val`,
 : `std/u128::u128Val`, `std/bigint::bigInt`, `std/rat::ratVal`,
 : `std/dctf::dcVal`) to native StageR 3 primitive types.
+: @dc l8590018198
 pub v/srType/bridgeStage1TypeForStager srType/ty
     match field /ty kind:
         case structRef srTypeRef/tr:
@@ -1540,6 +1615,7 @@ pub v/srType/bridgeStage1TypeForStager srType/ty
         else /ty.
 
 : Returns the fixed prefix parameter count of `sig`.
+: @dc l8590018199
 pub v/u64/sigFixedArity srRoutineSig/sig
     const u64/n len field /sig params:.
     if field /sig isSlurpy:
@@ -1548,6 +1624,7 @@ pub v/u64/sigFixedArity srRoutineSig/sig
         /n.
 
 : Returns `true` iff `argTys` satisfy `sig` (`never`-compatible).
+: @dc l8590018200
 pub v/b/sigMatchesArgTypes srRoutineSig/sig l/srType/argTys
     const l/srType/params field /sig params:.
     if field /sig isSlurpy:
@@ -1599,6 +1676,7 @@ pub v/b/sigMatchesArgTypes srRoutineSig/sig l/srType/argTys
         true.
 
 : Validates argument count and types against `sig`.
+: @dc l8590018201
 pub v/vVoidRes/sigCheckCallArgTypes srRoutineSig/sig l/srType/argTys
         s/arityOwner s/mismatchOwner srSpan/span
     const l/srType/params field /sig params:.
@@ -1694,6 +1772,7 @@ pub v/vVoidRes/sigCheckCallArgTypes srRoutineSig/sig l/srType/argTys
         vVoidRes:ok.
 
 : Returns `true` iff `exp` exports any type with `name`.
+: @dc l8590018202
 pub v/b/exportsHasTypeName srNsExports/exp s/name
     foreach srPosStructDef/d: field /exp structs:
         if eq field /d originalName: } /name } return true.
@@ -1706,6 +1785,7 @@ pub v/b/exportsHasTypeName srNsExports/exp s/name
     false.
 
 : Returns `true` iff `exp` exports any constant with `name`.
+: @dc l8590018203
 pub v/b/exportsHasValName srNsExports/exp s/name
     foreach srValExportEntry/v: field /exp values:
         if eq field /v name: } /name } return true.
@@ -1713,6 +1793,7 @@ pub v/b/exportsHasValName srNsExports/exp s/name
 
 : Returns `true` iff `exp` exports any symbol (type, constant, or
 : routine) with `name`.
+: @dc l8590018204
 pub v/b/exportsHasAnyName srNsExports/exp s/name
     if or exportsHasTypeName /exp /name } exportsHasValName /exp /name
         return true.
@@ -1721,6 +1802,7 @@ pub v/b/exportsHasAnyName srNsExports/exp s/name
     false.
 
 : Bridges every parameter in `params` via `bridgeStage1TypeForStager`.
+: @dc l8590018205
 v/l/srType/bridgeParamList l/srType/params
     let buf/srType/out bufNew srType: len /params.
     foreach srType/p: /params
@@ -1729,6 +1811,7 @@ v/l/srType/bridgeParamList l/srType/params
 
 : Merges a higher-stage `newer` `srNsExports` stratum onto `base`,
 : rejecting cross-stratum `pub` collisions (`merge_overlay`).
+: @dc l8590018206
 pub v/vNsExportsRes/mergeNsOverlay srNsExports/base srNsExports/newer
         s/nsKey
     foreach srPosStructDef/d: field /newer structs:

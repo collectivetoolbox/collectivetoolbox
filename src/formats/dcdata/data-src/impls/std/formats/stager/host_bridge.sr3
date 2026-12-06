@@ -66,30 +66,36 @@ use std/formats/stager/validator_workspace:
 }.
 
 : Encodes `text` into UTF-8 / DcTF `l/u8`.
+: @dc l8590017923
 v/l/u8/sToDctfBytes s/text
     encodeDcsDctf dcsFromS /text.
 
 : Decodes UTF-8 / DcTF `bytes` into `option/s`.
+: @dc l8590017924
 v/option/s/dctfBytesToS l/u8/bytes
     match decodeDcsDctf /bytes
         case ok dcs/d: option/s:some sFromDcs /d.
         case err error/_e: option/s:none.
 
 : Decodes DcTF `bytes` into `option/l/dc`.
+: @dc l8590017925
 v/option/l/dc/dctfBytesToTokens l/u8/bytes
     match decodeDcsDctf /bytes
         case ok dcs/d: option/l/dc:some dcsToList /d.
         case err error/_e: option/l/dc:none.
 
 : Encodes `tokens` into DcTF `l/u8`.
+: @dc l8590017926
 v/l/u8/tokensToDctfBytes l/dc/tokens
     encodeDcsDctf conv dcs: /tokens.
 
 : Encodes a single `dc` into DcTF `l/u8`.
+: @dc l8590017927
 v/l/u8/dcToDctfBytes dc/ch
     encodeDcsDctf conv dcs: l/dc: /ch }.
 
 : Formats an `error` value into an ASCII tag `l/u8`.
+: @dc l8590017928
 v/l/u8/errorToBytes error/e
     match /e
         case overflow: b"overflow".
@@ -105,27 +111,32 @@ v/l/u8/errorToBytes error/e
         case numberOutsideUnicodeRange: b"numberOutsideUnicodeRange".
 
 : Converts `result/l/u8` into `(ok, payloadOrErrTag)`.
+: @dc l8590017929
 v/tup: b l/u8 }/bytesResToTup result/l/u8/res
     match /res
         case ok l/u8/bs: tupNew: true /bs }.
         case err error/e: tupNew: false errorToBytes /e } }.
 
 : Converts `result/s` into `(ok, utf8BytesOrErrTag)`.
+: @dc l8590017930
 v/tup: b l/u8 }/strResToTup result/s/res
     match /res
         case ok s/txt: tupNew: true sToDctfBytes /txt } }.
         case err error/e: tupNew: false errorToBytes /e } }.
 
 : Normalizes StageL 3 `.sl3` source bytes -> `(ok, outOrErrTag)`.
+: @dc l8590017931
 pub v/tup: b l/u8 }/bridgeNormalizeSl3 l/u8/input
     bytesResToTup normalizeStagel3 /input.
 
 : Normalizes StageR 3 `.sr3` source bytes -> `(ok, outOrErrTag)`.
+: @dc l8590017932
 pub v/tup: b l/u8 }/bridgeNormalizeSr3 l/u8/input
     bytesResToTup normalizeStager3 /input.
 
 : Decodes a normalized `.sli3`/`.sri3` literal interior -> `(ok,
 : bytes)`.
+: @dc l8590017933
 pub v/tup: b l/u8 }/bridgeDecodeSri3Body l/u8/body
     bytesResToTup decodeSri3LiteralBody /body.
 
@@ -133,6 +144,7 @@ pub v/tup: b l/u8 }/bridgeDecodeSri3Body l/u8/body
 : (`255`) source file, returning
 : `([filesChecked, unwrapOrTotal, unwrapOrVerified],
 : [violations, unwrapOrUnverified, unwrapOrWarnings])`.
+: @dc l8590017934
 pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
         u8/langKind l/u8/relPathUtf8 l/u8/sourceUtf8
     runLintBridge /langKind /relPathUtf8 /sourceUtf8.
@@ -141,6 +153,7 @@ pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
 : (`isSr=false`)
 : or `.sr3` (`isSr=true`), enforcing `<= 70` cols when `strict` is
 : true.
+: @dc l8590017935
 pub v/tup: b l/u8 }/bridgeFormatModuleDcTokens l/u8/dctfBytes b/isSr
         b/strict
     const l/dc/tokens
@@ -164,6 +177,7 @@ pub v/tup: b l/u8 }/bridgeFormatModuleDcTokens l/u8/dctfBytes b/isSr
 
 : Formats a standalone Token-Dc top-level declaration (`dctfBytes`) to
 : `.sl3` (`isSr = false`) or `.sr3` (`isSr = true`).
+: @dc l8590017936
 pub v/tup: b l/u8 }/bridgeFormatTopDeclDcTokens l/u8/dctfBytes b/isSr
     const l/dc/tokens
         match dctfBytesToTokens /dctfBytes
@@ -182,6 +196,7 @@ pub v/tup: b l/u8 }/bridgeFormatTopDeclDcTokens l/u8/dctfBytes b/isSr
 : Reconstructs and formats a `Dc 2240..2241` routine decomposition
 : into
 : `.sl3` or `.sr3` source text.
+: @dc l8590017937
 pub v/tup: b l/u8 }/bridgeFormatRoutineDecompDcTokens l/u8/dctfBytes
         l/u8/nameUtf8 b/isPub b/pubDcSyntax l/u8/optDcDctf
         b/forceStager
@@ -231,6 +246,7 @@ pub v/tup: b l/u8 }/bridgeFormatRoutineDecompDcTokens l/u8/dctfBytes
 
 : Decodes and re-encodes one or more Token-Dc modules (`dctfBytes`) ->
 : `(ok, reencodedDctfListOrEmpty)`.
+: @dc l8590017938
 pub v/tup: b l/l/u8 }/bridgeRoundtripModulesDcTokens l/u8/dctfBytes
     const l/dc/tokens
         match dctfBytesToTokens /dctfBytes
@@ -248,6 +264,7 @@ pub v/tup: b l/l/u8 }/bridgeRoundtripModulesDcTokens l/u8/dctfBytes
     tupNew: true bufFreeze /out } }.
 
 : Decodes and re-encodes a standalone `Dc 2206..2207` test suite.
+: @dc l8590017939
 pub v/tup: b l/u8 }/bridgeRoundtripTestSuiteDcTokens l/u8/dctfBytes
     const l/dc/tokens
         match dctfBytesToTokens /dctfBytes
@@ -266,6 +283,7 @@ pub v/tup: b l/u8 }/bridgeRoundtripTestSuiteDcTokens l/u8/dctfBytes
 : UTF-8
 : and formats it (`strict` enforces `<= 70` cols) -> `(ok,
 : outOrErrUtf8)`.
+: @dc l8590017940
 pub v/tup: b l/u8 }/bridgeFormatSource l/u8/sourceUtf8 b/isSr b/strict
     const s/src
         match dctfBytesToS /sourceUtf8
@@ -302,6 +320,7 @@ pub v/tup: b l/u8 }/bridgeFormatSource l/u8/sourceUtf8 b/isSr b/strict
 : Parses `.sl3` (`isSr = false`) or `.sr3` (`isSr = true`) source
 : UTF-8
 : into canonical module Token-Dc DcTF bytes -> `(ok, dctfOrErrUtf8)`.
+: @dc l8590017941
 pub v/tup: b l/u8 }/bridgeParseSourceToModuleDcTokens l/u8/sourceUtf8
         b/isSr
     const s/src
@@ -325,6 +344,7 @@ pub v/tup: b l/u8 }/bridgeParseSourceToModuleDcTokens l/u8/sourceUtf8
 : Parses raw `.sr3` source bytes directly via
 : `std/formats/stager/parser::tryParseSr3WithDeclLines` ->
 : `(ok, dctfBytes, declLines, errUtf8)`.
+: @dc l8590017942
 pub v/tup: b l/u8 l/u64 l/u8 }/bridgeParseSr3WithDeclLines
         l/u8/sourceBytes
     const tup: b l/dc l/u64 l/u8 }/res
@@ -340,6 +360,7 @@ pub v/tup: b l/u8 l/u64 l/u8 }/bridgeParseSr3WithDeclLines
 
 : Returns `true` iff standalone top-level declaration `dctfBytes` uses
 : any StageR-only type, construct, or slurpy parameter.
+: @dc l8590017943
 pub v/b/bridgeTopDeclUsesStager l/u8/dctfBytes
     match dctfBytesToTokens /dctfBytes
         case none: false.
@@ -351,6 +372,7 @@ pub v/b/bridgeTopDeclUsesStager l/u8/dctfBytes
 : Returns `true` iff standalone `Dc 2240..2241` routine `dctfBytes`
 : uses
 : any StageR-only type, construct, or slurpy parameter.
+: @dc l8590017944
 pub v/b/bridgeAnonRoutineUsesStager l/u8/dctfBytes
     match dctfBytesToTokens /dctfBytes
         case none: false.
@@ -361,6 +383,7 @@ pub v/b/bridgeAnonRoutineUsesStager l/u8/dctfBytes
 
 : Decodes `(hasPath, pathUtf8, sourceUtf8)` tuples into
 : `l/srWorkspaceInput`, returning `(ok, inputs, errUtf8)`.
+: @dc l8590017945
 v/tup: b l/srWorkspaceInput l/u8 }/decodeWorkspaceInputs
         l/tup: b l/u8 l/u8 }/rawInputs
     let buf/srWorkspaceInput/ibuf
@@ -396,6 +419,7 @@ v/tup: b l/srWorkspaceInput l/u8 }/decodeWorkspaceInputs
 
 : Validates a workspace of `(hasPath, pathUtf8, sourceUtf8)` modules
 : with `defaultIsStageR` -> `(ok, errUtf8)`.
+: @dc l8590017946
 pub v/tup: b l/u8 }/bridgeValidateWorkspace
         l/tup: b l/u8 l/u8 }/rawInputs b/defaultIsStageR
     const tup: b l/srWorkspaceInput l/u8 }/di
@@ -411,6 +435,7 @@ pub v/tup: b l/u8 }/bridgeValidateWorkspace
 
 : Validates a topologically ordered list of `(forbidSlInternal,
 : modDctfBytes, refDcsDctfBytes)` Token-Dc modules -> `(ok, errUtf8)`.
+: @dc l8590017947
 pub v/tup: b l/u8 }/bridgeValidateOrderedModules
         l/tup: b l/u8 l/u8 }/rawOrdered
     let buf/tup: b srModule l/dc }/obuf
@@ -437,6 +462,7 @@ pub v/tup: b l/u8 }/bridgeValidateOrderedModules
         case err s/e: tupNew: false sToDctfBytes /e } }.
 
 : Parses an unsigned ASCII decimal `u128` byte slice.
+: @dc l8590017948
 v/option/u128/parseDecU128Ascii l/u8/ascii
     if eq len /ascii } u64:0 } return option/u128:none.
     let u128/acc u128:0.
@@ -453,6 +479,7 @@ v/option/u128/parseDecU128Ascii l/u8/ascii
 
 : Inserts `: @dc l<id>` directives `(oneBasedLine, decEntityIdAscii)`
 : into `originalUtf8` -> `(ok, updatedUtf8OrErrUtf8)`.
+: @dc l8590017949
 pub v/tup: b l/u8 }/bridgeInsertDcDirectives l/u8/originalUtf8
         l/tup: u64 l/u8 }/rawInsertions
     const s/orig
@@ -478,6 +505,7 @@ pub v/tup: b l/u8 }/bridgeInsertDcDirectives l/u8/originalUtf8
 
 : Scans `(pathUtf8, sourceUtf8)` files for unassigned `: @dc` sites ->
 : `(ok, l/tup: fileIdx oneBasedLine classDctf labelUtf8 }, errUtf8)`.
+: @dc l8590017950
 pub v/tup: b l/tup: u64 u64 l/u8 l/u8 } l/u8 }/bridgeScanUnassigned
         l/tup: l/u8 l/u8 }/fileInputs b/onlyStructs
     let buf/tup: b l/u8 l/u8 }/rawBuf
@@ -542,6 +570,7 @@ pub v/tup: b l/tup: u64 u64 l/u8 l/u8 } l/u8 }/bridgeScanUnassigned
 : System-graph declaration artifacts
 : `[subjDctf, nsKeyUtf8, nsPathDctf, nameUtf8, labelUtf8, [flags],
 : classDctf, docUtf8, predDctf, decompDctf, suiteDctf]`.
+: @dc l8590017951
 pub v/tup: b l/l/l/u8 l/u8 }/bridgeCompileArtifacts
         l/tup: l/u8 l/u8 }/fileInputs
     let buf/tup: b l/u8 l/u8 }/rawBuf
@@ -620,6 +649,7 @@ pub v/tup: b l/l/l/u8 l/u8 }/bridgeCompileArtifacts
 
 : Self-test verifying `host_bridge` roundtrips across normalization,
 : linting, formatting, workspace validation, and artifact compilation.
+: @dc l8590017952
 v/b/checkHostBridgeSelfTest
     test
         in

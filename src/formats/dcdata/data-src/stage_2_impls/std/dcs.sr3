@@ -563,6 +563,7 @@ pub v/result/dcs/decodeDcsDctf l/u8/bytes
         result/dcs:err error:invalidEncoding.
 
 : Concatenates zero or more mixed-mode `s` strings in linear time.
+: @dc l8590017672
 pub v/s/cat: l/s/parts
     test
         in
@@ -575,6 +576,7 @@ pub v/s/cat: l/s/parts
 
 : Concatenates zero or more pure `dcs` Document Character strings in
 : linear time.
+: @dc l8590017673
 pub v/dcs/cat: l/dcs/parts
     test
         in
@@ -586,6 +588,7 @@ pub v/dcs/cat: l/dcs/parts
     implode conv dcs: l/dc: } } /parts.
 
 : Concatenates zero or more `l/u8` byte slices in linear time.
+: @dc l8590017674
 pub v/l/u8/cat: l/l/u8/parts
     test
         in

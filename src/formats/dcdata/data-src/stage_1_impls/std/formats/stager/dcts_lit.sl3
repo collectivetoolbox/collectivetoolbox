@@ -37,6 +37,7 @@ use std/formats/stagel/chars:
 : Strictly parses decoded UTF-8 bytes of a StageR 3 `"..."` Dcts
 : string
 : literal into `dcVal` Document Characters -> `(ok, chars, errMsg)`.
+: @dc l8590017565
 pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
         u64/line
     test
@@ -127,6 +128,7 @@ pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
 : non-empty little-endian `u32` `limbs` into `[Dc 6, f199, (Dc 11),
 : ...
 : Dc 7]`.
+: @dc l8590017566
 v/l/dcVal/encodeBigIntDcNumber b/isNeg l/u32/limbs
     const u64/m len /limbs.
     if eq /m u64:0
@@ -164,6 +166,7 @@ v/l/dcVal/encodeBigIntDcNumber b/isNeg l/u32/limbs
 
 : Parses an arbitrary-precision `int:<decimal>` literal into `f199`
 : `DcNumber` Token Dcs -> `(matchedIntPrefix, ok, tokens, errMsg)`.
+: @dc l8590017567
 pub v/tup: b b l/dcVal l/u8 }/parseBigIntLiteralTokens l/u8/word
         u64/line u64/col
     test

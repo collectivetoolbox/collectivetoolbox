@@ -31,55 +31,72 @@ use std/formats/stager/ast:
 
 : Sentinel `u32` returned when a token is not in the queried Short or
 : Format Dc region.
+: @dc l8590017761
 pub u32/noRoleId u32:4294967295.
 
 : Decoded `(dc, nextPos)` step.
+: @dc l8590017451
 pub struct dcStep: dc/val u64/nextPos.
 
 : Decoded `(option/dc, nextPos)` step.
+: @dc l8590017452
 pub struct optDcStep: option/dc/val u64/nextPos.
 
 : Decoded `(b, nextPos)` step.
+: @dc l8590017453
 pub struct boolStep: b/val u64/nextPos.
 
 : Decoded `(s, nextPos)` step.
+: @dc l8590017454
 pub struct strStep: s/val u64/nextPos.
 
 : Decoded `(l/s, nextPos)` step.
+: @dc l8590017455
 pub struct strListStep: l/s/val u64/nextPos.
 
 : Decoded `(l/dc, nextPos)` step.
+: @dc l8590017456
 pub struct dcsListStep: l/dc/val u64/nextPos.
 
 : Decoded `(l/u8, nextPos)` step.
+: @dc l8590017457
 pub struct bytesStep: l/u8/val u64/nextPos.
 
 : Decoded `(u64, nextPos)` step.
+: @dc l8590017458
 pub struct u64Step: u64/val u64/nextPos.
 
 : Decoded `(int, nextPos)` step.
+: @dc l8590017459
 pub struct intStep: int/val u64/nextPos.
 
 : Decoded `(srIntLit, nextPos)` step.
+: @dc l8590017460
 pub struct intLitStep: srIntLit/val u64/nextPos.
 
 : Decoded `(srSymTarget, nextPos)` step.
+: @dc l8590017461
 pub struct symStep: srSymTarget/val u64/nextPos.
 
 : Decoded `(srTypeRef, nextPos)` step.
+: @dc l8590017462
 pub struct typeRefStep: srTypeRef/val u64/nextPos.
 
 : Decoded `(srType, nextPos)` step.
+: @dc l8590017463
 pub struct typeStep: srType/val u64/nextPos.
 
 : Decoded `(option/srType, nextPos)` step.
+: @dc l8590017464
 pub struct optTypeStep: option/srType/val u64/nextPos.
 
 : Decoded `(l/srComment, nextPos)` step.
+: @dc l8590017465
 pub struct commentsStep: l/srComment/val u64/nextPos.
 
 : Builds a synthetic `srSpan` at `(line, pos + 1)` matching Rust
 : `Decoder::span`.
+: @dc l8590017762
 pub v/srSpan/spanAt u64/line u64/pos
     structNew srSpan:
         line: if eq /line u64:0 } u64:1 /line
@@ -87,6 +104,7 @@ pub v/srSpan/spanAt u64/line u64/pos
     }.
 
 : Returns the Short Dc ID at `pos` in `tokens`, or `noRoleId`.
+: @dc l8590017763
 pub v/u32/shortSidAt l/dc/tokens u64/pos
     match get /tokens /pos
         case none: /noRoleId.
@@ -96,6 +114,7 @@ pub v/u32/shortSidAt l/dc/tokens u64/pos
                 case none: /noRoleId.
 
 : Returns the Format ID `u32` at `pos` in `tokens`, or `noRoleId`.
+: @dc l8590017764
 pub v/u32/formatIdAt l/dc/tokens u64/pos
     match get /tokens /pos
         case none: /noRoleId.
@@ -114,6 +133,7 @@ pub v/u32/formatIdAt l/dc/tokens u64/pos
 
 : Returns `true` iff `(isPub, dcOpt)` uses `pub dc/<shorthand>` syntax
 : (Short or Format Dc).
+: @dc l8590017765
 pub v/b/isPubDcSyntax b/isPub option/dc/dcOpt
     if not /isPub } return false.
     match /dcOpt
@@ -121,6 +141,7 @@ pub v/b/isPubDcSyntax b/isPub option/dc/dcOpt
         case some dc/d: or isSome dcShort /d } } isSome dcFormat /d.
 
 : Expects Short Dc `expectedSid` at `pos`, returning `pos + 1`.
+: @dc l8590017766
 pub v/result/u64/expectShortSid l/dc/tokens u64/pos u32/expectedSid
     if eq shortSidAt /tokens /pos } /expectedSid
         result/u64:ok wrapAdd /pos u64:1.
@@ -128,6 +149,7 @@ pub v/result/u64/expectShortSid l/dc/tokens u64/pos u32/expectedSid
         result/u64:err error:parseFailure.
 
 : Reads a boolean token (`Dc 517` true or `Dc 518` false) at `pos`.
+: @dc l8590017767
 pub v/result/boolStep/readBoolTok l/dc/tokens u64/pos
     const u32/sid shortSidAt /tokens /pos.
     if eq /sid u32:517
@@ -147,6 +169,7 @@ pub v/result/boolStep/readBoolTok l/dc/tokens u64/pos
 
 : Reads a single atom `dc` at `pos` (consuming `Dc 255` escape or
 : `Dc 2239` quote if present).
+: @dc l8590017768
 pub v/result/dcStep/readAtomDc l/dc/tokens u64/pos
     const dc/tok okOr? get /tokens /pos } error:parseFailure.
     const u32/sid shortSidAt /tokens /pos.
@@ -187,6 +210,7 @@ pub v/result/dcStep/readAtomDc l/dc/tokens u64/pos
             }.
 
 : Reads an optional atom `dc` (`Dc 316` -> `none`, else `readAtomDc`).
+: @dc l8590017769
 pub v/result/optDcStep/readOptAtomDc l/dc/tokens u64/pos
     if eq shortSidAt /tokens /pos } u32:316
         result/optDcStep:ok
@@ -205,6 +229,7 @@ pub v/result/optDcStep/readOptAtomDc l/dc/tokens u64/pos
 : Checks that `c` is a valid Unicode scalar value (`<= 0x10FFFF`, not
 : a
 : surrogate `0xD800..=0xDFFF`).
+: @dc l8590017770
 v/b/isUnicodeScalarDc dc/c
     const u128/u u128FromDc /c.
     and
@@ -212,6 +237,7 @@ v/b/isUnicodeScalarDc dc/c
         not and ge /u u128:55296 } le /u u128:57343.
 
 : Reads a `Dc 270 .. Dc 271` identifier at `pos` into `s`.
+: @dc l8590017771
 pub v/result/strStep/readIdentS l/dc/tokens u64/pos
     let u64/cur expectShortSid? /tokens /pos u32:270.
     let buf/dc/out bufNew dc: u64:16.
@@ -250,6 +276,7 @@ pub v/result/strStep/readIdentS l/dc/tokens u64/pos
         }.
 
 : Reads `srSymTarget` (`Dc 270` ident or atom `dc`) at `pos`.
+: @dc l8590017772
 pub v/result/symStep/readSymTarget l/dc/tokens u64/pos
     if eq shortSidAt /tokens /pos } u32:270
         const strStep/is readIdentS? /tokens /pos.
@@ -267,6 +294,7 @@ pub v/result/symStep/readSymTarget l/dc/tokens u64/pos
             }.
 
 : Reads `srTypeRef` (`Dc 270` ident or atom `dc`) at `pos`.
+: @dc l8590017773
 pub v/result/typeRefStep/readTypeRef l/dc/tokens u64/pos
     if eq shortSidAt /tokens /pos } u32:270
         const strStep/is readIdentS? /tokens /pos.
@@ -285,6 +313,7 @@ pub v/result/typeRefStep/readTypeRef l/dc/tokens u64/pos
 
 : Reads escaped literal payload `l/dc` up to unescaped `Dc 261`
 : (`EndLiteral`).
+: @dc l8590017774
 pub v/result/dcsListStep/readEscapedLiteralDcs l/dc/tokens
         u64/startPos
     let buf/dc/out bufNew dc: u64:16.
@@ -313,6 +342,7 @@ pub v/result/dcsListStep/readEscapedLiteralDcs l/dc/tokens
 
 : Collects consecutive single-line (`Dc 246`/`247`..`248`) or block
 : (`Dc 249`/`250`..`251`) comments starting at `pos`.
+: @dc l8590017775
 pub v/result/commentsStep/collectComments l/dc/tokens u64/pos u64/line
     let buf/srComment/out bufNew srComment: u64:4.
     const u64/n len /tokens.
@@ -371,6 +401,7 @@ pub v/result/commentsStep/collectComments l/dc/tokens u64/pos u64/line
         structNew commentsStep: val: bufFreeze /out } nextPos: /cur }.
 
 : Reads one `f228` (`FileName`) segment inside a `f229` (`FilePath`).
+: @dc l8590017776
 v/result/strStep/readFileNameSeg l/dc/tokens u64/pos
     let u64/cur expectShortSid? /tokens /pos u32:511.
     if ne formatIdAt /tokens /cur } u32:228
@@ -392,6 +423,7 @@ v/result/strStep/readFileNameSeg l/dc/tokens u64/pos
 
 : Reads a canonical `f229` (`FilePath`) Token Dc sequence into path
 : segments `l/s`.
+: @dc l8590017777
 pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
     let u64/cur expectShortSid? /tokens /pos u32:511.
     if ne formatIdAt /tokens /cur } u32:229
@@ -428,6 +460,7 @@ pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
 
 : Converts a Base64 numeral digit `dc` (`Dc 127 .. Dc 190` or padding
 : `Dc 195`) to `0..=64` (`64` = padding `Dc 195`).
+: @dc l8590017778
 v/result/u8/base64DigitVal dc/tok
     const u32/sid okOr? dcShort /tok } error:parseFailure.
     if and ge /sid u32:127 } le /sid u32:190
@@ -438,6 +471,7 @@ v/result/u8/base64DigitVal dc/tok
         result/u8:err error:parseFailure.
 
 : Reads a `Dc 6 [f199] ... Dc 7` non-negative integer as `u64`.
+: @dc l8590017779
 pub v/result/u64Step/readDcNumberU64 l/dc/tokens u64/pos
     let u64/cur expectShortSid? /tokens /pos u32:6.
     if eq formatIdAt /tokens /cur } u32:199
@@ -467,6 +501,7 @@ pub v/result/u64Step/readDcNumberU64 l/dc/tokens u64/pos
 
 : Reads a typed integer literal (`Dc 6 <fmt> [Dc 11] <digits> Dc 7`)
 : into `srIntLit`.
+: @dc l8590017780
 pub v/result/intLitStep/readTypedIntLit l/dc/tokens u64/pos
     let u64/cur expectShortSid? /tokens /pos u32:6.
     const u32/fmt formatIdAt /tokens /cur.
@@ -523,6 +558,7 @@ pub v/result/intLitStep/readTypedIntLit l/dc/tokens u64/pos
         structNew intLitStep: val: /lit nextPos: /cur }.
 
 : Decodes a `Dc 203 .. Dc 204` encapsulated binary byte literal.
+: @dc l8590017781
 pub v/result/bytesStep/readBinaryBytes l/dc/tokens u64/pos
     let u64/cur expectShortSid? /tokens /pos u32:203.
     let option/u64/expLen option/u64:none.
@@ -591,6 +627,7 @@ pub v/result/bytesStep/readBinaryBytes l/dc/tokens u64/pos
 
 : Returns `true` iff `tokens[pos]` starts a `[type]` or
 : `[stagel_type]`.
+: @dc l8590017782
 pub v/b/peekStartsSrOrGeneralType l/dc/tokens u64/pos
     if ne formatIdAt /tokens /pos } /noRoleId } return true.
     const u32/sid shortSidAt /tokens /pos.
@@ -621,6 +658,7 @@ pub v/b/peekStartsSrOrGeneralType l/dc/tokens u64/pos
                                                     eq /sid u32:2679.
 
 : Skips one `Dc 262 .. Dc 263` general type or one `srType` at `pos`.
+: @dc l8590017783
 pub v/result/u64/skipOneTypeOrSrType l/dc/tokens u64/pos
     if eq shortSidAt /tokens /pos } u32:262
         let u64/depth u64:1.
@@ -646,6 +684,7 @@ pub v/result/u64/skipOneTypeOrSrType l/dc/tokens u64/pos
     result/u64:ok field /ts nextPos:.
 
 : Reads a canonical StageL 3 / StageR 3 static type at `pos`.
+: @dc l8590017784
 pub v/result/typeStep/readSrType l/dc/tokens u64/pos
     const u32/sid shortSidAt /tokens /pos.
     const u64/next wrapAdd /pos u64:1.
@@ -802,6 +841,7 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
         structNew typeStep: val: mkPrimType /fk } nextPos: /next }.
 
 : Reads an optional `srType` (`Dc 316` -> `none`, else `readSrType`).
+: @dc l8590017785
 pub v/result/optTypeStep/readOptSrType l/dc/tokens u64/pos
     if eq shortSidAt /tokens /pos } u32:316
         result/optTypeStep:ok

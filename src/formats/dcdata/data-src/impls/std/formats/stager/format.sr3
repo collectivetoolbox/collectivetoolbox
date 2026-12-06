@@ -46,13 +46,16 @@ use std/formats/stager/lint: u64ToDecS }.
 
 : Desugaring step `(expr, nextCounter)` for StageL 3 `ekInlineCall`
 : (`__sl3_anon_i`).
+: @dc l8590017466
 struct sl3AnonStep: srExpr/expr u64/nextCounter.
 
 : Desugaring step `(decl, nextCounter)` for StageL 3 `srTopDecl`.
+: @dc l8590017467
 struct sl3DeclStep: srTopDecl/decl u64/nextCounter.
 
 : Desugars `ekInlineCall` expressions into StageL 3 nested routines
 : (`__sl3_anon_i`), matching `build_sl3_desugared_inline_call_items`.
+: @dc l8590017814
 v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
     const u8/k field /expr kind:.
     if eq /k /ekAnonRoutine
@@ -200,6 +203,7 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
 
 : Validates StageL 3 dialect compatibility on `item` and desugars
 : `ekInlineCall` nodes when `isStageR` is `false`.
+: @dc l8590017815
 v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item
         b/isStageR u64/counter
     if /isStageR
@@ -255,6 +259,7 @@ v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item
 
 : Formats a single already-prepared `srTopDecl` into canonical source
 : lines (always ending with `'\n'`).
+: @dc l8590017816
 v/result/s/formatPreparedTopDecl srTopDecl/item
     match /item
         case comment srComment/c:
@@ -459,18 +464,21 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
 
 : Formats a single top-level item (`srTopDecl`) into canonical `.sl3`
 : source lines (always ending with `'\n'`).
+: @dc l8590017817
 pub v/result/s/formatTopDeclToSl3 srTopDecl/item
     const sl3DeclStep/ps prepareTopDeclForDialect? /item false u64:0.
     formatPreparedTopDecl field /ps decl:.
 
 : Formats a single top-level item (`srTopDecl`) into canonical `.sr3`
 : source lines (always ending with `'\n'`).
+: @dc l8590017818
 pub v/result/s/formatTopDeclToSr3 srTopDecl/item
     const sl3DeclStep/ps prepareTopDeclForDialect? /item true u64:0.
     formatPreparedTopDecl field /ps decl:.
 
 : Formats a `srModule` into canonical `.sl3` (`isStageR = false`) or
 : `.sr3` (`isStageR = true`) source text.
+: @dc l8590017819
 v/result/s/formatModuleWithDialect srModule/module b/isStageR
     if ne field /module isStageR: } /isStageR
         return result/s:err error:parseFailure.
@@ -530,16 +538,19 @@ v/result/s/formatModuleWithDialect srModule/module b/isStageR
     result/s:ok implode "" bufFreeze /parts.
 
 : Formats a StageL 3 `srModule` into canonical `.sl3` source text.
+: @dc l8590017820
 pub v/result/s/formatModuleToSl3 srModule/module
     formatModuleWithDialect /module false.
 
 : Formats a StageR 3 `srModule` into canonical `.sr3` source text.
+: @dc l8590017821
 pub v/result/s/formatModuleToSr3 srModule/module
     formatModuleWithDialect /module true.
 
 : Formats a StageL 3 `srModule` into canonical `.sl3` source text and
 : enforces strict `<= 70`-column / 4-space / verb-blank-line
 : invariants.
+: @dc l8590017822
 pub v/result/s/formatModuleToSl3Strict srModule/module
     const s/out formatModuleToSl3? /module.
     verifyStrictFormattedLines? /out.
@@ -548,6 +559,7 @@ pub v/result/s/formatModuleToSl3Strict srModule/module
 : Formats a StageR 3 `srModule` into canonical `.sr3` source text and
 : enforces strict `<= 70`-column / 4-space / verb-blank-line
 : invariants.
+: @dc l8590017823
 pub v/result/s/formatModuleToSr3Strict srModule/module
     const s/out formatModuleToSr3? /module.
     verifyStrictFormattedLines? /out.
@@ -555,12 +567,14 @@ pub v/result/s/formatModuleToSr3Strict srModule/module
 
 : Formats a StageL 3 Token Dc stream (`Dc 2192..2193`) directly into
 : strict `<= 70`-column `.sl3` source text.
+: @dc l8590017824
 pub v/result/s/formatDcTokensToSl3Strict l/dc/tokens
     const srModule/m decodeModuleFromDcTokens? /tokens.
     formatModuleToSl3Strict /m.
 
 : Formats a StageR 3 Token Dc stream (`Dc 2221..2222`) directly into
 : strict `<= 70`-column `.sr3` source text.
+: @dc l8590017825
 pub v/result/s/formatDcTokensToSr3Strict l/dc/tokens
     const srModule/m decodeModuleFromDcTokens? /tokens.
     formatModuleToSr3Strict /m.
@@ -568,6 +582,7 @@ pub v/result/s/formatDcTokensToSr3Strict l/dc/tokens
 : Formats either a StageL 3 (`Dc 2192..2193`) or StageR 3
 : (`Dc 2221..2222`) Token Dc stream into strict `<= 70`-column source
 : text according to its module envelope.
+: @dc l8590017826
 pub v/result/s/formatDcTokensStrict l/dc/tokens
     const srModule/m decodeModuleFromDcTokens? /tokens.
     if field /m isStageR:
@@ -578,6 +593,7 @@ pub v/result/s/formatDcTokensStrict l/dc/tokens
 : Self-test verifying `decodeModuleFromDcTokens` ->
 : `formatModuleToSl3Strict` / `formatModuleToSr3Strict` and
 : `encodeModuleToDcTokens` on sample StageL 3 and StageR 3 modules.
+: @dc l8590017827
 v/b/checkFormatSampleModule
     test
         in

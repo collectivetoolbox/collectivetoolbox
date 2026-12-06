@@ -35,17 +35,21 @@ use std/formats/stager/decode_prim:
 use std/formats/stager/lint: splitSourceLines }.
 
 : Strict maximum line length (in Unicode scalar columns) for `.sr3`.
+: @dc l8590017850
 pub u64/maxSrLineCols u64:70.
 
 : Decoded `(u128, nextPos)` step when scanning `@L<num>@` in Dcts.
+: @dc l8590017470
 struct u128Step: u128/val u64/nextPos.
 
 : Returns the number of Unicode scalar columns in `text`.
+: @dc l8590017851
 pub v/u64/sCols s/text
     len dcsFromS /text.
 
 : Returns the current line column count of `out` (characters after the
 : last `'\n'`, or total characters if `out` has no newline).
+: @dc l8590017852
 pub v/u64/curLineCols s/out
     const l/dc/chars conv l/dc: dcsFromS /out.
     const u64/n len /chars.
@@ -59,6 +63,7 @@ pub v/u64/curLineCols s/out
 : Returns the leading space indent of the active trailing line of
 : `out`,
 : or `fallbackIndent` when `out` contains no newline yet.
+: @dc l8590017853
 pub v/u64/activeLineIndent s/out u64/fallbackIndent
     const l/dc/chars conv l/dc: dcsFromS /out.
     const u64/n len /chars.
@@ -85,6 +90,7 @@ pub v/u64/activeLineIndent s/out u64/fallbackIndent
 : Trims the last `count` ASCII spaces from `out` when `out` ends with
 : a
 : freshly indented line of width `count`.
+: @dc l8590017854
 pub v/s/trimTrailingIndent s/out u64/count
     const l/dc/chars conv l/dc: dcsFromS /out.
     const u64/n len /chars.
@@ -94,6 +100,7 @@ pub v/s/trimTrailingIndent s/out u64/count
         case none: /out.
 
 : Builds an `s` containing `count` copies of scalar `ch`.
+: @dc l8590017855
 pub v/s/repeatDc s/unit u64/count
     if eq /count u64:0 } return "".
     let buf/s/parts bufNew s: /count.
@@ -104,10 +111,12 @@ pub v/s/repeatDc s/unit u64/count
     implode "" bufFreeze /parts.
 
 : Builds an `s` of `indent` ASCII space characters.
+: @dc l8590017856
 pub v/s/indentSpaces u64/indent
     repeatDc " " /indent.
 
 : Formats a `u128` integer as lowercase hexadecimal `l/dc`.
+: @dc l8590017857
 v/l/dc/u128ToLowerHexDcs u128/val
     if eq /val u128:0 } return l/dc: dc:u30 }.
     let buf/dc/rev bufNew dc: u64:32.
@@ -134,6 +143,7 @@ v/l/dc/u128ToLowerHexDcs u128/val
     bufFreeze /out.
 
 : Formats a `u8` byte as a 2-digit lowercase hex `l/dc`.
+: @dc l8590017858
 v/l/dc/u8ToHex2Dcs u8/b
     : Reason for fallback: shift count u32:4 < 8-bit width of u8.
     const u8/hi unwrapOr shr /b u32:4 } u8:0.
@@ -153,6 +163,7 @@ v/l/dc/u8ToHex2Dcs u8/b
 : Tries reading an unsigned `u128` Dc numeral (`Dc 6 [f199] <digits>
 : Dc 7`)
 : starting at `pos` in `dclist` (for `@L<id>@` local references).
+: @dc l8590017859
 v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
     if ne shortSidAt /dclist /pos } u32:6
         return option/u128Step:none.
@@ -189,6 +200,7 @@ v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
 
 : Converts `dclist` to canonical Dcts characters matching
 : `dclist_to_dcts_string` in `dcts.rs`.
+: @dc l8590017860
 pub v/l/dc/dcsToDctsChars l/dc/dclist
     let buf/dc/out bufNew dc: wrapAdd len /dclist } u64:8.
     const u64/n len /dclist.
@@ -254,6 +266,7 @@ pub v/l/dc/dcsToDctsChars l/dc/dclist
 
 : Renders `chars` with StageL/StageR `/`-escapes (`hexAbove7e` escapes
 : bytes `> 0x7E` as `/xHH` for `b"..."`).
+: @dc l8590017861
 v/l/dc/slashEscapeChars l/dc/chars b/hexAbove7e
     let buf/dc/out bufNew dc: wrapAdd len /chars } u64:8.
     foreach dc/c: /chars
@@ -293,6 +306,7 @@ v/l/dc/slashEscapeChars l/dc/chars b/hexAbove7e
     bufFreeze /out.
 
 : Renders a `b"..."` byte literal into StageL/StageR source text.
+: @dc l8590017862
 pub v/s/renderByteLiteral l/u8/bytes
     test
         in b"a/0/n/"//"
@@ -309,6 +323,7 @@ pub v/s/renderByteLiteral l/u8/bytes
     sFromDcs conv dcs: bufFreeze /out.
 
 : Renders a `"..."` Dcts `s` literal into StageR 3 source text.
+: @dc l8590017863
 pub v/s/renderDctsLiteral l/dc/value
     test
         in l/dc: dc:u48 dc:u69 dc:u20 dc:u40 dc:256 }
@@ -324,6 +339,7 @@ pub v/s/renderDctsLiteral l/dc/value
 : Segments a validated mixed-mode `s` character list into atomic units
 : (`[Dc 255, escaped]`, `Dc 203..Dc 204` binary frames, or single
 : Dcs).
+: @dc l8590017864
 pub v/result/l/l/dc/sAtomicUnits l/dc/chars
     let buf/l/dc/units bufNew l/dc: len /chars.
     const u64/n len /chars.
@@ -356,6 +372,7 @@ pub v/result/l/l/dc/sAtomicUnits l/dc/chars
 
 : Splits `bytes` into `b"..."` literal chunks fitting within
 : `maxSrLineCols` at `chunkIndent`.
+: @dc l8590017865
 v/result/l/s/splitByteLiteralChunks l/u8/bytes u64/chunkIndent
         u64/lastTrailingCols
     let buf/s/chunks bufNew s: u64:4.
@@ -405,6 +422,7 @@ v/result/l/s/splitByteLiteralChunks l/u8/bytes u64/chunkIndent
     result/l/s:ok bufFreeze /chunks.
 
 : Flattens `units[start..end]` into a single `l/dc`.
+: @dc l8590017866
 v/l/dc/flattenUnitSlice l/l/dc/units u64/start u64/end
     let buf/dc/out bufNew dc: wrapSub /end /start.
     let u64/i /start.
@@ -417,6 +435,7 @@ v/l/dc/flattenUnitSlice l/l/dc/units u64/start u64/end
 
 : Splits atomic `s` `units` into `"..."` Dcts chunks fitting within
 : `maxSrLineCols` at `chunkIndent`.
+: @dc l8590017867
 v/l/s/splitDctsLiteralChunks l/l/dc/units u64/chunkIndent
         u64/lastTrailingCols
     let buf/s/chunks bufNew s: u64:4.
@@ -465,6 +484,7 @@ v/l/s/splitDctsLiteralChunks l/l/dc/units u64/chunkIndent
 
 : Appends a balanced binary `concat` tree of rendered literal `chunks`
 : onto `out`.
+: @dc l8590017868
 v/s/appendChunksBinaryConcat s/out l/s/chunks u64/indent
         u64/trailingCols s/emptyLit
     const u64/n len /chunks.
@@ -519,6 +539,7 @@ v/s/appendChunksBinaryConcat s/out l/s/chunks u64/indent
 
 : Appends a `b"..."` literal onto `out`, wrapping into a balanced
 : `concat` tree when exceeding `maxSrLineCols`.
+: @dc l8590017869
 pub v/result/s/appendByteLiteralWrapped s/out l/u8/bytes u64/indent
         u64/trailingCols
     const s/full renderByteLiteral /bytes.
@@ -562,6 +583,7 @@ pub v/result/s/appendByteLiteralWrapped s/out l/u8/bytes u64/indent
 : balanced `concat` tree along atomic `s` unit boundaries when
 : exceeding
 : `maxSrLineCols`.
+: @dc l8590017870
 pub v/result/s/appendDctsLiteralWrapped s/out l/dc/value u64/indent
         u64/trailingCols
     const s/full renderDctsLiteral /value.
@@ -604,6 +626,7 @@ pub v/result/s/appendDctsLiteralWrapped s/out l/dc/value u64/indent
 
 : Returns `true` iff `c` is Unicode whitespace for comment
 : word-wrapping.
+: @dc l8590017871
 v/b/isCommentWsDc dc/c
     const u128/u u128FromDc /c.
     or
@@ -611,6 +634,7 @@ v/b/isCommentWsDc dc/c
         or eq /u u128:9 } or eq /u u128:13 } eq /u u128:10.
 
 : Trims trailing whitespace from `text`.
+: @dc l8590017872
 pub v/s/trimEndWsS s/text
     const l/dc/chars conv l/dc: dcsFromS /text.
     let u64/end len /chars.
@@ -627,6 +651,7 @@ pub v/s/trimEndWsS s/text
         case none: "".
 
 : Trims leading whitespace from `text`.
+: @dc l8590017873
 v/s/trimStartWsS s/text
     const l/dc/chars conv l/dc: dcsFromS /text.
     const u64/n len /chars.
@@ -644,6 +669,7 @@ v/s/trimStartWsS s/text
         case none: "".
 
 : Splits `text` on runs of whitespace into non-empty words.
+: @dc l8590017874
 v/l/s/splitWsWordsS s/text
     const l/dc/chars conv l/dc: dcsFromS /text.
     const u64/n len /chars.
@@ -674,6 +700,7 @@ v/l/s/splitWsWordsS s/text
     bufFreeze /words.
 
 : Returns `true` iff `s` starts with `prefix`.
+: @dc l8590017875
 pub v/b/sStartsWith s/text s/prefix
     const l/dc/tc conv l/dc: dcsFromS /text.
     const l/dc/pc conv l/dc: dcsFromS /prefix.
@@ -683,6 +710,7 @@ pub v/b/sStartsWith s/text s/prefix
         case none: false.
 
 : Returns `true` iff `text` ends with `suffix`.
+: @dc l8590017876
 pub v/b/sEndsWith s/text s/suffix
     const l/dc/tc conv l/dc: dcsFromS /text.
     const l/dc/sc conv l/dc: dcsFromS /suffix.
@@ -693,6 +721,7 @@ pub v/b/sEndsWith s/text s/suffix
 
 : Formats one `: ...` comment (wrapping to `<= 70` columns, clamping
 : divider rules, and preserving `@dc` directives).
+: @dc l8590017877
 pub v/s/formatCommentLine u64/indent srComment/comment
     const s/pad indentSpaces /indent.
     const s/trimmedEnd trimEndWsS field /comment text:.
@@ -747,6 +776,7 @@ pub v/s/formatCommentLine u64/indent srComment/comment
 
 : Formats a declaration header prefix (comments, `: @dc ...`, indent,
 : `const` / `pub [dc/<sh>]`).
+: @dc l8590017878
 pub v/s/formatDeclHeaderPrefix u64/indent l/srComment/commentsBefore
         b/isPub b/pubDcSyntax option/dc/dcId option/s/privateKw
     let buf/s/parts bufNew s: wrapAdd len /commentsBefore } u64:4.
@@ -779,6 +809,7 @@ pub v/s/formatDeclHeaderPrefix u64/indent l/srComment/commentsBefore
 : Formats a top-level `use path: items }.` import statement, wrapping
 : to
 : 4-space indented lines when exceeding `maxSrLineCols`.
+: @dc l8590017879
 pub v/s/formatUseImport srUseDecl/u
     let buf/s/out bufNew s: u64:8.
     foreach srComment/c: field /u commentsBefore:
@@ -816,6 +847,7 @@ pub v/s/formatUseImport srUseDecl/u
 
 : Returns `true` iff `line` starts a top-level verb header (`v/...`,
 : `pub v/...`, or `pub dc/<sh> v/...`).
+: @dc l8590017880
 v/b/isTopLevelVerbHeaderLine s/line
     if or sStartsWith /line "v//" } sStartsWith /line "pub v//"
         return true.
@@ -838,6 +870,7 @@ v/b/isTopLevelVerbHeaderLine s/line
 : Verifies that every line in `formatted` obeys strict `<= 70`-column,
 : 4-space indentation, no-trailing-space, and blank-line-before-verb
 : rules (`verify_strict_formatted_lines` in `format.rs`).
+: @dc l8590017881
 pub v/result/void/verifyStrictFormattedLines s/formatted
     const l/s/lines splitSourceLines /formatted.
     const u64/n len /lines.

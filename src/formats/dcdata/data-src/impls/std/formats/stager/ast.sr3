@@ -26,22 +26,28 @@ ns std/formats/stager/ast.
 use std/dcs: cat formatDcShorthand }.
 
 : 1-based `(line, col)` source or Token-Dc span.
+: @dc l8590017416
 pub struct srSpan: u64/line u64/col.
 
 : Single-line or block source comment attached to a declaration or
 : statement.
+: @dc l8590017417
 pub struct srComment: b/inline s/text srSpan/span.
 
 : Identifier or explicit `dc/<shorthand>` symbol reference.
+: @dc l8590017418
 pub enum srSymTarget: s/ident dc/dcId.
 
 : Canonicalized `(namespace, originalName)` type key.
+: @dc l8590017419
 pub struct srCanonTypeKey: option/s/namespace s/name.
 
 : User-defined `struct`, `brand`, `type`, or `enum` reference.
+: @dc l8590017420
 pub enum srTypeRef: s/ident dc/dcId srCanonTypeKey/canon.
 
 : Tag classifying a StageL 3 / StageR 3 static type constructor.
+: @dc l8590017421
 pub enum srTypeKind:
     :primB.
     :primU8.
@@ -70,9 +76,11 @@ pub enum srTypeKind:
     srTypeRef/nominalRef.
 
 : Recursive static type node (`args` holds element/slot types).
+: @dc l8590017422
 pub struct srType: srTypeKind/kind l/srType/args.
 
 : Typed integer literal payload across StageL 3 and StageR 3.
+: @dc l8590017423
 pub enum srIntLit:
     u8/u8Val.
     i32/i32Val.
@@ -84,9 +92,11 @@ pub enum srIntLit:
     int/intVal.
 
 : Routine formal parameter (`TYPE/name`).
+: @dc l8590017424
 pub struct srParam: srType/ty s/name srSpan/span.
 
 : Named struct field declaration (`TYPE/name.`).
+: @dc l8590017425
 pub struct srFieldDecl:
     srType/ty.
     s/name.
@@ -94,6 +104,7 @@ pub struct srFieldDecl:
     srSpan/span.
 
 : Algebraic `enum` variant declaration (`:unitVar.` or `TYPE/var.`).
+: @dc l8590017426
 pub struct srEnumVarDecl:
     s/name.
     option/srType/payload.
@@ -101,9 +112,11 @@ pub struct srEnumVarDecl:
     srSpan/span.
 
 : Single imported item inside a `use` statement (`target [as alias]`).
+: @dc l8590017427
 pub struct srUseItem: srSymTarget/target option/s/alias srSpan/span.
 
 : Top-level `use path: ... }.` import clause.
+: @dc l8590017428
 pub struct srUseDecl:
     l/s/path.
     l/srUseItem/items.
@@ -111,9 +124,11 @@ pub struct srUseDecl:
     srSpan/span.
 
 : Named struct constructor field initializer (`name: val`).
+: @dc l8590017429
 pub struct srFieldInit: s/name srExpr/val srSpan/span.
 
 : Shallow `match` `case` arm (`case variant [TYPE/binding]: body`).
+: @dc l8590017430
 pub struct srMatchArm:
     s/variant.
     option/srParam/binding.
@@ -122,10 +137,12 @@ pub struct srMatchArm:
     srSpan/span.
 
 : Item inside a `Dc 2213 .. Dc 2214` lexical code block.
+: @dc l8590017431
 pub enum srBlockItem: srComment/comment srExpr/expr.
 
 : Single `in ... out ...` inline test case (`expKind`: `0` = void,
 : `1` = fault, `2` = expr in `expExpr[0]`).
+: @dc l8590017432
 pub struct srTestCase:
     l/srExpr/inputs.
     u8/expKind.
@@ -133,10 +150,12 @@ pub struct srTestCase:
     srSpan/span.
 
 : Routine `test` suite block (`Dc 2206 .. Dc 2207`).
+: @dc l8590017433
 pub struct srTestBlock: option/s/label l/srTestCase/cases srSpan/span.
 
 : Anonymous routine value (`Dc 2240 .. Dc 2241`, `bodyBox` holds
 : body).
+: @dc l8590017434
 pub struct srAnonRoutine:
     srType/returnType.
     l/srParam/params.
@@ -146,6 +165,7 @@ pub struct srAnonRoutine:
 
 : Named routine declaration (`Dc 2203 .. Dc 2204`, `bodyBox` holds
 : body).
+: @dc l8590017435
 pub struct srRoutineDecl:
     b/isPub.
     b/pubDcSyntax.
@@ -161,6 +181,7 @@ pub struct srRoutineDecl:
     srSpan/span.
 
 : StageL 3 positional `struct` declaration (`Dc 2217 .. Dc 2218`).
+: @dc l8590017436
 pub struct srPosStructDecl:
     b/isPub.
     b/pubDcSyntax.
@@ -172,6 +193,7 @@ pub struct srPosStructDecl:
     srSpan/span.
 
 : StageR 3 named-field `struct` declaration (`Dc 2224 .. Dc 2225`).
+: @dc l8590017437
 pub struct srNamedStructDecl:
     b/isPub.
     b/pubDcSyntax.
@@ -183,6 +205,7 @@ pub struct srNamedStructDecl:
     srSpan/span.
 
 : StageR 3 `brand` or module-opaque `type` declaration (`Dc 2223`).
+: @dc l8590017438
 pub struct srBrandDecl:
     b/isPub.
     b/pubDcSyntax.
@@ -194,6 +217,7 @@ pub struct srBrandDecl:
     srSpan/span.
 
 : StageR 3 algebraic `enum` declaration (`Dc 2230 .. Dc 2231`).
+: @dc l8590017439
 pub struct srEnumDecl:
     b/isPub.
     b/pubDcSyntax.
@@ -206,6 +230,7 @@ pub struct srEnumDecl:
 
 : Top-level `const` (`Dc 2199`) or `pub` (`Dc 2200`) constant
 : declaration.
+: @dc l8590017440
 pub struct srTopValueDecl:
     b/isPub.
     b/pubDcSyntax.
@@ -217,6 +242,7 @@ pub struct srTopValueDecl:
     srSpan/span.
 
 : Top-level module item across StageR 3 and bundled StageL 3 modules.
+: @dc l8590017441
 pub enum srTopDecl:
     srPosStructDecl/posStruct.
     srTopValueDecl/topValue.
@@ -228,6 +254,7 @@ pub enum srTopDecl:
 
 : Decoded StageR 3 (`isStageR = true`, `Dc 2221..2222`) or StageL 3
 : (`isStageR = false`, `Dc 2192..2193`) module.
+: @dc l8590017442
 pub struct srModule:
     b/isStageR.
     option/l/s/namespace.
@@ -236,6 +263,7 @@ pub struct srModule:
     l/srTopDecl/items.
 
 : Expression node covering all StageR 3 and StageL 3 expression kinds.
+: @dc l8590017443
 pub struct srExpr:
     u8/kind.
     b/boolVal.
@@ -256,149 +284,196 @@ pub struct srExpr:
     srSpan/span.
 
 : Expression kind tag for `true` / `false`.
+: @dc l8590017675
 pub u8/ekBool u8:1.
 
 : Expression kind tag for typed integer literal.
+: @dc l8590017676
 pub u8/ekInt u8:2.
 
 : Expression kind tag for `b"..."` byte literal.
+: @dc l8590017677
 pub u8/ekBytes u8:3.
 
 : Expression kind tag for `"..."` Dcts `s` string literal.
+: @dc l8590017678
 pub u8/ekDctsString u8:4.
 
 : Expression kind tag for `dc:<shorthand>` literal.
+: @dc l8590017679
 pub u8/ekDcLit u8:5.
 
 : Expression kind tag for `error:<tag>` literal.
+: @dc l8590017680
 pub u8/ekErrorTag u8:6.
 
 : Expression kind tag for `l/T: ... }` list constructor.
+: @dc l8590017681
 pub u8/ekList u8:7.
 
 : Expression kind tag for `tupNew: ... }` tuple constructor.
+: @dc l8590017682
 pub u8/ekTupleNew u8:8.
 
 : Expression kind tag for positional `structNew S: ... }`.
+: @dc l8590017683
 pub u8/ekStructNew u8:9.
 
 : Expression kind tag for named `structNew S: f: val ... }`.
+: @dc l8590017684
 pub u8/ekNamedStructNew u8:10.
 
 : Expression kind tag for `Enum:variant [payload]`.
+: @dc l8590017685
 pub u8/ekEnumVariant u8:11.
 
 : Expression kind tag for `option/T:none`.
+: @dc l8590017686
 pub u8/ekOptionNone u8:12.
 
 : Expression kind tag for `option/T:some val`.
+: @dc l8590017687
 pub u8/ekOptionSome u8:13.
 
 : Expression kind tag for `result/T:ok val`.
+: @dc l8590017688
 pub u8/ekResultOk u8:14.
 
 : Expression kind tag for `result/T:err errVal`.
+: @dc l8590017689
 pub u8/ekResultErr u8:15.
 
 : Expression kind tag for positional `field base u32:idx`.
+: @dc l8590017690
 pub u8/ekField u8:16.
 
 : Expression kind tag for named `field base name:`.
+: @dc l8590017691
 pub u8/ekNamedField u8:17.
 
 : Expression kind tag for positional `with base u32:idx val`.
+: @dc l8590017692
 pub u8/ekWith u8:18.
 
 : Expression kind tag for named `with base name: val`.
+: @dc l8590017693
 pub u8/ekNamedWith u8:19.
 
 : Expression kind tag for `bufNew T: cap`.
+: @dc l8590017694
 pub u8/ekBufNew u8:20.
 
 : Expression kind tag for `[T]/name` value reference.
+: @dc l8590017695
 pub u8/ekValueRef u8:21.
 
 : Expression kind tag for `let T/name [init]`.
+: @dc l8590017696
 pub u8/ekLet u8:22.
 
 : Expression kind tag for local `const T/name val`.
+: @dc l8590017697
 pub u8/ekConst u8:23.
 
 : Expression kind tag for `set [T]/name val`.
+: @dc l8590017698
 pub u8/ekSet u8:24.
 
 : Expression kind tag for nested `const v/...` routine declaration.
+: @dc l8590017699
 pub u8/ekRoutineDecl u8:25.
 
 : Expression kind tag for standalone `Dc 2240..2241` routine value.
+: @dc l8590017700
 pub u8/ekAnonRoutine u8:26.
 
 : Expression kind tag for `Dc 2211 (Dc 2240..2241) args Dc 2212`.
+: @dc l8590017701
 pub u8/ekInlineCall u8:27.
 
 : Expression kind tag for routine call `Dc 2211 target args Dc 2212`.
+: @dc l8590017702
 pub u8/ekCall u8:28.
 
 : Expression kind tag for `Dc 2213 .. Dc 2214` code block.
+: @dc l8590017703
 pub u8/ekBlock u8:29.
 
 : Expression kind tag for `if cond then else`.
+: @dc l8590017704
 pub u8/ekIf u8:30.
 
 : Expression kind tag for `while cond body`.
+: @dc l8590017705
 pub u8/ekWhile u8:31.
 
 : Expression kind tag for `foreach T/elem: seq body`.
+: @dc l8590017706
 pub u8/ekForEach u8:32.
 
 : Expression kind tag for `match scrutinee arms [else]`.
+: @dc l8590017707
 pub u8/ekMatch u8:33.
 
 : Expression kind tag for `break`.
+: @dc l8590017708
 pub u8/ekBreak u8:34.
 
 : Expression kind tag for `continue`.
+: @dc l8590017709
 pub u8/ekContinue u8:35.
 
 : Expression kind tag for `return [val]`.
+: @dc l8590017710
 pub u8/ekReturn u8:36.
 
 : Expression kind tag for StageL `fault`.
+: @dc l8590017711
 pub u8/ekFault u8:37.
 
 : Expression kind tag for `nop`.
+: @dc l8590017712
 pub u8/ekNop u8:38.
 
 : Expression kind tag for `?` / `/` error propagation (`Dc 2459`).
+: @dc l8590017713
 pub u8/ekPropagate u8:39.
 
 : Expression kind tag for built-in unary operator (`auxU32` = Short
 : Dc).
+: @dc l8590017714
 pub u8/ekUnary u8:40.
 
 : Expression kind tag for built-in binary operator (`auxU32` = Short
 : Dc).
+: @dc l8590017715
 pub u8/ekBinary u8:41.
 
 : Expression kind tag for built-in ternary operator (`auxU32` = Short
 : Dc).
+: @dc l8590017716
 pub u8/ekTernary u8:42.
 
 : Expression kind tag for `conv T: val` (`auxU32`: `1` = total StageR,
 : `0` = StageL).
+: @dc l8590017717
 pub u8/ekConv u8:43.
 
 : Expression kind tag for StageL `bitcast T: val`.
+: @dc l8590017718
 pub u8/ekBitcast u8:44.
 
 : Expression kind tag for StageR `wrap T: val` (`Dc 2551`).
+: @dc l8590017719
 pub u8/ekWrapNominal u8:45.
 
 : Expression kind tag for StageR `unwrap val` (`Dc 2552`).
+: @dc l8590017720
 pub u8/ekUnwrapNominal u8:46.
 
 : Canonical list of all 11 StageR 3 `error:<tag>` keywords in variant
 : order.
+: @dc l8590017722
 pub l/s/allSrErrorKeywords
     l/s:
         "overflow" "divisionByZero" "outOfBounds" "frozenBuffer"
@@ -408,15 +483,18 @@ pub l/s/allSrErrorKeywords
     }.
 
 : Constructs a scalar `srType` with zero child arguments.
+: @dc l8590017723
 pub v/srType/mkPrimType srTypeKind/k
     structNew srType: kind: /k args: l/srType: } }.
 
 : Constructs a 1-argument `srType` (`l/T`, `buf/T`, `option/T`,
 : `result/T`).
+: @dc l8590017724
 pub v/srType/mkUnaryType srTypeKind/k srType/inner
     structNew srType: kind: /k args: l/srType: /inner } }.
 
 : Constructs a base `srExpr` with default empty payload fields.
+: @dc l8590017725
 pub v/srExpr/mkBaseExpr u8/kind srSpan/span
     structNew srExpr:
         kind: /kind
@@ -440,6 +518,7 @@ pub v/srExpr/mkBaseExpr u8/kind srSpan/span
 
 : Returns `true` iff `kw` is one of the 11 valid StageR `error:<tag>`
 : keywords.
+: @dc l8590017726
 pub v/b/isValidSrErrorKeyword s/kw
     foreach s/k: /allSrErrorKeywords
         if eq /k /kw } return true.
@@ -447,10 +526,12 @@ pub v/b/isValidSrErrorKeyword s/kw
 
 : Returns `true` iff `c` is `Dc 2242` (`EnclosingRoutine`) or legacy
 : `Dc 599`.
+: @dc l8590017727
 pub v/b/isEnclosingRoutineTokenDc dc/c
     or eq /c dc:2242 } eq /c dc:599.
 
 : Formats a non-negative `int` as decimal `s`.
+: @dc l8590017728
 pub v/s/nonNegIntToDecS int/val
     test
         in int:0
@@ -479,6 +560,7 @@ pub v/s/nonNegIntToDecS int/val
     sFromDcs conv dcs: bufFreeze /out.
 
 : Formats a signed arbitrary-precision `int` as decimal `s`.
+: @dc l8590017729
 pub v/s/intToDecS int/val
     test
         in int:0
@@ -491,6 +573,7 @@ pub v/s/intToDecS int/val
         nonNegIntToDecS /val.
 
 : Returns the static `srType` of a `srIntLit` literal.
+: @dc l8590017730
 pub v/srType/srIntLitType srIntLit/lit
     match /lit
         case u8Val u8/_v: mkPrimType srTypeKind:primU8.
@@ -504,6 +587,7 @@ pub v/srType/srIntLitType srIntLit/lit
 
 : Formats a `srIntLit` as canonical StageL 3 / StageR 3
 : `<type>:<dec>`.
+: @dc l8590017731
 pub v/s/formatSrIntLit srIntLit/lit
     test
         in srIntLit:u32Val u32:7
@@ -521,12 +605,14 @@ pub v/s/formatSrIntLit srIntLit/lit
         case intVal int/v: cat "int:" intToDecS /v.
 
 : Formats a `srSymTarget` as `<ident>` or `dc/<shorthand>`.
+: @dc l8590017732
 pub v/s/formatSymTarget srSymTarget/sym
     match /sym
         case ident s/n: /n.
         case dcId dc/d: cat "dc//" formatDcShorthand /d.
 
 : Formats a `srTypeRef` as `<name>` or `dc/<shorthand>`.
+: @dc l8590017733
 pub v/s/formatTypeRef srTypeRef/tr
     match /tr
         case ident s/n: /n.
@@ -535,6 +621,7 @@ pub v/s/formatTypeRef srTypeRef/tr
 
 : Formats a `srType` into canonical `.sl3` / `.sr3` type syntax
 : (matching `StageLType::Display` in Rust).
+: @dc l8590017734
 pub v/s/formatSrType srType/ty
     test
         in
@@ -606,6 +693,7 @@ pub v/s/formatSrType srType/ty
 
 : Maps a unary operator Short Dc ID (`auxU32`) to its surface keyword,
 : or `none` if `sid` is not a unary operator.
+: @dc l8590017735
 pub v/option/s/unaryKeywordFromSid u32/sid
     if or eq /sid u32:2517 } eq /sid u32:2559
         return option/s:some "neg".
@@ -631,6 +719,7 @@ pub v/option/s/unaryKeywordFromSid u32/sid
 : Maps a binary operator Short Dc ID (`auxU32`) to its surface
 : keyword,
 : or `none` if `sid` is not a binary operator.
+: @dc l8590017736
 pub v/option/s/binaryKeywordFromSid u32/sid
     if or eq /sid u32:2512 } eq /sid u32:2553
         return option/s:some "add".
@@ -679,6 +768,7 @@ pub v/option/s/binaryKeywordFromSid u32/sid
 : Maps a ternary operator Short Dc ID (`auxU32`) to its surface
 : keyword,
 : or `none` if `sid` is not a ternary operator.
+: @dc l8590017737
 pub v/option/s/ternaryKeywordFromSid u32/sid
     if or eq /sid u32:2545 } eq /sid u32:2564
         return option/s:some "slice".
@@ -688,11 +778,13 @@ pub v/option/s/ternaryKeywordFromSid u32/sid
 
 : Returns `true` iff `sid` is a StageR-allowed unary operator Short
 : Dc.
+: @dc l8590017738
 pub v/b/isStageRUnaryOpSid u32/sid
     and ne /sid u32:2517 } isSome unaryKeywordFromSid /sid.
 
 : Returns `true` iff `sid` is a StageR-allowed binary operator Short
 : Dc.
+: @dc l8590017739
 pub v/b/isStageRBinaryOpSid u32/sid
     and
         not
@@ -715,11 +807,13 @@ pub v/b/isStageRBinaryOpSid u32/sid
 
 : Returns `true` iff `sid` is a StageR-allowed ternary operator Short
 : Dc.
+: @dc l8590017740
 pub v/b/isStageRTernaryOpSid u32/sid
     or eq /sid u32:2564 } eq /sid u32:2565.
 
 : Returns `true` iff `sid` is a StageR 3-only unary operator Short Dc
 : (`UnaryOp::dialect_restriction == Some(StageR3)`).
+: @dc l8590017741
 pub v/b/isStageROnlyUnaryOpSid u32/sid
     or
         or eq /sid u32:2559 } eq /sid u32:2572
@@ -729,6 +823,7 @@ pub v/b/isStageROnlyUnaryOpSid u32/sid
 
 : Returns `true` iff `sid` is a StageR 3-only binary operator Short Dc
 : (`BinaryOp::dialect_restriction == Some(StageR3)`).
+: @dc l8590017742
 pub v/b/isStageROnlyBinaryOpSid u32/sid
     or
         or

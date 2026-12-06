@@ -58,34 +58,41 @@ use std/formats/stager/validator_workspace:
 use std/formats/dcdata/graph_client: capClient capCallRes }.
 
 : Normalizes StageL 3 (`.sl3` -> `.sli3`) source bytes.
+: @dc l8590018257
 pub v/result/l/u8/slNormalizeSource l/u8/input
     normalizeStagel3 /input.
 
 : Normalizes StageR 3 (`.sr3` -> `.sri3`) source bytes.
+: @dc l8590018258
 pub v/result/l/u8/srNormalizeSource l/u8/input
     normalizeStager3 /input.
 
 : Decodes a normalized `.sli3` / `.sri3` quoted literal interior back
 : to
 : raw bytes.
+: @dc l8590018259
 pub v/result/l/u8/sri3DecodeLiteralBody l/u8/body
     decodeSri3LiteralBody /body.
 
 : Lints a StageL 3 (`.sl3`) source file.
+: @dc l8590018260
 pub v/srLintReport/slLintSource s/relPath s/source
     lintSl3Source /relPath /source.
 
 : Lints a StageR 3 (`.sr3`) source file.
+: @dc l8590018261
 pub v/srLintReport/srLintSource s/relPath s/source
     lintSr3Source /relPath /source.
 
 : Lints an EM3 (`.em3`) source file.
+: @dc l8590018262
 pub v/srLintReport/emLintSource s/relPath s/source
     lintEm3Source /relPath /source.
 
 : Lints a `.sl3`, `.sr3`, or `.em3` source file inferred from
 : `relPath`
 : (defaulting to StageR 3 when extensionless).
+: @dc l8590018263
 pub v/srLintReport/lintSourceByPath s/relPath s/source
     : Reason for fallback: extensionless source snippets default to
     : StageR 3 rules.
@@ -93,6 +100,7 @@ pub v/srLintReport/lintSourceByPath s/relPath s/source
     lintLangSource /relPath /kind /source.
 
 : Merges multiple `srLintReport` results into one combined report.
+: @dc l8590018264
 pub v/srLintReport/combineLintReports l/srLintReport/reports
     let srLintReport/acc
         structNew srLintReport:
@@ -111,31 +119,37 @@ pub v/srLintReport/combineLintReports l/srLintReport/reports
 
 : Decodes a StageL 3 or StageR 3 Token-Dc module into an AST
 : `srModule`.
+: @dc l8590018265
 pub v/result/srModule/decodeTokenModule l/dc/tokens
     decodeModuleFromDcTokens /tokens.
 
 : Encodes an AST `srModule` into StageL 3 or StageR 3 Token Dcs.
+: @dc l8590018266
 pub v/result/l/dc/encodeTokenModule srModule/module
     encodeModuleToDcTokens /module.
 
 : Formats a StageL 3 Token-Dc module into strict `<= 70`-column `.sl3`
 : source text.
+: @dc l8590018267
 pub v/result/s/slFormatTokensStrict l/dc/tokens
     formatDcTokensToSl3Strict /tokens.
 
 : Formats a StageR 3 Token-Dc module into strict `<= 70`-column `.sr3`
 : source text.
+: @dc l8590018268
 pub v/result/s/srFormatTokensStrict l/dc/tokens
     formatDcTokensToSr3Strict /tokens.
 
 : Formats a StageL 3 or StageR 3 Token-Dc module according to its
 : envelope.
+: @dc l8590018269
 pub v/result/s/formatTokensByDialectStrict l/dc/tokens
     formatDcTokensStrict /tokens.
 
 : Parses and formats StageL 3 `.sl3` source text into strict
 : `<= 70`-column `.sl3` source text, returning `ok(formatted)` or
 : `err(diagnostic)` via `vSourceRes`.
+: @dc l8590018270
 pub v/vSourceRes/slFormatSourceStrict s/source
     match parseSl3SourceToModule /source
         case err s/e: vSourceRes:err /e.
@@ -149,6 +163,7 @@ pub v/vSourceRes/slFormatSourceStrict s/source
 : Parses and formats StageR 3 `.sr3` source text into strict
 : `<= 70`-column `.sr3` source text, returning `ok(formatted)` or
 : `err(diagnostic)` via `vSourceRes`.
+: @dc l8590018271
 pub v/vSourceRes/srFormatSourceStrict s/source
     match parseSr3SourceToModule /source
         case err s/e: vSourceRes:err /e.
@@ -160,16 +175,19 @@ pub v/vSourceRes/srFormatSourceStrict s/source
                         "StageR 3 strict formatting failed".
 
 : Validates a mixed StageL 3 / StageR 3 multi-module workspace.
+: @dc l8590018272
 pub v/vWorkspaceRes/validateWorkspace l/srWorkspaceInput/inputs
     parseAndValidateWorkspace /inputs.
 
 : Validates a StageR 3 multi-module workspace.
+: @dc l8590018273
 pub v/vWorkspaceRes/validateStagerWorkspace l/srWorkspaceInput/inputs
     parseAndValidateStagerWorkspace /inputs.
 
 : Scans `workspace` for unassigned `: @dc` sites and validates
 : assigned
 : `: @dc` / `pub dc/...` IDs.
+: @dc l8590018274
 pub v/vUnassignedRes/scanWorkspaceDcAssignments
         srValidatedWorkspace/workspace l/s/filePaths b/onlyStructs
     collectUnassignedAndValidateAssignedDcs /workspace
@@ -177,12 +195,14 @@ pub v/vUnassignedRes/scanWorkspaceDcAssignments
         /onlyStructs.
 
 : Inserts `: @dc l<entityId>` lines into `original` source text.
+: @dc l8590018275
 pub v/vSourceRes/insertSourceDcDirectives s/original
         l/srLineDcInsertion/insertions
     insertDcDirectivesIntoSource /original /insertions.
 
 : Validates `inputs` and compiles all top-level declarations into
 : self-contained System-graph decomposition artifacts.
+: @dc l8590018276
 pub v/vCompiledArtifactsRes/compileWorkspaceGraphArtifacts
         l/srWorkspaceInput/inputs
     let buf/s/pbuf bufNew s: len /inputs.
@@ -198,6 +218,7 @@ pub v/vCompiledArtifactsRes/compileWorkspaceGraphArtifacts
 : Bundles all transitive StageL 3 / StageR 3 Token-Dc module
 : dependencies ahead of `callerTokens` via the host graph capability
 : client `cli`.
+: @dc l8590018277
 pub v/capCallRes/bundleTokenModuleDeps capClient/cli l/dc/callerTokens
         b/allowStager
     bundleDcModuleDeps /cli /callerTokens /allowStager.
@@ -207,6 +228,7 @@ pub v/capCallRes/bundleTokenModuleDeps capClient/cli l/dc/callerTokens
 : `.sl3`/`.sr3` formatting, `.sl3`/`.sr3`/`.em3` linting,
 : normalization,
 : workspace validation, and `: @dc` graph artifact compilation.
+: @dc l8590018278
 v/s/checkStagerFacadeSelfTest
     test
         in

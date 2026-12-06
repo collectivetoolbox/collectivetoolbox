@@ -28,25 +28,31 @@ use std/dcs: cat }.
 use std/formats/em3/chars: asciiLowerByte }.
 
 : Dialect kind tag: StageL 3 (`.sl3`).
+: @dc l8590017953
 pub u8/langKindSl3 u8:0.
 
 : Dialect kind tag: StageR 3 (`.sr3`).
+: @dc l8590017954
 pub u8/langKindSr3 u8:1.
 
 : Dialect kind tag: EM3 (`.em3`).
+: @dc l8590017955
 pub u8/langKindEm3 u8:2.
 
 : Maximum permitted line length (in Unicode scalar columns) for
 : `.sl3` and `.sr3`.
+: @dc l8590017956
 pub u64/maxSr3LineCols u64:70.
 
 : Maximum permitted routine length (in lines) across `.sl3`, `.sr3`,
 : and `.em3`.
+: @dc l8590017957
 pub u64/maxSr3RoutineLines u64:300.
 
 : Warning emitted when a fallback rationale claims an infallible
 : bounds
 : check rather than genuine domain fallback logic.
+: @dc l8590017958
 pub s/withinBoundsWarning
     concat
         concat
@@ -59,15 +65,19 @@ pub s/withinBoundsWarning
                 " or similar should be used instead.".
 
 : A single style, docblock, or routine-size lint violation.
+: @dc l8590017487
 pub struct srLintViolation: s/file u64/line s/message.
 
 : An `unwrapOr` occurrence missing its domain fallback rationale.
+: @dc l8590017488
 pub struct srUnverifiedUnwrap: s/file u64/line s/code.
 
 : A warning on a fallback rationale comment.
+: @dc l8590017489
 pub struct srLintWarning: s/file u64/line s/message.
 
 : Aggregated lint report for one or more `.sr3` source files.
+: @dc l8590017490
 pub struct srLintReport:
     u64/filesChecked.
     l/srLintViolation/violations.
@@ -77,16 +87,19 @@ pub struct srLintReport:
     l/srLintWarning/unwrapOrWarnings.
 
 : Per-line comment classification across `.sl3`, `.sr3`, and `.em3`.
+: @dc l8590017491
 enum srLineCommentKind: :code :shebang s/innerDoc tup: b s }/normal.
 
 : Returns `true` iff `rep` contains any style, function-length, or
 : unverified `unwrapOr` failures.
+: @dc l8590017959
 pub v/b/lintReportHasFailures srLintReport/rep
     or
         gt len field /rep violations: } } u64:0
         gt len field /rep unwrapOrUnverified: } } u64:0.
 
 : Merges two `srLintReport` summaries.
+: @dc l8590017960
 pub v/srLintReport/mergeLintReports srLintReport/a srLintReport/b
     structNew srLintReport:
         filesChecked:
@@ -109,6 +122,7 @@ pub v/srLintReport/mergeLintReports srLintReport/a srLintReport/b
     }.
 
 : Formats an unsigned `u64` integer as decimal `s`.
+: @dc l8590017961
 pub v/s/u64ToDecS u64/val
     test
         in u64:0
@@ -136,6 +150,7 @@ pub v/s/u64ToDecS u64/val
 
 : Returns `true` iff `c` is ASCII whitespace (`' '`, `'\t'`, `'\r'`,
 : `'\n'`).
+: @dc l8590017962
 v/b/isWsDc dc/c
     const u128/u u128FromDc /c.
     or
@@ -143,12 +158,14 @@ v/b/isWsDc dc/c
         or eq /u u128:9 } or eq /u u128:13 } eq /u u128:10.
 
 : Returns `chars[start..end]` or `l/dc: }` if out of range.
+: @dc l8590017963
 v/l/dc/subsliceDcs l/dc/chars u64/start u64/end
     match slice /chars /start /end
         case some l/dc/s: /s.
         case none: l/dc: }.
 
 : Trims leading and trailing ASCII whitespace from `chars`.
+: @dc l8590017964
 v/l/dc/trimWsDcs l/dc/chars
     const u64/n len /chars.
     let u64/start u64:0.
@@ -169,6 +186,7 @@ v/l/dc/trimWsDcs l/dc/chars
     subsliceDcs /chars /start /end.
 
 : Trims leading spaces and tabs from `chars`.
+: @dc l8590017965
 v/l/dc/trimStartHorizDcs l/dc/chars
     const u64/n len /chars.
     let u64/start u64:0.
@@ -185,6 +203,7 @@ v/l/dc/trimStartHorizDcs l/dc/chars
 
 : Normalizes `\r\n` to `\n` and splits `src` into lines matching Rust
 : `str::lines()`.
+: @dc l8590017966
 pub v/l/s/splitSourceLines s/src
     test
         in ""
@@ -236,6 +255,7 @@ pub v/l/s/splitSourceLines s/src
     bufFreeze /out.
 
 : Checks whether `chars` starts with ASCII `prefix`.
+: @dc l8590017967
 v/b/dcsStartsWithAscii l/dc/chars l/u8/prefix
     const u64/pn len /prefix.
     if lt len /chars } /pn } return false.
@@ -255,6 +275,7 @@ v/b/dcsStartsWithAscii l/dc/chars l/u8/prefix
 
 : Checks whether `chars` contains ASCII substring `needle`
 : (case-insensitively when `lowerFold` is true).
+: @dc l8590017968
 v/b/dcsContainsAscii l/dc/chars l/u8/needle b/lowerFold
     const u64/cn len /chars.
     const u64/nn len /needle.
@@ -296,6 +317,7 @@ v/b/dcsContainsAscii l/dc/chars l/u8/needle b/lowerFold
 : Checks whether `chars` starts with ASCII `prefix`
 : (case-insensitively
 : when `lowerFold` is `true`).
+: @dc l8590017969
 v/b/dcsStartsWithAsciiMode l/dc/chars l/u8/prefix b/lowerFold
     const u64/pn len /prefix.
     if lt len /chars } /pn } return false.
@@ -327,6 +349,7 @@ v/b/dcsStartsWithAsciiMode l/dc/chars l/u8/prefix b/lowerFold
     true.
 
 : Trims whitespace, leading `'*'` characters, and inner whitespace.
+: @dc l8590017970
 v/l/dc/trimLeadingStarsAndWs l/dc/chars
     const l/dc/t0 trimWsDcs /chars.
     const u64/n len /t0.
@@ -339,6 +362,7 @@ v/l/dc/trimLeadingStarsAndWs l/dc/chars
     trimWsDcs subsliceDcs /t0 /i /n.
 
 : Trims whitespace, outer `'*'` characters, and inner whitespace.
+: @dc l8590017971
 v/l/dc/trimOuterStarsAndWs l/dc/chars
     const l/dc/t1 trimLeadingStarsAndWs /chars.
     let u64/end len /t1.
@@ -352,6 +376,7 @@ v/l/dc/trimOuterStarsAndWs l/dc/chars
 : Advances nested `/* ... */` block-comment depth across `text`
 : (`initDepth >= 1`), returning `(newDepth, beforeClose,
 : optAfterClose)`.
+: @dc l8590017972
 v/tup: u64 l/dc option/l/dc }/advanceNestedBlockComment l/dc/text
         u64/initDepth
     const u64/n len /text.
@@ -388,6 +413,7 @@ v/tup: u64 l/dc option/l/dc }/advanceNestedBlockComment l/dc/text
 
 : Returns `true` iff `trimmed` is a single-line normal comment starter
 : for `kind`.
+: @dc l8590017973
 v/b/isSingleLineNormalComment l/dc/trimmed u8/kind
     if
             or
@@ -403,6 +429,7 @@ v/b/isSingleLineNormalComment l/dc/trimmed u8/kind
 
 : Classifies every line in `lines` for `.sl3`, `.sr3`, or `.em3`
 : comment structure (including nested `/* ... */` in `.em3`).
+: @dc l8590017974
 v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
     let buf/srLineCommentKind/out
         bufNew srLineCommentKind: len /lines.
@@ -548,6 +575,7 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
     bufFreeze /out.
 
 : Returns `true` iff `classified[idx]` is a comment-only line.
+: @dc l8590017975
 v/b/isCommentAt l/srLineCommentKind/classified u64/idx
     match get /classified /idx
         case none: false.
@@ -557,6 +585,7 @@ v/b/isCommentAt l/srLineCommentKind/classified u64/idx
                 else true.
 
 : Counts leading `' '` spaces on `line`.
+: @dc l8590017976
 v/u64/countLeadingSpaces l/dc/line
     const u64/n len /line.
     let u64/i u64:0.
@@ -569,6 +598,7 @@ v/u64/countLeadingSpaces l/dc/line
 
 : If `line` starts a top-level verb (`v/...`, `pub v/...`, or
 : `pub dc/... v/...`), returns the `v/...` suffix; else `none`.
+: @dc l8590017977
 v/option/l/dc/topLevelVerbSuffix l/dc/line
     if dcsStartsWithAscii /line b"v//"
         return option/l/dc:some /line.
@@ -589,6 +619,7 @@ v/option/l/dc/topLevelVerbSuffix l/dc/line
 
 : If `trimmed` starts a nested routine (`const v/...`), returns
 : `v/...`.
+: @dc l8590017978
 v/option/l/dc/nestedVerbSuffix l/dc/trimmed
     if dcsStartsWithAscii /trimmed b"const v//"
         option/l/dc:some subsliceDcs /trimmed u64:6 len /trimmed.
@@ -596,6 +627,7 @@ v/option/l/dc/nestedVerbSuffix l/dc/trimmed
         option/l/dc:none.
 
 : Extracts the display routine name from a `v/<ret>/<name>` signature.
+: @dc l8590017979
 v/s/extractVerbName l/dc/vSig
     const u64/n len /vSig.
     let u64/wEnd u64:0.
@@ -669,6 +701,7 @@ v/s/extractVerbName l/dc/vSig
 : Returns `true` iff `trimmed` starts with an EM3 top-level
 : declaration
 : keyword (ASCII case-insensitive).
+: @dc l8590017980
 v/b/isEm3TopDeclPrefix l/dc/trimmed
     const l/l/u8/kws
         l/l/u8:
@@ -683,6 +716,7 @@ v/b/isEm3TopDeclPrefix l/dc/trimmed
 
 : Returns `true` iff `lines[idx]` begins a top-level declaration
 : requiring a preceding docblock comment.
+: @dc l8590017981
 v/b/isTopLevelDeclLine l/l/dc/lines l/srLineCommentKind/classified
         u64/idx u8/kind b/inEm3FileSig
     if or /inEm3FileSig isCommentAt /classified /idx } } return false.
@@ -713,6 +747,7 @@ v/b/isTopLevelDeclLine l/l/dc/lines l/srLineCommentKind/classified
 
 : Returns `true` iff `declIdx` has at least one contiguous preceding
 : column-0 normal comment line that is non-empty and not `@dc`.
+: @dc l8590017982
 v/b/hasPrecedingDocblock l/srLineCommentKind/classified u64/declIdx
     let u64/idx /declIdx.
     while gt /idx u64:0
@@ -737,6 +772,7 @@ v/b/hasPrecedingDocblock l/srLineCommentKind/classified u64/declIdx
 
 : Advances past a quoted literal (`"..."` or `'...'`) on a single
 : line.
+: @dc l8590017983
 v/u64/skipQuotedOnLine l/dc/chars u64/startPos dc/quote
     const u64/n len /chars.
     let u64/i /startPos.
@@ -754,6 +790,7 @@ v/u64/skipQuotedOnLine l/dc/chars u64/startPos dc/quote
     /i.
 
 : Returns `true` iff `c` is a code-word delimiter on a source line.
+: @dc l8590017984
 v/b/isWordBreakDc dc/c
     or
         isWsDc /c
@@ -775,6 +812,7 @@ v/b/isWordBreakDc dc/c
 
 : Scans non-literal, non-comment code tokens on `line`, including `}`
 : and `::` inline call/routine delimiters.
+: @dc l8590017985
 v/l/l/dc/scanCodeWordsAndDelims l/dc/line b/isComment
     if /isComment return l/l/dc: }.
     const l/dc/chars trimStartHorizDcs /line.
@@ -858,6 +896,7 @@ v/l/l/dc/scanCodeWordsAndDelims l/dc/line b/isComment
 
 : Checks whether a routine at `sigIdx` uses an inline `} expr.` or
 : `:: expr.` body, returning its inclusive ending 0-based line index.
+: @dc l8590017986
 v/option/u64/inlineRoutineEndIdx l/l/dc/lines
         l/srLineCommentKind/classified u64/sigIdx u64/declIndent
     const u64/paramContIndent wrapAdd /declIndent u64:8.
@@ -910,6 +949,7 @@ v/option/u64/inlineRoutineEndIdx l/l/dc/lines
 
 : Computes the inclusive 0-based ending line index of a top-level
 : routine declared at `sigIdx`.
+: @dc l8590017987
 v/u64/topRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
         u64/sigIdx
     match inlineRoutineEndIdx /lines /classified /sigIdx u64:0
@@ -952,6 +992,7 @@ v/u64/topRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
 
 : Computes the inclusive 0-based ending line index of a nested
 : `const v/...` routine declared at `sigIdx`.
+: @dc l8590017988
 v/u64/nestedRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
         u64/sigIdx u64/declIndent
     match inlineRoutineEndIdx /lines /classified /sigIdx /declIndent
@@ -986,6 +1027,7 @@ v/u64/nestedRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
 : Returns `true` iff `word` (after stripping trailing `?` or `/`) is
 : an
 : `unwrapOr` token.
+: @dc l8590017989
 v/b/isUnwrapOrWord l/dc/word
     let u64/end len /word.
     while gt /end u64:0
@@ -1014,6 +1056,7 @@ v/b/isUnwrapOrWord l/dc/word
 
 : Checks whether `text` contains `"Reason for fallback:"` followed by
 : non-whitespace rationale text.
+: @dc l8590017990
 v/b/hasNonEmptyFallbackReason l/dc/text
     const l/u8/marker b"Reason for fallback:".
     const u64/tn len /text.
@@ -1033,6 +1076,7 @@ v/b/hasNonEmptyFallbackReason l/dc/text
     false.
 
 : Joins contiguous normal comments immediately above `anchorIdx`.
+: @dc l8590017991
 v/l/dc/collectCommentsAbove l/srLineCommentKind/classified
         u64/anchorIdx
     let buf/s/rev bufNew s: u64:4.
@@ -1061,6 +1105,7 @@ v/l/dc/collectCommentsAbove l/srLineCommentKind/classified
 
 : Checks whether an `unwrapOr` at `lineIdx` has a valid
 : `: Reason for fallback:` rationale comment.
+: @dc l8590017992
 v/b/isVerifiedUnwrapOrAt l/l/dc/lines l/srLineCommentKind/classified
         u64/lineIdx
     const l/dc/curLine
@@ -1103,6 +1148,7 @@ v/b/isVerifiedUnwrapOrAt l/l/dc/lines l/srLineCommentKind/classified
 : Scans `classified` for `"within bounds"` / `"verified"` warnings
 : inside
 : fallback rationale comments.
+: @dc l8590017993
 v/l/srLintWarning/collectFallbackWarnings s/relPath
         l/srLineCommentKind/classified
     const u64/n len /classified.
@@ -1172,6 +1218,7 @@ v/l/srLintWarning/collectFallbackWarnings s/relPath
     bufFreeze /out.
 
 : Validates `//!` inner docblocks across `.sl3`, `.sr3`, and `.em3`.
+: @dc l8590017994
 v/l/srLintViolation/checkInnerDocblocks s/relPath l/l/dc/lines
         l/srLineCommentKind/classified u8/kind
     let buf/srLintViolation/violations bufNew srLintViolation: u64:2.
@@ -1250,6 +1297,7 @@ v/l/srLintViolation/checkInnerDocblocks s/relPath l/l/dc/lines
 : Checks `<= 70`-column, trailing-whitespace, 4-space-indent, and
 : blank-line-before-verb rules (for `.sl3`/`.sr3`) plus top-level
 : declaration docblocks (across `.sl3`, `.sr3`, and `.em3`).
+: @dc l8590017995
 v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
         l/srLineCommentKind/classified u8/kind
     let buf/srLintViolation/violations bufNew srLintViolation: u64:4.
@@ -1421,6 +1469,7 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
 
 : Checks routine length limits (`<= 300` lines) across top-level and
 : nested routines.
+: @dc l8590017996
 v/l/srLintViolation/checkRoutineLengths s/relPath l/l/dc/lines
         l/srLineCommentKind/classified
     let buf/srLintViolation/violations bufNew srLintViolation: u64:4.
@@ -1506,6 +1555,7 @@ v/l/srLintViolation/checkRoutineLengths s/relPath l/l/dc/lines
     bufFreeze /violations.
 
 : Classifies `.sl3`, `.sr3`, or `.em3` file extension on `path`.
+: @dc l8590017997
 pub v/option/u8/langKindFromPath s/path
     const l/dc/chars conv l/dc: dcsFromS /path.
     const u64/n len /chars.
@@ -1522,6 +1572,7 @@ pub v/option/u8/langKindFromPath s/path
 
 : Lints a single `.sl3`, `.sr3`, or `.em3` file (`kind`) and returns
 : its `srLintReport`.
+: @dc l8590017998
 pub v/srLintReport/lintLangSource s/relPath u8/kind s/content
     const l/s/strLines splitSourceLines /content.
     let buf/l/dc/dcLinesBuf bufNew l/dc: len /strLines.
@@ -1608,19 +1659,23 @@ pub v/srLintReport/lintLangSource s/relPath u8/kind s/content
     }.
 
 : Lints a single StageL 3 (`.sl3`) file's contents.
+: @dc l8590017999
 pub v/srLintReport/lintSl3Source s/relPath s/content
     lintLangSource /relPath /langKindSl3 /content.
 
 : Lints a single StageR 3 (`.sr3`) file's contents.
+: @dc l8590018000
 pub v/srLintReport/lintSr3Source s/relPath s/content
     lintLangSource /relPath /langKindSr3 /content.
 
 : Lints a single EM3 (`.em3`) file's contents.
+: @dc l8590018001
 pub v/srLintReport/lintEm3Source s/relPath s/content
     lintLangSource /relPath /langKindEm3 /content.
 
 : Self-test verifying `.sl3`, `.sr3`, and `.em3` style, docblock,
 : routine-size, and `unwrapOr` linting rules.
+: @dc l8590018002
 v/b/checkSr3LinterSelfTest
     test
         in

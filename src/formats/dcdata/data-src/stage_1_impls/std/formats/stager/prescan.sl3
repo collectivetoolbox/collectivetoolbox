@@ -48,19 +48,23 @@ use std/formats/stager/types:
 : slot 1 = declared parameter count (`fixedArity + 1` when slurpy),
 : slot 2 = `isSlurpy` (`true` for `v/RET/name: ... l/ELEM/rest`),
 : slot 3 = `isImported` (`true` when seeded from `use`).
+: @dc l8590017412
 pub struct srVerbSig: l/u8 u64 b b.
 
 : Intra-module StageR 3 enum variant metadata:
 : slot 0 = enum name, slot 1 = variant name, slot 2 = `hasPayload`.
+: @dc l8590017413
 pub struct srEnumVar: l/u8 l/u8 b.
 
 : Module-level StageR 3 prescan summary:
 : slot 0 = `localStructs`, slot 1 = `localEnums`,
 : slot 2 = `enumVars`, slot 3 = `verbSigs`.
+: @dc l8590017414
 pub struct srPrescan: l/l/u8 l/l/u8 l/srEnumVar l/srVerbSig.
 
 : Looks up `name` from innermost to outermost scope ->
 : `(found, paramCount, isSlurpy, isImported)`.
+: @dc l8590017623
 pub v/tup: b u64 b b }/lookupSr3Verb l/l/srVerbSig/scopes l/u8/name
     let u64/si len /scopes.
     while gt /si u64:0
@@ -79,6 +83,7 @@ pub v/tup: b u64 b b }/lookupSr3Verb l/l/srVerbSig/scopes l/u8/name
 
 : Looks up `enumName:variantName` among intra-module `localEnums` ->
 : `(isLocalEnum, foundVariant, hasPayload)`.
+: @dc l8590017624
 pub v/tup: b b b }/lookupSr3LocalEnumVariant l/l/u8/localEnums
         l/srEnumVar/enumVars l/u8/enumName l/u8/variantName
     if not containsBytes /localEnums /enumName
@@ -93,6 +98,7 @@ pub v/tup: b b b }/lookupSr3LocalEnumVariant l/l/u8/localEnums
 
 : Validates call argument count against a fixed or slurpy `srVerbSig`,
 : returning `b""` on success or an error message.
+: @dc l8590017625
 pub v/l/u8/checkSr3CallArity l/u8/label u64/line u64/col
         u64/paramCount b/isSlurpy u64/actual
     if not /isSlurpy
@@ -113,6 +119,7 @@ pub v/l/u8/checkSr3CallArity l/u8/label u64/line u64/col
 
 : Advances past optional `pub [dc/<sh>]` at `idx`, returning the
 : declaration keyword index.
+: @dc l8590017626
 v/u64/skipOptionalPubPrefix l/lexTok/tokens u64/idx
     const u64/n len /tokens.
     if ge /idx /n } return /idx.
@@ -140,6 +147,7 @@ v/u64/skipOptionalPubPrefix l/lexTok/tokens u64/idx
 
 : Scans one variant token inside `enum <enumName>:` during prescan,
 : appending to `vars` and returning `nextIdx`.
+: @dc l8590017627
 v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
         buf/srEnumVar/vars
     const u64/n len /tokens.
@@ -205,6 +213,7 @@ v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
 : Scans variants of `enum <enumName>:` starting at `nameIdx`,
 : appending
 : to `vars` and returning `nextIdx`.
+: @dc l8590017628
 v/u64/prescanEnumDeclVariants l/lexTok/tokens u64/nameIdx
         u64/headerLine l/u8/enumName buf/srEnumVar/vars
     const u64/n len /tokens.
@@ -259,6 +268,7 @@ v/u64/prescanEnumDeclVariants l/lexTok/tokens u64/nameIdx
 
 : Pre-scans intra-module `struct` and `enum` declarations ->
 : `(localStructs, localEnums, enumVars)`.
+: @dc l8590017629
 v/tup: l/l/u8 l/l/u8 l/srEnumVar }/prescanSr3ModuleTypes
         l/lexTok/tokens u64/startPos
     const u64/n len /tokens.
@@ -329,6 +339,7 @@ v/tup: l/l/u8 l/l/u8 l/srEnumVar }/prescanSr3ModuleTypes
 
 : Scans one StageR 3 routine header (`v/RET/name[:] [T/p]*`) ->
 : `(ok, name, arity, isSlurpy, afterHeaderIdx, errMsg)`.
+: @dc l8590017630
 pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader
         l/lexTok/tokens u64/sigIdx u64/declCol l/l/u8/localStructs
     const tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/sig
@@ -397,6 +408,7 @@ pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader
 
 : Skips over a StageR 3 routine body after `afterHeaderIdx` during
 : prescan -> `(ok, nextIdx, errMsg)`.
+: @dc l8590017631
 pub v/tup: b u64 l/u8 }/skipSr3RoutineBody l/lexTok/tokens
         u64/afterHeaderIdx u64/declCol l/l/u8/localStructs
     const u64/n len /tokens.
@@ -456,6 +468,7 @@ pub v/tup: b u64 l/u8 }/skipSr3RoutineBody l/lexTok/tokens
 
 : Merges a newly scanned `srVerbSig` into `sigs`, checking conflicting
 : intra-module overload arities or mixed slurpy/non-slurpy overloads.
+: @dc l8590017632
 v/tup: b l/srVerbSig l/u8 }/mergeSr3ModuleVerbSig l/srVerbSig/sigs
         l/u8/name u64/arity b/isSlurpy
     foreach srVerbSig/existing: /sigs
@@ -516,6 +529,7 @@ v/tup: b l/srVerbSig l/u8 }/mergeSr3ModuleVerbSig l/srVerbSig/sigs
 
 : Pre-scans module-level types, enums, and routines starting at
 : `startPos`, seeding `importedNames` from `use`.
+: @dc l8590017633
 pub v/tup: b srPrescan l/u8 }/prescanSr3Module l/lexTok/tokens
         u64/startPos l/l/u8/importedNames
     const srPrescan/empty
@@ -587,6 +601,7 @@ pub v/tup: b srPrescan l/u8 }/prescanSr3Module l/lexTok/tokens
 
 : Pre-scans nested `const v/...` declarations at `bodyCol` inside an
 : indented block or multi-line inline routine (`col > stopCol`).
+: @dc l8590017634
 pub v/tup: b l/srVerbSig l/u8 }/prescanSr3NestedVerbs l/lexTok/tokens
         u64/startPos u64/stopCol u64/bodyCol l/l/u8/localStructs
         l/u8/ownerDesc

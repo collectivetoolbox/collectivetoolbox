@@ -61,22 +61,27 @@ use std/formats/stager/validator_workspace:
 }.
 
 : Inclusive lower bound (`2^33`) of the System graph node ID region.
+: @dc l8590017882
 pub u128/systemRegionStart u128:8589934592.
 
 : Inclusive upper bound (`2^34 - 1`) of the System graph node ID
 : region.
+: @dc l8590017883
 pub u128/systemRegionEnd u128:17179869183.
 
 : Canonical `(namespace, originalName)` -> `dc` mapping entry.
+: @dc l8590017471
 pub struct srCanonTypeDcEntry: srCanonTypeKey/key dc/dcId.
 
 : Collected `(structDcs, nominalDcs)` tables across a workspace.
+: @dc l8590017472
 pub struct srWorkspaceTypeDcs:
     l/srCanonTypeDcEntry/structDcs.
     l/srCanonTypeDcEntry/nominalDcs.
 
 : Unassigned top-level declaration site requiring a `: @dc l<id>`
 : directive.
+: @dc l8590017473
 pub struct srUnassignedDeclSite:
     u64/fileIdx.
     u64/oneBasedLine.
@@ -85,11 +90,13 @@ pub struct srUnassignedDeclSite:
 
 : Pending `: @dc l<entityId>` directive insertion before
 : `oneBasedLine`.
+: @dc l8590017474
 pub struct srLineDcInsertion: u64/oneBasedLine u128/entityId.
 
 : Self-contained graph entity & Token-Dc decomposition artifact for
 : one
 : validated StageL 3 / StageR 3 top-level declaration.
+: @dc l8590017475
 pub struct srCompiledDeclArtifact:
     dc/subjectDc.
     s/namespaceKey.
@@ -106,27 +113,35 @@ pub struct srCompiledDeclArtifact:
     option/l/dc/testSuiteTokens.
 
 : Outcome returning unassigned `: @dc` sites or a diagnostic error.
+: @dc l8590017476
 pub enum vUnassignedRes: l/srUnassignedDeclSite/ok s/err.
 
 : Outcome returning updated source text or a diagnostic error.
+: @dc l8590017477
 pub enum vSourceRes: s/ok s/err.
 
 : Outcome returning compiled graph declaration artifacts or an error.
+: @dc l8590017478
 pub enum vCompiledArtifactsRes: l/srCompiledDeclArtifact/ok s/err.
 
 : Span -> `dc` lookup entry.
+: @dc l8590017479
 struct spanDcEntry: srSpan/span dc/dcId.
 
 : Seen `dc` -> location string entry for duplicate `: @dc` detection.
+: @dc l8590017480
 struct seenDcLocEntry: dc/dcId s/locDesc.
 
 : Local constant `(ty, name)` -> `dc` entry.
+: @dc l8590017481
 struct localValDcEntry: srType/ty s/name dc/dcId.
 
 : Local routine `(name, params)` -> `dc` entry.
+: @dc l8590017482
 struct localRoutineDcEntry: s/name l/srType/params dc/dcId.
 
 : Per-module lookup tables for `rewriteTopDeclRefsToDc`.
+: @dc l8590017483
 struct declRewriteMaps:
     srValidatedModule/vm.
     l/srCanonTypeDcEntry/allStructDcs.
@@ -136,13 +151,16 @@ struct declRewriteMaps:
     l/spanDcEntry/enumDcsBySpan.
 
 : Lexical shadow frame `(values, routines)` inside a routine or block.
+: @dc l8590017484
 struct shadowLayer: l/s/values l/s/routines.
 
 : Expression rewrite result `(expr, shadows)` threading local
 : bindings.
+: @dc l8590017485
 struct exprRewriteStep: srExpr/expr l/shadowLayer/shadows.
 
 : Looks up `key` in `entries`.
+: @dc l8590017884
 pub v/option/dc/lookupCanonTypeDc l/srCanonTypeDcEntry/entries
         srCanonTypeKey/key
     foreach srCanonTypeDcEntry/e: /entries
@@ -151,6 +169,7 @@ pub v/option/dc/lookupCanonTypeDc l/srCanonTypeDcEntry/entries
     option/dc:none.
 
 : Looks up `name` in `entries`.
+: @dc l8590017885
 v/option/srCanonTypeKey/lookupLocalType l/srLocalTypeEntry/entries
         s/name
     foreach srLocalTypeEntry/e: /entries
@@ -159,6 +178,7 @@ v/option/srCanonTypeKey/lookupLocalType l/srLocalTypeEntry/entries
     option/srCanonTypeKey:none.
 
 : Looks up `dcId` in `entries`.
+: @dc l8590017886
 v/option/srCanonTypeKey/lookupDcType l/srDcTypeEntry/entries dc/dcId
     foreach srDcTypeEntry/e: /entries
         if eq field /e dcId: } /dcId
@@ -166,6 +186,7 @@ v/option/srCanonTypeKey/lookupDcType l/srDcTypeEntry/entries dc/dcId
     option/srCanonTypeKey:none.
 
 : Looks up `span` in `entries`.
+: @dc l8590017887
 v/option/dc/lookupSpanDc l/spanDcEntry/entries srSpan/span
     foreach spanDcEntry/e: /entries
         if eq field /e span: } /span
@@ -174,6 +195,7 @@ v/option/dc/lookupSpanDc l/spanDcEntry/entries srSpan/span
 
 : Collects `(structDcs, nominalDcs)` across all modules of
 : `workspace`.
+: @dc l8590017888
 pub v/srWorkspaceTypeDcs/buildWorkspaceTypeDcs
         srValidatedWorkspace/workspace
     let buf/srCanonTypeDcEntry/sbuf bufNew srCanonTypeDcEntry: u64:16.
@@ -242,6 +264,7 @@ pub v/srWorkspaceTypeDcs/buildWorkspaceTypeDcs
 
 : Canonicalizes `ty` against `vm`'s resolved struct and nominal tables
 : (`ValidatedModule::canonicalize_type` parity).
+: @dc l8590017889
 pub v/srType/canonicalizeModuleType srValidatedModule/vm srType/ty
     let buf/srType/abuf bufNew srType: len field /ty args:.
     foreach srType/a: field /ty args:
@@ -349,6 +372,7 @@ pub v/srType/canonicalizeModuleType srValidatedModule/vm srType/ty
 
 : Maps canonical `srTypeRef:canon` references inside `ty` to `dc/<id>`
 : using `(allStructDcs, allNominalDcs)`.
+: @dc l8590017890
 v/srType/mapCanonTypeRefsToDcs srType/ty
         l/srCanonTypeDcEntry/allStructDcs
         l/srCanonTypeDcEntry/allNominalDcs
@@ -388,6 +412,7 @@ v/srType/mapCanonTypeRefsToDcs srType/ty
 
 : Rewrites `ty` in `vm` so all struct and nominal references use their
 : assigned `dc/<id>` (`rewrite_type_to_struct_dcs` parity).
+: @dc l8590017891
 pub v/srType/rewriteTypeToStructDcs srType/ty srValidatedModule/vm
         l/srCanonTypeDcEntry/allStructDcs
         l/srCanonTypeDcEntry/allNominalDcs
@@ -399,6 +424,7 @@ pub v/srType/rewriteTypeToStructDcs srType/ty srValidatedModule/vm
 : Computes the `Dc 589` entity class Token Dcs for `decl`
 : (`Dc 280` routine, `Dc 2673` struct, `Dc 2679` nominal, or encoded
 : constant `srType` tokens).
+: @dc l8590017892
 pub v/result/l/dc/classTokensForTopDecl srTopDecl/decl
     match /decl
         case routine srRoutineDecl/_r: result/l/dc:ok l/dc: dc:280 }.
@@ -414,6 +440,7 @@ pub v/result/l/dc/classTokensForTopDecl srTopDecl/decl
 
 : Extracts `(name, span, dcOpt, pubDcSyntax, isTypeDecl)` from `item`,
 : or `none` when `item` is a standalone comment.
+: @dc l8590017893
 v/option/tup: s srSpan option/dc b b }/topDeclMeta srTopDecl/item
     match /item
         case routine srRoutineDecl/r:
@@ -474,6 +501,7 @@ v/option/tup: s srSpan option/dc b b }/topDeclMeta srTopDecl/item
             option/tup: s srSpan option/dc b b }:none.
 
 : Finds the `srValidatedModule` with `inputIndex == targetIdx`.
+: @dc l8590017894
 v/option/srValidatedModule/findModuleByInputIdx
         l/srValidatedModule/modules u64/targetIdx
     foreach srValidatedModule/vm: /modules
@@ -483,6 +511,7 @@ v/option/srValidatedModule/findModuleByInputIdx
 
 : Validates an assigned `dc` on `(locDesc, pubDcSyntax)` against
 : `seenDcs`, returning `(ok, updatedSeen, errMsg)`.
+: @dc l8590017895
 v/tup: b l/seenDcLocEntry s }/validateAssignedDc dc/d s/locDesc
         b/pubDcSyntax l/seenDcLocEntry/seenDcs
     foreach seenDcLocEntry/prev: /seenDcs
@@ -552,6 +581,7 @@ v/tup: b l/seenDcLocEntry s }/validateAssignedDc dc/d s/locDesc
 
 : Builds an `srUnassignedDeclSite` for `item` (or returns diagnostic
 : `s` on failure).
+: @dc l8590017896
 v/tup: b srUnassignedDeclSite s }/buildUnassignedSite srTopDecl/item
         srValidatedModule/vm l/srCanonTypeDcEntry/structDcs
         l/srCanonTypeDcEntry/nominalDcs u64/fidx u64/line s/nsKey s/nm
@@ -592,6 +622,7 @@ v/tup: b srUnassignedDeclSite s }/buildUnassignedSite srTopDecl/item
             }.
 
 : Scan step state `(ok, seenDcs, optSite, errMsg)` for a single item.
+: @dc l8590017486
 struct declScanStep:
     b/ok.
     l/seenDcLocEntry/seenDcs.
@@ -599,6 +630,7 @@ struct declScanStep:
     s/err.
 
 : Scans one `srTopDecl` in `vm` for `: @dc` validation / collection.
+: @dc l8590017897
 v/declScanStep/scanOneDeclForDcs srTopDecl/item srValidatedModule/vm
         u64/fidx s/fPath s/nsKey b/onlyStructs
         l/srCanonTypeDcEntry/structDcs l/srCanonTypeDcEntry/nominalDcs
@@ -686,6 +718,7 @@ v/declScanStep/scanOneDeclForDcs srTopDecl/item srValidatedModule/vm
 : deterministic
 : `filePaths` order and collects unassigned declarations
 : (`collect_unassigned_and_validate_assigned_dcs` parity).
+: @dc l8590017898
 pub v/vUnassignedRes/collectUnassignedAndValidateAssignedDcs
         srValidatedWorkspace/workspace l/s/filePaths b/onlyStructs
     const srWorkspaceTypeDcs/tdcs buildWorkspaceTypeDcs /workspace.
@@ -728,6 +761,7 @@ pub v/vUnassignedRes/collectUnassignedAndValidateAssignedDcs
     vUnassignedRes:ok bufFreeze /ubuf.
 
 : Looks up `oneBasedLine` in `insertions`.
+: @dc l8590017899
 v/option/u128/lookupLineInsertion l/srLineDcInsertion/insertions
         u64/oneBasedLine
     foreach srLineDcInsertion/ins: /insertions
@@ -739,6 +773,7 @@ v/option/u128/lookupLineInsertion l/srLineDcInsertion/insertions
 : 1-based
 : target line in `original` (`insert_dc_directives_into_source`
 : parity).
+: @dc l8590017900
 pub v/vSourceRes/insertDcDirectivesIntoSource s/original
         l/srLineDcInsertion/insertions
     if eq len /insertions } u64:0 } return vSourceRes:ok /original.
@@ -784,6 +819,7 @@ pub v/vSourceRes/insertDcDirectivesIntoSource s/original
     vSourceRes:ok implode "" bufFreeze /out.
 
 : Returns `true` iff `name` is shadowed as a local value in `shadows`.
+: @dc l8590017901
 v/b/shadowsHasValue l/shadowLayer/shadows s/name
     foreach shadowLayer/layer: /shadows
         foreach s/vn: field /layer values:
@@ -792,6 +828,7 @@ v/b/shadowsHasValue l/shadowLayer/shadows s/name
 
 : Returns `true` iff `name` is shadowed as a nested routine in
 : `shadows`.
+: @dc l8590017902
 v/b/shadowsHasRoutine l/shadowLayer/shadows s/name
     foreach shadowLayer/layer: /shadows
         foreach s/rn: field /layer routines:
@@ -799,6 +836,7 @@ v/b/shadowsHasRoutine l/shadowLayer/shadows s/name
     false.
 
 : Appends `name` to the innermost `values` list of `shadows` (if any).
+: @dc l8590017903
 v/l/shadowLayer/shadowsInsertTopValue l/shadowLayer/shadows s/name
     const u64/n len /shadows.
     if eq /n u64:0 } return /shadows.
@@ -818,6 +856,7 @@ v/l/shadowLayer/shadowsInsertTopValue l/shadowLayer/shadows s/name
     bufFreeze /out.
 
 : Rewrites a `srType` using `maps`.
+: @dc l8590017904
 v/srType/mapsRewriteType declRewriteMaps/maps srType/ty
     rewriteTypeToStructDcs /ty
         field /maps vm:
@@ -825,6 +864,7 @@ v/srType/mapsRewriteType declRewriteMaps/maps srType/ty
         field /maps allNominalDcs:.
 
 : Rewrites all `srType`s in `types` using `maps`.
+: @dc l8590017905
 v/l/srType/mapsRewriteTypes declRewriteMaps/maps l/srType/types
     let buf/srType/out bufNew srType: len /types.
     foreach srType/t: /types
@@ -833,6 +873,7 @@ v/l/srType/mapsRewriteTypes declRewriteMaps/maps l/srType/types
 
 : Rewrites an anonymous routine's signature and body to `dc/<id>`
 : refs.
+: @dc l8590017906
 v/srAnonRoutine/rewriteAnonRoutineRefs srAnonRoutine/r
         declRewriteMaps/maps l/shadowLayer/shadows
     let buf/s/pnames bufNew s: len field /r params:.
@@ -863,6 +904,7 @@ v/srAnonRoutine/rewriteAnonRoutineRefs srAnonRoutine/r
 
 : Rewrites a named routine's signature, inline tests, and body to
 : `dc/<id>` refs.
+: @dc l8590017907
 v/srRoutineDecl/rewriteRoutineRefs srRoutineDecl/r
         declRewriteMaps/maps l/shadowLayer/shadows
     let buf/s/pnames bufNew s: len field /r params:.
@@ -918,6 +960,7 @@ v/srRoutineDecl/rewriteRoutineRefs srRoutineDecl/r
 
 : Resolves a `struct` or named `struct` `srSymTarget` to `dcId` via
 : `maps`.
+: @dc l8590017908
 v/srSymTarget/rewriteStructSymTarget srSymTarget/sym
         declRewriteMaps/maps
     match /sym
@@ -935,6 +978,7 @@ v/srSymTarget/rewriteStructSymTarget srSymTarget/sym
         case dcId dc/_d: /sym.
 
 : Resolves an `enum` `srSymTarget` at `span` to `dcId` via `maps`.
+: @dc l8590017909
 v/srSymTarget/rewriteEnumSymTarget srSymTarget/sym srSpan/span
         declRewriteMaps/maps
     match /sym
@@ -960,6 +1004,7 @@ v/srSymTarget/rewriteEnumSymTarget srSymTarget/sym srSpan/span
 : Rewrites a `srExpr` tree to self-contained `dc/<id>` references
 : while
 : respecting lexical shadow scopes (`rewrite_expr_refs` parity).
+: @dc l8590017910
 v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
         l/shadowLayer/shadows
     const u8/k field /expr kind:.
@@ -1198,6 +1243,7 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
 : constant, routine, struct, brand, type, and enum references use
 : their
 : assigned `dc/<id>` (`rewrite_top_decl_refs_to_dc` parity).
+: @dc l8590017911
 v/srTopDecl/rewriteTopDeclRefsToDc srTopDecl/decl declRewriteMaps/maps
     match /decl
         case topValue srTopValueDecl/v:
@@ -1245,6 +1291,7 @@ v/srTopDecl/rewriteTopDeclRefsToDc srTopDecl/decl declRewriteMaps/maps
         case comment srComment/_c: /decl.
 
 : Looks up `(ty, name)` in `entries`.
+: @dc l8590017912
 v/option/dc/lookupLocalValDc l/localValDcEntry/entries srType/ty
         s/name
     foreach localValDcEntry/e: /entries
@@ -1253,6 +1300,7 @@ v/option/dc/lookupLocalValDc l/localValDcEntry/entries srType/ty
     option/dc:none.
 
 : Looks up `(name, params)` in `entries`.
+: @dc l8590017913
 v/option/dc/lookupLocalRoutineDc l/localRoutineDcEntry/entries s/name
         l/srType/params
     foreach localRoutineDcEntry/e: /entries
@@ -1265,6 +1313,7 @@ v/option/dc/lookupLocalRoutineDc l/localRoutineDcEntry/entries s/name
 
 : Builds `declRewriteMaps` for one validated module `vm`, returning
 : `ok(maps)` or a diagnostic `s`.
+: @dc l8590017914
 v/tup: b declRewriteMaps s }/buildModuleRewriteMaps
         srValidatedModule/vm l/srCanonTypeDcEntry/allStructDcs
         l/srCanonTypeDcEntry/allNominalDcs s/nsKey
@@ -1431,6 +1480,7 @@ v/tup: b declRewriteMaps s }/buildModuleRewriteMaps
     }.
 
 : Placeholder empty `declRewriteMaps` for early error returns.
+: @dc l8590017915
 v/declRewriteMaps/emptyRewriteMaps srValidatedModule/vm
     structNew declRewriteMaps:
         vm: /vm
@@ -1443,6 +1493,7 @@ v/declRewriteMaps/emptyRewriteMaps srValidatedModule/vm
 
 : Encodes and Gate-4 roundtrips non-empty `tests` on `r`, returning
 : `(ok, optSuiteTokens, errMsg)`.
+: @dc l8590017916
 v/tup: b option/l/dc s }/encodeVerifiedTestSuite srRoutineDecl/r
         s/label
     let b/hasTests false.
@@ -1469,6 +1520,7 @@ v/tup: b option/l/dc s }/encodeVerifiedTestSuite srRoutineDecl/r
 
 : Compiles one rewritten `srTopDecl` into a `srCompiledDeclArtifact`
 : and verifies Gate 4 lossless Token-Dc roundtrip + formatting.
+: @dc l8590017917
 v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
         srTopDecl/rewritten dc/itemDc s/itemName b/isPub b/pubDcSyntax
         b/modIsStageR s/nsKey l/dc/fpTokens
@@ -1669,6 +1721,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
             }.
 
 : Placeholder `srCompiledDeclArtifact` for early error returns.
+: @dc l8590017918
 v/srCompiledDeclArtifact/dummyArtifact
     structNew srCompiledDeclArtifact:
         subjectDc: dc:0
@@ -1690,6 +1743,7 @@ v/srCompiledDeclArtifact/dummyArtifact
 : self-contained
 : System-graph entity & decomposition artifacts (`stagel_dc_alloc.rs`
 : `compile_stagel_files_into_desired_state` parity).
+: @dc l8590017919
 pub v/vCompiledArtifactsRes/compileValidatedWorkspaceArtifacts
         srValidatedWorkspace/workspace l/s/filePaths
     match
@@ -1787,6 +1841,7 @@ pub v/vCompiledArtifactsRes/compileValidatedWorkspaceArtifacts
 
 : Extracts `(name, isPub, pubDcSyntax, dcId)` from a non-comment
 : `srTopDecl`.
+: @dc l8590017920
 v/tup: s b b option/dc }/extractDeclHeader srTopDecl/item
     match /item
         case topValue srTopValueDecl/v:
@@ -1835,6 +1890,7 @@ v/tup: s b b option/dc }/extractDeclHeader srTopDecl/item
             tupNew: "" false false option/dc:none }.
 
 : Returns `true` iff `tokens` contains `needle`.
+: @dc l8590017921
 v/b/dcListContains l/dc/tokens dc/needle
     foreach dc/t: /tokens
         if eq /t /needle } return true.
@@ -1844,6 +1900,7 @@ v/b/dcListContains l/dc/tokens dc/needle
 : insertion, cross-module `dc/<id>` rewriting, `Dc 2242`
 : self-recursion,
 : `Dc 1942` test-suite splitting, and Gate 4 roundtrip validation.
+: @dc l8590017922
 v/s/checkGraphCanonicalizerSelfTest
     test
         in

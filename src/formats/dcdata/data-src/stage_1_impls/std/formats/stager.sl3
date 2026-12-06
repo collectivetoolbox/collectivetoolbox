@@ -30,17 +30,20 @@ use std/formats/stager/parser:
 : Parses `.sr3` source bytes into `dcVal` Token Dcs plus 1-based
 : top-level declaration line numbers ->
 : `(ok, tokens, declLines, errMsg)`.
+: @dc l8590017667
 pub v/tup: b l/dcVal l/u64 l/u8 }/tryCompileSr3SourceWithLines
         l/u8/source
     tryParseSr3WithDeclLines /source.
 
 : Parses `.sr3` source bytes into `dcVal` Token Dcs ->
 : `(ok, tokens, errMsg)`.
+: @dc l8590017668
 pub v/tup: b l/dcVal l/u8 }/tryCompileSr3SourceToDcVals l/u8/source
     tryParseSr3ToDcVals /source.
 
 : Parses `.sr3` source bytes into `DcTF`-encoded StageR 3 Token Dcs ->
 : `(ok, dctfBytes, errMsg)`.
+: @dc l8590017669
 pub v/tup: b l/u8 l/u8 }/tryCompileSr3SourceToDctf l/u8/source
     const tup: b l/dcVal l/u8 }/res tryParseSr3ToDcVals /source.
     if not field /res u32:0
@@ -49,6 +52,7 @@ pub v/tup: b l/u8 l/u8 }/tryCompileSr3SourceToDctf l/u8/source
 
 : Parses `.sr3` source bytes into `DcTF`-encoded StageR 3 Token Dcs,
 : faulting on syntax error.
+: @dc l8590017670
 pub v/l/u8/compileSr3SourceToDctf l/u8/source
     const tup: b l/u8 l/u8 }/res tryCompileSr3SourceToDctf /source.
     if not field /res u32:0 } } fault field /res u32:1.
@@ -56,6 +60,7 @@ pub v/l/u8/compileSr3SourceToDctf l/u8/source
 : Self-test verifying StageR 3 module parsing, slurpy `v/RET/name:`
 : parameter encoding (`Dc 274`), named structs, enums, `match`, and
 : negative syntax diagnostics.
+: @dc l8590017671
 v/b/checkSr3ParserSelfTest
     test
         in

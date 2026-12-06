@@ -52,27 +52,35 @@ use std/formats/stager/decode_prim:
 }.
 
 : Decoded `(srExpr, nextPos)` step.
+: @dc l8590017444
 pub struct exprStep: srExpr/val u64/nextPos.
 
 : Decoded `(l/srParam, isSlurpy, nextPos)` step.
+: @dc l8590017445
 struct paramsStep: l/srParam/params b/isSlurpy u64/nextPos.
 
 : Decoded `(srTestBlock, nextPos)` step.
+: @dc l8590017446
 pub struct testBlockStep: srTestBlock/val u64/nextPos.
 
 : Decoded `(srAnonRoutine, nextPos)` step.
+: @dc l8590017447
 pub struct anonRoutineStep: srAnonRoutine/val u64/nextPos.
 
 : Decoded `(srRoutineDecl, nextPos)` step.
+: @dc l8590017448
 pub struct routineStep: srRoutineDecl/val u64/nextPos.
 
 : Decoded `(srTopDecl, nextPos)` step.
+: @dc l8590017449
 pub struct topDeclStep: srTopDecl/val u64/nextPos.
 
 : Decoded `(srModule, nextPos)` step.
+: @dc l8590017450
 pub struct moduleStep: srModule/val u64/nextPos.
 
 : Reads a `Dc 260 .. Dc 261` string (`s`) or `dc:` scalar literal.
+: @dc l8590017743
 v/result/exprStep/readLiteralExpr l/dc/tokens u64/pos u64/line
     const srSpan/sp spanAt /line /pos.
     let u64/cur expectShortSid? /tokens /pos u32:260.
@@ -103,6 +111,7 @@ v/result/exprStep/readLiteralExpr l/dc/tokens u64/pos u64/line
 
 : Reads formal routine parameters (`Dc 2205*` + optional trailing
 : `Dc 274 Dc 2205`).
+: @dc l8590017744
 v/result/paramsStep/readRoutineParams l/dc/tokens u64/pos u64/line
     let buf/srParam/params bufNew srParam: u64:4.
     let u64/cur /pos.
@@ -150,6 +159,7 @@ v/result/paramsStep/readRoutineParams l/dc/tokens u64/pos u64/line
         }.
 
 : Reads a `Dc 2206 .. Dc 2207` routine test block.
+: @dc l8590017745
 pub v/result/testBlockStep/readSrTestBlock l/dc/tokens u64/pos
         u64/line
     const srSpan/tbSp spanAt /line /pos.
@@ -213,6 +223,7 @@ pub v/result/testBlockStep/readSrTestBlock l/dc/tokens u64/pos
         }.
 
 : Reads a `Dc 2240 .. Dc 2241` anonymous routine value.
+: @dc l8590017746
 pub v/result/anonRoutineStep/readSrAnonRoutine l/dc/tokens u64/pos
         u64/line
     const srSpan/sp spanAt /line /pos.
@@ -236,6 +247,7 @@ pub v/result/anonRoutineStep/readSrAnonRoutine l/dc/tokens u64/pos
         }.
 
 : Reads a `Dc 2203 .. Dc 2204` named routine declaration.
+: @dc l8590017747
 pub v/result/routineStep/readSrRoutine l/dc/tokens u64/pos u64/line
         l/srComment/commentsBefore
     const srSpan/sp spanAt /line /pos.
@@ -282,6 +294,7 @@ pub v/result/routineStep/readSrRoutine l/dc/tokens u64/pos u64/line
         }.
 
 : Reads a `Dc 2456 .. Dc 2457` shallow `match` expression.
+: @dc l8590017748
 v/result/exprStep/readSrMatchExpr l/dc/tokens u64/pos u64/line
     const srSpan/sp spanAt /line /pos.
     let u64/cur expectShortSid? /tokens /pos u32:2456.
@@ -363,6 +376,7 @@ v/result/exprStep/readSrMatchExpr l/dc/tokens u64/pos u64/line
 : Reads StageR-specific expression nodes (`Dc 260`, `2227`,
 : `2233..2238`,
 : `2549..2552`, `2456`, `2459`, `2562`).
+: @dc l8590017749
 v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
         u64/line
     const srSpan/sp spanAt /line /pos.
@@ -570,6 +584,7 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
     result/option/exprStep:ok option/exprStep:none.
 
 : Reads bindings, calls, blocks, and control-flow expressions.
+: @dc l8590017750
 v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
         u32/sid u64/line
     const srSpan/sp spanAt /line /pos.
@@ -754,6 +769,7 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
 
 : Reads lexical blocks (`Dc 2213..2214`) and control-flow expressions
 : (`Dc 2448..2455`).
+: @dc l8590017751
 v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
         u32/sid u64/line
     const srSpan/sp spanAt /line /pos.
@@ -901,6 +917,7 @@ v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
     result/option/exprStep:ok option/exprStep:none.
 
 : Reads a single StageL 3 / StageR 3 expression starting at `pos`.
+: @dc l8590017752
 pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
     if ge /pos len /tokens
         return result/exprStep:err error:parseFailure.
@@ -1141,6 +1158,7 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
 
 : Reads a single top-level declaration (`Dc 2199`, `2200`, `2217`,
 : `2203`, `2223`, `2224`, `2230`) starting at `pos`.
+: @dc l8590017753
 pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
         l/srComment/commentsBefore
     const srSpan/sp spanAt /line /pos.
@@ -1357,6 +1375,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
 
 : Reads a `Dc 2192..2193` (StageL 3) or `Dc 2221..2222` (StageR 3)
 : module starting at `pos`.
+: @dc l8590017754
 pub v/result/moduleStep/readSrModule l/dc/tokens u64/pos u64/line
     const u32/openSid shortSidAt /tokens /pos.
     let b/isStageR false.
@@ -1476,6 +1495,7 @@ pub v/result/moduleStep/readSrModule l/dc/tokens u64/pos u64/line
         }.
 
 : Decodes a single complete `srModule` from `tokens`.
+: @dc l8590017755
 pub v/result/srModule/decodeModuleFromDcTokens l/dc/tokens
     const commentsStep/pre collectComments? /tokens u64:0 u64:1.
     const moduleStep/ms
@@ -1493,6 +1513,7 @@ pub v/result/srModule/decodeModuleFromDcTokens l/dc/tokens
                 concat field /pre val: } field /m leadingComments:.
 
 : Decodes a non-empty stream of one or more StageL/StageR `srModule`s.
+: @dc l8590017756
 pub v/result/l/srModule/decodeModulesFromDcTokens l/dc/tokens
     let buf/srModule/mods bufNew srModule: u64:4.
     const u64/n len /tokens.
@@ -1519,6 +1540,7 @@ pub v/result/l/srModule/decodeModulesFromDcTokens l/dc/tokens
     result/l/srModule:ok /out.
 
 : Decodes a standalone top-level declaration at synthetic line `line`.
+: @dc l8590017757
 pub v/result/srTopDecl/decodeTopDeclAtLine l/dc/tokens u64/line
     const commentsStep/cs collectComments? /tokens u64:0 /line.
     const topDeclStep/tds
@@ -1532,6 +1554,7 @@ pub v/result/srTopDecl/decodeTopDeclAtLine l/dc/tokens u64/line
 
 : Decodes a standalone `Dc 2240..2241` routine value at synthetic
 : `line`.
+: @dc l8590017758
 pub v/result/srAnonRoutine/decodeAnonRoutineAtLine l/dc/tokens
         u64/line
     const commentsStep/pre collectComments? /tokens u64:0 /line.
@@ -1544,6 +1567,7 @@ pub v/result/srAnonRoutine/decodeAnonRoutineAtLine l/dc/tokens
     result/srAnonRoutine:ok field /ars val:.
 
 : Decodes a standalone `Dc 2206..2207` test suite at synthetic `line`.
+: @dc l8590017759
 pub v/result/l/srTestBlock/decodeTestSuiteAtLine l/dc/tokens u64/line
     const commentsStep/pre collectComments? /tokens u64:0 /line.
     const testBlockStep/tbs
@@ -1558,6 +1582,7 @@ pub v/result/l/srTestBlock/decodeTestSuiteAtLine l/dc/tokens u64/line
 : targets
 : in `expr` back to `srSymTarget:ident selfName` (without descending
 : into nested `ekRoutineDecl` or `ekAnonRoutine` bodies).
+: @dc l8590017760
 pub v/srExpr/restoreOuterSelfRefsInExpr srExpr/expr s/selfName
     const u8/k field /expr kind:.
     if or eq /k /ekRoutineDecl } eq /k /ekAnonRoutine

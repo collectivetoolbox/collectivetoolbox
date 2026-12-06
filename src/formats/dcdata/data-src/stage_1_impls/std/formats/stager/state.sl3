@@ -40,6 +40,7 @@ use std/formats/stager/prescan: srVerbSig srEnumVar }.
 : slot 5 = `inlineIfStops`, slot 6 = `lastEndedWithBlock`,
 : slot 7 = `localStructs`, slot 8 = `localEnums`,
 : slot 9 = `enumVars`.
+: @dc l8590017415
 pub struct srState:
     u64.
     l/l/srVerbSig.
@@ -53,19 +54,23 @@ pub struct srState:
     l/srEnumVar.
 
 : Updates `pos` and `lastEndedWithBlock` on `st`.
+: @dc l8590017635
 pub v/srState/setSrPosAndBlock srState/st u64/pos b/endedBlock
     with with /st u32:0 /pos } u32:6 /endedBlock.
 
 : Pushes `headLine` onto `openCallLines` of `st`.
+: @dc l8590017636
 pub v/srState/pushSrOpenCall srState/st u64/headLine
     with /st u32:4 concat field /st u32:4 } l/u64: /headLine }.
 
 : Restores `openCallLines` on `st`.
+: @dc l8590017637
 pub v/srState/restoreSrOpenCalls srState/st l/u64/saved
     with /st u32:4 /saved.
 
 : Wraps `exprToks` in `propCount` outer `Dc 2459` (`PropagateOp`)
 : prefixes.
+: @dc l8590017638
 pub v/l/dcVal/wrapPropagateTokens l/dcVal/exprToks u64/propCount
     if eq /propCount u64:0 } return /exprToks.
     const buf/dcVal/out bufNew dcVal: add len /exprToks } /propCount.
@@ -79,6 +84,7 @@ pub v/l/dcVal/wrapPropagateTokens l/dcVal/exprToks u64/propCount
 : Ensures an open StageR 3 call is not closed before a required
 : operand
 : -> `(ok, nextState, errMsg)`.
+: @dc l8590017639
 pub v/tup: b srState l/u8 }/ensureSrOpenBeforeOperand l/lexTok/tokens
         srState/st u64/headLine u64/headCol u64/contThresh l/u8/opName
         l/u8/opDesc
@@ -113,6 +119,7 @@ pub v/tup: b srState l/u8 }/ensureSrOpenBeforeOperand l/lexTok/tokens
 
 : Consumes the call-close boundary after a fixed-operand StageR 3
 : special form -> `(ok, nextState, errMsg)`.
+: @dc l8590017640
 pub v/tup: b srState l/u8 }/finishSrFixedCall l/lexTok/tokens
         srState/st u64/headLine u64/headCol u64/contThresh l/u8/opName
     const tup: b u8 u64 l/u8 }/cl
@@ -163,6 +170,7 @@ pub v/tup: b srState l/u8 }/finishSrFixedCall l/lexTok/tokens
 
 : Peeks `elif` or `else` in StageR 3 and rejects trailing `?` / `/`
 : propagation on `elif`/`else` -> `(ok, kind, line, col, errMsg)`.
+: @dc l8590017641
 pub v/tup: b u8 u64 u64 l/u8 }/peekSrElifOrElse l/lexTok/tokens
         u64/pos u64/expectedCol
     const tup: u8 u64 u64 u64 }/nx
@@ -191,6 +199,7 @@ pub v/tup: b u8 u64 u64 l/u8 }/peekSrElifOrElse l/lexTok/tokens
 : Parses a StageR 3 `field` / `with` selector (`u32:<idx>` positional
 : slot or `<name>:` named field) ->
 : `(ok, isNamed, selToks, nextPos, errMsg)`.
+: @dc l8590017642
 pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector
         l/lexTok/tokens u64/pos u64/opLine u64/opCol l/u8/opName
     const tup: b l/dcVal b dcVal u64 l/u8 }/pc

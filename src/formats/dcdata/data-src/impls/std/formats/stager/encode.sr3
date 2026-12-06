@@ -50,6 +50,7 @@ use std/formats/stager/decode: decodeModuleFromDcTokens }.
 : Flattens a list of `l/dc` token chunks into a single `l/dc` in
 : linear
 : time.
+: @dc l8590017786
 pub v/l/dc/joinTokenChunks l/l/dc/chunks
     let u64/total u64:0.
     foreach l/dc/ch: /chunks
@@ -60,6 +61,7 @@ pub v/l/dc/joinTokenChunks l/l/dc/chunks
     bufFreeze /out.
 
 : Returns `true` iff `list` contains `needle`.
+: @dc l8590017787
 v/b/strListContains l/s/list s/needle
     foreach s/item: /list
         if eq /item /needle } return true.
@@ -67,6 +69,7 @@ v/b/strListContains l/s/list s/needle
 
 : Encodes an optional atom `dc` (`Some(d)` -> `tokAtomDc d`, `None` ->
 : `[Dc 316]`).
+: @dc l8590017788
 pub v/l/dc/encodeOptAtomDc option/dc/opt
     match /opt
         case some dc/d: tokAtomDc /d.
@@ -74,6 +77,7 @@ pub v/l/dc/encodeOptAtomDc option/dc/opt
 
 : Encodes a non-empty Unicode programmatic identifier `name` as
 : `Dc 270 .. Dc 271`.
+: @dc l8590017789
 pub v/result/l/dc/encodeIdentTokens s/name
     const l/dc/chars conv l/dc: dcsFromS /name.
     if eq len /chars } u64:0
@@ -97,6 +101,7 @@ pub v/result/l/dc/encodeIdentTokens s/name
     result/l/dc:ok bufFreeze /out.
 
 : Encodes a single-line `srComment` (`Dc 246`/`Dc 247` .. `Dc 248`).
+: @dc l8590017790
 pub v/l/dc/encodeCommentTokens srComment/comment
     const dc/openDc if field /comment inline: } dc:246 dc:247.
     const l/dc/chars conv l/dc: dcsFromS field /comment text:.
@@ -113,6 +118,7 @@ pub v/l/dc/encodeCommentTokens srComment/comment
     bufFreeze /out.
 
 : Encodes a list of `srComment` nodes in order.
+: @dc l8590017791
 v/l/dc/encodeCommentsList l/srComment/comments
     if eq len /comments } u64:0 } return l/dc: }.
     let buf/l/dc/parts bufNew l/dc: len /comments.
@@ -121,12 +127,14 @@ v/l/dc/encodeCommentsList l/srComment/comments
     joinTokenChunks bufFreeze /parts.
 
 : Encodes a `srSymTarget` (`ident` or `dcId`).
+: @dc l8590017792
 pub v/result/l/dc/encodeSymTargetTokens srSymTarget/target
     match /target
         case ident s/n: encodeIdentTokens /n.
         case dcId dc/d: result/l/dc:ok tokAtomDc /d.
 
 : Encodes a `srTypeRef` (`ident`, `canon`, or `dcId`).
+: @dc l8590017793
 pub v/result/l/dc/encodeTypeRefTokens srTypeRef/tr
     match /tr
         case ident s/n: encodeIdentTokens /n.
@@ -137,6 +145,7 @@ pub v/result/l/dc/encodeTypeRefTokens srTypeRef/tr
 : Encodes PSR-4 module path segments into canonical `f229`
 : (`FilePath`)
 : Token Dcs.
+: @dc l8590017794
 pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
     const u64/n len /segments.
     if eq /n u64:0 } return result/l/dc:err error:parseFailure.
@@ -168,6 +177,7 @@ pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
 
 : Encodes a `srType` into its canonical StageL 3 / StageR 3 Token Dc
 : sequence.
+: @dc l8590017795
 pub v/result/l/dc/encodeSrTypeDcTokens srType/ty
     const l/srType/args field /ty args:.
     match field /ty kind:
@@ -235,6 +245,7 @@ pub v/result/l/dc/encodeSrTypeDcTokens srType/ty
 
 : Encodes an optional `srType` (`Some(t)` -> `encodeSrTypeDcTokens`,
 : `None` -> `[Dc 316]`).
+: @dc l8590017796
 v/result/l/dc/encodeOptSrTypeTokens option/srType/opt
     match /opt
         case some srType/t: encodeSrTypeDcTokens /t.
@@ -242,6 +253,7 @@ v/result/l/dc/encodeOptSrTypeTokens option/srType/opt
 
 : Encodes an arbitrary-precision `int` (> 128 bits) as
 : `Dc 6 <fmt> [Dc 11] <Base64 digits> Dc 7`.
+: @dc l8590017797
 v/l/dc/encodeBigIntTokens u32/fmtId b/isNeg int/mag
     if le /mag int:0
         return l/dc: dc:6 mkFormatDc /fmtId } dc:127 dc:7 }.
@@ -271,6 +283,7 @@ v/l/dc/encodeBigIntTokens u32/fmtId b/isNeg int/mag
 
 : Encodes a signed `(fmtId, val)` pair using `tokTypedNumberU128` when
 : `|val|` fits in `u128` and `encodeBigIntTokens` otherwise.
+: @dc l8590017798
 v/l/dc/encodeSignedIntAsFmt u32/fmtId int/val
     const b/isNeg lt /val int:0.
     const int/mag if /isNeg neg /val } /val.
@@ -279,6 +292,7 @@ v/l/dc/encodeSignedIntAsFmt u32/fmtId int/val
         case err error/_e: encodeBigIntTokens /fmtId /isNeg /mag.
 
 : Encodes a `srIntLit` into canonical typed numeral Token Dcs.
+: @dc l8590017799
 pub v/l/dc/encodeTypedIntTokens srIntLit/lit
     match /lit
         case u8Val u8/v:
@@ -297,6 +311,7 @@ pub v/l/dc/encodeTypedIntTokens srIntLit/lit
 : Rewrites unshadowed direct self-calls in `expr` to `Dc 2242`
 : (`EnclosingRoutine`) without descending into nested `ekRoutineDecl`
 : or `ekAnonRoutine` bodies.
+: @dc l8590017800
 pub v/srExpr/rewriteOuterSelfCallsToDc srExpr/expr option/dc/selfDc
         s/selfName l/s/shadowed
     const u8/k field /expr kind:.
@@ -382,6 +397,7 @@ pub v/srExpr/rewriteOuterSelfCallsToDc srExpr/expr option/dc/selfDc
 : Encodes formal routine parameters (`Dc 2205*` with `Dc 274`
 : preceding
 : a slurpy final `l/T` parameter).
+: @dc l8590017801
 v/result/l/dc/encodeRoutineParamsTokens l/srParam/params b/isSlurpy
     const u64/total len /params.
     if /isSlurpy
@@ -413,6 +429,7 @@ v/result/l/dc/encodeRoutineParamsTokens l/srParam/params b/isSlurpy
 : Encodes routine `test` blocks (`Dc 2206 .. Dc 2207`), returning
 : empty
 : `l/dc` when there are zero test cases.
+: @dc l8590017802
 v/result/l/dc/encodeTestBlocksTokens l/srTestBlock/tests
     let u64/caseCount u64:0.
     foreach srTestBlock/tb: /tests
@@ -445,6 +462,7 @@ v/result/l/dc/encodeTestBlocksTokens l/srTestBlock/tests
 
 : Encodes non-empty routine `test` blocks into a standalone
 : `Dc 2206 .. Dc 2207` stream for `Dc 1942` metadata storage.
+: @dc l8590017803
 pub v/result/l/dc/encodeTestSuiteToDcTokens l/srTestBlock/tests
     const l/dc/out encodeTestBlocksTokens? /tests.
     if eq len /out } u64:0
@@ -452,6 +470,7 @@ pub v/result/l/dc/encodeTestSuiteToDcTokens l/srTestBlock/tests
     result/l/dc:ok /out.
 
 : Encodes an anonymous routine value (`Dc 2240 .. Dc 2241`).
+: @dc l8590017804
 pub v/result/l/dc/encodeAnonRoutineTokens srAnonRoutine/r
     const srExpr/body
         okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
@@ -469,6 +488,7 @@ pub v/result/l/dc/encodeAnonRoutineTokens srAnonRoutine/r
 
 : Encodes a named routine's pure anonymous executable decomposition
 : (`Dc 2240 .. Dc 2241`), rewriting outer self-calls to `Dc 2242`.
+: @dc l8590017805
 pub v/result/l/dc/encodeRoutineDecompToDcTokens srRoutineDecl/r
     const srExpr/origBody
         okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
@@ -487,6 +507,7 @@ pub v/result/l/dc/encodeRoutineDecompToDcTokens srRoutineDecl/r
         }.
 
 : Encodes a named routine declaration (`Dc 2203 .. Dc 2204`).
+: @dc l8590017806
 pub v/result/l/dc/encodeRoutineTokens srRoutineDecl/r
     const srExpr/body
         okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
@@ -510,6 +531,7 @@ pub v/result/l/dc/encodeRoutineTokens srRoutineDecl/r
 : `ekErrorTag`, `ekNamedStructNew`, `ekEnumVariant`, `ekOption*`,
 : `ekResult*`, `ekNamedField`, `ekNamedWith`, `ekWrapNominal`,
 : `ekUnwrapNominal`, `ekMatch`, `ekPropagate`).
+: @dc l8590017807
 v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
     const l/srExpr/args field /expr args:.
     const l/srType/types field /expr types:.
@@ -671,6 +693,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
     result/option/l/dc:ok option/l/dc:none.
 
 : Encodes bindings, calls, blocks, and control-flow expressions.
+: @dc l8590017808
 v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
     const l/srExpr/args field /expr args:.
     const l/srType/types field /expr types:.
@@ -835,6 +858,7 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
     result/option/l/dc:ok option/l/dc:none.
 
 : Encodes a `srExpr` node into its canonical Token Dc sequence.
+: @dc l8590017809
 pub v/result/l/dc/encodeSrExprTokens srExpr/expr
     const u8/k field /expr kind:.
     const l/srExpr/args field /expr args:.
@@ -978,6 +1002,7 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
         case none: result/l/dc:err error:parseFailure.
 
 : Encodes a top-level item (`srTopDecl`) including comments.
+: @dc l8590017810
 v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
     match /item
         case comment srComment/c:
@@ -1074,6 +1099,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
 
 : Encodes a standalone non-comment `srTopDecl` into its `Dc 611`
 : decomposition Token Dc stream.
+: @dc l8590017811
 pub v/result/l/dc/encodeTopDeclToDcTokens srTopDecl/decl
     match /decl
         case comment srComment/_c: result/l/dc:err error:parseFailure.
@@ -1081,6 +1107,7 @@ pub v/result/l/dc/encodeTopDeclToDcTokens srTopDecl/decl
 
 : Encodes a `srModule` into a canonical StageR 3 (`Dc 2221..2222`) or
 : StageL 3 (`Dc 2192..2193`) Token Dc stream.
+: @dc l8590017812
 pub v/result/l/dc/encodeModuleToDcTokens srModule/m
     const b/isSr field /m isStageR:.
     if not /isSr
@@ -1121,6 +1148,7 @@ pub v/result/l/dc/encodeModuleToDcTokens srModule/m
 : `encodeModuleToDcTokens` lossless roundtrip on a StageR 3 module
 : with
 : namespace, `use`, slurpy routine, and literals.
+: @dc l8590017813
 v/b/checkEncodeDecodeRoundtrip
     test
         in

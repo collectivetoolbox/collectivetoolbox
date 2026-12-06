@@ -63,6 +63,7 @@ use std/formats/stager/validator_flow:
 
 : Returns `true` iff `ty` is a StageL 3 integer (`u8`, `i32`, `u32`,
 : `i64`, `u64`).
+: @dc l8590018095
 pub v/b/isStageLInt srType/ty
     match field /ty kind:
         case primU8: true.
@@ -74,6 +75,7 @@ pub v/b/isStageLInt srType/ty
 
 : Returns `true` iff `ty` is a StageL 3 unsigned integer (`u8`, `u32`,
 : `u64`).
+: @dc l8590018096
 v/b/isStageLUnsignedInt srType/ty
     match field /ty kind:
         case primU8: true.
@@ -82,6 +84,7 @@ v/b/isStageLUnsignedInt srType/ty
         else false.
 
 : Returns `true` iff `ty` is a StageL 3 signed integer (`i32`, `i64`).
+: @dc l8590018097
 v/b/isStageLSignedInt srType/ty
     match field /ty kind:
         case primI32: true.
@@ -89,6 +92,7 @@ v/b/isStageLSignedInt srType/ty
         else false.
 
 : Returns the bit width of a StageL 3 integer type.
+: @dc l8590018098
 pub v/u32/stageLBitWidth srType/ty
     match field /ty kind:
         case primU8: u32:8.
@@ -100,6 +104,7 @@ pub v/u32/stageLBitWidth srType/ty
 
 : Resolves an overloaded/slurpy routine call by `name` and `argTys`,
 : recording `resolvedCalls` on `vst`.
+: @dc l8590018099
 pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
         srFlowState/flow srBodyCtx/ctx s/name l/srType/argTys
         srSpan/span
@@ -218,6 +223,7 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
 : Resolves a `dc/<id>` routine call (excluding `Dc 2242` `rec`,
 : handled
 : in `validator_stmts`), returning `(vst, sig)`.
+: @dc l8590018100
 pub v/option/srResolvedCall/lookupDcRoutineTarget srModuleSymReg/reg
         dc/d
     foreach srDcRoutineEntry/te: field /reg topDcRoutines:
@@ -248,6 +254,7 @@ pub v/option/srResolvedCall/lookupDcRoutineTarget srModuleSymReg/reg
         case none: option/srResolvedCall:none.
 
 : Validates an optional `[TYPE/]` annotation on a value reference.
+: @dc l8590018101
 v/vVoidRes/checkOptValueTypeAnn srModuleSymReg/reg option/srType/optTy
         srType/expectedTy u8/pol b/wellFormed s/owner srSpan/span
     match /optTy
@@ -281,6 +288,7 @@ v/vVoidRes/checkOptValueTypeAnn srModuleSymReg/reg option/srType/optTy
 : Validates a `ValueRef` (`[TYPE/]name` or `[TYPE/]dc/<sh>`),
 : recording
 : `resolvedValues` and captured reads.
+: @dc l8590018102
 pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
         srBodyCtx/ctx option/srType/optTy srSymTarget/target
         srSpan/span b/allowBufDirect
@@ -418,6 +426,7 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
             checkValueRefDc /vst /flow /ctx /optTy /d /span.
 
 : Validates a `dc/<sh>` `ValueRef`, recording `resolvedValues`.
+: @dc l8590018103
 v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
         srBodyCtx/ctx option/srType/optTy dc/d srSpan/span
     const srModuleSymReg/reg field /vst reg:.
@@ -515,6 +524,7 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                             " does not refer to a constant value".
 
 : Formats the consumed-by-`bufFreeze` linear buffer diagnostic.
+: @dc l8590018104
 v/s/frozenBufUseErr s/name s/opName srSpan/span
     cat
         "Linear buffer '"
@@ -528,6 +538,7 @@ v/s/frozenBufUseErr s/name s/opName srSpan/span
 
 : Validates a StageR 3 local `buf/T` variable target for `bufPush`,
 : `bufExtend`, `bufFreeze`, `bufSet`, `len`, or `get`.
+: @dc l8590018105
 pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
         srFlowState/flow srBodyCtx/ctx option/srType/optTy s/name
         srSpan/span s/opName b/isFreeze
@@ -610,6 +621,7 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
                             }.
 
 : Validates `field base name:` on a StageR 3 named struct.
+: @dc l8590018106
 pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
         s/fieldName srSpan/span
     if not field /reg isStageR:
@@ -672,6 +684,7 @@ pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
                         formatSpan /span.
 
 : Validates `with base name: val` on a StageR 3 named struct.
+: @dc l8590018107
 pub v/vTypeRes/checkNamedWithType srModuleSymReg/reg srType/baseTy
         s/fieldName srType/valTy srSpan/span
     const srType/expected
@@ -699,6 +712,7 @@ pub v/vTypeRes/checkNamedWithType srModuleSymReg/reg srType/baseTy
         vTypeRes:ok /baseTy.
 
 : Resolves a `structNew` named-struct target on `reg`.
+: @dc l8590018108
 pub v/option/srNamedStructDef/resolveNamedStructTarget
         srModuleSymReg/reg srSymTarget/target
     const option/srCanonTypeKey/optKey
@@ -714,6 +728,7 @@ pub v/option/srNamedStructDef/resolveNamedStructTarget
 
 : Validates `wrap targetTy: valTy` encapsulation and representation
 : compatibility.
+: @dc l8590018109
 pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
         srType/rawTargetTy srSpan/span
     if not field /reg isStageR:
@@ -796,6 +811,7 @@ pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
 
 : Validates `unwrap valTy` encapsulation and returns underlying
 : `innerTy`.
+: @dc l8590018110
 pub v/vTypeRes/checkUnwrapNominalType srModuleSymReg/reg srType/valTy
         srSpan/span
     if not field /reg isStageR:
@@ -863,6 +879,7 @@ pub v/vTypeRes/checkUnwrapNominalType srModuleSymReg/reg srType/valTy
 : Validates unary operators other than `len` and `bufFreeze` (which
 : use
 : `checkBufTarget` in `validator_stmts`).
+: @dc l8590018111
 pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
         srFlowState/flow srBodyCtx/ctx u32/sid srType/opndTy
         srSpan/span
@@ -1095,6 +1112,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
 : Validates StageR/capability unary operators
 : (`isSome`..`requestCapability`)
 : on non-`never` `opndTy`.
+: @dc l8590018112
 v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
         srFlowState/flow srBodyCtx/ctx u32/sid s/kw srType/opndTy
         srSpan/span
@@ -1261,6 +1279,7 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
 
 : Unifies `lty` and `rty` with `never` propagation and `okL`/`okR`
 : satisfaction.
+: @dc l8590018113
 v/vTypeRes/unifyPair s/opName srType/lty srType/rty b/okL b/okR s/desc
         srSpan/span
     const srType/neverTy mkPrimType srTypeKind:primNever.
@@ -1312,6 +1331,7 @@ v/vTypeRes/unifyPair s/opName srType/lty srType/rty b/okL b/okR s/desc
 
 : Validates StageR sequence/StageL operator binary ops (`concat`,
 : `bufFill`, `unwrapOr`, `okOr`, `makeRat`, `explode`, `implode`).
+: @dc l8590018114
 v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
         srType/lty srType/rty srSpan/span
     const b/isSr field /reg isStageR:.
@@ -1529,6 +1549,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
 : Validates non-short-circuiting binary operators (excluding `and`,
 : `or`,
 : `bufPush`, `bufExtend`, and `get`).
+: @dc l8590018115
 pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
         srFlowState/flow srBodyCtx/ctx u32/sid srType/lty srType/rty
         srSpan/span
@@ -1734,6 +1755,7 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
 
 : Validates shift, rotation, comparison, and sequence binary
 : operators.
+: @dc l8590018116
 v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
         srFlowState/flow srBodyCtx/ctx u32/sid s/kw srType/lty
         srType/rty srSpan/span
@@ -1954,6 +1976,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
         case err s/e: vExprCheckRes:err /e.
 
 : Validates `slice` (`2545` / `2564`) ternary operator.
+: @dc l8590018117
 pub v/vExprCheckRes/checkSliceOpType srModValState/vst
         srFlowState/flow srBodyCtx/ctx u32/sid srType/seqTy
         srType/startTy srType/endTy srSpan/span
@@ -2071,6 +2094,7 @@ pub v/vExprCheckRes/checkSliceOpType srModValState/vst
                         formatSpan /span.
 
 : Validates trapping StageL `conv` and total StageR `conv`.
+: @dc l8590018118
 pub v/vTypeRes/checkConvType srModuleSymReg/reg b/total srType/srcTy
         srType/rawDstTy srSpan/span
     const b/isSr field /reg isStageR:.

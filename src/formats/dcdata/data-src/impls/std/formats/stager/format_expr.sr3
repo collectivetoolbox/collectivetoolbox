@@ -52,18 +52,22 @@ use std/formats/stager/format_lit:
 : expression
 : (`needsDot = false` when an indented block already ended with
 : `.\n`).
+: @dc l8590017468
 pub struct fmtOut: s/out b/needsDot.
 
 : Prefix-call operand (either a child `srExpr` or a pre-rendered raw
 : token like `u32:0` or `field:`).
+: @dc l8590017469
 enum callOperand: srExpr/exprOp s/rawOp.
 
 : Returns ` }"` when `closeOpenCalls` is `true`, or `""` otherwise.
+: @dc l8590017828
 v/s/closerIf b/closeOpenCalls
     if /closeOpenCalls " }" "".
 
 : Formats a routine call target (`rec` for `Dc 2242` / `Dc 599`, else
 : `formatSymTarget`).
+: @dc l8590017829
 v/s/callTargetHead srSymTarget/target
     match /target
         case dcId dc/d:
@@ -74,6 +78,7 @@ v/s/callTargetHead srSymTarget/target
         case ident s/n: /n.
 
 : Returns `true` iff `expr` formats as a single atomic word token.
+: @dc l8590017830
 pub v/b/isAtomicExpr srExpr/expr
     const u8/k field /expr kind:.
     if
@@ -105,6 +110,7 @@ pub v/b/isAtomicExpr srExpr/expr
 
 : Returns `true` iff `expr` leaves an inline parameter list open when
 : rendered without a trailing `}`.
+: @dc l8590017831
 pub v/b/opensInlineArglist srExpr/expr
     const u8/k field /expr kind:.
     if
@@ -134,6 +140,7 @@ pub v/b/opensInlineArglist srExpr/expr
 
 : Returns `true` iff `expr` is `nop` or an empty `Dc 2213..2214`
 : block.
+: @dc l8590017832
 pub v/b/isEmptyOrNop srExpr/expr
     const u8/k field /expr kind:.
     if eq /k /ekNop } return true.
@@ -142,6 +149,7 @@ pub v/b/isEmptyOrNop srExpr/expr
 
 : Returns `true` iff `expr` is a control-flow construct or non-empty
 : block (disallowed inside single-line `if`).
+: @dc l8590017833
 pub v/b/isControlFlowOrBlock srExpr/expr
     const u8/k field /expr kind:.
     if
@@ -161,6 +169,7 @@ pub v/b/isControlFlowOrBlock srExpr/expr
     false.
 
 : Single-line formatter for routines, calls, blocks, and control flow.
+: @dc l8590017834
 v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
         b/closeOpenCalls
     const l/srExpr/args field /expr args:.
@@ -319,6 +328,7 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
     trySingleLineCompound /expr /k /qmarks /closeOpenCalls.
 
 : Single-line formatter for jumps, operators, casts, `match`, and `?`.
+: @dc l8590017835
 v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
         b/closeOpenCalls
     const l/srExpr/args field /expr args:.
@@ -493,6 +503,7 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
 : closing
 : open inline parameter lists with ` }` when `closeOpenCalls` is
 : `true`.
+: @dc l8590017836
 pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
         b/closeOpenCalls
     const u8/k field /expr kind:.
@@ -787,6 +798,7 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
     trySingleLineFlowOrRoutine /expr /k /qmarks /closeOpenCalls.
 
 : Appends wrapped formal routine parameters onto `out`.
+: @dc l8590017837
 pub v/s/appendRoutineParamsWrapped s/out l/srParam/params
         u64/contIndent
     let s/cur /out.
@@ -804,6 +816,7 @@ pub v/s/appendRoutineParamsWrapped s/out l/srParam/params
     /cur.
 
 : Appends `branch` as indented statement line(s) at `branchIndent`.
+: @dc l8590017838
 pub v/result/s/appendBranchAsIndentedStmts s/out srExpr/branch
         u64/branchIndent
     if eq field /branch kind: } /ekBlock
@@ -826,6 +839,7 @@ pub v/result/s/appendBranchAsIndentedStmts s/out srExpr/branch
         result/s:ok field /fo out:.
 
 : Appends `stmts` inside a `Dc 2213..2214` block at `innerIndent`.
+: @dc l8590017839
 pub v/result/s/appendBlockItems s/out l/srBlockItem/stmts
         u64/innerIndent
     let s/cur /out.
@@ -870,6 +884,7 @@ pub v/result/s/appendBlockItems s/out l/srBlockItem/stmts
 
 : Appends an anonymous routine (`Dc 2240..2241`) and optional inline
 : call `args` onto `out`.
+: @dc l8590017840
 pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
         l/srExpr/args u64/indent u64/trailingCols s/qmarks
     const srExpr/body
@@ -969,6 +984,7 @@ pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
 
 : Appends a top-level or nested `const v/...` routine declaration onto
 : `out`.
+: @dc l8590017841
 pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
         b/isNested
     const srExpr/body
@@ -1120,6 +1136,7 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
         result/s:ok field /bfo out:.
 
 : Appends a wrapped prefix call (`head` + `operands`) onto `out`.
+: @dc l8590017842
 v/result/fmtOut/appendPrefixCallWrapped s/out s/head
         l/callOperand/operands u64/indent u64/trailingCols
     let s/cur /out.
@@ -1217,6 +1234,7 @@ v/result/fmtOut/appendPrefixCallWrapped s/out s/head
 
 : Appends a wrapped `}`-delimited sequence (`l/T:`, `tupNew:`,
 : `structNew:`) onto `out`.
+: @dc l8590017843
 v/result/s/appendDelimitedSeqWrapped s/out s/opener l/srExpr/elements
         u64/indent
     let s/cur /out.
@@ -1281,6 +1299,7 @@ v/result/s/appendDelimitedSeqWrapped s/out s/opener l/srExpr/elements
 
 : Appends a control-flow header expression (`if`, `elif`, `while`,
 : `foreach`, `match`) onto `out`.
+: @dc l8590017844
 v/result/s/appendHeaderExprWrapped s/out srExpr/expr u64/headerIndent
     match trySingleLineExpr? /expr "" false
         case none: nop.
@@ -1307,6 +1326,7 @@ v/result/s/appendHeaderExprWrapped s/out srExpr/expr u64/headerIndent
 
 : Wrapped formatter for `let`, `const`, `set`, and `ekBlock`
 : expressions.
+: @dc l8590017845
 v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
         u8/k u64/indent u64/trailingCols s/qmarks
     const l/srExpr/args field /expr args:.
@@ -1419,6 +1439,7 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
 
 : Wrapped formatter for bindings, blocks, and control-flow
 : expressions.
+: @dc l8590017846
 v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
         u64/indent u64/trailingCols s/qmarks
     match
@@ -1639,6 +1660,7 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
 
 : Wrapped formatter for prefix operators, calls, constructors, and
 : projections.
+: @dc l8590017847
 v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
         u64/indent u64/trailingCols s/qmarks
     const l/srExpr/args field /expr args:.
@@ -1844,6 +1866,7 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
 : Appends `expr` onto `out`, wrapping within `<= 70` columns
 : (`indent`,
 : `trailingCols`, `qmarks`) and returning `(out, needsDot)`.
+: @dc l8590017848
 pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
         u64/trailingCols s/qmarks
     match trySingleLineExpr? /expr /qmarks false
@@ -2057,6 +2080,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
 
 : Wrapped formatter for `l/T:`, `tupNew:`, `structNew:`, and named
 : `structNew:`.
+: @dc l8590017849
 v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
         u8/k u64/indent s/qmarks
     const l/srExpr/args field /expr args:.

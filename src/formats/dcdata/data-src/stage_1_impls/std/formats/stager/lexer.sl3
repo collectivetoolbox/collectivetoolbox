@@ -34,6 +34,7 @@ use std/formats/stager/dcts_lit: parseDctsStrictToDcVals }.
 
 : Scans one non-delimiter ASCII token word in `.sr3` starting at
 : `(startIdx, startCol)` -> `(ok, tok, nextIdx, nextCol, errMsg)`.
+: @dc l8590017603
 v/tup: b lexTok u64 u64 l/u8 }/scanSr3Word l/u8/input u64/startIdx
         u64/startCol u64/line
     const dcVal/zeroDc dcNew u64:0 u64:0.
@@ -92,6 +93,7 @@ v/tup: b lexTok u64 u64 l/u8 }/scanSr3Word l/u8/input u64/startIdx
 : Tokenizes StageR 3 (`.sr3`) source bytes, enforcing 4-space
 : indentation, rejecting `\t` and `{`, and decoding both `b"..."` and
 : `"..."` Dcts string literals.
+: @dc l8590017604
 pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
     test
         in b"/"hi @256@/"./n"

@@ -26,11 +26,13 @@
 ns std/formats/stager/normalize.
 
 : Step result `(chunk, nextPos)` when scanning a literal or comment.
+: @dc l8590017492
 struct normStep: l/u8/chunk u64/nextPos.
 
 : Returns `true` iff `b` belongs to the 32-character `.sri3`
 : intermediate alphabet (`A-Z`, `/`, `:`, `' '`, `'\n'`, `'"'`,
 : `'.'`).
+: @dc l8590018007
 pub v/b/isSri3Byte u8/b
     test
         in u8:65
@@ -52,11 +54,13 @@ pub v/b/isSri3Byte u8/b
                     or eq /b u8:10 } or eq /b u8:34 } eq /b u8:46.
 
 : Returns `true` iff `b` is a UTF-8 continuation byte (`0x80..=0xBF`).
+: @dc l8590018008
 v/b/isUtf8Cont u8/b
     and ge /b u8:128 } le /b u8:191.
 
 : Validates strict UTF-8 encoding of `bytes` (rejecting surrogates and
 : overlong/truncated sequences, matching `std::str::from_utf8`).
+: @dc l8590018009
 pub v/b/isValidUtf8Bytes l/u8/bytes
     test
         in b"Hi @256@!"
@@ -127,6 +131,7 @@ pub v/b/isValidUtf8Bytes l/u8/bytes
     true.
 
 : Decodes a single hexadecimal digit byte into `0..=15`.
+: @dc l8590018010
 v/option/u8/hexNibble u8/b
     if and ge /b u8:48 } le /b u8:57
         option/u8:some wrapSub /b u8:48.
@@ -138,6 +143,7 @@ v/option/u8/hexNibble u8/b
         option/u8:none.
 
 : Encodes `byte` as `/X<HI><LO>` with `<HI>,<LO>` in `'A'..='P'`.
+: @dc l8590018011
 v/l/u8/sri3HexByteEscape u8/byte
     : Reason for fallback: shift count u32:4 < 8-bit width of u8, so
     : shr never fails.
@@ -146,11 +152,13 @@ v/l/u8/sri3HexByteEscape u8/byte
     l/u8: u8:47 u8:88 /hi /lo }.
 
 : Encodes an ASCII digit `'0'..='9'` outside literals as `N:<A-J>:`.
+: @dc l8590018012
 v/l/u8/sri3DigitToken u8/digitByte
     const u8/shifted wrapAdd u8:65 wrapSub /digitByte u8:48.
     l/u8: u8:78 u8:58 /shifted u8:58 }.
 
 : Escapes a disallowed comment byte `raw` as `:CHAR:<shifted_dec>:`.
+: @dc l8590018013
 v/l/u8/sri3CommentCharEscape u8/raw
     let buf/u8/out bufNew u8: u64:10.
     bufExtend /out b":CHAR:".
@@ -172,6 +180,7 @@ v/l/u8/sri3CommentCharEscape u8/raw
 
 : Normalizes one quoted `b"..."` or `"..."` literal starting right
 : after the opening quote (`pos`), returning `(chunk, nextPos)`.
+: @dc l8590018014
 v/result/normStep/normalizeQuotedLiteral l/u8/input u64/startPos
         b/allowRawUtf8 l/u8/prefix
     let buf/u8/out bufNew u8: u64:32.
@@ -247,6 +256,7 @@ v/result/normStep/normalizeQuotedLiteral l/u8/input u64/startPos
 
 : Returns `true` iff `input[pos..]` starts a `: ` / `:\n` / `:`-EOF
 : line comment.
+: @dc l8590018015
 v/b/isCommentStartAt l/u8/input u64/pos
     if ne get /input /pos } option/u8:some u8:58 } } return false.
     match get /input wrapAdd /pos u64:1
@@ -256,6 +266,7 @@ v/b/isCommentStartAt l/u8/input u64/pos
 
 : Normalizes one line comment starting at `:` (`startPos`) through its
 : terminating newline or EOF.
+: @dc l8590018016
 v/normStep/normalizeLineComment l/u8/input u64/startPos
     let buf/u8/out bufNew u8: u64:64.
     bufPush /out u8:58.
@@ -298,6 +309,7 @@ v/normStep/normalizeLineComment l/u8/input u64/startPos
 
 : Returns `true` iff `b` is ASCII alphanumeric or `'}'` (valid byte
 : immediately preceding trailing `?` in StageR 3).
+: @dc l8590018017
 v/b/isValidBeforeQmark u8/b
     or
         and ge /b u8:48 } le /b u8:57
@@ -307,6 +319,7 @@ v/b/isValidBeforeQmark u8/b
 
 : Returns `true` iff `pos` in `input` is a valid delimiter immediately
 : following trailing `?` in StageR 3.
+: @dc l8590018018
 v/b/isValidAfterQmark l/u8/input u64/pos
     match get /input /pos
         case none: true.
@@ -334,6 +347,7 @@ v/b/isValidAfterQmark l/u8/input u64/pos
 : the
 : 32-character intermediate alphabet (`A-Z`, `/`, `:`, space, newline,
 : `"`, `.`), matching `stagel3.rs::normalize_with_dialect`.
+: @dc l8590018019
 pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
     if and /isStageR not isValidUtf8Bytes /input
         return result/l/u8:err error:invalidEncoding.
@@ -461,6 +475,7 @@ pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
 
 : Normalizes StageL 3 (`.sl3` -> `.sli3`) source bytes, rejecting bare
 : `"..."` Dcts strings and `?` error-propagation syntax.
+: @dc l8590018020
 pub v/result/l/u8/normalizeStagel3 l/u8/input
     test
         in b"add //x u32:42;/n"
@@ -476,6 +491,7 @@ pub v/result/l/u8/normalizeStagel3 l/u8/input
 : Normalizes StageR 3 (`.sr3` -> `.sri3`) source bytes into the
 : 32-character intermediate alphabet (`A-Z`, `/`, `:`, space, newline,
 : `"`, `.`), matching `stagel3.rs::normalize_stager3`.
+: @dc l8590018021
 pub v/result/l/u8/normalizeStager3 l/u8/input
     test
         in b"add? //x get? //xs //idx;/n"
@@ -494,6 +510,7 @@ pub v/result/l/u8/normalizeStager3 l/u8/input
 
 : Decodes the normalized interior bytes (between `"` and `"`) of a
 : `.sri3` `B"..."` or `"..."` literal back into raw payload bytes.
+: @dc l8590018022
 pub v/result/l/u8/decodeSri3LiteralBody l/u8/body
     test
         in b"A//XGC//XGD//XAA//N///"////"

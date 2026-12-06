@@ -39,6 +39,7 @@ use std/formats/stagel/types:
 }.
 
 : Returns true iff `xs` contains `needle`.
+: @dc l8590017643
 pub v/b/containsBytes l/l/u8/xs l/u8/needle
     foreach l/u8/x: /xs
         if eq /x /needle } return true.
@@ -49,6 +50,7 @@ pub v/b/containsBytes l/l/u8/xs l/u8/needle
 : `Dc 2673` (`TypeStruct`) for intra-module `localStructs` and `Dc
 : 2679`
 : (`TypeNominal`) for all other user type names.
+: @dc l8590017644
 pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
         l/l/u8/localStructs u64/line u64/col
     test
@@ -205,6 +207,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
 : Parses `[outer/]tup: <slots...> }` tail starting at `pos` (after the
 : `tup:` opener token `openTok`) ->
 : `(ok, tyToks, closeTok, nextPos, errMsg)`.
+: @dc l8590017645
 pub v/tup: b l/dcVal lexTok u64 l/u8 }/parseSr3TupleTail
         l/lexTok/tokens u64/pos lexTok/openTok l/l/u8/outer
         l/l/u8/localStructs
@@ -252,6 +255,7 @@ pub v/tup: b l/dcVal lexTok u64 l/u8 }/parseSr3TupleTail
 
 : Parses one StageR 3 type starting at `pos` ->
 : `(ok, tyToks, closeOrTypeTok, nextPos, errMsg)`.
+: @dc l8590017646
 pub v/tup: b l/dcVal lexTok u64 l/u8 }/parseSr3Type l/lexTok/tokens
         u64/pos l/l/u8/localStructs l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -308,6 +312,7 @@ pub v/tup: b l/dcVal lexTok u64 l/u8 }/parseSr3Type l/lexTok/tokens
     tupNew: true field /ty u32:1 } /tok add /p0 u64:1 } b"" }.
 
 : Parses `<TYPE>:` operand for `bufNew`, `conv`, `wrap`.
+: @dc l8590017647
 pub v/tup: b l/dcVal u64 l/u8 }/parseSr3ColonType l/lexTok/tokens
         u64/pos l/l/u8/localStructs l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -432,6 +437,7 @@ pub v/tup: b l/dcVal u64 l/u8 }/parseSr3ColonType l/lexTok/tokens
     tupNew: true field /ty u32:1 } add /p0 u64:1 } b"" }.
 
 : Parses `TYPE/name` from a single word in StageR 3.
+: @dc l8590017648
 pub v/tup: b l/dcVal l/u8 l/u8 }/parseSr3TypedNameWord l/u8/word
         l/l/u8/localStructs u64/line u64/col
     const l/l/u8/segs explode b"//" /word.
@@ -465,6 +471,7 @@ pub v/tup: b l/dcVal l/u8 l/u8 }/parseSr3TypedNameWord l/u8/word
 : Parses attached `/name` (or `/name:` when `allowColon` is true)
 : after
 : `tup: ... }` close token -> `(ok, name, hadColon, nextPos, errMsg)`.
+: @dc l8590017649
 v/tup: b l/u8 b u64 l/u8 }/parseSr3AttachedTupName l/lexTok/tokens
         u64/pos lexTok/closeTok b/isRoutine b/allowColon
         b/requireColon
@@ -568,6 +575,7 @@ v/tup: b l/u8 b u64 l/u8 }/parseSr3AttachedTupName l/lexTok/tokens
 
 : Parses `TYPE/name` starting at `pos` ->
 : `(ok, tyToks, name, startLine, startCol, nextPos, errMsg)`.
+: @dc l8590017650
 pub v/tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/parseSr3TypedName
         l/lexTok/tokens u64/pos l/l/u8/localStructs l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -659,6 +667,7 @@ pub v/tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/parseSr3TypedName
 
 : Parses `TYPE/name:` binding (`foreach T/x:`, `case v T/x:`) ->
 : `(ok, tyToks, name, nextPos, errMsg)`.
+: @dc l8590017651
 pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSr3ColonTypedName
         l/lexTok/tokens u64/pos l/l/u8/localStructs l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -762,6 +771,7 @@ pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSr3ColonTypedName
 
 : Parses `/name` or `TYPE/name` after `set` in StageR 3 ->
 : `(ok, optTyToks, name, nextPos, errMsg)`.
+: @dc l8590017652
 pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSr3OptTypedName
         l/lexTok/tokens u64/pos l/l/u8/localStructs l/u8/ctxDesc
     const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
@@ -850,6 +860,7 @@ pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSr3OptTypedName
 
 : Parses a StageR 3 value reference (`/x`, `/dc/<sh>`, `T/x`,
 : `T/dc/<sh>`) into `Dc 2202` Token Dcs.
+: @dc l8590017653
 pub v/tup: b l/dcVal l/u8 }/parseSr3ValueRefWord l/u8/word
         l/l/u8/localStructs u64/line u64/col
     const tup: b l/u8 }/dcPref stripPrefixBytes /word b"//dc//".
@@ -934,6 +945,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3ValueRefWord l/u8/word
 : Parses a single-word StageR 3 routine signature `v/RETURN/name[:]`
 : ->
 : `(ok, retTyToks, name, isSlurpy, errMsg)`.
+: @dc l8590017654
 v/tup: b l/dcVal l/u8 b l/u8 }/parseSr3RoutineSigWord l/u8/sw
         l/l/u8/localStructs u64/ln u64/cl
     const l/l/u8/segs explode b"//" /sw.
@@ -975,6 +987,7 @@ v/tup: b l/dcVal l/u8 b l/u8 }/parseSr3RoutineSigWord l/u8/sw
 : Parses a StageR 3 routine signature `v/RETURN/name[:]` (supporting
 : slurpy trailing `:` in StageR 3) ->
 : `(ok, retTyToks, name, isSlurpy, sigLine, sigCol, nextPos, errMsg)`.
+: @dc l8590017655
 pub v/tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/parseSr3RoutineSig
         l/lexTok/tokens u64/pos l/l/u8/localStructs
     if ge /pos len /tokens
@@ -1062,6 +1075,7 @@ pub v/tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/parseSr3RoutineSig
 
 : Returns true iff `raw` is non-empty and consists solely of `'?'` /
 : `'/'` propagation characters.
+: @dc l8590017656
 v/b/isAllPropBytes l/u8/raw
     if eq len /raw } u64:0 } return false.
     foreach u8/b: /raw
@@ -1072,6 +1086,7 @@ v/b/isAllPropBytes l/u8/raw
 : already stripped of trailing `?`/`/` props) starting with `afterPos`
 : right after the head token ->
 : `(ok, retTyToks, extraProps, nextPos, errMsg)`.
+: @dc l8590017657
 pub v/tup: b l/dcVal u64 u64 l/u8 }/parseSr3AnonRoutineHead l/u8/word
         u64/line u64/col l/lexTok/tokens u64/afterPos
         l/l/u8/localStructs
@@ -1180,6 +1195,7 @@ pub v/tup: b l/dcVal u64 u64 l/u8 }/parseSr3AnonRoutineHead l/u8/word
 : routine
 : signature in StageR 3 (rather than an inline `v/RET` anonymous
 : call).
+: @dc l8590017658
 pub v/b/isSr3NamedRoutineSigAt l/lexTok/tokens u64/idx
         l/l/u8/localStructs
     if ge /idx len /tokens } } return false.
@@ -1208,6 +1224,7 @@ pub v/b/isSr3NamedRoutineSigAt l/lexTok/tokens u64/idx
 
 : Parses `l/<ELEM>:` list literal opener in StageR 3 (excluding
 : `l/tup:`) -> `(matched, ok, elemTyToks, errMsg)`.
+: @dc l8590017659
 pub v/tup: b b l/dcVal l/u8 }/parseSr3ListOpener l/u8/word
         l/l/u8/localStructs u64/line u64/col
     const tup: b l/u8 }/ss stripSuffixBytes /word b":".
@@ -1233,6 +1250,7 @@ pub v/tup: b b l/dcVal l/u8 }/parseSr3ListOpener l/u8/word
     tupNew: true true field /ty u32:1 } b"" }.
 
 : All valid StageR 3 `error:<kw>` tag keywords.
+: @dc l8590017660
 const l/l/u8/sr3ErrorTags
     l/l/u8:
         b"overflow" b"divisionByZero" b"outOfBounds" b"frozenBuffer"
@@ -1242,10 +1260,12 @@ const l/l/u8/sr3ErrorTags
     }.
 
 : Returns true iff `kw` is a valid StageR 3 `error:<kw>` tag keyword.
+: @dc l8590017661
 pub v/b/isValidSr3ErrorTag l/u8/kw
     containsBytes /sr3ErrorTags /kw.
 
 : StageL-only partial/trap operators forbidden in StageR 3.
+: @dc l8590017662
 const l/l/u8/forbiddenStageLOps
     l/l/u8:
         b"fault" b"rem" b"bitcast" b"unimplemented" b"unwrapSome"
@@ -1254,10 +1274,12 @@ const l/l/u8/forbiddenStageLOps
 
 : Returns true iff `word` is a StageL-only partial/trap operator
 : forbidden in StageR 3.
+: @dc l8590017663
 pub v/b/isForbiddenStageLPartialOp l/u8/word
     containsBytes /forbiddenStageLOps /word.
 
 : Matches StageR 3 unary built-in operators -> `(matched, opDc)`.
+: @dc l8590017664
 pub v/tup: b dcVal }/matchSr3UnaryOp l/u8/word
     const dcVal/z dcNew u64:0 u64:0.
     if eq /word b"neg" } return tupNew: true dcShort u32:2559 } }.
@@ -1287,6 +1309,7 @@ pub v/tup: b dcVal }/matchSr3UnaryOp l/u8/word
     tupNew: false /z }.
 
 : Matches StageR 3 binary built-in operators -> `(matched, opDc)`.
+: @dc l8590017665
 pub v/tup: b dcVal }/matchSr3BinaryOp l/u8/word
     const dcVal/z dcNew u64:0 u64:0.
     if eq /word b"add" } return tupNew: true dcShort u32:2553 } }.
@@ -1329,6 +1352,7 @@ pub v/tup: b dcVal }/matchSr3BinaryOp l/u8/word
     tupNew: false /z }.
 
 : Matches StageR 3 ternary built-in operators -> `(matched, opDc)`.
+: @dc l8590017666
 pub v/tup: b dcVal }/matchSr3TernaryOp l/u8/word
     const dcVal/z dcNew u64:0 u64:0.
     if eq /word b"slice" } return tupNew: true dcShort u32:2564 } }.

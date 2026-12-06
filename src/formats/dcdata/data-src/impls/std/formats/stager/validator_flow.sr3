@@ -53,27 +53,35 @@ use std/formats/stager/validator_decls:
 }.
 
 : Binding kind: formal routine parameter.
+: @dc l8590018058
 pub u8/bindKindParam u8:0.
 
 : Binding kind: mutable `let` variable.
+: @dc l8590018059
 pub u8/bindKindLet u8:1.
 
 : Binding kind: immutable `const` variable.
+: @dc l8590018060
 pub u8/bindKindConst u8:2.
 
 : Linear buffer state: live / unfrozen.
+: @dc l8590018061
 pub u8/bufStateUnfrozen u8:0.
 
 : Linear buffer state: consumed by `bufFreeze`.
+: @dc l8590018062
 pub u8/bufStateFrozen u8:1.
 
 : Tracked linear buffer `(id, state)` entry inside `srFlowState`.
+: @dc l8590017504
 pub struct srBufSlot: u64/id u8/state.
 
 : Combined definite-assignment and StageR 3 linear buffer flow state.
+: @dc l8590017505
 pub struct srFlowState: l/u64/assigned l/srBufSlot/bufs.
 
 : Lexical variable binding entry inside an active scope.
+: @dc l8590017506
 pub struct srBindingEntry:
     s/name.
     u64/id.
@@ -82,15 +90,19 @@ pub struct srBindingEntry:
     srSpan/declSpan.
 
 : Single lexical variable scope frame.
+: @dc l8590017507
 pub struct srVarScope: l/srBindingEntry/vars.
 
 : Nested `const v/...` routine entry inside an active block scope.
+: @dc l8590017508
 pub struct srVerbTarget: s/name u64/id srRoutineSig/sig.
 
 : Single nested routine scope frame.
+: @dc l8590017509
 pub struct srRoutineScope: l/srVerbTarget/verbs.
 
 : Capture and sibling-call summary for a nested routine `id`.
+: @dc l8590017510
 pub struct srNestedSummary:
     u64/id.
     l/u64/capturedReads.
@@ -99,12 +111,14 @@ pub struct srNestedSummary:
     b/capturesResolved.
 
 : Deferred nested routine call site `(nid, span, assignedAtCall)`.
+: @dc l8590017511
 pub struct srPendingNestedCall:
     u64/nid.
     srSpan/span.
     l/u64/assignedAtCall.
 
 : Active routine/initializer body checking context.
+: @dc l8590017512
 pub struct srBodyCtx:
     srType/returnType.
     u64/loopDepth.
@@ -119,6 +133,7 @@ pub struct srBodyCtx:
     option/srRoutineSig/selfRoutineSig.
 
 : Mutable module validator state threaded through Passes 4-5.
+: @dc l8590017513
 pub struct srModValState:
     srModuleSymReg/reg.
     u64/nextBindingId.
@@ -131,6 +146,7 @@ pub struct srModValState:
     l/srResolvedEnumSite/resolvedEnums.
 
 : Outcome returning updated `(valState, flowState, ctx, exprType)`.
+: @dc l8590017514
 pub struct srExprCheckOk:
     srModValState/vst.
     srFlowState/flow.
@@ -138,22 +154,27 @@ pub struct srExprCheckOk:
     srType/ty.
 
 : Validation result for an expression check.
+: @dc l8590017515
 pub enum vExprCheckRes: srExprCheckOk/ok s/err.
 
 : Validation result returning updated `srModValState`.
+: @dc l8590017516
 pub enum vModStateRes: srModValState/ok s/err.
 
 : Returns `true` iff `list` contains `id`.
+: @dc l8590018063
 pub v/b/u64ListContains l/u64/list u64/id
     foreach u64/x: /list
         if eq /x /id } return true.
     false.
 
 : Appends `id` onto `list` unless already present.
+: @dc l8590018064
 pub v/l/u64/u64ListAddUnique l/u64/list u64/id
     if u64ListContains /list /id } /list concat /list l/u64: /id }.
 
 : Appends all unique elements of `extra` onto `base`.
+: @dc l8590018065
 pub v/l/u64/u64ListUnion l/u64/base l/u64/extra
     let l/u64/cur /base.
     foreach u64/x: /extra
@@ -161,6 +182,7 @@ pub v/l/u64/u64ListUnion l/u64/base l/u64/extra
     /cur.
 
 : Intersects two `l/u64` sets.
+: @dc l8590018066
 pub v/l/u64/u64ListIntersect l/u64/a l/u64/b
     let buf/u64/out bufNew u64: len /a.
     foreach u64/x: /a
@@ -168,18 +190,22 @@ pub v/l/u64/u64ListIntersect l/u64/a l/u64/b
     bufFreeze /out.
 
 : Creates an empty `srFlowState`.
+: @dc l8590018067
 pub v/srFlowState/emptyFlowState
     structNew srFlowState: assigned: l/u64: } bufs: l/srBufSlot: } }.
 
 : Marks binding `id` as definitely assigned in `flow`.
+: @dc l8590018068
 pub v/srFlowState/flowMarkAssigned srFlowState/flow u64/id
     with /flow assigned: u64ListAddUnique field /flow assigned: } /id.
 
 : Returns `true` iff binding `id` is definitely assigned in `flow`.
+: @dc l8590018069
 pub v/b/flowIsAssigned srFlowState/flow u64/id
     u64ListContains field /flow assigned: } /id.
 
 : Looks up buffer `id` in `flow.bufs`.
+: @dc l8590018070
 pub v/option/u8/flowGetBufState srFlowState/flow u64/id
     foreach srBufSlot/bs: field /flow bufs:
         if eq field /bs id: } /id
@@ -187,6 +213,7 @@ pub v/option/u8/flowGetBufState srFlowState/flow u64/id
     option/u8:none.
 
 : Inserts or updates buffer `id` to `newState` in `flow`.
+: @dc l8590018071
 pub v/srFlowState/flowSetBufState srFlowState/flow u64/id u8/newState
     let buf/srBufSlot/out
         bufNew srBufSlot: wrapAdd len field /flow bufs: } } u64:1.
@@ -203,6 +230,7 @@ pub v/srFlowState/flowSetBufState srFlowState/flow u64/id u8/newState
     with /flow bufs: bufFreeze /out.
 
 : Removes any buffer IDs in `removeIds` from `flow`.
+: @dc l8590018072
 pub v/srFlowState/flowRemoveBufs srFlowState/flow l/u64/removeIds
     let buf/srBufSlot/out bufNew srBufSlot: len field /flow bufs:.
     foreach srBufSlot/bs: field /flow bufs:
@@ -211,6 +239,7 @@ pub v/srFlowState/flowRemoveBufs srFlowState/flow l/u64/removeIds
     with /flow bufs: bufFreeze /out.
 
 : Conservatively intersects two converging `srFlowState`s.
+: @dc l8590018073
 pub v/srFlowState/intersectFlowStates srFlowState/a srFlowState/b
     let buf/srBufSlot/bOut bufNew srBufSlot: len field /a bufs:.
     foreach srBufSlot/sa: field /a bufs:
@@ -237,6 +266,7 @@ pub v/srFlowState/intersectFlowStates srFlowState/a srFlowState/b
     }.
 
 : Constructs a top-level `srBodyCtx`.
+: @dc l8590018074
 pub v/srBodyCtx/newBodyCtx srType/returnType b/allowPropagate
     structNew srBodyCtx:
         returnType: /returnType
@@ -253,6 +283,7 @@ pub v/srBodyCtx/newBodyCtx srType/returnType b/allowPropagate
     }.
 
 : Forks a child branch/loop `srBodyCtx`.
+: @dc l8590018075
 pub v/srBodyCtx/forkChildCtx srBodyCtx/ctx b/inTail u64/loopDepth
         l/u64/loopProtectedBufs
     structNew srBodyCtx:
@@ -270,6 +301,7 @@ pub v/srBodyCtx/forkChildCtx srBodyCtx/ctx b/inTail u64/loopDepth
     }.
 
 : Constructs an initial `srModValState` from `reg`.
+: @dc l8590018076
 pub v/srModValState/newModValState srModuleSymReg/reg
     structNew srModValState:
         reg: /reg
@@ -284,6 +316,7 @@ pub v/srModValState/newModValState srModuleSymReg/reg
     }.
 
 : Resolves `name` from innermost to outermost `localScopes`.
+: @dc l8590018077
 pub v/option/srBindingEntry/lookupLocalVar srModValState/vst s/name
     const l/srVarScope/scopes field /vst localScopes:.
     let u64/si len /scopes.
@@ -298,6 +331,7 @@ pub v/option/srBindingEntry/lookupLocalVar srModValState/vst s/name
     option/srBindingEntry:none.
 
 : Resolves `name` from innermost to outermost `routineScopes`.
+: @dc l8590018078
 pub v/option/srVerbTarget/lookupNestedVerb srModValState/vst s/name
     const l/srRoutineScope/scopes field /vst routineScopes:.
     let u64/si len /scopes.
@@ -313,12 +347,14 @@ pub v/option/srVerbTarget/lookupNestedVerb srModValState/vst s/name
 
 : Returns `true` iff `name` exists in any active lexical scope or at
 : module top scope (enforcing strict non-shadowing).
+: @dc l8590018079
 pub v/b/nameExistsInLocalOrTop srModValState/vst s/name
     if isSome lookupLocalVar /vst /name } } return true.
     if isSome lookupNestedVerb /vst /name } } return true.
     regNameConflictsTop field /vst reg: } /name.
 
 : Appends `be` into the innermost `localScopes` frame on `vst`.
+: @dc l8590018080
 pub v/srModValState/pushBindingInTopScope srModValState/vst
         srBindingEntry/be
     const l/srVarScope/scopes field /vst localScopes:.
@@ -345,6 +381,7 @@ pub v/srModValState/pushBindingInTopScope srModValState/vst
 
 : Canonicalizes `ty`, validates `void`/`never` allowance, and checks
 : `bufPolicy` well-formedness.
+: @dc l8590018081
 pub v/vTypeRes/checkAndCanonicalizeType srModuleSymReg/reg srType/ty
         u8/bufPolicy b/allowVoid b/allowNever srSpan/span
     const srType/canon
@@ -374,6 +411,7 @@ pub v/vTypeRes/checkAndCanonicalizeType srModuleSymReg/reg srType/ty
         case err s/e: vTypeRes:err /e.
 
 : Returns `true` iff unary operator `sid` is allowed in `isStageR`.
+: @dc l8590018082
 pub v/b/unarySidAllowedIn u32/sid b/isStageR
     if /isStageR
         isStageRUnaryOpSid /sid.
@@ -397,6 +435,7 @@ pub v/b/unarySidAllowedIn u32/sid b/isStageR
                                         eq /sid u32:2616.
 
 : Returns `true` iff binary operator `sid` is allowed in `isStageR`.
+: @dc l8590018083
 pub v/b/binarySidAllowedIn u32/sid b/isStageR
     if /isStageR
         isStageRBinaryOpSid /sid.
@@ -419,6 +458,7 @@ pub v/b/binarySidAllowedIn u32/sid b/isStageR
         isSome binaryKeywordFromSid /sid.
 
 : Returns `true` iff ternary operator `sid` is allowed in `isStageR`.
+: @dc l8590018084
 pub v/b/ternarySidAllowedIn u32/sid b/isStageR
     if /isStageR
         isStageRTernaryOpSid /sid.
@@ -427,6 +467,7 @@ pub v/b/ternarySidAllowedIn u32/sid b/isStageR
 
 : Returns `true` iff operator `sid` mutates, allocates, or freezes a
 : `buf/T`.
+: @dc l8590018085
 v/b/isImperativeBufOpSid u32/sid
     or
         eq /sid u32:2581
@@ -440,6 +481,7 @@ v/b/isImperativeBufOpSid u32/sid
 
 : Collects identifier and `dc` value dependencies referenced by
 : `expr`.
+: @dc l8590018086
 pub v/tup: l/s l/dc }/collectValueDeps srExpr/expr
     if eq field /expr kind: } /ekValueRef
         match field /expr sym:
@@ -470,6 +512,7 @@ pub v/tup: l/s l/dc }/collectValueDeps srExpr/expr
 
 : Verifies that `expr` uses only side-effect-free constant operations
 : legal in `isStageR`.
+: @dc l8590018087
 pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
     const u8/k field /expr kind:.
     const srSpan/sp field /expr span:.
@@ -659,18 +702,22 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
     vVoidRes:ok.
 
 : Constant-dependency DFS mark `(name, state)`.
+: @dc l8590017517
 struct constDepMark: s/name u8/state.
 
 : Constant-dependency edge list `(name, targets)`.
+: @dc l8590017518
 struct constDepEdges: s/name l/s/targets.
 
 : Looks up `name` in `marks`.
+: @dc l8590018088
 v/u8/lookupConstMark l/constDepMark/marks s/name
     foreach constDepMark/m: /marks
         if eq field /m name: } /name } return field /m state:.
     u8:0.
 
 : Updates `name` to `st` in `marks`.
+: @dc l8590018089
 v/l/constDepMark/setConstMark l/constDepMark/marks s/name u8/st
     let buf/constDepMark/out
         bufNew constDepMark: wrapAdd len /marks } u64:1.
@@ -687,9 +734,11 @@ v/l/constDepMark/setConstMark l/constDepMark/marks s/name u8/st
     bufFreeze /out.
 
 : DFS result `(marks, optErr)` for constant cycle checking.
+: @dc l8590017519
 struct constDfsRes: l/constDepMark/marks option/s/err.
 
 : Recursive DFS helper for `checkTopValuesAcyclic`.
+: @dc l8590018090
 v/constDfsRes/dfsConstCycles s/node l/constDepEdges/graph
         l/constDepMark/marks
     const u8/st lookupConstMark /marks /node.
@@ -722,6 +771,7 @@ v/constDfsRes/dfsConstCycles s/node l/constDepEdges/graph
     }.
 
 : Verifies that top-level `topValues` have an acyclic reference graph.
+: @dc l8590018091
 pub v/vVoidRes/checkTopValuesAcyclic l/srTopValueDecl/topValues
     let buf/constDepEdges/gbuf bufNew constDepEdges: len /topValues.
     foreach srTopValueDecl/v: /topValues
@@ -753,6 +803,7 @@ pub v/vVoidRes/checkTopValuesAcyclic l/srTopValueDecl/topValues
 
 : Collects call spans `(ekCall, ekUnary, ekBinary, ekTernary)` inside
 : `expr` for Stage 1 `may_fault` propagation.
+: @dc l8590018092
 v/l/srSpan/collectCallSpans srExpr/expr
     let buf/srSpan/out bufNew srSpan: u64:8.
     const u8/k field /expr kind:.
@@ -780,12 +831,15 @@ v/l/srSpan/collectCallSpans srExpr/expr
 
 : Routine key `(name, params)` for Stage 1 `may_fault` fixed-point
 : propagation.
+: @dc l8590017520
 struct routineKey: s/name l/srType/params.
 
 : Local call edge `(caller, callees)`.
+: @dc l8590017521
 struct routineCallEdges: routineKey/caller l/routineKey/callees.
 
 : Returns `true` iff `list` contains `rk`.
+: @dc l8590018093
 v/b/rkListContains l/routineKey/list routineKey/rk
     foreach routineKey/item: /list
         if eq /item /rk } return true.
@@ -795,6 +849,7 @@ v/b/rkListContains l/routineKey/list routineKey/rk
 : and `vst.reg.topDcRoutines` so StageR callers reject faulting Stage
 : 1
 : routines.
+: @dc l8590018094
 pub v/srModValState/propagateStage1MayFault srModValState/vst
     const srModuleSymReg/reg field /vst reg:.
     if field /reg isStageR: } return /vst.
