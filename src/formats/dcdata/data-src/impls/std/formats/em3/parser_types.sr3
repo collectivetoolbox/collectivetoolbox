@@ -36,22 +36,16 @@ use std/formats/em3/dc_emit:
 
 : Parsed `dcs` fragment paired with the next token index.
 : @dc l8590008359
-pub struct parseStep:
-    dcs/code.
-    u64/nextPos.
+pub struct parseStep: dcs/code u64/nextPos.
 
 : Result of parsing a type, expression, statement, or declaration.
 : @dc l8590008360
-pub enum parseRes:
-    parseStep/ok.
-    em3Diag/err.
+pub enum parseRes: parseStep/ok em3Diag/err.
 
 : Environment tracking declared struct names in the active module so
 : type references emit `Dc 2673` (`struct`) vs `Dc 2679` (`nominal`).
 : @dc l8590008361
-pub struct parseEnv:
-    l/l/u8/structNames.
-    l/u8/fnNames.
+pub struct parseEnv: l/l/u8/structNames l/u8/fnNames.
 
 : Constructs an empty [`parseEnv`] with declared `structNames`.
 : @dc l8590008626

@@ -420,7 +420,7 @@ pub v/em3LexRes/lexEm3 s/src
 : for concise inline contract verification.
 : @dc l8590008451
 pub v/u64/countLexedTokens s/src
-    test counts UFCS and checked arithmetic tokens
+    test
         in "5_i32.truncRem(3_i32)? +? 1_i32;"
         out u64:10
         in "////! Illegal before header"

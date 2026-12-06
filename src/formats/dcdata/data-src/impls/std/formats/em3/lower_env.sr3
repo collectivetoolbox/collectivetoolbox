@@ -35,54 +35,36 @@ use std/formats/em3/dc_emit: joinDcsChunks oneDc }.
 
 : Decoded identifier or symbol name paired with the next token index.
 : @dc l8590008343
-pub struct identAtStep:
-    l/u8/name.
-    dcs/rawSym.
-    u64/nextPos.
+pub struct identAtStep: l/u8/name dcs/rawSym u64/nextPos.
 
 : Parsed StageR/EM3 type slice paired with wildcard flag and next
 : index.
 : @dc l8590008344
-pub struct typeSpanStep:
-    dcs/ty.
-    b/hasWildcard.
-    u64/nextPos.
+pub struct typeSpanStep: dcs/ty b/hasWildcard u64/nextPos.
 
 : Result of scanning a type expression from a Token-Dc stream.
 : @dc l8590008345
-pub enum typeSpanRes:
-    typeSpanStep/ok.
-    em3Diag/err.
+pub enum typeSpanRes: typeSpanStep/ok em3Diag/err.
 
 : Named struct field signature (`name`, `ty`).
 : @dc l8590008346
-pub struct fieldSig:
-    l/u8/name.
-    dcs/ty.
+pub struct fieldSig: l/u8/name dcs/ty.
 
 : Declared named struct signature (`name`, `fields`).
 : @dc l8590008347
-pub struct structSig:
-    l/u8/name.
-    l/fieldSig/fields.
+pub struct structSig: l/u8/name l/fieldSig/fields.
 
 : Declared brand or opaque type signature (`name`, `innerTy`).
 : @dc l8590008348
-pub struct brandSig:
-    l/u8/name.
-    dcs/innerTy.
+pub struct brandSig: l/u8/name dcs/innerTy.
 
 : Named value or local variable binding (`name`, `ty`).
 : @dc l8590008349
-pub struct varSig:
-    l/u8/name.
-    dcs/ty.
+pub struct varSig: l/u8/name dcs/ty.
 
 : Declared routine signature (`name`, `retTy`).
 : @dc l8590008350
-pub struct fnSig:
-    l/u8/name.
-    dcs/retTy.
+pub struct fnSig: l/u8/name dcs/retTy.
 
 : Module and lexical type environment for Stage B placeholder
 : inference.

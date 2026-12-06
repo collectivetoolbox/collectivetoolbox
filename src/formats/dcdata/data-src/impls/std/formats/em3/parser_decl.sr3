@@ -48,15 +48,11 @@ use std/formats/em3/parser_expr:
 : Parsed slash-separated module path (`std/math`) and next token
 : index.
 : @dc l8590008354
-struct pathStep:
-    l/l/u8/segs.
-    u64/nextPos.
+struct pathStep: l/l/u8/segs u64/nextPos.
 
 : Result of parsing a slash-separated module path.
 : @dc l8590008355
-enum pathRes:
-    pathStep/ok.
-    em3Diag/err.
+enum pathRes: pathStep/ok em3Diag/err.
 
 : Returns the 1-based column of token `pos` in `toks`.
 : @dc l8590008563

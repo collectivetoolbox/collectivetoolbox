@@ -41,10 +41,8 @@ pub v/b/isUnicodeScalarU128 u128/gid
     test
         in u128:65
         out true
-    test
         in u128:55296
         out false
-    test
         in u128:1114112
         out false
     if gt /gid /maxUnicodeU128 } return false.
@@ -78,14 +76,12 @@ pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
     test
         in l/dc: dc:u48 dc:u69 dc:ua }
         out b"Hi/n"
-    test
         in l/dc: dc:ue9 dc:u26bd dc:u1f600 }
         out
             l/u8:
                 u8:195 u8:169 u8:226 u8:154 u8:189 u8:240 u8:159
                 u8:152 u8:128
             }
-    test
         in l/dc: dc:ud800 dc:256 }
         out l/u8: u8:239 u8:191 u8:189 u8:239 u8:191 u8:189 }
     let buf/u8/out bufNew u8: wrapMul len /chars } u64:4.

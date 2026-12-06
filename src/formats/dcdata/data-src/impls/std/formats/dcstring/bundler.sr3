@@ -84,24 +84,16 @@ struct bundledMod:
 
 : Result of scanning a caller module token stream.
 : @dc l8589992786
-struct scanModRes:
-    b/ok.
-    l/bundledMod/mods.
+struct scanModRes: b/ok l/bundledMod/mods.
 
 : Mapping from a defined Dc ID to its owning module index.
 : @dc l8589994024
-struct dcOwner:
-    u128/id.
-    u64/modIdx.
+struct dcOwner: u128/id u64/modIdx.
 
 : Loads active declarations for a namespace (`segs`) into `(sl3Mod,
 : sr3Mod)`.
 : @dc l8589992787
-struct loadNsRes:
-    capClient/cli.
-    b/ok.
-    l/bundledMod/mods.
-    l/dc/errTokens.
+struct loadNsRes: capClient/cli b/ok l/bundledMod/mods l/dc/errTokens.
 
 : Result of resolving an entity's namespace path segments.
 : @dc l8589992788

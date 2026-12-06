@@ -52,10 +52,7 @@ use std/formats/dcstring/converter_chain:
 
 : Declarative document evaluation variable binding `(name, value)`.
 : @dc l8590004216
-pub struct docBinding:
-    u64/scopeDepth.
-    l/dc/identName.
-    l/dc/valTokens.
+pub struct docBinding: u64/scopeDepth l/dc/identName l/dc/valTokens.
 
 : Result of evaluating a declarative document value expression.
 : @dc l8590004217

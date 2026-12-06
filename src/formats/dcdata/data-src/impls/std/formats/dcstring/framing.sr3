@@ -30,49 +30,31 @@ use std/utilities/seq:
 
 : Result of lowering or compiling a Dc token sequence (`ok` or `err`).
 : @dc l8589992764
-pub enum dcRes:
-    l/dc/ok.
-    l/dc/err.
+pub enum dcRes: l/dc/ok l/dc/err.
 
 : Parsed string payload paired with the next token cursor index.
 : @dc l8589992765
-pub struct strStep:
-    l/dc/payload.
-    u64/nextPos.
+pub struct strStep: l/dc/payload u64/nextPos.
 
 : Result of reading a string or identifier literal at a token index.
 : @dc l8589992766
-pub enum strStepRes:
-    strStep/ok.
-    l/dc/err.
+pub enum strStepRes: strStep/ok l/dc/err.
 
 : Parsed `u128` value paired with the next token cursor index.
 : @dc l8589992767
-pub struct u128Step:
-    u128/val.
-    u64/nextPos.
+pub struct u128Step: u128/val u64/nextPos.
 
 : Optional parsed `u128` step result (found, absent, or error).
 : @dc l8589992768
-pub enum optU128Step:
-    u128Step/some.
-    :none.
-    l/dc/err.
+pub enum optU128Step: u128Step/some :none l/dc/err.
 
 : Parsed top-level declaration token slice and next cursor index.
 : @dc l8589992770
-pub struct declSliceStep:
-    l/dc/tokens.
-    u64/nextPos.
-    b/ok.
+pub struct declSliceStep: l/dc/tokens u64/nextPos b/ok.
 
 : Extracted `use` import statements and remaining body tokens.
 : @dc l8589992771
-pub struct useExtractRes:
-    l/u8/key.
-    l/dc/tokens.
-    u64/nextPos.
-    b/ok.
+pub struct useExtractRes: l/u8/key l/dc/tokens u64/nextPos b/ok.
 
 : Constructs a structured Dc error record from an ASCII message.
 : @dc l8589992795
@@ -100,7 +82,6 @@ pub v/b/isErrorRecord l/dc/tokens
     test
         in l/dc: dc:552 dc:u65 dc:553 }
         out true
-    test
         in l/dc: dc:260 dc:261 }
         out false
     if lt len /tokens } u64:2 } return false.
@@ -187,7 +168,6 @@ pub v/b/isTransformationCategoryDcs l/dc/chars
                 dc:u6f dc:u6e
             }
         out true
-    test
         in l/dc: dc:u6f dc:u74 dc:u68 dc:u65 dc:u72 }
         out false
     let buf/u8/raw bufNew u8: len /chars.
@@ -275,7 +255,6 @@ pub v/strStepRes/readStringLiteralAt l/dc/tokens u64/pos
                     payload: l/dc: dc:u65 dc:261 }
                     nextPos: u64:8
                 }
-    test
         in l/dc: dc:260 dc:u66 dc:261 } u64:0
         out
             strStepRes:ok
@@ -283,7 +262,6 @@ pub v/strStepRes/readStringLiteralAt l/dc/tokens u64/pos
                     payload: l/dc: dc:u66 }
                     nextPos: u64:3
                 }
-    test
         in l/dc: dc:260 dc:2239 dc:255 dc:261 dc:261 } u64:0
         out
             strStepRes:ok
@@ -398,7 +376,6 @@ pub v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
                     payload: l/dc: dc:u78 dc:u31 }
                     nextPos: u64:4
                 }
-    test
         in l/dc: dc:270 dc:262 dc:264 dc:263 dc:u78 dc:271 } u64:0
         out
             strStepRes:ok
@@ -506,7 +483,6 @@ pub v/b/isClosedStringLiteralNode l/dc/tokens
     test
         in l/dc: dc:260 dc:262 dc:264 dc:263 dc:u65 dc:261 }
         out true
-    test
         in l/dc: dc:260 dc:261 dc:260 }
         out false
     const u64/n len /tokens.
@@ -531,10 +507,8 @@ pub v/b/isClosedCommentNode l/dc/tokens
     test
         in l/dc: dc:246 dc:u65 dc:248 }
         out true
-    test
         in l/dc: dc:249 dc:u65 dc:251 }
         out true
-    test
         in l/dc: dc:246 dc:u65 dc:251 }
         out false
     const u64/n len /tokens.
@@ -566,7 +540,6 @@ pub v/b/isClosedIdentifierNode l/dc/tokens
     test
         in l/dc: dc:270 dc:u65 dc:271 }
         out true
-    test
         in l/dc: dc:270 dc:271 }
         out false
     const u64/n len /tokens.
@@ -935,7 +908,6 @@ pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
                     val: u128:8589934592
                     nextPos: u64:2
                 }
-    test
         in l/dc: dc:641 dc:255 dcFromU128 u128:8589934592 } } u64:0
         out
             optU128Step:some
@@ -943,7 +915,6 @@ pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
                     val: u128:8589934592
                     nextPos: u64:3
                 }
-    test
         in l/dc: dc:641 dc:2239 dcFromU128 u128:8589934592 } } u64:0
         out
             optU128Step:some

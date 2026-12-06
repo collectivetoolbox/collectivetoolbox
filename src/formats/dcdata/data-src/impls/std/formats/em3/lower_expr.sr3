@@ -45,9 +45,7 @@ pub struct exprOutStep:
 
 : Result of lowering one Token-Dc expression.
 : @dc l8590008353
-pub enum exprOutRes:
-    exprOutStep/ok.
-    em3Diag/err.
+pub enum exprOutRes: exprOutStep/ok em3Diag/err.
 
 : Constructs a successful [`exprOutRes:ok`] step.
 : @dc l8590008528

@@ -36,23 +36,17 @@ use std/formats/em3/lexer_lit:
 
 : Scanned balanced `dcs` slice and next cursor index.
 : @dc l8590008338
-struct sliceStep:
-    dcs/inner.
-    u64/nextPos.
+struct sliceStep: dcs/inner u64/nextPos.
 
 : Literal character run inside `"..."` or `?>...<?` paired with stop
 : cursor index.
 : @dc l8590008339
-struct litRunStep:
-    dcs/chars.
-    u64/nextPos.
+struct litRunStep: dcs/chars u64/nextPos.
 
 : Outcome of scanning one literal run up to closing delimiter or
 : interpolation marker.
 : @dc l8590008340
-enum litRunRes:
-    litRunStep/ok.
-    em3Diag/err.
+enum litRunRes: litRunStep/ok em3Diag/err.
 
 : Builds an [`em3Diag`] spanning from `startCur` up to `endPos`.
 : @dc l8590008478
@@ -358,15 +352,11 @@ v/litRunRes/scanQuoteLitRun dcs/src lexCur/startCur u64/pos
 
 : Scanned interpolation piece paired with next cursor index.
 : @dc l8590008341
-struct interpStep:
-    interpPiece/piece.
-    u64/nextPos.
+struct interpStep: interpPiece/piece u64/nextPos.
 
 : Result of scanning a single `$` or `{$` interpolation segment.
 : @dc l8590008342
-enum interpStepRes:
-    interpStep/ok.
-    em3Diag/err.
+enum interpStepRes: interpStep/ok em3Diag/err.
 
 : Scans `$` or `{$` interpolation at `pos` into `interpStepRes`.
 : @dc l8590008489

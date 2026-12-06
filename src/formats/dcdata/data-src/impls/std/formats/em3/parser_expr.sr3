@@ -48,15 +48,11 @@ use std/formats/em3/parser_ops:
 
 : Parsed list of argument `dcs` chunks and next token index.
 : @dc l8590008356
-pub struct argsStep:
-    l/dcs/args.
-    u64/nextPos.
+pub struct argsStep: l/dcs/args u64/nextPos.
 
 : Result of parsing a parenthesized argument list.
 : @dc l8590008357
-pub enum argsRes:
-    argsStep/ok.
-    em3Diag/err.
+pub enum argsRes: argsStep/ok em3Diag/err.
 
 : Constructs a successful [`parseRes:ok`] step.
 : @dc l8590008584

@@ -56,17 +56,11 @@ struct ttCacheEntry:
 : Threaded capability client and 64-bucket cache for teletype
 : rendering.
 : @dc l8590004220
-struct ttState:
-    capClient/cli.
-    l/l/ttCacheEntry/buckets.
+struct ttState: capClient/cli l/l/ttCacheEntry/buckets.
 
 : Result of resolving a Document Character for teletype output.
 : @dc l8590004221
-struct ttLookupRes:
-    ttState/st.
-    b/found.
-    u8/kind.
-    l/dc/chars.
+struct ttLookupRes: ttState/st b/found u8/kind l/dc/chars.
 
 : Constructs an empty [`ttState`] with 64 empty hash buckets.
 : @dc l8590004239

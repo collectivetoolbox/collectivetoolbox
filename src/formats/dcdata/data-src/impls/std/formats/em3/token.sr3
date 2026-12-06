@@ -27,35 +27,22 @@ use std/formats/em3/diag: em3Span em3Diag }.
 
 : Declared `@EM3Syntax(...)` surface profile of an `.em3` document.
 : @dc l8590008362
-pub enum em3Profile:
-    :default30.
-    :shell30.
-    :speakable30.
+pub enum em3Profile: :default30 :shell30 :speakable30.
 
 : Segment within an interpolated string (`"..."`, `dcs"..."`),
 : template
 : (`?>...<?`), or raw Dc passthrough (`@>...<?`).
 : @dc l8590008363
-pub enum interpPiece:
-    dcs/lit.
-    l/u8/varRef.
-    dcs/exprSrc.
+pub enum interpPiece: dcs/lit l/u8/varRef dcs/exprSrc.
 
 : Arbitrary-precision integer literal payload (`fmtId = 0` when
 : unsuffixed, otherwise Format ID such as `207` for `u32`).
 : @dc l8590008364
-pub struct intLitPayload:
-    u32/fmtId.
-    b/isNeg.
-    int/mag.
+pub struct intLitPayload: u32/fmtId b/isNeg int/mag.
 
 : Normalized comment or docblock token payload.
 : @dc l8590008365
-pub struct commentPayload:
-    b/isBlock.
-    b/inline.
-    b/isInnerDoc.
-    dcs/text.
+pub struct commentPayload: b/isBlock b/inline b/isInnerDoc dcs/text.
 
 : Disambiguated EM3 lexical token kind (separating tight member/type
 : tokens from whitespace-delimited binary operators).
@@ -157,9 +144,7 @@ pub struct em3Token:
 
 : Result of tokenizing an EM3 source document.
 : @dc l8590008368
-pub enum em3LexRes:
-    l/em3Token/ok.
-    em3Diag/err.
+pub enum em3LexRes: l/em3Token/ok em3Diag/err.
 
 : Constructs an [`em3Token`] with explicit whitespace flags.
 : @dc l8590008641

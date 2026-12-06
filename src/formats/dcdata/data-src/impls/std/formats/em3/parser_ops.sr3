@@ -33,11 +33,7 @@ use std/formats/em3/dc_emit:
 : Descriptor for a binary infix token (`prec = 0` when not an infix
 : op).
 : @dc l8590008358
-pub struct infixInfo:
-    u8/prec.
-    dc/opDc.
-    b/propagates.
-    b/isPipe.
+pub struct infixInfo: u8/prec dc/opDc b/propagates b/isPipe.
 
 : Looks up a 1-argument StageR built-in operator `dc` by name.
 : @dc l8590008619

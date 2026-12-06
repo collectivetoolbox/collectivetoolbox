@@ -52,25 +52,15 @@ use std/formats/encoding/unicode/from_dcs:
 
 : Parsed capability atom Dc paired with the next token cursor index.
 : @dc l8589992769
-pub struct capAtomStep:
-    dc/ch.
-    b/escaped.
-    u64/nextPos.
+pub struct capAtomStep: dc/ch b/escaped u64/nextPos.
 
 : Cached capability query request/response entry.
 : @dc l8589992772
-pub struct capEntry:
-    u64/reqHash.
-    l/dc/req.
-    l/dc/resp.
+pub struct capEntry: u64/reqHash l/dc/req l/dc/resp.
 
 : Graph triple record `(stmtId, verb, subject, object)`.
 : @dc l8589992773
-pub struct tripleRec:
-    u128/stmtId.
-    dc/verb.
-    dc/subj.
-    dc/obj.
+pub struct tripleRec: u128/stmtId dc/verb dc/subj dc/obj.
 
 : Capability client holding a 64-bucket query cache and watermark.
 : @dc l8589992774
@@ -81,10 +71,7 @@ pub struct capClient:
 
 : Result of a host capability call returning Dc tokens.
 : @dc l8589992775
-pub struct capCallRes:
-    capClient/cli.
-    b/ok.
-    l/dc/payload.
+pub struct capCallRes: capClient/cli b/ok l/dc/payload.
 
 : Result of a host capability call returning raw bytes.
 : @dc l8589993915
@@ -145,17 +132,11 @@ pub struct capTripleListRes:
 
 : Result of a host capability call returning a boolean.
 : @dc l8589992779
-pub struct capBoolRes:
-    capClient/cli.
-    b/ok.
-    b/val.
-    l/dc/errTokens.
+pub struct capBoolRes: capClient/cli b/ok b/val l/dc/errTokens.
 
 : Single graph property entry `(stmtId, valueTokens)`.
 : @dc l8589992780
-pub struct propEntry:
-    u128/hasAId.
-    dc/val.
+pub struct propEntry: u128/hasAId dc/val.
 
 : Result of querying multi-valued properties on a graph subject.
 : @dc l8589992781
@@ -3204,13 +3185,10 @@ pub v/b/isUnicodeControlOrFormatU128 u128/gid
     test
         in u128:10
         out true
-    test
         in u128:133
         out true
-    test
         in u128:65
         out false
-    test
         in u128:8203
         out true
     if or le /gid u128:31 } and ge /gid u128:127 } le /gid u128:159
