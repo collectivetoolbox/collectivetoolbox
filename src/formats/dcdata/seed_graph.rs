@@ -5139,11 +5139,9 @@ impl SeedGraphIndex {
         &self,
         strict: bool,
     ) -> Result<Vec<SystemWasmSubstituteTarget>> {
-        use crate::stagel3::ast::{StageDialect, StageLType};
-
-        fn is_bytes_list_ty(ty: &StageLType) -> bool {
-            matches!(ty, StageLType::List(inner) if matches!(inner.as_ref(), StageLType::U8))
-        }
+        use crate::stagel3::stager_runner::{
+            StandaloneGraphRoutineKind, inspect_standalone_graph_routine,
+        };
 
         let mut targets: Vec<SystemWasmSubstituteTarget> = Vec::new();
         let mut seen_subjects: BTreeSet<DcShorthand> = BTreeSet::new();
@@ -5351,9 +5349,7 @@ impl SeedGraphIndex {
             if !has_active_stagel_decomp {
                 continue;
             }
-            let inspected = match crate::stagel3::seed_linker::inspect_standalone_graph_routine_signature(
-                self, subj,
-            ) {
+            let inspected = match inspect_standalone_graph_routine(self, subj) {
                 Ok(v) => v,
                 Err(err) if !strict => {
                     warn_fmt!(
@@ -5364,36 +5360,22 @@ impl SeedGraphIndex {
                 }
                 Err(err) => return Err(err),
             };
-            let Some((dialect, routine)) = inspected else {
+            let Some(routine_kind) = inspected else {
                 continue;
             };
-            let [param] = routine.params.as_slice() else {
-                continue;
-            };
-            let kind = if is_bytes_list_ty(&param.ty)
-                && is_bytes_list_ty(&routine.return_type)
-            {
-                match dialect {
-                    StageDialect::StageL3 => {
-                        SystemWasmSubstituteTargetKind::StageLRoutineBytes
-                    }
-                    StageDialect::StageR3 => {
-                        SystemWasmSubstituteTargetKind::StageRRoutineBytes
-                    }
+            let kind = match routine_kind {
+                StandaloneGraphRoutineKind::StageLBytes => {
+                    SystemWasmSubstituteTargetKind::StageLRoutineBytes
                 }
-            } else if param.ty == StageLType::Dcs
-                && routine.return_type == StageLType::Dcs
-            {
-                match dialect {
-                    StageDialect::StageL3 => {
-                        SystemWasmSubstituteTargetKind::StageLRoutineDcs
-                    }
-                    StageDialect::StageR3 => {
-                        SystemWasmSubstituteTargetKind::StageRRoutineDcs
-                    }
+                StandaloneGraphRoutineKind::StageRBytes => {
+                    SystemWasmSubstituteTargetKind::StageRRoutineBytes
                 }
-            } else {
-                continue;
+                StandaloneGraphRoutineKind::StageLDcs => {
+                    SystemWasmSubstituteTargetKind::StageLRoutineDcs
+                }
+                StandaloneGraphRoutineKind::StageRDcs => {
+                    SystemWasmSubstituteTargetKind::StageRRoutineDcs
+                }
             };
             seen_subjects.insert(subj);
             let defining_node_id =

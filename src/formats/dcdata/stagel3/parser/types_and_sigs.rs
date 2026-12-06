@@ -33,8 +33,8 @@ use super::super::ast::{
 };
 use super::lexer::{LexKind, LexToken, strip_trailing_prop};
 use super::{
-    StageRTypeKind, TypeParseCtx, check_routine_decl_ident, check_valid_ident,
-    is_valid_ident,
+    BUILTIN_TYPE_WORDS, StageRTypeKind, TypeParseCtx, check_routine_decl_ident,
+    check_valid_ident, contains_ascii_ci, is_valid_ident,
 };
 use malachite::Integer;
 use std::str::FromStr;
@@ -113,6 +113,11 @@ pub(super) fn parse_type_segments_with_ctx(
             "option" | "result" if ctx.dialect == StageDialect::StageR3 => {
                 bail!(
                     "Parameterized type '{head}' requires a type argument at {span}"
+                )
+            }
+            other if contains_ascii_ci(BUILTIN_TYPE_WORDS, other) => {
+                bail!(
+                    "Built-in StageR 3 type '{other}' at {span} is not available in StageL 3"
                 )
             }
             other if is_valid_ident(other) => {

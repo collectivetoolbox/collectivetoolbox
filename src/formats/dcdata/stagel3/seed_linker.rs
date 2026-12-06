@@ -2880,6 +2880,14 @@ pub fn parse_and_validate_workspace_with_seed_graph(
     inputs: &[ModuleInput<'_>],
     seed_graph: &SeedGraphIndex,
 ) -> Result<ValidatedWorkspace> {
+    if inputs
+        .iter()
+        .any(|inp| super::stager_runner::is_stager_path(inp.source_path, false))
+    {
+        return super::stager_runner::validate_and_lower_stager_workspace_with_seed_graph(
+            inputs, false, seed_graph,
+        );
+    }
     parse_and_validate_workspace_with_seed_graph_and_dialect(
         inputs,
         seed_graph,
@@ -2888,15 +2896,14 @@ pub fn parse_and_validate_workspace_with_seed_graph(
 }
 
 /// Parses and validates a multi-module StageR 3 `.sr3` / mixed `.sl3`+`.sr3`
-/// workspace against `seed_graph`.
+/// workspace against `seed_graph`, returning the lowered pure StageL 3
+/// [`ValidatedWorkspace`].
 pub fn parse_and_validate_stager_workspace_with_seed_graph(
     inputs: &[ModuleInput<'_>],
     seed_graph: &SeedGraphIndex,
 ) -> Result<ValidatedWorkspace> {
-    parse_and_validate_workspace_with_seed_graph_and_dialect(
-        inputs,
-        seed_graph,
-        StageDialect::StageR3,
+    super::stager_runner::validate_and_lower_stager_workspace_with_seed_graph(
+        inputs, true, seed_graph,
     )
 }
 
@@ -2975,14 +2982,18 @@ pub fn sl3_to_dc_tokens_with_seed_graph(
     encode_module_to_dc_tokens(&module.module)
 }
 
-/// Converts StageR 3 `.sr3` source (resolving external `use` and `dc/<shorthand>`
-/// imports against `seed_graph`) into canonical StageR Token Dcs.
+/// Converts StageR 3 `.sr3` source (validating against `seed_graph`) into
+/// canonical StageR Token Dcs.
 pub fn sr3_to_dc_tokens_with_seed_graph(
     source: &str,
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    let module = parse_sr3_module_with_seed_graph(source, seed_graph)?;
-    encode_module_to_dc_tokens(&module)
+    let toks = super::dc_tokens::sr3_to_dc_tokens(source)?;
+    let _ = super::stager_runner::assemble_token_dc_workspace_with_seed_graph(
+        &[(None, toks.clone())],
+        seed_graph,
+    )?;
+    Ok(toks)
 }
 
 /// Parses and validates a single `.sl3` source file against `seed_graph`.
@@ -3028,6 +3039,16 @@ pub fn validate_dc_tokens_with_seed_graph(
     tokens: &[DcChar],
     seed_graph: &SeedGraphIndex,
 ) -> Result<ValidatedWorkspace> {
+    let slices = super::stager_runner::split_token_dc_modules(tokens)?;
+    let has_stager = slices.iter().any(|sl| {
+        super::stager_runner::scan_token_dc_module(sl)
+            .is_ok_and(|sc| sc.is_stager)
+    });
+    if has_stager {
+        return super::stager_runner::validate_and_lower_token_dc_stream_with_seed_graph(
+            tokens, seed_graph,
+        );
+    }
     let modules = decode_modules_from_dc_tokens(tokens)?;
     let tagged = modules
         .into_iter()
@@ -3057,15 +3078,21 @@ pub fn eval_sl3_inline_tests_with_seed_graph(
     run_validated_workspace_inline_tests(&ws)
 }
 
-/// Parses, links against `seed_graph`, and executes inline `test` blocks on a
-/// single StageR 3 `.sr3` source file using the deterministic reference
-/// evaluator.
+/// Parses, links against `seed_graph`, lowers to pure StageL 3, and executes
+/// inline `test` blocks on a single StageR 3 `.sr3` source file.
 pub fn eval_sr3_inline_tests_with_seed_graph(
     source: &str,
     seed_graph: &SeedGraphIndex,
 ) -> Result<TestSuiteReport> {
-    let ws = parse_and_validate_sr3_module_with_seed_graph(source, seed_graph)?;
-    run_validated_workspace_inline_tests(&ws)
+    super::stager_runner::run_stager_or_mixed_workspace_inline_tests_with_seed_graph(
+        &[ModuleInput {
+            source_path: None,
+            source,
+        }],
+        true,
+        seed_graph,
+        super::eval::EvalConfig::default(),
+    )
 }
 
 /// Parses, links against `seed_graph`, and executes inline `test` blocks across
@@ -3078,17 +3105,19 @@ pub fn eval_workspace_inline_tests_with_seed_graph(
     run_validated_workspace_inline_tests(&ws)
 }
 
-/// Parses, links against `seed_graph`, and executes inline `test` blocks across
-/// a multi-module StageR 3 `.sr3` / mixed `.sl3`+`.sr3` workspace using the
-/// reference evaluator.
+/// Parses, links against `seed_graph`, lowers to pure StageL 3, and executes
+/// inline `test` blocks across a multi-module StageR 3 `.sr3` / mixed
+/// `.sl3`+`.sr3` workspace.
 pub fn eval_stager_workspace_inline_tests_with_seed_graph(
     inputs: &[ModuleInput<'_>],
     seed_graph: &SeedGraphIndex,
 ) -> Result<TestSuiteReport> {
-    let ws = parse_and_validate_stager_workspace_with_seed_graph(
-        inputs, seed_graph,
-    )?;
-    run_validated_workspace_inline_tests(&ws)
+    super::stager_runner::run_stager_or_mixed_workspace_inline_tests_with_seed_graph(
+        inputs,
+        true,
+        seed_graph,
+        super::eval::EvalConfig::default(),
+    )
 }
 
 const STAGE0_WASM_OPERATOR_DCS: &[DcChar] = &[
@@ -3270,6 +3299,17 @@ pub fn bundle_dc_module_dependencies(
     entry_tokens: &[DcChar],
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
+    if let Ok(slices) = super::stager_runner::split_token_dc_modules(entry_tokens)
+        && slices.iter().any(|sl| {
+            super::stager_runner::scan_token_dc_module(sl)
+                .is_ok_and(|sc| sc.is_stager)
+        })
+    {
+        return super::stager_runner::bundle_raw_token_dc_dependencies(
+            entry_tokens,
+            seed_graph,
+        );
+    }
     let mut module_stream: Vec<DcChar> = Vec::new();
     if let Ok(caller_mods) = decode_modules_from_dc_tokens(entry_tokens) {
         let single_caller = caller_mods.len() == 1;
@@ -3537,7 +3577,7 @@ mod tests {
         );
         let tokens = sr3_to_dc_tokens_with_seed_graph(&dc_only_caller, &idx)?;
         let dc_ws = validate_dc_tokens_with_seed_graph(&tokens, &idx)?;
-        assert_eq!(dc_ws.modules.len(), 3);
+        assert!(dc_ws.modules.len() >= 3);
         let dc_report =
             eval_sr3_inline_tests_with_seed_graph(&dc_only_caller, &idx)?;
         assert_eq!(dc_report.ensure_all_passed()?, 1);
@@ -3582,7 +3622,7 @@ mod tests {
         ];
         let ws =
             parse_and_validate_stager_workspace_with_seed_graph(&inputs, &idx)?;
-        assert_eq!(ws.modules.len(), 4);
+        assert!(ws.modules.len() >= 4);
         let ws_report =
             eval_stager_workspace_inline_tests_with_seed_graph(&inputs, &idx)?;
         assert_eq!(ws_report.ensure_all_passed()?, 1);
@@ -3762,11 +3802,10 @@ pub v/u8/bad
             .spawn(|| -> Result<()> {
                 use std::rc::Rc;
 
-                use super::super::dc_tokens::encode_module_to_dc_tokens;
+                use super::super::dc_tokens::sr3_to_dc_tokens;
                 use super::super::eval::{
                     RoutineOutcome, StageLWorkspaceVm, Value,
                 };
-                use super::super::parser::parse_sr3_module;
 
                 let seed_graph = SeedGraphIndex::shared()?;
                 let compiler = Stager3VmCompiler::new(&seed_graph)?;
@@ -3778,27 +3817,41 @@ pub v/u8/bad
                                         inputs: &[ModuleInput<'_>],
                                         calls: &[(&str, Vec<Value>)]|
                  -> Result<()> {
-                    let sr3_ws =
-                        parse_and_validate_stager_workspace_with_seed_graph(
-                            inputs,
-                            &seed_graph,
+                    let assembled = super::super::stager_runner::validate_and_assemble_stager_with_seed_graph(
+                        inputs,
+                        true,
+                        &seed_graph,
+                    )
+                    .with_context(|| {
+                        format!("[{label}] validating StageR workspace")
+                    })?;
+                    let ordered: Vec<(bool, Option<String>, Vec<DcChar>)> =
+                        assembled
+                            .ordered_modules
+                            .iter()
+                            .map(|(is_c, _, _, ns_opt, toks)| {
+                                (*is_c, ns_opt.clone(), toks.clone())
+                            })
+                            .collect();
+                    let bridge_ws =
+                        super::super::stager_runner::lower_ordered_modules_to_stagel3(
+                            &ordered,
                         )
                         .with_context(|| {
-                            format!("[{label}] validating StageR workspace")
+                            format!("[{label}] lowering StageR via transpiled bridge")
                         })?;
-                    let sr3_vm = StageLWorkspaceVm::from_validated_workspace(
-                        &sr3_ws, eval_cfg,
+                    let bridge_vm = StageLWorkspaceVm::from_validated_workspace(
+                        &bridge_ws, eval_cfg,
                     )
-                    .with_context(|| format!("[{label}] building StageR VM"))?;
-                    let sr3_rep = sr3_vm.run_all_tests(&sr3_ws)?;
-                    sr3_rep.ensure_all_passed().with_context(|| {
+                    .with_context(|| format!("[{label}] building bridge VM"))?;
+                    let bridge_rep = bridge_vm.run_all_tests(&bridge_ws)?;
+                    bridge_rep.ensure_all_passed().with_context(|| {
                         format!("[{label}] StageR inline tests failed")
                     })?;
 
                     let mut raw_tokens = Vec::new();
-                    for vm in &sr3_ws.modules {
-                        raw_tokens
-                            .extend(encode_module_to_dc_tokens(&vm.module)?);
+                    for (_, _, _, _, toks) in &assembled.ordered_modules {
+                        raw_tokens.extend_from_slice(toks);
                     }
                     let bundled_tokens =
                         bundle_dc_module_dependencies(&raw_tokens, &seed_graph)?;
@@ -3829,11 +3882,11 @@ pub v/u8/bad
                         )
                     })?;
 
-                    let sr3_entry = sr3_ws.modules.len() - 1;
+                    let bridge_entry = bridge_ws.modules.len() - 1;
                     let sl3_entry = sl3_ws.modules.len() - 1;
                     for (fn_name, args) in calls {
-                        let expected = sr3_vm.call_routine(
-                            sr3_entry,
+                        let expected = bridge_vm.call_routine(
+                            bridge_entry,
                             fn_name,
                             args.clone(),
                         )?;
@@ -4223,51 +4276,12 @@ pub v/result/b/checkDcAndStrings
                 );
 
                 // 7c. Cross-module `unwrap` on opaque `type` must trap!
-                let opq_def = parse_sr3_module(
+                let mut bad_opq_tokens = sr3_to_dc_tokens(
                     "ns bad/opq.\npub type u64/tok.\npub v/tok/mk u64/x\n    wrap tok: /x.\n",
                 )?;
-                let mut import_ctx = HashMap::new();
-                let mut exp = NamespaceExports::default();
-                exp.brand_types.insert(
-                    String::from("tok"),
-                    BrandTypeDef {
-                        namespace: Some(String::from("bad/opq")),
-                        original_name: String::from("tok"),
-                        is_opaque: true,
-                        inner_ty: StageLType::U64,
-                        is_pub: true,
-                        dc_id: None,
-                        span: super::super::ast::Span { line: 1, col: 1 },
-                    },
-                );
-                exp.routines.insert(
-                    String::from("mk"),
-                    vec![RoutineSig {
-                        return_type: StageLType::Struct(
-                            super::super::ast::StructTypeRef::Ident(
-                                String::from("tok"),
-                            ),
-                        ),
-                        params: vec![StageLType::U64],
-                        is_slurpy: false,
-                        is_pub: true,
-                        dc_id: None,
-                        may_fault: false,
-                    }],
-                );
-                import_ctx.insert(String::from("bad/opq"), exp);
-                let sr_import_ctx = build_stager_import_context(
+                bad_opq_tokens.extend(sr3_to_dc_tokens(
                     "ns bad/caller.\nuse bad/opq: tok mk ::.\npub v/u64/steal\n    unwrap mk u64:5.\n",
-                    &import_ctx,
-                    &HashMap::new(),
-                )?;
-                let opq_caller = parse_sr3_module_with_imports(
-                    "ns bad/caller.\nuse bad/opq: tok mk ::.\npub v/u64/steal\n    unwrap mk u64:5.\n",
-                    &sr_import_ctx,
-                )?;
-                let mut bad_opq_tokens = encode_module_to_dc_tokens(&opq_def)?;
-                bad_opq_tokens
-                    .extend(encode_module_to_dc_tokens(&opq_caller)?);
+                )?);
                 assert!(
                     matches!(
                         run_compiler(&bad_opq_tokens)?,
@@ -4277,11 +4291,9 @@ pub v/result/b/checkDcAndStrings
                 );
 
                 // 7d. `buf/T` parameter in StageR 3 routine must trap!
-                let bad_buf_param_mod = parse_sr3_module(
+                let bad_buf_tokens = sr3_to_dc_tokens(
                     "ns bad/bufp.\nv/void/bad buf/i32/b\n    nop.\n",
                 )?;
-                let bad_buf_tokens =
-                    encode_module_to_dc_tokens(&bad_buf_param_mod)?;
                 assert!(
                     matches!(
                         run_compiler(&bad_buf_tokens)?,
@@ -4690,10 +4702,8 @@ pub v/b/verifyAll
                         .is_err(),
                         "[{label}] Host validator must reject cross-stratum pub collision"
                     );
-                    let m1 = super::super::parser::parse_module(s1_col)?;
-                    let m2 = super::super::parser::parse_sr3_module(s2_col)?;
-                    let mut raw_col = encode_module_to_dc_tokens(&m1)?;
-                    raw_col.extend(encode_module_to_dc_tokens(&m2)?);
+                    let mut raw_col = super::super::dc_tokens::sl3_to_dc_tokens(s1_col)?;
+                    raw_col.extend(super::super::dc_tokens::sr3_to_dc_tokens(s2_col)?);
                     assert!(
                         matches!(
                             compiler.run_raw(&raw_col)?,

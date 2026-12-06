@@ -57,12 +57,15 @@ pub fn parse_and_validate_workspace(
     parse_and_validate_workspace_with_dialect(inputs, StageDialect::StageL3)
 }
 
-/// Validates a collection of StageR 3 (`.sr3`) source modules, defaulting
-/// modules with `source_path: None` to [`StageDialect::StageR3`].
+/// Validates a collection of StageR 3 (`.sr3`) source modules via the
+/// transpiled `std/formats/stager` validator and lowers them to a pure StageL 3
+/// [`ValidatedWorkspace`].
 pub fn parse_and_validate_stager_workspace(
     inputs: &[ModuleInput<'_>],
 ) -> Result<ValidatedWorkspace> {
-    parse_and_validate_workspace_with_dialect(inputs, StageDialect::StageR3)
+    super::super::stager_runner::validate_and_lower_stager_or_mixed_workspace(
+        inputs, true,
+    )
 }
 
 /// Returns the explicit bootstrap stage rank (`1` for `stage_1_impls/`,

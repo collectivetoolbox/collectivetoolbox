@@ -740,10 +740,12 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst
                             vExprCheckRes:err
                                 cat
                                     concat
-                                        "Faulting//intern"
+                                        "Faulting or Stag"
                                         concat
-                                            "al Dc routine ca"
-                                            "ll forbidden at "
+                                            "eL-internal Dc "
+                                            concat
+                                                "routine call fo"
+                                                "rbidden at "
                                     formatSpan /sp.
                     match
                             sigCheckCallArgTypes /rsig

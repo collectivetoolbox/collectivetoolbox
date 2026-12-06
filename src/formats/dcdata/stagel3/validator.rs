@@ -1017,14 +1017,17 @@ pub(crate) fn expr_syntactically_contains_fault(expr: &Expr) -> bool {
     reason = "Unit tests"
 )]
 mod tests {
-    use super::super::parser::{
-        parse_module, parse_sr3_module, scan_module_header_paths,
+    use super::super::dc_tokens::sr3_to_dc_tokens;
+    use super::super::eval::EvalConfig;
+    use super::super::parser::{parse_module, scan_module_header_paths};
+    use super::super::stager_runner::{
+        run_stager_or_mixed_workspace_inline_tests,
+        validate_sr3_source, validate_stager_or_mixed_workspace,
     };
     use super::*;
 
-    fn validate_sr3(src: &str) -> Result<ValidatedModule> {
-        let parsed = parse_sr3_module(src)?;
-        validate_module(&parsed)
+    fn validate_sr3(src: &str) -> Result<()> {
+        validate_sr3_source(src)
     }
 
     #[crate::ctb_test]
@@ -1419,10 +1422,13 @@ pub v/i32/run i32/x :: safeMod /x i32:2.
         let sr3_bad_decl = r#"
 v/i32/helperStageLInternal i32/x :: /x.
 "#;
-        let err = parse_and_validate_workspace(&[ModuleInput {
-            source_path: Some("foo.sr3"),
-            source: sr3_bad_decl,
-        }])
+        let err = validate_stager_or_mixed_workspace(
+            &[ModuleInput {
+                source_path: Some("foo.sr3"),
+                source: sr3_bad_decl,
+            }],
+            false,
+        )
         .expect_err("*StageLInternal declaration in .sr3 must fail");
         assert!(
             err.to_string().contains("StageL-internal"),
@@ -1835,16 +1841,19 @@ use demo/internal: fStageLInternal ::.
 pub v/u32/g :: fStageLInternal.
 "#;
         assert!(
-            parse_and_validate_stager_workspace(&[
-                ModuleInput {
-                    source_path: Some("stage_1_impls/demo/internal.sl3"),
-                    source: stage1_internal,
-                },
-                ModuleInput {
-                    source_path: Some("impls/demo/s2.sl3"),
-                    source: stage2_caller,
-                },
-            ])
+            crate::stagel3::stager_runner::validate_stager_or_mixed_workspace(
+                &[
+                    ModuleInput {
+                        source_path: Some("stage_1_impls/demo/internal.sl3"),
+                        source: stage1_internal,
+                    },
+                    ModuleInput {
+                        source_path: Some("impls/demo/s2.sl3"),
+                        source: stage2_caller,
+                    },
+                ],
+                true,
+            )
             .is_err()
         );
         // Allowed inside Stage 1 (`stage_1_impls/`):
@@ -1852,22 +1861,25 @@ pub v/u32/g :: fStageLInternal.
 use demo/internal: fStageLInternal ::.
 pub v/u32/g :: fStageLInternal.
 "#;
-        parse_and_validate_stager_workspace(&[
-            ModuleInput {
-                source_path: Some("stage_1_impls/demo/internal.sl3"),
-                source: stage1_internal,
-            },
-            ModuleInput {
-                source_path: Some("stage_1_impls/demo/s1.sl3"),
-                source: stage1_caller,
-            },
-        ])?;
+        crate::stagel3::stager_runner::validate_stager_or_mixed_workspace(
+            &[
+                ModuleInput {
+                    source_path: Some("stage_1_impls/demo/internal.sl3"),
+                    source: stage1_internal,
+                },
+                ModuleInput {
+                    source_path: Some("stage_1_impls/demo/s1.sl3"),
+                    source: stage1_caller,
+                },
+            ],
+            true,
+        )?;
 
         // `.sr3` rejects `fault` and `unwrapSome`, and requires `result`/`option`
         // for partial arithmetic/indexing plus `conv` narrowing.
-        assert!(parse_sr3_module("ns demo/f.\nv/i32/f :: fault.\n").is_err());
+        assert!(sr3_to_dc_tokens("ns demo/f.\nv/i32/f :: fault.\n").is_err());
         assert!(
-            parse_sr3_module(
+            sr3_to_dc_tokens(
                 "ns demo/u.\nv/i32/f option/i32/x :: unwrapSome /x.\n"
             )
             .is_err()
@@ -1939,16 +1951,19 @@ pub v/option/i32/maybeNone :: option/i32:none.
             "ns demo/sluser.\nuse demo/srlib: rec ::.\nv/u32/f :: u32:0.\n",
             "ns demo/sluser.\nuse demo/srlib: kind ::.\nv/u32/f :: u32:0.\n",
         ] {
-            let res = parse_and_validate_workspace(&[
-                ModuleInput {
-                    source_path: Some("demo/srlib.sr3"),
-                    source: sr3_lib,
-                },
-                ModuleInput {
-                    source_path: Some("demo/sluser.sl3"),
-                    source: bad_consumer,
-                },
-            ]);
+            let res = validate_stager_or_mixed_workspace(
+                &[
+                    ModuleInput {
+                        source_path: Some("demo/srlib.sr3"),
+                        source: sr3_lib,
+                    },
+                    ModuleInput {
+                        source_path: Some("demo/sluser.sl3"),
+                        source: bad_consumer,
+                    },
+                ],
+                false,
+            );
             assert!(
                 res.is_err(),
                 "StageL 3 must reject StageR-typed import in:\n{bad_consumer}"
@@ -1975,33 +1990,27 @@ pub struct holder:
     posPair/item.
 
 pub v/i32/useOpaque i32/a i32/b
+    test passes opaque Stage 1 positional struct through StageR named struct
+        in i32:3 i32:4
+        out i32:7
     const holder/h structNew holder: item: mkPair /a /b } }.
     sumPair field /h item:.
 "#;
-        let ws = parse_and_validate_workspace(&[
-            ModuleInput {
-                source_path: Some("stage_1_impls/demo/s1types.sl3"),
-                source: stage1_src,
-            },
-            ModuleInput {
-                source_path: Some("demo/sruser.sr3"),
-                source: sr3_valid,
-            },
-        ])?;
-        assert_eq!(ws.modules.len(), 2);
-
-        // Canonicalizing nominal-parsed `posPair` in `ValidatedModule` resolves
-        // to `StageLType::Struct(Canonical { ... })`.
-        let sr_vm = &ws.modules[1];
-        assert_eq!(
-            sr_vm.canonicalize_type(&StageLType::Nominal(
-                StructTypeRef::Ident("posPair".to_owned(),)
-            )),
-            StageLType::Struct(StructTypeRef::Canonical {
-                namespace: Some("demo/s1types".to_owned()),
-                name: "posPair".to_owned(),
-            })
-        );
+        let rep = run_stager_or_mixed_workspace_inline_tests(
+            &[
+                ModuleInput {
+                    source_path: Some("stage_1_impls/demo/s1types.sl3"),
+                    source: stage1_src,
+                },
+                ModuleInput {
+                    source_path: Some("demo/sruser.sr3"),
+                    source: sr3_valid,
+                },
+            ],
+            false,
+            EvalConfig::default(),
+        )?;
+        assert_eq!(rep.ensure_all_passed()?, 1);
 
         // Constructing or projecting an opaque Stage 1 positional struct in `.sr3` fails.
         for bad_sr3 in [
@@ -2009,22 +2018,25 @@ pub v/i32/useOpaque i32/a i32/b
             "ns demo/srbad2.\nuse demo/s1types: posPair mkPair }.\nv/i32/f } field mkPair i32:1 i32:2 } u32:0.\n",
             "ns demo/srbad3.\nuse demo/s1types: posPair }.\nv/posPair/f } structNew posPair: i32:1 i32:2 }.\n",
         ] {
-            let res = parse_and_validate_workspace(&[
-                ModuleInput {
-                    source_path: Some("stage_1_impls/demo/s1types.sl3"),
-                    source: stage1_src,
-                },
-                ModuleInput {
-                    source_path: Some(if bad_sr3.contains("srbad1") {
-                        "demo/srbad1.sr3"
-                    } else if bad_sr3.contains("srbad2") {
-                        "demo/srbad2.sr3"
-                    } else {
-                        "demo/srbad3.sr3"
-                    }),
-                    source: bad_sr3,
-                },
-            ]);
+            let res = validate_stager_or_mixed_workspace(
+                &[
+                    ModuleInput {
+                        source_path: Some("stage_1_impls/demo/s1types.sl3"),
+                        source: stage1_src,
+                    },
+                    ModuleInput {
+                        source_path: Some(if bad_sr3.contains("srbad1") {
+                            "demo/srbad1.sr3"
+                        } else if bad_sr3.contains("srbad2") {
+                            "demo/srbad2.sr3"
+                        } else {
+                            "demo/srbad3.sr3"
+                        }),
+                        source: bad_sr3,
+                    },
+                ],
+                false,
+            );
             assert!(
                 res.is_err(),
                 "StageR 3 must reject internal/opaque field/ctor usage:\n{bad_sr3}"
@@ -2123,40 +2135,8 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
             "    const b/chk and eq len /back } u64:2 } and eq /o2 u32:9 } and ne /e1 /e2 } ne /e3 /e4.\n",
             "    if /chk /o1 /STEP.\n",
         );
-        parse_and_validate_workspace(&[
-            ModuleInput {
-                source_path: Some("stage_1_impls/std/mxs.sl3"),
-                source: s1_src,
-            },
-            ModuleInput {
-                source_path: Some("stage_2_impls/std/mxs.sr3"),
-                source: s2_src,
-            },
-            ModuleInput {
-                source_path: Some("app/caller.sr3"),
-                source: clean_caller,
-            },
-        ])?;
-
-        // 2. Negative: same-stage duplicate namespace rejected.
-        assert!(
-            parse_and_validate_workspace(&[
-                ModuleInput {
-                    source_path: Some("stage_1_impls/std/dup.sl3"),
-                    source: "ns std/dup.\npub v/u32/a :: u32:1.\n",
-                },
-                ModuleInput {
-                    source_path: Some("stage_1_impls/std/dup.sl3"),
-                    source: "ns std/dup.\npub v/u32/b :: u32:2.\n",
-                },
-            ])
-            .is_err(),
-            "Same-stage duplicate namespace must be rejected"
-        );
-
-        // 3. Negative: Stage 1 module cannot import Stage 2-only exports.
-        assert!(
-            parse_and_validate_workspace(&[
+        validate_stager_or_mixed_workspace(
+            &[
                 ModuleInput {
                     source_path: Some("stage_1_impls/std/mxs.sl3"),
                     source: s1_src,
@@ -2166,10 +2146,51 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
                     source: s2_src,
                 },
                 ModuleInput {
-                    source_path: Some("stage_1_impls/std/s1bad.sl3"),
-                    source: "ns std/s1bad.\nuse std/mxs: mkSurr ::.\npub v/dcVal/bad :: mkSurr.\n",
+                    source_path: Some("app/caller.sr3"),
+                    source: clean_caller,
                 },
-            ])
+            ],
+            false,
+        )?;
+
+        // 2. Negative: same-stage duplicate namespace rejected.
+        assert!(
+            validate_stager_or_mixed_workspace(
+                &[
+                    ModuleInput {
+                        source_path: Some("stage_1_impls/std/dup.sl3"),
+                        source: "ns std/dup.\npub v/u32/a :: u32:1.\n",
+                    },
+                    ModuleInput {
+                        source_path: Some("stage_1_impls/std/dup.sl3"),
+                        source: "ns std/dup.\npub v/u32/b :: u32:2.\n",
+                    },
+                ],
+                false,
+            )
+            .is_err(),
+            "Same-stage duplicate namespace must be rejected"
+        );
+
+        // 3. Negative: Stage 1 module cannot import Stage 2-only exports.
+        assert!(
+            validate_stager_or_mixed_workspace(
+                &[
+                    ModuleInput {
+                        source_path: Some("stage_1_impls/std/mxs.sl3"),
+                        source: s1_src,
+                    },
+                    ModuleInput {
+                        source_path: Some("stage_2_impls/std/mxs.sr3"),
+                        source: s2_src,
+                    },
+                    ModuleInput {
+                        source_path: Some("stage_1_impls/std/s1bad.sl3"),
+                        source: "ns std/s1bad.\nuse std/mxs: mkSurr ::.\npub v/dcVal/bad :: mkSurr.\n",
+                    },
+                ],
+                false,
+            )
             .is_err(),
             "Stage 1 must not be allowed to import Stage 2 stratum exports"
         );
@@ -2202,16 +2223,19 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
                 "ns std/col.\n: @dc l8589999001\npub v/u32/f2 u32/x :: /x.\n",
             ),
         ] {
-            let res = parse_and_validate_workspace(&[
-                ModuleInput {
-                    source_path: Some("stage_1_impls/std/col.sl3"),
-                    source: col_s1,
-                },
-                ModuleInput {
-                    source_path: Some("stage_2_impls/std/col.sr3"),
-                    source: col_s2,
-                },
-            ]);
+            let res = validate_stager_or_mixed_workspace(
+                &[
+                    ModuleInput {
+                        source_path: Some("stage_1_impls/std/col.sl3"),
+                        source: col_s1,
+                    },
+                    ModuleInput {
+                        source_path: Some("stage_2_impls/std/col.sr3"),
+                        source: col_s2,
+                    },
+                ],
+                false,
+            );
             assert!(
                 res.is_err(),
                 "Cross-stratum '{label}' collision must be rejected"

@@ -61,8 +61,8 @@ use std/formats/stager/parser: tryParseSr3WithDeclLines }.
 use std/formats/stager/validator_workspace:
     srWorkspaceInput srValidatedWorkspace vParsedModRes vWorkspaceRes
     parseSl3SourceToModule parseSr3SourceToModule
-    parseAndValidateWorkspaceWithDialect anonRoutineUsesStager
-    topDeclUsesStager
+    parseAndValidateWorkspaceWithDialect validateOrderedLinkedModules
+    anonRoutineUsesStager topDeclUsesStager
 }.
 
 : Encodes `text` into UTF-8 / DcTF `l/u8`.
@@ -406,6 +406,33 @@ pub v/tup: b l/u8 }/bridgeValidateWorkspace
             parseAndValidateWorkspaceWithDialect
                 field /di u32:1
                 /defaultIsStageR
+        case ok srValidatedWorkspace/_ws: tupNew: true b"" }.
+        case err s/e: tupNew: false sToDctfBytes /e } }.
+
+: Validates a topologically ordered list of `(forbidSlInternal,
+: modDctfBytes, refDcsDctfBytes)` Token-Dc modules -> `(ok, errUtf8)`.
+pub v/tup: b l/u8 }/bridgeValidateOrderedModules
+        l/tup: b l/u8 l/u8 }/rawOrdered
+    let buf/tup: b srModule l/dc }/obuf
+        bufNew tup: b srModule l/dc }: len /rawOrdered.
+    foreach tup: b l/u8 l/u8 }/ro: /rawOrdered
+        const l/dc/mtoks
+            match dctfBytesToTokens field /ro u32:1
+                case some l/dc/ts: /ts.
+                case none:
+                    return tupNew: false b"Invalid module DcTF" }.
+        const srModule/m
+            match decodeModuleFromDcTokens /mtoks
+                case ok srModule/mv: /mv.
+                case err error/e:
+                    return tupNew: false errorToBytes /e } }.
+        const l/dc/rtoks
+            match dctfBytesToTokens field /ro u32:2
+                case some l/dc/ts: /ts.
+                case none:
+                    return tupNew: false b"Invalid refs DcTF" }.
+        bufPush /obuf tupNew: field /ro u32:0 } /m /rtoks }.
+    match validateOrderedLinkedModules bufFreeze /obuf
         case ok srValidatedWorkspace/_ws: tupNew: true b"" }.
         case err s/e: tupNew: false sToDctfBytes /e } }.
 

@@ -218,9 +218,14 @@ fn emit_file_header(
         writeln!(out, "    non_upper_case_globals,")?;
         writeln!(out, "    dead_code,")?;
         writeln!(out, "    unused_variables,")?;
+        writeln!(out, "    unused_assignments,")?;
         writeln!(out, "    unused_imports,")?;
+        writeln!(out, "    clippy::assign_op_pattern,")?;
+        writeln!(out, "    clippy::if_same_then_else,")?;
         writeln!(out, "    clippy::needless_late_init,")?;
-        writeln!(out, "    clippy::only_used_in_recursion")?;
+        writeln!(out, "    clippy::never_loop,")?;
+        writeln!(out, "    clippy::only_used_in_recursion,")?;
+        writeln!(out, "    clippy::type_complexity")?;
         writeln!(out, ")]")?;
     }
     writeln!(out)?;

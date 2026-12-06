@@ -365,11 +365,7 @@ pub fn run_module_inline_tests_with_config(
 /// Parses, validates, and runs all inline `test` blocks inside a standalone
 /// StageR 3 `.sr3` module.
 pub fn run_sr3_module_inline_tests(source: &str) -> Result<TestSuiteReport> {
-    run_module_inline_tests_with_dialect(
-        source,
-        StageDialect::StageR3,
-        EvalConfig::default(),
-    )
+    run_sr3_module_inline_tests_with_config(source, EvalConfig::default())
 }
 
 /// Parses, validates, and runs all inline `test` blocks inside a standalone
@@ -378,7 +374,14 @@ pub fn run_sr3_module_inline_tests_with_config(
     source: &str,
     config: EvalConfig,
 ) -> Result<TestSuiteReport> {
-    run_module_inline_tests_with_dialect(source, StageDialect::StageR3, config)
+    super::stager_runner::run_stager_or_mixed_workspace_inline_tests(
+        &[ModuleInput {
+            source_path: None,
+            source,
+        }],
+        true,
+        config,
+    )
 }
 
 /// Parses, validates, and runs all inline `test` blocks across a multi-module
@@ -411,11 +414,7 @@ pub fn run_workspace_inline_tests(
 pub fn run_sr3_workspace_inline_tests(
     inputs: &[ModuleInput<'_>],
 ) -> Result<TestSuiteReport> {
-    run_workspace_inline_tests_with_dialect(
-        inputs,
-        StageDialect::StageR3,
-        EvalConfig::default(),
-    )
+    run_sr3_workspace_inline_tests_with_config(inputs, EvalConfig::default())
 }
 
 /// Parses, validates, and runs all inline `test` blocks across a StageR 3
@@ -424,10 +423,8 @@ pub fn run_sr3_workspace_inline_tests_with_config(
     inputs: &[ModuleInput<'_>],
     config: EvalConfig,
 ) -> Result<TestSuiteReport> {
-    run_workspace_inline_tests_with_dialect(
-        inputs,
-        StageDialect::StageR3,
-        config,
+    super::stager_runner::run_stager_or_mixed_workspace_inline_tests(
+        inputs, true, config,
     )
 }
 
@@ -461,10 +458,7 @@ pub fn run_validated_workspace_inline_tests_with_config(
     reason = "Standard repository test boilerplate"
 )]
 mod tests {
-    use super::super::ast::{Span, StageRErrorTag, TernaryOp};
     use super::super::validator::{ModuleInput, parse_and_validate_workspace};
-    use super::ops::eval_ternary;
-    use super::vm::EvalSignal;
     use super::*;
 
     #[crate::ctb_test]
@@ -877,29 +871,19 @@ pub v/result/b/checkDcAndStrings
     const l/i32/frozen bufFreeze /mbuf.
     const b/okFrozen and eq get /frozen u64:0 } option/i32:some i32:11 } } eq get /frozen u64:1 } option/i32:some i32:99.
 
-    result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /binRoundtrip and gt /blen u64:24 } and /okBinSplit and /okIntList and /okSet0 and /okMatchSet and /badSet /okFrozen.
+    : Escaped Dc 255 + Dc 203 / Dc 204 marker roundtrip + padded Base64 frame + trailing empty explode part
+    const dcs/escMarkers conv dcs: l/dc: dc:u61 dc:255 dc:203 dc:255 dc:255 dc:255 dc:204 dc:u7a }.
+    const s/escWide sFromDcs /escMarkers.
+    const b/okEscRound and gt byteLen /escWide } u64:0 } eq dcsFromS /escWide } /escMarkers.
+    const s/padBin "p@203@@127@@127@@127@@195@@204@q".
+    const b/okPadBin eq sFromDcs dcsFromS /padBin } } /padBin.
+    const l/s/trailParts explode ":" "alpha:beta:".
+    const b/okTrail and eq len /trailParts } u64:3 } and eq get /trailParts u64:2 } option/s:some "" } } eq implode ":" /trailParts } "alpha:beta:".
+
+    result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /binRoundtrip and gt /blen u64:24 } and /okBinSplit and /okIntList and /okSet0 and /okMatchSet and /badSet and /okFrozen and /okEscRound and /okPadBin /okTrail.
 "#;
         let report = run_sr3_module_inline_tests(src)?;
         assert_eq!(report.ensure_all_passed()?, 1);
-
-        // Also test runtime `err error:frozenBuffer` directly on a frozen Value::Buf handle.
-        let frozen_buf = Value::Buf(std::rc::Rc::new(std::cell::RefCell::new(
-            crate::stagel3::eval::BufStorage {
-                elems: vec![Value::I32(1)],
-                frozen: true,
-            },
-        )));
-        let sig = eval_ternary(
-            TernaryOp::TotalBufSet,
-            frozen_buf,
-            Value::U64(0),
-            Value::I32(7),
-            Span { line: 1, col: 1 },
-        )?;
-        assert!(matches!(
-            sig,
-            EvalSignal::Value(Value::Result(Err(StageRErrorTag::FrozenBuffer)))
-        ));
         Ok(())
     }
 
@@ -954,10 +938,10 @@ pub v/b/checkPropagation
         )?;
         assert_eq!(report.ensure_all_passed()?, 2);
 
-        // Verify `max_bigint_bits` and `max_seq_elems` cleanly trap (`EvalSignal::Fault`).
+        // Verify `max_seq_elems` cleanly traps both multi-limb `int` allocation and `bufFill`.
         let big_trap = r#"ns eval/bigtrap.
 pub v/int/boom
-    test bigint trap
+    test bigint limb seq trap
         in.
         out int:0
     mul int:1000000000000 int:1000000000000.
@@ -965,12 +949,15 @@ pub v/int/boom
         let big_rep = run_sr3_module_inline_tests_with_config(
             big_trap,
             EvalConfig {
-                max_bigint_bits: 32,
+                max_seq_elems: 2,
                 ..EvalConfig::default()
             },
         )?;
         let big_err = big_rep.ensure_all_passed().unwrap_err().to_string();
-        assert!(big_err.contains("max_bigint_bits"), "got: {big_err}");
+        assert!(
+            big_err.contains("max_seq_elems") || big_err.contains("capacity"),
+            "got: {big_err}"
+        );
 
         let seq_trap = r#"ns eval/seqtrap.
 pub v/u64/boom
@@ -995,7 +982,6 @@ pub v/u64/boom
             seq_err.contains("max_seq_elems") || seq_err.contains("capacity"),
             "got: {seq_err}"
         );
-        let _ = StageDialect::StageR3;
         Ok(())
     }
 

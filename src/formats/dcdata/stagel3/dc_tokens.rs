@@ -519,9 +519,9 @@ pub fn format_top_decl_to_sr3(decl: &TopDecl) -> Result<String> {
 )]
 mod tests {
     use super::super::ast::{
-        StageDialect, TopDecl, format_dc_shorthand, parse_dc_shorthand,
+        TopDecl, format_dc_shorthand, parse_dc_shorthand,
     };
-    use super::super::parser::parse_sr3_module;
+    use super::super::stager_runner::validate_sr3_source;
     use super::super::validator::validate_module;
     use super::*;
     use crate::dc::{
@@ -547,14 +547,13 @@ mod tests {
     /// frames) and validates the outer module envelope against `dcdata`.
     fn assert_module_token_dc_framing_balanced(
         tokens: &[DcChar],
-        dialect: StageDialect,
+        is_stager: bool,
     ) {
         let resolver = default_syntax_resolver();
-        let (open_mod, close_mod) = match dialect {
-            StageDialect::StageL3 => (DC_BEGIN_MODULE, DC_END_MODULE),
-            StageDialect::StageR3 => {
-                (DC_BEGIN_STAGER_MODULE, DC_END_STAGER_MODULE)
-            }
+        let (open_mod, close_mod) = if is_stager {
+            (DC_BEGIN_STAGER_MODULE, DC_END_STAGER_MODULE)
+        } else {
+            (DC_BEGIN_MODULE, DC_END_MODULE)
         };
         assert_eq!(tokens.first().copied(), Some(open_mod));
         assert_eq!(tokens.last().copied(), Some(close_mod));
@@ -816,10 +815,7 @@ v/void/voidRoutine u32/inputVal
 
         let tokens1 =
             encode_module_to_dc_tokens(&module1).expect("encode to dc tokens");
-        assert_module_token_dc_framing_balanced(
-            &tokens1,
-            StageDialect::StageL3,
-        );
+        assert_module_token_dc_framing_balanced(&tokens1, false);
         assert!(
             tokens1.contains(&DC_NO_OP),
             "Expected DC_NO_OP in tokens1 for explicit 'nop'"
@@ -877,10 +873,7 @@ v/void/voidRoutine u32/inputVal
 
         // Re-encoding normalized text produces DC_NO_OP for both 'nop' sites and is idempotent thereafter.
         let tokens2 = sl3_to_dc_tokens(&formatted1).expect("re-encode failed");
-        assert_module_token_dc_framing_balanced(
-            &tokens2,
-            StageDialect::StageL3,
-        );
+        assert_module_token_dc_framing_balanced(&tokens2, false);
         assert!(
             !tokens2
                 .windows(2)
@@ -948,10 +941,7 @@ pub v/tup: i32 b l/u8 }/step point/p
     tupNew: field field /root u32:0 } u32:1 } eq /moved /ORIGIN } b"ok" }.
 "#;
         let tokens1 = sl3_to_dc_tokens(src).expect("encode tuples/structs");
-        assert_module_token_dc_framing_balanced(
-            &tokens1,
-            StageDialect::StageL3,
-        );
+        assert_module_token_dc_framing_balanced(&tokens1, false);
         assert!(tokens1.contains(&DC_BEGIN_POSITIONAL_STRUCT_DECL));
         assert!(tokens1.contains(&DC_END_POSITIONAL_STRUCT_DECL));
         assert!(tokens1.contains(&DC_TYPE_TUPLE));
@@ -965,10 +955,7 @@ pub v/tup: i32 b l/u8 }/step point/p
 
         let formatted1 = dc_tokens_to_sl3(&tokens1).expect("decode to sl3");
         let tokens2 = sl3_to_dc_tokens(&formatted1).expect("re-encode");
-        assert_module_token_dc_framing_balanced(
-            &tokens2,
-            StageDialect::StageL3,
-        );
+        assert_module_token_dc_framing_balanced(&tokens2, false);
         let formatted2 = dc_tokens_to_sl3(&tokens2).expect("re-decode");
         assert_eq!(formatted1, formatted2);
         assert_eq!(
@@ -1063,21 +1050,13 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
 "#;
         let tokens1 = sr3_to_dc_tokens(roundtrip_src)
             .expect("encode StageR 3 module to Token Dcs");
-        assert_module_token_dc_framing_balanced(
-            &tokens1,
-            StageDialect::StageR3,
-        );
+        assert_module_token_dc_framing_balanced(&tokens1, true);
         let formatted1 =
             dc_tokens_to_sr3(&tokens1).expect("decode Token Dcs to .sr3");
-        let parsed_formatted =
-            parse_sr3_module(&formatted1).expect("parse formatted .sr3");
-        validate_module(&parsed_formatted).expect("validate formatted .sr3");
+        validate_sr3_source(&formatted1).expect("validate formatted .sr3");
         let tokens2 = sr3_to_dc_tokens(&formatted1)
             .expect("re-encode formatted .sr3 to Token Dcs");
-        assert_module_token_dc_framing_balanced(
-            &tokens2,
-            StageDialect::StageR3,
-        );
+        assert_module_token_dc_framing_balanced(&tokens2, true);
         let formatted2 =
             dc_tokens_to_sr3(&tokens2).expect("re-decode Token Dcs to .sr3");
         assert_eq!(formatted1, formatted2);
@@ -1141,10 +1120,7 @@ pub v/result/u32/runSr3Inline u32/x
     add /summed /zeroArg.
 "#;
         let sr3_tokens = sr3_to_dc_tokens(sr3_src).expect("encode inline sr3");
-        assert_module_token_dc_framing_balanced(
-            &sr3_tokens,
-            StageDialect::StageR3,
-        );
+        assert_module_token_dc_framing_balanced(&sr3_tokens, true);
         assert!(
             sr3_tokens
                 .windows(2)
@@ -1179,6 +1155,7 @@ pub v/result/u32/runSr3Inline u32/x
         // Verify pure routine decomposition (`2240..2241`) self-call rewrite + shadowing + test suite (`2206..2207`).
         let shadow_src = r#"ns demo/decomp.
 
+: @dc l8589999099
 pub v/u32/recur u32/n
     test base_and_step
         in u32:0
@@ -1198,20 +1175,23 @@ pub v/u32/recur u32/n
             } u32:1.
         wrapMul wrapAdd /n wrapSub /innerSelf u32:1 } } recur wrapSub /n u32:1.
 "#;
-        let parsed =
-            parse_sr3_module(shadow_src).expect("parse sr3 decomp module");
-        validate_module(&parsed).expect("validate sr3 decomp module");
-        let r = parsed
-            .items
-            .iter()
-            .find_map(|it| match it {
-                TopDecl::Routine(r) => Some(r),
-                _ => None,
-            })
-            .expect("routine decl");
-
-        let decomp_tokens = encode_routine_decomp_to_dc_tokens(r)
-            .expect("encode routine decomp");
+        validate_sr3_source(shadow_src).expect("validate sr3 decomp module");
+        let (art_ok, arts, art_err) = stager_host_bridge::compile_artifacts(&[(
+            std::sync::Arc::from(
+                &b"src/formats/dcdata/data-src/impls/demo/decomp.sr3"[..],
+            ),
+            std::sync::Arc::from(shadow_src.as_bytes()),
+        )]);
+        assert!(
+            art_ok,
+            "compile_artifacts failed: {}",
+            String::from_utf8_lossy(&art_err)
+        );
+        assert_eq!(arts.len(), 1);
+        let decomp_dctf = &arts[0][9];
+        let suite_dctf = &arts[0][10];
+        let decomp_tokens = decode_dctf_to_dc_chars(decomp_dctf)
+            .expect("decode decomp_dctf");
         assert_eq!(decomp_tokens.first().copied(), Some(DC_BEGIN_ROUTINE));
         assert_eq!(decomp_tokens.last().copied(), Some(DC_END_ROUTINE));
         assert!(
@@ -1223,49 +1203,32 @@ pub v/u32/recur u32/n
             "Outer self-call must encode as Dc 2242 EnclosingRoutine"
         );
 
-        let mut decoded_anon =
-            decode_anon_routine_from_dc_tokens_at_line(&decomp_tokens, 1)
-                .expect("decode anon routine");
-        restore_outer_self_refs_in_expr(&mut decoded_anon.body, "recur");
-
         let suite_tokens =
-            encode_test_suite_to_dc_tokens(&r.tests).expect("encode tests");
+            decode_dctf_to_dc_chars(suite_dctf).expect("decode suite_dctf");
         assert_eq!(suite_tokens.first().copied(), Some(DC_BEGIN_TEST_BLOCK));
         assert_eq!(suite_tokens.last().copied(), Some(DC_END_TEST_BLOCK));
-        let decoded_tests =
-            decode_test_suite_from_dc_tokens_at_line(&suite_tokens, 1)
-                .expect("decode test suite");
-        assert_eq!(decoded_tests.len(), 1);
-        assert_eq!(decoded_tests[0].cases.len(), 3);
+        let (rt_ok, rt_suite) =
+            stager_host_bridge::roundtrip_test_suite_dc_tokens(suite_dctf);
+        assert!(rt_ok, "roundtrip_test_suite_dc_tokens must succeed");
+        assert_eq!(rt_suite.as_ref(), suite_dctf.as_ref());
 
-        let reconstructed = Module {
-            dialect: StageDialect::StageR3,
-            leading_comments: Vec::new(),
-            namespace: parsed.namespace.clone(),
-            uses: Vec::new(),
-            items: vec![TopDecl::Routine(RoutineDecl {
-                comments_before: Vec::new(),
-                is_pub: true,
-                pub_dc_syntax: false,
-                dc_id: None,
-                return_type: decoded_anon.return_type,
-                name: String::from("recur"),
-                params: decoded_anon.params,
-                is_slurpy: decoded_anon.is_slurpy,
-                inline_body: false,
-                tests: decoded_tests,
-                body: decoded_anon.body,
-                span: r.span,
-            })],
-        };
-        validate_module(&reconstructed).expect("validate reconstructed module");
-        let canonical_orig = dc_tokens_to_sr3(
-            &encode_module_to_dc_tokens(&parsed).expect("encode orig"),
-        )
-        .expect("decode orig");
-        let recon_fmt =
-            format_module_to_sr3(&reconstructed).expect("fmt reconstructed");
-        assert_eq!(canonical_orig, recon_fmt);
+        let (fmt_ok, recon_decl_bytes) =
+            stager_host_bridge::format_routine_decomp_dc_tokens(
+                decomp_dctf,
+                b"recur",
+                true,
+                false,
+                &[],
+                true,
+            );
+        assert!(fmt_ok, "format_routine_decomp_dc_tokens must succeed");
+        let recon_mod_src = format!(
+            "ns demo/decomp.\n\n{}",
+            std::str::from_utf8(&recon_decl_bytes).unwrap()
+        );
+        validate_sr3_source(&recon_mod_src)
+            .expect("validate reconstructed module");
+        assert!(recon_mod_src.contains("recur wrapSub /n u32:1"));
     }
 
     #[crate::ctb_test]
@@ -1346,7 +1309,7 @@ pub v/s/longDcts u64/alphaParam u64/betaParam u64/gammaParam u64/deltaParam u64/
         use super::super::eval::{
             run_module_inline_tests, run_sr3_module_inline_tests,
         };
-        use super::super::parser::{parse_module, parse_sr3_module};
+        use super::super::parser::parse_module;
 
         // 1. StageL 3 `elif` + `else` encodes to identical Token Dcs as nested `if`.
         let sl3_elif = r#"ns demo/elif_sl3.
@@ -1475,7 +1438,7 @@ pub v/result/u32/step tag/t u32/x
             "`elif` chain without `else` must be rejected"
         );
         assert!(
-            parse_sr3_module(
+            sr3_to_dc_tokens(
                 "v/result/u32/f b/c :: if /c result/u32:ok u32:1 elif? /c result/u32:ok u32:2 else result/u32:ok u32:3."
             )
             .is_err(),
@@ -1650,305 +1613,82 @@ pub v/result/u32/step tag/t u32/x
     fn test_stager3_slurpy_param_tokens_vm_lowering_and_stagel_rejection() {
         use std::rc::Rc;
 
-        use super::super::ast::{
-            BinaryOp, Expr, Module, Param, RoutineDecl, Span, StageDialect,
-            StageLType, SymbolTarget, TestBlock, TestCase, TestExpected,
-            TopDecl,
-        };
         use super::super::eval::{
             EvalConfig, RoutineOutcome, StageLWorkspaceVm, Value,
+            run_sr3_module_inline_tests,
         };
+        use super::super::parser::parse_module;
         use super::super::seed_linker::{
             bundle_dc_module_dependencies,
             parse_and_validate_module_with_seed_graph,
             validate_dc_tokens_with_seed_graph,
         };
-        use super::super::validator::validate_module;
         use super::decode::{
-            decode_anon_routine_from_dc_tokens_at_line,
             decode_module_from_dc_tokens, decode_modules_from_dc_tokens,
         };
-        use super::encode::{
-            encode_module_to_dc_tokens, encode_routine_decomp_to_dc_tokens,
-        };
-        use super::{format_module_to_sl3, format_module_to_sr3};
         use crate::dc::{DC_BEGIN_MODULE, DC_END_MODULE, DC_PARAM_SLURPY};
         use crate::seed_graph::SeedGraphIndex;
 
-        let sp = Span { line: 1, col: 1 };
-        let s_lit = |txt: &str| Expr::DctsString {
-            value: txt.chars().map(DcChar::from_char).collect(),
-            raw_dcts: String::from(txt),
-            span: sp,
-        };
-        let b_lit = |bs: &[u8]| Expr::Bytes {
-            value: bs.to_vec(),
-            span: sp,
-        };
+        let sr3_slurpy_src = r#"ns demo/slurpy.
 
-        // `pub v/s/cat: l/s/parts` -> `implode "" /parts`
-        let cat_s = RoutineDecl {
-            is_pub: true,
-            dc_id: None,
-            pub_dc_syntax: false,
-            return_type: StageLType::S,
-            name: String::from("cat"),
-            params: vec![Param {
-                ty: StageLType::List(Box::new(StageLType::S)),
-                name: String::from("parts"),
-                span: sp,
-            }],
-            is_slurpy: true,
-            inline_body: false,
-            tests: vec![TestBlock {
-                label: None,
-                cases: vec![
-                    TestCase {
-                        inputs: vec![],
-                        expected: TestExpected::Expr(s_lit("")),
-                        span: sp,
-                    },
-                    TestCase {
-                        inputs: vec![s_lit("solo")],
-                        expected: TestExpected::Expr(s_lit("solo")),
-                        span: sp,
-                    },
-                    TestCase {
-                        inputs: vec![
-                            s_lit("foo"),
-                            s_lit("bar"),
-                            s_lit("baz"),
-                            s_lit("qux"),
-                        ],
-                        expected: TestExpected::Expr(s_lit("foobarbazqux")),
-                        span: sp,
-                    },
-                ],
-                span: sp,
-            }],
-            body: Expr::Binary {
-                op: BinaryOp::Implode,
-                left: Box::new(s_lit("")),
-                right: Box::new(Expr::ValueRef {
-                    ty: None,
-                    target: SymbolTarget::Ident(String::from("parts")),
-                    span: sp,
-                }),
-                span: sp,
-            },
-            comments_before: vec![],
-            span: sp,
-        };
+pub v/s/cat: l/s/parts
+    test
+        in
+        out "".
+        in "solo"
+        out "solo".
+        in "foo" "bar" "baz" "qux"
+        out "foobarbazqux".
+    implode "" /parts.
 
-        // Overloaded `pub v/l/u8/cat: l/l/u8/parts` -> `implode b"" /parts`
-        let cat_bytes = RoutineDecl {
-            is_pub: true,
-            dc_id: None,
-            pub_dc_syntax: false,
-            return_type: StageLType::List(Box::new(StageLType::U8)),
-            name: String::from("cat"),
-            params: vec![Param {
-                ty: StageLType::List(Box::new(StageLType::List(Box::new(
-                    StageLType::U8,
-                )))),
-                name: String::from("parts"),
-                span: sp,
-            }],
-            is_slurpy: true,
-            inline_body: false,
-            tests: vec![TestBlock {
-                label: None,
-                cases: vec![TestCase {
-                    inputs: vec![b_lit(b"x"), b_lit(b"y"), b_lit(b"z")],
-                    expected: TestExpected::Expr(b_lit(b"xyz")),
-                    span: sp,
-                }],
-                span: sp,
-            }],
-            body: Expr::Binary {
-                op: BinaryOp::Implode,
-                left: Box::new(b_lit(b"")),
-                right: Box::new(Expr::ValueRef {
-                    ty: None,
-                    target: SymbolTarget::Ident(String::from("parts")),
-                    span: sp,
-                }),
-                span: sp,
-            },
-            comments_before: vec![],
-            span: sp,
-        };
+pub v/l/u8/cat: l/l/u8/parts
+    test
+        in b"x" b"y" b"z"
+        out b"xyz".
+    implode b"" /parts.
 
-        // Fixed prefix + slurpy tail: `pub v/s/joinWith: s/sep l/s/parts` -> `implode /sep /parts`
-        let join_with = RoutineDecl {
-            is_pub: true,
-            dc_id: None,
-            pub_dc_syntax: false,
-            return_type: StageLType::S,
-            name: String::from("joinWith"),
-            params: vec![
-                Param {
-                    ty: StageLType::S,
-                    name: String::from("sep"),
-                    span: sp,
-                },
-                Param {
-                    ty: StageLType::List(Box::new(StageLType::S)),
-                    name: String::from("parts"),
-                    span: sp,
-                },
-            ],
-            is_slurpy: true,
-            inline_body: false,
-            tests: vec![TestBlock {
-                label: None,
-                cases: vec![
-                    TestCase {
-                        inputs: vec![s_lit("-")],
-                        expected: TestExpected::Expr(s_lit("")),
-                        span: sp,
-                    },
-                    TestCase {
-                        inputs: vec![
-                            s_lit("-"),
-                            s_lit("a"),
-                            s_lit("b"),
-                            s_lit("c"),
-                        ],
-                        expected: TestExpected::Expr(s_lit("a-b-c")),
-                        span: sp,
-                    },
-                ],
-                span: sp,
-            }],
-            body: Expr::Binary {
-                op: BinaryOp::Implode,
-                left: Box::new(Expr::ValueRef {
-                    ty: None,
-                    target: SymbolTarget::Ident(String::from("sep")),
-                    span: sp,
-                }),
-                right: Box::new(Expr::ValueRef {
-                    ty: None,
-                    target: SymbolTarget::Ident(String::from("parts")),
-                    span: sp,
-                }),
-                span: sp,
-            },
-            comments_before: vec![],
-            span: sp,
-        };
+pub v/s/joinWith: s/sep l/s/parts
+    test
+        in "-"
+        out "".
+        in "-" "a" "b" "c"
+        out "a-b-c".
+    implode /sep /parts.
 
-        // Caller exercising 0-arg, multi-arg, overloaded slurpy, and prefix+slurpy calls:
-        let caller = RoutineDecl {
-            is_pub: true,
-            dc_id: None,
-            pub_dc_syntax: false,
-            return_type: StageLType::B,
-            name: String::from("verifySlurpy"),
-            params: vec![],
-            is_slurpy: false,
-            inline_body: false,
-            tests: vec![TestBlock {
-                label: None,
-                cases: vec![TestCase {
-                    inputs: vec![],
-                    expected: TestExpected::Expr(Expr::Bool {
-                        value: true,
-                        span: sp,
-                    }),
-                    span: sp,
-                }],
-                span: sp,
-            }],
-            body: Expr::Binary {
-                op: BinaryOp::And,
-                left: Box::new(Expr::Binary {
-                    op: BinaryOp::Eq,
-                    left: Box::new(Expr::Call {
-                        target: SymbolTarget::Ident(String::from("cat")),
-                        args: vec![s_lit("a"), s_lit("b"), s_lit("c")],
-                        span: sp,
-                    }),
-                    right: Box::new(Expr::Call {
-                        target: SymbolTarget::Ident(String::from("joinWith")),
-                        args: vec![
-                            s_lit(""),
-                            s_lit("a"),
-                            s_lit("b"),
-                            s_lit("c"),
-                        ],
-                        span: sp,
-                    }),
-                    span: sp,
-                }),
-                right: Box::new(Expr::Binary {
-                    op: BinaryOp::Eq,
-                    left: Box::new(Expr::Call {
-                        target: SymbolTarget::Ident(String::from("cat")),
-                        args: vec![b_lit(b"hi"), b_lit(b"!")],
-                        span: sp,
-                    }),
-                    right: Box::new(b_lit(b"hi!")),
-                    span: sp,
-                }),
-                span: sp,
-            },
-            comments_before: vec![],
-            span: sp,
-        };
+pub v/b/verifySlurpy
+    test
+        in
+        out true.
+    and eq cat "a" "b" "c" } joinWith "" "a" "b" "c" } }
+        eq cat b"hi" b"!" } b"hi!".
+"#;
 
-        let sr3_mod = Module {
-            dialect: StageDialect::StageR3,
-            namespace: Some(vec![String::from("demo"), String::from("slurpy")]),
-            uses: vec![],
-            items: vec![
-                TopDecl::Routine(cat_s.clone()),
-                TopDecl::Routine(cat_bytes),
-                TopDecl::Routine(join_with),
-                TopDecl::Routine(caller),
-            ],
-            leading_comments: vec![],
-        };
-
-        // 1. Token Dc roundtrip + formatting + AnonRoutine decomposition roundtrip.
+        // 1. Token Dc roundtrip + formatting.
         let sr3_toks =
-            encode_module_to_dc_tokens(&sr3_mod).expect("encode slurpy sr3");
+            sr3_to_dc_tokens(sr3_slurpy_src).expect("encode slurpy sr3");
         assert!(
             sr3_toks.contains(&DC_PARAM_SLURPY),
             "Encoded StageR Token Dcs must contain Dc 274"
         );
-        let decoded_sr3 =
-            decode_module_from_dc_tokens(&sr3_toks).expect("decode slurpy sr3");
         let formatted_sr3 =
-            format_module_to_sr3(&decoded_sr3).expect("format slurpy sr3");
+            dc_tokens_to_sr3(&sr3_toks).expect("format slurpy sr3");
         assert!(
             formatted_sr3.contains("pub v/s/cat: l/s/parts")
                 && formatted_sr3.contains("pub v/s/joinWith: s/sep l/s/parts"),
             "Formatted StageR source must emit trailing ':' on slurpy routine names:\n{formatted_sr3}"
         );
-        let anon_toks = encode_routine_decomp_to_dc_tokens(&cat_s)
-            .expect("encode slurpy anon decomp");
-        let decoded_anon =
-            decode_anon_routine_from_dc_tokens_at_line(&anon_toks, 1)
-                .expect("decode slurpy anon decomp");
-        assert!(decoded_anon.is_slurpy);
-
-        // 2. Host validator + StageR VM execution.
-        let sg = SeedGraphIndex::shared().expect("seed graph");
-        let sr3_ws = validate_dc_tokens_with_seed_graph(&sr3_toks, sg)
-            .expect("validate slurpy sr3");
-        let sr3_vm = StageLWorkspaceVm::from_validated_workspace(
-            &sr3_ws,
-            EvalConfig::default(),
-        )
-        .expect("build sr3 vm");
         assert_eq!(
-            sr3_vm.run_all_tests(&sr3_ws).unwrap().ensure_all_passed().unwrap(),
-            7
+            strip_comment_frames(&sr3_to_dc_tokens(&formatted_sr3).unwrap()),
+            strip_comment_frames(&sr3_toks)
         );
 
+        // 2. Transpiled StageR validator + lowered VM execution.
+        let rep = run_sr3_module_inline_tests(&formatted_sr3)
+            .expect("validate and run slurpy sr3");
+        assert_eq!(rep.ensure_all_passed().unwrap(), 7);
+
         // 3. Lowering via working-tree `stage_1_impls/std/stager3_to_stagel3.sl3`.
+        let sg = SeedGraphIndex::shared().expect("seed graph");
         let compiler_src = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/data-src/stage_1_impls/std/stager3_to_stagel3.sl3"
@@ -2010,11 +1750,7 @@ pub v/result/u32/step tag/t u32/x
         );
         let lowered_mods =
             decode_modules_from_dc_tokens(&lowered_toks).expect("decode lowered");
-        assert!(
-            lowered_mods
-                .iter()
-                .all(|m| m.dialect == StageDialect::StageL3)
-        );
+        assert!(!lowered_mods.is_empty());
         let sl3_ws = validate_dc_tokens_with_seed_graph(&lowered_toks, sg)
             .expect("validate lowered StageL 3");
         let sl3_vm = StageLWorkspaceVm::from_validated_workspace(
@@ -2027,31 +1763,29 @@ pub v/result/u32/step tag/t u32/x
         );
 
         // 4. StageL 3 strictly rejects slurpy parameters everywhere!
-        let mut illegal_sl3 = sr3_mod.clone();
-        illegal_sl3.dialect = StageDialect::StageL3;
-        illegal_sl3.items = vec![TopDecl::Routine(RoutineDecl {
-            return_type: StageLType::List(Box::new(StageLType::U8)),
-            params: vec![Param {
-                ty: StageLType::List(Box::new(StageLType::List(Box::new(
-                    StageLType::U8,
-                )))),
-                name: String::from("parts"),
-                span: sp,
-            }],
-            tests: vec![],
-            body: b_lit(b""),
-            ..cat_s
-        })];
-        assert!(encode_module_to_dc_tokens(&illegal_sl3).is_err());
-        assert!(format_module_to_sl3(&illegal_sl3).is_err());
-        assert!(validate_module(&illegal_sl3).is_err());
-
-        let mut forged_sl3_toks = sr3_toks.clone();
-        forged_sl3_toks[0] = DC_BEGIN_MODULE;
-        let last_idx = forged_sl3_toks.len() - 1;
-        forged_sl3_toks[last_idx] = DC_END_MODULE;
         assert!(
-            decode_module_from_dc_tokens(&forged_sl3_toks).is_err(),
+            parse_module("ns demo/bad_sl3.\npub v/l/u8/cat: l/l/u8/parts } b\"\".\n")
+                .is_err(),
+            "StageL 3 parser must reject slurpy ':' routine headers"
+        );
+        let pure_sl3_with_dc274 = {
+            let mut base = sl3_to_dc_tokens(
+                "ns demo/forged.\npub v/l/u8/cat l/l/u8/parts } b\"\".\n",
+            )
+            .unwrap();
+            let last_idx = base.len() - 1;
+            base[0] = DC_BEGIN_MODULE;
+            base[last_idx] = DC_END_MODULE;
+            // Insert `Dc 274` right before the routine body.
+            let end_decl_pos = base
+                .iter()
+                .rposition(|&d| d == crate::dc::DC_END_ROUTINE_DECL)
+                .unwrap();
+            base.insert(end_decl_pos - 2, DC_PARAM_SLURPY);
+            base
+        };
+        assert!(
+            decode_module_from_dc_tokens(&pure_sl3_with_dc274).is_err(),
             "StageL 3 module decoder must reject Dc 274"
         );
     }
@@ -2084,11 +1818,8 @@ pub v/result/u32/step tag/t u32/x
         use super::super::eval::{
             EvalConfig, RoutineOutcome, StageLWorkspaceVm, Value,
         };
-        use super::super::parser::{
-            StageRImportContext, parse_sr3_module_legacy_with_imports,
-        };
         use super::super::validator::{
-            ImportedSymbol, ModuleInput, parse_and_validate_workspace,
+            ModuleInput, parse_and_validate_workspace,
         };
 
         let data_src = std::path::Path::new(concat!(

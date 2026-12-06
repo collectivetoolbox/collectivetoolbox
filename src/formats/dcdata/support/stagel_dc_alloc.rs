@@ -48,15 +48,17 @@ use crate::graph_ledger::{
 };
 use crate::report::ValidationReport;
 use crate::seed_graph::SeedGraphIndex;
-use crate::stagel3::ast::{StageDialect, TopDecl};
+use crate::stagel3::ast::parse_dc_shorthand;
 use crate::stagel3::dc_tokens::{
-    format_module_to_sl3_strict, format_module_to_sr3_strict,
+    format_sl3_source_strict, format_sr3_source_strict,
 };
-use crate::stagel3::eval::run_validated_workspace_inline_tests;
+use crate::stagel3::eval::EvalConfig;
 use crate::stagel3::stager_host_bridge;
-use crate::stagel3::validator::{
-    ModuleInput, ValidatedWorkspace, parse_and_validate_workspace,
+use crate::stagel3::stager_runner::{
+    run_stager_or_mixed_workspace_inline_tests,
+    validate_stager_or_mixed_workspace,
 };
+use crate::stagel3::validator::ModuleInput;
 pub use crate::wat::ImplStage;
 
 #[must_use]
@@ -223,16 +225,12 @@ pub fn discover_stagel_namespace_files(
 
 fn parse_validate_and_test_stagel_files(
     files: &[DiscoveredStagelFile],
-) -> Result<ValidatedWorkspace> {
+) -> Result<()> {
     if files.is_empty() {
-        return Ok(ValidatedWorkspace {
-            modules: Vec::new(),
-        });
+        return Ok(());
     }
 
     let mut seen_stage_ns: HashMap<(ImplStage, String), usize> =
-        HashMap::with_capacity(files.len());
-    let mut ns_stages: HashMap<String, Vec<usize>> =
         HashMap::with_capacity(files.len());
 
     for (file_idx, f) in files.iter().enumerate() {
@@ -267,7 +265,15 @@ fn parse_validate_and_test_stagel_files(
                 f.repo_rel_path
             );
         }
-        ns_stages.entry(expected_ns).or_default().push(file_idx);
+        let has_ns_header = f.source.lines().any(|line| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("ns ") || trimmed.starts_with("ns\r")
+        });
+        ensure!(
+            has_ns_header,
+            "StageL file '{}' in namespace subdirectory must declare 'ns <path>.'",
+            f.repo_rel_path
+        );
     }
 
     let inputs: Vec<ModuleInput<'_>> = files
@@ -277,48 +283,14 @@ fn parse_validate_and_test_stagel_files(
             source_path: Some(f.repo_rel_path.as_str()),
         })
         .collect();
-    let workspace = parse_and_validate_workspace(&inputs)?;
-
-    for vm in &workspace.modules {
-        let Some(_ns_key) = &vm.namespace_key else {
-            bail!(
-                "StageL file in namespace subdirectory must declare 'ns <path>.'"
-            );
-        };
-        let file_meta = files
-            .get(vm.input_index)
-            .context("Invalid module file index")?;
-        if file_meta.stage == ImplStage::Stage1 {
-            ensure!(
-                vm.module.dialect == StageDialect::StageL3,
-                "Stage 1 module '{}' cannot use StageR 3 dialect",
-                file_meta.repo_rel_path
-            );
-        }
-        for u in &vm.module.uses {
-            let target_ns = u.path.join("/");
-            if let Some(dep_indices) = ns_stages.get(&target_ns) {
-                let has_visible_dep = dep_indices.iter().any(|&dep_idx| {
-                    files.get(dep_idx).is_some_and(|dep_file| {
-                        dep_file.stage <= file_meta.stage
-                            && (dep_idx != vm.input_index)
-                    })
-                });
-                ensure!(
-                    has_visible_dep,
-                    "Stage '{}' module '{}' cannot import higher-stage namespace '{}'",
-                    file_meta.stage.dir_name(),
-                    file_meta.repo_rel_path,
-                    target_ns
-                );
-            }
-        }
-    }
-
-    run_validated_workspace_inline_tests(&workspace).context(
-        "Inline contract test failed in staged StageL 3 namespace library",
-    )?;
-    Ok(workspace)
+    let report = run_stager_or_mixed_workspace_inline_tests(
+        &inputs,
+        false,
+        EvalConfig::default(),
+    )
+    .context("Inline contract test or validation failed in staged StageL/StageR library")?;
+    report.ensure_all_passed()?;
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -629,29 +601,20 @@ pub fn format_all_stagel_files_in_repo(
             source_path: Some(f.repo_rel_path.as_str()),
         })
         .collect();
-    let workspace = parse_and_validate_workspace(&inputs)?;
+    validate_stager_or_mixed_workspace(&inputs, false)?;
 
-    let mut formatted_sources = vec![String::new(); files.len()];
-    for vm in &workspace.modules {
-        let f = files
-            .get(vm.input_index)
-            .context("Invalid module input_index")?;
-        let formatted = match vm.module.dialect {
-            StageDialect::StageL3 => {
-                format_module_to_sl3_strict(&vm.module).with_context(|| {
-                    format!("Strict <=70-col formatting failed in {}", f.repo_rel_path)
-                })?
-            }
-            StageDialect::StageR3 => {
-                format_module_to_sr3_strict(&vm.module).with_context(|| {
-                    format!("Strict <=70-col formatting failed in {}", f.repo_rel_path)
-                })?
-            }
+    let mut formatted_sources = Vec::with_capacity(files.len());
+    for f in files.iter() {
+        let formatted = if f.psr4_rel_path.ends_with(".sr3") {
+            format_sr3_source_strict(&f.source).with_context(|| {
+                format!("Strict <=70-col formatting failed in {}", f.repo_rel_path)
+            })?
+        } else {
+            format_sl3_source_strict(&f.source).with_context(|| {
+                format!("Strict <=70-col formatting failed in {}", f.repo_rel_path)
+            })?
         };
-        let slot = formatted_sources
-            .get_mut(vm.input_index)
-            .context("Invalid module input_index")?;
-        *slot = formatted;
+        formatted_sources.push(formatted);
     }
 
     // Re-parse, re-validate, and run inline tests across the formatted workspace
@@ -664,22 +627,19 @@ pub fn format_all_stagel_files_in_repo(
             source_path: Some(f.repo_rel_path.as_str()),
         })
         .collect();
-    let fmt_workspace = parse_and_validate_workspace(&fmt_inputs)
-        .context("Re-validating formatted StageL/StageR workspace failed")?;
-    let test_rep = run_validated_workspace_inline_tests(&fmt_workspace)
-        .context("Running inline tests on formatted workspace failed")?;
+    let test_rep = run_stager_or_mixed_workspace_inline_tests(
+        &fmt_inputs,
+        false,
+        EvalConfig::default(),
+    )
+    .context("Running validation and inline tests on formatted workspace failed")?;
     test_rep.ensure_all_passed()?;
 
-    for vm2 in &fmt_workspace.modules {
-        let f = files
-            .get(vm2.input_index)
-            .context("Invalid module input_index")?;
-        let first_fmt = formatted_sources
-            .get(vm2.input_index)
-            .context("Invalid module input_index")?;
-        let second_fmt = match vm2.module.dialect {
-            StageDialect::StageL3 => format_module_to_sl3_strict(&vm2.module)?,
-            StageDialect::StageR3 => format_module_to_sr3_strict(&vm2.module)?,
+    for (f, first_fmt) in files.iter().zip(formatted_sources.iter()) {
+        let second_fmt = if f.psr4_rel_path.ends_with(".sr3") {
+            format_sr3_source_strict(first_fmt)?
+        } else {
+            format_sl3_source_strict(first_fmt)?
         };
         if first_fmt != &second_fmt {
             let mut diff_detail = String::from("trailing newline mismatch");
@@ -1572,19 +1532,16 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
         }
     };
 
-    let workspace = match parse_validate_and_test_stagel_files(&files) {
-        Ok(ws) => ws,
-        Err(err) => {
-            report.add_error(
-                &data_src_dir.display().to_string(),
-                None,
-                Some("StageL"),
-                format!("StageL namespace validation or inline test failed: {err:#}"),
-                Some("Fix syntax, type, PSR-4 path, or inline test errors in .sl3 files"),
-            );
-            return;
-        }
-    };
+    if let Err(err) = parse_validate_and_test_stagel_files(&files) {
+        report.add_error(
+            &data_src_dir.display().to_string(),
+            None,
+            Some("StageL"),
+            format!("StageL namespace validation or inline test failed: {err:#}"),
+            Some("Fix syntax, type, PSR-4 path, or inline test errors in .sl3 files"),
+        );
+        return;
+    }
 
     match scan_unassigned_via_bridge(&files, false) {
         Ok(unassigned) => {
@@ -1621,59 +1578,58 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
     }
 
     // Verify `pub dc/<short_or_format>` targets exist in CSV definitions.
-    for vm in &workspace.modules {
-        for item in &vm.module.items {
-            let (pub_dc_syntax, dc_opt, span) = match item {
-                TopDecl::Routine(r) => (r.pub_dc_syntax, r.dc_id, r.span),
-                TopDecl::Value(v) => (v.pub_dc_syntax, v.dc_id, v.span),
-                TopDecl::Struct(s) => (s.pub_dc_syntax, s.dc_id, s.span),
-                TopDecl::BrandType(b) => (b.pub_dc_syntax, b.dc_id, b.span),
-                TopDecl::NamedStruct(s) => (s.pub_dc_syntax, s.dc_id, s.span),
-                TopDecl::Enum(e) => (e.pub_dc_syntax, e.dc_id, e.span),
-                TopDecl::Comment(_) => continue,
+    for f in &files {
+        for (idx, line) in f.source.lines().enumerate() {
+            let Some(after_pub_dc) = line.strip_prefix("pub dc/") else {
+                continue;
             };
-            if pub_dc_syntax && let Some(dc) = dc_opt {
-                match DcShorthand::from_global_id(dc.to_u128()) {
-                    DcShorthand::Short(sid) if !known_dc_ids.contains(&sid) => {
+            let Some(sh_word) = after_pub_dc.split_whitespace().next() else {
+                continue;
+            };
+            let Ok(dc) = parse_dc_shorthand(sh_word) else {
+                continue;
+            };
+            let one_based = idx.saturating_add(1);
+            match DcShorthand::from_global_id(dc.to_u128()) {
+                DcShorthand::Short(sid) if !known_dc_ids.contains(&sid) => {
+                    report.add_error(
+                        &f.repo_rel_path,
+                        Some(one_based),
+                        Some("pub dc"),
+                        format!("'pub dc/{sid}' targets unknown Short Dc {sid}"),
+                        Some("Define the target Short Dc in categories/*.csv"),
+                    );
+                }
+                DcShorthand::Format(fid) => {
+                    if !known_format_ids.contains(&fid) {
                         report.add_error(
-                            &data_src_dir.display().to_string(),
-                            Some(span.line),
+                            &f.repo_rel_path,
+                            Some(one_based),
                             Some("pub dc"),
-                            format!("'pub dc/{sid}' targets unknown Short Dc {sid}"),
-                            Some("Define the target Short Dc in categories/*.csv"),
+                            format!(
+                                "'pub dc/f{fid}' targets unknown Format Dc f{fid}"
+                            ),
+                            Some(
+                                "Define the target Format Dc in categories/formats/*.csv",
+                            ),
+                        );
+                    } else if let Some(reg) = format_registry
+                        && !reg.is_transformation_format(fid)
+                    {
+                        report.add_error(
+                            &f.repo_rel_path,
+                            Some(one_based),
+                            Some("pub dc"),
+                            format!(
+                                "'pub dc/f{fid}' cannot attach an implementation directly to non-transformation format f{fid}"
+                            ),
+                            Some(
+                                "Only document transformations (.Formats:transformation) may own direct implementations; implement format converters as verbs/transformations referencing the format instead",
+                            ),
                         );
                     }
-                    DcShorthand::Format(fid) => {
-                        if !known_format_ids.contains(&fid) {
-                            report.add_error(
-                                &data_src_dir.display().to_string(),
-                                Some(span.line),
-                                Some("pub dc"),
-                                format!(
-                                    "'pub dc/f{fid}' targets unknown Format Dc f{fid}"
-                                ),
-                                Some(
-                                    "Define the target Format Dc in categories/formats/*.csv",
-                                ),
-                            );
-                        } else if let Some(reg) = format_registry
-                            && !reg.is_transformation_format(fid)
-                        {
-                            report.add_error(
-                                &data_src_dir.display().to_string(),
-                                Some(span.line),
-                                Some("pub dc"),
-                                format!(
-                                    "'pub dc/f{fid}' cannot attach an implementation directly to non-transformation format f{fid}"
-                                ),
-                                Some(
-                                    "Only document transformations (.Formats:transformation) may own direct implementations; implement format converters as verbs/transformations referencing the format instead",
-                                ),
-                            );
-                        }
-                    }
-                    _ => {}
                 }
+                _ => {}
             }
         }
     }
@@ -1693,48 +1649,22 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
     let index =
         SeedGraphIndex::from_nodes_with_single_props(nodes, &single_props);
 
-    // Verify every assigned `: @dc l<id>` in `.sl3` exists as an active entity in `assets/data/graph`.
-    for vm in &workspace.modules {
-        // Reason for fallback: validated namespace modules always set namespace_key.
-        let ns_key = vm.namespace_key.as_deref().unwrap_or("");
-        let fmeta_opt = files.get(vm.input_index);
-        // Reason for fallback: defaults to data_src_dir path when file entry is absent.
-        let file_label =
-            fmeta_opt.map_or("stage_1_impls", |f| f.repo_rel_path.as_str());
-        for item in &vm.module.items {
-            let (name, pub_dc_syntax, dc_opt, span) = match item {
-                TopDecl::Routine(r) => {
-                    (r.name.as_str(), r.pub_dc_syntax, r.dc_id, r.span)
-                }
-                TopDecl::Value(v) => {
-                    (v.name.as_str(), v.pub_dc_syntax, v.dc_id, v.span)
-                }
-                TopDecl::Struct(s) => {
-                    (s.name.as_str(), s.pub_dc_syntax, s.dc_id, s.span)
-                }
-                TopDecl::BrandType(b) => {
-                    (b.name.as_str(), b.pub_dc_syntax, b.dc_id, b.span)
-                }
-                TopDecl::NamedStruct(s) => {
-                    (s.name.as_str(), s.pub_dc_syntax, s.dc_id, s.span)
-                }
-                TopDecl::Enum(e) => {
-                    (e.name.as_str(), e.pub_dc_syntax, e.dc_id, e.span)
-                }
-                TopDecl::Comment(_) => continue,
+    // Verify every assigned `: @dc l<id>` in `.sl3` / `.sr3` exists as an active entity in `assets/data/graph`.
+    for f in &files {
+        for (idx, line) in f.source.lines().enumerate() {
+            let Some(raw_id) = line.trim_end().strip_prefix(": @dc l") else {
+                continue;
             };
-            if !pub_dc_syntax
-                && let Some(dc) = dc_opt
-                && let DcShorthand::Long(entity_id) =
-                    DcShorthand::from_global_id(dc.to_u128())
-                && index.get_entity_class(entity_id).is_none()
-            {
+            let Ok(entity_id) = raw_id.parse::<u128>() else {
+                continue;
+            };
+            if index.get_entity_class(entity_id).is_none() {
                 report.add_error(
-                    file_label,
-                    Some(span.line),
+                    &f.repo_rel_path,
+                    Some(idx.saturating_add(1)),
                     Some("@dc"),
                     format!(
-                        "StageL entity ': @dc l{entity_id}' on '{ns_key}::{name}' does not exist as an active entity node in assets/data/graph/*.ctbnodes"
+                        "StageL entity ': @dc l{entity_id}' does not exist as an active entity node in assets/data/graph/*.ctbnodes"
                     ),
                     Some("Run ./scripts/validate-data-tables to reconcile the System graph ledger"),
                 );
@@ -1791,7 +1721,7 @@ mod tests {
     use crate::dc::{DC_SUPERSEDES, DC_WASM_START};
     use crate::global_graph_layout::SYSTEM_REGION_START;
     use crate::graph_ledger::encode_statement_tokens;
-    use crate::stagel3::ast::RoutineDecl;
+    use crate::stagel3::ast::{RoutineDecl, TopDecl};
     use crate::stagel3::dc_tokens::{
         decode_anon_routine_from_dc_tokens_at_line, format_top_decl_to_sl3,
     };
@@ -2831,7 +2761,7 @@ pub v/result/u64/runCheck
                 &idx,
             )?;
         assert!(
-            !crate::stagel3::dc_tokens::decode_modules_from_dc_tokens(
+            !crate::stagel3::stager_runner::split_token_dc_modules(
                 &conv2608_bundled
             )?
             .is_empty()

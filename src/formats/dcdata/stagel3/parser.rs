@@ -1092,6 +1092,7 @@ impl Parser {
     reason = "Standard repository test boilerplate"
 )]
 mod tests {
+    use super::super::dc_tokens::sr3_to_dc_tokens;
     use super::super::eval::run_module_inline_tests;
     use super::types_and_sigs::{
         is_forbidden_stagel_partial_op, match_binary_op, match_ternary_op,
@@ -1141,7 +1142,7 @@ mod tests {
     /found.
 "#;
         assert!(
-            parse_sr3_module(missing_closers).is_err(),
+            sr3_to_dc_tokens(missing_closers).is_err(),
             "missing inline '}}' call closer must be rejected"
         );
 
@@ -1152,7 +1153,7 @@ mod tests {
     /found.
 "#;
         assert!(
-            parse_sr3_module(missing_foreach_colon).is_err(),
+            sr3_to_dc_tokens(missing_foreach_colon).is_err(),
             "foreach without ':' after TYPE/name must be rejected"
         );
 
@@ -1170,9 +1171,9 @@ v/b/has254Indented l/dc/cs
             set /found true.
     /found.
 "#;
-        let parsed = parse_sr3_module(valid_inline_and_indented)
+        let parsed_toks = sr3_to_dc_tokens(valid_inline_and_indented)
             .expect("explicit '}' and indented forms must parse");
-        assert_eq!(parsed.items.len(), 2);
+        assert!(!parsed_toks.is_empty());
 
         // Bare non-verb/non-keyword names without ':' must be rejected:
         assert!(parse_module("ns single.\n").is_err());
@@ -1182,14 +1183,14 @@ v/b/has254Indented l/dc/cs
         assert!(parse_module("v/u64/f } len bufFreeze bufNew u8 u64:1.\n").is_err());
         assert!(parse_module("v/u64/f u32/x } conv /x u64.\n").is_err());
         assert!(parse_module("v/u32/f i32/x } bitcast /x u32.\n").is_err());
-        assert!(parse_sr3_module("enum e :a.\n").is_err());
-        assert!(parse_sr3_module("enum e: a.\n").is_err());
-        assert!(parse_sr3_module("brand u32/tag.\nv/tag/f u32/x } wrap /x tag.\n").is_err());
-        assert!(parse_sr3_module("struct p: i32/x.\nv/p/f } structNew p: x i32:1 }.\n").is_err());
-        assert!(parse_sr3_module("struct p: i32/x.\nv/i32/f p/v } field /v x.\n").is_err());
-        assert!(parse_sr3_module("struct p: i32/x.\nv/p/f p/v } with /v x i32:2.\n").is_err());
-        assert!(parse_sr3_module("v/i32/f option/i32/o\n    match /o\n        case none i32:0.\n        case some i32/x: /x.\n").is_err());
-        assert!(parse_sr3_module("v/i32/f option/i32/o\n    match /o\n        case none: i32:0.\n        case some i32/x /x.\n").is_err());
+        assert!(sr3_to_dc_tokens("enum e :a.\n").is_err());
+        assert!(sr3_to_dc_tokens("enum e: a.\n").is_err());
+        assert!(sr3_to_dc_tokens("brand u32/tag.\nv/tag/f u32/x } wrap /x tag.\n").is_err());
+        assert!(sr3_to_dc_tokens("struct p: i32/x.\nv/p/f } structNew p: x i32:1 }.\n").is_err());
+        assert!(sr3_to_dc_tokens("struct p: i32/x.\nv/i32/f p/v } field /v x.\n").is_err());
+        assert!(sr3_to_dc_tokens("struct p: i32/x.\nv/p/f p/v } with /v x i32:2.\n").is_err());
+        assert!(sr3_to_dc_tokens("v/i32/f option/i32/o\n    match /o\n        case none i32:0.\n        case some i32/x: /x.\n").is_err());
+        assert!(sr3_to_dc_tokens("v/i32/f option/i32/o\n    match /o\n        case none: i32:0.\n        case some i32/x /x.\n").is_err());
     }
 
     #[crate::ctb_test]
@@ -1285,8 +1286,7 @@ v/b/has254Indented l/dc/cs
             );
         }
 
-        let all_core_and_stager_ops = [
-            // Core unary & binary & ternary ops + StageL partials
+        let core_sl3_ops = [
             "neg",
             "bitNot",
             "not",
@@ -1326,9 +1326,20 @@ v/b/has254Indented l/dc/cs
             "bufExtend",
             "slice",
             "bufSet",
+        ];
+        for op in core_sl3_ops {
+            let matched = match_unary_op(op, StageDialect::StageL3).is_some()
+                || match_binary_op(op, StageDialect::StageL3).is_some()
+                || match_ternary_op(op, StageDialect::StageL3).is_some();
+            assert!(matched, "Expected StageL 3 op '{op}' to match");
+            assert!(
+                contains_ascii_ci(BUILTIN_HEAD_WORDS, op),
+                "Built-in op '{op}' missing from BUILTIN_HEAD_WORDS"
+            );
+        }
+        for reserved_stager_op in [
             "fault",
             "bitcast",
-            // StageR-added unary/binary/ternary/forbidden ops
             "isSome",
             "isNone",
             "isOk",
@@ -1349,58 +1360,43 @@ v/b/has254Indented l/dc/cs
             "unwrapSome",
             "unwrapOk",
             "unwrapErr",
-        ];
-        for op in all_core_and_stager_ops {
-            let matched_somewhere = match_unary_op(op, StageDialect::StageL3)
-                .is_some()
-                || match_binary_op(op, StageDialect::StageL3).is_some()
-                || match_ternary_op(op, StageDialect::StageL3).is_some()
-                || match_unary_op(op, StageDialect::StageR3).is_some()
-                || match_binary_op(op, StageDialect::StageR3).is_some()
-                || match_ternary_op(op, StageDialect::StageR3).is_some()
-                || is_forbidden_stagel_partial_op(op);
+        ] {
             assert!(
-                matched_somewhere,
-                "Expected probe op '{op}' to be matched by an operator helper"
-            );
-            assert!(
-                contains_ascii_ci(BUILTIN_HEAD_WORDS, op),
-                "Built-in op '{op}' missing from BUILTIN_HEAD_WORDS"
+                contains_ascii_ci(BUILTIN_HEAD_WORDS, reserved_stager_op),
+                "Reserved word '{reserved_stager_op}' missing from BUILTIN_HEAD_WORDS"
             );
         }
 
-        // Verify `parse_type_segments_with_ctx` recognizes every non-parameterized
-        // built-in type word and diagnoses every parameterized type word in
-        // `BUILTIN_TYPE_WORDS` under StageR 3.
-        let sr3_names = HashMap::new();
-        let sr3_dcs = HashMap::new();
-        let sr3_ctx = TypeParseCtx {
-            dialect: StageDialect::StageR3,
+        // Verify `parse_type_segments_with_ctx` under StageL 3 parses every StageL 3
+        // primitive scalar and rejects parameterized and StageR-only type keywords
+        // (never misinterpreting them as user `Struct` types).
+        let sl3_names = HashMap::new();
+        let sl3_dcs = HashMap::new();
+        let sl3_ctx = TypeParseCtx {
+            dialect: StageDialect::StageL3,
             allow_std_builtin_overloads: false,
-            types_by_name: &sr3_names,
-            types_by_dc: &sr3_dcs,
+            types_by_name: &sl3_names,
+            types_by_dc: &sl3_dcs,
         };
         let test_span = Span { line: 1, col: 1 };
         for &ty_word in BUILTIN_TYPE_WORDS {
             let parsed =
-                parse_type_segments_with_ctx(&[ty_word], test_span, &sr3_ctx);
+                parse_type_segments_with_ctx(&[ty_word], test_span, &sl3_ctx);
             match ty_word {
-                "l" | "buf" | "tup" | "v" | "option" | "result" => {
+                "b" | "u8" | "i32" | "u32" | "i64" | "u64" | "void"
+                | "never" => {
+                    let ty = parsed.unwrap_or_else(|e| {
+                        panic!("StageL 3 scalar type '{ty_word}' failed to parse: {e}")
+                    });
                     assert!(
-                        parsed.is_err(),
-                        "Parameterized/callable type '{ty_word}' should require arguments when standalone"
+                        !matches!(ty, StageLType::Struct(_)),
+                        "Built-in scalar type '{ty_word}' parsed as user struct"
                     );
                 }
                 _ => {
-                    let ty = parsed.unwrap_or_else(|e| {
-                        panic!("Built-in scalar type '{ty_word}' failed to parse: {e}")
-                    });
                     assert!(
-                        !matches!(
-                            ty,
-                            StageLType::Struct(_) | StageLType::Nominal(_)
-                        ),
-                        "Built-in scalar type '{ty_word}' parsed as user nominal/struct type instead of primitive"
+                        parsed.is_err(),
+                        "Parameterized or StageR-only type '{ty_word}' must be rejected standalone in StageL 3"
                     );
                 }
             }

@@ -48,8 +48,9 @@ use std/formats/stager/decode: decodeModuleFromDcTokens }.
 use std/formats/stager/lint: u64ToDecS }.
 use std/formats/stager/validator_types:
     vVoidRes vNsExportsRes srPosStructDef srBrandDef srNamedStructDef
-    srEnumDef srLocalTypeEntry srDcTypeEntry srDcNameEntry
-    srDcSymEntry srNsExports emptyNsExports mergeNsOverlay
+    srEnumDef srImportedSym srLocalTypeEntry srDcTypeEntry
+    srDcNameEntry srDcSymEntry srNsExports emptyNsExports
+    mergeNsOverlay
 }.
 use std/formats/stager/validator_decls:
     srValCandEntry srRoutineCandEntry srDcValEntry srDcRoutineEntry
@@ -1207,6 +1208,152 @@ pub v/b/topDeclUsesStager srTopDecl/decl
                 typeUsesStager field /v ty:
                 exprUsesStager field /v value:.
         case routine srRoutineDecl/r: routineUsesStager /r.
+
+: Returns `true` iff `list` contains `target`.
+v/b/dcListContains l/dc/list dc/target
+    foreach dc/item: /list
+        if eq /item /target } return true.
+    false.
+
+: Collects top-level `dc` identities declared in `module`.
+v/l/dc/collectTopDeclDcs srModule/module
+    let buf/dc/out bufNew dc: len field /module items:.
+    foreach srTopDecl/it: field /module items:
+        match /it
+            case posStruct srPosStructDecl/d:
+                match field /d dcId:
+                    case some dc/id: bufPush /out /id.
+                    case none: nop.
+            case topValue srTopValueDecl/d:
+                match field /d dcId:
+                    case some dc/id: bufPush /out /id.
+                    case none: nop.
+            case routine srRoutineDecl/d:
+                match field /d dcId:
+                    case some dc/id: bufPush /out /id.
+                    case none: nop.
+            case brandType srBrandDecl/d:
+                match field /d dcId:
+                    case some dc/id: bufPush /out /id.
+                    case none: nop.
+            case namedStruct srNamedStructDecl/d:
+                match field /d dcId:
+                    case some dc/id: bufPush /out /id.
+                    case none: nop.
+            case enumDecl srEnumDecl/d:
+                match field /d dcId:
+                    case some dc/id: bufPush /out /id.
+                    case none: nop.
+            case comment srComment/_c: nop.
+    bufFreeze /out.
+
+: Filters `validatedByDc` for `module` (`localDcs`, `refDcs`, `isSr`).
+v/l/srDcSymEntry/selectExtraDcImports
+        l/srDcSymEntry/validatedByDc l/dc/localDcs l/dc/refDcs b/isSr
+    let buf/srDcSymEntry/out
+        bufNew srDcSymEntry: len /validatedByDc.
+    foreach srDcSymEntry/e: /validatedByDc
+        if dcListContains /localDcs field /e dcId:
+            nop.
+        elif dcListContains /refDcs field /e dcId:
+            bufPush /out /e.
+        else
+            match field /e sym:
+                case posStructSym srPosStructDef/_s: bufPush /out /e.
+                case brandSym srBrandDef/_b:
+                    if /isSr
+                        bufPush /out /e.
+                case namedStructSym srNamedStructDef/_ns:
+                    if /isSr
+                        bufPush /out /e.
+                case enumSym srEnumDef/_ed:
+                    if /isSr
+                        bufPush /out /e.
+                else nop.
+    bufFreeze /out.
+
+: Merges `additions` into `acc` keyed by `dcId`.
+v/l/srDcSymEntry/upsertValidatedByDc l/srDcSymEntry/acc
+        l/srDcSymEntry/additions
+    let l/srDcSymEntry/cur /acc.
+    foreach srDcSymEntry/addEnt: /additions
+        let buf/srDcSymEntry/nb
+            bufNew srDcSymEntry: wrapAdd len /cur } u64:1.
+        let b/replaced false.
+        foreach srDcSymEntry/oldEnt: /cur
+            if eq field /oldEnt dcId: } field /addEnt dcId:
+                bufPush /nb /addEnt.
+                set /replaced true.
+            else
+                bufPush /nb /oldEnt.
+        if not /replaced } bufPush /nb /addEnt.
+        set /cur bufFreeze /nb.
+    /cur.
+
+: Validates a topologically ordered list of linked `(forbidSlInternal,
+: module, referencedDcs)` entries (`seed_linker` parity).
+pub v/vWorkspaceRes/validateOrderedLinkedModules
+        l/tup: b srModule l/dc }/ordered
+    let l/srNsExportsEntry/nsExports l/srNsExportsEntry: }.
+    let l/srDcSymEntry/validatedByDc l/srDcSymEntry: }.
+    let buf/srValidatedModule/vmods
+        bufNew srValidatedModule: len /ordered.
+    let s/valErr "".
+    let u64/idx u64:0.
+    while lt /idx len /ordered
+        const tup: b srModule l/dc }/ent
+            match get /ordered /idx
+                case some tup: b srModule l/dc }/v: /v.
+                case none: break.
+        const b/forbid field /ent u32:0.
+        const srModule/m field /ent u32:1.
+        const l/dc/refDcs field /ent u32:2.
+        const l/dc/localDcs collectTopDeclDcs /m.
+        const l/srDcSymEntry/extraDc
+            selectExtraDcImports /validatedByDc
+                /localDcs
+                /refDcs
+                field /m isStageR:.
+        match
+                validateModuleWithRegistry /m
+                    /nsExports
+                    /extraDc
+                    /forbid
+            case err s/e:
+                set /valErr /e.
+                break.
+            case ok srValidatedModule/vm0:
+                const srValidatedModule/vm
+                    with /vm0 inputIndex: /idx.
+                : Reason for fallback: anonymous modules merge
+                : transitive type definitions under unique synthetic
+                : keys without colliding with use paths.
+                const s/expKey
+                    unwrapOr
+                        field /vm namespaceKey:
+                        cat "$anon_" u64ToDecS /idx.
+                const tup: b l/srNsExportsEntry s }/mr
+                    mergeIntoNsExports /nsExports
+                        /expKey
+                        field /vm exports:.
+                if not field /mr u32:0
+                    set /valErr field /mr u32:2.
+                    break.
+                set /nsExports field /mr u32:1.
+                set /validatedByDc
+                    upsertValidatedByDc /validatedByDc
+                        field field /vm exports: } byDc:.
+                bufPush /vmods /vm.
+        set /idx wrapAdd /idx u64:1.
+    const l/srValidatedModule/allMods bufFreeze /vmods.
+    if gt byteLen /valErr } u64:0
+        vWorkspaceRes:err /valErr.
+    else
+        vWorkspaceRes:ok
+            structNew srValidatedWorkspace:
+                modules: /allMods
+                nsExports: /nsExports
+            }.
 
 : Helper returning `true` iff StageR workspace `inputs` validates
 : cleanly.

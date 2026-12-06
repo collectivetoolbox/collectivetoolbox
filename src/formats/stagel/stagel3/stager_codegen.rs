@@ -766,6 +766,20 @@ fn emit_host_bridge_wrappers(
     )?;
     writeln!(
         out,
+        "/// Validates a topologically ordered list of `(forbid_sl_internal, mod_dctf, refs_dctf)` Token-Dc modules."
+    )?;
+    writeln!(
+        out,
+        "#[must_use]\n\
+         pub fn validate_ordered_modules(\n\
+         \x20   raw_ordered: &[(bool, Arc<[u8]>, Arc<[u8]>)],\n\
+         ) -> (bool, Arc<[u8]>) {{\n\
+         \x20   let arg: Arc<[(bool, Arc<[u8]>, Arc<[u8]>)]> = Arc::from(raw_ordered);\n\
+         \x20   transpiled::{hb_mod}::sl_fn_bridgeValidateOrderedModules(arg)\n\
+         }}\n"
+    )?;
+    writeln!(
+        out,
         "/// Inserts `: @dc l<id>` directives `(one_based_line, dec_entity_id_ascii)` into `original_utf8`."
     )?;
     writeln!(
@@ -867,16 +881,11 @@ mod tests {
     use crate::stagel3::{
         decode_sli3_byte_literal_body, normalize, normalize_stager3,
     };
-    use ctb_formats_dcdata::stagel3::ast::StageDialect;
     use ctb_formats_dcdata::stagel3::dc_tokens::{
-        decode_module_from_dc_tokens, encode_module_to_dc_tokens,
-        encode_routine_decomp_to_dc_tokens, encode_top_decl_to_dc_tokens,
-        format_module_to_sl3_strict, format_module_to_sr3_strict,
+        format_sl3_source_strict, format_sr3_source_strict, sl3_to_dc_tokens,
+        sr3_to_dc_tokens,
     };
     use ctb_formats_dcdata::stagel3::stager_host_bridge;
-    use ctb_formats_dcdata::stagel3::validator::{
-        ModuleInput, parse_and_validate_workspace,
-    };
     use std::sync::Arc;
 
     fn collect_lang_files_under(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
@@ -1013,16 +1022,7 @@ mod tests {
                     loaded.push((rel, String::from_utf8(raw)?));
                 }
 
-                // 2. Full 79-file workspace validation parity (Rust vs transpiled StageR).
-                let ws_inputs: Vec<ModuleInput<'_>> = loaded
-                    .iter()
-                    .map(|(rel, src)| ModuleInput {
-                        source_path: Some(rel.as_str()),
-                        source: src.as_str(),
-                    })
-                    .collect();
-                let rust_ws = parse_and_validate_workspace(&ws_inputs)?;
-
+                // 2. Full 79-file workspace validation via transpiled StageR.
                 let bridge_ws_inputs: Vec<(bool, Arc<[u8]>, Arc<[u8]>)> = loaded
                     .iter()
                     .map(|(rel, src)| {
@@ -1041,7 +1041,7 @@ mod tests {
                     String::from_utf8_lossy(&ws_err)
                 );
 
-                // Negative static validator parity checks:
+                // Negative static validator checks:
                 for bad_sr_src in [
                     "ns bad/m.\npub v/u32/f b/x } /x.\n",
                     "ns bad/m.\npub v/u32/f option/u32/x\n    match /x\n        case some u32/v: /v.\n",
@@ -1061,12 +1061,20 @@ mod tests {
                     );
                 }
 
-                // 3. Token-Dc Codec, <=70-col Formatter, & uses_stager parity across all 79 modules!
-                for vm in &rust_ws.modules {
-                    let (rel, _) = &loaded[vm.input_index];
-                    let is_sr = vm.module.dialect == StageDialect::StageR3;
-                    let rust_toks = encode_module_to_dc_tokens(&vm.module)?;
-                    let dctf = encode_tokens_dctf(&rust_toks);
+                // 3. Token-Dc Codec, <=70-col Formatter, & routine decomp roundtrip across all 79 modules!
+                for (rel, src) in &loaded {
+                    let is_sr = rel.ends_with(".sr3");
+                    let (p_ok, dctf_arc) =
+                        stager_host_bridge::parse_source_to_module_dc_tokens(
+                            src.as_bytes(),
+                            is_sr,
+                        );
+                    assert!(
+                        p_ok,
+                        "parse_source_to_module_dc_tokens failed on {rel}: {}",
+                        String::from_utf8_lossy(&dctf_arc)
+                    );
+                    let dctf = dctf_arc.to_vec();
 
                     // Codec roundtrip:
                     let (rt_ok, rt_list) =
@@ -1080,11 +1088,10 @@ mod tests {
                     );
 
                     // Strict <= 70-col formatter parity on canonical Token Dcs:
-                    let decoded_mod = decode_module_from_dc_tokens(&rust_toks)?;
                     let expected_fmt = if is_sr {
-                        format_module_to_sr3_strict(&decoded_mod)?
+                        format_sr3_source_strict(src)?
                     } else {
-                        format_module_to_sl3_strict(&decoded_mod)?
+                        format_sl3_source_strict(src)?
                     };
                     let (fmt_ok, actual_fmt_bytes) =
                         stager_host_bridge::format_module_dc_tokens(&dctf, is_sr, true);
@@ -1095,58 +1102,80 @@ mod tests {
                     );
                     let actual_fmt = String::from_utf8(actual_fmt_bytes.to_vec())?;
                     assert_eq!(actual_fmt, expected_fmt, "Formatter mismatch on {rel}");
+                }
 
-                    // Also check top_decl_uses_stager & anon_routine_uses_stager on every item:
-                    for item in &vm.module.items {
-                        if matches!(item, TopDecl::Comment(_)) {
-                            continue;
-                        }
-                        let td_toks = encode_top_decl_to_dc_tokens(item)?;
-                        let td_dctf = encode_tokens_dctf(&td_toks);
-                        let expected_uses_sr =
-                            ctb_formats_dcdata::stagel3::validator::validate_module(
-                                &ctb_formats_dcdata::stagel3::ast::Module {
-                                    dialect: StageDialect::StageL3,
-                                    namespace: None,
-                                    uses: vec![],
-                                    leading_comments: vec![],
-                                    items: vec![item.clone()],
-                                },
-                            )
-                            .is_err()
-                                && is_sr;
-                        let actual_uses_sr =
-                            stager_host_bridge::top_decl_uses_stager(&td_dctf);
-                        if !is_sr {
-                            assert!(
-                                !actual_uses_sr,
-                                "StageL item flagged as StageR in {rel}"
+                // 4. Unassigned ': @dc' scan, in-memory directive insertion, artifact compilation, & routine decomp formatting across all modules!
+                let mut art_inputs: Vec<(Arc<[u8]>, Arc<[u8]>)> = loaded
+                    .iter()
+                    .map(|(rel, src)| {
+                        (Arc::from(rel.as_bytes()), Arc::from(src.as_bytes()))
+                    })
+                    .collect();
+                let (su_ok, unassigned, su_err) =
+                    stager_host_bridge::scan_unassigned(&art_inputs, false);
+                assert!(
+                    su_ok,
+                    "scan_unassigned failed on repo workspace: {}",
+                    String::from_utf8_lossy(&su_err)
+                );
+                if !unassigned.is_empty() {
+                    let mut per_file: std::collections::BTreeMap<
+                        usize,
+                        Vec<(u64, Arc<[u8]>)>,
+                    > = std::collections::BTreeMap::new();
+                    for (idx, (fidx, line_no, _, _)) in
+                        unassigned.iter().enumerate()
+                    {
+                        let temp_id = 9_500_000_000u128
+                            .saturating_add(u128::try_from(idx).unwrap());
+                        per_file
+                            .entry(usize::try_from(*fidx).unwrap())
+                            .or_default()
+                            .push((
+                                *line_no,
+                                Arc::from(temp_id.to_string().into_bytes()),
+                            ));
+                    }
+                    for (fidx, ins) in per_file {
+                        let (ins_ok, updated) =
+                            stager_host_bridge::insert_dc_directives(
+                                &art_inputs[fidx].1,
+                                &ins,
                             );
-                        } else if expected_uses_sr {
-                            // Note: items using imported StageL structs fail standalone validate_module
-                            // for unresolved struct rather than StageR syntax, so check routine decomp roundtrip too.
-                            let _ = actual_uses_sr;
-                        }
-                        if let TopDecl::Routine(r) = item {
-                            let rd_toks = encode_routine_decomp_to_dc_tokens(r)?;
-                            let rd_dctf = encode_tokens_dctf(&rd_toks);
-                            let (rf_ok, _) =
-                                stager_host_bridge::format_routine_decomp_dc_tokens(
-                                    &rd_dctf,
-                                    r.name.as_bytes(),
-                                    r.is_pub,
-                                    r.pub_dc_syntax,
-                                    &r.dc_id
-                                        .map(|d| encode_tokens_dctf(&[d]))
-                                        .unwrap_or_default(),
-                                    is_sr,
-                                );
-                            assert!(
-                                rf_ok,
-                                "format_routine_decomp_dc_tokens failed on {rel}::{}",
-                                r.name
+                        assert!(ins_ok, "insert_dc_directives failed");
+                        art_inputs[fidx].1 = updated;
+                    }
+                }
+                let (art_ok, arts, art_err) =
+                    stager_host_bridge::compile_artifacts(&art_inputs);
+                assert!(
+                    art_ok,
+                    "compile_artifacts failed on repo workspace: {}",
+                    String::from_utf8_lossy(&art_err)
+                );
+                assert!(!arts.is_empty());
+                for art in arts.iter() {
+                    let flags = art[5].first().copied().unwrap_or(0);
+                    let is_pub = (flags & 1) != 0;
+                    let pub_dc_syntax = (flags & 2) != 0;
+                    let is_routine = (flags & 4) != 0;
+                    if is_routine {
+                        let name_bytes = &art[3];
+                        let decomp_dctf = &art[9];
+                        let (rf_ok, _) =
+                            stager_host_bridge::format_routine_decomp_dc_tokens(
+                                decomp_dctf,
+                                name_bytes,
+                                is_pub,
+                                pub_dc_syntax,
+                                &art[0],
+                                false,
                             );
-                        }
+                        assert!(
+                            rf_ok,
+                            "format_routine_decomp_dc_tokens failed on {}",
+                            String::from_utf8_lossy(&art[4])
+                        );
                     }
                 }
 

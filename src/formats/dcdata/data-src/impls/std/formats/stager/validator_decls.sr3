@@ -198,7 +198,7 @@ v/lowerExprStep/lowerRoutineBodyExpr srExpr/expr
                     set /cur field /as nextCounter:.
                 const u64/id /cur.
                 set /cur wrapAdd /cur u64:1.
-                const s/anonName cat "$anon_" u64ToDecS /id.
+                const s/anonName cat "__anon_" u64ToDecS /id.
                 const srExpr/origBody
                     match get field /ar bodyBox: } u64:0
                         case some srExpr/b: /b.
