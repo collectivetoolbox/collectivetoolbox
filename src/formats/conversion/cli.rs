@@ -40,7 +40,7 @@ use crate::convert_bytes::{
 };
 use ctb_formats_dcstring::character_description::{
     ControlNameFormat, DescriptionMode, DescriptionOptions, UnicodeVersion,
-    describe_dclist, describe_graph_id,
+    describe_graph_id,
 };
 pub use ctb_formats_unicode::cli::{
     CliControlNameFormat, CliDescriptionMode, CliUnicodeVersion,
@@ -293,8 +293,15 @@ where
             ctb_formats_dcstring::DcProjectionPolicy::strict()
         };
         let dc_string = doc.to_dc_string_with_policy(&policy)?;
-        let dclist = dc_string.to_dclist();
-        describe_dclist(&dclist, options)
+        drop(doc);
+        let mut out = String::new();
+        for ch in dc_string.chars() {
+            let line = describe_graph_id(ch.0, options);
+            out.push_str(&line);
+            out.push('\n');
+        }
+        drop(dc_string);
+        out
     };
 
     args.output_dest().write_or_stdout(result.into_bytes())
@@ -925,10 +932,57 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_cli_character_description_ctbnbdl_and_dc203_tokens() {
+        use std::io::{Read, Seek, SeekFrom};
+
         let ctbnbdl_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../assets/data/graph-bundles/85899_34592.ctbnbdl");
-        let ctbnbdl_bytes = std::fs::read(&ctbnbdl_path)
-            .expect("read assets/data/graph-bundles/85899_34592.ctbnbdl");
+        // Extract the real `.ctbnbdl` header + first checksummed node + final
+        // checksummed node from `85899_34592.ctbnbdl` so the test exercises live
+        // generated node framing (including Dc 203, Dc 618, Dc 1941, Dc 545, and
+        // trailing Dc 204) without formatting all ~15M tokens of the multi-MB
+        // full graph bundle into a multi-hundred-MB stdout buffer on 32-bit VMs.
+        let mut marker_doc = ctb_formats_dcstring::DcString::new();
+        marker_doc.push(ctb_formats_dcdata::dc::DC_BEGIN_CHECKSUMMED_SECTION);
+        marker_doc.push(ctb_formats_dcdata::dc::DC_BEGIN_GRAPH_NODE_DEFINITION);
+        let node_start = marker_doc.as_bytes();
+
+        let mut file = std::fs::File::open(&ctbnbdl_path)
+            .expect("open assets/data/graph-bundles/85899_34592.ctbnbdl");
+        let file_len = file
+            .metadata()
+            .expect("stat assets/data/graph-bundles/85899_34592.ctbnbdl")
+            .len();
+        let head_len = usize::try_from(file_len.min(16 * 1024)).unwrap();
+        let mut head = vec![0_u8; head_len];
+        file.read_exact(&mut head).expect("read ctbnbdl head");
+
+        let tail_len = usize::try_from(file_len.min(16 * 1024)).unwrap();
+        file.seek(SeekFrom::End(-i64::try_from(tail_len).unwrap()))
+            .expect("seek ctbnbdl tail");
+        let mut tail = vec![0_u8; tail_len];
+        file.read_exact(&mut tail).expect("read ctbnbdl tail");
+
+        let first_node = head
+            .windows(node_start.len())
+            .position(|w| w == node_start)
+            .expect("locate first node in 85899_34592.ctbnbdl");
+        let second_node = first_node
+            + node_start.len()
+            + head[first_node + node_start.len()..]
+                .windows(node_start.len())
+                .position(|w| w == node_start)
+                .expect("locate second node in 85899_34592.ctbnbdl");
+        let last_node = tail
+            .windows(node_start.len())
+            .rposition(|w| w == node_start)
+            .expect("locate final node in 85899_34592.ctbnbdl");
+
+        let mut ctbnbdl_bytes = Vec::with_capacity(
+            second_node + (tail.len() - last_node),
+        );
+        ctbnbdl_bytes.extend_from_slice(&head[..second_node]);
+        ctbnbdl_bytes.extend_from_slice(&tail[last_node..]);
+
         let out = execute_cli_character_description(
             CharacterDescriptionArgs {
                 file: Some(PathBuf::from(
