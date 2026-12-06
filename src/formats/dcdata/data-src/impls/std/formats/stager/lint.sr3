@@ -1,0 +1,1246 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: StageR 3 (`.sr3`) source style, routine-size, docblock, and
+: `unwrapOr` domain-rationale linter (`std/formats/stager/lint`),
+: matching `ctb_build_support::lint::stagel` for
+: `LangFileKind::StageR3`.
+ns std/formats/stager/lint.
+use std/dcs: cat }.
+use std/formats/em3/chars: asciiLowerByte }.
+
+: Maximum permitted line length (in Unicode scalar columns) for
+: `.sr3`.
+pub u64/maxSr3LineCols u64:70.
+
+: Maximum permitted routine length (in lines) for `.sr3`.
+pub u64/maxSr3RoutineLines u64:300.
+
+: Warning emitted when a fallback rationale claims an infallible
+: bounds
+: check rather than genuine domain fallback logic.
+pub s/withinBoundsWarning
+    implode
+        ""
+        l/s:
+            concat
+                "Warning: This fallback reason mentions "
+                "/"within bounds/"."
+            concat
+                " This suggests that may represent an inf"
+                "allible case; if so,"
+            " ensure!(), assert()!, unreachable!(), .expect() with a"
+            " Clippy exception, or similar should be used instead."
+        }.
+
+: A single style, docblock, or routine-size lint violation.
+pub struct srLintViolation: s/file u64/line s/message.
+
+: An `unwrapOr` occurrence missing its domain fallback rationale.
+pub struct srUnverifiedUnwrap: s/file u64/line s/code.
+
+: A warning on a fallback rationale comment.
+pub struct srLintWarning: s/file u64/line s/message.
+
+: Aggregated lint report for one or more `.sr3` source files.
+pub struct srLintReport:
+    u64/filesChecked.
+    l/srLintViolation/violations.
+    u64/unwrapOrTotal.
+    u64/unwrapOrVerified.
+    l/srUnverifiedUnwrap/unwrapOrUnverified.
+    l/srLintWarning/unwrapOrWarnings.
+
+: Per-line comment classification in `.sr3` source.
+enum srLineCommentKind: :code s/innerDoc tup: b s }/normal.
+
+: Returns `true` iff `rep` contains any style, function-length, or
+: unverified `unwrapOr` failures.
+pub v/b/lintReportHasFailures srLintReport/rep
+    or
+        gt len field /rep violations: } } u64:0
+        gt len field /rep unwrapOrUnverified: } } u64:0.
+
+: Formats an unsigned `u64` integer as decimal `s`.
+pub v/s/u64ToDecS u64/val
+    test
+        in u64:0
+        out "0"
+        in u64:301
+        out "301"
+    if eq /val u64:0 } return "0".
+    let buf/dc/rev bufNew dc: u64:20.
+    let u64/cur /val.
+    while gt /cur u64:0
+        : Reason for fallback: divisor u64:10 is a non-zero constant.
+        const u64/rem unwrapOr mod /cur u64:10 } u64:0.
+        bufPush /rev dcFromU128 conv u128: wrapAdd u64:48 /rem.
+        : Reason for fallback: divisor u64:10 is a non-zero constant.
+        set /cur unwrapOr div /cur u64:10 } u64:0.
+    const l/dc/digits bufFreeze /rev.
+    let buf/dc/out bufNew dc: len /digits.
+    let u64/i len /digits.
+    while gt /i u64:0
+        set /i wrapSub /i u64:1.
+        match get /digits /i
+            case some dc/d: bufPush /out /d.
+            case none: nop.
+    sFromDcs conv dcs: bufFreeze /out.
+
+: Returns `true` iff `c` is ASCII whitespace (`' '`, `'\t'`, `'\r'`,
+: `'\n'`).
+v/b/isWsDc dc/c
+    const u128/u u128FromDc /c.
+    or
+        eq /u u128:32
+        or eq /u u128:9 } or eq /u u128:13 } eq /u u128:10.
+
+: Returns `chars[start..end]` or `l/dc: }` if out of range.
+v/l/dc/subsliceDcs l/dc/chars u64/start u64/end
+    match slice /chars /start /end
+        case some l/dc/s: /s.
+        case none: l/dc: }.
+
+: Trims leading and trailing ASCII whitespace from `chars`.
+v/l/dc/trimWsDcs l/dc/chars
+    const u64/n len /chars.
+    let u64/start u64:0.
+    while lt /start /n
+        match get /chars /start
+            case none: break.
+            case some dc/c:
+                if isWsDc /c
+                    set /start wrapAdd /start u64:1.
+                else
+                    break.
+    let u64/end /n.
+    while gt /end /start
+        match get /chars wrapSub /end u64:1
+            case none: break.
+            case some dc/c:
+                if isWsDc /c } set /end wrapSub /end u64:1 } } break.
+    subsliceDcs /chars /start /end.
+
+: Trims leading spaces and tabs from `chars`.
+v/l/dc/trimStartHorizDcs l/dc/chars
+    const u64/n len /chars.
+    let u64/start u64:0.
+    while lt /start /n
+        match get /chars /start
+            case none: break.
+            case some dc/c:
+                const u128/u u128FromDc /c.
+                if or eq /u u128:32 } eq /u u128:9
+                    set /start wrapAdd /start u64:1.
+                else
+                    break.
+    subsliceDcs /chars /start /n.
+
+: Normalizes `\r\n` to `\n` and splits `src` into lines matching Rust
+: `str::lines()`.
+pub v/l/s/splitSourceLines s/src
+    test
+        in ""
+        out l/s: }
+        in "a/n"
+        out l/s: "a" }
+        in "a/n/n"
+        out l/s: "a" "" }
+        in "a/r/nb"
+        out l/s: "a" "b" }
+    const l/dc/raw conv l/dc: dcsFromS /src.
+    const u64/rawLen len /raw.
+    if eq /rawLen u64:0 } return l/s: }.
+    let buf/dc/normBuf bufNew dc: /rawLen.
+    let u64/i u64:0.
+    while lt /i /rawLen
+        match get /raw /i
+            case none: break.
+            case some dc/c:
+                if
+                        and
+                            eq /c dc:ud
+                            eq
+                                get /raw wrapAdd /i u64:1
+                                option/dc:some dc:ua
+                    bufPush /normBuf dc:ua.
+                    set /i wrapAdd /i u64:2.
+                else
+                    bufPush /normBuf /c.
+                    set /i wrapAdd /i u64:1.
+    const l/dc/norm bufFreeze /normBuf.
+    const u64/normLen len /norm.
+    const u64/effLen
+        if
+                and
+                    gt /normLen u64:0
+                    eq
+                        get /norm wrapSub /normLen u64:1
+                        option/dc:some dc:ua
+            wrapSub /normLen u64:1.
+        else
+            /normLen.
+    : Reason for fallback: effLen <= normLen by construction above.
+    const l/dc/trimmed unwrapOr slice /norm u64:0 /effLen } l/dc: }.
+    const l/l/dc/parts explode l/dc: dc:ua } /trimmed.
+    let buf/s/out bufNew s: len /parts.
+    foreach l/dc/p: /parts
+        bufPush /out sFromDcs conv dcs: /p.
+    bufFreeze /out.
+
+: Checks whether `chars` starts with ASCII `prefix`.
+v/b/dcsStartsWithAscii l/dc/chars l/u8/prefix
+    const u64/pn len /prefix.
+    if lt len /chars } /pn } return false.
+    let u64/i u64:0.
+    while lt /i /pn
+        const b/ok
+            match get /chars /i
+                case none: false.
+                case some dc/c:
+                    match get /prefix /i
+                        case none: false.
+                        case some u8/b:
+                            eq u128FromDc /c } conv u128: /b.
+        if not /ok } return false.
+        set /i wrapAdd /i u64:1.
+    true.
+
+: Checks whether `chars` contains ASCII substring `needle`
+: (case-insensitively when `lowerFold` is true).
+v/b/dcsContainsAscii l/dc/chars l/u8/needle b/lowerFold
+    const u64/cn len /chars.
+    const u64/nn len /needle.
+    if eq /nn u64:0 } return true.
+    if lt /cn /nn } return false.
+    const u64/limit wrapSub /cn /nn.
+    let u64/start u64:0.
+    while le /start /limit
+        let b/matchHere true.
+        let u64/j u64:0.
+        while and lt /j /nn } /matchHere
+            const b/eqAt
+                match get /chars wrapAdd /start /j
+                    case none: false.
+                    case some dc/c:
+                        match get /needle /j
+                            case none: false.
+                            case some u8/nb:
+                                const u128/cu u128FromDc /c.
+                                if gt /cu u128:127
+                                    false.
+                                else
+                                    : Reason for fallback: cu <= 127
+                                    : checked immediately above.
+                                    const u8/cb
+                                        unwrapOr conv u8: /cu } u8:0.
+                                    if /lowerFold
+                                        eq
+                                            asciiLowerByte /cb
+                                            asciiLowerByte /nb.
+                                    else
+                                        eq /cb /nb.
+            if not /eqAt } set /matchHere false.
+            set /j wrapAdd /j u64:1.
+        if /matchHere return true.
+        set /start wrapAdd /start u64:1.
+    false.
+
+: Classifies every line in `lines` for `.sr3` comment structure.
+v/l/srLineCommentKind/classifySr3Lines l/l/dc/lines
+    let buf/srLineCommentKind/out
+        bufNew srLineCommentKind: len /lines.
+    foreach l/dc/line: /lines
+        const b/col0
+            match get /line u64:0
+                case none: true.
+                case some dc/c0:
+                    const u128/u u128FromDc /c0.
+                    and ne /u u128:32 } ne /u u128:9.
+        const l/dc/trimmed trimWsDcs /line.
+        if dcsStartsWithAscii /trimmed b"////!"
+            const l/dc/rest subsliceDcs /trimmed u64:3 len /trimmed.
+            bufPush /out
+                srLineCommentKind:innerDoc
+                    sFromDcs conv dcs: trimWsDcs /rest.
+        elif eq /trimmed l/dc: dc:u3a }
+            bufPush /out srLineCommentKind:normal tupNew: /col0 "" }.
+        elif dcsStartsWithAscii /trimmed b": "
+            const l/dc/rest subsliceDcs /trimmed u64:2 len /trimmed.
+            bufPush /out
+                srLineCommentKind:normal
+                    tupNew:
+                        /col0
+                        sFromDcs conv dcs: trimWsDcs /rest
+                    }.
+        elif dcsStartsWithAscii /trimmed b"////"
+            const l/dc/rest subsliceDcs /trimmed u64:2 len /trimmed.
+            bufPush /out
+                srLineCommentKind:normal
+                    tupNew:
+                        /col0
+                        sFromDcs conv dcs: trimWsDcs /rest
+                    }.
+        else
+            bufPush /out srLineCommentKind:code.
+    bufFreeze /out.
+
+: Returns `true` iff `classified[idx]` is a comment-only line.
+v/b/isCommentAt l/srLineCommentKind/classified u64/idx
+    match get /classified /idx
+        case none: false.
+        case some srLineCommentKind/ck:
+            match /ck
+                case code: false.
+                else true.
+
+: Counts leading `' '` spaces on `line`.
+v/u64/countLeadingSpaces l/dc/line
+    const u64/n len /line.
+    let u64/i u64:0.
+    while lt /i /n
+        match get /line /i
+            case none: break.
+            case some dc/c:
+                if eq /c dc:u20 } set /i wrapAdd /i u64:1 } } break.
+    /i.
+
+: If `line` starts a top-level verb (`v/...`, `pub v/...`, or
+: `pub dc/... v/...`), returns the `v/...` suffix; else `none`.
+v/option/l/dc/topLevelVerbSuffix l/dc/line
+    if dcsStartsWithAscii /line b"v//"
+        return option/l/dc:some /line.
+    if dcsStartsWithAscii /line b"pub v//"
+        return option/l/dc:some subsliceDcs /line u64:4 len /line.
+    if dcsStartsWithAscii /line b"pub dc//"
+        let u64/i u64:7.
+        const u64/n len /line.
+        while lt /i /n
+            if eq get /line /i } option/dc:some dc:u20
+                const u64/afterSp wrapAdd /i u64:1.
+                const l/dc/tail subsliceDcs /line /afterSp /n.
+                if dcsStartsWithAscii /tail b"v//"
+                    return option/l/dc:some /tail.
+                return option/l/dc:none.
+            set /i wrapAdd /i u64:1.
+    option/l/dc:none.
+
+: If `trimmed` starts a nested routine (`const v/...`), returns
+: `v/...`.
+v/option/l/dc/nestedVerbSuffix l/dc/trimmed
+    if dcsStartsWithAscii /trimmed b"const v//"
+        option/l/dc:some subsliceDcs /trimmed u64:6 len /trimmed.
+    else
+        option/l/dc:none.
+
+: Extracts the display routine name from a `v/<ret>/<name>` signature.
+v/s/extractVerbName l/dc/vSig
+    const u64/n len /vSig.
+    let u64/wEnd u64:0.
+    while lt /wEnd /n
+        match get /vSig /wEnd
+            case none: break.
+            case some dc/c:
+                if isWsDc /c } break set /wEnd wrapAdd /wEnd u64:1.
+    : Reason for fallback: 0 <= wEnd <= n by loop guard above.
+    const l/dc/firstWord unwrapOr slice /vSig u64:0 /wEnd } l/dc: }.
+    if
+            and
+                gt /wEnd u64:0
+                eq
+                    get /firstWord wrapSub /wEnd u64:1
+                    option/dc:some dc:u3a
+        let u64/i u64:0.
+        while lt wrapAdd /i u64:1 } /n
+            const b/isCloseSlash
+                and
+                    eq get /vSig /i } option/dc:some dc:u7d
+                    eq
+                        get /vSig wrapAdd /i u64:1
+                        option/dc:some dc:u2f.
+            if /isCloseSlash
+                const u64/ns wrapAdd /i u64:2.
+                let u64/neIdx /ns.
+                while lt /neIdx /n
+                    match get /vSig /neIdx
+                        case none: break.
+                        case some dc/nc:
+                            if
+                                    or
+                                        isWsDc /nc
+                                        or
+                                            eq /nc dc:u2e
+                                            eq /nc dc:u3a
+                                break.
+                            set /neIdx wrapAdd /neIdx u64:1.
+                if gt /neIdx /ns
+                    : Reason for fallback: ns < neIdx <= n checked
+                    : above.
+                    const l/dc/nm
+                        unwrapOr slice /vSig /ns /neIdx } l/dc: }.
+                    return sFromDcs conv dcs: /nm.
+            set /i wrapAdd /i u64:1.
+    let u64/lastSlash /wEnd.
+    let u64/k u64:0.
+    while lt /k /wEnd
+        if eq get /firstWord /k } option/dc:some dc:u2f
+            set /lastSlash /k.
+        set /k wrapAdd /k u64:1.
+    if lt /lastSlash /wEnd
+        const u64/ns wrapAdd /lastSlash u64:1.
+        let u64/neIdx /wEnd.
+        while gt /neIdx /ns
+            const option/dc/tailCh
+                get /firstWord wrapSub /neIdx u64:1.
+            if
+                    or
+                        eq /tailCh option/dc:some dc:u2e
+                        eq /tailCh option/dc:some dc:u3a
+                set /neIdx wrapSub /neIdx u64:1.
+            else
+                break.
+        : Reason for fallback: ns <= neIdx <= wEnd is invariant above.
+        const l/dc/nm unwrapOr slice /firstWord /ns /neIdx } l/dc: }.
+        return sFromDcs conv dcs: /nm.
+    sFromDcs conv dcs: /firstWord.
+
+: Returns `true` iff `lines[idx]` begins a top-level `.sr3`
+: declaration
+: requiring a preceding docblock comment.
+v/b/isTopLevelSr3DeclLine l/l/dc/lines l/srLineCommentKind/classified
+        u64/idx
+    if isCommentAt /classified /idx } return false.
+    const l/dc/line
+        match get /lines /idx
+            case some l/dc/l: /l.
+            case none: return false.
+    if eq len /line } u64:0 } return false.
+    match get /line u64:0
+        case none: return false.
+        case some dc/c0:
+            if or eq /c0 dc:u20 } eq /c0 dc:u9 } } return false.
+    const l/dc/trimmed trimWsDcs /line.
+    if eq len /trimmed } u64:0 } return false.
+    not
+        or
+            dcsStartsWithAscii /trimmed b"ns "
+            or
+                dcsStartsWithAscii /trimmed b"use "
+                or
+                    dcsStartsWithAscii /trimmed b"::"
+                    or
+                        dcsStartsWithAscii /trimmed b"}"
+                        dcsStartsWithAscii /trimmed b")".
+
+: Returns `true` iff `declIdx` has at least one contiguous preceding
+: column-0 normal comment line that is non-empty and not `@dc`.
+v/b/hasPrecedingDocblock l/srLineCommentKind/classified u64/declIdx
+    let u64/idx /declIdx.
+    while gt /idx u64:0
+        set /idx wrapSub /idx u64:1.
+        match get /classified /idx
+            case none: return false.
+            case some srLineCommentKind/ck:
+                match /ck
+                    case normal tup: b s }/pair:
+                        if not field /pair u32:0 } } return false.
+                        const l/dc/body
+                            conv l/dc: dcsFromS field /pair u32:1.
+                        if
+                                and
+                                    gt len /body } u64:0
+                                    not
+                                        dcsStartsWithAscii /body
+                                            b"@dc"
+                            return true.
+                    else return false.
+    false.
+
+: Advances past a quoted literal (`"..."` or `'...'`) on a single
+: line.
+v/u64/skipQuotedOnLine l/dc/chars u64/startPos dc/quote
+    const u64/n len /chars.
+    let u64/i /startPos.
+    while lt /i /n
+        const option/dc/chOpt get /chars /i.
+        set /i wrapAdd /i u64:1.
+        if eq /chOpt option/dc:some /quote } } return /i.
+        if
+                and
+                    eq /quote dc:u22
+                    or
+                        eq /chOpt option/dc:some dc:u2f
+                        eq /chOpt option/dc:some dc:u5c
+            set /i wrapAdd /i u64:1.
+    /i.
+
+: Returns `true` iff `c` is a code-word delimiter on a source line.
+v/b/isWordBreakDc dc/c
+    or
+        isWsDc /c
+        or
+            eq /c dc:u2e
+            or
+                eq /c dc:u3b
+                or
+                    eq /c dc:u7b
+                    or
+                        eq /c dc:u7d
+                        or
+                            eq /c dc:u28
+                            or
+                                eq /c dc:u29
+                                or
+                                    eq /c dc:u2c
+                                    or eq /c dc:u22 } eq /c dc:u27.
+
+: Scans non-literal, non-comment code tokens on `line`, including `}`
+: and `::` inline call/routine delimiters.
+v/l/l/dc/scanCodeWordsAndDelims l/dc/line b/isComment
+    if /isComment return l/l/dc: }.
+    const l/dc/chars trimStartHorizDcs /line.
+    const u64/n len /chars.
+    let buf/l/dc/out bufNew l/dc: u64:8.
+    let u64/i u64:0.
+    while lt /i /n
+        const dc/c
+            match get /chars /i
+                case some dc/v: /v.
+                case none: break.
+        if isWsDc /c
+            set /i wrapAdd /i u64:1.
+        elif
+                or
+                    eq /c dc:u23
+                    and
+                        eq /c dc:u2f
+                        eq
+                            get /chars wrapAdd /i u64:1
+                            option/dc:some dc:u2f
+            break.
+        elif
+                and
+                    or eq /c dc:u62 } eq /c dc:u42
+                    eq
+                        get /chars wrapAdd /i u64:1
+                        option/dc:some dc:u22
+            set /i skipQuotedOnLine /chars wrapAdd /i u64:2 } dc:u22.
+        elif or eq /c dc:u22 } eq /c dc:u27
+            set /i skipQuotedOnLine /chars wrapAdd /i u64:1 } /c.
+        elif
+                and
+                    eq /c dc:u3a
+                    eq
+                        get /chars wrapAdd /i u64:1
+                        option/dc:some dc:u3a
+            bufPush /out l/dc: dc:u3a dc:u3a }.
+            set /i wrapAdd /i u64:2.
+        elif eq /c dc:u7d
+            bufPush /out l/dc: dc:u7d }.
+            set /i wrapAdd /i u64:1.
+        elif isWordBreakDc /c
+            set /i wrapAdd /i u64:1.
+        else
+            const u64/start /i.
+            while lt /i /n
+                const dc/wc
+                    match get /chars /i
+                        case some dc/v: /v.
+                        case none: break.
+                if isWordBreakDc /wc } break.
+                if
+                        and
+                            eq /wc dc:u3a
+                            eq
+                                get /chars wrapAdd /i u64:1
+                                option/dc:some dc:u3a
+                    break.
+                set /i wrapAdd /i u64:1.
+            : Reason for fallback: start <= i <= n maintained by loop.
+            bufPush /out unwrapOr slice /chars /start /i } l/dc: }.
+    bufFreeze /out.
+
+: Checks whether a routine at `sigIdx` uses an inline `} expr.` or
+: `:: expr.` body, returning its inclusive ending 0-based line index.
+v/option/u64/inlineRoutineEndIdx l/l/dc/lines
+        l/srLineCommentKind/classified u64/sigIdx u64/declIndent
+    const u64/paramContIndent wrapAdd /declIndent u64:8.
+    const u64/n len /lines.
+    let u64/idx /sigIdx.
+    while lt /idx /n
+        const l/dc/line
+            match get /lines /idx
+                case some l/dc/l: /l.
+                case none: break.
+        if gt /idx /sigIdx
+            const l/dc/tr trimWsDcs /line.
+            if or eq len /tr } u64:0 } isCommentAt /classified /idx
+                break.
+            if ne countLeadingSpaces /line } /paramContIndent } break.
+        const l/l/dc/toks
+            scanCodeWordsAndDelims /line isCommentAt /classified /idx.
+        let b/hasInlineSep false.
+        foreach l/dc/w: /toks
+            if or eq /w l/dc: dc:u7d } } eq /w l/dc: dc:u3a dc:u3a }
+                set /hasInlineSep true.
+        if /hasInlineSep
+            let u64/endI /idx.
+            while lt /endI /n
+                const l/dc/bline
+                    match get /lines /endI
+                        case some l/dc/l: /l.
+                        case none: break.
+                const l/dc/btr trimWsDcs /bline.
+                const u64/bn len /btr.
+                if gt /bn u64:0
+                    const option/dc/lastCh get /btr wrapSub /bn u64:1.
+                    if
+                            or
+                                eq /lastCh option/dc:some dc:u2e
+                                eq /lastCh option/dc:some dc:u3b
+                        return option/u64:some /endI.
+                if
+                        and
+                            gt /endI /idx
+                            and
+                                gt /bn u64:0
+                                not isCommentAt /classified /endI
+                    if le countLeadingSpaces /bline } /declIndent
+                        return option/u64:some wrapSub /endI u64:1.
+                set /endI wrapAdd /endI u64:1.
+            return option/u64:some wrapSub /n u64:1.
+        set /idx wrapAdd /idx u64:1.
+    option/u64:none.
+
+: Computes the inclusive 0-based ending line index of a top-level
+: routine declared at `sigIdx`.
+v/u64/topRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
+        u64/sigIdx
+    match inlineRoutineEndIdx /lines /classified /sigIdx u64:0
+        case some u64/ie: return /ie.
+        case none: nop.
+    const u64/n len /lines.
+    let u64/nextTop /n.
+    let u64/i wrapAdd /sigIdx u64:1.
+    while lt /i /n
+        const l/dc/line
+            match get /lines /i
+                case some l/dc/l: /l.
+                case none: break.
+        const l/dc/tr trimWsDcs /line.
+        if and gt len /tr } u64:0 } not isCommentAt /classified /i
+            if eq countLeadingSpaces /line } u64:0
+                set /nextTop /i.
+                break.
+        set /i wrapAdd /i u64:1.
+    let u64/endExcl /nextTop.
+    if lt /nextTop /n
+        while gt /endExcl wrapAdd /sigIdx u64:1
+            const u64/prev wrapSub /endExcl u64:1.
+            const b/isCol0Comment
+                match get /classified /prev
+                    case none: false.
+                    case some srLineCommentKind/ck:
+                        match /ck
+                            case normal tup: b s }/p: field /p u32:0.
+                            else false.
+            if /isCol0Comment set /endExcl /prev } break.
+    while gt /endExcl wrapAdd /sigIdx u64:1
+        const u64/prev wrapSub /endExcl u64:1.
+        const b/isBlank
+            match get /lines /prev
+                case none: false.
+                case some l/dc/pl: eq len trimWsDcs /pl } } u64:0.
+        if /isBlank set /endExcl /prev } break.
+    if gt /endExcl /sigIdx } wrapSub /endExcl u64:1 } /sigIdx.
+
+: Computes the inclusive 0-based ending line index of a nested
+: `const v/...` routine declared at `sigIdx`.
+v/u64/nestedRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
+        u64/sigIdx u64/declIndent
+    match inlineRoutineEndIdx /lines /classified /sigIdx /declIndent
+        case some u64/ie: return /ie.
+        case none: nop.
+    const u64/n len /lines.
+    let u64/endExcl /n.
+    let u64/i wrapAdd /sigIdx u64:1.
+    while lt /i /n
+        const l/dc/line
+            match get /lines /i
+                case some l/dc/l: /l.
+                case none: break.
+        const l/dc/tr trimWsDcs /line.
+        if and gt len /tr } u64:0 } not isCommentAt /classified /i
+            if le countLeadingSpaces /line } /declIndent
+                set /endExcl /i.
+                break.
+        set /i wrapAdd /i u64:1.
+    while gt /endExcl wrapAdd /sigIdx u64:1
+        const u64/prev wrapSub /endExcl u64:1.
+        const b/dropPrev
+            match get /lines /prev
+                case none: false.
+                case some l/dc/pl:
+                    or
+                        eq len trimWsDcs /pl } } u64:0
+                        isCommentAt /classified /prev.
+        if /dropPrev set /endExcl /prev } break.
+    if gt /endExcl /sigIdx } wrapSub /endExcl u64:1 } /sigIdx.
+
+: Returns `true` iff `word` (after stripping trailing `?` or `/`) is
+: an
+: `unwrapOr` token.
+v/b/isUnwrapOrWord l/dc/word
+    let u64/end len /word.
+    while gt /end u64:0
+        const option/dc/last get /word wrapSub /end u64:1.
+        if
+                or
+                    eq /last option/dc:some dc:u3f
+                    eq /last option/dc:some dc:u2f
+            set /end wrapSub /end u64:1.
+        else
+            break.
+    : Reason for fallback: 0 <= end <= len(word) maintained by loop.
+    const l/dc/base unwrapOr slice /word u64:0 /end } l/dc: }.
+    const s/bs sFromDcs conv dcs: /base.
+    or
+        eq /bs "unwrapOr"
+        or
+            eq /bs "unwrap_or"
+            or
+                eq /bs "unwrapOrDefault"
+                or
+                    eq /bs "unwrap_or_default"
+                    or
+                        eq /bs "unwrapOrElse"
+                        eq /bs "unwrap_or_else".
+
+: Checks whether `text` contains `"Reason for fallback:"` followed by
+: non-whitespace rationale text.
+v/b/hasNonEmptyFallbackReason l/dc/text
+    const l/u8/marker b"Reason for fallback:".
+    const u64/tn len /text.
+    const u64/mn len /marker.
+    if lt /tn /mn } return false.
+    const u64/lim wrapSub /tn /mn.
+    let u64/i u64:0.
+    while le /i /lim
+        : Reason for fallback: i <= tn is guaranteed by i <= tn - mn.
+        const l/dc/tail unwrapOr slice /text /i /tn } l/dc: }.
+        if dcsStartsWithAscii /tail /marker
+            const u64/after wrapAdd /i /mn.
+            : Reason for fallback: after <= tn since i <= tn - mn.
+            const l/dc/rem unwrapOr slice /text /after /tn } l/dc: }.
+            return gt len trimWsDcs /rem } } u64:0.
+        set /i wrapAdd /i u64:1.
+    false.
+
+: Joins contiguous normal comments immediately above `anchorIdx`.
+v/l/dc/collectCommentsAbove l/srLineCommentKind/classified
+        u64/anchorIdx
+    let buf/s/rev bufNew s: u64:4.
+    let u64/idx /anchorIdx.
+    while gt /idx u64:0
+        set /idx wrapSub /idx u64:1.
+        const b/keep
+            match get /classified /idx
+                case none: false.
+                case some srLineCommentKind/ck:
+                    match /ck
+                        case normal tup: b s }/p:
+                            bufPush /rev field /p u32:1.
+                            true.
+                        else false.
+        if not /keep } break.
+    const l/s/revParts bufFreeze /rev.
+    let buf/s/fwd bufNew s: len /revParts.
+    let u64/ri len /revParts.
+    while gt /ri u64:0
+        set /ri wrapSub /ri u64:1.
+        match get /revParts /ri
+            case some s/part: bufPush /fwd /part.
+            case none: nop.
+    conv l/dc: dcsFromS implode " " bufFreeze /fwd.
+
+: Checks whether an `unwrapOr` at `lineIdx` has a valid
+: `: Reason for fallback:` rationale comment.
+v/b/isVerifiedUnwrapOrAt l/l/dc/lines l/srLineCommentKind/classified
+        u64/lineIdx
+    const l/dc/curLine
+        match get /lines /lineIdx
+            case some l/dc/l: /l.
+            case none: return false.
+    if hasNonEmptyFallbackReason /curLine } return true.
+    if
+            hasNonEmptyFallbackReason
+                collectCommentsAbove /classified /lineIdx
+        return true.
+    let u64/minIndent countLeadingSpaces /curLine.
+    let u64/scanIdx /lineIdx.
+    while gt /scanIdx u64:0
+        const u64/prevIdx wrapSub /scanIdx u64:1.
+        const l/dc/pline
+            match get /lines /prevIdx
+                case some l/dc/l: /l.
+                case none: break.
+        if eq len trimWsDcs /pline } } u64:0 } break.
+        if isCommentAt /classified /prevIdx
+            set /scanIdx /prevIdx.
+        else
+            const u64/pindent countLeadingSpaces /pline.
+            if
+                    and
+                        eq /pindent u64:0
+                        isSome topLevelVerbSuffix /pline
+                break.
+            if le /pindent /minIndent
+                set /minIndent /pindent.
+                if
+                        hasNonEmptyFallbackReason
+                            collectCommentsAbove /classified /prevIdx
+                    return true.
+            if eq /pindent u64:0 } break.
+            set /scanIdx /prevIdx.
+    false.
+
+: Scans `classified` for `"within bounds"` / `"verified"` warnings
+: inside
+: fallback rationale comments.
+v/l/srLintWarning/collectFallbackWarnings s/relPath
+        l/srLineCommentKind/classified
+    const u64/n len /classified.
+    let buf/srLintWarning/out bufNew srLintWarning: u64:2.
+    let u64/i u64:0.
+    while lt /i /n
+        match get /classified /i
+            case none: break.
+            case some srLineCommentKind/ck:
+                match /ck
+                    case normal tup: b s }/p:
+                        const l/dc/bChars
+                            conv l/dc: dcsFromS field /p u32:1.
+                        if
+                                dcsContainsAscii /bChars
+                                    b"reason for fallback"
+                                    true
+                            let buf/s/parts bufNew s: u64:4.
+                            bufPush /parts field /p u32:1.
+                            let u64/j wrapAdd /i u64:1.
+                            while lt /j /n
+                                const b/more
+                                    match get /classified /j
+                                        case none: false.
+                                        case some
+                                                srLineCommentKind/nk:
+                                            match /nk
+                                                case normal
+                                                        tup: b s }/np:
+                                                    bufPush /parts
+                                                        field
+                                                            /np
+                                                            u32:1.
+                                                    true.
+                                                else false.
+                                if /more
+                                    set /j wrapAdd /j u64:1.
+                                else
+                                    break.
+                            const l/dc/joined
+                                conv l/dc:
+                                    dcsFromS
+                                        implode " " bufFreeze /parts.
+                            const b/warn
+                                or
+                                    dcsContainsAscii /joined
+                                        b"within bounds"
+                                        true
+                                    or
+                                        dcsContainsAscii /joined
+                                            b"within the bounds"
+                                            true
+                                        dcsContainsAscii /joined
+                                            b"verified"
+                                            true.
+                            if /warn
+                                bufPush /out
+                                    structNew srLintWarning:
+                                        file: /relPath
+                                        line: wrapAdd /i u64:1
+                                        message: /withinBoundsWarning
+                                    }.
+                            set /i /j.
+                        else
+                            set /i wrapAdd /i u64:1.
+                    else set /i wrapAdd /i u64:1.
+    bufFreeze /out.
+
+: Checks line length, trailing whitespace, 4-space indentation, `//!`
+: prohibition, and blank-line-before-verb rules across `lines`.
+v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
+        l/srLineCommentKind/classified
+    let buf/srLintViolation/violations bufNew srLintViolation: u64:4.
+    const u64/n len /lines.
+    let u64/idx u64:0.
+    while lt /idx /n
+        const u64/lineNo wrapAdd /idx u64:1.
+        match get /classified /idx
+            case some srLineCommentKind/ck:
+                match /ck
+                    case innerDoc s/_txt:
+                        bufPush /violations
+                            structNew srLintViolation:
+                                file: /relPath
+                                line: /lineNo
+                                message:
+                                    cat
+                                        concat
+                                            "inner docblock `"
+                                            "////!` is only"
+                                        " valid in `.em3` files right"
+                                        " after `@@EM3Syntax(...)`"
+                            }.
+                    else nop.
+            case none: nop.
+        const l/dc/line
+            match get /lines /idx
+                case some l/dc/l: /l.
+                case none: l/dc: }.
+        const u64/cols len /line.
+        if gt /cols /maxSr3LineCols
+            bufPush /violations
+                structNew srLintViolation:
+                    file: /relPath
+                    line: /lineNo
+                    message:
+                        cat
+                            "line length is "
+                            u64ToDecS /cols
+                            " chars (exceeds "
+                            u64ToDecS /maxSr3LineCols
+                            "-char limit for SL3//SR3)"
+                }.
+        if gt /cols u64:0
+            const option/dc/last get /line wrapSub /cols u64:1.
+            if
+                    or
+                        eq /last option/dc:some dc:u20
+                        eq /last option/dc:some dc:u9
+                bufPush /violations
+                    structNew srLintViolation:
+                        file: /relPath
+                        line: /lineNo
+                        message: "trailing whitespace is disallowed"
+                    }.
+            let b/hasTabIndent false.
+            let u64/wi u64:0.
+            while lt /wi /cols
+                match get /line /wi
+                    case none: break.
+                    case some dc/wc:
+                        if eq /wc dc:u9
+                            set /hasTabIndent true.
+                            set /wi wrapAdd /wi u64:1.
+                        elif eq /wc dc:u20
+                            set /wi wrapAdd /wi u64:1.
+                        else
+                            break.
+            if /hasTabIndent
+                bufPush /violations
+                    structNew srLintViolation:
+                        file: /relPath
+                        line: /lineNo
+                        message:
+                            cat
+                                "tab indentation is disallowed"
+                                " (mandatory 4 spaces per indentation"
+                                " level)"
+                    }.
+            else
+                const u64/lead countLeadingSpaces /line.
+                : Reason for fallback: divisor u64:4 is non-zero.
+                const u64/rem4 unwrapOr mod /lead u64:4 } u64:0.
+                if ne /rem4 u64:0
+                    bufPush /violations
+                        structNew srLintViolation:
+                            file: /relPath
+                            line: /lineNo
+                            message:
+                                cat
+                                    "indentation is "
+                                    u64ToDecS /lead
+                                    " spaces (mandatory 4 spaces per"
+                                    " indentation level)"
+                        }.
+        if isSome topLevelVerbSuffix /line
+            let u64/blockStart /idx.
+            while gt /blockStart u64:0
+                const u64/prev wrapSub /blockStart u64:1.
+                const b/col0Norm
+                    match get /classified /prev
+                        case none: false.
+                        case some srLineCommentKind/ck:
+                            match /ck
+                                case normal tup: b s }/p:
+                                    field /p u32:0.
+                                else false.
+                if /col0Norm set /blockStart /prev } break.
+            if gt /blockStart u64:0
+                const u64/prevIdx wrapSub /blockStart u64:1.
+                match get /lines /prevIdx
+                    case none: nop.
+                    case some l/dc/prevLine:
+                        if gt len trimWsDcs /prevLine } } u64:0
+                            bufPush /violations
+                                structNew srLintViolation:
+                                    file: /relPath
+                                    line: /lineNo
+                                    message:
+                                        cat
+                                            "missing mandatory blank"
+                                            " line before top-level"
+                                            " verb definition"
+                                }.
+        set /idx wrapAdd /idx u64:1.
+    let u64/di u64:0.
+    while lt /di /n
+        if
+                and
+                    isTopLevelSr3DeclLine /lines /classified /di
+                    not hasPrecedingDocblock /classified /di
+            bufPush /violations
+                structNew srLintViolation:
+                    file: /relPath
+                    line: wrapAdd /di u64:1
+                    message:
+                        cat
+                            "top-level declaration is missing a"
+                            " preceding docblock comment (non-@@dc"
+                            " comment line)"
+                }.
+        set /di wrapAdd /di u64:1.
+    bufFreeze /violations.
+
+: Checks routine length limits (`<= 300` lines) across top-level and
+: nested routines.
+v/l/srLintViolation/checkRoutineLengths s/relPath l/l/dc/lines
+        l/srLineCommentKind/classified
+    let buf/srLintViolation/violations bufNew srLintViolation: u64:4.
+    const u64/n len /lines.
+    let u64/idx u64:0.
+    while lt /idx /n
+        const l/dc/line
+            match get /lines /idx
+                case some l/dc/l: /l.
+                case none: l/dc: }.
+        const l/dc/trimmed trimWsDcs /line.
+        if
+                and
+                    gt len /trimmed } u64:0
+                    not isCommentAt /classified /idx
+            const u64/indent countLeadingSpaces /line.
+            if eq /indent u64:0
+                match topLevelVerbSuffix /line
+                    case none: nop.
+                    case some l/dc/vSig:
+                        const u64/endIdx
+                            topRoutineEndIdx /lines /classified /idx.
+                        const u64/fnLines
+                            wrapAdd wrapSub /endIdx /idx } u64:1.
+                        if gt /fnLines /maxSr3RoutineLines
+                            const s/fnName extractVerbName /vSig.
+                            bufPush /violations
+                                structNew srLintViolation:
+                                    file: /relPath
+                                    line: wrapAdd /idx u64:1
+                                    message:
+                                        cat
+                                            "routine `"
+                                            /fnName
+                                            "` is "
+                                            u64ToDecS /fnLines
+                                            " lines long (lines "
+                                            u64ToDecS
+                                                wrapAdd /idx u64:1
+                                            "..="
+                                            u64ToDecS
+                                                wrapAdd /endIdx u64:1
+                                            "; exceeds "
+                                            u64ToDecS
+                                                /maxSr3RoutineLines
+                                            "-line limit)"
+                                }.
+            else
+                match nestedVerbSuffix /trimmed
+                    case none: nop.
+                    case some l/dc/vSig:
+                        const u64/endIdx
+                            nestedRoutineEndIdx /lines
+                                /classified
+                                /idx
+                                /indent.
+                        const u64/fnLines
+                            wrapAdd wrapSub /endIdx /idx } u64:1.
+                        if gt /fnLines /maxSr3RoutineLines
+                            const s/fnName extractVerbName /vSig.
+                            bufPush /violations
+                                structNew srLintViolation:
+                                    file: /relPath
+                                    line: wrapAdd /idx u64:1
+                                    message:
+                                        cat
+                                            "nested routine `"
+                                            /fnName
+                                            "` is "
+                                            u64ToDecS /fnLines
+                                            " lines long (lines "
+                                            u64ToDecS
+                                                wrapAdd /idx u64:1
+                                            "..="
+                                            u64ToDecS
+                                                wrapAdd /endIdx u64:1
+                                            "; exceeds "
+                                            u64ToDecS
+                                                /maxSr3RoutineLines
+                                            "-line limit)"
+                                }.
+        set /idx wrapAdd /idx u64:1.
+    bufFreeze /violations.
+
+: Lints a single StageR 3 (`.sr3`) file's contents and returns its
+: `srLintReport`.
+pub v/srLintReport/lintSr3Source s/relPath s/content
+    const l/s/strLines splitSourceLines /content.
+    let buf/l/dc/dcLinesBuf bufNew l/dc: len /strLines.
+    foreach s/sl: /strLines
+        bufPush /dcLinesBuf conv l/dc: dcsFromS /sl.
+    const l/l/dc/lines bufFreeze /dcLinesBuf.
+    const l/srLineCommentKind/classified classifySr3Lines /lines.
+    const l/srLintViolation/violations
+        concat
+            checkStyleAndDocRules /relPath /lines /classified
+            checkRoutineLengths /relPath /lines /classified.
+    const l/srLintWarning/warnings
+        collectFallbackWarnings /relPath /classified.
+    let u64/unwrapTotal u64:0.
+    let u64/unwrapVerified u64:0.
+    let buf/srUnverifiedUnwrap/unverified
+        bufNew srUnverifiedUnwrap: u64:2.
+    let option/u64/activeTestIndent option/u64:none.
+    const u64/n len /lines.
+    let u64/idx u64:0.
+    while lt /idx /n
+        const l/dc/line
+            match get /lines /idx
+                case some l/dc/l: /l.
+                case none: l/dc: }.
+        const l/dc/trimmed trimWsDcs /line.
+        if
+                and
+                    gt len /trimmed } u64:0
+                    not isCommentAt /classified /idx
+            const u64/indent countLeadingSpaces /line.
+            let b/skipLine false.
+            match /activeTestIndent
+                case none: nop.
+                case some u64/tIndent:
+                    if gt /indent /tIndent
+                        set /skipLine true.
+                    else
+                        set /activeTestIndent option/u64:none.
+            if not /skipLine
+                if
+                        or
+                            eq sFromDcs conv dcs: /trimmed } } "test"
+                            dcsStartsWithAscii /trimmed b"test "
+                    set /activeTestIndent option/u64:some /indent.
+                else
+                    const l/l/dc/words
+                        scanCodeWordsAndDelims /line false.
+                    let u64/uCount u64:0.
+                    foreach l/dc/w: /words
+                        if isUnwrapOrWord /w
+                            set /uCount wrapAdd /uCount u64:1.
+                    if gt /uCount u64:0
+                        const b/ver
+                            isVerifiedUnwrapOrAt /lines
+                                /classified
+                                /idx.
+                        let u64/k u64:0.
+                        while lt /k /uCount
+                            set /unwrapTotal
+                                wrapAdd /unwrapTotal u64:1.
+                            if /ver
+                                set /unwrapVerified
+                                    wrapAdd /unwrapVerified u64:1.
+                            else
+                                bufPush /unverified
+                                    structNew srUnverifiedUnwrap:
+                                        file: /relPath
+                                        line: wrapAdd /idx u64:1
+                                        code:
+                                            sFromDcs
+                                                conv dcs: /trimmed
+                                    }.
+                            set /k wrapAdd /k u64:1.
+        set /idx wrapAdd /idx u64:1.
+    structNew srLintReport:
+        filesChecked: u64:1
+        violations: /violations
+        unwrapOrTotal: /unwrapTotal
+        unwrapOrVerified: /unwrapVerified
+        unwrapOrUnverified: bufFreeze /unverified
+        unwrapOrWarnings: /warnings
+    }.
+
+: Self-test verifying `.sr3` style, docblock, routine-size, and
+: `unwrapOr` linting rules.
+v/b/checkSr3LinterSelfTest
+    test
+        in
+        out true
+    const s/goodSrc
+        cat
+            "ns demo//ok./n/n"
+            ": Valid doc./n"
+            "pub v//u32//f option//u32//x/n"
+            "    test/n"
+            "        in option//u32:none/n"
+            "        out unwrapOr option//u32:none u32:0/n"
+            concat
+                "    : Reason for fallback: default 0 for"
+                " absent counter./n"
+            "    unwrapOr //x u32:0./n".
+    const srLintReport/goodRep lintSr3Source "ok.sr3" /goodSrc.
+    if lintReportHasFailures /goodRep } return false.
+    if ne field /goodRep unwrapOrTotal: } u64:1 } return false.
+    if ne field /goodRep unwrapOrVerified: } u64:1 } return false.
+    const s/badSrc
+        cat
+            "////! Forbidden inner doc/n"
+            "pub v//u32//noDoc option//u32//x/n"
+            "    unwrapOr //x u32:0./n".
+    const srLintReport/badRep lintSr3Source "bad.sr3" /badSrc.
+    and
+        lintReportHasFailures /badRep
+        and
+            ge len field /badRep violations: } } u64:2
+            eq len field /badRep unwrapOrUnverified: } } u64:1.

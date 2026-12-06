@@ -1,0 +1,707 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Shared StageR 3 / StageL 3 AST, static type, literal, and operator
+: definitions for the in-graph StageR 3 decoder, formatter, validator,
+: and graph canonicalizer (`std/formats/stager/ast`).
+ns std/formats/stager/ast.
+use std/dcs: cat formatDcShorthand }.
+
+: 1-based `(line, col)` source or Token-Dc span.
+pub struct srSpan: u64/line u64/col.
+
+: Single-line or block source comment attached to a declaration or
+: statement.
+pub struct srComment: b/inline s/text srSpan/span.
+
+: Identifier or explicit `dc/<shorthand>` symbol reference.
+pub enum srSymTarget: s/ident dc/dcId.
+
+: Canonicalized `(namespace, originalName)` type key.
+pub struct srCanonTypeKey: option/s/nsKey s/name.
+
+: User-defined `struct`, `brand`, `type`, or `enum` reference.
+pub enum srTypeRef: s/ident dc/dcId srCanonTypeKey/canon.
+
+: Tag classifying a StageL 3 / StageR 3 static type constructor.
+pub enum srTypeKind:
+    :primB.
+    :primU8.
+    :primI32.
+    :primU32.
+    :primI64.
+    :primU64.
+    :primI128.
+    :primU128.
+    :primInt.
+    :primRat.
+    :primDc.
+    :primDcs.
+    :primS.
+    :primVoid.
+    :primNever.
+    :primError.
+    :primView.
+    :primCursor.
+    :list.
+    :buf.
+    :option.
+    :result.
+    :tuple.
+    srTypeRef/structRef.
+    srTypeRef/nominalRef.
+
+: Recursive static type node (`args` holds element/slot types).
+pub struct srType: srTypeKind/kind l/srType/args.
+
+: Typed integer literal payload across StageL 3 and StageR 3.
+pub enum srIntLit:
+    u8/u8Val.
+    i32/i32Val.
+    u32/u32Val.
+    i64/i64Val.
+    u64/u64Val.
+    i128/i128Val.
+    u128/u128Val.
+    int/intVal.
+
+: Routine formal parameter (`TYPE/name`).
+pub struct srParam: srType/ty s/name srSpan/span.
+
+: Named struct field declaration (`TYPE/name.`).
+pub struct srFieldDecl:
+    srType/ty.
+    s/name.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: Algebraic `enum` variant declaration (`:unitVar.` or `TYPE/var.`).
+pub struct srEnumVarDecl:
+    s/name.
+    option/srType/payload.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: Single imported item inside a `use` statement (`target [as alias]`).
+pub struct srUseItem: srSymTarget/target option/s/alias srSpan/span.
+
+: Top-level `use path: ... }.` import clause.
+pub struct srUseDecl:
+    l/s/path.
+    l/srUseItem/items.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: Named struct constructor field initializer (`name: val`).
+pub struct srFieldInit: s/name srExpr/val srSpan/span.
+
+: Shallow `match` `case` arm (`case variant [TYPE/binding]: body`).
+pub struct srMatchArm:
+    s/variant.
+    option/srParam/binding.
+    srExpr/body.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: Item inside a `Dc 2213 .. Dc 2214` lexical code block.
+pub enum srBlockItem: srComment/comment srExpr/expr.
+
+: Single `in ... out ...` inline test case (`expKind`: `0` = void,
+: `1` = fault, `2` = expr in `expExpr[0]`).
+pub struct srTestCase:
+    l/srExpr/inputs.
+    u8/expKind.
+    l/srExpr/expExpr.
+    srSpan/span.
+
+: Routine `test` suite block (`Dc 2206 .. Dc 2207`).
+pub struct srTestBlock: option/s/label l/srTestCase/cases srSpan/span.
+
+: Anonymous routine value (`Dc 2240 .. Dc 2241`, `bodyBox` holds
+: body).
+pub struct srAnonRoutine:
+    srType/returnType.
+    l/srParam/params.
+    b/isSlurpy.
+    l/srExpr/bodyBox.
+    srSpan/span.
+
+: Named routine declaration (`Dc 2203 .. Dc 2204`, `bodyBox` holds
+: body).
+pub struct srRoutineDecl:
+    b/isPub.
+    b/pubDcSyntax.
+    option/dc/dcId.
+    srType/returnType.
+    s/name.
+    l/srParam/params.
+    b/isSlurpy.
+    l/srTestBlock/tests.
+    l/srExpr/bodyBox.
+    b/inlineBody.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: StageL 3 positional `struct` declaration (`Dc 2217 .. Dc 2218`).
+pub struct srPosStructDecl:
+    b/isPub.
+    b/pubDcSyntax.
+    option/dc/dcId.
+    s/name.
+    l/srType/fields.
+    b/inlineBody.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: StageR 3 named-field `struct` declaration (`Dc 2224 .. Dc 2225`).
+pub struct srNamedStructDecl:
+    b/isPub.
+    b/pubDcSyntax.
+    option/dc/dcId.
+    s/name.
+    l/srFieldDecl/fields.
+    b/inlineBody.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: StageR 3 `brand` or module-opaque `type` declaration (`Dc 2223`).
+pub struct srBrandDecl:
+    b/isPub.
+    b/pubDcSyntax.
+    b/isOpaque.
+    option/dc/dcId.
+    srType/innerTy.
+    s/name.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: StageR 3 algebraic `enum` declaration (`Dc 2230 .. Dc 2231`).
+pub struct srEnumDecl:
+    b/isPub.
+    b/pubDcSyntax.
+    option/dc/dcId.
+    s/name.
+    l/srEnumVarDecl/variants.
+    b/inlineBody.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: Top-level `const` (`Dc 2199`) or `pub` (`Dc 2200`) constant
+: declaration.
+pub struct srTopValueDecl:
+    b/isPub.
+    b/pubDcSyntax.
+    option/dc/dcId.
+    srType/ty.
+    s/name.
+    srExpr/value.
+    l/srComment/commentsBefore.
+    srSpan/span.
+
+: Top-level module item across StageR 3 and bundled StageL 3 modules.
+pub enum srTopDecl:
+    srPosStructDecl/posStruct.
+    srTopValueDecl/topValue.
+    srRoutineDecl/routine.
+    srComment/comment.
+    srBrandDecl/brandType.
+    srNamedStructDecl/namedStruct.
+    srEnumDecl/enumDecl.
+
+: Decoded StageR 3 (`isStageR = true`, `Dc 2221..2222`) or StageL 3
+: (`isStageR = false`, `Dc 2192..2193`) module.
+pub struct srModule:
+    b/isStageR.
+    option/l/s/namespace.
+    l/srUseDecl/uses.
+    l/srComment/leadingComments.
+    l/srTopDecl/items.
+
+: Expression node covering all StageR 3 and StageL 3 expression kinds.
+pub struct srExpr:
+    u8/kind.
+    b/boolVal.
+    srIntLit/intVal.
+    l/u8/bytesVal.
+    l/dc/dcsVal.
+    s/strVal.
+    option/dc/optDc.
+    l/srType/types.
+    srSymTarget/sym.
+    u32/auxU32.
+    l/srExpr/args.
+    l/srFieldInit/fields.
+    l/srMatchArm/arms.
+    l/srBlockItem/stmts.
+    l/srRoutineDecl/nestedRoutines.
+    l/srAnonRoutine/anonRoutines.
+    srSpan/span.
+
+: Expression kind tag for `true` / `false`.
+pub u8/ekBool u8:1.
+
+: Expression kind tag for typed integer literal.
+pub u8/ekInt u8:2.
+
+: Expression kind tag for `b"..."` byte literal.
+pub u8/ekBytes u8:3.
+
+: Expression kind tag for `"..."` Dcts `s` string literal.
+pub u8/ekDctsString u8:4.
+
+: Expression kind tag for `dc:<shorthand>` literal.
+pub u8/ekDcLit u8:5.
+
+: Expression kind tag for `error:<tag>` literal.
+pub u8/ekErrorTag u8:6.
+
+: Expression kind tag for `l/T: ... }` list constructor.
+pub u8/ekList u8:7.
+
+: Expression kind tag for `tupNew: ... }` tuple constructor.
+pub u8/ekTupleNew u8:8.
+
+: Expression kind tag for positional `structNew S: ... }`.
+pub u8/ekStructNew u8:9.
+
+: Expression kind tag for named `structNew S: f: val ... }`.
+pub u8/ekNamedStructNew u8:10.
+
+: Expression kind tag for `Enum:variant [payload]`.
+pub u8/ekEnumVariant u8:11.
+
+: Expression kind tag for `option/T:none`.
+pub u8/ekOptionNone u8:12.
+
+: Expression kind tag for `option/T:some val`.
+pub u8/ekOptionSome u8:13.
+
+: Expression kind tag for `result/T:ok val`.
+pub u8/ekResultOk u8:14.
+
+: Expression kind tag for `result/T:err errVal`.
+pub u8/ekResultErr u8:15.
+
+: Expression kind tag for positional `field base u32:idx`.
+pub u8/ekField u8:16.
+
+: Expression kind tag for named `field base name:`.
+pub u8/ekNamedField u8:17.
+
+: Expression kind tag for positional `with base u32:idx val`.
+pub u8/ekWith u8:18.
+
+: Expression kind tag for named `with base name: val`.
+pub u8/ekNamedWith u8:19.
+
+: Expression kind tag for `bufNew T: cap`.
+pub u8/ekBufNew u8:20.
+
+: Expression kind tag for `[T]/name` value reference.
+pub u8/ekValueRef u8:21.
+
+: Expression kind tag for `let T/name [init]`.
+pub u8/ekLet u8:22.
+
+: Expression kind tag for local `const T/name val`.
+pub u8/ekConst u8:23.
+
+: Expression kind tag for `set [T]/name val`.
+pub u8/ekSet u8:24.
+
+: Expression kind tag for nested `const v/...` routine declaration.
+pub u8/ekRoutineDecl u8:25.
+
+: Expression kind tag for standalone `Dc 2240..2241` routine value.
+pub u8/ekAnonRoutine u8:26.
+
+: Expression kind tag for `Dc 2211 (Dc 2240..2241) args Dc 2212`.
+pub u8/ekInlineCall u8:27.
+
+: Expression kind tag for routine call `Dc 2211 target args Dc 2212`.
+pub u8/ekCall u8:28.
+
+: Expression kind tag for `Dc 2213 .. Dc 2214` code block.
+pub u8/ekBlock u8:29.
+
+: Expression kind tag for `if cond then else`.
+pub u8/ekIf u8:30.
+
+: Expression kind tag for `while cond body`.
+pub u8/ekWhile u8:31.
+
+: Expression kind tag for `foreach T/elem: seq body`.
+pub u8/ekForEach u8:32.
+
+: Expression kind tag for `match scrutinee arms [else]`.
+pub u8/ekMatch u8:33.
+
+: Expression kind tag for `break`.
+pub u8/ekBreak u8:34.
+
+: Expression kind tag for `continue`.
+pub u8/ekContinue u8:35.
+
+: Expression kind tag for `return [val]`.
+pub u8/ekReturn u8:36.
+
+: Expression kind tag for StageL `fault`.
+pub u8/ekFault u8:37.
+
+: Expression kind tag for `nop`.
+pub u8/ekNop u8:38.
+
+: Expression kind tag for `?` / `/` error propagation (`Dc 2459`).
+pub u8/ekPropagate u8:39.
+
+: Expression kind tag for built-in unary operator (`auxU32` = Short
+: Dc).
+pub u8/ekUnary u8:40.
+
+: Expression kind tag for built-in binary operator (`auxU32` = Short
+: Dc).
+pub u8/ekBinary u8:41.
+
+: Expression kind tag for built-in ternary operator (`auxU32` = Short
+: Dc).
+pub u8/ekTernary u8:42.
+
+: Expression kind tag for `conv T: val` (`auxU32`: `1` = total StageR,
+: `0` = StageL).
+pub u8/ekConv u8:43.
+
+: Expression kind tag for StageL `bitcast T: val`.
+pub u8/ekBitcast u8:44.
+
+: Expression kind tag for StageR `wrap T: val` (`Dc 2551`).
+pub u8/ekWrapNominal u8:45.
+
+: Expression kind tag for StageR `unwrap val` (`Dc 2552`).
+pub u8/ekUnwrapNominal u8:46.
+
+: Canonical list of all 11 StageR 3 `error:<tag>` keywords in variant
+: order.
+pub l/s/allSrErrorKeywords
+    l/s:
+        "overflow" "divisionByZero" "outOfBounds" "invalidEncoding"
+        "numberOutsideDcRange" "unexpectedNone" "frozenBuffer"
+        "parseFailure" "numberOutsideShortDcRange"
+        "numberOutsideFormatRange" "numberOutsideUnicodeRange"
+    }.
+
+: Constructs a scalar `srType` with zero child arguments.
+pub v/srType/mkPrimType srTypeKind/k
+    structNew srType: kind: /k args: l/srType: } }.
+
+: Constructs a 1-argument `srType` (`l/T`, `buf/T`, `option/T`,
+: `result/T`).
+pub v/srType/mkUnaryType srTypeKind/k srType/inner
+    structNew srType: kind: /k args: l/srType: /inner } }.
+
+: Constructs a base `srExpr` with default empty payload fields.
+pub v/srExpr/mkBaseExpr u8/kind srSpan/span
+    structNew srExpr:
+        kind: /kind
+        boolVal: false
+        intVal: srIntLit:u32Val u32:0
+        bytesVal: b""
+        dcsVal: l/dc: }
+        strVal: ""
+        optDc: option/dc:none
+        types: l/srType: }
+        sym: srSymTarget:ident ""
+        auxU32: u32:0
+        args: l/srExpr: }
+        fields: l/srFieldInit: }
+        arms: l/srMatchArm: }
+        stmts: l/srBlockItem: }
+        nestedRoutines: l/srRoutineDecl: }
+        anonRoutines: l/srAnonRoutine: }
+        span: /span
+    }.
+
+: Returns `true` iff `kw` is one of the 11 valid StageR `error:<tag>`
+: keywords.
+pub v/b/isValidSrErrorKeyword s/kw
+    foreach s/k: /allSrErrorKeywords
+        if eq /k /kw } return true.
+    false.
+
+: Returns `true` iff `c` is `Dc 2242` (`EnclosingRoutine`) or legacy
+: `Dc 599`.
+pub v/b/isEnclosingRoutineTokenDc dc/c
+    or eq /c dc:2242 } eq /c dc:599.
+
+: Formats a non-negative `int` as decimal `s`.
+pub v/s/nonNegIntToDecS int/val
+    test
+        in int:0
+        out "0"
+        in int:12345678901234567890
+        out "12345678901234567890"
+    if le /val int:0 } return "0".
+    let buf/dc/rev bufNew dc: u64:40.
+    let int/cur /val.
+    while gt /cur int:0
+        : Reason for fallback: divisor int:10 is a non-zero constant.
+        const int/rem unwrapOr mod /cur int:10 } int:0.
+        : Reason for fallback: 0 <= rem < 10 always fits in u128.
+        const u128/ru unwrapOr conv u128: /rem } u128:0.
+        bufPush /rev dcFromU128 wrapAdd u128:48 /ru.
+        : Reason for fallback: divisor int:10 is a non-zero constant.
+        set /cur unwrapOr div /cur int:10 } int:0.
+    const l/dc/digits bufFreeze /rev.
+    let buf/dc/out bufNew dc: len /digits.
+    let u64/i len /digits.
+    while gt /i u64:0
+        set /i wrapSub /i u64:1.
+        match get /digits /i
+            case some dc/d: bufPush /out /d.
+            case none: nop.
+    sFromDcs conv dcs: bufFreeze /out.
+
+: Formats a signed arbitrary-precision `int` as decimal `s`.
+pub v/s/intToDecS int/val
+    test
+        in int:0
+        out "0"
+        in int:-42
+        out "-42"
+    if lt /val int:0
+        cat "-" nonNegIntToDecS neg /val.
+    else
+        nonNegIntToDecS /val.
+
+: Formats a `srIntLit` as canonical StageL 3 / StageR 3
+: `<type>:<dec>`.
+pub v/s/formatSrIntLit srIntLit/lit
+    test
+        in srIntLit:u32Val u32:7
+        out "u32:7"
+        in srIntLit:i32Val i32:-2147483648
+        out "i32:-2147483648"
+    match /lit
+        case u8Val u8/v: cat "u8:" intToDecS conv int: /v.
+        case i32Val i32/v: cat "i32:" intToDecS conv int: /v.
+        case u32Val u32/v: cat "u32:" intToDecS conv int: /v.
+        case i64Val i64/v: cat "i64:" intToDecS conv int: /v.
+        case u64Val u64/v: cat "u64:" intToDecS conv int: /v.
+        case i128Val i128/v: cat "i128:" intToDecS conv int: /v.
+        case u128Val u128/v: cat "u128:" intToDecS conv int: /v.
+        case intVal int/v: cat "int:" intToDecS /v.
+
+: Formats a `srSymTarget` as `<ident>` or `dc/<shorthand>`.
+pub v/s/formatSymTarget srSymTarget/sym
+    match /sym
+        case ident s/n: /n.
+        case dcId dc/d: cat "dc//" formatDcShorthand /d.
+
+: Formats a `srTypeRef` as `<name>` or `dc/<shorthand>`.
+pub v/s/formatTypeRef srTypeRef/tr
+    match /tr
+        case ident s/n: /n.
+        case dcId dc/d: cat "dc//" formatDcShorthand /d.
+        case canon srCanonTypeKey/ck: field /ck name:.
+
+: Formats a `srType` into canonical `.sl3` / `.sr3` type syntax
+: (matching `StageLType::Display` in Rust).
+pub v/s/formatSrType srType/ty
+    test
+        in
+            structNew srType:
+                kind: srTypeKind:option
+                args:
+                    l/srType:
+                        structNew srType:
+                            kind: srTypeKind:primI32
+                            args: l/srType: }
+                        }
+                    }
+            }
+        out "option//i32"
+        in
+            structNew srType:
+                kind: srTypeKind:tuple
+                args: l/srType: }
+            }
+        out "tup: }"
+    const l/srType/args field /ty args:.
+    match field /ty kind:
+        case primB: "b".
+        case primU8: "u8".
+        case primI32: "i32".
+        case primU32: "u32".
+        case primI64: "i64".
+        case primU64: "u64".
+        case primI128: "i128".
+        case primU128: "u128".
+        case primInt: "int".
+        case primRat: "rat".
+        case primDc: "dc".
+        case primDcs: "dcs".
+        case primS: "s".
+        case primVoid: "void".
+        case primNever: "never".
+        case primError: "error".
+        case primView: "view".
+        case primCursor: "cursor".
+        case list:
+            match get /args u64:0
+                case some srType/inTy: cat "l//" formatSrType /inTy.
+                case none: "l//void".
+        case buf:
+            match get /args u64:0
+                case some srType/inTy: cat "buf//" formatSrType /inTy.
+                case none: "buf//void".
+        case option:
+            match get /args u64:0
+                case some srType/inTy:
+                    cat "option//" formatSrType /inTy.
+                case none: "option//void".
+        case result:
+            match get /args u64:0
+                case some srType/inTy:
+                    cat "result//" formatSrType /inTy.
+                case none: "result//void".
+        case tuple:
+            if eq len /args } u64:0
+                "tup: }".
+            else
+                let buf/s/parts bufNew s: len /args.
+                foreach srType/el: /args
+                    bufPush /parts formatSrType /el.
+                cat "tup: " implode " " bufFreeze /parts } } " }".
+        case structRef srTypeRef/tr: formatTypeRef /tr.
+        case nominalRef srTypeRef/tr: formatTypeRef /tr.
+
+: Maps a unary operator Short Dc ID (`auxU32`) to its surface keyword,
+: or `none` if `sid` is not a unary operator.
+pub v/option/s/unaryKeywordFromSid u32/sid
+    if or eq /sid u32:2526 } eq /sid u32:2559
+        return option/s:some "neg".
+    if eq /sid u32:2530 } return option/s:some "bitNot".
+    if eq /sid u32:2532 } return option/s:some "not".
+    if eq /sid u32:2543 } return option/s:some "clz".
+    if eq /sid u32:2544 } return option/s:some "ctz".
+    if eq /sid u32:2545 } return option/s:some "popcnt".
+    if eq /sid u32:2546 } return option/s:some "len".
+    if eq /sid u32:2584 } return option/s:some "bufFreeze".
+    if eq /sid u32:2566 } return option/s:some "isSome".
+    if eq /sid u32:2567 } return option/s:some "isNone".
+    if eq /sid u32:2568 } return option/s:some "isOk".
+    if eq /sid u32:2569 } return option/s:some "isErr".
+    if eq /sid u32:2572 } return option/s:some "byteLen".
+    if eq /sid u32:2610 } return option/s:some "dcFromU128".
+    if eq /sid u32:2611 } return option/s:some "u128FromDc".
+    if eq /sid u32:2612 } return option/s:some "dcsFromS".
+    if eq /sid u32:2613 } return option/s:some "sFromDcs".
+    if eq /sid u32:2616 } return option/s:some "requestCapability".
+    option/s:none.
+
+: Maps a binary operator Short Dc ID (`auxU32`) to its surface
+: keyword,
+: or `none` if `sid` is not a binary operator.
+pub v/option/s/binaryKeywordFromSid u32/sid
+    if or eq /sid u32:2518 } eq /sid u32:2553
+        return option/s:some "add".
+    if or eq /sid u32:2519 } eq /sid u32:2554
+        return option/s:some "sub".
+    if or eq /sid u32:2520 } eq /sid u32:2555
+        return option/s:some "mul".
+    if or eq /sid u32:2521 } eq /sid u32:2556
+        return option/s:some "div".
+    if eq /sid u32:2522 } return option/s:some "rem".
+    if eq /sid u32:2557 } return option/s:some "mod".
+    if eq /sid u32:2558 } return option/s:some "truncRem".
+    if eq /sid u32:2523 } return option/s:some "wrapAdd".
+    if eq /sid u32:2524 } return option/s:some "wrapSub".
+    if eq /sid u32:2525 } return option/s:some "wrapMul".
+    if eq /sid u32:2527 } return option/s:some "bitAnd".
+    if eq /sid u32:2528 } return option/s:some "bitOr".
+    if eq /sid u32:2529 } return option/s:some "bitXor".
+    if or eq /sid u32:2531 } eq /sid u32:2560
+        return option/s:some "shl".
+    if or eq /sid u32:2533 } eq /sid u32:2561
+        return option/s:some "shr".
+    if eq /sid u32:2541 } return option/s:some "rotl".
+    if eq /sid u32:2542 } return option/s:some "rotr".
+    if eq /sid u32:2534 } return option/s:some "and".
+    if eq /sid u32:2539 } return option/s:some "or".
+    if eq /sid u32:2535 } return option/s:some "eq".
+    if eq /sid u32:2536 } return option/s:some "ne".
+    if eq /sid u32:2537 } return option/s:some "lt".
+    if eq /sid u32:2538 } return option/s:some "le".
+    if eq /sid u32:2540 } return option/s:some "gt".
+    if eq /sid u32:2573 } return option/s:some "ge".
+    if or eq /sid u32:2574 } eq /sid u32:2563
+        return option/s:some "get".
+    if eq /sid u32:2575 } return option/s:some "concat".
+    if eq /sid u32:2581 } return option/s:some "bufFill".
+    if eq /sid u32:2582 } return option/s:some "bufPush".
+    if eq /sid u32:2583 } return option/s:some "bufExtend".
+    if eq /sid u32:2570 } return option/s:some "unwrapOr".
+    if eq /sid u32:2571 } return option/s:some "okOr".
+    if eq /sid u32:2609 } return option/s:some "makeRat".
+    if eq /sid u32:2614 } return option/s:some "explode".
+    if eq /sid u32:2615 } return option/s:some "implode".
+    option/s:none.
+
+: Maps a ternary operator Short Dc ID (`auxU32`) to its surface
+: keyword,
+: or `none` if `sid` is not a ternary operator.
+pub v/option/s/ternaryKeywordFromSid u32/sid
+    if or eq /sid u32:2585 } eq /sid u32:2564
+        return option/s:some "slice".
+    if or eq /sid u32:2586 } eq /sid u32:2565
+        return option/s:some "bufSet".
+    option/s:none.
+
+: Returns `true` iff `sid` is a StageR-allowed unary operator Short
+: Dc.
+pub v/b/isStageRUnaryOpSid u32/sid
+    and ne /sid u32:2526 } isSome unaryKeywordFromSid /sid.
+
+: Returns `true` iff `sid` is a StageR-allowed binary operator Short
+: Dc.
+pub v/b/isStageRBinaryOpSid u32/sid
+    and
+        not
+            or
+                eq /sid u32:2518
+                or
+                    eq /sid u32:2519
+                    or
+                        eq /sid u32:2520
+                        or
+                            eq /sid u32:2521
+                            or
+                                eq /sid u32:2522
+                                or
+                                    eq /sid u32:2531
+                                    or
+                                        eq /sid u32:2533
+                                        eq /sid u32:2574
+        isSome binaryKeywordFromSid /sid.
+
+: Returns `true` iff `sid` is a StageR-allowed ternary operator Short
+: Dc.
+pub v/b/isStageRTernaryOpSid u32/sid
+    or eq /sid u32:2564 } eq /sid u32:2565.

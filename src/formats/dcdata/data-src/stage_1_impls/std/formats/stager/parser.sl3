@@ -1461,7 +1461,10 @@ pub v/tup: b l/dcVal l/u64 l/u8 }/parseSr3FromLexTokensWithLines
                 true.
         if not field /pcI u32:0
             return
-                tupNew: false l/dcVal: } l/u64: } field /pcI u32:5 } }.
+                tupNew:
+                    false l/dcVal: } l/u64: }
+                    field /pcI u32:5
+                }.
         if gt len field /pcI u32:1 } } u64:0
             set /carryComments concat /carryComments field /pcI u32:1.
         if field /pcI u32:2
@@ -1544,7 +1547,11 @@ pub v/tup: b l/dcVal l/u64 l/u8 }/parseSr3FromLexTokensWithLines
 pub v/tup: b l/dcVal l/u8 }/parseSr3FromLexTokens l/lexTok/tokens
     const tup: b l/dcVal l/u64 l/u8 }/res
         parseSr3FromLexTokensWithLines /tokens.
-    tupNew: field /res u32:0 } field /res u32:1 } field /res u32:3 } }.
+    tupNew:
+        field /res u32:0
+        field /res u32:1
+        field /res u32:3
+    }.
 
 : Parses raw StageR 3 `.sr3` UTF-8 bytes into `Dc 2221 .. Dc 2222`
 : Token Dcs plus 1-based top-level declaration line numbers ->
@@ -1560,4 +1567,8 @@ pub v/tup: b l/dcVal l/u64 l/u8 }/tryParseSr3WithDeclLines l/u8/source
 pub v/tup: b l/dcVal l/u8 }/tryParseSr3ToDcVals l/u8/source
     const tup: b l/dcVal l/u64 l/u8 }/res
         tryParseSr3WithDeclLines /source.
-    tupNew: field /res u32:0 } field /res u32:1 } field /res u32:3 } }.
+    tupNew:
+        field /res u32:0
+        field /res u32:1
+        field /res u32:3
+    }.

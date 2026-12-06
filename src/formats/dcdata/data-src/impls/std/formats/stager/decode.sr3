@@ -1,0 +1,1610 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: StageR 3 / StageL 3 Token Document Character (`l/dc`) -> `srModule`,
+: `srTopDecl`, `srAnonRoutine`, `srTestBlock`, and `srExpr` decoder
+: (`std/formats/stager/decode`), matching `dc_tokens/decode.rs`.
+ns std/formats/stager/decode.
+use std/formats/stager/ast:
+    srSpan srComment srSymTarget srTypeRef srTypeKind srType srParam
+    srFieldDecl srEnumVarDecl srUseItem srUseDecl srFieldInit
+    srMatchArm srBlockItem srTestCase srTestBlock srAnonRoutine
+    srRoutineDecl srPosStructDecl srNamedStructDecl srBrandDecl
+    srEnumDecl srTopValueDecl srTopDecl srModule srExpr ekBool ekInt
+    ekBytes ekDctsString ekDcLit ekErrorTag ekList ekTupleNew
+    ekStructNew ekNamedStructNew ekEnumVariant ekOptionNone
+    ekOptionSome ekResultOk ekResultErr ekField ekNamedField ekWith
+    ekNamedWith ekBufNew ekValueRef ekLet ekConst ekSet ekRoutineDecl
+    ekAnonRoutine ekInlineCall ekCall ekBlock ekIf ekWhile ekForEach
+    ekMatch ekBreak ekContinue ekReturn ekFault ekNop ekPropagate
+    ekUnary ekBinary ekTernary ekConv ekBitcast ekWrapNominal
+    ekUnwrapNominal mkBaseExpr isValidSrErrorKeyword
+    isEnclosingRoutineTokenDc unaryKeywordFromSid binaryKeywordFromSid
+    ternaryKeywordFromSid
+}.
+use std/formats/stager/decode_prim:
+    dcStep optDcStep boolStep strStep strListStep dcsListStep
+    bytesStep u64Step intLitStep symStep typeStep optTypeStep
+    commentsStep spanAt shortSidAt isPubDcSyntax expectShortSid
+    readBoolTok readAtomDc readOptAtomDc readIdentS readSymTarget
+    readEscapedLiteralDcs collectComments readFilePathSegs
+    readDcNumberU64 readTypedIntLit readBinaryBytes
+    peekStartsSrOrGeneralType skipOneTypeOrSrType readSrType
+    readOptSrType
+}.
+
+: Decoded `(srExpr, nextPos)` step.
+pub struct exprStep: srExpr/val u64/nextPos.
+
+: Decoded `(l/srParam, isSlurpy, nextPos)` step.
+struct paramsStep: l/srParam/params b/isSlurpy u64/nextPos.
+
+: Decoded `(srTestBlock, nextPos)` step.
+pub struct testBlockStep: srTestBlock/val u64/nextPos.
+
+: Decoded `(srAnonRoutine, nextPos)` step.
+pub struct anonRoutineStep: srAnonRoutine/val u64/nextPos.
+
+: Decoded `(srRoutineDecl, nextPos)` step.
+pub struct routineStep: srRoutineDecl/val u64/nextPos.
+
+: Decoded `(srTopDecl, nextPos)` step.
+pub struct topDeclStep: srTopDecl/val u64/nextPos.
+
+: Decoded `(srModule, nextPos)` step.
+pub struct moduleStep: srModule/val u64/nextPos.
+
+: Reads a `Dc 260 .. Dc 261` string (`s`) or `dc:` scalar literal.
+v/result/exprStep/readLiteralExpr l/dc/tokens u64/pos u64/line
+    const srSpan/sp spanAt /line /pos.
+    let u64/cur expectShortSid? /tokens /pos u32:260.
+    set /cur expectShortSid? /tokens /cur u32:262.
+    const u32/tySid shortSidAt /tokens /cur.
+    set /cur expectShortSid? /tokens wrapAdd /cur u64:1 } u32:263.
+    if eq /tySid u32:264
+        const dcsListStep/ds readEscapedLiteralDcs? /tokens /cur.
+        const srExpr/base mkBaseExpr /ekDctsString /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val: with /base dcsVal: field /ds val:
+                    nextPos: field /ds nextPos:
+                }.
+    if eq /tySid u32:640
+        const dcStep/ds readAtomDc? /tokens /cur.
+        const u64/endPos
+            expectShortSid? /tokens field /ds nextPos: } u32:261.
+        const srExpr/base mkBaseExpr /ekDcLit /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val: with /base dcsVal: l/dc: field /ds val: } }
+                    nextPos: /endPos
+                }.
+    result/exprStep:err error:parseFailure.
+
+: Reads formal routine parameters (`Dc 2205*` + optional trailing
+: `Dc 274 Dc 2205`).
+v/result/paramsStep/readRoutineParams l/dc/tokens u64/pos u64/line
+    let buf/srParam/params bufNew srParam: u64:4.
+    let u64/cur /pos.
+    while eq shortSidAt /tokens /cur } u32:2205
+        const srSpan/psp spanAt /line /cur.
+        const typeStep/ts readSrType? /tokens wrapAdd /cur u64:1.
+        const strStep/ns readIdentS? /tokens field /ts nextPos:.
+        bufPush /params
+            structNew srParam:
+                ty: field /ts val:
+                name: field /ns val:
+                span: /psp
+            }.
+        set /cur field /ns nextPos:.
+    let b/isSlurpy false.
+    if eq shortSidAt /tokens /cur } u32:274
+        set /cur wrapAdd /cur u64:1.
+        const srSpan/spsp spanAt /line /cur.
+        set /cur expectShortSid? /tokens /cur u32:2205.
+        const typeStep/sts readSrType? /tokens /cur.
+        const srType/pty field /sts val:.
+        const b/isList
+            match field /pty kind:
+                case list: true.
+                else false.
+        if not /isList
+            return result/paramsStep:err error:parseFailure.
+        const strStep/sns readIdentS? /tokens field /sts nextPos:.
+        bufPush /params
+            structNew srParam:
+                ty: /pty
+                name: field /sns val:
+                span: /spsp
+            }.
+        set /cur field /sns nextPos:.
+        const u32/afterSid shortSidAt /tokens /cur.
+        if or eq /afterSid u32:2205 } eq /afterSid u32:274
+            return result/paramsStep:err error:parseFailure.
+        set /isSlurpy true.
+    result/paramsStep:ok
+        structNew paramsStep:
+            params: bufFreeze /params
+            isSlurpy: /isSlurpy
+            nextPos: /cur
+        }.
+
+: Reads a `Dc 2206 .. Dc 2207` routine test block.
+pub v/result/testBlockStep/readSrTestBlock l/dc/tokens u64/pos
+        u64/line
+    const srSpan/tbSp spanAt /line /pos.
+    let u64/cur expectShortSid? /tokens /pos u32:2206.
+    let buf/srTestCase/cases bufNew srTestCase: u64:4.
+    const u64/n len /tokens.
+    let b/closed false.
+    while and lt /cur /n } not /closed
+        const u32/tsid shortSidAt /tokens /cur.
+        if eq /tsid u32:2207
+            set /cur wrapAdd /cur u64:1.
+            set /closed true.
+        else
+            if ne /tsid u32:2208
+                return result/testBlockStep:err error:parseFailure.
+            set /cur wrapAdd /cur u64:1.
+            const srSpan/tcSp spanAt /line /cur.
+            let buf/srExpr/ins bufNew srExpr: u64:4.
+            while
+                    and
+                        lt /cur /n
+                        ne shortSidAt /tokens /cur } u32:2209
+                const exprStep/ir readSrExpr? /tokens /cur /line.
+                bufPush /ins field /ir val:.
+                set /cur field /ir nextPos:.
+            set /cur expectShortSid? /tokens /cur u32:2209.
+            const u32/esid shortSidAt /tokens /cur.
+            let u8/expKind u8:0.
+            let l/srExpr/expBox l/srExpr: }.
+            if eq /esid u32:316
+                set /expKind u8:0.
+                set /cur wrapAdd /cur u64:1.
+            elif eq /esid u32:2454
+                set /expKind u8:1.
+                set /cur wrapAdd /cur u64:1.
+            else
+                const exprStep/exr readSrExpr? /tokens /cur /line.
+                set /expKind u8:2.
+                set /expBox l/srExpr: field /exr val: } }.
+                set /cur field /exr nextPos:.
+            set /cur expectShortSid? /tokens /cur u32:2210.
+            bufPush /cases
+                structNew srTestCase:
+                    inputs: bufFreeze /ins
+                    expKind: /expKind
+                    expExpr: /expBox
+                    span: /tcSp
+                }.
+    const l/srTestCase/frozen bufFreeze /cases.
+    if or not /closed } eq len /frozen } u64:0
+        return result/testBlockStep:err error:parseFailure.
+    result/testBlockStep:ok
+        structNew testBlockStep:
+            val:
+                structNew srTestBlock:
+                    label: option/s:none
+                    cases: /frozen
+                    span: /tbSp
+                }
+            nextPos: /cur
+        }.
+
+: Reads a `Dc 2240 .. Dc 2241` anonymous routine value.
+pub v/result/anonRoutineStep/readSrAnonRoutine l/dc/tokens u64/pos
+        u64/line
+    const srSpan/sp spanAt /line /pos.
+    let u64/cur expectShortSid? /tokens /pos u32:2240.
+    const typeStep/rts readSrType? /tokens /cur.
+    const paramsStep/ps
+        readRoutineParams? /tokens field /rts nextPos: } /line.
+    const exprStep/bs readSrExpr? /tokens field /ps nextPos: } /line.
+    set /cur expectShortSid? /tokens field /bs nextPos: } u32:2241.
+    result/anonRoutineStep:ok
+        structNew anonRoutineStep:
+            val:
+                structNew srAnonRoutine:
+                    returnType: field /rts val:
+                    params: field /ps params:
+                    isSlurpy: field /ps isSlurpy:
+                    bodyBox: l/srExpr: field /bs val: } }
+                    span: /sp
+                }
+            nextPos: /cur
+        }.
+
+: Reads a `Dc 2203 .. Dc 2204` named routine declaration.
+pub v/result/routineStep/readSrRoutine l/dc/tokens u64/pos u64/line
+        l/srComment/commentsBefore
+    const srSpan/sp spanAt /line /pos.
+    let u64/cur expectShortSid? /tokens /pos u32:2203.
+    const boolStep/pbs readBoolTok? /tokens /cur.
+    const optDcStep/ods readOptAtomDc? /tokens field /pbs nextPos:.
+    const typeStep/rts readSrType? /tokens field /ods nextPos:.
+    const strStep/ns readIdentS? /tokens field /rts nextPos:.
+    const paramsStep/ps
+        readRoutineParams? /tokens field /ns nextPos: } /line.
+    set /cur field /ps nextPos:.
+    let buf/srTestBlock/tests bufNew srTestBlock: u64:1.
+    if eq shortSidAt /tokens /cur } u32:2206
+        const testBlockStep/tbs readSrTestBlock? /tokens /cur /line.
+        bufPush /tests field /tbs val:.
+        set /cur field /tbs nextPos:.
+    const exprStep/bs readSrExpr? /tokens /cur /line.
+    set /cur expectShortSid? /tokens field /bs nextPos: } u32:2204.
+    const l/srTestBlock/tlist bufFreeze /tests.
+    const srExpr/body field /bs val:.
+    const b/inlineBody
+        and eq len /tlist } u64:0 } ne field /body kind: } /ekBlock.
+    result/routineStep:ok
+        structNew routineStep:
+            val:
+                structNew srRoutineDecl:
+                    isPub: field /pbs val:
+                    pubDcSyntax:
+                        isPubDcSyntax
+                            field /pbs val:
+                            field /ods val:
+                    dcId: field /ods val:
+                    returnType: field /rts val:
+                    name: field /ns val:
+                    params: field /ps params:
+                    isSlurpy: field /ps isSlurpy:
+                    tests: /tlist
+                    bodyBox: l/srExpr: /body }
+                    inlineBody: /inlineBody
+                    commentsBefore: /commentsBefore
+                    span: /sp
+                }
+            nextPos: /cur
+        }.
+
+: Reads a `Dc 2456 .. Dc 2457` shallow `match` expression.
+v/result/exprStep/readSrMatchExpr l/dc/tokens u64/pos u64/line
+    const srSpan/sp spanAt /line /pos.
+    let u64/cur expectShortSid? /tokens /pos u32:2456.
+    const exprStep/sc readSrExpr? /tokens /cur /line.
+    set /cur field /sc nextPos:.
+    let buf/srMatchArm/arms bufNew srMatchArm: u64:4.
+    const u64/n len /tokens.
+    while lt /cur /n
+        const commentsStep/cs collectComments? /tokens /cur /line.
+        set /cur field /cs nextPos:.
+        if ne shortSidAt /tokens /cur } u32:2458
+            if gt len field /cs val: } } u64:0
+                return result/exprStep:err error:parseFailure.
+            break.
+        const srSpan/asp spanAt /line /cur.
+        const strStep/vs readIdentS? /tokens wrapAdd /cur u64:1.
+        const optTypeStep/bts
+            readOptSrType? /tokens field /vs nextPos:.
+        let option/s/bname option/s:none.
+        set /cur field /bts nextPos:.
+        if eq shortSidAt /tokens /cur } u32:316
+            set /cur wrapAdd /cur u64:1.
+        else
+            const strStep/bns readIdentS? /tokens /cur.
+            set /bname option/s:some field /bns val:.
+            set /cur field /bns nextPos:.
+        const option/srParam/binding
+            match field /bts val:
+                case some srType/bty:
+                    match /bname
+                        case some s/bn:
+                            option/srParam:some
+                                structNew srParam:
+                                    ty: /bty
+                                    name: /bn
+                                    span: /asp
+                                }.
+                        case none:
+                            return
+                                result/exprStep:err
+                                    error:parseFailure.
+                case none:
+                    match /bname
+                        case none: option/srParam:none.
+                        case some s/_bn:
+                            return
+                                result/exprStep:err
+                                    error:parseFailure.
+        const exprStep/bs readSrExpr? /tokens /cur /line.
+        bufPush /arms
+            structNew srMatchArm:
+                variant: field /vs val:
+                binding: /binding
+                body: field /bs val:
+                commentsBefore: field /cs val:
+                span: /asp
+            }.
+        set /cur field /bs nextPos:.
+    let buf/srExpr/margs bufNew srExpr: u64:2.
+    bufPush /margs field /sc val:.
+    if eq shortSidAt /tokens /cur } u32:316
+        set /cur wrapAdd /cur u64:1.
+    else
+        const exprStep/fbs readSrExpr? /tokens /cur /line.
+        bufPush /margs field /fbs val:.
+        set /cur field /fbs nextPos:.
+    set /cur expectShortSid? /tokens /cur u32:2457.
+    const srExpr/base mkBaseExpr /ekMatch /sp.
+    result/exprStep:ok
+        structNew exprStep:
+            val:
+                with
+                    with /base args: bufFreeze /margs
+                    arms:
+                    bufFreeze /arms
+            nextPos: /cur
+        }.
+
+: Reads StageR-specific expression nodes (`Dc 260`, `2227`,
+: `2233..2238`,
+: `2549..2552`, `2456`, `2459`, `2562`).
+v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
+        u64/line
+    const srSpan/sp spanAt /line /pos.
+    const u64/next wrapAdd /pos u64:1.
+    if eq /sid u32:260
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    readLiteralExpr? /tokens /pos /line.
+    if eq /sid u32:2227
+        const symStep/ss readSymTarget? /tokens /next.
+        let u64/cur field /ss nextPos:.
+        let buf/srFieldInit/inits bufNew srFieldInit: u64:4.
+        const u64/n len /tokens.
+        let b/closed false.
+        while and lt /cur /n } not /closed
+            if eq shortSidAt /tokens /cur } u32:2228
+                set /cur wrapAdd /cur u64:1.
+                set /closed true.
+            else
+                const srSpan/fsp spanAt /line /cur.
+                set /cur expectShortSid? /tokens /cur u32:2229.
+                const strStep/fns readIdentS? /tokens /cur.
+                const exprStep/fvs
+                    readSrExpr? /tokens field /fns nextPos: } /line.
+                bufPush /inits
+                    structNew srFieldInit:
+                        name: field /fns val:
+                        val: field /fvs val:
+                        span: /fsp
+                    }.
+                set /cur field /fvs nextPos:.
+        const l/srFieldInit/flist bufFreeze /inits.
+        if or not /closed } eq len /flist } u64:0
+            return result/option/exprStep:err error:parseFailure.
+        const srExpr/base mkBaseExpr /ekNamedStructNew /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with /base sym: field /ss val:
+                                fields:
+                                /flist
+                        nextPos: /cur
+                    }.
+    if eq /sid u32:2233
+        const symStep/ss readSymTarget? /tokens /next.
+        const strStep/vs readIdentS? /tokens field /ss nextPos:.
+        let u64/cur field /vs nextPos:.
+        let l/srExpr/pay l/srExpr: }.
+        if eq shortSidAt /tokens /cur } u32:316
+            set /cur wrapAdd /cur u64:1.
+        else
+            const exprStep/ps readSrExpr? /tokens /cur /line.
+            set /pay l/srExpr: field /ps val: } }.
+            set /cur field /ps nextPos:.
+        const srExpr/base mkBaseExpr /ekEnumVariant /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with
+                                    with /base sym:
+                                        field /ss val:
+                                    strVal:
+                                    field /vs val:
+                                args:
+                                /pay
+                        nextPos: /cur
+                    }.
+    if eq /sid u32:2234
+        const typeStep/ts readSrType? /tokens /next.
+        const srExpr/base mkBaseExpr /ekOptionNone /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with /base types:
+                                l/srType: field /ts val: } }
+                        nextPos: field /ts nextPos:
+                    }.
+    if or eq /sid u32:2235 } or eq /sid u32:2236 } eq /sid u32:2237
+        const typeStep/ts readSrType? /tokens /next.
+        const exprStep/es
+            readSrExpr? /tokens field /ts nextPos: } /line.
+        const u8/ek
+            if eq /sid u32:2235
+                /ekOptionSome.
+            elif eq /sid u32:2236
+                /ekResultOk.
+            else
+                /ekResultErr.
+        const srExpr/base mkBaseExpr /ek /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with /base types:
+                                    l/srType: field /ts val: } }
+                                args:
+                                l/srExpr: field /es val: } }
+                        nextPos: field /es nextPos:
+                    }.
+    if eq /sid u32:2238
+        const strStep/ks readIdentS? /tokens /next.
+        if not isValidSrErrorKeyword field /ks val:
+            return result/option/exprStep:err error:parseFailure.
+        const srExpr/base mkBaseExpr /ekErrorTag /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val: with /base strVal: field /ks val:
+                        nextPos: field /ks nextPos:
+                    }.
+    if eq /sid u32:2549
+        const exprStep/bs readSrExpr? /tokens /next /line.
+        const strStep/fs readIdentS? /tokens field /bs nextPos:.
+        const srExpr/base mkBaseExpr /ekNamedField /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with /base args:
+                                    l/srExpr:
+                                        field /bs val:
+                                    }
+                                strVal:
+                                field /fs val:
+                        nextPos: field /fs nextPos:
+                    }.
+    if eq /sid u32:2550
+        const exprStep/bs readSrExpr? /tokens /next /line.
+        const strStep/fs readIdentS? /tokens field /bs nextPos:.
+        const exprStep/vs
+            readSrExpr? /tokens field /fs nextPos: } /line.
+        const srExpr/base mkBaseExpr /ekNamedWith /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with /base args:
+                                    l/srExpr:
+                                        field /bs val:
+                                        field /vs val:
+                                    }
+                                strVal:
+                                field /fs val:
+                        nextPos: field /vs nextPos:
+                    }.
+    if or eq /sid u32:2551 } eq /sid u32:2562
+        const exprStep/es readSrExpr? /tokens /next /line.
+        const typeStep/ts readSrType? /tokens field /es nextPos:.
+        const u8/ek if eq /sid u32:2551 } /ekWrapNominal /ekConv.
+        const srExpr/base mkBaseExpr /ek /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with
+                                    with /base args:
+                                        l/srExpr:
+                                            field /es val:
+                                        }
+                                    types:
+                                    l/srType:
+                                        field /ts val:
+                                    }
+                                auxU32:
+                                u32:1
+                        nextPos: field /ts nextPos:
+                    }.
+    if or eq /sid u32:2552 } eq /sid u32:2459
+        const exprStep/es readSrExpr? /tokens /next /line.
+        const u8/ek
+            if eq /sid u32:2552 } /ekUnwrapNominal /ekPropagate.
+        const srExpr/base mkBaseExpr /ek /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with /base args:
+                                l/srExpr: field /es val: } }
+                        nextPos: field /es nextPos:
+                    }.
+    if eq /sid u32:2456
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    readSrMatchExpr? /tokens /pos /line.
+    result/option/exprStep:ok option/exprStep:none.
+
+: Reads bindings, calls, blocks, and control-flow expressions.
+v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
+        u32/sid u64/line
+    const srSpan/sp spanAt /line /pos.
+    const u64/next wrapAdd /pos u64:1.
+    if eq /sid u32:2202
+        const optTypeStep/ots readOptSrType? /tokens /next.
+        const symStep/ss readSymTarget? /tokens field /ots nextPos:.
+        const l/srType/tlist
+            match field /ots val:
+                case some srType/t: l/srType: /t }.
+                case none: l/srType: }.
+        const srExpr/base mkBaseExpr /ekValueRef /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with /base types: /tlist
+                                sym:
+                                field /ss val:
+                        nextPos: field /ss nextPos:
+                    }.
+    if eq /sid u32:2198
+        const typeStep/ts readSrType? /tokens /next.
+        const strStep/ns readIdentS? /tokens field /ts nextPos:.
+        let u64/cur field /ns nextPos:.
+        let l/srExpr/initArgs l/srExpr: }.
+        if eq shortSidAt /tokens /cur } u32:316
+            set /cur wrapAdd /cur u64:1.
+        else
+            const exprStep/is readSrExpr? /tokens /cur /line.
+            set /initArgs l/srExpr: field /is val: } }.
+            set /cur field /is nextPos:.
+        const srExpr/base mkBaseExpr /ekLet /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with
+                                    with /base types:
+                                        l/srType:
+                                            field /ts val:
+                                        }
+                                    strVal:
+                                    field /ns val:
+                                args:
+                                /initArgs
+                        nextPos: /cur
+                    }.
+    if eq /sid u32:2199
+        const optDcStep/ods readOptAtomDc? /tokens /next.
+        const typeStep/ts readSrType? /tokens field /ods nextPos:.
+        const strStep/ns readIdentS? /tokens field /ts nextPos:.
+        const exprStep/vs
+            readSrExpr? /tokens field /ns nextPos: } /line.
+        const srExpr/base mkBaseExpr /ekConst /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with
+                                    with
+                                        with /base optDc:
+                                            field /ods val:
+                                        types:
+                                        l/srType:
+                                            field /ts val:
+                                        }
+                                    strVal:
+                                    field /ns val:
+                                args:
+                                l/srExpr: field /vs val: } }
+                        nextPos: field /vs nextPos:
+                    }.
+    if eq /sid u32:2201
+        const optTypeStep/ots readOptSrType? /tokens /next.
+        const strStep/ns readIdentS? /tokens field /ots nextPos:.
+        const exprStep/vs
+            readSrExpr? /tokens field /ns nextPos: } /line.
+        const l/srType/tlist
+            match field /ots val:
+                case some srType/t: l/srType: /t }.
+                case none: l/srType: }.
+        const srExpr/base mkBaseExpr /ekSet /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with
+                                    with /base types: /tlist
+                                    strVal:
+                                    field /ns val:
+                                args:
+                                l/srExpr: field /vs val: } }
+                        nextPos: field /vs nextPos:
+                    }.
+    if eq /sid u32:2203
+        const routineStep/rs
+            readSrRoutine? /tokens /pos /line l/srComment: }.
+        const srExpr/base mkBaseExpr /ekRoutineDecl /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with /base nestedRoutines:
+                                l/srRoutineDecl: field /rs val: } }
+                        nextPos: field /rs nextPos:
+                    }.
+    if eq /sid u32:2240
+        const anonRoutineStep/ars
+            readSrAnonRoutine? /tokens /pos /line.
+        const srExpr/base mkBaseExpr /ekAnonRoutine /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with /base anonRoutines:
+                                l/srAnonRoutine: field /ars val: } }
+                        nextPos: field /ars nextPos:
+                    }.
+    if eq /sid u32:2211
+        if eq shortSidAt /tokens /next } u32:2240
+            const anonRoutineStep/ars
+                readSrAnonRoutine? /tokens /next /line.
+            let u64/cur field /ars nextPos:.
+            let buf/srExpr/args bufNew srExpr: u64:4.
+            const u64/n len /tokens.
+            while
+                    and
+                        lt /cur /n
+                        ne shortSidAt /tokens /cur } u32:2212
+                const exprStep/as readSrExpr? /tokens /cur /line.
+                bufPush /args field /as val:.
+                set /cur field /as nextPos:.
+            set /cur expectShortSid? /tokens /cur u32:2212.
+            const srExpr/base mkBaseExpr /ekInlineCall /sp.
+            return
+                result/option/exprStep:ok
+                    option/exprStep:some
+                        structNew exprStep:
+                            val:
+                                with
+                                    with /base anonRoutines:
+                                        l/srAnonRoutine:
+                                            field /ars val:
+                                        }
+                                    args:
+                                    bufFreeze /args
+                            nextPos: /cur
+                        }.
+        const symStep/ss readSymTarget? /tokens /next.
+        let u64/cur field /ss nextPos:.
+        let buf/srExpr/args bufNew srExpr: u64:4.
+        const u64/n len /tokens.
+        while and lt /cur /n } ne shortSidAt /tokens /cur } u32:2212
+            const exprStep/as readSrExpr? /tokens /cur /line.
+            bufPush /args field /as val:.
+            set /cur field /as nextPos:.
+        set /cur expectShortSid? /tokens /cur u32:2212.
+        const srExpr/base mkBaseExpr /ekCall /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with /base sym: field /ss val:
+                                args:
+                                bufFreeze /args
+                        nextPos: /cur
+                    }.
+    tryReadBlockOrFlowExpr /tokens /pos /sid /line.
+
+: Reads lexical blocks (`Dc 2213..2214`) and control-flow expressions
+: (`Dc 2448..2455`).
+v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
+        u32/sid u64/line
+    const srSpan/sp spanAt /line /pos.
+    const u64/next wrapAdd /pos u64:1.
+    if eq /sid u32:2213
+        let u64/cur /next.
+        let buf/srBlockItem/stmts bufNew srBlockItem: u64:8.
+        const u64/n len /tokens.
+        let b/closed false.
+        while and lt /cur /n } not /closed
+            const commentsStep/cs collectComments? /tokens /cur /line.
+            foreach srComment/c: field /cs val:
+                bufPush /stmts srBlockItem:comment /c.
+            set /cur field /cs nextPos:.
+            if eq shortSidAt /tokens /cur } u32:2214
+                set /cur wrapAdd /cur u64:1.
+                set /closed true.
+            else
+                const exprStep/es readSrExpr? /tokens /cur /line.
+                bufPush /stmts srBlockItem:expr field /es val:.
+                set /cur field /es nextPos:.
+        if not /closed
+            return result/option/exprStep:err error:parseFailure.
+        const l/srBlockItem/slist bufFreeze /stmts.
+        if eq len /slist } u64:0
+            return
+                result/option/exprStep:ok
+                    option/exprStep:some
+                        structNew exprStep:
+                            val: mkBaseExpr /ekNop /sp
+                            nextPos: /cur
+                        }.
+        const srExpr/base mkBaseExpr /ekBlock /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val: with /base stmts: /slist
+                        nextPos: /cur
+                    }.
+    if eq /sid u32:2448
+        const exprStep/cs readSrExpr? /tokens /next /line.
+        const exprStep/ts
+            readSrExpr? /tokens field /cs nextPos: } /line.
+        const exprStep/es
+            readSrExpr? /tokens field /ts nextPos: } /line.
+        const srExpr/base mkBaseExpr /ekIf /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with /base args:
+                                l/srExpr:
+                                    field /cs val:
+                                    field /ts val:
+                                    field /es val:
+                                }
+                        nextPos: field /es nextPos:
+                    }.
+    if eq /sid u32:2449
+        const exprStep/cs readSrExpr? /tokens /next /line.
+        const exprStep/bs
+            readSrExpr? /tokens field /cs nextPos: } /line.
+        const srExpr/base mkBaseExpr /ekWhile /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with /base args:
+                                l/srExpr:
+                                    field /cs val:
+                                    field /bs val:
+                                }
+                        nextPos: field /bs nextPos:
+                    }.
+    if eq /sid u32:2450
+        const typeStep/ts readSrType? /tokens /next.
+        const strStep/ns readIdentS? /tokens field /ts nextPos:.
+        const exprStep/ls
+            readSrExpr? /tokens field /ns nextPos: } /line.
+        const exprStep/bs
+            readSrExpr? /tokens field /ls nextPos: } /line.
+        const srExpr/base mkBaseExpr /ekForEach /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val:
+                            with
+                                with
+                                    with /base types:
+                                        l/srType:
+                                            field /ts val:
+                                        }
+                                    strVal:
+                                    field /ns val:
+                                args:
+                                l/srExpr:
+                                    field /ls val:
+                                    field /bs val:
+                                }
+                        nextPos: field /bs nextPos:
+                    }.
+    if
+            or
+                eq /sid u32:2451
+                or
+                    eq /sid u32:2452
+                    or eq /sid u32:2454 } eq /sid u32:2455
+        const u8/ek
+            if eq /sid u32:2451
+                /ekBreak.
+            elif eq /sid u32:2452
+                /ekContinue.
+            elif eq /sid u32:2454
+                /ekFault.
+            else
+                /ekNop.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val: mkBaseExpr /ek /sp
+                        nextPos: /next
+                    }.
+    if eq /sid u32:2453
+        let u64/cur /next.
+        let l/srExpr/rarg l/srExpr: }.
+        if eq shortSidAt /tokens /cur } u32:316
+            set /cur wrapAdd /cur u64:1.
+        else
+            const exprStep/vs readSrExpr? /tokens /cur /line.
+            set /rarg l/srExpr: field /vs val: } }.
+            set /cur field /vs nextPos:.
+        const srExpr/base mkBaseExpr /ekReturn /sp.
+        return
+            result/option/exprStep:ok
+                option/exprStep:some
+                    structNew exprStep:
+                        val: with /base args: /rarg
+                        nextPos: /cur
+                    }.
+    result/option/exprStep:ok option/exprStep:none.
+
+: Reads a single StageL 3 / StageR 3 expression starting at `pos`.
+pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
+    if ge /pos len /tokens
+        return result/exprStep:err error:parseFailure.
+    const srSpan/sp spanAt /line /pos.
+    const u32/sid shortSidAt /tokens /pos.
+    const u64/next wrapAdd /pos u64:1.
+    if or eq /sid u32:517 } eq /sid u32:518
+        const srExpr/base mkBaseExpr /ekBool /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val: with /base boolVal: eq /sid u32:517
+                    nextPos: /next
+                }.
+    if eq /sid u32:6
+        const intLitStep/is readTypedIntLit? /tokens /pos.
+        const srExpr/base mkBaseExpr /ekInt /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val: with /base intVal: field /is val:
+                    nextPos: field /is nextPos:
+                }.
+    if eq /sid u32:203
+        const bytesStep/bs readBinaryBytes? /tokens /pos.
+        const srExpr/base mkBaseExpr /ekBytes /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val: with /base bytesVal: field /bs val:
+                    nextPos: field /bs nextPos:
+                }.
+    if eq /sid u32:2578
+        const typeStep/ts readSrType? /tokens /next.
+        let u64/cur field /ts nextPos:.
+        let buf/srExpr/elems bufNew srExpr: u64:4.
+        const u64/n len /tokens.
+        while and lt /cur /n } ne shortSidAt /tokens /cur } u32:2579
+            const exprStep/es readSrExpr? /tokens /cur /line.
+            bufPush /elems field /es val:.
+            set /cur field /es nextPos:.
+        set /cur expectShortSid? /tokens /cur u32:2579.
+        const srExpr/base mkBaseExpr /ekList /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val:
+                        with
+                            with /base types:
+                                l/srType: field /ts val: } }
+                            args:
+                            bufFreeze /elems
+                    nextPos: /cur
+                }.
+    if eq /sid u32:2215
+        const u64Step/ls readDcNumberU64? /tokens /next.
+        const u64/arity field /ls val:.
+        let u64/cur field /ls nextPos:.
+        let u64/skipped u64:0.
+        while
+                and
+                    lt /skipped /arity
+                    peekStartsSrOrGeneralType /tokens /cur
+            set /cur skipOneTypeOrSrType? /tokens /cur.
+            set /skipped wrapAdd /skipped u64:1.
+        let buf/srExpr/elems bufNew srExpr: /arity.
+        let u64/i u64:0.
+        while lt /i /arity
+            if gt /i u64:0
+                set /cur expectShortSid? /tokens /cur u32:312.
+            const exprStep/es readSrExpr? /tokens /cur /line.
+            bufPush /elems field /es val:.
+            set /cur field /es nextPos:.
+            set /i wrapAdd /i u64:1.
+        set /cur expectShortSid? /tokens /cur u32:2216.
+        const srExpr/base mkBaseExpr /ekTupleNew /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val: with /base args: bufFreeze /elems
+                    nextPos: /cur
+                }.
+    if eq /sid u32:2219
+        const symStep/ss readSymTarget? /tokens /next.
+        let u64/cur field /ss nextPos:.
+        let buf/srExpr/fields bufNew srExpr: u64:4.
+        const u64/n len /tokens.
+        let b/closed false.
+        while and lt /cur /n } not /closed
+            if eq shortSidAt /tokens /cur } u32:2220
+                set /cur wrapAdd /cur u64:1.
+                set /closed true.
+            else
+                const exprStep/fs readSrExpr? /tokens /cur /line.
+                bufPush /fields field /fs val:.
+                set /cur field /fs nextPos:.
+        const l/srExpr/flist bufFreeze /fields.
+        if or not /closed } eq len /flist } u64:0
+            return result/exprStep:err error:parseFailure.
+        const srExpr/base mkBaseExpr /ekStructNew /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val:
+                        with
+                            with /base sym: field /ss val:
+                            args:
+                            /flist
+                    nextPos: /cur
+                }.
+    if eq /sid u32:2547
+        const exprStep/bs readSrExpr? /tokens /next /line.
+        const u64Step/is readDcNumberU64? /tokens field /bs nextPos:.
+        const u32/idx conv? u32: field /is val:.
+        const srExpr/base mkBaseExpr /ekField /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val:
+                        with
+                            with /base args:
+                                l/srExpr: field /bs val: } }
+                            auxU32:
+                            /idx
+                    nextPos: field /is nextPos:
+                }.
+    if eq /sid u32:2548
+        const exprStep/bs readSrExpr? /tokens /next /line.
+        const u64Step/is readDcNumberU64? /tokens field /bs nextPos:.
+        const exprStep/vs
+            readSrExpr? /tokens field /is nextPos: } /line.
+        const u32/idx conv? u32: field /is val:.
+        const srExpr/base mkBaseExpr /ekWith /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val:
+                        with
+                            with /base args:
+                                l/srExpr:
+                                    field /bs val:
+                                    field /vs val:
+                                }
+                            auxU32:
+                            /idx
+                    nextPos: field /vs nextPos:
+                }.
+    if eq /sid u32:2580
+        const typeStep/ts readSrType? /tokens /next.
+        const exprStep/cs
+            readSrExpr? /tokens field /ts nextPos: } /line.
+        const srExpr/base mkBaseExpr /ekBufNew /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val:
+                        with
+                            with /base types:
+                                l/srType: field /ts val: } }
+                            args:
+                            l/srExpr: field /cs val: } }
+                    nextPos: field /cs nextPos:
+                }.
+    if or eq /sid u32:2587 } eq /sid u32:2588
+        const exprStep/es readSrExpr? /tokens /next /line.
+        const typeStep/ts readSrType? /tokens field /es nextPos:.
+        const u8/ek if eq /sid u32:2587 } /ekConv /ekBitcast.
+        const srExpr/base mkBaseExpr /ek /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val:
+                        with
+                            with /base args:
+                                l/srExpr: field /es val: } }
+                            types:
+                            l/srType: field /ts val: } }
+                    nextPos: field /ts nextPos:
+                }.
+    if isSome unaryKeywordFromSid /sid
+        const exprStep/os readSrExpr? /tokens /next /line.
+        const srExpr/base mkBaseExpr /ekUnary /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val:
+                        with
+                            with /base auxU32: /sid
+                            args:
+                            l/srExpr: field /os val: } }
+                    nextPos: field /os nextPos:
+                }.
+    if isSome binaryKeywordFromSid /sid
+        const exprStep/ls readSrExpr? /tokens /next /line.
+        const exprStep/rs
+            readSrExpr? /tokens field /ls nextPos: } /line.
+        const srExpr/base mkBaseExpr /ekBinary /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val:
+                        with
+                            with /base auxU32: /sid
+                            args:
+                            l/srExpr:
+                                field /ls val:
+                                field /rs val:
+                            }
+                    nextPos: field /rs nextPos:
+                }.
+    if isSome ternaryKeywordFromSid /sid
+        const exprStep/r1 readSrExpr? /tokens /next /line.
+        const exprStep/r2
+            readSrExpr? /tokens field /r1 nextPos: } /line.
+        const exprStep/r3
+            readSrExpr? /tokens field /r2 nextPos: } /line.
+        const srExpr/base mkBaseExpr /ekTernary /sp.
+        return
+            result/exprStep:ok
+                structNew exprStep:
+                    val:
+                        with
+                            with /base auxU32: /sid
+                            args:
+                            l/srExpr:
+                                field /r1 val:
+                                field /r2 val:
+                                field /r3 val:
+                            }
+                    nextPos: field /r3 nextPos:
+                }.
+    match tryReadControlOrCallExpr? /tokens /pos /sid /line
+        case some exprStep/es: return result/exprStep:ok /es.
+        case none: nop.
+    match tryReadStageRExpr? /tokens /pos /sid /line
+        case some exprStep/es: return result/exprStep:ok /es.
+        case none: result/exprStep:err error:parseFailure.
+
+: Reads a single top-level declaration (`Dc 2199`, `2200`, `2217`,
+: `2203`, `2223`, `2224`, `2230`) starting at `pos`.
+pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
+        l/srComment/commentsBefore
+    const srSpan/sp spanAt /line /pos.
+    const u32/sid shortSidAt /tokens /pos.
+    const u64/next wrapAdd /pos u64:1.
+    if or eq /sid u32:2200 } eq /sid u32:2199
+        const b/isPub eq /sid u32:2200.
+        const optDcStep/ods readOptAtomDc? /tokens /next.
+        const typeStep/ts readSrType? /tokens field /ods nextPos:.
+        const strStep/ns readIdentS? /tokens field /ts nextPos:.
+        const exprStep/vs
+            readSrExpr? /tokens field /ns nextPos: } /line.
+        return
+            result/topDeclStep:ok
+                structNew topDeclStep:
+                    val:
+                        srTopDecl:topValue
+                            structNew srTopValueDecl:
+                                isPub: /isPub
+                                pubDcSyntax:
+                                    isPubDcSyntax /isPub
+                                        field /ods val:
+                                dcId: field /ods val:
+                                ty: field /ts val:
+                                name: field /ns val:
+                                value: field /vs val:
+                                commentsBefore: /commentsBefore
+                                span: /sp
+                            }
+                    nextPos: field /vs nextPos:
+                }.
+    if eq /sid u32:2217
+        const boolStep/pbs readBoolTok? /tokens /next.
+        const optDcStep/ods
+            readOptAtomDc? /tokens field /pbs nextPos:.
+        const strStep/ns readIdentS? /tokens field /ods nextPos:.
+        let u64/cur field /ns nextPos:.
+        let buf/srType/fields bufNew srType: u64:4.
+        const u64/n len /tokens.
+        let b/closed false.
+        while and lt /cur /n } not /closed
+            if eq shortSidAt /tokens /cur } u32:2218
+                set /cur wrapAdd /cur u64:1.
+                set /closed true.
+            else
+                const typeStep/ts readSrType? /tokens /cur.
+                bufPush /fields field /ts val:.
+                set /cur field /ts nextPos:.
+        const l/srType/flist bufFreeze /fields.
+        if or not /closed } eq len /flist } u64:0
+            return result/topDeclStep:err error:parseFailure.
+        return
+            result/topDeclStep:ok
+                structNew topDeclStep:
+                    val:
+                        srTopDecl:posStruct
+                            structNew srPosStructDecl:
+                                isPub: field /pbs val:
+                                pubDcSyntax:
+                                    isPubDcSyntax
+                                        field /pbs val:
+                                        field /ods val:
+                                dcId: field /ods val:
+                                name: field /ns val:
+                                fields: /flist
+                                inlineBody: true
+                                commentsBefore: /commentsBefore
+                                span: /sp
+                            }
+                    nextPos: /cur
+                }.
+    if eq /sid u32:2203
+        const routineStep/rs
+            readSrRoutine? /tokens /pos /line /commentsBefore.
+        return
+            result/topDeclStep:ok
+                structNew topDeclStep:
+                    val: srTopDecl:routine field /rs val:
+                    nextPos: field /rs nextPos:
+                }.
+    if eq /sid u32:2223
+        const boolStep/pbs readBoolTok? /tokens /next.
+        const boolStep/obs readBoolTok? /tokens field /pbs nextPos:.
+        const optDcStep/ods
+            readOptAtomDc? /tokens field /obs nextPos:.
+        const typeStep/ts readSrType? /tokens field /ods nextPos:.
+        const strStep/ns readIdentS? /tokens field /ts nextPos:.
+        return
+            result/topDeclStep:ok
+                structNew topDeclStep:
+                    val:
+                        srTopDecl:brandType
+                            structNew srBrandDecl:
+                                isPub: field /pbs val:
+                                pubDcSyntax:
+                                    isPubDcSyntax
+                                        field /pbs val:
+                                        field /ods val:
+                                isOpaque: field /obs val:
+                                dcId: field /ods val:
+                                innerTy: field /ts val:
+                                name: field /ns val:
+                                commentsBefore: /commentsBefore
+                                span: /sp
+                            }
+                    nextPos: field /ns nextPos:
+                }.
+    if eq /sid u32:2224
+        const boolStep/pbs readBoolTok? /tokens /next.
+        const optDcStep/ods
+            readOptAtomDc? /tokens field /pbs nextPos:.
+        const strStep/ns readIdentS? /tokens field /ods nextPos:.
+        let u64/cur field /ns nextPos:.
+        let buf/srFieldDecl/fields bufNew srFieldDecl: u64:4.
+        const u64/n len /tokens.
+        let b/closed false.
+        while and lt /cur /n } not /closed
+            const commentsStep/fcs
+                collectComments? /tokens /cur /line.
+            set /cur field /fcs nextPos:.
+            if eq shortSidAt /tokens /cur } u32:2225
+                set /cur wrapAdd /cur u64:1.
+                set /closed true.
+            else
+                const srSpan/fsp spanAt /line /cur.
+                set /cur expectShortSid? /tokens /cur u32:2226.
+                const typeStep/fts readSrType? /tokens /cur.
+                const strStep/fns
+                    readIdentS? /tokens field /fts nextPos:.
+                bufPush /fields
+                    structNew srFieldDecl:
+                        ty: field /fts val:
+                        name: field /fns val:
+                        commentsBefore: field /fcs val:
+                        span: /fsp
+                    }.
+                set /cur field /fns nextPos:.
+        const l/srFieldDecl/flist bufFreeze /fields.
+        if or not /closed } eq len /flist } u64:0
+            return result/topDeclStep:err error:parseFailure.
+        return
+            result/topDeclStep:ok
+                structNew topDeclStep:
+                    val:
+                        srTopDecl:namedStruct
+                            structNew srNamedStructDecl:
+                                isPub: field /pbs val:
+                                pubDcSyntax:
+                                    isPubDcSyntax
+                                        field /pbs val:
+                                        field /ods val:
+                                dcId: field /ods val:
+                                name: field /ns val:
+                                fields: /flist
+                                inlineBody: true
+                                commentsBefore: /commentsBefore
+                                span: /sp
+                            }
+                    nextPos: /cur
+                }.
+    if eq /sid u32:2230
+        const boolStep/pbs readBoolTok? /tokens /next.
+        const optDcStep/ods
+            readOptAtomDc? /tokens field /pbs nextPos:.
+        const strStep/ns readIdentS? /tokens field /ods nextPos:.
+        let u64/cur field /ns nextPos:.
+        let buf/srEnumVarDecl/vars bufNew srEnumVarDecl: u64:4.
+        const u64/n len /tokens.
+        let b/closed false.
+        while and lt /cur /n } not /closed
+            const commentsStep/vcs
+                collectComments? /tokens /cur /line.
+            set /cur field /vcs nextPos:.
+            if eq shortSidAt /tokens /cur } u32:2231
+                set /cur wrapAdd /cur u64:1.
+                set /closed true.
+            else
+                const srSpan/vsp spanAt /line /cur.
+                set /cur expectShortSid? /tokens /cur u32:2232.
+                const optTypeStep/pts readOptSrType? /tokens /cur.
+                const strStep/vns
+                    readIdentS? /tokens field /pts nextPos:.
+                bufPush /vars
+                    structNew srEnumVarDecl:
+                        name: field /vns val:
+                        payload: field /pts val:
+                        commentsBefore: field /vcs val:
+                        span: /vsp
+                    }.
+                set /cur field /vns nextPos:.
+        if not /closed
+            return result/topDeclStep:err error:parseFailure.
+        return
+            result/topDeclStep:ok
+                structNew topDeclStep:
+                    val:
+                        srTopDecl:enumDecl
+                            structNew srEnumDecl:
+                                isPub: field /pbs val:
+                                pubDcSyntax:
+                                    isPubDcSyntax
+                                        field /pbs val:
+                                        field /ods val:
+                                dcId: field /ods val:
+                                name: field /ns val:
+                                variants: bufFreeze /vars
+                                inlineBody: true
+                                commentsBefore: /commentsBefore
+                                span: /sp
+                            }
+                    nextPos: /cur
+                }.
+    result/topDeclStep:err error:parseFailure.
+
+: Reads a `Dc 2192..2193` (StageL 3) or `Dc 2221..2222` (StageR 3)
+: module starting at `pos`.
+pub v/result/moduleStep/readSrModule l/dc/tokens u64/pos u64/line
+    const u32/openSid shortSidAt /tokens /pos.
+    let b/isStageR false.
+    let u32/closeSid u32:2193.
+    if eq /openSid u32:2192
+        set /isStageR false.
+        set /closeSid u32:2193.
+    elif eq /openSid u32:2221
+        set /isStageR true.
+        set /closeSid u32:2222.
+    else
+        return result/moduleStep:err error:parseFailure.
+    const commentsStep/lcs
+        collectComments? /tokens wrapAdd /pos u64:1 } /line.
+    let u64/cur field /lcs nextPos:.
+    let option/l/s/nsOpt option/l/s:none.
+    if eq shortSidAt /tokens /cur } u32:316
+        set /cur wrapAdd /cur u64:1.
+    elif eq shortSidAt /tokens /cur } u32:2194
+        const strListStep/ps
+            readFilePathSegs? /tokens wrapAdd /cur u64:1.
+        set /nsOpt option/l/s:some field /ps val:.
+        set /cur field /ps nextPos:.
+    else
+        return result/moduleStep:err error:parseFailure.
+    let buf/srUseDecl/uses bufNew srUseDecl: u64:4.
+    let l/srComment/carried l/srComment: }.
+    const u64/n len /tokens.
+    while lt /cur /n
+        const commentsStep/ucs collectComments? /tokens /cur /line.
+        set /carried concat /carried field /ucs val:.
+        set /cur field /ucs nextPos:.
+        if ge /cur /n
+            return result/moduleStep:err error:parseFailure.
+        if ne shortSidAt /tokens /cur } u32:2195 } break.
+        const srSpan/usp spanAt /line /cur.
+        const strListStep/ups
+            readFilePathSegs? /tokens wrapAdd /cur u64:1.
+        set /cur field /ups nextPos:.
+        let buf/srUseItem/uitems bufNew srUseItem: u64:4.
+        let b/uclosed false.
+        while and lt /cur /n } not /uclosed
+            const u32/usid shortSidAt /tokens /cur.
+            if eq /usid u32:2196
+                set /cur wrapAdd /cur u64:1.
+                set /uclosed true.
+            else
+                if ne /usid u32:2197
+                    return result/moduleStep:err error:parseFailure.
+                const srSpan/isp spanAt /line wrapAdd /cur u64:1.
+                const symStep/ts
+                    readSymTarget? /tokens wrapAdd /cur u64:1.
+                set /cur field /ts nextPos:.
+                let option/s/aliasOpt option/s:none.
+                if eq shortSidAt /tokens /cur } u32:316
+                    set /cur wrapAdd /cur u64:1.
+                else
+                    const strStep/as readIdentS? /tokens /cur.
+                    set /aliasOpt option/s:some field /as val:.
+                    set /cur field /as nextPos:.
+                bufPush /uitems
+                    structNew srUseItem:
+                        target: field /ts val:
+                        alias: /aliasOpt
+                        span: /isp
+                    }.
+        if not /uclosed
+            return result/moduleStep:err error:parseFailure.
+        bufPush /uses
+            structNew srUseDecl:
+                path: field /ups val:
+                items: bufFreeze /uitems
+                commentsBefore: /carried
+                span: /usp
+            }.
+        set /carried l/srComment: }.
+    let buf/srTopDecl/items bufNew srTopDecl: u64:16.
+    let b/mclosed false.
+    while and lt /cur /n } not /mclosed
+        const commentsStep/ics collectComments? /tokens /cur /line.
+        set /carried concat /carried field /ics val:.
+        set /cur field /ics nextPos:.
+        if ge /cur /n
+            return result/moduleStep:err error:parseFailure.
+        if eq shortSidAt /tokens /cur } /closeSid
+            set /cur wrapAdd /cur u64:1.
+            foreach srComment/c: /carried
+                bufPush /items srTopDecl:comment /c.
+            set /mclosed true.
+        else
+            const topDeclStep/tds
+                readSrTopDecl? /tokens /cur /line /carried.
+            set /carried l/srComment: }.
+            const srTopDecl/td field /tds val:.
+            if not /isStageR
+                match /td
+                    case routine srRoutineDecl/rd:
+                        if field /rd isSlurpy:
+                            return
+                                result/moduleStep:err
+                                    error:parseFailure.
+                    else nop.
+            bufPush /items /td.
+            set /cur field /tds nextPos:.
+    if not /mclosed } return result/moduleStep:err error:parseFailure.
+    result/moduleStep:ok
+        structNew moduleStep:
+            val:
+                structNew srModule:
+                    isStageR: /isStageR
+                    namespace: /nsOpt
+                    uses: bufFreeze /uses
+                    leadingComments: field /lcs val:
+                    items: bufFreeze /items
+                }
+            nextPos: /cur
+        }.
+
+: Decodes a single complete `srModule` from `tokens`.
+pub v/result/srModule/decodeModuleFromDcTokens l/dc/tokens
+    const commentsStep/pre collectComments? /tokens u64:0 u64:1.
+    const moduleStep/ms
+        readSrModule? /tokens field /pre nextPos: } u64:1.
+    const commentsStep/post
+        collectComments? /tokens field /ms nextPos: } u64:1.
+    if ne field /post nextPos: } len /tokens
+        return result/srModule:err error:parseFailure.
+    const srModule/m field /ms val:.
+    if eq len field /pre val: } } u64:0
+        result/srModule:ok /m.
+    else
+        result/srModule:ok
+            with /m leadingComments:
+                concat field /pre val: } field /m leadingComments:.
+
+: Decodes a non-empty stream of one or more StageL/StageR `srModule`s.
+pub v/result/l/srModule/decodeModulesFromDcTokens l/dc/tokens
+    let buf/srModule/mods bufNew srModule: u64:4.
+    const u64/n len /tokens.
+    let u64/cur u64:0.
+    while lt /cur /n
+        const commentsStep/pre collectComments? /tokens /cur u64:1.
+        set /cur field /pre nextPos:.
+        if eq /cur /n } break.
+        const moduleStep/ms readSrModule? /tokens /cur u64:1.
+        const srModule/m field /ms val:.
+        const srModule/merged
+            if eq len field /pre val: } } u64:0
+                /m.
+            else
+                with /m leadingComments:
+                    concat
+                        field /pre val:
+                        field /m leadingComments:.
+        bufPush /mods /merged.
+        set /cur field /ms nextPos:.
+    const l/srModule/out bufFreeze /mods.
+    if eq len /out } u64:0
+        return result/l/srModule:err error:parseFailure.
+    result/l/srModule:ok /out.
+
+: Decodes a standalone top-level declaration at synthetic line `line`.
+pub v/result/srTopDecl/decodeTopDeclAtLine l/dc/tokens u64/line
+    const commentsStep/cs collectComments? /tokens u64:0 /line.
+    const topDeclStep/tds
+        readSrTopDecl? /tokens
+            field /cs nextPos:
+            /line
+            field /cs val:.
+    if ne field /tds nextPos: } len /tokens
+        return result/srTopDecl:err error:parseFailure.
+    result/srTopDecl:ok field /tds val:.
+
+: Decodes a standalone `Dc 2240..2241` routine value at synthetic
+: `line`.
+pub v/result/srAnonRoutine/decodeAnonRoutineAtLine l/dc/tokens
+        u64/line
+    const commentsStep/pre collectComments? /tokens u64:0 /line.
+    const anonRoutineStep/ars
+        readSrAnonRoutine? /tokens field /pre nextPos: } /line.
+    const commentsStep/post
+        collectComments? /tokens field /ars nextPos: } /line.
+    if ne field /post nextPos: } len /tokens
+        return result/srAnonRoutine:err error:parseFailure.
+    result/srAnonRoutine:ok field /ars val:.
+
+: Decodes a standalone `Dc 2206..2207` test suite at synthetic `line`.
+pub v/result/l/srTestBlock/decodeTestSuiteAtLine l/dc/tokens u64/line
+    const commentsStep/pre collectComments? /tokens u64:0 /line.
+    const testBlockStep/tbs
+        readSrTestBlock? /tokens field /pre nextPos: } /line.
+    const commentsStep/post
+        collectComments? /tokens field /tbs nextPos: } /line.
+    if ne field /post nextPos: } len /tokens
+        return result/l/srTestBlock:err error:parseFailure.
+    result/l/srTestBlock:ok l/srTestBlock: field /tbs val: } }.
+
+: Restores outer `Dc 2242` / `Dc 599` (`EnclosingRoutine`) call
+: targets
+: in `expr` back to `srSymTarget:ident selfName` (without descending
+: into nested `ekRoutineDecl` or `ekAnonRoutine` bodies).
+pub v/srExpr/restoreOuterSelfRefsInExpr srExpr/expr s/selfName
+    const u8/k field /expr kind:.
+    if or eq /k /ekRoutineDecl } eq /k /ekAnonRoutine
+        return /expr.
+    let buf/srExpr/abuf bufNew srExpr: len field /expr args:.
+    foreach srExpr/a: field /expr args:
+        bufPush /abuf restoreOuterSelfRefsInExpr /a /selfName.
+    let buf/srFieldInit/fbuf
+        bufNew srFieldInit: len field /expr fields:.
+    foreach srFieldInit/fi: field /expr fields:
+        bufPush /fbuf
+            with /fi val:
+                restoreOuterSelfRefsInExpr field /fi val: } /selfName.
+    let buf/srMatchArm/mbuf bufNew srMatchArm: len field /expr arms:.
+    foreach srMatchArm/ma: field /expr arms:
+        bufPush /mbuf
+            with /ma body:
+                restoreOuterSelfRefsInExpr
+                    field /ma body:
+                    /selfName.
+    let buf/srBlockItem/sbuf
+        bufNew srBlockItem: len field /expr stmts:.
+    foreach srBlockItem/bi: field /expr stmts:
+        match /bi
+            case comment srComment/c:
+                bufPush /sbuf srBlockItem:comment /c.
+            case expr srExpr/sub:
+                bufPush /sbuf
+                    srBlockItem:expr
+                        restoreOuterSelfRefsInExpr /sub /selfName.
+    let srSymTarget/newSym field /expr sym:.
+    if eq /k /ekCall
+        match /newSym
+            case dcId dc/d:
+                if isEnclosingRoutineTokenDc /d
+                    set /newSym srSymTarget:ident /selfName.
+            case ident s/_n: nop.
+    with
+        with
+            with
+                with
+                    with /expr sym: /newSym
+                    args:
+                    bufFreeze /abuf
+                fields:
+                bufFreeze /fbuf
+            arms:
+            bufFreeze /mbuf
+        stmts:
+        bufFreeze /sbuf.

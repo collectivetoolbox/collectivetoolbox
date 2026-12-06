@@ -1,0 +1,531 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: StageR 3 (`f657` -> `f660` `.sri3`) source normalizer and normalized
+: literal decoder into the 32-character intermediate alphabet (`A-Z`,
+: `/`, `:`, space, newline, `"`, `.`).
+ns std/formats/stager/normalize.
+
+: Step result `(chunk, nextPos)` when scanning a literal or comment.
+struct normStep: l/u8/chunk u64/nextPos.
+
+: Returns `true` iff `b` belongs to the 32-character `.sri3`
+: intermediate alphabet (`A-Z`, `/`, `:`, `' '`, `'\n'`, `'"'`,
+: `'.'`).
+pub v/b/isSri3Byte u8/b
+    test
+        in u8:65
+        out true
+        in u8:90
+        out true
+        in u8:97
+        out false
+        in u8:63
+        out false
+    or
+        and ge /b u8:65 } le /b u8:90
+        or
+            eq /b u8:47
+            or
+                eq /b u8:58
+                or
+                    eq /b u8:32
+                    or eq /b u8:10 } or eq /b u8:34 } eq /b u8:46.
+
+: Returns `true` iff `b` is a UTF-8 continuation byte (`0x80..=0xBF`).
+v/b/isUtf8Cont u8/b
+    and ge /b u8:128 } le /b u8:191.
+
+: Validates strict UTF-8 encoding of `bytes` (rejecting surrogates and
+: overlong/truncated sequences, matching `std::str::from_utf8`).
+pub v/b/isValidUtf8Bytes l/u8/bytes
+    test
+        in b"Hi @256@!"
+        out true
+        in b"/xc3/xa9"
+        out true
+        in b"/xed/xa0/x80"
+        out false
+        in b"/xff"
+        out false
+    const u64/n len /bytes.
+    let u64/i u64:0.
+    while lt /i /n
+        const u8/b0
+            match get /bytes /i
+                case some u8/v: /v.
+                case none: return false.
+        if le /b0 u8:127
+            set /i wrapAdd /i u64:1.
+        elif and ge /b0 u8:194 } le /b0 u8:223
+            const u8/b1
+                match get /bytes wrapAdd /i u64:1
+                    case some u8/v: /v.
+                    case none: return false.
+            if not isUtf8Cont /b1 } } return false.
+            set /i wrapAdd /i u64:2.
+        elif and ge /b0 u8:224 } le /b0 u8:239
+            const u8/b1
+                match get /bytes wrapAdd /i u64:1
+                    case some u8/v: /v.
+                    case none: return false.
+            const u8/b2
+                match get /bytes wrapAdd /i u64:2
+                    case some u8/v: /v.
+                    case none: return false.
+            if not isUtf8Cont /b2 } } return false.
+            if eq /b0 u8:224
+                if or lt /b1 u8:160 } gt /b1 u8:191 } } return false.
+            elif eq /b0 u8:237
+                if or lt /b1 u8:128 } gt /b1 u8:159 } } return false.
+            elif not isUtf8Cont /b1
+                return false.
+            set /i wrapAdd /i u64:3.
+        elif and ge /b0 u8:240 } le /b0 u8:244
+            const u8/b1
+                match get /bytes wrapAdd /i u64:1
+                    case some u8/v: /v.
+                    case none: return false.
+            const u8/b2
+                match get /bytes wrapAdd /i u64:2
+                    case some u8/v: /v.
+                    case none: return false.
+            const u8/b3
+                match get /bytes wrapAdd /i u64:3
+                    case some u8/v: /v.
+                    case none: return false.
+            if not and isUtf8Cont /b2 } isUtf8Cont /b3
+                return false.
+            if eq /b0 u8:240
+                if or lt /b1 u8:144 } gt /b1 u8:191 } } return false.
+            elif eq /b0 u8:244
+                if or lt /b1 u8:128 } gt /b1 u8:143 } } return false.
+            elif not isUtf8Cont /b1
+                return false.
+            set /i wrapAdd /i u64:4.
+        else
+            return false.
+    true.
+
+: Decodes a single hexadecimal digit byte into `0..=15`.
+v/option/u8/hexNibble u8/b
+    if and ge /b u8:48 } le /b u8:57
+        option/u8:some wrapSub /b u8:48.
+    elif and ge /b u8:97 } le /b u8:102
+        option/u8:some wrapAdd wrapSub /b u8:97 } u8:10.
+    elif and ge /b u8:65 } le /b u8:70
+        option/u8:some wrapAdd wrapSub /b u8:65 } u8:10.
+    else
+        option/u8:none.
+
+: Encodes `byte` as `/X<HI><LO>` with `<HI>,<LO>` in `'A'..='P'`.
+v/l/u8/sri3HexByteEscape u8/byte
+    : Reason for fallback: shift count u32:4 < 8-bit width of u8, so
+    : shr never fails.
+    const u8/hi wrapAdd u8:65 unwrapOr shr /byte u32:4 } u8:0.
+    const u8/lo wrapAdd u8:65 bitAnd /byte u8:15.
+    l/u8: u8:47 u8:88 /hi /lo }.
+
+: Encodes an ASCII digit `'0'..='9'` outside literals as `N:<A-J>:`.
+v/l/u8/sri3DigitToken u8/digitByte
+    const u8/shifted wrapAdd u8:65 wrapSub /digitByte u8:48.
+    l/u8: u8:78 u8:58 /shifted u8:58 }.
+
+: Escapes a disallowed comment byte `raw` as `:CHAR:<shifted_dec>:`.
+v/l/u8/sri3CommentCharEscape u8/raw
+    let buf/u8/out bufNew u8: u64:10.
+    bufExtend /out b":CHAR:".
+    if ge /raw u8:100
+        : Reason for fallback: divisor u8:100 is a non-zero constant.
+        const u8/d2 unwrapOr div /raw u8:100 } u8:0.
+        bufPush /out wrapAdd u8:65 /d2.
+    if ge /raw u8:10
+        : Reason for fallback: divisors u8:10 and u8:10 are non-zero.
+        const u8/q10 unwrapOr div /raw u8:10 } u8:0.
+        : Reason for fallback: divisor u8:10 is a non-zero constant.
+        const u8/d1 unwrapOr mod /q10 u8:10 } u8:0.
+        bufPush /out wrapAdd u8:65 /d1.
+    : Reason for fallback: divisor u8:10 is a non-zero constant.
+    const u8/d0 unwrapOr mod /raw u8:10 } u8:0.
+    bufPush /out wrapAdd u8:65 /d0.
+    bufPush /out u8:58.
+    bufFreeze /out.
+
+: Normalizes one quoted `b"..."` or `"..."` literal starting right
+: after the opening quote (`pos`), returning `(chunk, nextPos)`.
+v/result/normStep/normalizeQuotedLiteral l/u8/input u64/startPos
+        b/allowRawUtf8 l/u8/prefix
+    let buf/u8/out bufNew u8: u64:32.
+    bufExtend /out /prefix.
+    const u64/n len /input.
+    let u64/pos /startPos.
+    let b/closed false.
+    while and lt /pos /n } not /closed
+        const u8/b
+            match get /input /pos
+                case some u8/v: /v.
+                case none:
+                    return result/normStep:err error:parseFailure.
+        set /pos wrapAdd /pos u64:1.
+        if eq /b u8:34
+            bufPush /out u8:34.
+            set /closed true.
+        elif or eq /b u8:13 } eq /b u8:10
+            return result/normStep:err error:parseFailure.
+        if eq /b u8:47
+            const u8/esc okOr? get /input /pos } error:parseFailure.
+            set /pos wrapAdd /pos u64:1.
+            if eq /esc u8:34
+                bufExtend /out b"///"".
+            elif eq /esc u8:47
+                bufExtend /out b"////".
+            elif eq /esc u8:48
+                bufExtend /out sri3HexByteEscape u8:0.
+            elif eq /esc u8:97
+                bufExtend /out b"//A".
+            elif eq /esc u8:98
+                bufExtend /out b"//B".
+            elif eq /esc u8:116
+                bufExtend /out b"//T".
+            elif eq /esc u8:110
+                bufExtend /out b"//N".
+            elif eq /esc u8:118
+                bufExtend /out b"//V".
+            elif eq /esc u8:102
+                bufExtend /out b"//F".
+            elif eq /esc u8:114
+                bufExtend /out b"//R".
+            elif eq /esc u8:120
+                const u8/h0
+                    okOr? get /input /pos } error:parseFailure.
+                const u8/h1
+                    okOr?
+                        get /input wrapAdd /pos u64:1
+                        error:parseFailure.
+                set /pos wrapAdd /pos u64:2.
+                const u8/n0 okOr? hexNibble /h0 } error:parseFailure.
+                const u8/n1 okOr? hexNibble /h1 } error:parseFailure.
+                : Reason for fallback: n0 <= 15 so shl by u32:4 fits
+                : u8.
+                const u8/hiSh unwrapOr shl /n0 u32:4 } u8:0.
+                bufExtend /out sri3HexByteEscape bitOr /hiSh /n1.
+            else
+                return result/normStep:err error:parseFailure.
+        elif
+                or
+                    and ge /b u8:65 } le /b u8:90
+                    or eq /b u8:32 } or eq /b u8:58 } eq /b u8:46
+            bufPush /out /b.
+        elif and ge /b u8:33 } le /b u8:126
+            bufExtend /out sri3HexByteEscape /b.
+        elif and ge /b u8:128 } /allowRawUtf8
+            bufExtend /out sri3HexByteEscape /b.
+        else
+            return result/normStep:err error:parseFailure.
+    if not /closed } return result/normStep:err error:parseFailure.
+    result/normStep:ok
+        structNew normStep: chunk: bufFreeze /out } nextPos: /pos }.
+
+: Returns `true` iff `input[pos..]` starts a `: ` / `:\n` / `:`-EOF
+: line comment.
+v/b/isCommentStartAt l/u8/input u64/pos
+    if ne get /input /pos } option/u8:some u8:58 } } return false.
+    match get /input wrapAdd /pos u64:1
+        case none: true.
+        case some u8/nx:
+            or eq /nx u8:32 } or eq /nx u8:13 } eq /nx u8:10.
+
+: Normalizes one line comment starting at `:` (`startPos`) through its
+: terminating newline or EOF.
+v/normStep/normalizeLineComment l/u8/input u64/startPos
+    let buf/u8/out bufNew u8: u64:64.
+    bufPush /out u8:58.
+    const u64/n len /input.
+    let u64/pos wrapAdd /startPos u64:1.
+    while lt /pos /n
+        const u8/cb
+            match get /input /pos
+                case some u8/v: /v.
+                case none: u8:10.
+        if eq /cb u8:13
+            set /pos wrapAdd /pos u64:1.
+            if eq get /input /pos } option/u8:some u8:10
+                set /pos wrapAdd /pos u64:1.
+            bufPush /out u8:10.
+            break.
+        if eq /cb u8:10
+            set /pos wrapAdd /pos u64:1.
+            bufPush /out u8:10.
+            break.
+        set /pos wrapAdd /pos u64:1.
+        if and ge /cb u8:97 } le /cb u8:122
+            bufPush /out wrapSub /cb u8:32.
+        elif
+                or
+                    and ge /cb u8:65 } le /cb u8:90
+                    or
+                        eq /cb u8:32
+                        or
+                            eq /cb u8:46
+                            or eq /cb u8:47 } eq /cb u8:58
+            bufPush /out /cb.
+        elif eq /cb u8:59
+            bufPush /out u8:46.
+        elif and ge /cb u8:48 } le /cb u8:57
+            bufExtend /out sri3DigitToken /cb.
+        else
+            bufExtend /out sri3CommentCharEscape /cb.
+    structNew normStep: chunk: bufFreeze /out } nextPos: /pos }.
+
+: Returns `true` iff `b` is ASCII alphanumeric or `'}'` (valid byte
+: immediately preceding trailing `?` in StageR 3).
+v/b/isValidBeforeQmark u8/b
+    or
+        and ge /b u8:48 } le /b u8:57
+        or
+            and ge /b u8:65 } le /b u8:90
+            or and ge /b u8:97 } le /b u8:122 } } eq /b u8:125.
+
+: Returns `true` iff `pos` in `input` is a valid delimiter immediately
+: following trailing `?` in StageR 3.
+v/b/isValidAfterQmark l/u8/input u64/pos
+    match get /input /pos
+        case none: true.
+        case some u8/nb:
+            if
+                    or
+                        eq /nb u8:32
+                        or
+                            eq /nb u8:13
+                            or
+                                eq /nb u8:10
+                                or
+                                    eq /nb u8:46
+                                    or eq /nb u8:59 } eq /nb u8:125
+                true.
+            elif eq /nb u8:58
+                eq
+                    get /input wrapAdd /pos u64:1
+                    option/u8:some u8:58.
+            else
+                false.
+
+: Normalizes StageR 3 (`.sr3` -> `.sri3`) source bytes into the
+: 32-character intermediate alphabet (`A-Z`, `/`, `:`, space, newline,
+: `"`, `.`), matching `stagel3.rs::normalize_stager3`.
+pub v/result/l/u8/normalizeStager3 l/u8/input
+    test
+        in b"add? //x get? //xs //idx;/n"
+        out result/l/u8:ok b"ADD// //X GET// //XS //IDX./n"
+        in b"i32:-42./n"
+        out result/l/u8:ok b"IN:D:N:C::N:M:N:E:N:C:./n"
+        in b"?bad./n"
+        out result/l/u8:err error:parseFailure
+        in b"foo?bar./n"
+        out result/l/u8:err error:parseFailure
+        in b"u32?:1./n"
+        out result/l/u8:err error:parseFailure
+        in b"t/"abc/""
+        out result/l/u8:err error:parseFailure
+    if not isValidUtf8Bytes /input
+        return result/l/u8:err error:invalidEncoding.
+    const u64/n len /input.
+    let buf/u8/out bufNew u8: /n.
+    let u64/pos u64:0.
+    let b/atLineStart true.
+    let b/atExprBoundary true.
+    while lt /pos /n
+        const u8/raw okOr? get /input /pos } error:parseFailure.
+        if eq /raw u8:13
+            set /pos wrapAdd /pos u64:1.
+            if eq get /input /pos } option/u8:some u8:10
+                set /pos wrapAdd /pos u64:1.
+            bufPush /out u8:10.
+            set /atLineStart true.
+            set /atExprBoundary true.
+        elif eq /raw u8:10
+            set /pos wrapAdd /pos u64:1.
+            bufPush /out u8:10.
+            set /atLineStart true.
+            set /atExprBoundary true.
+        elif and /atLineStart isCommentStartAt /input /pos
+            const normStep/cs normalizeLineComment /input /pos.
+            bufExtend /out field /cs chunk:.
+            set /pos field /cs nextPos:.
+            set /atLineStart true.
+            set /atExprBoundary true.
+        elif eq /raw u8:32
+            set /pos wrapAdd /pos u64:1.
+            bufPush /out u8:32.
+            set /atExprBoundary true.
+        else
+            set /atLineStart false.
+            if
+                    and /atExprBoundary
+                        and
+                            or eq /raw u8:98 } eq /raw u8:66
+                            eq
+                                get /input wrapAdd /pos u64:1
+                                option/u8:some u8:34
+                const normStep/bs
+                    normalizeQuotedLiteral? /input
+                        wrapAdd /pos u64:2
+                        false
+                        b"B/"".
+                bufExtend /out field /bs chunk:.
+                set /pos field /bs nextPos:.
+                set /atExprBoundary false.
+            elif eq /raw u8:34
+                if not /atExprBoundary
+                    return result/l/u8:err error:parseFailure.
+                const normStep/ds
+                    normalizeQuotedLiteral? /input
+                        wrapAdd /pos u64:1
+                        true
+                        b"/"".
+                bufExtend /out field /ds chunk:.
+                set /pos field /ds nextPos:.
+                set /atExprBoundary false.
+            else
+                set /pos wrapAdd /pos u64:1.
+                if or eq /raw u8:59 } eq /raw u8:46
+                    bufPush /out u8:46.
+                    set /atExprBoundary true.
+                elif eq /raw u8:125
+                    bufExtend /out b"::".
+                    set /atExprBoundary true.
+                elif eq /raw u8:58
+                    bufPush /out u8:58.
+                    const option/u8/n0 get /input /pos.
+                    const option/u8/n1 get /input wrapAdd /pos u64:1.
+                    const b/isSignedNum
+                        match /n0
+                            case none: false.
+                            case some u8/c0:
+                                and
+                                    eq /c0 u8:45
+                                    match /n1
+                                        case none: false.
+                                        case some u8/c1:
+                                            and
+                                                ge /c1 u8:48
+                                                le /c1 u8:57.
+                    if /isSignedNum
+                        set /pos wrapAdd /pos u64:1.
+                        bufExtend /out b"N:M:".
+                        set /atExprBoundary false.
+                    else
+                        set /atExprBoundary true.
+                elif eq /raw u8:47
+                    bufPush /out u8:47.
+                    set /atExprBoundary false.
+                elif eq /raw u8:63
+                    const b/prevOk
+                        if lt /pos u64:2
+                            false.
+                        else
+                            match get /input wrapSub /pos u64:2
+                                case none: false.
+                                case some u8/pb:
+                                    isValidBeforeQmark /pb.
+                    if
+                            or /atExprBoundary
+                                or
+                                    not /prevOk
+                                    not isValidAfterQmark /input /pos
+                        return result/l/u8:err error:parseFailure.
+                    bufPush /out u8:47.
+                    set /atExprBoundary false.
+                elif and ge /raw u8:97 } le /raw u8:122
+                    bufPush /out wrapSub /raw u8:32.
+                    set /atExprBoundary false.
+                elif and ge /raw u8:65 } le /raw u8:90
+                    bufPush /out /raw.
+                    set /atExprBoundary false.
+                elif and ge /raw u8:48 } le /raw u8:57
+                    bufExtend /out sri3DigitToken /raw.
+                    set /atExprBoundary false.
+                else
+                    return result/l/u8:err error:parseFailure.
+    result/l/u8:ok bufFreeze /out.
+
+: Decodes the normalized interior bytes (between `"` and `"`) of a
+: `.sri3` `B"..."` or `"..."` literal back into raw payload bytes.
+pub v/result/l/u8/decodeSri3LiteralBody l/u8/body
+    test
+        in b"A//XGC//XGD//XAA//N///"////"
+        out result/l/u8:ok b"Abc/0/n/"//"
+    let buf/u8/out bufNew u8: len /body.
+    const u64/n len /body.
+    let u64/pos u64:0.
+    while lt /pos /n
+        const u8/b okOr? get /body /pos } error:parseFailure.
+        set /pos wrapAdd /pos u64:1.
+        if eq /b u8:47
+            const u8/esc okOr? get /body /pos } error:parseFailure.
+            set /pos wrapAdd /pos u64:1.
+            if eq /esc u8:34
+                bufPush /out u8:34.
+            elif eq /esc u8:47
+                bufPush /out u8:47.
+            elif eq /esc u8:65
+                bufPush /out u8:7.
+            elif eq /esc u8:66
+                bufPush /out u8:8.
+            elif eq /esc u8:84
+                bufPush /out u8:9.
+            elif eq /esc u8:78
+                bufPush /out u8:10.
+            elif eq /esc u8:86
+                bufPush /out u8:11.
+            elif eq /esc u8:70
+                bufPush /out u8:12.
+            elif eq /esc u8:82
+                bufPush /out u8:13.
+            elif eq /esc u8:88
+                const u8/hi okOr? get /body /pos } error:parseFailure.
+                const u8/lo
+                    okOr?
+                        get /body wrapAdd /pos u64:1
+                        error:parseFailure.
+                set /pos wrapAdd /pos u64:2.
+                if
+                        or
+                            lt /hi u8:65
+                            or
+                                gt /hi u8:80
+                                or lt /lo u8:65 } gt /lo u8:80
+                    return result/l/u8:err error:parseFailure.
+                : Reason for fallback: hi - 65 <= 15 so shl by u32:4
+                : fits in u8.
+                const u8/hiSh
+                    unwrapOr shl wrapSub /hi u8:65 } u32:4 } u8:0.
+                bufPush /out bitOr /hiSh wrapSub /lo u8:65.
+            else
+                return result/l/u8:err error:parseFailure.
+        elif
+                or
+                    and ge /b u8:65 } le /b u8:90
+                    or eq /b u8:32 } or eq /b u8:58 } eq /b u8:46
+            bufPush /out /b.
+        else
+            return result/l/u8:err error:parseFailure.
+    result/l/u8:ok bufFreeze /out.

@@ -1,0 +1,818 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Primitive Token Document Character (`l/dc`) readers for identifiers,
+: comments, file paths, static types, numbers, and binary frames
+: (`std/formats/stager/decode_prim`).
+ns std/formats/stager/decode_prim.
+use std/dcs: classifyDc dcKind dcShort dcFormat formatId }.
+use std/formats/stager/ast:
+    srSpan srComment srSymTarget srTypeRef srTypeKind srType srIntLit
+    mkPrimType mkUnaryType
+}.
+
+: Sentinel `u32` returned when a token is not in the queried Short or
+: Format Dc region.
+pub u32/noRoleId u32:4294967295.
+
+: Decoded `(dc, nextPos)` step.
+pub struct dcStep: dc/val u64/nextPos.
+
+: Decoded `(option/dc, nextPos)` step.
+pub struct optDcStep: option/dc/val u64/nextPos.
+
+: Decoded `(b, nextPos)` step.
+pub struct boolStep: b/val u64/nextPos.
+
+: Decoded `(s, nextPos)` step.
+pub struct strStep: s/val u64/nextPos.
+
+: Decoded `(l/s, nextPos)` step.
+pub struct strListStep: l/s/val u64/nextPos.
+
+: Decoded `(l/dc, nextPos)` step.
+pub struct dcsListStep: l/dc/val u64/nextPos.
+
+: Decoded `(l/u8, nextPos)` step.
+pub struct bytesStep: l/u8/val u64/nextPos.
+
+: Decoded `(u64, nextPos)` step.
+pub struct u64Step: u64/val u64/nextPos.
+
+: Decoded `(int, nextPos)` step.
+pub struct intStep: int/val u64/nextPos.
+
+: Decoded `(srIntLit, nextPos)` step.
+pub struct intLitStep: srIntLit/val u64/nextPos.
+
+: Decoded `(srSymTarget, nextPos)` step.
+pub struct symStep: srSymTarget/val u64/nextPos.
+
+: Decoded `(srTypeRef, nextPos)` step.
+pub struct typeRefStep: srTypeRef/val u64/nextPos.
+
+: Decoded `(srType, nextPos)` step.
+pub struct typeStep: srType/val u64/nextPos.
+
+: Decoded `(option/srType, nextPos)` step.
+pub struct optTypeStep: option/srType/val u64/nextPos.
+
+: Decoded `(l/srComment, nextPos)` step.
+pub struct commentsStep: l/srComment/val u64/nextPos.
+
+: Builds a synthetic `srSpan` at `(line, pos + 1)` matching Rust
+: `Decoder::span`.
+pub v/srSpan/spanAt u64/line u64/pos
+    structNew srSpan:
+        line: if eq /line u64:0 } u64:1 /line
+        col: wrapAdd /pos u64:1
+    }.
+
+: Returns the Short Dc ID at `pos` in `tokens`, or `noRoleId`.
+pub v/u32/shortSidAt l/dc/tokens u64/pos
+    match get /tokens /pos
+        case none: /noRoleId.
+        case some dc/c:
+            match dcShort /c
+                case some u32/sid: /sid.
+                case none: /noRoleId.
+
+: Returns the Format ID `u32` at `pos` in `tokens`, or `noRoleId`.
+pub v/u32/formatIdAt l/dc/tokens u64/pos
+    match get /tokens /pos
+        case none: /noRoleId.
+        case some dc/c:
+            match classifyDc /c
+                case format formatId/fid:
+                    match
+                            dcShort
+                                dcFromU128
+                                    wrapSub
+                                        u128FromDc /c
+                                        u128:1114112
+                        case some u32/id: /id.
+                        case none: /noRoleId.
+                else /noRoleId.
+
+: Returns `true` iff `(isPub, dcOpt)` uses `pub dc/<shorthand>` syntax
+: (Short or Format Dc).
+pub v/b/isPubDcSyntax b/isPub option/dc/dcOpt
+    if not /isPub } return false.
+    match /dcOpt
+        case none: false.
+        case some dc/d: or isSome dcShort /d } } isSome dcFormat /d.
+
+: Expects Short Dc `expectedSid` at `pos`, returning `pos + 1`.
+pub v/result/u64/expectShortSid l/dc/tokens u64/pos u32/expectedSid
+    if eq shortSidAt /tokens /pos } /expectedSid
+        result/u64:ok wrapAdd /pos u64:1.
+    else
+        result/u64:err error:parseFailure.
+
+: Reads a boolean token (`Dc 517` true or `Dc 518` false) at `pos`.
+pub v/result/boolStep/readBoolTok l/dc/tokens u64/pos
+    const u32/sid shortSidAt /tokens /pos.
+    if eq /sid u32:517
+        result/boolStep:ok
+            structNew boolStep:
+                val: true
+                nextPos: wrapAdd /pos u64:1
+            }.
+    elif eq /sid u32:518
+        result/boolStep:ok
+            structNew boolStep:
+                val: false
+                nextPos: wrapAdd /pos u64:1
+            }.
+    else
+        result/boolStep:err error:parseFailure.
+
+: Reads a single atom `dc` at `pos` (consuming `Dc 255` escape or
+: `Dc 2239` quote if present).
+pub v/result/dcStep/readAtomDc l/dc/tokens u64/pos
+    const dc/tok okOr? get /tokens /pos } error:parseFailure.
+    const u32/sid shortSidAt /tokens /pos.
+    if eq /sid u32:255
+        const dc/esc
+            okOr?
+                get /tokens wrapAdd /pos u64:1
+                error:parseFailure.
+        result/dcStep:ok
+            structNew dcStep:
+                val: /esc
+                nextPos: wrapAdd /pos u64:2
+            }.
+    elif eq /sid u32:2239
+        const u64/p1 wrapAdd /pos u64:1.
+        if eq shortSidAt /tokens /p1 } u32:255
+            const dc/esc2
+                okOr?
+                    get /tokens wrapAdd /pos u64:2
+                    error:parseFailure.
+            result/dcStep:ok
+                structNew dcStep:
+                    val: /esc2
+                    nextPos: wrapAdd /pos u64:3
+                }.
+        else
+            const dc/q okOr? get /tokens /p1 } error:parseFailure.
+            result/dcStep:ok
+                structNew dcStep:
+                    val: /q
+                    nextPos: wrapAdd /pos u64:2
+                }.
+    else
+        result/dcStep:ok
+            structNew dcStep:
+                val: /tok
+                nextPos: wrapAdd /pos u64:1
+            }.
+
+: Reads an optional atom `dc` (`Dc 316` -> `none`, else `readAtomDc`).
+pub v/result/optDcStep/readOptAtomDc l/dc/tokens u64/pos
+    if eq shortSidAt /tokens /pos } u32:316
+        result/optDcStep:ok
+            structNew optDcStep:
+                val: option/dc:none
+                nextPos: wrapAdd /pos u64:1
+            }.
+    else
+        const dcStep/ds readAtomDc? /tokens /pos.
+        result/optDcStep:ok
+            structNew optDcStep:
+                val: option/dc:some field /ds val:
+                nextPos: field /ds nextPos:
+            }.
+
+: Checks that `c` is a valid Unicode scalar value (`<= 0x10FFFF`, not
+: a
+: surrogate `0xD800..=0xDFFF`).
+v/b/isUnicodeScalarDc dc/c
+    const u128/u u128FromDc /c.
+    and
+        le /u u128:1114111
+        not and ge /u u128:55296 } le /u u128:57343.
+
+: Reads a `Dc 270 .. Dc 271` identifier at `pos` into `s`.
+pub v/result/strStep/readIdentS l/dc/tokens u64/pos
+    let u64/cur expectShortSid? /tokens /pos u32:270.
+    let buf/dc/out bufNew dc: u64:16.
+    const u64/n len /tokens.
+    let b/closed false.
+    while and lt /cur /n } not /closed
+        const u32/sid shortSidAt /tokens /cur.
+        if eq /sid u32:271
+            set /cur wrapAdd /cur u64:1.
+            set /closed true.
+        else
+            const dc/ch
+                if eq /sid u32:255
+                    const dc/ec
+                        okOr?
+                            get /tokens wrapAdd /cur u64:1
+                            error:parseFailure.
+                    set /cur wrapAdd /cur u64:2.
+                    /ec.
+                else
+                    const dc/rc
+                        okOr? get /tokens /cur } error:parseFailure.
+                    set /cur wrapAdd /cur u64:1.
+                    /rc.
+            if not isUnicodeScalarDc /ch
+                return result/strStep:err error:invalidEncoding.
+            bufPush /out /ch.
+    if not /closed } return result/strStep:err error:parseFailure.
+    const l/dc/chars bufFreeze /out.
+    if eq len /chars } u64:0
+        return result/strStep:err error:parseFailure.
+    result/strStep:ok
+        structNew strStep:
+            val: sFromDcs conv dcs: /chars
+            nextPos: /cur
+        }.
+
+: Reads `srSymTarget` (`Dc 270` ident or atom `dc`) at `pos`.
+pub v/result/symStep/readSymTarget l/dc/tokens u64/pos
+    if eq shortSidAt /tokens /pos } u32:270
+        const strStep/is readIdentS? /tokens /pos.
+        result/symStep:ok
+            structNew symStep:
+                val: srSymTarget:ident field /is val:
+                nextPos: field /is nextPos:
+            }.
+    else
+        const dcStep/ds readAtomDc? /tokens /pos.
+        result/symStep:ok
+            structNew symStep:
+                val: srSymTarget:dcId field /ds val:
+                nextPos: field /ds nextPos:
+            }.
+
+: Reads `srTypeRef` (`Dc 270` ident or atom `dc`) at `pos`.
+pub v/result/typeRefStep/readTypeRef l/dc/tokens u64/pos
+    if eq shortSidAt /tokens /pos } u32:270
+        const strStep/is readIdentS? /tokens /pos.
+        result/typeRefStep:ok
+            structNew typeRefStep:
+                val: srTypeRef:ident field /is val:
+                nextPos: field /is nextPos:
+            }.
+    else
+        const dcStep/ds readAtomDc? /tokens /pos.
+        result/typeRefStep:ok
+            structNew typeRefStep:
+                val: srTypeRef:dcId field /ds val:
+                nextPos: field /ds nextPos:
+            }.
+
+: Reads escaped literal payload `l/dc` up to unescaped `Dc 261`
+: (`EndLiteral`).
+pub v/result/dcsListStep/readEscapedLiteralDcs l/dc/tokens
+        u64/startPos
+    let buf/dc/out bufNew dc: u64:16.
+    const u64/n len /tokens.
+    let u64/cur /startPos.
+    let b/closed false.
+    while and lt /cur /n } not /closed
+        const u32/sid shortSidAt /tokens /cur.
+        if eq /sid u32:261
+            set /cur wrapAdd /cur u64:1.
+            set /closed true.
+        elif eq /sid u32:255
+            const dc/ec
+                okOr?
+                    get /tokens wrapAdd /cur u64:1
+                    error:parseFailure.
+            bufPush /out /ec.
+            set /cur wrapAdd /cur u64:2.
+        else
+            const dc/rc okOr? get /tokens /cur } error:parseFailure.
+            bufPush /out /rc.
+            set /cur wrapAdd /cur u64:1.
+    if not /closed } return result/dcsListStep:err error:parseFailure.
+    result/dcsListStep:ok
+        structNew dcsListStep: val: bufFreeze /out } nextPos: /cur }.
+
+: Collects consecutive single-line (`Dc 246`/`247`..`248`) or block
+: (`Dc 249`/`250`..`251`) comments starting at `pos`.
+pub v/result/commentsStep/collectComments l/dc/tokens u64/pos u64/line
+    let buf/srComment/out bufNew srComment: u64:4.
+    const u64/n len /tokens.
+    let u64/cur /pos.
+    while lt /cur /n
+        const u32/sid shortSidAt /tokens /cur.
+        const b/isSingle or eq /sid u32:246 } eq /sid u32:247.
+        const b/isBlock or eq /sid u32:249 } eq /sid u32:250.
+        if not or /isSingle /isBlock } } break.
+        const u32/closeSid if /isSingle u32:248 u32:251.
+        const b/inline or eq /sid u32:246 } eq /sid u32:249.
+        const srSpan/sp spanAt /line /cur.
+        set /cur wrapAdd /cur u64:1.
+        let buf/dc/txt bufNew dc: u64:32.
+        let b/closed false.
+        while and lt /cur /n } not /closed
+            const u32/csid shortSidAt /tokens /cur.
+            if eq /csid /closeSid
+                set /cur wrapAdd /cur u64:1.
+                set /closed true.
+            else
+                const dc/ch
+                    if eq /csid u32:255
+                        const dc/ec
+                            okOr?
+                                get /tokens wrapAdd /cur u64:1
+                                error:parseFailure.
+                        set /cur wrapAdd /cur u64:2.
+                        /ec.
+                    else
+                        const dc/rc
+                            okOr?
+                                get /tokens /cur
+                                error:parseFailure.
+                        set /cur wrapAdd /cur u64:1.
+                        /rc.
+                if not isUnicodeScalarDc /ch
+                    return
+                        result/commentsStep:err error:invalidEncoding.
+                bufPush /txt /ch.
+        if not /closed
+            return result/commentsStep:err error:parseFailure.
+        const l/dc/tchars bufFreeze /txt.
+        const s/tstr
+            if eq /tchars l/dc: dc:u20 }
+                "".
+            else
+                sFromDcs conv dcs: /tchars.
+        bufPush /out
+            structNew srComment:
+                inline: /inline
+                text: /tstr
+                span: /sp
+            }.
+    result/commentsStep:ok
+        structNew commentsStep: val: bufFreeze /out } nextPos: /cur }.
+
+: Reads one `f228` (`FileName`) segment inside a `f229` (`FilePath`).
+v/result/strStep/readFileNameSeg l/dc/tokens u64/pos
+    let u64/cur expectShortSid? /tokens /pos u32:511.
+    if ne formatIdAt /tokens /cur } u32:228
+        return result/strStep:err error:parseFailure.
+    set /cur expectShortSid? /tokens wrapAdd /cur u64:1 } u32:260.
+    set /cur expectShortSid? /tokens /cur u32:262.
+    set /cur expectShortSid? /tokens /cur u32:264.
+    set /cur expectShortSid? /tokens /cur u32:263.
+    const dcsListStep/raw readEscapedLiteralDcs? /tokens /cur.
+    foreach dc/ch: field /raw val:
+        if not isUnicodeScalarDc /ch
+            return result/strStep:err error:invalidEncoding.
+    set /cur expectShortSid? /tokens field /raw nextPos: } u32:512.
+    result/strStep:ok
+        structNew strStep:
+            val: sFromDcs conv dcs: field /raw val:
+            nextPos: /cur
+        }.
+
+: Reads a canonical `f229` (`FilePath`) Token Dc sequence into path
+: segments `l/s`.
+pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
+    let u64/cur expectShortSid? /tokens /pos u32:511.
+    if ne formatIdAt /tokens /cur } u32:229
+        return result/strListStep:err error:parseFailure.
+    set /cur expectShortSid? /tokens wrapAdd /cur u64:1 } u32:310.
+    if
+            and
+                eq shortSidAt /tokens /cur } u32:516
+                eq formatIdAt /tokens wrapAdd /cur u64:1 } } u32:228
+        set /cur wrapAdd /cur u64:2.
+        if eq shortSidAt /tokens /cur } u32:513
+            set /cur wrapAdd /cur u64:1.
+    let buf/s/segs bufNew s: u64:4.
+    const u64/n len /tokens.
+    let b/closed false.
+    while and lt /cur /n } not /closed
+        const u32/sid shortSidAt /tokens /cur.
+        if eq /sid u32:311
+            set /cur wrapAdd /cur u64:1.
+            set /closed true.
+        elif eq /sid u32:513
+            set /cur wrapAdd /cur u64:1.
+        else
+            const strStep/ss readFileNameSeg? /tokens /cur.
+            bufPush /segs field /ss val:.
+            set /cur field /ss nextPos:.
+    if not /closed } return result/strListStep:err error:parseFailure.
+    set /cur expectShortSid? /tokens /cur u32:512.
+    const l/s/frozen bufFreeze /segs.
+    if eq len /frozen } u64:0
+        return result/strListStep:err error:parseFailure.
+    result/strListStep:ok
+        structNew strListStep: val: /frozen nextPos: /cur }.
+
+: Converts a Base64 numeral digit `dc` (`Dc 127 .. Dc 190` or padding
+: `Dc 195`) to `0..=64` (`64` = padding `Dc 195`).
+v/result/u8/base64DigitVal dc/tok
+    const u32/sid okOr? dcShort /tok } error:parseFailure.
+    if and ge /sid u32:127 } le /sid u32:190
+        result/u8:ok conv? u8: wrapSub /sid u32:127.
+    elif eq /sid u32:195
+        result/u8:ok u8:64.
+    else
+        result/u8:err error:parseFailure.
+
+: Reads a `Dc 6 [f199] ... Dc 7` non-negative integer as `u64`.
+pub v/result/u64Step/readDcNumberU64 l/dc/tokens u64/pos
+    let u64/cur expectShortSid? /tokens /pos u32:6.
+    if eq formatIdAt /tokens /cur } u32:199
+        set /cur wrapAdd /cur u64:1.
+    if eq shortSidAt /tokens /cur } u32:11
+        return result/u64Step:err error:parseFailure.
+    const u64/n len /tokens.
+    let u64/acc u64:0.
+    let u64/digits u64:0.
+    let b/closed false.
+    while and lt /cur /n } not /closed
+        if eq shortSidAt /tokens /cur } u32:7
+            set /cur wrapAdd /cur u64:1.
+            set /closed true.
+        else
+            const dc/dt okOr? get /tokens /cur } error:parseFailure.
+            const u8/dig base64DigitVal? /dt.
+            if ge /dig u8:64
+                return result/u64Step:err error:parseFailure.
+            const u64/prod mul? /acc u64:64.
+            set /acc add? /prod conv u64: /dig.
+            set /digits wrapAdd /digits u64:1.
+            set /cur wrapAdd /cur u64:1.
+    if or not /closed } eq /digits u64:0
+        return result/u64Step:err error:parseFailure.
+    result/u64Step:ok structNew u64Step: val: /acc nextPos: /cur }.
+
+: Reads a typed integer literal (`Dc 6 <fmt> [Dc 11] <digits> Dc 7`)
+: into `srIntLit`.
+pub v/result/intLitStep/readTypedIntLit l/dc/tokens u64/pos
+    let u64/cur expectShortSid? /tokens /pos u32:6.
+    const u32/fmt formatIdAt /tokens /cur.
+    if eq /fmt /noRoleId
+        return result/intLitStep:err error:parseFailure.
+    set /cur wrapAdd /cur u64:1.
+    const b/isNeg eq shortSidAt /tokens /cur } u32:11.
+    if /isNeg set /cur wrapAdd /cur u64:1.
+    const u64/n len /tokens.
+    let int/mag int:0.
+    let u64/digits u64:0.
+    let b/closed false.
+    while and lt /cur /n } not /closed
+        if eq shortSidAt /tokens /cur } u32:7
+            set /cur wrapAdd /cur u64:1.
+            set /closed true.
+        else
+            const dc/dt okOr? get /tokens /cur } error:parseFailure.
+            const u8/dig base64DigitVal? /dt.
+            if ge /dig u8:64
+                return result/intLitStep:err error:parseFailure.
+            set /mag add mul /mag int:64 } conv int: /dig.
+            set /digits wrapAdd /digits u64:1.
+            set /cur wrapAdd /cur u64:1.
+    if or not /closed } eq /digits u64:0
+        return result/intLitStep:err error:parseFailure.
+    if and /isNeg eq /mag int:0
+        return result/intLitStep:err error:parseFailure.
+    const int/signed if /isNeg neg /mag } /mag.
+    const srIntLit/lit
+        if eq /fmt u32:199
+            srIntLit:intVal /signed.
+        elif eq /fmt u32:203
+            if /isNeg return result/intLitStep:err error:overflow.
+            srIntLit:u8Val conv? u8: /signed.
+        elif eq /fmt u32:207
+            if /isNeg return result/intLitStep:err error:overflow.
+            srIntLit:u32Val conv? u32: /signed.
+        elif eq /fmt u32:209
+            if /isNeg return result/intLitStep:err error:overflow.
+            srIntLit:u64Val conv? u64: /signed.
+        elif eq /fmt u32:211
+            if /isNeg return result/intLitStep:err error:overflow.
+            srIntLit:u128Val conv? u128: /signed.
+        elif eq /fmt u32:208
+            srIntLit:i32Val conv? i32: /signed.
+        elif eq /fmt u32:210
+            srIntLit:i64Val conv? i64: /signed.
+        elif eq /fmt u32:212
+            srIntLit:i128Val conv? i128: /signed.
+        else
+            return result/intLitStep:err error:parseFailure.
+    result/intLitStep:ok
+        structNew intLitStep: val: /lit nextPos: /cur }.
+
+: Decodes a `Dc 203 .. Dc 204` encapsulated binary byte literal.
+pub v/result/bytesStep/readBinaryBytes l/dc/tokens u64/pos
+    let u64/cur expectShortSid? /tokens /pos u32:203.
+    let option/u64/expLen option/u64:none.
+    if eq shortSidAt /tokens /cur } u32:6
+        const u64Step/ls readDcNumberU64? /tokens /cur.
+        set /expLen option/u64:some field /ls val:.
+        set /cur field /ls nextPos:.
+    let buf/u8/digs bufNew u8: u64:16.
+    const u64/n len /tokens.
+    let b/closed false.
+    while and lt /cur /n } not /closed
+        if eq shortSidAt /tokens /cur } u32:204
+            set /cur wrapAdd /cur u64:1.
+            set /closed true.
+        else
+            const dc/dt okOr? get /tokens /cur } error:parseFailure.
+            bufPush /digs base64DigitVal? /dt.
+            set /cur wrapAdd /cur u64:1.
+    if not /closed } return result/bytesStep:err error:parseFailure.
+    const l/u8/dlist bufFreeze /digs.
+    const u64/dn len /dlist.
+    : Reason for fallback: divisor u64:4 is non-zero.
+    if ne unwrapOr mod /dn u64:4 } u64:1 } u64:0
+        return result/bytesStep:err error:parseFailure.
+    let buf/u8/bytes bufNew u8: /dn.
+    let u64/di u64:0.
+    while lt /di /dn
+        const u8/d0 okOr? get /dlist /di } error:parseFailure.
+        const u8/d1
+            okOr? get /dlist wrapAdd /di u64:1 } } error:parseFailure.
+        const u8/d2
+            okOr? get /dlist wrapAdd /di u64:2 } } error:parseFailure.
+        const u8/d3
+            okOr? get /dlist wrapAdd /di u64:3 } } error:parseFailure.
+        if or ge /d0 u8:64 } ge /d1 u8:64
+            return result/bytesStep:err error:parseFailure.
+        : Reason for fallback: d0 < 64 and shift counts < 8 fit in u8.
+        const u8/b0Hi unwrapOr shl /d0 u32:2 } u8:0.
+        : Reason for fallback: shift count u32:4 < 8 fits in u8.
+        const u8/b0Lo unwrapOr shr /d1 u32:4 } u8:0.
+        bufPush /bytes bitOr /b0Hi /b0Lo.
+        if lt /d2 u8:64
+            : Reason for fallback: (d1 & 15) <= 15 so shl 4 fits in
+            : u8.
+            const u8/b1Hi
+                unwrapOr shl bitAnd /d1 u8:15 } u32:4 } u8:0.
+            : Reason for fallback: shift count u32:2 < 8 fits in u8.
+            const u8/b1Lo unwrapOr shr /d2 u32:2 } u8:0.
+            bufPush /bytes bitOr /b1Hi /b1Lo.
+            if lt /d3 u8:64
+                : Reason for fallback: (d2 & 3) <= 3 so shl 6 fits u8.
+                const u8/b2Hi
+                    unwrapOr shl bitAnd /d2 u8:3 } u32:6 } u8:0.
+                bufPush /bytes bitOr /b2Hi /d3.
+        elif lt /d3 u8:64
+            return result/bytesStep:err error:parseFailure.
+        set /di wrapAdd /di u64:4.
+    const l/u8/outBytes bufFreeze /bytes.
+    match /expLen
+        case none: nop.
+        case some u64/exp:
+            if ne len /outBytes } /exp
+                return result/bytesStep:err error:parseFailure.
+    result/bytesStep:ok
+        structNew bytesStep: val: /outBytes nextPos: /cur }.
+
+: Returns `true` iff `tokens[pos]` starts a `[type]` or
+: `[stagel_type]`.
+pub v/b/peekStartsSrOrGeneralType l/dc/tokens u64/pos
+    if ne formatIdAt /tokens /pos } /noRoleId } return true.
+    const u32/sid shortSidAt /tokens /pos.
+    or
+        eq /sid u32:262
+        or
+            eq /sid u32:2576
+            or
+                eq /sid u32:2577
+                or
+                    eq /sid u32:2672
+                    or
+                        eq /sid u32:2673
+                        or
+                            eq /sid u32:640
+                            or
+                                eq /sid u32:264
+                                or
+                                    eq /sid u32:2674
+                                    or
+                                        eq /sid u32:2675
+                                        or
+                                            eq /sid u32:2676
+                                            or
+                                                eq /sid u32:2677
+                                                or
+                                                    eq /sid u32:2678
+                                                    eq /sid u32:2679.
+
+: Skips one `Dc 262 .. Dc 263` general type or one `srType` at `pos`.
+pub v/result/u64/skipOneTypeOrSrType l/dc/tokens u64/pos
+    if eq shortSidAt /tokens /pos } u32:262
+        let u64/depth u64:1.
+        let u64/cur wrapAdd /pos u64:1.
+        const u64/n len /tokens.
+        while and gt /depth u64:0 } lt /cur /n
+            const u32/sid shortSidAt /tokens /cur.
+            if eq /sid u32:255
+                if ge wrapAdd /cur u64:1 } /n
+                    return result/u64:err error:parseFailure.
+                set /cur wrapAdd /cur u64:2.
+            elif eq /sid u32:262
+                set /depth wrapAdd /depth u64:1.
+                set /cur wrapAdd /cur u64:1.
+            elif eq /sid u32:263
+                set /depth wrapSub /depth u64:1.
+                set /cur wrapAdd /cur u64:1.
+            else
+                set /cur wrapAdd /cur u64:1.
+        if ne /depth u64:0 } return result/u64:err error:parseFailure.
+        return result/u64:ok /cur.
+    const typeStep/ts readSrType? /tokens /pos.
+    result/u64:ok field /ts nextPos:.
+
+: Reads a canonical StageL 3 / StageR 3 static type at `pos`.
+pub v/result/typeStep/readSrType l/dc/tokens u64/pos
+    const u32/sid shortSidAt /tokens /pos.
+    const u64/next wrapAdd /pos u64:1.
+    if eq /sid u32:262
+        const typeStep/inner readSrType? /tokens /next.
+        const u64/endPos
+            expectShortSid? /tokens field /inner nextPos: } u32:263.
+        return
+            result/typeStep:ok
+                structNew typeStep:
+                    val: field /inner val:
+                    nextPos: /endPos
+                }.
+    if
+            or
+                eq /sid u32:2674
+                or
+                    eq /sid u32:2675
+                    or eq /sid u32:2576 } eq /sid u32:2577
+        const typeStep/inner readSrType? /tokens /next.
+        const srTypeKind/k
+            if eq /sid u32:2674
+                srTypeKind:option.
+            elif eq /sid u32:2675
+                srTypeKind:result.
+            elif eq /sid u32:2576
+                srTypeKind:list.
+            else
+                srTypeKind:buf.
+        return
+            result/typeStep:ok
+                structNew typeStep:
+                    val: mkUnaryType /k field /inner val:
+                    nextPos: field /inner nextPos:
+                }.
+    if eq /sid u32:2672
+        let u64/cur expectShortSid? /tokens /next u32:310.
+        if eq shortSidAt /tokens /cur } u32:6
+            const u64Step/ns readDcNumberU64? /tokens /cur.
+            set /cur field /ns nextPos:.
+        set /cur skipOneTypeOrSrType? /tokens /cur.
+        let buf/srType/elems bufNew srType: u64:4.
+        let b/expectElem true.
+        const u64/n len /tokens.
+        let b/closed false.
+        while and lt /cur /n } not /closed
+            const u32/lsid shortSidAt /tokens /cur.
+            if eq /lsid u32:311
+                set /cur wrapAdd /cur u64:1.
+                set /closed true.
+            elif eq /lsid u32:312
+                if /expectElem
+                    return result/typeStep:err error:parseFailure.
+                set /expectElem true.
+                set /cur wrapAdd /cur u64:1.
+            else
+                if not /expectElem
+                    return result/typeStep:err error:parseFailure.
+                const typeStep/es readSrType? /tokens /cur.
+                bufPush /elems field /es val:.
+                set /cur field /es nextPos:.
+                set /expectElem false.
+        if not /closed
+            return result/typeStep:err error:parseFailure.
+        return
+            result/typeStep:ok
+                structNew typeStep:
+                    val:
+                        structNew srType:
+                            kind: srTypeKind:tuple
+                            args: bufFreeze /elems
+                        }
+                    nextPos: /cur
+                }.
+    if or eq /sid u32:2673 } eq /sid u32:2679
+        const typeRefStep/trs readTypeRef? /tokens /next.
+        const srTypeKind/k
+            if eq /sid u32:2673
+                srTypeKind:structRef field /trs val:.
+            else
+                srTypeKind:nominalRef field /trs val:.
+        return
+            result/typeStep:ok
+                structNew typeStep:
+                    val: mkPrimType /k
+                    nextPos: field /trs nextPos:
+                }.
+    if eq /sid u32:640
+        return
+            result/typeStep:ok
+                structNew typeStep:
+                    val: mkPrimType srTypeKind:primDc
+                    nextPos: /next
+                }.
+    if eq /sid u32:264
+        return
+            result/typeStep:ok
+                structNew typeStep:
+                    val: mkPrimType srTypeKind:primDcs
+                    nextPos: /next
+                }.
+    if eq /sid u32:2676
+        return
+            result/typeStep:ok
+                structNew typeStep:
+                    val: mkPrimType srTypeKind:primError
+                    nextPos: /next
+                }.
+    if eq /sid u32:2677
+        return
+            result/typeStep:ok
+                structNew typeStep:
+                    val: mkPrimType srTypeKind:primView
+                    nextPos: /next
+                }.
+    if eq /sid u32:2678
+        return
+            result/typeStep:ok
+                structNew typeStep:
+                    val: mkPrimType srTypeKind:primCursor
+                    nextPos: /next
+                }.
+    const u32/fmt formatIdAt /tokens /pos.
+    const srTypeKind/fk
+        if eq /fmt u32:1424
+            srTypeKind:primB.
+        elif eq /fmt u32:203
+            srTypeKind:primU8.
+        elif eq /fmt u32:208
+            srTypeKind:primI32.
+        elif eq /fmt u32:207
+            srTypeKind:primU32.
+        elif eq /fmt u32:210
+            srTypeKind:primI64.
+        elif eq /fmt u32:209
+            srTypeKind:primU64.
+        elif eq /fmt u32:212
+            srTypeKind:primI128.
+        elif eq /fmt u32:211
+            srTypeKind:primU128.
+        elif eq /fmt u32:199
+            srTypeKind:primInt.
+        elif eq /fmt u32:345
+            srTypeKind:primRat.
+        elif eq /fmt u32:484
+            srTypeKind:primS.
+        elif eq /fmt u32:1425
+            srTypeKind:primVoid.
+        elif eq /fmt u32:1426
+            srTypeKind:primNever.
+        else
+            return result/typeStep:err error:parseFailure.
+    result/typeStep:ok
+        structNew typeStep: val: mkPrimType /fk } nextPos: /next }.
+
+: Reads an optional `srType` (`Dc 316` -> `none`, else `readSrType`).
+pub v/result/optTypeStep/readOptSrType l/dc/tokens u64/pos
+    if eq shortSidAt /tokens /pos } u32:316
+        result/optTypeStep:ok
+            structNew optTypeStep:
+                val: option/srType:none
+                nextPos: wrapAdd /pos u64:1
+            }.
+    else
+        const typeStep/ts readSrType? /tokens /pos.
+        result/optTypeStep:ok
+            structNew optTypeStep:
+                val: option/srType:some field /ts val:
+                nextPos: field /ts nextPos:
+            }.
