@@ -19,9 +19,10 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: StageR 3 (`f657` -> `f660` `.sri3`) source normalizer and normalized
-: literal decoder into the 32-character intermediate alphabet (`A-Z`,
-: `/`, `:`, space, newline, `"`, `.`).
+: StageL 3 (`f656` -> `f659` `.sli3`) and StageR 3 (`f657` -> `f660`
+: `.sri3`) source normalizer and normalized literal decoder into the
+: 32-character intermediate alphabet (`A-Z`, `/`, `:`, space, newline,
+: `"`, `.`).
 ns std/formats/stager/normalize.
 
 : Step result `(chunk, nextPos)` when scanning a literal or comment.
@@ -328,24 +329,12 @@ v/b/isValidAfterQmark l/u8/input u64/pos
             else
                 false.
 
-: Normalizes StageR 3 (`.sr3` -> `.sri3`) source bytes into the
+: Normalizes StageL 3 (`isStageR = false`, `.sl3` -> `.sli3`) or
+: StageR 3 (`isStageR = true`, `.sr3` -> `.sri3`) source bytes into the
 : 32-character intermediate alphabet (`A-Z`, `/`, `:`, space, newline,
-: `"`, `.`), matching `stagel3.rs::normalize_stager3`.
-pub v/result/l/u8/normalizeStager3 l/u8/input
-    test
-        in b"add? //x get? //xs //idx;/n"
-        out result/l/u8:ok b"ADD// //X GET// //XS //IDX./n"
-        in b"i32:-42./n"
-        out result/l/u8:ok b"IN:D:N:C::N:M:N:E:N:C:./n"
-        in b"?bad./n"
-        out result/l/u8:err error:parseFailure
-        in b"foo?bar./n"
-        out result/l/u8:err error:parseFailure
-        in b"u32?:1./n"
-        out result/l/u8:err error:parseFailure
-        in b"t/"abc/""
-        out result/l/u8:err error:parseFailure
-    if not isValidUtf8Bytes /input
+: `"`, `.`), matching `stagel3.rs::normalize_with_dialect`.
+pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
+    if and /isStageR not isValidUtf8Bytes /input
         return result/l/u8:err error:invalidEncoding.
     const u64/n len /input.
     let buf/u8/out bufNew u8: /n.
@@ -394,7 +383,7 @@ pub v/result/l/u8/normalizeStager3 l/u8/input
                 set /pos field /bs nextPos:.
                 set /atExprBoundary false.
             elif eq /raw u8:34
-                if not /atExprBoundary
+                if or not /atExprBoundary } not /isStageR
                     return result/l/u8:err error:parseFailure.
                 const normStep/ds
                     normalizeQuotedLiteral? /input
@@ -438,6 +427,8 @@ pub v/result/l/u8/normalizeStager3 l/u8/input
                     bufPush /out u8:47.
                     set /atExprBoundary false.
                 elif eq /raw u8:63
+                    if not /isStageR
+                        return result/l/u8:err error:parseFailure.
                     const b/prevOk
                         if lt /pos u64:2
                             false.
@@ -466,6 +457,39 @@ pub v/result/l/u8/normalizeStager3 l/u8/input
                 else
                     return result/l/u8:err error:parseFailure.
     result/l/u8:ok bufFreeze /out.
+
+: Normalizes StageL 3 (`.sl3` -> `.sli3`) source bytes, rejecting bare
+: `"..."` Dcts strings and `?` error-propagation syntax.
+pub v/result/l/u8/normalizeStagel3 l/u8/input
+    test
+        in b"add //x u32:42;/n"
+        out result/l/u8:ok b"ADD //X UN:D:N:C::N:E:N:C:./n"
+        in b"b/"Hi/"./n"
+        out result/l/u8:ok b"B/"H//XGI/"./n"
+        in b"/"srOnly/"./n"
+        out result/l/u8:err error:parseFailure
+        in b"add? //x //y./n"
+        out result/l/u8:err error:parseFailure
+    normalizeWithDialect /input false.
+
+: Normalizes StageR 3 (`.sr3` -> `.sri3`) source bytes into the
+: 32-character intermediate alphabet (`A-Z`, `/`, `:`, space, newline,
+: `"`, `.`), matching `stagel3.rs::normalize_stager3`.
+pub v/result/l/u8/normalizeStager3 l/u8/input
+    test
+        in b"add? //x get? //xs //idx;/n"
+        out result/l/u8:ok b"ADD// //X GET// //XS //IDX./n"
+        in b"i32:-42./n"
+        out result/l/u8:ok b"IN:D:N:C::N:M:N:E:N:C:./n"
+        in b"?bad./n"
+        out result/l/u8:err error:parseFailure
+        in b"foo?bar./n"
+        out result/l/u8:err error:parseFailure
+        in b"u32?:1./n"
+        out result/l/u8:err error:parseFailure
+        in b"t/"abc/""
+        out result/l/u8:err error:parseFailure
+    normalizeWithDialect /input true.
 
 : Decodes the normalized interior bytes (between `"` and `"`) of a
 : `.sri3` `B"..."` or `"..."` literal back into raw payload bytes.

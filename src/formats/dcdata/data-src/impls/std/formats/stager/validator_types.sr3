@@ -1,0 +1,1802 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: StageR 3 static type canonicalization, linear `buf/T` shape and
+: transitivity checks, unguarded recursive value-cycle detection,
+: structural equality predicates, Stage 1 carrier bridging, and
+: multi-stratum namespace overlay merging
+: (`std/formats/stager/validator_types`).
+ns std/formats/stager/validator_types.
+use std/dcs: cat formatDcShorthand dcShort dcFormat }.
+use std/formats/stager/ast:
+    srSpan srCanonTypeKey srTypeRef srTypeKind srType mkPrimType
+    mkUnaryType formatSrType
+}.
+use std/formats/stager/lint: u64ToDecS }.
+
+: `buf/T` policy: allowed locally (StageL 3 private positions).
+pub u8/bufPolicyLocalAllowed u8:0.
+
+: `buf/T` policy: disallowed anywhere in `ty`.
+pub u8/bufPolicyDisallowed u8:1.
+
+: `buf/T` policy: top-level `buf/T` allowed on StageR 3 `let buf/T/x`,
+: while inner `T` forbids `buf/T`.
+pub u8/bufPolicyStageRDirectOnly u8:2.
+
+: Void validation outcome (`:ok` or human-readable diagnostic `s/err`).
+pub enum vVoidRes:
+    :ok.
+    s/err.
+
+: `srType` validation outcome.
+pub enum vTypeRes:
+    srType/ok.
+    s/err.
+
+: `l/srType` validation outcome.
+pub enum vTypeListRes:
+    l/srType/ok.
+    s/err.
+
+: Canonicalized StageL 3 positional `struct` definition.
+pub struct srPosStructDef:
+    option/s/namespace.
+    s/originalName.
+    l/srType/fields.
+    b/isPub.
+    option/dc/dcId.
+    srSpan/span.
+
+: Canonicalized StageR 3 `brand` / module-opaque `type` definition.
+pub struct srBrandDef:
+    option/s/namespace.
+    s/originalName.
+    b/isOpaque.
+    srType/innerTy.
+    b/isPub.
+    option/dc/dcId.
+    srSpan/span.
+
+: Canonicalized field `(name, ty, span)` of a StageR 3 named `struct`.
+pub struct srNamedFieldDef:
+    s/name.
+    srType/ty.
+    srSpan/span.
+
+: Canonicalized StageR 3 named-field `struct` definition.
+pub struct srNamedStructDef:
+    option/s/namespace.
+    s/originalName.
+    l/srNamedFieldDef/fields.
+    b/isPub.
+    option/dc/dcId.
+    srSpan/span.
+
+: Canonicalized variant `(name, payload, span)` of a StageR 3 `enum`.
+pub struct srEnumVarDef:
+    s/name.
+    option/srType/payload.
+    srSpan/span.
+
+: Canonicalized StageR 3 closed `enum` definition.
+pub struct srEnumDef:
+    option/s/namespace.
+    s/originalName.
+    l/srEnumVarDef/variants.
+    b/isPub.
+    option/dc/dcId.
+    srSpan/span.
+
+: Canonicalized routine signature.
+pub struct srRoutineSig:
+    srType/returnType.
+    l/srType/params.
+    b/isSlurpy.
+    b/isPub.
+    option/dc/dcId.
+    b/mayFault.
+
+: Statically resolved routine call target (`None` namespace = current
+: module).
+pub struct srResolvedCall:
+    option/s/namespace.
+    s/routineName.
+    srRoutineSig/sig.
+
+: Statically resolved module/imported constant target.
+pub struct srResolvedVal:
+    option/s/namespace.
+    s/originalName.
+    srType/ty.
+    option/dc/dcId.
+
+: Imported constant payload inside `srImportedSym`.
+pub struct srImportedVal:
+    s/namespace.
+    s/originalName.
+    srType/ty.
+    option/dc/dcId.
+
+: Imported routine payload inside `srImportedSym`.
+pub struct srImportedRoutine:
+    s/namespace.
+    s/originalName.
+    srRoutineSig/sig.
+
+: Resolved imported symbol entry.
+pub enum srImportedSym:
+    srImportedVal/valSym.
+    srImportedRoutine/routineSym.
+    srPosStructDef/posStructSym.
+    srBrandDef/brandSym.
+    srNamedStructDef/namedStructSym.
+    srEnumDef/enumSym.
+
+: Local identifier -> canonical `(namespace, name)` type entry.
+pub struct srLocalTypeEntry:
+    s/localName.
+    srCanonTypeKey/key.
+
+: `dc` -> canonical `(namespace, name)` type entry.
+pub struct srDcTypeEntry:
+    dc/dcId.
+    srCanonTypeKey/key.
+
+: `dc` -> original symbol identifier entry.
+pub struct srDcNameEntry:
+    dc/dcId.
+    s/name.
+
+: `dc` -> `srImportedSym` entry.
+pub struct srDcSymEntry:
+    dc/dcId.
+    srImportedSym/sym.
+
+: Exported constant `(name, ty, dcId)` entry in `srNsExports`.
+pub struct srValExportEntry:
+    s/name.
+    srType/ty.
+    option/dc/dcId.
+
+: Exported routine overload set `(name, sigs)` entry in `srNsExports`.
+pub struct srRoutineExportEntry:
+    s/name.
+    l/srRoutineSig/sigs.
+
+: Exported symbol table of a validated namespace stratum.
+pub struct srNsExports:
+    l/srValExportEntry/values.
+    l/srRoutineExportEntry/routines.
+    l/srPosStructDef/structs.
+    l/srBrandDef/brandTypes.
+    l/srNamedStructDef/namedStructs.
+    l/srEnumDef/enums.
+    l/srPosStructDef/allStructs.
+    l/srBrandDef/allBrandTypes.
+    l/srNamedStructDef/allNamedStructs.
+    l/srEnumDef/allEnums.
+    l/srDcSymEntry/byDc.
+
+: `srNsExports` validation outcome.
+pub enum vNsExportsRes:
+    srNsExports/ok.
+    s/err.
+
+: Canonical definition tables used for type shape, cycle, and `eq`
+: checks.
+pub struct srTypeDefs:
+    l/srPosStructDef/structDefs.
+    l/srBrandDef/brandTypes.
+    l/srNamedStructDef/namedStructs.
+    l/srEnumDef/enums.
+
+: Symbol-resolution environment used to canonicalize syntactic `srType`
+: nodes.
+pub struct srTypeEnv:
+    b/isStageR.
+    b/forbidStagelInternal.
+    l/srLocalTypeEntry/localStructs.
+    l/srDcTypeEntry/dcStructs.
+    l/srLocalTypeEntry/localNominals.
+    l/srDcTypeEntry/dcNominals.
+    srTypeDefs/defs.
+    l/srDcNameEntry/topDcNames.
+
+: DFS visit mark for unguarded recursive type-cycle detection.
+struct typeCycleMark:
+    srCanonTypeKey/key.
+    u8/state.
+
+: Formats a `srSpan` as `<line>:<col>`.
+pub v/s/formatSpan srSpan/sp
+    cat
+        u64ToDecS field /sp line:
+        ":"
+        u64ToDecS field /sp col:.
+
+: Formats a comma-separated parameter type list for diagnostics.
+pub v/s/formatParamTypes l/srType/params
+    let buf/s/parts bufNew s: len /params.
+    foreach srType/p: /params
+        bufPush /parts formatSrType /p.
+    implode ", " bufFreeze /parts.
+
+: Constructs an empty `srNsExports` table.
+pub v/srNsExports/emptyNsExports
+    structNew srNsExports:
+        values: l/srValExportEntry: }
+        routines: l/srRoutineExportEntry: }
+        structs: l/srPosStructDef: }
+        brandTypes: l/srBrandDef: }
+        namedStructs: l/srNamedStructDef: }
+        enums: l/srEnumDef: }
+        allStructs: l/srPosStructDef: }
+        allBrandTypes: l/srBrandDef: }
+        allNamedStructs: l/srNamedStructDef: }
+        allEnums: l/srEnumDef: }
+        byDc: l/srDcSymEntry: }
+    }.
+
+: Returns `true` iff `name` ends with `StageLInternal` (ASCII
+: case-insensitive).
+pub v/b/isStagelInternalName s/name
+    test
+        in "fooStageLInternal"
+        out true
+        in "FOOSTAGELINTERNAL"
+        out true
+        in "normalName"
+        out false
+    const l/dc/chars conv l/dc: dcsFromS /name.
+    const l/dc/suf
+        l/dc:
+            dc:u73 dc:u74 dc:u61 dc:u67 dc:u65 dc:u6c dc:u69 dc:u6e
+            dc:u74 dc:u65 dc:u72 dc:u6e dc:u61 dc:u6c
+        }.
+    const u64/n len /chars.
+    const u64/sn len /suf.
+    if lt /n /sn
+        return false.
+    const u64/off wrapSub /n /sn.
+    let u64/i u64:0.
+    while lt /i /sn
+        const u128/cu
+            match get /chars wrapAdd /off /i
+                case some dc/c: u128FromDc /c.
+                case none: u128:0.
+        const u128/low
+            if and ge /cu u128:65 } le /cu u128:90
+                wrapAdd /cu u128:32.
+            else
+                /cu.
+        const u128/su
+            match get /suf /i
+                case some dc/sc: u128FromDc /sc.
+                case none: u128:1.
+        if ne /low /su
+            return false.
+        set /i wrapAdd /i u64:1.
+    true.
+
+: Returns `true` iff `ty` syntactically or canonically names a
+: `*StageLInternal` type.
+pub v/b/typeReferencesStagelInternal srType/ty
+    match field /ty kind:
+        case structRef srTypeRef/tr:
+            match /tr
+                case ident s/n: isStagelInternalName /n.
+                case canon srCanonTypeKey/ck:
+                    isStagelInternalName field /ck name:.
+                case dcId dc/_d: false.
+        case nominalRef srTypeRef/tr:
+            match /tr
+                case ident s/n: isStagelInternalName /n.
+                case canon srCanonTypeKey/ck:
+                    isStagelInternalName field /ck name:.
+                case dcId dc/_d: false.
+        else
+            foreach srType/a: field /ty args:
+                if typeReferencesStagelInternal /a
+                    return true.
+            false.
+
+: Looks up `name` in `entries`.
+pub v/option/srCanonTypeKey/lookupLocalTypeKey
+        l/srLocalTypeEntry/entries s/name
+    foreach srLocalTypeEntry/e: /entries
+        if eq field /e localName: } /name
+            return option/srCanonTypeKey:some field /e key:.
+    option/srCanonTypeKey:none.
+
+: Looks up `d` in `entries`.
+pub v/option/srCanonTypeKey/lookupDcTypeKey l/srDcTypeEntry/entries dc/d
+    foreach srDcTypeEntry/e: /entries
+        if eq field /e dcId: } /d
+            return option/srCanonTypeKey:some field /e key:.
+    option/srCanonTypeKey:none.
+
+: Looks up `d` in `topDcNames`.
+pub v/option/s/lookupDcName l/srDcNameEntry/entries dc/d
+    foreach srDcNameEntry/e: /entries
+        if eq field /e dcId: } /d
+            return option/s:some field /e name:.
+    option/s:none.
+
+: Looks up `key` in `structDefs`.
+pub v/option/srPosStructDef/findPosStructDef l/srPosStructDef/defs
+        srCanonTypeKey/key
+    foreach srPosStructDef/d: /defs
+        if
+                and
+                    eq field /d namespace: } field /key namespace:
+                    eq field /d originalName: } field /key name:
+            return option/srPosStructDef:some /d.
+    option/srPosStructDef:none.
+
+: Looks up `key` in `brandTypes`.
+pub v/option/srBrandDef/findBrandDef l/srBrandDef/defs
+        srCanonTypeKey/key
+    foreach srBrandDef/d: /defs
+        if
+                and
+                    eq field /d namespace: } field /key namespace:
+                    eq field /d originalName: } field /key name:
+            return option/srBrandDef:some /d.
+    option/srBrandDef:none.
+
+: Looks up `key` in `namedStructs`.
+pub v/option/srNamedStructDef/findNamedStructDef
+        l/srNamedStructDef/defs srCanonTypeKey/key
+    foreach srNamedStructDef/d: /defs
+        if
+                and
+                    eq field /d namespace: } field /key namespace:
+                    eq field /d originalName: } field /key name:
+            return option/srNamedStructDef:some /d.
+    option/srNamedStructDef:none.
+
+: Looks up `key` in `enums`.
+pub v/option/srEnumDef/findEnumDef l/srEnumDef/defs srCanonTypeKey/key
+    foreach srEnumDef/d: /defs
+        if
+                and
+                    eq field /d namespace: } field /key namespace:
+                    eq field /d originalName: } field /key name:
+            return option/srEnumDef:some /d.
+    option/srEnumDef:none.
+
+: Builds a canonical `structRef` `srType`.
+pub v/srType/mkCanonStructType srCanonTypeKey/key
+    structNew srType:
+        kind: srTypeKind:structRef srTypeRef:canon /key
+        args: l/srType: }
+    }.
+
+: Builds a canonical `nominalRef` `srType`.
+pub v/srType/mkCanonNominalType srCanonTypeKey/key
+    structNew srType:
+        kind: srTypeKind:nominalRef srTypeRef:canon /key
+        args: l/srType: }
+    }.
+
+: Resolves a struct/nominal identifier or `dc/` reference in `env`.
+v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
+        srSpan/span
+    const b/forbid field /env forbidStagelInternal:.
+    const srTypeDefs/defs field /env defs:.
+    match /tr
+        case ident s/name:
+            if and /forbid isStagelInternalName /name
+                return
+                    vTypeRes:err
+                        cat
+                            "StageL-internal type '"
+                            /name
+                            "' cannot be referenced in Stage 2//StageR at "
+                            formatSpan /span.
+            if /preferStruct
+                match lookupLocalTypeKey field /env localStructs: } /name
+                    case some srCanonTypeKey/ck:
+                        if and /forbid isStagelInternalName field /ck name:
+                            return
+                                vTypeRes:err
+                                    cat
+                                        "StageL-internal struct '"
+                                        field /ck name:
+                                        "' is forbidden at "
+                                        formatSpan /span.
+                        return vTypeRes:ok mkCanonStructType /ck.
+                    case none: nop.
+            if field /env isStageR:
+                match lookupLocalTypeKey field /env localNominals: } /name
+                    case some srCanonTypeKey/ck:
+                        if and /forbid isStagelInternalName field /ck name:
+                            return
+                                vTypeRes:err
+                                    cat
+                                        "StageL-internal type '"
+                                        field /ck name:
+                                        "' is forbidden at "
+                                        formatSpan /span.
+                        return vTypeRes:ok mkCanonNominalType /ck.
+                    case none: nop.
+            if not /preferStruct
+                match lookupLocalTypeKey field /env localStructs: } /name
+                    case some srCanonTypeKey/ck:
+                        if and /forbid isStagelInternalName field /ck name:
+                            return
+                                vTypeRes:err
+                                    cat
+                                        "StageL-internal struct '"
+                                        field /ck name:
+                                        "' is forbidden at "
+                                        formatSpan /span.
+                        return vTypeRes:ok mkCanonStructType /ck.
+                    case none: nop.
+            vTypeRes:err
+                cat
+                    "Unknown StageR struct//nominal type '"
+                    /name
+                    "' at "
+                    formatSpan /span.
+        case dcId dc/d:
+            const s/sh formatDcShorthand /d.
+            if /forbid
+                match lookupDcName field /env topDcNames: } /d
+                    case some s/orig:
+                        if isStagelInternalName /orig
+                            return
+                                vTypeRes:err
+                                    cat
+                                        "StageL-internal type '"
+                                        /orig
+                                        "' ('dc//"
+                                        /sh
+                                        "') is forbidden at "
+                                        formatSpan /span.
+                    case none: nop.
+            if /preferStruct
+                match lookupDcTypeKey field /env dcStructs: } /d
+                    case some srCanonTypeKey/ck:
+                        if and /forbid isStagelInternalName field /ck name:
+                            return
+                                vTypeRes:err
+                                    cat
+                                        "StageL-internal struct '"
+                                        field /ck name:
+                                        "' is forbidden at "
+                                        formatSpan /span.
+                        return vTypeRes:ok mkCanonStructType /ck.
+                    case none: nop.
+            if field /env isStageR:
+                match lookupDcTypeKey field /env dcNominals: } /d
+                    case some srCanonTypeKey/ck:
+                        if and /forbid isStagelInternalName field /ck name:
+                            return
+                                vTypeRes:err
+                                    cat
+                                        "StageL-internal type '"
+                                        field /ck name:
+                                        "' is forbidden at "
+                                        formatSpan /span.
+                        return vTypeRes:ok mkCanonNominalType /ck.
+                    case none: nop.
+            if not /preferStruct
+                match lookupDcTypeKey field /env dcStructs: } /d
+                    case some srCanonTypeKey/ck:
+                        if and /forbid isStagelInternalName field /ck name:
+                            return
+                                vTypeRes:err
+                                    cat
+                                        "StageL-internal struct '"
+                                        field /ck name:
+                                        "' is forbidden at "
+                                        formatSpan /span.
+                        return vTypeRes:ok mkCanonStructType /ck.
+                    case none: nop.
+            vTypeRes:err
+                cat
+                    "Unknown StageR struct//nominal Dc reference 'dc//"
+                    /sh
+                    "' at "
+                    formatSpan /span.
+        case canon srCanonTypeKey/ck:
+            if
+                    or
+                        isSome
+                            findNamedStructDef field /defs namedStructs: } /ck
+                        isSome findPosStructDef field /defs structDefs: } /ck
+                vTypeRes:ok mkCanonStructType /ck.
+            elif
+                    and
+                        field /env isStageR:
+                        or
+                            isSome
+                                findBrandDef field /defs brandTypes: } /ck
+                            isSome findEnumDef field /defs enums: } /ck
+                vTypeRes:ok mkCanonNominalType /ck.
+            else
+                vTypeRes:err
+                    cat
+                        "Unknown canonical type '"
+                        field /ck name:
+                        "' at "
+                        formatSpan /span.
+
+: Canonicalizes a list of `srType` nodes in `env`.
+pub v/vTypeListRes/canonicalizeSrTypeList l/srType/tys srTypeEnv/env
+        srSpan/span
+    let buf/srType/out bufNew srType: len /tys.
+    let s/errMsg "".
+    foreach srType/t: /tys
+        match canonicalizeSrType /t /env /span
+            case ok srType/ct: bufPush /out /ct.
+            case err s/e:
+                set /errMsg /e.
+                break.
+    const l/srType/res bufFreeze /out.
+    if gt byteLen /errMsg } u64:0
+        vTypeListRes:err /errMsg.
+    else
+        vTypeListRes:ok /res.
+
+: Canonicalizes syntactic struct and nominal references inside `ty`
+: according to `env`.
+pub v/vTypeRes/canonicalizeSrType srType/ty srTypeEnv/env srSpan/span
+    const srTypeKind/k field /ty kind:.
+    const l/srType/args field /ty args:.
+    match /k
+        case primB: vTypeRes:ok /ty.
+        case primU8: vTypeRes:ok /ty.
+        case primI32: vTypeRes:ok /ty.
+        case primU32: vTypeRes:ok /ty.
+        case primI64: vTypeRes:ok /ty.
+        case primU64: vTypeRes:ok /ty.
+        case primVoid: vTypeRes:ok /ty.
+        case primNever: vTypeRes:ok /ty.
+        case list:
+            match canonicalizeSrTypeList /args /env /span
+                case err s/e: vTypeRes:err /e.
+                case ok l/srType/ca:
+                    vTypeRes:ok structNew srType: kind: /k args: /ca }.
+        case buf:
+            match canonicalizeSrTypeList /args /env /span
+                case err s/e: vTypeRes:err /e.
+                case ok l/srType/ca:
+                    vTypeRes:ok structNew srType: kind: /k args: /ca }.
+        case tuple:
+            match canonicalizeSrTypeList /args /env /span
+                case err s/e: vTypeRes:err /e.
+                case ok l/srType/ca:
+                    vTypeRes:ok structNew srType: kind: /k args: /ca }.
+        case structRef srTypeRef/tr:
+            resolveTypeTarget /tr true /env /span.
+        case nominalRef srTypeRef/tr:
+            if not field /env isStageR:
+                return
+                    vTypeRes:err
+                        cat
+                            "StageR 3 type '"
+                            formatSrType /ty
+                            "' is not valid in StageL 3 at "
+                            formatSpan /span.
+            resolveTypeTarget /tr false /env /span.
+        case option:
+            if not field /env isStageR:
+                return
+                    vTypeRes:err
+                        cat
+                            "StageR 3 type '"
+                            formatSrType /ty
+                            "' is not valid in StageL 3 at "
+                            formatSpan /span.
+            match canonicalizeSrTypeList /args /env /span
+                case err s/e: vTypeRes:err /e.
+                case ok l/srType/ca:
+                    vTypeRes:ok structNew srType: kind: /k args: /ca }.
+        case result:
+            if not field /env isStageR:
+                return
+                    vTypeRes:err
+                        cat
+                            "StageR 3 type '"
+                            formatSrType /ty
+                            "' is not valid in StageL 3 at "
+                            formatSpan /span.
+            match canonicalizeSrTypeList /args /env /span
+                case err s/e: vTypeRes:err /e.
+                case ok l/srType/ca:
+                    vTypeRes:ok structNew srType: kind: /k args: /ca }.
+        else
+            if not field /env isStageR:
+                vTypeRes:err
+                    cat
+                        "StageR 3 type '"
+                        formatSrType /ty
+                        "' is not valid in StageL 3 at "
+                        formatSpan /span.
+            else
+                vTypeRes:ok /ty.
+
+: Returns `true` iff `list` contains `key`.
+pub v/b/canonKeyListContains l/srCanonTypeKey/list srCanonTypeKey/key
+    foreach srCanonTypeKey/item: /list
+        if eq /item /key
+            return true.
+    false.
+
+: Returns `true` iff `ty` syntactically is or contains `buf/T`.
+pub v/b/typeIsOrContainsBuf srType/ty
+    match field /ty kind:
+        case buf: true.
+        else
+            foreach srType/a: field /ty args:
+                if typeIsOrContainsBuf /a
+                    return true.
+            false.
+
+: Recursive helper for `typeContainsBufWithDefs`.
+v/b/visitTypeContainsBuf srType/ty srTypeDefs/defs
+        l/srCanonTypeKey/visiting
+    match field /ty kind:
+        case buf: true.
+        case list:
+            foreach srType/a: field /ty args:
+                if visitTypeContainsBuf /a /defs /visiting
+                    return true.
+            false.
+        case option:
+            foreach srType/a: field /ty args:
+                if visitTypeContainsBuf /a /defs /visiting
+                    return true.
+            false.
+        case result:
+            foreach srType/a: field /ty args:
+                if visitTypeContainsBuf /a /defs /visiting
+                    return true.
+            false.
+        case tuple:
+            foreach srType/a: field /ty args:
+                if visitTypeContainsBuf /a /defs /visiting
+                    return true.
+            false.
+        case structRef srTypeRef/tr:
+            match /tr
+                case canon srCanonTypeKey/ck:
+                    if canonKeyListContains /visiting /ck
+                        return false.
+                    const l/srCanonTypeKey/nextV
+                        concat /visiting l/srCanonTypeKey: /ck }.
+                    match findPosStructDef field /defs structDefs: } /ck
+                        case some srPosStructDef/sd:
+                            foreach srType/f: field /sd fields:
+                                if visitTypeContainsBuf /f /defs /nextV
+                                    return true.
+                            false.
+                        case none:
+                            match
+                                    findNamedStructDef
+                                        field /defs namedStructs:
+                                        /ck
+                                case some srNamedStructDef/nsd:
+                                    foreach srNamedFieldDef/nf: field /nsd fields:
+                                        if
+                                                visitTypeContainsBuf
+                                                    field /nf ty:
+                                                    /defs
+                                                    /nextV
+                                            return true.
+                                    false.
+                                case none: false.
+                else false.
+        case nominalRef srTypeRef/tr:
+            match /tr
+                case canon srCanonTypeKey/ck:
+                    if canonKeyListContains /visiting /ck
+                        return false.
+                    const l/srCanonTypeKey/nextV
+                        concat /visiting l/srCanonTypeKey: /ck }.
+                    match findBrandDef field /defs brandTypes: } /ck
+                        case some srBrandDef/bd:
+                            visitTypeContainsBuf
+                                field /bd innerTy:
+                                /defs
+                                /nextV.
+                        case none:
+                            match findEnumDef field /defs enums: } /ck
+                                case some srEnumDef/ed:
+                                    foreach srEnumVarDef/vd: field /ed variants:
+                                        match field /vd payload:
+                                            case some srType/pty:
+                                                if
+                                                        visitTypeContainsBuf
+                                                            /pty
+                                                            /defs
+                                                            /nextV
+                                                    return true.
+                                            case none: nop.
+                                    false.
+                                case none: false.
+                else false.
+        else false.
+
+: Returns `true` iff canonical `ty` is `buf/T` or transitively holds one.
+pub v/b/typeContainsBufWithDefs srType/ty srTypeDefs/defs
+    visitTypeContainsBuf /ty /defs l/srCanonTypeKey: }.
+
+: Returns `true` iff `ty` is neither `void`, `never`, nor syntactically
+: `buf/T`.
+pub v/b/typeCanBeElement srType/ty
+    match field /ty kind:
+        case primVoid: false.
+        case primNever: false.
+        else not typeIsOrContainsBuf /ty.
+
+: Returns `true` iff `ty` can appear inside `l/T`, `option/T`,
+: `result/T`, or `buf/T`.
+pub v/b/typeCanBeElementWithDefs srType/ty srTypeDefs/defs
+    and
+        typeCanBeElement /ty
+        not typeContainsBufWithDefs /ty /defs.
+
+: Validates StageR 3 stored value, field, parameter, and element shapes.
+pub v/vVoidRes/checkStagerValueTypeShape srType/ty srTypeDefs/defs
+        srSpan/span
+    if not typeCanBeElementWithDefs /ty /defs
+        return
+            vVoidRes:err
+                cat
+                    "Type '"
+                    formatSrType /ty
+                    "' at "
+                    formatSpan /span
+                    " is not valid as a stored value, field, parameter, or element type".
+    vVoidRes:ok.
+
+: Validates whether canonicalized `ty` is well-formed under `isStageR`
+: and `bufPolicy`.
+pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
+        b/isStageR u8/bufPolicy srSpan/span
+    const l/srType/args field /ty args:.
+    match field /ty kind:
+        case primB: vVoidRes:ok.
+        case primU8: vVoidRes:ok.
+        case primI32: vVoidRes:ok.
+        case primU32: vVoidRes:ok.
+        case primI64: vVoidRes:ok.
+        case primU64: vVoidRes:ok.
+        case primVoid: vVoidRes:ok.
+        case primNever: vVoidRes:ok.
+        case list:
+            const srType/inTy
+                match get /args u64:0
+                    case some srType/t: /t.
+                    case none:
+                        return vVoidRes:err "Malformed 'l//' type".
+            if not typeCanBeElementWithDefs /inTy /defs
+                return
+                    vVoidRes:err
+                        cat
+                            "Invalid list element type '"
+                            formatSrType /inTy
+                            "' at "
+                            formatSpan /span.
+            const u8/inPol
+                if eq /bufPolicy /bufPolicyLocalAllowed
+                    /bufPolicyLocalAllowed.
+                else
+                    /bufPolicyDisallowed.
+            checkSrTypeWellFormed /inTy /defs /isStageR /inPol /span.
+        case buf:
+            const srType/inTy
+                match get /args u64:0
+                    case some srType/t: /t.
+                    case none:
+                        return vVoidRes:err "Malformed 'buf//' type".
+            if /isStageR
+                if ne /bufPolicy /bufPolicyStageRDirectOnly
+                    return
+                        vVoidRes:err
+                            cat
+                                "'buf//T' type '"
+                                formatSrType /ty
+                                "' is not permitted in this position at "
+                                formatSpan /span.
+            elif ne /bufPolicy /bufPolicyLocalAllowed
+                return
+                    vVoidRes:err
+                        cat
+                            "Local buffer type '"
+                            formatSrType /ty
+                            "' is disallowed in public signatures at "
+                            formatSpan /span.
+            if not typeCanBeElementWithDefs /inTy /defs
+                return
+                    vVoidRes:err
+                        cat
+                            "Invalid buffer element type '"
+                            formatSrType /inTy
+                            "' at "
+                            formatSpan /span.
+            const u8/inPol
+                if /isStageR /bufPolicyDisallowed /bufPolicyLocalAllowed.
+            checkSrTypeWellFormed /inTy /defs /isStageR /inPol /span.
+        case option:
+            if not /isStageR
+                return vVoidRes:err "StageR 'option' forbidden in StageL".
+            const srType/inTy
+                match get /args u64:0
+                    case some srType/t: /t.
+                    case none:
+                        return vVoidRes:err "Malformed 'option//' type".
+            if not typeCanBeElementWithDefs /inTy /defs
+                return
+                    vVoidRes:err
+                        cat
+                            "Invalid option element type '"
+                            formatSrType /inTy
+                            "' at "
+                            formatSpan /span.
+            checkSrTypeWellFormed
+                /inTy
+                /defs
+                /isStageR
+                /bufPolicyDisallowed
+                /span.
+        case result:
+            if not /isStageR
+                return vVoidRes:err "StageR 'result' forbidden in StageL".
+            const srType/inTy
+                match get /args u64:0
+                    case some srType/t: /t.
+                    case none:
+                        return vVoidRes:err "Malformed 'result//' type".
+            const b/isVoid eq /inTy mkPrimType srTypeKind:primVoid.
+            if and not /isVoid } not typeCanBeElementWithDefs /inTy /defs
+                return
+                    vVoidRes:err
+                        cat
+                            "Invalid result ok type '"
+                            formatSrType /inTy
+                            "' at "
+                            formatSpan /span.
+            checkSrTypeWellFormed
+                /inTy
+                /defs
+                /isStageR
+                /bufPolicyDisallowed
+                /span.
+        case tuple:
+            const u8/slotPol
+                if or /isStageR eq /bufPolicy /bufPolicyDisallowed
+                    /bufPolicyDisallowed.
+                else
+                    /bufPolicyLocalAllowed.
+            foreach srType/el: /args
+                if
+                        or
+                            eq /el mkPrimType srTypeKind:primVoid
+                            eq /el mkPrimType srTypeKind:primNever
+                    return
+                        vVoidRes:err
+                            cat
+                                "Invalid tuple slot type '"
+                                formatSrType /el
+                                "' at "
+                                formatSpan /span.
+                if and /isStageR typeIsOrContainsBuf /el
+                    return
+                        vVoidRes:err
+                            cat
+                                "'buf//T' cannot be stored inside tuple at "
+                                formatSpan /span.
+                match
+                        checkSrTypeWellFormed
+                            /el
+                            /defs
+                            /isStageR
+                            /slotPol
+                            /span
+                    case ok: nop.
+                    case err s/e: return vVoidRes:err /e.
+            vVoidRes:ok.
+        case structRef srTypeRef/tr:
+            match /tr
+                case canon srCanonTypeKey/ck:
+                    const b/known
+                        if /isStageR
+                            or
+                                isSome
+                                    findNamedStructDef
+                                        field /defs namedStructs:
+                                        /ck
+                                isSome
+                                    findPosStructDef
+                                        field /defs structDefs:
+                                        /ck.
+                        else
+                            isSome
+                                findPosStructDef field /defs structDefs: } /ck.
+                    if not /known
+                        return
+                            vVoidRes:err
+                                cat
+                                    "Unknown struct type '"
+                                    field /ck name:
+                                    "' at "
+                                    formatSpan /span.
+                    if
+                            and
+                                or /isStageR eq /bufPolicy /bufPolicyDisallowed
+                                typeContainsBufWithDefs /ty /defs
+                        return
+                            vVoidRes:err
+                                cat
+                                    "Struct '"
+                                    field /ck name:
+                                    "' containing 'buf//T' is disallowed at "
+                                    formatSpan /span.
+                    vVoidRes:ok.
+                else
+                    vVoidRes:err
+                        cat
+                            "Uncanonicalized struct type '"
+                            formatSrType /ty
+                            "' at "
+                            formatSpan /span.
+        case nominalRef srTypeRef/tr:
+            if not /isStageR
+                return vVoidRes:err "StageR nominal forbidden in StageL".
+            match /tr
+                case canon srCanonTypeKey/ck:
+                    if
+                            not
+                                or
+                                    isSome
+                                        findBrandDef
+                                            field /defs brandTypes:
+                                            /ck
+                                    isSome
+                                        findEnumDef field /defs enums: } /ck
+                        return
+                            vVoidRes:err
+                                cat
+                                    "Unknown nominal type '"
+                                    field /ck name:
+                                    "' at "
+                                    formatSpan /span.
+                    if typeContainsBufWithDefs /ty /defs
+                        return
+                            vVoidRes:err
+                                cat
+                                    "Nominal type '"
+                                    field /ck name:
+                                    "' cannot contain 'buf//T' at "
+                                    formatSpan /span.
+                    vVoidRes:ok.
+                else
+                    vVoidRes:err
+                        cat
+                            "Uncanonicalized nominal type '"
+                            formatSrType /ty
+                            "' at "
+                            formatSpan /span.
+        else
+            if not /isStageR
+                vVoidRes:err
+                    cat
+                        "StageR 3 type '"
+                        formatSrType /ty
+                        "' is not supported in StageL 3 at "
+                        formatSpan /span.
+            else
+                vVoidRes:ok.
+
+: Collects direct unguarded value-size edges from `ty` (`l/T` and
+: `buf/T` heap-indirect and break cycles).
+v/l/srCanonTypeKey/collectDirectValueEdges srType/ty
+    match field /ty kind:
+        case structRef srTypeRef/tr:
+            match /tr
+                case canon srCanonTypeKey/ck: l/srCanonTypeKey: /ck }.
+                else l/srCanonTypeKey: }.
+        case nominalRef srTypeRef/tr:
+            match /tr
+                case canon srCanonTypeKey/ck: l/srCanonTypeKey: /ck }.
+                else l/srCanonTypeKey: }.
+        case tuple:
+            let buf/srCanonTypeKey/out bufNew srCanonTypeKey: u64:4.
+            foreach srType/a: field /ty args:
+                bufExtend /out collectDirectValueEdges /a.
+            bufFreeze /out.
+        case option:
+            let buf/srCanonTypeKey/out bufNew srCanonTypeKey: u64:2.
+            foreach srType/a: field /ty args:
+                bufExtend /out collectDirectValueEdges /a.
+            bufFreeze /out.
+        case result:
+            let buf/srCanonTypeKey/out bufNew srCanonTypeKey: u64:2.
+            foreach srType/a: field /ty args:
+                bufExtend /out collectDirectValueEdges /a.
+            bufFreeze /out.
+        else l/srCanonTypeKey: }.
+
+: Collects all direct value-size neighbor keys of `key` in `defs`.
+v/l/srCanonTypeKey/directEdgesForKey srCanonTypeKey/key srTypeDefs/defs
+    let buf/srCanonTypeKey/out bufNew srCanonTypeKey: u64:4.
+    match findPosStructDef field /defs structDefs: } /key
+        case some srPosStructDef/sd:
+            foreach srType/f: field /sd fields:
+                bufExtend /out collectDirectValueEdges /f.
+        case none: nop.
+    match findNamedStructDef field /defs namedStructs: } /key
+        case some srNamedStructDef/nsd:
+            foreach srNamedFieldDef/nf: field /nsd fields:
+                bufExtend /out collectDirectValueEdges field /nf ty:.
+        case none: nop.
+    match findBrandDef field /defs brandTypes: } /key
+        case some srBrandDef/bd:
+            bufExtend /out collectDirectValueEdges field /bd innerTy:.
+        case none: nop.
+    match findEnumDef field /defs enums: } /key
+        case some srEnumDef/ed:
+            foreach srEnumVarDef/vd: field /ed variants:
+                match field /vd payload:
+                    case some srType/pty:
+                        bufExtend /out collectDirectValueEdges /pty.
+                    case none: nop.
+        case none: nop.
+    bufFreeze /out.
+
+: Looks up `key` in `marks` (`0` = unvisited, `1` = visiting, `2` =
+: visited).
+v/u8/lookupCycleMark l/typeCycleMark/marks srCanonTypeKey/key
+    foreach typeCycleMark/m: /marks
+        if eq field /m key: } /key
+            return field /m state:.
+    u8:0.
+
+: Updates `key` to `newState` in `marks`.
+v/l/typeCycleMark/setCycleMark l/typeCycleMark/marks srCanonTypeKey/key
+        u8/newState
+    let buf/typeCycleMark/out
+        bufNew typeCycleMark: wrapAdd len /marks } u64:1.
+    let b/replaced false.
+    foreach typeCycleMark/m: /marks
+        if eq field /m key: } /key
+            bufPush /out with /m state: /newState.
+            set /replaced true.
+        else
+            bufPush /out /m.
+    if not /replaced
+        bufPush /out
+            structNew typeCycleMark: key: /key state: /newState }.
+    bufFreeze /out.
+
+: DFS result `(marks, optErr)` for `checkUnguardedTypeCycles`.
+struct cycleDfsRes:
+    l/typeCycleMark/marks.
+    option/s/err.
+
+: Recursive DFS helper for `checkUnguardedTypeCycles`.
+v/cycleDfsRes/dfsTypeCycles srCanonTypeKey/key srTypeDefs/defs
+        l/typeCycleMark/marks l/s/stack
+    const u8/st lookupCycleMark /marks /key.
+    if eq /st u8:2
+        return structNew cycleDfsRes: marks: /marks err: option/s:none }.
+    if eq /st u8:1
+        const l/s/trace concat /stack l/s: field /key name: } }.
+        return
+            structNew cycleDfsRes:
+                marks: /marks
+                err:
+                    option/s:some
+                        cat
+                            "Infinite-size unguarded recursive type cycle '"
+                            implode " -> " /trace
+                            "' (wrap recursive references in 'l//...')"
+            }.
+    let l/typeCycleMark/curMarks setCycleMark /marks /key u8:1.
+    const l/s/nextStack concat /stack l/s: field /key name: } }.
+    foreach srCanonTypeKey/target: directEdgesForKey /key /defs
+        const cycleDfsRes/sub
+            dfsTypeCycles /target /defs /curMarks /nextStack.
+        set /curMarks field /sub marks:.
+        if isSome field /sub err:
+            return /sub.
+    structNew cycleDfsRes:
+        marks: setCycleMark /curMarks /key u8:2
+        err: option/s:none
+    }.
+
+: Rejects unguarded infinite-size recursive value-type cycles across
+: `defs`.
+pub v/vVoidRes/checkUnguardedTypeCycles srTypeDefs/defs
+    let buf/srCanonTypeKey/allKeys bufNew srCanonTypeKey: u64:32.
+    foreach srPosStructDef/sd: field /defs structDefs:
+        bufPush /allKeys
+            structNew srCanonTypeKey:
+                namespace: field /sd namespace:
+                name: field /sd originalName:
+            }.
+    foreach srNamedStructDef/nsd: field /defs namedStructs:
+        bufPush /allKeys
+            structNew srCanonTypeKey:
+                namespace: field /nsd namespace:
+                name: field /nsd originalName:
+            }.
+    foreach srBrandDef/bd: field /defs brandTypes:
+        bufPush /allKeys
+            structNew srCanonTypeKey:
+                namespace: field /bd namespace:
+                name: field /bd originalName:
+            }.
+    foreach srEnumDef/ed: field /defs enums:
+        bufPush /allKeys
+            structNew srCanonTypeKey:
+                namespace: field /ed namespace:
+                name: field /ed originalName:
+            }.
+    let l/typeCycleMark/marks l/typeCycleMark: }.
+    foreach srCanonTypeKey/k: bufFreeze /allKeys
+        if eq lookupCycleMark /marks /k } u8:0
+            const cycleDfsRes/r dfsTypeCycles /k /defs /marks l/s: }.
+            set /marks field /r marks:.
+            match field /r err:
+                case some s/e: return vVoidRes:err /e.
+                case none: nop.
+    vVoidRes:ok.
+
+: Validates that `pub dc/<shorthand>` uses only Short Dc or Format Dc
+: IDs.
+pub v/vVoidRes/checkPubDcShorthand dc/d srSpan/span
+    if or isSome dcShort /d } } isSome dcFormat /d
+        return vVoidRes:ok.
+    const s/sh formatDcShorthand /d.
+    vVoidRes:err
+        cat
+            "'pub dc//"
+            /sh
+            "' at "
+            formatSpan /span
+            " must reference a Core Short Dc or Format Dc".
+
+: Returns `true` when `actual` satisfies `expected` (exact match or
+: `never`).
+pub v/b/typesCompatible srType/actual srType/expected
+    or eq /actual /expected } eq /actual mkPrimType srTypeKind:primNever.
+
+: Recursive helper for `typeSupportsEq`.
+v/b/visitTypeSupportsEq srType/ty srTypeDefs/defs b/isStageR
+        l/srCanonTypeKey/visiting
+    const l/srType/args field /ty args:.
+    match field /ty kind:
+        case primB: true.
+        case primU8: true.
+        case primI32: true.
+        case primU32: true.
+        case primI64: true.
+        case primU64: true.
+        case primI128: /isStageR.
+        case primU128: /isStageR.
+        case primInt: /isStageR.
+        case primRat: /isStageR.
+        case primDc: /isStageR.
+        case primDcs: /isStageR.
+        case primS: /isStageR.
+        case primError: /isStageR.
+        case primVoid: false.
+        case primNever: false.
+        case primView: false.
+        case primCursor: false.
+        case buf: false.
+        case list:
+            foreach srType/a: /args
+                if not visitTypeSupportsEq /a /defs /isStageR /visiting
+                    return false.
+            true.
+        case option:
+            if not /isStageR
+                return false.
+            foreach srType/a: /args
+                if not visitTypeSupportsEq /a /defs /isStageR /visiting
+                    return false.
+            true.
+        case result:
+            if not /isStageR
+                return false.
+            foreach srType/a: /args
+                if
+                        and
+                            ne /a mkPrimType srTypeKind:primVoid
+                            not visitTypeSupportsEq /a /defs /isStageR /visiting
+                    return false.
+            true.
+        case tuple:
+            foreach srType/a: /args
+                if not visitTypeSupportsEq /a /defs /isStageR /visiting
+                    return false.
+            true.
+        case structRef srTypeRef/tr:
+            match /tr
+                case canon srCanonTypeKey/ck:
+                    if canonKeyListContains /visiting /ck
+                        return true.
+                    const l/srCanonTypeKey/nv
+                        concat /visiting l/srCanonTypeKey: /ck }.
+                    match findNamedStructDef field /defs namedStructs: } /ck
+                        case some srNamedStructDef/nsd:
+                            if not /isStageR
+                                return false.
+                            foreach srNamedFieldDef/nf: field /nsd fields:
+                                if
+                                        not
+                                            visitTypeSupportsEq
+                                                field /nf ty:
+                                                /defs
+                                                /isStageR
+                                                /nv
+                                    return false.
+                            true.
+                        case none:
+                            match findPosStructDef field /defs structDefs: } /ck
+                                case some srPosStructDef/sd:
+                                    foreach srType/f: field /sd fields:
+                                        if
+                                                not
+                                                    visitTypeSupportsEq
+                                                        /f
+                                                        /defs
+                                                        /isStageR
+                                                        /nv
+                                            return false.
+                                    true.
+                                case none: false.
+                else false.
+        case nominalRef srTypeRef/tr:
+            if not /isStageR
+                return false.
+            match /tr
+                case canon srCanonTypeKey/ck:
+                    if canonKeyListContains /visiting /ck
+                        return true.
+                    const l/srCanonTypeKey/nv
+                        concat /visiting l/srCanonTypeKey: /ck }.
+                    match findBrandDef field /defs brandTypes: } /ck
+                        case some srBrandDef/bd:
+                            visitTypeSupportsEq
+                                field /bd innerTy:
+                                /defs
+                                /isStageR
+                                /nv.
+                        case none:
+                            match findEnumDef field /defs enums: } /ck
+                                case some srEnumDef/ed:
+                                    foreach srEnumVarDef/vd: field /ed variants:
+                                        match field /vd payload:
+                                            case some srType/pty:
+                                                if
+                                                        not
+                                                            visitTypeSupportsEq
+                                                                /pty
+                                                                /defs
+                                                                /isStageR
+                                                                /nv
+                                                    return false.
+                                            case none: nop.
+                                    true.
+                                case none: false.
+                else false.
+
+: Returns `true` iff `ty` supports structural `eq` / `ne`.
+pub v/b/typeSupportsEq srType/ty srTypeDefs/defs b/isStageR
+    visitTypeSupportsEq /ty /defs /isStageR l/srCanonTypeKey: }.
+
+: Returns `true` iff `ty` is a StageR 3 fixed-width integer (`u8`..`u128`,
+: `i32`..`i128`).
+pub v/b/isStagerFixedInt srType/ty
+    match field /ty kind:
+        case primU8: true.
+        case primI32: true.
+        case primU32: true.
+        case primI64: true.
+        case primU64: true.
+        case primI128: true.
+        case primU128: true.
+        else false.
+
+: Returns `true` iff `ty` is an unsigned fixed-width StageR 3 integer.
+pub v/b/isStagerUnsignedInt srType/ty
+    match field /ty kind:
+        case primU8: true.
+        case primU32: true.
+        case primU64: true.
+        case primU128: true.
+        else false.
+
+: Returns `true` iff `ty` is a StageR 3 integer (`isStagerFixedInt` or
+: `int`).
+pub v/b/isStagerInteger srType/ty
+    or isStagerFixedInt /ty } eq /ty mkPrimType srTypeKind:primInt.
+
+: Returns `true` iff `ty` is a StageR 3 numeric type (`isStagerInteger`
+: or `rat`).
+pub v/b/isStagerNumeric srType/ty
+    or isStagerInteger /ty } eq /ty mkPrimType srTypeKind:primRat.
+
+: Returns `true` when `conv dst: src` in StageR 3 is statically lossless
+: (returns `dst` directly rather than `result/dst`).
+pub v/b/isStagerWideningConv srType/src srType/dst
+    if eq /src /dst
+        return true.
+    const srType/listDc
+        mkUnaryType srTypeKind:list } mkPrimType srTypeKind:primDc.
+    const srType/dcsTy mkPrimType srTypeKind:primDcs.
+    if
+            or
+                and eq /src /listDc } eq /dst /dcsTy
+                and eq /src /dcsTy } eq /dst /listDc
+        return true.
+    match field /src kind:
+        case primU8:
+            isStagerNumeric /dst.
+        case primI32:
+            match field /dst kind:
+                case primI64: true.
+                case primI128: true.
+                case primInt: true.
+                case primRat: true.
+                else false.
+        case primU32:
+            match field /dst kind:
+                case primI64: true.
+                case primU64: true.
+                case primI128: true.
+                case primU128: true.
+                case primInt: true.
+                case primRat: true.
+                else false.
+        case primI64:
+            match field /dst kind:
+                case primI128: true.
+                case primInt: true.
+                case primRat: true.
+                else false.
+        case primU64:
+            match field /dst kind:
+                case primI128: true.
+                case primU128: true.
+                case primInt: true.
+                case primRat: true.
+                else false.
+        case primI128:
+            or
+                eq /dst mkPrimType srTypeKind:primInt
+                eq /dst mkPrimType srTypeKind:primRat.
+        case primU128:
+            or
+                eq /dst mkPrimType srTypeKind:primInt
+                eq /dst mkPrimType srTypeKind:primRat.
+        case primInt:
+            eq /dst mkPrimType srTypeKind:primRat.
+        else false.
+
+: Bridges Stage 1 carrier structs (`std/i128::i128Val`,
+: `std/u128::u128Val`, `std/bigint::bigInt`, `std/rat::ratVal`,
+: `std/dctf::dcVal`) to native StageR 3 primitive types.
+pub v/srType/bridgeStage1TypeForStager srType/ty
+    match field /ty kind:
+        case structRef srTypeRef/tr:
+            match /tr
+                case canon srCanonTypeKey/ck:
+                    match field /ck namespace:
+                        case none: /ty.
+                        case some s/ns:
+                            const s/nm field /ck name:.
+                            if and eq /ns "std//i128" } eq /nm "i128Val"
+                                mkPrimType srTypeKind:primI128.
+                            elif and eq /ns "std//u128" } eq /nm "u128Val"
+                                mkPrimType srTypeKind:primU128.
+                            elif and eq /ns "std//bigint" } eq /nm "bigInt"
+                                mkPrimType srTypeKind:primInt.
+                            elif and eq /ns "std//rat" } eq /nm "ratVal"
+                                mkPrimType srTypeKind:primRat.
+                            elif and eq /ns "std//dctf" } eq /nm "dcVal"
+                                mkPrimType srTypeKind:primDc.
+                            else
+                                /ty.
+                else /ty.
+        case list:
+            let buf/srType/b bufNew srType: len field /ty args:.
+            foreach srType/a: field /ty args:
+                bufPush /b bridgeStage1TypeForStager /a.
+            structNew srType: kind: srTypeKind:list } args: bufFreeze /b }.
+        case tuple:
+            let buf/srType/b bufNew srType: len field /ty args:.
+            foreach srType/a: field /ty args:
+                bufPush /b bridgeStage1TypeForStager /a.
+            structNew srType: kind: srTypeKind:tuple } args: bufFreeze /b }.
+        else /ty.
+
+: Returns the fixed prefix parameter count of `sig`.
+pub v/u64/sigFixedArity srRoutineSig/sig
+    const u64/n len field /sig params:.
+    if field /sig isSlurpy:
+        if gt /n u64:0 } wrapSub /n u64:1 } u64:0.
+    else
+        /n.
+
+: Returns `true` iff `argTys` satisfy `sig` (`never`-compatible).
+pub v/b/sigMatchesArgTypes srRoutineSig/sig l/srType/argTys
+    const l/srType/params field /sig params:.
+    if field /sig isSlurpy:
+        const u64/pLen len /params.
+        if eq /pLen u64:0
+            return false.
+        const srType/lastP
+            match get /params wrapSub /pLen u64:1
+                case some srType/t: /t.
+                case none: return false.
+        const srType/elemTy
+            match field /lastP kind:
+                case list:
+                    match get field /lastP args: } u64:0
+                        case some srType/et: /et.
+                        case none: return false.
+                else return false.
+        const u64/fixed sigFixedArity /sig.
+        if lt len /argTys } /fixed
+            return false.
+        let u64/idx u64:0.
+        while lt /idx len /argTys
+            const srType/aty
+                match get /argTys /idx
+                    case some srType/t: /t.
+                    case none: return false.
+            const srType/pty
+                if lt /idx /fixed
+                    match get /params /idx
+                        case some srType/fp: /fp.
+                        case none: /elemTy.
+                else
+                    /elemTy.
+            if not typesCompatible /aty /pty
+                return false.
+            set /idx wrapAdd /idx u64:1.
+        true.
+    else
+        if ne len /argTys } len /params
+            return false.
+        let u64/idx u64:0.
+        while lt /idx len /params
+            const srType/aty
+                match get /argTys /idx
+                    case some srType/t: /t.
+                    case none: return false.
+            const srType/pty
+                match get /params /idx
+                    case some srType/t: /t.
+                    case none: return false.
+            if not typesCompatible /aty /pty
+                return false.
+            set /idx wrapAdd /idx u64:1.
+        true.
+
+: Validates argument count and types against `sig`.
+pub v/vVoidRes/sigCheckCallArgTypes srRoutineSig/sig l/srType/argTys
+        s/arityOwner s/mismatchOwner srSpan/span
+    const l/srType/params field /sig params:.
+    if field /sig isSlurpy:
+        const u64/fixed sigFixedArity /sig.
+        if lt len /argTys } /fixed
+            return
+                vVoidRes:err
+                    cat
+                        /arityOwner
+                        " at "
+                        formatSpan /span
+                        " expects at least "
+                        u64ToDecS /fixed
+                        " argument(s), found "
+                        u64ToDecS len /argTys.
+        const srType/lastP
+            match get /params wrapSub len /params } u64:1
+                case some srType/t: /t.
+                case none:
+                    return vVoidRes:err "Malformed slurpy signature".
+        const srType/elemTy
+            match get field /lastP args: } u64:0
+                case some srType/et: /et.
+                case none:
+                    return vVoidRes:err "Malformed slurpy list param".
+        let u64/idx u64:0.
+        while lt /idx len /argTys
+            const srType/aty
+                match get /argTys /idx
+                    case some srType/t: /t.
+                    case none: break.
+            const srType/pty
+                if lt /idx /fixed
+                    match get /params /idx
+                        case some srType/fp: /fp.
+                        case none: /elemTy.
+                else
+                    /elemTy.
+            if not typesCompatible /aty /pty
+                return
+                    vVoidRes:err
+                        cat
+                            "Call argument type mismatch at argument "
+                            u64ToDecS wrapAdd /idx u64:1
+                            " of "
+                            /mismatchOwner
+                            " at "
+                            formatSpan /span
+                            ": expected '"
+                            formatSrType /pty
+                            "', found '"
+                            formatSrType /aty
+                            "'".
+            set /idx wrapAdd /idx u64:1.
+        vVoidRes:ok.
+    else
+        if ne len /argTys } len /params
+            return
+                vVoidRes:err
+                    cat
+                        /arityOwner
+                        " at "
+                        formatSpan /span
+                        " expects "
+                        u64ToDecS len /params
+                        " argument(s), found "
+                        u64ToDecS len /argTys.
+        let u64/idx u64:0.
+        while lt /idx len /params
+            const srType/aty
+                match get /argTys /idx
+                    case some srType/t: /t.
+                    case none: break.
+            const srType/pty
+                match get /params /idx
+                    case some srType/t: /t.
+                    case none: break.
+            if not typesCompatible /aty /pty
+                return
+                    vVoidRes:err
+                        cat
+                            "Call argument type mismatch at argument "
+                            u64ToDecS wrapAdd /idx u64:1
+                            " of "
+                            /mismatchOwner
+                            " at "
+                            formatSpan /span
+                            ": expected '"
+                            formatSrType /pty
+                            "', found '"
+                            formatSrType /aty
+                            "'".
+            set /idx wrapAdd /idx u64:1.
+        vVoidRes:ok.
+
+: Returns `true` iff `exp` exports any type with `name`.
+pub v/b/exportsHasTypeName srNsExports/exp s/name
+    foreach srPosStructDef/d: field /exp structs:
+        if eq field /d originalName: } /name
+            return true.
+    foreach srBrandDef/d: field /exp brandTypes:
+        if eq field /d originalName: } /name
+            return true.
+    foreach srNamedStructDef/d: field /exp namedStructs:
+        if eq field /d originalName: } /name
+            return true.
+    foreach srEnumDef/d: field /exp enums:
+        if eq field /d originalName: } /name
+            return true.
+    false.
+
+: Returns `true` iff `exp` exports any constant with `name`.
+pub v/b/exportsHasValName srNsExports/exp s/name
+    foreach srValExportEntry/v: field /exp values:
+        if eq field /v name: } /name
+            return true.
+    false.
+
+: Returns `true` iff `exp` exports any symbol (type, constant, or
+: routine) with `name`.
+pub v/b/exportsHasAnyName srNsExports/exp s/name
+    if or exportsHasTypeName /exp /name } exportsHasValName /exp /name
+        return true.
+    foreach srRoutineExportEntry/r: field /exp routines:
+        if eq field /r name: } /name
+            return true.
+    false.
+
+: Bridges every parameter in `params` via `bridgeStage1TypeForStager`.
+v/l/srType/bridgeParamList l/srType/params
+    let buf/srType/out bufNew srType: len /params.
+    foreach srType/p: /params
+        bufPush /out bridgeStage1TypeForStager /p.
+    bufFreeze /out.
+
+: Merges a higher-stage `newer` `srNsExports` stratum onto `base`,
+: rejecting cross-stratum `pub` collisions (`merge_overlay`).
+pub v/vNsExportsRes/mergeNsOverlay srNsExports/base srNsExports/newer
+        s/nsKey
+    foreach srPosStructDef/d: field /newer structs:
+        if exportsHasAnyName /base field /d originalName:
+            return
+                vNsExportsRes:err
+                    cat
+                        "Duplicate 'pub' struct '"
+                        field /d originalName:
+                        "' across strata of '"
+                        /nsKey
+                        "'".
+    foreach srBrandDef/d: field /newer brandTypes:
+        if exportsHasAnyName /base field /d originalName:
+            return
+                vNsExportsRes:err
+                    cat
+                        "Duplicate 'pub' type '"
+                        field /d originalName:
+                        "' across strata of '"
+                        /nsKey
+                        "'".
+    foreach srNamedStructDef/d: field /newer namedStructs:
+        if exportsHasAnyName /base field /d originalName:
+            return
+                vNsExportsRes:err
+                    cat
+                        "Duplicate 'pub' struct '"
+                        field /d originalName:
+                        "' across strata of '"
+                        /nsKey
+                        "'".
+    foreach srEnumDef/d: field /newer enums:
+        if exportsHasAnyName /base field /d originalName:
+            return
+                vNsExportsRes:err
+                    cat
+                        "Duplicate 'pub' enum '"
+                        field /d originalName:
+                        "' across strata of '"
+                        /nsKey
+                        "'".
+    foreach srValExportEntry/v: field /newer values:
+        if exportsHasAnyName /base field /v name:
+            return
+                vNsExportsRes:err
+                    cat
+                        "Duplicate 'pub' constant '"
+                        field /v name:
+                        "' across strata of '"
+                        /nsKey
+                        "'".
+    let l/srRoutineExportEntry/mergedRoutines field /base routines:.
+    foreach srRoutineExportEntry/nr: field /newer routines:
+        const s/rname field /nr name:.
+        if
+                or
+                    exportsHasTypeName /base /rname
+                    exportsHasValName /base /rname
+            return
+                vNsExportsRes:err
+                    cat
+                        "Conflicting 'pub' routine '"
+                        /rname
+                        "' across strata of '"
+                        /nsKey
+                        "'".
+        let l/srRoutineSig/existingSigs l/srRoutineSig: }.
+        foreach srRoutineExportEntry/er: /mergedRoutines
+            if eq field /er name: } /rname
+                set /existingSigs field /er sigs:.
+        foreach srRoutineSig/nsig: field /nr sigs:
+            const l/srType/nbridged bridgeParamList field /nsig params:.
+            foreach srRoutineSig/esig: /existingSigs
+                if ne field /esig isSlurpy: } field /nsig isSlurpy:
+                    return
+                        vNsExportsRes:err
+                            cat
+                                "Conflicting slurpy overload for '"
+                                /rname
+                                "' across strata of '"
+                                /nsKey
+                                "'".
+                if
+                        ne
+                            len field /esig params:
+                            len field /nsig params:
+                    return
+                        vNsExportsRes:err
+                            cat
+                                "Conflicting parameter count for '"
+                                /rname
+                                "' across strata of '"
+                                /nsKey
+                                "'".
+                const l/srType/ebridged
+                    bridgeParamList field /esig params:.
+                if
+                        or
+                            eq field /esig params: } field /nsig params:
+                            eq /ebridged /nbridged
+                    return
+                        vNsExportsRes:err
+                            cat
+                                "Duplicate overload signature for '"
+                                /rname
+                                "' across strata of '"
+                                /nsKey
+                                "'".
+        let buf/srRoutineExportEntry/rbuf
+            bufNew srRoutineExportEntry: wrapAdd len /mergedRoutines } u64:1.
+        let b/foundEntry false.
+        foreach srRoutineExportEntry/er: /mergedRoutines
+            if eq field /er name: } /rname
+                bufPush /rbuf
+                    structNew srRoutineExportEntry:
+                        name: /rname
+                        sigs: concat field /er sigs: } field /nr sigs:
+                    }.
+                set /foundEntry true.
+            else
+                bufPush /rbuf /er.
+        if not /foundEntry
+            bufPush /rbuf /nr.
+        set /mergedRoutines bufFreeze /rbuf.
+    foreach srDcSymEntry/nd: field /newer byDc:
+        foreach srDcSymEntry/ed: field /base byDc:
+            if eq field /ed dcId: } field /nd dcId:
+                return
+                    vNsExportsRes:err
+                        cat
+                            "Duplicate 'pub' Dc binding across strata of '"
+                            /nsKey
+                            "'".
+    vNsExportsRes:ok
+        structNew srNsExports:
+            values: concat field /base values: } field /newer values:
+            routines: /mergedRoutines
+            structs: concat field /base structs: } field /newer structs:
+            brandTypes:
+                concat field /base brandTypes: } field /newer brandTypes:
+            namedStructs:
+                concat
+                    field /base namedStructs:
+                    field /newer namedStructs:
+            enums: concat field /base enums: } field /newer enums:
+            allStructs:
+                concat field /base allStructs: } field /newer allStructs:
+            allBrandTypes:
+                concat
+                    field /base allBrandTypes:
+                    field /newer allBrandTypes:
+            allNamedStructs:
+                concat
+                    field /base allNamedStructs:
+                    field /newer allNamedStructs:
+            allEnums:
+                concat field /base allEnums: } field /newer allEnums:
+            byDc: concat field /base byDc: } field /newer byDc:
+        }.

@@ -19,15 +19,18 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: Canonical `<= 70`-column StageR 3 (`.sr3`) top-level declaration and
-: module formatter (`std/formats/stager/format`), matching
-: `dc_tokens/format.rs`.
+: Canonical `<= 70`-column StageL 3 (`.sl3`) and StageR 3 (`.sr3`)
+: top-level declaration and module formatter
+: (`std/formats/stager/format`), matching `dc_tokens/format.rs`.
 ns std/formats/stager/format.
 use std/dcs: cat }.
 use std/formats/stager/ast:
-    srComment srType srFieldDecl srEnumVarDecl srUseDecl srRoutineDecl
-    srPosStructDecl srNamedStructDecl srBrandDecl srEnumDecl
-    srTopValueDecl srTopDecl srModule formatSrType
+    srComment srSpan srSymTarget srType srFieldDecl srEnumVarDecl
+    srUseDecl srFieldInit srMatchArm srBlockItem srTestBlock
+    srAnonRoutine srRoutineDecl srPosStructDecl srNamedStructDecl
+    srBrandDecl srEnumDecl srTopValueDecl srTopDecl srModule srExpr
+    ekRoutineDecl ekAnonRoutine ekInlineCall ekCall ekBlock ekNop
+    mkBaseExpr formatSrType
 }.
 use std/formats/stager/decode: decodeModuleFromDcTokens }.
 use std/formats/stager/encode: encodeModuleToDcTokens }.
@@ -39,10 +42,206 @@ use std/formats/stager/format_lit:
 use std/formats/stager/format_expr:
     fmtOut trySingleLineExpr appendExprWrapped appendRoutine
 }.
+use std/formats/stager/lint: u64ToDecS }.
 
-: Formats a single top-level item (`srTopDecl`) into canonical `.sr3`
-: source lines (always ending with `'\n'`).
-pub v/result/s/formatTopDeclToSr3 srTopDecl/item
+: Desugaring step `(expr, nextCounter)` for StageL 3 `ekInlineCall`
+: (`__sl3_anon_i`).
+struct sl3AnonStep: srExpr/expr u64/nextCounter.
+
+: Desugaring step `(decl, nextCounter)` for StageL 3 `srTopDecl`.
+struct sl3DeclStep: srTopDecl/decl u64/nextCounter.
+
+: Desugars `ekInlineCall` expressions into StageL 3 nested routines
+: (`__sl3_anon_i`), matching `build_sl3_desugared_inline_call_items`.
+v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
+    const u8/k field /expr kind:.
+    if eq /k /ekAnonRoutine
+        return structNew sl3AnonStep: expr: /expr nextCounter: /counter }.
+    if eq /k /ekRoutineDecl
+        match get field /expr nestedRoutines: } u64:0
+            case none:
+                return
+                    structNew sl3AnonStep:
+                        expr: /expr
+                        nextCounter: /counter
+                    }.
+            case some srRoutineDecl/nr:
+                match get field /nr bodyBox: } u64:0
+                    case none:
+                        return
+                            structNew sl3AnonStep:
+                                expr: /expr
+                                nextCounter: /counter
+                            }.
+                    case some srExpr/nb:
+                        const sl3AnonStep/bs desugarSl3Expr /nb /counter.
+                        const srRoutineDecl/nnr
+                            with /nr
+                                bodyBox: l/srExpr: field /bs expr: } }.
+                        return
+                            structNew sl3AnonStep:
+                                expr:
+                                    with /expr
+                                        nestedRoutines:
+                                            l/srRoutineDecl: /nnr }
+                                nextCounter: field /bs nextCounter:
+                            }.
+    if eq /k /ekInlineCall
+        match get field /expr anonRoutines: } u64:0
+            case none:
+                return
+                    structNew sl3AnonStep:
+                        expr: /expr
+                        nextCounter: /counter
+                    }.
+            case some srAnonRoutine/ar:
+                const u64/idx /counter.
+                let u64/cur wrapAdd /counter u64:1.
+                const s/sname cat "__sl3_anon_" u64ToDecS /idx.
+                const srExpr/rawBody
+                    match get field /ar bodyBox: } u64:0
+                        case some srExpr/b: /b.
+                        case none:
+                            mkBaseExpr /ekNop field /ar span:.
+                const b/inlineBody ne field /rawBody kind: } /ekBlock.
+                const sl3AnonStep/bs desugarSl3Expr /rawBody /cur.
+                set /cur field /bs nextCounter:.
+                let buf/srExpr/abuf
+                    bufNew srExpr: len field /expr args:.
+                foreach srExpr/a: field /expr args:
+                    const sl3AnonStep/as desugarSl3Expr /a /cur.
+                    bufPush /abuf field /as expr:.
+                    set /cur field /as nextCounter:.
+                const srSpan/sp field /expr span:.
+                const srRoutineDecl/sdecl
+                    structNew srRoutineDecl:
+                        isPub: false
+                        pubDcSyntax: false
+                        dcId: option/dc:none
+                        returnType: field /ar returnType:
+                        name: /sname
+                        params: field /ar params:
+                        isSlurpy: field /ar isSlurpy:
+                        tests: l/srTestBlock: }
+                        bodyBox: l/srExpr: field /bs expr: } }
+                        inlineBody: /inlineBody
+                        commentsBefore: l/srComment: }
+                        span: /sp
+                    }.
+                const srExpr/declE
+                    with mkBaseExpr /ekRoutineDecl /sp
+                        nestedRoutines: l/srRoutineDecl: /sdecl }.
+                const srExpr/callE
+                    with
+                        with mkBaseExpr /ekCall /sp
+                            sym: srSymTarget:ident /sname
+                        args: bufFreeze /abuf.
+                return
+                    structNew sl3AnonStep:
+                        expr:
+                            with mkBaseExpr /ekBlock /sp
+                                stmts:
+                                    l/srBlockItem:
+                                        srBlockItem:expr /declE
+                                        srBlockItem:expr /callE
+                                    }
+                        nextCounter: /cur
+                    }.
+    let u64/cur /counter.
+    let buf/srExpr/abuf bufNew srExpr: len field /expr args:.
+    foreach srExpr/a: field /expr args:
+        const sl3AnonStep/as desugarSl3Expr /a /cur.
+        bufPush /abuf field /as expr:.
+        set /cur field /as nextCounter:.
+    let buf/srFieldInit/fbuf
+        bufNew srFieldInit: len field /expr fields:.
+    foreach srFieldInit/fi: field /expr fields:
+        const sl3AnonStep/fs desugarSl3Expr field /fi val: } /cur.
+        bufPush /fbuf with /fi val: field /fs expr:.
+        set /cur field /fs nextCounter:.
+    let buf/srMatchArm/mbuf bufNew srMatchArm: len field /expr arms:.
+    foreach srMatchArm/ma: field /expr arms:
+        const sl3AnonStep/ms desugarSl3Expr field /ma body: } /cur.
+        bufPush /mbuf with /ma body: field /ms expr:.
+        set /cur field /ms nextCounter:.
+    let buf/srBlockItem/sbuf
+        bufNew srBlockItem: len field /expr stmts:.
+    foreach srBlockItem/bi: field /expr stmts:
+        match /bi
+            case comment srComment/c:
+                bufPush /sbuf srBlockItem:comment /c.
+            case expr srExpr/se:
+                const sl3AnonStep/ss desugarSl3Expr /se /cur.
+                bufPush /sbuf srBlockItem:expr field /ss expr:.
+                set /cur field /ss nextCounter:.
+    structNew sl3AnonStep:
+        expr:
+            with
+                with
+                    with
+                        with /expr args: bufFreeze /abuf
+                        fields: bufFreeze /fbuf
+                    arms: bufFreeze /mbuf
+                stmts: bufFreeze /sbuf
+        nextCounter: /cur
+    }.
+
+: Validates StageL 3 dialect compatibility on `item` and desugars
+: `ekInlineCall` nodes when `isStageR` is `false`.
+v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item b/isStageR
+        u64/counter
+    if /isStageR
+        return
+            result/sl3DeclStep:ok
+                structNew sl3DeclStep: decl: /item nextCounter: /counter }.
+    match /item
+        case brandType srBrandDecl/_b:
+            result/sl3DeclStep:err error:parseFailure.
+        case namedStruct srNamedStructDecl/_s:
+            result/sl3DeclStep:err error:parseFailure.
+        case enumDecl srEnumDecl/_e:
+            result/sl3DeclStep:err error:parseFailure.
+        case routine srRoutineDecl/r:
+            if field /r isSlurpy:
+                return result/sl3DeclStep:err error:parseFailure.
+            match get field /r bodyBox: } u64:0
+                case none:
+                    result/sl3DeclStep:ok
+                        structNew sl3DeclStep:
+                            decl: /item
+                            nextCounter: /counter
+                        }.
+                case some srExpr/b:
+                    const sl3AnonStep/bs desugarSl3Expr /b /counter.
+                    result/sl3DeclStep:ok
+                        structNew sl3DeclStep:
+                            decl:
+                                srTopDecl:routine
+                                    with /r
+                                        bodyBox:
+                                            l/srExpr: field /bs expr: } }
+                            nextCounter: field /bs nextCounter:
+                        }.
+        case topValue srTopValueDecl/v:
+            const sl3AnonStep/vs
+                desugarSl3Expr field /v value: } /counter.
+            result/sl3DeclStep:ok
+                structNew sl3DeclStep:
+                    decl:
+                        srTopDecl:topValue
+                            with /v value: field /vs expr:
+                    nextCounter: field /vs nextCounter:
+                }.
+        else
+            result/sl3DeclStep:ok
+                structNew sl3DeclStep:
+                    decl: /item
+                    nextCounter: /counter
+                }.
+
+: Formats a single already-prepared `srTopDecl` into canonical source
+: lines (always ending with `'\n'`).
+v/result/s/formatPreparedTopDecl srTopDecl/item
     match /item
         case comment srComment/c:
             result/s:ok formatCommentLine u64:0 /c.
@@ -244,9 +443,22 @@ pub v/result/s/formatTopDeclToSr3 srTopDecl/item
             else
                 result/s:ok field /fo out:.
 
-: Formats a StageR 3 `srModule` into canonical `.sr3` source text.
-pub v/result/s/formatModuleToSr3 srModule/module
-    if not field /module isStageR:
+: Formats a single top-level item (`srTopDecl`) into canonical `.sl3`
+: source lines (always ending with `'\n'`).
+pub v/result/s/formatTopDeclToSl3 srTopDecl/item
+    const sl3DeclStep/ps prepareTopDeclForDialect? /item false u64:0.
+    formatPreparedTopDecl field /ps decl:.
+
+: Formats a single top-level item (`srTopDecl`) into canonical `.sr3`
+: source lines (always ending with `'\n'`).
+pub v/result/s/formatTopDeclToSr3 srTopDecl/item
+    const sl3DeclStep/ps prepareTopDeclForDialect? /item true u64:0.
+    formatPreparedTopDecl field /ps decl:.
+
+: Formats a `srModule` into canonical `.sl3` (`isStageR = false`) or
+: `.sr3` (`isStageR = true`) source text.
+v/result/s/formatModuleWithDialect srModule/module b/isStageR
+    if ne field /module isStageR: } /isStageR
         return result/s:err error:parseFailure.
     let buf/s/parts bufNew s: u64:32.
     const l/srComment/leading field /module leadingComments:.
@@ -290,14 +502,34 @@ pub v/result/s/formatModuleToSr3 srModule/module
                         isSome field /module namespace:
                         gt len field /module uses: } } u64:0
         bufPush /parts "/n".
+    let u64/anonCounter u64:0.
     let u64/ii u64:0.
     while lt /ii /itemLen
         const srTopDecl/item
             okOr? get /items /ii } error:parseFailure.
-        bufPush /parts formatTopDeclToSr3? /item.
+        const sl3DeclStep/ps
+            prepareTopDeclForDialect? /item /isStageR /anonCounter.
+        set /anonCounter field /ps nextCounter:.
+        bufPush /parts formatPreparedTopDecl? field /ps decl:.
         if lt wrapAdd /ii u64:1 } /itemLen } bufPush /parts "/n".
         set /ii wrapAdd /ii u64:1.
     result/s:ok implode "" bufFreeze /parts.
+
+: Formats a StageL 3 `srModule` into canonical `.sl3` source text.
+pub v/result/s/formatModuleToSl3 srModule/module
+    formatModuleWithDialect /module false.
+
+: Formats a StageR 3 `srModule` into canonical `.sr3` source text.
+pub v/result/s/formatModuleToSr3 srModule/module
+    formatModuleWithDialect /module true.
+
+: Formats a StageL 3 `srModule` into canonical `.sl3` source text and
+: enforces strict `<= 70`-column / 4-space / verb-blank-line
+: invariants.
+pub v/result/s/formatModuleToSl3Strict srModule/module
+    const s/out formatModuleToSl3? /module.
+    verifyStrictFormattedLines? /out.
+    result/s:ok /out.
 
 : Formats a StageR 3 `srModule` into canonical `.sr3` source text and
 : enforces strict `<= 70`-column / 4-space / verb-blank-line
@@ -307,20 +539,36 @@ pub v/result/s/formatModuleToSr3Strict srModule/module
     verifyStrictFormattedLines? /out.
     result/s:ok /out.
 
+: Formats a StageL 3 Token Dc stream (`Dc 2192..2193`) directly into
+: strict `<= 70`-column `.sl3` source text.
+pub v/result/s/formatDcTokensToSl3Strict l/dc/tokens
+    const srModule/m decodeModuleFromDcTokens? /tokens.
+    formatModuleToSl3Strict /m.
+
 : Formats a StageR 3 Token Dc stream (`Dc 2221..2222`) directly into
 : strict `<= 70`-column `.sr3` source text.
 pub v/result/s/formatDcTokensToSr3Strict l/dc/tokens
     const srModule/m decodeModuleFromDcTokens? /tokens.
     formatModuleToSr3Strict /m.
 
+: Formats either a StageL 3 (`Dc 2192..2193`) or StageR 3
+: (`Dc 2221..2222`) Token Dc stream into strict `<= 70`-column source
+: text according to its module envelope.
+pub v/result/s/formatDcTokensStrict l/dc/tokens
+    const srModule/m decodeModuleFromDcTokens? /tokens.
+    if field /m isStageR:
+        formatModuleToSr3Strict /m.
+    else
+        formatModuleToSl3Strict /m.
+
 : Self-test verifying `decodeModuleFromDcTokens` ->
-: `formatModuleToSr3Strict` and `encodeModuleToDcTokens` on a sample
-: StageR 3 module.
+: `formatModuleToSl3Strict` / `formatModuleToSr3Strict` and
+: `encodeModuleToDcTokens` on sample StageL 3 and StageR 3 modules.
 v/b/checkFormatSampleModule
     test
         in
         out true
-    const l/dc/sample
+    const l/dc/srSample
         l/dc:
             dc:2221 dc:2194 dc:511 dc:f229 dc:310 dc:516 dc:f228
             dc:513 dc:511 dc:f228 dc:260 dc:262 dc:264 dc:263 dc:u64
@@ -328,20 +576,46 @@ v/b/checkFormatSampleModule
             dc:2203 dc:517 dc:316 dc:f484 dc:270 dc:u67 dc:271 dc:260
             dc:262 dc:264 dc:263 dc:u6f dc:u6b dc:261 dc:2204 dc:2222
         }.
-    match decodeModuleFromDcTokens /sample
-        case err error/_e: false.
-        case ok srModule/m:
-            match formatModuleToSr3Strict /m
-                case err error/_e2: false.
-                case ok s/txt:
-                    match encodeModuleToDcTokens /m
-                        case err error/_e3: false.
-                        case ok l/dc/reenc:
-                            and
-                                eq /reenc /sample
-                                eq /txt
-                                    concat
-                                        "ns d:./n/n: Hi/n"
+    const l/dc/slSample
+        l/dc:
+            dc:2192 dc:2194 dc:511 dc:f229 dc:310 dc:516 dc:f228
+            dc:513 dc:511 dc:f228 dc:260 dc:262 dc:264 dc:263 dc:u64
+            dc:261 dc:512 dc:311 dc:512 dc:247 dc:u48 dc:u69 dc:248
+            dc:2203 dc:517 dc:316 dc:f1424 dc:270 dc:u67 dc:271 dc:517
+            dc:2204 dc:2193
+        }.
+    const b/srOk
+        match decodeModuleFromDcTokens /srSample
+            case err error/_e: false.
+            case ok srModule/m:
+                match formatModuleToSr3Strict /m
+                    case err error/_e2: false.
+                    case ok s/txt:
+                        match encodeModuleToDcTokens /m
+                            case err error/_e3: false.
+                            case ok l/dc/reenc:
+                                and
+                                    eq /reenc /srSample
+                                    eq /txt
                                         concat
-                                            "pub v//s//g } /""
-                                            "ok/"./n".
+                                            "ns d:./n/n: Hi/n"
+                                            concat
+                                                "pub v//s//g } /""
+                                                "ok/"./n".
+    const b/slOk
+        match decodeModuleFromDcTokens /slSample
+            case err error/_e: false.
+            case ok srModule/m:
+                match formatModuleToSl3Strict /m
+                    case err error/_e2: false.
+                    case ok s/txt:
+                        match encodeModuleToDcTokens /m
+                            case err error/_e3: false.
+                            case ok l/dc/reenc:
+                                and
+                                    eq /reenc /slSample
+                                    eq /txt
+                                        concat
+                                            "ns d:./n/n: Hi/n"
+                                            "pub v//b//g } true./n".
+    and /srOk /slOk.

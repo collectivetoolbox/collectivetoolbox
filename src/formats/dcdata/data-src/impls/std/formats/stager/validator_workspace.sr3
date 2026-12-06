@@ -1,0 +1,1223 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Multi-module StageL 3 / StageR 3 workspace loading, PSR-4 path
+: enforcement, bootstrap stage visibility & overlay rules, topological
+: `use` DAG sorting, single-module 6-pass validation entry points, and
+: StageR dialect classification (`std/formats/stager/validator_workspace`).
+ns std/formats/stager/validator_workspace.
+use std/dcs: cat }.
+use std/formats/encoding/unicode/from_dcs: encodeUnicodeDcsToUtf8 }.
+use std/formats/stagel/parser: tryParseSl3ToDcVals }.
+use std/formats/stager/parser: tryParseSr3WithDeclLines }.
+use std/formats/stager/ast:
+    srComment srSpan srCanonTypeKey srTypeRef srTypeKind srType srIntLit
+    srParam srFieldInit
+    srMatchArm srBlockItem srTestCase srTestBlock srAnonRoutine
+    srRoutineDecl srPosStructDecl srNamedStructDecl srBrandDecl
+    srEnumDecl srTopValueDecl srUseDecl srTopDecl srModule srExpr
+    ekBool ekInt ekBytes ekDctsString ekDcLit ekErrorTag ekList
+    ekTupleNew ekStructNew ekNamedStructNew ekEnumVariant ekOptionNone
+    ekOptionSome ekResultOk ekResultErr ekField ekNamedField ekWith
+    ekNamedWith ekBufNew ekValueRef ekLet ekConst ekSet ekRoutineDecl
+    ekAnonRoutine ekInlineCall ekCall ekBlock ekIf ekWhile ekForEach
+    ekMatch ekBreak ekContinue ekReturn ekFault ekNop ekPropagate
+    ekUnary ekBinary ekTernary ekConv ekBitcast ekWrapNominal
+    ekUnwrapNominal isStageRUnaryOpSid isStageRBinaryOpSid
+    isStageRTernaryOpSid
+}.
+use std/formats/stager/decode: decodeModuleFromDcTokens }.
+use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/validator_types:
+    vVoidRes vNsExportsRes srPosStructDef srBrandDef srNamedStructDef
+    srEnumDef srLocalTypeEntry srDcTypeEntry srDcNameEntry srDcSymEntry
+    srNsExports emptyNsExports mergeNsOverlay
+}.
+use std/formats/stager/validator_decls:
+    srValCandEntry srRoutineCandEntry srDcValEntry srDcRoutineEntry
+    srNsExportsEntry srResolvedCallSite srResolvedValSite
+    srResolvedEnumSite srModuleSymReg vSymRegRes lowerModuleInlineCalls
+    lookupNsExports seedRegFromExports resolveModuleUses
+    registerAndValidateTypes registerTopValuesAndRoutines
+}.
+use std/formats/stager/validator_flow:
+    srModValState vModStateRes newModValState u64ListContains
+    u64ListAddUnique
+}.
+use std/formats/stager/validator_stmts:
+    validateTopValuesAndRoutines
+}.
+
+: Source module input `(sourcePath, source)` for workspace validation.
+pub struct srWorkspaceInput:
+    option/s/sourcePath.
+    s/source.
+
+: Validated single module with canonical definitions, resolved call/value
+: tables, and `pub` namespace exports (`ValidatedModule` parity).
+pub struct srValidatedModule:
+    u64/inputIndex.
+    srModule/module.
+    option/s/namespaceKey.
+    l/srDcSymEntry/dcImports.
+    l/srLocalTypeEntry/localStructs.
+    l/srDcTypeEntry/dcStructs.
+    l/srLocalTypeEntry/localNominals.
+    l/srDcTypeEntry/dcNominals.
+    l/srPosStructDef/structDefs.
+    l/srBrandDef/brandTypes.
+    l/srNamedStructDef/namedStructs.
+    l/srEnumDef/enums.
+    l/srResolvedCallSite/resolvedCalls.
+    l/srResolvedValSite/resolvedValues.
+    l/srResolvedEnumSite/resolvedEnums.
+    srNsExports/exports.
+
+: Validation outcome returning `srValidatedModule`.
+pub enum vValidatedModRes:
+    srValidatedModule/ok.
+    s/err.
+
+: Validated multi-module workspace (`ValidatedWorkspace` parity).
+pub struct srValidatedWorkspace:
+    l/srValidatedModule/modules.
+    l/srNsExportsEntry/nsExports.
+
+: Validation outcome returning `srValidatedWorkspace`.
+pub enum vWorkspaceRes:
+    srValidatedWorkspace/ok.
+    s/err.
+
+: Module parse outcome returning `srModule`.
+pub enum vParsedModRes:
+    srModule/ok.
+    s/err.
+
+: Pre-parsed workspace item metadata before topological validation.
+struct wsPreparedItem:
+    b/isStageR.
+    option/u8/stageRank.
+    option/s/nsKey.
+    l/s/useKeys.
+    srModule/module.
+
+: Namespace strata entry `(nsKey, orderedIndices)`.
+struct nsStrataEntry:
+    s/nsKey.
+    l/u64/indices.
+
+: Dependency list `(deps)` for a module index.
+struct modDeps:
+    l/u64/deps.
+
+: Topological DFS state `(marks, stack, order, err)`.
+struct topoState:
+    l/u8/marks.
+    l/u64/stack.
+    l/u64/order.
+    option/s/err.
+
+: Converts diagnostic `l/u8` ASCII/UTF-8 bytes into `s` lossily.
+v/s/bytesToLossyS l/u8/bytes
+    let buf/dc/out bufNew dc: len /bytes.
+    foreach u8/b: /bytes
+        if and ge /b u8:32 } le /b u8:126
+            bufPush /out dcFromU128 conv u128: /b.
+        elif eq /b u8:10
+            bufPush /out dc:ua.
+        elif eq /b u8:9
+            bufPush /out dc:u9.
+        else
+            bufPush /out dc:ufffd.
+    sFromDcs conv dcs: bufFreeze /out.
+
+: Attaches 1-based declaration line numbers (`declLines`) onto each
+: non-comment `srTopDecl` of `module`.
+pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
+    let u64/li u64:0.
+    let buf/srTopDecl/out bufNew srTopDecl: len field /module items:.
+    foreach srTopDecl/item: field /module items:
+        match /item
+            case comment srComment/_c:
+                bufPush /out /item.
+            case posStruct srPosStructDecl/d:
+                const u64/ln
+                    match get /declLines /li
+                        case some u64/v: /v.
+                        case none: field field /d span: } line:.
+                set /li wrapAdd /li u64:1.
+                bufPush /out
+                    srTopDecl:posStruct
+                        with /d span: with field /d span: line: /ln.
+            case topValue srTopValueDecl/d:
+                const u64/ln
+                    match get /declLines /li
+                        case some u64/v: /v.
+                        case none: field field /d span: } line:.
+                set /li wrapAdd /li u64:1.
+                bufPush /out
+                    srTopDecl:topValue
+                        with /d span: with field /d span: line: /ln.
+            case routine srRoutineDecl/d:
+                const u64/ln
+                    match get /declLines /li
+                        case some u64/v: /v.
+                        case none: field field /d span: } line:.
+                set /li wrapAdd /li u64:1.
+                bufPush /out
+                    srTopDecl:routine
+                        with /d span: with field /d span: line: /ln.
+            case brandType srBrandDecl/d:
+                const u64/ln
+                    match get /declLines /li
+                        case some u64/v: /v.
+                        case none: field field /d span: } line:.
+                set /li wrapAdd /li u64:1.
+                bufPush /out
+                    srTopDecl:brandType
+                        with /d span: with field /d span: line: /ln.
+            case namedStruct srNamedStructDecl/d:
+                const u64/ln
+                    match get /declLines /li
+                        case some u64/v: /v.
+                        case none: field field /d span: } line:.
+                set /li wrapAdd /li u64:1.
+                bufPush /out
+                    srTopDecl:namedStruct
+                        with /d span: with field /d span: line: /ln.
+            case enumDecl srEnumDecl/d:
+                const u64/ln
+                    match get /declLines /li
+                        case some u64/v: /v.
+                        case none: field field /d span: } line:.
+                set /li wrapAdd /li u64:1.
+                bufPush /out
+                    srTopDecl:enumDecl
+                        with /d span: with field /d span: line: /ln.
+    with /module items: bufFreeze /out.
+
+: Parses StageL 3 `.sl3` source text into an AST `srModule`.
+pub v/vParsedModRes/parseSl3SourceToModule s/source
+    const l/u8/bytes encodeUnicodeDcsToUtf8 conv l/dc: dcsFromS /source.
+    const tup: b l/dc l/u8 }/res tryParseSl3ToDcVals /bytes.
+    if not field /res u32:0
+        return vParsedModRes:err bytesToLossyS field /res u32:2.
+    match decodeModuleFromDcTokens field /res u32:1
+        case ok srModule/m: vParsedModRes:ok /m.
+        case err error/_e:
+            vParsedModRes:err "Failed to decode StageL 3 Token Dcs".
+
+: Parses StageR 3 `.sr3` source text into an AST `srModule` with 1-based
+: top-level declaration line numbers.
+pub v/vParsedModRes/parseSr3SourceToModule s/source
+    const l/u8/bytes encodeUnicodeDcsToUtf8 conv l/dc: dcsFromS /source.
+    const tup: b l/dc l/u64 l/u8 }/res tryParseSr3WithDeclLines /bytes.
+    if not field /res u32:0
+        return vParsedModRes:err bytesToLossyS field /res u32:3.
+    match decodeModuleFromDcTokens field /res u32:1
+        case ok srModule/m:
+            vParsedModRes:ok
+                applyDeclLinesToModule /m field /res u32:2.
+        case err error/_e:
+            vParsedModRes:err "Failed to decode StageR 3 Token Dcs".
+
+: Runs all 6 validation passes (`lowerModuleInlineCalls`, Pass 0 seed,
+: Pass 1 `use` imports, Pass 2 types/cycles, Pass 3 value/routine sigs,
+: Pass 4 constants, Pass 5 routine bodies & inline tests + `may_fault`
+: propagation) on `rawModule`.
+pub v/vValidatedModRes/validateModuleWithRegistry srModule/rawModule
+        l/srNsExportsEntry/nsExports l/srDcSymEntry/extraDcImports
+        b/forbidStagelInternal
+    const srModule/module lowerModuleInlineCalls /rawModule.
+    const b/isSr field /module isStageR:.
+    const b/forbid or /isSr /forbidStagelInternal.
+    const option/s/nsKey
+        match field /module namespace:
+            case some l/s/segs: option/s:some implode "//" /segs.
+            case none: option/s:none.
+    const srModuleSymReg/reg0
+        structNew srModuleSymReg:
+            isStageR: /isSr
+            forbidStagelInternal: /forbid
+            namespaceKey: /nsKey
+            valueCandidates: l/srValCandEntry: }
+            routineCandidates: l/srRoutineCandEntry: }
+            localStructs: l/srLocalTypeEntry: }
+            dcStructs: l/srDcTypeEntry: }
+            localNominals: l/srLocalTypeEntry: }
+            dcNominals: l/srDcTypeEntry: }
+            structDefs: l/srPosStructDef: }
+            brandTypes: l/srBrandDef: }
+            namedStructs: l/srNamedStructDef: }
+            enums: l/srEnumDef: }
+            localDeclaredOpaque: l/srCanonTypeKey: }
+            topDcValues: l/srDcValEntry: }
+            topDcRoutines: l/srDcRoutineEntry: }
+            topDcNames: l/srDcNameEntry: }
+            usedDcs: l/srDcNameEntry: }
+            dcImports: l/srDcSymEntry: }
+            exports: emptyNsExports
+            topValues: l/srTopValueDecl: }
+            topRoutines: l/srRoutineDecl: }
+        }.
+    const srModuleSymReg/reg1
+        match seedRegFromExports /reg0 /nsExports /extraDcImports
+            case ok srModuleSymReg/r: /r.
+            case err s/e: return vValidatedModRes:err /e.
+    const srModuleSymReg/reg2
+        match resolveModuleUses /reg1 field /module uses: } /nsExports
+            case ok srModuleSymReg/r: /r.
+            case err s/e: return vValidatedModRes:err /e.
+    const srModuleSymReg/reg3
+        match registerAndValidateTypes /reg2 field /module items:
+            case ok srModuleSymReg/r: /r.
+            case err s/e: return vValidatedModRes:err /e.
+    const srModuleSymReg/reg4
+        match registerTopValuesAndRoutines /reg3 field /module items:
+            case ok srModuleSymReg/r: /r.
+            case err s/e: return vValidatedModRes:err /e.
+    const srModValState/vstDone
+        match validateTopValuesAndRoutines newModValState /reg4
+            case ok srModValState/vst: /vst.
+            case err s/e: return vValidatedModRes:err /e.
+    const srModuleSymReg/freg field /vstDone reg:.
+    vValidatedModRes:ok
+        structNew srValidatedModule:
+            inputIndex: u64:0
+            module: /module
+            namespaceKey: /nsKey
+            dcImports: field /freg dcImports:
+            localStructs: field /freg localStructs:
+            dcStructs: field /freg dcStructs:
+            localNominals: field /freg localNominals:
+            dcNominals: field /freg dcNominals:
+            structDefs: field /freg structDefs:
+            brandTypes: field /freg brandTypes:
+            namedStructs: field /freg namedStructs:
+            enums: field /freg enums:
+            resolvedCalls: field /vstDone resolvedCalls:
+            resolvedValues: field /vstDone resolvedValues:
+            resolvedEnums: field /vstDone resolvedEnums:
+            exports: field /freg exports:
+        }.
+
+: Validates a standalone `srModule` without external imports.
+pub v/vValidatedModRes/validateModuleAlone srModule/rawModule
+    validateModuleWithRegistry
+        /rawModule
+        l/srNsExportsEntry: }
+        l/srDcSymEntry: }
+        field /rawModule isStageR:.
+
+: Normalizes `'\\'` path separators in `path` to `'/'`.
+v/s/normalizeSlashes s/path
+    const l/dc/chars conv l/dc: dcsFromS /path.
+    let buf/dc/out bufNew dc: len /chars.
+    foreach dc/c: /chars
+        if eq /c dc:u5c
+            bufPush /out dc:u2f.
+        else
+            bufPush /out /c.
+    sFromDcs conv dcs: bufFreeze /out.
+
+: Splits `/` path segments of `normPath`.
+v/l/s/splitSlashSegs s/normPath
+    const l/l/dc/parts
+        explode l/dc: dc:u2f } conv l/dc: dcsFromS /normPath.
+    let buf/s/out bufNew s: len /parts.
+    foreach l/dc/p: /parts
+        bufPush /out sFromDcs conv dcs: /p.
+    bufFreeze /out.
+
+: Returns `true` iff `text` ends with `suffix`.
+v/b/sHasSuffix s/text s/suffix
+    const l/dc/tc conv l/dc: dcsFromS /text.
+    const l/dc/sc conv l/dc: dcsFromS /suffix.
+    if lt len /tc } len /sc } return false.
+    match slice /tc wrapSub len /tc } len /sc } } len /tc
+        case some l/dc/tail: eq /tail /sc.
+        case none: false.
+
+: Returns explicit bootstrap stage rank (`1` = `stage_1_impls`,
+: `2` = `stage_2_impls`, `3` = `impls`) when `sourcePath` is staged.
+pub v/option/u8/stageRankForSourcePath option/s/sourcePath
+    match /sourcePath
+        case none: option/u8:none.
+        case some s/p:
+            foreach s/seg: splitSlashSegs normalizeSlashes /p
+                if eq /seg "stage_1_impls"
+                    return option/u8:some u8:1.
+                if eq /seg "stage_2_impls"
+                    return option/u8:some u8:2.
+                if eq /seg "impls"
+                    return option/u8:some u8:3.
+            option/u8:none.
+
+: Resolves whether `sourcePath` is StageR 3 (`true`) or StageL 3
+: (`false`), falling back to `defaultIsStageR`.
+pub v/b/dialectIsStageRForPath option/s/sourcePath b/defaultIsStageR
+    match /sourcePath
+        case none: /defaultIsStageR.
+        case some s/p:
+            const s/norm normalizeSlashes /p.
+            if or sHasSuffix /norm ".sr3" } sHasSuffix /norm ".sri3"
+                true.
+            elif or sHasSuffix /norm ".sl3" } sHasSuffix /norm ".sli3"
+                false.
+            else
+                /defaultIsStageR.
+
+: Returns `true` when `sourcePath` is in `stage_2_impls/`, `impls/`, or
+: ends with `.sr3`/`.sri3`.
+pub v/b/isStage2OrSr3Path s/sourcePath
+    const s/norm normalizeSlashes /sourcePath.
+    if or sHasSuffix /norm ".sr3" } sHasSuffix /norm ".sri3"
+        return true.
+    foreach s/seg: splitSlashSegs /norm
+        if or eq /seg "stage_2_impls" } eq /seg "impls"
+            return true.
+    false.
+
+: Verifies that `sourcePath` matches PSR-4 `nsKey`.
+pub v/vVoidRes/verifyPsr4Path s/sourcePath s/nsKey
+    const s/norm normalizeSlashes /sourcePath.
+    const l/s/exts l/s: ".sl3" ".sli3" ".sr3" ".sri3" }.
+    foreach s/ext: /exts
+        const s/suf cat /nsKey /ext.
+        if or eq /norm /suf } sHasSuffix /norm cat "//" /suf
+            return vVoidRes:ok.
+    vVoidRes:err
+        cat
+            "PSR-4 path mismatch: source file '"
+            /sourcePath
+            "' does not match declared 'ns "
+            /nsKey
+            "'".
+
+: Returns `true` iff a second module with `(curRank, curIsSr)` may
+: overlay an earlier stratum `(prevRank, prevIsSr)` of the same `ns`.
+pub v/b/canOverlayNamespace option/u8/prevRank b/prevIsSr
+        option/u8/curRank b/curIsSr
+    match /prevRank
+        case some u8/pr:
+            match /curRank
+                case some u8/cr: ne /pr /cr.
+                case none: ne /prevIsSr /curIsSr.
+        case none: ne /prevIsSr /curIsSr.
+
+: Ordering rank for `item` (`255` for unranked caller modules).
+v/u8/itemOrderStage wsPreparedItem/item
+    : Reason for fallback: unranked caller modules validate after staged
+    : directories (stage 1, 2, 3).
+    unwrapOr field /item stageRank: } u8:255.
+
+: Compares two stratum indices `(a, b)` by `(stageRank, isStageR, idx)`.
+v/b/stratumComesBefore l/wsPreparedItem/items u64/a u64/b
+    const wsPreparedItem/ia
+        match get /items /a
+            case some wsPreparedItem/v: /v.
+            case none: return lt /a /b.
+    const wsPreparedItem/ib
+        match get /items /b
+            case some wsPreparedItem/v: /v.
+            case none: return lt /a /b.
+    const u8/ra itemOrderStage /ia.
+    const u8/rb itemOrderStage /ib.
+    if ne /ra /rb } return lt /ra /rb.
+    const u8/da if field /ia isStageR: } u8:1 u8:0.
+    const u8/db if field /ib isStageR: } u8:1 u8:0.
+    if ne /da /db } return lt /da /db.
+    lt /a /b.
+
+: Inserts `idx` into sorted stratum list `strata`.
+v/l/u64/insertStratumSorted l/wsPreparedItem/items l/u64/strata u64/idx
+    let buf/u64/out bufNew u64: wrapAdd len /strata } u64:1.
+    let b/inserted false.
+    foreach u64/cur: /strata
+        if and not /inserted } stratumComesBefore /items /idx /cur
+            bufPush /out /idx.
+            set /inserted true.
+        bufPush /out /cur.
+    if not /inserted } bufPush /out /idx.
+    bufFreeze /out.
+
+: Looks up `key` in `nsStrata`.
+v/option/l/u64/lookupStrata l/nsStrataEntry/nsStrata s/key
+    foreach nsStrataEntry/e: /nsStrata
+        if eq field /e nsKey: } /key
+            return option/l/u64:some field /e indices:.
+    option/l/u64:none.
+
+: Inserts or updates `key` in `nsStrata` with `idx` in stratum order.
+v/l/nsStrataEntry/upsertStratum l/wsPreparedItem/items
+        l/nsStrataEntry/nsStrata s/key u64/idx
+    let buf/nsStrataEntry/out
+        bufNew nsStrataEntry: wrapAdd len /nsStrata } u64:1.
+    let b/found false.
+    foreach nsStrataEntry/e: /nsStrata
+        if eq field /e nsKey: } /key
+            bufPush /out
+                structNew nsStrataEntry:
+                    nsKey: /key
+                    indices:
+                        insertStratumSorted
+                            /items
+                            field /e indices:
+                            /idx
+                }.
+            set /found true.
+        else
+            bufPush /out /e.
+    if not /found
+        bufPush /out
+            structNew nsStrataEntry:
+                nsKey: /key
+                indices: l/u64: /idx }
+            }.
+    bufFreeze /out.
+
+: Pre-parse outcome returning `(items, strata)` or diagnostic `s/err`.
+enum vPreparedRes:
+    tup: l/wsPreparedItem l/nsStrataEntry }/ok.
+    s/err.
+
+: Pre-parses `inputs`, checking stage-1 dialect, PSR-4, and overlay
+: rules, and collects `wsPreparedItem`s + sorted `nsStrataEntry` tables.
+v/vPreparedRes/prepareWorkspaceItems l/srWorkspaceInput/inputs
+        b/defaultIsStageR
+    let buf/wsPreparedItem/ibuf bufNew wsPreparedItem: len /inputs.
+    let s/prepErr "".
+    let u64/idx u64:0.
+    while lt /idx len /inputs
+        const srWorkspaceInput/inp
+            match get /inputs /idx
+                case some srWorkspaceInput/v: /v.
+                case none: break.
+        const b/isSr
+            dialectIsStageRForPath field /inp sourcePath: } /defaultIsStageR.
+        const option/u8/rank stageRankForSourcePath field /inp sourcePath:.
+        match field /inp sourcePath:
+            case none: nop.
+            case some s/sp:
+                if and /isSr eq /rank option/u8:some u8:1
+                    set /prepErr
+                        cat
+                            "Stage 1 ('stage_1_impls//') only allows StageL 3 (.sl3//.sli3) modules, not StageR 3 ('"
+                            /sp
+                            "')".
+                    break.
+        const vParsedModRes/pm
+            if /isSr
+                parseSr3SourceToModule field /inp source:.
+            else
+                parseSl3SourceToModule field /inp source:.
+        const srModule/m
+            match /pm
+                case ok srModule/mv: /mv.
+                case err s/e:
+                    set /prepErr /e.
+                    break.
+        const option/s/nsKey
+            match field /m namespace:
+                case some l/s/segs: option/s:some implode "//" /segs.
+                case none: option/s:none.
+        match field /inp sourcePath:
+            case none: nop.
+            case some s/sp:
+                match /nsKey
+                    case none: nop.
+                    case some s/nk:
+                        match verifyPsr4Path /sp /nk
+                            case ok: nop.
+                            case err s/e:
+                                set /prepErr /e.
+                                break.
+        let buf/s/ubuf bufNew s: len field /m uses:.
+        foreach srUseDecl/u: field /m uses:
+            bufPush /ubuf implode "//" field /u path:.
+        bufPush /ibuf
+            structNew wsPreparedItem:
+                isStageR: /isSr
+                stageRank: /rank
+                nsKey: /nsKey
+                useKeys: bufFreeze /ubuf
+                module: /m
+            }.
+        set /idx wrapAdd /idx u64:1.
+    const l/wsPreparedItem/items bufFreeze /ibuf.
+    if gt byteLen /prepErr } u64:0
+        return vPreparedRes:err /prepErr.
+    let l/nsStrataEntry/strata l/nsStrataEntry: }.
+    let u64/si u64:0.
+    while lt /si len /items
+        match get /items /si
+            case none: break.
+            case some wsPreparedItem/it:
+                match field /it nsKey:
+                    case none: nop.
+                    case some s/nk:
+                        match lookupStrata /strata /nk
+                            case none: nop.
+                            case some l/u64/prevList:
+                                foreach u64/pi: /prevList
+                                    match get /items /pi
+                                        case none: nop.
+                                        case some wsPreparedItem/pit:
+                                            if
+                                                    not
+                                                        canOverlayNamespace
+                                                            field /pit stageRank:
+                                                            field /pit isStageR:
+                                                            field /it stageRank:
+                                                            field /it isStageR:
+                                                return
+                                                    vPreparedRes:err
+                                                        cat
+                                                            "Duplicate namespace declaration '"
+                                                            /nk
+                                                            "'".
+                        set /strata upsertStratum /items /strata /nk /si.
+        set /si wrapAdd /si u64:1.
+    vPreparedRes:ok tupNew: /items /strata }.
+
+: Dependency construction outcome returning `l/modDeps` or `s/err`.
+enum vDepsRes:
+    l/modDeps/ok.
+    s/err.
+
+: Finds `idx` inside `list`, returning `some pos` or `none`.
+v/option/u64/findU64Pos l/u64/list u64/idx
+    let u64/pos u64:0.
+    while lt /pos len /list
+        if eq get /list /pos } option/u64:some /idx
+            return option/u64:some /pos.
+        set /pos wrapAdd /pos u64:1.
+    option/u64:none.
+
+: Builds downward-stage prerequisite edges for every module in `items`.
+v/vDepsRes/buildWorkspaceDeps l/wsPreparedItem/items
+        l/nsStrataEntry/strata
+    let buf/modDeps/dbuf bufNew modDeps: len /items.
+    let s/depErr "".
+    let u64/idx u64:0.
+    while lt /idx len /items
+        const wsPreparedItem/it
+            match get /items /idx
+                case some wsPreparedItem/v: /v.
+                case none: break.
+        const u8/callerStage itemOrderStage /it.
+        : Reason for fallback: anonymous modules format as '<anonymous>'
+        : in dependency diagnostics.
+        const s/callerNs unwrapOr field /it nsKey: } "<anonymous>".
+        let l/u64/d l/u64: }.
+        foreach s/targetKey: field /it useKeys:
+            const l/u64/candStrata
+                match lookupStrata /strata /targetKey
+                    case some l/u64/cs: /cs.
+                    case none:
+                        set /depErr
+                            cat
+                                "Unresolved 'use "
+                                /targetKey
+                                ":' import in module "
+                                /callerNs.
+                        break.
+            const b/isSameNs
+                eq field /it nsKey: } option/s:some /targetKey.
+            const option/u64/selfPos
+                if /isSameNs
+                    findU64Pos /candStrata /idx.
+                else
+                    option/u64:none.
+            let buf/u64/vbuf bufNew u64: len /candStrata.
+            let u64/pos u64:0.
+            while lt /pos len /candStrata
+                const u64/depIdx
+                    match get /candStrata /pos
+                        case some u64/v: /v.
+                        case none: break.
+                const b/beforeSelf
+                    match /selfPos
+                        case some u64/sp: lt /pos /sp.
+                        case none: true.
+                const u8/depStage
+                    match get /items /depIdx
+                        case some wsPreparedItem/dit: itemOrderStage /dit.
+                        case none: u8:255.
+                if and /beforeSelf le /depStage /callerStage
+                    bufPush /vbuf /depIdx.
+                set /pos wrapAdd /pos u64:1.
+            const l/u64/visible bufFreeze /vbuf.
+            if eq len /visible } u64:0
+                if /isSameNs
+                    set /depErr
+                        cat
+                            "Module '"
+                            /targetKey
+                            "' cannot import itself".
+                else
+                    set /depErr
+                        cat
+                            "Module '"
+                            /callerNs
+                            "' cannot import higher-stage namespace '"
+                            /targetKey
+                            "'".
+                break.
+            foreach u64/depIdx: /visible
+                if ne /depIdx /idx
+                    set /d u64ListAddUnique /d /depIdx.
+        if gt byteLen /depErr } u64:0
+            break.
+        match field /it nsKey:
+            case none: nop.
+            case some s/nk:
+                match lookupStrata /strata /nk
+                    case none: nop.
+                    case some l/u64/cs:
+                        match findU64Pos /cs /idx
+                            case none: nop.
+                            case some u64/pos:
+                                if gt /pos u64:0
+                                    match get /cs wrapSub /pos u64:1
+                                        case some u64/prevIdx:
+                                            set /d
+                                                u64ListAddUnique
+                                                    /d
+                                                    /prevIdx.
+                                        case none: nop.
+        bufPush /dbuf structNew modDeps: deps: /d }.
+        set /idx wrapAdd /idx u64:1.
+    const l/modDeps/allDeps bufFreeze /dbuf.
+    if gt byteLen /depErr } u64:0
+        vDepsRes:err /depErr.
+    else
+        vDepsRes:ok /allDeps.
+
+: Updates `marks[idx] = val` in a new `l/u8`.
+v/l/u8/setU8At l/u8/marks u64/idx u8/val
+    let buf/u8/out bufNew u8: len /marks.
+    let u64/i u64:0.
+    while lt /i len /marks
+        if eq /i /idx
+            bufPush /out /val.
+        else
+            : Reason for fallback: i < len(marks) checked by loop guard.
+            bufPush /out unwrapOr get /marks /i } u8:0.
+        set /i wrapAdd /i u64:1.
+    bufFreeze /out.
+
+: Recursive DFS step for per-stage-bucket topological sorting.
+v/topoState/dfsTopo u64/node l/option/s/localNames l/modDeps/localDeps
+        topoState/initSt
+    const u8/mark
+        : Reason for fallback: node < len(marks) in bucket indices.
+        unwrapOr get field /initSt marks: } /node } u8:2.
+    if eq /mark u8:2
+        return /initSt.
+    if eq /mark u8:1
+        let buf/s/cbuf
+            bufNew s: wrapAdd len field /initSt stack: } } u64:1.
+        foreach u64/si: concat field /initSt stack: } l/u64: /node }
+            const s/nm
+                match get /localNames /si
+                    case some option/s/on:
+                        : Reason for fallback: anonymous modules render
+                        : as '#module_i' in cycle diagnostics.
+                        unwrapOr /on cat "#module_" u64ToDecS /si.
+                    case none: cat "#module_" u64ToDecS /si.
+            bufPush /cbuf /nm.
+        return
+            with /initSt
+                err:
+                    option/s:some
+                        cat
+                            "Cyclic 'use' dependency detected: "
+                            implode " -> " bufFreeze /cbuf.
+    let topoState/st
+        with
+            with /initSt
+                marks: setU8At field /initSt marks: } /node u8:1
+            stack: concat field /initSt stack: } l/u64: /node }.
+    const l/u64/nd
+        match get /localDeps /node
+            case some modDeps/md: field /md deps:.
+            case none: l/u64: }.
+    foreach u64/dep: /nd
+        set /st dfsTopo /dep /localNames /localDeps /st.
+        if isSome field /st err:
+            return /st.
+    const u64/slen len field /st stack:.
+    const l/u64/popped
+        if gt /slen u64:0
+            : Reason for fallback: slen - 1 < slen checked above.
+            unwrapOr slice field /st stack: } u64:0 wrapSub /slen u64:1 } l/u64: }.
+        else
+            l/u64: }.
+    structNew topoState:
+        marks: setU8At field /st marks: } /node u8:2
+        stack: /popped
+        order: concat field /st order: } l/u64: /node }
+        err: option/s:none
+    }.
+
+: Topologically sorts one stage bucket, returning `ok(order)` or `err`.
+v/topoState/topoSortBucket l/option/s/localNames l/modDeps/localDeps
+    let buf/u8/mbuf bufNew u8: len /localDeps.
+    bufFill /mbuf u8:0 len /localDeps.
+    let topoState/st
+        structNew topoState:
+            marks: bufFreeze /mbuf
+            stack: l/u64: }
+            order: l/u64: }
+            err: option/s:none
+        }.
+    let u64/i u64:0.
+    while lt /i len /localDeps
+        if eq get field /st marks: } /i } option/u8:some u8:0
+            set /st dfsTopo /i /localNames /localDeps /st.
+            if isSome field /st err:
+                return /st.
+        set /i wrapAdd /i u64:1.
+    /st.
+
+: Inserts or merges `(nsKey, exports)` into `nsExports`, returning
+: `(ok, updatedList, errMsg)`.
+v/tup: b l/srNsExportsEntry s }/mergeIntoNsExports
+        l/srNsExportsEntry/nsExports s/nsKey srNsExports/exports
+    match lookupNsExports /nsExports /nsKey
+        case none:
+            tupNew:
+                true
+                concat
+                    /nsExports
+                    l/srNsExportsEntry:
+                        structNew srNsExportsEntry:
+                            namespace: /nsKey
+                            exports: /exports
+                        }
+                    }
+                ""
+            }.
+        case some srNsExports/existing:
+            match mergeNsOverlay /existing /exports /nsKey
+                case err s/e: tupNew: false /nsExports /e }.
+                case ok srNsExports/merged:
+                    let buf/srNsExportsEntry/out
+                        bufNew srNsExportsEntry: len /nsExports.
+                    foreach srNsExportsEntry/ee: /nsExports
+                        if eq field /ee namespace: } /nsKey
+                            bufPush /out
+                                structNew srNsExportsEntry:
+                                    namespace: /nsKey
+                                    exports: /merged
+                                }.
+                        else
+                            bufPush /out /ee.
+                    tupNew: true bufFreeze /out } "" }.
+
+: Collects sorted unique stage bucket ranks (`1`, `2`, `3`, `255`) from
+: `items`.
+v/l/u8/collectStageBuckets l/wsPreparedItem/items
+    const l/u8/candidates l/u8: u8:1 u8:2 u8:3 u8:255 }.
+    let buf/u8/out bufNew u8: u64:4.
+    foreach u8/cand: /candidates
+        let b/present false.
+        foreach wsPreparedItem/it: /items
+            if eq itemOrderStage /it } /cand
+                set /present true.
+        if /present bufPush /out /cand.
+    bufFreeze /out.
+
+: Validates a workspace of `.sl3` / `.sr3` modules using
+: `defaultIsStageR` for paths lacking an explicit extension.
+pub v/vWorkspaceRes/parseAndValidateWorkspaceWithDialect
+        l/srWorkspaceInput/inputs b/defaultIsStageR
+    const tup: l/wsPreparedItem l/nsStrataEntry }/prep
+        match prepareWorkspaceItems /inputs /defaultIsStageR
+            case ok tup: l/wsPreparedItem l/nsStrataEntry }/p: /p.
+            case err s/e: return vWorkspaceRes:err /e.
+    const l/wsPreparedItem/items field /prep u32:0.
+    const l/nsStrataEntry/strata field /prep u32:1.
+    const l/modDeps/deps
+        match buildWorkspaceDeps /items /strata
+            case ok l/modDeps/d: /d.
+            case err s/e: return vWorkspaceRes:err /e.
+    const l/u8/buckets collectStageBuckets /items.
+    let l/srNsExportsEntry/nsExports l/srNsExportsEntry: }.
+    let buf/srValidatedModule/vmods bufNew srValidatedModule: len /items.
+    let s/valErr "".
+    foreach u8/stageVal: /buckets
+        let buf/u64/bIdxBuf bufNew u64: len /items.
+        let buf/option/s/lNamesBuf bufNew option/s: len /items.
+        let u64/gi u64:0.
+        while lt /gi len /items
+            match get /items /gi
+                case none: nop.
+                case some wsPreparedItem/it:
+                    if eq itemOrderStage /it } /stageVal
+                        bufPush /bIdxBuf /gi.
+                        bufPush /lNamesBuf field /it nsKey:.
+            set /gi wrapAdd /gi u64:1.
+        const l/u64/bucketIndices bufFreeze /bIdxBuf.
+        const l/option/s/localNames bufFreeze /lNamesBuf.
+        let buf/modDeps/lDepsBuf bufNew modDeps: len /bucketIndices.
+        foreach u64/gIdx: /bucketIndices
+            const l/u64/gDeps
+                match get /deps /gIdx
+                    case some modDeps/md: field /md deps:.
+                    case none: l/u64: }.
+            let buf/u64/ld bufNew u64: len /gDeps.
+            foreach u64/gd: /gDeps
+                match findU64Pos /bucketIndices /gd
+                    case some u64/lp: bufPush /ld /lp.
+                    case none: nop.
+            bufPush /lDepsBuf structNew modDeps: deps: bufFreeze /ld }.
+        const topoState/ts
+            topoSortBucket /localNames bufFreeze /lDepsBuf.
+        match field /ts err:
+            case some s/e:
+                set /valErr /e.
+                break.
+            case none: nop.
+        foreach u64/localI: field /ts order:
+            const u64/idx
+                : Reason for fallback: localI comes from bucketIndices.
+                unwrapOr get /bucketIndices /localI } u64:0.
+            const wsPreparedItem/it
+                match get /items /idx
+                    case some wsPreparedItem/v: /v.
+                    case none: break.
+            const b/forbidPath
+                match get /inputs /idx
+                    case some srWorkspaceInput/inp:
+                        match field /inp sourcePath:
+                            case some s/sp: isStage2OrSr3Path /sp.
+                            case none: false.
+                    case none: false.
+            const b/forbid or field /it isStageR: } /forbidPath.
+            match
+                    validateModuleWithRegistry
+                        field /it module:
+                        /nsExports
+                        l/srDcSymEntry: }
+                        /forbid
+                case err s/e:
+                    set /valErr /e.
+                    break.
+                case ok srValidatedModule/vm0:
+                    const srValidatedModule/vm
+                        with /vm0 inputIndex: /idx.
+                    match field /vm namespaceKey:
+                        case none: nop.
+                        case some s/nk:
+                            const tup: b l/srNsExportsEntry s }/mr
+                                mergeIntoNsExports
+                                    /nsExports
+                                    /nk
+                                    field /vm exports:.
+                            if not field /mr u32:0
+                                set /valErr field /mr u32:2.
+                                break.
+                            set /nsExports field /mr u32:1.
+                    bufPush /vmods /vm.
+        if gt byteLen /valErr } u64:0
+            break.
+    const l/srValidatedModule/allMods bufFreeze /vmods.
+    if gt byteLen /valErr } u64:0
+        vWorkspaceRes:err /valErr.
+    else
+        vWorkspaceRes:ok
+            structNew srValidatedWorkspace:
+                modules: /allMods
+                nsExports: /nsExports
+            }.
+
+: Validates a mixed `.sl3` / `.sr3` workspace (defaulting extensionless
+: inputs to StageL 3).
+pub v/vWorkspaceRes/parseAndValidateWorkspace l/srWorkspaceInput/inputs
+    parseAndValidateWorkspaceWithDialect /inputs false.
+
+: Validates a StageR 3 workspace (defaulting extensionless inputs to
+: StageR 3).
+pub v/vWorkspaceRes/parseAndValidateStagerWorkspace
+        l/srWorkspaceInput/inputs
+    parseAndValidateWorkspaceWithDialect /inputs true.
+
+: Returns `true` iff `ty` uses a StageR 3-only type constructor or
+: primitive (`workspace.rs::type_uses_stager`).
+pub v/b/typeUsesStager srType/ty
+    match field /ty kind:
+        case primB: false.
+        case primU8: false.
+        case primI32: false.
+        case primU32: false.
+        case primI64: false.
+        case primU64: false.
+        case primVoid: false.
+        case primNever: false.
+        case structRef srTypeRef/_r: false.
+        case list:
+            foreach srType/a: field /ty args:
+                if typeUsesStager /a } return true.
+            false.
+        case buf:
+            foreach srType/a: field /ty args:
+                if typeUsesStager /a } return true.
+            false.
+        case tuple:
+            foreach srType/a: field /ty args:
+                if typeUsesStager /a } return true.
+            false.
+        else true.
+
+: Returns `true` iff `expr` uses any StageR 3-only syntax, type, or
+: operator (`workspace.rs::expr_uses_stager`).
+pub v/b/exprUsesStager srExpr/expr
+    const u8/k field /expr kind:.
+    if eq /k /ekInt
+        match field /expr intVal:
+            case i128Lit i128/_v: return true.
+            case u128Lit u128/_v: return true.
+            case intLit int/_v: return true.
+            else return false.
+    if
+            or
+                eq /k /ekDctsString
+                or
+                    eq /k /ekDcLit
+                    or
+                        eq /k /ekNamedStructNew
+                        or
+                            eq /k /ekEnumVariant
+                            or
+                                eq /k /ekOptionNone
+                                or
+                                    eq /k /ekOptionSome
+                                    or
+                                        eq /k /ekResultOk
+                                        or
+                                            eq /k /ekResultErr
+                                            or
+                                                eq /k /ekErrorTag
+                                                or
+                                                    eq /k /ekNamedField
+                                                    or
+                                                        eq /k /ekNamedWith
+                                                        or
+                                                            eq /k /ekWrapNominal
+                                                            or
+                                                                eq /k /ekUnwrapNominal
+                                                                or
+                                                                    eq /k /ekMatch
+                                                                    eq /k /ekPropagate
+        return true.
+    if and eq /k /ekConv } ne field /expr auxU32: } u32:0
+        return true.
+    if and eq /k /ekUnary } isStageRUnaryOpSid field /expr auxU32:
+        return true.
+    if and eq /k /ekBinary } isStageRBinaryOpSid field /expr auxU32:
+        return true.
+    if and eq /k /ekTernary } isStageRTernaryOpSid field /expr auxU32:
+        return true.
+    foreach srType/t: field /expr types:
+        if typeUsesStager /t } return true.
+    foreach srExpr/a: field /expr args:
+        if exprUsesStager /a } return true.
+    foreach srFieldInit/fi: field /expr fields:
+        if exprUsesStager field /fi val: } } return true.
+    foreach srBlockItem/bi: field /expr stmts:
+        match /bi
+            case comment srComment/_c: nop.
+            case expr srExpr/se:
+                if exprUsesStager /se } return true.
+    foreach srRoutineDecl/nr: field /expr nestedRoutines:
+        if routineUsesStager /nr } return true.
+    foreach srAnonRoutine/ar: field /expr anonRoutines:
+        if anonRoutineUsesStager /ar } return true.
+    false.
+
+: Returns `true` iff `ar` uses any StageR 3-only construct.
+pub v/b/anonRoutineUsesStager srAnonRoutine/ar
+    if or field /ar isSlurpy: } typeUsesStager field /ar returnType:
+        return true.
+    foreach srParam/p: field /ar params:
+        if typeUsesStager field /p ty: } } return true.
+    foreach srExpr/b: field /ar bodyBox:
+        if exprUsesStager /b } return true.
+    false.
+
+: Returns `true` iff `r` uses any StageR 3-only construct.
+pub v/b/routineUsesStager srRoutineDecl/r
+    if or field /r isSlurpy: } typeUsesStager field /r returnType:
+        return true.
+    foreach srParam/p: field /r params:
+        if typeUsesStager field /p ty: } } return true.
+    foreach srTestBlock/tb: field /r tests:
+        foreach srTestCase/tc: field /tb cases:
+            foreach srExpr/inp: field /tc inputs:
+                if exprUsesStager /inp } return true.
+            if eq field /tc expKind: } u8:2
+                foreach srExpr/ee: field /tc expExpr:
+                    if exprUsesStager /ee } return true.
+    foreach srExpr/b: field /r bodyBox:
+        if exprUsesStager /b } return true.
+    false.
+
+: Returns `true` iff top-level `decl` uses any StageR 3-only construct
+: (`workspace.rs::top_decl_uses_stager`).
+pub v/b/topDeclUsesStager srTopDecl/decl
+    match /decl
+        case posStruct srPosStructDecl/_s: false.
+        case comment srComment/_c: false.
+        case brandType srBrandDecl/_b: true.
+        case namedStruct srNamedStructDecl/_ns: true.
+        case enumDecl srEnumDecl/_e: true.
+        case topValue srTopValueDecl/v:
+            or
+                typeUsesStager field /v ty:
+                exprUsesStager field /v value:.
+        case routine srRoutineDecl/r: routineUsesStager /r.
+
+: Helper returning `true` iff StageR workspace `inputs` validates
+: cleanly.
+v/b/wsOk l/srWorkspaceInput/inputs
+    match parseAndValidateStagerWorkspace /inputs
+        case ok srValidatedWorkspace/_w: true.
+        case err s/_e: false.
+
+: Helper returning `true` iff mixed workspace `inputs` validates
+: cleanly.
+v/b/mixedWsOk l/srWorkspaceInput/inputs
+    match parseAndValidateWorkspace /inputs
+        case ok srValidatedWorkspace/_w: true.
+        case err s/_e: false.
+
+: Self-test verifying positive & negative StageR 3 static validation
+: rules (match exhaustiveness, `result/void`, unguarded type cycles,
+: module-opaque `type` encapsulation, `bufFreeze` linearity, slurpy
+: calls, Stage 1 carrier bridging, and multi-stage overlays).
+v/b/checkValidatorWorkspaceSelfTest
+    test
+        in
+        out true
+    const s/goodMod
+        cat
+            "ns demo//val./n"
+            "pub type u32//tagId./n"
+            "pub struct pair: i32//x i32//y./n"
+            "pub enum choice: :empty i32//num./n"
+            "pub v//tagId//mkTag u32//v } wrap tagId: //v./n"
+            "pub v//u32//unTag tagId//t } unwrap //t./n"
+            "pub v//s//joinAll: l//s//parts } implode /",/" //parts./n"
+            "pub v//result//i32//checkAll choice//c result//void//rv/n"
+            "    match //rv/n"
+            "        case ok: nop./n"
+            "        case err error//e: return result//i32:err //e./n"
+            "    let buf//i32//b bufNew i32: u64:2./n"
+            "    bufPush //b i32:10./n"
+            "    const l//i32//xs bufFreeze //b./n"
+            "    const s//_s joinAll /"a/" /"b/"./n"
+            "    let i32//out./n"
+            "    match //c/n"
+            "        case empty: set //out i32:0./n"
+            "        case num i32//n:/n"
+            "            set //out unwrapOr get //xs u64:0 } //n./n"
+            "    result//i32:ok //out./n".
+    if
+            not
+                wsOk
+                    l/srWorkspaceInput:
+                        structNew srWorkspaceInput:
+                            sourcePath: option/s:some "demo//val.sr3"
+                            source: /goodMod
+                        }
+                    }
+        return false.
+    const s/badUseAfterFreeze
+        cat
+            "ns demo//b1./n"
+            "pub v//l//u8//bad/n"
+            "    let buf//u8//b bufNew u8: u64:1./n"
+            "    const l//u8//xs bufFreeze //b./n"
+            "    bufPush //b u8:1./n"
+            "    //xs./n".
+    if
+            wsOk
+                l/srWorkspaceInput:
+                    structNew srWorkspaceInput:
+                        sourcePath: option/s:none
+                        source: /badUseAfterFreeze
+                    }
+                }
+        return false.
+    const s/badCycle
+        cat
+            "ns demo//b2./n"
+            "struct loopBox: option//loopBox//next./n".
+    if
+            wsOk
+                l/srWorkspaceInput:
+                    structNew srWorkspaceInput:
+                        sourcePath: option/s:none
+                        source: /badCycle
+                    }
+                }
+        return false.
+    const s/badOpaque
+        cat
+            "ns demo//b3./n"
+            "use demo//val: tagId }./n"
+            "pub v//u32//sneak tagId//t } unwrap //t./n".
+    if
+            wsOk
+                l/srWorkspaceInput:
+                    structNew srWorkspaceInput:
+                        sourcePath: option/s:some "demo//val.sr3"
+                        source: /goodMod
+                    }
+                    structNew srWorkspaceInput:
+                        sourcePath: option/s:some "demo//b3.sr3"
+                        source: /badOpaque
+                    }
+                }
+        return false.
+    const s/stage1Mod
+        cat
+            "ns std//ov./n"
+            "pub v//u32//f u32//x } add //x u32:1./n".
+    const s/stage2Mod
+        cat
+            "ns std//ov./n"
+            "pub v//s//f s//x } //x./n".
+    mixedWsOk
+        l/srWorkspaceInput:
+            structNew srWorkspaceInput:
+                sourcePath:
+                    option/s:some "stage_1_impls//std//ov.sl3"
+                source: /stage1Mod
+            }
+            structNew srWorkspaceInput:
+                sourcePath:
+                    option/s:some "stage_2_impls//std//ov.sr3"
+                source: /stage2Mod
+            }
+        }.

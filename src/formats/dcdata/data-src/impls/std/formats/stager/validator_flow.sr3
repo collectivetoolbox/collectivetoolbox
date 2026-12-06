@@ -1,0 +1,941 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Flow-state tracking (definite assignment & linear `buf/T` lifecycle),
+: lexical scope lookup, constant initializer acyclicity & purity checks,
+: and Stage 1 `may_fault` propagation for `std/formats/stager`
+: (`std/formats/stager/validator_flow`).
+ns std/formats/stager/validator_flow.
+use std/dcs: cat }.
+use std/formats/stager/ast:
+    srComment srSpan srSymTarget srTypeKind srType srIntLit srParam
+    srFieldInit srMatchArm srBlockItem srRoutineDecl srTopValueDecl
+    srExpr ekBool
+    ekInt ekBytes ekDctsString ekDcLit ekErrorTag ekList ekTupleNew
+    ekStructNew ekNamedStructNew ekEnumVariant ekOptionNone ekOptionSome
+    ekResultOk ekResultErr ekField ekNamedField ekWith ekNamedWith
+    ekBufNew ekValueRef ekLet ekConst ekSet ekRoutineDecl ekAnonRoutine
+    ekInlineCall ekCall ekBlock ekIf ekWhile ekForEach ekMatch ekBreak
+    ekContinue ekReturn ekFault ekNop ekPropagate ekUnary ekBinary
+    ekTernary ekConv ekBitcast ekWrapNominal ekUnwrapNominal mkPrimType
+    formatSrType unaryKeywordFromSid binaryKeywordFromSid
+    ternaryKeywordFromSid isStageRUnaryOpSid isStageRBinaryOpSid
+    isStageRTernaryOpSid
+}.
+use std/formats/stager/validator_types:
+    vVoidRes vTypeRes srRoutineSig srImportedRoutine srImportedSym
+    srDcSymEntry srRoutineExportEntry srNsExports formatSpan
+    canonicalizeSrType checkSrTypeWellFormed
+}.
+use std/formats/stager/validator_decls:
+    srDcRoutineEntry srResolvedCallSite srResolvedValSite
+    srResolvedEnumSite srModuleSymReg regTypeDefs regTypeEnv
+    regNameConflictsTop exprSyntacticallyContainsFault
+}.
+
+: Binding kind: formal routine parameter.
+pub u8/bindKindParam u8:0.
+
+: Binding kind: mutable `let` variable.
+pub u8/bindKindLet u8:1.
+
+: Binding kind: immutable `const` variable.
+pub u8/bindKindConst u8:2.
+
+: Linear buffer state: live / unfrozen.
+pub u8/bufStateUnfrozen u8:0.
+
+: Linear buffer state: consumed by `bufFreeze`.
+pub u8/bufStateFrozen u8:1.
+
+: Tracked linear buffer `(id, state)` entry inside `srFlowState`.
+pub struct srBufSlot:
+    u64/id.
+    u8/state.
+
+: Combined definite-assignment and StageR 3 linear buffer flow state.
+pub struct srFlowState:
+    l/u64/assigned.
+    l/srBufSlot/bufs.
+
+: Lexical variable binding entry inside an active scope.
+pub struct srBindingEntry:
+    s/name.
+    u64/id.
+    u8/kind.
+    srType/ty.
+    srSpan/declSpan.
+
+: Single lexical variable scope frame.
+pub struct srVarScope:
+    l/srBindingEntry/vars.
+
+: Nested `const v/...` routine entry inside an active block scope.
+pub struct srVerbTarget:
+    s/name.
+    u64/id.
+    srRoutineSig/sig.
+
+: Single nested routine scope frame.
+pub struct srRoutineScope:
+    l/srVerbTarget/verbs.
+
+: Capture and sibling-call summary for a nested routine `id`.
+pub struct srNestedSummary:
+    u64/id.
+    l/u64/capturedReads.
+    l/u64/alwaysWritten.
+    l/u64/calledNested.
+    b/capturesResolved.
+
+: Deferred nested routine call site `(nid, span, assignedAtCall)`.
+pub struct srPendingNestedCall:
+    u64/nid.
+    srSpan/span.
+    l/u64/assignedAtCall.
+
+: Active routine/initializer body checking context.
+pub struct srBodyCtx:
+    srType/returnType.
+    u64/loopDepth.
+    b/inTail.
+    b/allowPropagate.
+    l/u64/outerIds.
+    l/u64/loopProtectedBufs.
+    l/u64/capturedReads.
+    l/u64/alwaysWritten.
+    l/u64/calledNested.
+    option/s/selfRoutineName.
+    option/srRoutineSig/selfRoutineSig.
+
+: Mutable module validator state threaded through Passes 4-5.
+pub struct srModValState:
+    srModuleSymReg/reg.
+    u64/nextBindingId.
+    l/srVarScope/localScopes.
+    l/srRoutineScope/routineScopes.
+    l/srNestedSummary/nestedSummaries.
+    l/srPendingNestedCall/pendingNestedCalls.
+    l/srResolvedCallSite/resolvedCalls.
+    l/srResolvedValSite/resolvedValues.
+    l/srResolvedEnumSite/resolvedEnums.
+
+: Outcome returning updated `(valState, flowState, ctx, exprType)`.
+pub struct srExprCheckOk:
+    srModValState/vst.
+    srFlowState/flow.
+    srBodyCtx/ctx.
+    srType/ty.
+
+: Validation result for an expression check.
+pub enum vExprCheckRes:
+    srExprCheckOk/ok.
+    s/err.
+
+: Validation result returning updated `srModValState`.
+pub enum vModStateRes:
+    srModValState/ok.
+    s/err.
+
+: Returns `true` iff `list` contains `id`.
+pub v/b/u64ListContains l/u64/list u64/id
+    foreach u64/x: /list
+        if eq /x /id
+            return true.
+    false.
+
+: Appends `id` onto `list` unless already present.
+pub v/l/u64/u64ListAddUnique l/u64/list u64/id
+    if u64ListContains /list /id
+        /list.
+    else
+        concat /list l/u64: /id }.
+
+: Appends all unique elements of `extra` onto `base`.
+pub v/l/u64/u64ListUnion l/u64/base l/u64/extra
+    let l/u64/cur /base.
+    foreach u64/x: /extra
+        set /cur u64ListAddUnique /cur /x.
+    /cur.
+
+: Intersects two `l/u64` sets.
+pub v/l/u64/u64ListIntersect l/u64/a l/u64/b
+    let buf/u64/out bufNew u64: len /a.
+    foreach u64/x: /a
+        if u64ListContains /b /x
+            bufPush /out /x.
+    bufFreeze /out.
+
+: Creates an empty `srFlowState`.
+pub v/srFlowState/emptyFlowState
+    structNew srFlowState: assigned: l/u64: } bufs: l/srBufSlot: } }.
+
+: Marks binding `id` as definitely assigned in `flow`.
+pub v/srFlowState/flowMarkAssigned srFlowState/flow u64/id
+    with /flow
+        assigned: u64ListAddUnique field /flow assigned: } /id.
+
+: Returns `true` iff binding `id` is definitely assigned in `flow`.
+pub v/b/flowIsAssigned srFlowState/flow u64/id
+    u64ListContains field /flow assigned: } /id.
+
+: Looks up buffer `id` in `flow.bufs`.
+pub v/option/u8/flowGetBufState srFlowState/flow u64/id
+    foreach srBufSlot/bs: field /flow bufs:
+        if eq field /bs id: } /id
+            return option/u8:some field /bs state:.
+    option/u8:none.
+
+: Inserts or updates buffer `id` to `newState` in `flow`.
+pub v/srFlowState/flowSetBufState srFlowState/flow u64/id u8/newState
+    let buf/srBufSlot/out
+        bufNew srBufSlot: wrapAdd len field /flow bufs: } } u64:1.
+    let b/found false.
+    foreach srBufSlot/bs: field /flow bufs:
+        if eq field /bs id: } /id
+            bufPush /out structNew srBufSlot: id: /id state: /newState }.
+            set /found true.
+        else
+            bufPush /out /bs.
+    if not /found
+        bufPush /out structNew srBufSlot: id: /id state: /newState }.
+    with /flow bufs: bufFreeze /out.
+
+: Removes any buffer IDs in `removeIds` from `flow`.
+pub v/srFlowState/flowRemoveBufs srFlowState/flow l/u64/removeIds
+    let buf/srBufSlot/out bufNew srBufSlot: len field /flow bufs:.
+    foreach srBufSlot/bs: field /flow bufs:
+        if not u64ListContains /removeIds field /bs id:
+            bufPush /out /bs.
+    with /flow bufs: bufFreeze /out.
+
+: Conservatively intersects two converging `srFlowState`s.
+pub v/srFlowState/intersectFlowStates srFlowState/a srFlowState/b
+    let buf/srBufSlot/bOut bufNew srBufSlot: len field /a bufs:.
+    foreach srBufSlot/sa: field /a bufs:
+        match flowGetBufState /b field /sa id:
+            case none: nop.
+            case some u8/sbState:
+                const u8/joined
+                    if
+                            or
+                                eq field /sa state: } /bufStateFrozen
+                                eq /sbState /bufStateFrozen
+                        /bufStateFrozen.
+                    else
+                        /bufStateUnfrozen.
+                bufPush /bOut
+                    structNew srBufSlot:
+                        id: field /sa id:
+                        state: /joined
+                    }.
+    structNew srFlowState:
+        assigned:
+            u64ListIntersect field /a assigned: } field /b assigned:
+        bufs: bufFreeze /bOut
+    }.
+
+: Constructs a top-level `srBodyCtx`.
+pub v/srBodyCtx/newBodyCtx srType/returnType b/allowPropagate
+    structNew srBodyCtx:
+        returnType: /returnType
+        loopDepth: u64:0
+        inTail: true
+        allowPropagate: /allowPropagate
+        outerIds: l/u64: }
+        loopProtectedBufs: l/u64: }
+        capturedReads: l/u64: }
+        alwaysWritten: l/u64: }
+        calledNested: l/u64: }
+        selfRoutineName: option/s:none
+        selfRoutineSig: option/srRoutineSig:none
+    }.
+
+: Forks a child branch/loop `srBodyCtx`.
+pub v/srBodyCtx/forkChildCtx srBodyCtx/ctx b/inTail u64/loopDepth
+        l/u64/loopProtectedBufs
+    structNew srBodyCtx:
+        returnType: field /ctx returnType:
+        loopDepth: /loopDepth
+        inTail: /inTail
+        allowPropagate: field /ctx allowPropagate:
+        outerIds: field /ctx outerIds:
+        loopProtectedBufs: /loopProtectedBufs
+        capturedReads: l/u64: }
+        alwaysWritten: field /ctx alwaysWritten:
+        calledNested: l/u64: }
+        selfRoutineName: field /ctx selfRoutineName:
+        selfRoutineSig: field /ctx selfRoutineSig:
+    }.
+
+: Constructs an initial `srModValState` from `reg`.
+pub v/srModValState/newModValState srModuleSymReg/reg
+    structNew srModValState:
+        reg: /reg
+        nextBindingId: u64:1
+        localScopes: l/srVarScope: }
+        routineScopes: l/srRoutineScope: }
+        nestedSummaries: l/srNestedSummary: }
+        pendingNestedCalls: l/srPendingNestedCall: }
+        resolvedCalls: l/srResolvedCallSite: }
+        resolvedValues: l/srResolvedValSite: }
+        resolvedEnums: l/srResolvedEnumSite: }
+    }.
+
+: Resolves `name` from innermost to outermost `localScopes`.
+pub v/option/srBindingEntry/lookupLocalVar srModValState/vst s/name
+    const l/srVarScope/scopes field /vst localScopes:.
+    let u64/si len /scopes.
+    while gt /si u64:0
+        set /si wrapSub /si u64:1.
+        match get /scopes /si
+            case none: nop.
+            case some srVarScope/sc:
+                foreach srBindingEntry/be: field /sc vars:
+                    if eq field /be name: } /name
+                        return option/srBindingEntry:some /be.
+    option/srBindingEntry:none.
+
+: Resolves `name` from innermost to outermost `routineScopes`.
+pub v/option/srVerbTarget/lookupNestedVerb srModValState/vst s/name
+    const l/srRoutineScope/scopes field /vst routineScopes:.
+    let u64/si len /scopes.
+    while gt /si u64:0
+        set /si wrapSub /si u64:1.
+        match get /scopes /si
+            case none: nop.
+            case some srRoutineScope/sc:
+                foreach srVerbTarget/vt: field /sc verbs:
+                    if eq field /vt name: } /name
+                        return option/srVerbTarget:some /vt.
+    option/srVerbTarget:none.
+
+: Returns `true` iff `name` exists in any active lexical scope or at
+: module top scope (enforcing strict non-shadowing).
+pub v/b/nameExistsInLocalOrTop srModValState/vst s/name
+    if isSome lookupLocalVar /vst /name
+        return true.
+    if isSome lookupNestedVerb /vst /name
+        return true.
+    regNameConflictsTop field /vst reg: } /name.
+
+: Appends `be` into the innermost `localScopes` frame on `vst`.
+pub v/srModValState/pushBindingInTopScope srModValState/vst
+        srBindingEntry/be
+    const l/srVarScope/scopes field /vst localScopes:.
+    const u64/n len /scopes.
+    if eq /n u64:0
+        return /vst.
+    let buf/srVarScope/out bufNew srVarScope: /n.
+    let u64/i u64:0.
+    while lt /i /n
+        match get /scopes /i
+            case none: nop.
+            case some srVarScope/sc:
+                if eq wrapAdd /i u64:1 } /n
+                    bufPush /out
+                        structNew srVarScope:
+                            vars:
+                                concat
+                                    field /sc vars:
+                                    l/srBindingEntry: /be }
+                        }.
+                else
+                    bufPush /out /sc.
+        set /i wrapAdd /i u64:1.
+    with /vst localScopes: bufFreeze /out.
+
+: Canonicalizes `ty`, validates `void`/`never` allowance, and checks
+: `bufPolicy` well-formedness.
+pub v/vTypeRes/checkAndCanonicalizeType srModuleSymReg/reg srType/ty
+        u8/bufPolicy b/allowVoid b/allowNever srSpan/span
+    const srType/canon
+        match
+                canonicalizeSrType
+                    /ty
+                    regTypeEnv /reg field /reg forbidStagelInternal:
+                    /span
+            case ok srType/ct: /ct.
+            case err s/e: return vTypeRes:err /e.
+    if and not /allowVoid } eq /canon mkPrimType srTypeKind:primVoid
+        return
+            vTypeRes:err
+                cat "'void' type is not allowed at " formatSpan /span.
+    if and not /allowNever } eq /canon mkPrimType srTypeKind:primNever
+        return
+            vTypeRes:err
+                cat "'never' type is not allowed at " formatSpan /span.
+    match
+            checkSrTypeWellFormed
+                /canon
+                regTypeDefs /reg
+                field /reg isStageR:
+                /bufPolicy
+                /span
+        case ok: vTypeRes:ok /canon.
+        case err s/e: vTypeRes:err /e.
+
+: Returns `true` iff unary operator `sid` is allowed in `isStageR`.
+pub v/b/unarySidAllowedIn u32/sid b/isStageR
+    if /isStageR
+        isStageRUnaryOpSid /sid.
+    else
+        or
+            eq /sid u32:2526
+            or
+                eq /sid u32:2530
+                or
+                    eq /sid u32:2532
+                    or
+                        eq /sid u32:2543
+                        or
+                            eq /sid u32:2544
+                            or
+                                eq /sid u32:2545
+                                or
+                                    eq /sid u32:2546
+                                    or
+                                        eq /sid u32:2584
+                                        eq /sid u32:2616.
+
+: Returns `true` iff binary operator `sid` is allowed in `isStageR`.
+pub v/b/binarySidAllowedIn u32/sid b/isStageR
+    if /isStageR
+        isStageRBinaryOpSid /sid.
+    else
+        if
+                or
+                    eq /sid u32:2553
+                    or
+                        eq /sid u32:2554
+                        or
+                            eq /sid u32:2555
+                            or
+                                eq /sid u32:2556
+                                or
+                                    eq /sid u32:2557
+                                    or
+                                        eq /sid u32:2558
+                                        or
+                                            eq /sid u32:2560
+                                            or
+                                                eq /sid u32:2561
+                                                or
+                                                    eq /sid u32:2563
+                                                    or
+                                                        eq /sid u32:2570
+                                                        or
+                                                            eq /sid u32:2571
+                                                            or
+                                                                eq /sid u32:2609
+                                                                or
+                                                                    eq /sid u32:2614
+                                                                    eq /sid u32:2615
+            return false.
+        isSome binaryKeywordFromSid /sid.
+
+: Returns `true` iff ternary operator `sid` is allowed in `isStageR`.
+pub v/b/ternarySidAllowedIn u32/sid b/isStageR
+    if /isStageR
+        isStageRTernaryOpSid /sid.
+    else
+        or eq /sid u32:2585 } eq /sid u32:2586.
+
+: Returns `true` iff operator `sid` mutates, allocates, or freezes a
+: `buf/T`.
+v/b/isImperativeBufOpSid u32/sid
+    or
+        eq /sid u32:2581
+        or
+            eq /sid u32:2582
+            or
+                eq /sid u32:2583
+                or
+                    eq /sid u32:2584
+                    or eq /sid u32:2586 } eq /sid u32:2565.
+
+: Collects identifier and `dc` value dependencies referenced by `expr`.
+pub v/tup: l/s l/dc }/collectValueDeps srExpr/expr
+    if eq field /expr kind: } /ekValueRef
+        match field /expr sym:
+            case ident s/n:
+                return tupNew: l/s: /n } l/dc: } }.
+            case dcId dc/d:
+                return tupNew: l/s: } l/dc: /d } }.
+    let buf/s/names bufNew s: u64:4.
+    let buf/dc/dcs bufNew dc: u64:4.
+    foreach srExpr/a: field /expr args:
+        const tup: l/s l/dc }/sub collectValueDeps /a.
+        bufExtend /names field /sub u32:0.
+        bufExtend /dcs field /sub u32:1.
+    foreach srFieldInit/fi: field /expr fields:
+        const tup: l/s l/dc }/sub collectValueDeps field /fi val:.
+        bufExtend /names field /sub u32:0.
+        bufExtend /dcs field /sub u32:1.
+    foreach srMatchArm/ma: field /expr arms:
+        const tup: l/s l/dc }/sub collectValueDeps field /ma body:.
+        bufExtend /names field /sub u32:0.
+        bufExtend /dcs field /sub u32:1.
+    foreach srBlockItem/bi: field /expr stmts:
+        match /bi
+            case comment srComment/_c: nop.
+            case expr srExpr/se:
+                const tup: l/s l/dc }/sub collectValueDeps /se.
+                bufExtend /names field /sub u32:0.
+                bufExtend /dcs field /sub u32:1.
+    tupNew: bufFreeze /names } bufFreeze /dcs } }.
+
+: Verifies that `expr` uses only side-effect-free constant operations
+: legal in `isStageR`.
+pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
+    const u8/k field /expr kind:.
+    const srSpan/sp field /expr span:.
+    if
+            or
+                eq /k /ekBool
+                or
+                    eq /k /ekBytes
+                    or eq /k /ekValueRef } eq /k /ekNop
+        return vVoidRes:ok.
+    if eq /k /ekInt
+        if not /isStageR
+            const b/srOnly
+                match field /expr intVal:
+                    case i128Val i128/_v: true.
+                    case u128Val u128/_v: true.
+                    case intVal int/_v: true.
+                    else false.
+            if /srOnly
+                return
+                    vVoidRes:err
+                        cat
+                            "StageR 3 integer literal forbidden in StageL 3 at "
+                            formatSpan /sp.
+        return vVoidRes:ok.
+    if
+            or
+                eq /k /ekDctsString
+                or
+                    eq /k /ekDcLit
+                    or eq /k /ekOptionNone } eq /k /ekErrorTag
+        if not /isStageR
+            return
+                vVoidRes:err
+                    cat
+                        "StageR 3 literal forbidden in StageL 3 at "
+                        formatSpan /sp.
+        return vVoidRes:ok.
+    if eq /k /ekStructNew
+        if /isStageR
+            return
+                vVoidRes:err
+                    cat
+                        "Positional 'structNew' forbidden in StageR 3 at "
+                        formatSpan /sp.
+    if eq /k /ekFault
+        if /isStageR
+            return
+                vVoidRes:err
+                    cat
+                        "'fault' is forbidden in StageR 3 at "
+                        formatSpan /sp.
+        return vVoidRes:ok.
+    if eq /k /ekBitcast
+        if /isStageR
+            return
+                vVoidRes:err
+                    cat
+                        "'bitcast' is forbidden in StageR 3 at "
+                        formatSpan /sp.
+    if eq /k /ekConv
+        const b/tot ne field /expr auxU32: } u32:0.
+        if ne /tot /isStageR
+            return
+                vVoidRes:err
+                    cat "Numeric 'conv' dialect mismatch at " formatSpan /sp.
+    if
+            or
+                eq /k /ekNamedStructNew
+                or
+                    eq /k /ekEnumVariant
+                    or
+                        eq /k /ekOptionSome
+                        or
+                            eq /k /ekResultOk
+                            or
+                                eq /k /ekResultErr
+                                or
+                                    eq /k /ekNamedField
+                                    or
+                                        eq /k /ekNamedWith
+                                        or
+                                            eq /k /ekWrapNominal
+                                            or
+                                                eq /k /ekUnwrapNominal
+                                                eq /k /ekMatch
+        if not /isStageR
+            return
+                vVoidRes:err
+                    cat
+                        "StageR 3 expression forbidden in StageL 3 at "
+                        formatSpan /sp.
+    if eq /k /ekUnary
+        const u32/sid field /expr auxU32:.
+        if not unarySidAllowedIn /sid /isStageR
+            return
+                vVoidRes:err
+                    cat
+                        "Forbidden unary operator in constant at "
+                        formatSpan /sp.
+        if isImperativeBufOpSid /sid
+            return
+                vVoidRes:err
+                    cat
+                        "Imperative buffer op forbidden in constant at "
+                        formatSpan /sp.
+    if eq /k /ekBinary
+        const u32/sid field /expr auxU32:.
+        if not binarySidAllowedIn /sid /isStageR
+            return
+                vVoidRes:err
+                    cat
+                        "Forbidden binary operator in constant at "
+                        formatSpan /sp.
+        if isImperativeBufOpSid /sid
+            return
+                vVoidRes:err
+                    cat
+                        "Imperative buffer op forbidden in constant at "
+                        formatSpan /sp.
+    if eq /k /ekTernary
+        const u32/sid field /expr auxU32:.
+        if not ternarySidAllowedIn /sid /isStageR
+            return
+                vVoidRes:err
+                    cat
+                        "Forbidden ternary operator in constant at "
+                        formatSpan /sp.
+        if isImperativeBufOpSid /sid
+            return
+                vVoidRes:err
+                    cat
+                        "Imperative buffer op forbidden in constant at "
+                        formatSpan /sp.
+    if
+            or
+                eq /k /ekBufNew
+                or
+                    eq /k /ekBlock
+                    or
+                        eq /k /ekCall
+                        or
+                            eq /k /ekInlineCall
+                            or
+                                eq /k /ekAnonRoutine
+                                or
+                                    eq /k /ekLet
+                                    or
+                                        eq /k /ekConst
+                                        or
+                                            eq /k /ekSet
+                                            or
+                                                eq /k /ekRoutineDecl
+                                                or
+                                                    eq /k /ekWhile
+                                                    or
+                                                        eq /k /ekForEach
+                                                        or
+                                                            eq /k /ekBreak
+                                                            or
+                                                                eq /k /ekContinue
+                                                                or
+                                                                    eq /k /ekReturn
+                                                                    eq /k /ekPropagate
+        return
+            vVoidRes:err
+                cat
+                    "Routine calls and imperative constructs are not allowed in constant expression at "
+                    formatSpan /sp.
+    foreach srExpr/a: field /expr args:
+        match checkConstPurity /a /isStageR
+            case err s/e: return vVoidRes:err /e.
+            case ok: nop.
+    foreach srFieldInit/fi: field /expr fields:
+        match checkConstPurity field /fi val: } /isStageR
+            case err s/e: return vVoidRes:err /e.
+            case ok: nop.
+    foreach srMatchArm/ma: field /expr arms:
+        match checkConstPurity field /ma body: } /isStageR
+            case err s/e: return vVoidRes:err /e.
+            case ok: nop.
+    vVoidRes:ok.
+
+: Constant-dependency DFS mark `(name, state)`.
+struct constDepMark:
+    s/name.
+    u8/state.
+
+: Constant-dependency edge list `(name, targets)`.
+struct constDepEdges:
+    s/name.
+    l/s/targets.
+
+: Looks up `name` in `marks`.
+v/u8/lookupConstMark l/constDepMark/marks s/name
+    foreach constDepMark/m: /marks
+        if eq field /m name: } /name
+            return field /m state:.
+    u8:0.
+
+: Updates `name` to `st` in `marks`.
+v/l/constDepMark/setConstMark l/constDepMark/marks s/name u8/st
+    let buf/constDepMark/out
+        bufNew constDepMark: wrapAdd len /marks } u64:1.
+    let b/found false.
+    foreach constDepMark/m: /marks
+        if eq field /m name: } /name
+            bufPush /out structNew constDepMark: name: /name state: /st }.
+            set /found true.
+        else
+            bufPush /out /m.
+    if not /found
+        bufPush /out structNew constDepMark: name: /name state: /st }.
+    bufFreeze /out.
+
+: DFS result `(marks, optErr)` for constant cycle checking.
+struct constDfsRes:
+    l/constDepMark/marks.
+    option/s/err.
+
+: Recursive DFS helper for `checkTopValuesAcyclic`.
+v/constDfsRes/dfsConstCycles s/node l/constDepEdges/graph
+        l/constDepMark/marks
+    const u8/st lookupConstMark /marks /node.
+    if eq /st u8:2
+        return structNew constDfsRes: marks: /marks err: option/s:none }.
+    if eq /st u8:1
+        return
+            structNew constDfsRes:
+                marks: /marks
+                err:
+                    option/s:some
+                        cat
+                            "Cyclic constant initializer dependency involving '"
+                            /node
+                            "'"
+            }.
+    let l/constDepMark/cur setConstMark /marks /node u8:1.
+    foreach constDepEdges/ge: /graph
+        if eq field /ge name: } /node
+            foreach s/nx: field /ge targets:
+                const constDfsRes/sub dfsConstCycles /nx /graph /cur.
+                set /cur field /sub marks:.
+                if isSome field /sub err:
+                    return /sub.
+    structNew constDfsRes:
+        marks: setConstMark /cur /node u8:2
+        err: option/s:none
+    }.
+
+: Verifies that top-level `topValues` have an acyclic reference graph.
+pub v/vVoidRes/checkTopValuesAcyclic l/srTopValueDecl/topValues
+    let buf/constDepEdges/gbuf bufNew constDepEdges: len /topValues.
+    foreach srTopValueDecl/v: /topValues
+        const tup: l/s l/dc }/deps collectValueDeps field /v value:.
+        let buf/s/tbuf bufNew s: u64:4.
+        foreach s/dn: field /deps u32:0
+            foreach srTopValueDecl/tv: /topValues
+                if eq field /tv name: } /dn
+                    bufPush /tbuf field /tv name:.
+        foreach dc/dd: field /deps u32:1
+            foreach srTopValueDecl/tv: /topValues
+                if eq field /tv dcId: } option/dc:some /dd
+                    bufPush /tbuf field /tv name:.
+        bufPush /gbuf
+            structNew constDepEdges:
+                name: field /v name:
+                targets: bufFreeze /tbuf
+            }.
+    const l/constDepEdges/graph bufFreeze /gbuf.
+    let l/constDepMark/marks l/constDepMark: }.
+    foreach srTopValueDecl/v: /topValues
+        const constDfsRes/r
+            dfsConstCycles field /v name: } /graph /marks.
+        set /marks field /r marks:.
+        match field /r err:
+            case some s/e: return vVoidRes:err /e.
+            case none: nop.
+    vVoidRes:ok.
+
+: Collects call spans `(ekCall, ekUnary, ekBinary, ekTernary)` inside
+: `expr` for Stage 1 `may_fault` propagation.
+v/l/srSpan/collectCallSpans srExpr/expr
+    let buf/srSpan/out bufNew srSpan: u64:8.
+    const u8/k field /expr kind:.
+    if
+            or
+                eq /k /ekCall
+                or
+                    eq /k /ekUnary
+                    or eq /k /ekBinary } eq /k /ekTernary
+        bufPush /out field /expr span:.
+    foreach srExpr/a: field /expr args:
+        bufExtend /out collectCallSpans /a.
+    foreach srFieldInit/fi: field /expr fields:
+        bufExtend /out collectCallSpans field /fi val:.
+    foreach srMatchArm/ma: field /expr arms:
+        bufExtend /out collectCallSpans field /ma body:.
+    foreach srBlockItem/bi: field /expr stmts:
+        match /bi
+            case comment srComment/_c: nop.
+            case expr srExpr/se: bufExtend /out collectCallSpans /se.
+    foreach srRoutineDecl/nr: field /expr nestedRoutines:
+        foreach srExpr/nb: field /nr bodyBox:
+            bufExtend /out collectCallSpans /nb.
+    bufFreeze /out.
+
+: Routine key `(name, params)` for Stage 1 `may_fault` fixed-point
+: propagation.
+struct routineKey:
+    s/name.
+    l/srType/params.
+
+: Local call edge `(caller, callees)`.
+struct routineCallEdges:
+    routineKey/caller.
+    l/routineKey/callees.
+
+: Returns `true` iff `list` contains `rk`.
+v/b/rkListContains l/routineKey/list routineKey/rk
+    foreach routineKey/item: /list
+        if eq /item /rk
+            return true.
+    false.
+
+: Propagates Stage 1 `may_fault` transitively across `vst.reg.exports`
+: and `vst.reg.topDcRoutines` so StageR callers reject faulting Stage 1
+: routines.
+pub v/srModValState/propagateStage1MayFault srModValState/vst
+    const srModuleSymReg/reg field /vst reg:.
+    if field /reg isStageR:
+        return /vst.
+    const srTypeEnv/tenv regTypeEnv /reg false.
+    let buf/routineKey/initFault bufNew routineKey: u64:8.
+    let buf/routineCallEdges/ebuf
+        bufNew routineCallEdges: len field /reg topRoutines:.
+    foreach srRoutineDecl/r: field /reg topRoutines:
+        let buf/srType/ps bufNew srType: len field /r params:.
+        foreach srParam/p: field /r params:
+            match canonicalizeSrType field /p ty: } /tenv field /p span:
+                case ok srType/cp: bufPush /ps /cp.
+                case err s/_e: bufPush /ps field /p ty:.
+        const routineKey/rk
+            structNew routineKey:
+                name: field /r name:
+                params: bufFreeze /ps
+            }.
+        let b/directFault false.
+        let buf/routineKey/callees bufNew routineKey: u64:4.
+        match get field /r bodyBox: } u64:0
+            case none: nop.
+            case some srExpr/b:
+                if exprSyntacticallyContainsFault /b
+                    set /directFault true.
+                foreach srSpan/sp: collectCallSpans /b
+                    foreach srResolvedCallSite/cs: field /vst resolvedCalls:
+                        if eq field /cs span: } /sp
+                            const srRoutineSig/csig
+                                field field /cs target: } sig:.
+                            if field /csig mayFault:
+                                set /directFault true.
+                            if isNone field field /cs target: } namespace:
+                                bufPush /callees
+                                    structNew routineKey:
+                                        name:
+                                            field
+                                                field /cs target:
+                                                routineName:
+                                        params: field /csig params:
+                                    }.
+        if /directFault
+            bufPush /initFault /rk.
+        bufPush /ebuf
+            structNew routineCallEdges:
+                caller: /rk
+                callees: bufFreeze /callees
+            }.
+    let l/routineKey/faulting bufFreeze /initFault.
+    const l/routineCallEdges/edges bufFreeze /ebuf.
+    let b/changed true.
+    while /changed
+        set /changed false.
+        foreach routineCallEdges/ce: /edges
+            if not rkListContains /faulting field /ce caller:
+                foreach routineKey/cal: field /ce callees:
+                    if rkListContains /faulting /cal
+                        set /faulting
+                            concat
+                                /faulting
+                                l/routineKey: field /ce caller: } }.
+                        set /changed true.
+                        break.
+    const srNsExports/exp field /reg exports:.
+    let buf/srRoutineExportEntry/erOut
+        bufNew srRoutineExportEntry: len field /exp routines:.
+    foreach srRoutineExportEntry/re: field /exp routines:
+        let buf/srRoutineSig/sOut bufNew srRoutineSig: len field /re sigs:.
+        foreach srRoutineSig/sig: field /re sigs:
+            const routineKey/rk
+                structNew routineKey:
+                    name: field /re name:
+                    params: field /sig params:
+                }.
+            if rkListContains /faulting /rk
+                bufPush /sOut with /sig mayFault: true.
+            else
+                bufPush /sOut /sig.
+        bufPush /erOut with /re sigs: bufFreeze /sOut.
+    let buf/srDcSymEntry/dcOut bufNew srDcSymEntry: len field /exp byDc:.
+    foreach srDcSymEntry/de: field /exp byDc:
+        match field /de sym:
+            case routineSym srImportedRoutine/ir:
+                const routineKey/rk
+                    structNew routineKey:
+                        name: field /ir originalName:
+                        params: field field /ir sig: } params:
+                    }.
+                if rkListContains /faulting /rk
+                    bufPush /dcOut
+                        with /de
+                            sym:
+                                srImportedSym:routineSym
+                                    with /ir
+                                        sig:
+                                            with field /ir sig:
+                                                mayFault: true.
+                else
+                    bufPush /dcOut /de.
+            else bufPush /dcOut /de.
+    const srNsExports/newExp
+        with
+            with /exp routines: bufFreeze /erOut
+            byDc: bufFreeze /dcOut.
+    with /vst reg: with /reg exports: /newExp.
