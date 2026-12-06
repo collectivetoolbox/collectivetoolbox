@@ -35,7 +35,7 @@ pub v/tup: b l/dcVal l/u8 }/tryCompileSl3SourceToDcVals l/u8/source
 pub v/tup: b l/u8 l/u8 }/tryCompileSl3SourceToDctf l/u8/source
     const tup: b l/dcVal l/u8 }/res tryParseSl3ToDcVals /source.
     if not field /res u32:0
-        return tupNew: false b"" field /res u32:2 }.
+        return tupNew: false b"" field /res u32:2 } }.
     tupNew: true encodeDcStream field /res u32:1 } } b"" }.
 
 : Parses `.sl3` source bytes into `DcTF`-encoded StageL 3 Token Dcs,
@@ -52,7 +52,7 @@ v/b/checkSl3ParserSelfTest
         out true
     const tup: b l/dcVal l/u8 }/okMod
         tryParseSl3ToDcVals
-            b"ns demo/box.\nstruct pt: u32 u32.\npub v/u32/sumPt pt/p\n    add field /p u32:0 } field /p u32:1.\n".
+            b"ns demo//box./nstruct pt: u32 u32./npub v//u32//sumPt pt//p/n    add field //p u32:0 } field //p u32:1./n".
     if not field /okMod u32:0 } return false.
     const l/dcVal/toks field /okMod u32:1.
     if
@@ -63,9 +63,11 @@ v/b/checkSl3ParserSelfTest
                     u32:2193
         return false.
     const tup: b l/dcVal l/u8 }/badStr
-        tryParseSl3ToDcVals b"const l/u8/s \"hi\".\n".
+        tryParseSl3ToDcVals b"const l//u8//s /"hi/"./n".
     const tup: b l/dcVal l/u8 }/badStruct
-        tryParseSl3ToDcVals b"struct pt u32.\n".
+        tryParseSl3ToDcVals b"struct pt u32./n".
     const tup: b l/dcVal l/u8 }/badSlurpy
-        tryParseSl3ToDcVals b"v/l/u8/cat: l/l/u8/xs } b\"\".\n".
-    and not field /badStr u32:0 } and not field /badStruct u32:0 } not field /badSlurpy u32:0.
+        tryParseSl3ToDcVals b"v//l//u8//cat: l//l//u8//xs } b/"/"./n".
+    and
+        not field /badStr u32:0
+        and not field /badStruct u32:0 } } not field /badSlurpy u32:0.

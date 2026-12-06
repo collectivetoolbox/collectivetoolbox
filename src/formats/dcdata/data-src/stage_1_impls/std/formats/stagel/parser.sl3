@@ -154,7 +154,7 @@ pub v/tup: b l/dcVal l/l/u8 u64 l/u8 }/parseUseImport l/lexTok/tokens
         bufPush /out dcShort u32:2197.
         let b/hasOrigName false.
         let l/u8/origName b"".
-        const tup: b l/u8 }/dcp stripPrefixBytes /iw b"dc/".
+        const tup: b l/u8 }/dcp stripPrefixBytes /iw b"dc//".
         if field /dcp u32:0
             const tup: b dcVal l/u8 }/sh
                 parseDcShorthand field /dcp u32:1.
@@ -607,7 +607,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopDecl l/lexTok/tokens
         const u64/p1 add /p0 u64:1.
         if and lt /p1 len /tokens } eq field get /tokens /p1 } u32:0 } /tokWord
             const l/u8/nw field get /tokens /p1 } u32:1.
-            if startsWithBytes /nw b"v/"
+            if startsWithBytes /nw b"v//"
                 return
                     tupNew:
                         false l/dcVal: } /st
@@ -711,7 +711,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopDecl l/lexTok/tokens
         let b/effHasDc /hasDirDc.
         let dcVal/effDc /dirDc.
         let u64/declPos /p1.
-        const tup: b l/u8 }/dcp stripPrefixBytes /nw b"dc/".
+        const tup: b l/u8 }/dcp stripPrefixBytes /nw b"dc//".
         if field /dcp u32:0
             const l/u8/shRaw field /dcp u32:1.
             const tup: b u64 }/sl findByte /shRaw u8:47.
@@ -793,7 +793,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopDecl l/lexTok/tokens
                     with /st u32:0 field /sd u32:2
                     field /sd u32:3
                 }.
-        if startsWithBytes /dw b"v/"
+        if startsWithBytes /dw b"v//"
             return
                 parseSl3RoutineDecl
                     /tokens
@@ -845,7 +845,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopDecl l/lexTok/tokens
         bufExtend /out tokIdent field /tn u32:2.
         bufExtend /out field /ve u32:1.
         return tupNew: true bufFreeze /out } /stAfter b"" }.
-    if startsWithBytes /w b"v/"
+    if startsWithBytes /w b"v//"
         return
             parseSl3RoutineDecl
                 /tokens

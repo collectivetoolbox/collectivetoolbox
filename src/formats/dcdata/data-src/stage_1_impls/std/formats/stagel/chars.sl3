@@ -47,7 +47,7 @@ pub v/b/isAsciiDigit u8/ch
 pub v/b/isAsciiIdentStart u8/ch
     or
         and ge /ch u8:65 } le /ch u8:90
-        or and ge /ch u8:97 } le /ch u8:122 } eq /ch u8:95.
+        or and ge /ch u8:97 } le /ch u8:122 } } eq /ch u8:95.
 
 : Returns true iff `ch` is an ASCII alphanumeric or `'_'`.
 pub v/b/isAsciiIdentCont u8/ch
@@ -65,11 +65,11 @@ pub v/tup: b u8 }/hexNibble u8/ch
         in u8:103
         out tupNew: false u8:0 }
     if isAsciiDigit /ch
-        tupNew: true sub /ch u8:48 }.
+        tupNew: true sub /ch u8:48 } }.
     elif and ge /ch u8:97 } le /ch u8:102
-        tupNew: true add sub /ch u8:97 } u8:10 }.
+        tupNew: true add sub /ch u8:97 } u8:10 } }.
     elif and ge /ch u8:65 } le /ch u8:70
-        tupNew: true add sub /ch u8:65 } u8:10 }.
+        tupNew: true add sub /ch u8:65 } u8:10 } }.
     else
         tupNew: false u8:0 }.
 
@@ -120,13 +120,15 @@ pub v/b/endsWithBytes l/u8/hay l/u8/suffix
 pub v/tup: b l/u8 }/stripPrefixBytes l/u8/hay l/u8/prefix
     if not startsWithBytes /hay /prefix
         return tupNew: false b"" }.
-    tupNew: true slice /hay len /prefix } len /hay } }.
+    const u64/hlen len /hay.
+    tupNew: true slice /hay len /prefix } /hlen } }.
 
 : Strips `suffix` from `hay`, returning `(matched, head)`.
 pub v/tup: b l/u8 }/stripSuffixBytes l/u8/hay l/u8/suffix
     if not endsWithBytes /hay /suffix
         return tupNew: false b"" }.
-    tupNew: true slice /hay u64:0 sub len /hay } len /suffix } } }.
+    const u64/end sub len /hay } len /suffix.
+    tupNew: true slice /hay u64:0 /end } }.
 
 : Finds the first occurrence of `needle` in `hay` -> `(found, idx)`.
 pub v/tup: b u64 }/findByte l/u8/hay u8/needle
@@ -488,14 +490,14 @@ pub v/tup: b dcVal l/u8 }/parseDcShorthand l/u8/raw
             if gt /cp u64:1114111
                 return tupNew: false /zeroDc /errMsg }.
             set /i add /i u64:1.
-        return tupNew: true dcUnicode conv u32: /cp } b"" }.
+        return tupNew: true dcUnicode conv u32: /cp } } b"" }.
     if eq /first u8:102
         const tup: b u128Val }/dec
             parseDecimalU128 slice /trimmed u64:1 /tlen.
         if not field /dec u32:0
             return tupNew: false /zeroDc /errMsg }.
         const tup: b u32 u8 }/u u128ToU32 field /dec u32:1.
-        if or not field /u u32:0 } gt field /u u32:1 } u32:1114111
+        if or not field /u u32:0 } } gt field /u u32:1 } u32:1114111
             return tupNew: false /zeroDc /errMsg }.
         return tupNew: true dcFormat field /u u32:1 } } b"" }.
     if eq /first u8:108
@@ -508,7 +510,7 @@ pub v/tup: b dcVal l/u8 }/parseDcShorthand l/u8/raw
     if not field /dec u32:0
         return tupNew: false /zeroDc /errMsg }.
     const tup: b u32 u8 }/u u128ToU32 field /dec u32:1.
-    if or not field /u u32:0 } gt field /u u32:1 } u32:1114111
+    if or not field /u u32:0 } } gt field /u u32:1 } u32:1114111
         return tupNew: false /zeroDc /errMsg }.
     tupNew: true dcShort field /u u32:1 } } b"" }.
 

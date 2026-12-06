@@ -111,7 +111,7 @@ pub v/tup: b b dcVal l/u8 }/parseDcDirectiveComment l/u8/text
 pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
         u64/startIdx u64/startCol u64/line b/allowRawUtf8 l/u8/label
     test
-        in b"hi/n\"rest" u64:0 u64:3 u64:1 false b"b\"...\""
+        in b"hi//n/"rest" u64:0 u64:3 u64:1 false b"b/".../""
         out tupNew: true b"hi/n" u64:5 u64:8 b"" }
     const u64/n len /bytes.
     const buf/u8/out bufNew u8: u64:16.
@@ -140,7 +140,7 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                         false b"" /idx /col
                         implode b""
                             l/l/u8:
-                                b"Truncated '/' escape in " /label
+                                b"Truncated '//' escape in " /label
                                 b" on line " u64ToAscii /line
                             }
                     }.
@@ -174,7 +174,7 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                             false b"" /idx /col
                             implode b""
                                 l/l/u8:
-                                    b"Expected two hex digits after '/x' on line "
+                                    b"Expected two hex digits after '//x' on line "
                                     u64ToAscii /line
                                 }
                         }.
@@ -183,13 +183,13 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                     hexNibble get /bytes add /idx u64:1.
                 set /idx add /idx u64:2.
                 set /col add /col u64:2.
-                if or not field /n0 u32:0 } not field /n1 u32:0
+                if or not field /n0 u32:0 } } not field /n1 u32:0
                     return
                         tupNew:
                             false b"" /idx /col
                             implode b""
                                 l/l/u8:
-                                    b"Invalid hex digit in '/x' on line "
+                                    b"Invalid hex digit in '//x' on line "
                                     u64ToAscii /line
                                 }
                         }.
@@ -203,7 +203,7 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                         false b"" /idx /col
                         implode b""
                             l/l/u8:
-                                b"Invalid escape '/"
+                                b"Invalid escape '//"
                                 l/u8: /esc }
                                 b"' in " /label
                                 b" literal on line "
@@ -254,7 +254,7 @@ pub v/b/isWordBreakByte u8/ch
 : `"..."` string literals.
 pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
     test
-        in b"ns a/b.\n"
+        in b"ns a//b./n"
         out
             tupNew:
                 true
@@ -265,7 +265,7 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                         u64:3
                     }
                     structNew lexTok:
-                        u8:0 b"a/b" l/dcVal: } false
+                        u8:0 b"a//b" l/dcVal: } false
                         structNew dcVal: u64:0 u64:0 } u64:1 u64:4
                         u64:7
                     }
@@ -413,9 +413,9 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                     false l/lexTok: }
                     implode b""
                         l/l/u8:
-                            b"Bare string literal '\"...\"' at "
+                            b"Bare string literal '/".../"' at "
                             fmtSpan /line /col
-                            b" belongs to StageR 3; use b\"...\" in StageL 3"
+                            b" belongs to StageR 3; use b/".../" in StageL 3"
                         }
                 }.
         elif
@@ -432,7 +432,7 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                     add /col u64:2
                     /line
                     false
-                    b"b\"...\"".
+                    b"b/".../"".
             if not field /q u32:0
                 return tupNew: false l/lexTok: } field /q u32:4 } }.
             set /idx field /q u32:2.
@@ -459,7 +459,7 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                             false l/lexTok: }
                             implode b""
                                 l/l/u8:
-                                    b"Unexpected '\"' inside token at "
+                                    b"Unexpected '/"' inside token at "
                                     fmtSpan /line /col
                                 }
                         }.
