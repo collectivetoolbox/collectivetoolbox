@@ -819,6 +819,8 @@ sysinfo = { path = "vendor/sysinfo" }
 datasketches = { path = "vendor/datasketches" }
 # PowerPC Darwin direct dispatch_semaphore_* FFI in ctrlc 3.5.2 (avoids ObjC 2.0 `objc2`)
 ctrlc = { path = "vendor/ctrlc" }
+# Big-endian ByteBitmap::unsafe_find_in_slice u32 chunk byte-order fix in regress 0.11.1
+regress = { path = "vendor/regress" }
 
 [patch."https://github.com/boa-dev/boa.git"]
 # Big-endian VM bytecode operand decoding and UTF-16LE/BE TextDecoder fixes
