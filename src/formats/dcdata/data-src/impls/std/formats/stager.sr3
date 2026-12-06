@@ -43,8 +43,9 @@ use std/formats/stager/graph:
     insertDcDirectivesIntoSource compileValidatedWorkspaceArtifacts
 }.
 use std/formats/stager/lint:
-    srLintReport lintSl3Source lintSr3Source lintEm3Source
-    lintSourceAuto mergeLintReports
+    langKindSr3 srLintReport langKindFromPath lintLangSource
+    lintSl3Source lintSr3Source lintEm3Source mergeLintReports
+    lintReportHasFailures
 }.
 use std/formats/stager/normalize:
     normalizeStagel3 normalizeStager3 decodeSri3LiteralBody
@@ -81,13 +82,31 @@ pub v/srLintReport/srLintSource s/relPath s/source
 pub v/srLintReport/emLintSource s/relPath s/source
     lintEm3Source /relPath /source.
 
-: Lints a `.sl3`, `.sr3`, or `.em3` source file inferred from `relPath`.
+: Lints a `.sl3`, `.sr3`, or `.em3` source file inferred from `relPath`
+: (defaulting to StageR 3 when extensionless).
 pub v/srLintReport/lintSourceByPath s/relPath s/source
-    lintSourceAuto /relPath /source.
+    : Reason for fallback: extensionless source snippets default to
+    : StageR 3 rules.
+    const u8/kind unwrapOr langKindFromPath /relPath } /langKindSr3.
+    lintLangSource /relPath /kind /source.
 
 : Merges multiple `srLintReport` results into one combined report.
 pub v/srLintReport/combineLintReports l/srLintReport/reports
-    mergeLintReports /reports.
+    let srLintReport/acc
+        structNew srLintReport:
+            filesChecked: u64:0
+            violations:
+                field lintSr3Source "" "" } violations:
+            unwrapOrTotal: u64:0
+            unwrapOrVerified: u64:0
+            unwrapOrUnverified:
+                field lintSr3Source "" "" } unwrapOrUnverified:
+            unwrapOrWarnings:
+                field lintSr3Source "" "" } unwrapOrWarnings:
+        }.
+    foreach srLintReport/r: /reports
+        set /acc mergeLintReports /acc /r.
+    /acc.
 
 : Decodes a StageL 3 or StageR 3 Token-Dc module into an AST `srModule`.
 pub v/result/srModule/decodeTokenModule l/dc/tokens
@@ -204,10 +223,10 @@ v/s/checkStagerFacadeSelfTest
             "pub v//u32//incTwo u32//x/n"
             "    inc inc //x./n".
     const srLintReport/slRep lintSourceByPath "demo//sl.sl3" /slSrc.
-    if gt len field /slRep violations: } } u64:0
+    if lintReportHasFailures /slRep
         return "sl3 lint failed".
     const srLintReport/srRep lintSourceByPath "demo//sr.sr3" /srSrc.
-    if gt len field /srRep violations: } } u64:0
+    if lintReportHasFailures /srRep
         return "sr3 lint failed".
     match slFormatSourceStrict /slSrc
         case err s/e: return cat "sl3 fmt: " /e.

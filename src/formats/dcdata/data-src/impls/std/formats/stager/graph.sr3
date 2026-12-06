@@ -252,7 +252,7 @@ pub v/tup: l/srCanonTypeDcEntry l/srCanonTypeDcEntry }/buildWorkspaceTypeDcs
                                 }.
                         case none: nop.
                 else nop.
-    tupNew: bufFreeze /sbuf } bufFreeze /nbuf }.
+    tupNew: bufFreeze /sbuf } bufFreeze /nbuf } }.
 
 : Canonicalizes `ty` against `vm`'s resolved struct and nominal tables
 : (`ValidatedModule::canonicalize_type` parity).
@@ -922,7 +922,7 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                 /shadows
                 l/shadowLayer:
                     structNew shadowLayer:
-                        values: l/s: field /expr strVal: }
+                        values: l/s: field /expr strVal: } }
                         routines: l/s: }
                     }
                 }.
@@ -972,7 +972,7 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                             /shadows
                             l/shadowLayer:
                                 structNew shadowLayer:
-                                    values: l/s: field /bp name: }
+                                    values: l/s: field /bp name: } }
                                     routines: l/s: }
                                 }
                             }.
@@ -1234,7 +1234,7 @@ v/tup: b declRewriteMaps s }/buildModuleRewriteMaps
                         lookupLocalValDc
                             /localVals
                             field /rv ty:
-                            field /rv valName:.
+                            field /rv originalName:.
         match /resolved
             case none:
                 return
@@ -1245,7 +1245,7 @@ v/tup: b declRewriteMaps s }/buildModuleRewriteMaps
                             "Constant '"
                             formatSrType field /rv ty:
                             "//"
-                            field /rv valName:
+                            field /rv originalName:
                             "' in '"
                             /nsKey
                             "' has no assigned Dc"
