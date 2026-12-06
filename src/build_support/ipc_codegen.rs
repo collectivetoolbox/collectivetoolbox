@@ -84,15 +84,22 @@ fn write_if_changed(path: &Path, content: &str) -> Result<()> {
 /// # Errors
 /// Returns an error if metadata cannot be loaded, files cannot be read/parsed,
 /// or the output file cannot be written.
-#[expect(
-    clippy::too_many_lines,
-    reason = "generate_workspace_ipc_methods is a long code generator function"
-)]
 pub fn generate_workspace_ipc_methods(output_root: &Path) -> Result<()> {
     let metadata = MetadataCommand::new()
         .exec()
         .context("Failed to run cargo metadata")?;
+    generate_workspace_ipc_methods_with_metadata(output_root, &metadata)
+}
 
+/// Like [`generate_workspace_ipc_methods`], reusing preloaded Cargo metadata.
+#[expect(
+    clippy::too_many_lines,
+    reason = "generate_workspace_ipc_methods_with_metadata is a long code generator function"
+)]
+pub fn generate_workspace_ipc_methods_with_metadata(
+    output_root: &Path,
+    metadata: &cargo_metadata::Metadata,
+) -> Result<()> {
     let workspace_pkg = metadata
         .packages
         .iter()
@@ -119,9 +126,17 @@ pub fn generate_workspace_ipc_methods(output_root: &Path) -> Result<()> {
 
     let extracted = extract_ipc_methods(&rs_files)?;
 
-    let mut all_dto_files = Vec::new();
+    let workspace_dep_names: std::collections::HashSet<&str> = workspace_pkg
+        .dependencies
+        .iter()
+        .map(|d| d.name.as_str())
+        .collect();
+    let mut all_dto_files = rs_files.clone();
     for pkg in metadata.workspace_packages() {
-        if pkg.manifest_path.as_str().contains("/vendor/") {
+        if pkg.name == "ctb-workspace"
+            || !workspace_dep_names.contains(pkg.name.as_str())
+            || pkg.manifest_path.as_str().contains("/vendor/")
+        {
             continue;
         }
         let Some(crate_dir) = pkg.manifest_path.parent() else {
@@ -285,15 +300,22 @@ pub fn generate_workspace_ipc_methods(output_root: &Path) -> Result<()> {
 /// # Errors
 /// Returns an error if metadata cannot be loaded, files cannot be read/parsed,
 /// or any output file cannot be written.
-#[expect(
-    clippy::too_many_lines,
-    reason = "generate_ipc_service_boilerplate is a long code generator function"
-)]
 pub fn generate_ipc_service_boilerplate(output_root: &Path) -> Result<()> {
     let metadata = MetadataCommand::new()
         .exec()
         .context("Failed to run cargo metadata")?;
+    generate_ipc_service_boilerplate_with_metadata(output_root, &metadata)
+}
 
+/// Like [`generate_ipc_service_boilerplate`], reusing preloaded Cargo metadata.
+#[expect(
+    clippy::too_many_lines,
+    reason = "generate_ipc_service_boilerplate_with_metadata is a long code generator function"
+)]
+pub fn generate_ipc_service_boilerplate_with_metadata(
+    output_root: &Path,
+    metadata: &cargo_metadata::Metadata,
+) -> Result<()> {
     let utilities_pkg = metadata
         .packages
         .iter()
@@ -336,9 +358,25 @@ pub fn generate_ipc_service_boilerplate(output_root: &Path) -> Result<()> {
         );
     }
 
+    // Service clients emitted into `ctb-workspace-ipc` (`services/<service>.generated.rs`)
+    // invoke `::<crate_ident>::*IpcClientExt`, so only direct dependencies of
+    // `ctb-workspace-ipc` can expose IPC methods/DTOs. Watching `ctb-workspace-ipc/Cargo.toml`
+    // and restricting `rerun-if-changed` to those service crates prevents edits in
+    // leaf crates (e.g. `ctb-formats-dcstring`, `ctb-formats-stagel`) from
+    // invalidating `ctb-utilities` and recompiling the entire workspace.
+    println!("cargo:rerun-if-changed={}", workspace_pkg.manifest_path);
+    let ipc_service_dep_names: std::collections::HashSet<&str> = workspace_pkg
+        .dependencies
+        .iter()
+        .map(|d| d.name.as_str())
+        .collect();
+
     let mut rs_files_by_pkg: Vec<(String, PathBuf, Vec<PathBuf>)> = Vec::new();
 
     for pkg in &metadata.packages {
+        if !ipc_service_dep_names.contains(pkg.name.as_str()) {
+            continue;
+        }
         let (service, _subservice) = service_and_subservice_from_pkg(&pkg.name);
         if !GENERATED_SERVICES.contains(&service.as_str()) {
             continue;

@@ -44,6 +44,20 @@ fn main() {
         workspace.display()
     );
 
+    println!("cargo:rerun-if-changed=build.rs");
+    println!(
+        "cargo:rerun-if-changed={}",
+        workspace
+            .join("vendor/x11/c_src/xkeyboard-config")
+            .display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        workspace
+            .join("vendor/x11/c_src/libx11/libX11-1.8.12/nls")
+            .display()
+    );
+
     // Use the shared build-support helper to ensure minimal assets exist.
     if let Err(err) =
         ctb_build_support::asset_packer::ensure_minimal_assets_for_build_rs(

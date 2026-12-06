@@ -78,6 +78,63 @@ impl AstAnalysisResults {
     }
 }
 
+fn content_may_have_test_fns(content: &str) -> bool {
+    content.contains("ctb_test") || content.contains("test")
+}
+
+fn content_may_have_unwrap_or(content: &str) -> bool {
+    content.contains("unwrap_or")
+        || content.contains("map_or")
+        || content.contains("reason = \"")
+        || content.to_ascii_lowercase().contains("reason for fallback")
+}
+
+fn content_may_have_format_log(content: &str) -> bool {
+    const TOKENS: &[&str] = &[
+        "FormatLog",
+        "_log",
+        "log:",
+        ".result",
+        ".document",
+        ".bytes",
+        "ConversionOutput",
+        "DcConversionResult",
+        "DcExportResult",
+        "StreamConversionReceipt",
+        "StreamExportReceipt",
+        "_with_log",
+        "dca_to_",
+        "dca_from_",
+        "dcmstring_to_",
+        "dcmm_to_",
+        "validate_and_copy_dcmm_stream_with_options",
+        "dc_to_format",
+        "dc_from_format",
+        "import_document",
+        "export_document",
+        "import_and_export",
+        "convert_bytes_to_dcmstring",
+        "convert_dcmstring_to_bytes",
+        "convert_stream_to_dcmm",
+        "convert_dcmm_to_stream",
+        "convert_stream_to_stream",
+        "dctext_to_dcstring",
+        "dcts_to_dcstring",
+        "dcal_to_dclist",
+        "dcal_to_dcstring",
+        "utf8_to_dclist",
+        "utf8_to_dcstring",
+        "ascii_to_dclist",
+        "ascii_to_dcstring",
+        "eite_to_dcstring",
+        "dcarray_to_dclist",
+        "dcarray_to_dcstring",
+        "dclist_to_dcarray",
+        "dcstring_to_dcarray",
+    ];
+    TOKENS.iter().any(|t| content.contains(t))
+}
+
 /// Runs all Rust-based linters in a unified, high-performance execution.
 pub fn run_all(
     workspace_root: &Path,
@@ -396,17 +453,12 @@ pub fn run_all(
 
             // License and header check on raw file text if file is header-eligible
             if header_rs_set.contains(file_path.as_path()) {
-                if let Err(e) = headers::lint_file(
+                headers::lint_file_with_content(
                     file_path,
+                    &content,
                     &allowed_licenses,
                     &mut acc.header_violations,
-                ) {
-                    acc.io_errors.push(format!(
-                        "failed to check headers in {}: {:#}",
-                        file_path.display(),
-                        e
-                    ));
-                }
+                );
             }
 
             let rel_path = file_path
@@ -416,12 +468,31 @@ pub fn run_all(
                 .to_string();
 
             let is_in_src = rel_path.starts_with("src/");
-            let has_tests_marker =
-                content.contains("tests") || content.contains("cfg(test)");
-            let check_unwrap =
-                is_in_src && !unwrap_or::should_skip_path(&rel_path);
+            let is_generated = rel_path.ends_with(".generated.rs");
+            let run_tempdir = content_may_have_test_fns(&content);
+            let run_boilerplate = is_in_src
+                && (content.contains("tests") || content.contains("cfg(test)"));
+            let run_unwrap = is_in_src
+                && !unwrap_or::should_skip_path(&rel_path)
+                && content_may_have_unwrap_or(&content);
+            let run_format_log = is_in_src
+                && !format_log::should_skip_path(&rel_path)
+                && content_may_have_format_log(&content);
 
-            // Parse AST only once per file if any AST-based check requires it
+            // Generated Rust files (78+ MB across WASM substitute chunks and transpiled bridges)
+            // are already syntax-checked by rustc/clippy; skip `syn::parse_file` when no AST
+            // lint predicate can match. Handwritten files still parse unconditionally so syntax
+            // errors continue to surface immediately.
+            if is_generated
+                && !run_tempdir
+                && !run_boilerplate
+                && !run_unwrap
+                && !run_format_log
+            {
+                return acc;
+            }
+
+            // Parse AST only once per file
             let syntax = match syn::parse_file(&content) {
                 Ok(s) => s,
                 Err(e) => {
@@ -431,19 +502,21 @@ pub fn run_all(
             };
 
             // AST check 1: Tempdir write violations
-            let tempdir_v =
-                helper::check_file_ast(file_path, &content, &syntax);
-            acc.tempdir_violations.extend(tempdir_v);
+            if run_tempdir {
+                let tempdir_v =
+                    helper::check_file_ast(file_path, &content, &syntax);
+                acc.tempdir_violations.extend(tempdir_v);
+            }
 
             // AST check 2: Test boilerplate violations
-            if is_in_src && has_tests_marker {
+            if run_boilerplate {
                 let boilerplate_v =
                     test_boilerplate::check_file_ast(file_path, &syntax);
                 acc.boilerplate_violations.extend(boilerplate_v);
             }
 
             // AST check 3: unwrap_or domain fallbacks
-            if check_unwrap {
+            if run_unwrap {
                 let lines: Vec<&str> = content.lines().collect();
                 unwrap_or::check_fallback_warnings(
                     &rel_path,
@@ -471,7 +544,7 @@ pub fn run_all(
             }
 
             // AST check 4: FormatLog discard violations
-            if is_in_src && !format_log::should_skip_path(&rel_path) {
+            if run_format_log {
                 let format_log_v =
                     format_log::check_file_ast(&rel_path, &syntax);
                 acc.format_log_violations.extend(format_log_v);

@@ -1376,6 +1376,19 @@ pub fn lint_file(
     allowed_licenses: &BTreeSet<String>,
     violations: &mut Vec<Violation>,
 ) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    lint_file_with_content(file_path, &content, allowed_licenses, violations);
+    Ok(())
+}
+
+/// Lint pre-loaded Rust file content without re-reading from disk.
+pub fn lint_file_with_content(
+    file_path: &Path,
+    content: &str,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) {
     match file_path.file_name().and_then(|n| n.to_str()) {
         Some("mod.rs") => {
             violations.push(Violation {
@@ -1395,9 +1408,6 @@ pub fn lint_file(
         }
         _ => {}
     }
-
-    let content = fs::read_to_string(file_path)
-        .with_context(|| format!("failed to read {}", file_path.display()))?;
 
     let is_detection = is_detection_file(file_path);
     let is_build_support = file_path
@@ -1419,7 +1429,7 @@ pub fn lint_file(
         }
     }
 
-    let header_result = parse_license_header(&content, file_path);
+    let header_result = parse_license_header(content, file_path);
     let parsed_header = match header_result {
         Ok(h) => h,
         Err((line, err)) => {
@@ -1429,21 +1439,21 @@ pub fn lint_file(
                 message: err,
             });
             if is_detection {
-                check_detection_footer(file_path, &content, violations);
+                check_detection_footer(file_path, content, violations);
             }
-            return Ok(());
+            return;
         }
     };
 
     check_header_licenses(
         file_path,
-        &content,
+        content,
         &parsed_header,
         allowed_licenses,
         violations,
     );
 
-    if let Err((line, msg)) = check_module_docblock(&content, &parsed_header) {
+    if let Err((line, msg)) = check_module_docblock(content, &parsed_header) {
         violations.push(Violation {
             file: file_path.to_path_buf(),
             line,
@@ -1452,10 +1462,8 @@ pub fn lint_file(
     }
 
     if is_detection {
-        check_detection_footer(file_path, &content, violations);
+        check_detection_footer(file_path, content, violations);
     }
-
-    Ok(())
 }
 
 /// Lint a single Scheme file and record violations.

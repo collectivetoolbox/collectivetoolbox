@@ -66,6 +66,83 @@ fn sh(dc: DcChar) -> DcShorthand {
     DcShorthand::from_global_id(dc.to_u128())
 }
 
+fn parallel_map_slice<T, R, F>(items: &[T], worker_fn: F) -> Result<Vec<R>>
+where
+    T: Sync,
+    R: Send,
+    F: Fn(&T) -> R + Sync,
+{
+    if items.len() <= 1 {
+        return Ok(items.iter().map(worker_fn).collect());
+    }
+    #[cfg(target_pointer_width = "32")]
+    let worker_count = 1usize;
+    #[cfg(not(target_pointer_width = "32"))]
+    // Reason for fallback: defaults to single-threaded execution if OS parallelism query fails.
+    let worker_count = std::thread::available_parallelism()
+        .map(std::num::NonZeroUsize::get)
+        .unwrap_or(1)
+        .min(items.len());
+
+    if worker_count <= 1 {
+        return Ok(items.iter().map(worker_fn).collect());
+    }
+
+    let next_idx = std::sync::atomic::AtomicUsize::new(0);
+    let results: std::sync::Mutex<Vec<(usize, R)>> =
+        std::sync::Mutex::new(Vec::with_capacity(items.len()));
+
+    std::thread::scope(|scope| -> Result<()> {
+        let mut handles = Vec::with_capacity(worker_count);
+        for _ in 0..worker_count {
+            let next_ref = &next_idx;
+            let results_ref = &results;
+            let fn_ref = &worker_fn;
+            handles.push(
+                std::thread::Builder::new()
+                    .stack_size(16 * 1024 * 1024)
+                    .spawn_scoped(scope, move || {
+                        let mut local = Vec::new();
+                        loop {
+                            let idx = next_ref.fetch_add(
+                                1,
+                                std::sync::atomic::Ordering::Relaxed,
+                            );
+                            let Some(item) = items.get(idx) else {
+                                break;
+                            };
+                            local.push((idx, fn_ref(item)));
+                        }
+                        if !local.is_empty()
+                            && let Ok(mut guard) = results_ref.lock()
+                        {
+                            guard.extend(local);
+                        }
+                    })
+                    .context("Failed to spawn parallel StageL worker thread")?,
+            );
+        }
+        for h in handles {
+            if h.join().is_err() {
+                bail!("Parallel StageL worker thread panicked");
+            }
+        }
+        Ok(())
+    })?;
+
+    let mut collected = results
+        .into_inner()
+        .map_err(|_| anyhow::anyhow!("Parallel StageL results mutex poisoned"))?;
+    collected.sort_by_key(|(idx, _)| *idx);
+    ensure!(
+        collected.len() == items.len(),
+        "Parallel StageL worker produced {} results for {} items",
+        collected.len(),
+        items.len()
+    );
+    Ok(collected.into_iter().map(|(_, r)| r).collect())
+}
+
 /// Statistics returned by [`assign_and_update_stagel_dc_ids`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct StagelAllocStats {
@@ -603,18 +680,20 @@ pub fn format_all_stagel_files_in_repo(
         .collect();
     validate_stager_or_mixed_workspace(&inputs, false)?;
 
-    let mut formatted_sources = Vec::with_capacity(files.len());
-    for f in files.iter() {
-        let formatted = if f.psr4_rel_path.ends_with(".sr3") {
+    let formatted_results = parallel_map_slice(&files, |f| -> Result<String> {
+        if f.psr4_rel_path.ends_with(".sr3") {
             format_sr3_source_strict(&f.source).with_context(|| {
                 format!("Strict <=70-col formatting failed in {}", f.repo_rel_path)
-            })?
+            })
         } else {
             format_sl3_source_strict(&f.source).with_context(|| {
                 format!("Strict <=70-col formatting failed in {}", f.repo_rel_path)
-            })?
-        };
-        formatted_sources.push(formatted);
+            })
+        }
+    })?;
+    let mut formatted_sources = Vec::with_capacity(files.len());
+    for res in formatted_results {
+        formatted_sources.push(res?);
     }
 
     // Re-parse, re-validate, and run inline tests across the formatted workspace
@@ -635,30 +714,37 @@ pub fn format_all_stagel_files_in_repo(
     .context("Running validation and inline tests on formatted workspace failed")?;
     test_rep.ensure_all_passed()?;
 
-    for (f, first_fmt) in files.iter().zip(formatted_sources.iter()) {
-        let second_fmt = if f.psr4_rel_path.ends_with(".sr3") {
-            format_sr3_source_strict(first_fmt)?
-        } else {
-            format_sl3_source_strict(first_fmt)?
-        };
-        if first_fmt != &second_fmt {
-            let mut diff_detail = String::from("trailing newline mismatch");
-            for (idx, (l1, l2)) in
-                first_fmt.lines().zip(second_fmt.lines()).enumerate()
-            {
-                if l1 != l2 {
-                    diff_detail = format!(
-                        "line {}:\n  pass1: {l1}\n  pass2: {l2}",
-                        idx.saturating_add(1)
-                    );
-                    break;
+    let pairs: Vec<(&DiscoveredStagelFile, &String)> =
+        files.iter().zip(formatted_sources.iter()).collect();
+    let idempotency_checks =
+        parallel_map_slice(&pairs, |(f, first_fmt)| -> Result<()> {
+            let second_fmt = if f.psr4_rel_path.ends_with(".sr3") {
+                format_sr3_source_strict(first_fmt)?
+            } else {
+                format_sl3_source_strict(first_fmt)?
+            };
+            if *first_fmt != &second_fmt {
+                let mut diff_detail = String::from("trailing newline mismatch");
+                for (idx, (l1, l2)) in
+                    first_fmt.lines().zip(second_fmt.lines()).enumerate()
+                {
+                    if l1 != l2 {
+                        diff_detail = format!(
+                            "line {}:\n  pass1: {l1}\n  pass2: {l2}",
+                            idx.saturating_add(1)
+                        );
+                        break;
+                    }
                 }
+                bail!(
+                    "Auto-formatter is not idempotent on {} ({diff_detail})",
+                    f.repo_rel_path
+                );
             }
-            bail!(
-                "Auto-formatter is not idempotent on {} ({diff_detail})",
-                f.repo_rel_path
-            );
-        }
+            Ok(())
+        })?;
+    for check in idempotency_checks {
+        check?;
     }
 
     let mut changed = 0usize;
@@ -1305,6 +1391,9 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
     let sh_begin_wasm = sh(DC_BEGIN_WASM_PROGRAM);
     let sh_in_ctx = sh(DC_IN_CONTEXT_OF);
 
+    let mut stagel_roundtrip_items: Vec<(DcShorthand, u128, &[DcShorthand])> =
+        Vec::new();
+
     for prop_dc in [
         DC_CANONICAL_DECOMPOSITION,
         DC_DECOMPOSITION,
@@ -1368,75 +1457,95 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                     );
                 }
 
-                // 2. StageL/StageR Token-Dc lossless roundtrip check via transpiled stager_host_bridge.
-                if index.tokens_are_stagel_item_or_module(&val_node.tokens) {
-                    let expanded =
-                        index.expand_interned_string_nodes(&val_node.tokens);
-                    let roundtrip_res: Result<()> = (|| {
-                        let mut chars = Vec::with_capacity(expanded.len());
-                        let mut dctf = Vec::with_capacity(expanded.len().saturating_mul(4));
-                        for t in expanded {
-                            let gid = t.to_global_id().with_context(|| {
-                                format!("Invalid DcShorthand {t}")
-                            })?;
-                            chars.push(DcChar::from_u128(gid));
-                            dctf.extend_from_slice(&crate::dctf::encode_dctf(gid));
-                        }
-                        let stripped =
-                            crate::stagel3::dc_tokens::strip_comment_frames(
-                                &chars,
-                            );
-                        if let Some(first) = stripped.first().copied() {
-                            let u = first.to_u128();
-                            let (ok, out) = if index.token_fills_canonical_or_equiv_role(
-                                u,
-                                crate::syntax::DcRole::BeginModule,
-                            ) {
-                                stager_host_bridge::format_module_dc_tokens(
-                                    &dctf, false, false,
-                                )
-                            } else if index.token_fills_canonical_or_equiv_role(
-                                u,
-                                crate::syntax::DcRole::BeginStagerModule,
-                            ) {
-                                stager_host_bridge::format_module_dc_tokens(
-                                    &dctf, true, false,
-                                )
-                            } else if index.token_fills_canonical_or_equiv_role(
-                                u,
-                                crate::syntax::DcRole::BeginRoutine,
-                            ) {
-                                stager_host_bridge::format_routine_decomp_dc_tokens(
-                                    &dctf, b"__anon", true, false, &[], false,
-                                )
-                            } else {
-                                let is_sr =
-                                    stager_host_bridge::top_decl_uses_stager(&dctf);
-                                stager_host_bridge::format_top_decl_dc_tokens(
-                                    &dctf, is_sr,
-                                )
-                            };
-                            ensure!(ok, "{}", String::from_utf8_lossy(&out));
-                            Ok(())
-                        } else {
-                            bail!(
-                                "Empty StageL/StageR Token-Dc decomposition node"
-                            );
-                        }
-                    })();
-                    if let Err(err) = roundtrip_res {
-                        report.add_error(
-                            source_path_label,
-                            None,
-                            Some("StageL Token-Dc"),
-                            format!(
-                                "StageL/StageR Token-Dc decomposition l{val_node_id} on {subj} failed lossless .sl3/.sr3 roundtrip: {err:#}"
-                            ),
-                            Some("Re-run validate-data-tables --write to regenerate valid StageL/StageR Token Dcs"),
-                        );
-                    }
+                if is_stagel {
+                    stagel_roundtrip_items.push((
+                        subj,
+                        val_node_id,
+                        val_node.tokens.as_slice(),
+                    ));
                 }
             }
+        }
+    }
+
+    // 2. StageL/StageR Token-Dc lossless roundtrip check via transpiled stager_host_bridge.
+    match parallel_map_slice(
+        &stagel_roundtrip_items,
+        |&(subj, val_node_id, tokens)| -> Option<(DcShorthand, u128, anyhow::Error)> {
+            let expanded = index.expand_interned_string_nodes(tokens);
+            let roundtrip_res: Result<()> = (|| {
+                let mut chars = Vec::with_capacity(expanded.len());
+                let mut dctf =
+                    Vec::with_capacity(expanded.len().saturating_mul(4));
+                for t in expanded {
+                    let gid = t.to_global_id().with_context(|| {
+                        format!("Invalid DcShorthand {t}")
+                    })?;
+                    chars.push(DcChar::from_u128(gid));
+                    dctf.extend_from_slice(&crate::dctf::encode_dctf(gid));
+                }
+                let stripped =
+                    crate::stagel3::dc_tokens::strip_comment_frames(&chars);
+                if let Some(first) = stripped.first().copied() {
+                    let u = first.to_u128();
+                    let (ok, out) = if index.token_fills_canonical_or_equiv_role(
+                        u,
+                        crate::syntax::DcRole::BeginModule,
+                    ) {
+                        stager_host_bridge::format_module_dc_tokens(
+                            &dctf, false, false,
+                        )
+                    } else if index.token_fills_canonical_or_equiv_role(
+                        u,
+                        crate::syntax::DcRole::BeginStagerModule,
+                    ) {
+                        stager_host_bridge::format_module_dc_tokens(
+                            &dctf, true, false,
+                        )
+                    } else if index.token_fills_canonical_or_equiv_role(
+                        u,
+                        crate::syntax::DcRole::BeginRoutine,
+                    ) {
+                        stager_host_bridge::format_routine_decomp_dc_tokens(
+                            &dctf, b"__anon", true, false, &[], false,
+                        )
+                    } else {
+                        let is_sr =
+                            stager_host_bridge::top_decl_uses_stager(&dctf);
+                        stager_host_bridge::format_top_decl_dc_tokens(
+                            &dctf, is_sr,
+                        )
+                    };
+                    ensure!(ok, "{}", String::from_utf8_lossy(&out));
+                    Ok(())
+                } else {
+                    bail!("Empty StageL/StageR Token-Dc decomposition node");
+                }
+            })();
+            roundtrip_res.err().map(|e| (subj, val_node_id, e))
+        },
+    ) {
+        Ok(outcomes) => {
+            for (subj, val_node_id, err) in outcomes.into_iter().flatten() {
+                report.add_error(
+                    source_path_label,
+                    None,
+                    Some("StageL Token-Dc"),
+                    format!(
+                        "StageL/StageR Token-Dc decomposition l{val_node_id} on {subj} failed lossless .sl3/.sr3 roundtrip: {err:#}"
+                    ),
+                    Some("Re-run validate-data-tables --write to regenerate valid StageL/StageR Token Dcs"),
+                );
+            }
+        }
+        Err(err) => {
+            report.add_error(
+                source_path_label,
+                None,
+                Some("StageL Token-Dc"),
+                format!("Parallel StageL Token-Dc roundtrip worker failed: {err:#}"),
+                None,
+            );
         }
     }
 
@@ -1448,6 +1557,7 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
         .copied()
         .collect();
     suite_keys.sort_unstable();
+    let mut suite_items: Vec<(DcShorthand, u128, &[DcShorthand])> = Vec::new();
     for (subj, _) in suite_keys {
         for entry in index.get_multi_properties(subj, suite_prop_sh) {
             let DcShorthand::Long(val_node_id) = entry.value else {
@@ -1456,9 +1566,16 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
             let Some(val_node) = index.get_active_node(val_node_id) else {
                 continue;
             };
-            let expanded = index.expand_interned_string_nodes(&val_node.tokens);
+            suite_items.push((subj, val_node_id, val_node.tokens.as_slice()));
+        }
+    }
+    match parallel_map_slice(
+        &suite_items,
+        |&(subj, val_node_id, tokens)| -> Option<(DcShorthand, u128, anyhow::Error)> {
+            let expanded = index.expand_interned_string_nodes(tokens);
             let suite_res: Result<()> = (|| {
-                let mut dctf = Vec::with_capacity(expanded.len().saturating_mul(4));
+                let mut dctf =
+                    Vec::with_capacity(expanded.len().saturating_mul(4));
                 for t in expanded {
                     let gid = t
                         .to_global_id()
@@ -1470,7 +1587,11 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                 ensure!(ok, "{}", String::from_utf8_lossy(&reenc));
                 Ok(())
             })();
-            if let Err(err) = suite_res {
+            suite_res.err().map(|e| (subj, val_node_id, e))
+        },
+    ) {
+        Ok(outcomes) => {
+            for (subj, val_node_id, err) in outcomes.into_iter().flatten() {
                 report.add_error(
                     source_path_label,
                     None,
@@ -1481,6 +1602,15 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                     Some("Re-run validate-data-tables --write to regenerate valid Dc 1942 routine test suites"),
                 );
             }
+        }
+        Err(err) => {
+            report.add_error(
+                source_path_label,
+                None,
+                Some("StageL Test Suite"),
+                format!("Parallel StageL test-suite worker failed: {err:#}"),
+                None,
+            );
         }
     }
 }

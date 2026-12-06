@@ -237,21 +237,30 @@ pub fn lint_lang_source(
 /// Lints all `.sl3`, `.sr3`, and `.em3` files in `workspace_root` and returns
 /// the combined [`StagelLintReport`].
 pub fn check_workspace(workspace_root: &Path) -> Result<StagelLintReport> {
+    use rayon::prelude::*;
+
     let files = discover_lang_files(workspace_root)?;
+    let per_file_reports: Vec<StagelLintReport> = files
+        .par_iter()
+        .filter_map(|file_path| {
+            let kind = LangFileKind::from_path(file_path)?;
+            // Reason for fallback: falls back to full path when file_path is outside workspace_root.
+            let rel_path = file_path
+                .strip_prefix(workspace_root)
+                .unwrap_or(file_path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            Some(
+                fs::read_to_string(file_path)
+                    .with_context(|| {
+                        format!("failed to read {}", file_path.display())
+                    })
+                    .map(|content| lint_lang_source(&rel_path, kind, &content)),
+            )
+        })
+        .collect::<Result<Vec<_>>>()?;
     let mut combined = StagelLintReport::default();
-    for file_path in &files {
-        let Some(kind) = LangFileKind::from_path(file_path) else {
-            continue;
-        };
-        // Reason for fallback: falls back to full path when file_path is outside workspace_root.
-        let rel_path = file_path
-            .strip_prefix(workspace_root)
-            .unwrap_or(file_path)
-            .to_string_lossy()
-            .replace('\\', "/");
-        let content = fs::read_to_string(file_path)
-            .with_context(|| format!("failed to read {}", file_path.display()))?;
-        let file_rep = lint_lang_source(&rel_path, kind, &content);
+    for file_rep in per_file_reports {
         combined.merge(file_rep);
     }
     Ok(combined)

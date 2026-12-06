@@ -1541,7 +1541,11 @@ pub fn print_rerun_directives(manifest_dir: &Path) -> Result<()> {
         println!("cargo:rerun-if-changed={}", built_docs_dir.display());
     }
     println!("cargo:rerun-if-env-changed=PROFILE");
-    println!("cargo:rerun-if-env-changed=CTB_SKIP_DOCS");
+    if std::env::var("PROFILE").as_deref() == Ok("release") {
+        // Debug builds never embed Rust docs (`include_rust_docs = is_release && !skip_docs`),
+        // so toggling CTB_SKIP_DOCS during `./lint --quick` must not invalidate debug builds.
+        println!("cargo:rerun-if-env-changed=CTB_SKIP_DOCS");
+    }
     println!("cargo:rerun-if-env-changed=CTB_SKIP_V86_RSRC");
     println!("cargo:rerun-if-env-changed=REBUILD_V86_IMAGES");
     println!(

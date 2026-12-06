@@ -32,11 +32,14 @@ use cargo_metadata::MetadataCommand;
 fn main() -> Result<()> {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")?;
     let manifest_dir = std::path::PathBuf::from(manifest_dir);
-    ctb_build_support::ipc_codegen::generate_workspace_ipc_methods(
+    let metadata = MetadataCommand::new().exec()?;
+    ctb_build_support::ipc_codegen::generate_workspace_ipc_methods_with_metadata(
         &manifest_dir,
+        &metadata,
     )?;
-    ctb_build_support::ipc_codegen::generate_ipc_service_boilerplate(
+    ctb_build_support::ipc_codegen::generate_ipc_service_boilerplate_with_metadata(
         &manifest_dir,
+        &metadata,
     )?;
 
     println!("cargo:rerun-if-changed=../../assets/data/graph");
@@ -65,7 +68,6 @@ fn main() -> Result<()> {
         bail!("Failed to build workspace filter: {err}");
     }
 
-    let metadata = MetadataCommand::new().exec()?;
     // get the main ctoolbox package version
     let ctb_version = metadata
         .workspace_packages()
