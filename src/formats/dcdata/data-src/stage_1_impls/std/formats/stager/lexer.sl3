@@ -26,9 +26,9 @@ use std/bytes: implode }.
 use std/dctf: dcVal dcNew }.
 use std/formats/stagel/chars: u64ToAscii fmtSpan }.
 use std/formats/stagel/lexer:
-    lexTok tokWord tokBytes tokDcts tokDot tokDoubleColon tokCommentKind
-    makeTok parseDcDirectiveComment scanQuotedLiteralBytes
-    isWordBreakByte
+    lexTok tokWord tokBytes tokDcts tokDot tokDoubleColon
+    tokCommentKind makeTok parseDcDirectiveComment
+    scanQuotedLiteralBytes isWordBreakByte
 }.
 use std/formats/stager/dcts_lit: parseDctsStrictToDcVals }.
 
@@ -86,9 +86,7 @@ v/tup: b lexTok u64 u64 l/u8 }/scanSr3Word l/u8/input u64/startIdx
             /line
             /startCol
             /col
-        /idx
-        /col
-        b""
+        /idx /col b""
     }.
 
 : Tokenizes StageR 3 (`.sr3`) source bytes, enforcing 4-space
@@ -109,14 +107,13 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
                             structNew dcVal: u64:32 u64:0 }
                             structNew dcVal: u64:1114368 u64:0 }
                         }
-                        false
-                        structNew dcVal: u64:0 u64:0 }
-                        u64:1 u64:1 u64:11
+                        false structNew dcVal: u64:0 u64:0 } u64:1
+                        u64:1 u64:11
                     }
                     structNew lexTok:
                         u8:3 b"" l/dcVal: } false
-                        structNew dcVal: u64:0 u64:0 }
-                        u64:1 u64:11 u64:12
+                        structNew dcVal: u64:0 u64:0 } u64:1 u64:11
+                        u64:12
                     }
                 }
                 b""
@@ -271,7 +268,8 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
             const tup: b l/dcVal l/u8 }/dcts
                 parseDctsStrictToDcVals field /q u32:1 } /line.
             if not field /dcts u32:0
-                return tupNew: false l/lexTok: } field /dcts u32:2 } }.
+                return
+                    tupNew: false l/lexTok: } field /dcts u32:2 } }.
             set /idx field /q u32:2.
             set /col field /q u32:3.
             bufPush /out
@@ -279,8 +277,7 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
                     /tokDcts
                     field /q u32:1
                     field /dcts u32:1
-                    false /zeroDc
-                    /line /startCol /col
+                    false /zeroDc /line /startCol /col
                 }.
             set /onlySpaces false.
         elif
@@ -312,7 +309,8 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
             const tup: b lexTok u64 u64 l/u8 }/wRes
                 scanSr3Word /input /idx /col /line.
             if not field /wRes u32:0
-                return tupNew: false l/lexTok: } field /wRes u32:4 } }.
+                return
+                    tupNew: false l/lexTok: } field /wRes u32:4 } }.
             bufPush /out field /wRes u32:1.
             set /idx field /wRes u32:2.
             set /col field /wRes u32:3.

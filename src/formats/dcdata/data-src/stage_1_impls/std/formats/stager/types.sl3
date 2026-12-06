@@ -20,7 +20,8 @@
 : <https://www.gnu.org/licenses/>.
 
 : StageR 3 (`.sr3`) type, binding, routine signature (including slurpy
-: `v/RET/name:`), anonymous routine head, error tag, and operator Token
+: `v/RET/name:`), anonymous routine head, error tag, and operator
+: Token
 : Dc parsers.
 ns std/formats/stager/types.
 use std/bytes: explode implode }.
@@ -31,9 +32,7 @@ use std/formats/stagel/chars:
     findByte stripPrefixBytes stripSuffixBytes fmtSpan isValidIdent
     checkValidIdent checkRoutineDeclIdent parseDcShorthand
 }.
-use std/formats/stagel/lexer:
-    lexTok tokWord tokDoubleColon
-}.
+use std/formats/stagel/lexer: lexTok tokWord tokDoubleColon }.
 use std/formats/stagel/types:
     skipNonDcComments parseTupOuterCtors wrapOuterTypeCtors
     encodeTupleTypeTokens dummyTok
@@ -45,8 +44,10 @@ pub v/b/containsBytes l/l/u8/xs l/u8/needle
         if eq /x /needle } return true.
     false.
 
-: Parses StageR 3 slash-separated type segments into Token Dcs, emitting
-: `Dc 2673` (`TypeStruct`) for intra-module `localStructs` and `Dc 2679`
+: Parses StageR 3 slash-separated type segments into Token Dcs,
+: emitting
+: `Dc 2673` (`TypeStruct`) for intra-module `localStructs` and `Dc
+: 2679`
 : (`TypeNominal`) for all other user type names.
 pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
         l/l/u8/localStructs u64/line u64/col
@@ -140,9 +141,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
             return
                 tupNew:
                     true
-                    concat
-                        l/dcVal: dcShort /tagSid } }
-                        tokIdent /head
+                    concat l/dcVal: dcShort /tagSid } } tokIdent /head
                     b""
                 }.
         return
@@ -242,7 +241,10 @@ pub v/tup: b l/dcVal lexTok u64 l/u8 }/parseSr3TupleTail
                     /outer.
             return tupNew: true /tupToks /nt add /cur u64:1 } b"" }.
         const tup: b l/dcVal lexTok u64 l/u8 }/el
-            parseSr3Type /tokens /cur /localStructs b"tuple slot type".
+            parseSr3Type /tokens
+                /cur
+                /localStructs
+                b"tuple slot type".
         if not field /el u32:0 } } return /el.
         bufPush /elems field /el u32:1.
         set /cur field /el u32:3.
@@ -460,7 +462,8 @@ pub v/tup: b l/dcVal l/u8 l/u8 }/parseSr3TypedNameWord l/u8/word
         return tupNew: false l/dcVal: } b"" field /ty u32:2 } }.
     tupNew: true field /ty u32:1 } /name b"" }.
 
-: Parses attached `/name` (or `/name:` when `allowColon` is true) after
+: Parses attached `/name` (or `/name:` when `allowColon` is true)
+: after
 : `tup: ... }` close token -> `(ok, name, hadColon, nextPos, errMsg)`.
 v/tup: b l/u8 b u64 l/u8 }/parseSr3AttachedTupName l/lexTok/tokens
         u64/pos lexTok/closeTok b/isRoutine b/allowColon
@@ -928,7 +931,8 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3ValueRefWord l/u8/word
         b""
     }.
 
-: Parses a single-word StageR 3 routine signature `v/RETURN/name[:]` ->
+: Parses a single-word StageR 3 routine signature `v/RETURN/name[:]`
+: ->
 : `(ok, retTyToks, name, isSlurpy, errMsg)`.
 v/tup: b l/dcVal l/u8 b l/u8 }/parseSr3RoutineSigWord l/u8/sw
         l/l/u8/localStructs u64/ln u64/cl
@@ -964,7 +968,8 @@ v/tup: b l/dcVal l/u8 b l/u8 }/parseSr3RoutineSigWord l/u8/sw
             /ln
             /cl.
     if not field /ret u32:0
-        return tupNew: false l/dcVal: } b"" false field /ret u32:2 } }.
+        return
+            tupNew: false l/dcVal: } b"" false field /ret u32:2 } }.
     tupNew: true field /ret u32:1 } /name /isSlurpy b"" }.
 
 : Parses a StageR 3 routine signature `v/RETURN/name[:]` (supporting
@@ -1060,7 +1065,7 @@ pub v/tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/parseSr3RoutineSig
 v/b/isAllPropBytes l/u8/raw
     if eq len /raw } u64:0 } return false.
     foreach u8/b: /raw
-        if not or eq /b u8:63 } eq /b u8:47 } } return false.
+        if not or eq /b u8:63 } eq /b u8:47 } } } return false.
     true.
 
 : Parses an inline anonymous routine head `v/<RETURN>` (with `word`
@@ -1162,15 +1167,19 @@ pub v/tup: b l/dcVal u64 u64 l/u8 }/parseSr3AnonRoutineHead l/u8/word
                         b"Nested routine declaration '" /word b"' at "
                         fmtSpan /line /col
                         concat
-                            b" must be prefixed with 'const' inside a "
+                            concat
+                                b" must be prefixed with "
+                                b"'const' inside a "
                             b"block (write 'const "
                         /word b" ...')"
                     }
             }.
     tupNew: false l/dcVal: } u64:0 /afterPos field /ret u32:2 } }.
 
-: Returns true iff `tokens[idx]` begins a named `v/RET/name[:]` routine
-: signature in StageR 3 (rather than an inline `v/RET` anonymous call).
+: Returns true iff `tokens[idx]` begins a named `v/RET/name[:]`
+: routine
+: signature in StageR 3 (rather than an inline `v/RET` anonymous
+: call).
 pub v/b/isSr3NamedRoutineSigAt l/lexTok/tokens u64/idx
         l/l/u8/localStructs
     if ge /idx len /tokens } } return false.
@@ -1223,54 +1232,30 @@ pub v/tup: b b l/dcVal l/u8 }/parseSr3ListOpener l/u8/word
         return tupNew: true false l/dcVal: } field /ty u32:2 } }.
     tupNew: true true field /ty u32:1 } b"" }.
 
+: All valid StageR 3 `error:<kw>` tag keywords.
+const l/l/u8/sr3ErrorTags
+    l/l/u8:
+        b"overflow" b"divisionByZero" b"outOfBounds" b"frozenBuffer"
+        b"invalidEncoding" b"numberOutsideDcRange" b"parseFailure"
+        b"unexpectedNone" b"numberOutsideShortDcRange"
+        b"numberOutsideFormatRange" b"numberOutsideUnicodeRange"
+    }.
+
 : Returns true iff `kw` is a valid StageR 3 `error:<kw>` tag keyword.
 pub v/b/isValidSr3ErrorTag l/u8/kw
-    or
-        eq /kw b"overflow"
-        or
-            eq /kw b"divisionByZero"
-            or
-                eq /kw b"outOfBounds"
-                or
-                    eq /kw b"frozenBuffer"
-                    or
-                        eq /kw b"invalidEncoding"
-                        or
-                            eq /kw b"numberOutsideDcRange"
-                            or
-                                eq /kw b"parseFailure"
-                                or
-                                    eq /kw b"unexpectedNone"
-                                    or
-                                        eq
-                                            /kw
-                                            b"numberOutsideShortDcRange"
-                                        or
-                                            eq
-                                                /kw
-                                                concat
-                                                    b"numberOutsideFor"
-                                                    b"matRange"
-                                            eq
-                                                /kw
-                                                concat
-                                                    b"numberOutsideUni"
-                                                    b"codeRange".
+    containsBytes /sr3ErrorTags /kw.
+
+: StageL-only partial/trap operators forbidden in StageR 3.
+const l/l/u8/forbiddenStageLOps
+    l/l/u8:
+        b"fault" b"rem" b"bitcast" b"unimplemented" b"unwrapSome"
+        b"unwrapOk" b"unwrapErr"
+    }.
 
 : Returns true iff `word` is a StageL-only partial/trap operator
 : forbidden in StageR 3.
 pub v/b/isForbiddenStageLPartialOp l/u8/word
-    or
-        eq /word b"fault"
-        or
-            eq /word b"rem"
-            or
-                eq /word b"bitcast"
-                or
-                    eq /word b"unimplemented"
-                    or
-                        eq /word b"unwrapSome"
-                        or eq /word b"unwrapOk" } eq /word b"unwrapErr".
+    containsBytes /forbiddenStageLOps /word.
 
 : Matches StageR 3 unary built-in operators -> `(matched, opDc)`.
 pub v/tup: b dcVal }/matchSr3UnaryOp l/u8/word
@@ -1293,8 +1278,10 @@ pub v/tup: b dcVal }/matchSr3UnaryOp l/u8/word
         return tupNew: true dcShort u32:2610 } }.
     if eq /word b"u128FromDc"
         return tupNew: true dcShort u32:2611 } }.
-    if eq /word b"dcsFromS" } return tupNew: true dcShort u32:2612 } }.
-    if eq /word b"sFromDcs" } return tupNew: true dcShort u32:2613 } }.
+    if eq /word b"dcsFromS"
+        return tupNew: true dcShort u32:2612 } }.
+    if eq /word b"sFromDcs"
+        return tupNew: true dcShort u32:2613 } }.
     if eq /word b"requestCapability"
         return tupNew: true dcShort u32:2616 } }.
     tupNew: false /z }.
@@ -1307,7 +1294,8 @@ pub v/tup: b dcVal }/matchSr3BinaryOp l/u8/word
     if eq /word b"mul" } return tupNew: true dcShort u32:2555 } }.
     if eq /word b"div" } return tupNew: true dcShort u32:2556 } }.
     if eq /word b"mod" } return tupNew: true dcShort u32:2557 } }.
-    if eq /word b"truncRem" } return tupNew: true dcShort u32:2558 } }.
+    if eq /word b"truncRem"
+        return tupNew: true dcShort u32:2558 } }.
     if eq /word b"wrapAdd" } return tupNew: true dcShort u32:2518 } }.
     if eq /word b"wrapSub" } return tupNew: true dcShort u32:2519 } }.
     if eq /word b"wrapMul" } return tupNew: true dcShort u32:2520 } }.
@@ -1332,7 +1320,8 @@ pub v/tup: b dcVal }/matchSr3BinaryOp l/u8/word
     if eq /word b"bufPush" } return tupNew: true dcShort u32:2582 } }.
     if eq /word b"bufExtend"
         return tupNew: true dcShort u32:2583 } }.
-    if eq /word b"unwrapOr" } return tupNew: true dcShort u32:2570 } }.
+    if eq /word b"unwrapOr"
+        return tupNew: true dcShort u32:2570 } }.
     if eq /word b"okOr" } return tupNew: true dcShort u32:2571 } }.
     if eq /word b"makeRat" } return tupNew: true dcShort u32:2609 } }.
     if eq /word b"explode" } return tupNew: true dcShort u32:2614 } }.

@@ -20,7 +20,8 @@
 : <https://www.gnu.org/licenses/>.
 
 : Pass-1 module and nested block pre-scanners for StageR 3 (`.sr3`),
-: collecting intra-module named structs, enum variants, and fixed/slurpy
+: collecting intra-module named structs, enum variants, and
+: fixed/slurpy
 : routine signatures.
 ns std/formats/stager/prescan.
 use std/bytes: implode }.
@@ -97,10 +98,7 @@ pub v/l/u8/checkSr3CallArity l/u8/label u64/line u64/col
     if not /isSlurpy
         return checkExactArity /label /line /col /paramCount /actual.
     const u64/fixed
-        if gt /paramCount u64:0
-            sub /paramCount u64:1.
-        else
-            u64:0.
+        if gt /paramCount u64:0 } sub /paramCount u64:1 } u64:0.
     if ge /actual /fixed } return b"".
     implode
         b""
@@ -119,7 +117,10 @@ v/u64/skipOptionalPubPrefix l/lexTok/tokens u64/idx
     const u64/n len /tokens.
     if ge /idx /n } return /idx.
     const lexTok/tok get /tokens /idx.
-    if or ne field /tok u32:0 } /tokWord } ne field /tok u32:1 } b"pub"
+    if
+            or
+                ne field /tok u32:0 } /tokWord
+                ne field /tok u32:1 } b"pub"
         return /idx.
     let u64/kwIdx add /idx u64:1.
     if lt /kwIdx /n
@@ -130,7 +131,10 @@ v/u64/skipOptionalPubPrefix l/lexTok/tokens u64/idx
             if field /sp u32:0
                 const l/u8/sh field /sp u32:1.
                 const tup: b u64 }/sl findByte /sh u8:47.
-                if and not field /sl u32:0 } } not endsWithBytes /sh b":"
+                if
+                        and
+                            not field /sl u32:0
+                            not endsWithBytes /sh b":"
                     set /kwIdx add /kwIdx u64:1.
     /kwIdx.
 
@@ -144,7 +148,11 @@ v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
     const tup: b l/u8 }/unit stripPrefixBytes /vw b":".
     if field /unit u32:0
         bufPush /vars
-            structNew srEnumVar: /enumName field /unit u32:1 } false }.
+            structNew srEnumVar:
+                /enumName
+                field /unit u32:1
+                false
+            }.
         return add /pos u64:1.
     const tup: b l/l/u8 }/tc parseTupOuterCtors /vw true.
     if field /tc u32:0
@@ -194,13 +202,17 @@ v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
     const u64/ign len /segs.
     add /pos add u64:1 mul /ign u64:0.
 
-: Scans variants of `enum <enumName>:` starting at `nameIdx`, appending
+: Scans variants of `enum <enumName>:` starting at `nameIdx`,
+: appending
 : to `vars` and returning `nextIdx`.
 v/u64/prescanEnumDeclVariants l/lexTok/tokens u64/nameIdx
         u64/headerLine l/u8/enumName buf/srEnumVar/vars
     const u64/n len /tokens.
     let u64/j add /nameIdx u64:1.
-    while and lt /j /n } eq field get /tokens /j } u32:0 } /tokCommentKind
+    while
+            and
+                lt /j /n
+                eq field get /tokens /j } u32:0 } /tokCommentKind
         set /j add /j u64:1.
     const b/isInline
         and lt /j /n } eq field get /tokens /j } u32:5 } /headerLine.
@@ -284,8 +296,7 @@ v/tup: l/l/u8 l/l/u8 l/srEnumVar }/prescanSr3ModuleTypes
                 stripSuffixBytes
                     field get /tokens /nameIdx } u32:1
                     b":".
-            if field /ss u32:0
-                bufPush /structs field /ss u32:1.
+            if field /ss u32:0 } bufPush /structs field /ss u32:1.
             set /i add /nameIdx u64:1.
             continue.
         if
@@ -318,8 +329,8 @@ v/tup: l/l/u8 l/l/u8 l/srEnumVar }/prescanSr3ModuleTypes
 
 : Scans one StageR 3 routine header (`v/RET/name[:] [T/p]*`) ->
 : `(ok, name, arity, isSlurpy, afterHeaderIdx, errMsg)`.
-pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader l/lexTok/tokens
-        u64/sigIdx u64/declCol l/l/u8/localStructs
+pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader
+        l/lexTok/tokens u64/sigIdx u64/declCol l/l/u8/localStructs
     const tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/sig
         parseSr3RoutineSig /tokens /sigIdx /localStructs.
     if not field /sig u32:0
@@ -467,9 +478,7 @@ v/tup: b l/srVerbSig l/u8 }/mergeSr3ModuleVerbSig l/srVerbSig/sigs
                         implode
                             b""
                             l/l/u8:
-                                concat
-                                    b"Overloaded routine '"
-                                    /name
+                                concat b"Overloaded routine '" /name
                                 concat
                                     b"' cannot mix slurpy "
                                     b"and non-slurpy declarations"
@@ -484,7 +493,11 @@ v/tup: b l/srVerbSig l/u8 }/mergeSr3ModuleVerbSig l/srVerbSig/sigs
                             l/l/u8:
                                 concat
                                     b"Conflicting paramet"
-                                    b"er count for overloaded routine '"
+                                    concat
+                                        b"er count for ov"
+                                        concat
+                                            b"erloaded routin"
+                                            b"e '"
                                 /name b"' in module scope: expected "
                                 u64ToAscii field /existing u32:1
                                 b" parameter(s), found "

@@ -1991,4 +1991,196 @@ pub v/result/u32/step tag/t u32/x
             "StageL 3 module decoder must reject Dc 274"
         );
     }
+
+    fn collect_sr3_files_recursive(
+        dir: &std::path::Path,
+        out: &mut Vec<std::path::PathBuf>,
+    ) {
+        if !dir.exists() {
+            return;
+        }
+        let mut entries: Vec<_> = std::fs::read_dir(dir)
+            .expect("read impls dir")
+            .map(|e| e.expect("dir entry").path())
+            .collect();
+        entries.sort();
+        for path in entries {
+            if path.is_dir() {
+                collect_sr3_files_recursive(&path, out);
+            } else if path.extension().and_then(|s| s.to_str()) == Some("sr3") {
+                out.push(path);
+            }
+        }
+    }
+
+    #[crate::ctb_test]
+    fn test_stager3_self_hosted_parser_matches_across_all_sr3_files() {
+        use std::rc::Rc;
+
+        use super::super::eval::{
+            EvalConfig, RoutineOutcome, StageLWorkspaceVm, Value,
+        };
+        use super::super::parser::{StageRImportContext, parse_sr3_module_with_imports};
+        use super::super::validator::{
+            ImportedSymbol, ModuleInput, parse_and_validate_workspace,
+        };
+
+        let data_src = std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/data-src"
+        ));
+        let mut all_paths = Vec::new();
+        collect_sl3_files_recursive(&data_src.join("stage_1_impls"), &mut all_paths);
+        let stage1_count = all_paths.len();
+        collect_sr3_files_recursive(&data_src.join("stage_2_impls"), &mut all_paths);
+        collect_sr3_files_recursive(&data_src.join("impls"), &mut all_paths);
+        let sr3_count = all_paths.len() - stage1_count;
+        assert!(
+            sr3_count >= 25,
+            "Expected StageR 3 .sr3 corpus, found {sr3_count} files"
+        );
+
+        let loaded_all: Vec<(String, String)> = all_paths
+            .iter()
+            .map(|p| {
+                let rel = p
+                    .strip_prefix(data_src)
+                    .expect("rel path")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let src = std::fs::read_to_string(p).expect("read source");
+                (rel, src)
+            })
+            .collect();
+        let all_inputs: Vec<ModuleInput<'_>> = loaded_all
+            .iter()
+            .map(|(rel, src)| ModuleInput {
+                source_path: Some(rel.as_str()),
+                source: src.as_str(),
+            })
+            .collect();
+        let full_ws = parse_and_validate_workspace(&all_inputs)
+            .expect("full workspace must validate");
+
+        let stage1_ws = parse_and_validate_workspace(&all_inputs[..stage1_count])
+            .expect("Stage 1 workspace must validate");
+        let stager_mod_idx = stage1_ws
+            .modules
+            .iter()
+            .position(|m| {
+                m.module.namespace.as_ref().is_some_and(|ns| {
+                    ns.iter().map(String::as_str).eq(["std", "formats", "stager"])
+                })
+            })
+            .expect("std/formats/stager module");
+        let vm = StageLWorkspaceVm::from_validated_workspace(
+            &stage1_ws,
+            EvalConfig {
+                compute_quota: 500_000_000,
+                max_call_depth: 512,
+                max_bigint_bits: 1_048_576,
+                max_seq_elems: 4_194_304,
+            },
+        )
+        .expect("build StageLWorkspaceVm");
+
+        for (idx, (rel, src)) in loaded_all.iter().enumerate().skip(stage1_count) {
+            let ws_mod = full_ws
+                .modules
+                .iter()
+                .find(|m| m.input_index == idx)
+                .unwrap_or_else(|| panic!("Missing ws_mod for {rel}"));
+            let mut ctx = StageRImportContext::default();
+            for (local_name, syms) in &ws_mod.imports {
+                for sym in syms {
+                    match sym {
+                        ImportedSymbol::Routine { sig, .. } => {
+                            ctx.verb_arities
+                                .insert(local_name.clone(), sig.params.len());
+                        }
+                        ImportedSymbol::Enum { variants, .. } => {
+                            let vmap = variants
+                                .iter()
+                                .map(|v| (v.name.clone(), v.payload.is_some()))
+                                .collect();
+                            ctx.enum_variants.insert(
+                                super::super::ast::StructTypeRef::Ident(
+                                    local_name.clone(),
+                                ),
+                                vmap,
+                            );
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            let raw_parsed = parse_sr3_module_with_imports(src, &ctx)
+                .unwrap_or_else(|e| panic!("Rust parse_sr3_module({rel}): {e}"));
+            let expected = encode_module_to_dc_tokens(&raw_parsed)
+                .unwrap_or_else(|e| panic!("Rust encode({rel}): {e}"));
+            let arg = Value::List(Rc::new(
+                src.as_bytes().iter().copied().map(Value::U8).collect(),
+            ));
+            let outcome = vm
+                .call_routine(
+                    stager_mod_idx,
+                    "tryCompileSr3SourceToDcVals",
+                    vec![arg],
+                )
+                .unwrap_or_else(|e| panic!("VM call on {rel}: {e}"));
+            let RoutineOutcome::Returned(Value::Tuple(fields)) = outcome else {
+                panic!("Unexpected outcome on {rel}: {outcome:?}");
+            };
+            let Value::Bool(ok) = fields[0] else {
+                panic!("Expected bool ok slot on {rel}");
+            };
+            if !ok {
+                let Value::List(err_bytes) = &fields[2] else {
+                    panic!("Expected err bytes on {rel}");
+                };
+                let msg: Vec<u8> = err_bytes
+                    .iter()
+                    .map(|b| match b {
+                        Value::U8(x) => *x,
+                        other => panic!("Unexpected byte {other:?}"),
+                    })
+                    .collect();
+                panic!(
+                    "StageR self-hosted parser failed on {rel}: {}",
+                    String::from_utf8_lossy(&msg)
+                );
+            }
+            let Value::List(dc_vals) = &fields[1] else {
+                panic!("Expected l/dcVal on {rel}");
+            };
+            let actual: Vec<DcChar> = dc_vals
+                .iter()
+                .map(|v| match v {
+                    Value::Struct { fields: slots, .. } => {
+                        match (&slots[0], &slots[1]) {
+                            (Value::U64(lo), Value::U64(hi)) => {
+                                DcChar((u128::from(*hi) << 64) | u128::from(*lo))
+                            }
+                            other => panic!("Unexpected dcVal slots {other:?}"),
+                        }
+                    }
+                    other => panic!("Unexpected dcVal {other:?}"),
+                })
+                .collect();
+            if actual != expected {
+                let mismatch = actual
+                    .iter()
+                    .zip(expected.iter())
+                    .position(|(a, b)| a != b)
+                    .unwrap_or_else(|| actual.len().min(expected.len()));
+                panic!(
+                    "Token Dc mismatch on {rel} at index {mismatch} (actual len={}, expected len={}): actual={:?} expected={:?}",
+                    actual.len(),
+                    expected.len(),
+                    actual.get(mismatch..actual.len().min(mismatch + 8)),
+                    expected.get(mismatch..expected.len().min(mismatch + 8)),
+                );
+            }
+        }
+    }
 }

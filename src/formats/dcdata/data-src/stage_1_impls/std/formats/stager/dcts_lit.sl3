@@ -19,7 +19,8 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: StageR 3 strict Dcts string literal (`"..."`) and arbitrary-precision
+: StageR 3 strict Dcts string literal (`"..."`) and
+: arbitrary-precision
 : `int:` literal Token Dc encoders.
 ns std/formats/stager/dcts_lit.
 use std/bytes: implode }.
@@ -27,15 +28,14 @@ use std/u128: u128Val }.
 use std/bigint:
     bigInt intZero from as bigFrom add as bigAdd mul as bigMul
 }.
-use std/dctf:
-    dcVal dcShort dcFormat dcUnicode tokTypedNumberU128
-}.
+use std/dctf: dcVal dcShort dcFormat dcUnicode tokTypedNumberU128 }.
 use std/formats/stagel/chars:
-    isAsciiDigit stripPrefixBytes u64ToAscii fmtSpan decodeUtf8ToDcVals
-    parseDecimalU128 parseDcShorthand
+    isAsciiDigit stripPrefixBytes u64ToAscii fmtSpan
+    decodeUtf8ToDcVals parseDecimalU128 parseDcShorthand
 }.
 
-: Strictly parses decoded UTF-8 bytes of a StageR 3 `"..."` Dcts string
+: Strictly parses decoded UTF-8 bytes of a StageR 3 `"..."` Dcts
+: string
 : literal into `dcVal` Document Characters -> `(ok, chars, errMsg)`.
 pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
         u64/line
@@ -124,7 +124,8 @@ pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
     tupNew: true bufFreeze /out } b"" }.
 
 : Extracts canonical big-endian 6-bit Base64 encapsulation digits from
-: non-empty little-endian `u32` `limbs` into `[Dc 6, f199, (Dc 11), ...
+: non-empty little-endian `u32` `limbs` into `[Dc 6, f199, (Dc 11),
+: ...
 : Dc 7]`.
 v/l/dcVal/encodeBigIntDcNumber b/isNeg l/u32/limbs
     const u64/m len /limbs.
@@ -143,7 +144,7 @@ v/l/dcVal/encodeBigIntDcNumber b/isNeg l/u32/limbs
     const buf/dcVal/out bufNew dcVal: add /digitCount u64:4.
     bufPush /out dcShort u32:6.
     bufPush /out dcFormat u32:199.
-    if /isNeg } bufPush /out dcShort u32:11.
+    if /isNeg bufPush /out dcShort u32:11.
     let u64/di /digitCount.
     while gt /di u64:0
         set /di sub /di u64:1.
@@ -212,8 +213,7 @@ pub v/tup: b b l/dcVal l/u8 }/parseBigIntLiteralTokens l/u8/word
         set /rawNeg true.
         set /digits slice /valPart u64:1 len /valPart.
     const u64/dn len /digits.
-    if eq /dn u64:0
-        return tupNew: true false l/dcVal: } /errMsg }.
+    if eq /dn u64:0 } return tupNew: true false l/dcVal: } /errMsg }.
     const bigInt/ten bigFrom u32:10.
     let bigInt/mag /intZero.
     let u64/i u64:0.
@@ -221,10 +221,7 @@ pub v/tup: b b l/dcVal l/u8 }/parseBigIntLiteralTokens l/u8/word
         const u8/ch get /digits /i.
         if not isAsciiDigit /ch
             return tupNew: true false l/dcVal: } /errMsg }.
-        set /mag
-            bigAdd
-                bigMul /mag /ten
-                bigFrom sub /ch u8:48.
+        set /mag bigAdd bigMul /mag /ten } bigFrom sub /ch u8:48.
         set /i add /i u64:1.
     const l/u32/limbs field /mag u32:1.
     const b/effNeg and /rawNeg gt len /limbs } u64:0.

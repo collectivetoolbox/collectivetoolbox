@@ -24,7 +24,9 @@
 ns std/formats/stager/state.
 use std/bytes: implode }.
 use std/dctf: dcVal dcShort tokIdent }.
-use std/formats/stagel/chars: stripSuffixBytes fmtSpan checkValidIdent }.
+use std/formats/stagel/chars:
+    stripSuffixBytes fmtSpan checkValidIdent
+}.
 use std/formats/stagel/lexer: lexTok tokWord }.
 use std/formats/stagel/state:
     peekSkipCommentsIdx consumeCommentsIndentedPast peekCallClose
@@ -74,7 +76,8 @@ pub v/l/dcVal/wrapPropagateTokens l/dcVal/exprToks u64/propCount
     bufExtend /out /exprToks.
     bufFreeze /out.
 
-: Ensures an open StageR 3 call is not closed before a required operand
+: Ensures an open StageR 3 call is not closed before a required
+: operand
 : -> `(ok, nextState, errMsg)`.
 pub v/tup: b srState l/u8 }/ensureSrOpenBeforeOperand l/lexTok/tokens
         srState/st u64/headLine u64/headCol u64/contThresh l/u8/opName
@@ -188,8 +191,8 @@ pub v/tup: b u8 u64 u64 l/u8 }/peekSrElifOrElse l/lexTok/tokens
 : Parses a StageR 3 `field` / `with` selector (`u32:<idx>` positional
 : slot or `<name>:` named field) ->
 : `(ok, isNamed, selToks, nextPos, errMsg)`.
-pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector l/lexTok/tokens
-        u64/pos u64/opLine u64/opCol l/u8/opName
+pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector
+        l/lexTok/tokens u64/pos u64/opLine u64/opCol l/u8/opName
     const tup: b l/dcVal b dcVal u64 l/u8 }/pc
         consumeCommentsIndentedPast /tokens /pos u64:0 false.
     if not field /pc u32:0
@@ -230,10 +233,7 @@ pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector l/lexTok/tokens
                     }
             }.
     const l/u8/w field /nt u32:1.
-    if
-            and
-                ge len /w } u64:4
-                eq slice /w u64:0 u64:4 } b"u32:"
+    if and ge len /w } u64:4 } eq slice /w u64:0 u64:4 } b"u32:"
         const tup: b l/dcVal u64 l/u8 }/sl
             parseU32SlotIndex /tokens /p0 /opLine /opCol /opName.
         return

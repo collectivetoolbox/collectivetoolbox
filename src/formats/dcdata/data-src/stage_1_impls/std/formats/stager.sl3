@@ -1,0 +1,86 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Stage 1 StageL-hosted StageR 3 (`.sr3` -> `Dc 2221..Dc 2222` Token
+: Dcs) public entry points and contract tests.
+ns std/formats/stager.
+use std/dctf: dcVal dcShortId encodeDcStream }.
+use std/formats/stager/parser: tryParseSr3ToDcVals }.
+
+: Parses `.sr3` source bytes into `dcVal` Token Dcs ->
+: `(ok, tokens, errMsg)`.
+pub v/tup: b l/dcVal l/u8 }/tryCompileSr3SourceToDcVals l/u8/source
+    tryParseSr3ToDcVals /source.
+
+: Parses `.sr3` source bytes into `DcTF`-encoded StageR 3 Token Dcs ->
+: `(ok, dctfBytes, errMsg)`.
+pub v/tup: b l/u8 l/u8 }/tryCompileSr3SourceToDctf l/u8/source
+    const tup: b l/dcVal l/u8 }/res tryParseSr3ToDcVals /source.
+    if not field /res u32:0
+        return tupNew: false b"" field /res u32:2 } }.
+    tupNew: true encodeDcStream field /res u32:1 } } b"" }.
+
+: Parses `.sr3` source bytes into `DcTF`-encoded StageR 3 Token Dcs,
+: faulting on syntax error.
+pub v/l/u8/compileSr3SourceToDctf l/u8/source
+    const tup: b l/u8 l/u8 }/res tryCompileSr3SourceToDctf /source.
+    if not field /res u32:0 } } fault field /res u32:1.
+
+: Self-test verifying StageR 3 module parsing, slurpy `v/RET/name:`
+: parameter encoding (`Dc 274`), named structs, enums, `match`, and
+: negative syntax diagnostics.
+v/b/checkSr3ParserSelfTest
+    test
+        in
+        out true
+    const tup: b l/dcVal l/u8 }/okMod
+        tryParseSr3ToDcVals
+            concat
+                b"ns demo//sr./nstruct pair: i32//x i32//y./n"
+                concat
+                    b"enum opt: :none i32//val./n"
+                    concat
+                        b"pub v//s//cat: l//s//parts/n    /"ok/"./n"
+                        concat
+                            concat
+                                b"pub v//s//callIt/n    c"
+                                b"at /"a/" /"b/"./n"
+                            b"".
+    if not field /okMod u32:0 } } return false.
+    const l/dcVal/toks field /okMod u32:1.
+    if
+            or
+                ne dcShortId get /toks u64:0 } } u32:2221
+                ne
+                    dcShortId get /toks sub len /toks } u64:1
+                    u32:2222
+        return false.
+    let b/sawSlurpy false.
+    foreach dcVal/t: /toks
+        if eq dcShortId /t } u32:274 } set /sawSlurpy true.
+    if not /sawSlurpy } return false.
+    const tup: b l/dcVal l/u8 }/badSlurpyScalar
+        tryParseSr3ToDcVals b"v//s//bad: s//x } /"x/"./n".
+    const tup: b l/dcVal l/u8 }/badEnumUnit
+        tryParseSr3ToDcVals b"enum e: a./n".
+    and
+        not field /badSlurpyScalar u32:0
+        not field /badEnumUnit u32:0.
