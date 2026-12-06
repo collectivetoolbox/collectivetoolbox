@@ -820,6 +820,11 @@ datasketches = { path = "vendor/datasketches" }
 # PowerPC Darwin direct dispatch_semaphore_* FFI in ctrlc 3.5.2 (avoids ObjC 2.0 `objc2`)
 ctrlc = { path = "vendor/ctrlc" }
 
+[patch."https://github.com/boa-dev/boa.git"]
+# Big-endian VM bytecode operand decoding and UTF-16LE/BE TextDecoder fixes
+boa_engine = { path = "vendor/boa_engine" }
+boa_runtime = { path = "vendor/boa_runtime" }
+
 [target.'cfg(all(target_arch = "x86_64", target_os = "linux"))'.dependencies]
 ctb-nopersonality = { path = "src/nopersonality" }
 
