@@ -3200,7 +3200,16 @@ mod tests {
                 }
                 #[cfg(not(windows))]
                 {
-                    return Err(err);
+                    if crate::streams::tests::is_pre_darwin8_without_named_xattrs()
+                        && format!("{err:#}").contains("Operation not supported")
+                    {
+                        assert!(
+                            !temporary.path().join("destination").try_exists()?
+                        );
+                        false
+                    } else {
+                        return Err(err);
+                    }
                 }
             }
         };

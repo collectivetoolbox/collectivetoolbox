@@ -1684,7 +1684,7 @@ pub fn remove_stream(path: &Path, name: &std::ffi::OsStr) -> Result<()> {
     clippy::arithmetic_side_effects,
     reason = "Standard repository test boilerplate"
 )]
-mod tests {
+pub(crate) mod tests {
     #[crate::ctb_test]
     fn test_file_backed_stream_capture_and_reader() -> Result<()> {
         let temporary = tempfile::tempdir()?;
@@ -1832,6 +1832,47 @@ mod tests {
     }
 
     #[cfg(unix)]
+    pub(crate) fn is_pre_darwin8_without_named_xattrs() -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            let Ok(uts) = nix::sys::utsname::uname() else {
+                return false;
+            };
+            let sys = uts.sysname().to_string_lossy();
+            if sys == "Rhapsody" {
+                return true;
+            }
+            if sys == "Darwin" {
+                let rel = uts.release().to_string_lossy();
+                if let Some(major_str) = rel.split('.').next() {
+                    if let Ok(major) = major_str.parse::<u32>() {
+                        return major < 8;
+                    }
+                }
+            }
+            false
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            false
+        }
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn is_rhapsody_without_hfs_forks() -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            nix::sys::utsname::uname().is_ok_and(|uts| {
+                uts.sysname().to_string_lossy() == "Rhapsody"
+            })
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            false
+        }
+    }
+
+    #[cfg(unix)]
     #[crate::ctb_test]
     fn test_raw_encoded_stream_names_are_replicated_when_supported()
     -> Result<()> {
@@ -1879,6 +1920,21 @@ mod tests {
                     remove_stream(&path, &native)?;
                 }
                 Err(error) => {
+                    if is_pre_darwin8_without_named_xattrs()
+                        && format!("{error:#}").contains("Operation not supported")
+                    {
+                        let warnings = write_streams_with_warnings(
+                            &path,
+                            None,
+                            std::slice::from_ref(&stream),
+                            false,
+                        )?;
+                        ensure!(
+                            warnings.iter().any(|w| w.contains("Operation not supported")),
+                            "Expected best-effort xattr caveat warning on pre-Darwin-8"
+                        );
+                        continue;
+                    }
                     ensure!(
                         native.to_str().is_none(),
                         "Valid UTF-8 stream name failed unexpectedly: {error:#}"
@@ -1976,22 +2032,24 @@ mod tests {
                 .is_err()
         );
         write_streams(&path, None, std::slice::from_ref(&stream), false)?;
-        ensure!(
-            xattr::get(&path, "user.\u{fffd}name")?.as_deref()
-                == Some(&b"metadata"[..])
-        );
-        let mut entity = FileEntity::from_filesystem(&path, None)?;
-        entity.streams = vec![stream.clone()];
-        let options = EntityAuditOptions {
-            best_effort: true,
-            ..Default::default()
-        };
-        ensure!(
-            !audit_entity(&path, &entity, &options)?
-                .iter()
-                .any(|diff| matches!(diff, DiffKind::StreamMismatch { .. })),
-            "Audit did not recognize best-effort adapted name"
-        );
+        if !is_pre_darwin8_without_named_xattrs() {
+            ensure!(
+                xattr::get(&path, "user.\u{fffd}name")?.as_deref()
+                    == Some(&b"metadata"[..])
+            );
+            let mut entity = FileEntity::from_filesystem(&path, None)?;
+            entity.streams = vec![stream.clone()];
+            let options = EntityAuditOptions {
+                best_effort: true,
+                ..Default::default()
+            };
+            ensure!(
+                !audit_entity(&path, &entity, &options)?
+                    .iter()
+                    .any(|diff| matches!(diff, DiffKind::StreamMismatch { .. })),
+                "Audit did not recognize best-effort adapted name"
+            );
+        }
         let mut collision = stream.clone();
         collision.name = Some(StreamName::from_str("user.\u{fffd}name"));
         ensure!(
@@ -2012,7 +2070,14 @@ mod tests {
         let temp = tempfile::tempdir()?;
         let path = temp.path().join("file");
         fs::write(&path, b"main")?;
-        xattr::set(&path, "user.\u{fffd}", b"metadata")?;
+        if let Err(err) = xattr::set(&path, "user.\u{fffd}", b"metadata") {
+            if is_pre_darwin8_without_named_xattrs()
+                && err.raw_os_error() == Some(nix::libc::ENOTSUP)
+            {
+                return Ok(());
+            }
+            return Err(err.into());
+        }
         let mut entity = FileEntity::from_filesystem(&path, None)?;
         entity.streams = vec![AttachedStream::from_data(
             Some(StreamName::from_bytes(b"user.\xff")),
@@ -2208,7 +2273,38 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("file");
         fs::write(&path, b"payload").unwrap();
-        xattr::set(&path, "user.portable", b"metadata").unwrap();
+        if let Err(err) = xattr::set(&path, "user.portable", b"metadata") {
+            assert!(
+                is_pre_darwin8_without_named_xattrs()
+                    && err.raw_os_error() == Some(nix::libc::ENOTSUP),
+                "Unexpected xattr::set failure: {err}"
+            );
+            let mut stream = AttachedStream::from_data(
+                Some(StreamName::from_windows_utf16(
+                    &"user.portable".encode_utf16().collect::<Vec<_>>(),
+                )),
+                StreamKind::ExtendedAttribute,
+                b"metadata".to_vec(),
+            )
+            .unwrap();
+            let mut duplicate = stream.clone();
+            duplicate.name = Some(StreamName::from_str("user.portable"));
+            assert!(
+                crate::streams::write_streams(
+                    &path,
+                    None,
+                    &[stream.clone(), duplicate],
+                    false,
+                )
+                .is_err()
+            );
+            stream.name = Some(StreamName::from_windows_utf16(&[0xd800]));
+            assert!(
+                crate::streams::write_streams(&path, None, &[stream], true)
+                    .is_err()
+            );
+            return;
+        }
         let mut entity = FileEntity::from_filesystem(&path, None).unwrap();
         entity.streams[0].name = Some(StreamName::from_windows_utf16(
             &"user.portable".encode_utf16().collect::<Vec<_>>(),
@@ -2262,8 +2358,16 @@ mod tests {
         assert_eq!(rsrc_stream.to_string_lossy(), "(resource fork)");
 
         entity.streams.push(rsrc_stream);
-        crate::streams::write_streams(&path, None, &entity.streams, true)
-            .unwrap();
+        if let Err(err) =
+            crate::streams::write_streams(&path, None, &entity.streams, true)
+        {
+            assert!(
+                is_rhapsody_without_hfs_forks()
+                    && format!("{err:#}").contains("Operation not supported"),
+                "Unexpected resource fork write failure: {err:#}"
+            );
+            return;
+        }
 
         let options = EntityAuditOptions {
             best_effort: false,
@@ -2285,12 +2389,39 @@ mod tests {
         let destination = temp.path().join("destination");
         fs::write(&source, b"payload").unwrap();
         fs::write(&destination, b"old data").unwrap();
-        xattr::set(&source, "user.stream", b"original").unwrap();
-        let mut entity = FileEntity::from_filesystem(&source, None).unwrap();
+        let mut entity = if let Err(err) =
+            xattr::set(&source, "user.stream", b"original")
+        {
+            assert!(
+                is_pre_darwin8_without_named_xattrs()
+                    && err.raw_os_error() == Some(nix::libc::ENOTSUP),
+                "Unexpected xattr::set failure: {err}"
+            );
+            let mut e = FileEntity::from_filesystem(&source, None).unwrap();
+            e.streams.push(
+                AttachedStream::from_data(
+                    Some(StreamName::from_str("user.stream")),
+                    StreamKind::ExtendedAttribute,
+                    b"original".to_vec(),
+                )
+                .unwrap(),
+            );
+            e
+        } else {
+            FileEntity::from_filesystem(&source, None).unwrap()
+        };
         let mut streams = entity.streams.clone();
         streams[0].data = Some(b"tampered".to_vec());
         assert!(write_streams(&destination, None, &streams, false).is_err());
-        assert!(xattr::get(&destination, "user.stream").unwrap().is_none());
+        if let Err(err) = xattr::get(&destination, "user.stream") {
+            assert!(
+                is_pre_darwin8_without_named_xattrs()
+                    && err.raw_os_error() == Some(nix::libc::ENOTSUP),
+                "Unexpected xattr::get failure: {err}"
+            );
+        } else {
+            assert!(xattr::get(&destination, "user.stream").unwrap().is_none());
+        }
         entity.kind = FileEntityKind::Fifo;
         assert!(verify_materialized_entity(&source, &entity, false).is_err());
     }

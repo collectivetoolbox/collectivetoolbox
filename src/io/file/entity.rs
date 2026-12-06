@@ -1792,7 +1792,31 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("file");
         fs::write(&path, b"payload").unwrap();
-        xattr::set(&path, "user.metadata", b"opaque bytes\xff").unwrap();
+        let expected_stream_bytes: Option<&[u8]> =
+            match xattr::set(&path, "user.metadata", b"opaque bytes\xff") {
+                Ok(()) => Some(b"opaque bytes\xff".as_slice()),
+                Err(err)
+                    if crate::streams::tests::is_pre_darwin8_without_named_xattrs()
+                        && err.raw_os_error() == Some(nix::libc::ENOTSUP) =>
+                {
+                    match xattr::set(
+                        &path,
+                        "com.apple.ResourceFork",
+                        b"opaque bytes\xff",
+                    ) {
+                        Ok(()) => Some(b"opaque bytes\xff".as_slice()),
+                        Err(rerr)
+                            if crate::streams::tests::is_rhapsody_without_hfs_forks()
+                                && rerr.raw_os_error()
+                                    == Some(nix::libc::ENOTSUP) =>
+                        {
+                            None
+                        }
+                        Err(rerr) => panic!("ResourceFork set failed: {rerr}"),
+                    }
+                }
+                Err(err) => panic!("xattr::set failed: {err}"),
+            };
         let before = fs::symlink_metadata(&path).unwrap();
         let entity =
             FileEntity::from_filesystem_metadata_only(&path, None).unwrap();
@@ -1811,10 +1835,11 @@ mod tests {
         };
         assert_eq!(*sha256, [0; 32]);
         assert!(!extents.is_empty());
-        assert_eq!(
-            entity.streams[0].data.as_deref(),
-            Some(b"opaque bytes\xff".as_slice())
-        );
+        if let Some(expected_bytes) = expected_stream_bytes {
+            assert_eq!(entity.streams[0].data.as_deref(), Some(expected_bytes));
+        } else {
+            assert!(entity.streams.is_empty());
+        }
         if let Ok(created) = fs::symlink_metadata(&path).unwrap().created() {
             let time = filetime::FileTime::from_system_time(created);
             assert_eq!(
