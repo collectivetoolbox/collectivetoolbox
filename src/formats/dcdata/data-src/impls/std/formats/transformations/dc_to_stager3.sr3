@@ -255,9 +255,9 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
             match readStringLiteralAt field /ev valTokens: } u64:0
                 case ok strStep/st:
                     if
-                            eq
-                                field /st nextPos:
-                                len field /ev valTokens:
+                        eq
+                            field /st nextPos:
+                            len field /ev valTokens:
                         bufExtend /out field /st payload:.
                     else
                         bufExtend /out field /ev valTokens:.
@@ -425,13 +425,13 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
         if or eq /csid u32:255 } eq /csid u32:2239
             const u64/i1 wrapAdd /i u64:1.
             if
+                and
+                    eq /csid u32:2239
                     and
-                        eq /csid u32:2239
-                        and
-                            lt /i1 /n
-                            eq
-                                dcShortId dcAtOr /tokens /i1 dc:0
-                                u32:255
+                        lt /i1 /n
+                        eq
+                            dcShortId dcAtOr /tokens /i1 dc:0
+                            u32:255
                 set /i wrapAdd /i u64:3.
             else
                 set /i wrapAdd /i u64:2.
@@ -534,9 +534,9 @@ v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
         match /strRes
             case ok strStep/st:
                 if
-                        ne
-                            field /st nextPos:
-                            len field /argRes valTokens:
+                    ne
+                        field /st nextPos:
+                        len field /argRes valTokens:
                     return
                         structNew docValStepRes:
                             cli: /curCli
@@ -711,9 +711,9 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
     let capClient/curCli /cli.
     const u64/lp skipAllComments /tokens wrapAdd /p u64:1.
     if
-            or
-                ge /lp len /tokens
-                ne dcShortId dcAtOr /tokens /lp dc:0 } } u32:310
+        or
+            ge /lp len /tokens
+            ne dcShortId dcAtOr /tokens /lp dc:0 } } u32:310
         return
             structNew docValStepRes:
                 cli: /curCli
@@ -756,9 +756,9 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
     const u64/bodyLimit wrapSub /listEnd u64:1.
     let u64/ep skipAllComments /tokens wrapAdd /lp u64:1.
     if
-            and
-                lt /ep /bodyLimit
-                eq dcShortId dcAtOr /tokens /ep dc:0 } } u32:6
+        and
+            lt /ep /bodyLimit
+            eq dcShortId dcAtOr /tokens /ep dc:0 } } u32:6
         match scanFramedValueEnd /tokens /ep
             case some u128Step/ns:
                 set /ep skipAllComments /tokens field /ns nextPos:.
@@ -829,9 +829,9 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
             match readStringLiteralAt field /cand valTokens: } u64:0
                 case ok strStep/st:
                     if
-                            eq
-                                field /st nextPos:
-                                len field /cand valTokens:
+                        eq
+                            field /st nextPos:
+                            len field /cand valTokens:
                         return
                             structNew docValStepRes:
                                 cli: /curCli
@@ -1118,9 +1118,9 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
     let u64/ap skipAllComments /tokens wrapAdd /pos u64:1.
     let b/wrap1 false.
     if
-            and
-                lt /ap /n
-                eq dcShortId dcAtOr /tokens /ap dc:0 } } u32:258
+        and
+            lt /ap /n
+            eq dcShortId dcAtOr /tokens /ap dc:0 } } u32:258
         set /wrap1 true.
         set /ap skipAllComments /tokens wrapAdd /ap u64:1.
     const strStep/idSt
@@ -1139,9 +1139,9 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
     set /ap skipAllComments /tokens field /idSt nextPos:.
     if /wrap1
         if
-                or
-                    ge /ap /n
-                    ne dcShortId dcAtOr /tokens /ap dc:0 } } u32:259
+            or
+                ge /ap /n
+                ne dcShortId dcAtOr /tokens /ap dc:0 } } u32:259
             return
                 structNew docStreamRes:
                     cli: /curCli
@@ -1160,9 +1160,9 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
         set /ap skipAllComments /tokens wrapAdd /ap u64:1.
     let b/wrap2 false.
     if
-            and
-                lt /ap /n
-                eq dcShortId dcAtOr /tokens /ap dc:0 } } u32:258
+        and
+            lt /ap /n
+            eq dcShortId dcAtOr /tokens /ap dc:0 } } u32:258
         set /wrap2 true.
         set /ap skipAllComments /tokens wrapAdd /ap u64:1.
     const docValStepRes/valSt
@@ -1181,9 +1181,9 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
     set /ap skipAllComments /tokens field /valSt nextPos:.
     if /wrap2
         if
-                or
-                    ge /ap /n
-                    ne dcShortId dcAtOr /tokens /ap dc:0 } } u32:259
+            or
+                ge /ap /n
+                ne dcShortId dcAtOr /tokens /ap dc:0 } } u32:259
             return
                 structNew docStreamRes:
                     cli: /curCli

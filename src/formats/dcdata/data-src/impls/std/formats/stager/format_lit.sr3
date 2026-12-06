@@ -292,9 +292,9 @@ v/l/dc/slashEscapeChars l/dc/chars b/hexAbove7e
         elif eq /u u128:13
             bufExtend /out l/dc: dc:u2f dc:u72 }.
         elif
-                or
-                    lt /u u128:32
-                    or eq /u u128:127 } and /hexAbove7e gt /u u128:126
+            or
+                lt /u u128:32
+                or eq /u u128:127 } and /hexAbove7e gt /u u128:126
             : Reason for fallback: u <= 255 in byte literals and
             : control
             : range (< 32 or == 127) in Dcts strings.
@@ -383,13 +383,13 @@ v/result/l/s/splitByteLiteralChunks l/u8/bytes u64/chunkIndent
             okOr? slice /bytes /pos /n } error:outOfBounds.
         const s/remLit renderByteLiteral /remSlice.
         if
-                and
-                    gt len /chunks } u64:0
-                    le
-                        wrapAdd
-                            wrapAdd /chunkIndent sCols /remLit
-                            /lastTrailingCols
-                        /maxSrLineCols
+            and
+                gt len /chunks } u64:0
+                le
+                    wrapAdd
+                        wrapAdd /chunkIndent sCols /remLit
+                        /lastTrailingCols
+                    /maxSrLineCols
             bufPush /chunks /remLit.
             break.
         const u64/rawAvail
@@ -445,13 +445,13 @@ v/l/s/splitDctsLiteralChunks l/l/dc/units u64/chunkIndent
         const s/remLit
             renderDctsLiteral flattenUnitSlice /units /pos /n.
         if
-                and
-                    gt len /chunks } u64:0
-                    le
-                        wrapAdd
-                            wrapAdd /chunkIndent sCols /remLit
-                            /lastTrailingCols
-                        /maxSrLineCols
+            and
+                gt len /chunks } u64:0
+                le
+                    wrapAdd
+                        wrapAdd /chunkIndent sCols /remLit
+                        /lastTrailingCols
+                    /maxSrLineCols
             bufPush /chunks /remLit.
             break.
         const u64/rawAvail
@@ -546,19 +546,17 @@ pub v/result/s/appendByteLiteralWrapped s/out l/u8/bytes u64/indent
     const u64/fullCols sCols /full.
     const u64/curCol curLineCols /out.
     if
-            le
-                wrapAdd wrapAdd /curCol /fullCols } /trailingCols
-                /maxSrLineCols
+        le
+            wrapAdd wrapAdd /curCol /fullCols } /trailingCols
+            /maxSrLineCols
         return result/s:ok cat /out /full.
     const u64/contIndent wrapAdd /indent u64:4.
     if
-            and
-                gt /curCol /indent
-                le
-                    wrapAdd
-                        wrapAdd /contIndent /fullCols
-                        /trailingCols
-                    /maxSrLineCols
+        and
+            gt /curCol /indent
+            le
+                wrapAdd wrapAdd /contIndent /fullCols } /trailingCols
+                /maxSrLineCols
         return
             result/s:ok
                 cat /out "/n" indentSpaces /contIndent } /full.
@@ -590,19 +588,17 @@ pub v/result/s/appendDctsLiteralWrapped s/out l/dc/value u64/indent
     const u64/fullCols sCols /full.
     const u64/curCol curLineCols /out.
     if
-            le
-                wrapAdd wrapAdd /curCol /fullCols } /trailingCols
-                /maxSrLineCols
+        le
+            wrapAdd wrapAdd /curCol /fullCols } /trailingCols
+            /maxSrLineCols
         return result/s:ok cat /out /full.
     const u64/contIndent wrapAdd /indent u64:4.
     if
-            and
-                gt /curCol /indent
-                le
-                    wrapAdd
-                        wrapAdd /contIndent /fullCols
-                        /trailingCols
-                    /maxSrLineCols
+        and
+            gt /curCol /indent
+            le
+                wrapAdd wrapAdd /contIndent /fullCols } /trailingCols
+                /maxSrLineCols
         return
             result/s:ok
                 cat /out "/n" indentSpaces /contIndent } /full.
@@ -763,9 +759,9 @@ pub v/s/formatCommentLine u64/indent srComment/comment
         if eq byteLen trimStartWsS /current } } u64:0
             set /current cat /current /word.
         elif
-                le
-                    wrapAdd wrapAdd sCols /current } u64:1 } /wCols
-                    /maxBodyCols
+            le
+                wrapAdd wrapAdd sCols /current } u64:1 } /wCols
+                /maxBodyCols
             set /current cat /current " " /word.
         else
             bufPush /lines cat /pad ": " trimEndWsS /current } "/n".
@@ -834,9 +830,9 @@ pub v/s/formatUseImport srUseDecl/u
         if eq byteLen /curLine } u64:0
             set /curLine cat "    " /is.
         elif
-                le
-                    wrapAdd wrapAdd sCols /curLine } u64:1 } sCols /is
-                    /maxSrLineCols
+            le
+                wrapAdd wrapAdd sCols /curLine } u64:1 } sCols /is
+                /maxSrLineCols
             set /curLine cat /curLine " " /is.
         else
             bufPush /out cat /curLine "/n".

@@ -302,11 +302,9 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                 bufPush /tp ".".
                 const s/inlineTail implode "" bufFreeze /tp.
                 if
-                        le
-                            wrapAdd
-                                curLineCols /head
-                                sCols /inlineTail
-                            /maxSrLineCols
+                    le
+                        wrapAdd curLineCols /head } sCols /inlineTail
+                        /maxSrLineCols
                     return result/s:ok cat /head /inlineTail "/n".
             let buf/s/lines
                 bufNew s: wrapAdd len field /s fields: } } u64:2.
@@ -343,11 +341,9 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                 bufPush /tp ".".
                 const s/inlineTail implode "" bufFreeze /tp.
                 if
-                        le
-                            wrapAdd
-                                curLineCols /head
-                                sCols /inlineTail
-                            /maxSrLineCols
+                    le
+                        wrapAdd curLineCols /head } sCols /inlineTail
+                        /maxSrLineCols
                     return result/s:ok cat /head /inlineTail "/n".
             let buf/s/lines
                 bufNew s: wrapAdd len field /s fields: } } u64:4.
@@ -398,11 +394,9 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                 bufPush /tp ".".
                 const s/inlineTail implode "" bufFreeze /tp.
                 if
-                        le
-                            wrapAdd
-                                curLineCols /head
-                                sCols /inlineTail
-                            /maxSrLineCols
+                    le
+                        wrapAdd curLineCols /head } sCols /inlineTail
+                        /maxSrLineCols
                     return result/s:ok cat /head /inlineTail "/n".
             let buf/s/lines bufNew s: wrapAdd len /vars } u64:4.
             bufPush /lines cat /head "/n".
@@ -443,11 +437,11 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                 case none: nop.
                 case some s/single:
                     if
-                            le
-                                wrapAdd
-                                    wrapAdd curLineCols /head } u64:2
-                                    sCols /single
-                                /maxSrLineCols
+                        le
+                            wrapAdd
+                                wrapAdd curLineCols /head } u64:2
+                                sCols /single
+                            /maxSrLineCols
                         return
                             result/s:ok cat /head " " /single "./n".
             const fmtOut/fo
@@ -516,13 +510,13 @@ v/result/s/formatModuleWithDialect srModule/module b/isStageR
     const l/srTopDecl/items field /module items:.
     const u64/itemLen len /items.
     if
-            and
-                gt /itemLen u64:0
+        and
+            gt /itemLen u64:0
+            or
+                gt /leadLen u64:0
                 or
-                    gt /leadLen u64:0
-                    or
-                        isSome field /module namespace:
-                        gt len field /module uses: } } u64:0
+                    isSome field /module namespace:
+                    gt len field /module uses: } } u64:0
         bufPush /parts "/n".
     let u64/anonCounter u64:0.
     let u64/ii u64:0.

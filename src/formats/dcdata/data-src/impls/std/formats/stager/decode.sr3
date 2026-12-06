@@ -179,9 +179,7 @@ pub v/result/testBlockStep/readSrTestBlock l/dc/tokens u64/pos
             const srSpan/tcSp spanAt /line /cur.
             let buf/srExpr/ins bufNew srExpr: u64:4.
             while
-                    and
-                        lt /cur /n
-                        ne shortSidAt /tokens /cur } u32:2209
+                and lt /cur /n } ne shortSidAt /tokens /cur } u32:2209
                 const exprStep/ir readSrExpr? /tokens /cur /line.
                 bufPush /ins field /ir val:.
                 set /cur field /ir nextPos:.
@@ -722,9 +720,7 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
             let buf/srExpr/args bufNew srExpr: u64:4.
             const u64/n len /tokens.
             while
-                    and
-                        lt /cur /n
-                        ne shortSidAt /tokens /cur } u32:2212
+                and lt /cur /n } ne shortSidAt /tokens /cur } u32:2212
                 const exprStep/as readSrExpr? /tokens /cur /line.
                 bufPush /args field /as val:.
                 set /cur field /as nextPos:.
@@ -876,11 +872,11 @@ v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
                         nextPos: field /bs nextPos:
                     }.
     if
+        or
+            eq /sid u32:2451
             or
-                eq /sid u32:2451
-                or
-                    eq /sid u32:2452
-                    or eq /sid u32:2454 } eq /sid u32:2455
+                eq /sid u32:2452
+                or eq /sid u32:2454 } eq /sid u32:2455
         const u8/ek
             if eq /sid u32:2451
                 /ekBreak.
@@ -978,9 +974,9 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
         let u64/cur field /ls nextPos:.
         let u64/skipped u64:0.
         while
-                and
-                    lt /skipped /arity
-                    peekStartsSrOrGeneralType /tokens /cur
+            and
+                lt /skipped /arity
+                peekStartsSrOrGeneralType /tokens /cur
             set /cur skipOneTypeOrSrType? /tokens /cur.
             set /skipped wrapAdd /skipped u64:1.
         let buf/srExpr/elems bufNew srExpr: /arity.

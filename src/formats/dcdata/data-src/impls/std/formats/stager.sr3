@@ -265,20 +265,18 @@ v/s/checkStagerFacadeSelfTest
     if isErr srNormalizeSource b"add? //x u32:1./n"
         return "sr3 normalize failed".
     match
-            compileWorkspaceGraphArtifacts
-                l/srWorkspaceInput:
-                    structNew srWorkspaceInput:
-                        sourcePath:
-                            option/s:some
-                                "stage_1_impls//demo//sl.sl3"
-                        source: /slSrc
-                    }
-                    structNew srWorkspaceInput:
-                        sourcePath:
-                            option/s:some "impls//demo//sr.sr3"
-                        source: /srSrc
-                    }
+        compileWorkspaceGraphArtifacts
+            l/srWorkspaceInput:
+                structNew srWorkspaceInput:
+                    sourcePath:
+                        option/s:some "stage_1_impls//demo//sl.sl3"
+                    source: /slSrc
                 }
+                structNew srWorkspaceInput:
+                    sourcePath: option/s:some "impls//demo//sr.sr3"
+                    source: /srSrc
+                }
+            }
         case err s/e: cat "artifacts: " /e.
         case ok l/srCompiledDeclArtifact/arts:
             if eq len /arts } u64:2 } "ok" "expected 2 artifacts".

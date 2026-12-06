@@ -116,9 +116,9 @@ pub v/option/dc/primTypeDcByName l/u8/name
         in b"s"
         out option/dc:some dc:f484
     if
-            or
-                eqIgnoreAsciiCase /name b"b"
-                eqIgnoreAsciiCase /name b"bool"
+        or
+            eqIgnoreAsciiCase /name b"b"
+            eqIgnoreAsciiCase /name b"bool"
         return option/dc:some dc:f1424.
     if eqIgnoreAsciiCase /name b"void"
         return option/dc:some dc:f1425.
@@ -279,20 +279,12 @@ v/parseRes/parseTypeAtom l/em3Token/toks u64/pos parseEnv/env
         case ident l/u8/name:
             if eqIgnoreAsciiCase /name b"l"
                 match
-                        tryParseUnaryTypeHead /toks
-                            /p
-                            dc:2576
-                            false
-                            /env
+                    tryParseUnaryTypeHead /toks /p dc:2576 false /env
                     case some parseRes/r: return /r.
                     case none: nop.
             if eqIgnoreAsciiCase /name b"option"
                 match
-                        tryParseUnaryTypeHead /toks
-                            /p
-                            dc:2674
-                            false
-                            /env
+                    tryParseUnaryTypeHead /toks /p dc:2674 false /env
                     case some parseRes/r: return /r.
                     case none: nop.
             if eqIgnoreAsciiCase /name b"result"
@@ -332,9 +324,9 @@ v/parseRes/parseTypeConj l/em3Token/toks u64/pos parseEnv/env
                 match kindAt /toks /cur
                     case tightAmp:
                         match
-                                parseTypeAtom /toks
-                                    wrapAdd /cur u64:1
-                                    /env
+                            parseTypeAtom /toks
+                                wrapAdd /cur u64:1
+                                /env
                             case err em3Diag/d:
                                 return parseRes:err /d.
                             case ok parseStep/rhs:
@@ -361,9 +353,9 @@ pub v/parseRes/parseTypeAt l/em3Token/toks u64/pos parseEnv/env
                 match kindAt /toks /cur
                     case tightPipe:
                         match
-                                parseTypeConj /toks
-                                    wrapAdd /cur u64:1
-                                    /env
+                            parseTypeConj /toks
+                                wrapAdd /cur u64:1
+                                /env
                             case err em3Diag/d:
                                 return parseRes:err /d.
                             case ok parseStep/rhs:

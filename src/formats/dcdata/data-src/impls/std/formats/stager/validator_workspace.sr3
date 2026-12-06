@@ -260,9 +260,9 @@ v/l/u8/sl3Col0Word l/u8/line
     while lt /end len /line
         const u8/b byteAtOrZero /line /end.
         if
-                or
-                    or eq /b u8:32 } eq /b u8:9
-                    or eq /b u8:13 } or eq /b u8:46 } eq /b u8:59
+            or
+                or eq /b u8:32 } eq /b u8:9
+                or eq /b u8:13 } or eq /b u8:46 } eq /b u8:59
             break.
         set /end wrapAdd /end u64:1.
     subsliceBytes /line u64:0 /end.
@@ -278,9 +278,9 @@ v/l/u64/scanSl3TopDeclLines l/u8/bytes
     while le /pos len /bytes
         let u64/end /pos.
         while
-                and
-                    lt /end len /bytes
-                    ne byteAtOrZero /bytes /end } u8:10
+            and
+                lt /end len /bytes
+                ne byteAtOrZero /bytes /end } u8:10
             set /end wrapAdd /end u64:1.
         const l/u8/line subsliceBytes /bytes /pos /end.
         const u8/b0 byteAtOrZero /line u64:0.
@@ -297,28 +297,17 @@ v/l/u64/scanSl3TopDeclLines l/u8/bytes
         if or eq len /line } u64:0 } /isComment
             nop.
         elif /inHeader
-            if sl3LineEndsStmt /line
-                set /inHeader false.
-            else
-                nop.
+            if sl3LineEndsStmt /line } set /inHeader false.
         elif or eq /b0 u8:32 } eq /b0 u8:9
             nop.
         else
             const l/u8/w sl3Col0Word /line.
             if or eq /w b"ns" } eq /w b"use"
-                if not sl3LineEndsStmt /line
-                    set /inHeader true.
-                else
-                    nop.
+                if not sl3LineEndsStmt /line } } set /inHeader true.
             elif isSl3TopDeclWord /w
                 bufPush /out /lineNo.
-            else
-                nop.
         set /lineNo wrapAdd /lineNo u64:1.
-        if ge /end len /bytes
-            break.
-        else
-            set /pos wrapAdd /end u64:1.
+        if ge /end len /bytes } } break set /pos wrapAdd /end u64:1.
     bufFreeze /out.
 
 : Parses StageL 3 `.sl3` source text into an AST `srModule` with
@@ -717,10 +706,10 @@ v/vPreparedRes/prepareWorkspaceItems l/srWorkspaceInput/inputs
                             case none: nop.
                             case some l/u64/prevList:
                                 match
-                                        checkStratumListOverlay /items
-                                            /prevList
-                                            /it
-                                            /nk
+                                    checkStratumListOverlay /items
+                                        /prevList
+                                        /it
+                                        /nk
                                     case some s/ovErr:
                                         return
                                             vPreparedRes:err /ovErr.
@@ -1083,11 +1072,11 @@ pub v/vWorkspaceRes/parseAndValidateWorkspaceWithDialect
                     case none: false.
             const b/forbid or field /it isStageR: } /forbidPath.
             match
-                    validateModuleWithRegistry
-                        field /it module:
-                        /nsExports
-                        l/srDcSymEntry: }
-                        /forbid
+                validateModuleWithRegistry
+                    field /it module:
+                    /nsExports
+                    l/srDcSymEntry: }
+                    /forbid
                 case err s/e:
                     set /valErr /e.
                     break.
@@ -1190,15 +1179,12 @@ pub v/b/exprUsesStager srExpr/expr
     if or /srKindA /srKindB } return true.
     if and eq /k /ekConv } ne field /expr auxU32: } u32:0
         return true.
-    if
-            and
-                eq /k /ekUnary
-                isStageROnlyUnaryOpSid field /expr auxU32:
+    if and eq /k /ekUnary } isStageROnlyUnaryOpSid field /expr auxU32:
         return true.
     if
-            and
-                eq /k /ekBinary
-                isStageROnlyBinaryOpSid field /expr auxU32:
+        and
+            eq /k /ekBinary
+            isStageROnlyBinaryOpSid field /expr auxU32:
         return true.
     if and eq /k /ekTernary } isStageRTernaryOpSid field /expr auxU32:
         return true.
@@ -1305,10 +1291,9 @@ v/l/dc/collectTopDeclDcs srModule/module
 
 : Filters `validatedByDc` for `module` (`localDcs`, `refDcs`, `isSr`).
 : @dc l8590018251
-v/l/srDcSymEntry/selectExtraDcImports
-        l/srDcSymEntry/validatedByDc l/dc/localDcs l/dc/refDcs b/isSr
-    let buf/srDcSymEntry/out
-        bufNew srDcSymEntry: len /validatedByDc.
+v/l/srDcSymEntry/selectExtraDcImports l/srDcSymEntry/validatedByDc
+        l/dc/localDcs l/dc/refDcs b/isSr
+    let buf/srDcSymEntry/out bufNew srDcSymEntry: len /validatedByDc.
     foreach srDcSymEntry/e: /validatedByDc
         if dcListContains /localDcs field /e dcId:
             nop.
@@ -1317,15 +1302,10 @@ v/l/srDcSymEntry/selectExtraDcImports
         else
             match field /e sym:
                 case posStructSym srPosStructDef/_s: bufPush /out /e.
-                case brandSym srBrandDef/_b:
-                    if /isSr
-                        bufPush /out /e.
+                case brandSym srBrandDef/_b: if /isSr bufPush /out /e.
                 case namedStructSym srNamedStructDef/_ns:
-                    if /isSr
-                        bufPush /out /e.
-                case enumSym srEnumDef/_ed:
-                    if /isSr
-                        bufPush /out /e.
+                    if /isSr bufPush /out /e.
+                case enumSym srEnumDef/_ed: if /isSr bufPush /out /e.
                 else nop.
     bufFreeze /out.
 
@@ -1374,16 +1354,12 @@ pub v/vWorkspaceRes/validateOrderedLinkedModules
                 /refDcs
                 field /m isStageR:.
         match
-                validateModuleWithRegistry /m
-                    /nsExports
-                    /extraDc
-                    /forbid
+            validateModuleWithRegistry /m /nsExports /extraDc /forbid
             case err s/e:
                 set /valErr /e.
                 break.
             case ok srValidatedModule/vm0:
-                const srValidatedModule/vm
-                    with /vm0 inputIndex: /idx.
+                const srValidatedModule/vm with /vm0 inputIndex: /idx.
                 : Reason for fallback: anonymous modules merge
                 : transitive type definitions under unique synthetic
                 : keys without colliding with use paths.
@@ -1467,13 +1443,13 @@ v/s/checkValidatorWorkspaceSelfTest
             "            set //out unwrapOr get //xs u64:0 } //n./n"
             "    result//i32:ok //out./n".
     match
-            parseAndValidateStagerWorkspace
-                l/srWorkspaceInput:
-                    structNew srWorkspaceInput:
-                        sourcePath: option/s:some "demo//val.sr3"
-                        source: /goodMod
-                    }
+        parseAndValidateStagerWorkspace
+            l/srWorkspaceInput:
+                structNew srWorkspaceInput:
+                    sourcePath: option/s:some "demo//val.sr3"
+                    source: /goodMod
                 }
+            }
         case ok srValidatedWorkspace/_w: nop.
         case err s/e: return cat "case1: " /e.
     const s/badUseAfterFreeze
@@ -1485,26 +1461,26 @@ v/s/checkValidatorWorkspaceSelfTest
             "    bufPush //b u8:1./n"
             "    //xs./n".
     if
-            wsOk
-                l/srWorkspaceInput:
-                    structNew srWorkspaceInput:
-                        sourcePath: option/s:none
-                        source: /badUseAfterFreeze
-                    }
+        wsOk
+            l/srWorkspaceInput:
+                structNew srWorkspaceInput:
+                    sourcePath: option/s:none
+                    source: /badUseAfterFreeze
                 }
+            }
         return "case2: accepted use-after-freeze".
     const s/badCycle
         cat
             "ns demo//b2./n"
             "struct loopBox: option//loopBox//next./n".
     if
-            wsOk
-                l/srWorkspaceInput:
-                    structNew srWorkspaceInput:
-                        sourcePath: option/s:none
-                        source: /badCycle
-                    }
+        wsOk
+            l/srWorkspaceInput:
+                structNew srWorkspaceInput:
+                    sourcePath: option/s:none
+                    source: /badCycle
                 }
+            }
         return "case3: accepted unguarded cycle".
     const s/badOpaque
         cat
@@ -1512,34 +1488,34 @@ v/s/checkValidatorWorkspaceSelfTest
             "use demo//val: tagId }./n"
             "pub v//u32//sneak tagId//t } unwrap //t./n".
     if
-            wsOk
-                l/srWorkspaceInput:
-                    structNew srWorkspaceInput:
-                        sourcePath: option/s:some "demo//val.sr3"
-                        source: /goodMod
-                    }
-                    structNew srWorkspaceInput:
-                        sourcePath: option/s:some "demo//b3.sr3"
-                        source: /badOpaque
-                    }
+        wsOk
+            l/srWorkspaceInput:
+                structNew srWorkspaceInput:
+                    sourcePath: option/s:some "demo//val.sr3"
+                    source: /goodMod
                 }
+                structNew srWorkspaceInput:
+                    sourcePath: option/s:some "demo//b3.sr3"
+                    source: /badOpaque
+                }
+            }
         return "case4: accepted cross-module opaque unwrap".
     const s/stage1Mod
         cat "ns std//ov./n" "pub v//u32//f u32//x } add //x u32:1./n".
     const s/stage2Mod cat "ns std//ov./n" "pub v//s//f s//x } //x./n".
     match
-            parseAndValidateWorkspace
-                l/srWorkspaceInput:
-                    structNew srWorkspaceInput:
-                        sourcePath:
-                            option/s:some "stage_1_impls//std//ov.sl3"
-                        source: /stage1Mod
-                    }
-                    structNew srWorkspaceInput:
-                        sourcePath:
-                            option/s:some "stage_2_impls//std//ov.sr3"
-                        source: /stage2Mod
-                    }
+        parseAndValidateWorkspace
+            l/srWorkspaceInput:
+                structNew srWorkspaceInput:
+                    sourcePath:
+                        option/s:some "stage_1_impls//std//ov.sl3"
+                    source: /stage1Mod
                 }
+                structNew srWorkspaceInput:
+                    sourcePath:
+                        option/s:some "stage_2_impls//std//ov.sr3"
+                    source: /stage2Mod
+                }
+            }
         case ok srValidatedWorkspace/_w: "ok".
         case err s/e: cat "case5: " /e.

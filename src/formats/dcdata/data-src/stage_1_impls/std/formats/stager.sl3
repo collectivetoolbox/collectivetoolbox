@@ -81,11 +81,11 @@ v/b/checkSr3ParserSelfTest
     if not field /okMod u32:0 } } return false.
     const l/dcVal/toks field /okMod u32:1.
     if
-            or
-                ne dcShortId get /toks u64:0 } } u32:2221
-                ne
-                    dcShortId get /toks sub len /toks } u64:1
-                    u32:2222
+        or
+            ne dcShortId get /toks u64:0 } } u32:2221
+            ne
+                dcShortId get /toks sub len /toks } u64:1
+                u32:2222
         return false.
     let b/sawSlurpy false.
     foreach dcVal/t: /toks

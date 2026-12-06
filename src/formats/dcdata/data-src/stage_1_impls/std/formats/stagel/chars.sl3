@@ -164,18 +164,18 @@ pub v/l/u8/trimAscii l/u8/raw
     while lt /start /end
         const u8/c get /raw /start.
         if
-                or
-                    eq /c u8:32
-                    or eq /c u8:9 } or eq /c u8:13 } eq /c u8:10
+            or
+                eq /c u8:32
+                or eq /c u8:9 } or eq /c u8:13 } eq /c u8:10
             set /start add /start u64:1.
         else
             break.
     while gt /end /start
         const u8/c get /raw sub /end u64:1.
         if
-                or
-                    eq /c u8:32
-                    or eq /c u8:9 } or eq /c u8:13 } eq /c u8:10
+            or
+                eq /c u8:32
+                or eq /c u8:9 } or eq /c u8:13 } eq /c u8:10
             set /end sub /end u64:1.
         else
             break.
@@ -186,9 +186,9 @@ pub v/l/u8/trimAscii l/u8/raw
 pub v/b/hasAsciiWhitespace l/u8/raw
     foreach u8/c: /raw
         if
-                or
-                    eq /c u8:32
-                    or eq /c u8:9 } or eq /c u8:13 } eq /c u8:10
+            or
+                eq /c u8:32
+                or eq /c u8:9 } or eq /c u8:13 } eq /c u8:10
             return true.
     false.
 
@@ -262,9 +262,9 @@ pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
             const u8/b1 get /bytes add /i u64:1.
             const u8/b2 get /bytes add /i u64:2.
             if
-                    or
-                        ne bitAnd /b1 u8:192 } u8:128
-                        ne bitAnd /b2 u8:192 } u8:128
+                or
+                    ne bitAnd /b1 u8:192 } u8:128
+                    ne bitAnd /b2 u8:192 } u8:128
                 return tupNew: false l/dcVal: } }.
             const u32/cp
                 bitOr
@@ -273,9 +273,9 @@ pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
                         shl conv u32: bitAnd /b1 u8:63 } } u32:6
                         conv u32: bitAnd /b2 u8:63.
             if
-                    or
-                        lt /cp u32:2048
-                        and ge /cp u32:55296 } le /cp u32:57343
+                or
+                    lt /cp u32:2048
+                    and ge /cp u32:55296 } le /cp u32:57343
                 return tupNew: false l/dcVal: } }.
             bufPush /out dcUnicode /cp.
             set /i add /i u64:3.
@@ -286,11 +286,11 @@ pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
             const u8/b2 get /bytes add /i u64:2.
             const u8/b3 get /bytes add /i u64:3.
             if
+                or
+                    ne bitAnd /b1 u8:192 } u8:128
                     or
-                        ne bitAnd /b1 u8:192 } u8:128
-                        or
-                            ne bitAnd /b2 u8:192 } u8:128
-                            ne bitAnd /b3 u8:192 } u8:128
+                        ne bitAnd /b2 u8:192 } u8:128
+                        ne bitAnd /b3 u8:192 } u8:128
                 return tupNew: false l/dcVal: } }.
             const u32/cp
                 bitOr
@@ -433,8 +433,8 @@ pub v/l/u8/checkRoutineDeclIdent l/u8/name u64/line u64/col
     const l/u8/err checkValidIdent /name /line /col b"routine".
     if gt len /err } u64:0 } return /err.
     if
-            and /allowStdOverloads
-                containsAsciiCi /overloadableStdVerbs /name
+        and /allowStdOverloads
+            containsAsciiCi /overloadableStdVerbs /name
         return b"".
     if containsAsciiCi /builtinHeadWords /name
         return

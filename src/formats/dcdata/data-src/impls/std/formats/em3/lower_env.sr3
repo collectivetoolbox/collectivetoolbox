@@ -318,11 +318,11 @@ pub v/u64/skipCommentsDc l/dc/toks u64/pos
     while and lt /cur /n } /go
         const u32/sid shortAt /toks /cur.
         if
+            or
+                eq /sid u32:246
                 or
-                    eq /sid u32:246
-                    or
-                        eq /sid u32:247
-                        or eq /sid u32:249 } eq /sid u32:250
+                    eq /sid u32:247
+                    or eq /sid u32:249 } eq /sid u32:250
             set /cur skipOneCommentDc /toks /cur.
         else
             set /go false.
@@ -626,11 +626,11 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
                     nextPos: wrapAdd /endP u64:1
                 }.
     if
+        or
+            eq /sid u32:640
             or
-                eq /sid u32:640
-                or
-                    eq /sid u32:264
-                    and ge /sid u32:2676 } le /sid u32:2678
+                eq /sid u32:264
+                and ge /sid u32:2676 } le /sid u32:2678
         match get /toks /p
             case some dc/sc:
                 return
@@ -645,11 +645,11 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
                     typeSpanRes:err
                         makeDiag em3DiagKind:expectedType } zeroSpan.
     if
+        or
+            eq /sid u32:2576
             or
-                eq /sid u32:2576
-                or
-                    eq /sid u32:2577
-                    or eq /sid u32:2674 } eq /sid u32:2675
+                eq /sid u32:2577
+                or eq /sid u32:2674 } eq /sid u32:2675
         const typeSpanStep/sub
             match readTypeSpanDc /toks wrapAdd /p u64:1
                 case err em3Diag/d: return typeSpanRes:err /d.
@@ -706,21 +706,19 @@ v/b/isPlainStageRPathSeg l/dc/chars
 v/option/identAtStep/readOnePathSegLiteral l/dc/toks u64/litPos
     const u64/n len /toks.
     if
+        or
+            gt wrapAdd /litPos u64:5 } /n
             or
-                gt wrapAdd /litPos u64:5 } /n
+                ne shortAt /toks /litPos } u32:260
                 or
-                    ne shortAt /toks /litPos } u32:260
+                    ne shortAt /toks wrapAdd /litPos u64:1 } } u32:262
                     or
                         ne
-                            shortAt /toks wrapAdd /litPos u64:1
-                            u32:262
-                        or
-                            ne
-                                shortAt /toks wrapAdd /litPos u64:2
-                                u32:264
-                            ne
-                                shortAt /toks wrapAdd /litPos u64:3
-                                u32:263
+                            shortAt /toks wrapAdd /litPos u64:2
+                            u32:264
+                        ne
+                            shortAt /toks wrapAdd /litPos u64:3
+                            u32:263
         return option/identAtStep:none.
     let buf/dc/chars bufNew dc: u64:16.
     let u64/i wrapAdd /litPos u64:4.
@@ -768,11 +766,11 @@ pub v/option/identAtStep/readFilePathSpanDc l/dc/toks u64/pos
     const u64/p skipCommentsDc /toks /pos.
     const u64/n len /toks.
     if
+        or
+            gt wrapAdd /p u64:4 } /n
             or
-                gt wrapAdd /p u64:4 } /n
-                or
-                    ne shortAt /toks /p } u32:511
-                    not dcEqAt /toks wrapAdd /p u64:1 } dc:f229
+                ne shortAt /toks /p } u32:511
+                not dcEqAt /toks wrapAdd /p u64:1 } dc:f229
         return option/identAtStep:none.
     let buf/dc/rebuilt bufNew dc: u64:32.
     bufPush /rebuilt dc:511.
@@ -956,9 +954,9 @@ pub v/b/isWideningTypeConv dcs/src dcs/dst
     const dcs/dcsTy oneDc dc:264.
     const dcs/listDcTy conv dcs: l/dc: dc:2576 dc:640 }.
     if
-            or
-                and eq /src /dcsTy } eq /dst /listDcTy
-                and eq /src /listDcTy } eq /dst /dcsTy
+        or
+            and eq /src /dcsTy } eq /dst /listDcTy
+            and eq /src /listDcTy } eq /dst /dcsTy
         return true.
     const u8/sk numericKindRank /src.
     const u8/dk numericKindRank /dst.

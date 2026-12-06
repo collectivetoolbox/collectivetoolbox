@@ -117,9 +117,9 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                         errTokens: field /nr payload:
                     }.
             if
-                    and
-                        eq field /nr tag: } u8:1
-                        isTransformationCategoryDcs field /nr payload:
+                and
+                    eq field /nr tag: } u8:1
+                    isTransformationCategoryDcs field /nr payload:
                 return
                     structNew capBoolRes:
                         cli: /curCli
@@ -155,11 +155,11 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                     if eq field /vnr tag: } u8:1
                         let l/dc/candChars field /vnr payload:.
                         if
-                                and
-                                    gt len /candChars } u64:0
-                                    eq
-                                        dcAtOr /candChars u64:0 dc:0
-                                        dc:260
+                            and
+                                gt len /candChars } u64:0
+                                eq
+                                    dcAtOr /candChars u64:0 dc:0
+                                    dc:260
                             match readStringLiteralAt /candChars u64:0
                                 case ok strStep/st:
                                     set /candChars field /st payload:.
@@ -328,9 +328,9 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
         if ne field /fnr tag: } u8:1 } continue.
         const l/dc/fmtToks field /fnr payload:.
         if
-                or
-                    ne len /fmtToks } u64:3
-                    ne dcAtOr /fmtToks u64:0 dc:0 } dc:302
+            or
+                ne len /fmtToks } u64:3
+                ne dcAtOr /fmtToks u64:0 dc:0 } dc:302
             continue.
         const dc/src dcAtOr /fmtToks u64:1 dc:0.
         const dc/dst dcAtOr /fmtToks u64:2 dc:0.
@@ -699,15 +699,13 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                     const l/dc/stToks field /stmtNr payload:.
                     if ne len /stToks } u64:3 } continue.
                     if
-                            or
-                                ne
-                                    dcShortId
-                                        dcAtOr /stToks u64:0 dc:0
-                                    u32:584
-                                ne
-                                    dcShortId
-                                        dcAtOr /stToks u64:2 dc:0
-                                    u32:595
+                        or
+                            ne
+                                dcShortId dcAtOr /stToks u64:0 dc:0
+                                u32:584
+                            ne
+                                dcShortId dcAtOr /stToks u64:2 dc:0
+                                u32:595
                         continue.
                     const dc/subj dcAtOr /stToks u64:1 dc:0.
                     const u128/sid u128FromDc /subj.
@@ -819,13 +817,13 @@ pub v/tup: capCallRes l/convStep }/execStageLConverterStep
     let l/u8/s2wRawBytes b"".
     foreach convStep/cs: /chain
         if
+            and
+                eq field /cs kind: } u8:0
                 and
-                    eq field /cs kind: } u8:0
+                    field /cs bodyLoaded:
                     and
-                        field /cs bodyLoaded:
-                        and
-                            eq dcShortId field /cs src: } } u32:2192
-                            eq dcShortId field /cs dst: } } u32:1927
+                        eq dcShortId field /cs src: } } u32:2192
+                        eq dcShortId field /cs dst: } } u32:1927
             set /hasS2W true.
             set /hasS2wRaw field /cs hasRawWasm:.
             set /s2wProg field /cs bodyTokens:.
@@ -849,9 +847,9 @@ pub v/tup: capCallRes l/convStep }/execStageLConverterStep
             set /allStepsPool field /s2wSteps steps:.
         foreach convStep/cs: /allStepsPool
             if
-                    and
-                        eq dcShortId field /cs src: } } u32:2192
-                        eq dcShortId field /cs dst: } } u32:1927
+                and
+                    eq dcShortId field /cs src: } } u32:2192
+                    eq dcShortId field /cs dst: } } u32:1927
                 const wasmDecompRes/wb
                     resolveWasmDecomp /cli field /cs subj:.
                 set /cli field /wb cli:.

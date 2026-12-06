@@ -15166,7 +15166,7 @@ mod transpiled {
             while !(sl_v_done) {
                 sl_v_p = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_p);
                 if (sl_v_p) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                    panic!("explicit fault trap at 579:34")
+                    panic!("explicit fault trap at 577:34")
                 }
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_p));
                 if (sl_v_sid) == (311u32) {
@@ -15177,11 +15177,11 @@ mod transpiled {
                 } else {
                     sl_v_p = sl_fn_expectShort(sl_v_tokens.clone(), sl_v_p, 511u32);
                     if ((sl_v_p) >= (sl3_rt::list_len(&(sl_v_tokens.clone())))) || ((super::sl_mod_7_std_dctf::sl_fn_dcFormatId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_p))) != (228u32)) {
-                        panic!("explicit fault trap at 592:17")
+                        panic!("explicit fault trap at 590:17")
                     }
                     let sl_v_lit: (bool, sl3_rt::SlStruct1, sl3_rt::SlList<sl3_rt::SlStruct1>, u64) = super::sl_mod_7_std_dctf::sl_fn_readEscapedLiteral(sl_v_tokens.clone(), { let Some(__sl_v_25) = (sl_v_p).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_25 });
                     if (!(sl_v_lit.0)) || (((super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::clone_ref(&sl_v_lit.1))) != (264u32)) || ((sl3_rt::list_len(&(sl3_rt::clone_ref(&sl_v_lit.2)))) == (0u64))) {
-                        panic!("explicit fault trap at 601:17")
+                        panic!("explicit fault trap at 599:17")
                     }
                     (sl_v_segs.clone()).push(sl3_rt::clone_ref(&sl_v_lit.2));
                     sl_v_p = sl_fn_expectShort(sl_v_tokens.clone(), sl_v_lit.3, 512u32);
@@ -15189,7 +15189,7 @@ mod transpiled {
             }
             sl_v_p = sl_fn_expectShort(sl_v_tokens.clone(), sl_v_p, 512u32);
             if ((sl_v_segs.clone()).len()) == (0u64) {
-                panic!("explicit fault trap at 605:31")
+                panic!("explicit fault trap at 603:31")
             } else {
                 ((sl_v_segs.clone()).freeze(), sl_v_p)
             }
@@ -15211,14 +15211,14 @@ mod transpiled {
         pub(super) fn sl_fn_skipGeneralOrStagelType(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_pos: u64) -> u64 {
             let sl_v_p: u64 = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_pos);
             if (sl_v_p) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                panic!("explicit fault trap at 631:30")
+                panic!("explicit fault trap at 629:30")
             }
             if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_p))) == (262u32) {
                 let mut sl_v_cur: u64 = { let Some(__sl_v_26) = (sl_v_p).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_26 };
                 let mut sl_v_depth: u64 = 1u64;
                 while (sl_v_depth) > (0u64) {
                     if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 636:40")
+                        panic!("explicit fault trap at 634:40")
                     }
                     let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur));
                     if (sl_v_sid) == (255u32) {
@@ -15241,7 +15241,7 @@ mod transpiled {
         pub(super) fn sl_fn_readRawType(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_pos: u64) -> (sl3_rt::SlStruct35, u64) {
             let sl_v_p: u64 = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_pos);
             if (sl_v_p) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                panic!("explicit fault trap at 654:30")
+                panic!("explicit fault trap at 652:30")
             }
             let sl_v_tok: sl3_rt::SlStruct1 = sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_p);
             let sl_v_next: u64 = { let Some(__sl_v_31) = (sl_v_p).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_31 };
@@ -15286,7 +15286,7 @@ mod transpiled {
                 if (sl_v_fid) == (484u32) {
                     return (sl_fn_rawScalarType(14u8), sl_v_next)
                 }
-                panic!("explicit fault trap at 685:9")
+                panic!("explicit fault trap at 683:9")
             }
             let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl_v_tok.clone());
             if (sl_v_sid) == (262u32) {
@@ -15330,7 +15330,7 @@ mod transpiled {
                 while !(sl_v_done) {
                     sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                     if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 736:40")
+                        panic!("explicit fault trap at 734:40")
                     }
                     let sl_v_csid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur));
                     if (sl_v_csid) == (311u32) {
@@ -15338,13 +15338,13 @@ mod transpiled {
                         sl_v_done = true;
                     } else if (sl_v_csid) == (312u32) {
                         if sl_v_expectElem {
-                            panic!("explicit fault trap at 743:21")
+                            panic!("explicit fault trap at 741:21")
                         } else {
                             sl_v_expectElem = true;
                             sl_v_cur = { let Some(__sl_v_33) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_33 };
                         }
                     } else if !(sl_v_expectElem) {
-                        panic!("explicit fault trap at 748:17")
+                        panic!("explicit fault trap at 746:17")
                     } else {
                         let sl_v_st: (sl3_rt::SlStruct35, u64) = sl_fn_readRawType(sl_v_tokens.clone(), sl_v_cur);
                         (sl_v_slots.clone()).push(sl3_rt::clone_ref(&sl_v_st.0));
@@ -15363,7 +15363,7 @@ mod transpiled {
                 };
                 return (sl3_rt::SlStruct35(sl_v_k, sl3_rt::clone_ref(&sl_v_sr.0), sl3_rt::list_from_vec::<sl3_rt::SlStruct35>(Vec::new())), sl_v_sr.1)
             }
-            panic!("explicit fault trap at 771:5")
+            panic!("explicit fault trap at 769:5")
         }
 
         pub(super) fn sl_fn_parseErrorTagKeyword(sl_v_kw: sl3_rt::SlList<u8>) -> u32 {
@@ -15400,7 +15400,7 @@ mod transpiled {
             if (sl_v_kw.clone()) == (sl3_rt::bytes_lit(&[110u8, 117u8, 109u8, 98u8, 101u8, 114u8, 79u8, 117u8, 116u8, 115u8, 105u8, 100u8, 101u8, 85u8, 110u8, 105u8, 99u8, 111u8, 100u8, 101u8, 82u8, 97u8, 110u8, 103u8, 101u8])) {
                 return 10u32
             }
-            panic!("explicit fault trap at 787:5")
+            panic!("explicit fault trap at 785:5")
         }
 
         pub(super) fn sl_fn_isStageRUnarySid(sl_v_sid: u32) -> bool {
@@ -15440,7 +15440,7 @@ mod transpiled {
                 (sl_v_params.clone()).push(sl3_rt::SlStruct27(sl3_rt::clone_ref(&sl_v_sptr.0), sl3_rt::clone_ref(&sl_v_spnr.0)));
                 sl_v_pcur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_spnr.1);
                 if ((sl_v_pcur) < (sl3_rt::list_len(&(sl_v_tokens.clone())))) && (((super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_pcur))) == (2205u32)) || ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_pcur))) == (274u32))) {
-                    panic!("explicit fault trap at 897:13")
+                    panic!("explicit fault trap at 895:13")
                 }
                 sl_v_anonSlurpy = true;
             }
@@ -15455,7 +15455,7 @@ mod transpiled {
             while !(sl_v_adone) {
                 sl_v_acur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_acur);
                 if (sl_v_acur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                    panic!("explicit fault trap at 917:37")
+                    panic!("explicit fault trap at 915:37")
                 }
                 if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_acur))) == (2212u32) {
                     sl_v_acur = { let Some(__sl_v_37) = (sl_v_acur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_37 };
@@ -15483,7 +15483,7 @@ mod transpiled {
             while !(sl_v_done) {
                 sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                 if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                    panic!("explicit fault trap at 979:36")
+                    panic!("explicit fault trap at 977:36")
                 }
                 if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2212u32) {
                     sl_v_cur = { let Some(__sl_v_38) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_38 };
@@ -15509,7 +15509,7 @@ mod transpiled {
             while !(sl_v_done) {
                 sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                 if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                    panic!("explicit fault trap at 1011:36")
+                    panic!("explicit fault trap at 1009:36")
                 }
                 if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) != (2458u32) {
                     sl_v_done = true;
@@ -15560,7 +15560,7 @@ mod transpiled {
             if (sl_v_sid) == (6u32) {
                 let sl_v_nr: (bool, u32, bool, sl3_rt::SlList<u8>, u64) = super::sl_mod_7_std_dctf::sl_fn_readNumberRaw(sl_v_tokens.clone(), sl_v_p);
                 if !(sl_v_nr.0) {
-                    panic!("explicit fault trap at 1094:36")
+                    panic!("explicit fault trap at 1092:36")
                 }
                 let sl_v_fid: u32 = sl_v_nr.1;
                 let sl_v_negBit: u32 = if sl_v_nr.2 {
@@ -15573,27 +15573,27 @@ mod transpiled {
             if (sl_v_sid) == (203u32) {
                 let sl_v_br: (bool, sl3_rt::SlList<u8>, u64) = super::sl_mod_7_std_dctf::sl_fn_readBinaryBytes(sl_v_tokens.clone(), sl_v_p);
                 if !(sl_v_br.0) {
-                    panic!("explicit fault trap at 1115:36")
+                    panic!("explicit fault trap at 1113:36")
                 }
                 return (true, sl_fn_makeExpr(2u8, 0u32, sl_fn_dcZero(), sl3_rt::clone_ref(&sl_v_br.1), sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()), sl_fn_emptySym(), sl3_rt::list_from_vec::<sl3_rt::SlStruct35>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct17>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct19>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct33>(Vec::new())), sl_v_br.2)
             }
             if (sl_v_sid) == (260u32) {
                 let sl_v_lit: (bool, sl3_rt::SlStruct1, sl3_rt::SlList<sl3_rt::SlStruct1>, u64) = super::sl_mod_7_std_dctf::sl_fn_readEscapedLiteral(sl_v_tokens.clone(), sl_v_p);
                 if !(sl_v_lit.0) {
-                    panic!("explicit fault trap at 1135:37")
+                    panic!("explicit fault trap at 1133:37")
                 }
                 let sl_v_tsid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::clone_ref(&sl_v_lit.1));
                 let sl_v_pay: sl3_rt::SlList<sl3_rt::SlStruct1> = sl3_rt::clone_ref(&sl_v_lit.2);
                 if (sl_v_tsid) == (264u32) {
                     if !({ let __sl_fb_42 = super::sl_mod_9_std_dcmst::sl_fn_tryDcsFromS(sl_v_pay.clone()); __sl_fb_42.0 }) {
-                        panic!("explicit fault trap at 1139:55")
+                        panic!("explicit fault trap at 1137:55")
                     }
                     return (true, sl_fn_makeExpr(3u8, 0u32, sl_fn_dcZero(), sl3_rt::bytes_lit(&[]), sl_v_pay.clone(), sl_fn_emptySym(), sl3_rt::list_from_vec::<sl3_rt::SlStruct35>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct17>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct19>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct33>(Vec::new())), sl_v_lit.3)
                 }
                 if ((sl_v_tsid) == (640u32)) && ((sl3_rt::list_len(&(sl_v_pay.clone()))) == (1u64)) {
                     return (true, sl_fn_makeExpr(4u8, 0u32, sl3_rt::list_get(&(sl_v_pay.clone()), 0u64), sl3_rt::bytes_lit(&[]), sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()), sl_fn_emptySym(), sl3_rt::list_from_vec::<sl3_rt::SlStruct35>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct17>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct19>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct33>(Vec::new())), sl_v_lit.3)
                 }
-                panic!("explicit fault trap at 1173:9")
+                panic!("explicit fault trap at 1171:9")
             }
             if (sl_v_sid) == (2238u32) {
                 let sl_v_ir: (sl3_rt::SlList<u8>, u64) = sl_fn_mustReadIdent(sl_v_tokens.clone(), sl_v_next);
@@ -15607,7 +15607,7 @@ mod transpiled {
                 while !(sl_v_done) {
                     sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                     if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 1191:40")
+                        panic!("explicit fault trap at 1189:40")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2579u32) {
                         sl_v_cur = { let Some(__sl_v_43) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_43 };
@@ -15647,7 +15647,7 @@ mod transpiled {
                 let sl_v_br: (sl3_rt::SlStruct17, u64) = sl_fn_readStageRExpr(sl_v_tokens.clone(), sl_v_next);
                 let sl_v_ir: (u64, u64) = sl_fn_readUntypedU64(sl_v_tokens.clone(), sl_v_br.1);
                 if (sl_v_ir.0) > (4294967295u64) {
-                    panic!("explicit fault trap at 1244:50")
+                    panic!("explicit fault trap at 1242:50")
                 }
                 return (true, sl_fn_simpleExpr(8u8, { let Ok(__sl_cv_46) = u32::try_from(sl_v_ir.0) else { panic!("conv overflow"); }; __sl_cv_46 }, sl3_rt::list_from_vec::<sl3_rt::SlStruct17>(vec![sl3_rt::clone_ref(&sl_v_br.0)])), sl_v_ir.1)
             }
@@ -15655,7 +15655,7 @@ mod transpiled {
                 let sl_v_br: (sl3_rt::SlStruct17, u64) = sl_fn_readStageRExpr(sl_v_tokens.clone(), sl_v_next);
                 let sl_v_ir: (u64, u64) = sl_fn_readUntypedU64(sl_v_tokens.clone(), sl_v_br.1);
                 if (sl_v_ir.0) > (4294967295u64) {
-                    panic!("explicit fault trap at 1257:50")
+                    panic!("explicit fault trap at 1255:50")
                 }
                 let sl_v_vr: (sl3_rt::SlStruct17, u64) = sl_fn_readStageRExpr(sl_v_tokens.clone(), sl_v_ir.1);
                 return (true, sl_fn_simpleExpr(9u8, { let Ok(__sl_cv_47) = u32::try_from(sl_v_ir.0) else { panic!("conv overflow"); }; __sl_cv_47 }, sl3_rt::list_from_vec::<sl3_rt::SlStruct17>(vec![sl3_rt::clone_ref(&sl_v_br.0), sl3_rt::clone_ref(&sl_v_vr.0)])), sl_v_vr.1)
@@ -15737,7 +15737,7 @@ mod transpiled {
                 while !(sl_v_done) {
                     sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                     if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 1440:40")
+                        panic!("explicit fault trap at 1438:40")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2214u32) {
                         sl_v_cur = { let Some(__sl_v_51) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_51 };
@@ -15823,7 +15823,7 @@ mod transpiled {
                 while !(sl_v_done) {
                     sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                     if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 1615:40")
+                        panic!("explicit fault trap at 1613:40")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2228u32) {
                         sl_v_cur = { let Some(__sl_v_53) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_53 };
@@ -15837,7 +15837,7 @@ mod transpiled {
                     }
                 }
                 if ((sl_v_inits.clone()).len()) == (0u64) {
-                    panic!("explicit fault trap at 1630:36")
+                    panic!("explicit fault trap at 1628:36")
                 }
                 return sl3_rt::SlStep::Done((sl_fn_makeExpr(29u8, 0u32, sl_fn_dcZero(), sl3_rt::bytes_lit(&[]), sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()), sl3_rt::clone_ref(&sl_v_sr.0), sl3_rt::list_from_vec::<sl3_rt::SlStruct35>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct17>(Vec::new()), (sl_v_inits.clone()).freeze(), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct33>(Vec::new())), sl_v_cur))
             }
@@ -15910,7 +15910,7 @@ mod transpiled {
             if (sl_v_sid) == (2456u32) {
                 return sl3_rt::SlStep::Tail(super::SlTailGroup34::Bravo1Q(sl_v_tokens.clone(), sl_v_next))
             }
-            panic!("explicit fault trap at 1789:5")
+            panic!("explicit fault trap at 1787:5")
         }
 
         pub(super) fn sl_fn_readStageROpOrNominalExpr(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_sid: u32, sl_v_next: u64) -> (sl3_rt::SlStruct17, u64) {
@@ -15920,7 +15920,7 @@ mod transpiled {
         pub(super) fn __sl_step_top_43_readStageRExpr(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_pos: u64) -> sl3_rt::SlStep<(sl3_rt::SlStruct17, u64), super::SlTailGroup34> {
             let sl_v_p: u64 = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_pos);
             if (sl_v_p) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                panic!("explicit fault trap at 1796:30")
+                panic!("explicit fault trap at 1794:30")
             }
             let sl_v_tok: sl3_rt::SlStruct1 = sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_p);
             let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl_v_tok.clone());
@@ -16012,7 +16012,7 @@ mod transpiled {
                 (sl_v_params.clone()).push(sl3_rt::SlStruct27(sl3_rt::clone_ref(&sl_v_sptr.0), sl3_rt::clone_ref(&sl_v_spnr.0)));
                 sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_spnr.1);
                 if ((sl_v_cur) < (sl3_rt::list_len(&(sl_v_tokens.clone())))) && (((super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2205u32)) || ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (274u32))) {
-                    panic!("explicit fault trap at 1930:13")
+                    panic!("explicit fault trap at 1928:13")
                 }
                 sl_v_isSlurpy = true;
             }
@@ -16032,7 +16032,7 @@ mod transpiled {
                     while !(sl_v_cdone) {
                         sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                         if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                            panic!("explicit fault trap at 1950:44")
+                            panic!("explicit fault trap at 1948:44")
                         }
                         let sl_v_tsid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur));
                         if (sl_v_tsid) == (2207u32) {
@@ -16040,7 +16040,7 @@ mod transpiled {
                             sl_v_cdone = true;
                         } else {
                             if (sl_v_tsid) != (2208u32) {
-                                panic!("explicit fault trap at 1956:44")
+                                panic!("explicit fault trap at 1954:44")
                             }
                             sl_v_cur = { let Some(__sl_v_63) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_63 };
                             let sl_v_ins: sl3_rt::SlBuf<sl3_rt::SlStruct17> = sl3_rt::SlBuf::<sl3_rt::SlStruct17>::new_with_cap(4u64);
@@ -16048,7 +16048,7 @@ mod transpiled {
                             while !(sl_v_idone) {
                                 sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                                 if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                                    panic!("explicit fault trap at 1962:52")
+                                    panic!("explicit fault trap at 1960:52")
                                 }
                                 if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2209u32) {
                                     sl_v_cur = { let Some(__sl_v_64) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_64 };
@@ -16061,14 +16061,14 @@ mod transpiled {
                             }
                             sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                             if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                                panic!("explicit fault trap at 1975:48")
+                                panic!("explicit fault trap at 1973:48")
                             }
                             let sl_v_esid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur));
                             if (sl_v_esid) == (316u32) {
                                 (sl_v_tests.clone()).push(sl3_rt::SlStruct40((sl_v_ins.clone()).freeze(), 0u8, sl_fn_nopExpr()));
                                 sl_v_cur = { let Some(__sl_v_65) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_65 };
                             } else if (sl_v_esid) == (2454u32) {
-                                panic!("explicit fault trap at 1986:25")
+                                panic!("explicit fault trap at 1984:25")
                             } else {
                                 let sl_v_exr: (sl3_rt::SlStruct17, u64) = sl_fn_readStageRExpr(sl_v_tokens.clone(), sl_v_cur);
                                 (sl_v_tests.clone()).push(sl3_rt::SlStruct40((sl_v_ins.clone()).freeze(), 2u8, sl_fn_rewriteSelfRefInExpr(sl3_rt::clone_ref(&sl_v_exr.0), sl_v_selfSym.clone())));
@@ -16089,7 +16089,7 @@ mod transpiled {
         pub(super) fn __sl_step_top_46_skipStageLExpr(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_pos: u64) -> sl3_rt::SlStep<u64, super::SlTailGroup18> {
             let sl_v_p: u64 = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_pos);
             if (sl_v_p) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                panic!("explicit fault trap at 2024:30")
+                panic!("explicit fault trap at 2022:30")
             }
             let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_p));
             let sl_v_next: u64 = { let Some(__sl_v_66) = (sl_v_p).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_66 };
@@ -16099,14 +16099,14 @@ mod transpiled {
             if (sl_v_sid) == (6u32) {
                 let sl_v_nr: (bool, u32, bool, sl3_rt::SlList<u8>, u64) = super::sl_mod_7_std_dctf::sl_fn_readNumberRaw(sl_v_tokens.clone(), sl_v_p);
                 if !(sl_v_nr.0) {
-                    panic!("explicit fault trap at 2040:36")
+                    panic!("explicit fault trap at 2038:36")
                 }
                 return sl3_rt::SlStep::Done(sl_v_nr.4)
             }
             if (sl_v_sid) == (203u32) {
                 let sl_v_br: (bool, sl3_rt::SlList<u8>, u64) = super::sl_mod_7_std_dctf::sl_fn_readBinaryBytes(sl_v_tokens.clone(), sl_v_p);
                 if !(sl_v_br.0) {
-                    panic!("explicit fault trap at 2044:36")
+                    panic!("explicit fault trap at 2042:36")
                 }
                 return sl3_rt::SlStep::Done(sl_v_br.2)
             }
@@ -16116,7 +16116,7 @@ mod transpiled {
                 loop {
                     sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                     if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 2051:40")
+                        panic!("explicit fault trap at 2049:40")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2579u32) {
                         return sl3_rt::SlStep::Done({ let Some(__sl_v_67) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_67 })
@@ -16150,7 +16150,7 @@ mod transpiled {
                 loop {
                     sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                     if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 2077:40")
+                        panic!("explicit fault trap at 2075:40")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2220u32) {
                         return sl3_rt::SlStep::Done({ let Some(__sl_v_70) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_70 })
@@ -16227,7 +16227,7 @@ mod transpiled {
                 loop {
                     sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                     if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 2153:40")
+                        panic!("explicit fault trap at 2151:40")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2212u32) {
                         return sl3_rt::SlStep::Done({ let Some(__sl_v_75) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_75 })
@@ -16241,7 +16241,7 @@ mod transpiled {
                 loop {
                     sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                     if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 2163:40")
+                        panic!("explicit fault trap at 2161:40")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2214u32) {
                         return sl3_rt::SlStep::Done({ let Some(__sl_v_76) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_76 })
@@ -16283,7 +16283,7 @@ mod transpiled {
             if ((sl_v_sid) == (2545u32)) || ((sl_v_sid) == (2584u32)) {
                 return sl3_rt::SlStep::Tail(super::SlTailGroup18::Charlie2R(sl_v_tokens.clone(), sl_fn_skipStageLExpr(sl_v_tokens.clone(), sl_fn_skipStageLExpr(sl_v_tokens.clone(), sl_v_next))))
             }
-            panic!("explicit fault trap at 2225:5")
+            panic!("explicit fault trap at 2223:5")
         }
 
         pub(super) fn sl_fn_skipStageLExpr(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_pos: u64) -> u64 {
@@ -16296,7 +16296,7 @@ mod transpiled {
             while (sl_v_depth) > (0u64) {
                 sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                 if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                    panic!("explicit fault trap at 2234:36")
+                    panic!("explicit fault trap at 2232:36")
                 }
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur));
                 if (sl_v_sid) == (255u32) {
@@ -16319,7 +16319,7 @@ mod transpiled {
             while (sl_v_depth) > (0u64) {
                 sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                 if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                    panic!("explicit fault trap at 2253:36")
+                    panic!("explicit fault trap at 2251:36")
                 }
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur));
                 if (sl_v_sid) == (255u32) {
@@ -16348,21 +16348,21 @@ mod transpiled {
             if (sl_v_sid) == (260u32) {
                 let sl_v_lit: (bool, sl3_rt::SlStruct1, sl3_rt::SlList<sl3_rt::SlStruct1>, u64) = super::sl_mod_7_std_dctf::sl_fn_readEscapedLiteral(sl_v_tokens.clone(), sl_v_cur);
                 if !(sl_v_lit.0) {
-                    panic!("explicit fault trap at 2282:37")
+                    panic!("explicit fault trap at 2280:37")
                 }
                 return (sl_v_lit.3, sl_v_depth, sl_v_testDepth, sl_v_hasFault)
             }
             if (sl_v_sid) == (203u32) {
                 let sl_v_br: (bool, sl3_rt::SlList<u8>, u64) = super::sl_mod_7_std_dctf::sl_fn_readBinaryBytes(sl_v_tokens.clone(), sl_v_cur);
                 if !(sl_v_br.0) {
-                    panic!("explicit fault trap at 2287:36")
+                    panic!("explicit fault trap at 2285:36")
                 }
                 return (sl_v_br.2, sl_v_depth, sl_v_testDepth, sl_v_hasFault)
             }
             if (sl_v_sid) == (6u32) {
                 let sl_v_nr: (bool, u32, bool, sl3_rt::SlList<u8>, u64) = super::sl_mod_7_std_dctf::sl_fn_readNumberRaw(sl_v_tokens.clone(), sl_v_cur);
                 if !(sl_v_nr.0) {
-                    panic!("explicit fault trap at 2292:36")
+                    panic!("explicit fault trap at 2290:36")
                 }
                 return (sl_v_nr.4, sl_v_depth, sl_v_testDepth, sl_v_hasFault)
             }
@@ -16371,7 +16371,7 @@ mod transpiled {
             }
             if (sl_v_sid) == (2207u32) {
                 if (sl_v_testDepth) == (0u64) {
-                    panic!("explicit fault trap at 2304:34")
+                    panic!("explicit fault trap at 2302:34")
                 }
                 return ({ let Some(__sl_v_89) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_89 }, sl_v_depth, { let Some(__sl_v_90) = (sl_v_testDepth).checked_sub(1u64) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_90 }, sl_v_hasFault)
             }
@@ -16415,7 +16415,7 @@ mod transpiled {
             while (sl_v_depth) > (0u64) {
                 sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                 if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                    panic!("explicit fault trap at 2384:36")
+                    panic!("explicit fault trap at 2382:36")
                 }
                 let sl_v_st: (u64, u64, u64, bool) = sl_fn_stepStageLRoutineTailToken(sl_v_tokens.clone(), sl_v_cur, sl_v_depth, sl_v_testDepth, sl_v_hasFault, sl_v_selfSym.clone(), sl_v_calls.clone());
                 sl_v_cur = sl_v_st.0;
@@ -16498,7 +16498,7 @@ mod transpiled {
         pub(super) fn sl_fn_readModHeader(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_posAfterOpen: u64) -> (bool, sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>>, sl3_rt::SlList<u8>, sl3_rt::SlList<sl3_rt::SlStruct41>, u64) {
             let mut sl_v_cur: u64 = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_posAfterOpen);
             if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                panic!("explicit fault trap at 2480:32")
+                panic!("explicit fault trap at 2478:32")
             }
             let mut sl_v_hasNs: bool = false;
             let mut sl_v_nsSegs: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>> = sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct1>>(Vec::new());
@@ -16525,7 +16525,7 @@ mod transpiled {
                     while !(sl_v_idone) {
                         sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                         if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                            panic!("explicit fault trap at 2509:44")
+                            panic!("explicit fault trap at 2507:44")
                         }
                         if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (2196u32) {
                             sl_v_cur = { let Some(__sl_v_107) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_107 };
@@ -16537,7 +16537,7 @@ mod transpiled {
                             let mut sl_v_alias: sl3_rt::SlList<u8> = sl3_rt::bytes_lit(&[]);
                             if ((sl_v_cur) < (sl3_rt::list_len(&(sl_v_tokens.clone())))) && ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur))) == (316u32)) {
                                 if sl_v_tsr.0.0 {
-                                    panic!("explicit fault trap at 2525:61")
+                                    panic!("explicit fault trap at 2521:61")
                                 }
                                 sl_v_cur = { let Some(__sl_v_108) = (sl_v_cur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_108 };
                             } else {
@@ -16566,7 +16566,7 @@ mod transpiled {
                 while !(sl_v_fdone) {
                     sl_v_fcur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_fcur);
                     if (sl_v_fcur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 2559:41")
+                        panic!("explicit fault trap at 2555:41")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_fcur))) == (2218u32) {
                         sl_v_fcur = { let Some(__sl_v_110) = (sl_v_fcur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_110 };
@@ -16618,7 +16618,7 @@ mod transpiled {
                 (sl_v_routs.clone()).push(sl3_rt::SlStruct33(sl_v_pr.0, sl_v_s1OptDc.clone(), sl3_rt::clone_ref(&sl_v_rtr.0), sl3_rt::clone_ref(&sl_v_nr.0), (sl_v_params.clone()).freeze(), sl3_rt::list_from_vec::<sl3_rt::SlStruct40>(Vec::new()), sl3_rt::clone_ref(&sl_v_scanRes.0), false));
                 return sl_v_scanRes.1
             }
-            panic!("explicit fault trap at 2644:5")
+            panic!("explicit fault trap at 2640:5")
         }
 
         pub(super) fn sl_fn_parseStage1Module(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_startPos: u64) -> (sl3_rt::SlStruct28, u64) {
@@ -16632,7 +16632,7 @@ mod transpiled {
             while !(sl_v_done) {
                 sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                 if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                    panic!("explicit fault trap at 2661:36")
+                    panic!("explicit fault trap at 2657:36")
                 }
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur));
                 if (sl_v_sid) == (2193u32) {
@@ -16666,7 +16666,7 @@ mod transpiled {
                 while !(sl_v_fdone) {
                     sl_v_fcur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_fcur);
                     if (sl_v_fcur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 2724:41")
+                        panic!("explicit fault trap at 2720:41")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_fcur))) == (2225u32) {
                         sl_v_fcur = { let Some(__sl_v_117) = (sl_v_fcur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_117 };
@@ -16680,7 +16680,7 @@ mod transpiled {
                     }
                 }
                 if ((sl_v_flds.clone()).len()) == (0u64) {
-                    panic!("explicit fault trap at 2740:35")
+                    panic!("explicit fault trap at 2736:35")
                 }
                 (sl_v_nStructs.clone()).push(sl3_rt::SlStruct34(sl_v_pr.0, sl3_rt::clone_ref(&sl_v_odr.0), sl3_rt::clone_ref(&sl_v_nr.0), (sl_v_flds.clone()).freeze()));
                 return sl_v_fcur
@@ -16695,7 +16695,7 @@ mod transpiled {
                 while !(sl_v_vdone) {
                     sl_v_vcur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_vcur);
                     if (sl_v_vcur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                        panic!("explicit fault trap at 2760:41")
+                        panic!("explicit fault trap at 2756:41")
                     }
                     if (super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_vcur))) == (2231u32) {
                         sl_v_vcur = { let Some(__sl_v_119) = (sl_v_vcur).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_119 };
@@ -16735,7 +16735,7 @@ mod transpiled {
                 (sl_v_routs.clone()).push(sl3_rt::clone_ref(&sl_v_rr.0));
                 return sl_v_rr.1
             }
-            panic!("explicit fault trap at 2818:5")
+            panic!("explicit fault trap at 2814:5")
         }
 
         pub(super) fn sl_fn_parseStageRModule(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_startPos: u64) -> (sl3_rt::SlStruct28, u64) {
@@ -16751,7 +16751,7 @@ mod transpiled {
             while !(sl_v_done) {
                 sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_cur);
                 if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                    panic!("explicit fault trap at 2836:36")
+                    panic!("explicit fault trap at 2832:36")
                 }
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_cur));
                 if (sl_v_sid) == (2222u32) {
@@ -16794,7 +16794,7 @@ mod transpiled {
             if (sl_v_pkgId) == (6u8) {
                 return sl3_rt::bytes_lit(&[115u8, 116u8, 100u8, 47u8, 100u8, 99u8, 115u8])
             }
-            panic!("explicit fault trap at 2890:5")
+            panic!("explicit fault trap at 2886:5")
         }
 
         pub(super) fn sl_fn_stdPkgNsSegs(sl_v_pkgId: u8) -> sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>> {
@@ -16819,7 +16819,7 @@ mod transpiled {
             if (sl_v_pkgId) == (6u8) {
                 return sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct1>>(vec![sl_fn_asciiToDcSeg(sl3_rt::bytes_lit(&[115u8, 116u8, 100u8])), sl_fn_asciiToDcSeg(sl3_rt::bytes_lit(&[100u8, 99u8, 115u8]))])
             }
-            panic!("explicit fault trap at 2923:5")
+            panic!("explicit fault trap at 2919:5")
         }
 
         pub(super) fn sl_fn_usesHasUnaliasedDc(sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct41>, sl_v_targetDc: sl3_rt::SlStruct1) -> bool {
@@ -16913,7 +16913,7 @@ mod transpiled {
                 let sl_v_d: sl3_rt::SlStruct15 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.6)), sl_v_idx);
                 return (sl_v_d.0, sl_v_d.1, sl3_rt::clone_ref(&sl_v_d.2), sl3_rt::clone_ref(&sl_v_d.3))
             }
-            panic!("explicit fault trap at 3048:5")
+            panic!("explicit fault trap at 3044:5")
         }
 
         #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
@@ -17076,7 +17076,7 @@ mod transpiled {
                 sl_fn_emitTypeDefSym(sl_v_out.clone(), sl_v_env.clone(), sl_v_mScope.clone(), sl_v_uses.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), { let Some(__sl_v_130) = (sl_v_k).checked_sub(21u8) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_130 }, sl_v_ty.1);
                 return
             }
-            panic!("explicit fault trap at 3260:5")
+            panic!("explicit fault trap at 3256:5")
         }
 
         #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
@@ -17223,7 +17223,7 @@ mod transpiled {
                 let sl_v_sd: sl3_rt::SlStruct37 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.3)), u64::from(sl_v_ty.1));
                 let sl_v_flds: sl3_rt::SlList<sl3_rt::SlStruct29> = sl3_rt::clone_ref(&sl_v_sd.4);
                 if (sl3_rt::list_len(&(sl_v_flds.clone()))) == (0u64) {
-                    panic!("explicit fault trap at 3450:35")
+                    panic!("explicit fault trap at 3446:35")
                 }
                 sl_fn_emitShort(sl_v_out.clone(), 2219u32);
                 sl_fn_emitTypeDefSym(sl_v_out.clone(), sl_v_env.clone(), sl_v_mScope.clone(), sl_v_uses.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), 0u8, sl_v_ty.1);
@@ -17262,7 +17262,7 @@ mod transpiled {
                 sl_fn_emitShort(sl_v_out.clone(), 2220u32);
                 return
             }
-            panic!("explicit fault trap at 3544:5")
+            panic!("explicit fault trap at 3540:5")
         }
 
         pub(super) fn sl_fn_resolveTypeSym(sl_v_env: sl3_rt::SlStruct14, sl_v_mScope: sl3_rt::SlStruct23, sl_v_isStageR: bool, sl_v_sym: sl3_rt::SlStruct38) -> (u8, u32) {
@@ -17280,7 +17280,7 @@ mod transpiled {
                     sl_v_i = { let Some(__sl_v_136) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_136 };
                 }
                 if !(sl_v_isStageR) {
-                    panic!("explicit fault trap at 3563:28")
+                    panic!("explicit fault trap at 3559:28")
                 }
                 sl_v_i = 0u64;
                 let sl_v_nss: sl3_rt::SlList<sl3_rt::SlStruct25> = sl3_rt::clone_ref(&sl_v_env.4);
@@ -17312,7 +17312,7 @@ mod transpiled {
                     }
                     sl_v_i = { let Some(__sl_v_142) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_142 };
                 }
-                panic!("explicit fault trap at 3588:9")
+                panic!("explicit fault trap at 3584:9")
             } else {
                 let sl_v_name: sl3_rt::SlList<u8> = sl3_rt::clone_ref(&sl_v_sym.2);
                 let mut sl_v_i: u64 = 0u64;
@@ -17356,12 +17356,12 @@ mod transpiled {
                 { let __sl_fe_152 = sl3_rt::clone_ref(&sl_v_mScope.1); for sl_v_ae in __sl_fe_152.iter() {
                     if ((sl3_rt::clone_ref(&sl_v_ae.0)) == (sl_v_name.clone())) && ((sl_v_ae.1) <= (3u8)) {
                         if (!(sl_v_isStageR)) && ((sl_v_ae.1) > (0u8)) {
-                            panic!("explicit fault trap at 3638:21")
+                            panic!("explicit fault trap at 3634:21")
                         }
                         return ({ let Some(__sl_v_151) = (21u8).checked_add(sl_v_ae.1) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_151 }, sl_v_ae.2)
                     }
                 } }
-                panic!("explicit fault trap at 3644:9")
+                panic!("explicit fault trap at 3640:9")
             }
         }
 
@@ -17375,7 +17375,7 @@ mod transpiled {
                 let sl_v_csubs: sl3_rt::SlBuf<sl3_rt::SlStruct29> = sl3_rt::SlBuf::<sl3_rt::SlStruct29>::new_with_cap(sl3_rt::list_len(&(sl_v_subs.clone())));
                 { let __sl_fe_153 = sl_v_subs.clone(); for sl_v_sub in __sl_fe_153.iter() {
                     if (sl_v_isStageR) && ((sl_v_sub.0) == (17u8)) {
-                        panic!("explicit fault trap at 3656:62")
+                        panic!("explicit fault trap at 3652:62")
                     }
                     (sl_v_csubs.clone()).push(sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_isStageR, sl3_rt::clone_ref(sl_v_sub)));
                 } }
@@ -17383,12 +17383,12 @@ mod transpiled {
             }
             if ((sl_v_k) == (21u8)) || ((sl_v_k) == (22u8)) {
                 if (!(sl_v_isStageR)) && ((sl_v_k) == (22u8)) {
-                    panic!("explicit fault trap at 3660:48")
+                    panic!("explicit fault trap at 3656:48")
                 }
                 let sl_v_res: (u8, u32) = sl_fn_resolveTypeSym(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_isStageR, sl3_rt::clone_ref(&sl_v_rt.1));
                 return sl3_rt::SlStep::Done(sl3_rt::SlStruct29(sl_v_res.0, sl_v_res.1, sl3_rt::list_from_vec::<sl3_rt::SlStruct29>(Vec::new())))
             }
-            panic!("explicit fault trap at 3669:5")
+            panic!("explicit fault trap at 3665:5")
         }
 
         pub(super) fn sl_fn_canonType(sl_v_env: sl3_rt::SlStruct14, sl_v_mScope: sl3_rt::SlStruct23, sl_v_isStageR: bool, sl_v_rt: sl3_rt::SlStruct35) -> sl3_rt::SlStruct29 {
@@ -17493,7 +17493,7 @@ mod transpiled {
 
         pub(super) fn sl_fn_checkTypeNoCycleFrom(sl_v_env: sl3_rt::SlStruct14, sl_v_node: u64, sl_v_stack: sl3_rt::SlList<u64>) {
             if sl_fn_u64ListContains(sl_v_stack.clone(), sl_v_node) {
-                panic!("explicit fault trap at 3795:39")
+                panic!("explicit fault trap at 3791:39")
             }
             let sl_v_nextStack: sl3_rt::SlList<u64> = sl3_rt::list_concat(&(sl_v_stack.clone()), &(sl3_rt::list_from_vec::<u64>(vec![sl_v_node])));
             let sl_v_kind: u8 = { let Ok(__sl_cv_161) = u8::try_from({ let Some(__sl_sh_160) = (sl_v_node).checked_shr(32u32) else { panic!("shift count out of range"); }; __sl_sh_160 }) else { panic!("conv overflow"); }; __sl_cv_161 };
@@ -17560,34 +17560,34 @@ mod transpiled {
                     while (sl_v_prev) < (sl_v_mi) {
                         let sl_v_ppm: sl3_rt::SlStruct28 = sl3_rt::list_get(&(sl_v_mods.clone()), sl_v_prev);
                         if (sl_v_ppm.3) && (((sl3_rt::clone_ref(&sl_v_ppm.5)) == (sl3_rt::clone_ref(&sl_v_pm.5))) && ((sl_v_ppm.0) && (!(sl_v_pm.0)))) {
-                            panic!("explicit fault trap at 3871:21")
+                            panic!("explicit fault trap at 3865:21")
                         }
                         sl_v_prev = { let Some(__sl_v_173) = (sl_v_prev).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_173 };
                     }
                 } else if sl_v_pm.0 {
                     { let __sl_fe_174 = sl3_rt::clone_ref(&sl_v_pm.8); for sl_v_ns in __sl_fe_174.iter() {
                         if sl_v_ns.0 {
-                            panic!("explicit fault trap at 3875:38")
+                            panic!("explicit fault trap at 3869:38")
                         }
                     } }
                     { let __sl_fe_175 = sl3_rt::clone_ref(&sl_v_pm.9); for sl_v_rb in __sl_fe_175.iter() {
                         if sl_v_rb.0 {
-                            panic!("explicit fault trap at 3877:38")
+                            panic!("explicit fault trap at 3871:38")
                         }
                     } }
                     { let __sl_fe_176 = sl3_rt::clone_ref(&sl_v_pm.10); for sl_v_re in __sl_fe_176.iter() {
                         if sl_v_re.0 {
-                            panic!("explicit fault trap at 3879:38")
+                            panic!("explicit fault trap at 3873:38")
                         }
                     } }
                     { let __sl_fe_177 = sl3_rt::clone_ref(&sl_v_pm.11); for sl_v_rc in __sl_fe_177.iter() {
                         if sl_v_rc.0 {
-                            panic!("explicit fault trap at 3881:38")
+                            panic!("explicit fault trap at 3875:38")
                         }
                     } }
                     { let __sl_fe_178 = sl3_rt::clone_ref(&sl_v_pm.12); for sl_v_rr in __sl_fe_178.iter() {
                         if sl_v_rr.0 {
-                            panic!("explicit fault trap at 3883:38")
+                            panic!("explicit fault trap at 3877:38")
                         }
                     } }
                 }
@@ -17721,7 +17721,7 @@ mod transpiled {
                         sl_v_di = { let Some(__sl_v_201) = (sl_v_di).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_201 };
                     }
                     if (!(sl_v_foundDep)) && (sl_v_pm.0) {
-                        panic!("explicit fault trap at 4108:56")
+                        panic!("explicit fault trap at 4102:56")
                     }
                 } }
                 (sl_v_typeAliasesPerMod.clone()).push((sl_v_als.clone()).freeze());
@@ -17758,13 +17758,13 @@ mod transpiled {
                         let mut sl_v_fj: u64 = 0u64;
                         while (sl_v_fj) < (sl_v_fi) {
                             if ({ let __sl_fb_207 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_ns.3)), sl_v_fj); __sl_fb_207.0 }) == (sl3_rt::clone_ref(&sl_v_fd.0)) {
-                                panic!("explicit fault trap at 4166:25")
+                                panic!("explicit fault trap at 4158:25")
                             }
                             sl_v_fj = { let Some(__sl_v_208) = (sl_v_fj).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_208 };
                         }
                         let sl_v_fty: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_stubEnv.clone(), sl_v_tScope.clone(), true, sl3_rt::clone_ref(&sl_v_fd.1));
                         if (sl_v_fty.0) == (17u8) {
-                            panic!("explicit fault trap at 4170:50")
+                            panic!("explicit fault trap at 4162:50")
                         }
                         (sl_v_nfs.clone()).push(sl3_rt::SlStruct24(sl3_rt::clone_ref(&sl_v_fd.0), sl_v_fty.clone()));
                         sl_v_fi = { let Some(__sl_v_209) = (sl_v_fi).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_209 };
@@ -17774,7 +17774,7 @@ mod transpiled {
                 { let __sl_fe_211 = sl3_rt::clone_ref(&sl_v_pm.9); for sl_v_rb in __sl_fe_211.iter() {
                     let sl_v_bty: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_stubEnv.clone(), sl_v_tScope.clone(), true, sl3_rt::clone_ref(&sl_v_rb.4));
                     if (sl_v_bty.0) == (17u8) {
-                        panic!("explicit fault trap at 4185:46")
+                        panic!("explicit fault trap at 4177:46")
                     }
                     (sl_v_bFull.clone()).push(sl3_rt::SlStruct13(sl_v_mIdx, sl_v_rb.0, sl_v_rb.1, sl3_rt::clone_ref(&sl_v_rb.2), sl3_rt::clone_ref(&sl_v_rb.3), sl_v_bty.clone()));
                 } }
@@ -17788,14 +17788,14 @@ mod transpiled {
                         let mut sl_v_vj: u64 = 0u64;
                         while (sl_v_vj) < (sl_v_vi) {
                             if ({ let __sl_fb_212 = sl3_rt::list_get(&(sl_v_rawVars.clone()), sl_v_vj); __sl_fb_212.0 }) == (sl3_rt::clone_ref(&sl_v_vd.0)) {
-                                panic!("explicit fault trap at 4208:25")
+                                panic!("explicit fault trap at 4200:25")
                             }
                             sl_v_vj = { let Some(__sl_v_213) = (sl_v_vj).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_213 };
                         }
                         if sl_v_vd.1 {
                             let sl_v_pty: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_stubEnv.clone(), sl_v_tScope.clone(), true, sl3_rt::clone_ref(&sl_v_vd.2));
                             if (sl_v_pty.0) == (17u8) {
-                                panic!("explicit fault trap at 4216:54")
+                                panic!("explicit fault trap at 4208:54")
                             }
                             let sl_v_slotIdx: u32 = { let Ok(__sl_cv_214) = u32::try_from((sl_v_slots.clone()).len()) else { panic!("conv overflow"); }; __sl_cv_214 };
                             (sl_v_slots.clone()).push(sl_v_pty.clone());
@@ -17844,7 +17844,7 @@ mod transpiled {
                 while (sl_v_ptj) < (sl_v_pti) {
                     let sl_v_tb: (u32, sl3_rt::SlList<u8>) = sl3_rt::list_get(&(sl_v_pubTypeList.clone()), sl_v_ptj);
                     if ((sl_v_ta.0) != (sl_v_tb.0)) && (((sl3_rt::list_get(&(sl_v_nsKeysList.clone()), u64::from(sl_v_ta.0))) == (sl3_rt::list_get(&(sl_v_nsKeysList.clone()), u64::from(sl_v_tb.0)))) && ((sl3_rt::clone_ref(&sl_v_ta.1)) == (sl3_rt::clone_ref(&sl_v_tb.1)))) {
-                        panic!("explicit fault trap at 4311:17")
+                        panic!("explicit fault trap at 4293:17")
                     }
                     sl_v_ptj = { let Some(__sl_v_226) = (sl_v_ptj).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_226 };
                 }
@@ -17869,14 +17869,14 @@ mod transpiled {
                         while (sl_v_vk) < ((sl_v_vFull.clone()).len()) {
                             let sl_v_pvd: sl3_rt::SlStruct42 = (sl_v_vFull.clone()).get(sl_v_vk);
                             if ((sl_v_pvd.0) != (sl_v_mIdx)) && ((sl_v_pvd.1) && (({ let __sl_fb_229 = sl3_rt::list_get(&(sl_v_mods.clone()), u64::from(sl_v_pvd.0)); __sl_fb_229.3 }) && (((sl3_rt::list_get(&(sl_v_nsKeysList.clone()), u64::from(sl_v_pvd.0))) == (sl3_rt::clone_ref(&sl_v_pm.5))) && ((sl3_rt::clone_ref(&sl_v_pvd.3)) == (sl3_rt::clone_ref(&sl_v_rc.3)))))) {
-                                panic!("explicit fault trap at 4367:25")
+                                panic!("explicit fault trap at 4345:25")
                             }
                             sl_v_vk = { let Some(__sl_v_230) = (sl_v_vk).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_230 };
                         }
                     }
                     let sl_v_rawCty: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_typedEnv.clone(), sl_v_tScope.clone(), sl_v_isSr, sl3_rt::clone_ref(&sl_v_rc.2));
                     if (sl_v_isSr) && ((sl_v_rawCty.0) == (17u8)) {
-                        panic!("explicit fault trap at 4371:61")
+                        panic!("explicit fault trap at 4349:61")
                     }
                     let sl_v_cty: sl3_rt::SlStruct29 = if sl_v_isSr {
                         sl_v_rawCty.clone()
@@ -17891,7 +17891,7 @@ mod transpiled {
                     let sl_v_rr: sl3_rt::SlStruct33 = sl3_rt::list_get(&(sl_v_rrouts.clone()), sl_v_ri);
                     let sl_v_rawRet: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_typedEnv.clone(), sl_v_tScope.clone(), sl_v_isSr, sl3_rt::clone_ref(&sl_v_rr.2));
                     if (sl_v_isSr) && ((sl_v_rawRet.0) == (17u8)) {
-                        panic!("explicit fault trap at 4391:61")
+                        panic!("explicit fault trap at 4369:61")
                     }
                     let sl_v_retTy: sl3_rt::SlStruct29 = if sl_v_isSr {
                         sl_v_rawRet.clone()
@@ -17902,7 +17902,7 @@ mod transpiled {
                     { let __sl_fe_232 = sl3_rt::clone_ref(&sl_v_rr.4); for sl_v_pd in __sl_fe_232.iter() {
                         let sl_v_rawPty: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_typedEnv.clone(), sl_v_tScope.clone(), sl_v_isSr, sl3_rt::clone_ref(&sl_v_pd.0));
                         if (sl_v_isSr) && ((sl_v_rawPty.0) == (17u8)) {
-                            panic!("explicit fault trap at 4401:65")
+                            panic!("explicit fault trap at 4379:65")
                         }
                         let sl_v_pty: sl3_rt::SlStruct29 = if sl_v_isSr {
                             sl_v_rawPty.clone()
@@ -17915,13 +17915,13 @@ mod transpiled {
                     let sl_v_isSlurpy: bool = sl_v_rr.7;
                     if sl_v_isSlurpy {
                         if !(sl_v_isSr) {
-                            panic!("explicit fault trap at 4411:32")
+                            panic!("explicit fault trap at 4389:32")
                         }
                         if (sl3_rt::list_len(&(sl_v_pList.clone()))) == (0u64) {
-                            panic!("explicit fault trap at 4412:44")
+                            panic!("explicit fault trap at 4390:44")
                         }
                         if ({ let __sl_fb_234 = sl3_rt::list_get(&(sl_v_pList.clone()), { let Some(__sl_v_233) = (sl3_rt::list_len(&(sl_v_pList.clone()))).checked_sub(1u64) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_233 }); __sl_fb_234.0 }) != (16u8) {
-                            panic!("explicit fault trap at 4420:21")
+                            panic!("explicit fault trap at 4397:21")
                         }
                     }
                     let sl_v_origName: sl3_rt::SlList<u8> = sl3_rt::clone_ref(&sl_v_rr.3);
@@ -17934,14 +17934,14 @@ mod transpiled {
                             let sl_v_sameMod: bool = (sl_v_prevMod) == (sl_v_mIdx);
                             let sl_v_sameOverlayNs: bool = (!(sl_v_sameMod)) && ((sl_v_pm.3) && (({ let __sl_fb_235 = sl3_rt::list_get(&(sl_v_mods.clone()), u64::from(sl_v_prevMod)); __sl_fb_235.3 }) && (((sl3_rt::list_get(&(sl_v_nsKeysList.clone()), u64::from(sl_v_prevMod))) == (sl3_rt::clone_ref(&sl_v_pm.5))) && ((sl_v_rr.0) && (sl_v_prev.1)))));
                             if ((sl_v_sameMod) || (sl_v_sameOverlayNs)) && ((sl_v_prev.7) != (sl_v_isSlurpy)) {
-                                panic!("explicit fault trap at 4448:63")
+                                panic!("explicit fault trap at 4425:63")
                             }
                             if sl_v_sameOverlayNs {
                                 if (sl3_rt::list_len(&(sl3_rt::clone_ref(&sl_v_prev.6)))) != (sl3_rt::list_len(&(sl_v_pList.clone()))) {
-                                    panic!("explicit fault trap at 4451:29")
+                                    panic!("explicit fault trap at 4428:29")
                                 }
                                 if (sl3_rt::clone_ref(&sl_v_prev.6)) == (sl_v_pList.clone()) {
-                                    panic!("explicit fault trap at 4452:60")
+                                    panic!("explicit fault trap at 4429:60")
                                 }
                             }
                             if (sl_v_isSr) && (((sl_v_sameMod) || (sl_v_sameOverlayNs)) && (sl_fn_sameLoweredParams(sl_v_typedEnv.clone(), sl3_rt::clone_ref(&sl_v_prev.6), sl_v_pList.clone()))) {
@@ -18254,7 +18254,7 @@ mod transpiled {
                 return sl_v_a.clone()
             }
             if (sl_v_a.clone()) != (sl_v_b.clone()) {
-                panic!("explicit fault trap at 4872:19")
+                panic!("explicit fault trap at 4847:19")
             }
             sl_v_a.clone()
         }
@@ -18269,7 +18269,7 @@ mod transpiled {
                         return sl3_rt::clone_ref(&sl_v_vd.4)
                     }
                 } }
-                panic!("explicit fault trap at 4887:9")
+                panic!("explicit fault trap at 4862:9")
             } else {
                 let sl_v_name: sl3_rt::SlList<u8> = sl3_rt::clone_ref(&sl_v_sym.2);
                 let mut sl_v_li: u64 = sl3_rt::list_len(&(sl3_rt::clone_ref(&sl_v_fctx.1)));
@@ -18290,7 +18290,7 @@ mod transpiled {
                         return { let __sl_fb_267 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.7)), u64::from(sl_v_ae.2)); __sl_fb_267.4 }
                     }
                 } }
-                panic!("explicit fault trap at 4912:9")
+                panic!("explicit fault trap at 4887:9")
             }
         }
 
@@ -18346,16 +18346,16 @@ mod transpiled {
                     let sl_v_od: (bool, sl3_rt::SlStruct1) = sl3_rt::clone_ref(&sl_v_rd.2);
                     if (sl_v_od.0) && ((sl3_rt::clone_ref(&sl_v_od.1)) == (sl_v_tdc.clone())) {
                         if (sl3_rt::list_len(&(sl3_rt::clone_ref(&sl_v_rd.4)))) == (0u64) {
-                            panic!("explicit fault trap at 4956:55")
+                            panic!("explicit fault trap at 4931:55")
                         }
                         if !(sl_fn_paramsMatchArgs(sl_v_rd.7, sl3_rt::clone_ref(&sl_v_rd.6), sl_v_argTys.clone())) {
-                            panic!("explicit fault trap at 4963:21")
+                            panic!("explicit fault trap at 4938:21")
                         }
                         return (false, { let Ok(__sl_cv_272) = u32::try_from(sl_v_i) else { panic!("conv overflow"); }; __sl_cv_272 }, sl3_rt::clone_ref(&sl_v_rd.5))
                     }
                     sl_v_i = { let Some(__sl_v_273) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_273 };
                 }
-                panic!("explicit fault trap at 4967:9")
+                panic!("explicit fault trap at 4942:9")
             } else {
                 let sl_v_name: sl3_rt::SlList<u8> = sl3_rt::clone_ref(&sl_v_sym.2);
                 let mut sl_v_ni: u64 = sl3_rt::list_len(&(sl3_rt::clone_ref(&sl_v_fctx.2)));
@@ -18364,7 +18364,7 @@ mod transpiled {
                     let sl_v_ns: sl3_rt::SlStruct26 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_fctx.2)), sl_v_ni);
                     if (sl3_rt::clone_ref(&sl_v_ns.0)) == (sl_v_name.clone()) {
                         if !(sl_fn_paramsMatchArgs(sl_v_ns.3, sl3_rt::clone_ref(&sl_v_ns.2), sl_v_argTys.clone())) {
-                            panic!("explicit fault trap at 4981:21")
+                            panic!("explicit fault trap at 4956:21")
                         }
                         return (true, { let Ok(__sl_cv_275) = u32::try_from(sl_v_ni) else { panic!("conv overflow"); }; __sl_cv_275 }, sl3_rt::clone_ref(&sl_v_ns.1))
                     }
@@ -18395,10 +18395,10 @@ mod transpiled {
                     }
                 } }
                 if (sl_v_matchCount) != (1u32) {
-                    panic!("explicit fault trap at 5019:35")
+                    panic!("explicit fault trap at 4994:35")
                 }
                 if (sl3_rt::list_len(&({ let __sl_fb_281 = sl3_rt::list_get(&(sl_v_rs.clone()), u64::from(sl_v_matchedIdx)); __sl_fb_281.4 }))) == (0u64) {
-                    panic!("explicit fault trap at 5024:13")
+                    panic!("explicit fault trap at 4999:13")
                 }
                 (false, sl_v_matchedIdx, sl_v_matchedRet.clone())
             }
@@ -18429,7 +18429,7 @@ mod transpiled {
             if (sl_v_fmtId) == (199u32) {
                 return sl3_rt::SlStep::Tail(super::SlTailGroup35::Alpha0P(10u8))
             }
-            panic!("explicit fault trap at 5038:5")
+            panic!("explicit fault trap at 5013:5")
         }
 
         pub(super) fn sl_fn_typedIntFormatRType(sl_v_fmtId: u32) -> sl3_rt::SlStruct29 {
@@ -18449,10 +18449,10 @@ mod transpiled {
                     let sl_v_npList: sl3_rt::SlList<sl3_rt::SlStruct29> = (sl_v_nps.clone()).freeze();
                     if sl_v_nr.7 {
                         if (sl3_rt::list_len(&(sl_v_npList.clone()))) == (0u64) {
-                            panic!("explicit fault trap at 5056:45")
+                            panic!("explicit fault trap at 5031:45")
                         }
                         if ({ let __sl_fb_284 = sl3_rt::list_get(&(sl_v_npList.clone()), { let Some(__sl_v_283) = (sl3_rt::list_len(&(sl_v_npList.clone()))).checked_sub(1u64) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_283 }); __sl_fb_284.0 }) != (16u8) {
-                            panic!("explicit fault trap at 5064:21")
+                            panic!("explicit fault trap at 5038:21")
                         }
                     }
                     sl_v_nsigs = sl3_rt::list_concat(&(sl_v_nsigs.clone()), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct26>(vec![sl3_rt::SlStruct26(sl3_rt::clone_ref(&sl_v_nr.3), sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_nr.2)), sl_v_npList.clone(), sl_v_nr.7)])));
@@ -18536,7 +18536,7 @@ mod transpiled {
             if (sl_v_aux) == (2616u32) {
                 return sl3_rt::SlStep::Tail(super::SlTailGroup35::Bravo1Q(20u8, sl_v_xt.clone()))
             }
-            panic!("explicit fault trap at 5144:5")
+            panic!("explicit fault trap at 5118:5")
         }
 
         pub(super) fn sl_fn_inferUnaryOpType(sl_v_env: sl3_rt::SlStruct14, sl_v_mScope: sl3_rt::SlStruct23, sl_v_fctx: sl3_rt::SlStruct20, sl_v_aux: u32, sl_v_arg: sl3_rt::SlStruct17) -> sl3_rt::SlStruct29 {
@@ -18625,7 +18625,7 @@ mod transpiled {
                     sl3_rt::SlStep::Done(sl_v_lt.clone())
                 }
             }
-            panic!("explicit fault trap at 5206:5")
+            panic!("explicit fault trap at 5180:5")
         }
 
         pub(super) fn sl_fn_inferBinaryOpType(sl_v_env: sl3_rt::SlStruct14, sl_v_mScope: sl3_rt::SlStruct23, sl_v_fctx: sl3_rt::SlStruct20, sl_v_aux: u32, sl_v_lhs: sl3_rt::SlStruct17, sl_v_rhs: sl3_rt::SlStruct17) -> sl3_rt::SlStruct29 {
@@ -18712,7 +18712,7 @@ mod transpiled {
                 if (sl_v_bt.0) == (21u8) {
                     return sl3_rt::SlStep::Done(sl3_rt::list_get(&({ let __sl_fb_289 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.3)), u64::from(sl_v_bt.1)); __sl_fb_289.4 }), u64::from(sl_v_aux)))
                 }
-                panic!("explicit fault trap at 5294:9")
+                panic!("explicit fault trap at 5268:9")
             }
             if (sl_v_k) == (9u8) {
                 return sl3_rt::SlStep::Tail(super::SlTailGroup35::Delta3S(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl3_rt::list_get(&(sl_v_args.clone()), 0u64)))
@@ -18769,7 +18769,7 @@ mod transpiled {
                 if (sl_v_aux) == (2565u32) {
                     return sl3_rt::SlStep::Tail(super::SlTailGroup35::Bravo1Q(20u8, sl_fn_primType(0u8)))
                 }
-                panic!("explicit fault trap at 5346:9")
+                panic!("explicit fault trap at 5320:9")
             }
             if (sl_v_k) == (28u8) {
                 let sl_v_srcTy: sl3_rt::SlStruct29 = sl_fn_inferExprType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl3_rt::list_get(&(sl_v_args.clone()), 0u64));
@@ -18786,7 +18786,7 @@ mod transpiled {
             if (sl_v_k) == (29u8) {
                 let sl_v_sr: (u8, u32) = sl_fn_resolveTypeSym(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_node.5));
                 if (sl_v_sr.0) != (22u8) {
-                    panic!("explicit fault trap at 5360:41")
+                    panic!("explicit fault trap at 5334:41")
                 }
                 return sl3_rt::SlStep::Done(sl3_rt::SlStruct29(22u8, sl_v_sr.1, sl3_rt::list_from_vec::<sl3_rt::SlStruct29>(Vec::new())))
             }
@@ -18796,7 +18796,7 @@ mod transpiled {
                     return sl3_rt::SlStep::Tail(super::SlTailGroup35::Alpha0P(1u8))
                 }
                 if (sl_v_bt.0) != (22u8) {
-                    panic!("explicit fault trap at 5366:41")
+                    panic!("explicit fault trap at 5340:41")
                 }
                 let sl_v_nd: sl3_rt::SlStruct25 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.4)), u64::from(sl_v_bt.1));
                 { let __sl_fe_291 = sl3_rt::clone_ref(&sl_v_nd.4); for sl_v_nf in __sl_fe_291.iter() {
@@ -18804,7 +18804,7 @@ mod transpiled {
                         return sl3_rt::SlStep::Done(sl3_rt::clone_ref(&sl_v_nf.1))
                     }
                 } }
-                panic!("explicit fault trap at 5372:9")
+                panic!("explicit fault trap at 5346:9")
             }
             if (sl_v_k) == (31u8) {
                 return sl3_rt::SlStep::Tail(super::SlTailGroup35::Delta3S(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl3_rt::list_get(&(sl_v_args.clone()), 0u64)))
@@ -18812,7 +18812,7 @@ mod transpiled {
             if (sl_v_k) == (32u8) {
                 let sl_v_sr: (u8, u32) = sl_fn_resolveTypeSym(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_node.5));
                 if (sl_v_sr.0) != (24u8) {
-                    panic!("explicit fault trap at 5378:41")
+                    panic!("explicit fault trap at 5352:41")
                 }
                 return sl3_rt::SlStep::Done(sl3_rt::SlStruct29(24u8, sl_v_sr.1, sl3_rt::list_from_vec::<sl3_rt::SlStruct29>(Vec::new())))
             }
@@ -18831,11 +18831,11 @@ mod transpiled {
                     return sl3_rt::SlStep::Tail(super::SlTailGroup35::Alpha0P(1u8))
                 }
                 if (sl_v_bt.0) != (23u8) {
-                    panic!("explicit fault trap at 5394:41")
+                    panic!("explicit fault trap at 5368:41")
                 }
                 let sl_v_bd: sl3_rt::SlStruct13 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.5)), u64::from(sl_v_bt.1));
                 if (sl_v_bd.2) && ((sl_v_bd.0) != (sl_v_mScope.0)) {
-                    panic!("explicit fault trap at 5401:13")
+                    panic!("explicit fault trap at 5375:13")
                 }
                 return sl3_rt::SlStep::Done(sl3_rt::clone_ref(&sl_v_bd.5))
             }
@@ -18850,9 +18850,9 @@ mod transpiled {
                 if ((sl_v_pt.0) == (19u8)) || ((sl_v_pt.0) == (20u8)) {
                     return sl3_rt::SlStep::Done(sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_pt.2)), 0u64))
                 }
-                panic!("explicit fault trap at 5417:9")
+                panic!("explicit fault trap at 5391:9")
             }
-            panic!("explicit fault trap at 5418:5")
+            panic!("explicit fault trap at 5392:5")
         }
 
         pub(super) fn sl_fn_inferExprType(sl_v_env: sl3_rt::SlStruct14, sl_v_mScope: sl3_rt::SlStruct23, sl_v_fctx: sl3_rt::SlStruct20, sl_v_node: sl3_rt::SlStruct17) -> sl3_rt::SlStruct29 {
@@ -18875,7 +18875,7 @@ mod transpiled {
             if (sl_v_k) == (7u8) {
                 return 209u32
             }
-            panic!("explicit fault trap at 5430:5")
+            panic!("explicit fault trap at 5404:5")
         }
 
         pub(super) fn sl_fn_fixedBitWidth(sl_v_k: u8) -> u32 {
@@ -18888,7 +18888,7 @@ mod transpiled {
             if ((sl_v_k) == (6u8)) || ((sl_v_k) == (7u8)) {
                 return 64u32
             }
-            panic!("explicit fault trap at 5438:5")
+            panic!("explicit fault trap at 5412:5")
         }
 
         pub(super) fn sl_fn_emitSignedMinLit(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1>, sl_v_k: u8) {
@@ -18900,7 +18900,7 @@ mod transpiled {
                 (sl_v_out.clone()).extend_list(&(super::sl_mod_7_std_dctf::sl_fn_tokTypedNumberU128(210u32, true, super::sl_mod_2_std_u128::sl_fn_u128New(9223372036854775808u64, 0u64))));
                 return
             }
-            panic!("explicit fault trap at 5456:5")
+            panic!("explicit fault trap at 5430:5")
         }
 
         pub(super) fn sl_fn_emitSignedNegOneLit(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1>, sl_v_k: u8) {
@@ -19037,14 +19037,14 @@ mod transpiled {
             }
             let sl_v_dr: (bool, sl3_rt::SlStruct44) = super::sl_mod_7_std_dctf::sl_fn_digitsToU128(sl_v_digits.clone());
             if !(sl_v_dr.0) {
-                panic!("explicit fault trap at 5651:32")
+                panic!("explicit fault trap at 5625:32")
             }
             let sl_v_mag: sl3_rt::SlStruct44 = sl3_rt::clone_ref(&sl_v_dr.1);
             let sl_v_lo: u64 = sl_v_mag.0;
             let sl_v_hi: u64 = sl_v_mag.1;
             if (sl_v_fmtId) == (211u32) {
                 if sl_v_isNeg {
-                    panic!("explicit fault trap at 5656:19")
+                    panic!("explicit fault trap at 5630:19")
                 }
                 sl_fn_emitShort(sl_v_out.clone(), 2219u32);
                 sl_fn_emitStdDc(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), 2u8, 8589980643u64);
@@ -19056,10 +19056,10 @@ mod transpiled {
             if (sl_v_fmtId) == (212u32) {
                 if sl_v_isNeg {
                     if !(super::sl_mod_2_std_u128::sl_fn_le(sl_v_mag.clone(), super::sl_mod_2_std_u128::sl_fn_u128New(0u64, 9223372036854775808u64))) {
-                        panic!("explicit fault trap at 5671:17")
+                        panic!("explicit fault trap at 5645:17")
                     }
                 } else if !(super::sl_mod_2_std_u128::sl_fn_le(sl_v_mag.clone(), super::sl_mod_2_std_u128::sl_fn_u128New(18446744073709551615u64, 9223372036854775807u64))) {
-                    panic!("explicit fault trap at 5677:13")
+                    panic!("explicit fault trap at 5651:13")
                 }
                 let mut sl_v_rlo: u64 = sl_v_lo;
                 let mut sl_v_rhi: u64 = sl_v_hi;
@@ -19081,33 +19081,33 @@ mod transpiled {
                 return
             }
             if (sl_v_hi) != (0u64) {
-                panic!("explicit fault trap at 5697:23")
+                panic!("explicit fault trap at 5671:23")
             }
             if ((sl_v_fmtId) == (203u32)) && ((sl_v_isNeg) || ((sl_v_lo) > (255u64))) {
-                panic!("explicit fault trap at 5699:41")
+                panic!("explicit fault trap at 5673:41")
             }
             if ((sl_v_fmtId) == (207u32)) && ((sl_v_isNeg) || ((sl_v_lo) > (4294967295u64))) {
-                panic!("explicit fault trap at 5701:48")
+                panic!("explicit fault trap at 5675:48")
             }
             if ((sl_v_fmtId) == (209u32)) && (sl_v_isNeg) {
-                panic!("explicit fault trap at 5703:19")
+                panic!("explicit fault trap at 5677:19")
             }
             if (sl_v_fmtId) == (208u32) {
                 if sl_v_isNeg {
                     if (sl_v_lo) > (2147483648u64) {
-                        panic!("explicit fault trap at 5706:40")
+                        panic!("explicit fault trap at 5680:40")
                     }
                 } else if (sl_v_lo) > (2147483647u64) {
-                    panic!("explicit fault trap at 5708:13")
+                    panic!("explicit fault trap at 5682:13")
                 }
             }
             if (sl_v_fmtId) == (210u32) {
                 if sl_v_isNeg {
                     if (sl_v_lo) > (9223372036854775808u64) {
-                        panic!("explicit fault trap at 5711:49")
+                        panic!("explicit fault trap at 5685:49")
                     }
                 } else if (sl_v_lo) > (9223372036854775807u64) {
-                    panic!("explicit fault trap at 5713:13")
+                    panic!("explicit fault trap at 5687:13")
                 }
             }
             (sl_v_out.clone()).extend_list(&(super::sl_mod_7_std_dctf::sl_fn_tokTypedNumberU128(sl_v_fmtId, sl_v_isNeg, sl_v_mag.clone())));
@@ -19187,7 +19187,7 @@ mod transpiled {
                 sl_fn_emitStdCall1(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), 4u8, sl_v_lid, sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_gensym.clone(), sl_v_srcExpr.clone());
                 return
             }
-            panic!("explicit fault trap at 5848:5")
+            panic!("explicit fault trap at 5822:5")
         }
 
         #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
@@ -19471,7 +19471,7 @@ mod transpiled {
                 sl_fn_emitStdCall1(sl_v_out.clone(), sl_v_stdImports.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), 5u8, 8589992731u64, sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_gensym.clone(), sl_v_x.clone());
                 return
             }
-            panic!("explicit fault trap at 6424:5")
+            panic!("explicit fault trap at 6398:5")
         }
 
         pub(super) fn __sl_step_top_121_lowerTotalSignedAddSubMulOp(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_op: u32, sl_v_lk: u8, sl_v_fid: u32, sl_v_ta: sl3_rt::SlList<u8>, sl_v_tb: sl3_rt::SlList<u8>) -> sl3_rt::SlStep<(), super::SlTailGroup33> {
@@ -20439,7 +20439,7 @@ mod transpiled {
                 sl_fn_lowerImplodeOp(sl_v_out.clone(), sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), sl_v_stdImports.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_gensym.clone(), sl_v_lt.clone(), sl_v_rt.clone(), sl_v_lk, sl_v_a.clone(), sl_v_b.clone());
                 return
             }
-            panic!("explicit fault trap at 8197:5")
+            panic!("explicit fault trap at 8171:5")
         }
 
         #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
@@ -20631,7 +20631,7 @@ mod transpiled {
                 sl_fn_lowerTotalBufSetOp(sl_v_out.clone(), sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), sl_v_stdImports.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_gensym.clone(), sl_v_ta.clone(), sl_v_a.clone(), sl_v_b.clone(), sl_v_c.clone());
                 return
             }
-            panic!("explicit fault trap at 8650:5")
+            panic!("explicit fault trap at 8624:5")
         }
 
         pub(super) fn sl_fn_resolveNamedFieldIndex(sl_v_nd: sl3_rt::SlStruct25, sl_v_fname: sl3_rt::SlList<u8>) -> u64 {
@@ -20643,7 +20643,7 @@ mod transpiled {
                 }
                 sl_v_i = { let Some(__sl_v_306) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_306 };
             }
-            panic!("explicit fault trap at 8662:5")
+            panic!("explicit fault trap at 8636:5")
         }
 
         pub(super) fn sl_fn_resolveEnumVariantIndex(sl_v_ed: sl3_rt::SlStruct15, sl_v_vname: sl3_rt::SlList<u8>) -> u64 {
@@ -20655,7 +20655,7 @@ mod transpiled {
                 }
                 sl_v_i = { let Some(__sl_v_308) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_308 };
             }
-            panic!("explicit fault trap at 8674:5")
+            panic!("explicit fault trap at 8648:5")
         }
 
         pub(super) fn sl_fn_matchDomainVariants(sl_v_env: sl3_rt::SlStruct14, sl_v_st: sl3_rt::SlStruct29) -> sl3_rt::SlList<sl3_rt::SlStruct16> {
@@ -20680,7 +20680,7 @@ mod transpiled {
                 let sl_v_ed: sl3_rt::SlStruct15 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.6)), u64::from(sl_v_st.1));
                 return sl3_rt::clone_ref(&sl_v_ed.4)
             }
-            panic!("explicit fault trap at 8772:5")
+            panic!("explicit fault trap at 8746:5")
         }
 
         pub(super) fn sl_fn_resolveMatchVariantIndex(sl_v_domainVars: sl3_rt::SlList<sl3_rt::SlStruct16>, sl_v_vname: sl3_rt::SlList<u8>) -> u64 {
@@ -20691,7 +20691,7 @@ mod transpiled {
                 }
                 sl_v_i = { let Some(__sl_v_310) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_310 };
             }
-            panic!("explicit fault trap at 8782:5")
+            panic!("explicit fault trap at 8756:5")
         }
 
         pub(super) fn sl_fn_emitMatchCaseCond(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1>, sl_v_stKind: u8, sl_v_tscr: sl3_rt::SlList<u8>, sl_v_vi: u64) {
@@ -20727,18 +20727,18 @@ mod transpiled {
                 sl_fn_emitTypedU64(sl_v_out.clone(), 207u32, sl_v_vi);
                 return
             }
-            panic!("explicit fault trap at 8813:5")
+            panic!("explicit fault trap at 8787:5")
         }
 
         #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_138_emitMatchArmBody(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1>, sl_v_env: sl3_rt::SlStruct14, sl_v_mScope: sl3_rt::SlStruct23, sl_v_fctx: sl3_rt::SlStruct20, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct41>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct1)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>>, sl3_rt::SlStruct1)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct39>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_tscr: sl3_rt::SlList<u8>, sl_v_vDef: sl3_rt::SlStruct16, sl_v_arm: sl3_rt::SlStruct22) -> sl3_rt::SlStep<(), super::SlTailGroup33> {
             if sl_v_arm.1 {
                 if !(sl_v_vDef.1) {
-                    panic!("explicit fault trap at 8824:38")
+                    panic!("explicit fault trap at 8798:38")
                 }
                 let sl_v_bTy: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_arm.2));
                 if (sl_v_bTy.clone()) != (sl3_rt::clone_ref(&sl_v_vDef.2)) {
-                    panic!("explicit fault trap at 8826:42")
+                    panic!("explicit fault trap at 8800:42")
                 }
                 let sl_v_bName: sl3_rt::SlList<u8> = sl3_rt::clone_ref(&sl_v_arm.3);
                 let sl_v_slot: u64 = { let Some(__sl_v_311) = (1u64).checked_add(u64::from(sl_v_vDef.3)) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_311 };
@@ -20756,7 +20756,7 @@ mod transpiled {
                 sl3_rt::SlStep::Tail(super::SlTailGroup33::Alpha0P(sl_v_out.clone(), 2214u32))
             } else {
                 if sl_v_vDef.1 {
-                    panic!("explicit fault trap at 8868:32")
+                    panic!("explicit fault trap at 8842:32")
                 }
                 sl3_rt::SlStep::Tail(super::SlTailGroup33::Echo4T(Box::new(super::SlTailPayloadG33V4 { f0: sl_v_out.clone(), f1: sl_v_env.clone(), f2: sl_v_mScope.clone(), f3: sl_v_fctx.clone(), f4: sl_v_selfNsKey.clone(), f5: sl_v_uses.clone(), f6: sl_v_stdImports.clone(), f7: sl_v_crossDcs.clone(), f8: sl_v_synths.clone(), f9: sl_v_gensym.clone(), f10: sl3_rt::clone_ref(&sl_v_arm.4) })))
             }
@@ -20855,10 +20855,10 @@ mod transpiled {
                     let sl_v_npList: sl3_rt::SlList<sl3_rt::SlStruct29> = (sl_v_nps.clone()).freeze();
                     if sl_v_nr.7 {
                         if (sl3_rt::list_len(&(sl_v_npList.clone()))) == (0u64) {
-                            panic!("explicit fault trap at 9025:45")
+                            panic!("explicit fault trap at 8999:45")
                         }
                         if ({ let __sl_fb_320 = sl3_rt::list_get(&(sl_v_npList.clone()), { let Some(__sl_v_319) = (sl3_rt::list_len(&(sl_v_npList.clone()))).checked_sub(1u64) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_319 }); __sl_fb_320.0 }) != (16u8) {
-                            panic!("explicit fault trap at 9033:21")
+                            panic!("explicit fault trap at 9006:21")
                         }
                     }
                     sl_v_nsigs = sl3_rt::list_concat(&(sl_v_nsigs.clone()), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct26>(vec![sl3_rt::SlStruct26(sl3_rt::clone_ref(&sl_v_nr.3), sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_nr.2)), sl_v_npList.clone(), sl_v_nr.7)])));
@@ -20891,7 +20891,7 @@ mod transpiled {
         pub(super) fn __sl_step_top_141_lowerNamedStructNewExpr(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1>, sl_v_env: sl3_rt::SlStruct14, sl_v_mScope: sl3_rt::SlStruct23, sl_v_fctx: sl3_rt::SlStruct20, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct41>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct1)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>>, sl3_rt::SlStruct1)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct39>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_node: sl3_rt::SlStruct17) -> sl3_rt::SlStep<(), super::SlTailGroup33> {
             let sl_v_sr: (u8, u32) = sl_fn_resolveTypeSym(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_node.5));
             if (sl_v_sr.0) != (22u8) {
-                panic!("explicit fault trap at 9086:37")
+                panic!("explicit fault trap at 9059:37")
             }
             let sl_v_defIdx: u32 = sl_v_sr.1;
             let sl_v_nd: sl3_rt::SlStruct25 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.4)), u64::from(sl_v_defIdx));
@@ -20899,14 +20899,14 @@ mod transpiled {
             let sl_v_inits: sl3_rt::SlList<sl3_rt::SlStruct19> = sl3_rt::clone_ref(&sl_v_node.8);
             let sl_v_m: u64 = sl3_rt::list_len(&(sl_v_declFields.clone()));
             if (sl3_rt::list_len(&(sl_v_inits.clone()))) != (sl_v_m) {
-                panic!("explicit fault trap at 9092:29")
+                panic!("explicit fault trap at 9065:29")
             }
             let mut sl_v_ii: u64 = 0u64;
             while (sl_v_ii) < (sl_v_m) {
                 let mut sl_v_ij: u64 = 0u64;
                 while (sl_v_ij) < (sl_v_ii) {
                     if ({ let __sl_fb_323 = sl3_rt::list_get(&(sl_v_inits.clone()), sl_v_ij); __sl_fb_323.0 }) == ({ let __sl_fb_324 = sl3_rt::list_get(&(sl_v_inits.clone()), sl_v_ii); __sl_fb_324.0 }) {
-                        panic!("explicit fault trap at 9101:17")
+                        panic!("explicit fault trap at 9074:17")
                     }
                     sl_v_ij = { let Some(__sl_v_325) = (sl_v_ij).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_325 };
                 }
@@ -20928,7 +20928,7 @@ mod transpiled {
                     sl_v_si = { let Some(__sl_v_329) = (sl_v_si).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_329 };
                 }
                 if !(sl_v_found) {
-                    panic!("explicit fault trap at 9117:25")
+                    panic!("explicit fault trap at 9090:25")
                 }
                 if (sl_v_foundIdx) != (sl_v_di) {
                     sl_v_inOrder = false;
@@ -20992,7 +20992,7 @@ mod transpiled {
             let sl_v_args: sl3_rt::SlList<sl3_rt::SlStruct17> = sl3_rt::clone_ref(&sl_v_node.7);
             let sl_v_sr: (u8, u32) = sl_fn_resolveTypeSym(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_node.5));
             if (sl_v_sr.0) != (24u8) {
-                panic!("explicit fault trap at 9224:37")
+                panic!("explicit fault trap at 9197:37")
             }
             let sl_v_defIdx: u32 = sl_v_sr.1;
             let sl_v_ed: sl3_rt::SlStruct15 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.6)), u64::from(sl_v_defIdx));
@@ -21000,7 +21000,7 @@ mod transpiled {
             let sl_v_ev: sl3_rt::SlStruct16 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_ed.4)), sl_v_vi);
             if sl_v_ev.1 {
                 if (sl3_rt::list_len(&(sl_v_args.clone()))) != (1u64) {
-                    panic!("explicit fault trap at 9230:35")
+                    panic!("explicit fault trap at 9203:35")
                 }
                 let sl_v_pty: sl3_rt::SlStruct29 = sl_fn_inferExprType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl3_rt::list_get(&(sl_v_args.clone()), 0u64));
                 if (sl_v_pty.0) == (1u8) {
@@ -21008,10 +21008,10 @@ mod transpiled {
                     return sl3_rt::SlStep::Done(())
                 }
                 if !(sl_fn_rTypeCompat(sl_v_pty.clone(), sl3_rt::clone_ref(&sl_v_ev.2))) {
-                    panic!("explicit fault trap at 9246:55")
+                    panic!("explicit fault trap at 9219:55")
                 }
             } else if (sl3_rt::list_len(&(sl_v_args.clone()))) != (0u64) {
-                panic!("explicit fault trap at 9248:9")
+                panic!("explicit fault trap at 9221:9")
             }
             sl_fn_emitShort(sl_v_out.clone(), 2219u32);
             sl_fn_emitTypeDefSym(sl_v_out.clone(), sl_v_env.clone(), sl_v_mScope.clone(), sl_v_uses.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), 3u8, sl_v_defIdx);
@@ -21130,11 +21130,11 @@ mod transpiled {
             if (sl_v_k) == (37u8) {
                 let sl_v_targetTy: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::list_get(&(sl_v_rts.clone()), 0u64));
                 if (sl_v_targetTy.0) != (23u8) {
-                    panic!("explicit fault trap at 9477:47")
+                    panic!("explicit fault trap at 9450:47")
                 }
                 let sl_v_bd: sl3_rt::SlStruct13 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.5)), u64::from(sl_v_targetTy.1));
                 if (sl_v_bd.2) && ((sl_v_bd.0) != (sl_v_mScope.0)) {
-                    panic!("explicit fault trap at 9484:13")
+                    panic!("explicit fault trap at 9457:13")
                 }
                 let sl_v_innerExpr: sl3_rt::SlStruct17 = sl3_rt::list_get(&(sl_v_args.clone()), 0u64);
                 let sl_v_it: sl3_rt::SlStruct29 = sl_fn_inferExprType(sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_innerExpr.clone());
@@ -21155,11 +21155,11 @@ mod transpiled {
                 return sl3_rt::SlStep::Done(())
             }
             if (sl_v_bt.0) != (23u8) {
-                panic!("explicit fault trap at 9537:37")
+                panic!("explicit fault trap at 9510:37")
             }
             let sl_v_bd: sl3_rt::SlStruct13 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.5)), u64::from(sl_v_bt.1));
             if (sl_v_bd.2) && ((sl_v_bd.0) != (sl_v_mScope.0)) {
-                panic!("explicit fault trap at 9541:9")
+                panic!("explicit fault trap at 9514:9")
             }
             sl_fn_emitShort(sl_v_out.clone(), 2547u32);
             sl_fn_lowerExpr(sl_v_out.clone(), sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), sl_v_stdImports.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_gensym.clone(), sl_v_innerExpr.clone());
@@ -21188,7 +21188,7 @@ mod transpiled {
                 let mut sl_v_aj: u64 = 0u64;
                 while (sl_v_aj) < (sl_v_ai) {
                     if ((sl_v_armVisBuf.clone()).get(sl_v_aj)) == (sl_v_vi) {
-                        panic!("explicit fault trap at 9588:46")
+                        panic!("explicit fault trap at 9561:46")
                     }
                     sl_v_aj = { let Some(__sl_v_339) = (sl_v_aj).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_339 };
                 }
@@ -21198,10 +21198,10 @@ mod transpiled {
             let sl_v_armVis: sl3_rt::SlList<u64> = (sl_v_armVisBuf.clone()).freeze();
             if (sl_v_aux) == (1u32) {
                 if (sl3_rt::list_len(&(sl_v_arms.clone()))) == (sl3_rt::list_len(&(sl_v_domainVars.clone()))) {
-                    panic!("explicit fault trap at 9594:47")
+                    panic!("explicit fault trap at 9567:47")
                 }
             } else if (sl3_rt::list_len(&(sl_v_arms.clone()))) != (sl3_rt::list_len(&(sl_v_domainVars.clone()))) {
-                panic!("explicit fault trap at 9596:9")
+                panic!("explicit fault trap at 9569:9")
             }
             let sl_v_tscr: sl3_rt::SlList<u8> = sl_fn_freshTemp(sl_v_gensym.clone());
             sl_fn_emitShort(sl_v_out.clone(), 2213u32);
@@ -21294,7 +21294,7 @@ mod transpiled {
                     }
                     sl_fn_emitShort(sl_v_out.clone(), 2216u32);
                 } else {
-                    panic!("explicit fault trap at 9799:13")
+                    panic!("explicit fault trap at 9772:13")
                 }
                 sl_fn_emitShort(sl_v_out.clone(), 2455u32);
                 sl_fn_emitShort(sl_v_out.clone(), 2547u32);
@@ -21305,7 +21305,7 @@ mod transpiled {
             }
             if (sl_v_pt.0) == (20u8) {
                 if (sl_v_retTy.0) != (20u8) {
-                    panic!("explicit fault trap at 9807:44")
+                    panic!("explicit fault trap at 9780:44")
                 }
                 let sl_v_valTy: sl3_rt::SlStruct29 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_pt.2)), 0u64);
                 let sl_v_fnOkTy: sl3_rt::SlStruct29 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_retTy.2)), 0u64);
@@ -21354,7 +21354,7 @@ mod transpiled {
                 sl_fn_emitShort(sl_v_out.clone(), 2214u32);
                 return
             }
-            panic!("explicit fault trap at 9875:5")
+            panic!("explicit fault trap at 9848:5")
         }
 
         #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
@@ -21469,7 +21469,7 @@ mod transpiled {
             if (sl_v_k) == (13u8) {
                 let sl_v_cty: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::list_get(&(sl_v_rts.clone()), 0u64));
                 if (sl_v_cty.0) == (17u8) {
-                    panic!("explicit fault trap at 10097:42")
+                    panic!("explicit fault trap at 10070:42")
                 }
                 sl_fn_emitShort(sl_v_out.clone(), 2199u32);
                 sl_fn_emitOptAtom(sl_v_out.clone(), ((sl_v_aux) != (0u32), sl3_rt::clone_ref(&sl_v_node.2)));
@@ -21604,7 +21604,7 @@ mod transpiled {
                     return
                 }
                 if (sl_v_bt.0) != (22u8) {
-                    panic!("explicit fault trap at 10461:41")
+                    panic!("explicit fault trap at 10434:41")
                 }
                 let sl_v_nd: sl3_rt::SlStruct25 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.4)), u64::from(sl_v_bt.1));
                 let sl_v_fIdx: u64 = sl_fn_resolveNamedFieldIndex(sl_v_nd.clone(), sl3_rt::clone_ref(&sl_v_node.3));
@@ -21621,7 +21621,7 @@ mod transpiled {
                     return
                 }
                 if (sl_v_bt.0) != (22u8) {
-                    panic!("explicit fault trap at 10495:41")
+                    panic!("explicit fault trap at 10468:41")
                 }
                 let sl_v_nd: sl3_rt::SlStruct25 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_env.4)), u64::from(sl_v_bt.1));
                 let sl_v_fIdx: u64 = sl_fn_resolveNamedFieldIndex(sl_v_nd.clone(), sl3_rt::clone_ref(&sl_v_node.3));
@@ -21647,14 +21647,14 @@ mod transpiled {
                 sl_fn_lowerPropagateExpr(sl_v_out.clone(), sl_v_env.clone(), sl_v_mScope.clone(), sl_v_fctx.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), sl_v_stdImports.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_gensym.clone(), sl3_rt::list_get(&(sl_v_args.clone()), 0u64));
                 return
             }
-            panic!("explicit fault trap at 10580:5")
+            panic!("explicit fault trap at 10553:5")
         }
 
         #[allow(clippy::too_many_arguments, reason = "StageL 3 routine parameters and capture cells map 1:1 to Rust parameters")]
         pub(super) fn __sl_step_top_149_lowerRoutine(sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1>, sl_v_env: sl3_rt::SlStruct14, sl_v_mScope: sl3_rt::SlStruct23, sl_v_outerVars: sl3_rt::SlList<sl3_rt::SlStruct21>, sl_v_outerNsigs: sl3_rt::SlList<sl3_rt::SlStruct26>, sl_v_selfNsKey: sl3_rt::SlList<u8>, sl_v_uses: sl3_rt::SlList<sl3_rt::SlStruct41>, sl_v_stdImports: sl3_rt::SlBuf<(u8, sl3_rt::SlStruct1)>, sl_v_crossDcs: sl3_rt::SlBuf<(sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>>, sl3_rt::SlStruct1)>, sl_v_synths: sl3_rt::SlBuf<sl3_rt::SlStruct39>, sl_v_gensym: sl3_rt::SlBuf<u64>, sl_v_rr: sl3_rt::SlStruct33, sl_v_emitName: sl3_rt::SlList<u8>) -> sl3_rt::SlStep<(), super::SlTailGroup33> {
             let sl_v_retTy: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_rr.2));
             if (sl_v_retTy.0) == (17u8) {
-                panic!("explicit fault trap at 10592:40")
+                panic!("explicit fault trap at 10565:40")
             }
             sl_fn_emitShort(sl_v_out.clone(), 2203u32);
             sl_fn_emitBool(sl_v_out.clone(), sl_v_rr.0);
@@ -21667,7 +21667,7 @@ mod transpiled {
             { let __sl_fe_348 = sl_v_params.clone(); for sl_v_pd in __sl_fe_348.iter() {
                 let sl_v_pty: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, sl3_rt::clone_ref(&sl_v_pd.0));
                 if (sl_v_pty.0) == (17u8) {
-                    panic!("explicit fault trap at 10612:42")
+                    panic!("explicit fault trap at 10585:42")
                 }
                 sl_fn_emitShort(sl_v_out.clone(), 2205u32);
                 sl_fn_emitLoweredType(sl_v_out.clone(), sl_v_env.clone(), sl_v_mScope.clone(), sl_v_selfNsKey.clone(), sl_v_uses.clone(), sl_v_stdImports.clone(), sl_v_crossDcs.clone(), sl_v_synths.clone(), sl_v_pty.clone());
@@ -21676,7 +21676,7 @@ mod transpiled {
             } }
             let sl_v_isSlurpy: bool = sl_v_rr.7;
             if (sl_v_isSlurpy) && ((sl3_rt::list_len(&(sl_v_params.clone()))) == (0u64)) {
-                panic!("explicit fault trap at 10628:37")
+                panic!("explicit fault trap at 10601:37")
             }
             let sl_v_tests: sl3_rt::SlList<sl3_rt::SlStruct40> = sl3_rt::clone_ref(&sl_v_rr.5);
             if (sl3_rt::list_len(&(sl_v_tests.clone()))) > (0u64) {
@@ -21688,11 +21688,11 @@ mod transpiled {
                     if sl_v_isSlurpy {
                         let sl_v_fixed: u64 = { let Some(__sl_v_349) = (sl3_rt::list_len(&(sl_v_params.clone()))).checked_sub(1u64) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_349 };
                         if (sl3_rt::list_len(&(sl_v_ins.clone()))) < (sl_v_fixed) {
-                            panic!("explicit fault trap at 10642:43")
+                            panic!("explicit fault trap at 10615:43")
                         }
                         let sl_v_lastPty: sl3_rt::SlStruct29 = sl_fn_canonType(sl_v_env.clone(), sl_v_mScope.clone(), true, { let __sl_fb_350 = sl3_rt::list_get(&(sl_v_params.clone()), sl_v_fixed); __sl_fb_350.0 });
                         if (sl_v_lastPty.0) != (16u8) {
-                            panic!("explicit fault trap at 10648:54")
+                            panic!("explicit fault trap at 10621:54")
                         }
                         let sl_v_elemTy: sl3_rt::SlStruct29 = sl3_rt::list_get(&(sl3_rt::clone_ref(&sl_v_lastPty.2)), 0u64);
                         let mut sl_v_ti: u64 = 0u64;
@@ -21852,7 +21852,7 @@ mod transpiled {
         pub(super) fn sl_fn_parseAllModules(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>) -> sl3_rt::SlList<sl3_rt::SlStruct28> {
             let mut sl_v_cur: u64 = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), 0u64);
             if (sl_v_cur) >= (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
-                panic!("explicit fault trap at 10908:32")
+                panic!("explicit fault trap at 10881:32")
             }
             let sl_v_mods: sl3_rt::SlBuf<sl3_rt::SlStruct28> = sl3_rt::SlBuf::<sl3_rt::SlStruct28>::new_with_cap(4u64);
             while (sl_v_cur) < (sl3_rt::list_len(&(sl_v_tokens.clone()))) {
@@ -21866,7 +21866,7 @@ mod transpiled {
                     (sl_v_mods.clone()).push(sl3_rt::clone_ref(&sl_v_mr.0));
                     sl_v_cur = super::sl_mod_7_std_dctf::sl_fn_skipComments(sl_v_tokens.clone(), sl_v_mr.1);
                 } else {
-                    panic!("explicit fault trap at 10923:13")
+                    panic!("explicit fault trap at 10896:13")
                 }
             }
             (sl_v_mods.clone()).freeze()
@@ -21881,7 +21881,7 @@ mod transpiled {
                 }
             } }
             if !(sl_v_anyStageR) {
-                panic!("explicit fault trap at 10936:25")
+                panic!("explicit fault trap at 10909:25")
             }
             let sl_v_built: (sl3_rt::SlStruct14, sl3_rt::SlList<sl3_rt::SlStruct23>) = sl_fn_buildCompEnv(sl_v_mods.clone());
             let sl_v_env: sl3_rt::SlStruct14 = sl3_rt::clone_ref(&sl_v_built.0);
@@ -21903,7 +21903,7 @@ mod transpiled {
         pub(super) fn __sl_step_top_153_stager3ToStagel3(sl_v_input: sl3_rt::SlList<u8>) -> sl3_rt::SlStep<sl3_rt::SlList<u8>, super::SlTailGroup22> {
             let sl_v_dec: (bool, sl3_rt::SlList<sl3_rt::SlStruct1>) = super::sl_mod_7_std_dctf::sl_fn_decodeDcStream(sl_v_input.clone());
             if !(sl_v_dec.0) {
-                panic!("explicit fault trap at 10989:9")
+                panic!("explicit fault trap at 10962:9")
             } else {
                 sl3_rt::SlStep::Tail(super::SlTailGroup22::Charlie2R(sl_fn_stager3ToStagel3Tokens(sl3_rt::clone_ref(&sl_v_dec.1))))
             }

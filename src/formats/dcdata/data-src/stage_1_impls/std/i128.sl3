@@ -260,9 +260,9 @@ pub v/tup: b u32 u8 }/tryToU32 i128Val/x
         in structNew i128Val: u64:4294967296 u64:0 }
         out tupNew: false u32:0 u8:0 }
     if
-            and
-                eq field /x u32:1 } u64:0
-                le field /x u32:0 } u64:4294967295
+        and
+            eq field /x u32:1 } u64:0
+            le field /x u32:0 } u64:4294967295
         tupNew: true conv u32: field /x u32:0 } } u8:0 }.
     else
         tupNew: false u32:0 /errOverflow }.

@@ -475,11 +475,11 @@ pub v/tup: b l/dcVal }/decodeDcStream l/u8/bytes
             const u8/b2 get /bytes wrapAdd /pos u64:2.
             const u8/b3 get /bytes wrapAdd /pos u64:3.
             if
+                or
+                    ne bitAnd /b1 u8:192 } u8:128
                     or
-                        ne bitAnd /b1 u8:192 } u8:128
-                        or
-                            ne bitAnd /b2 u8:192 } u8:128
-                            ne bitAnd /b3 u8:192 } u8:128
+                        ne bitAnd /b2 u8:192 } u8:128
+                        ne bitAnd /b3 u8:192 } u8:128
                 return tupNew: false l/dcVal: } }.
             const u64/lo
                 bitOr
@@ -501,13 +501,13 @@ pub v/tup: b l/dcVal }/decodeDcStream l/u8/bytes
             const u8/b3 get /bytes wrapAdd /pos u64:3.
             const u8/b4 get /bytes wrapAdd /pos u64:4.
             if
+                or
+                    ne bitAnd /b1 u8:192 } u8:128
                     or
-                        ne bitAnd /b1 u8:192 } u8:128
+                        ne bitAnd /b2 u8:192 } u8:128
                         or
-                            ne bitAnd /b2 u8:192 } u8:128
-                            or
-                                ne bitAnd /b3 u8:192 } u8:128
-                                ne bitAnd /b4 u8:192 } u8:128
+                            ne bitAnd /b3 u8:192 } u8:128
+                            ne bitAnd /b4 u8:192 } u8:128
                 return tupNew: false l/dcVal: } }.
             const u64/lo
                 bitOr
@@ -604,17 +604,17 @@ pub v/tup: b l/u8 }/unescapeDctfStringLitBytes l/u8/rawBytes
     if lt /blen u64:20 } return tupNew: false b"" }.
     const u64/end wrapSub /blen u64:4.
     if
-            or
-                ne
-                    slice /rawBytes u64:0 u64:16
+        or
+            ne
+                slice /rawBytes u64:0 u64:16
+                concat
                     concat
                         concat
-                            concat
-                                b"/xf4/x90/x84/x84/xf4"
-                                b"/x90/x84/x86/xf4/x90"
-                            b"/x84/x88/xf4"
-                        b"/x90/x84/x87"
-                ne slice /rawBytes /end /blen } b"/xf4/x90/x84/x85"
+                            b"/xf4/x90/x84/x84/xf4"
+                            b"/x90/x84/x86/xf4/x90"
+                        b"/x84/x88/xf4"
+                    b"/x90/x84/x87"
+            ne slice /rawBytes /end /blen } b"/xf4/x90/x84/x85"
         return tupNew: false b"" }.
     const buf/u8/out bufNew u8: wrapSub /end u64:16.
     let u64/runStart u64:16.
@@ -627,9 +627,9 @@ pub v/tup: b l/u8 }/unescapeDctfStringLitBytes l/u8/rawBytes
             const u32/b2 conv u32: get /rawBytes wrapAdd /i u64:2.
             if le wrapSub /b2 u32:131 } u32:1
                 if
-                        eq
-                            conv u32: get /rawBytes wrapAdd /i u64:1
-                            u32:144
+                    eq
+                        conv u32: get /rawBytes wrapAdd /i u64:1
+                        u32:144
                     const u32/b3
                         conv u32: get /rawBytes wrapAdd /i u64:3.
                     if and eq /b2 u32:131 } eq /b3 u32:191
@@ -642,9 +642,9 @@ pub v/tup: b l/u8 }/unescapeDctfStringLitBytes l/u8/rawBytes
                         const u64/escLen
                             dctfTokenByteLen /rawBytes /i /end.
                         if
-                                or
-                                    eq /escLen u64:0
-                                    gt wrapAdd /i /escLen } /end
+                            or
+                                eq /escLen u64:0
+                                gt wrapAdd /i /escLen } /end
                             return tupNew: false b"" }.
                         set /i wrapAdd /i /escLen.
                         continue.
@@ -668,9 +668,9 @@ pub v/tup: b l/u8 }/unescapeDctfStringLitBytes l/u8/rawBytes
             const u32/b2 conv u32: get /rawBytes wrapAdd /i u64:2.
             if le wrapSub /b2 u32:131 } u32:1
                 if
-                        eq
-                            conv u32: get /rawBytes wrapAdd /i u64:1
-                            u32:144
+                    eq
+                        conv u32: get /rawBytes wrapAdd /i u64:1
+                        u32:144
                     const u32/b3
                         conv u32: get /rawBytes wrapAdd /i u64:3.
                     if and eq /b2 u32:131 } eq /b3 u32:191
@@ -684,9 +684,9 @@ pub v/tup: b l/u8 }/unescapeDctfStringLitBytes l/u8/rawBytes
                         const u64/escLen
                             dctfTokenByteLen /rawBytes /i /end.
                         if
-                                or
-                                    eq /escLen u64:0
-                                    gt wrapAdd /i /escLen } /end
+                            or
+                                eq /escLen u64:0
+                                gt wrapAdd /i /escLen } /end
                             return tupNew: false b"" }.
                         set /i wrapAdd /i /escLen.
                         continue.
@@ -725,11 +725,9 @@ pub v/l/dcVal/tokAtomDc dcVal/c
         out l/dcVal: structNew dcVal: u64:1114368 u64:0 } }
     const u32/sid dcShortId /c.
     if
-            or
-                eq /sid u32:203
-                or
-                    eq /sid u32:255
-                    or eq /sid u32:616 } eq /sid u32:2239
+        or
+            eq /sid u32:203
+            or eq /sid u32:255 } or eq /sid u32:616 } eq /sid u32:2239
         l/dcVal: dcShort u32:255 } /c }.
     else
         l/dcVal: /c }.
@@ -765,13 +763,13 @@ pub v/l/dcVal/tokIdent l/u8/name
         const dcVal/ch dcUnicode conv u32: get /name /i.
         const u32/sid dcShortId /ch.
         if
+            or
+                eq /sid u32:255
                 or
-                    eq /sid u32:255
-                    or
-                        eq /sid u32:271
-                        and
-                            eq /i u64:0
-                            or dcIsFormat /ch } eq /sid u32:262
+                    eq /sid u32:271
+                    and
+                        eq /i u64:0
+                        or dcIsFormat /ch } eq /sid u32:262
             bufPush /out dcShort u32:255.
         bufPush /out /ch.
         set /i add /i u64:1.
@@ -1015,7 +1013,6 @@ pub v/tup: b dcVal u64 }/readAtomDc l/dcVal/tokens u64/pos
             }
             u64:0
         out tupNew: true structNew dcVal: u64:1114315 u64:0 } u64:2 }
-    test
         in
             l/dcVal:
                 structNew dcVal: u64:1116351 u64:0 }
@@ -1072,7 +1069,6 @@ pub v/tup: b l/u8 u64 }/readIdentBytes l/dcVal/tokens u64/pos
             }
             u64:0
         out tupNew: true b"x1" u64:4 }
-    test
         in
             l/dcVal:
                 structNew dcVal: u64:1114382 u64:0 }
@@ -1112,9 +1108,9 @@ pub v/tup: b l/u8 u64 }/readIdentBytes l/dcVal/tokens u64/pos
         else
             set /i add /i u64:1.
         if
-                or
-                    ne field /ch u32:1 } u64:0
-                    gt field /ch u32:0 } u64:127
+            or
+                ne field /ch u32:1 } u64:0
+                gt field /ch u32:0 } u64:127
             return tupNew: false b"" /pos }.
         bufPush /chars conv u8: field /ch u32:0.
     tupNew: false b"" /pos }.
@@ -1142,7 +1138,6 @@ pub v/tup: b dcVal l/dcVal u64 }/readEscapedLiteral l/dcVal/tokens
                 true structNew dcVal: u64:1114752 u64:0 }
                 l/dcVal: structNew dcVal: u64:1114373 u64:0 } } u64:7
             }
-    test
         in
             l/dcVal:
                 structNew dcVal: u64:1114372 u64:0 }
@@ -1163,15 +1158,11 @@ pub v/tup: b dcVal l/dcVal u64 }/readEscapedLiteral l/dcVal/tokens
     if gt add /pos u64:5 } /tlen
         return tupNew: false dcNew u64:0 u64:0 } l/dcVal: } /pos }.
     if
+        or
+            ne dcShortId get /tokens /pos } } u32:260
             or
-                ne dcShortId get /tokens /pos } } u32:260
-                or
-                    ne
-                        dcShortId get /tokens add /pos u64:1
-                        u32:262
-                    ne
-                        dcShortId get /tokens add /pos u64:3
-                        u32:263
+                ne dcShortId get /tokens add /pos u64:1 } } } u32:262
+                ne dcShortId get /tokens add /pos u64:3 } } } u32:263
         return tupNew: false dcNew u64:0 u64:0 } l/dcVal: } /pos }.
     const dcVal/typeDc get /tokens wrapAdd /pos u64:2.
     const buf/dcVal/payload bufNew dcVal: wrapSub /tlen /pos.
@@ -1318,17 +1309,15 @@ pub v/tup: b l/u8 u64 }/readBinaryBytes l/dcVal/tokens u64/pos
     const tup: b u32 b l/u8 u64 }/numRes
         readNumberRaw /tokens add /pos u64:1.
     if
-            or
-                not field /numRes u32:0
-                or
-                    ne field /numRes u32:1 } u32:199
-                    field /numRes u32:2
+        or
+            not field /numRes u32:0
+            or ne field /numRes u32:1 } u32:199 } field /numRes u32:2
         return tupNew: false b"" /pos }.
     const tup: b u128Val }/lenRes digitsToU128 field /numRes u32:3.
     if
-            or
-                not field /lenRes u32:0
-                ne field field /lenRes u32:1 } u32:1 } u64:0
+        or
+            not field /lenRes u32:0
+            ne field field /lenRes u32:1 } u32:1 } u64:0
         return tupNew: false b"" /pos }.
     const u64/expectedLen field field /lenRes u32:1 } u32:0.
     const buf/u8/out bufNew u8: /expectedLen.
@@ -1345,11 +1334,9 @@ pub v/tup: b l/u8 u64 }/readBinaryBytes l/dcVal/tokens u64/pos
         const u32/s2 dcShortId get /tokens add /i u64:2.
         const u32/s3 dcShortId get /tokens add /i u64:3.
         if
-                or
-                    lt /s0 u32:127
-                    or
-                        gt /s0 u32:190
-                        or lt /s1 u32:127 } gt /s1 u32:190
+            or
+                lt /s0 u32:127
+                or gt /s0 u32:190 } or lt /s1 u32:127 } gt /s1 u32:190
             return tupNew: false b"" /pos }.
         const u8/d0 conv u8: sub /s0 u32:127.
         const u8/d1 conv u8: sub /s1 u32:127.

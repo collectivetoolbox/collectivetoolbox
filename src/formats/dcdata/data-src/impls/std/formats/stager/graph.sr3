@@ -284,9 +284,9 @@ pub v/srType/canonicalizeModuleType srValidatedModule/vm srType/ty
                             }.
                         case none:
                             match
-                                    lookupLocalType
-                                        field /vm localNominals:
-                                        /n
+                                lookupLocalType
+                                    field /vm localNominals:
+                                    /n
                                 case some srCanonTypeKey/nk:
                                     structNew srType:
                                         kind:
@@ -306,9 +306,9 @@ pub v/srType/canonicalizeModuleType srValidatedModule/vm srType/ty
                             }.
                         case none:
                             match
-                                    lookupDcType
-                                        field /vm dcNominals:
-                                        /d
+                                lookupDcType
+                                    field /vm dcNominals:
+                                    /d
                                 case some srCanonTypeKey/nk:
                                     structNew srType:
                                         kind:
@@ -322,9 +322,7 @@ pub v/srType/canonicalizeModuleType srValidatedModule/vm srType/ty
             match /tr
                 case ident s/n:
                     match
-                            lookupLocalType
-                                field /vm localNominals:
-                                /n
+                        lookupLocalType field /vm localNominals: } /n
                         case some srCanonTypeKey/nk:
                             structNew srType:
                                 kind:
@@ -334,9 +332,9 @@ pub v/srType/canonicalizeModuleType srValidatedModule/vm srType/ty
                             }.
                         case none:
                             match
-                                    lookupLocalType
-                                        field /vm localStructs:
-                                        /n
+                                lookupLocalType
+                                    field /vm localStructs:
+                                    /n
                                 case some srCanonTypeKey/ck:
                                     structNew srType:
                                         kind:
@@ -356,9 +354,7 @@ pub v/srType/canonicalizeModuleType srValidatedModule/vm srType/ty
                             }.
                         case none:
                             match
-                                    lookupDcType
-                                        field /vm dcStructs:
-                                        /d
+                                lookupDcType field /vm dcStructs: } /d
                                 case some srCanonTypeKey/ck:
                                     structNew srType:
                                         kind:
@@ -554,9 +550,9 @@ v/tup: b l/seenDcLocEntry s }/validateAssignedDc dc/d s/locDesc
     match /dk
         case long u128/nid:
             if
-                    or
-                        lt /nid /systemRegionStart
-                        gt /nid /systemRegionEnd
+                or
+                    lt /nid /systemRegionStart
+                    gt /nid /systemRegionEnd
                 tupNew:
                     false /nextSeen
                     cat
@@ -739,7 +735,7 @@ pub v/vUnassignedRes/collectUnassignedAndValidateAssignedDcs
                 : Reason for fallback: anonymous modules use "".
                 const s/nsKey unwrapOr field /vm namespaceKey: } "".
                 foreach srTopDecl/item:
-                        field field /vm module: } items:
+                    field field /vm module: } items:
                     const declScanStep/ds
                         scanOneDeclForDcs /item
                             /vm
@@ -970,9 +966,9 @@ v/srSymTarget/rewriteStructSymTarget srSymTarget/sym
                 case none: /sym.
                 case some srCanonTypeKey/ck:
                     match
-                            lookupCanonTypeDc
-                                field /maps allStructDcs:
-                                /ck
+                        lookupCanonTypeDc
+                            field /maps allStructDcs:
+                            /ck
                         case some dc/d: srSymTarget:dcId /d.
                         case none: /sym.
         case dcId dc/_d: /sym.
@@ -988,15 +984,13 @@ v/srSymTarget/rewriteEnumSymTarget srSymTarget/sym srSpan/span
                 case none:
                     const srValidatedModule/vm field /maps vm:.
                     match
-                            lookupLocalType
-                                field /vm localNominals:
-                                /n
+                        lookupLocalType field /vm localNominals: } /n
                         case none: /sym.
                         case some srCanonTypeKey/nk:
                             match
-                                    lookupCanonTypeDc
-                                        field /maps allNominalDcs:
-                                        /nk
+                                lookupCanonTypeDc
+                                    field /maps allNominalDcs:
+                                    /nk
                                 case some dc/d2: srSymTarget:dcId /d2.
                                 case none: /sym.
         case dcId dc/_d: /sym.
@@ -1128,7 +1122,7 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                 case expr srExpr/se:
                     if eq field /se kind: } /ekRoutineDecl
                         foreach srRoutineDecl/nr:
-                                field /se nestedRoutines:
+                            field /se nestedRoutines:
                             bufPush /rnames field /nr name:.
         let l/shadowLayer/curSh
             concat /shadows
@@ -1194,9 +1188,9 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
             case ident s/n:
                 if not shadowsHasRoutine /shadows /n
                     match
-                            lookupSpanDc
-                                field /maps routineDcsBySpan:
-                                /sp
+                        lookupSpanDc
+                            field /maps routineDcsBySpan:
+                            /sp
                         case some dc/d:
                             set /newSym srSymTarget:dcId /d.
                         case none: nop.
@@ -1221,7 +1215,8 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                             with
                                 with
                                     with
-                                        with /expr kind: /newKind
+                                        with /expr kind:
+                                            /newKind
                                         auxU32:
                                         /newAux
                                     types:
@@ -1305,9 +1300,9 @@ v/option/dc/lookupLocalRoutineDc l/localRoutineDcEntry/entries s/name
         l/srType/params
     foreach localRoutineDcEntry/e: /entries
         if
-                and
-                    eq field /e name: } /name
-                    eq field /e params: } /params
+            and
+                eq field /e name: } /name
+                eq field /e params: } /params
             return option/dc:some field /e dcId:.
     option/dc:none.
 
@@ -1552,8 +1547,8 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
         case routine srRoutineDecl/r:
             const option/s/docDesc
                 if
-                        or /pubDcSyntax
-                            eq len field /r commentsBefore: } } u64:0
+                    or /pubDcSyntax
+                        eq len field /r commentsBefore: } } u64:0
                     option/s:none.
                 else
                     let buf/s/cbuf
@@ -1747,9 +1742,9 @@ v/srCompiledDeclArtifact/dummyArtifact
 pub v/vCompiledArtifactsRes/compileValidatedWorkspaceArtifacts
         srValidatedWorkspace/workspace l/s/filePaths
     match
-            collectUnassignedAndValidateAssignedDcs /workspace
-                /filePaths
-                false
+        collectUnassignedAndValidateAssignedDcs /workspace
+            /filePaths
+            false
         case err s/e: return vCompiledArtifactsRes:err /e.
         case ok l/srUnassignedDeclSite/unassigned:
             match get /unassigned u64:0
@@ -1947,9 +1942,7 @@ v/s/checkGraphCanonicalizerSelfTest
             case err s/e: return cat "ws0: " /e.
     const l/srUnassignedDeclSite/unassigned
         match
-                collectUnassignedAndValidateAssignedDcs /ws0
-                    /paths
-                    false
+            collectUnassignedAndValidateAssignedDcs /ws0 /paths false
             case ok l/srUnassignedDeclSite/u: /u.
             case err s/e: return cat "unassigned: " /e.
     if ne len /unassigned } u64:4
@@ -1981,19 +1974,19 @@ v/s/checkGraphCanonicalizerSelfTest
             case err s/e: return cat "insB: " /e.
     const srValidatedWorkspace/ws1
         match
-                parseAndValidateWorkspace
-                    l/srWorkspaceInput:
-                        structNew srWorkspaceInput:
-                            sourcePath:
-                                option/s:some "impls//demo//ga.sr3"
-                            source: /updA
-                        }
-                        structNew srWorkspaceInput:
-                            sourcePath:
-                                option/s:some "impls//demo//gb.sr3"
-                            source: /updB
-                        }
+            parseAndValidateWorkspace
+                l/srWorkspaceInput:
+                    structNew srWorkspaceInput:
+                        sourcePath:
+                            option/s:some "impls//demo//ga.sr3"
+                        source: /updA
                     }
+                    structNew srWorkspaceInput:
+                        sourcePath:
+                            option/s:some "impls//demo//gb.sr3"
+                        source: /updB
+                    }
+                }
             case ok srValidatedWorkspace/w: /w.
             case err s/e: return cat "ws1: " /e.
     const l/srCompiledDeclArtifact/arts
@@ -2015,15 +2008,13 @@ v/s/checkGraphCanonicalizerSelfTest
     const dc/kBaseDc dcFromU128 wrapAdd /systemRegionStart u128:1.
     const dc/cdDc dcFromU128 wrapAdd /systemRegionStart u128:2.
     if
-            not
+        not
+            and
+                dcListContains field /mbArt decompTokens: } /boxDc
                 and
-                    dcListContains field /mbArt decompTokens: } /boxDc
-                    and
-                        dcListContains
-                            field /mbArt decompTokens:
-                            /kBaseDc
-                        dcListContains
-                            field /mbArt decompTokens:
-                            /cdDc
+                    dcListContains
+                        field /mbArt decompTokens:
+                        /kBaseDc
+                    dcListContains field /mbArt decompTokens: } /cdDc
         return "makeBox decomp missing rewritten cross-module Dcs".
     "ok".

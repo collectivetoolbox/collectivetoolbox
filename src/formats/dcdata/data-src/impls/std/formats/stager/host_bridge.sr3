@@ -427,9 +427,9 @@ pub v/tup: b l/u8 }/bridgeValidateWorkspace
     if not field /di u32:0
         return tupNew: false field /di u32:2 } }.
     match
-            parseAndValidateWorkspaceWithDialect
-                field /di u32:1
-                /defaultIsStageR
+        parseAndValidateWorkspaceWithDialect
+            field /di u32:1
+            /defaultIsStageR
         case ok srValidatedWorkspace/_ws: tupNew: true b"" }.
         case err s/e: tupNew: false sToDctfBytes /e } }.
 
@@ -534,9 +534,9 @@ pub v/tup: b l/tup: u64 u64 l/u8 l/u8 } l/u8 }/bridgeScanUnassigned
             }.
     const srValidatedWorkspace/ws
         match
-                parseAndValidateWorkspaceWithDialect
-                    field /di u32:1
-                    false
+            parseAndValidateWorkspaceWithDialect
+                field /di u32:1
+                false
             case ok srValidatedWorkspace/w: /w.
             case err s/e:
                 return
@@ -545,9 +545,9 @@ pub v/tup: b l/tup: u64 u64 l/u8 l/u8 } l/u8 }/bridgeScanUnassigned
                         sToDctfBytes /e
                     }.
     match
-            collectUnassignedAndValidateAssignedDcs /ws
-                bufFreeze /pbuf
-                /onlyStructs
+        collectUnassignedAndValidateAssignedDcs /ws
+            bufFreeze /pbuf
+            /onlyStructs
         case err s/e:
             tupNew:
                 false l/tup: u64 u64 l/u8 l/u8 }: }
@@ -594,9 +594,9 @@ pub v/tup: b l/l/l/u8 l/u8 }/bridgeCompileArtifacts
         return tupNew: false l/l/l/u8: } field /di u32:2 } }.
     const srValidatedWorkspace/ws
         match
-                parseAndValidateWorkspaceWithDialect
-                    field /di u32:1
-                    false
+            parseAndValidateWorkspaceWithDialect
+                field /di u32:1
+                false
             case ok srValidatedWorkspace/w: /w.
             case err s/e:
                 return tupNew: false l/l/l/u8: } sToDctfBytes /e } }.

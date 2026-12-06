@@ -58,11 +58,9 @@ v/u64/stepRawToken l/dc/toks u64/pos
     const u64/n len /toks.
     const u32/sid shortAt /toks /pos.
     if
-            or
-                eq /sid u32:246
-                or
-                    eq /sid u32:247
-                    or eq /sid u32:249 } eq /sid u32:250
+        or
+            eq /sid u32:246
+            or eq /sid u32:247 } or eq /sid u32:249 } eq /sid u32:250
         return skipCommentsDc /toks /pos.
     if eq /sid u32:255 } return wrapAdd /pos u64:2.
     if eq /sid u32:2239
@@ -310,11 +308,7 @@ v/exprOutRes/lowerOneTestCase l/dc/toks u64/casePos lowerEnv/env
         else
             const exprOutStep/inS
                 match
-                        lowerExprAt /toks
-                            /cur
-                            /env
-                            option/dcs:none
-                            /retTy
+                    lowerExprAt /toks /cur /env option/dcs:none /retTy
                     case err em3Diag/d: return exprOutRes:err /d.
                     case ok exprOutStep/s: /s.
             bufPush /ins field /inS code:.
@@ -330,11 +324,11 @@ v/exprOutRes/lowerOneTestCase l/dc/toks u64/casePos lowerEnv/env
     else
         const exprOutStep/exS
             match
-                    lowerExprAt /toks
-                        /cur
-                        /env
-                        option/dcs:some /retTy
-                        /retTy
+                lowerExprAt /toks
+                    /cur
+                    /env
+                    option/dcs:some /retTy
+                    /retTy
                 case err em3Diag/d: return exprOutRes:err /d.
                 case ok exprOutStep/s: /s.
         set /expCode field /exS code:.
@@ -450,11 +444,11 @@ v/exprOutRes/lowerRoutineAt l/dc/toks u64/rPos lowerEnv/env
             case ok exprOutStep/s: /s.
     const exprOutStep/bodyS
         match
-                lowerExprAt /toks
-                    field /tbS nextPos:
-                    /fnEnv
-                    option/dcs:some field /rtS ty:
-                    field /rtS ty:
+            lowerExprAt /toks
+                field /tbS nextPos:
+                /fnEnv
+                option/dcs:some field /rtS ty:
+                field /rtS ty:
             case err em3Diag/d: return exprOutRes:err /d.
             case ok exprOutStep/s: /s.
     const u64/endP skipCommentsDc /toks field /bodyS nextPos:.
@@ -677,11 +671,11 @@ v/exprOutRes/lowerTopConstAt l/dc/toks u32/headSid u64/cPos
             option/dcs:some field /ts ty:.
     const exprOutStep/vs
         match
-                lowerExprAt /toks
-                    field /nmS nextPos:
-                    /env
-                    /valExp
-                    oneDc dc:f1425
+            lowerExprAt /toks
+                field /nmS nextPos:
+                /env
+                /valExp
+                oneDc dc:f1425
             case err em3Diag/d: return exprOutRes:err /d.
             case ok exprOutStep/s: /s.
     const dcs/resolvedTy

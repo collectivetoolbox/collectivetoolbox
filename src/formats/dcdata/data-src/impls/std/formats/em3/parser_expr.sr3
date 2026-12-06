@@ -342,9 +342,9 @@ v/parseRes/parseBranchBody l/em3Token/toks u64/pos parseEnv/env
             parseBlockBody /toks wrapAdd /p u64:1 } true /env.
         case ident l/u8/kw:
             if
-                    or
-                        eqIgnoreAsciiCase /kw b"return"
-                        eqIgnoreAsciiCase /kw b"set"
+                or
+                    eqIgnoreAsciiCase /kw b"return"
+                    eqIgnoreAsciiCase /kw b"set"
                 parseStmtAt /toks /p /env.
             else
                 parseExprAt /toks /p /env.
@@ -651,9 +651,9 @@ v/parseRes/parsePrefixVerbExpr l/em3Token/toks u64/verbPos l/u8/name
                 set /cur wrapAdd /cur u64:1.
         case slash:
             if
-                    and
-                        not field tokAt /toks /cur } spaceBefore:
-                        field tokAt /toks /cur } spaceAfter:
+                and
+                    not field tokAt /toks /cur } spaceBefore:
+                    field tokAt /toks /cur } spaceAfter:
                 set /prop true.
                 set /cur wrapAdd /cur u64:1.
         else nop.
@@ -902,9 +902,9 @@ v/parseRes/parseExprPrec l/em3Token/toks u64/pos u8/minPrec
         const u64/opPos skipInlineComments /toks /cur.
         const infixInfo/info classifyInfix kindAt /toks /opPos.
         if
-                or
-                    eq field /info prec: } u8:0
-                    lt field /info prec: } /minPrec
+            or
+                eq field /info prec: } u8:0
+                lt field /info prec: } /minPrec
             set /more false.
         elif field /info isPipe:
             const u64/fnPos skipTrivia /toks wrapAdd /opPos u64:1.
@@ -920,10 +920,10 @@ v/parseRes/parseExprPrec l/em3Token/toks u64/pos u8/minPrec
         else
             const parseStep/rhsStep
                 match
-                        parseExprPrec /toks
-                            wrapAdd /opPos u64:1
-                            wrapAdd field /info prec: } u8:1
-                            /env
+                    parseExprPrec /toks
+                        wrapAdd /opPos u64:1
+                        wrapAdd field /info prec: } u8:1
+                        /env
                     case err em3Diag/d: return parseRes:err /d.
                     case ok parseStep/s: /s.
             set /lhs applyInfixOp /info /lhs field /rhsStep code:.
@@ -991,9 +991,8 @@ pub v/parseRes/parseLocalBinding l/em3Token/toks u64/kwPos b/isConst
             case dollarVar l/u8/dv: false.
             case ident l/u8/id1:
                 match
-                        kindAt /toks
-                            skipInlineComments /toks
-                                wrapAdd /cur u64:1
+                    kindAt /toks
+                        skipInlineComments /toks wrapAdd /cur u64:1
                     case eq: false.
                     else true.
             else false.
@@ -1123,9 +1122,9 @@ pub v/parseRes/parseStmtAt l/em3Token/toks u64/pos parseEnv/env
                 case eq:
                     const parseStep/vs
                         match
-                                parseExprAt /toks
-                                    wrapAdd /nextInline u64:1
-                                    /env
+                            parseExprAt /toks
+                                wrapAdd /nextInline u64:1
+                                /env
                             case err em3Diag/d:
                                 return parseRes:err /d.
                             case ok parseStep/s: /s.
@@ -1139,9 +1138,9 @@ pub v/parseRes/parseStmtAt l/em3Token/toks u64/pos parseEnv/env
                 else nop.
         case ident l/u8/kw:
             if
-                    or
-                        eqIgnoreAsciiCase /kw b"let"
-                        eqIgnoreAsciiCase /kw b"dim"
+                or
+                    eqIgnoreAsciiCase /kw b"let"
+                    eqIgnoreAsciiCase /kw b"dim"
                 return parseLocalBinding /toks /p false false /env.
             if eqIgnoreAsciiCase /kw b"const"
                 return parseLocalBinding /toks /p true false /env.
@@ -1153,9 +1152,9 @@ pub v/parseRes/parseStmtAt l/em3Token/toks u64/pos parseEnv/env
                 case eq:
                     const parseStep/vs
                         match
-                                parseExprAt /toks
-                                    wrapAdd /nextInline u64:1
-                                    /env
+                            parseExprAt /toks
+                                wrapAdd /nextInline u64:1
+                                /env
                             case err em3Diag/d:
                                 return parseRes:err /d.
                             case ok parseStep/s: /s.

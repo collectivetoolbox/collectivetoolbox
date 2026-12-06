@@ -122,11 +122,9 @@ pub v/u32/formatIdAt l/dc/tokens u64/pos
             match classifyDc /c
                 case format formatId/fid:
                     match
-                            dcShort
-                                dcFromU128
-                                    wrapSub
-                                        u128FromDc /c
-                                        u128:1114112
+                        dcShort
+                            dcFromU128
+                                wrapSub u128FromDc /c } u128:1114112
                         case some u32/id: /id.
                         case none: /noRoleId.
                 else /noRoleId.
@@ -430,9 +428,9 @@ pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
         return result/strListStep:err error:parseFailure.
     set /cur expectShortSid? /tokens wrapAdd /cur u64:1 } u32:310.
     if
-            and
-                eq shortSidAt /tokens /cur } u32:516
-                eq formatIdAt /tokens wrapAdd /cur u64:1 } } u32:228
+        and
+            eq shortSidAt /tokens /cur } u32:516
+            eq formatIdAt /tokens wrapAdd /cur u64:1 } } u32:228
         set /cur wrapAdd /cur u64:2.
         if eq shortSidAt /tokens /cur } u32:513
             set /cur wrapAdd /cur u64:1.
@@ -699,11 +697,11 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
                     nextPos: /endPos
                 }.
     if
+        or
+            eq /sid u32:2674
             or
-                eq /sid u32:2674
-                or
-                    eq /sid u32:2675
-                    or eq /sid u32:2576 } eq /sid u32:2577
+                eq /sid u32:2675
+                or eq /sid u32:2576 } eq /sid u32:2577
         const typeStep/inner readSrType? /tokens /next.
         const srTypeKind/k
             if eq /sid u32:2674

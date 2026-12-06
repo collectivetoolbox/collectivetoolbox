@@ -70,17 +70,17 @@ pub v/tup: b u64 }/detectNestedRoutineConstAt l/lexTok/tokens u64/idx
     if ge add /idx u64:1 } /n } return tupNew: false u64:0 }.
     const lexTok/t0 get /tokens /idx.
     if
-            or
-                ne field /t0 u32:0 } /tokWord
-                ne field /t0 u32:1 } b"const"
+        or
+            ne field /t0 u32:0 } /tokWord
+            ne field /t0 u32:1 } b"const"
         return tupNew: false u64:0 }.
     const lexTok/t1 get /tokens add /idx u64:1.
     if
+        and
+            eq field /t1 u32:0 } /tokWord
             and
-                eq field /t1 u32:0 } /tokWord
-                and
-                    startsWithBytes field /t1 u32:1 } b"v//"
-                    eq field /t1 u32:5 } field /t0 u32:5
+                startsWithBytes field /t1 u32:1 } b"v//"
+                eq field /t1 u32:5 } field /t0 u32:5
         return tupNew: true add /idx u64:1 } }.
     tupNew: false u64:0 }.
 
@@ -107,9 +107,9 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanSl3RoutineHeader l/lexTok/tokens
         const lexTok/tok get /tokens /j.
         if ne field /tok u32:5 } /headerLine
             if
-                    and
-                        eq field /tok u32:6 } /paramContCol
-                        ne field /tok u32:0 } /tokCommentKind
+                and
+                    eq field /tok u32:6 } /paramContCol
+                    ne field /tok u32:0 } /tokCommentKind
                 set /headerLine field /tok u32:5.
             else
                 break.
@@ -136,9 +136,9 @@ pub v/tup: b u64 l/u8 }/skipSl3RoutineBody l/lexTok/tokens
     const u64/n len /tokens.
     let u64/i /afterHeaderIdx.
     if
-            and
-                lt /i /n
-                eq field get /tokens /i } u32:0 } /tokDoubleColon
+        and
+            lt /i /n
+            eq field get /tokens /i } u32:0 } /tokDoubleColon
         set /i add /i u64:1.
         let u64/inlineDepth u64:1.
         while lt /i /n
@@ -160,11 +160,11 @@ pub v/tup: b u64 l/u8 }/skipSl3RoutineBody l/lexTok/tokens
                         }.
                 const u64/after field /sh u32:3.
                 if
-                        and
-                            lt /after /n
-                            eq
-                                field get /tokens /after } u32:0
-                                /tokDoubleColon
+                    and
+                        lt /after /n
+                        eq
+                            field get /tokens /after } u32:0
+                            /tokDoubleColon
                     set /inlineDepth add /inlineDepth u64:1.
                     set /i add /after u64:1.
                 else
@@ -181,9 +181,9 @@ pub v/tup: b u64 l/u8 }/skipSl3RoutineBody l/lexTok/tokens
     while lt /i /n
         const lexTok/t get /tokens /i.
         if
-                and
-                    ne field /t u32:0 } /tokCommentKind
-                    le field /t u32:6 } /declCol
+            and
+                ne field /t u32:0 } /tokCommentKind
+                le field /t u32:6 } /declCol
             break.
         set /i add /i u64:1.
     tupNew: true /i b"" }.
@@ -244,9 +244,9 @@ pub v/tup: b l/verbSig l/u8 }/prescanSl3ModuleVerbs l/lexTok/tokens
     while lt /i /n
         const lexTok/tok get /tokens /i.
         if
-                or
-                    eq field /tok u32:0 } /tokCommentKind
-                    ne field /tok u32:6 } u64:1
+            or
+                eq field /tok u32:0 } /tokCommentKind
+                ne field /tok u32:6 } u64:1
             set /i add /i u64:1.
             continue.
         if ne field /tok u32:0 } /tokWord
@@ -265,16 +265,16 @@ pub v/tup: b l/verbSig l/u8 }/prescanSl3ModuleVerbs l/lexTok/tokens
                         const l/u8/sh field /sp u32:1.
                         const tup: b u64 }/sl findByte /sh u8:47.
                         if
-                                and
-                                    not field /sl u32:0
-                                    not endsWithBytes /sh b":"
+                            and
+                                not field /sl u32:0
+                                not endsWithBytes /sh b":"
                             set /kwIdx add /kwIdx u64:1.
         if ge /kwIdx /n } break.
         const lexTok/kwTok get /tokens /kwIdx.
         if
-                and
-                    eq field /kwTok u32:0 } /tokWord
-                    startsWithBytes field /kwTok u32:1 } b"v//"
+            and
+                eq field /kwTok u32:0 } /tokWord
+                startsWithBytes field /kwTok u32:1 } b"v//"
             const tup: b l/u8 u64 u64 l/u8 }/sh
                 scanSl3RoutineHeader /tokens
                     /kwIdx
@@ -369,13 +369,13 @@ pub v/tup: b l/verbSig l/u8 }/prescanSl3NestedVerbs l/lexTok/tokens
                 set /i field /sk u32:1.
                 continue.
             if
+                and
+                    eq field /tok u32:0 } /tokWord
                     and
-                        eq field /tok u32:0 } /tokWord
-                        and
-                            startsWithBytes field /tok u32:1 } b"v//"
-                            isSl3NamedRoutineSigAt /tokens
-                                /i
-                                /allowStdOverloads
+                        startsWithBytes field /tok u32:1 } b"v//"
+                        isSl3NamedRoutineSigAt /tokens
+                            /i
+                            /allowStdOverloads
                 return
                     tupNew:
                         false l/verbSig: }

@@ -182,9 +182,9 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineStructFields l/lexTok/tokens
             }.
     let u64/cur field /pc0 u32:4.
     if
-            and
-                lt /cur len /tokens
-                eq field get /tokens /cur } u32:0 } /tokDoubleColon
+        and
+            lt /cur len /tokens
+            eq field get /tokens /cur } u32:0 } /tokDoubleColon
         const lexTok/bt get /tokens /cur.
         return
             tupNew:
@@ -443,11 +443,11 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3NamedStructDecl l/lexTok/tokens
     const tup: b u64 }/pk peekSkipCommentsIdx /tokens /afterHdr.
     const tup: b l/dcVal u64 l/u8 }/body
         if
-                and
-                    field /pk u32:0
-                    eq
-                        field get /tokens field /pk u32:1 } } u32:5
-                        /headerLine
+            and
+                field /pk u32:0
+                eq
+                    field get /tokens field /pk u32:1 } } u32:5
+                    /headerLine
             parseSr3InlineStructFields /tokens
                 /afterHdr
                 /sname
@@ -577,9 +577,9 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
             }.
     let u64/cur field /pc0 u32:4.
     if
-            and
-                lt /cur len /tokens
-                eq field get /tokens /cur } u32:0 } /tokDoubleColon
+        and
+            lt /cur len /tokens
+            eq field get /tokens /cur } u32:0 } /tokDoubleColon
         const tup: b u64 u64 u64 l/u8 }/dt0
             expectDot /tokens
                 add /cur u64:1
@@ -813,11 +813,11 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumDecl l/lexTok/tokens u64/pos
     const tup: b u64 }/pk peekSkipCommentsIdx /tokens /afterHdr.
     const tup: b l/dcVal u64 l/u8 }/body
         if
-                and
-                    field /pk u32:0
-                    eq
-                        field get /tokens field /pk u32:1 } } u32:5
-                        /headerLine
+            and
+                field /pk u32:0
+                eq
+                    field get /tokens field /pk u32:1 } } u32:5
+                    /headerLine
             parseSr3InlineEnumVariants /tokens
                 /afterHdr
                 /ename
@@ -853,9 +853,9 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TopConstDecl l/lexTok/tokens
         b/hasDirDc dcVal/dirDc
     const u64/p1 add /p0 u64:1.
     if
-            and
-                lt /p1 len /tokens
-                eq field get /tokens /p1 } u32:0 } /tokWord
+        and
+            lt /p1 len /tokens
+            eq field get /tokens /p1 } u32:0 } /tokWord
         const l/u8/nw field get /tokens /p1 } u32:1.
         if startsWithBytes /nw b"v//"
             return
@@ -872,11 +872,11 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TopConstDecl l/lexTok/tokens
                         }
                 }.
         if
+            or
+                eq /nw b"struct"
                 or
-                    eq /nw b"struct"
-                    or
-                        eq /nw b"brand"
-                        or eq /nw b"type" } eq /nw b"enum"
+                    eq /nw b"brand"
+                    or eq /nw b"type" } eq /nw b"enum"
             return
                 tupNew:
                     false l/dcVal: } /st
@@ -1315,11 +1315,11 @@ v/srPreamble/parseSr3ModulePreamble l/lexTok/tokens
     let b/hasNs false.
     let l/dcVal/nsToks l/dcVal: dcShort u32:316 } }.
     if
+        and
+            lt /pos len /tokens
             and
-                lt /pos len /tokens
-                and
-                    eq field get /tokens /pos } u32:0 } /tokWord
-                    eq field get /tokens /pos } u32:1 } b"ns"
+                eq field get /tokens /pos } u32:0 } /tokWord
+                eq field get /tokens /pos } u32:1 } b"ns"
         const lexTok/nsKw get /tokens /pos.
         if /pendingHasDc
             return
@@ -1399,9 +1399,9 @@ v/srPreamble/parseSr3ModulePreamble l/lexTok/tokens
             break.
         const lexTok/tok get /tokens /pos.
         if
-                and
-                    eq field /tok u32:0 } /tokWord
-                    eq field /tok u32:1 } b"use"
+            and
+                eq field /tok u32:0 } /tokWord
+                eq field /tok u32:1 } b"use"
             if /pendingHasDc
                 return
                     errPreamble /pos

@@ -52,9 +52,9 @@ use std/formats/em3/lexer_ops:
 : @dc l8590008440
 v/lexCur/skipOptionalShebang dcs/src
     if
-            and
-                eq peekU /src u64:0 } u128:35
-                eq peekU /src u64:1 } u128:33
+        and
+            eq peekU /src u64:0 } u128:35
+            eq peekU /src u64:1 } u128:33
         const u64/n len /src.
         let u64/i u64:2.
         let b/go true.
@@ -129,9 +129,9 @@ v/tokStepRes/scanDcColonShorthand dcs/src lexCur/startCur u64/shPos
     let u64/endPos field /sh nextPos:.
     if eq /endPos /shPos
         while
-                match get /src /endPos
-                    case some dc/dg: isAsciiDigitDc /dg.
-                    case none: false.
+            match get /src /endPos
+                case some dc/dg: isAsciiDigitDc /dg.
+                case none: false.
             set /endPos wrapAdd /endPos u64:1.
     if eq /endPos /shPos
         return
@@ -173,8 +173,8 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
     const b/isBareAscii eq wrapSub /after /p0 } len /name.
     const u128/nextU peekU /src /after.
     if
-            and /isBareAscii
-                and eqIgnoreAsciiCase /name b"b" } eq /nextU u128:34
+        and /isBareAscii
+            and eqIgnoreAsciiCase /name b"b" } eq /nextU u128:34
         return scanBytesLiteral /src /startCur /after.
     if and /isBareAscii eqIgnoreAsciiCase /name b"dcs"
         if eq /nextU u128:34
@@ -187,14 +187,12 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
         elif eq /nextU u128:39
             return scanDcScalarLiteral /src /startCur /after false.
         elif
-                and
-                    eq /nextU u128:58
-                    match get /src wrapAdd /after u64:1
-                        case some dc/sh0:
-                            or
-                                isIdentStartDc /sh0
-                                isAsciiDigitDc /sh0.
-                        case none: false.
+            and
+                eq /nextU u128:58
+                match get /src wrapAdd /after u64:1
+                    case some dc/sh0:
+                        or isIdentStartDc /sh0 } isAsciiDigitDc /sh0.
+                    case none: false.
             return
                 scanDcColonShorthand /src
                     /startCur
@@ -211,9 +209,9 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
                     true
                     /fmt.
         elif
-                match get /src /afterColon
-                    case some dc/d: isAsciiDigitDc /d.
-                    case none: false.
+            match get /src /afterColon
+                case some dc/d: isAsciiDigitDc /d.
+                case none: false.
             return
                 scanEm3Number /src /startCur /afterColon false /fmt.
     okStep /src /startCur /after tokKind:ident /name.
@@ -354,11 +352,11 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
                     const u64/nlPos field /cur pos:.
                     const lexCur/nlStart /cur.
                     if
-                            and
-                                eq u128FromDc /ch } u128:13
-                                eq
-                                    peekU /src wrapAdd /nlPos u64:1
-                                    u128:10
+                        and
+                            eq u128FromDc /ch } u128:13
+                            eq
+                                peekU /src wrapAdd /nlPos u64:1
+                                u128:10
                         set /cur
                             advanceCurTo /src
                                 /cur
@@ -375,12 +373,12 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
                     set /prevTightIdent false.
                 else
                     match
-                            scanOneTokenAt /src
-                                /cur
-                                /ch
-                                /spBefore
-                                /atLineStart
-                                /prevTightIdent
+                        scanOneTokenAt /src
+                            /cur
+                            /ch
+                            /spBefore
+                            /atLineStart
+                            /prevTightIdent
                         case err em3Diag/d: return em3LexRes:err /d.
                         case ok tokStep/ts:
                             const tokKind/tk field /ts kind:.
@@ -388,9 +386,9 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
                             const em3Span/sp
                                 spanBetween /cur /nextCur.
                             if
-                                    isInnerDocViolation /tk
-                                        /sawSyntaxHeader
-                                        /sawCodeToken
+                                isInnerDocViolation /tk
+                                    /sawSyntaxHeader
+                                    /sawCodeToken
                                 return innerDocErr /sp.
                             match /tk
                                 case syntaxHeader em3Profile/p:

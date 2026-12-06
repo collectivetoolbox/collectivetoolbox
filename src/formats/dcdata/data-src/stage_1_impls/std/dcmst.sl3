@@ -124,9 +124,9 @@ v/tup: u64 u64 }/measureBinaryFrame l/dcVal/chars u64/start
     const u64/clen len /chars.
     let u64/endIdx add /start u64:1.
     while
-            and
-                lt /endIdx /clen
-                ne dcShortId get /chars /endIdx } } u32:204
+        and
+            lt /endIdx /clen
+            ne dcShortId get /chars /endIdx } } u32:204
         set /endIdx add /endIdx u64:1.
     const u64/nextIdx if lt /endIdx /clen } add /endIdx u64:1 } /clen.
     tupNew: /nextIdx u64:21 }.

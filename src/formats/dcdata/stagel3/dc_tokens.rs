@@ -1891,4 +1891,58 @@ pub v/b/verifySlurpy
             }
         }
     }
+
+    #[crate::ctb_test]
+    fn test_multiline_if_elif_and_match_condition_indents_one_level() -> Result<()>
+    {
+        let sl3_src = "\
+ns demo/cond_indent.
+
+: Checks wrapped multi-line `if` and `elif` header indentation.
+pub v/b/checkCondIndent l/u64/toks u64/alphaLongIdentifier
+        u64/betaLongIdentifier
+    if
+        or
+            eq len /toks } /alphaLongIdentifier
+            eq len /toks } /betaLongIdentifier
+        return true.
+    elif
+        and
+            gt len /toks } /alphaLongIdentifier
+            lt len /toks } /betaLongIdentifier
+        return true.
+    false.
+";
+        let sl3_fmt = format_sl3_source_strict(sl3_src)?;
+        assert_eq!(sl3_fmt, sl3_src);
+        assert_eq!(sl3_to_dc_tokens(&sl3_fmt)?, sl3_to_dc_tokens(sl3_src)?);
+
+        let sr3_src = "\
+ns demo/match_indent.
+
+: Sample enum for wrapped `match` scrutinee formatting.
+enum statusKind: :ready u64/code.
+
+: Helper returning `statusKind` with a long call signature.
+v/statusKind/resolveStatusKind u64/firstLongArgument
+        u64/secondLongArgument
+    if eq /firstLongArgument /secondLongArgument
+        statusKind:ready.
+    else
+        statusKind:code /firstLongArgument.
+
+: Checks wrapped multi-line `match` scrutinee indentation.
+pub v/u64/checkMatchIndent u64/firstLongArgument
+        u64/secondLongArgument
+    match
+        resolveStatusKind /firstLongArgument
+            wrapAdd /secondLongArgument u64:1
+        case ready: u64:0.
+        case code u64/v: /v.
+";
+        let sr3_fmt = format_sr3_source_strict(sr3_src)?;
+        assert_eq!(sr3_fmt, sr3_src);
+        assert_eq!(sr3_to_dc_tokens(&sr3_fmt)?, sr3_to_dc_tokens(sr3_src)?);
+        Ok(())
+    }
 }

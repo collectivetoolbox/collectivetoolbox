@@ -194,19 +194,15 @@ pub v/tup: b l/dcVal l/l/u8 u64 l/u8 }/parseUseImport l/lexTok/tokens
             set /origName /iw.
         const tup: b u64 }/pk peekSkipCommentsIdx /tokens /cur.
         if
+            and
+                field /pk u32:0
                 and
-                    field /pk u32:0
-                    and
-                        eq
-                            field
-                                get /tokens field /pk u32:1
-                                u32:0
-                            /tokWord
-                        eq
-                            field
-                                get /tokens field /pk u32:1
-                                u32:1
-                            b"as"
+                    eq
+                        field get /tokens field /pk u32:1 } } u32:0
+                        /tokWord
+                    eq
+                        field get /tokens field /pk u32:1 } } u32:1
+                        b"as"
             const tup: b l/dcVal b dcVal u64 l/u8 }/pcA
                 consumeCommentsIndentedPast /tokens /cur u64:0 false.
             if not field /pcA u32:0
@@ -357,11 +353,11 @@ v/tup: b l/dcVal u64 l/u8 }/parseSl3StructDecl l/lexTok/tokens u64/pos
     let u64/fieldCount u64:0.
     const tup: b u64 }/pk peekSkipCommentsIdx /tokens /cur.
     if
-            and
-                field /pk u32:0
-                eq
-                    field get /tokens field /pk u32:1 } } u32:5
-                    /headerLine
+        and
+            field /pk u32:0
+            eq
+                field get /tokens field /pk u32:1 } } u32:5
+                /headerLine
         const tup: b l/dcVal b dcVal u64 l/u8 }/pc0
             consumeCommentsIndentedPast /tokens /cur u64:0 false.
         if not field /pc0 u32:0
@@ -373,11 +369,9 @@ v/tup: b l/dcVal u64 l/u8 }/parseSl3StructDecl l/lexTok/tokens u64/pos
                 }.
         set /cur field /pc0 u32:4.
         if
-                and
-                    lt /cur len /tokens
-                    eq
-                        field get /tokens /cur } u32:0
-                        /tokDoubleColon
+            and
+                lt /cur len /tokens
+                eq field get /tokens /cur } u32:0 } /tokDoubleColon
             const lexTok/bt get /tokens /cur.
             return
                 tupNew:
@@ -601,9 +595,9 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopConstDecl l/lexTok/tokens
         b/hasDirDc dcVal/dirDc
     const u64/p1 add /p0 u64:1.
     if
-            and
-                lt /p1 len /tokens
-                eq field get /tokens /p1 } u32:0 } /tokWord
+        and
+            lt /p1 len /tokens
+            eq field get /tokens /p1 } u32:0 } /tokWord
         const l/u8/nw field get /tokens /p1 } u32:1.
         if startsWithBytes /nw b"v//"
             return
@@ -620,11 +614,11 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopConstDecl l/lexTok/tokens
                         }
                 }.
         if
+            or
+                eq /nw b"struct"
                 or
-                    eq /nw b"struct"
-                    or
-                        eq /nw b"brand"
-                        or eq /nw b"type" } eq /nw b"enum"
+                    eq /nw b"brand"
+                    or eq /nw b"type" } eq /nw b"enum"
             return
                 tupNew:
                     false l/dcVal: } /st
@@ -983,11 +977,11 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
     let l/dcVal/nsToks l/dcVal: dcShort u32:316 } }.
     let b/allowStdOverloads false.
     if
+        and
+            lt /pos len /tokens
             and
-                lt /pos len /tokens
-                and
-                    eq field get /tokens /pos } u32:0 } /tokWord
-                    eq field get /tokens /pos } u32:1 } b"ns"
+                eq field get /tokens /pos } u32:0 } /tokWord
+                eq field get /tokens /pos } u32:1 } b"ns"
         const lexTok/nsKw get /tokens /pos.
         if /pendingHasDc
             return
@@ -1077,9 +1071,9 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
             break.
         const lexTok/tok get /tokens /pos.
         if
-                and
-                    eq field /tok u32:0 } /tokWord
-                    eq field /tok u32:1 } b"use"
+            and
+                eq field /tok u32:0 } /tokWord
+                eq field /tok u32:1 } b"use"
             if /pendingHasDc
                 return
                     tupNew:

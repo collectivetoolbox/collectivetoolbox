@@ -248,9 +248,9 @@ pub v/srFlowState/intersectFlowStates srFlowState/a srFlowState/b
             case some u8/sbState:
                 const u8/joined
                     if
-                            or
-                                eq field /sa state: } /bufStateFrozen
-                                eq /sbState /bufStateFrozen
+                        or
+                            eq field /sa state: } /bufStateFrozen
+                            eq /sbState /bufStateFrozen
                         /bufStateFrozen.
                     else
                         /bufStateUnfrozen.
@@ -386,9 +386,9 @@ pub v/vTypeRes/checkAndCanonicalizeType srModuleSymReg/reg srType/ty
         u8/bufPolicy b/allowVoid b/allowNever srSpan/span
     const srType/canon
         match
-                canonicalizeSrType /ty
-                    regTypeEnv /reg field /reg forbidSlInternal:
-                    /span
+            canonicalizeSrType /ty
+                regTypeEnv /reg field /reg forbidSlInternal:
+                /span
             case ok srType/ct: /ct.
             case err s/e: return vTypeRes:err /e.
     if and not /allowVoid } eq /canon mkPrimType srTypeKind:primVoid
@@ -402,11 +402,11 @@ pub v/vTypeRes/checkAndCanonicalizeType srModuleSymReg/reg srType/ty
                     "'never' type is not allowed at "
                     formatSpan /span.
     match
-            checkSrTypeWellFormed /canon
-                regTypeDefs /reg
-                field /reg isStageR:
-                /bufPolicy
-                /span
+        checkSrTypeWellFormed /canon
+            regTypeDefs /reg
+            field /reg isStageR:
+            /bufPolicy
+            /span
         case ok: vTypeRes:ok /canon.
         case err s/e: vTypeRes:err /e.
 
@@ -517,11 +517,9 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
     const u8/k field /expr kind:.
     const srSpan/sp field /expr span:.
     if
-            or
-                eq /k /ekBool
-                or
-                    eq /k /ekBytes
-                    or eq /k /ekValueRef } eq /k /ekNop
+        or
+            eq /k /ekBool
+            or eq /k /ekBytes } or eq /k /ekValueRef } eq /k /ekNop
         return vVoidRes:ok.
     if eq /k /ekInt
         if not /isStageR
@@ -541,11 +539,11 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
                             formatSpan /sp.
         return vVoidRes:ok.
     if
+        or
+            eq /k /ekDctsString
             or
-                eq /k /ekDctsString
-                or
-                    eq /k /ekDcLit
-                    or eq /k /ekOptionNone } eq /k /ekErrorTag
+                eq /k /ekDcLit
+                or eq /k /ekOptionNone } eq /k /ekErrorTag
         if not /isStageR
             return
                 vVoidRes:err
@@ -586,25 +584,25 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
                         "Numeric 'conv' dialect mismatch at "
                         formatSpan /sp.
     if
+        or
+            eq /k /ekNamedStructNew
             or
-                eq /k /ekNamedStructNew
+                eq /k /ekEnumVariant
                 or
-                    eq /k /ekEnumVariant
+                    eq /k /ekOptionSome
                     or
-                        eq /k /ekOptionSome
+                        eq /k /ekResultOk
                         or
-                            eq /k /ekResultOk
+                            eq /k /ekResultErr
                             or
-                                eq /k /ekResultErr
+                                eq /k /ekNamedField
                                 or
-                                    eq /k /ekNamedField
+                                    eq /k /ekNamedWith
                                     or
-                                        eq /k /ekNamedWith
+                                        eq /k /ekWrapNominal
                                         or
-                                            eq /k /ekWrapNominal
-                                            or
-                                                eq /k /ekUnwrapNominal
-                                                eq /k /ekMatch
+                                            eq /k /ekUnwrapNominal
+                                            eq /k /ekMatch
         if not /isStageR
             return
                 vVoidRes:err
@@ -808,11 +806,9 @@ v/l/srSpan/collectCallSpans srExpr/expr
     let buf/srSpan/out bufNew srSpan: u64:8.
     const u8/k field /expr kind:.
     if
-            or
-                eq /k /ekCall
-                or
-                    eq /k /ekUnary
-                    or eq /k /ekBinary } eq /k /ekTernary
+        or
+            eq /k /ekCall
+            or eq /k /ekUnary } or eq /k /ekBinary } eq /k /ekTernary
         bufPush /out field /expr span:.
     foreach srExpr/a: field /expr args:
         bufExtend /out collectCallSpans /a.
@@ -861,10 +857,7 @@ pub v/srModValState/propagateStage1MayFault srModValState/vst
         let buf/srType/ps bufNew srType: len field /r params:.
         foreach srParam/p: field /r params:
             match
-                    canonicalizeSrType
-                        field /p ty:
-                        /tenv
-                        field /p span:
+                canonicalizeSrType field /p ty: } /tenv field /p span:
                 case ok srType/cp: bufPush /ps /cp.
                 case err s/_e: bufPush /ps field /p ty:.
         const routineKey/rk
@@ -881,19 +874,17 @@ pub v/srModValState/propagateStage1MayFault srModValState/vst
                     set /directFault true.
                 foreach srSpan/sp: collectCallSpans /b
                     foreach srResolvedCallSite/cs:
-                            field /vst resolvedCalls:
+                        field /vst resolvedCalls:
                         if eq field /cs span: } /sp
                             const srRoutineSig/csig
                                 field field /cs target: } sig:.
                             if field /csig mayFault:
                                 set /directFault true.
                             if
-                                    isNone
-                                        field
-                                            field
-                                                /cs
-                                                target:
-                                            namespace:
+                                isNone
+                                    field
+                                        field /cs target:
+                                        namespace:
                                 bufPush /callees
                                     structNew routineKey:
                                         name:

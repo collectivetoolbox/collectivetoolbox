@@ -116,14 +116,14 @@ v/vExprCheckRes/checkBufTargetExpr srModValState/vst srFlowState/flow
                 const option/srType/optTy
                     get field /expr types: } u64:0.
                 match
-                        tryCheckLocalBufTarget /vst
-                            /flow
-                            /ctx
-                            /optTy
-                            /name
-                            field /expr span:
-                            /opName
-                            /isFreeze
+                    tryCheckLocalBufTarget /vst
+                        /flow
+                        /ctx
+                        /optTy
+                        /name
+                        field /expr span:
+                        /opName
+                        /isFreeze
                     case some vExprCheckRes/res: return /res.
                     case none: nop.
             case dcId dc/_d: nop.
@@ -171,12 +171,7 @@ v/vExprCheckRes/checkLetExpr srModValState/vst srFlowState/flow
         if /isSr /bufPolicyStageRDirectOnly /bufPolicyLocalAllowed.
     const srType/canonTy
         match
-                checkAndCanonicalizeType /reg
-                    /rawTy
-                    /pol
-                    false
-                    false
-                    /sp
+            checkAndCanonicalizeType /reg /rawTy /pol false false /sp
             case ok srType/ct: /ct.
             case err s/e: return vExprCheckRes:err /e.
     const b/isBuf
@@ -256,9 +251,7 @@ v/vExprCheckRes/checkLetExpr srModValState/vst srFlowState/flow
                         }.
     if /isSr
         match
-                checkStagerValueTypeShape /canonTy
-                    regTypeDefs /reg
-                    /sp
+            checkStagerValueTypeShape /canonTy regTypeDefs /reg } /sp
             case err s/e: return vExprCheckRes:err /e.
             case ok: nop.
     let srModValState/curVst /vst.
@@ -330,9 +323,9 @@ v/vExprCheckRes/checkConstOrSetExpr srModValState/vst srFlowState/flow
     const s/name field /expr strVal:.
     if eq field /expr kind: } /ekConst
         if
-                and
-                    field /reg forbidSlInternal:
-                    isStagelInternalName /name
+            and
+                field /reg forbidSlInternal:
+                isStagelInternalName /name
             return
                 vExprCheckRes:err
                     cat
@@ -357,19 +350,19 @@ v/vExprCheckRes/checkConstOrSetExpr srModValState/vst srFlowState/flow
             if /isSr /bufPolicyDisallowed /bufPolicyLocalAllowed.
         const srType/canonTy
             match
-                    checkAndCanonicalizeType /reg
-                        /rawTy
-                        /pol
-                        false
-                        false
-                        /sp
+                checkAndCanonicalizeType /reg
+                    /rawTy
+                    /pol
+                    false
+                    false
+                    /sp
                 case ok srType/ct: /ct.
                 case err s/e: return vExprCheckRes:err /e.
         if /isSr
             match
-                    checkStagerValueTypeShape /canonTy
-                        regTypeDefs /reg
-                        /sp
+                checkStagerValueTypeShape /canonTy
+                    regTypeDefs /reg
+                    /sp
                 case err s/e: return vExprCheckRes:err /e.
                 case ok: nop.
         const srExpr/valE
@@ -461,12 +454,12 @@ v/vExprCheckRes/checkConstOrSetExpr srModValState/vst srFlowState/flow
             const u8/pol
                 if /isSr /bufPolicyDisallowed /bufPolicyLocalAllowed.
             match
-                    checkAndCanonicalizeType /reg
-                        /ann
-                        /pol
-                        false
-                        false
-                        /sp
+                checkAndCanonicalizeType /reg
+                    /ann
+                    /pol
+                    false
+                    false
+                    /sp
                 case err s/e: return vExprCheckRes:err /e.
                 case ok srType/ca:
                     if ne /ca field /entry ty:
@@ -508,9 +501,9 @@ v/vExprCheckRes/checkConstOrSetExpr srModValState/vst srFlowState/flow
                             formatSpan /sp.
             let srBodyCtx/nctx field /vok ctx:.
             if
-                    u64ListContains
-                        field /nctx outerIds:
-                        field /entry id:
+                u64ListContains
+                    field /nctx outerIds:
+                    field /entry id:
                 set /nctx
                     with /nctx alwaysWritten:
                         u64ListAddUnique
@@ -548,14 +541,12 @@ v/vExprCheckRes/applyNestedCallEffects srModValState/vst
                                 formatSpan /sp
                                 " before captured 'let' is assigned".
                 if
-                        and
+                    and
+                        u64ListContains field /ctx outerIds: } /cid
+                        not
                             u64ListContains
-                                field /ctx outerIds:
+                                field /ctx alwaysWritten:
                                 /cid
-                            not
-                                u64ListContains
-                                    field /ctx alwaysWritten:
-                                    /cid
                     set /ctx
                         with /ctx capturedReads:
                             u64ListAddUnique
@@ -614,9 +605,9 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst
     match field /expr sym:
         case ident s/name:
             if
-                    and
-                        field /reg forbidSlInternal:
-                        isStagelInternalName /name
+                and
+                    field /reg forbidSlInternal:
+                    isStagelInternalName /name
                 return
                     vExprCheckRes:err
                         cat
@@ -627,12 +618,12 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst
             match lookupNestedVerb /vst /name
                 case some srVerbTarget/vt:
                     match
-                            sigCheckCallArgTypes
-                                field /vt sig:
-                                /argTys
-                                cat "Nested routine '" /name "'"
-                                cat "nested routine '" /name "'"
-                                /sp
+                        sigCheckCallArgTypes
+                            field /vt sig:
+                            /argTys
+                            cat "Nested routine '" /name "'"
+                            cat "nested routine '" /name "'"
+                            /sp
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
                     set /ctx
@@ -687,9 +678,9 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst
                         case some s/n: /n.
                         case none: "".
                 if
-                        and
-                            field /reg forbidSlInternal:
-                            field /ssig mayFault:
+                    and
+                        field /reg forbidSlInternal:
+                        field /ssig mayFault:
                     return
                         vExprCheckRes:err
                             cat
@@ -698,11 +689,11 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst
                                 "' cannot recurse in StageR at "
                                 formatSpan /sp.
                 match
-                        sigCheckCallArgTypes /ssig
-                            /argTys
-                            cat "Self-call to '" /sname "'"
-                            cat "self-call to '" /sname "'"
-                            /sp
+                    sigCheckCallArgTypes /ssig
+                        /argTys
+                        cat "Self-call to '" /sname "'"
+                        cat "self-call to '" /sname "'"
+                        /sp
                     case err s/e: return vExprCheckRes:err /e.
                     case ok: nop.
                 const srResolvedCall/rc
@@ -738,12 +729,12 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst
                 case some srResolvedCall/rc:
                     const srRoutineSig/rsig field /rc sig:.
                     if
-                            and
-                                field /reg forbidSlInternal:
-                                or
-                                    isStagelInternalName
-                                        field /rc routineName:
-                                    field /rsig mayFault:
+                        and
+                            field /reg forbidSlInternal:
+                            or
+                                isStagelInternalName
+                                    field /rc routineName:
+                                field /rsig mayFault:
                         return
                             vExprCheckRes:err
                                 cat
@@ -756,17 +747,17 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst
                                                 "rbidden at "
                                     formatSpan /sp.
                     match
-                            sigCheckCallArgTypes /rsig
-                                /argTys
-                                cat
-                                    "Routine 'dc//"
-                                    formatDcShorthand /d
-                                    "'"
-                                cat
-                                    "routine 'dc//"
-                                    formatDcShorthand /d
-                                    "'"
-                                /sp
+                        sigCheckCallArgTypes /rsig
+                            /argTys
+                            cat
+                                "Routine 'dc//"
+                                formatDcShorthand /d
+                                "'"
+                            cat
+                                "routine 'dc//"
+                                formatDcShorthand /d
+                                "'"
+                            /sp
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
                     const srModValState/nvst
@@ -881,10 +872,10 @@ v/vModStateRes/validateNestedRoutineAtDecl srModValState/initVst
         case ok srExprCheckOk/bok:
             let srModValState/afterVst field /bok vst:.
             match
-                    slice
-                        field /afterVst localScopes:
-                        u64:0
-                        /depthBefore
+                slice
+                    field /afterVst localScopes:
+                    u64:0
+                    /depthBefore
                 case some l/srVarScope/trimmed:
                     set /afterVst
                         with /afterVst localScopes: /trimmed.
@@ -921,7 +912,7 @@ v/vModStateRes/validateNestedRoutineAtDecl srModValState/initVst
                 bufNew srNestedSummary:
                     len field /afterVst nestedSummaries:.
             foreach srNestedSummary/sm:
-                    field /afterVst nestedSummaries:
+                field /afterVst nestedSummaries:
                 if eq field /sm id: } /nid
                     bufPush /sbuf
                         structNew srNestedSummary:
@@ -958,9 +949,9 @@ v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                     const s/rn field /r name:.
                     const srSpan/rsp field /r span:.
                     if
-                            and
-                                field /reg forbidSlInternal:
-                                isStagelInternalName /rn
+                        and
+                            field /reg forbidSlInternal:
+                            isStagelInternalName /rn
                         set /preErr
                             cat
                                 "StageL-internal nested routine '"
@@ -969,11 +960,11 @@ v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                                 formatSpan /rsp.
                         break.
                     if
+                        or
+                            field /r isPub:
                             or
-                                field /r isPub:
-                                or
-                                    field /r pubDcSyntax:
-                                    isSome field /r dcId:
+                                field /r pubDcSyntax:
+                                isSome field /r dcId:
                         set /preErr
                             cat
                                 "Nested routine '"
@@ -995,29 +986,29 @@ v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                         else
                             /bufPolicyLocalAllowed.
                     match
-                            checkAndCanonicalizeType /reg
-                                field /r returnType:
-                                /retPol
-                                true
-                                true
-                                /rsp
+                        checkAndCanonicalizeType /reg
+                            field /r returnType:
+                            /retPol
+                            true
+                            true
+                            /rsp
                         case err s/e2:
                             set /preErr /e2.
                             break.
                         case ok srType/cret:
                             match
-                                    canonicalizeRoutineParams /reg
-                                        /rn
-                                        field /r params:
-                                        /retPol
+                                canonicalizeRoutineParams /reg
+                                    /rn
+                                    field /r params:
+                                    /retPol
                                 case err s/e3:
                                     set /preErr /e3.
                                     break.
                                 case ok l/srType/ptys:
                                     match
-                                            checkSlurpyParamEnd /ptys
-                                                /isSr
-                                                field /r isSlurpy:
+                                        checkSlurpyParamEnd /ptys
+                                            /isSr
+                                            field /r isSlurpy:
                                         case some s/se:
                                             set /preErr /se.
                                             break.
@@ -1127,7 +1118,7 @@ v/vExprCheckRes/verifyBlockNestedCaptures srModValState/initVst
             let l/u64/reads field /sm capturedReads:.
             foreach u64/cal: field /sm calledNested:
                 foreach srNestedSummary/csm:
-                        field /vst nestedSummaries:
+                    field /vst nestedSummaries:
                     if eq field /csm id: } /cal
                         foreach u64/rid: field /csm capturedReads:
                             if not u64ListContains /reads /rid
@@ -1143,10 +1134,10 @@ v/vExprCheckRes/verifyBlockNestedCaptures srModValState/initVst
             if eq field /sm id: } field /pc nid:
                 foreach u64/reqId: field /sm capturedReads:
                     if
-                            not
-                                u64ListContains
-                                    field /pc assignedAtCall:
-                                    /reqId
+                        not
+                            u64ListContains
+                                field /pc assignedAtCall:
+                                /reqId
                         return
                             vExprCheckRes:err
                                 cat
@@ -1154,14 +1145,14 @@ v/vExprCheckRes/verifyBlockNestedCaptures srModValState/initVst
                                     formatSpan field /pc span:
                                     " reads uninitialized variable".
                     if
-                            and
+                        and
+                            u64ListContains
+                                field /ctx outerIds:
+                                /reqId
+                            not
                                 u64ListContains
-                                    field /ctx outerIds:
+                                    field /ctx alwaysWritten:
                                     /reqId
-                                not
-                                    u64ListContains
-                                        field /ctx alwaysWritten:
-                                        /reqId
                         set /ctx
                             with /ctx capturedReads:
                                 u64ListAddUnique
@@ -1184,16 +1175,15 @@ v/vExprCheckRes/verifyBlockNestedCaptures srModValState/initVst
                         case none: nop.
                         case some srVerbTarget/vt:
                             if
-                                    not
-                                        u64ListContains /calledNids
-                                            field /vt id:
+                                not
+                                    u64ListContains /calledNids
+                                        field /vt id:
                                 match
-                                        checkUncalledNestedCaptures
-                                            /vst
-                                            /flow
-                                            /curLocals
-                                            field /vt id:
-                                            field /r name:
+                                    checkUncalledNestedCaptures /vst
+                                        /flow
+                                        /curLocals
+                                        field /vt id:
+                                        field /r name:
                                     case some s/errMsg:
                                         return
                                             vExprCheckRes:err /errMsg.
@@ -1216,9 +1206,9 @@ v/option/s/checkUncalledNestedCaptures srModValState/vst
             foreach u64/cid: field /sm capturedReads:
                 foreach srBindingEntry/be: /curLocals
                     if
-                            and
-                                eq field /be id: } /cid
-                                not flowIsAssigned /flow /cid
+                        and
+                            eq field /be id: } /cid
+                            not flowIsAssigned /flow /cid
                         return
                             option/s:some
                                 cat
@@ -1312,13 +1302,13 @@ v/vExprCheckRes/checkBlockExpr srModValState/initVst
                 foreach srBindingEntry/be: field /sc vars:
                     bufPush /obuf field /be id:.
             match
-                    validateNestedRoutineAtDecl /vst
-                        /nr
-                        field /vt id:
-                        field field /vt sig: } params:
-                        field field /vt sig: } returnType:
-                        /flow
-                        bufFreeze /obuf
+                validateNestedRoutineAtDecl /vst
+                    /nr
+                    field /vt id:
+                    field field /vt sig: } params:
+                    field field /vt sig: } returnType:
+                    /flow
+                    bufFreeze /obuf
                 case err s/e: return vExprCheckRes:err /e.
                 case ok srModValState/nvst: set /vst /nvst.
             if /isLast set /lastTy mkPrimType srTypeKind:primVoid.
@@ -1337,11 +1327,11 @@ v/vExprCheckRes/checkBlockExpr srModValState/initVst
     const srType/rawBlockTy if /terminated /neverTy /lastTy.
     const srExprCheckOk/vok
         match
-                verifyBlockNestedCaptures /vst
-                    /flow
-                    /ctx
-                    /exprs
-                    /rawBlockTy
+            verifyBlockNestedCaptures /vst
+                /flow
+                /ctx
+                /exprs
+                /rawBlockTy
             case err s/e: return vExprCheckRes:err /e.
             case ok srExprCheckOk/vo: /vo.
     set /vst field /vok vst:.
@@ -1366,9 +1356,9 @@ v/vExprCheckRes/checkBlockExpr srModValState/initVst
         case none: nop.
     set /vst with /vst pendingNestedCalls: /savedPending.
     if
-            and
-                field field /vst reg: } isStageR:
-                typeIsOrContainsBuf field /vok ty:
+        and
+            field field /vst reg: } isStageR:
+            typeIsOrContainsBuf field /vok ty:
         return
             vExprCheckRes:err
                 cat
@@ -1413,10 +1403,10 @@ v/vExprCheckRes/checkIfOrLoopExpr srModValState/initVst
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         if
-                not
-                    or
-                        eq field /cok ty: } /bTy
-                        eq field /cok ty: } /neverTy
+            not
+                or
+                    eq field /cok ty: } /bTy
+                    eq field /cok ty: } /neverTy
             return
                 vExprCheckRes:err
                     cat
@@ -1426,35 +1416,33 @@ v/vExprCheckRes/checkIfOrLoopExpr srModValState/initVst
         const srFlowState/baseFlow field /cok flow:.
         const srExprCheckOk/tok
             match
-                    checkExpr
-                        field /cok vst:
-                        /baseFlow
-                        forkChildCtx /baseCtx
-                            field /baseCtx inTail:
-                            field /baseCtx loopDepth:
-                            field /baseCtx loopProtectedBufs:
-                        /thenE
+                checkExpr
+                    field /cok vst:
+                    /baseFlow
+                    forkChildCtx /baseCtx
+                        field /baseCtx inTail:
+                        field /baseCtx loopDepth:
+                        field /baseCtx loopProtectedBufs:
+                    /thenE
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         const srExprCheckOk/eok
             match
-                    checkExpr
-                        field /tok vst:
-                        /baseFlow
-                        forkChildCtx /baseCtx
-                            field /baseCtx inTail:
-                            field /baseCtx loopDepth:
-                            field /baseCtx loopProtectedBufs:
-                        /elseE
+                checkExpr
+                    field /tok vst:
+                    /baseFlow
+                    forkChildCtx /baseCtx
+                        field /baseCtx inTail:
+                        field /baseCtx loopDepth:
+                        field /baseCtx loopProtectedBufs:
+                    /elseE
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         const srType/tTy field /tok ty:.
         const srType/eTy field /eok ty:.
         if
-                and /isSr
-                    or
-                        typeIsOrContainsBuf /tTy
-                        typeIsOrContainsBuf /eTy
+            and /isSr
+                or typeIsOrContainsBuf /tTy } typeIsOrContainsBuf /eTy
             return
                 vExprCheckRes:err
                     cat
@@ -1566,10 +1554,10 @@ v/vExprCheckRes/checkIfOrLoopExpr srModValState/initVst
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         if
-                not
-                    or
-                        eq field /cok ty: } /bTy
-                        eq field /cok ty: } /neverTy
+            not
+                or
+                    eq field /cok ty: } /bTy
+                    eq field /cok ty: } /neverTy
             return
                 vExprCheckRes:err
                     cat
@@ -1583,21 +1571,21 @@ v/vExprCheckRes/checkIfOrLoopExpr srModValState/initVst
                 set /prot u64ListAddUnique /prot field /bs id:.
         const srExprCheckOk/bok
             match
-                    checkExpr
-                        field /cok vst:
-                        /baseFlow
-                        forkChildCtx /baseCtx
-                            false
-                            wrapAdd field /baseCtx loopDepth: } u64:1
-                            /prot
-                        /bodyE
+                checkExpr
+                    field /cok vst:
+                    /baseFlow
+                    forkChildCtx /baseCtx
+                        false
+                        wrapAdd field /baseCtx loopDepth: } u64:1
+                        /prot
+                    /bodyE
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         if
-                not
-                    or
-                        eq field /bok ty: } /voidTy
-                        eq field /bok ty: } /neverTy
+            not
+                or
+                    eq field /bok ty: } /voidTy
+                    eq field /bok ty: } /neverTy
             return
                 vExprCheckRes:err
                     cat
@@ -1659,19 +1647,19 @@ v/vExprCheckRes/checkForEachExpr srModValState/initVst
             case none: return vExprCheckRes:err "Malformed 'foreach'".
     const srType/canonElem
         match
-                checkAndCanonicalizeType /reg
-                    /rawElem
-                    /bufPolicyDisallowed
-                    false
-                    false
-                    /sp
+            checkAndCanonicalizeType /reg
+                /rawElem
+                /bufPolicyDisallowed
+                false
+                false
+                /sp
             case ok srType/ct: /ct.
             case err s/e: return vExprCheckRes:err /e.
     if /isSr
         match
-                checkStagerValueTypeShape /canonElem
-                    regTypeDefs /reg
-                    /sp
+            checkStagerValueTypeShape /canonElem
+                regTypeDefs /reg
+                /sp
             case err s/e: return vExprCheckRes:err /e.
             case ok: nop.
     const srExpr/listE
@@ -1749,10 +1737,10 @@ v/vExprCheckRes/checkForEachExpr srModValState/initVst
                     set /nvst with /nvst localScopes: /kept.
                 case none: nop.
             if
-                    not
-                        or
-                            eq field /bok ty: } /voidTy
-                            eq field /bok ty: } /neverTy
+                not
+                    or
+                        eq field /bok ty: } /voidTy
+                        eq field /bok ty: } /neverTy
                 return
                     vExprCheckRes:err
                         cat
@@ -1937,9 +1925,9 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
                     case some srParam/bp:
                         const s/bn field /bp name:.
                         if
-                                and
-                                    field /reg forbidSlInternal:
-                                    isStagelInternalName /bn
+                            and
+                                field /reg forbidSlInternal:
+                                isStagelInternalName /bn
                             set /armErr
                                 cat
                                     "StageL-internal match binding '"
@@ -1955,12 +1943,12 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
                                     formatSpan field /bp span:.
                             break.
                         match
-                                checkAndCanonicalizeType /reg
-                                    field /bp ty:
-                                    /bufPolicyDisallowed
-                                    false
-                                    false
-                                    field /bp span:
+                            checkAndCanonicalizeType /reg
+                                field /bp ty:
+                                /bufPolicyDisallowed
+                                false
+                                false
+                                field /bp span:
                             case err s/e:
                                 set /armErr /e.
                                 break.
@@ -2029,10 +2017,10 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
                 set /vst field /aok vst:.
                 if /pushedScope
                     match
-                            slice
-                                field /vst localScopes:
-                                u64:0
-                                /depthBefore
+                        slice
+                            field /vst localScopes:
+                            u64:0
+                            /depthBefore
                         case some l/srVarScope/kept:
                             set /vst with /vst localScopes: /kept.
                         case none: nop.
@@ -2119,13 +2107,13 @@ v/vExprCheckRes/finishMatchExhaustivenessAndJoin srModValState/initVst
                                 concat "in exhaustive 'match' at" " "
                             formatSpan /sp.
             match
-                    checkExpr /vst
-                        /baseFlow
-                        forkChildCtx /ctx
-                            field /ctx inTail:
-                            field /ctx loopDepth:
-                            field /ctx loopProtectedBufs:
-                        /fbE
+                checkExpr /vst
+                    /baseFlow
+                    forkChildCtx /ctx
+                        field /ctx inTail:
+                        field /ctx loopDepth:
+                        field /ctx loopProtectedBufs:
+                    /fbE
                 case err s/e:
                     const l/matchBranchOut/_u bufFreeze /branches.
                     return vExprCheckRes:err /e.
@@ -2271,12 +2259,12 @@ v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
                             vExprCheckRes:err "Malformed list".
         const srType/canonEl
             match
-                    checkAndCanonicalizeType /reg
-                        /rawEl
-                        /bufPolicyDisallowed
-                        false
-                        false
-                        /sp
+                checkAndCanonicalizeType /reg
+                    /rawEl
+                    /bufPolicyDisallowed
+                    false
+                    false
+                    /sp
                 case ok srType/t: /t.
                 case err s/e:
                     return
@@ -2291,9 +2279,9 @@ v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
                             formatSpan /sp.
         if /isSr
             match
-                    checkStagerValueTypeShape /canonEl
-                        regTypeDefs /reg
-                        /sp
+                checkStagerValueTypeShape /canonEl
+                    regTypeDefs /reg
+                    /sp
                 case err s/e:
                     return
                         option/vExprCheckRes:some
@@ -2627,13 +2615,13 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                 case dcId dc/d: srTypeRef:dcId /d.
         const srType/canonEnum
             match
-                    canonicalizeSrType
-                        structNew srType:
-                            kind: srTypeKind:nominalRef /rawRef
-                            args: l/srType: }
-                        }
-                        regTypeEnv /reg field /reg forbidSlInternal:
-                        /sp
+                canonicalizeSrType
+                    structNew srType:
+                        kind: srTypeKind:nominalRef /rawRef
+                        args: l/srType: }
+                    }
+                    regTypeEnv /reg field /reg forbidSlInternal:
+                    /sp
                 case ok srType/ct: /ct.
                 case err s/e:
                     return
@@ -2794,19 +2782,19 @@ v/option/vExprCheckRes/tryCheckWrapperOrProjExpr srModValState/initVst
                         option/vExprCheckRes:some
                             vExprCheckRes:err "Malformed option:none".
         match
-                checkAndCanonicalizeType /reg
-                    /rawIn
-                    /bufPolicyDisallowed
-                    false
-                    false
-                    /sp
+            checkAndCanonicalizeType /reg
+                /rawIn
+                /bufPolicyDisallowed
+                false
+                false
+                /sp
             case err s/e:
                 return option/vExprCheckRes:some vExprCheckRes:err /e.
             case ok srType/cin:
                 match
-                        checkStagerValueTypeShape /cin
-                            regTypeDefs /reg
-                            /sp
+                    checkStagerValueTypeShape /cin
+                        regTypeDefs /reg
+                        /sp
                     case err s/e2:
                         return
                             option/vExprCheckRes:some
@@ -2825,9 +2813,9 @@ v/option/vExprCheckRes/tryCheckWrapperOrProjExpr srModValState/initVst
                                                 /cin
                                     }.
     if
-            or
-                eq /k /ekOptionSome
-                or eq /k /ekResultOk } eq /k /ekResultErr
+        or
+            eq /k /ekOptionSome
+            or eq /k /ekResultOk } eq /k /ekResultErr
         if not /isSr
             return
                 option/vExprCheckRes:some
@@ -2843,12 +2831,12 @@ v/option/vExprCheckRes/tryCheckWrapperOrProjExpr srModValState/initVst
         const b/allowVoid ne /k /ekOptionSome.
         const srType/cin
             match
-                    checkAndCanonicalizeType /reg
-                        /rawIn
-                        /bufPolicyDisallowed
-                        /allowVoid
-                        false
-                        /sp
+                checkAndCanonicalizeType /reg
+                    /rawIn
+                    /bufPolicyDisallowed
+                    /allowVoid
+                    false
+                    /sp
                 case ok srType/t: /t.
                 case err s/e:
                     return
@@ -2856,9 +2844,7 @@ v/option/vExprCheckRes/tryCheckWrapperOrProjExpr srModValState/initVst
                             vExprCheckRes:err /e.
         if ne /cin /voidTy
             match
-                    checkStagerValueTypeShape /cin
-                        regTypeDefs /reg
-                        /sp
+                checkStagerValueTypeShape /cin regTypeDefs /reg } /sp
                 case err s/e2:
                     return
                         option/vExprCheckRes:some
@@ -2986,9 +2972,9 @@ v/option/vExprCheckRes/tryCheckWrapperOrProjExpr srModValState/initVst
                     match /tr
                         case canon srCanonTypeKey/ck:
                             match
-                                    findPosStructDef
-                                        field /reg structDefs:
-                                        /ck
+                                findPosStructDef
+                                    field /reg structDefs:
+                                    /ck
                                 case some srPosStructDef/sd:
                                     field /sd fields:.
                                 case none:
@@ -3083,10 +3069,10 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             vExprCheckRes:err /e.
         if eq /k /ekNamedField
             match
-                    checkNamedFieldType /reg
-                        field /bok ty:
-                        field /expr strVal:
-                        /sp
+                checkNamedFieldType /reg
+                    field /bok ty:
+                    field /expr strVal:
+                    /sp
                 case err s/e:
                     return
                         option/vExprCheckRes:some
@@ -3105,11 +3091,11 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                                 "Malformed named 'with'".
         const srExprCheckOk/vok
             match
-                    checkSubexpr
-                        field /bok vst:
-                        field /bok flow:
-                        field /bok ctx:
-                        /valE
+                checkSubexpr
+                    field /bok vst:
+                    field /bok flow:
+                    field /bok ctx:
+                    /valE
                 case ok srExprCheckOk/o: /o.
                 case err s/e:
                     return
@@ -3123,11 +3109,11 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             "Linear 'buf//T' forbidden in 'with' at "
                             formatSpan /sp.
         match
-                checkNamedWithType /reg
-                    field /bok ty:
-                    field /expr strVal:
-                    field /vok ty:
-                    /sp
+            checkNamedWithType /reg
+                field /bok ty:
+                field /expr strVal:
+                field /vok ty:
+                /sp
             case err s/e:
                 return option/vExprCheckRes:some vExprCheckRes:err /e.
             case ok srType/wty:
@@ -3146,12 +3132,12 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             vExprCheckRes:err "Malformed bufNew".
         const srType/canonEl
             match
-                    checkAndCanonicalizeType /reg
-                        /rawEl
-                        /pol
-                        false
-                        false
-                        /sp
+                checkAndCanonicalizeType /reg
+                    /rawEl
+                    /pol
+                    false
+                    false
+                    /sp
                 case ok srType/t: /t.
                 case err s/e:
                     return
@@ -3166,9 +3152,9 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             formatSpan /sp.
         if /isSr
             match
-                    checkStagerValueTypeShape /canonEl
-                        regTypeDefs /reg
-                        /sp
+                checkStagerValueTypeShape /canonEl
+                    regTypeDefs /reg
+                    /sp
                 case err s/e:
                     return
                         option/vExprCheckRes:some
@@ -3186,12 +3172,12 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                 return option/vExprCheckRes:some vExprCheckRes:err /e.
             case ok srExprCheckOk/cok:
                 if
-                        not
-                            or
-                                eq
-                                    field /cok ty:
-                                    mkPrimType srTypeKind:primU64
-                                eq field /cok ty: } /neverTy
+                    not
+                        or
+                            eq
+                                field /cok ty:
+                                mkPrimType srTypeKind:primU64
+                            eq field /cok ty: } /neverTy
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:err
@@ -3283,11 +3269,11 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             vExprCheckRes:err /e.
         if eq /k /ekConv
             match
-                    checkConvType /reg
-                        ne field /expr auxU32: } u32:0
-                        field /iok ty:
-                        /rawDst
-                        /sp
+                checkConvType /reg
+                    ne field /expr auxU32: } u32:0
+                    field /iok ty:
+                    /rawDst
+                    /sp
                 case err s/e:
                     return
                         option/vExprCheckRes:some
@@ -3305,12 +3291,12 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             formatSpan /sp.
         const srType/dstTy
             match
-                    checkAndCanonicalizeType /reg
-                        /rawDst
-                        /bufPolicyDisallowed
-                        false
-                        false
-                        /sp
+                checkAndCanonicalizeType /reg
+                    /rawDst
+                    /bufPolicyDisallowed
+                    false
+                    false
+                    /sp
                 case ok srType/t: /t.
                 case err s/e:
                     return
@@ -3325,12 +3311,12 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             formatSpan /sp.
         if ne field /iok ty: } /neverTy
             if
-                    not
-                        and
-                            isStageLInt field /iok ty:
-                            eq
-                                stageLBitWidth field /iok ty:
-                                stageLBitWidth /dstTy
+                not
+                    and
+                        isStageLInt field /iok ty:
+                        eq
+                            stageLBitWidth field /iok ty:
+                            stageLBitWidth /dstTy
                 return
                     option/vExprCheckRes:some
                         vExprCheckRes:err
@@ -3364,13 +3350,13 @@ v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
     if eq /sid u32:2543
         const srExprCheckOk/lok
             match
-                    checkBufTargetExpr /initVst
-                        /initFlow
-                        /initCtx
-                        /opnd
-                        "len"
-                        false
-                        false
+                checkBufTargetExpr /initVst
+                    /initFlow
+                    /initCtx
+                    /opnd
+                    "len"
+                    false
+                    false
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         const srType/ot field /lok ty:.
@@ -3393,13 +3379,13 @@ v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
     if eq /sid u32:2585
         const srExprCheckOk/fok
             match
-                    checkBufTargetExpr /initVst
-                        /initFlow
-                        /initCtx
-                        /opnd
-                        "bufFreeze"
-                        /isSr
-                        true
+                checkBufTargetExpr /initVst
+                    /initFlow
+                    /initCtx
+                    /opnd
+                    "bufFreeze"
+                    /isSr
+                    true
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         if eq field /fok ty: } /neverTy
@@ -3465,10 +3451,10 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         if
-                not
-                    or
-                        eq field /lok ty: } /bTy
-                        eq field /lok ty: } /neverTy
+            not
+                or
+                    eq field /lok ty: } /bTy
+                    eq field /lok ty: } /neverTy
             return
                 vExprCheckRes:err
                     cat "'and'//'or' requires 'b' at " formatSpan /sp.
@@ -3476,21 +3462,21 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         const srFlowState/baseFlow field /lok flow:.
         const srExprCheckOk/rok
             match
-                    checkExpr
-                        field /lok vst:
-                        /baseFlow
-                        forkChildCtx /baseCtx
-                            false
-                            field /baseCtx loopDepth:
-                            field /baseCtx loopProtectedBufs:
-                        /rhs
+                checkExpr
+                    field /lok vst:
+                    /baseFlow
+                    forkChildCtx /baseCtx
+                        false
+                        field /baseCtx loopDepth:
+                        field /baseCtx loopProtectedBufs:
+                    /rhs
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         if
-                not
-                    or
-                        eq field /rok ty: } /bTy
-                        eq field /rok ty: } /neverTy
+            not
+                or
+                    eq field /rok ty: } /bTy
+                    eq field /rok ty: } /neverTy
             return
                 vExprCheckRes:err
                     cat "'and'//'or' requires 'b' at " formatSpan /sp.
@@ -3523,22 +3509,22 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         const s/opn if eq /sid u32:2582 } "bufPush" "bufExtend".
         const srExprCheckOk/bok
             match
-                    checkBufTargetExpr /initVst
-                        /initFlow
-                        /initCtx
-                        /lhs
-                        /opn
-                        true
-                        false
+                checkBufTargetExpr /initVst
+                    /initFlow
+                    /initCtx
+                    /lhs
+                    /opn
+                    true
+                    false
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         const srExprCheckOk/vok
             match
-                    checkSubexpr
-                        field /bok vst:
-                        field /bok flow:
-                        field /bok ctx:
-                        /rhs
+                checkSubexpr
+                    field /bok vst:
+                    field /bok flow:
+                    field /bok ctx:
+                    /rhs
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         if eq field /bok ty: } /neverTy
@@ -3576,35 +3562,35 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         const b/isTot eq /sid u32:2563.
         const srExprCheckOk/lok
             match
-                    checkBufTargetExpr /initVst
-                        /initFlow
-                        /initCtx
-                        /lhs
-                        "get"
-                        false
-                        false
+                checkBufTargetExpr /initVst
+                    /initFlow
+                    /initCtx
+                    /lhs
+                    "get"
+                    false
+                    false
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         const srExprCheckOk/rok
             match
-                    checkSubexpr
-                        field /lok vst:
-                        field /lok flow:
-                        field /lok ctx:
-                        /rhs
+                checkSubexpr
+                    field /lok vst:
+                    field /lok flow:
+                    field /lok ctx:
+                    /rhs
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         const srType/lty field /lok ty:.
         const srType/rty field /rok ty:.
         if
+            and
+                not /isTot
                 and
-                    not /isTot
-                    and
-                        not /isSr
-                        isSome
-                            lookupRoutineCands
-                                field /reg routineCandidates:
-                                "get"
+                    not /isSr
+                    isSome
+                        lookupRoutineCands
+                            field /reg routineCandidates:
+                            "get"
             const b/seqB
                 match field /lty kind:
                     case list: true.
@@ -3669,11 +3655,11 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
             case err s/e: return vExprCheckRes:err /e.
     const srExprCheckOk/rok
         match
-                checkSubexpr
-                    field /lok vst:
-                    field /lok flow:
-                    field /lok ctx:
-                    /rhs
+            checkSubexpr
+                field /lok vst:
+                field /lok flow:
+                field /lok ctx:
+                /rhs
             case ok srExprCheckOk/o: /o.
             case err s/e: return vExprCheckRes:err /e.
     checkBinaryOpType
@@ -3732,20 +3718,20 @@ v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
                 case err s/e: return vExprCheckRes:err /e.
         const srExprCheckOk/o1
             match
-                    checkSubexpr
-                        field /o0 vst:
-                        field /o0 flow:
-                        field /o0 ctx:
-                        /a1
+                checkSubexpr
+                    field /o0 vst:
+                    field /o0 flow:
+                    field /o0 ctx:
+                    /a1
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         const srExprCheckOk/o2
             match
-                    checkSubexpr
-                        field /o1 vst:
-                        field /o1 flow:
-                        field /o1 ctx:
-                        /a2
+                checkSubexpr
+                    field /o1 vst:
+                    field /o1 flow:
+                    field /o1 ctx:
+                    /a2
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         return
@@ -3761,31 +3747,31 @@ v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
     const b/isTot eq /sid u32:2565.
     const srExprCheckOk/o0
         match
-                checkBufTargetExpr /initVst
-                    /initFlow
-                    /initCtx
-                    /a0
-                    "bufSet"
-                    true
-                    false
+            checkBufTargetExpr /initVst
+                /initFlow
+                /initCtx
+                /a0
+                "bufSet"
+                true
+                false
             case ok srExprCheckOk/o: /o.
             case err s/e: return vExprCheckRes:err /e.
     const srExprCheckOk/o1
         match
-                checkSubexpr
-                    field /o0 vst:
-                    field /o0 flow:
-                    field /o0 ctx:
-                    /a1
+            checkSubexpr
+                field /o0 vst:
+                field /o0 flow:
+                field /o0 ctx:
+                /a1
             case ok srExprCheckOk/o: /o.
             case err s/e: return vExprCheckRes:err /e.
     const srExprCheckOk/o2
         match
-                checkSubexpr
-                    field /o1 vst:
-                    field /o1 flow:
-                    field /o1 ctx:
-                    /a2
+            checkSubexpr
+                field /o1 vst:
+                field /o1 flow:
+                field /o1 ctx:
+                /a2
             case ok srExprCheckOk/o: /o.
             case err s/e: return vExprCheckRes:err /e.
     if not typesCompatible field /o1 ty: } /u64Ty
@@ -3901,9 +3887,9 @@ pub v/vExprCheckRes/checkExpr srModValState/vst srFlowState/flow
                 }.
     if eq /k /ekErrorTag
         if
-                or
-                    not /isSr
-                    not isValidSrErrorKeyword field /expr strVal:
+            or
+                not /isSr
+                not isValidSrErrorKeyword field /expr strVal:
             return
                 vExprCheckRes:err
                     cat "Invalid 'error' tag at " formatSpan /sp.
@@ -3976,9 +3962,9 @@ pub v/vExprCheckRes/checkExpr srModValState/vst srFlowState/flow
         return checkIfOrLoopExpr /vst /flow /ctx /expr.
     if eq /k /ekMatch } return checkMatchExpr /vst /flow /ctx /expr.
     if
-            or
-                eq /k /ekRoutineDecl
-                or eq /k /ekAnonRoutine } eq /k /ekInlineCall
+        or
+            eq /k /ekRoutineDecl
+            or eq /k /ekAnonRoutine } eq /k /ekInlineCall
         return
             vExprCheckRes:err
                 cat
@@ -4009,10 +3995,10 @@ v/vExprCheckRes/checkReturnOrPropExpr srModValState/vst
         match get field /expr args: } u64:0
             case none:
                 if
-                        not
-                            or
-                                eq field /ctx returnType: } /voidTy
-                                eq field /ctx returnType: } /neverTy
+                    not
+                        or
+                            eq field /ctx returnType: } /voidTy
+                            eq field /ctx returnType: } /neverTy
                     return
                         vExprCheckRes:err
                             cat
@@ -4033,15 +4019,12 @@ v/vExprCheckRes/checkReturnOrPropExpr srModValState/vst
             case some srExpr/rv:
                 const b/prevTail field /ctx inTail:.
                 match
-                        checkExpr /vst
-                            /flow
-                            with /ctx inTail: true
-                            /rv
+                    checkExpr /vst /flow with /ctx inTail: true } /rv
                     case err s/e: return vExprCheckRes:err /e.
                     case ok srExprCheckOk/rok:
                         if
-                                and /isSr
-                                    typeIsOrContainsBuf field /rok ty:
+                            and /isSr
+                                typeIsOrContainsBuf field /rok ty:
                             return
                                 vExprCheckRes:err
                                     cat
@@ -4052,10 +4035,10 @@ v/vExprCheckRes/checkReturnOrPropExpr srModValState/vst
                                                 "ed at "
                                         formatSpan /sp.
                         if
-                                not
-                                    typesCompatible
-                                        field /rok ty:
-                                        field /ctx returnType:
+                            not
+                                typesCompatible
+                                    field /rok ty:
+                                    field /ctx returnType:
                             return
                                 vExprCheckRes:err
                                     cat
@@ -4149,10 +4132,10 @@ v/vModStateRes/checkPureConstExpr srModValState/vst srExpr/expr
         case ok: nop.
     const u64/callsBefore len field /vst resolvedCalls:.
     match
-            checkExpr /vst
-                emptyFlowState
-                newBodyCtx /expectedTy false
-                /expr
+        checkExpr /vst
+            emptyFlowState
+            newBodyCtx /expectedTy false
+            /expr
         case err s/e: vModStateRes:err /e.
         case ok srExprCheckOk/cok:
             const srModValState/nvst field /cok vst:.
@@ -4200,10 +4183,10 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
     const l/srType/canonParams bufFreeze /pbuf.
     const srType/canonRet
         match
-                canonicalizeSrType
-                    field /r returnType:
-                    /tenv
-                    field /r span:
+            canonicalizeSrType
+                field /r returnType:
+                /tenv
+                field /r span:
             case ok srType/t: /t.
             case err s/e: return vModStateRes:err /e.
     const srType/voidTy mkPrimType srTypeKind:primVoid.
@@ -4252,11 +4235,11 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                         else
                             /elemTy.
                     match
-                            checkPureConstExpr /vst
-                                /inp
-                                /pty
-                                field /r name:
-                                field /tc span:
+                        checkPureConstExpr /vst
+                            /inp
+                            /pty
+                            field /r name:
+                            field /tc span:
                         case err s/e: return vModStateRes:err /e.
                         case ok srModValState/nvst: set /vst /nvst.
                     set /ii wrapAdd /ii u64:1.
@@ -4280,11 +4263,11 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                             case some srType/t: /t.
                             case none: break.
                     match
-                            checkPureConstExpr /vst
-                                /inp
-                                /pty
-                                field /r name:
-                                field /tc span:
+                        checkPureConstExpr /vst
+                            /inp
+                            /pty
+                            field /r name:
+                            field /tc span:
                         case err s/e: return vModStateRes:err /e.
                         case ok srModValState/nvst: set /vst /nvst.
                     set /ii wrapAdd /ii u64:1.
@@ -4305,11 +4288,11 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                             return
                                 vModStateRes:err "Malformed test out".
                 match
-                        checkPureConstExpr /vst
-                            /expE
-                            /canonRet
-                            field /r name:
-                            field /tc span:
+                    checkPureConstExpr /vst
+                        /expE
+                        /canonRet
+                        field /r name:
+                        field /tc span:
                     case err s/e: return vModStateRes:err /e.
                     case ok srModValState/nvst: set /vst /nvst.
             elif eq /ek u8:1
@@ -4447,18 +4430,15 @@ pub v/vModStateRes/validateTopValuesAndRoutines srModValState/initVst
     foreach srTopValueDecl/v: field /reg topValues:
         const srType/cty
             match
-                    canonicalizeSrType
-                        field /v ty:
-                        /tenv
-                        field /v span:
+                canonicalizeSrType field /v ty: } /tenv field /v span:
                 case ok srType/t: /t.
                 case err s/e: return vModStateRes:err /e.
         match
-                checkPureConstExpr /vst
-                    field /v value:
-                    /cty
-                    field /v name:
-                    field /v span:
+            checkPureConstExpr /vst
+                field /v value:
+                /cty
+                field /v name:
+                field /v span:
             case err s/e: return vModStateRes:err /e.
             case ok srModValState/nvst: set /vst /nvst.
     foreach srRoutineDecl/r: field /reg topRoutines:

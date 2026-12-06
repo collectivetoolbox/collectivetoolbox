@@ -147,26 +147,22 @@ v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
     const u64/n len /tokens.
     let u64/p skipAllComments /tokens /pos.
     if
+        or
+            ge wrapAdd /p u64:1 } /n
             or
-                ge wrapAdd /p u64:1 } /n
-                or
-                    ne dcAtOr /tokens /p dc:0 } dc:511
-                    ne
-                        dcAtOr /tokens wrapAdd /p u64:1 } dc:0
-                        dc:f229
+                ne dcAtOr /tokens /p dc:0 } dc:511
+                ne dcAtOr /tokens wrapAdd /p u64:1 } dc:0 } dc:f229
         return tupNew: false l/l/u8: } /pos }.
     set /p skipAllComments /tokens wrapAdd /p u64:2.
     if or ge /p /n } ne dcAtOr /tokens /p dc:0 } dc:310
         return tupNew: false l/l/u8: } /pos }.
     set /p skipAllComments /tokens wrapAdd /p u64:1.
     if
+        and
+            lt wrapAdd /p u64:1 } /n
             and
-                lt wrapAdd /p u64:1 } /n
-                and
-                    eq dcAtOr /tokens /p dc:0 } dc:516
-                    eq
-                        dcAtOr /tokens wrapAdd /p u64:1 } dc:0
-                        dc:f228
+                eq dcAtOr /tokens /p dc:0 } dc:516
+                eq dcAtOr /tokens wrapAdd /p u64:1 } dc:0 } dc:f228
         set /p wrapAdd /p u64:2.
         if and lt /p /n } eq dcAtOr /tokens /p dc:0 } dc:513
             set /p wrapAdd /p u64:1.
@@ -186,13 +182,13 @@ v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
         if eq /tok dc:513
             set /p skipAllComments /tokens wrapAdd /p u64:1.
         if
+            or
+                ge wrapAdd /p u64:1 } /n
                 or
-                    ge wrapAdd /p u64:1 } /n
-                    or
-                        ne dcAtOr /tokens /p dc:0 } dc:511
-                        ne
-                            dcAtOr /tokens wrapAdd /p u64:1 } dc:0
-                            dc:f228
+                    ne dcAtOr /tokens /p dc:0 } dc:511
+                    ne
+                        dcAtOr /tokens wrapAdd /p u64:1 } dc:0
+                        dc:f228
             set /failed true.
             break.
         const tup: b dc l/dc u64 }/lit
@@ -202,9 +198,9 @@ v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
             break.
         const u64/endFname skipAllComments /tokens field /lit u32:3.
         if
-                or
-                    ge /endFname /n
-                    ne dcAtOr /tokens /endFname dc:0 } dc:512
+            or
+                ge /endFname /n
+                ne dcAtOr /tokens /endFname dc:0 } dc:512
             set /failed true.
             break.
         let buf/u8/seg bufNew u8: len field /lit u32:2.
@@ -367,9 +363,9 @@ v/option/u128Step/readTokAtom l/dc/tokens u64/pos
 : @dc l8589992857
 v/option/u128Step/readTokOptAtom l/dc/tokens u64/pos
     if
-            and
-                lt /pos len /tokens
-                eq dcAtOr /tokens /pos dc:0 } dc:316
+        and
+            lt /pos len /tokens
+            eq dcAtOr /tokens /pos dc:0 } dc:316
         return
             option/u128Step:some
                 structNew u128Step:
@@ -390,11 +386,11 @@ v/u64/skipTokenDcType l/dc/tokens u64/pos
         const dc/t dcAtOr /tokens /i dc:0.
         const u32/sid dcShortId /t.
         if
+            or
+                eq /sid u32:2576
                 or
-                    eq /sid u32:2576
-                    or
-                        eq /sid u32:2577
-                        or eq /sid u32:2674 } eq /sid u32:2675
+                    eq /sid u32:2577
+                    or eq /sid u32:2674 } eq /sid u32:2675
             set /i wrapAdd /i u64:1.
             continue.
         if eq /sid u32:262
@@ -442,9 +438,9 @@ v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
             if gt /i /end } set /i /end.
             continue.
         if
-                or
-                    or eq /sid u32:246 } eq /sid u32:247
-                    or eq /sid u32:249 } eq /sid u32:250
+            or
+                or eq /sid u32:246 } eq /sid u32:247
+                or eq /sid u32:249 } eq /sid u32:250
             set /i skipAllComments /tokens /i.
             if gt /i /end } set /i /end.
             continue.
@@ -473,34 +469,28 @@ v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
                     match readTokAtom /tokens /i
                         case some u128Step/st:
                             if
-                                    and
-                                        ne
-                                            field /st val:
-                                            u128:1116354
-                                        ne
-                                            field /st val:
-                                            u128:1114711
+                                and
+                                    ne field /st val: } u128:1116354
+                                    ne field /st val: } u128:1114711
                                 bufPush /refs field /st val:.
                             set /i field /st nextPos:.
                         case none: nop.
             continue.
         if
+            or
+                eq /sid u32:2673
                 or
-                    eq /sid u32:2673
+                    eq /sid u32:2679
                     or
-                        eq /sid u32:2679
+                        eq /sid u32:2219
                         or
-                            eq /sid u32:2219
-                            or
-                                eq /sid u32:2227
-                                or eq /sid u32:2233 } eq /sid u32:2197
+                            eq /sid u32:2227
+                            or eq /sid u32:2233 } eq /sid u32:2197
             set /i wrapAdd /i u64:1.
             if
-                    and
-                        lt /i /end
-                        ne
-                            dcShortId dcAtOr /tokens /i dc:0
-                            u32:270
+                and
+                    lt /i /end
+                    ne dcShortId dcAtOr /tokens /i dc:0 } } u32:270
                 match readTokAtom /tokens /i
                     case some u128Step/st:
                         bufPush /refs field /st val:.
@@ -521,11 +511,11 @@ v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
                     bufExtend /refs /typeRefs.
                     set /i /typeEnd.
                 if
-                        and
-                            lt /i /end
-                            ne
-                                dcShortId dcAtOr /tokens /i dc:0
-                                u32:270
+                    and
+                        lt /i /end
+                        ne
+                            dcShortId dcAtOr /tokens /i dc:0
+                            u32:270
                     match readTokAtom /tokens /i
                         case some u128Step/st:
                             bufPush /refs field /st val:.
@@ -596,24 +586,24 @@ v/tup: b b u8 u128 l/u8 l/dc u64 }/inspectTopDeclMeta l/dc/tokens
                 l/u8: } l/dc: } /p
             }.
     if
+        or
+            eq /head dc:2203
             or
-                eq /head dc:2203
+                eq /head dc:2217
                 or
-                    eq /head dc:2217
-                    or
-                        eq /head dc:2223
-                        or eq /head dc:2224 } eq /head dc:2230
+                    eq /head dc:2223
+                    or eq /head dc:2224 } eq /head dc:2230
         let u64/p wrapAdd /i u64:1.
         if lt /p /n
             if eq dcAtOr /tokens /p dc:0 } dc:517 } set /wasPub true.
             set /p wrapAdd /p u64:1.
         if eq /head dc:2223 } set /p wrapAdd /p u64:1.
         if
+            or
+                eq /head dc:2217
                 or
-                    eq /head dc:2217
-                    or
-                        eq /head dc:2223
-                        or eq /head dc:2224 } eq /head dc:2230
+                    eq /head dc:2223
+                    or eq /head dc:2224 } eq /head dc:2230
             set /catRank u8:0.
         const b/isNone
             and lt /p /n } eq dcAtOr /tokens /p dc:0 } dc:316.
@@ -644,9 +634,9 @@ v/b/tokensRawRangeHas2577 l/dc/tokens u64/start u64/end
             continue.
         if eq /sid u32:2577 } return true.
         if
-                or
-                    or eq /sid u32:246 } eq /sid u32:247
-                    or eq /sid u32:249 } eq /sid u32:250
+            or
+                or eq /sid u32:246 } eq /sid u32:247
+                or eq /sid u32:249 } eq /sid u32:250
             set /i skipAllComments /tokens /i.
             continue.
         if eq /sid u32:270
@@ -676,9 +666,9 @@ v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
             if gt /i /end } set /i /end.
             continue.
         if
-                or
-                    or eq /sid u32:246 } eq /sid u32:247
-                    or eq /sid u32:249 } eq /sid u32:250
+            or
+                or eq /sid u32:246 } eq /sid u32:247
+                or eq /sid u32:249 } eq /sid u32:250
             set /i skipAllComments /tokens /i.
             continue.
         if eq /sid u32:270
@@ -705,21 +695,19 @@ v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
                 return true.
             set /p /retEnd.
             if
-                    and
-                        lt /p /end
-                        eq
-                            dcShortId dcAtOr /tokens /p dc:0
-                            u32:270
+                and
+                    lt /p /end
+                    eq dcShortId dcAtOr /tokens /p dc:0 } } u32:270
                 const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
                 set /p field /idr u32:2.
             while lt /p /end
                 set /p skipAllComments /tokens /p.
                 if
-                        or
-                            ge /p /end
-                            ne
-                                dcShortId dcAtOr /tokens /p dc:0
-                                u32:2205
+                    or
+                        ge /p /end
+                        ne
+                            dcShortId dcAtOr /tokens /p dc:0
+                            u32:2205
                     break.
                 set /p wrapAdd /p u64:1.
                 const u64/pEnd skipTokenDcType /tokens /p.
@@ -728,11 +716,11 @@ v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
                     return true.
                 set /p /pEnd.
                 if
-                        and
-                            lt /p /end
-                            eq
-                                dcShortId dcAtOr /tokens /p dc:0
-                                u32:270
+                    and
+                        lt /p /end
+                        eq
+                            dcShortId dcAtOr /tokens /p dc:0
+                            u32:270
                     const tup: b l/u8 u64 }/pidr
                         readIdentBytes /tokens /p.
                     set /p field /pidr u32:2.
@@ -765,9 +753,9 @@ v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
             const u64/endF
                 skipBalancedFrame /tokens /i dc:2217 dc:2218.
             if
-                    tokensRawRangeHas2577 /tokens
-                        /i
-                        if lt /endF /end } /endF /end
+                tokensRawRangeHas2577 /tokens
+                    /i
+                    if lt /endF /end } /endF /end
                 return true.
             set /i /endF.
             continue.
@@ -775,9 +763,9 @@ v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
             const u64/endF
                 skipBalancedFrame /tokens /i dc:2224 dc:2225.
             if
-                    tokensRawRangeHas2577 /tokens
-                        /i
-                        if lt /endF /end } /endF /end
+                tokensRawRangeHas2577 /tokens
+                    /i
+                    if lt /endF /end } /endF /end
                 return true.
             set /i /endF.
             continue.
@@ -785,9 +773,9 @@ v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
             const u64/endF
                 skipBalancedFrame /tokens /i dc:2230 dc:2231.
             if
-                    tokensRawRangeHas2577 /tokens
-                        /i
-                        if lt /endF /end } /endF /end
+                tokensRawRangeHas2577 /tokens
+                    /i
+                    if lt /endF /end } /endF /end
                 return true.
             set /i /endF.
             continue.
@@ -813,9 +801,9 @@ v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens u64/start
             set /prevWasDc6 false.
             continue.
         if
-                or
-                    or eq /sid u32:246 } eq /sid u32:247
-                    or eq /sid u32:249 } eq /sid u32:250
+            or
+                or eq /sid u32:246 } eq /sid u32:247
+                or eq /sid u32:249 } eq /sid u32:250
             set /i skipAllComments /tokens /i.
             set /prevWasDc6 false.
             continue.
@@ -841,28 +829,28 @@ v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens u64/start
             if or eq /sid u32:2199 } eq /sid u32:2200
                 const u64/p wrapAdd /i u64:1.
                 if
-                        and
-                            lt /p /end
-                            ne
-                                dcShortId dcAtOr /tokens /p dc:0
-                                u32:316
+                    and
+                        lt /p /end
+                        ne
+                            dcShortId dcAtOr /tokens /p dc:0
+                            u32:316
                     match readTokAtom /tokens /p
                         case some u128Step/st:
                             bufPush /locs field /st val:.
                         case none: nop.
             elif
+                or
+                    eq /sid u32:2203
                     or
-                        eq /sid u32:2203
-                        or
-                            eq /sid u32:2217
-                            or eq /sid u32:2224 } eq /sid u32:2230
+                        eq /sid u32:2217
+                        or eq /sid u32:2224 } eq /sid u32:2230
                 const u64/p wrapAdd /i u64:2.
                 if
-                        and
-                            lt /p /end
-                            ne
-                                dcShortId dcAtOr /tokens /p dc:0
-                                u32:316
+                    and
+                        lt /p /end
+                        ne
+                            dcShortId dcAtOr /tokens /p dc:0
+                            u32:316
                     match readTokAtom /tokens /p
                         case some u128Step/st:
                             bufPush /locs field /st val:.
@@ -870,11 +858,11 @@ v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens u64/start
             elif eq /sid u32:2223
                 const u64/p wrapAdd /i u64:3.
                 if
-                        and
-                            lt /p /end
-                            ne
-                                dcShortId dcAtOr /tokens /p dc:0
-                                u32:316
+                    and
+                        lt /p /end
+                        ne
+                            dcShortId dcAtOr /tokens /p dc:0
+                            u32:316
                     match readTokAtom /tokens /p
                         case some u128Step/st:
                             bufPush /locs field /st val:.
@@ -884,9 +872,9 @@ v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens u64/start
             continue.
         const u32/fid dcFormatId /t.
         if
-                and
-                    ne /fid /noRegionId
-                    isStageRFormatU32 /fid /prevWasDc6
+            and
+                ne /fid /noRegionId
+                isStageRFormatU32 /fid /prevWasDc6
             set /usesStager true.
         set /prevWasDc6 false.
         set /i wrapAdd /i u64:1.
@@ -927,9 +915,7 @@ v/l/dc/stripRoutineTestBlocks l/dc/tokens
     const u64/testStart /p.
     let u64/testEnd /testStart.
     while
-            and
-                lt /testEnd /n
-                eq dcAtOr /tokens /testEnd dc:0 } dc:2206
+        and lt /testEnd /n } eq dcAtOr /tokens /testEnd dc:0 } dc:2206
         set /testEnd
             skipBalancedFrame /tokens /testEnd dc:2206 dc:2207.
         set /testEnd skipAllComments /tokens /testEnd.
@@ -1323,17 +1309,17 @@ v/l/dc/flipDeclTokensPub l/dc/tokens
             case none: nop.
         return bufFreeze /out.
     if
+        and
+            gt len /tokens } u64:1
             and
-                gt len /tokens } u64:1
-                and
-                    eq dcAtOr /tokens u64:1 dc:0 } dc:518
+                eq dcAtOr /tokens u64:1 dc:0 } dc:518
+                or
+                    eq /h dc:2203
                     or
-                        eq /h dc:2203
+                        eq /h dc:2217
                         or
-                            eq /h dc:2217
-                            or
-                                eq /h dc:2223
-                                or eq /h dc:2224 } eq /h dc:2230
+                            eq /h dc:2223
+                            or eq /h dc:2224 } eq /h dc:2230
         let buf/dc/out bufNew dc: len /tokens.
         bufPush /out /h.
         bufPush /out dc:517.
@@ -1420,11 +1406,11 @@ v/l/dc/extractTopUseItems l/dc/useTokens l/u8/excludeNsKey
                     const tup: b l/l/u8 u64 }/ufp
                         readFilePathSegs /oneUse u64:1.
                     if
-                            and
-                                field /ufp u32:0
-                                u8ListEq
-                                    joinNsSegs field /ufp u32:1
-                                    /excludeNsKey
+                        and
+                            field /ufp u32:0
+                            u8ListEq
+                                joinNsSegs field /ufp u32:1
+                                /excludeNsKey
                         set /skipSelf true.
                 if not /skipSelf
                     let b/dup false.
@@ -1458,14 +1444,14 @@ v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
     const l/dc/tokens stripLeadingComments /rawTokens.
     const u64/n len /tokens.
     if
-            or
-                lt /n u64:3
-                ne dcShortId dcAtOr /tokens u64:0 dc:0 } } u32:2240
+        or
+            lt /n u64:3
+            ne dcShortId dcAtOr /tokens u64:0 dc:0 } } u32:2240
         return /rawTokens.
     if
-            ne
-                dcShortId dcAtOr /tokens wrapSub /n u64:1 } dc:0
-                u32:2241
+        ne
+            dcShortId dcAtOr /tokens wrapSub /n u64:1 } dc:0
+            u32:2241
         return /rawTokens.
     const u64/retStart skipAllComments /tokens u64:1.
     const u64/retEnd skipTokenDcType /tokens /retStart.
@@ -1553,11 +1539,11 @@ v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
             if ne field /stmtNode tag: } u8:1 } continue.
             const l/dc/stToks field /stmtNode payload:.
             if
+                or
+                    ne len /stToks } u64:3
                     or
-                        ne len /stToks } u64:3
-                        or
-                            ne dcAtOr /stToks u64:0 dc:0 } dc:584
-                            ne dcAtOr /stToks u64:2 dc:0 } dc:574
+                        ne dcAtOr /stToks u64:0 dc:0 } dc:584
+                        ne dcAtOr /stToks u64:2 dc:0 } dc:574
                 continue.
             const dc/subj dcAtOr /stToks u64:1 dc:0.
             const u128/sid u128FromDc /subj.
@@ -1576,11 +1562,11 @@ v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
             let l/dc/nsEntryToks field /declNr payload:.
             const l/dc/nsStripped stripLeadingComments /nsEntryToks.
             if
-                    and
-                        gt len /nsStripped } u64:0
-                        eq
-                            dcShortId dcAtOr /nsStripped u64:0 dc:0
-                            u32:2240
+                and
+                    gt len /nsStripped } u64:0
+                    eq
+                        dcShortId dcAtOr /nsStripped u64:0 dc:0
+                        u32:2240
                 const capRawBytesRes/idr
                     resolveHasAValueAscii /curCli /hasAId.
                 set /curCli field /idr cli:.
@@ -1617,9 +1603,9 @@ v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
                         bufExtend /slNb /slB.
                         bufPush /slNb /slSid.
                         match
-                                bufSet /seenSlBuckets
-                                    /slBi
-                                    bufFreeze /slNb
+                            bufSet /seenSlBuckets
+                                /slBi
+                                bufFreeze /slNb
                             case ok: nop.
                             case err error/_e: nop.
                         bufPush /slItems /it.
@@ -1644,9 +1630,9 @@ v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
                             bufExtend /srNb /srB.
                             bufPush /srNb /srSid.
                             match
-                                    bufSet /seenSrBuckets
-                                        /srBi
-                                        bufFreeze /srNb
+                                bufSet /seenSrBuckets
+                                    /srBi
+                                    bufFreeze /srNb
                                 case ok: nop.
                                 case err error/_e: nop.
                             bufPush /srItems /it.
@@ -1782,11 +1768,11 @@ v/resolveNsSegsRes/resolveEntityNamespace capClient/cli dc/subj
                     const tup: b l/l/u8 u64 }/fp
                         readFilePathSegs field /nr payload: } u64:0.
                     if
-                            and
-                                field /fp u32:0
-                                eq
-                                    field /fp u32:2
-                                    len field /nr payload:
+                        and
+                            field /fp u32:0
+                            eq
+                                field /fp u32:2
+                                len field /nr payload:
                         return
                             structNew resolveNsSegsRes:
                                 cli: /curCli
@@ -1814,9 +1800,9 @@ v/b/modDefinesAnyDc bundledMod/m u128/target
 v/b/hasSlStratumForNs l/bundledMod/mods l/u8/nsKey
     foreach bundledMod/m: /mods
         if
-                and
-                    not field /m isStager:
-                    u8ListEq field /m nsKey: } /nsKey
+            and
+                not field /m isStager:
+                u8ListEq field /m nsKey: } /nsKey
             return true.
     false.
 
@@ -1861,9 +1847,9 @@ v/l/l/u64/buildModDepAdj l/bundledMod/mods
         let buf/b/hasEdge bufFill false /n.
         let buf/u64/edges bufNew u64: u64:4.
         if
-                or
-                    field /modI isStager:
-                    gt len field /modI useKeys: } } u64:0
+            or
+                field /modI isStager:
+                gt len field /modI useKeys: } } u64:0
             let u64/j u64:0.
             while lt /j /n
                 if ne /i /j
@@ -1873,28 +1859,28 @@ v/l/l/u64/buildModDepAdj l/bundledMod/mods
                             case none: break.
                     let b/nsDep false.
                     if
+                        and
+                            field /modI isStager:
                             and
-                                field /modI isStager:
-                                and
-                                    not field /modJ isStager:
-                                    u8ListEq
-                                        field /modI nsKey:
-                                        field /modJ nsKey:
+                                not field /modJ isStager:
+                                u8ListEq
+                                    field /modI nsKey:
+                                    field /modJ nsKey:
                         set /nsDep true.
                     if
-                            and
-                                not /nsDep
-                                listContainsU8Seq
-                                    field /modI useKeys:
-                                    field /modJ nsKey:
+                        and
+                            not /nsDep
+                            listContainsU8Seq
+                                field /modI useKeys:
+                                field /modJ nsKey:
                         if
+                            or
+                                field /modI isStager:
                                 or
-                                    field /modI isStager:
-                                    or
-                                        not field /modJ isStager:
-                                        not
-                                            hasSlStratumForNs /mods
-                                                field /modJ nsKey:
+                                    not field /modJ isStager:
+                                    not
+                                        hasSlStratumForNs /mods
+                                            field /modJ nsKey:
                             set /nsDep true.
                     if /nsDep
                         const b/already
@@ -1916,9 +1902,9 @@ v/l/l/u64/buildModDepAdj l/bundledMod/mods
             let b/isLocal false.
             foreach dcOwner/ow: /bucket
                 if
-                        and
-                            eq field /ow id: } /rd
-                            eq field /ow modIdx: } /i
+                    and
+                        eq field /ow id: } /rd
+                        eq field /ow modIdx: } /i
                     set /isLocal true.
                     break.
             if /isLocal continue.
@@ -2053,11 +2039,9 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
     let l/dc/depEntryToks field /dnr payload:.
     const l/dc/depStripped stripLeadingComments /depEntryToks.
     if
-            and
-                gt len /depStripped } u64:0
-                eq
-                    dcShortId dcAtOr /depStripped u64:0 dc:0
-                    u32:2240
+        and
+            gt len /depStripped } u64:0
+            eq dcShortId dcAtOr /depStripped u64:0 dc:0 } } u32:2240
         let b/depPub not isSysRegionId /refU.
         let l/u8/depIdent b"".
         if isSysRegionId /refU
@@ -2074,11 +2058,11 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
                 const l/dc/srSt
                     stripLeadingComments field /selfRaw payload:.
                 if
-                        and
-                            gt len /srSt } u64:0
-                            eq
-                                dcShortId dcAtOr /srSt u64:0 dc:0
-                                u32:2240
+                    and
+                        gt len /srSt } u64:0
+                        eq
+                            dcShortId dcAtOr /srSt u64:0 dc:0
+                            u32:2240
                     set /depPub true.
             if not /depPub
                 const capRawBytesRes/pir
@@ -2266,9 +2250,9 @@ v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
                             case some bundledMod/m: /m.
                             case none: break.
                     if
-                            and
-                                not field /dj isAnchor:
-                                modDefinesAnyDc /dj /rd
+                        and
+                            not field /dj isAnchor:
+                            modDefinesAnyDc /dj /rd
                         const b/wasR
                             match get /reachedByCaller /j
                                 case some b/b: /b.
@@ -2381,7 +2365,7 @@ v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
                 case none: false.
         if /aIsAnc
             foreach u64/hu:
-                    findAnchorReachableHelpers /ai /nd /depList /p1Adj
+                findAnchorReachableHelpers /ai /nd /depList /p1Adj
                 const u64/oc
                     match get /ownerCount /hu
                         case some u64/v: /v.
@@ -2415,13 +2399,11 @@ v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
                 case some u64/v: /v.
                 case none: u64:18446744073709551615.
         if
+            and
+                not field /hm isAnchor:
                 and
-                    not field /hm isAnchor:
-                    and
-                        not /rByCaller
-                        and
-                            eq /oc u64:1
-                            ne /so u64:18446744073709551615
+                    not /rByCaller
+                    and eq /oc u64:1 } ne /so u64:18446744073709551615
             const b/sameDialect
                 match get /depList /so
                     case some bundledMod/am:
@@ -2573,10 +2555,9 @@ v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
                             if eq /repIdx u64:18446744073709551615
                                 set /repIdx /ci.
                         if
-                                and
-                                    field /m isAnchor:
-                                    eq /firstAnc
-                                        u64:18446744073709551615
+                            and
+                                field /m isAnchor:
+                                eq /firstAnc u64:18446744073709551615
                             set /firstAnc /ci.
                     case none: nop.
             if gt len /realNsKeys } u64:1
@@ -2875,11 +2856,10 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                 if ne field /nr tag: } u8:1 } continue.
                 const l/dc/rawWasm field /nr payload:.
                 if
-                        not
-                            or
-                                tokensStartWasmDefinition /rawWasm
-                                tokensContainShortRange647To1928
-                                    /rawWasm
+                    not
+                        or
+                            tokensStartWasmDefinition /rawWasm
+                            tokensContainShortRange647To1928 /rawWasm
                     continue.
                 let buf/dc/wWrap
                     bufNew dc: wrapAdd len /rawWasm } u64:2.

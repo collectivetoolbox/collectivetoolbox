@@ -190,11 +190,11 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
                     vExprCheckRes:err "Internal empty overload match".
     const srRoutineSig/wsig field /winner sig:.
     if
-            and
-                field /reg forbidSlInternal:
-                or
-                    isStagelInternalName field /winner routineName:
-                    field /wsig mayFault:
+        and
+            field /reg forbidSlInternal:
+            or
+                isStagelInternalName field /winner routineName:
+                field /wsig mayFault:
         return
             vExprCheckRes:err
                 cat
@@ -297,9 +297,9 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
     match /target
         case ident s/name:
             if
-                    and
-                        field /reg forbidSlInternal:
-                        isStagelInternalName /name
+                and
+                    field /reg forbidSlInternal:
+                    isStagelInternalName /name
                 return
                     vExprCheckRes:err
                         cat
@@ -317,13 +317,13 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                         else
                             /bufPolicyDisallowed.
                     match
-                            checkOptValueTypeAnn /reg
-                                /optTy
-                                field /entry ty:
-                                /pol
-                                true
-                                /name
-                                /span
+                        checkOptValueTypeAnn /reg
+                            /optTy
+                            field /entry ty:
+                            /pol
+                            true
+                            /name
+                            /span
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
                     if not flowIsAssigned /flow field /entry id:
@@ -344,9 +344,9 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                             case buf: true.
                             else false.
                     if
-                            u64ListContains
-                                field /ctx outerIds:
-                                field /entry id:
+                        u64ListContains
+                            field /ctx outerIds:
+                            field /entry id:
                         if and /isSr /isBuf
                             return
                                 vExprCheckRes:err
@@ -360,10 +360,10 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                                                 "outine at "
                                         formatSpan /span.
                         if
-                                not
-                                    u64ListContains
-                                        field /ctx alwaysWritten:
-                                        field /entry id:
+                            not
+                                u64ListContains
+                                    field /ctx alwaysWritten:
+                                    field /entry id:
                             set /newCtx
                                 with /newCtx capturedReads:
                                     u64ListAddUnique
@@ -396,13 +396,13 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                             formatSpan /span.
                 case some srResolvedVal/rv:
                     match
-                            checkOptValueTypeAnn /reg
-                                /optTy
-                                field /rv ty:
-                                /bufPolicyDisallowed
-                                false
-                                /name
-                                /span
+                        checkOptValueTypeAnn /reg
+                            /optTy
+                            field /rv ty:
+                            /bufPolicyDisallowed
+                            false
+                            /name
+                            /span
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
                     const srModValState/nvst
@@ -434,13 +434,13 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
     foreach srDcValEntry/tv: field /reg topDcValues:
         if eq field /tv dcId: } /d
             match
-                    checkOptValueTypeAnn /reg
-                        /optTy
-                        field /tv ty:
-                        /bufPolicyDisallowed
-                        false
-                        "Dc constant"
-                        /span
+                checkOptValueTypeAnn /reg
+                    /optTy
+                    field /tv ty:
+                    /bufPolicyDisallowed
+                    false
+                    "Dc constant"
+                    /span
                 case err s/e: return vExprCheckRes:err /e.
                 case ok: nop.
             return
@@ -461,10 +461,10 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
             match /sym
                 case valSym srImportedVal/iv:
                     if
-                            and
-                                field /reg forbidSlInternal:
-                                isStagelInternalName
-                                    field /iv originalName:
+                        and
+                            field /reg forbidSlInternal:
+                            isStagelInternalName
+                                field /iv originalName:
                         return
                             vExprCheckRes:err
                                 cat
@@ -473,22 +473,22 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                                     "' forbidden at "
                                     formatSpan /span.
                     match
-                            checkSrTypeWellFormed
-                                field /iv ty:
-                                regTypeDefs /reg
-                                /isSr
-                                /bufPolicyDisallowed
-                                /span
+                        checkSrTypeWellFormed
+                            field /iv ty:
+                            regTypeDefs /reg
+                            /isSr
+                            /bufPolicyDisallowed
+                            /span
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
                     match
-                            checkOptValueTypeAnn /reg
-                                /optTy
-                                field /iv ty:
-                                /bufPolicyDisallowed
-                                false
-                                "Dc constant"
-                                /span
+                        checkOptValueTypeAnn /reg
+                            /optTy
+                            field /iv ty:
+                            /bufPolicyDisallowed
+                            false
+                            "Dc constant"
+                            /span
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
                     const srResolvedVal/rv
@@ -554,13 +554,13 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
             if not /isBuf } return option/vExprCheckRes:none.
             const srBodyCtx/subCtx with /ctx inTail: false.
             match
-                    checkValueRef /vst
-                        /flow
-                        /subCtx
-                        /optTy
-                        srSymTarget:ident /name
-                        /span
-                        true
+                checkValueRef /vst
+                    /flow
+                    /subCtx
+                    /optTy
+                    srSymTarget:ident /name
+                    /span
+                    true
                 case err s/e:
                     option/vExprCheckRes:some vExprCheckRes:err /e.
                 case ok srExprCheckOk/rok:
@@ -592,9 +592,9 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
                                                 /span.
                     if /isFreeze
                         if
-                                u64ListContains
-                                    field /ctx loopProtectedBufs:
-                                    field /entry id:
+                            u64ListContains
+                                field /ctx loopProtectedBufs:
+                                field /entry id:
                             return
                                 option/vExprCheckRes:some
                                     vExprCheckRes:err
@@ -735,9 +735,9 @@ pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
         return vTypeRes:err "StageR 'wrap' forbidden in StageL".
     const srType/canonTarget
         match
-                canonicalizeSrType /rawTargetTy
-                    regTypeEnv /reg field /reg forbidSlInternal:
-                    /span
+            canonicalizeSrType /rawTargetTy
+                regTypeEnv /reg field /reg forbidSlInternal:
+                /span
             case ok srType/ct: /ct.
             case err s/e: return vTypeRes:err /e.
     const srCanonTypeKey/ck
@@ -783,12 +783,12 @@ pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
                         formatSpan /span.
         case some srBrandDef/bd:
             if
-                    and
-                        field /bd isOpaque:
-                        not
-                            canonKeyListContains
-                                field /reg localDeclaredOpaque:
-                                /ck
+                and
+                    field /bd isOpaque:
+                    not
+                        canonKeyListContains
+                            field /reg localDeclaredOpaque:
+                            /ck
                 return
                     vTypeRes:err
                         cat
@@ -861,12 +861,12 @@ pub v/vTypeRes/checkUnwrapNominalType srModuleSymReg/reg srType/valTy
                         formatSpan /span.
         case some srBrandDef/bd:
             if
-                    and
-                        field /bd isOpaque:
-                        not
-                            canonKeyListContains
-                                field /reg localDeclaredOpaque:
-                                /ck
+                and
+                    field /bd isOpaque:
+                    not
+                        canonKeyListContains
+                            field /reg localDeclaredOpaque:
+                            /ck
                 return
                     vTypeRes:err
                         cat
@@ -924,14 +924,14 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                             ty: /opndTy
                         }.
             if
+                and
+                    not /isSr
                     and
-                        not /isSr
-                        and
-                            not isStageLInt /opndTy
-                            isSome
-                                lookupRoutineCands
-                                    field /reg routineCandidates:
-                                    /kw
+                        not isStageLInt /opndTy
+                        isSome
+                            lookupRoutineCands
+                                field /reg routineCandidates:
+                                /kw
                 return
                     resolveIdentOverloadCall /vst
                         /flow
@@ -1020,12 +1020,12 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                         ty: /opndTy
                     }.
         if
-                and
-                    not /isSr
-                    isSome
-                        lookupRoutineCands
-                            field /reg routineCandidates:
-                            /kw
+            and
+                not /isSr
+                isSome
+                    lookupRoutineCands
+                        field /reg routineCandidates:
+                        /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1040,9 +1040,9 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                     formatSpan /span.
     if eq /sid u32:2532
         if
-                or
-                    eq /opndTy mkPrimType srTypeKind:primB
-                    eq /opndTy /neverTy
+            or
+                eq /opndTy mkPrimType srTypeKind:primB
+                eq /opndTy /neverTy
             return
                 vExprCheckRes:ok
                     structNew srExprCheckOk:
@@ -1078,12 +1078,12 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                         ty: mkPrimType srTypeKind:primU32
                     }.
         if
-                and
-                    not /isSr
-                    isSome
-                        lookupRoutineCands
-                            field /reg routineCandidates:
-                            /kw
+            and
+                not /isSr
+                isSome
+                    lookupRoutineCands
+                        field /reg routineCandidates:
+                        /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1235,9 +1235,9 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
     if eq /sid u32:2616
         if /isSr
             if
-                    or
-                        eq /opndTy mkPrimType srTypeKind:primS
-                        eq /opndTy mkPrimType srTypeKind:primDcs
+                or
+                    eq /opndTy mkPrimType srTypeKind:primS
+                    eq /opndTy mkPrimType srTypeKind:primDcs
                 return
                     vExprCheckRes:ok
                         structNew srExprCheckOk:
@@ -1354,10 +1354,10 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
             unifyPair "concat" /lty /rty /okL /okR "sequence" /span.
     if eq /sid u32:2581
         if
-                not
-                    or
-                        eq /rty mkPrimType srTypeKind:primU64
-                        eq /rty /neverTy
+            not
+                or
+                    eq /rty mkPrimType srTypeKind:primU64
+                    eq /rty /neverTy
             return
                 vTypeRes:err
                     cat
@@ -1410,10 +1410,10 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
         return vTypeRes:ok /okTy.
     if eq /sid u32:2571
         if
-                not
-                    or
-                        eq /rty mkPrimType srTypeKind:primError
-                        eq /rty /neverTy
+            not
+                or
+                    eq /rty mkPrimType srTypeKind:primError
+                    eq /rty /neverTy
             return
                 vTypeRes:err
                     cat
@@ -1459,14 +1459,14 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
         if or eq /lty /neverTy } eq /rty /neverTy
             return vTypeRes:ok /neverTy.
         if
-                and
-                    eq /lty mkPrimType srTypeKind:primS
-                    eq /rty mkPrimType srTypeKind:primS
+            and
+                eq /lty mkPrimType srTypeKind:primS
+                eq /rty mkPrimType srTypeKind:primS
             return vTypeRes:ok mkUnaryType srTypeKind:list } /lty.
         if
-                and
-                    eq /lty mkPrimType srTypeKind:primDcs
-                    eq /rty mkPrimType srTypeKind:primDcs
+            and
+                eq /lty mkPrimType srTypeKind:primDcs
+                eq /rty mkPrimType srTypeKind:primDcs
             return vTypeRes:ok mkUnaryType srTypeKind:list } /lty.
         match field /lty kind:
             case list:
@@ -1574,21 +1574,21 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                     formatSpan /span.
     const srType/neverTy mkPrimType srTypeKind:primNever.
     if
+        or
+            eq /sid u32:2512
             or
-                eq /sid u32:2512
+                eq /sid u32:2513
                 or
-                    eq /sid u32:2513
-                    or
-                        eq /sid u32:2514
-                        or eq /sid u32:2515 } eq /sid u32:2516
+                    eq /sid u32:2514
+                    or eq /sid u32:2515 } eq /sid u32:2516
         match
-                unifyPair /kw
-                    /lty
-                    /rty
-                    isStageLInt /lty
-                    isStageLInt /rty
-                    "integer"
-                    /span
+            unifyPair /kw
+                /lty
+                /rty
+                isStageLInt /lty
+                isStageLInt /rty
+                "integer"
+                /span
             case ok srType/jt:
                 return
                     vExprCheckRes:ok
@@ -1600,17 +1600,17 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                         }.
             case err s/e:
                 if
+                    and
+                        not /isSr
                         and
-                            not /isSr
-                            and
-                                not
-                                    and
-                                        isStageLInt /lty
-                                        isStageLInt /rty
-                                isSome
-                                    lookupRoutineCands
-                                        field /reg routineCandidates:
-                                        /kw
+                            not
+                                and
+                                    isStageLInt /lty
+                                    isStageLInt /rty
+                            isSome
+                                lookupRoutineCands
+                                    field /reg routineCandidates:
+                                    /kw
                     return
                         resolveIdentOverloadCall /vst
                             /flow
@@ -1621,13 +1621,13 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                 return vExprCheckRes:err /e.
     if or eq /sid u32:2553 } or eq /sid u32:2554 } eq /sid u32:2555
         match
-                unifyPair /kw
-                    /lty
-                    /rty
-                    isStagerNumeric /lty
-                    isStagerNumeric /rty
-                    "numeric"
-                    /span
+            unifyPair /kw
+                /lty
+                /rty
+                isStagerNumeric /lty
+                isStagerNumeric /rty
+                "numeric"
+                /span
             case err s/e: return vExprCheckRes:err /e.
             case ok srType/jt:
                 const srType/rt
@@ -1647,14 +1647,14 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                         }.
     if eq /sid u32:2556
         match
-                unifyPair
-                    "div"
-                    /lty
-                    /rty
-                    isStagerNumeric /lty
-                    isStagerNumeric /rty
-                    "numeric"
-                    /span
+            unifyPair
+                "div"
+                /lty
+                /rty
+                isStagerNumeric /lty
+                isStagerNumeric /rty
+                "numeric"
+                /span
             case err s/e: return vExprCheckRes:err /e.
             case ok srType/jt:
                 const srType/rt
@@ -1672,13 +1672,13 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                         }.
     if or eq /sid u32:2557 } eq /sid u32:2558
         match
-                unifyPair /kw
-                    /lty
-                    /rty
-                    isStagerInteger /lty
-                    isStagerInteger /rty
-                    "integer"
-                    /span
+            unifyPair /kw
+                /lty
+                /rty
+                isStagerInteger /lty
+                isStagerInteger /rty
+                "integer"
+                /span
             case err s/e: return vExprCheckRes:err /e.
             case ok srType/jt:
                 const srType/rt
@@ -1695,25 +1695,25 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                             ty: /rt
                         }.
     if
+        or
+            eq /sid u32:2518
             or
-                eq /sid u32:2518
+                eq /sid u32:2519
                 or
-                    eq /sid u32:2519
+                    eq /sid u32:2520
                     or
-                        eq /sid u32:2520
-                        or
-                            eq /sid u32:2521
-                            or eq /sid u32:2522 } eq /sid u32:2523
+                        eq /sid u32:2521
+                        or eq /sid u32:2522 } eq /sid u32:2523
         const b/okL if /isSr isStagerFixedInt /lty } isStageLInt /lty.
         const b/okR if /isSr isStagerFixedInt /rty } isStageLInt /rty.
         match
-                unifyPair /kw
-                    /lty
-                    /rty
-                    /okL
-                    /okR
-                    "fixed-width integer"
-                    /span
+            unifyPair /kw
+                /lty
+                /rty
+                /okL
+                /okR
+                "fixed-width integer"
+                /span
             case ok srType/jt:
                 return
                     vExprCheckRes:ok
@@ -1725,17 +1725,17 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                         }.
             case err s/e:
                 if
+                    and
+                        not /isSr
                         and
-                            not /isSr
-                            and
-                                not
-                                    and
-                                        isStageLInt /lty
-                                        isStageLInt /rty
-                                isSome
-                                    lookupRoutineCands
-                                        field /reg routineCandidates:
-                                        /kw
+                            not
+                                and
+                                    isStageLInt /lty
+                                    isStageLInt /rty
+                            isSome
+                                lookupRoutineCands
+                                    field /reg routineCandidates:
+                                    /kw
                     return
                         resolveIdentOverloadCall /vst
                             /flow
@@ -1763,11 +1763,11 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
     const b/isSr field /reg isStageR:.
     const srType/neverTy mkPrimType srTypeKind:primNever.
     if
+        or
+            eq /sid u32:2525
             or
-                eq /sid u32:2525
-                or
-                    eq /sid u32:2526
-                    or eq /sid u32:2560 } eq /sid u32:2561
+                eq /sid u32:2526
+                or eq /sid u32:2560 } eq /sid u32:2561
         const b/isTot or eq /sid u32:2560 } eq /sid u32:2561.
         const b/lValid
             if eq /lty /neverTy
@@ -1797,14 +1797,14 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                         ty: /rt
                     }.
         if
+            and
+                not /isSr
                 and
-                    not /isSr
-                    and
-                        not isStageLInt /lty
-                        isSome
-                            lookupRoutineCands
-                                field /reg routineCandidates:
-                                /kw
+                    not isStageLInt /lty
+                    isSome
+                        lookupRoutineCands
+                            field /reg routineCandidates:
+                            /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1846,14 +1846,14 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                         ty: /rt
                     }.
         if
+            and
+                not /isSr
                 and
-                    not /isSr
-                    and
-                        not isStageLInt /lty
-                        isSome
-                            lookupRoutineCands
-                                field /reg routineCandidates:
-                                /kw
+                    not isStageLInt /lty
+                    isSome
+                        lookupRoutineCands
+                            field /reg routineCandidates:
+                            /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1900,12 +1900,12 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                         ty: mkPrimType srTypeKind:primB
                     }.
         if
-                and
-                    not /isSr
-                    isSome
-                        lookupRoutineCands
-                            field /reg routineCandidates:
-                            /kw
+            and
+                not /isSr
+                isSome
+                    lookupRoutineCands
+                        field /reg routineCandidates:
+                        /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1921,11 +1921,11 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                     "' requires matching comparable types at "
                     formatSpan /span.
     if
+        or
+            eq /sid u32:2537
             or
-                eq /sid u32:2537
-                or
-                    eq /sid u32:2538
-                    or eq /sid u32:2539 } eq /sid u32:2540
+                eq /sid u32:2538
+                or eq /sid u32:2539 } eq /sid u32:2540
         const b/okL if /isSr isStagerNumeric /lty } isStageLInt /lty.
         const b/okR if /isSr isStagerNumeric /rty } isStageLInt /rty.
         match unifyPair /kw /lty /rty /okL /okR "numeric" /span
@@ -1945,17 +1945,17 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                         }.
             case err s/e:
                 if
+                    and
+                        not /isSr
                         and
-                            not /isSr
-                            and
-                                not
-                                    and
-                                        isStageLInt /lty
-                                        isStageLInt /rty
-                                isSome
-                                    lookupRoutineCands
-                                        field /reg routineCandidates:
-                                        /kw
+                            not
+                                and
+                                    isStageLInt /lty
+                                    isStageLInt /rty
+                            isSome
+                                lookupRoutineCands
+                                    field /reg routineCandidates:
+                                    /kw
                     return
                         resolveIdentOverloadCall /vst
                             /flow
@@ -1991,14 +1991,14 @@ pub v/vExprCheckRes/checkSliceOpType srModValState/vst
     const b/isTot eq /sid u32:2564.
     const srType/neverTy mkPrimType srTypeKind:primNever.
     if
+        and
+            not /isTot
             and
-                not /isTot
-                and
-                    not /isSr
-                    isSome
-                        lookupRoutineCands
-                            field /reg routineCandidates:
-                            "slice"
+                not /isSr
+                isSome
+                    lookupRoutineCands
+                        field /reg routineCandidates:
+                        "slice"
         const b/seqBuiltin
             match field /seqTy kind:
                 case list: true.
@@ -2027,10 +2027,9 @@ pub v/vExprCheckRes/checkSliceOpType srModValState/vst
                     "'slice' end index must be 'u64' at "
                     formatSpan /span.
     if
-            or
-                eq /seqTy /neverTy
-                and /isTot
-                    or eq /startTy /neverTy } eq /endTy /neverTy
+        or
+            eq /seqTy /neverTy
+            and /isTot or eq /startTy /neverTy } eq /endTy /neverTy
         return
             vExprCheckRes:ok
                 structNew srExprCheckOk:
@@ -2104,12 +2103,12 @@ pub v/vTypeRes/checkConvType srModuleSymReg/reg b/total srType/srcTy
                 cat "'conv' dialect mismatch at " formatSpan /span.
     const srType/dstTy
         match
-                checkAndCanonicalizeType /reg
-                    /rawDstTy
-                    /bufPolicyDisallowed
-                    false
-                    false
-                    /span
+            checkAndCanonicalizeType /reg
+                /rawDstTy
+                /bufPolicyDisallowed
+                false
+                false
+                /span
             case ok srType/dt: /dt.
             case err s/e: return vTypeRes:err /e.
     const srType/neverTy mkPrimType srTypeKind:primNever.

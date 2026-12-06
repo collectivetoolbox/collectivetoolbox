@@ -153,9 +153,9 @@ pub v/tup: b u32 u8 }/tryToU32 u128Val/x
         in structNew u128Val: u64:4294967296 u64:0 }
         out tupNew: false u32:0 u8:0 }
     if
-            and
-                eq field /x u32:1 } u64:0
-                le field /x u32:0 } u64:4294967295
+        and
+            eq field /x u32:1 } u64:0
+            le field /x u32:0 } u64:4294967295
         tupNew: true conv u32: field /x u32:0 } } u8:0 }.
     else
         tupNew: false u32:0 /errOverflow }.
@@ -182,9 +182,9 @@ pub v/tup: b i64 u8 }/tryToI64 u128Val/x
         in structNew u128Val: u64:9223372036854775808 u64:0 }
         out tupNew: false i64:0 u8:0 }
     if
-            and
-                eq field /x u32:1 } u64:0
-                le field /x u32:0 } u64:9223372036854775807
+        and
+            eq field /x u32:1 } u64:0
+            le field /x u32:0 } u64:9223372036854775807
         tupNew: true conv i64: field /x u32:0 } } u8:0 }.
     else
         tupNew: false i64:0 /errOverflow }.
@@ -198,9 +198,9 @@ pub v/tup: b i32 u8 }/tryToI32 u128Val/x
         in structNew u128Val: u64:2147483648 u64:0 }
         out tupNew: false i32:0 u8:0 }
     if
-            and
-                eq field /x u32:1 } u64:0
-                le field /x u32:0 } u64:2147483647
+        and
+            eq field /x u32:1 } u64:0
+            le field /x u32:0 } u64:2147483647
         tupNew: true conv i32: field /x u32:0 } } u8:0 }.
     else
         tupNew: false i32:0 /errOverflow }.

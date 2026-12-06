@@ -337,20 +337,6 @@ Maybe it could print the surrounding area, like Rust does.
 
 - scan_first_pin_description and prepare_display_frame_with_resolver rely on FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID and PIN_DESCRIPTION_INTRODUCED_NODE_ID. Seems like something isn't in the graph that should be, since if the logic for running documents were all properly in the graph, this would all be handled by the underlying document's original pin. I guess it should be a high priority to get all of this logic migrated into the graph, because the longer it stays outside, the more hacks like that will need to accumulate, probably.
 
-- StageL conditions seem to get indented one level too deep:
-
-```
-    if
-            or
-                ne dcShortId get /toks u64:0 } } u32:2192
-                ne
-                    dcShortId get /toks sub len /toks } u64:1
-                    u32:2193
-        return false.
-```
-
-Also match blocks.
-
 # EM3 to-do/TBD
 
 ## TBD features

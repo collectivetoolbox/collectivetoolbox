@@ -263,11 +263,11 @@ v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
                 const u128/u u128FromDc /ch.
                 if eq /u u128:95
                     if
-                            and
-                                gt /count u32:0
-                                hasValidDigitAt /src
-                                    wrapAdd /i u64:1
-                                    /radix
+                        and
+                            gt /count u32:0
+                            hasValidDigitAt /src
+                                wrapAdd /i u64:1
+                                /radix
                         set /i wrapAdd /i u64:1.
                         continue.
                     else
@@ -347,12 +347,12 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
             let u64/endPos field /dres nextPos:.
             let u32/fmtId /presetFmt.
             if
-                    and
-                        eq /fmtId u32:0
-                        match get /src /endPos
-                            case none: false.
-                            case some dc/uch:
-                                eq u128FromDc /uch } u128:95.
+                and
+                    eq /fmtId u32:0
+                    match get /src /endPos
+                        case none: false.
+                        case some dc/uch:
+                            eq u128FromDc /uch } u128:95.
                 const identStep/suf
                     scanIdentBytes /src wrapAdd /endPos u64:1.
                 const u32/sf intTypeFormatId field /suf name:.
@@ -370,9 +370,9 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
                     set /endPos field /suf nextPos:.
             const b/normNeg and /isNeg gt /rawMag int:0.
             if
-                    and
-                        ne /fmtId u32:0
-                        not intFitsFormat /fmtId /normNeg /rawMag
+                and
+                    ne /fmtId u32:0
+                    not intFitsFormat /fmtId /normNeg /rawMag
                 return
                     tokStepRes:err
                         makeDiag

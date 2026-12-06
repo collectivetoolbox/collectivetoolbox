@@ -49,11 +49,11 @@ v/tup: b lexTok u64 u64 l/u8 }/scanSr3Word l/u8/input u64/startIdx
         const u8/wb get /input /idx.
         if isWordBreakByte /wb } break.
         if
+            and
+                eq /wb u8:58
                 and
-                    eq /wb u8:58
-                    and
-                        lt add /idx u64:1 } /n
-                        eq get /input add /idx u64:1 } } u8:58
+                    lt add /idx u64:1 } /n
+                    eq get /input add /idx u64:1 } } u8:58
             break.
         if eq /wb u8:34
             return
@@ -130,13 +130,13 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
     while lt /idx /n
         const u8/ch get /input /idx.
         if
-                and /onlySpaces
-                    not
+            and /onlySpaces
+                not
+                    or
+                        eq /ch u8:32
                         or
-                            eq /ch u8:32
-                            or
-                                eq /ch u8:13
-                                or eq /ch u8:10 } eq /ch u8:9
+                            eq /ch u8:13
+                            or eq /ch u8:10 } eq /ch u8:9
             const u64/lead sub /col u64:1.
             if ne rem /lead u64:4 } u64:0
                 return
@@ -155,9 +155,9 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
                     }.
         if eq /ch u8:13
             if
-                    and
-                        lt add /idx u64:1 } /n
-                        eq get /input add /idx u64:1 } } u8:10
+                and
+                    lt add /idx u64:1 } /n
+                    eq get /input add /idx u64:1 } } u8:10
                 set /idx add /idx u64:2.
             else
                 set /idx add /idx u64:1.
@@ -209,20 +209,16 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
             set /col add /col u64:1.
             set /onlySpaces false.
         elif
-                and
-                    eq /ch u8:58
-                    and /onlySpaces
+            and
+                eq /ch u8:58
+                and /onlySpaces
+                    or
+                        ge add /idx u64:1 } /n
                         or
-                            ge add /idx u64:1 } /n
+                            eq get /input add /idx u64:1 } } u8:32
                             or
-                                eq get /input add /idx u64:1 } } u8:32
-                                or
-                                    eq
-                                        get /input add /idx u64:1
-                                        u8:13
-                                    eq
-                                        get /input add /idx u64:1
-                                        u8:10
+                                eq get /input add /idx u64:1 } } u8:13
+                                eq get /input add /idx u64:1 } } u8:10
             const u64/startCol /col.
             set /idx add /idx u64:1.
             if and lt /idx /n } eq get /input /idx } u8:32
@@ -246,11 +242,11 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
                 }.
             set /onlySpaces false.
         elif
+            and
+                eq /ch u8:58
                 and
-                    eq /ch u8:58
-                    and
-                        lt add /idx u64:1 } /n
-                        eq get /input add /idx u64:1 } } u8:58
+                    lt add /idx u64:1 } /n
+                    eq get /input add /idx u64:1 } } u8:58
             bufPush /out
                 makeTok /tokDoubleColon b"" /line /col add /col u64:2.
             set /idx add /idx u64:2.
@@ -283,11 +279,11 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
                 }.
             set /onlySpaces false.
         elif
+            and
+                eq /ch u8:98
                 and
-                    eq /ch u8:98
-                    and
-                        lt add /idx u64:1 } /n
-                        eq get /input add /idx u64:1 } } u8:34
+                    lt add /idx u64:1 } /n
+                    eq get /input add /idx u64:1 } } u8:34
             const u64/startCol /col.
             const tup: b l/u8 u64 u64 l/u8 }/q
                 scanQuotedLiteralBytes /input

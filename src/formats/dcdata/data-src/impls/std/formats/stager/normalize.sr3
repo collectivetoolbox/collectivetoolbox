@@ -240,9 +240,9 @@ v/result/normStep/normalizeQuotedLiteral l/u8/input u64/startPos
             else
                 return result/normStep:err error:parseFailure.
         elif
-                or
-                    and ge /b u8:65 } le /b u8:90
-                    or eq /b u8:32 } or eq /b u8:58 } eq /b u8:46
+            or
+                and ge /b u8:65 } le /b u8:90
+                or eq /b u8:32 } or eq /b u8:58 } eq /b u8:46
             bufPush /out /b.
         elif and ge /b u8:33 } le /b u8:126
             bufExtend /out sri3HexByteEscape /b.
@@ -291,13 +291,11 @@ v/normStep/normalizeLineComment l/u8/input u64/startPos
         if and ge /cb u8:97 } le /cb u8:122
             bufPush /out wrapSub /cb u8:32.
         elif
+            or
+                and ge /cb u8:65 } le /cb u8:90
                 or
-                    and ge /cb u8:65 } le /cb u8:90
-                    or
-                        eq /cb u8:32
-                        or
-                            eq /cb u8:46
-                            or eq /cb u8:47 } eq /cb u8:58
+                    eq /cb u8:32
+                    or eq /cb u8:46 } or eq /cb u8:47 } eq /cb u8:58
             bufPush /out /cb.
         elif eq /cb u8:59
             bufPush /out u8:46.
@@ -325,15 +323,15 @@ v/b/isValidAfterQmark l/u8/input u64/pos
         case none: true.
         case some u8/nb:
             if
+                or
+                    eq /nb u8:32
                     or
-                        eq /nb u8:32
+                        eq /nb u8:13
                         or
-                            eq /nb u8:13
+                            eq /nb u8:10
                             or
-                                eq /nb u8:10
-                                or
-                                    eq /nb u8:46
-                                    or eq /nb u8:59 } eq /nb u8:125
+                                eq /nb u8:46
+                                or eq /nb u8:59 } eq /nb u8:125
                 true.
             elif eq /nb u8:58
                 eq
@@ -383,12 +381,12 @@ pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
         else
             set /atLineStart false.
             if
-                    and /atExprBoundary
-                        and
-                            or eq /raw u8:98 } eq /raw u8:66
-                            eq
-                                get /input wrapAdd /pos u64:1
-                                option/u8:some u8:34
+                and /atExprBoundary
+                    and
+                        or eq /raw u8:98 } eq /raw u8:66
+                        eq
+                            get /input wrapAdd /pos u64:1
+                            option/u8:some u8:34
                 const normStep/bs
                     normalizeQuotedLiteral? /input
                         wrapAdd /pos u64:2
@@ -453,10 +451,10 @@ pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
                                 case some u8/pb:
                                     isValidBeforeQmark /pb.
                     if
-                            or /atExprBoundary
-                                or
-                                    not /prevOk
-                                    not isValidAfterQmark /input /pos
+                        or /atExprBoundary
+                            or
+                                not /prevOk
+                                not isValidAfterQmark /input /pos
                         return result/l/u8:err error:parseFailure.
                     bufPush /out u8:47.
                     set /atExprBoundary false.
@@ -550,11 +548,11 @@ pub v/result/l/u8/decodeSri3LiteralBody l/u8/body
                         error:parseFailure.
                 set /pos wrapAdd /pos u64:2.
                 if
+                    or
+                        lt /hi u8:65
                         or
-                            lt /hi u8:65
-                            or
-                                gt /hi u8:80
-                                or lt /lo u8:65 } gt /lo u8:80
+                            gt /hi u8:80
+                            or lt /lo u8:65 } gt /lo u8:80
                     return result/l/u8:err error:parseFailure.
                 : Reason for fallback: hi - 65 <= 15 so shl by u32:4
                 : fits in u8.
@@ -564,9 +562,9 @@ pub v/result/l/u8/decodeSri3LiteralBody l/u8/body
             else
                 return result/l/u8:err error:parseFailure.
         elif
-                or
-                    and ge /b u8:65 } le /b u8:90
-                    or eq /b u8:32 } or eq /b u8:58 } eq /b u8:46
+            or
+                and ge /b u8:65 } le /b u8:90
+                or eq /b u8:32 } or eq /b u8:58 } eq /b u8:46
             bufPush /out /b.
         else
             return result/l/u8:err error:parseFailure.

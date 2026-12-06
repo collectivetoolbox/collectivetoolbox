@@ -112,17 +112,15 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
         if eq /head b"cursor"
             return tupNew: true l/dcVal: dcShort u32:2678 } } b"" }.
         if
+            or
+                eq /head b"l"
                 or
-                    eq /head b"l"
+                    eq /head b"buf"
                     or
-                        eq /head b"buf"
+                        eq /head b"tup"
                         or
-                            eq /head b"tup"
-                            or
-                                eq /head b"v"
-                                or
-                                    eq /head b"option"
-                                    eq /head b"result"
+                            eq /head b"v"
+                            or eq /head b"option" } eq /head b"result"
             return
                 tupNew:
                     false l/dcVal: }
@@ -169,11 +167,11 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
                 b""
             }.
     if
+        or
+            eq /head b"l"
             or
-                eq /head b"l"
-                or
-                    eq /head b"buf"
-                    or eq /head b"option" } eq /head b"result"
+                eq /head b"buf"
+                or eq /head b"option" } eq /head b"result"
         const tup: b l/dcVal l/u8 }/inner
             rec slice /segs u64:1 /n } /localStructs /line /col.
         if not field /inner u32:0 } } return /inner.
@@ -376,14 +374,14 @@ pub v/tup: b l/dcVal u64 l/u8 }/parseSr3ColonType l/lexTok/tokens
                 }.
         const lexTok/ct get /tokens /afterClose.
         if
-                not
+            not
+                and
+                    eq field /ct u32:5 } field /closeTok u32:5
                     and
-                        eq field /ct u32:5 } field /closeTok u32:5
+                        eq field /ct u32:6 } field /closeTok u32:7
                         and
-                            eq field /ct u32:6 } field /closeTok u32:7
-                            and
-                                eq field /ct u32:0 } /tokWord
-                                eq field /ct u32:1 } b":"
+                            eq field /ct u32:0 } /tokWord
+                            eq field /ct u32:1 } b":"
             return
                 tupNew:
                     false l/dcVal: } /afterClose
@@ -492,12 +490,12 @@ v/tup: b l/u8 b u64 l/u8 }/parseSr3AttachedTupName l/lexTok/tokens
             }.
     const lexTok/nt get /tokens /pos.
     if
-            not
+        not
+            and
+                eq field /nt u32:5 } field /closeTok u32:5
                 and
-                    eq field /nt u32:5 } field /closeTok u32:5
-                    and
-                        eq field /nt u32:6 } field /closeTok u32:7
-                        eq field /nt u32:0 } /tokWord
+                    eq field /nt u32:6 } field /closeTok u32:7
+                    eq field /nt u32:0 } /tokWord
         return
             tupNew:
                 false b"" false /pos
@@ -1130,11 +1128,11 @@ pub v/tup: b l/dcVal u64 u64 l/u8 }/parseSr3AnonRoutineHead l/u8/word
         if lt /pNext len /tokens
             const lexTok/nt get /tokens /pNext.
             if
+                and
+                    eq field /nt u32:5 } field /closeTok u32:5
                     and
-                        eq field /nt u32:5 } field /closeTok u32:5
-                        and
-                            eq field /nt u32:6 } field /closeTok u32:7
-                            eq field /nt u32:0 } /tokWord
+                        eq field /nt u32:6 } field /closeTok u32:7
+                        eq field /nt u32:0 } /tokWord
                 const l/u8/nw field /nt u32:1.
                 if isAllPropBytes /nw
                     return
@@ -1233,11 +1231,11 @@ pub v/tup: b b l/dcVal l/u8 }/parseSr3ListOpener l/u8/word
     const l/l/u8/segs explode b"//" field /ss u32:1.
     const u64/n len /segs.
     if
+        or
+            lt /n u64:2
             or
-                lt /n u64:2
-                or
-                    ne get /segs u64:0 } b"l"
-                    eq get /segs sub /n u64:1 } } b"tup"
+                ne get /segs u64:0 } b"l"
+                eq get /segs sub /n u64:1 } } b"tup"
         return tupNew: false true l/dcVal: } b"" }.
     const tup: b l/dcVal l/u8 }/ty
         parseSr3TypeSegs

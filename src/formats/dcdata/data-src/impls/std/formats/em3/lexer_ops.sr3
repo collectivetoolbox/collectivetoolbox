@@ -118,9 +118,9 @@ v/tokStepRes/scanAmpSecret dcs/src lexCur/startCur
             errStep /src /startCur /p2 em3DiagKind:expectedIdentifier.
     const u64/after1 field /id1 nextPos:.
     if
-            and
-                eqIgnoreAsciiCase field /id1 name: } b"mut"
-                hasHorizBefore /src wrapAdd /after1 u64:1
+        and
+            eqIgnoreAsciiCase field /id1 name: } b"mut"
+            hasHorizBefore /src wrapAdd /after1 u64:1
         const lexCur/afterMut
             skipHoriz /src advanceCurTo /src /startCur /after1.
         const u64/mp field /afterMut pos:.
@@ -170,9 +170,9 @@ pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
             case ok identStep/s: /s.
     const u64/after field /id nextPos:.
     if
-            and
-                eqIgnoreAsciiCase field /id name: } b"mut"
-                hasHorizBefore /src wrapAdd /after u64:1
+        and
+            eqIgnoreAsciiCase field /id name: } b"mut"
+            hasHorizBefore /src wrapAdd /after u64:1
         const lexCur/afterMut
             skipHoriz /src advanceCurTo /src /startCur /after.
         const u64/mp field /afterMut pos:.
@@ -439,9 +439,9 @@ v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
                         /startCur
                         /p1
                         if
-                                and
-                                    not /spBefore
-                                    not hasSpaceOrEndAt /src /p1
+                            and
+                                not /spBefore
+                                not hasSpaceOrEndAt /src /p1
                             tokKind:tightPipe.
                         else
                             tokKind:spacedPipe.
@@ -451,9 +451,9 @@ v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
                 if eq /u1 u128:39
                     okStep /src /startCur /p2 tokKind:bitNot.
                 elif
-                        and
-                            eq /u1 u128:46
-                            and eq /u2 u128:46 } eq /u3 u128:46
+                    and
+                        eq /u1 u128:46
+                        and eq /u2 u128:46 } eq /u3 u128:46
                     okStep /src
                         /startCur
                         wrapAdd /p0 u64:4
@@ -520,9 +520,9 @@ pub v/tokStepRes/scanDelimOrSym dcs/src lexCur/startCur b/spBefore
                     /startCur
                     /p1
                     if
-                            and
-                                not /spBefore
-                                not hasSpaceOrEndAt /src /p1
+                        and
+                            not /spBefore
+                            not hasSpaceOrEndAt /src /p1
                         tokKind:tightColon.
                     else
                         tokKind:colon.

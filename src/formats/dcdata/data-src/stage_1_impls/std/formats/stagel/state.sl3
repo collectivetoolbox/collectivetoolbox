@@ -224,9 +224,9 @@ pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
     if not field /pk u32:0 } } return tupNew: true u8:1 /pos b"" }.
     const lexTok/next get /tokens field /pk u32:1.
     if
-            and
-                gt field /next u32:5 } /headLine
-                lt field /next u32:6 } /contThreshold
+        and
+            gt field /next u32:5 } /headLine
+            lt field /next u32:6 } /contThreshold
         return tupNew: true u8:1 /pos b"" }.
     if eq field /next u32:0 } /tokDot
         const tup: b l/dcVal b dcVal u64 l/u8 }/pc
@@ -252,13 +252,13 @@ pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
         return tupNew: true u8:2 add field /pc u32:4 } u64:1 } b"" }.
     const u64/ns len /inlineIfStops.
     if
+        and
+            gt /ns u64:0
             and
-                gt /ns u64:0
-                and
-                    eq
-                        field /next u32:5
-                        get /inlineIfStops sub /ns u64:1
-                    eq field /next u32:0 } /tokWord
+                eq
+                    field /next u32:5
+                    get /inlineIfStops sub /ns u64:1
+                eq field /next u32:0 } /tokWord
         const tup: l/u8 u64 }/sp
             stripWordProps field /next u32:1 } /allowProp.
         const l/u8/bw field /sp u32:0.
@@ -295,9 +295,9 @@ pub v/b/nextStartsIndentedBlock l/lexTok/tokens u64/pos u64/afterLine
         else
             u64:0.
     if
-            and
-                eq field /nt u32:0 } /tokCommentKind
-                gt field /nt u32:6 } /parentCol
+        and
+            eq field /nt u32:0 } /tokCommentKind
+            gt field /nt u32:6 } /parentCol
         const tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
         if field /pk u32:0
             return

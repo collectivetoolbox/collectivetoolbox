@@ -82,25 +82,25 @@ v/s/callTargetHead srSymTarget/target
 pub v/b/isAtomicExpr srExpr/expr
     const u8/k field /expr kind:.
     if
+        or
+            eq /k /ekBool
             or
-                eq /k /ekBool
+                eq /k /ekInt
                 or
-                    eq /k /ekInt
+                    eq /k /ekDcLit
                     or
-                        eq /k /ekDcLit
+                        eq /k /ekErrorTag
                         or
-                            eq /k /ekErrorTag
+                            eq /k /ekOptionNone
                             or
-                                eq /k /ekOptionNone
+                                eq /k /ekValueRef
                                 or
-                                    eq /k /ekValueRef
+                                    eq /k /ekBreak
                                     or
-                                        eq /k /ekBreak
+                                        eq /k /ekContinue
                                         or
-                                            eq /k /ekContinue
-                                            or
-                                                eq /k /ekFault
-                                                eq /k /ekNop
+                                            eq /k /ekFault
+                                            eq /k /ekNop
         return true.
     if eq /k /ekPropagate
         match get field /expr args: } u64:0
@@ -114,23 +114,23 @@ pub v/b/isAtomicExpr srExpr/expr
 pub v/b/opensInlineArglist srExpr/expr
     const u8/k field /expr kind:.
     if
+        or
+            isAtomicExpr /expr
             or
-                isAtomicExpr /expr
+                eq /k /ekBytes
                 or
-                    eq /k /ekBytes
+                    eq /k /ekDctsString
                     or
-                        eq /k /ekDctsString
+                        eq /k /ekList
                         or
-                            eq /k /ekList
+                            eq /k /ekTupleNew
                             or
-                                eq /k /ekTupleNew
+                                eq /k /ekStructNew
                                 or
-                                    eq /k /ekStructNew
+                                    eq /k /ekNamedStructNew
                                     or
-                                        eq /k /ekNamedStructNew
-                                        or
-                                            eq /k /ekMatch
-                                            eq /k /ekAnonRoutine
+                                        eq /k /ekMatch
+                                        eq /k /ekAnonRoutine
         return false.
     if eq /k /ekPropagate
         match get field /expr args: } u64:0
@@ -153,13 +153,13 @@ pub v/b/isEmptyOrNop srExpr/expr
 pub v/b/isControlFlowOrBlock srExpr/expr
     const u8/k field /expr kind:.
     if
+        or
+            eq /k /ekIf
             or
-                eq /k /ekIf
+                eq /k /ekWhile
                 or
-                    eq /k /ekWhile
-                    or
-                        eq /k /ekForEach
-                        or eq /k /ekMatch } eq /k /ekRoutineDecl
+                    eq /k /ekForEach
+                    or eq /k /ekMatch } eq /k /ekRoutineDecl
         return true.
     if eq /k /ekBlock } return gt len field /expr stmts: } } u64:0.
     if eq /k /ekPropagate
@@ -259,12 +259,12 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
                         case expr srExpr/se:
                             const u8/sk field /se kind:.
                             if
-                                    not
+                                not
+                                    or
+                                        eq /sk /ekLet
                                         or
-                                            eq /sk /ekLet
-                                            or
-                                                eq /sk /ekConst
-                                                eq /sk /ekRoutineDecl
+                                            eq /sk /ekConst
+                                            eq /sk /ekRoutineDecl
                                 return
                                     trySingleLineExpr /se
                                         ""
@@ -277,11 +277,9 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
         const srExpr/t okOr? get /args u64:1 } error:parseFailure.
         const srExpr/e okOr? get /args u64:2 } error:parseFailure.
         if
-                or
-                    isControlFlowOrBlock /c
-                    or
-                        isControlFlowOrBlock /t
-                        isControlFlowOrBlock /e
+            or
+                isControlFlowOrBlock /c
+                or isControlFlowOrBlock /t } isControlFlowOrBlock /e
             return result/option/s:ok option/s:none.
         const s/sc
             match trySingleLineExpr? /c "" true
@@ -481,9 +479,9 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
                                 closerIf /closeOpenCalls.
     if eq /k /ekMatch
         if
-                or
-                    gt len field /expr arms: } } u64:0
-                    gt len /args } u64:1
+            or
+                gt len field /expr arms: } } u64:0
+                gt len /args } u64:1
             return result/option/s:ok option/s:none.
         const srExpr/sc okOr? get /args u64:0 } error:parseFailure.
         match trySingleLineExpr? /sc "" true
@@ -522,17 +520,17 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
     if eq /k /ekBytes
         const s/lit renderByteLiteral field /expr bytesVal:.
         if
-                or
-                    gt sCols /lit } /maxSrLineCols
-                    gt byteLen /qmarks } u64:0
+            or
+                gt sCols /lit } /maxSrLineCols
+                gt byteLen /qmarks } u64:0
             return result/option/s:ok option/s:none.
         return result/option/s:ok option/s:some /lit.
     if eq /k /ekDctsString
         const s/lit renderDctsLiteral field /expr dcsVal:.
         if
-                or
-                    gt sCols /lit } /maxSrLineCols
-                    gt byteLen /qmarks } u64:0
+            or
+                gt sCols /lit } /maxSrLineCols
+                gt byteLen /qmarks } u64:0
             return result/option/s:ok option/s:none.
         return result/option/s:ok option/s:some /lit.
     if eq /k /ekDcLit
@@ -628,9 +626,9 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
                         ":none"
                         /qmarks.
     if
-            or
-                eq /k /ekOptionSome
-                or eq /k /ekResultOk } eq /k /ekResultErr
+        or
+            eq /k /ekOptionSome
+            or eq /k /ekResultOk } eq /k /ekResultErr
         const srType/ty okOr? get /types u64:0 } error:parseFailure.
         const srExpr/val okOr? get /args u64:0 } error:parseFailure.
         const s/prefix
@@ -807,9 +805,9 @@ pub v/s/appendRoutineParamsWrapped s/out l/srParam/params
             cat formatSrType field /p ty: } } "//" field /p name:.
         const u64/pcols sCols /pstr.
         if
-                le
-                    wrapAdd wrapAdd curLineCols /cur } u64:1 } /pcols
-                    /maxSrLineCols
+            le
+                wrapAdd wrapAdd curLineCols /cur } u64:1 } /pcols
+                /maxSrLineCols
             set /cur cat /cur " " /pstr.
         else
             set /cur cat /cur "/n" indentSpaces /contIndent } /pstr.
@@ -921,14 +919,14 @@ pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
                             break.
                     set /i wrapAdd /i u64:1.
                 if
-                        and /argsAllSingle
-                            le
+                    and /argsAllSingle
+                        le
+                            wrapAdd
                                 wrapAdd
-                                    wrapAdd
-                                        curLineCols /out
-                                        sCols /single
-                                    /trailingCols
-                                /maxSrLineCols
+                                    curLineCols /out
+                                    sCols /single
+                                /trailingCols
+                            /maxSrLineCols
                     return
                         result/fmtOut:ok
                             structNew fmtOut:
@@ -959,11 +957,11 @@ pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
                 case none: nop.
                 case some s/sa:
                     if
-                            le
-                                wrapAdd
-                                    wrapAdd curLineCols /cur } u64:1
-                                    wrapAdd sCols /sa } /argTr
-                                /maxSrLineCols
+                        le
+                            wrapAdd
+                                wrapAdd curLineCols /cur } u64:1
+                                wrapAdd sCols /sa } /argTr
+                            /maxSrLineCols
                         set /cur cat /cur " " /sa.
                         set /lastNeedsDot true.
                         set /placedInline true.
@@ -1018,9 +1016,9 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
                             field /p name:.
                 set /attempt cat /attempt " } " /singleBody ".".
                 if
-                        le
-                            wrapAdd curLineCols /cur } sCols /attempt
-                            /maxSrLineCols
+                    le
+                        wrapAdd curLineCols /cur } sCols /attempt
+                        /maxSrLineCols
                     return result/s:ok cat /cur /attempt "/n".
     set /cur
         cat
@@ -1059,12 +1057,12 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
                             break.
                     set /ii wrapAdd /ii u64:1.
                 if
-                        and /allSingle
-                            le
-                                wrapAdd
-                                    curLineCols /cur
-                                    sCols /singleIns
-                                /maxSrLineCols
+                    and /allSingle
+                        le
+                            wrapAdd
+                                curLineCols /cur
+                                sCols /singleIns
+                            /maxSrLineCols
                     set /cur cat /cur /singleIns "/n".
                 else
                     set /cur cat /cur "/n".
@@ -1092,13 +1090,11 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
                     case none: nop.
                     case some s/se:
                         if
-                                le
-                                    wrapAdd
-                                        wrapAdd
-                                            curLineCols /cur
-                                            u64:1
-                                        sCols /se
-                                    /maxSrLineCols
+                            le
+                                wrapAdd
+                                    wrapAdd curLineCols /cur } u64:1
+                                    sCols /se
+                                /maxSrLineCols
                             set /cur cat /cur " " /se "/n".
                             set /placedExp true.
                 if not /placedExp
@@ -1119,9 +1115,9 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
             else
                 set /cur cat /cur indentSpaces /caseIndent } "out/n".
     if
-            and
-                eq field /body kind: } /ekBlock
-                gt len field /body stmts: } } u64:0
+        and
+            eq field /body kind: } /ekBlock
+            gt len field /body stmts: } } u64:0
         return appendBlockItems /cur field /body stmts: } /bodyIndent.
     const fmtOut/bfo
         appendExprWrapped?
@@ -1181,15 +1177,13 @@ v/result/fmtOut/appendPrefixCallWrapped s/out s/head
                 const u64/rawCols sCols /rawTok.
                 const u64/tr if /isLast /trailingCols u64:0.
                 if
-                        and /onHeadLine
-                            and /prevNeedsDot
-                                le
-                                    wrapAdd
-                                        wrapAdd
-                                            curLineCols /cur
-                                            u64:1
-                                        wrapAdd /rawCols /tr
-                                    /maxSrLineCols
+                    and /onHeadLine
+                        and /prevNeedsDot
+                            le
+                                wrapAdd
+                                    wrapAdd curLineCols /cur } u64:1
+                                    wrapAdd /rawCols /tr
+                                /maxSrLineCols
                     set /cur cat /cur " " /rawTok.
                 else
                     if /prevNeedsDot set /cur cat /cur "/n".
@@ -1200,19 +1194,19 @@ v/result/fmtOut/appendPrefixCallWrapped s/out s/head
             case exprOp srExpr/arg:
                 let b/keptOnHead false.
                 if
-                        and /onHeadLine
-                            and eq /idx u64:0 } isAtomicExpr /arg
+                    and /onHeadLine
+                        and eq /idx u64:0 } isAtomicExpr /arg
                     match trySingleLineExpr? /arg "" false
                         case none: nop.
                         case some s/sa:
                             if
-                                    le
+                                le
+                                    wrapAdd
                                         wrapAdd
-                                            wrapAdd
-                                                curLineCols /cur
-                                                u64:1
-                                            wrapAdd sCols /sa } /opTr
-                                        /maxSrLineCols
+                                            curLineCols /cur
+                                            u64:1
+                                        wrapAdd sCols /sa } /opTr
+                                    /maxSrLineCols
                                 set /cur cat /cur " " /sa.
                                 set /prevNeedsDot true.
                                 set /keptOnHead true.
@@ -1240,11 +1234,11 @@ v/result/s/appendDelimitedSeqWrapped s/out s/opener l/srExpr/elements
     let s/cur /out.
     let u64/boxIndent /indent.
     if
-            and
-                gt curLineCols /cur } /indent
-                gt
-                    wrapAdd curLineCols /cur } sCols /opener
-                    /maxSrLineCols
+        and
+            gt curLineCols /cur } /indent
+            gt
+                wrapAdd curLineCols /cur } sCols /opener
+                /maxSrLineCols
         set /boxIndent wrapAdd /indent u64:4.
         set /cur cat /cur "/n" indentSpaces /boxIndent.
     set /cur cat /cur /opener.
@@ -1266,12 +1260,12 @@ v/result/s/appendDelimitedSeqWrapped s/out s/opener l/srExpr/elements
             case some s/se:
                 const u64/seCols sCols /se.
                 if
-                        and /canPack
-                            le
-                                wrapAdd
-                                    wrapAdd curLineCols /cur } u64:1
-                                    /seCols
-                                /maxSrLineCols
+                    and /canPack
+                        le
+                            wrapAdd
+                                wrapAdd curLineCols /cur } u64:1
+                                /seCols
+                            /maxSrLineCols
                     set /cur cat /cur " " /se.
                     set /onElemLine not opensInlineArglist /el.
                     set /prevNeedsDot true.
@@ -1305,13 +1299,13 @@ v/result/s/appendHeaderExprWrapped s/out srExpr/expr u64/headerIndent
         case none: nop.
         case some s/sc:
             if
-                    le
-                        wrapAdd
-                            wrapAdd curLineCols /out } u64:1
-                            sCols /sc
-                        /maxSrLineCols
+                le
+                    wrapAdd
+                        wrapAdd curLineCols /out } u64:1
+                        sCols /sc
+                    /maxSrLineCols
                 return result/s:ok cat /out " " /sc "/n".
-    const u64/contIndent wrapAdd /headerIndent u64:8.
+    const u64/contIndent wrapAdd /headerIndent u64:4.
     const fmtOut/fo
         appendExprWrapped?
             cat /out "/n" indentSpaces /contIndent
@@ -1373,9 +1367,9 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
         const srExpr/val okOr? get /args u64:0 } error:parseFailure.
         const u64/valIndent wrapAdd /indent u64:4.
         if
-                and
-                    eq field /val kind: } /ekBlock
-                    gt len field /val stmts: } } u64:0
+            and
+                eq field /val kind: } /ekBlock
+                gt len field /val stmts: } } u64:0
             const s/bOut
                 appendBlockItems?
                     cat /cur "/n"
@@ -1443,12 +1437,12 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
 v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
         u64/indent u64/trailingCols s/qmarks
     match
-            tryAppendBindOrBlockWrapped? /out
-                /expr
-                /k
-                /indent
-                /trailingCols
-                /qmarks
+        tryAppendBindOrBlockWrapped? /out
+            /expr
+            /k
+            /indent
+            /trailingCols
+            /qmarks
         case some fmtOut/fo:
             return result/option/fmtOut:ok option/fmtOut:some /fo.
         case none: nop.
@@ -1526,11 +1520,11 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
         const s/bindTok
             cat formatSrType /ety } "//" field /expr strVal: } ":".
         if
-                le
-                    wrapAdd
-                        wrapAdd curLineCols /cur } u64:1
-                        sCols /bindTok
-                    /maxSrLineCols
+            le
+                wrapAdd
+                    wrapAdd curLineCols /cur } u64:1
+                    sCols /bindTok
+                /maxSrLineCols
             set /cur cat /cur " " /bindTok.
         else
             set /cur
@@ -1593,11 +1587,11 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
                             field /bp name:
                             ":".
                     if
-                            le
-                                wrapAdd
-                                    wrapAdd curLineCols /cur } u64:1
-                                    sCols /bstr
-                                /maxSrLineCols
+                        le
+                            wrapAdd
+                                wrapAdd curLineCols /cur } u64:1
+                                sCols /bstr
+                            /maxSrLineCols
                         set /cur cat /cur " " /bstr.
                     else
                         set /cur
@@ -1612,13 +1606,11 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
                     case none: nop.
                     case some s/sb:
                         if
-                                le
-                                    wrapAdd
-                                        wrapAdd
-                                            curLineCols /cur
-                                            u64:2
-                                        sCols /sb
-                                    /maxSrLineCols
+                            le
+                                wrapAdd
+                                    wrapAdd curLineCols /cur } u64:2
+                                    sCols /sb
+                                /maxSrLineCols
                             set /cur cat /cur " " /sb "./n".
                             set /inlineArm true.
             if not /inlineArm
@@ -1637,13 +1629,13 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
                         case none: nop.
                         case some s/sfb:
                             if
-                                    le
+                                le
+                                    wrapAdd
                                         wrapAdd
-                                            wrapAdd
-                                                curLineCols /cur
-                                                u64:2
-                                            sCols /sfb
-                                        /maxSrLineCols
+                                            curLineCols /cur
+                                            u64:2
+                                        sCols /sfb
+                                    /maxSrLineCols
                                 set /cur cat /cur " " /sfb "./n".
                                 set /inlineFb true.
                 if not /inlineFb
@@ -1733,9 +1725,9 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                         /trailingCols.
             case some srExpr/rv:
                 if
-                        and
-                            eq field /rv kind: } /ekBlock
-                            gt len field /rv stmts: } } u64:0
+                    and
+                        eq field /rv kind: } /ekBlock
+                        gt len field /rv stmts: } } u64:0
                     let s/cur /out.
                     let u64/rIndent /indent.
                     if gt curLineCols /cur } /indent
@@ -1759,9 +1751,9 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                         /indent
                         /trailingCols.
     if
-            or
-                eq /k /ekOptionSome
-                or eq /k /ekResultOk } eq /k /ekResultErr
+        or
+            eq /k /ekOptionSome
+            or eq /k /ekResultOk } eq /k /ekResultErr
         const srType/ty okOr? get /types u64:0 } error:parseFailure.
         const srExpr/val okOr? get /args u64:0 } error:parseFailure.
         const s/head
@@ -1828,11 +1820,11 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                 /indent
                 /trailingCols.
     if
+        or
+            eq /k /ekBufNew
             or
-                eq /k /ekBufNew
-                or
-                    eq /k /ekConv
-                    or eq /k /ekBitcast } eq /k /ekWrapNominal
+                eq /k /ekConv
+                or eq /k /ekBitcast } eq /k /ekWrapNominal
         const s/kw
             if eq /k /ekBufNew
                 "bufNew".
@@ -1875,11 +1867,11 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
             const u64/singleCols sCols /singleTry.
             const u64/curCol curLineCols /out.
             if
-                    le
-                        wrapAdd
-                            wrapAdd /curCol /singleCols
-                            /trailingCols
-                        /maxSrLineCols
+                le
+                    wrapAdd
+                        wrapAdd /curCol /singleCols
+                        /trailingCols
+                    /maxSrLineCols
                 return
                     result/fmtOut:ok
                         structNew fmtOut:
@@ -2006,11 +1998,9 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                     needsDot: true
                 }.
     if
-            or
-                eq /k /ekBreak
-                or
-                    eq /k /ekContinue
-                    or eq /k /ekFault } eq /k /ekNop
+        or
+            eq /k /ekBreak
+            or eq /k /ekContinue } or eq /k /ekFault } eq /k /ekNop
         const s/kw
             if eq /k /ekBreak
                 "break".
@@ -2063,12 +2053,12 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
         case some fmtOut/cfo: return result/fmtOut:ok /cfo.
         case none: nop.
     match
-            tryAppendControlWrapped? /out
-                /expr
-                /k
-                /indent
-                /trailingCols
-                /qmarks
+        tryAppendControlWrapped? /out
+            /expr
+            /k
+            /indent
+            /trailingCols
+            /qmarks
         case some fmtOut/fo: return result/fmtOut:ok /fo.
         case none:
             appendPrefixOpOrCallWrapped /out
@@ -2130,11 +2120,11 @@ v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
         let s/cur /out.
         let u64/boxIndent /indent.
         if
-                and
-                    gt curLineCols /cur } /indent
-                    gt
-                        wrapAdd curLineCols /cur } sCols /opener
-                        /maxSrLineCols
+            and
+                gt curLineCols /cur } /indent
+                gt
+                    wrapAdd curLineCols /cur } sCols /opener
+                    /maxSrLineCols
             set /boxIndent wrapAdd /indent u64:4.
             set /cur cat /cur "/n" indentSpaces /boxIndent.
         set /cur cat /cur /opener.
@@ -2153,11 +2143,11 @@ v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
                 case none: nop.
                 case some s/sv:
                     if
-                            le
-                                wrapAdd
-                                    wrapAdd curLineCols /cur } u64:1
-                                    sCols /sv
-                                /maxSrLineCols
+                        le
+                            wrapAdd
+                                wrapAdd curLineCols /cur } u64:1
+                                sCols /sv
+                            /maxSrLineCols
                         set /cur cat /cur " " /sv.
                         set /prevNeedsDot true.
                         set /placedField true.

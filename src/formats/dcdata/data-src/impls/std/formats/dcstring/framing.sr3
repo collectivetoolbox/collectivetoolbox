@@ -126,13 +126,13 @@ pub v/u64/skipAllComments l/dc/tokens u64/pos
             if or eq /inSid u32:255 } eq /inSid u32:2239
                 const u64/i1 wrapAdd /i u64:1.
                 if
+                    and
+                        eq /inSid u32:2239
                         and
-                            eq /inSid u32:2239
-                            and
-                                lt /i1 /n
-                                eq
-                                    dcShortId dcAtOr /tokens /i1 dc:0
-                                    u32:255
+                            lt /i1 /n
+                            eq
+                                dcShortId dcAtOr /tokens /i1 dc:0
+                                u32:255
                     set /i wrapAdd /i u64:3.
                 else
                     set /i wrapAdd /i u64:2.
@@ -183,9 +183,9 @@ pub v/b/isTransformationCategoryDcs l/dc/chars
     while lt /s /e
         const u8/b u8AtOr /bytes /s u8:0.
         if
-                or
-                    eq /b u8:32
-                    or eq /b u8:9 } or eq /b u8:10 } eq /b u8:13
+            or
+                eq /b u8:32
+                or eq /b u8:9 } or eq /b u8:10 } eq /b u8:13
             set /s wrapAdd /s u64:1.
         else
             break.
@@ -193,9 +193,9 @@ pub v/b/isTransformationCategoryDcs l/dc/chars
         const u64/prev wrapSub /e u64:1.
         const u8/b u8AtOr /bytes /prev u8:0.
         if
-                or
-                    eq /b u8:32
-                    or eq /b u8:9 } or eq /b u8:10 } eq /b u8:13
+            or
+                eq /b u8:32
+                or eq /b u8:9 } or eq /b u8:10 } eq /b u8:13
             set /e /prev.
         else
             break.
@@ -231,10 +231,10 @@ pub v/b/isTransformationCategoryDcs l/dc/chars
     let u64/i u64:0.
     while lt /i len /want
         if
-                not
-                    isAsciiLowerEq
-                        u8AtOr /trimmed wrapAdd /off /i } u8:0
-                        u8AtOr /want /i u8:0
+            not
+                isAsciiLowerEq
+                    u8AtOr /trimmed wrapAdd /off /i } u8:0
+                    u8AtOr /want /i u8:0
             return false.
         set /i wrapAdd /i u64:1.
     true.
@@ -285,9 +285,9 @@ pub v/strStepRes/readStringLiteralAt l/dc/tokens u64/pos
                 errRecord b"Expected Dc 260 opening [string] literal".
     const u64/p1 wrapAdd /pos u64:1.
     if
-            and
-                lt wrapAdd /pos u64:4 } /n
-                eq dcAtOr /tokens /p1 dc:0 } dc:262
+        and
+            lt wrapAdd /pos u64:4 } /n
+            eq dcAtOr /tokens /p1 dc:0 } dc:262
         const tup: b dc l/dc u64 }/lit
             readEscapedLiteral /tokens /pos.
         if or not field /lit u32:0 } } ne field /lit u32:1 } dc:264
@@ -385,9 +385,9 @@ pub v/strStepRes/readIdentNameAt l/dc/tokens u64/pos
                 }
     const u64/n len /tokens.
     if
-            or
-                ge /pos /n
-                ne dcShortId dcAtOr /tokens /pos dc:0 } } u32:270
+        or
+            ge /pos /n
+            ne dcShortId dcAtOr /tokens /pos dc:0 } } u32:270
         return
             strStepRes:err
                 errRecord b"Expected Dc 270 opening [identifier]".
@@ -566,9 +566,9 @@ pub v/b/isLegacyUnicodeRunNode l/dc/tokens
     if eq len /tokens } u64:0 } return false.
     foreach dc/c: /tokens
         if
-                or
-                    ne dcShortId /c } /noRegionId
-                    ne dcFormatId /c } /noRegionId
+            or
+                ne dcShortId /c } /noRegionId
+                ne dcFormatId /c } /noRegionId
             return false.
         if ge u128FromDc /c } /u128ShortBase } return false.
     true.
@@ -662,11 +662,11 @@ pub v/b/tokensStartStageLOrR l/dc/tokens
     if eq len /stripped } u64:0 } return false.
     const u32/sid dcShortId dcAtOr /stripped u64:0 dc:0.
     if
+        or
+            eq /sid u32:2192
             or
-                eq /sid u32:2192
-                or
-                    eq /sid u32:2221
-                    or eq /sid u32:2203 } eq /sid u32:2240
+                eq /sid u32:2221
+                or eq /sid u32:2203 } eq /sid u32:2240
         return true.
     if or eq /sid u32:2217 } or eq /sid u32:2223 } eq /sid u32:2224
         return true.
@@ -678,9 +678,9 @@ pub v/b/tokensContainShortRange647To1928 l/dc/tokens
     foreach dc/c: /tokens
         const u32/sid dcShortId /c.
         if
-                and
-                    ne /sid /noRegionId
-                    and ge /sid u32:647 } le /sid u32:1928
+            and
+                ne /sid /noRegionId
+                and ge /sid u32:647 } le /sid u32:1928
             return true.
     false.
 
@@ -689,39 +689,37 @@ pub v/b/tokensContainShortRange647To1928 l/dc/tokens
 pub v/b/isBuiltInWasmOrSyntaxShortU32 u32/sid
     if and ge /sid u32:647 } le /sid u32:1928 } } return true.
     if
+        or
+            eq /sid u32:256
             or
-                eq /sid u32:256
-                or
-                    and ge /sid u32:260 } le /sid u32:263
-                    eq /sid u32:268
+                and ge /sid u32:260 } le /sid u32:263
+                eq /sid u32:268
         return true.
     if
-            or
-                eq /sid u32:275
-                or
-                    eq /sid u32:276
-                    or eq /sid u32:279 } eq /sid u32:280
+        or
+            eq /sid u32:275
+            or eq /sid u32:276 } or eq /sid u32:279 } eq /sid u32:280
         return true.
     if
+        or
+            eq /sid u32:307
             or
-                eq /sid u32:307
-                or
-                    and ge /sid u32:310 } le /sid u32:312
-                    eq /sid u32:316
+                and ge /sid u32:310 } le /sid u32:312
+                eq /sid u32:316
         return true.
     if
+        or
+            and ge /sid u32:514 } le /sid u32:515
             or
-                and ge /sid u32:514 } le /sid u32:515
-                or
-                    and ge /sid u32:540 } le /sid u32:541
-                    and ge /sid u32:559 } le /sid u32:560
+                and ge /sid u32:540 } le /sid u32:541
+                and ge /sid u32:559 } le /sid u32:560
         return true.
     if
+        or
+            eq /sid u32:565
             or
-                eq /sid u32:565
-                or
-                    and ge /sid u32:584 } le /sid u32:585
-                    eq /sid u32:610
+                and ge /sid u32:584 } le /sid u32:585
+                eq /sid u32:610
         return true.
     or eq /sid u32:616 } or eq /sid u32:638 } eq /sid u32:2239.
 
@@ -729,11 +727,9 @@ pub v/b/isBuiltInWasmOrSyntaxShortU32 u32/sid
 : @dc l8589993559
 pub v/b/isBuiltInWasmOrSyntaxFormatU32 u32/fid
     if
-            or
-                eq /fid u32:199
-                or
-                    eq /fid u32:203
-                    and ge /fid u32:207 } le /fid u32:212
+        or
+            eq /fid u32:199
+            or eq /fid u32:203 } and ge /fid u32:207 } le /fid u32:212
         return true.
     or
         eq /fid u32:214
@@ -802,11 +798,9 @@ pub v/b/isStageRShortU32 u32/sid b/treatLit260AsStageR
 : @dc l8589993563
 pub v/b/isStageRFormatU32 u32/fid b/prevWasDc6
     if
-            or
-                eq /fid u32:211
-                or
-                    eq /fid u32:212
-                    or eq /fid u32:345 } eq /fid u32:484
+        or
+            eq /fid u32:211
+            or eq /fid u32:212 } or eq /fid u32:345 } eq /fid u32:484
         return true.
     and not /prevWasDc6 } eq /fid u32:199.
 
@@ -825,9 +819,9 @@ pub v/b/rawTokensHaveStageRMarker l/dc/tokens
             set /prevWasDc6 false.
             continue.
         if
-                or
-                    or eq /sid u32:246 } eq /sid u32:247
-                    or eq /sid u32:249 } eq /sid u32:250
+            or
+                or eq /sid u32:246 } eq /sid u32:247
+                or eq /sid u32:249 } eq /sid u32:250
             set /i skipAllComments /tokens /i.
             set /prevWasDc6 false.
             continue.
@@ -855,9 +849,9 @@ pub v/b/rawTokensHaveStageRMarker l/dc/tokens
             continue.
         const u32/fid dcFormatId /t.
         if
-                and
-                    ne /fid /noRegionId
-                    isStageRFormatU32 /fid /prevWasDc6
+            and
+                ne /fid /noRegionId
+                isStageRFormatU32 /fid /prevWasDc6
             return true.
         set /prevWasDc6 false.
         set /i wrapAdd /i u64:1.

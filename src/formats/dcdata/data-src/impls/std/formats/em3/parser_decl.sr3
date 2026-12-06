@@ -391,10 +391,10 @@ v/parseRes/parseFnDecl l/em3Token/toks u64/fnPos l/dcs/docs b/isPub
                 case ok parseStep/s: /s.
         const parseStep/thS
             match
-                    parseOptionalThrows /toks
-                        field /rtS nextPos:
-                        field /rtS code:
-                        /env
+                parseOptionalThrows /toks
+                    field /rtS nextPos:
+                    field /rtS code:
+                    /env
                 case err em3Diag/d: return parseRes:err /d.
                 case ok parseStep/s: /s.
         set /retTy field /thS code:.
@@ -868,9 +868,9 @@ v/parseRes/parseTopItemAt l/em3Token/toks u64/pos l/dcs/docs
                         false
                         /env.
             if
-                    or
-                        eqIgnoreAsciiCase /kw b"opaque"
-                        eqIgnoreAsciiCase /kw b"type"
+                or
+                    eqIgnoreAsciiCase /kw b"opaque"
+                    eqIgnoreAsciiCase /kw b"type"
                 return
                     parseBrandOrOpaque /toks
                         /cur
@@ -881,11 +881,7 @@ v/parseRes/parseTopItemAt l/em3Token/toks u64/pos l/dcs/docs
             if eqIgnoreAsciiCase /kw b"const"
                 const parseStep/cs
                     match
-                            parseLocalBinding /toks
-                                /cur
-                                true
-                                /isPub
-                                /env
+                        parseLocalBinding /toks /cur true /isPub /env
                         case err em3Diag/d: return parseRes:err /d.
                         case ok parseStep/s: /s.
                 return
@@ -895,11 +891,11 @@ v/parseRes/parseTopItemAt l/em3Token/toks u64/pos l/dcs/docs
             if /isPub
                 const parseStep/ps
                     match
-                            parseLocalBinding /toks
-                                wrapSub /cur u64:1
-                                true
-                                true
-                                /env
+                        parseLocalBinding /toks
+                            wrapSub /cur u64:1
+                            true
+                            true
+                            /env
                         case err em3Diag/d: return parseRes:err /d.
                         case ok parseStep/s: /s.
                 return

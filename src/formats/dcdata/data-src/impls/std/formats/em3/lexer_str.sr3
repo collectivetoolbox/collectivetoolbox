@@ -479,9 +479,9 @@ v/litRunRes/scanTemplateLitRun dcs/src lexCur/startCur u64/pos
                 case some dc/c1: u128FromDc /c1.
                 case none: u128:0.
         if
-                or
-                    and eq /u0 u128:60 } eq /u1 u128:63
-                    and eq /u0 u128:123 } eq /u1 u128:123
+            or
+                and eq /u0 u128:60 } eq /u1 u128:63
+                and eq /u0 u128:123 } eq /u1 u128:123
             set /stop true.
         elif eq /u0 u128:64
             match decodeAtShorthand /src /i
@@ -511,9 +511,9 @@ v/option/sliceStep/scanDoubleMustache dcs/src u64/openPos
         const dc/c0 get? /src /scan.
         const dc/c1 get? /src wrapAdd /scan u64:1.
         if
-                and
-                    eq u128FromDc /c0 } u128:125
-                    eq u128FromDc /c1 } u128:125
+            and
+                eq u128FromDc /c0 } u128:125
+                eq u128FromDc /c1 } u128:125
             return
                 option/sliceStep:some
                     structNew sliceStep:

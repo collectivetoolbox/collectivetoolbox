@@ -326,7 +326,7 @@ pub v/srExpr/rewriteOuterSelfCallsToDc srExpr/expr option/dc/selfDc
                 case expr srExpr/se:
                     if eq field /se kind: } /ekRoutineDecl
                         foreach srRoutineDecl/nr:
-                                field /se nestedRoutines:
+                            field /se nestedRoutines:
                             bufPush /added field /nr name:.
         const l/s/extra bufFreeze /added.
         if gt len /extra } u64:0
@@ -600,9 +600,9 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                         l/dc: dc:2234 }
                         encodeSrTypeDcTokens? /inTy.
     if
-            or
-                eq /k /ekOptionSome
-                or eq /k /ekResultOk } eq /k /ekResultErr
+        or
+            eq /k /ekOptionSome
+            or eq /k /ekResultOk } eq /k /ekResultErr
         const dc/head
             if eq /k /ekOptionSome
                 dc:2235.

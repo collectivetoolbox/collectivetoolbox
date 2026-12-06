@@ -117,20 +117,20 @@ v/b/isNonTextDecompPayload l/dc/tokens
     if eq len /tokens } u64:0 } return true.
     const u32/s0 dcShortId dcAtOr /tokens u64:0 dc:0.
     if
+        or
+            eq /s0 u32:1927
             or
-                eq /s0 u32:1927
+                eq /s0 u32:2192
                 or
-                    eq /s0 u32:2192
+                    eq /s0 u32:2221
                     or
-                        eq /s0 u32:2221
-                        or
-                            eq /s0 u32:2203
-                            or eq /s0 u32:2240 } eq /s0 u32:2206
+                        eq /s0 u32:2203
+                        or eq /s0 u32:2240 } eq /s0 u32:2206
         return true.
     if
-            or
-                and ge /s0 u32:584 } le /s0 u32:593
-                or eq /s0 u32:610 } or eq /s0 u32:638 } eq /s0 u32:646
+        or
+            and ge /s0 u32:584 } le /s0 u32:593
+            or eq /s0 u32:610 } or eq /s0 u32:638 } eq /s0 u32:646
         return true.
     and
         eq /s0 u32:260
@@ -157,9 +157,7 @@ v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
                     errTokens: l/dc: }
                 }.
     foreach l/u8/scr:
-            l/l/u8:
-                b".Styling" b".DCE" b".DCE sheets" b".DCE versions"
-            }
+        l/l/u8: b".Styling" b".DCE" b".DCE sheets" b".DCE versions" }
         const capBoolRes/inScr dcInScriptNamed /curCli /ch /scr.
         set /curCli field /inScr cli:.
         if not field /inScr ok: } } return /inScr.
@@ -189,9 +187,9 @@ v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId
         queryNodeExpanded field /curSt cli: } /valId.
     set /curSt with /curSt cli: field /nr cli:.
     if
-            or
-                ne field /nr tag: } u8:1
-                isNonTextDecompPayload field /nr payload:
+        or
+            ne field /nr tag: } u8:1
+            isNonTextDecompPayload field /nr payload:
         return
             structNew ttLookupRes:
                 st: /curSt

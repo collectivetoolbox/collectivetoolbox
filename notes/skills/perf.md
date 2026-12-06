@@ -199,3 +199,22 @@ fn bench_throughput(bencher: divan::Bencher, size: usize) {
         });
 }
 ```
+
+---
+
+### 6. Build & Iteration Performance (`rustc` Parallelism, Linker Limits, and Cache Coherency)
+
+1. **Decoupled `rustc` Parallelism vs. Linker Concurrency (`CTB_MAX_LINK_JOBS`)**:
+   * `rustc` crate compilation is CPU-bound and scales across all cores (`CARGO_BUILD_JOBS=<n>` or `cargo ... -j <n>`; defaults to logical CPU count), whereas linking large workspace binaries/test harnesses is memory-bound (>4 concurrent linkers can exhaust RAM and trigger swap lockups).
+   * All target linkers configured in [`.cargo/config.default.toml`](file:///workspaces/ctoolbox/.cargo/config.default.toml) delegate link steps through [`scripts/with-link-slot`](file:///workspaces/ctoolbox/scripts/with-link-slot), which uses kernel `flock(2)` slot locks in `/tmp/ctb-link-slots` to cap concurrent linkers globally to `CTB_MAX_LINK_JOBS` (default: `4`) while passing compile/probe invocations (`-c`, `-E`, `--version`, `-print-*`) straight through without locking.
+   * Example high-parallelism `rustc` build with safe 4-linker cap:
+     ```bash
+     CARGO_BUILD_JOBS=16 CTB_MAX_LINK_JOBS=4 cargo test --offline -p ctb-formats-dcstring --target x86_64-unknown-linux-musl
+     ```
+2. **Cargo `.fingerprint` Coherency (`RUSTFLAGS` & `build.rs`)**:
+   * Never export ad-hoc `RUSTFLAGS` variations in wrapper scripts (for example `-Awarnings` vs `-A warnings`, or omitting `-C target-feature=+crt-static` on `*-linux-musl`): any `RUSTFLAGS` token mismatch invalidates `.fingerprint` hashes across all 800+ crates. Rely on [`.cargo/config.default.toml`](file:///workspaces/ctoolbox/.cargo/config.default.toml) instead.
+   * Inspect why Cargo rebuilt a crate by passing `-v` or diffing two JSON files under `target/*/debug/.fingerprint/<crate>-*/`:
+     ```bash
+     cargo check --offline -p <crate> --target x86_64-unknown-linux-musl -v
+     ```
+   * Keep `cargo:rerun-if-changed` and `cargo:rerun-if-env-changed` directives in foundational crates (especially `ctb-utilities` and `ctb-storage-asset-bundle`) strictly scoped: any `build.rs` re-execution in `ctb-utilities` forces `rustc` to recompile `ctb-utilities` and every downstream crate in the workspace.

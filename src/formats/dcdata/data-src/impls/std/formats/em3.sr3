@@ -262,16 +262,16 @@ v/b/checkTypeInferenceAndHints
                 /found.
     const b/stageBStripsBracedHint
         match
-                compileEm3ToStageR3
-                    "//* block/ncomment *///nfn f(): void { nop; }"
+            compileEm3ToStageR3
+                "//* block/ncomment *///nfn f(): void { nop; }"
             case err em3Diag/d: false.
             case ok dcs/low:
                 let b/hasHintOrBlk false.
                 foreach dc/c: conv l/dc: /low
                     if
-                            or
-                                eq /c dc:254
-                                or eq /c dc:250 } eq /c dc:251
+                        or
+                            eq /c dc:254
+                            or eq /c dc:250 } eq /c dc:251
                         set /hasHintOrBlk true.
                 not /hasHintOrBlk.
     and
@@ -314,11 +314,11 @@ v/b/checkDiagnostics
                 let u64/i u64:0.
                 while lt wrapAdd /i u64:1 } len /cs
                     if
-                            and
-                                eq get /cs /i } option/dc:some dc:300
-                                eq
-                                    get /cs wrapAdd /i u64:1
-                                    option/dc:some dc:516
+                        and
+                            eq get /cs /i } option/dc:some dc:300
+                            eq
+                                get /cs wrapAdd /i u64:1
+                                option/dc:some dc:516
                         set /saw300Then516 true.
                     set /i wrapAdd /i u64:1.
                 /saw300Then516.
@@ -327,8 +327,7 @@ v/b/checkDiagnostics
             case err em3Diag/d: false.
             case ok dcs/explicitGrp:
                 match
-                        parseEm3ToDcs
-                            "fn f(u32|i32&s $x): void { nop; }"
+                    parseEm3ToDcs "fn f(u32|i32&s $x): void { nop; }"
                     case err em3Diag/d2: false.
                     case ok dcs/implicitGrp:
                         eq /explicitGrp /implicitGrp.
@@ -337,8 +336,8 @@ v/b/checkDiagnostics
             case err em3Diag/d: false.
             case ok dcs/arrForm:
                 match
-                        parseEm3ToDcs
-                            "fn f(l//(u32|i32) $x): void { nop; }"
+                    parseEm3ToDcs
+                        "fn f(l//(u32|i32) $x): void { nop; }"
                     case err em3Diag/d2: false.
                     case ok dcs/slashForm: eq /arrForm /slashForm.
     const b/unclosedTypeParen
@@ -450,10 +449,10 @@ v/b/checkDctfAndShorthandIdents
             case err em3Diag/_d: false.
             case ok dcs/fromNative:
                 match
-                        compileEm3ToStageR3
-                            concat
-                                "fn fn@@256@@(): dc { ret"
-                                "urn dc/"@@256@@/"; }"
+                    compileEm3ToStageR3
+                        concat
+                            "fn fn@@256@@(): dc { ret"
+                            "urn dc/"@@256@@/"; }"
                     case err em3Diag/_d2: false.
                     case ok dcs/fromShorthand:
                         eq /fromNative /fromShorthand.
