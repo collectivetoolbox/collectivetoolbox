@@ -19,9 +19,12 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: Type-checking of variable/constant references, overloaded/slurpy calls,
-: projections, nominal `wrap`/`unwrap`, and unary/binary/ternary/`conv`
-: operators for `std/formats/stager` (`std/formats/stager/validator_ops`).
+: Type-checking of variable/constant references, overloaded/slurpy
+: calls,
+: projections, nominal `wrap`/`unwrap`, and
+: unary/binary/ternary/`conv`
+: operators for `std/formats/stager`
+: (`std/formats/stager/validator_ops`).
 ns std/formats/stager/validator_ops.
 use std/dcs: cat }.
 use std/formats/stager/ast:
@@ -31,17 +34,19 @@ use std/formats/stager/ast:
 }.
 use std/formats/stager/lint: u64ToDecS }.
 use std/formats/stager/validator_types:
-    bufPolicyLocalAllowed bufPolicyDisallowed bufPolicyStageRDirectOnly
-    vTypeRes srPosStructDef srBrandDef srNamedFieldDef srNamedStructDef
-    srEnumVarDef srEnumDef srRoutineSig srResolvedCall srResolvedVal
-    srImportedVal srImportedRoutine srImportedSym srTypeDefs formatSpan
+    bufPolicyLocalAllowed bufPolicyDisallowed
+    bufPolicyStageRDirectOnly vVoidRes vTypeRes srPosStructDef
+    srBrandDef srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
+    srRoutineSig srResolvedCall srResolvedVal srImportedVal
+    srImportedRoutine srImportedSym srTypeDefs formatSpan
     formatParamTypes isStagelInternalName lookupLocalTypeKey
     lookupDcTypeKey lookupDcName canonKeyListContains findPosStructDef
     findBrandDef findNamedStructDef findEnumDef canonicalizeSrType
     typeCanBeElementWithDefs checkStagerValueTypeShape
-    checkSrTypeWellFormed typesCompatible typeSupportsEq isStagerFixedInt
-    isStagerUnsignedInt isStagerInteger isStagerNumeric
-    isStagerWideningConv sigFixedArity sigMatchesArgTypes
+    checkSrTypeWellFormed typesCompatible typeSupportsEq
+    isStagerFixedInt isStagerUnsignedInt isStagerInteger
+    isStagerNumeric isStagerWideningConv sigFixedArity
+    sigMatchesArgTypes
 }.
 use std/formats/stager/validator_decls:
     srDcValEntry srDcRoutineEntry srResolvedCallSite srResolvedValSite
@@ -49,11 +54,11 @@ use std/formats/stager/validator_decls:
     lookupValCand lookupRoutineCands lookupDcSym
 }.
 use std/formats/stager/validator_flow:
-    bufStateUnfrozen bufStateFrozen srBindingEntry srFlowState srBodyCtx
-    srModValState srExprCheckOk vExprCheckRes u64ListContains
-    u64ListAddUnique flowIsAssigned flowGetBufState flowSetBufState
-    lookupLocalVar checkAndCanonicalizeType unarySidAllowedIn
-    binarySidAllowedIn ternarySidAllowedIn
+    bufStateUnfrozen bufStateFrozen srBindingEntry srFlowState
+    srBodyCtx srModValState srExprCheckOk vExprCheckRes
+    u64ListContains u64ListAddUnique flowIsAssigned flowGetBufState
+    flowSetBufState lookupLocalVar checkAndCanonicalizeType
+    unarySidAllowedIn binarySidAllowedIn ternarySidAllowedIn
 }.
 
 : Returns `true` iff `ty` is a StageL 3 integer (`u8`, `i32`, `u32`,
@@ -96,7 +101,8 @@ pub v/u32/stageLBitWidth srType/ty
 : Resolves an overloaded/slurpy routine call by `name` and `argTys`,
 : recording `resolvedCalls` on `vst`.
 pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
-        srFlowState/flow srBodyCtx/ctx s/name l/srType/argTys srSpan/span
+        srFlowState/flow srBodyCtx/ctx s/name l/srType/argTys
+        srSpan/span
     const srModuleSymReg/reg field /vst reg:.
     const l/srResolvedCall/cands
         match lookupRoutineCands field /reg routineCandidates: } /name
@@ -175,7 +181,8 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
         match get /matches u64:0
             case some srResolvedCall/w: /w.
             case none:
-                return vExprCheckRes:err "Internal empty overload match".
+                return
+                    vExprCheckRes:err "Internal empty overload match".
     const srRoutineSig/wsig field /winner sig:.
     if
             and
@@ -191,16 +198,15 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
                     "' cannot be called in StageR//Stage 2 at "
                     formatSpan /span.
     const srModValState/newVst
-        with /vst
-            resolvedCalls:
-                concat
-                    field /vst resolvedCalls:
-                    l/srResolvedCallSite:
-                        structNew srResolvedCallSite:
-                            span: /span
-                            target: /winner
-                        }
-                    }.
+        with /vst resolvedCalls:
+            concat
+                field /vst resolvedCalls:
+                l/srResolvedCallSite:
+                    structNew srResolvedCallSite:
+                        span: /span
+                        target: /winner
+                    }
+                }.
     vExprCheckRes:ok
         structNew srExprCheckOk:
             vst: /newVst
@@ -209,9 +215,11 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
             ty: field /wsig returnType:
         }.
 
-: Resolves a `dc/<id>` routine call (excluding `Dc 2242` `rec`, handled
+: Resolves a `dc/<id>` routine call (excluding `Dc 2242` `rec`,
+: handled
 : in `validator_stmts`), returning `(vst, sig)`.
-pub v/option/srResolvedCall/lookupDcRoutineTarget srModuleSymReg/reg dc/d
+pub v/option/srResolvedCall/lookupDcRoutineTarget srModuleSymReg/reg
+        dc/d
     foreach srDcRoutineEntry/te: field /reg topDcRoutines:
         if eq field /te dcId: } /d
             const s/rname
@@ -231,23 +239,59 @@ pub v/option/srResolvedCall/lookupDcRoutineTarget srModuleSymReg/reg dc/d
                 case routineSym srImportedRoutine/ir:
                     option/srResolvedCall:some
                         structNew srResolvedCall:
-                            namespace: option/s:some field /ir namespace:
+                            namespace:
+                                option/s:some field /ir namespace:
                             routineName: field /ir originalName:
                             sig: field /ir sig:
                         }.
                 else option/srResolvedCall:none.
         case none: option/srResolvedCall:none.
 
-: Validates a `ValueRef` (`[TYPE/]name` or `[TYPE/]dc/<sh>`), recording
+: Validates an optional `[TYPE/]` annotation on a value reference.
+v/vVoidRes/checkOptValueTypeAnn srModuleSymReg/reg option/srType/optTy
+        srType/expectedTy u8/pol b/wellFormed s/owner srSpan/span
+    match /optTy
+        case none: vVoidRes:ok.
+        case some srType/ann:
+            const vTypeRes/tr
+                if /wellFormed
+                    checkAndCanonicalizeType /reg
+                        /ann
+                        /pol
+                        false
+                        false
+                        /span.
+                else
+                    canonicalizeSrType /ann
+                        regTypeEnv /reg field /reg forbidSlInternal:
+                        /span.
+            match /tr
+                case err s/e: vVoidRes:err /e.
+                case ok srType/ca:
+                    if ne /ca /expectedTy
+                        vVoidRes:err
+                            cat
+                                "Type annotation mismatch on "
+                                /owner
+                                " at "
+                                formatSpan /span.
+                    else
+                        vVoidRes:ok.
+
+: Validates a `ValueRef` (`[TYPE/]name` or `[TYPE/]dc/<sh>`),
+: recording
 : `resolvedValues` and captured reads.
 pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
-        srBodyCtx/ctx option/srType/optTy srSymTarget/target srSpan/span
-        b/allowBufDirect
+        srBodyCtx/ctx option/srType/optTy srSymTarget/target
+        srSpan/span b/allowBufDirect
     const srModuleSymReg/reg field /vst reg:.
     const b/isSr field /reg isStageR:.
     match /target
         case ident s/name:
-            if and field /reg forbidSlInternal: } isStagelInternalName /name
+            if
+                    and
+                        field /reg forbidSlInternal:
+                        isStagelInternalName /name
                 return
                     vExprCheckRes:err
                         cat
@@ -257,39 +301,32 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                             formatSpan /span.
             match lookupLocalVar /vst /name
                 case some srBindingEntry/entry:
-                    match /optTy
-                        case none: nop.
-                        case some srType/ann:
-                            const u8/pol
-                                if not /isSr
-                                    /bufPolicyLocalAllowed.
-                                elif /allowBufDirect
-                                    /bufPolicyStageRDirectOnly.
-                                else
-                                    /bufPolicyDisallowed.
-                            match
-                                    checkAndCanonicalizeType
-                                        /reg
-                                        /ann
-                                        /pol
-                                        false
-                                        false
-                                        /span
-                                case err s/e: return vExprCheckRes:err /e.
-                                case ok srType/ca:
-                                    if ne /ca field /entry ty:
-                                        return
-                                            vExprCheckRes:err
-                                                cat
-                                                    "Type annotation mismatch on '"
-                                                    /name
-                                                    "' at "
-                                                    formatSpan /span.
+                    const u8/pol
+                        if not /isSr
+                            /bufPolicyLocalAllowed.
+                        elif /allowBufDirect
+                            /bufPolicyStageRDirectOnly.
+                        else
+                            /bufPolicyDisallowed.
+                    match
+                            checkOptValueTypeAnn /reg
+                                /optTy
+                                field /entry ty:
+                                /pol
+                                true
+                                /name
+                                /span
+                        case err s/e: return vExprCheckRes:err /e.
+                        case ok: nop.
                     if not flowIsAssigned /flow field /entry id:
                         return
                             vExprCheckRes:err
                                 cat
-                                    "Use of potentially uninitialized variable '"
+                                    concat
+                                        "Use of potential"
+                                        concat
+                                            "ly uninitialized"
+                                            " variable '"
                                     /name
                                     "' at "
                                     formatSpan /span.
@@ -298,14 +335,21 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                         match field field /entry ty: } kind:
                             case buf: true.
                             else false.
-                    if u64ListContains field /ctx outerIds: } field /entry id:
+                    if
+                            u64ListContains
+                                field /ctx outerIds:
+                                field /entry id:
                         if and /isSr /isBuf
                             return
                                 vExprCheckRes:err
                                     cat
                                         "Linear buffer '"
                                         /name
-                                        "' cannot be captured in nested routine at "
+                                        concat
+                                            "' cannot be capt"
+                                            concat
+                                                "ured in nested r"
+                                                "outine at "
                                         formatSpan /span.
                         if
                                 not
@@ -313,11 +357,10 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                                         field /ctx alwaysWritten:
                                         field /entry id:
                             set /newCtx
-                                with /newCtx
-                                    capturedReads:
-                                        u64ListAddUnique
-                                            field /newCtx capturedReads:
-                                            field /entry id:.
+                                with /newCtx capturedReads:
+                                    u64ListAddUnique
+                                        field /newCtx capturedReads:
+                                        field /entry id:.
                     if and /isSr and /isBuf not /allowBufDirect
                         return
                             vExprCheckRes:err
@@ -344,37 +387,26 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                             "' at "
                             formatSpan /span.
                 case some srResolvedVal/rv:
-                    match /optTy
-                        case none: nop.
-                        case some srType/ann:
-                            match
-                                    canonicalizeSrType
-                                        /ann
-                                        regTypeEnv
-                                            /reg
-                                            field /reg forbidSlInternal:
-                                        /span
-                                case err s/e: return vExprCheckRes:err /e.
-                                case ok srType/ca:
-                                    if ne /ca field /rv ty:
-                                        return
-                                            vExprCheckRes:err
-                                                cat
-                                                    "Type annotation mismatch on constant '"
-                                                    /name
-                                                    "' at "
-                                                    formatSpan /span.
+                    match
+                            checkOptValueTypeAnn /reg
+                                /optTy
+                                field /rv ty:
+                                /bufPolicyDisallowed
+                                false
+                                /name
+                                /span
+                        case err s/e: return vExprCheckRes:err /e.
+                        case ok: nop.
                     const srModValState/nvst
-                        with /vst
-                            resolvedValues:
-                                concat
-                                    field /vst resolvedValues:
-                                    l/srResolvedValSite:
-                                        structNew srResolvedValSite:
-                                            span: /span
-                                            target: /rv
-                                        }
-                                    }.
+                        with /vst resolvedValues:
+                            concat
+                                field /vst resolvedValues:
+                                l/srResolvedValSite:
+                                    structNew srResolvedValSite:
+                                        span: /span
+                                        target: /rv
+                                    }
+                                }.
                     vExprCheckRes:ok
                         structNew srExprCheckOk:
                             vst: /nvst
@@ -392,24 +424,16 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
     const b/isSr field /reg isStageR:.
     foreach srDcValEntry/tv: field /reg topDcValues:
         if eq field /tv dcId: } /d
-            match /optTy
-                case none: nop.
-                case some srType/ann:
-                    match
-                            canonicalizeSrType
-                                /ann
-                                regTypeEnv
-                                    /reg
-                                    field /reg forbidSlInternal:
-                                /span
-                        case err s/e: return vExprCheckRes:err /e.
-                        case ok srType/ca:
-                            if ne /ca field /tv ty:
-                                return
-                                    vExprCheckRes:err
-                                        cat
-                                            "Type annotation mismatch on Dc constant at "
-                                            formatSpan /span.
+            match
+                    checkOptValueTypeAnn /reg
+                        /optTy
+                        field /tv ty:
+                        /bufPolicyDisallowed
+                        false
+                        "Dc constant"
+                        /span
+                case err s/e: return vExprCheckRes:err /e.
+                case ok: nop.
             return
                 vExprCheckRes:ok
                     structNew srExprCheckOk:
@@ -448,25 +472,16 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                                 /span
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
-                    match /optTy
-                        case none: nop.
-                        case some srType/ann:
-                            match
-                                    canonicalizeSrType
-                                        /ann
-                                        regTypeEnv
-                                            /reg
-                                            field /reg forbidSlInternal:
-                                        /span
-                                case err s/e:
-                                    return vExprCheckRes:err /e.
-                                case ok srType/ca:
-                                    if ne /ca field /iv ty:
-                                        return
-                                            vExprCheckRes:err
-                                                cat
-                                                    "Type annotation mismatch on Dc constant at "
-                                                    formatSpan /span.
+                    match
+                            checkOptValueTypeAnn /reg
+                                /optTy
+                                field /iv ty:
+                                /bufPolicyDisallowed
+                                false
+                                "Dc constant"
+                                /span
+                        case err s/e: return vExprCheckRes:err /e.
+                        case ok: nop.
                     const srResolvedVal/rv
                         structNew srResolvedVal:
                             namespace:
@@ -476,16 +491,15 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                             dcId: field /iv dcId:
                         }.
                     const srModValState/nvst
-                        with /vst
-                            resolvedValues:
-                                concat
-                                    field /vst resolvedValues:
-                                    l/srResolvedValSite:
-                                        structNew srResolvedValSite:
-                                            span: /span
-                                            target: /rv
-                                        }
-                                    }.
+                        with /vst resolvedValues:
+                            concat
+                                field /vst resolvedValues:
+                                l/srResolvedValSite:
+                                    structNew srResolvedValSite:
+                                        span: /span
+                                        target: /rv
+                                    }
+                                }.
                     vExprCheckRes:ok
                         structNew srExprCheckOk:
                             vst: /nvst
@@ -499,6 +513,18 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                             "Dc reference at "
                             formatSpan /span
                             " does not refer to a constant value".
+
+: Formats the consumed-by-`bufFreeze` linear buffer diagnostic.
+v/s/frozenBufUseErr s/name s/opName srSpan/span
+    cat
+        "Linear buffer '"
+        /name
+        concat
+            "' was already consumed by 'bufFreeze' and ca"
+            "nnot be used in '"
+        /opName
+        "' at "
+        formatSpan /span.
 
 : Validates a StageR 3 local `buf/T` variable target for `bufPush`,
 : `bufExtend`, `bufFreeze`, `bufSet`, `len`, or `get`.
@@ -514,12 +540,10 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
                 match field field /entry ty: } kind:
                     case buf: true.
                     else false.
-            if not /isBuf
-                return option/vExprCheckRes:none.
+            if not /isBuf } return option/vExprCheckRes:none.
             const srBodyCtx/subCtx with /ctx inTail: false.
             match
-                    checkValueRef
-                        /vst
+                    checkValueRef /vst
                         /flow
                         /subCtx
                         /optTy
@@ -530,8 +554,10 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
                     option/vExprCheckRes:some vExprCheckRes:err /e.
                 case ok srExprCheckOk/rok:
                     const srBodyCtx/restoredCtx
-                        with field /rok ctx:
-                            inTail: field /ctx inTail:.
+                        with
+                            field /rok ctx:
+                            inTail:
+                            field /ctx inTail:.
                     let srFlowState/curFlow field /rok flow:.
                     match flowGetBufState /curFlow field /entry id:
                         case none:
@@ -550,13 +576,9 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
                                 return
                                     option/vExprCheckRes:some
                                         vExprCheckRes:err
-                                            cat
-                                                "Linear buffer '"
-                                                /name
-                                                "' was already consumed by 'bufFreeze' and cannot be used in '"
+                                            frozenBufUseErr /name
                                                 /opName
-                                                "' at "
-                                                formatSpan /span.
+                                                /span.
                     if /isFreeze
                         if
                                 u64ListContains
@@ -566,15 +588,16 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
                                 option/vExprCheckRes:some
                                     vExprCheckRes:err
                                         cat
-                                            "Cannot freeze outer buffer '"
+                                            concat
+                                                "Cannot freeze ou"
+                                                "ter buffer '"
                                             /name
                                             "' with '"
                                             /opName
                                             "' inside a loop at "
                                             formatSpan /span.
                         set /curFlow
-                            flowSetBufState
-                                /curFlow
+                            flowSetBufState /curFlow
                                 field /entry id:
                                 /bufStateFrozen.
                     option/vExprCheckRes:some
@@ -590,7 +613,8 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
 pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
         s/fieldName srSpan/span
     if not field /reg isStageR:
-        return vTypeRes:err "StageR named 'field' forbidden in StageL".
+        return
+            vTypeRes:err "StageR named 'field' forbidden in StageL".
     if eq /baseTy mkPrimType srTypeKind:primNever
         return vTypeRes:ok /baseTy.
     const srCanonTypeKey/ck
@@ -602,13 +626,19 @@ pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
                         return
                             vTypeRes:err
                                 cat
-                                    "Named 'field' requires a named struct at "
+                                    concat
+                                        "Named 'field' re"
+                                        concat
+                                            "quires a named s"
+                                            "truct at "
                                     formatSpan /span.
             else
                 return
                     vTypeRes:err
                         cat
-                            "Named 'field' requires a named struct, found '"
+                            concat
+                                "Named 'field' requires a"
+                                " named struct, found '"
                             formatSrType /baseTy
                             "' at "
                             formatSpan /span.
@@ -673,8 +703,10 @@ pub v/option/srNamedStructDef/resolveNamedStructTarget
         srModuleSymReg/reg srSymTarget/target
     const option/srCanonTypeKey/optKey
         match /target
-            case ident s/n: lookupLocalTypeKey field /reg localStructs: } /n.
-            case dcId dc/d: lookupDcTypeKey field /reg dcStructs: } /d.
+            case ident s/n:
+                lookupLocalTypeKey field /reg localStructs: } /n.
+            case dcId dc/d:
+                lookupDcTypeKey field /reg dcStructs: } /d.
     match /optKey
         case none: option/srNamedStructDef:none.
         case some srCanonTypeKey/ck:
@@ -688,8 +720,7 @@ pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
         return vTypeRes:err "StageR 'wrap' forbidden in StageL".
     const srType/canonTarget
         match
-                canonicalizeSrType
-                    /rawTargetTy
+                canonicalizeSrType /rawTargetTy
                     regTypeEnv /reg field /reg forbidSlInternal:
                     /span
             case ok srType/ct: /ct.
@@ -703,13 +734,19 @@ pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
                         return
                             vTypeRes:err
                                 cat
-                                    "'wrap' target must be 'brand' or 'type' at "
+                                    concat
+                                        "'wrap' target mu"
+                                        concat
+                                            "st be 'brand' or"
+                                            " 'type' at "
                                     formatSpan /span.
             else
                 return
                     vTypeRes:err
                         cat
-                            "'wrap' target must be 'brand' or 'type', found '"
+                            concat
+                                "'wrap' target must be 'b"
+                                "rand' or 'type', found '"
                             formatSrType /canonTarget
                             "' at "
                             formatSpan /span.
@@ -757,7 +794,8 @@ pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
                             "'".
             vTypeRes:ok /canonTarget.
 
-: Validates `unwrap valTy` encapsulation and returns underlying `innerTy`.
+: Validates `unwrap valTy` encapsulation and returns underlying
+: `innerTy`.
 pub v/vTypeRes/checkUnwrapNominalType srModuleSymReg/reg srType/valTy
         srSpan/span
     if not field /reg isStageR:
@@ -773,13 +811,19 @@ pub v/vTypeRes/checkUnwrapNominalType srModuleSymReg/reg srType/valTy
                         return
                             vTypeRes:err
                                 cat
-                                    "'unwrap' requires 'brand' or 'type' at "
+                                    concat
+                                        "'unwrap' require"
+                                        concat
+                                            "s 'brand' or 'ty"
+                                            "pe' at "
                                     formatSpan /span.
             else
                 return
                     vTypeRes:err
                         cat
-                            "'unwrap' requires 'brand' or 'type', found '"
+                            concat
+                                "'unwrap' requires 'brand"
+                                "' or 'type', found '"
                             formatSrType /valTy
                             "' at "
                             formatSpan /span.
@@ -816,10 +860,12 @@ pub v/vTypeRes/checkUnwrapNominalType srModuleSymReg/reg srType/valTy
                             formatSpan /span.
             vTypeRes:ok field /bd innerTy:.
 
-: Validates unary operators other than `len` and `bufFreeze` (which use
+: Validates unary operators other than `len` and `bufFreeze` (which
+: use
 : `checkBufTarget` in `validator_stmts`).
-pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
-        srBodyCtx/ctx u32/sid srType/opndTy srSpan/span
+pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
+        srFlowState/flow srBodyCtx/ctx u32/sid srType/opndTy
+        srSpan/span
     const srModuleSymReg/reg field /vst reg:.
     const b/isSr field /reg isStageR:.
     const s/kw
@@ -828,7 +874,9 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
             case none:
                 return
                     vExprCheckRes:err
-                        cat "Unknown unary operator at " formatSpan /span.
+                        cat
+                            "Unknown unary operator at "
+                            formatSpan /span.
     if not unarySidAllowedIn /sid /isSr
         return
             vExprCheckRes:err
@@ -838,7 +886,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                     "' is forbidden in this dialect at "
                     formatSpan /span.
     const srType/neverTy mkPrimType srTypeKind:primNever.
-    if or eq /sid u32:2526 } eq /sid u32:2559
+    if or eq /sid u32:2517 } eq /sid u32:2559
         if eq /opndTy /neverTy
             return
                 vExprCheckRes:ok
@@ -848,7 +896,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                         ctx: /ctx
                         ty: /neverTy
                     }.
-        if eq /sid u32:2526
+        if eq /sid u32:2517
             if isStageLSignedInt /opndTy
                 return
                     vExprCheckRes:ok
@@ -868,8 +916,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                                     field /reg routineCandidates:
                                     /kw
                 return
-                    resolveIdentOverloadCall
-                        /vst
+                    resolveIdentOverloadCall /vst
                         /flow
                         /ctx
                         /kw
@@ -877,7 +924,9 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                         /span.
             return
                 vExprCheckRes:err
-                    cat "'neg' requires signed integer at " formatSpan /span.
+                    cat
+                        "'neg' requires signed integer at "
+                        formatSpan /span.
         match field /opndTy kind:
             case primI32:
                 return
@@ -886,7 +935,10 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                             vst: /vst
                             flow: /flow
                             ctx: /ctx
-                            ty: mkUnaryType srTypeKind:result } /opndTy
+                            ty:
+                                mkUnaryType
+                                    srTypeKind:result
+                                    /opndTy
                         }.
             case primI64:
                 return
@@ -895,7 +947,10 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                             vst: /vst
                             flow: /flow
                             ctx: /ctx
-                            ty: mkUnaryType srTypeKind:result } /opndTy
+                            ty:
+                                mkUnaryType
+                                    srTypeKind:result
+                                    /opndTy
                         }.
             case primI128:
                 return
@@ -904,7 +959,10 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                             vst: /vst
                             flow: /flow
                             ctx: /ctx
-                            ty: mkUnaryType srTypeKind:result } /opndTy
+                            ty:
+                                mkUnaryType
+                                    srTypeKind:result
+                                    /opndTy
                         }.
             case primInt:
                 return
@@ -928,9 +986,11 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                 return
                     vExprCheckRes:err
                         cat
-                            "StageR 'neg' requires signed numeric operand at "
+                            concat
+                                "StageR 'neg' requires si"
+                                "gned numeric operand at "
                             formatSpan /span.
-    if eq /sid u32:2530
+    if eq /sid u32:2524
         const b/ok
             if /isSr isStagerFixedInt /opndTy } isStageLInt /opndTy.
         if or eq /opndTy /neverTy } /ok
@@ -950,8 +1010,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                             field /reg routineCandidates:
                             /kw
             return
-                resolveIdentOverloadCall
-                    /vst
+                resolveIdentOverloadCall /vst
                     /flow
                     /ctx
                     /kw
@@ -959,7 +1018,9 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                     /span.
         return
             vExprCheckRes:err
-                cat "'bitNot' requires fixed-width int at " formatSpan /span.
+                cat
+                    "'bitNot' requires fixed-width int at "
+                    formatSpan /span.
     if eq /sid u32:2532
         if
                 or
@@ -976,10 +1037,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
         return
             vExprCheckRes:err
                 cat "'not' requires 'b' operand at " formatSpan /span.
-    if
-            or
-                eq /sid u32:2543
-                or eq /sid u32:2544 } eq /sid u32:2545
+    if or eq /sid u32:2529 } or eq /sid u32:2530 } eq /sid u32:2531
         if eq /opndTy /neverTy
             const srType/nt
                 if /isSr /neverTy mkPrimType srTypeKind:primU32.
@@ -1010,8 +1068,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                             field /reg routineCandidates:
                             /kw
             return
-                resolveIdentOverloadCall
-                    /vst
+                resolveIdentOverloadCall /vst
                     /flow
                     /ctx
                     /kw
@@ -1035,7 +1092,8 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst srFlowState/flow
                 }.
     checkStageRUnaryOpType /vst /flow /ctx /sid /kw /opndTy /span.
 
-: Validates StageR/capability unary operators (`isSome`..`requestCapability`)
+: Validates StageR/capability unary operators
+: (`isSome`..`requestCapability`)
 : on non-`never` `opndTy`.
 v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
         srFlowState/flow srBodyCtx/ctx u32/sid s/kw srType/opndTy
@@ -1100,7 +1158,9 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
         if ne /opndTy mkPrimType srTypeKind:primU128
             return
                 vExprCheckRes:err
-                    cat "'dcFromU128' requires 'u128' at " formatSpan /span.
+                    cat
+                        "'dcFromU128' requires 'u128' at "
+                        formatSpan /span.
         return
             vExprCheckRes:ok
                 structNew srExprCheckOk:
@@ -1113,7 +1173,9 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
         if ne /opndTy mkPrimType srTypeKind:primDc
             return
                 vExprCheckRes:err
-                    cat "'u128FromDc' requires 'dc' at " formatSpan /span.
+                    cat
+                        "'u128FromDc' requires 'dc' at "
+                        formatSpan /span.
         return
             vExprCheckRes:ok
                 structNew srExprCheckOk:
@@ -1126,7 +1188,9 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
         if ne /opndTy mkPrimType srTypeKind:primS
             return
                 vExprCheckRes:err
-                    cat "'dcsFromS' requires 's' at " formatSpan /span.
+                    cat
+                        "'dcsFromS' requires 's' at "
+                        formatSpan /span.
         return
             vExprCheckRes:ok
                 structNew srExprCheckOk:
@@ -1139,7 +1203,9 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
         if ne /opndTy mkPrimType srTypeKind:primDcs
             return
                 vExprCheckRes:err
-                    cat "'sFromDcs' requires 'dcs' at " formatSpan /span.
+                    cat
+                        "'sFromDcs' requires 'dcs' at "
+                        formatSpan /span.
         return
             vExprCheckRes:ok
                 structNew srExprCheckOk:
@@ -1160,15 +1226,22 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
                             vst: /vst
                             flow: /flow
                             ctx: /ctx
-                            ty: mkUnaryType srTypeKind:result } /opndTy
+                            ty:
+                                mkUnaryType
+                                    srTypeKind:result
+                                    /opndTy
                         }.
             return
                 vExprCheckRes:err
                     cat
-                        "'requestCapability' requires 's' or 'dcs' at "
+                        concat
+                            "'requestCapability' requires"
+                            " 's' or 'dcs' at "
                         formatSpan /span.
         const srType/bytesTy
-            mkUnaryType srTypeKind:list } mkPrimType srTypeKind:primU8.
+            mkUnaryType
+                srTypeKind:list
+                mkPrimType srTypeKind:primU8.
         if ne /opndTy /bytesTy
             return
                 vExprCheckRes:err
@@ -1188,16 +1261,14 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
 
 : Unifies `lty` and `rty` with `never` propagation and `okL`/`okR`
 : satisfaction.
-v/vTypeRes/unifyPair s/opName srType/lty srType/rty b/okL b/okR
-        s/desc srSpan/span
+v/vTypeRes/unifyPair s/opName srType/lty srType/rty b/okL b/okR s/desc
+        srSpan/span
     const srType/neverTy mkPrimType srTypeKind:primNever.
     const b/ln eq /lty /neverTy.
     const b/rn eq /rty /neverTy.
-    if and /ln /rn
-        return vTypeRes:ok /neverTy.
+    if and /ln /rn } return vTypeRes:ok /neverTy.
     if /ln
-        if /okR
-            return vTypeRes:ok /rty.
+        if /okR return vTypeRes:ok /rty.
         return
             vTypeRes:err
                 cat
@@ -1210,8 +1281,7 @@ v/vTypeRes/unifyPair s/opName srType/lty srType/rty b/okL b/okR
                     "' at "
                     formatSpan /span.
     if /rn
-        if /okL
-            return vTypeRes:ok /lty.
+        if /okL return vTypeRes:ok /lty.
         return
             vTypeRes:err
                 cat
@@ -1247,7 +1317,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
     const b/isSr field /reg isStageR:.
     const srType/neverTy mkPrimType srTypeKind:primNever.
     const srTypeDefs/defs regTypeDefs /reg.
-    if eq /sid u32:2575
+    if eq /sid u32:2546
         const b/okL
             match field /lty kind:
                 case list: true.
@@ -1260,7 +1330,8 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                 case primS: /isSr.
                 case primDcs: /isSr.
                 else false.
-        return unifyPair "concat" /lty /rty /okL /okR "sequence" /span.
+        return
+            unifyPair "concat" /lty /rty /okL /okR "sequence" /span.
     if eq /sid u32:2581
         if
                 not
@@ -1269,9 +1340,10 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                         eq /rty /neverTy
             return
                 vTypeRes:err
-                    cat "'bufFill' count must be 'u64' at " formatSpan /span.
-        if eq /lty /neverTy
-            return vTypeRes:ok /neverTy.
+                    cat
+                        "'bufFill' count must be 'u64' at "
+                        formatSpan /span.
+        if eq /lty /neverTy } return vTypeRes:ok /neverTy.
         if not typeCanBeElementWithDefs /lty /defs
             return
                 vTypeRes:err
@@ -1286,8 +1358,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                 case ok: nop.
         return vTypeRes:ok mkUnaryType srTypeKind:buf } /lty.
     if eq /sid u32:2570
-        if eq /lty /neverTy
-            return vTypeRes:ok /rty.
+        if eq /lty /neverTy } return vTypeRes:ok /rty.
         const srType/okTy
             match field /lty kind:
                 case option:
@@ -1304,7 +1375,11 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                     return
                         vTypeRes:err
                             cat
-                                "'unwrapOr' requires 'option//T' or 'result//T' at "
+                                concat
+                                    "'unwrapOr' requires "
+                                    concat
+                                        "'option//T' or 'resu"
+                                        "lt//T' at "
                                 formatSpan /span.
         if not typesCompatible /rty /okTy
             return
@@ -1324,14 +1399,14 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                     cat
                         "'okOr' second operand must be 'error' at "
                         formatSpan /span.
-        if eq /lty /neverTy
-            return vTypeRes:ok /neverTy.
+        if eq /lty /neverTy } return vTypeRes:ok /neverTy.
         match field /lty kind:
             case option:
                 match get field /lty args: } u64:0
                     case some srType/inT:
                         return
-                            vTypeRes:ok mkUnaryType srTypeKind:result } /inT.
+                            vTypeRes:ok
+                                mkUnaryType srTypeKind:result } /inT.
                     case none: return vTypeRes:err "Malformed option".
             else
                 return
@@ -1344,16 +1419,22 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
         if not or eq /lty /intTy } eq /lty /neverTy
             return
                 vTypeRes:err
-                    cat "'makeRat' requires 'int' at " formatSpan /span.
+                    cat
+                        "'makeRat' requires 'int' at "
+                        formatSpan /span.
         if not or eq /rty /intTy } eq /rty /neverTy
             return
                 vTypeRes:err
-                    cat "'makeRat' requires 'int' at " formatSpan /span.
+                    cat
+                        "'makeRat' requires 'int' at "
+                        formatSpan /span.
         if or eq /lty /neverTy } eq /rty /neverTy
             return vTypeRes:ok /neverTy.
         return
             vTypeRes:ok
-                mkUnaryType srTypeKind:result } mkPrimType srTypeKind:primRat.
+                mkUnaryType
+                    srTypeKind:result
+                    mkPrimType srTypeKind:primRat.
     if eq /sid u32:2614
         if or eq /lty /neverTy } eq /rty /neverTy
             return vTypeRes:ok /neverTy.
@@ -1393,7 +1474,9 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                 return
                     vTypeRes:err
                         cat
-                            "'explode' requires 's', 'dcs', or 'l//T' at "
+                            concat
+                                "'explode' requires 's', "
+                                "'dcs', or 'l//T' at "
                             formatSpan /span.
     if eq /sid u32:2615
         if or eq /lty /neverTy } eq /rty /neverTy
@@ -1410,7 +1493,11 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                     return
                         vTypeRes:err
                             cat
-                                "'implode' separator must be 's', 'dcs', or 'l//T' at "
+                                concat
+                                    "'implode' separator "
+                                    concat
+                                        "must be 's', 'dcs', "
+                                        "or 'l//T' at "
                                 formatSpan /span.
                 const srType/pe
                     match get field /rty args: } u64:0
@@ -1428,15 +1515,23 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                 return
                     vTypeRes:err
                         cat
-                            "'implode' expects list second operand at "
+                            concat
+                                "'implode' expects list s"
+                                "econd operand at "
                             formatSpan /span.
     vTypeRes:err
-        cat "Unhandled binary operator '" /kw "' at " formatSpan /span.
+        cat
+            "Unhandled binary operator '"
+            /kw
+            "' at "
+            formatSpan /span.
 
-: Validates non-short-circuiting binary operators (excluding `and`, `or`,
+: Validates non-short-circuiting binary operators (excluding `and`,
+: `or`,
 : `bufPush`, `bufExtend`, and `get`).
-pub v/vExprCheckRes/checkBinaryOpType srModValState/vst srFlowState/flow
-        srBodyCtx/ctx u32/sid srType/lty srType/rty srSpan/span
+pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
+        srFlowState/flow srBodyCtx/ctx u32/sid srType/lty srType/rty
+        srSpan/span
     const srModuleSymReg/reg field /vst reg:.
     const b/isSr field /reg isStageR:.
     const s/kw
@@ -1445,7 +1540,9 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst srFlowState/flow
             case none:
                 return
                     vExprCheckRes:err
-                        cat "Unknown binary operator at " formatSpan /span.
+                        cat
+                            "Unknown binary operator at "
+                            formatSpan /span.
     if not binarySidAllowedIn /sid /isSr
         return
             vExprCheckRes:err
@@ -1457,15 +1554,14 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst srFlowState/flow
     const srType/neverTy mkPrimType srTypeKind:primNever.
     if
             or
-                eq /sid u32:2518
+                eq /sid u32:2512
                 or
-                    eq /sid u32:2519
+                    eq /sid u32:2513
                     or
-                        eq /sid u32:2520
-                        or eq /sid u32:2521 } eq /sid u32:2522
+                        eq /sid u32:2514
+                        or eq /sid u32:2515 } eq /sid u32:2516
         match
-                unifyPair
-                    /kw
+                unifyPair /kw
                     /lty
                     /rty
                     isStageLInt /lty
@@ -1486,27 +1582,25 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst srFlowState/flow
                         and
                             not /isSr
                             and
-                                not and isStageLInt /lty } isStageLInt /rty
+                                not
+                                    and
+                                        isStageLInt /lty
+                                        isStageLInt /rty
                                 isSome
                                     lookupRoutineCands
                                         field /reg routineCandidates:
                                         /kw
                     return
-                        resolveIdentOverloadCall
-                            /vst
+                        resolveIdentOverloadCall /vst
                             /flow
                             /ctx
                             /kw
                             l/srType: /lty /rty }
                             /span.
                 return vExprCheckRes:err /e.
-    if
-            or
-                eq /sid u32:2553
-                or eq /sid u32:2554 } eq /sid u32:2555
+    if or eq /sid u32:2553 } or eq /sid u32:2554 } eq /sid u32:2555
         match
-                unifyPair
-                    /kw
+                unifyPair /kw
                     /lty
                     /rty
                     isStagerNumeric /lty
@@ -1557,8 +1651,7 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst srFlowState/flow
                         }.
     if or eq /sid u32:2557 } eq /sid u32:2558
         match
-                unifyPair
-                    /kw
+                unifyPair /kw
                     /lty
                     /rty
                     isStagerInteger /lty
@@ -1582,19 +1675,24 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst srFlowState/flow
                         }.
     if
             or
-                eq /sid u32:2523
+                eq /sid u32:2518
                 or
-                    eq /sid u32:2524
+                    eq /sid u32:2519
                     or
-                        eq /sid u32:2525
+                        eq /sid u32:2520
                         or
-                            eq /sid u32:2527
-                            or eq /sid u32:2528 } eq /sid u32:2529
-        const b/okL
-            if /isSr isStagerFixedInt /lty } isStageLInt /lty.
-        const b/okR
-            if /isSr isStagerFixedInt /rty } isStageLInt /rty.
-        match unifyPair /kw /lty /rty /okL /okR "fixed-width integer" /span
+                            eq /sid u32:2521
+                            or eq /sid u32:2522 } eq /sid u32:2523
+        const b/okL if /isSr isStagerFixedInt /lty } isStageLInt /lty.
+        const b/okR if /isSr isStagerFixedInt /rty } isStageLInt /rty.
+        match
+                unifyPair /kw
+                    /lty
+                    /rty
+                    /okL
+                    /okR
+                    "fixed-width integer"
+                    /span
             case ok srType/jt:
                 return
                     vExprCheckRes:ok
@@ -1609,23 +1707,33 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst srFlowState/flow
                         and
                             not /isSr
                             and
-                                not and isStageLInt /lty } isStageLInt /rty
+                                not
+                                    and
+                                        isStageLInt /lty
+                                        isStageLInt /rty
                                 isSome
                                     lookupRoutineCands
                                         field /reg routineCandidates:
                                         /kw
                     return
-                        resolveIdentOverloadCall
-                            /vst
+                        resolveIdentOverloadCall /vst
                             /flow
                             /ctx
                             /kw
                             l/srType: /lty /rty }
                             /span.
                 return vExprCheckRes:err /e.
-    checkShiftCmpBinaryOpType /vst /flow /ctx /sid /kw /lty /rty /span.
+    checkShiftCmpBinaryOpType /vst
+        /flow
+        /ctx
+        /sid
+        /kw
+        /lty
+        /rty
+        /span.
 
-: Validates shift, rotation, comparison, and sequence binary operators.
+: Validates shift, rotation, comparison, and sequence binary
+: operators.
 v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
         srFlowState/flow srBodyCtx/ctx u32/sid s/kw srType/lty
         srType/rty srSpan/span
@@ -1634,9 +1742,9 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
     const srType/neverTy mkPrimType srTypeKind:primNever.
     if
             or
-                eq /sid u32:2531
+                eq /sid u32:2525
                 or
-                    eq /sid u32:2533
+                    eq /sid u32:2526
                     or eq /sid u32:2560 } eq /sid u32:2561
         const b/isTot or eq /sid u32:2560 } eq /sid u32:2561.
         const b/lValid
@@ -1647,7 +1755,9 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
             else
                 isStageLInt /lty.
         const b/rValid
-            or eq /rty mkPrimType srTypeKind:primU32 } } } eq /rty /neverTy.
+            or
+                eq /rty mkPrimType srTypeKind:primU32
+                eq /rty /neverTy.
         if and /lValid /rValid
             const srType/rt
                 if or eq /lty /neverTy } and /isTot eq /rty /neverTy
@@ -1674,8 +1784,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                                 field /reg routineCandidates:
                                 /kw
             return
-                resolveIdentOverloadCall
-                    /vst
+                resolveIdentOverloadCall /vst
                     /flow
                     /ctx
                     /kw
@@ -1683,8 +1792,12 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                     /span.
         return
             vExprCheckRes:err
-                cat "Invalid '" /kw "' operand types at " formatSpan /span.
-    if or eq /sid u32:2541 } eq /sid u32:2542
+                cat
+                    "Invalid '"
+                    /kw
+                    "' operand types at "
+                    formatSpan /span.
+    if or eq /sid u32:2527 } eq /sid u32:2528
         const b/lValid
             if eq /lty /neverTy
                 true.
@@ -1693,7 +1806,9 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
             else
                 isStageLUnsignedInt /lty.
         const b/rValid
-            or eq /rty mkPrimType srTypeKind:primU32 } } } eq /rty /neverTy.
+            or
+                eq /rty mkPrimType srTypeKind:primU32
+                eq /rty /neverTy.
         if and /lValid /rValid
             const srType/rt
                 if or eq /lty /neverTy } eq /rty /neverTy
@@ -1718,8 +1833,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                                 field /reg routineCandidates:
                                 /kw
             return
-                resolveIdentOverloadCall
-                    /vst
+                resolveIdentOverloadCall /vst
                     /flow
                     /ctx
                     /kw
@@ -1727,7 +1841,11 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                     /span.
         return
             vExprCheckRes:err
-                cat "Invalid '" /kw "' operand types at " formatSpan /span.
+                cat
+                    "Invalid '"
+                    /kw
+                    "' operand types at "
+                    formatSpan /span.
     if or eq /sid u32:2535 } eq /sid u32:2536
         const srTypeDefs/defs regTypeDefs /reg.
         const b/ln eq /lty /neverTy.
@@ -1767,8 +1885,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                             field /reg routineCandidates:
                             /kw
             return
-                resolveIdentOverloadCall
-                    /vst
+                resolveIdentOverloadCall /vst
                     /flow
                     /ctx
                     /kw
@@ -1786,11 +1903,9 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                 eq /sid u32:2537
                 or
                     eq /sid u32:2538
-                    or eq /sid u32:2540 } eq /sid u32:2573
-        const b/okL
-            if /isSr isStagerNumeric /lty } isStageLInt /lty.
-        const b/okR
-            if /isSr isStagerNumeric /rty } isStageLInt /rty.
+                    or eq /sid u32:2539 } eq /sid u32:2540
+        const b/okL if /isSr isStagerNumeric /lty } isStageLInt /lty.
+        const b/okR if /isSr isStagerNumeric /rty } isStageLInt /rty.
         match unifyPair /kw /lty /rty /okL /okR "numeric" /span
             case ok srType/jt:
                 const srType/rt
@@ -1811,14 +1926,16 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                         and
                             not /isSr
                             and
-                                not and isStageLInt /lty } isStageLInt /rty
+                                not
+                                    and
+                                        isStageLInt /lty
+                                        isStageLInt /rty
                                 isSome
                                     lookupRoutineCands
                                         field /reg routineCandidates:
                                         /kw
                     return
-                        resolveIdentOverloadCall
-                            /vst
+                        resolveIdentOverloadCall /vst
                             /flow
                             /ctx
                             /kw
@@ -1836,10 +1953,10 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                 }.
         case err s/e: vExprCheckRes:err /e.
 
-: Validates `slice` (`2585` / `2564`) ternary operator.
-pub v/vExprCheckRes/checkSliceOpType srModValState/vst srFlowState/flow
-        srBodyCtx/ctx u32/sid srType/seqTy srType/startTy srType/endTy
-        srSpan/span
+: Validates `slice` (`2545` / `2564`) ternary operator.
+pub v/vExprCheckRes/checkSliceOpType srModValState/vst
+        srFlowState/flow srBodyCtx/ctx u32/sid srType/seqTy
+        srType/startTy srType/endTy srSpan/span
     const srModuleSymReg/reg field /vst reg:.
     const b/isSr field /reg isStageR:.
     if not ternarySidAllowedIn /sid /isSr
@@ -1867,8 +1984,7 @@ pub v/vExprCheckRes/checkSliceOpType srModValState/vst srFlowState/flow
                 else false.
         if not /seqBuiltin
             return
-                resolveIdentOverloadCall
-                    /vst
+                resolveIdentOverloadCall /vst
                     /flow
                     /ctx
                     "slice"
@@ -1878,15 +1994,20 @@ pub v/vExprCheckRes/checkSliceOpType srModValState/vst srFlowState/flow
     if not or eq /startTy /u64Ty } eq /startTy /neverTy
         return
             vExprCheckRes:err
-                cat "'slice' start index must be 'u64' at " formatSpan /span.
+                cat
+                    "'slice' start index must be 'u64' at "
+                    formatSpan /span.
     if not or eq /endTy /u64Ty } eq /endTy /neverTy
         return
             vExprCheckRes:err
-                cat "'slice' end index must be 'u64' at " formatSpan /span.
+                cat
+                    "'slice' end index must be 'u64' at "
+                    formatSpan /span.
     if
             or
                 eq /seqTy /neverTy
-                and /isTot or eq /startTy /neverTy } eq /endTy /neverTy
+                and /isTot
+                    or eq /startTy /neverTy } eq /endTy /neverTy
         return
             vExprCheckRes:ok
                 structNew srExprCheckOk:
@@ -1916,7 +2037,9 @@ pub v/vExprCheckRes/checkSliceOpType srModValState/vst srFlowState/flow
             else
                 vExprCheckRes:err
                     cat
-                        "StageR 'slice' requires 'l//T' or 'dcs', found '"
+                        concat
+                            "StageR 'slice' requires 'l//"
+                            "T' or 'dcs', found '"
                         formatSrType /seqTy
                         "' at "
                         formatSpan /span.
@@ -1957,8 +2080,7 @@ pub v/vTypeRes/checkConvType srModuleSymReg/reg b/total srType/srcTy
                 cat "'conv' dialect mismatch at " formatSpan /span.
     const srType/dstTy
         match
-                checkAndCanonicalizeType
-                    /reg
+                checkAndCanonicalizeType /reg
                     /rawDstTy
                     /bufPolicyDisallowed
                     false
@@ -1971,8 +2093,7 @@ pub v/vTypeRes/checkConvType srModuleSymReg/reg b/total srType/srcTy
         mkUnaryType srTypeKind:list } mkPrimType srTypeKind:primDc.
     const srType/dcsTy mkPrimType srTypeKind:primDcs.
     if and /total or eq /dstTy /dcsTy } eq /dstTy /listDc
-        if eq /srcTy /neverTy
-            return vTypeRes:ok /neverTy.
+        if eq /srcTy /neverTy } return vTypeRes:ok /neverTy.
         if or eq /srcTy /dcsTy } eq /srcTy /listDc
             return vTypeRes:ok /dstTy.
         return

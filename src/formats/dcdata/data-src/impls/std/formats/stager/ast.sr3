@@ -607,15 +607,15 @@ pub v/s/formatSrType srType/ty
 : Maps a unary operator Short Dc ID (`auxU32`) to its surface keyword,
 : or `none` if `sid` is not a unary operator.
 pub v/option/s/unaryKeywordFromSid u32/sid
-    if or eq /sid u32:2526 } eq /sid u32:2559
+    if or eq /sid u32:2517 } eq /sid u32:2559
         return option/s:some "neg".
-    if eq /sid u32:2530 } return option/s:some "bitNot".
+    if eq /sid u32:2524 } return option/s:some "bitNot".
     if eq /sid u32:2532 } return option/s:some "not".
-    if eq /sid u32:2543 } return option/s:some "clz".
-    if eq /sid u32:2544 } return option/s:some "ctz".
-    if eq /sid u32:2545 } return option/s:some "popcnt".
-    if eq /sid u32:2546 } return option/s:some "len".
-    if eq /sid u32:2584 } return option/s:some "bufFreeze".
+    if eq /sid u32:2529 } return option/s:some "clz".
+    if eq /sid u32:2530 } return option/s:some "ctz".
+    if eq /sid u32:2531 } return option/s:some "popcnt".
+    if eq /sid u32:2543 } return option/s:some "len".
+    if eq /sid u32:2585 } return option/s:some "bufFreeze".
     if eq /sid u32:2566 } return option/s:some "isSome".
     if eq /sid u32:2567 } return option/s:some "isNone".
     if eq /sid u32:2568 } return option/s:some "isOk".
@@ -632,40 +632,40 @@ pub v/option/s/unaryKeywordFromSid u32/sid
 : keyword,
 : or `none` if `sid` is not a binary operator.
 pub v/option/s/binaryKeywordFromSid u32/sid
-    if or eq /sid u32:2518 } eq /sid u32:2553
+    if or eq /sid u32:2512 } eq /sid u32:2553
         return option/s:some "add".
-    if or eq /sid u32:2519 } eq /sid u32:2554
+    if or eq /sid u32:2513 } eq /sid u32:2554
         return option/s:some "sub".
-    if or eq /sid u32:2520 } eq /sid u32:2555
+    if or eq /sid u32:2514 } eq /sid u32:2555
         return option/s:some "mul".
-    if or eq /sid u32:2521 } eq /sid u32:2556
+    if or eq /sid u32:2515 } eq /sid u32:2556
         return option/s:some "div".
-    if eq /sid u32:2522 } return option/s:some "rem".
+    if eq /sid u32:2516 } return option/s:some "rem".
     if eq /sid u32:2557 } return option/s:some "mod".
     if eq /sid u32:2558 } return option/s:some "truncRem".
-    if eq /sid u32:2523 } return option/s:some "wrapAdd".
-    if eq /sid u32:2524 } return option/s:some "wrapSub".
-    if eq /sid u32:2525 } return option/s:some "wrapMul".
-    if eq /sid u32:2527 } return option/s:some "bitAnd".
-    if eq /sid u32:2528 } return option/s:some "bitOr".
-    if eq /sid u32:2529 } return option/s:some "bitXor".
-    if or eq /sid u32:2531 } eq /sid u32:2560
+    if eq /sid u32:2518 } return option/s:some "wrapAdd".
+    if eq /sid u32:2519 } return option/s:some "wrapSub".
+    if eq /sid u32:2520 } return option/s:some "wrapMul".
+    if eq /sid u32:2521 } return option/s:some "bitAnd".
+    if eq /sid u32:2522 } return option/s:some "bitOr".
+    if eq /sid u32:2523 } return option/s:some "bitXor".
+    if or eq /sid u32:2525 } eq /sid u32:2560
         return option/s:some "shl".
-    if or eq /sid u32:2533 } eq /sid u32:2561
+    if or eq /sid u32:2526 } eq /sid u32:2561
         return option/s:some "shr".
-    if eq /sid u32:2541 } return option/s:some "rotl".
-    if eq /sid u32:2542 } return option/s:some "rotr".
-    if eq /sid u32:2534 } return option/s:some "and".
-    if eq /sid u32:2539 } return option/s:some "or".
+    if eq /sid u32:2527 } return option/s:some "rotl".
+    if eq /sid u32:2528 } return option/s:some "rotr".
+    if eq /sid u32:2533 } return option/s:some "and".
+    if eq /sid u32:2534 } return option/s:some "or".
     if eq /sid u32:2535 } return option/s:some "eq".
     if eq /sid u32:2536 } return option/s:some "ne".
     if eq /sid u32:2537 } return option/s:some "lt".
     if eq /sid u32:2538 } return option/s:some "le".
-    if eq /sid u32:2540 } return option/s:some "gt".
-    if eq /sid u32:2573 } return option/s:some "ge".
-    if or eq /sid u32:2574 } eq /sid u32:2563
+    if eq /sid u32:2539 } return option/s:some "gt".
+    if eq /sid u32:2540 } return option/s:some "ge".
+    if or eq /sid u32:2544 } eq /sid u32:2563
         return option/s:some "get".
-    if eq /sid u32:2575 } return option/s:some "concat".
+    if eq /sid u32:2546 } return option/s:some "concat".
     if eq /sid u32:2581 } return option/s:some "bufFill".
     if eq /sid u32:2582 } return option/s:some "bufPush".
     if eq /sid u32:2583 } return option/s:some "bufExtend".
@@ -680,16 +680,16 @@ pub v/option/s/binaryKeywordFromSid u32/sid
 : keyword,
 : or `none` if `sid` is not a ternary operator.
 pub v/option/s/ternaryKeywordFromSid u32/sid
-    if or eq /sid u32:2585 } eq /sid u32:2564
+    if or eq /sid u32:2545 } eq /sid u32:2564
         return option/s:some "slice".
-    if or eq /sid u32:2586 } eq /sid u32:2565
+    if or eq /sid u32:2584 } eq /sid u32:2565
         return option/s:some "bufSet".
     option/s:none.
 
 : Returns `true` iff `sid` is a StageR-allowed unary operator Short
 : Dc.
 pub v/b/isStageRUnaryOpSid u32/sid
-    and ne /sid u32:2526 } isSome unaryKeywordFromSid /sid.
+    and ne /sid u32:2517 } isSome unaryKeywordFromSid /sid.
 
 : Returns `true` iff `sid` is a StageR-allowed binary operator Short
 : Dc.
@@ -697,20 +697,20 @@ pub v/b/isStageRBinaryOpSid u32/sid
     and
         not
             or
-                eq /sid u32:2518
+                eq /sid u32:2512
                 or
-                    eq /sid u32:2519
+                    eq /sid u32:2513
                     or
-                        eq /sid u32:2520
+                        eq /sid u32:2514
                         or
-                            eq /sid u32:2521
+                            eq /sid u32:2515
                             or
-                                eq /sid u32:2522
+                                eq /sid u32:2516
                                 or
-                                    eq /sid u32:2531
+                                    eq /sid u32:2525
                                     or
-                                        eq /sid u32:2533
-                                        eq /sid u32:2574
+                                        eq /sid u32:2526
+                                        eq /sid u32:2544
         isSome binaryKeywordFromSid /sid.
 
 : Returns `true` iff `sid` is a StageR-allowed ternary operator Short

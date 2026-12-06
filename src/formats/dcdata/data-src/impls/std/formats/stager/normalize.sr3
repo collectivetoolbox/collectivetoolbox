@@ -191,7 +191,7 @@ v/result/normStep/normalizeQuotedLiteral l/u8/input u64/startPos
             set /closed true.
         elif or eq /b u8:13 } eq /b u8:10
             return result/normStep:err error:parseFailure.
-        if eq /b u8:47
+        elif eq /b u8:47
             const u8/esc okOr? get /input /pos } error:parseFailure.
             set /pos wrapAdd /pos u64:1.
             if eq /esc u8:34
@@ -330,7 +330,8 @@ v/b/isValidAfterQmark l/u8/input u64/pos
                 false.
 
 : Normalizes StageL 3 (`isStageR = false`, `.sl3` -> `.sli3`) or
-: StageR 3 (`isStageR = true`, `.sr3` -> `.sri3`) source bytes into the
+: StageR 3 (`isStageR = true`, `.sr3` -> `.sri3`) source bytes into
+: the
 : 32-character intermediate alphabet (`A-Z`, `/`, `:`, space, newline,
 : `"`, `.`), matching `stagel3.rs::normalize_with_dialect`.
 pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
@@ -465,7 +466,7 @@ pub v/result/l/u8/normalizeStagel3 l/u8/input
         in b"add //x u32:42;/n"
         out result/l/u8:ok b"ADD //X UN:D:N:C::N:E:N:C:./n"
         in b"b/"Hi/"./n"
-        out result/l/u8:ok b"B/"H//XGI/"./n"
+        out result/l/u8:ok b"B/"H//XGJ/"./n"
         in b"/"srOnly/"./n"
         out result/l/u8:err error:parseFailure
         in b"add? //x //y./n"

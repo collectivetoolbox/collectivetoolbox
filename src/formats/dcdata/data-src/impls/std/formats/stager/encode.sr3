@@ -955,11 +955,11 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
     if or eq /k /ekConv } eq /k /ekBitcast
         const dc/head
             if eq /k /ekBitcast
-                dc:2588.
+                dc:2542.
             elif ne field /expr auxU32: } u32:0
                 dc:2562.
             else
-                dc:2587.
+                dc:2541.
         const srExpr/inner okOr? get /args u64:0 } error:parseFailure.
         const srType/dst okOr? get /types u64:0 } error:parseFailure.
         return

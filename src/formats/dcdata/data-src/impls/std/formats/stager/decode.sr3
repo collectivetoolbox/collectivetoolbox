@@ -1064,10 +1064,10 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
                             l/srExpr: field /cs val: } }
                     nextPos: field /cs nextPos:
                 }.
-    if or eq /sid u32:2587 } eq /sid u32:2588
+    if or eq /sid u32:2541 } eq /sid u32:2542
         const exprStep/es readSrExpr? /tokens /next /line.
         const typeStep/ts readSrType? /tokens field /es nextPos:.
-        const u8/ek if eq /sid u32:2587 } /ekConv /ekBitcast.
+        const u8/ek if eq /sid u32:2541 } /ekConv /ekBitcast.
         const srExpr/base mkBaseExpr /ek /sp.
         return
             result/exprStep:ok

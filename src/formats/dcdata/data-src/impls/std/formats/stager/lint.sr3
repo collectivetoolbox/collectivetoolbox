@@ -21,7 +21,8 @@
 
 : StageL 3 (`.sl3`), StageR 3 (`.sr3`), and EM3 (`.em3`) source style,
 : routine-size, docblock, and `unwrapOr` domain-rationale linter
-: (`std/formats/stager/lint`), matching `ctb_build_support::lint::stagel`.
+: (`std/formats/stager/lint`), matching
+: `ctb_build_support::lint::stagel`.
 ns std/formats/stager/lint.
 use std/dcs: cat }.
 use std/formats/em3/chars: asciiLowerByte }.
@@ -93,8 +94,7 @@ pub v/srLintReport/mergeLintReports srLintReport/a srLintReport/b
     structNew srLintReport:
         filesChecked:
             wrapAdd field /a filesChecked: } field /b filesChecked:
-        violations:
-            concat field /a violations: } field /b violations:
+        violations: concat field /a violations: } field /b violations:
         unwrapOrTotal:
             wrapAdd field /a unwrapOrTotal: } field /b unwrapOrTotal:
         unwrapOrVerified:
@@ -296,7 +296,8 @@ v/b/dcsContainsAscii l/dc/chars l/u8/needle b/lowerFold
         set /start wrapAdd /start u64:1.
     false.
 
-: Checks whether `chars` starts with ASCII `prefix` (case-insensitively
+: Checks whether `chars` starts with ASCII `prefix`
+: (case-insensitively
 : when `lowerFold` is `true`).
 v/b/dcsStartsWithAsciiMode l/dc/chars l/u8/prefix b/lowerFold
     const u64/pn len /prefix.
@@ -352,7 +353,8 @@ v/l/dc/trimOuterStarsAndWs l/dc/chars
     trimWsDcs subsliceDcs /t1 u64:0 /end.
 
 : Advances nested `/* ... */` block-comment depth across `text`
-: (`initDepth >= 1`), returning `(newDepth, beforeClose, optAfterClose)`.
+: (`initDepth >= 1`), returning `(newDepth, beforeClose,
+: optAfterClose)`.
 v/tup: u64 l/dc option/l/dc }/advanceNestedBlockComment l/dc/text
         u64/initDepth
     const u64/n len /text.
@@ -390,7 +392,10 @@ v/tup: u64 l/dc option/l/dc }/advanceNestedBlockComment l/dc/text
 : Returns `true` iff `trimmed` is a single-line normal comment starter
 : for `kind`.
 v/b/isSingleLineNormalComment l/dc/trimmed u8/kind
-    if or eq /trimmed l/dc: dc:u3a } } dcsStartsWithAscii /trimmed b": "
+    if
+            or
+                eq /trimmed l/dc: dc:u3a }
+                dcsStartsWithAscii /trimmed b": "
         return true.
     if
             and
@@ -515,7 +520,8 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
                                 /col0
                                 sFromDcs
                                     conv dcs:
-                                        trimLeadingStarsAndWs /afterOpen
+                                        trimLeadingStarsAndWs
+                                            /afterOpen
                             }.
                 case some l/dc/afterClose:
                     const l/dc/tr trimWsDcs /afterClose.
@@ -663,7 +669,8 @@ v/s/extractVerbName l/dc/vSig
         return sFromDcs conv dcs: /nm.
     sFromDcs conv dcs: /firstWord.
 
-: Returns `true` iff `trimmed` starts with an EM3 top-level declaration
+: Returns `true` iff `trimmed` starts with an EM3 top-level
+: declaration
 : keyword (ASCII case-insensitive).
 v/b/isEm3TopDeclPrefix l/dc/trimmed
     const l/l/u8/kws
@@ -674,8 +681,7 @@ v/b/isEm3TopDeclPrefix l/dc/trimmed
             b"token " b"rule " b"regex " b"report "
         }.
     foreach l/u8/kw: /kws
-        if dcsStartsWithAsciiMode /trimmed /kw true
-            return true.
+        if dcsStartsWithAsciiMode /trimmed /kw true } return true.
     false.
 
 : Returns `true` iff `lines[idx]` begins a top-level declaration
@@ -705,8 +711,7 @@ v/b/isTopLevelDeclLine l/l/dc/lines l/srLineCommentKind/classified
                             dcsStartsWithAscii /trimmed b"}"
                             dcsStartsWithAscii /trimmed b")"
         return false.
-    if eq /kind /langKindEm3
-        return isEm3TopDeclPrefix /trimmed.
+    if eq /kind /langKindEm3 } return isEm3TopDeclPrefix /trimmed.
     true.
 
 : Returns `true` iff `declIdx` has at least one contiguous preceding
@@ -1215,7 +1220,9 @@ v/l/srLintViolation/checkInnerDocblocks s/relPath l/l/dc/lines
                                             " permitted after"
                                             " `@@EM3Syntax(...)`"
                                             " (with only normal"
-                                            " comments and blank lines"
+                                            concat
+                                                " comments and bl"
+                                                "ank lines"
                                             " in between)"
                                 }.
                     case code:
@@ -1224,15 +1231,16 @@ v/l/srLintViolation/checkInnerDocblocks s/relPath l/l/dc/lines
                             case some l/dc/line:
                                 const l/dc/tr trimWsDcs /line.
                                 if gt len /tr } u64:0
+                                    const b/isEm3Hdr
+                                        dcsStartsWithAsciiMode /tr
+                                            b"@em3syntax("
+                                            true.
                                     if
                                             and
                                                 eq /kind /langKindEm3
                                                 and
                                                     not /sawEm3Syntax
-                                                    dcsStartsWithAsciiMode
-                                                        /tr
-                                                        b"@em3syntax("
-                                                        true
+                                                    /isEm3Hdr
                                         set /sawEm3Syntax true.
                                     elif /sawEm3Syntax
                                         set /sawAfter true.
@@ -1274,8 +1282,7 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                                 "-char limit for SL3//SR3)"
                     }.
             if gt /cols u64:0
-                const option/dc/last
-                    get /line wrapSub /cols u64:1.
+                const option/dc/last get /line wrapSub /cols u64:1.
                 if
                         or
                             eq /last option/dc:some dc:u20
@@ -1376,13 +1383,11 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                         and
                             gt len /tr } u64:0
                             not
-                                dcsStartsWithAsciiMode
-                                    /tr
+                                dcsStartsWithAsciiMode /tr
                                     b"@em3syntax("
                                     true
             if and not /seenEm3Code } dcsStartsWithAscii /tr b"("
-                set /inEm3FileSig
-                    not dcsContainsAscii /tr b")" false.
+                set /inEm3FileSig not dcsContainsAscii /tr b")" false.
                 set /seenEm3Code true.
                 set /skipDocCheck true.
             elif /inEm3FileSig
@@ -1398,8 +1403,7 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                 and
                     not /skipDocCheck
                     and
-                        isTopLevelDeclLine
-                            /lines
+                        isTopLevelDeclLine /lines
                             /classified
                             /di
                             /kind

@@ -56,7 +56,11 @@ struct sl3DeclStep: srTopDecl/decl u64/nextCounter.
 v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
     const u8/k field /expr kind:.
     if eq /k /ekAnonRoutine
-        return structNew sl3AnonStep: expr: /expr nextCounter: /counter }.
+        return
+            structNew sl3AnonStep:
+                expr: /expr
+                nextCounter: /counter
+            }.
     if eq /k /ekRoutineDecl
         match get field /expr nestedRoutines: } u64:0
             case none:
@@ -74,16 +78,16 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
                                 nextCounter: /counter
                             }.
                     case some srExpr/nb:
-                        const sl3AnonStep/bs desugarSl3Expr /nb /counter.
+                        const sl3AnonStep/bs
+                            desugarSl3Expr /nb /counter.
                         const srRoutineDecl/nnr
-                            with /nr
-                                bodyBox: l/srExpr: field /bs expr: } }.
+                            with /nr bodyBox:
+                                l/srExpr: field /bs expr: } }.
                         return
                             structNew sl3AnonStep:
                                 expr:
-                                    with /expr
-                                        nestedRoutines:
-                                            l/srRoutineDecl: /nnr }
+                                    with /expr nestedRoutines:
+                                        l/srRoutineDecl: /nnr }
                                 nextCounter: field /bs nextCounter:
                             }.
     if eq /k /ekInlineCall
@@ -101,8 +105,7 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
                 const srExpr/rawBody
                     match get field /ar bodyBox: } u64:0
                         case some srExpr/b: /b.
-                        case none:
-                            mkBaseExpr /ekNop field /ar span:.
+                        case none: mkBaseExpr /ekNop field /ar span:.
                 const b/inlineBody ne field /rawBody kind: } /ekBlock.
                 const sl3AnonStep/bs desugarSl3Expr /rawBody /cur.
                 set /cur field /bs nextCounter:.
@@ -129,22 +132,28 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
                         span: /sp
                     }.
                 const srExpr/declE
-                    with mkBaseExpr /ekRoutineDecl /sp
-                        nestedRoutines: l/srRoutineDecl: /sdecl }.
+                    with
+                        mkBaseExpr /ekRoutineDecl /sp
+                        nestedRoutines:
+                        l/srRoutineDecl: /sdecl }.
                 const srExpr/callE
                     with
-                        with mkBaseExpr /ekCall /sp
-                            sym: srSymTarget:ident /sname
-                        args: bufFreeze /abuf.
+                        with
+                            mkBaseExpr /ekCall /sp
+                            sym:
+                            srSymTarget:ident /sname
+                        args:
+                        bufFreeze /abuf.
                 return
                     structNew sl3AnonStep:
                         expr:
-                            with mkBaseExpr /ekBlock /sp
+                            with
+                                mkBaseExpr /ekBlock /sp
                                 stmts:
-                                    l/srBlockItem:
-                                        srBlockItem:expr /declE
-                                        srBlockItem:expr /callE
-                                    }
+                                l/srBlockItem:
+                                    srBlockItem:expr /declE
+                                    srBlockItem:expr /callE
+                                }
                         nextCounter: /cur
                     }.
     let u64/cur /counter.
@@ -180,20 +189,26 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
                 with
                     with
                         with /expr args: bufFreeze /abuf
-                        fields: bufFreeze /fbuf
-                    arms: bufFreeze /mbuf
-                stmts: bufFreeze /sbuf
+                        fields:
+                        bufFreeze /fbuf
+                    arms:
+                    bufFreeze /mbuf
+                stmts:
+                bufFreeze /sbuf
         nextCounter: /cur
     }.
 
 : Validates StageL 3 dialect compatibility on `item` and desugars
 : `ekInlineCall` nodes when `isStageR` is `false`.
-v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item b/isStageR
-        u64/counter
+v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item
+        b/isStageR u64/counter
     if /isStageR
         return
             result/sl3DeclStep:ok
-                structNew sl3DeclStep: decl: /item nextCounter: /counter }.
+                structNew sl3DeclStep:
+                    decl: /item
+                    nextCounter: /counter
+                }.
     match /item
         case brandType srBrandDecl/_b:
             result/sl3DeclStep:err error:parseFailure.
@@ -217,9 +232,8 @@ v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item b/isStageR
                         structNew sl3DeclStep:
                             decl:
                                 srTopDecl:routine
-                                    with /r
-                                        bodyBox:
-                                            l/srExpr: field /bs expr: } }
+                                    with /r bodyBox:
+                                        l/srExpr: field /bs expr: } }
                             nextCounter: field /bs nextCounter:
                         }.
         case topValue srTopValueDecl/v:
