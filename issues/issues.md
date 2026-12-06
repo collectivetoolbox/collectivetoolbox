@@ -349,6 +349,8 @@ Maybe it could print the surrounding area, like Rust does.
         return false.
 ```
 
+Also match blocks.
+
 # EM3 to-do/TBD
 
 ## TBD features

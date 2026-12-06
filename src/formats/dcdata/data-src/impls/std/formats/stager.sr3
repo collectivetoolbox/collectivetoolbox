@@ -1,0 +1,238 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Public Stage 3 facade for `std/formats/stager` (overlaying Stage 1
+: `stage_1_impls/std/formats/stager.sl3`), exposing StageL 3 and
+: StageR 3 normalization, linting (`.sl3`/`.sr3`/`.em3`), Token-Dc
+: decoding/encoding, strict `<= 70`-column source formatting, static
+: workspace validation, `: @dc` graph canonicalization/decomposition,
+: and transitive Token-Dc dependency bundling.
+ns std/formats/stager.
+use std/dcs: cat }.
+use std/formats/dcstring/bundler: bundleDcModuleDeps }.
+use std/formats/stager/ast: srModule }.
+use std/formats/stager/decode: decodeModuleFromDcTokens }.
+use std/formats/stager/encode: encodeModuleToDcTokens }.
+use std/formats/stager/format:
+    formatModuleToSl3Strict formatModuleToSr3Strict
+    formatDcTokensToSl3Strict formatDcTokensToSr3Strict
+    formatDcTokensStrict
+}.
+use std/formats/stager/graph:
+    srUnassignedDeclSite srLineDcInsertion srCompiledDeclArtifact
+    vUnassignedRes vSourceRes vCompiledArtifactsRes
+    collectUnassignedAndValidateAssignedDcs
+    insertDcDirectivesIntoSource compileValidatedWorkspaceArtifacts
+}.
+use std/formats/stager/lint:
+    srLintReport lintSl3Source lintSr3Source lintEm3Source
+    lintSourceAuto mergeLintReports
+}.
+use std/formats/stager/normalize:
+    normalizeStagel3 normalizeStager3 decodeSri3LiteralBody
+}.
+use std/formats/stager/validator_workspace:
+    srWorkspaceInput srValidatedWorkspace vParsedModRes vWorkspaceRes
+    parseSl3SourceToModule parseSr3SourceToModule
+    parseAndValidateWorkspace parseAndValidateStagerWorkspace
+}.
+use std/formats/dcdata/graph_client: capClient capCallRes }.
+
+: Normalizes StageL 3 (`.sl3` -> `.sli3`) source bytes.
+pub v/result/l/u8/slNormalizeSource l/u8/input
+    normalizeStagel3 /input.
+
+: Normalizes StageR 3 (`.sr3` -> `.sri3`) source bytes.
+pub v/result/l/u8/srNormalizeSource l/u8/input
+    normalizeStager3 /input.
+
+: Decodes a normalized `.sli3` / `.sri3` quoted literal interior back to
+: raw bytes.
+pub v/result/l/u8/sri3DecodeLiteralBody l/u8/body
+    decodeSri3LiteralBody /body.
+
+: Lints a StageL 3 (`.sl3`) source file.
+pub v/srLintReport/slLintSource s/relPath s/source
+    lintSl3Source /relPath /source.
+
+: Lints a StageR 3 (`.sr3`) source file.
+pub v/srLintReport/srLintSource s/relPath s/source
+    lintSr3Source /relPath /source.
+
+: Lints an EM3 (`.em3`) source file.
+pub v/srLintReport/emLintSource s/relPath s/source
+    lintEm3Source /relPath /source.
+
+: Lints a `.sl3`, `.sr3`, or `.em3` source file inferred from `relPath`.
+pub v/srLintReport/lintSourceByPath s/relPath s/source
+    lintSourceAuto /relPath /source.
+
+: Merges multiple `srLintReport` results into one combined report.
+pub v/srLintReport/combineLintReports l/srLintReport/reports
+    mergeLintReports /reports.
+
+: Decodes a StageL 3 or StageR 3 Token-Dc module into an AST `srModule`.
+pub v/result/srModule/decodeTokenModule l/dc/tokens
+    decodeModuleFromDcTokens /tokens.
+
+: Encodes an AST `srModule` into StageL 3 or StageR 3 Token Dcs.
+pub v/result/l/dc/encodeTokenModule srModule/module
+    encodeModuleToDcTokens /module.
+
+: Formats a StageL 3 Token-Dc module into strict `<= 70`-column `.sl3`
+: source text.
+pub v/result/s/slFormatTokensStrict l/dc/tokens
+    formatDcTokensToSl3Strict /tokens.
+
+: Formats a StageR 3 Token-Dc module into strict `<= 70`-column `.sr3`
+: source text.
+pub v/result/s/srFormatTokensStrict l/dc/tokens
+    formatDcTokensToSr3Strict /tokens.
+
+: Formats a StageL 3 or StageR 3 Token-Dc module according to its
+: envelope.
+pub v/result/s/formatTokensByDialectStrict l/dc/tokens
+    formatDcTokensStrict /tokens.
+
+: Parses and formats StageL 3 `.sl3` source text into strict
+: `<= 70`-column `.sl3` source text, returning `ok(formatted)` or
+: `err(diagnostic)` via `vSourceRes`.
+pub v/vSourceRes/slFormatSourceStrict s/source
+    match parseSl3SourceToModule /source
+        case err s/e: vSourceRes:err /e.
+        case ok srModule/m:
+            match formatModuleToSl3Strict /m
+                case ok s/out: vSourceRes:ok /out.
+                case err error/_fe:
+                    vSourceRes:err "StageL 3 strict formatting failed".
+
+: Parses and formats StageR 3 `.sr3` source text into strict
+: `<= 70`-column `.sr3` source text, returning `ok(formatted)` or
+: `err(diagnostic)` via `vSourceRes`.
+pub v/vSourceRes/srFormatSourceStrict s/source
+    match parseSr3SourceToModule /source
+        case err s/e: vSourceRes:err /e.
+        case ok srModule/m:
+            match formatModuleToSr3Strict /m
+                case ok s/out: vSourceRes:ok /out.
+                case err error/_fe:
+                    vSourceRes:err "StageR 3 strict formatting failed".
+
+: Validates a mixed StageL 3 / StageR 3 multi-module workspace.
+pub v/vWorkspaceRes/validateWorkspace l/srWorkspaceInput/inputs
+    parseAndValidateWorkspace /inputs.
+
+: Validates a StageR 3 multi-module workspace.
+pub v/vWorkspaceRes/validateStagerWorkspace l/srWorkspaceInput/inputs
+    parseAndValidateStagerWorkspace /inputs.
+
+: Scans `workspace` for unassigned `: @dc` sites and validates assigned
+: `: @dc` / `pub dc/...` IDs.
+pub v/vUnassignedRes/scanWorkspaceDcAssignments
+        srValidatedWorkspace/workspace l/s/filePaths b/onlyStructs
+    collectUnassignedAndValidateAssignedDcs
+        /workspace
+        /filePaths
+        /onlyStructs.
+
+: Inserts `: @dc l<entityId>` lines into `original` source text.
+pub v/vSourceRes/insertSourceDcDirectives s/original
+        l/srLineDcInsertion/insertions
+    insertDcDirectivesIntoSource /original /insertions.
+
+: Validates `inputs` and compiles all top-level declarations into
+: self-contained System-graph decomposition artifacts.
+pub v/vCompiledArtifactsRes/compileWorkspaceGraphArtifacts
+        l/srWorkspaceInput/inputs
+    let buf/s/pbuf bufNew s: len /inputs.
+    foreach srWorkspaceInput/inp: /inputs
+        : Reason for fallback: extensionless inputs format as
+        : '<anonymous>' in diagnostics.
+        bufPush /pbuf unwrapOr field /inp sourcePath: } "<anonymous>".
+    match parseAndValidateWorkspace /inputs
+        case err s/e: vCompiledArtifactsRes:err /e.
+        case ok srValidatedWorkspace/ws:
+            compileValidatedWorkspaceArtifacts /ws bufFreeze /pbuf.
+
+: Bundles all transitive StageL 3 / StageR 3 Token-Dc module
+: dependencies ahead of `callerTokens` via the host graph capability
+: client `cli`.
+pub v/capCallRes/bundleTokenModuleDeps capClient/cli l/dc/callerTokens
+        b/allowStager
+    bundleDcModuleDeps /cli /callerTokens /allowStager.
+
+: End-to-end self-test exercising the `std/formats/stager` facade across
+: `.sl3`/`.sr3` formatting, `.sl3`/`.sr3`/`.em3` linting, normalization,
+: workspace validation, and `: @dc` graph artifact compilation.
+v/s/checkStagerFacadeSelfTest
+    test
+        in
+        out "ok"
+    const s/slSrc
+        cat
+            ": Demo SL3/n"
+            "ns demo//sl./n/n"
+            ": Adds 1/n"
+            ": @@dc l8589934592/n"
+            "pub v//u32//inc u32//x/n"
+            "    add //x u32:1./n".
+    const s/srSrc
+        cat
+            ": Demo SR3/n"
+            "ns demo//sr./n"
+            "use demo//sl: inc }./n/n"
+            ": Calls inc/n"
+            ": @@dc l8589934593/n"
+            "pub v//u32//incTwo u32//x/n"
+            "    inc inc //x./n".
+    const srLintReport/slRep lintSourceByPath "demo//sl.sl3" /slSrc.
+    if gt len field /slRep violations: } } u64:0
+        return "sl3 lint failed".
+    const srLintReport/srRep lintSourceByPath "demo//sr.sr3" /srSrc.
+    if gt len field /srRep violations: } } u64:0
+        return "sr3 lint failed".
+    match slFormatSourceStrict /slSrc
+        case err s/e: return cat "sl3 fmt: " /e.
+        case ok s/_f: nop.
+    match srFormatSourceStrict /srSrc
+        case err s/e: return cat "sr3 fmt: " /e.
+        case ok s/_f: nop.
+    if isErr slNormalizeSource b"add //x u32:1./n"
+        return "sl3 normalize failed".
+    if isErr srNormalizeSource b"add? //x u32:1./n"
+        return "sr3 normalize failed".
+    match
+            compileWorkspaceGraphArtifacts
+                l/srWorkspaceInput:
+                    structNew srWorkspaceInput:
+                        sourcePath:
+                            option/s:some "stage_1_impls//demo//sl.sl3"
+                        source: /slSrc
+                    }
+                    structNew srWorkspaceInput:
+                        sourcePath:
+                            option/s:some "impls//demo//sr.sr3"
+                        source: /srSrc
+                    }
+                }
+        case err s/e: cat "artifacts: " /e.
+        case ok l/srCompiledDeclArtifact/arts:
+            if eq len /arts } u64:2 } "ok" "expected 2 artifacts".
