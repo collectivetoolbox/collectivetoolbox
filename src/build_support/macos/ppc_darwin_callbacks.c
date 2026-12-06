@@ -2118,6 +2118,31 @@ void (*signal(int sig, void (*func)(int)))(int) {
  * 7. PowerOpen Objective-C Cocoa Helpers for `macos_backend.rs`              *
  * ========================================================================== */
 
+void *__ctb_ppc_objc_getClass(const char *name);
+void *__ctb_ppc_sel_registerName(const char *name);
+uintptr_t __ctb_ppc_objc_msgSend_u32_0(void *obj, void *sel);
+uintptr_t __ctb_ppc_objc_msgSend_u32_1(void *obj, void *sel, uintptr_t a0);
+uintptr_t __ctb_ppc_objc_msgSend_u32_2(
+    void *obj,
+    void *sel,
+    uintptr_t a0,
+    uintptr_t a1
+);
+uintptr_t __ctb_ppc_objc_msgSend_u32_3(
+    void *obj,
+    void *sel,
+    uintptr_t a0,
+    uintptr_t a1,
+    uintptr_t a2
+);
+uintptr_t __ctb_ppc_objc_msgSend_u32_4(
+    void *obj,
+    void *sel,
+    uintptr_t a0,
+    uintptr_t a1,
+    uintptr_t a2,
+    uintptr_t a3
+);
 void *__ctb_ppc_objc_msgSend_id_f64(void *obj, void *sel, double secs);
 void *__ctb_ppc_objc_msgSend_id_size(
     void *obj,
@@ -2159,6 +2184,90 @@ void *__ctb_ppc_objc_msgSend_init_bitmap(
     int32_t bits_per_pixel
 );
 void __ctb_ppc_objc_msgSend_stret_point(void *out_pt, void *obj, void *sel);
+void __ctb_ppc_objc_msgSend_stret_rect(void *out_rect, void *obj, void *sel);
+void __ctb_ppc_macos_gui_activate_process(int initial);
+uintptr_t __ctb_ppc_macos_main_display_height(void);
+
+void *__ctb_ppc_objc_getClass(const char *name) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_ppc_libobjc_sym(&s_fn, "objc_getClass");
+    if (fn == 0 || name == 0) {
+        return 0;
+    }
+    return CTB_DARWIN_CALL1(void *, fn, name);
+}
+
+void *__ctb_ppc_sel_registerName(const char *name) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_ppc_libobjc_sym(&s_fn, "sel_registerName");
+    if (fn == 0 || name == 0) {
+        return 0;
+    }
+    return CTB_DARWIN_CALL1(void *, fn, name);
+}
+
+uintptr_t __ctb_ppc_objc_msgSend_u32_0(void *obj, void *sel) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_ppc_libobjc_sym(&s_fn, "objc_msgSend");
+    if (fn == 0 || obj == 0) {
+        return 0;
+    }
+    return CTB_DARWIN_CALL2(uintptr_t, fn, obj, sel);
+}
+
+uintptr_t __ctb_ppc_objc_msgSend_u32_1(void *obj, void *sel, uintptr_t a0) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_ppc_libobjc_sym(&s_fn, "objc_msgSend");
+    if (fn == 0 || obj == 0) {
+        return 0;
+    }
+    return CTB_DARWIN_CALL3(uintptr_t, fn, obj, sel, a0);
+}
+
+uintptr_t __ctb_ppc_objc_msgSend_u32_2(
+    void *obj,
+    void *sel,
+    uintptr_t a0,
+    uintptr_t a1
+) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_ppc_libobjc_sym(&s_fn, "objc_msgSend");
+    if (fn == 0 || obj == 0) {
+        return 0;
+    }
+    return CTB_DARWIN_CALL4(uintptr_t, fn, obj, sel, a0, a1);
+}
+
+uintptr_t __ctb_ppc_objc_msgSend_u32_3(
+    void *obj,
+    void *sel,
+    uintptr_t a0,
+    uintptr_t a1,
+    uintptr_t a2
+) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_ppc_libobjc_sym(&s_fn, "objc_msgSend");
+    if (fn == 0 || obj == 0) {
+        return 0;
+    }
+    return CTB_DARWIN_CALL5(uintptr_t, fn, obj, sel, a0, a1, a2);
+}
+
+uintptr_t __ctb_ppc_objc_msgSend_u32_4(
+    void *obj,
+    void *sel,
+    uintptr_t a0,
+    uintptr_t a1,
+    uintptr_t a2,
+    uintptr_t a3
+) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_ppc_libobjc_sym(&s_fn, "objc_msgSend");
+    if (fn == 0 || obj == 0) {
+        return 0;
+    }
+    return CTB_DARWIN_CALL6(uintptr_t, fn, obj, sel, a0, a1, a2, a3);
+}
 
 void *__ctb_ppc_objc_msgSend_id_f64(void *obj, void *sel, double secs) {
     static void *volatile s_fn = 0;
@@ -2334,10 +2443,126 @@ void *__ctb_ppc_objc_msgSend_init_bitmap(
 void __ctb_ppc_objc_msgSend_stret_point(void *out_pt, void *obj, void *sel) {
     static void *volatile s_fn = 0;
     void *fn = ctb_ppc_libobjc_sym(&s_fn, "objc_msgSend_stret");
-    if (fn == 0) {
+    if (fn == 0 || obj == 0) {
         memset(out_pt, 0, 8);
         return;
     }
     /* PowerOpen `stret`: `r3 = out_pt, r4 = obj, r5 = sel`. */
     CTB_DARWIN_CALL3_VOID(fn, out_pt, obj, sel);
+}
+
+void __ctb_ppc_objc_msgSend_stret_rect(void *out_rect, void *obj, void *sel) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_ppc_libobjc_sym(&s_fn, "objc_msgSend_stret");
+    if (fn == 0 || obj == 0) {
+        memset(out_rect, 0, 16);
+        return;
+    }
+    /* PowerOpen `stret`: `r3 = out_rect, r4 = obj, r5 = sel`. */
+    CTB_DARWIN_CALL3_VOID(fn, out_rect, obj, sel);
+}
+
+static void *ctb_ppc_opt_fw_sym(
+    void *volatile *cache,
+    const char *fw_path,
+    const char *sym_name
+) {
+    void *fn = __atomic_load_n(cache, __ATOMIC_RELAXED);
+    if (fn == 0) {
+        void *h = dlopen(fw_path, CTB_RTLD_LAZY | CTB_RTLD_LOCAL);
+        if (h != 0) {
+            fn = dlsym(h, sym_name);
+        }
+        if (fn == 0) {
+            fn = dlsym((void *)(intptr_t)-2, sym_name);
+        }
+        if (fn == 0) {
+            fn = CTB_PPC_SENTINEL;
+        }
+        __atomic_store_n(cache, fn, __ATOMIC_RELEASE);
+    }
+    return (fn == CTB_PPC_SENTINEL) ? 0 : fn;
+}
+
+void __ctb_ppc_macos_gui_activate_process(int initial) {
+    /* Ensure Foundation + AppKit Objective-C classes are registered even when
+     * no direct Mach-O symbol from Foundation/AppKit is referenced. */
+    if (initial != 0) {
+        (void)dlopen(
+            "/System/Library/Frameworks/Foundation.framework/Foundation",
+            CTB_RTLD_LAZY | CTB_RTLD_LOCAL
+        );
+        void *ak = dlopen(
+            "/System/Library/Frameworks/AppKit.framework/AppKit",
+            CTB_RTLD_LAZY | CTB_RTLD_LOCAL
+        );
+        static void *volatile s_nsappload = 0;
+        void *fn_load = ctb_ppc_opt_fw_sym(
+            &s_nsappload,
+            "/System/Library/Frameworks/AppKit.framework/AppKit",
+            "NSApplicationLoad"
+        );
+        (void)ak;
+        if (fn_load != 0) {
+            (void)CTB_DARWIN_CALL0(uint32_t, fn_load);
+        }
+    }
+
+    struct {
+        uint32_t high;
+        uint32_t low;
+    } psn = { 0u, 2u };
+
+    static void *volatile s_get_cur = 0;
+    static void *volatile s_transform = 0;
+    static void *volatile s_set_front = 0;
+    const char *as_fw =
+        "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+    const char *cb_fw =
+        "/System/Library/Frameworks/Carbon.framework/Carbon";
+
+    void *fn_get = ctb_ppc_opt_fw_sym(&s_get_cur, as_fw, "GetCurrentProcess");
+    if (fn_get == 0) {
+        static void *volatile s_get_cur_cb = 0;
+        fn_get = ctb_ppc_opt_fw_sym(&s_get_cur_cb, cb_fw, "GetCurrentProcess");
+    }
+    if (fn_get != 0) {
+        (void)CTB_DARWIN_CALL1(int, fn_get, &psn);
+    }
+
+    if (initial != 0) {
+        void *fn_tr = ctb_ppc_opt_fw_sym(
+            &s_transform, as_fw, "TransformProcessType"
+        );
+        if (fn_tr == 0) {
+            static void *volatile s_tr_cb = 0;
+            fn_tr = ctb_ppc_opt_fw_sym(&s_tr_cb, cb_fw, "TransformProcessType");
+        }
+        if (fn_tr != 0) {
+            (void)CTB_DARWIN_CALL2(int, fn_tr, &psn, 1u);
+        }
+    }
+
+    void *fn_sf = ctb_ppc_opt_fw_sym(&s_set_front, as_fw, "SetFrontProcess");
+    if (fn_sf == 0) {
+        static void *volatile s_sf_cb = 0;
+        fn_sf = ctb_ppc_opt_fw_sym(&s_sf_cb, cb_fw, "SetFrontProcess");
+    }
+    if (fn_sf != 0) {
+        (void)CTB_DARWIN_CALL1(int, fn_sf, &psn);
+    }
+}
+
+uintptr_t __ctb_ppc_macos_main_display_height(void) {
+    static void *volatile s_main_id = 0;
+    static void *volatile s_pix_high = 0;
+    const char *as_fw =
+        "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+    void *fn_id = ctb_ppc_opt_fw_sym(&s_main_id, as_fw, "CGMainDisplayID");
+    void *fn_h  = ctb_ppc_opt_fw_sym(&s_pix_high, as_fw, "CGDisplayPixelsHigh");
+    if (fn_id == 0 || fn_h == 0) {
+        return 0u;
+    }
+    uint32_t disp = CTB_DARWIN_CALL0(uint32_t, fn_id);
+    return CTB_DARWIN_CALL1(uintptr_t, fn_h, disp);
 }

@@ -58,6 +58,8 @@ const RTLD_LAZY: i32 = 0x1;
 const RTLD_LOCAL: i32 = 0x4;
 
 const CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
+const NS_UTF8_STRING_ENCODING: usize = 4;
+#[cfg(not(target_arch = "powerpc"))]
 const PROCESS_TRANSFORM_FOREGROUND: u32 = 1;
 
 const NS_WINDOW_STYLE_TITLED: usize = 1 << 0;
@@ -84,6 +86,7 @@ const NS_CONTROL_KEY_MASK: usize = 1 << 18;
 const NS_ALTERNATE_KEY_MASK: usize = 1 << 19;
 const NS_COMMAND_KEY_MASK: usize = 1 << 20;
 
+#[cfg(not(target_arch = "powerpc"))]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 struct ProcessSerialNumber {
@@ -115,12 +118,53 @@ struct NSRect {
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code, reason = "macOS system framework FFI declarations")]
 mod ffi {
-    use super::{ObjCBool, ProcessSerialNumber, c_char, c_void};
+    use super::{c_char, c_void};
+    #[cfg(not(target_arch = "powerpc"))]
+    use super::{ObjCBool, ProcessSerialNumber};
 
     unsafe extern "C" {
         pub fn dlopen(path: *const c_char, mode: i32) -> *mut c_void;
         pub fn dlsym(handle: *mut c_void, symbol: *const c_char)
         -> *mut c_void;
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_objc_getClass(name: *const c_char) -> *mut c_void;
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_sel_registerName(name: *const c_char) -> *mut c_void;
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_objc_msgSend_u32_0(
+            obj: *mut c_void,
+            sel: *mut c_void,
+        ) -> usize;
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_objc_msgSend_u32_1(
+            obj: *mut c_void,
+            sel: *mut c_void,
+            a0: usize,
+        ) -> usize;
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_objc_msgSend_u32_2(
+            obj: *mut c_void,
+            sel: *mut c_void,
+            a0: usize,
+            a1: usize,
+        ) -> usize;
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_objc_msgSend_u32_3(
+            obj: *mut c_void,
+            sel: *mut c_void,
+            a0: usize,
+            a1: usize,
+            a2: usize,
+        ) -> usize;
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_objc_msgSend_u32_4(
+            obj: *mut c_void,
+            sel: *mut c_void,
+            a0: usize,
+            a1: usize,
+            a2: usize,
+            a3: usize,
+        ) -> usize;
         #[cfg(target_arch = "powerpc")]
         pub fn __ctb_ppc_objc_msgSend_id_f64(
             obj: *mut c_void,
@@ -176,18 +220,25 @@ mod ffi {
             obj: *mut c_void,
             sel: *mut c_void,
         );
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_objc_msgSend_stret_rect(
+            out_rect: *mut super::NSRect,
+            obj: *mut c_void,
+            sel: *mut c_void,
+        );
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_macos_gui_activate_process(initial: i32);
+        #[cfg(target_arch = "powerpc")]
+        pub fn __ctb_ppc_macos_main_display_height() -> usize;
     }
 
+    #[cfg(not(target_arch = "powerpc"))]
     #[link(name = "objc")]
     unsafe extern "C" {
         pub fn objc_getClass(name: *const c_char) -> *mut c_void;
         pub fn sel_registerName(name: *const c_char) -> *mut c_void;
         pub fn objc_msgSend();
         #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-        #[allow(
-            dead_code,
-            reason = "exported in libobjc.A.tbd for struct-returning selectors"
-        )]
         pub fn objc_msgSend_stret();
     }
 
@@ -215,6 +266,7 @@ mod ffi {
         pub fn CFRelease(cf: *const c_void);
     }
 
+    #[cfg(not(target_arch = "powerpc"))]
     #[link(name = "ApplicationServices", kind = "framework")]
     unsafe extern "C" {
         pub fn GetCurrentProcess(psn: *mut ProcessSerialNumber) -> i16;
@@ -227,11 +279,13 @@ mod ffi {
         pub fn CGDisplayPixelsHigh(display: u32) -> usize;
     }
 
+    #[cfg(not(target_arch = "powerpc"))]
     #[link(name = "Foundation", kind = "framework")]
     unsafe extern "C" {
         pub fn NSGetUncaughtExceptionHandler() -> *const c_void;
     }
 
+    #[cfg(not(target_arch = "powerpc"))]
     #[link(name = "AppKit", kind = "framework")]
     unsafe extern "C" {
         pub fn NSApplicationLoad() -> ObjCBool;
@@ -247,6 +301,10 @@ mod runtime {
     use super::*;
 
     pub fn get_class(name: &CStr) -> Result<*mut c_void> {
+        #[cfg(target_arch = "powerpc")]
+        // SAFETY: `name` is a valid NUL-terminated C string.
+        let cls = unsafe { ffi::__ctb_ppc_objc_getClass(name.as_ptr()) };
+        #[cfg(not(target_arch = "powerpc"))]
         // SAFETY: `name` is a valid NUL-terminated C string.
         let cls = unsafe { ffi::objc_getClass(name.as_ptr()) };
         ensure!(
@@ -258,34 +316,58 @@ mod runtime {
     }
 
     pub fn sel(name: &CStr) -> *mut c_void {
+        #[cfg(target_arch = "powerpc")]
         // SAFETY: `name` is a valid NUL-terminated C string.
-        unsafe { ffi::sel_registerName(name.as_ptr()) }
+        unsafe {
+            ffi::__ctb_ppc_sel_registerName(name.as_ptr())
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        // SAFETY: `name` is a valid NUL-terminated C string.
+        unsafe {
+            ffi::sel_registerName(name.as_ptr())
+        }
     }
 
     pub unsafe fn msg_id_0(
         obj: *mut c_void,
         selector: *mut c_void,
     ) -> *mut c_void {
-        type FnType =
-            unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void;
-        // SAFETY: Caller guarantees `selector` takes 0 args and returns an object pointer.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector) }
+        #[cfg(target_arch = "powerpc")]
+        {
+            ptr::with_exposed_provenance_mut(unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_0(obj, selector)
+            })
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType =
+                unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void;
+            // SAFETY: Caller guarantees `selector` takes 0 args and returns an object pointer.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector) }
+        }
     }
 
     pub unsafe fn msg_void_0(obj: *mut c_void, selector: *mut c_void) {
-        type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void);
-        // SAFETY: Caller guarantees `selector` takes 0 args and returns void.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector) };
+        #[cfg(target_arch = "powerpc")]
+        {
+            let _ = unsafe { ffi::__ctb_ppc_objc_msgSend_u32_0(obj, selector) };
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void);
+            // SAFETY: Caller guarantees `selector` takes 0 args and returns void.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector) };
+        }
     }
 
     pub unsafe fn msg_void_id(
@@ -293,15 +375,28 @@ mod runtime {
         selector: *mut c_void,
         arg: *mut c_void,
     ) {
-        type FnType =
-            unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void);
-        // SAFETY: Caller guarantees `selector` takes 1 id arg and returns void.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector, arg) };
+        #[cfg(target_arch = "powerpc")]
+        {
+            let _ = unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_1(
+                    obj,
+                    selector,
+                    arg.expose_provenance(),
+                )
+            };
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType =
+                unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void);
+            // SAFETY: Caller guarantees `selector` takes 1 id arg and returns void.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector, arg) };
+        }
     }
 
     pub unsafe fn msg_void_bool(
@@ -309,14 +404,28 @@ mod runtime {
         selector: *mut c_void,
         arg: ObjCBool,
     ) {
-        type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void, ObjCBool);
-        // SAFETY: Caller guarantees `selector` takes 1 BOOL arg and returns void.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector, arg) };
+        #[cfg(target_arch = "powerpc")]
+        {
+            let _ = unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_1(
+                    obj,
+                    selector,
+                    usize::from(arg),
+                )
+            };
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType =
+                unsafe extern "C" fn(*mut c_void, *mut c_void, ObjCBool);
+            // SAFETY: Caller guarantees `selector` takes 1 BOOL arg and returns void.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector, arg) };
+        }
     }
 
     pub unsafe fn msg_void_usize(
@@ -324,80 +433,176 @@ mod runtime {
         selector: *mut c_void,
         arg: usize,
     ) {
-        type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void, usize);
-        // SAFETY: Caller guarantees `selector` takes 1 NSUInteger arg and returns void.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector, arg) };
+        #[cfg(target_arch = "powerpc")]
+        {
+            let _ = unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_1(obj, selector, arg)
+            };
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void, usize);
+            // SAFETY: Caller guarantees `selector` takes 1 NSUInteger arg and returns void.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector, arg) };
+        }
     }
 
     pub unsafe fn msg_bool_0(obj: *mut c_void, selector: *mut c_void) -> bool {
-        type FnType =
-            unsafe extern "C" fn(*mut c_void, *mut c_void) -> ObjCBool;
-        // SAFETY: Caller guarantees `selector` takes 0 args and returns BOOL.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector) != OBJC_NO }
+        #[cfg(target_arch = "powerpc")]
+        {
+            (unsafe { ffi::__ctb_ppc_objc_msgSend_u32_0(obj, selector) } & 0xff)
+                != 0
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType =
+                unsafe extern "C" fn(*mut c_void, *mut c_void) -> ObjCBool;
+            // SAFETY: Caller guarantees `selector` takes 0 args and returns BOOL.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector) != OBJC_NO }
+        }
+    }
+
+    pub unsafe fn msg_bool_id(
+        obj: *mut c_void,
+        selector: *mut c_void,
+        arg: *mut c_void,
+    ) -> bool {
+        #[cfg(target_arch = "powerpc")]
+        {
+            (unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_1(
+                    obj,
+                    selector,
+                    arg.expose_provenance(),
+                )
+            } & 0xff)
+                != 0
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *mut c_void,
+            ) -> ObjCBool;
+            // SAFETY: Caller guarantees `selector` takes 1 SEL/id arg and returns BOOL.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector, arg) != OBJC_NO }
+        }
     }
 
     pub unsafe fn msg_usize_0(
         obj: *mut c_void,
         selector: *mut c_void,
     ) -> usize {
-        type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void) -> usize;
-        // SAFETY: Caller guarantees `selector` takes 0 args and returns NSUInteger.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector) }
+        #[cfg(target_arch = "powerpc")]
+        {
+            unsafe { ffi::__ctb_ppc_objc_msgSend_u32_0(obj, selector) }
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void) -> usize;
+            // SAFETY: Caller guarantees `selector` takes 0 args and returns NSUInteger.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector) }
+        }
     }
 
+    #[cfg_attr(
+        target_arch = "powerpc",
+        expect(
+            clippy::expect_used,
+            reason = "bitmask `& 0xffff` guarantees value is in `0..=u16::MAX`"
+        )
+    )]
     pub unsafe fn msg_u16_0(obj: *mut c_void, selector: *mut c_void) -> u16 {
-        type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void) -> u16;
-        // SAFETY: Caller guarantees `selector` takes 0 args and returns unsigned short.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector) }
+        #[cfg(target_arch = "powerpc")]
+        {
+            let raw =
+                unsafe { ffi::__ctb_ppc_objc_msgSend_u32_0(obj, selector) }
+                    & 0xffff;
+            u16::try_from(raw)
+                .expect("16-bit masked unsigned value fits in u16")
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void) -> u16;
+            // SAFETY: Caller guarantees `selector` takes 0 args and returns unsigned short.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector) }
+        }
     }
 
     pub unsafe fn msg_cstr_0(
         obj: *mut c_void,
         selector: *mut c_void,
     ) -> *const c_char {
-        type FnType =
-            unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const c_char;
-        // SAFETY: Caller guarantees `selector` takes 0 args and returns `const char *`.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector) }
+        #[cfg(target_arch = "powerpc")]
+        {
+            ptr::with_exposed_provenance(unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_0(obj, selector)
+            })
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+            ) -> *const c_char;
+            // SAFETY: Caller guarantees `selector` takes 0 args and returns `const char *`.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector) }
+        }
     }
 
     pub unsafe fn msg_u8ptr_0(
         obj: *mut c_void,
         selector: *mut c_void,
     ) -> *mut u8 {
-        type FnType = unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut u8;
-        // SAFETY: Caller guarantees `selector` takes 0 args and returns `unsigned char *`.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector) }
+        #[cfg(target_arch = "powerpc")]
+        {
+            ptr::with_exposed_provenance_mut(unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_0(obj, selector)
+            })
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType =
+                unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut u8;
+            // SAFETY: Caller guarantees `selector` takes 0 args and returns `unsigned char *`.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector) }
+        }
     }
 
     pub unsafe fn msg_id_id(
@@ -405,18 +610,139 @@ mod runtime {
         selector: *mut c_void,
         arg: *mut c_void,
     ) -> *mut c_void {
-        type FnType = unsafe extern "C" fn(
-            *mut c_void,
-            *mut c_void,
-            *mut c_void,
-        ) -> *mut c_void;
-        // SAFETY: Caller guarantees `selector` takes 1 id arg and returns id.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(obj, selector, arg) }
+        #[cfg(target_arch = "powerpc")]
+        {
+            ptr::with_exposed_provenance_mut(unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_1(
+                    obj,
+                    selector,
+                    arg.expose_provenance(),
+                )
+            })
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *mut c_void,
+            ) -> *mut c_void;
+            // SAFETY: Caller guarantees `selector` takes 1 id arg and returns id.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector, arg) }
+        }
+    }
+
+    pub unsafe fn msg_init_bytes_len(
+        obj: *mut c_void,
+        selector: *mut c_void,
+        bytes: *const u8,
+        len: usize,
+    ) -> *mut c_void {
+        #[cfg(target_arch = "powerpc")]
+        {
+            ptr::with_exposed_provenance_mut(unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_2(
+                    obj,
+                    selector,
+                    bytes.expose_provenance(),
+                    len,
+                )
+            })
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *const u8,
+                usize,
+            ) -> *mut c_void;
+            // SAFETY: Caller guarantees `selector` takes `(const void *, NSUInteger)` and returns id.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector, bytes, len) }
+        }
+    }
+
+    pub unsafe fn msg_init_bytes_encoding(
+        obj: *mut c_void,
+        selector: *mut c_void,
+        bytes: *const u8,
+        len: usize,
+        encoding: usize,
+    ) -> *mut c_void {
+        #[cfg(target_arch = "powerpc")]
+        {
+            ptr::with_exposed_provenance_mut(unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_3(
+                    obj,
+                    selector,
+                    bytes.expose_provenance(),
+                    len,
+                    encoding,
+                )
+            })
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *const u8,
+                usize,
+                usize,
+            ) -> *mut c_void;
+            // SAFETY: Caller guarantees `selector` is `initWithBytes:length:encoding:`.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector, bytes, len, encoding) }
+        }
+    }
+
+    pub unsafe fn msg_init_data_encoding(
+        obj: *mut c_void,
+        selector: *mut c_void,
+        data: *mut c_void,
+        encoding: usize,
+    ) -> *mut c_void {
+        #[cfg(target_arch = "powerpc")]
+        {
+            ptr::with_exposed_provenance_mut(unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_2(
+                    obj,
+                    selector,
+                    data.expose_provenance(),
+                    encoding,
+                )
+            })
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *mut c_void,
+                usize,
+            ) -> *mut c_void;
+            // SAFETY: Caller guarantees `selector` is `initWithData:encoding:`.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector, data, encoding) }
+        }
     }
 
     pub unsafe fn msg_id_f64(
@@ -565,21 +891,37 @@ mod runtime {
         mode: *mut c_void,
         dequeue: ObjCBool,
     ) -> *mut c_void {
-        type FnType = unsafe extern "C" fn(
-            *mut c_void,
-            *mut c_void,
-            usize,
-            *mut c_void,
-            *mut c_void,
-            ObjCBool,
-        ) -> *mut c_void;
-        // SAFETY: Caller guarantees `selector` is `nextEventMatchingMask:untilDate:inMode:dequeue:`.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(app, selector, mask, until_date, mode, dequeue) }
+        #[cfg(target_arch = "powerpc")]
+        {
+            ptr::with_exposed_provenance_mut(unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_4(
+                    app,
+                    selector,
+                    mask,
+                    until_date.expose_provenance(),
+                    mode.expose_provenance(),
+                    usize::from(dequeue),
+                )
+            })
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                usize,
+                *mut c_void,
+                *mut c_void,
+                ObjCBool,
+            ) -> *mut c_void;
+            // SAFETY: Caller guarantees `selector` is `nextEventMatchingMask:untilDate:inMode:dequeue:`.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(app, selector, mask, until_date, mode, dequeue) }
+        }
     }
 
     #[expect(
@@ -666,19 +1008,34 @@ mod runtime {
         types_array: *mut c_void,
         owner: *mut c_void,
     ) -> isize {
-        type FnType = unsafe extern "C" fn(
-            *mut c_void,
-            *mut c_void,
-            *mut c_void,
-            *mut c_void,
-        ) -> isize;
-        // SAFETY: Caller guarantees `selector` is `declareTypes:owner:`.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(pb, selector, types_array, owner) }
+        #[cfg(target_arch = "powerpc")]
+        {
+            let raw = unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_2(
+                    pb,
+                    selector,
+                    types_array.expose_provenance(),
+                    owner.expose_provenance(),
+                )
+            };
+            isize::from_ne_bytes(raw.to_ne_bytes())
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *mut c_void,
+                *mut c_void,
+            ) -> isize;
+            // SAFETY: Caller guarantees `selector` is `declareTypes:owner:`.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(pb, selector, types_array, owner) }
+        }
     }
 
     pub unsafe fn msg_set_pb_string(
@@ -687,19 +1044,34 @@ mod runtime {
         ns_str: *mut c_void,
         pb_type: *mut c_void,
     ) -> bool {
-        type FnType = unsafe extern "C" fn(
-            *mut c_void,
-            *mut c_void,
-            *mut c_void,
-            *mut c_void,
-        ) -> ObjCBool;
-        // SAFETY: Caller guarantees `selector` is `setString:forType:`.
-        let f: FnType = unsafe {
-            std::mem::transmute::<unsafe extern "C" fn(), FnType>(
-                ffi::objc_msgSend,
-            )
-        };
-        unsafe { f(pb, selector, ns_str, pb_type) != OBJC_NO }
+        #[cfg(target_arch = "powerpc")]
+        {
+            (unsafe {
+                ffi::__ctb_ppc_objc_msgSend_u32_2(
+                    pb,
+                    selector,
+                    ns_str.expose_provenance(),
+                    pb_type.expose_provenance(),
+                )
+            } & 0xff)
+                != 0
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            type FnType = unsafe extern "C" fn(
+                *mut c_void,
+                *mut c_void,
+                *mut c_void,
+                *mut c_void,
+            ) -> ObjCBool;
+            // SAFETY: Caller guarantees `selector` is `setString:forType:`.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(pb, selector, ns_str, pb_type) != OBJC_NO }
+        }
     }
 
     pub unsafe fn msg_point_0(
@@ -735,6 +1107,62 @@ mod runtime {
         }
     }
 
+    pub unsafe fn msg_rect_0(
+        obj: *mut c_void,
+        selector: *mut c_void,
+    ) -> NSRect {
+        #[cfg(target_arch = "powerpc")]
+        {
+            let mut out = NSRect {
+                origin: NSPoint { x: 0.0, y: 0.0 },
+                size: NSSize {
+                    width: 0.0,
+                    height: 0.0,
+                },
+            };
+            unsafe {
+                ffi::__ctb_ppc_objc_msgSend_stret_rect(
+                    &raw mut out,
+                    obj,
+                    selector,
+                );
+            }
+            out
+        }
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        {
+            type FnType =
+                unsafe extern "C" fn(*mut NSRect, *mut c_void, *mut c_void);
+            let mut out = NSRect {
+                origin: NSPoint { x: 0.0, y: 0.0 },
+                size: NSSize {
+                    width: 0.0,
+                    height: 0.0,
+                },
+            };
+            // SAFETY: On Darwin IA-32 (16B) and x86_64 (32B), `NSRect` uses `objc_msgSend_stret`.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend_stret,
+                )
+            };
+            unsafe { f(&raw mut out, obj, selector) };
+            out
+        }
+        #[cfg(target_arch = "aarch64")]
+        {
+            type FnType =
+                unsafe extern "C" fn(*mut c_void, *mut c_void) -> NSRect;
+            // SAFETY: On arm64, 4-double `NSRect` is returned in `d0..d3` via `objc_msgSend`.
+            let f: FnType = unsafe {
+                std::mem::transmute::<unsafe extern "C" fn(), FnType>(
+                    ffi::objc_msgSend,
+                )
+            };
+            unsafe { f(obj, selector) }
+        }
+    }
+
     pub fn cfstring_from_str(text: &str) -> Result<*mut c_void> {
         let len = isize::try_from(text.len())
             .context("CFString byte length exceeds isize::MAX")?;
@@ -752,7 +1180,74 @@ mod runtime {
         Ok(cf)
     }
 
+    /// Allocates an owned (`+1` retain count) `NSString*` from UTF-8 `text`
+    /// across Rhapsody 5.3 / OpenStep (`initWithData:encoding:` /
+    /// `initWithCString:length:`) and Mac OS X 10.0+ (`initWithBytes:length:encoding:`).
+    pub fn nsstring_from_str(
+        classes: &CocoaClasses,
+        sels: &Selectors,
+        text: &str,
+    ) -> Result<*mut c_void> {
+        // SAFETY: Allocates and initializes an owned `NSString*` via Objective-C selectors.
+        unsafe {
+            if msg_bool_id(
+                classes.ns_string,
+                sels.instances_respond_to_selector,
+                sels.init_with_bytes_length_encoding,
+            ) {
+                let raw = msg_id_0(classes.ns_string, sels.alloc);
+                let ns = msg_init_bytes_encoding(
+                    raw,
+                    sels.init_with_bytes_length_encoding,
+                    text.as_ptr(),
+                    text.len(),
+                    NS_UTF8_STRING_ENCODING,
+                );
+                if !ns.is_null() {
+                    return Ok(ns);
+                }
+            }
+            if msg_bool_id(
+                classes.ns_string,
+                sels.instances_respond_to_selector,
+                sels.init_with_data_encoding,
+            ) {
+                let d_raw = msg_id_0(classes.ns_data, sels.alloc);
+                let data = msg_init_bytes_len(
+                    d_raw,
+                    sels.init_with_bytes_length,
+                    text.as_ptr(),
+                    text.len(),
+                );
+                if !data.is_null() {
+                    let s_raw = msg_id_0(classes.ns_string, sels.alloc);
+                    let ns = msg_init_data_encoding(
+                        s_raw,
+                        sels.init_with_data_encoding,
+                        data,
+                        NS_UTF8_STRING_ENCODING,
+                    );
+                    msg_void_0(data, sels.release);
+                    if !ns.is_null() {
+                        return Ok(ns);
+                    }
+                }
+            }
+            let s_raw = msg_id_0(classes.ns_string, sels.alloc);
+            let ns = msg_init_bytes_len(
+                s_raw,
+                sels.init_with_cstring_length,
+                text.as_ptr(),
+                text.len(),
+            );
+            ensure!(!ns.is_null(), "NSString allocation failed");
+            Ok(ns)
+        }
+    }
+
     pub fn lookup_nsstring_global(
+        classes: &CocoaClasses,
+        sels: &Selectors,
         framework_dylib_path: &CStr,
         symbol: &CStr,
         fallback_literal: &str,
@@ -775,7 +1270,67 @@ mod runtime {
                 }
             }
         }
-        cfstring_from_str(fallback_literal)
+        nsstring_from_str(classes, sels, fallback_literal)
+    }
+
+    pub fn activate_process(initial: bool) {
+        #[cfg(target_arch = "powerpc")]
+        unsafe {
+            ffi::__ctb_ppc_macos_gui_activate_process(i32::from(initial));
+        }
+        #[cfg(not(target_arch = "powerpc"))]
+        unsafe {
+            if initial {
+                let _ = ffi::NSGetUncaughtExceptionHandler();
+                let _ = ffi::NSApplicationLoad();
+            }
+            let mut psn = ProcessSerialNumber {
+                high_long_of_psn: 0,
+                low_long_of_psn: 2,
+            };
+            let _ = ffi::GetCurrentProcess(&raw mut psn);
+            if initial {
+                let _ = ffi::TransformProcessType(
+                    &raw const psn,
+                    PROCESS_TRANSFORM_FOREGROUND,
+                );
+            }
+            let _ = ffi::SetFrontProcess(&raw const psn);
+        }
+    }
+
+    pub fn query_main_display_height(
+        classes: &CocoaClasses,
+        sels: &Selectors,
+    ) -> usize {
+        #[cfg(target_arch = "powerpc")]
+        let cg_h = unsafe { ffi::__ctb_ppc_macos_main_display_height() };
+        #[cfg(not(target_arch = "powerpc"))]
+        let cg_h = unsafe { ffi::CGDisplayPixelsHigh(ffi::CGMainDisplayID()) };
+
+        if cg_h > 0 {
+            return cg_h;
+        }
+
+        // Rhapsody 5.3 / OpenStep fallback: query `[[NSScreen mainScreen] frame]`.
+        if !classes.ns_screen.is_null() {
+            // SAFETY: `[NSScreen mainScreen]` and `-[NSScreen frame]` are OpenStep 4.2+ selectors.
+            let main_scr = unsafe { msg_id_0(classes.ns_screen, sels.main_screen) };
+            if !main_scr.is_null() {
+                let rect = unsafe { msg_rect_0(main_scr, sels.frame) };
+                // Reason for fallback: non-finite screen height defaults to standard 768px placement height
+                #[cfg(target_pointer_width = "64")]
+                let h_f32 = f64_to_f32_approx(rect.size.height).unwrap_or(768.0);
+                #[cfg(target_pointer_width = "32")]
+                let h_f32 = rect.size.height;
+                if let Ok(h_u16) =
+                    f32_to_u16_approx(h_f32.clamp(240.0, 8192.0).round())
+                {
+                    return usize::from(h_u16);
+                }
+            }
+        }
+        768
     }
 }
 
@@ -823,6 +1378,15 @@ struct Selectors {
     alloc: *mut c_void,
     init: *mut c_void,
     release: *mut c_void,
+    responds_to_selector: *mut c_void,
+    instances_respond_to_selector: *mut c_void,
+    init_with_bytes_length_encoding: *mut c_void,
+    init_with_data_encoding: *mut c_void,
+    init_with_bytes_length: *mut c_void,
+    init_with_cstring_length: *mut c_void,
+    c_string: *mut c_void,
+    main_screen: *mut c_void,
+    frame: *mut c_void,
     shared_application: *mut c_void,
     finish_launching: *mut c_void,
     activate_ignoring_other_apps: *mut c_void,
@@ -872,6 +1436,17 @@ impl Selectors {
             alloc: sel(c"alloc"),
             init: sel(c"init"),
             release: sel(c"release"),
+            responds_to_selector: sel(c"respondsToSelector:"),
+            instances_respond_to_selector: sel(c"instancesRespondToSelector:"),
+            init_with_bytes_length_encoding: sel(
+                c"initWithBytes:length:encoding:",
+            ),
+            init_with_data_encoding: sel(c"initWithData:encoding:"),
+            init_with_bytes_length: sel(c"initWithBytes:length:"),
+            init_with_cstring_length: sel(c"initWithCString:length:"),
+            c_string: sel(c"cString"),
+            main_screen: sel(c"mainScreen"),
+            frame: sel(c"frame"),
             shared_application: sel(c"sharedApplication"),
             finish_launching: sel(c"finishLaunching"),
             activate_ignoring_other_apps: sel(c"activateIgnoringOtherApps:"),
@@ -926,6 +1501,9 @@ impl Selectors {
 #[cfg(target_os = "macos")]
 struct CocoaClasses {
     ns_autorelease_pool: *mut c_void,
+    ns_string: *mut c_void,
+    ns_data: *mut c_void,
+    ns_screen: *mut c_void,
     ns_application: *mut c_void,
     ns_date: *mut c_void,
     ns_window: *mut c_void,
@@ -942,6 +1520,9 @@ impl CocoaClasses {
         use runtime::get_class;
         Ok(Self {
             ns_autorelease_pool: get_class(c"NSAutoreleasePool")?,
+            ns_string: get_class(c"NSString")?,
+            ns_data: get_class(c"NSData")?,
+            ns_screen: get_class(c"NSScreen")?,
             ns_application: get_class(c"NSApplication")?,
             ns_date: get_class(c"NSDate")?,
             ns_window: get_class(c"NSWindow")?,
@@ -964,24 +1545,9 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
     settings: &SoftwareBackendAppConfiguration,
     egui_app_factory: impl FnOnce(egui::Context) -> T,
 ) -> Result<()> {
-    // Force two-level Mach-O linkage against Foundation and AppKit and initialize
-    // Cocoa for standalone Mach-O executables without requiring a `.app` bundle.
-    // SAFETY: Standard Foundation/AppKit initialization C entry points.
-    unsafe {
-        let _ = ffi::NSGetUncaughtExceptionHandler();
-        let _ = ffi::NSApplicationLoad();
-
-        let mut psn = ProcessSerialNumber {
-            high_long_of_psn: 0,
-            low_long_of_psn: 2,
-        };
-        let _ = ffi::GetCurrentProcess(&raw mut psn);
-        let _ = ffi::TransformProcessType(
-            &raw const psn,
-            PROCESS_TRANSFORM_FOREGROUND,
-        );
-        let _ = ffi::SetFrontProcess(&raw const psn);
-    }
+    // Load Foundation/AppKit and promote standalone Mach-O executables to
+    // foreground GUI processes when supported by the running OS.
+    runtime::activate_process(true);
 
     let classes = CocoaClasses::load()?;
     let sels = Selectors::load();
@@ -993,16 +1559,22 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
     };
 
     let run_loop_mode = runtime::lookup_nsstring_global(
+        &classes,
+        &sels,
         c"/System/Library/Frameworks/Foundation.framework/Foundation",
         c"NSDefaultRunLoopMode",
         "NSDefaultRunLoopMode",
     )?;
     let pboard_string_type = runtime::lookup_nsstring_global(
+        &classes,
+        &sels,
         c"/System/Library/Frameworks/AppKit.framework/AppKit",
         c"NSStringPboardType",
         "NSStringPboardType",
     )?;
     let device_rgb_space = runtime::lookup_nsstring_global(
+        &classes,
+        &sels,
         c"/System/Library/Frameworks/AppKit.framework/AppKit",
         c"NSDeviceRGBColorSpace",
         "NSDeviceRGBColorSpace",
@@ -1018,11 +1590,10 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
     let width = usize::from(width_u16);
     let height = usize::from(height_u16);
 
-    // Position the installer near the top-left of the Aqua desktop (below the
-    // 22px menu bar and well clear of the Dock) so external windows opened on
-    // the right do not overlap it.
-    // SAFETY: CoreGraphics main display dimension queries are side-effect free.
-    let screen_h = unsafe { ffi::CGDisplayPixelsHigh(ffi::CGMainDisplayID()) };
+    // Position the installer near the top-left of the desktop (below the 22px
+    // menu bar and well clear of the Dock) so external windows opened on the
+    // right do not overlap it.
+    let screen_h = runtime::query_main_display_height(&classes, &sels);
     let cocoa_origin_y = screen_h.saturating_sub(height).saturating_sub(68);
     let win_w_cg = CGFloat::from(width_u16);
     let win_h_cg = CGFloat::from(height_u16);
@@ -1067,9 +1638,11 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
         runtime::msg_void_bool(win, sels.set_accepts_mouse_moved, OBJC_YES);
 
         if let Some(title) = settings.viewport_builder.title.as_deref() {
-            if let Ok(cf_title) = runtime::cfstring_from_str(title) {
-                runtime::msg_void_id(win, sels.set_title, cf_title);
-                ffi::CFRelease(cf_title);
+            if let Ok(ns_title) =
+                runtime::nsstring_from_str(&classes, &sels, title)
+            {
+                runtime::msg_void_id(win, sels.set_title, ns_title);
+                runtime::msg_void_0(ns_title, sels.release);
             }
         }
 
@@ -1086,7 +1659,10 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
         ensure!(!iv.is_null(), "Failed to create NSImageView");
         runtime::msg_void_usize(iv, sels.set_image_scaling, 0);
         runtime::msg_void_bool(iv, sels.set_editable, OBJC_NO);
-        runtime::msg_void_bool(iv, sels.set_animates, OBJC_NO);
+        if runtime::msg_bool_id(iv, sels.responds_to_selector, sels.set_animates)
+        {
+            runtime::msg_void_bool(iv, sels.set_animates, OBJC_NO);
+        }
         runtime::msg_void_id(win, sels.set_content_view, iv);
 
         runtime::msg_void_id(
@@ -1218,17 +1794,22 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
                     match command {
                         egui::ViewportCommand::Close => close_requested = true,
                         egui::ViewportCommand::Title(title) => {
-                            if let Ok(cf_title) =
-                                runtime::cfstring_from_str(title)
+                            if let Ok(ns_title) =
+                                runtime::nsstring_from_str(
+                                    &classes, &sels, title,
+                                )
                             {
-                                // SAFETY: Sets NSWindow title and releases owned CFString.
+                                // SAFETY: Sets NSWindow title and releases owned NSString.
                                 unsafe {
                                     runtime::msg_void_id(
                                         ns_window,
                                         sels.set_title,
-                                        cf_title,
+                                        ns_title,
                                     );
-                                    ffi::CFRelease(cf_title);
+                                    runtime::msg_void_0(
+                                        ns_title,
+                                        sels.release,
+                                    );
                                 }
                             }
                         }
@@ -1460,13 +2041,8 @@ fn dispatch_cocoa_event(
                 // Activate immediately on content click (click-through) so a
                 // single click after switching from an external window focuses
                 // the clicked egui control right away.
+                runtime::activate_process(false);
                 unsafe {
-                    let mut psn = ProcessSerialNumber {
-                        high_long_of_psn: 0,
-                        low_long_of_psn: 2,
-                    };
-                    let _ = ffi::GetCurrentProcess(&raw mut psn);
-                    let _ = ffi::SetFrontProcess(&raw const psn);
                     runtime::msg_void_bool(
                         ns_app,
                         sels.activate_ignoring_other_apps,
@@ -1604,8 +2180,19 @@ fn nsstring_to_rust(sels: &Selectors, ns_str: *mut c_void) -> Option<String> {
     if ns_str.is_null() {
         return None;
     }
-    // SAFETY: `ns_str` is a valid `NSString*`; `UTF8String` returns NUL-terminated UTF-8.
-    let c_ptr = unsafe { runtime::msg_cstr_0(ns_str, sels.utf8_string) };
+    // SAFETY: `ns_str` is a valid `NSString*`; prefer `UTF8String` (10.0+),
+    // falling back to OpenStep `cString` on Rhapsody 5.3.
+    let c_ptr = unsafe {
+        if runtime::msg_bool_id(
+            ns_str,
+            sels.responds_to_selector,
+            sels.utf8_string,
+        ) {
+            runtime::msg_cstr_0(ns_str, sels.utf8_string)
+        } else {
+            runtime::msg_cstr_0(ns_str, sels.c_string)
+        }
+    };
     if c_ptr.is_null() {
         return None;
     }
@@ -1644,10 +2231,10 @@ fn write_pasteboard_string(
     pboard_string_type: *mut c_void,
     text: &str,
 ) {
-    let Ok(cf_text) = runtime::cfstring_from_str(text) else {
+    let Ok(ns_text) = runtime::nsstring_from_str(classes, sels, text) else {
         return;
     };
-    // SAFETY: Declares `NSStringPboardType` on `generalPasteboard` and writes `cf_text`.
+    // SAFETY: Declares `NSStringPboardType` on `generalPasteboard` and writes `ns_text`.
     unsafe {
         let pb =
             runtime::msg_id_0(classes.ns_pasteboard, sels.general_pasteboard);
@@ -1667,12 +2254,12 @@ fn write_pasteboard_string(
                 let _ = runtime::msg_set_pb_string(
                     pb,
                     sels.set_pb_string,
-                    cf_text,
+                    ns_text,
                     pboard_string_type,
                 );
             }
         }
-        ffi::CFRelease(cf_text);
+        runtime::msg_void_0(ns_text, sels.release);
     }
 }
 
