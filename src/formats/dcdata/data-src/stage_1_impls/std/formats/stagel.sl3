@@ -1,0 +1,71 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Stage 1 self-hosted StageL 3 (`.sl3` -> `Dc 2192..Dc 2193` Token Dcs)
+: public entry points and contract tests.
+ns std/formats/stagel.
+use std/dctf: dcVal dcShort dcShortId encodeDcStream }.
+use std/formats/stagel/parser: tryParseSl3ToDcVals }.
+
+: Parses `.sl3` source bytes into `dcVal` Token Dcs ->
+: `(ok, tokens, errMsg)`.
+pub v/tup: b l/dcVal l/u8 }/tryCompileSl3SourceToDcVals l/u8/source
+    tryParseSl3ToDcVals /source.
+
+: Parses `.sl3` source bytes into `DcTF`-encoded StageL 3 Token Dcs ->
+: `(ok, dctfBytes, errMsg)`.
+pub v/tup: b l/u8 l/u8 }/tryCompileSl3SourceToDctf l/u8/source
+    const tup: b l/dcVal l/u8 }/res tryParseSl3ToDcVals /source.
+    if not field /res u32:0
+        return tupNew: false b"" field /res u32:2 }.
+    tupNew: true encodeDcStream field /res u32:1 } } b"" }.
+
+: Parses `.sl3` source bytes into `DcTF`-encoded StageL 3 Token Dcs,
+: faulting on syntax error.
+pub v/l/u8/compileSl3SourceToDctf l/u8/source
+    const tup: b l/u8 l/u8 }/res tryCompileSl3SourceToDctf /source.
+    if not field /res u32:0 } fault field /res u32:1.
+
+: Self-test verifying StageL 3 module parsing and negative syntax
+: diagnostics (no bare strings, no `{`, mandatory colons, no varargs).
+v/b/checkSl3ParserSelfTest
+    test
+        in
+        out true
+    const tup: b l/dcVal l/u8 }/okMod
+        tryParseSl3ToDcVals
+            b"ns demo/box.\nstruct pt: u32 u32.\npub v/u32/sumPt pt/p\n    add field /p u32:0 } field /p u32:1.\n".
+    if not field /okMod u32:0 } return false.
+    const l/dcVal/toks field /okMod u32:1.
+    if
+            or
+                ne dcShortId get /toks u64:0 } } u32:2192
+                ne
+                    dcShortId get /toks sub len /toks } u64:1
+                    u32:2193
+        return false.
+    const tup: b l/dcVal l/u8 }/badStr
+        tryParseSl3ToDcVals b"const l/u8/s \"hi\".\n".
+    const tup: b l/dcVal l/u8 }/badStruct
+        tryParseSl3ToDcVals b"struct pt u32.\n".
+    const tup: b l/dcVal l/u8 }/badSlurpy
+        tryParseSl3ToDcVals b"v/l/u8/cat: l/l/u8/xs } b\"\".\n".
+    and not field /badStr u32:0 } and not field /badStruct u32:0 } not field /badSlurpy u32:0.

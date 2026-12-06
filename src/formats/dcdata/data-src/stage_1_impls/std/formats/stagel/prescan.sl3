@@ -1,0 +1,361 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Lexical verb-scope representation and pass-1 routine signature
+: pre-scanners for pure StageL 3 (`.sl3`).
+ns std/formats/stagel/prescan.
+use std/bytes: implode }.
+use std/dctf: dcVal }.
+use std/formats/stagel/chars:
+    startsWithBytes endsWithBytes findByte stripPrefixBytes u64ToAscii
+    fmtSpan
+}.
+use std/formats/stagel/lexer:
+    lexTok tokWord tokDot tokDoubleColon tokCommentKind
+}.
+use std/formats/stagel/types:
+    parseSl3TypedName parseSl3RoutineSig isSl3NamedRoutineSigAt
+}.
+
+: Scoped verb entry:
+: slot 0 = local routine name,
+: slot 1 = fixed parameter count,
+: slot 2 = `true` when imported via `use` (cross-module arity checked
+: during validation), `false` when declared in-module (fixed arity
+: checked immediately at parse time).
+pub struct verbSig: l/u8 u64 b.
+
+: Looks up `name` from innermost to outermost scope ->
+: `(found, arity, isImported)`.
+pub v/tup: b u64 b }/lookupSl3Verb l/l/verbSig/scopes l/u8/name
+    let u64/si len /scopes.
+    while gt /si u64:0
+        set /si sub /si u64:1.
+        const l/verbSig/scope get /scopes /si.
+        foreach verbSig/entry: /scope
+            if eq field /entry u32:0 } /name
+                return
+                    tupNew:
+                        true field /entry u32:1 } field /entry u32:2
+                    }.
+    tupNew: false u64:0 false }.
+
+: Detects `const v/...` on the same line at `idx` -> `(matched, sigIdx)`.
+pub v/tup: b u64 }/detectNestedRoutineConstAt l/lexTok/tokens u64/idx
+    const u64/n len /tokens.
+    if ge add /idx u64:1 } /n } return tupNew: false u64:0 }.
+    const lexTok/t0 get /tokens /idx.
+    if
+            or
+                ne field /t0 u32:0 } /tokWord
+                ne field /t0 u32:1 } b"const"
+        return tupNew: false u64:0 }.
+    const lexTok/t1 get /tokens add /idx u64:1.
+    if
+            and
+                eq field /t1 u32:0 } /tokWord
+                and
+                    startsWithBytes field /t1 u32:1 } b"v/"
+                    eq field /t1 u32:5 } field /t0 u32:5
+        return tupNew: true add /idx u64:1 }.
+    tupNew: false u64:0 }.
+
+: Scans one StageL 3 routine header (`v/RET/name [T/p]*`) ->
+: `(ok, name, arity, afterHeaderIdx, errMsg)`.
+pub v/tup: b l/u8 u64 u64 l/u8 }/scanSl3RoutineHeader l/lexTok/tokens
+        u64/sigIdx u64/declCol b/allowStdOverloads
+    const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/sig
+        parseSl3RoutineSig /tokens /sigIdx /allowStdOverloads.
+    if not field /sig u32:0
+        return
+            tupNew:
+                false b"" u64:0 field /sig u32:5 } field /sig u32:6
+            }.
+    const u64/n len /tokens.
+    const u64/paramContCol add /declCol u64:8.
+    let u64/j field /sig u32:5.
+    let u64/headerLine
+        field get /tokens sub /j u64:1 } } u32:5.
+    let u64/arity u64:0.
+    while lt /j /n
+        const lexTok/tok get /tokens /j.
+        if ne field /tok u32:5 } /headerLine
+            if
+                    and
+                        eq field /tok u32:6 } /paramContCol
+                        ne field /tok u32:0 } /tokCommentKind
+                set /headerLine field /tok u32:5.
+            else
+                break.
+        if eq field /tok u32:0 } /tokDoubleColon } break.
+        const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/p
+            parseSl3TypedName /tokens /j b"on routine header".
+        if not field /p u32:0
+            return
+                tupNew:
+                    false b"" u64:0 field /p u32:5 } field /p u32:6
+                }.
+        set /j field /p u32:5.
+        set /headerLine
+            field get /tokens sub /j u64:1 } } u32:5.
+        set /arity add /arity u64:1.
+    tupNew: true field /sig u32:2 } /arity /j b"" }.
+
+: Skips over a routine body after `afterHeaderIdx` during pass-1
+: prescan -> `(ok, nextIdx, errMsg)`.
+pub v/tup: b u64 l/u8 }/skipSl3RoutineBody l/lexTok/tokens
+        u64/afterHeaderIdx u64/declCol b/allowStdOverloads
+    const u64/n len /tokens.
+    let u64/i /afterHeaderIdx.
+    if
+            and
+                lt /i /n
+                eq field get /tokens /i } u32:0 } /tokDoubleColon
+        set /i add /i u64:1.
+        let u64/inlineDepth u64:1.
+        while lt /i /n
+            const lexTok/t get /tokens /i.
+            const tup: b u64 }/nc detectNestedRoutineConstAt /tokens /i.
+            if field /nc u32:0
+                const tup: b l/u8 u64 u64 l/u8 }/sh
+                    scanSl3RoutineHeader
+                        /tokens
+                        field /nc u32:1
+                        field /t u32:6
+                        /allowStdOverloads.
+                if not field /sh u32:0
+                    return
+                        tupNew: false field /sh u32:3 } field /sh u32:4
+                        }.
+                const u64/after field /sh u32:3.
+                if
+                        and
+                            lt /after /n
+                            eq
+                                field get /tokens /after } u32:0
+                                /tokDoubleColon
+                    set /inlineDepth add /inlineDepth u64:1.
+                    set /i add /after u64:1.
+                else
+                    set /i /after.
+                continue.
+            if eq field /t u32:0 } /tokDot
+                set /i add /i u64:1.
+                set /inlineDepth sub /inlineDepth u64:1.
+                if eq /inlineDepth u64:0
+                    return tupNew: true /i b"" }.
+                continue.
+            set /i add /i u64:1.
+        return tupNew: true /i b"" }.
+    while lt /i /n
+        const lexTok/t get /tokens /i.
+        if
+                and
+                    ne field /t u32:0 } /tokCommentKind
+                    le field /t u32:6 } /declCol
+            break.
+        set /i add /i u64:1.
+    tupNew: true /i b"" }.
+
+: Merges a newly scanned `verbSig` into `sigs`, checking conflicting
+: intra-module overload arities.
+v/tup: b l/verbSig l/u8 }/mergeModuleVerbSig l/verbSig/sigs l/u8/name
+        u64/arity
+    foreach verbSig/existing: /sigs
+        if eq field /existing u32:0 } /name
+            if field /existing u32:2
+                const buf/verbSig/upd bufNew verbSig: len /sigs.
+                foreach verbSig/e: /sigs
+                    if eq field /e u32:0 } /name
+                        bufPush /upd
+                            structNew verbSig: /name /arity false }.
+                    else
+                        bufPush /upd /e.
+                return tupNew: true bufFreeze /upd } b"" }.
+            if ne field /existing u32:1 } /arity
+                return
+                    tupNew:
+                        false /sigs
+                        implode b""
+                            l/l/u8:
+                                b"Conflicting parameter count for overloaded routine '"
+                                /name b"' in module scope: expected "
+                                u64ToAscii field /existing u32:1
+                                b" parameter(s), found "
+                                u64ToAscii /arity
+                            }
+                    }.
+            return tupNew: true /sigs b"" }.
+    tupNew:
+        true
+        concat /sigs l/verbSig: structNew verbSig: /name /arity false } }
+        b""
+    }.
+
+: Pre-scans module-level `v/...` and `pub [dc/<sh>] v/...` routine
+: headers starting at `startPos`, seeding `importedNames` from `use`.
+pub v/tup: b l/verbSig l/u8 }/prescanSl3ModuleVerbs l/lexTok/tokens
+        u64/startPos l/l/u8/importedNames b/allowStdOverloads
+    const buf/verbSig/seedBuf bufNew verbSig: len /importedNames.
+    foreach l/u8/impName: /importedNames
+        bufPush /seedBuf structNew verbSig: /impName u64:0 true }.
+    let l/verbSig/sigs bufFreeze /seedBuf.
+    const u64/n len /tokens.
+    let u64/i /startPos.
+    while lt /i /n
+        const lexTok/tok get /tokens /i.
+        if
+                or
+                    eq field /tok u32:0 } /tokCommentKind
+                    ne field /tok u32:6 } u64:1
+            set /i add /i u64:1.
+            continue.
+        if ne field /tok u32:0 } /tokWord
+            set /i add /i u64:1.
+            continue.
+        let u64/kwIdx /i.
+        if eq field /tok u32:1 } b"pub"
+            set /kwIdx add /i u64:1.
+            if lt /kwIdx /n
+                const lexTok/nt get /tokens /kwIdx.
+                if eq field /nt u32:0 } /tokWord
+                    const l/u8/nw field /nt u32:1.
+                    const tup: b l/u8 }/sp stripPrefixBytes /nw b"dc/".
+                    if field /sp u32:0
+                        const l/u8/sh field /sp u32:1.
+                        const tup: b u64 }/sl findByte /sh u8:47.
+                        if
+                                and
+                                    not field /sl u32:0
+                                    not endsWithBytes /sh b":"
+                            set /kwIdx add /kwIdx u64:1.
+        if ge /kwIdx /n } break.
+        const lexTok/kwTok get /tokens /kwIdx.
+        if
+                and
+                    eq field /kwTok u32:0 } /tokWord
+                    startsWithBytes field /kwTok u32:1 } b"v/"
+            const tup: b l/u8 u64 u64 l/u8 }/sh
+                scanSl3RoutineHeader
+                    /tokens
+                    /kwIdx
+                    u64:1
+                    /allowStdOverloads.
+            if not field /sh u32:0
+                return tupNew: false l/verbSig: } field /sh u32:4 } }.
+            const tup: b l/verbSig l/u8 }/mg
+                mergeModuleVerbSig
+                    /sigs
+                    field /sh u32:1
+                    field /sh u32:2.
+            if not field /mg u32:0 } return /mg.
+            set /sigs field /mg u32:1.
+            const tup: b u64 l/u8 }/sk
+                skipSl3RoutineBody
+                    /tokens
+                    field /sh u32:3
+                    u64:1
+                    /allowStdOverloads.
+            if not field /sk u32:0
+                return tupNew: false l/verbSig: } field /sk u32:2 } }.
+            set /i field /sk u32:1.
+        else
+            set /i add /kwIdx u64:1.
+    tupNew: true /sigs b"" }.
+
+: Pre-scans nested `const v/...` declarations at `bodyCol` inside an
+: indented block (`col > stopCol`).
+pub v/tup: b l/verbSig l/u8 }/prescanSl3NestedVerbs l/lexTok/tokens
+        u64/startPos u64/stopCol u64/bodyCol b/allowStdOverloads
+        l/u8/ownerDesc
+    const u64/n len /tokens.
+    const buf/verbSig/out bufNew verbSig: u64:4.
+    let l/l/u8/seenNames l/l/u8: }.
+    let u64/i /startPos.
+    while lt /i /n
+        const lexTok/tok get /tokens /i.
+        if eq field /tok u32:0 } /tokCommentKind
+            set /i add /i u64:1.
+            continue.
+        if le field /tok u32:6 } /stopCol } break.
+        if eq field /tok u32:6 } /bodyCol
+            const tup: b u64 }/nc detectNestedRoutineConstAt /tokens /i.
+            if field /nc u32:0
+                const tup: b l/u8 u64 u64 l/u8 }/sh
+                    scanSl3RoutineHeader
+                        /tokens
+                        field /nc u32:1
+                        /bodyCol
+                        /allowStdOverloads.
+                if not field /sh u32:0
+                    return
+                        tupNew: false l/verbSig: } field /sh u32:4 } }.
+                const l/u8/rname field /sh u32:1.
+                foreach l/u8/ex: /seenNames
+                    if eq /ex /rname
+                        return
+                            tupNew:
+                                false l/verbSig: }
+                                implode b""
+                                    l/l/u8:
+                                        b"Duplicate nested routine name '"
+                                        /rname b"' inside " /ownerDesc
+                                    }
+                            }.
+                set /seenNames concat /seenNames l/l/u8: /rname }.
+                bufPush /out
+                    structNew verbSig: /rname field /sh u32:2 } false }.
+                const tup: b u64 l/u8 }/sk
+                    skipSl3RoutineBody
+                        /tokens
+                        field /sh u32:3
+                        /bodyCol
+                        /allowStdOverloads.
+                if not field /sk u32:0
+                    return
+                        tupNew: false l/verbSig: } field /sk u32:2 } }.
+                set /i field /sk u32:1.
+                continue.
+            if
+                    and
+                        eq field /tok u32:0 } /tokWord
+                        and
+                            startsWithBytes field /tok u32:1 } b"v/"
+                            isSl3NamedRoutineSigAt
+                                /tokens
+                                /i
+                                /allowStdOverloads
+                return
+                    tupNew:
+                        false l/verbSig: }
+                        implode b""
+                            l/l/u8:
+                                b"Nested routine declaration '"
+                                field /tok u32:1 b"' at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                                b" must be prefixed with 'const' inside a block (write 'const "
+                                field /tok u32:1 b" ...')"
+                            }
+                    }.
+        set /i add /i u64:1.
+    tupNew: true bufFreeze /out } b"" }.

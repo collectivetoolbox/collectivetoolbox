@@ -1,0 +1,487 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Lexical token representation, quoted literal scanner, `: @dc`
+: directive parser, and pure StageL 3 (`.sl3`) tokenizer.
+ns std/formats/stagel/lexer.
+use std/bytes: implode }.
+use std/dctf: dcVal dcNew }.
+use std/formats/stagel/chars:
+    hexNibble trimAscii stripPrefixBytes hasAsciiWhitespace u64ToAscii
+    fmtSpan parseDcShorthand
+}.
+
+: Token kind `0`: identifier, keyword, or compound word.
+pub u8/tokWord u8:0.
+
+: Token kind `1`: `b"..."` binary byte literal.
+pub u8/tokBytes u8:1.
+
+: Token kind `2`: `"..."` StageR 3 Dcts string literal.
+pub u8/tokDcts u8:2.
+
+: Token kind `3`: `.` or `;` statement terminator.
+pub u8/tokDot u8:3.
+
+: Token kind `4`: `}` or `::` call/list/inline-body delimiter.
+pub u8/tokDoubleColon u8:4.
+
+: Token kind `5`: `: ...` line comment or `: @dc` directive.
+pub u8/tokCommentKind u8:5.
+
+: Lexical token with kind, byte/Dc payloads, optional `: @dc` anchor,
+: and 1-based `(line, col, endCol)` coordinates.
+pub struct lexTok: u8 l/u8 l/dcVal b dcVal u64 u64 u64.
+
+: Constructs a non-Dcts, non-directive `lexTok`.
+pub v/lexTok/makeTok u8/kind l/u8/payload u64/line u64/col u64/endCol
+    structNew lexTok:
+        /kind /payload l/dcVal: } false dcNew u64:0 u64:0 }
+        /line /col /endCol
+    }.
+
+: Parses optional `@dc <shorthand>` inside a comment line ->
+: `(ok, hasDir, dcDir, errMsg)`.
+pub v/tup: b b dcVal l/u8 }/parseDcDirectiveComment l/u8/text
+    test
+        in b"@dc 256"
+        out
+            tupNew:
+                true true structNew dcVal: u64:1114368 u64:0 } b""
+            }
+        in b"ordinary comment"
+        out
+            tupNew:
+                true false structNew dcVal: u64:0 u64:0 } b""
+            }
+    const dcVal/zeroDc dcNew u64:0 u64:0.
+    const l/u8/trimmed trimAscii /text.
+    const tup: b l/u8 }/sp stripPrefixBytes /trimmed b"@dc".
+    if not field /sp u32:0
+        return tupNew: true false /zeroDc b"" }.
+    const l/u8/rest field /sp u32:1.
+    if
+            and
+                gt len /rest } u64:0
+                not hasAsciiWhitespace slice /rest u64:0 u64:1
+        return tupNew: true false /zeroDc b"" }.
+    const l/u8/arg trimAscii /rest.
+    if eq len /arg } u64:0
+        return
+            tupNew:
+                false false /zeroDc
+                b"Expected Dc shorthand after ': @dc' directive comment"
+            }.
+    if hasAsciiWhitespace /arg
+        return
+            tupNew:
+                false false /zeroDc
+                implode b""
+                    l/l/u8:
+                        b"Unexpected extra tokens after ': @dc "
+                        /arg
+                        b"'"
+                    }
+            }.
+    const tup: b dcVal l/u8 }/sh parseDcShorthand /arg.
+    if not field /sh u32:0
+        return tupNew: false false /zeroDc field /sh u32:2 } }.
+    tupNew: true true field /sh u32:1 } b"" }.
+
+: Scans `/` escapes inside `b"..."` or `"..."` after the opening quote
+: -> `(ok, decodedBytes, nextIdx, nextCol, errMsg)`.
+pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
+        u64/startIdx u64/startCol u64/line b/allowRawUtf8 l/u8/label
+    test
+        in b"hi/n\"rest" u64:0 u64:3 u64:1 false b"b\"...\""
+        out tupNew: true b"hi/n" u64:5 u64:8 b"" }
+    const u64/n len /bytes.
+    const buf/u8/out bufNew u8: u64:16.
+    let u64/idx /startIdx.
+    let u64/col /startCol.
+    while lt /idx /n
+        const u8/ch get /bytes /idx.
+        set /idx add /idx u64:1.
+        set /col add /col u64:1.
+        if eq /ch u8:34
+            return tupNew: true bufFreeze /out } /idx /col b"" }.
+        if or eq /ch u8:13 } eq /ch u8:10
+            return
+                tupNew:
+                    false b"" /idx /col
+                    implode b""
+                        l/l/u8:
+                            b"Unescaped newline in " /label
+                            b" literal on line " u64ToAscii /line
+                        }
+                }.
+        if eq /ch u8:47
+            if ge /idx /n
+                return
+                    tupNew:
+                        false b"" /idx /col
+                        implode b""
+                            l/l/u8:
+                                b"Truncated '/' escape in " /label
+                                b" on line " u64ToAscii /line
+                            }
+                    }.
+            const u8/esc get /bytes /idx.
+            set /idx add /idx u64:1.
+            set /col add /col u64:1.
+            if eq /esc u8:34
+                bufPush /out u8:34.
+            elif eq /esc u8:47
+                bufPush /out u8:47.
+            elif eq /esc u8:48
+                bufPush /out u8:0.
+            elif eq /esc u8:97
+                bufPush /out u8:7.
+            elif eq /esc u8:98
+                bufPush /out u8:8.
+            elif eq /esc u8:116
+                bufPush /out u8:9.
+            elif eq /esc u8:110
+                bufPush /out u8:10.
+            elif eq /esc u8:118
+                bufPush /out u8:11.
+            elif eq /esc u8:102
+                bufPush /out u8:12.
+            elif eq /esc u8:114
+                bufPush /out u8:13.
+            elif eq /esc u8:120
+                if ge add /idx u64:1 } /n
+                    return
+                        tupNew:
+                            false b"" /idx /col
+                            implode b""
+                                l/l/u8:
+                                    b"Expected two hex digits after '/x' on line "
+                                    u64ToAscii /line
+                                }
+                        }.
+                const tup: b u8 }/n0 hexNibble get /bytes /idx.
+                const tup: b u8 }/n1
+                    hexNibble get /bytes add /idx u64:1.
+                set /idx add /idx u64:2.
+                set /col add /col u64:2.
+                if or not field /n0 u32:0 } not field /n1 u32:0
+                    return
+                        tupNew:
+                            false b"" /idx /col
+                            implode b""
+                                l/l/u8:
+                                    b"Invalid hex digit in '/x' on line "
+                                    u64ToAscii /line
+                                }
+                        }.
+                bufPush /out
+                    bitOr
+                        shl field /n0 u32:1 } u32:4
+                        field /n1 u32:1.
+            else
+                return
+                    tupNew:
+                        false b"" /idx /col
+                        implode b""
+                            l/l/u8:
+                                b"Invalid escape '/"
+                                l/u8: /esc }
+                                b"' in " /label
+                                b" literal on line "
+                                u64ToAscii /line
+                            }
+                    }.
+        elif and ge /ch u8:32 } le /ch u8:126
+            bufPush /out /ch.
+        elif and /allowRawUtf8 ge /ch u8:128
+            bufPush /out /ch.
+        else
+            return
+                tupNew:
+                    false b"" /idx /col
+                    implode b""
+                        l/l/u8:
+                            b"Disallowed raw byte inside " /label
+                            b" literal on line " u64ToAscii /line
+                        }
+                }.
+    tupNew:
+        false b"" /idx /col
+        implode b""
+            l/l/u8:
+                b"Unclosed " /label b" literal on line "
+                u64ToAscii /line
+            }
+    }.
+
+: Returns true iff `ch` is a word delimiter in `.sl3` / `.sr3`.
+pub v/b/isWordBreakByte u8/ch
+    or
+        eq /ch u8:32
+        or
+            eq /ch u8:9
+            or
+                eq /ch u8:13
+                or
+                    eq /ch u8:10
+                    or
+                        eq /ch u8:46
+                        or
+                            eq /ch u8:59
+                            or eq /ch u8:123 } eq /ch u8:125.
+
+: Tokenizes pure StageL 3 (`.sl3`) source bytes, enforcing 4-space
+: indentation and rejecting `\t`, `{`, non-ASCII tokens, and bare
+: `"..."` string literals.
+pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
+    test
+        in b"ns a/b.\n"
+        out
+            tupNew:
+                true
+                l/lexTok:
+                    structNew lexTok:
+                        u8:0 b"ns" l/dcVal: } false
+                        structNew dcVal: u64:0 u64:0 } u64:1 u64:1
+                        u64:3
+                    }
+                    structNew lexTok:
+                        u8:0 b"a/b" l/dcVal: } false
+                        structNew dcVal: u64:0 u64:0 } u64:1 u64:4
+                        u64:7
+                    }
+                    structNew lexTok:
+                        u8:3 b"" l/dcVal: } false
+                        structNew dcVal: u64:0 u64:0 } u64:1 u64:7
+                        u64:8
+                    }
+                }
+                b""
+            }
+    const u64/n len /input.
+    const buf/lexTok/out bufNew lexTok: add div /n u64:4 } u64:4.
+    let u64/idx u64:0.
+    let u64/line u64:1.
+    let u64/col u64:1.
+    let b/onlySpaces true.
+    while lt /idx /n
+        const u8/ch get /input /idx.
+        if
+                and
+                    /onlySpaces
+                    not
+                        or
+                            eq /ch u8:32
+                            or
+                                eq /ch u8:13
+                                or eq /ch u8:10 } eq /ch u8:9
+            const u64/lead sub /col u64:1.
+            if ne rem /lead u64:4 } u64:0
+                return
+                    tupNew:
+                        false l/lexTok: }
+                        implode b""
+                            l/l/u8:
+                                b"Invalid indentation at "
+                                fmtSpan /line /col
+                                b": expected a multiple of 4 spaces, found "
+                                u64ToAscii /lead
+                            }
+                    }.
+        if eq /ch u8:13
+            if
+                    and
+                        lt add /idx u64:1 } /n
+                        eq get /input add /idx u64:1 } } u8:10
+                set /idx add /idx u64:2.
+            else
+                set /idx add /idx u64:1.
+            set /line add /line u64:1.
+            set /col u64:1.
+            set /onlySpaces true.
+        elif eq /ch u8:10
+            set /idx add /idx u64:1.
+            set /line add /line u64:1.
+            set /col u64:1.
+            set /onlySpaces true.
+        elif eq /ch u8:32
+            set /idx add /idx u64:1.
+            set /col add /col u64:1.
+        elif eq /ch u8:9
+            return
+                tupNew:
+                    false l/lexTok: }
+                    implode b""
+                        l/l/u8:
+                            b"Tab character at "
+                            fmtSpan /line /col
+                            b" is disallowed in StageL 3"
+                        }
+                }.
+        elif eq /ch u8:123
+            return
+                tupNew:
+                    false l/lexTok: }
+                    implode b""
+                        l/l/u8:
+                            b"Opening brace '{' at "
+                            fmtSpan /line /col
+                            b" is disallowed in StageL 3"
+                        }
+                }.
+        elif or eq /ch u8:46 } eq /ch u8:59
+            bufPush /out makeTok /tokDot b"" /line /col add /col u64:1.
+            set /idx add /idx u64:1.
+            set /col add /col u64:1.
+            set /onlySpaces false.
+        elif eq /ch u8:125
+            bufPush /out
+                makeTok /tokDoubleColon b"" /line /col add /col u64:1.
+            set /idx add /idx u64:1.
+            set /col add /col u64:1.
+            set /onlySpaces false.
+        elif
+                and
+                    eq /ch u8:58
+                    and
+                        /onlySpaces
+                        if ge add /idx u64:1 } /n
+                            true
+                        else
+                            or
+                                eq get /input add /idx u64:1 } } u8:32
+                                or
+                                    eq
+                                        get /input add /idx u64:1
+                                        u8:13
+                                    eq
+                                        get /input add /idx u64:1
+                                        u8:10
+            const u64/startCol /col.
+            set /idx add /idx u64:1.
+            if and lt /idx /n } eq get /input /idx } u8:32
+                set /idx add /idx u64:1.
+            const u64/cStart /idx.
+            while lt /idx /n
+                const u8/cb get /input /idx.
+                if or eq /cb u8:13 } eq /cb u8:10 } break.
+                set /idx add /idx u64:1.
+            const l/u8/rawC slice /input /cStart /idx.
+            const tup: b b dcVal l/u8 }/dir parseDcDirectiveComment /rawC.
+            if not field /dir u32:0
+                return tupNew: false l/lexTok: } field /dir u32:3 } }.
+            bufPush /out
+                structNew lexTok:
+                    /tokCommentKind /rawC l/dcVal: }
+                    field /dir u32:1 } field /dir u32:2 }
+                    /line /startCol /startCol
+                }.
+            set /onlySpaces false.
+        elif
+                and
+                    eq /ch u8:58
+                    and
+                        lt add /idx u64:1 } /n
+                        eq get /input add /idx u64:1 } } u8:58
+            bufPush /out
+                makeTok /tokDoubleColon b"" /line /col add /col u64:2.
+            set /idx add /idx u64:2.
+            set /col add /col u64:2.
+            set /onlySpaces false.
+        elif eq /ch u8:34
+            return
+                tupNew:
+                    false l/lexTok: }
+                    implode b""
+                        l/l/u8:
+                            b"Bare string literal '\"...\"' at "
+                            fmtSpan /line /col
+                            b" belongs to StageR 3; use b\"...\" in StageL 3"
+                        }
+                }.
+        elif
+                and
+                    eq /ch u8:98
+                    and
+                        lt add /idx u64:1 } /n
+                        eq get /input add /idx u64:1 } } u8:34
+            const u64/startCol /col.
+            const tup: b l/u8 u64 u64 l/u8 }/q
+                scanQuotedLiteralBytes
+                    /input
+                    add /idx u64:2
+                    add /col u64:2
+                    /line
+                    false
+                    b"b\"...\"".
+            if not field /q u32:0
+                return tupNew: false l/lexTok: } field /q u32:4 } }.
+            set /idx field /q u32:2.
+            set /col field /q u32:3.
+            bufPush /out
+                makeTok /tokBytes field /q u32:1 } /line /startCol /col.
+            set /onlySpaces false.
+        else
+            const u64/startCol /col.
+            const u64/wStart /idx.
+            while lt /idx /n
+                const u8/wb get /input /idx.
+                if isWordBreakByte /wb } break.
+                if
+                        and
+                            eq /wb u8:58
+                            and
+                                lt add /idx u64:1 } /n
+                                eq get /input add /idx u64:1 } } u8:58
+                    break.
+                if eq /wb u8:34
+                    return
+                        tupNew:
+                            false l/lexTok: }
+                            implode b""
+                                l/l/u8:
+                                    b"Unexpected '\"' inside token at "
+                                    fmtSpan /line /col
+                                }
+                        }.
+                if ge /wb u8:128
+                    return
+                        tupNew:
+                            false l/lexTok: }
+                            implode b""
+                                l/l/u8:
+                                    b"Non-ASCII token at "
+                                    fmtSpan /line /startCol
+                                    b" outside comments"
+                                }
+                        }.
+                set /idx add /idx u64:1.
+                set /col add /col u64:1.
+            bufPush /out
+                makeTok
+                    /tokWord
+                    slice /input /wStart /idx
+                    /line
+                    /startCol
+                    /col.
+            set /onlySpaces false.
+    tupNew: true bufFreeze /out } b"" }.

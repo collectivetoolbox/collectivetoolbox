@@ -1,0 +1,308 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Reusable indentation, comment-consumption, and explicit call-closing
+: helpers shared by StageL 3 and StageR 3 parsers.
+ns std/formats/stagel/state.
+use std/bytes: implode }.
+use std/dctf: dcVal dcNew dcShortId }.
+use std/formats/stagel/chars: tokComment u64ToAscii fmtSpan }.
+use std/formats/stagel/lexer:
+    lexTok tokWord tokDot tokDoubleColon tokCommentKind
+}.
+
+: Returns the 1-based column of the first token on the same line as
+: `tokens[tokIdx]`.
+pub v/u64/lineStartColForIdx l/lexTok/tokens u64/tokIdx
+    if ge /tokIdx len /tokens } return u64:1.
+    const lexTok/anchor get /tokens /tokIdx.
+    const u64/targetLine field /anchor u32:5.
+    let u64/firstCol field /anchor u32:6.
+    let u64/idx /tokIdx.
+    while gt /idx u64:0
+        set /idx sub /idx u64:1.
+        const lexTok/prev get /tokens /idx.
+        if ne field /prev u32:5 } /targetLine } break.
+        set /firstCol field /prev u32:6.
+    /firstCol.
+
+: Counts how many open calls in `openCallLines` started on `line`.
+pub v/u64/sameLineOpenDepth l/u64/openCallLines u64/line
+    let u64/cnt u64:0.
+    foreach u64/ln: /openCallLines
+        if eq /ln /line } set /cnt add /cnt u64:1.
+    /cnt.
+
+: Computes `(lineIndentCol, sameLineDepth, contThreshold)` for a head
+: token at `headTokIdx` on `headLine`.
+pub v/tup: u64 u64 u64 }/computeCallContThreshold l/lexTok/tokens
+        l/u64/openCallLines u64/headTokIdx u64/headLine
+    const u64/lineIndentCol lineStartColForIdx /tokens /headTokIdx.
+    const u64/depth sameLineOpenDepth /openCallLines /headLine.
+    const u64/thresh
+        add /lineIndentCol mul u64:4 add /depth u64:1.
+    tupNew: /lineIndentCol /depth /thresh }.
+
+: Finds the index of the next non-comment token at or after `pos` ->
+: `(found, tokIdx)`.
+pub v/tup: b u64 }/peekSkipCommentsIdx l/lexTok/tokens u64/pos
+    const u64/n len /tokens.
+    let u64/i /pos.
+    while lt /i /n
+        if ne field get /tokens /i } u32:0 } /tokCommentKind
+            return tupNew: true /i }.
+        set /i add /i u64:1.
+    tupNew: false /n }.
+
+: Consumes consecutive comment tokens at `col > minExclusiveCol`,
+: encoding them as `Dc 247 .. Dc 248` Token Dcs ->
+: `(ok, commentToks, hasDcDir, dcDir, nextPos, errMsg)`.
+pub v/tup: b l/dcVal b dcVal u64 l/u8 }/consumeCommentsIndentedPast
+        l/lexTok/tokens u64/pos u64/minExclusiveCol b/allowDc
+    const dcVal/zeroDc dcNew u64:0 u64:0.
+    const u64/n len /tokens.
+    const buf/dcVal/out bufNew dcVal: u64:16.
+    let b/hasDir false.
+    let dcVal/dirDc /zeroDc.
+    let u64/cur /pos.
+    while lt /cur /n
+        const lexTok/tok get /tokens /cur.
+        if le field /tok u32:6 } /minExclusiveCol } break.
+        if ne field /tok u32:0 } /tokCommentKind } break.
+        if field /tok u32:3
+            if not /allowDc
+                return
+                    tupNew:
+                        false l/dcVal: } false /zeroDc /cur
+                        implode b""
+                            l/l/u8:
+                                b"': @dc' directive comment at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                                b" is only allowed directly above top-level declarations"
+                            }
+                    }.
+            if /hasDir
+                return
+                    tupNew:
+                        false l/dcVal: } false /zeroDc /cur
+                        implode b""
+                            l/l/u8:
+                                b"Duplicate ': @dc' directive comment above declaration at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                            }
+                    }.
+            set /hasDir true.
+            set /dirDc field /tok u32:4.
+        else
+            const tup: b l/dcVal }/enc
+                tokComment false field /tok u32:1.
+            if not field /enc u32:0
+                return
+                    tupNew:
+                        false l/dcVal: } false /zeroDc /cur
+                        implode b""
+                            l/l/u8:
+                                b"Comment is not valid UTF-8 at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                            }
+                    }.
+            bufExtend /out field /enc u32:1.
+        set /cur add /cur u64:1.
+    tupNew: true bufFreeze /out } /hasDir /dirDc /cur b"" }.
+
+: Skips any non-`: @dc` comments and consumes a required `.` (`;`)
+: delimiter -> `(ok, dotLine, dotCol, nextPos, errMsg)`.
+pub v/tup: b u64 u64 u64 l/u8 }/expectDot l/lexTok/tokens u64/pos
+        l/u8/ctxDesc
+    const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+        consumeCommentsIndentedPast /tokens /pos u64:0 false.
+    if not field /pc u32:0
+        return
+            tupNew:
+                false u64:1 u64:1 field /pc u32:4 } field /pc u32:5
+            }.
+    const u64/p0 field /pc u32:4.
+    if ge /p0 len /tokens
+        return
+            tupNew:
+                false u64:1 u64:1 /p0
+                implode b""
+                    l/l/u8: b"Expected '.' " /ctxDesc b", found EOF" }
+            }.
+    const lexTok/tok get /tokens /p0.
+    if ne field /tok u32:0 } /tokDot
+        return
+            tupNew:
+                false u64:1 u64:1 /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected '.' " /ctxDesc b" at "
+                        fmtSpan field /tok u32:5 } field /tok u32:6
+                    }
+            }.
+    tupNew:
+        true field /tok u32:5 } field /tok u32:6 } add /p0 u64:1 } b""
+    }.
+
+: Strips trailing `?` / `/` propagation characters when `allowProp` is
+: true -> `(baseWord, propCount)`.
+pub v/tup: l/u8 u64 }/stripWordProps l/u8/word b/allowProp
+    if not /allowProp } return tupNew: /word u64:0 }.
+    let u64/end len /word.
+    let u64/cnt u64:0.
+    while gt /end u64:1
+        const u8/last get /word sub /end u64:1.
+        if or eq /last u8:63 } eq /last u8:47
+            set /end sub /end u64:1.
+            set /cnt add /cnt u64:1.
+        else
+            break.
+    if eq /cnt u64:0 } return tupNew: /word u64:0 }.
+    tupNew: slice /word u64:0 /end } /cnt }.
+
+: Checks whether an open call on `headLine` with `contThreshold` is
+: closed before the next non-comment token ->
+: `status`: `0 = continues`, `1 = closed (unconsumed)`,
+: `2 = closed by '}' / '::' (consumed)` ->
+: `(ok, status, nextPos, errMsg)`.
+pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
+        u64/headLine u64/contThreshold l/u64/inlineIfStops b/allowProp
+    const tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
+    if not field /pk u32:0
+        return tupNew: true u8:1 /pos b"" }.
+    const lexTok/next get /tokens field /pk u32:1.
+    if
+            and
+                gt field /next u32:5 } /headLine
+                lt field /next u32:6 } /contThreshold
+        return tupNew: true u8:1 /pos b"" }.
+    if eq field /next u32:0 } /tokDot
+        const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+            consumeCommentsIndentedPast /tokens /pos u64:0 false.
+        if not field /pc u32:0
+            return
+                tupNew: false u8:0 field /pc u32:4 } field /pc u32:5 }.
+        return tupNew: true u8:1 field /pc u32:4 } b"" }.
+    if eq field /next u32:0 } /tokDoubleColon
+        const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+            consumeCommentsIndentedPast /tokens /pos u64:0 false.
+        if not field /pc u32:0
+            return
+                tupNew: false u8:0 field /pc u32:4 } field /pc u32:5 }.
+        return tupNew: true u8:2 add field /pc u32:4 } u64:1 } b"" }.
+    const u64/ns len /inlineIfStops.
+    if
+            and
+                gt /ns u64:0
+                and
+                    eq
+                        field /next u32:5
+                        get /inlineIfStops sub /ns u64:1
+                    eq field /next u32:0 } /tokWord
+        const tup: l/u8 u64 }/sp
+            stripWordProps field /next u32:1 } /allowProp.
+        const l/u8/bw field /sp u32:0.
+        if or eq /bw b"elif" } eq /bw b"else"
+            const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+                consumeCommentsIndentedPast /tokens /pos u64:0 false.
+            if not field /pc u32:0
+                return
+                    tupNew:
+                        false u8:0 field /pc u32:4 } field /pc u32:5
+                    }.
+            return tupNew: true u8:1 field /pc u32:4 } b"" }.
+    const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+        consumeCommentsIndentedPast /tokens /pos u64:0 false.
+    if not field /pc u32:0
+        return tupNew: false u8:0 field /pc u32:4 } field /pc u32:5 }.
+    tupNew: true u8:0 field /pc u32:4 } b"" }.
+
+: Returns true iff the next token after `afterLine` begins an indented
+: block at `expectedBodyCol`.
+pub v/b/nextStartsIndentedBlock l/lexTok/tokens u64/pos u64/afterLine
+        u64/expectedBodyCol
+    if ge /pos len /tokens } return false.
+    const lexTok/nt get /tokens /pos.
+    if le field /nt u32:5 } /afterLine } return false.
+    if eq field /nt u32:6 } /expectedBodyCol } return true.
+    const u64/parentCol
+        if gt /expectedBodyCol u64:4
+            sub /expectedBodyCol u64:4
+        else
+            u64:0.
+    if
+            and
+                eq field /nt u32:0 } /tokCommentKind
+                gt field /nt u32:6 } /parentCol
+        const tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
+        if field /pk u32:0
+            return
+                eq
+                    field get /tokens field /pk u32:1 } } u32:6
+                    /expectedBodyCol.
+    false.
+
+: Collapses a single non-declaration expression block item (`not Let /
+: Const / RoutineDecl / Comment`), or wraps `items` in `Dc 2213 ..
+: Dc 2214`.
+pub v/l/dcVal/collapseSingleExprBlock l/tup: b l/dcVal }/items
+    if eq len /items } u64:1
+        const tup: b l/dcVal }/only get /items u64:0.
+        if field /only u32:0 } return field /only u32:1.
+    const buf/dcVal/out bufNew dcVal: add mul len /items } u64:4 } u64:2.
+    bufPush /out dcNew u64:1116325 u64:0.
+    foreach tup: b l/dcVal }/it: /items
+        bufExtend /out field /it u32:1.
+    bufPush /out dcNew u64:1116326 u64:0.
+    bufFreeze /out.
+
+: Returns true iff `exprToks` is collapsible as a standalone block
+: expression (i.e. does not start with `Dc 2198`, `Dc 2199`, `Dc 2203`,
+: `Dc 246`, or `Dc 247`).
+pub v/b/isCollapsibleBlockExpr l/dcVal/exprToks
+    if eq len /exprToks } u64:0 } return false.
+    const u32/sid dcShortId get /exprToks u64:0.
+    not
+        or
+            eq /sid u32:2198
+            or
+                eq /sid u32:2199
+                or
+                    eq /sid u32:2203
+                    or eq /sid u32:246 } eq /sid u32:247.
+
+: Formats an arity mismatch error if `actual != expected`, else `b""`.
+pub v/l/u8/checkExactArity l/u8/label u64/line u64/col u64/expected
+        u64/actual
+    if eq /actual /expected } return b"".
+    implode b""
+        l/l/u8:
+            /label b" at " fmtSpan /line /col b" expects "
+            u64ToAscii /expected b" argument(s), found "
+            u64ToAscii /actual
+            b" (did you forget '}' to close an inline argument list?)"
+        }.

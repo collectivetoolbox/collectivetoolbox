@@ -1,0 +1,1263 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pure StageL 3 (`.sl3`) type, binding, routine signature, `FilePath`,
+: and built-in operator Token Dc parsers.
+ns std/formats/stagel/types.
+use std/bytes: explode implode }.
+use std/dctf:
+    dcVal dcNew dcShort dcFormat dcUnicode dcShortId dcFormatId
+    tokAtomDc tokIdent tokEscapedLiteral
+}.
+use std/formats/stagel/chars:
+    findByte stripPrefixBytes stripSuffixBytes endsWithBytes fmtSpan
+    isValidIdent checkValidIdent checkRoutineDeclIdent
+    parseDcShorthand
+}.
+use std/formats/stagel/lexer:
+    lexTok tokWord tokDoubleColon tokCommentKind
+}.
+
+: Validates `/` segments of a namespace path (`use a/b:` or `ns`).
+pub v/tup: b l/l/u8 l/u8 }/parseNsSegments l/u8/raw u64/line u64/col
+    test
+        in b"std/dctf" u64:1 u64:4
+        out tupNew: true l/l/u8: b"std" b"dctf" } b"" }
+        in b"a//b" u64:1 u64:4
+        out
+            tupNew:
+                false l/l/u8: }
+                b"Invalid namespace path segment '' in 'a//b' at 1:4"
+            }
+    if eq len /raw } u64:0
+        return
+            tupNew:
+                false l/l/u8: }
+                implode b""
+                    l/l/u8:
+                        b"Empty namespace path at " fmtSpan /line /col
+                    }
+            }.
+    const l/l/u8/segs explode b"/" /raw.
+    foreach l/u8/seg: /segs
+        const tup: b u64 }/hasColon findByte /seg u8:58.
+        const tup: b u64 }/hasSlash findByte /seg u8:92.
+        if
+                or
+                    eq len /seg } u64:0
+                    or field /hasColon u32:0 } field /hasSlash u32:0
+            return
+                tupNew:
+                    false l/l/u8: }
+                    implode b""
+                        l/l/u8:
+                            b"Invalid namespace path segment '" /seg
+                            b"' in '" /raw b"' at " fmtSpan /line /col
+                        }
+                }.
+        if or eq /seg b"." } eq /seg b".."
+            return
+                tupNew:
+                    false l/l/u8: }
+                    implode b""
+                        l/l/u8:
+                            b"Relative segment '" /seg
+                            b"' is disallowed in namespace path '"
+                            /raw b"' at " fmtSpan /line /col
+                        }
+                }.
+    tupNew: true /segs b"" }.
+
+: Parses `ns <path>.` segments, requiring `:` on single-segment paths
+: (`ns foo:.`) and forbidding `:` on multi-segment paths (`ns a/b.`).
+pub v/tup: b l/l/u8 l/u8 }/parseNsDeclSegments l/u8/raw u64/line
+        u64/col
+    test
+        in b"single:" u64:1 u64:4
+        out tupNew: true l/l/u8: b"single" } b"" }
+        in b"single" u64:1 u64:4
+        out
+            tupNew:
+                false l/l/u8: }
+                b"Single-segment 'ns single' at 1:4 requires a trailing ':' (write 'ns single:.')"
+            }
+    const tup: b u64 }/hasSep findByte /raw u8:47.
+    if field /hasSep u32:0
+        if endsWithBytes /raw b":"
+            return
+                tupNew:
+                    false l/l/u8: }
+                    implode b""
+                        l/l/u8:
+                            b"Multi-segment 'ns " /raw b"' at "
+                            fmtSpan /line /col
+                            b" must not end with ':'"
+                        }
+                }.
+        return parseNsSegments /raw /line /col.
+    const tup: b l/u8 }/ss stripSuffixBytes /raw b":".
+    if not field /ss u32:0
+        return
+            tupNew:
+                false l/l/u8: }
+                implode b""
+                    l/l/u8:
+                        b"Single-segment 'ns " /raw b"' at "
+                        fmtSpan /line /col
+                        b" requires a trailing ':' (write 'ns " /raw
+                        b":.')"
+                    }
+            }.
+    parseNsSegments field /ss u32:1 } /line /col.
+
+: Encodes non-empty ASCII namespace segments into canonical `f229`
+: (`FilePath`) Token Dcs.
+pub v/l/dcVal/tokFilePath l/l/u8/segs
+    const u64/scount len /segs.
+    const buf/dcVal/out bufNew dcVal: add mul /scount u64:10 } u64:8.
+    bufPush /out dcShort u32:511.
+    bufPush /out dcFormat u32:229.
+    bufPush /out dcShort u32:310.
+    bufPush /out dcShort u32:516.
+    bufPush /out dcFormat u32:228.
+    bufPush /out dcShort u32:513.
+    let u64/i u64:0.
+    while lt /i /scount
+        const l/u8/seg get /segs /i.
+        const u64/slen len /seg.
+        const buf/dcVal/chars bufNew dcVal: /slen.
+        let u64/j u64:0.
+        while lt /j /slen
+            bufPush /chars dcUnicode conv u32: get /seg /j.
+            set /j add /j u64:1.
+        bufPush /out dcShort u32:511.
+        bufPush /out dcFormat u32:228.
+        bufExtend /out
+            tokEscapedLiteral dcShort u32:264 } bufFreeze /chars.
+        bufPush /out dcShort u32:512.
+        if lt add /i u64:1 } /scount
+            bufPush /out dcShort u32:513.
+        set /i add /i u64:1.
+    bufPush /out dcShort u32:311.
+    bufPush /out dcShort u32:512.
+    bufFreeze /out.
+
+: Returns true iff `tyToks` encodes `void` (`f1425`).
+pub v/b/isVoidTypeTokens l/dcVal/tyToks
+    and
+        eq len /tyToks } u64:1
+        eq dcFormatId get /tyToks u64:0 } } u32:1425.
+
+: Unwraps `l/<elem>` (`Dc 2576 <elem>`) -> `(isList, elemTyToks)`.
+pub v/tup: b l/dcVal }/unwrapListTypeTokens l/dcVal/tyToks
+    const u64/n len /tyToks.
+    if or lt /n u64:2 } ne dcShortId get /tyToks u64:0 } } u32:2576
+        return tupNew: false l/dcVal: } }.
+    tupNew: true slice /tyToks u64:1 /n }.
+
+: Advances `pos` past non-`: @dc` comments, rejecting misplaced `: @dc`
+: directives -> `(ok, nextPos, errMsg)`.
+pub v/tup: b u64 l/u8 }/skipNonDcComments l/lexTok/tokens u64/pos
+    const u64/n len /tokens.
+    let u64/cur /pos.
+    while lt /cur /n
+        const lexTok/tok get /tokens /cur.
+        if ne field /tok u32:0 } /tokCommentKind
+            return tupNew: true /cur b"" }.
+        if field /tok u32:3
+            return
+                tupNew:
+                    false /cur
+                    implode b""
+                        l/l/u8:
+                            b"': @dc' directive comment at "
+                            fmtSpan field /tok u32:5 } field /tok u32:6
+                            b" is only allowed directly above top-level declarations"
+                        }
+                }.
+        set /cur add /cur u64:1.
+    tupNew: true /cur b"" }.
+
+: Parses StageL 3 slash-separated type segments into Token Dcs.
+pub v/tup: b l/dcVal l/u8 }/parseSl3TypeSegs l/l/u8/segs u64/line
+        u64/col
+    test
+        in l/l/u8: b"l" b"u8" } u64:1 u64:1
+        out
+            tupNew:
+                true
+                l/dcVal:
+                    structNew dcVal: u64:1116688 u64:0 }
+                    structNew dcVal: u64:2228427 u64:0 }
+                }
+                b""
+            }
+    const u64/n len /segs.
+    if eq /n u64:0
+        return
+            tupNew:
+                false l/dcVal: }
+                implode b""
+                    l/l/u8: b"Empty type at " fmtSpan /line /col }
+            }.
+    const l/u8/head get /segs u64:0.
+    if eq /n u64:1
+        if eq /head b"b"
+            return tupNew: true l/dcVal: dcFormat u32:1424 } b"" }.
+        if eq /head b"u8"
+            return tupNew: true l/dcVal: dcFormat u32:203 } b"" }.
+        if eq /head b"i32"
+            return tupNew: true l/dcVal: dcFormat u32:208 } b"" }.
+        if eq /head b"u32"
+            return tupNew: true l/dcVal: dcFormat u32:207 } b"" }.
+        if eq /head b"i64"
+            return tupNew: true l/dcVal: dcFormat u32:210 } b"" }.
+        if eq /head b"u64"
+            return tupNew: true l/dcVal: dcFormat u32:209 } b"" }.
+        if eq /head b"void"
+            return tupNew: true l/dcVal: dcFormat u32:1425 } b"" }.
+        if eq /head b"never"
+            return tupNew: true l/dcVal: dcFormat u32:1426 } b"" }.
+        if eq /head b"dc"
+            return
+                tupNew:
+                    false l/dcVal: }
+                    implode b""
+                        l/l/u8:
+                            b"Bare 'dc' type requires a shorthand (write 'dc/<shorthand>') at "
+                            fmtSpan /line /col
+                        }
+                }.
+        if
+                or
+                    eq /head b"l"
+                    or
+                        eq /head b"buf"
+                        or eq /head b"tup" } eq /head b"v"
+            return
+                tupNew:
+                    false l/dcVal: }
+                    implode b""
+                        l/l/u8:
+                            b"Parameterized type '" /head
+                            b"' requires a type argument at "
+                            fmtSpan /line /col
+                        }
+                }.
+        if isValidIdent /head
+            return
+                tupNew:
+                    true
+                    concat l/dcVal: dcShort u32:2673 } tokIdent /head
+                    b""
+                }.
+        return
+            tupNew:
+                false l/dcVal: }
+                implode b""
+                    l/l/u8:
+                        b"Unknown type '" /head b"' at "
+                        fmtSpan /line /col
+                    }
+            }.
+    if and eq /head b"dc" } eq /n u64:2
+        const tup: b dcVal l/u8 }/sh
+            parseDcShorthand get /segs u64:1.
+        if not field /sh u32:0
+            return tupNew: false l/dcVal: } field /sh u32:2 } }.
+        return
+            tupNew:
+                true
+                concat
+                    l/dcVal: dcShort u32:2673 }
+                    tokAtomDc field /sh u32:1
+                b""
+            }.
+    if or eq /head b"l" } eq /head b"buf"
+        const tup: b l/dcVal l/u8 }/inner
+            parseSl3TypeSegs slice /segs u64:1 /n } /line /col.
+        if not field /inner u32:0 } return /inner.
+        const u32/ctorSid if eq /head b"l" } u32:2576 u32:2577.
+        return
+            tupNew:
+                true
+                concat
+                    l/dcVal: dcShort /ctorSid }
+                    field /inner u32:1
+                b""
+            }.
+    tupNew:
+        false l/dcVal: }
+        implode b""
+            l/l/u8:
+                b"Unknown compound type constructor '" /head b"' at "
+                fmtSpan /line /col
+            }
+    }.
+
+: Matches `[l/|buf/]*tup:` (plus `option/`/`result/` when `allowSr` is
+: true) -> `(matched, outerCtors)`.
+pub v/tup: b l/l/u8 }/parseTupOuterCtors l/u8/word b/allowSr
+    const tup: b l/u8 }/ss stripSuffixBytes /word b":".
+    if not field /ss u32:0 } return tupNew: false l/l/u8: } }.
+    const l/l/u8/segs explode b"/" field /ss u32:1.
+    const u64/n len /segs.
+    if or eq /n u64:0 } ne get /segs sub /n u64:1 } } b"tup"
+        return tupNew: false l/l/u8: } }.
+    const l/l/u8/outer slice /segs u64:0 sub /n u64:1.
+    foreach l/u8/c: /outer
+        const b/ok
+            or
+                eq /c b"l"
+                or
+                    eq /c b"buf"
+                    and /allowSr or eq /c b"option" } eq /c b"result".
+        if not /ok } return tupNew: false l/l/u8: } }.
+    tupNew: true /outer }.
+
+: Wraps `tyToks` in `outer` constructors (`l`, `buf`, `option`,
+: `result`) from innermost to outermost.
+pub v/l/dcVal/wrapOuterTypeCtors l/dcVal/tyToks l/l/u8/outer
+    let l/dcVal/acc /tyToks.
+    let u64/i len /outer.
+    while gt /i u64:0
+        set /i sub /i u64:1.
+        const l/u8/ctor get /outer /i.
+        const u32/sid
+            if eq /ctor b"l"
+                u32:2576
+            elif eq /ctor b"buf"
+                u32:2577
+            elif eq /ctor b"option"
+                u32:2674
+            else
+                u32:2675.
+        set /acc concat l/dcVal: dcShort /sid } /acc.
+    /acc.
+
+: Encodes `tup: <slotTypes...> }` Token Dcs (`Dc 2672 Dc 310 Dc 262
+: Dc 275 Dc 263 ... Dc 311`).
+pub v/l/dcVal/encodeTupleTypeTokens l/l/dcVal/elems
+    const u64/ecount len /elems.
+    const buf/dcVal/out bufNew dcVal: add mul /ecount u64:3 } u64:6.
+    bufPush /out dcShort u32:2672.
+    bufPush /out dcShort u32:310.
+    bufPush /out dcShort u32:262.
+    bufPush /out dcShort u32:275.
+    bufPush /out dcShort u32:263.
+    let u64/i u64:0.
+    while lt /i /ecount
+        if gt /i u64:0 } bufPush /out dcShort u32:312.
+        bufExtend /out get /elems /i.
+        set /i add /i u64:1.
+    bufPush /out dcShort u32:311.
+    bufFreeze /out.
+
+: Dummy empty `lexTok` for error returns.
+pub v/lexTok/dummyTok
+    structNew lexTok:
+        u8:0 b"" l/dcVal: } false dcNew u64:0 u64:0 } u64:1 u64:1
+        u64:1
+    }.
+
+: Parses one StageL 3 type starting at `pos` ->
+: `(ok, tyToks, closeOrTypeTok, nextPos, errMsg)`.
+pub v/tup: b l/dcVal lexTok u64 l/u8 }/parseSl3Type l/lexTok/tokens
+        u64/pos l/u8/ctxDesc
+    const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
+    if not field /sk u32:0
+        return
+            tupNew:
+                false l/dcVal: } dummyTok field /sk u32:1
+                field /sk u32:2
+            }.
+    const u64/p0 field /sk u32:1.
+    if ge /p0 len /tokens
+        return
+            tupNew:
+                false l/dcVal: } dummyTok /p0
+                implode b""
+                    l/l/u8: b"Expected " /ctxDesc b", found EOF" }
+            }.
+    const lexTok/tok get /tokens /p0.
+    if ne field /tok u32:0 } /tokWord
+        return
+            tupNew:
+                false l/dcVal: } /tok /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected " /ctxDesc b" at "
+                        fmtSpan field /tok u32:5 } field /tok u32:6
+                    }
+            }.
+    const l/u8/w field /tok u32:1.
+    const tup: b l/l/u8 }/tupCtor parseTupOuterCtors /w false.
+    if field /tupCtor u32:0
+        let u64/cur add /p0 u64:1.
+        const buf/l/dcVal/elems bufNew l/dcVal: u64:4.
+        while true
+            const tup: b u64 l/u8 }/sk2 skipNonDcComments /tokens /cur.
+            if not field /sk2 u32:0
+                return
+                    tupNew:
+                        false l/dcVal: } /tok field /sk2 u32:1
+                        field /sk2 u32:2
+                    }.
+            set /cur field /sk2 u32:1.
+            if ge /cur len /tokens
+                return
+                    tupNew:
+                        false l/dcVal: } /tok /cur
+                        implode b""
+                            l/l/u8:
+                                b"Unclosed 'tup:' type starting at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                            }
+                    }.
+            const lexTok/nt get /tokens /cur.
+            if eq field /nt u32:0 } /tokDoubleColon
+                const l/dcVal/tupToks
+                    wrapOuterTypeCtors
+                        encodeTupleTypeTokens bufFreeze /elems
+                        field /tupCtor u32:1.
+                return
+                    tupNew: true /tupToks /nt add /cur u64:1 } b"" }.
+            const tup: b l/dcVal lexTok u64 l/u8 }/el
+                rec /tokens /cur b"tuple slot type".
+            if not field /el u32:0 } return /el.
+            bufPush /elems field /el u32:1.
+            set /cur field /el u32:3.
+    const tup: b l/dcVal l/u8 }/ty
+        parseSl3TypeSegs
+            explode b"/" /w
+            field /tok u32:5
+            field /tok u32:6.
+    if not field /ty u32:0
+        return
+            tupNew:
+                false l/dcVal: } /tok add /p0 u64:1 } field /ty u32:2
+            }.
+    tupNew: true field /ty u32:1 } /tok add /p0 u64:1 } b"" }.
+
+: Parses `<TYPE>:` operand for `bufNew`, `conv`, `bitcast`.
+pub v/tup: b l/dcVal u64 l/u8 }/parseSl3ColonType l/lexTok/tokens
+        u64/pos l/u8/ctxDesc
+    const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
+    if not field /sk u32:0
+        return
+            tupNew:
+                false l/dcVal: } field /sk u32:1 } field /sk u32:2
+            }.
+    const u64/p0 field /sk u32:1.
+    if ge /p0 len /tokens
+        return
+            tupNew:
+                false l/dcVal: } /p0
+                implode b""
+                    l/l/u8: b"Expected " /ctxDesc b", found EOF" }
+            }.
+    const lexTok/tok get /tokens /p0.
+    if ne field /tok u32:0 } /tokWord
+        return
+            tupNew:
+                false l/dcVal: } /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected " /ctxDesc b" at "
+                        fmtSpan field /tok u32:5 } field /tok u32:6
+                    }
+            }.
+    const l/u8/w field /tok u32:1.
+    const tup: b l/l/u8 }/tupCtor parseTupOuterCtors /w false.
+    if field /tupCtor u32:0
+        const tup: b l/dcVal lexTok u64 l/u8 }/tp
+            parseSl3Type /tokens /p0 /ctxDesc.
+        if not field /tp u32:0
+            return
+                tupNew:
+                    false l/dcVal: } field /tp u32:3 } field /tp u32:4
+                }.
+        const lexTok/closeTok field /tp u32:2.
+        const u64/afterClose field /tp u32:3.
+        if ge /afterClose len /tokens
+            return
+                tupNew:
+                    false l/dcVal: } /afterClose
+                    implode b""
+                        l/l/u8:
+                            b"Expected ':' immediately after tuple type for "
+                            /ctxDesc b" at "
+                            fmtSpan
+                                field /closeTok u32:5
+                                field /closeTok u32:6
+                        }
+                }.
+        const lexTok/ct get /tokens /afterClose.
+        if
+                not
+                    and
+                        eq field /ct u32:5 } field /closeTok u32:5
+                        and
+                            eq field /ct u32:6 } field /closeTok u32:7
+                            and
+                                eq field /ct u32:0 } /tokWord
+                                eq field /ct u32:1 } b":"
+            return
+                tupNew:
+                    false l/dcVal: } /afterClose
+                    implode b""
+                        l/l/u8:
+                            b"Expected ':' attached immediately after tuple type for "
+                            /ctxDesc b" at "
+                            fmtSpan
+                                field /closeTok u32:5
+                                field /closeTok u32:6
+                        }
+                }.
+        return
+            tupNew:
+                true field /tp u32:1 } add /afterClose u64:1 } b""
+            }.
+    const tup: b l/u8 }/ss stripSuffixBytes /w b":".
+    if not field /ss u32:0
+        return
+            tupNew:
+                false l/dcVal: } /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected ':' after " /ctxDesc b" '" /w
+                        b"' at "
+                        fmtSpan field /tok u32:5 } field /tok u32:6
+                    }
+            }.
+    const tup: b l/dcVal l/u8 }/ty
+        parseSl3TypeSegs
+            explode b"/" field /ss u32:1
+            field /tok u32:5
+            field /tok u32:6.
+    if not field /ty u32:0
+        return
+            tupNew:
+                false l/dcVal: } add /p0 u64:1 } field /ty u32:2
+            }.
+    tupNew: true field /ty u32:1 } add /p0 u64:1 } b"" }.
+
+: Parses attached `/name` after `tup: ... }` close token ->
+: `(ok, name, nextPos, errMsg)`.
+pub v/tup: b l/u8 u64 l/u8 }/parseAttachedTupSuffixName
+        l/lexTok/tokens u64/pos lexTok/closeTok b/isRoutine
+        b/allowStdOverloads
+    if ge /pos len /tokens
+        return
+            tupNew:
+                false b"" /pos
+                implode b""
+                    l/l/u8:
+                        b"Expected '/name' immediately after tuple type at "
+                        fmtSpan
+                            field /closeTok u32:5
+                            field /closeTok u32:6
+                    }
+            }.
+    const lexTok/nt get /tokens /pos.
+    if
+            not
+                and
+                    eq field /nt u32:5 } field /closeTok u32:5
+                    eq field /nt u32:6 } field /closeTok u32:7
+        return
+            tupNew:
+                false b"" /pos
+                implode b""
+                    l/l/u8:
+                        b"Expected '/name' attached with no whitespace after tuple type at "
+                        fmtSpan
+                            field /closeTok u32:5
+                            field /closeTok u32:6
+                    }
+            }.
+    if ne field /nt u32:0 } /tokWord
+        return
+            tupNew:
+                false b"" /pos
+                implode b""
+                    l/l/u8:
+                        b"Expected '/name' after tuple type at "
+                        fmtSpan field /nt u32:5 } field /nt u32:6
+                    }
+            }.
+    const l/u8/nw field /nt u32:1.
+    const tup: b l/u8 }/sp stripPrefixBytes /nw b"/".
+    if not field /sp u32:0
+        return
+            tupNew:
+                false b"" /pos
+                implode b""
+                    l/l/u8:
+                        b"Expected '/name' after tuple type at "
+                        fmtSpan field /nt u32:5 } field /nt u32:6
+                        b", found '" /nw b"'"
+                    }
+            }.
+    const l/u8/name field /sp u32:1.
+    const tup: b u64 }/slash findByte /name u8:47.
+    if field /slash u32:0
+        return
+            tupNew:
+                false b"" /pos
+                implode b""
+                    l/l/u8:
+                        b"Invalid identifier '" /nw b"' at "
+                        fmtSpan field /nt u32:5 } field /nt u32:6
+                    }
+            }.
+    const l/u8/idErr
+        if /isRoutine
+            checkRoutineDeclIdent
+                /name
+                field /nt u32:5
+                field /nt u32:6
+                /allowStdOverloads
+        else
+            checkValidIdent
+                /name
+                field /nt u32:5
+                field /nt u32:6
+                b"binding".
+    if gt len /idErr } u64:0
+        return tupNew: false b"" /pos /idErr }.
+    tupNew: true /name add /pos u64:1 } b"" }.
+
+: Parses `TYPE/name` from a single word in StageL 3.
+pub v/tup: b l/dcVal l/u8 l/u8 }/parseSl3TypedNameWord l/u8/word
+        u64/line u64/col
+    const l/l/u8/segs explode b"/" /word.
+    const u64/n len /segs.
+    if lt /n u64:2
+        return
+            tupNew:
+                false l/dcVal: } b""
+                implode b""
+                    l/l/u8:
+                        b"Expected 'TYPE/name' identifier at "
+                        fmtSpan /line /col b", found '" /word b"'"
+                    }
+            }.
+    const l/u8/name get /segs sub /n u64:1.
+    const l/u8/idErr checkValidIdent /name /line /col b"binding".
+    if gt len /idErr } u64:0
+        return tupNew: false l/dcVal: } b"" /idErr }.
+    const tup: b l/dcVal l/u8 }/ty
+        parseSl3TypeSegs slice /segs u64:0 sub /n u64:1 } /line /col.
+    if not field /ty u32:0
+        return tupNew: false l/dcVal: } b"" field /ty u32:2 } }.
+    tupNew: true field /ty u32:1 } /name b"" }.
+
+: Parses `TYPE/name` starting at `pos` ->
+: `(ok, tyToks, name, startLine, startCol, nextPos, errMsg)`.
+pub v/tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/parseSl3TypedName
+        l/lexTok/tokens u64/pos l/u8/ctxDesc
+    const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
+    if not field /sk u32:0
+        return
+            tupNew:
+                false l/dcVal: } b"" u64:1 u64:1 field /sk u32:1
+                field /sk u32:2
+            }.
+    const u64/p0 field /sk u32:1.
+    if ge /p0 len /tokens
+        return
+            tupNew:
+                false l/dcVal: } b"" u64:1 u64:1 /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected 'TYPE/name' " /ctxDesc
+                        b", found EOF"
+                    }
+            }.
+    const lexTok/tok get /tokens /p0.
+    const u64/ln field /tok u32:5.
+    const u64/cl field /tok u32:6.
+    if ne field /tok u32:0 } /tokWord
+        return
+            tupNew:
+                false l/dcVal: } b"" /ln /cl /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected 'TYPE/name' " /ctxDesc b" at "
+                        fmtSpan /ln /cl
+                    }
+            }.
+    const l/u8/tw field /tok u32:1.
+    const tup: b l/l/u8 }/tupCtor parseTupOuterCtors /tw false.
+    if field /tupCtor u32:0
+        const tup: b l/dcVal lexTok u64 l/u8 }/tp
+            parseSl3Type /tokens /p0 /ctxDesc.
+        if not field /tp u32:0
+            return
+                tupNew:
+                    false l/dcVal: } b"" /ln /cl field /tp u32:3
+                    field /tp u32:4
+                }.
+        const tup: b l/u8 u64 l/u8 }/sn
+            parseAttachedTupSuffixName
+                /tokens
+                field /tp u32:3
+                field /tp u32:2
+                false
+                false.
+        if not field /sn u32:0
+            return
+                tupNew:
+                    false l/dcVal: } b"" /ln /cl field /sn u32:2
+                    field /sn u32:3
+                }.
+        return
+            tupNew:
+                true field /tp u32:1 } field /sn u32:1 } /ln /cl
+                field /sn u32:2 } b""
+            }.
+    const tup: b l/dcVal l/u8 l/u8 }/tn
+        parseSl3TypedNameWord /tw /ln /cl.
+    if not field /tn u32:0
+        return
+            tupNew:
+                false l/dcVal: } b"" /ln /cl add /p0 u64:1
+                field /tn u32:3
+            }.
+    tupNew:
+        true field /tn u32:1 } field /tn u32:2 } /ln /cl add /p0 u64:1
+        b""
+    }.
+
+: Parses `TYPE/name:` binding (e.g. `foreach T/x:`) ->
+: `(ok, tyToks, name, nextPos, errMsg)`.
+pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSl3ColonTypedName
+        l/lexTok/tokens u64/pos l/u8/ctxDesc
+    const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
+    if not field /sk u32:0
+        return
+            tupNew:
+                false l/dcVal: } b"" field /sk u32:1 } field /sk u32:2
+            }.
+    const u64/p0 field /sk u32:1.
+    if ge /p0 len /tokens
+        return
+            tupNew:
+                false l/dcVal: } b"" /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected 'TYPE/name:' binding " /ctxDesc
+                        b", found EOF"
+                    }
+            }.
+    const lexTok/tok get /tokens /p0.
+    const u64/ln field /tok u32:5.
+    const u64/cl field /tok u32:6.
+    if ne field /tok u32:0 } /tokWord
+        return
+            tupNew:
+                false l/dcVal: } b"" /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected 'TYPE/name:' binding " /ctxDesc
+                        b" at " fmtSpan /ln /cl
+                    }
+            }.
+    const l/u8/tw field /tok u32:1.
+    const tup: b l/l/u8 }/tupCtor parseTupOuterCtors /tw false.
+    if field /tupCtor u32:0
+        const tup: b l/dcVal lexTok u64 l/u8 }/tp
+            parseSl3Type /tokens /p0 /ctxDesc.
+        if not field /tp u32:0
+            return
+                tupNew:
+                    false l/dcVal: } b"" field /tp u32:3
+                    field /tp u32:4
+                }.
+        const lexTok/closeTok field /tp u32:2.
+        const u64/pAfter field /tp u32:3.
+        if ge /pAfter len /tokens
+            return
+                tupNew:
+                    false l/dcVal: } b"" /pAfter
+                    implode b""
+                        l/l/u8:
+                            b"Expected '/name:' immediately after tuple type at "
+                            fmtSpan
+                                field /closeTok u32:5
+                                field /closeTok u32:6
+                        }
+                }.
+        const lexTok/nt get /tokens /pAfter.
+        if
+                not
+                    and
+                        eq field /nt u32:5 } field /closeTok u32:5
+                        and
+                            eq field /nt u32:6 } field /closeTok u32:7
+                            eq field /nt u32:0 } /tokWord
+            return
+                tupNew:
+                    false l/dcVal: } b"" /pAfter
+                    implode b""
+                        l/l/u8:
+                            b"Expected '/name:' attached with no whitespace after tuple type at "
+                            fmtSpan
+                                field /closeTok u32:5
+                                field /closeTok u32:6
+                        }
+                }.
+        const tup: b l/u8 }/sp stripPrefixBytes field /nt u32:1 } b"/".
+        if not field /sp u32:0
+            return
+                tupNew:
+                    false l/dcVal: } b"" /pAfter
+                    implode b""
+                        l/l/u8:
+                            b"Expected '/name:' after tuple type at "
+                            fmtSpan field /nt u32:5 } field /nt u32:6
+                        }
+                }.
+        const tup: b l/u8 }/ss stripSuffixBytes field /sp u32:1 } b":".
+        if not field /ss u32:0
+            return
+                tupNew:
+                    false l/dcVal: } b"" /pAfter
+                    implode b""
+                        l/l/u8:
+                            b"Expected ':' after binding '"
+                            field /nt u32:1 b"' at "
+                            fmtSpan field /nt u32:5 } field /nt u32:6
+                        }
+                }.
+        const l/u8/bname field /ss u32:1.
+        const tup: b u64 }/sl findByte /bname u8:47.
+        if field /sl u32:0
+            return
+                tupNew:
+                    false l/dcVal: } b"" /pAfter
+                    implode b""
+                        l/l/u8:
+                            b"Invalid binding '" /bname b"' at "
+                            fmtSpan field /nt u32:5 } field /nt u32:6
+                        }
+                }.
+        const l/u8/idErr
+            checkValidIdent
+                /bname
+                field /nt u32:5
+                field /nt u32:6
+                b"binding".
+        if gt len /idErr } u64:0
+            return tupNew: false l/dcVal: } b"" /pAfter /idErr }.
+        return
+            tupNew:
+                true field /tp u32:1 } /bname add /pAfter u64:1 } b""
+            }.
+    const tup: b l/u8 }/ss stripSuffixBytes /tw b":".
+    if not field /ss u32:0
+        return
+            tupNew:
+                false l/dcVal: } b"" /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected ':' after binding '" /tw b"' "
+                        /ctxDesc b" at " fmtSpan /ln /cl
+                    }
+            }.
+    const tup: b l/dcVal l/u8 l/u8 }/tn
+        parseSl3TypedNameWord field /ss u32:1 } /ln /cl.
+    if not field /tn u32:0
+        return
+            tupNew:
+                false l/dcVal: } b"" add /p0 u64:1 } field /tn u32:3
+            }.
+    tupNew:
+        true field /tn u32:1 } field /tn u32:2 } add /p0 u64:1 } b""
+    }.
+
+: Parses `/name` or `TYPE/name` after `set` ->
+: `(ok, optTyToks, name, nextPos, errMsg)`.
+pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSl3OptTypedName
+        l/lexTok/tokens u64/pos l/u8/ctxDesc
+    const tup: b u64 l/u8 }/sk skipNonDcComments /tokens /pos.
+    if not field /sk u32:0
+        return
+            tupNew:
+                false l/dcVal: } b"" field /sk u32:1 } field /sk u32:2
+            }.
+    const u64/p0 field /sk u32:1.
+    if ge /p0 len /tokens
+        return
+            tupNew:
+                false l/dcVal: } b"" /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected '/name' or 'TYPE/name' " /ctxDesc
+                        b", found EOF"
+                    }
+            }.
+    const lexTok/tok get /tokens /p0.
+    if ne field /tok u32:0 } /tokWord
+        return
+            tupNew:
+                false l/dcVal: } b"" /p0
+                implode b""
+                    l/l/u8:
+                        b"Expected '/name' or 'TYPE/name' " /ctxDesc
+                        b" at "
+                        fmtSpan field /tok u32:5 } field /tok u32:6
+                    }
+            }.
+    const l/u8/tw field /tok u32:1.
+    const tup: b l/u8 }/sp stripPrefixBytes /tw b"/".
+    if field /sp u32:0
+        const l/u8/name field /sp u32:1.
+        const tup: b u64 }/sl findByte /name u8:47.
+        if field /sl u32:0
+            return
+                tupNew:
+                    false l/dcVal: } b"" /p0
+                    implode b""
+                        l/l/u8:
+                            b"Expected '/name' or 'TYPE/name' identifier at "
+                            fmtSpan field /tok u32:5 } field /tok u32:6
+                            b", found '" /tw b"'"
+                        }
+                }.
+        const l/u8/idErr
+            checkValidIdent
+                /name
+                field /tok u32:5
+                field /tok u32:6
+                b"binding".
+        if gt len /idErr } u64:0
+            return tupNew: false l/dcVal: } b"" /p0 /idErr }.
+        return
+            tupNew:
+                true l/dcVal: dcShort u32:316 } /name add /p0 u64:1 }
+                b""
+            }.
+    const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
+        parseSl3TypedName /tokens /p0 /ctxDesc.
+    if not field /tn u32:0
+        return
+            tupNew:
+                false l/dcVal: } b"" field /tn u32:5 } field /tn u32:6
+            }.
+    tupNew:
+        true field /tn u32:1 } field /tn u32:2 } field /tn u32:5 } b""
+    }.
+
+: Parses a StageL 3 value reference (`/x`, `/dc/<sh>`, `T/x`,
+: `T/dc/<sh>`) into `Dc 2202` Token Dcs.
+pub v/tup: b l/dcVal l/u8 }/parseSl3ValueRefWord l/u8/word u64/line
+        u64/col
+    const tup: b l/u8 }/dcPref stripPrefixBytes /word b"/dc/".
+    if field /dcPref u32:0
+        const tup: b dcVal l/u8 }/sh
+            parseDcShorthand field /dcPref u32:1.
+        if not field /sh u32:0
+            return tupNew: false l/dcVal: } field /sh u32:2 } }.
+        return
+            tupNew:
+                true
+                concat
+                    l/dcVal: dcShort u32:2202 } dcShort u32:316 }
+                    tokAtomDc field /sh u32:1
+                b""
+            }.
+    const tup: b l/u8 }/slPref stripPrefixBytes /word b"/".
+    if field /slPref u32:0
+        const l/u8/name field /slPref u32:1.
+        const tup: b u64 }/hasSl findByte /name u8:47.
+        if field /hasSl u32:0
+            return
+                tupNew:
+                    false l/dcVal: }
+                    implode b""
+                        l/l/u8:
+                            b"Expected '/name' or '/dc/<shorthand>' at "
+                            fmtSpan /line /col b", found '" /word b"'"
+                        }
+                }.
+        const l/u8/idErr checkValidIdent /name /line /col b"binding".
+        if gt len /idErr } u64:0
+            return tupNew: false l/dcVal: } /idErr }.
+        return
+            tupNew:
+                true
+                concat
+                    l/dcVal: dcShort u32:2202 } dcShort u32:316 }
+                    tokIdent /name
+                b""
+            }.
+    const l/l/u8/segs explode b"/" /word.
+    const u64/n len /segs.
+    if and ge /n u64:3 } eq get /segs sub /n u64:2 } } b"dc"
+        const tup: b l/dcVal l/u8 }/ty
+            parseSl3TypeSegs
+                slice /segs u64:0 sub /n u64:2
+                /line
+                /col.
+        if not field /ty u32:0 } return /ty.
+        const tup: b dcVal l/u8 }/sh
+            parseDcShorthand get /segs sub /n u64:1.
+        if not field /sh u32:0
+            return tupNew: false l/dcVal: } field /sh u32:2 } }.
+        return
+            tupNew:
+                true
+                concat
+                    concat
+                        l/dcVal: dcShort u32:2202 }
+                        field /ty u32:1
+                    tokAtomDc field /sh u32:1
+                b""
+            }.
+    const tup: b l/dcVal l/u8 l/u8 }/tn
+        parseSl3TypedNameWord /word /line /col.
+    if not field /tn u32:0
+        return tupNew: false l/dcVal: } field /tn u32:3 } }.
+    tupNew:
+        true
+        concat
+            concat l/dcVal: dcShort u32:2202 } field /tn u32:1
+            tokIdent field /tn u32:2
+        b""
+    }.
+
+: Parses a StageL 3 routine signature `v/RETURN/name` (strictly fixed
+: arity; no slurpy `:` in StageL 3) ->
+: `(ok, retTyToks, name, sigLine, sigCol, nextPos, errMsg)`.
+pub v/tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/parseSl3RoutineSig
+        l/lexTok/tokens u64/pos b/allowStdOverloads
+    if ge /pos len /tokens
+        return
+            tupNew:
+                false l/dcVal: } b"" u64:1 u64:1 /pos
+                b"Expected routine signature 'v/RETURN/name'"
+            }.
+    const lexTok/tok get /tokens /pos.
+    const u64/ln field /tok u32:5.
+    const u64/cl field /tok u32:6.
+    if ne field /tok u32:0 } /tokWord
+        return
+            tupNew:
+                false l/dcVal: } b"" /ln /cl /pos
+                implode b""
+                    l/l/u8:
+                        b"Expected routine signature 'v/RETURN/name' at "
+                        fmtSpan /ln /cl
+                    }
+            }.
+    const l/u8/sw field /tok u32:1.
+    const tup: b l/u8 }/afterV stripPrefixBytes /sw b"v/".
+    if field /afterV u32:0
+        const tup: b l/l/u8 }/tupCtor
+            parseTupOuterCtors field /afterV u32:1 } false.
+        if field /tupCtor u32:0
+            let u64/cur add /pos u64:1.
+            const buf/l/dcVal/elems bufNew l/dcVal: u64:4.
+            while true
+                const tup: b u64 l/u8 }/sk2
+                    skipNonDcComments /tokens /cur.
+                if not field /sk2 u32:0
+                    return
+                        tupNew:
+                            false l/dcVal: } b"" /ln /cl
+                            field /sk2 u32:1 } field /sk2 u32:2
+                        }.
+                set /cur field /sk2 u32:1.
+                if ge /cur len /tokens
+                    return
+                        tupNew:
+                            false l/dcVal: } b"" /ln /cl /cur
+                            implode b""
+                                l/l/u8:
+                                    b"Unclosed 'tup:' return type at "
+                                    fmtSpan /ln /cl
+                                }
+                        }.
+                const lexTok/nt get /tokens /cur.
+                if eq field /nt u32:0 } /tokDoubleColon
+                    const l/dcVal/retToks
+                        wrapOuterTypeCtors
+                            encodeTupleTypeTokens bufFreeze /elems
+                            field /tupCtor u32:1.
+                    const tup: b l/u8 u64 l/u8 }/sn
+                        parseAttachedTupSuffixName
+                            /tokens
+                            add /cur u64:1
+                            /nt
+                            true
+                            /allowStdOverloads.
+                    if not field /sn u32:0
+                        return
+                            tupNew:
+                                false l/dcVal: } b"" /ln /cl
+                                field /sn u32:2 } field /sn u32:3
+                            }.
+                    return
+                        tupNew:
+                            true /retToks field /sn u32:1 } /ln /cl
+                            field /sn u32:2 } b""
+                        }.
+                const tup: b l/dcVal lexTok u64 l/u8 }/el
+                    parseSl3Type /tokens /cur b"tuple slot type".
+                if not field /el u32:0
+                    return
+                        tupNew:
+                            false l/dcVal: } b"" /ln /cl
+                            field /el u32:3 } field /el u32:4
+                        }.
+                bufPush /elems field /el u32:1.
+                set /cur field /el u32:3.
+    const l/l/u8/segs explode b"/" /sw.
+    const u64/n len /segs.
+    if or lt /n u64:3 } ne get /segs u64:0 } b"v"
+        return
+            tupNew:
+                false l/dcVal: } b"" /ln /cl /pos
+                implode b""
+                    l/l/u8:
+                        b"Expected routine signature 'v/RETURN/name' at "
+                        fmtSpan /ln /cl b", found '" /sw b"'"
+                    }
+            }.
+    const l/u8/name get /segs sub /n u64:1.
+    const l/u8/idErr
+        checkRoutineDeclIdent /name /ln /cl /allowStdOverloads.
+    if gt len /idErr } u64:0
+        return tupNew: false l/dcVal: } b"" /ln /cl /pos /idErr }.
+    const tup: b l/dcVal l/u8 }/ret
+        parseSl3TypeSegs slice /segs u64:1 sub /n u64:1 } /ln /cl.
+    if not field /ret u32:0
+        return
+            tupNew:
+                false l/dcVal: } b"" /ln /cl /pos field /ret u32:2
+            }.
+    tupNew:
+        true field /ret u32:1 } /name /ln /cl add /pos u64:1 } b""
+    }.
+
+: Returns true iff `tokens[idx]` begins a named `v/RET/name` routine
+: signature in StageL 3 (rather than an inline `v/RET` anonymous call).
+pub v/b/isSl3NamedRoutineSigAt l/lexTok/tokens u64/idx
+        b/allowStdOverloads
+    if ge /idx len /tokens } return false.
+    const lexTok/tok get /tokens /idx.
+    if ne field /tok u32:0 } /tokWord } return false.
+    const l/u8/w field /tok u32:1.
+    const tup: b l/u8 }/afterV stripPrefixBytes /w b"v/".
+    if not field /afterV u32:0 } return false.
+    const tup: b l/l/u8 }/tupCtor
+        parseTupOuterCtors field /afterV u32:1 } false.
+    if not field /tupCtor u32:0
+        const tup: b l/dcVal l/u8 }/asAnon
+            parseSl3TypeSegs
+                explode b"/" field /afterV u32:1
+                field /tok u32:5
+                field /tok u32:6.
+        if field /asAnon u32:0 } return false.
+    const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/sig
+        parseSl3RoutineSig /tokens /idx /allowStdOverloads.
+    field /sig u32:0.
+
+: Parses `l/<ELEM>:` list literal opener (excluding `l/tup:`) ->
+: `(matched, ok, elemTyToks, errMsg)`.
+pub v/tup: b b l/dcVal l/u8 }/parseSl3ListOpener l/u8/word u64/line
+        u64/col
+    const tup: b l/u8 }/ss stripSuffixBytes /word b":".
+    if not field /ss u32:0
+        return tupNew: false true l/dcVal: } b"" }.
+    const l/l/u8/segs explode b"/" field /ss u32:1.
+    const u64/n len /segs.
+    if
+            or
+                lt /n u64:2
+                or
+                    ne get /segs u64:0 } b"l"
+                    eq get /segs sub /n u64:1 } } b"tup"
+        return tupNew: false true l/dcVal: } b"" }.
+    const tup: b l/dcVal l/u8 }/ty
+        parseSl3TypeSegs slice /segs u64:1 /n } /line /col.
+    if not field /ty u32:0
+        return tupNew: true false l/dcVal: } field /ty u32:2 } }.
+    tupNew: true true field /ty u32:1 } b"" }.
+
+: Matches StageL 3 unary built-in operators -> `(matched, opDc)`.
+pub v/tup: b dcVal }/matchSl3UnaryOp l/u8/word
+    const dcVal/z dcNew u64:0 u64:0.
+    if eq /word b"neg" } return tupNew: true dcShort u32:2517 }.
+    if eq /word b"bitNot" } return tupNew: true dcShort u32:2524 }.
+    if eq /word b"not" } return tupNew: true dcShort u32:2532 }.
+    if eq /word b"clz" } return tupNew: true dcShort u32:2529 }.
+    if eq /word b"ctz" } return tupNew: true dcShort u32:2530 }.
+    if eq /word b"popcnt" } return tupNew: true dcShort u32:2531 }.
+    if eq /word b"len" } return tupNew: true dcShort u32:2543 }.
+    if eq /word b"bufFreeze" } return tupNew: true dcShort u32:2585 }.
+    if eq /word b"requestCapability"
+        return tupNew: true dcShort u32:2616 }.
+    tupNew: false /z }.
+
+: Matches StageL 3 binary built-in operators -> `(matched, opDc)`.
+pub v/tup: b dcVal }/matchSl3BinaryOp l/u8/word
+    const dcVal/z dcNew u64:0 u64:0.
+    if eq /word b"add" } return tupNew: true dcShort u32:2512 }.
+    if eq /word b"sub" } return tupNew: true dcShort u32:2513 }.
+    if eq /word b"mul" } return tupNew: true dcShort u32:2514 }.
+    if eq /word b"div" } return tupNew: true dcShort u32:2515 }.
+    if eq /word b"rem" } return tupNew: true dcShort u32:2516 }.
+    if eq /word b"wrapAdd" } return tupNew: true dcShort u32:2518 }.
+    if eq /word b"wrapSub" } return tupNew: true dcShort u32:2519 }.
+    if eq /word b"wrapMul" } return tupNew: true dcShort u32:2520 }.
+    if eq /word b"bitAnd" } return tupNew: true dcShort u32:2521 }.
+    if eq /word b"bitOr" } return tupNew: true dcShort u32:2522 }.
+    if eq /word b"bitXor" } return tupNew: true dcShort u32:2523 }.
+    if eq /word b"shl" } return tupNew: true dcShort u32:2525 }.
+    if eq /word b"shr" } return tupNew: true dcShort u32:2526 }.
+    if eq /word b"rotl" } return tupNew: true dcShort u32:2527 }.
+    if eq /word b"rotr" } return tupNew: true dcShort u32:2528 }.
+    if eq /word b"and" } return tupNew: true dcShort u32:2533 }.
+    if eq /word b"or" } return tupNew: true dcShort u32:2534 }.
+    if eq /word b"eq" } return tupNew: true dcShort u32:2535 }.
+    if eq /word b"ne" } return tupNew: true dcShort u32:2536 }.
+    if eq /word b"lt" } return tupNew: true dcShort u32:2537 }.
+    if eq /word b"le" } return tupNew: true dcShort u32:2538 }.
+    if eq /word b"gt" } return tupNew: true dcShort u32:2539 }.
+    if eq /word b"ge" } return tupNew: true dcShort u32:2540 }.
+    if eq /word b"get" } return tupNew: true dcShort u32:2544 }.
+    if eq /word b"concat" } return tupNew: true dcShort u32:2546 }.
+    if eq /word b"bufFill" } return tupNew: true dcShort u32:2581 }.
+    if eq /word b"bufPush" } return tupNew: true dcShort u32:2582 }.
+    if eq /word b"bufExtend" } return tupNew: true dcShort u32:2583 }.
+    tupNew: false /z }.
+
+: Matches StageL 3 ternary built-in operators -> `(matched, opDc)`.
+pub v/tup: b dcVal }/matchSl3TernaryOp l/u8/word
+    const dcVal/z dcNew u64:0 u64:0.
+    if eq /word b"slice" } return tupNew: true dcShort u32:2545 }.
+    if eq /word b"bufSet" } return tupNew: true dcShort u32:2584 }.
+    tupNew: false /z }.

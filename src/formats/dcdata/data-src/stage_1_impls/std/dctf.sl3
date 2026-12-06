@@ -711,7 +711,7 @@ pub v/tup: b l/u8 }/unescapeDctfStringLitBytes l/u8/rawBytes
     tupNew: true bufFreeze /out } }.
 
 : Builds an atom `dcVal` token sequence (`[Dc 255, c]` when `c` is `Dc
-: 203`/`255`/`616`, else `[c]`).
+: 203`/`255`/`616`/`2239`, else `[c]`).
 : @dc l8589980665
 pub v/l/dcVal/tokAtomDc dcVal/c
     test
@@ -724,7 +724,12 @@ pub v/l/dcVal/tokAtomDc dcVal/c
         in structNew dcVal: u64:1114368 u64:0 }
         out l/dcVal: structNew dcVal: u64:1114368 u64:0 } }
     const u32/sid dcShortId /c.
-    if or eq /sid u32:203 } or eq /sid u32:255 } eq /sid u32:616
+    if
+            or
+                eq /sid u32:203
+                or
+                    eq /sid u32:255
+                    or eq /sid u32:616 } eq /sid u32:2239
         l/dcVal: dcShort u32:255 } /c }.
     else
         l/dcVal: /c }.
@@ -797,7 +802,10 @@ pub v/l/dcVal/tokEscapedLiteral dcVal/typeDc l/dcVal/payload
     bufPush /out dcShort u32:263.
     foreach dcVal/ch: /payload
         const u32/sid dcShortId /ch.
-        if or eq /sid u32:261 } eq /sid u32:255
+        if
+                or
+                    eq /sid u32:261
+                    or eq /sid u32:255 } eq /sid u32:2239
             bufPush /out dcShort u32:255.
         bufPush /out /ch.
     bufPush /out dcShort u32:261.

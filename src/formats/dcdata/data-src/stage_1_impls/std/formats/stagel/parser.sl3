@@ -1,0 +1,1097 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Module, `ns`, `use`, `struct`, `const`, `pub`, and routine top-level
+: parser for pure StageL 3 (`.sl3`).
+ns std/formats/stagel/parser.
+use std/bytes: implode }.
+use std/dctf:
+    dcVal dcNew dcShort dcBool tokAtomDc tokOptAtomDc tokIdent
+}.
+use std/formats/stagel/chars:
+    eqAsciiCi startsWithBytes endsWithBytes stripPrefixBytes
+    stripSuffixBytes findByte u64ToAscii fmtSpan checkValidIdent
+    checkTypeDeclIdent parseDcShorthand
+}.
+use std/formats/stagel/lexer:
+    lexTok tokWord tokDot tokDoubleColon tokCommentKind tokenizeSl3
+}.
+use std/formats/stagel/types:
+    parseNsSegments parseNsDeclSegments tokFilePath parseSl3Type
+    parseSl3TypedName
+}.
+use std/formats/stagel/prescan: verbSig prescanSl3ModuleVerbs }.
+use std/formats/stagel/state:
+    peekSkipCommentsIdx consumeCommentsIndentedPast expectDot
+}.
+use std/formats/stagel/exprs:
+    slState parseSl3Expr parseSl3RoutineDecl
+}.
+
+: Parses one `use <path>: <items...> }.` import ->
+: `(ok, useToks, importedLocalNames, nextPos, errMsg)`.
+pub v/tup: b l/dcVal l/l/u8 u64 l/u8 }/parseUseImport l/lexTok/tokens
+        u64/pos l/dcVal/commentsBefore
+    const lexTok/kwTok get /tokens /pos.
+    const u64/kwLine field /kwTok u32:5.
+    const u64/kwCol field /kwTok u32:6.
+    const u64/p1 add /pos u64:1.
+    if ge /p1 len /tokens
+        return
+            tupNew:
+                false l/dcVal: } l/l/u8: } /p1
+                implode b""
+                    l/l/u8:
+                        b"Expected namespace path after 'use' at "
+                        fmtSpan /kwLine /kwCol
+                    }
+            }.
+    const lexTok/pt get /tokens /p1.
+    if ne field /pt u32:0 } /tokWord
+        return
+            tupNew:
+                false l/dcVal: } l/l/u8: } /p1
+                implode b""
+                    l/l/u8:
+                        b"Expected namespace path after 'use' at "
+                        fmtSpan field /pt u32:5 } field /pt u32:6
+                    }
+            }.
+    const l/u8/rawPath field /pt u32:1.
+    const tup: b l/u8 }/ss stripSuffixBytes /rawPath b":".
+    if not field /ss u32:0
+        return
+            tupNew:
+                false l/dcVal: } l/l/u8: } /p1
+                implode b""
+                    l/l/u8:
+                        b"Expected ':' ending namespace path in 'use "
+                        /rawPath b"' at "
+                        fmtSpan field /pt u32:5 } field /pt u32:6
+                    }
+            }.
+    const tup: b l/l/u8 l/u8 }/nsSegs
+        parseNsSegments
+            field /ss u32:1
+            field /pt u32:5
+            field /pt u32:6.
+    if not field /nsSegs u32:0
+        return
+            tupNew:
+                false l/dcVal: } l/l/u8: } /p1 field /nsSegs u32:2
+            }.
+    const buf/dcVal/out bufNew dcVal: u64:32.
+    bufExtend /out /commentsBefore.
+    bufPush /out dcShort u32:2195.
+    bufExtend /out tokFilePath field /nsSegs u32:1.
+    const buf/l/u8/localNames bufNew l/u8: u64:8.
+    let u64/cur add /p1 u64:1.
+    let u64/itemCount u64:0.
+    while true
+        const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+            consumeCommentsIndentedPast /tokens /cur u64:0 false.
+        if not field /pc u32:0
+            return
+                tupNew:
+                    false l/dcVal: } l/l/u8: } field /pc u32:4
+                    field /pc u32:5
+                }.
+        set /cur field /pc u32:4.
+        if ge /cur len /tokens
+            return
+                tupNew:
+                    false l/dcVal: } l/l/u8: } /cur
+                    implode b""
+                        l/l/u8:
+                            b"Unclosed 'use' import starting at "
+                            fmtSpan /kwLine /kwCol
+                        }
+                }.
+        const lexTok/nt get /tokens /cur.
+        if eq field /nt u32:0 } /tokDoubleColon
+            set /cur add /cur u64:1.
+            break.
+        if ne field /nt u32:0 } /tokWord
+            return
+                tupNew:
+                    false l/dcVal: } l/l/u8: } /cur
+                    implode b""
+                        l/l/u8:
+                            b"Expected imported symbol name or '}' in 'use' at "
+                            fmtSpan field /nt u32:5 } field /nt u32:6
+                        }
+                }.
+        const l/u8/iw field /nt u32:1.
+        if eq /iw b"*"
+            return
+                tupNew:
+                    false l/dcVal: } l/l/u8: } /cur
+                    implode b""
+                        l/l/u8:
+                            b"Wildcard 'use' imports are disallowed at "
+                            fmtSpan field /nt u32:5 } field /nt u32:6
+                        }
+                }.
+        set /cur add /cur u64:1.
+        bufPush /out dcShort u32:2197.
+        let b/hasOrigName false.
+        let l/u8/origName b"".
+        const tup: b l/u8 }/dcp stripPrefixBytes /iw b"dc/".
+        if field /dcp u32:0
+            const tup: b dcVal l/u8 }/sh
+                parseDcShorthand field /dcp u32:1.
+            if not field /sh u32:0
+                return
+                    tupNew:
+                        false l/dcVal: } l/l/u8: } /cur
+                        field /sh u32:2
+                    }.
+            bufExtend /out tokAtomDc field /sh u32:1.
+        else
+            const l/u8/idErr
+                checkValidIdent
+                    /iw
+                    field /nt u32:5
+                    field /nt u32:6
+                    b"imported item".
+            if gt len /idErr } u64:0
+                return
+                    tupNew: false l/dcVal: } l/l/u8: } /cur /idErr }.
+            bufExtend /out tokIdent /iw.
+            set /hasOrigName true.
+            set /origName /iw.
+        const tup: b u64 }/pk peekSkipCommentsIdx /tokens /cur.
+        if
+                and
+                    field /pk u32:0
+                    and
+                        eq
+                            field
+                                get /tokens field /pk u32:1
+                                u32:0
+                            /tokWord
+                        eq
+                            field
+                                get /tokens field /pk u32:1
+                                u32:1
+                            b"as"
+            const tup: b l/dcVal b dcVal u64 l/u8 }/pcA
+                consumeCommentsIndentedPast /tokens /cur u64:0 false.
+            if not field /pcA u32:0
+                return
+                    tupNew:
+                        false l/dcVal: } l/l/u8: } field /pcA u32:4
+                        field /pcA u32:5
+                    }.
+            const u64/asIdx field /pcA u32:4.
+            const lexTok/asTok get /tokens /asIdx.
+            const u64/alIdx add /asIdx u64:1.
+            if ge /alIdx len /tokens
+                return
+                    tupNew:
+                        false l/dcVal: } l/l/u8: } /alIdx
+                        implode b""
+                            l/l/u8:
+                                b"Expected alias identifier after 'as' at "
+                                fmtSpan
+                                    field /asTok u32:5
+                                    field /asTok u32:6
+                            }
+                    }.
+            const lexTok/alTok get /tokens /alIdx.
+            if ne field /alTok u32:0 } /tokWord
+                return
+                    tupNew:
+                        false l/dcVal: } l/l/u8: } /alIdx
+                        implode b""
+                            l/l/u8:
+                                b"Expected alias identifier after 'as' at "
+                                fmtSpan
+                                    field /alTok u32:5
+                                    field /alTok u32:6
+                            }
+                    }.
+            const l/u8/aw field /alTok u32:1.
+            const l/u8/aErr
+                checkValidIdent
+                    /aw
+                    field /alTok u32:5
+                    field /alTok u32:6
+                    b"import alias".
+            if gt len /aErr } u64:0
+                return
+                    tupNew: false l/dcVal: } l/l/u8: } /alIdx /aErr }.
+            bufExtend /out tokIdent /aw.
+            bufPush /localNames /aw.
+            set /cur add /alIdx u64:1.
+        else
+            bufPush /out dcShort u32:316.
+            if /hasOrigName } bufPush /localNames /origName.
+        set /itemCount add /itemCount u64:1.
+    if eq /itemCount u64:0
+        return
+            tupNew:
+                false l/dcVal: } l/l/u8: } /cur
+                implode b""
+                    l/l/u8:
+                        b"Empty 'use' import list at "
+                        fmtSpan /kwLine /kwCol
+                    }
+            }.
+    const tup: b u64 u64 u64 l/u8 }/dt
+        expectDot /tokens /cur b"after 'use ... }'".
+    if not field /dt u32:0
+        return
+            tupNew:
+                false l/dcVal: } l/l/u8: } field /dt u32:3
+                field /dt u32:4
+            }.
+    bufPush /out dcShort u32:2196.
+    tupNew:
+        true
+        bufFreeze /out
+        bufFreeze /localNames
+        field /dt u32:3
+        b""
+    }.
+
+: Parses a StageL 3 positional `struct <name>:` declaration ->
+: `(ok, structToks, nextPos, errMsg)`.
+v/tup: b l/dcVal u64 l/u8 }/parseSl3StructDecl l/lexTok/tokens u64/pos
+        b/isPub b/hasDc dcVal/dcId l/dcVal/commentsBefore u64/declLine
+        u64/declCol
+    const u64/namePos add /pos u64:1.
+    if ge /namePos len /tokens
+        return
+            tupNew:
+                false l/dcVal: } /namePos
+                implode b""
+                    l/l/u8:
+                        b"Expected 'struct <name>:' header at "
+                        fmtSpan /declLine /declCol
+                    }
+            }.
+    const lexTok/nt get /tokens /namePos.
+    if ne field /nt u32:0 } /tokWord
+        return
+            tupNew:
+                false l/dcVal: } /namePos
+                implode b""
+                    l/l/u8:
+                        b"Expected 'struct <name>:' header at "
+                        fmtSpan field /nt u32:5 } field /nt u32:6
+                    }
+            }.
+    const l/u8/rawName field /nt u32:1.
+    const tup: b l/u8 }/ss stripSuffixBytes /rawName b":".
+    if not field /ss u32:0
+        return
+            tupNew:
+                false l/dcVal: } /namePos
+                implode b""
+                    l/l/u8:
+                        b"Expected ':' after struct identifier '"
+                        /rawName b"' at "
+                        fmtSpan field /nt u32:5 } field /nt u32:6
+                    }
+            }.
+    const l/u8/sname field /ss u32:1.
+    const l/u8/idErr
+        checkTypeDeclIdent
+            /sname
+            field /nt u32:5
+            field /nt u32:6
+            b"struct".
+    if gt len /idErr } u64:0
+        return tupNew: false l/dcVal: } /namePos /idErr }.
+    const u64/headerLine field /nt u32:5.
+    let u64/cur add /namePos u64:1.
+    const buf/dcVal/fields bufNew dcVal: u64:8.
+    let u64/fieldCount u64:0.
+    const tup: b u64 }/pk peekSkipCommentsIdx /tokens /cur.
+    if
+            and
+                field /pk u32:0
+                eq
+                    field get /tokens field /pk u32:1 } } u32:5
+                    /headerLine
+        const tup: b l/dcVal b dcVal u64 l/u8 }/pc0
+            consumeCommentsIndentedPast /tokens /cur u64:0 false.
+        if not field /pc0 u32:0
+            return
+                tupNew:
+                    false l/dcVal: } field /pc0 u32:4 } field /pc0 u32:5
+                }.
+        set /cur field /pc0 u32:4.
+        if
+                and
+                    lt /cur len /tokens
+                    eq field get /tokens /cur } u32:0 } /tokDoubleColon
+            const lexTok/bt get /tokens /cur.
+            return
+                tupNew:
+                    false l/dcVal: } /cur
+                    implode b""
+                        l/l/u8:
+                            b"Unexpected '}' after 'struct " /sname
+                            b":' at "
+                            fmtSpan field /bt u32:5 } field /bt u32:6
+                        }
+                }.
+        while true
+            const tup: b l/dcVal b dcVal u64 l/u8 }/pcI
+                consumeCommentsIndentedPast /tokens /cur u64:0 false.
+            if not field /pcI u32:0
+                return
+                    tupNew:
+                        false l/dcVal: } field /pcI u32:4
+                        field /pcI u32:5
+                    }.
+            set /cur field /pcI u32:4.
+            if ge /cur len /tokens
+                return
+                    tupNew:
+                        false l/dcVal: } /cur
+                        implode b""
+                            l/l/u8:
+                                b"Expected '.' closing inline 'struct "
+                                /sname b":' starting at "
+                                fmtSpan /declLine /declCol
+                            }
+                    }.
+            const lexTok/ft get /tokens /cur.
+            if eq field /ft u32:0 } /tokDot } break.
+            if ne field /ft u32:5 } /headerLine
+                return
+                    tupNew:
+                        false l/dcVal: } /cur
+                        implode b""
+                            l/l/u8:
+                                b"Multi-line 'struct " /sname
+                                b":' must place each field type on its own indented line"
+                            }
+                }.
+            const tup: b l/dcVal lexTok u64 l/u8 }/ty
+                parseSl3Type
+                    /tokens
+                    /cur
+                    b"positional struct slot type".
+            if not field /ty u32:0
+                return
+                    tupNew:
+                        false l/dcVal: } field /ty u32:3
+                        field /ty u32:4
+                    }.
+            bufExtend /fields field /ty u32:1.
+            set /fieldCount add /fieldCount u64:1.
+            set /cur field /ty u32:3.
+        if eq /fieldCount u64:0
+            return
+                tupNew:
+                    false l/dcVal: } /cur
+                    implode b""
+                        l/l/u8:
+                            b"Inline 'struct " /sname b":' at "
+                            fmtSpan /declLine /declCol
+                            b" must declare at least one field type"
+                        }
+                }.
+        const tup: b u64 u64 u64 l/u8 }/dt
+            expectDot /tokens /cur b"after inline 'struct' declaration".
+        if not field /dt u32:0
+            return
+                tupNew:
+                    false l/dcVal: } field /dt u32:3 } field /dt u32:4
+                }.
+        set /cur field /dt u32:3.
+    else
+        const u64/bodyCol add /declCol u64:4.
+        while true
+            const tup: b l/dcVal b dcVal u64 l/u8 }/pcL
+                consumeCommentsIndentedPast
+                    /tokens
+                    /cur
+                    /declCol
+                    false.
+            if not field /pcL u32:0
+                return
+                    tupNew:
+                        false l/dcVal: } field /pcL u32:4
+                        field /pcL u32:5
+                    }.
+            set /cur field /pcL u32:4.
+            if ge /cur len /tokens } break.
+            const lexTok/ltok get /tokens /cur.
+            if le field /ltok u32:6 } /declCol } break.
+            if ne field /ltok u32:6 } /bodyCol
+                return
+                    tupNew:
+                        false l/dcVal: } /cur
+                        implode b""
+                            l/l/u8:
+                                b"Invalid indentation at "
+                                fmtSpan
+                                    field /ltok u32:5
+                                    field /ltok u32:6
+                                b" inside 'struct " /sname
+                                b"' (expected column "
+                                u64ToAscii /bodyCol b", found column "
+                                u64ToAscii field /ltok u32:6 b")"
+                            }
+                }.
+            let u64/lineItems u64:0.
+            while true
+                const tup: b l/dcVal b dcVal u64 l/u8 }/pcF
+                    consumeCommentsIndentedPast
+                        /tokens
+                        /cur
+                        /declCol
+                        false.
+                if not field /pcF u32:0
+                    return
+                        tupNew:
+                            false l/dcVal: } field /pcF u32:4
+                            field /pcF u32:5
+                        }.
+                set /cur field /pcF u32:4.
+                if ge /cur len /tokens
+                    return
+                        tupNew:
+                            false l/dcVal: } /cur
+                            implode b""
+                                l/l/u8:
+                                    b"Expected '.' after field type inside 'struct "
+                                    /sname b"'"
+                                }
+                    }.
+                if eq field get /tokens /cur } u32:0 } /tokDot
+                    set /cur add /cur u64:1.
+                    break.
+                const tup: b l/dcVal lexTok u64 l/u8 }/ty
+                    parseSl3Type
+                        /tokens
+                        /cur
+                        b"positional struct slot type".
+                if not field /ty u32:0
+                    return
+                        tupNew:
+                            false l/dcVal: } field /ty u32:3
+                            field /ty u32:4
+                        }.
+                bufExtend /fields field /ty u32:1.
+                set /fieldCount add /fieldCount u64:1.
+                set /lineItems add /lineItems u64:1.
+                set /cur field /ty u32:3.
+            if eq /lineItems u64:0
+                return
+                    tupNew:
+                        false l/dcVal: } /cur
+                        implode b""
+                            l/l/u8:
+                                b"Empty field statement at "
+                                fmtSpan
+                                    field /ltok u32:5
+                                    field /ltok u32:6
+                            }
+                }.
+        if eq /fieldCount u64:0
+            return
+                tupNew:
+                    false l/dcVal: } /cur
+                    implode b""
+                        l/l/u8:
+                            b"Positional 'struct " /sname b"' at "
+                            fmtSpan /declLine /declCol
+                            b" must declare at least one slot type"
+                        }
+                }.
+    const l/dcVal/fFrozen bufFreeze /fields.
+    const buf/dcVal/out
+        bufNew dcVal:
+            add len /commentsBefore } add len /fFrozen } u64:10.
+    bufExtend /out /commentsBefore.
+    bufPush /out dcShort u32:2217.
+    bufPush /out dcBool /isPub.
+    bufExtend /out tokOptAtomDc /hasDc /dcId.
+    bufExtend /out tokIdent /sname.
+    bufExtend /out /fFrozen.
+    bufPush /out dcShort u32:2218.
+    tupNew: true bufFreeze /out } /cur b"" }.
+
+: Parses one top-level StageL 3 declaration starting at `st.pos`.
+v/tup: b l/dcVal slState l/u8 }/parseSl3TopDecl l/lexTok/tokens
+        slState/st l/dcVal/commentsBefore b/hasDirDc dcVal/dirDc
+    const u64/p0 field /st u32:0.
+    const lexTok/firstTok get /tokens /p0.
+    const u64/fLine field /firstTok u32:5.
+    const u64/fCol field /firstTok u32:6.
+    if ne field /firstTok u32:0 } /tokWord
+        return
+            tupNew:
+                false l/dcVal: } /st
+                implode b""
+                    l/l/u8:
+                        b"Expected top-level declaration at "
+                        fmtSpan /fLine /fCol
+                    }
+            }.
+    const l/u8/w field /firstTok u32:1.
+    if or eq /w b"brand" } or eq /w b"type" } eq /w b"enum"
+        return
+            tupNew:
+                false l/dcVal: } /st
+                implode b""
+                    l/l/u8:
+                        b"'" /w b"' declaration at "
+                        fmtSpan /fLine /fCol
+                        b" belongs to StageR 3 (.sr3)"
+                    }
+            }.
+    if eq /w b"struct"
+        const tup: b l/dcVal u64 l/u8 }/sd
+            parseSl3StructDecl
+                /tokens
+                /p0
+                false
+                /hasDirDc
+                /dirDc
+                /commentsBefore
+                /fLine
+                /fCol.
+        return
+            tupNew:
+                field /sd u32:0
+                field /sd u32:1
+                with /st u32:0 field /sd u32:2
+                field /sd u32:3
+            }.
+    if or eq /w b"ns" } eq /w b"use"
+        return
+            tupNew:
+                false l/dcVal: } /st
+                implode b""
+                    l/l/u8:
+                        b"'" /w b"' at " fmtSpan /fLine /fCol
+                        b" must precede all declarations"
+                    }
+            }.
+    if or eq /w b"let" } eq /w b"set"
+        return
+            tupNew:
+                false l/dcVal: } /st
+                implode b""
+                    l/l/u8:
+                        b"'" /w b"' at " fmtSpan /fLine /fCol
+                        b" is local-block-only and disallowed at module top level"
+                    }
+            }.
+    if eq /w b"const"
+        const u64/p1 add /p0 u64:1.
+        if and lt /p1 len /tokens } eq field get /tokens /p1 } u32:0 } /tokWord
+            const l/u8/nw field get /tokens /p1 } u32:1.
+            if startsWithBytes /nw b"v/"
+                return
+                    tupNew:
+                        false l/dcVal: } /st
+                        implode b""
+                            l/l/u8:
+                                b"Redundant 'const' before top-level '"
+                                /nw b"' at " fmtSpan /fLine /fCol
+                            }
+                    }.
+            if
+                    or
+                        eq /nw b"struct"
+                        or
+                            eq /nw b"brand"
+                            or eq /nw b"type" } eq /nw b"enum"
+                return
+                    tupNew:
+                        false l/dcVal: } /st
+                        implode b""
+                            l/l/u8:
+                                b"Redundant 'const' before '" /nw
+                                b"' at " fmtSpan /fLine /fCol
+                            }
+                    }.
+        const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
+            parseSl3TypedName /tokens /p1 b"after 'const'".
+        if not field /tn u32:0
+            return
+                tupNew:
+                    false l/dcVal: }
+                    with /st u32:0 field /tn u32:5
+                    field /tn u32:6
+                }.
+        const tup: b l/dcVal slState l/u8 }/ve
+            parseSl3Expr
+                /tokens
+                with /st u32:0 field /tn u32:5
+                false.
+        if not field /ve u32:0 } return /ve.
+        let slState/stAfter field /ve u32:2.
+        if not field /stAfter u32:5
+            const tup: b u64 u64 u64 l/u8 }/dt
+                expectDot
+                    /tokens
+                    field /stAfter u32:0
+                    b"after top-level 'const' declaration".
+            if not field /dt u32:0
+                return
+                    tupNew:
+                        false l/dcVal: }
+                        with /stAfter u32:0 field /dt u32:3
+                        field /dt u32:4
+                    }.
+            set /stAfter with /stAfter u32:0 field /dt u32:3.
+        const buf/dcVal/out
+            bufNew dcVal:
+                add
+                    len /commentsBefore
+                    add len field /ve u32:1 } u64:12.
+        bufExtend /out /commentsBefore.
+        bufPush /out dcShort u32:2199.
+        bufExtend /out tokOptAtomDc /hasDirDc /dirDc.
+        bufExtend /out field /tn u32:1.
+        bufExtend /out tokIdent field /tn u32:2.
+        bufExtend /out field /ve u32:1.
+        return tupNew: true bufFreeze /out } /stAfter b"" }.
+    if eq /w b"pub"
+        const u64/p1 add /p0 u64:1.
+        if ge /p1 len /tokens
+            return
+                tupNew:
+                    false l/dcVal: } /st
+                    implode b""
+                        l/l/u8:
+                            b"Expected declaration after 'pub' at "
+                            fmtSpan /fLine /fCol
+                        }
+                }.
+        const lexTok/nt get /tokens /p1.
+        if ne field /nt u32:0 } /tokWord
+            return
+                tupNew:
+                    false l/dcVal: } /st
+                    implode b""
+                        l/l/u8:
+                            b"Expected declaration after 'pub' at "
+                            fmtSpan field /nt u32:5 } field /nt u32:6
+                        }
+                }.
+        const l/u8/nw field /nt u32:1.
+        if eq /nw b"const"
+            return
+                tupNew:
+                    false l/dcVal: } /st
+                    implode b""
+                        l/l/u8:
+                            b"Redundant 'const' after 'pub' at "
+                            fmtSpan field /nt u32:5 } field /nt u32:6
+                        }
+            }.
+        let b/effHasDc /hasDirDc.
+        let dcVal/effDc /dirDc.
+        let u64/declPos /p1.
+        const tup: b l/u8 }/dcp stripPrefixBytes /nw b"dc/".
+        if field /dcp u32:0
+            const l/u8/shRaw field /dcp u32:1.
+            const tup: b u64 }/sl findByte /shRaw u8:47.
+            if and not field /sl u32:0 } not endsWithBytes /shRaw b":"
+                if /hasDirDc
+                    return
+                        tupNew:
+                            false l/dcVal: } /st
+                            implode b""
+                                l/l/u8:
+                                    b"Cannot specify both ': @dc' directive and inline 'pub "
+                                    /nw b"' at "
+                                    fmtSpan
+                                        field /nt u32:5
+                                        field /nt u32:6
+                                }
+                        }.
+                const tup: b dcVal l/u8 }/sh parseDcShorthand /shRaw.
+                if not field /sh u32:0
+                    return
+                        tupNew:
+                            false l/dcVal: } /st field /sh u32:2
+                        }.
+                set /effHasDc true.
+                set /effDc field /sh u32:1.
+                set /declPos add /p1 u64:1.
+        if ge /declPos len /tokens
+            return
+                tupNew:
+                    false l/dcVal: } /st
+                    implode b""
+                        l/l/u8:
+                            b"Expected declaration after 'pub' at "
+                            fmtSpan /fLine /fCol
+                        }
+                }.
+        const lexTok/dtok get /tokens /declPos.
+        if ne field /dtok u32:0 } /tokWord
+            return
+                tupNew:
+                    false l/dcVal: } /st
+                    implode b""
+                        l/l/u8:
+                            b"Expected declaration after 'pub' at "
+                            fmtSpan
+                                field /dtok u32:5
+                                field /dtok u32:6
+                        }
+                }.
+        const l/u8/dw field /dtok u32:1.
+        if or eq /dw b"brand" } or eq /dw b"type" } eq /dw b"enum"
+            return
+                tupNew:
+                    false l/dcVal: } /st
+                    implode b""
+                        l/l/u8:
+                            b"'pub " /dw b"' declaration at "
+                            fmtSpan
+                                field /dtok u32:5
+                                field /dtok u32:6
+                            b" belongs to StageR 3 (.sr3)"
+                        }
+                }.
+        if eq /dw b"struct"
+            const tup: b l/dcVal u64 l/u8 }/sd
+                parseSl3StructDecl
+                    /tokens
+                    /declPos
+                    true
+                    /effHasDc
+                    /effDc
+                    /commentsBefore
+                    /fLine
+                    /fCol.
+            return
+                tupNew:
+                    field /sd u32:0
+                    field /sd u32:1
+                    with /st u32:0 field /sd u32:2
+                    field /sd u32:3
+                }.
+        if startsWithBytes /dw b"v/"
+            return
+                parseSl3RoutineDecl
+                    /tokens
+                    with /st u32:0 /declPos
+                    true
+                    /effHasDc
+                    /effDc
+                    /commentsBefore
+                    /fCol.
+        const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
+            parseSl3TypedName /tokens /declPos b"after 'pub'".
+        if not field /tn u32:0
+            return
+                tupNew:
+                    false l/dcVal: }
+                    with /st u32:0 field /tn u32:5
+                    field /tn u32:6
+                }.
+        const tup: b l/dcVal slState l/u8 }/ve
+            parseSl3Expr
+                /tokens
+                with /st u32:0 field /tn u32:5
+                false.
+        if not field /ve u32:0 } return /ve.
+        let slState/stAfter field /ve u32:2.
+        if not field /stAfter u32:5
+            const tup: b u64 u64 u64 l/u8 }/dt
+                expectDot
+                    /tokens
+                    field /stAfter u32:0
+                    b"after 'pub' constant declaration".
+            if not field /dt u32:0
+                return
+                    tupNew:
+                        false l/dcVal: }
+                        with /stAfter u32:0 field /dt u32:3
+                        field /dt u32:4
+                    }.
+            set /stAfter with /stAfter u32:0 field /dt u32:3.
+        const buf/dcVal/out
+            bufNew dcVal:
+                add
+                    len /commentsBefore
+                    add len field /ve u32:1 } u64:12.
+        bufExtend /out /commentsBefore.
+        bufPush /out dcShort u32:2200.
+        bufExtend /out tokOptAtomDc /effHasDc /effDc.
+        bufExtend /out field /tn u32:1.
+        bufExtend /out tokIdent field /tn u32:2.
+        bufExtend /out field /ve u32:1.
+        return tupNew: true bufFreeze /out } /stAfter b"" }.
+    if startsWithBytes /w b"v/"
+        return
+            parseSl3RoutineDecl
+                /tokens
+                /st
+                false
+                /hasDirDc
+                /dirDc
+                /commentsBefore
+                /fCol.
+    tupNew:
+        false l/dcVal: } /st
+        implode b""
+            l/l/u8:
+                b"Unexpected top-level token '" /w b"' at "
+                fmtSpan /fLine /fCol
+            }
+    }.
+
+: Parses a tokenized StageL 3 `.sl3` module into `Dc 2192 .. Dc 2193`
+: Token Dcs -> `(ok, moduleTokens, errMsg)`.
+pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
+    const dcVal/zeroDc dcNew u64:0 u64:0.
+    const tup: b l/dcVal b dcVal u64 l/u8 }/pc0
+        consumeCommentsIndentedPast /tokens u64:0 u64:0 true.
+    if not field /pc0 u32:0
+        return tupNew: false l/dcVal: } field /pc0 u32:5 }.
+    const buf/dcVal/leadComments bufNew dcVal: u64:16.
+    bufExtend /leadComments field /pc0 u32:1.
+    let b/pendingHasDc field /pc0 u32:2.
+    let dcVal/pendingDc field /pc0 u32:3.
+    let u64/pos field /pc0 u32:4.
+    let b/hasNs false.
+    let l/dcVal/nsToks l/dcVal: dcShort u32:316 }.
+    let b/allowStdOverloads false.
+    if
+            and
+                lt /pos len /tokens
+                and
+                    eq field get /tokens /pos } u32:0 } /tokWord
+                    eq field get /tokens /pos } u32:1 } b"ns"
+        const lexTok/nsKw get /tokens /pos.
+        if /pendingHasDc
+            return
+                tupNew:
+                    false l/dcVal: }
+                    implode b""
+                        l/l/u8:
+                            b"': @dc' directive cannot precede 'ns' declaration at "
+                            fmtSpan
+                                field /nsKw u32:5
+                                field /nsKw u32:6
+                        }
+                }.
+        const u64/pPath add /pos u64:1.
+        if ge /pPath len /tokens
+            return
+                tupNew:
+                    false l/dcVal: }
+                    implode b""
+                        l/l/u8:
+                            b"Expected path after 'ns' at "
+                            fmtSpan
+                                field /nsKw u32:5
+                                field /nsKw u32:6
+                        }
+                }.
+        const lexTok/pt get /tokens /pPath.
+        if ne field /pt u32:0 } /tokWord
+            return
+                tupNew:
+                    false l/dcVal: }
+                    implode b""
+                        l/l/u8:
+                            b"Expected namespace path after 'ns' at "
+                            fmtSpan field /pt u32:5 } field /pt u32:6
+                        }
+                }.
+        const tup: b l/l/u8 l/u8 }/nsRes
+            parseNsDeclSegments
+                field /pt u32:1
+                field /pt u32:5
+                field /pt u32:6.
+        if not field /nsRes u32:0
+            return tupNew: false l/dcVal: } field /nsRes u32:2 }.
+        const l/l/u8/segs field /nsRes u32:1.
+        set /allowStdOverloads eqAsciiCi get /segs u64:0 } b"std".
+        const tup: b u64 u64 u64 l/u8 }/dt
+            expectDot
+                /tokens
+                add /pPath u64:1
+                b"after 'ns' declaration".
+        if not field /dt u32:0
+            return tupNew: false l/dcVal: } field /dt u32:4 }.
+        set /pos field /dt u32:3.
+        set /hasNs true.
+        set /nsToks
+            concat l/dcVal: dcShort u32:2194 } tokFilePath /segs.
+    const buf/dcVal/useToks bufNew dcVal: u64:32.
+    const buf/l/u8/importedNames bufNew l/u8: u64:16.
+    let u64/useCount u64:0.
+    let l/dcVal/carryComments l/dcVal: }.
+    while true
+        const tup: b l/dcVal b dcVal u64 l/u8 }/pcU
+            consumeCommentsIndentedPast /tokens /pos u64:0 true.
+        if not field /pcU u32:0
+            return tupNew: false l/dcVal: } field /pcU u32:5 }.
+        if field /pcU u32:2
+            if /pendingHasDc
+                return
+                    tupNew:
+                        false l/dcVal: }
+                        b"Duplicate ': @dc' directive before declaration"
+                    }.
+            set /pendingHasDc true.
+            set /pendingDc field /pcU u32:3.
+        set /pos field /pcU u32:4.
+        if ge /pos len /tokens
+            bufExtend /leadComments field /pcU u32:1.
+            break.
+        const lexTok/tok get /tokens /pos.
+        if
+                and
+                    eq field /tok u32:0 } /tokWord
+                    eq field /tok u32:1 } b"use"
+            if /pendingHasDc
+                return
+                    tupNew:
+                        false l/dcVal: }
+                        implode b""
+                            l/l/u8:
+                                b"': @dc' directive cannot precede 'use' import at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                            }
+                    }.
+            const tup: b l/dcVal l/l/u8 u64 l/u8 }/uRes
+                parseUseImport /tokens /pos field /pcU u32:1.
+            if not field /uRes u32:0
+                return tupNew: false l/dcVal: } field /uRes u32:4 }.
+            bufExtend /useToks field /uRes u32:1.
+            bufExtend /importedNames field /uRes u32:2.
+            set /useCount add /useCount u64:1.
+            set /pos field /uRes u32:3.
+            continue.
+        if gt len field /pcU u32:1 } } u64:0
+            if and eq /useCount u64:0 } not /hasNs
+                bufExtend /leadComments field /pcU u32:1.
+            else
+                set /carryComments field /pcU u32:1.
+        break.
+    const tup: b l/verbSig l/u8 }/topVerbs
+        prescanSl3ModuleVerbs
+            /tokens
+            /pos
+            bufFreeze /importedNames
+            /allowStdOverloads.
+    if not field /topVerbs u32:0
+        return tupNew: false l/dcVal: } field /topVerbs u32:2 }.
+    let slState/st
+        structNew slState:
+            /pos
+            l/l/verbSig: field /topVerbs u32:1 }
+            l/u64: }
+            l/u64: }
+            l/u64: }
+            false
+            /allowStdOverloads
+        }.
+    const buf/dcVal/itemToks bufNew dcVal: u64:128.
+    while true
+        const tup: b l/dcVal b dcVal u64 l/u8 }/pcI
+            consumeCommentsIndentedPast
+                /tokens
+                field /st u32:0
+                u64:0
+                true.
+        if not field /pcI u32:0
+            return tupNew: false l/dcVal: } field /pcI u32:5 }.
+        if gt len field /pcI u32:1 } } u64:0
+            set /carryComments concat /carryComments field /pcI u32:1.
+        if field /pcI u32:2
+            if /pendingHasDc
+                return
+                    tupNew:
+                        false l/dcVal: }
+                        b"Duplicate ': @dc' directive before declaration"
+                    }.
+            set /pendingHasDc true.
+            set /pendingDc field /pcI u32:3.
+        set /st with /st u32:0 field /pcI u32:4.
+        if ge field /st u32:0 } len /tokens
+            if /pendingHasDc
+                return
+                    tupNew:
+                        false l/dcVal: }
+                        b"Dangling ': @dc' directive at EOF without declaration"
+                    }.
+            bufExtend /itemToks /carryComments.
+            break.
+        const lexTok/dtok get /tokens field /st u32:0.
+        if ne field /dtok u32:6 } u64:1
+            return
+                tupNew:
+                    false l/dcVal: }
+                    implode b""
+                        l/l/u8:
+                            b"Unexpected indentation at "
+                            fmtSpan field /dtok u32:5 } field /dtok u32:6
+                            b" for top-level declaration (expected column 1)"
+                        }
+                }.
+        const tup: b l/dcVal slState l/u8 }/decl
+            parseSl3TopDecl
+                /tokens
+                /st
+                /carryComments
+                /pendingHasDc
+                /pendingDc.
+        if not field /decl u32:0
+            return tupNew: false l/dcVal: } field /decl u32:3 }.
+        bufExtend /itemToks field /decl u32:1.
+        set /st field /decl u32:2.
+        set /carryComments l/dcVal: }.
+        set /pendingHasDc false.
+        set /pendingDc /zeroDc.
+    const l/dcVal/lcFrozen bufFreeze /leadComments.
+    const l/dcVal/uFrozen bufFreeze /useToks.
+    const l/dcVal/itFrozen bufFreeze /itemToks.
+    const buf/dcVal/modOut
+        bufNew dcVal:
+            add
+                add len /lcFrozen } len /nsToks
+                add len /uFrozen } add len /itFrozen } u64:4.
+    bufPush /modOut dcShort u32:2192.
+    bufExtend /modOut /lcFrozen.
+    bufExtend /modOut /nsToks.
+    bufExtend /modOut /uFrozen.
+    bufExtend /modOut /itFrozen.
+    bufPush /modOut dcShort u32:2193.
+    tupNew: true bufFreeze /modOut } b"" }.
+
+: Parses raw StageL 3 `.sl3` UTF-8 bytes into `Dc 2192 .. Dc 2193`
+: Token Dcs -> `(ok, moduleTokens, errMsg)`.
+pub v/tup: b l/dcVal l/u8 }/tryParseSl3ToDcVals l/u8/source
+    const tup: b l/lexTok l/u8 }/lx tokenizeSl3 /source.
+    if not field /lx u32:0
+        return tupNew: false l/dcVal: } field /lx u32:2 }.
+    parseSl3FromLexTokens field /lx u32:1.
