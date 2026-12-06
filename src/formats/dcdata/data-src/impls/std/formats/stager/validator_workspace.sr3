@@ -166,7 +166,7 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                 set /li wrapAdd /li u64:1.
                 bufPush /out
                     srTopDecl:posStruct
-                        with /d span: with field /d span: line: /ln.
+                        with /d span: with field /d span: } line: /ln.
             case topValue srTopValueDecl/d:
                 const u64/ln
                     match get /declLines /li
@@ -175,7 +175,7 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                 set /li wrapAdd /li u64:1.
                 bufPush /out
                     srTopDecl:topValue
-                        with /d span: with field /d span: line: /ln.
+                        with /d span: with field /d span: } line: /ln.
             case routine srRoutineDecl/d:
                 const u64/ln
                     match get /declLines /li
@@ -184,7 +184,7 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                 set /li wrapAdd /li u64:1.
                 bufPush /out
                     srTopDecl:routine
-                        with /d span: with field /d span: line: /ln.
+                        with /d span: with field /d span: } line: /ln.
             case brandType srBrandDecl/d:
                 const u64/ln
                     match get /declLines /li
@@ -193,7 +193,7 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                 set /li wrapAdd /li u64:1.
                 bufPush /out
                     srTopDecl:brandType
-                        with /d span: with field /d span: line: /ln.
+                        with /d span: with field /d span: } line: /ln.
             case namedStruct srNamedStructDecl/d:
                 const u64/ln
                     match get /declLines /li
@@ -202,7 +202,7 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                 set /li wrapAdd /li u64:1.
                 bufPush /out
                     srTopDecl:namedStruct
-                        with /d span: with field /d span: line: /ln.
+                        with /d span: with field /d span: } line: /ln.
             case enumDecl srEnumDecl/d:
                 const u64/ln
                     match get /declLines /li
@@ -211,7 +211,7 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                 set /li wrapAdd /li u64:1.
                 bufPush /out
                     srTopDecl:enumDecl
-                        with /d span: with field /d span: line: /ln.
+                        with /d span: with field /d span: } line: /ln.
     with /module items: bufFreeze /out.
 
 : Parses StageL 3 `.sl3` source text into an AST `srModule`.
@@ -245,10 +245,10 @@ pub v/vParsedModRes/parseSr3SourceToModule s/source
 : propagation) on `rawModule`.
 pub v/vValidatedModRes/validateModuleWithRegistry srModule/rawModule
         l/srNsExportsEntry/nsExports l/srDcSymEntry/extraDcImports
-        b/forbidStagelInternal
+        b/forbidSlInternal
     const srModule/module lowerModuleInlineCalls /rawModule.
     const b/isSr field /module isStageR:.
-    const b/forbid or /isSr /forbidStagelInternal.
+    const b/forbid or /isSr /forbidSlInternal.
     const option/s/nsKey
         match field /module namespace:
             case some l/s/segs: option/s:some implode "//" /segs.
@@ -256,7 +256,7 @@ pub v/vValidatedModRes/validateModuleWithRegistry srModule/rawModule
     const srModuleSymReg/reg0
         structNew srModuleSymReg:
             isStageR: /isSr
-            forbidStagelInternal: /forbid
+            forbidSlInternal: /forbid
             namespaceKey: /nsKey
             valueCandidates: l/srValCandEntry: }
             routineCandidates: l/srRoutineCandEntry: }
@@ -890,7 +890,8 @@ pub v/vWorkspaceRes/parseAndValidateWorkspaceWithDialect
                 match findU64Pos /bucketIndices /gd
                     case some u64/lp: bufPush /ld /lp.
                     case none: nop.
-            bufPush /lDepsBuf structNew modDeps: deps: bufFreeze /ld }.
+            bufPush /lDepsBuf
+                structNew modDeps: deps: bufFreeze /ld } }.
         const topoState/ts
             topoSortBucket /localNames bufFreeze /lDepsBuf.
         match field /ts err:
@@ -995,9 +996,9 @@ pub v/b/exprUsesStager srExpr/expr
     const u8/k field /expr kind:.
     if eq /k /ekInt
         match field /expr intVal:
-            case i128Lit i128/_v: return true.
-            case u128Lit u128/_v: return true.
-            case intLit int/_v: return true.
+            case i128Val i128/_v: return true.
+            case u128Val u128/_v: return true.
+            case intVal int/_v: return true.
             else return false.
     if
             or

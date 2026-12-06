@@ -42,7 +42,7 @@ use std/formats/stager/ast:
 }.
 use std/formats/stager/validator_types:
     vVoidRes vTypeRes srRoutineSig srImportedRoutine srImportedSym
-    srDcSymEntry srRoutineExportEntry srNsExports formatSpan
+    srDcSymEntry srRoutineExportEntry srNsExports srTypeEnv formatSpan
     canonicalizeSrType checkSrTypeWellFormed
 }.
 use std/formats/stager/validator_decls:
@@ -371,7 +371,7 @@ pub v/vTypeRes/checkAndCanonicalizeType srModuleSymReg/reg srType/ty
         match
                 canonicalizeSrType
                     /ty
-                    regTypeEnv /reg field /reg forbidStagelInternal:
+                    regTypeEnv /reg field /reg forbidSlInternal:
                     /span
             case ok srType/ct: /ct.
             case err s/e: return vTypeRes:err /e.

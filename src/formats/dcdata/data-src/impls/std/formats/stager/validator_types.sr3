@@ -213,7 +213,7 @@ pub struct srTypeDefs:
 : nodes.
 pub struct srTypeEnv:
     b/isStageR.
-    b/forbidStagelInternal.
+    b/forbidSlInternal.
     l/srLocalTypeEntry/localStructs.
     l/srDcTypeEntry/dcStructs.
     l/srLocalTypeEntry/localNominals.
@@ -299,7 +299,7 @@ pub v/b/isStagelInternalName s/name
 
 : Returns `true` iff `ty` syntactically or canonically names a
 : `*StageLInternal` type.
-pub v/b/typeReferencesStagelInternal srType/ty
+pub v/b/typeRefsSlInternal srType/ty
     match field /ty kind:
         case structRef srTypeRef/tr:
             match /tr
@@ -315,7 +315,7 @@ pub v/b/typeReferencesStagelInternal srType/ty
                 case dcId dc/_d: false.
         else
             foreach srType/a: field /ty args:
-                if typeReferencesStagelInternal /a
+                if typeRefsSlInternal /a
                     return true.
             false.
 
@@ -401,7 +401,7 @@ pub v/srType/mkCanonNominalType srCanonTypeKey/key
 : Resolves a struct/nominal identifier or `dc/` reference in `env`.
 v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
         srSpan/span
-    const b/forbid field /env forbidStagelInternal:.
+    const b/forbid field /env forbidSlInternal:.
     const srTypeDefs/defs field /env defs:.
     match /tr
         case ident s/name:
@@ -1429,12 +1429,18 @@ pub v/srType/bridgeStage1TypeForStager srType/ty
             let buf/srType/b bufNew srType: len field /ty args:.
             foreach srType/a: field /ty args:
                 bufPush /b bridgeStage1TypeForStager /a.
-            structNew srType: kind: srTypeKind:list } args: bufFreeze /b }.
+            structNew srType:
+                kind: srTypeKind:list
+                args: bufFreeze /b
+            }.
         case tuple:
             let buf/srType/b bufNew srType: len field /ty args:.
             foreach srType/a: field /ty args:
                 bufPush /b bridgeStage1TypeForStager /a.
-            structNew srType: kind: srTypeKind:tuple } args: bufFreeze /b }.
+            structNew srType:
+                kind: srTypeKind:tuple
+                args: bufFreeze /b
+            }.
         else /ty.
 
 : Returns the fixed prefix parameter count of `sig`.

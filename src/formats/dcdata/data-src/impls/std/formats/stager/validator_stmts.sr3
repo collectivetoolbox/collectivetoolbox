@@ -44,8 +44,8 @@ use std/formats/stager/format_lit: sAtomicUnits }.
 use std/formats/stager/validator_types:
     bufPolicyLocalAllowed bufPolicyDisallowed bufPolicyStageRDirectOnly
     vVoidRes vTypeRes srPosStructDef srNamedFieldDef srNamedStructDef
-    srEnumVarDef srEnumDef srRoutineSig srResolvedCall formatSpan
-    isStagelInternalName lookupLocalTypeKey lookupDcTypeKey
+    srEnumVarDef srEnumDef srRoutineSig srResolvedCall srTypeEnv
+    formatSpan isStagelInternalName lookupLocalTypeKey lookupDcTypeKey
     findPosStructDef findNamedStructDef findEnumDef canonicalizeSrType
     typeIsOrContainsBuf typeCanBeElementWithDefs
     checkStagerValueTypeShape typesCompatible sigCheckCallArgTypes
@@ -61,7 +61,8 @@ use std/formats/stager/validator_flow:
     srNestedSummary srPendingNestedCall srBodyCtx srModValState
     srExprCheckOk vExprCheckRes vModStateRes u64ListContains
     u64ListAddUnique u64ListUnion u64ListIntersect emptyFlowState
-    flowMarkAssigned flowSetBufState flowRemoveBufs intersectFlowStates
+    flowMarkAssigned flowIsAssigned flowSetBufState flowRemoveBufs
+    intersectFlowStates
     newBodyCtx forkChildCtx lookupLocalVar lookupNestedVerb
     nameExistsInLocalOrTop pushBindingInTopScope
     checkAndCanonicalizeType unarySidAllowedIn binarySidAllowedIn
@@ -97,7 +98,7 @@ pub v/vExprCheckRes/checkSubexpr srModValState/vst srFlowState/flow
         case err s/e: vExprCheckRes:err /e.
         case ok srExprCheckOk/okv:
             vExprCheckRes:ok
-                with /okv ctx: with field /okv ctx: inTail: /prevTail.
+                with /okv ctx: with field /okv ctx: } inTail: /prevTail.
 
 : Validates direct buffer target `expr` (for `len`, `bufFreeze`,
 : `bufPush`, `bufExtend`, `get`, `bufSet`).
@@ -140,7 +141,7 @@ v/vExprCheckRes/checkLetExpr srModValState/vst srFlowState/flow
     const b/isSr field /reg isStageR:.
     const srSpan/sp field /expr span:.
     const s/name field /expr strVal:.
-    if and field /reg forbidStagelInternal: } isStagelInternalName /name
+    if and field /reg forbidSlInternal: } isStagelInternalName /name
         return
             vExprCheckRes:err
                 cat
@@ -299,7 +300,7 @@ v/vExprCheckRes/checkConstOrSetExpr srModValState/vst srFlowState/flow
     const srSpan/sp field /expr span:.
     const s/name field /expr strVal:.
     if eq field /expr kind: } /ekConst
-        if and field /reg forbidStagelInternal: } isStagelInternalName /name
+        if and field /reg forbidSlInternal: } isStagelInternalName /name
             return
                 vExprCheckRes:err
                     cat
@@ -490,7 +491,7 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst srFlowState/initFlow
         return vExprCheckRes:err /argErr.
     match field /expr sym:
         case ident s/name:
-            if and field /reg forbidStagelInternal: } isStagelInternalName /name
+            if and field /reg forbidSlInternal: } isStagelInternalName /name
                 return
                     vExprCheckRes:err
                         cat
@@ -597,7 +598,7 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst srFlowState/initFlow
                     match field /ctx selfRoutineName:
                         case some s/n: /n.
                         case none: "".
-                if and field /reg forbidStagelInternal: } field /ssig mayFault:
+                if and field /reg forbidSlInternal: } field /ssig mayFault:
                     return
                         vExprCheckRes:err
                             cat
@@ -647,7 +648,7 @@ v/vExprCheckRes/checkCallExpr srModValState/initVst srFlowState/initFlow
                     const srRoutineSig/rsig field /rc sig:.
                     if
                             and
-                                field /reg forbidStagelInternal:
+                                field /reg forbidSlInternal:
                                 or
                                     isStagelInternalName
                                         field /rc routineName:
@@ -846,7 +847,7 @@ v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                     const srSpan/rsp field /r span:.
                     if
                             and
-                                field /reg forbidStagelInternal:
+                                field /reg forbidSlInternal:
                                 isStagelInternalName /rn
                         set /preErr
                             cat
@@ -1186,7 +1187,7 @@ v/vExprCheckRes/checkBlockExpr srModValState/initVst
             case ok srExprCheckOk/vo: /vo.
     set /vst field /vok vst:.
     set /flow field /vok flow:.
-    set /ctx with field /vok ctx: inTail: /blockInTail.
+    set /ctx with field /vok ctx: } inTail: /blockInTail.
     if gt len field /vst localScopes: } } /localDepth
         match get field /vst localScopes: } /localDepth
             case none: nop.
@@ -1449,7 +1450,7 @@ v/vExprCheckRes/checkForEachExpr srModValState/initVst
     const srType/neverTy mkPrimType srTypeKind:primNever.
     const srType/voidTy mkPrimType srTypeKind:primVoid.
     const s/ename field /expr strVal:.
-    if and field /reg forbidStagelInternal: } isStagelInternalName /ename
+    if and field /reg forbidSlInternal: } isStagelInternalName /ename
         return
             vExprCheckRes:err
                 cat
@@ -1724,7 +1725,7 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
                         const s/bn field /bp name:.
                         if
                                 and
-                                    field /reg forbidStagelInternal:
+                                    field /reg forbidSlInternal:
                                     isStagelInternalName /bn
                             set /armErr
                                 cat
@@ -2333,7 +2334,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                             kind: srTypeKind:nominalRef /rawRef
                             args: l/srType: }
                         }
-                        regTypeEnv /reg field /reg forbidStagelInternal:
+                        regTypeEnv /reg field /reg forbidSlInternal:
                         /sp
                 case ok srType/ct: /ct.
                 case err s/e:
@@ -3701,7 +3702,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
     let srModValState/vst /initVst.
     const srModuleSymReg/reg field /vst reg:.
     const b/isSr field /reg isStageR:.
-    const srTypeEnv/tenv regTypeEnv /reg field /reg forbidStagelInternal:.
+    const srTypeEnv/tenv regTypeEnv /reg field /reg forbidSlInternal:.
     let buf/srType/pbuf bufNew srType: len field /r params:.
     foreach srParam/p: field /r params:
         match canonicalizeSrType field /p ty: } /tenv field /p span:
@@ -3918,7 +3919,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
         case err s/e: vModStateRes:err /e.
         case ok srExprCheckOk/bok:
             const srModValState/nvst
-                with field /bok vst: localScopes: l/srVarScope: }.
+                with field /bok vst: } localScopes: l/srVarScope: }.
             if and /isSr typeIsOrContainsBuf field /bok ty:
                 return
                     vModStateRes:err
@@ -3945,7 +3946,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
 pub v/vModStateRes/validateTopValuesAndRoutines srModValState/initVst
     let srModValState/vst /initVst.
     const srModuleSymReg/reg field /vst reg:.
-    const srTypeEnv/tenv regTypeEnv /reg field /reg forbidStagelInternal:.
+    const srTypeEnv/tenv regTypeEnv /reg field /reg forbidSlInternal:.
     match checkTopValuesAcyclic field /reg topValues:
         case err s/e: return vModStateRes:err /e.
         case ok: nop.

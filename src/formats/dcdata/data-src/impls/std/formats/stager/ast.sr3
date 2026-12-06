@@ -36,7 +36,7 @@ pub struct srComment: b/inline s/text srSpan/span.
 pub enum srSymTarget: s/ident dc/dcId.
 
 : Canonicalized `(namespace, originalName)` type key.
-pub struct srCanonTypeKey: option/s/nsKey s/name.
+pub struct srCanonTypeKey: option/s/namespace s/name.
 
 : User-defined `struct`, `brand`, `type`, or `enum` reference.
 pub enum srTypeRef: s/ident dc/dcId srCanonTypeKey/canon.
@@ -489,6 +489,18 @@ pub v/s/intToDecS int/val
         cat "-" nonNegIntToDecS neg /val.
     else
         nonNegIntToDecS /val.
+
+: Returns the static `srType` of a `srIntLit` literal.
+pub v/srType/srIntLitType srIntLit/lit
+    match /lit
+        case u8Val u8/_v: mkPrimType srTypeKind:primU8.
+        case i32Val i32/_v: mkPrimType srTypeKind:primI32.
+        case u32Val u32/_v: mkPrimType srTypeKind:primU32.
+        case i64Val i64/_v: mkPrimType srTypeKind:primI64.
+        case u64Val u64/_v: mkPrimType srTypeKind:primU64.
+        case i128Val i128/_v: mkPrimType srTypeKind:primI128.
+        case u128Val u128/_v: mkPrimType srTypeKind:primU128.
+        case intVal int/_v: mkPrimType srTypeKind:primInt.
 
 : Formats a `srIntLit` as canonical StageL 3 / StageR 3
 : `<type>:<dec>`.

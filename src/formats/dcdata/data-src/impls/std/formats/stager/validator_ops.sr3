@@ -179,7 +179,7 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
     const srRoutineSig/wsig field /winner sig:.
     if
             and
-                field /reg forbidStagelInternal:
+                field /reg forbidSlInternal:
                 or
                     isStagelInternalName field /winner routineName:
                     field /wsig mayFault:
@@ -247,7 +247,7 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
     const b/isSr field /reg isStageR:.
     match /target
         case ident s/name:
-            if and field /reg forbidStagelInternal: } isStagelInternalName /name
+            if and field /reg forbidSlInternal: } isStagelInternalName /name
                 return
                     vExprCheckRes:err
                         cat
@@ -352,7 +352,7 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                                         /ann
                                         regTypeEnv
                                             /reg
-                                            field /reg forbidStagelInternal:
+                                            field /reg forbidSlInternal:
                                         /span
                                 case err s/e: return vExprCheckRes:err /e.
                                 case ok srType/ca:
@@ -391,7 +391,63 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
     const srModuleSymReg/reg field /vst reg:.
     const b/isSr field /reg isStageR:.
     foreach srDcValEntry/tv: field /reg topDcValues:
-                if eq field /tv dcId: } /d
+        if eq field /tv dcId: } /d
+            match /optTy
+                case none: nop.
+                case some srType/ann:
+                    match
+                            canonicalizeSrType
+                                /ann
+                                regTypeEnv
+                                    /reg
+                                    field /reg forbidSlInternal:
+                                /span
+                        case err s/e: return vExprCheckRes:err /e.
+                        case ok srType/ca:
+                            if ne /ca field /tv ty:
+                                return
+                                    vExprCheckRes:err
+                                        cat
+                                            "Type annotation mismatch on Dc constant at "
+                                            formatSpan /span.
+            return
+                vExprCheckRes:ok
+                    structNew srExprCheckOk:
+                        vst: /vst
+                        flow: /flow
+                        ctx: /ctx
+                        ty: field /tv ty:
+                    }.
+    match lookupDcSym field /reg dcImports: } /d
+        case none:
+            vExprCheckRes:err
+                cat
+                    "Unresolved Dc value reference at "
+                    formatSpan /span.
+        case some srImportedSym/sym:
+            match /sym
+                case valSym srImportedVal/iv:
+                    if
+                            and
+                                field /reg forbidSlInternal:
+                                isStagelInternalName
+                                    field /iv originalName:
+                        return
+                            vExprCheckRes:err
+                                cat
+                                    "StageL-internal constant '"
+                                    field /iv originalName:
+                                    "' forbidden at "
+                                    formatSpan /span.
+                    match
+                            checkSrTypeWellFormed
+                                field /iv ty:
+                                regTypeDefs /reg
+                                /isSr
+                                /bufPolicyDisallowed
+                                /span
+                        case err s/e: return vExprCheckRes:err /e.
+                        case ok: nop.
                     match /optTy
                         case none: nop.
                         case some srType/ann:
@@ -400,105 +456,49 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                                         /ann
                                         regTypeEnv
                                             /reg
-                                            field /reg forbidStagelInternal:
+                                            field /reg forbidSlInternal:
                                         /span
-                                case err s/e: return vExprCheckRes:err /e.
+                                case err s/e:
+                                    return vExprCheckRes:err /e.
                                 case ok srType/ca:
-                                    if ne /ca field /tv ty:
+                                    if ne /ca field /iv ty:
                                         return
                                             vExprCheckRes:err
                                                 cat
                                                     "Type annotation mismatch on Dc constant at "
                                                     formatSpan /span.
-                    return
-                        vExprCheckRes:ok
-                            structNew srExprCheckOk:
-                                vst: /vst
-                                flow: /flow
-                                ctx: /ctx
-                                ty: field /tv ty:
-                            }.
-            match lookupDcSym field /reg dcImports: } /d
-                case none:
+                    const srResolvedVal/rv
+                        structNew srResolvedVal:
+                            namespace:
+                                option/s:some field /iv namespace:
+                            originalName: field /iv originalName:
+                            ty: field /iv ty:
+                            dcId: field /iv dcId:
+                        }.
+                    const srModValState/nvst
+                        with /vst
+                            resolvedValues:
+                                concat
+                                    field /vst resolvedValues:
+                                    l/srResolvedValSite:
+                                        structNew srResolvedValSite:
+                                            span: /span
+                                            target: /rv
+                                        }
+                                    }.
+                    vExprCheckRes:ok
+                        structNew srExprCheckOk:
+                            vst: /nvst
+                            flow: /flow
+                            ctx: /ctx
+                            ty: field /iv ty:
+                        }.
+                else
                     vExprCheckRes:err
                         cat
-                            "Unresolved Dc value reference at "
-                            formatSpan /span.
-                case some srImportedSym/sym:
-                    match /sym
-                        case valSym srImportedVal/iv:
-                            if
-                                    and
-                                        field /reg forbidStagelInternal:
-                                        isStagelInternalName
-                                            field /iv originalName:
-                                return
-                                    vExprCheckRes:err
-                                        cat
-                                            "StageL-internal constant '"
-                                            field /iv originalName:
-                                            "' forbidden at "
-                                            formatSpan /span.
-                            match
-                                    checkSrTypeWellFormed
-                                        field /iv ty:
-                                        regTypeDefs /reg
-                                        /isSr
-                                        /bufPolicyDisallowed
-                                        /span
-                                case err s/e: return vExprCheckRes:err /e.
-                                case ok: nop.
-                            match /optTy
-                                case none: nop.
-                                case some srType/ann:
-                                    match
-                                            canonicalizeSrType
-                                                /ann
-                                                regTypeEnv
-                                                    /reg
-                                                    field /reg forbidStagelInternal:
-                                                /span
-                                        case err s/e:
-                                            return vExprCheckRes:err /e.
-                                        case ok srType/ca:
-                                            if ne /ca field /iv ty:
-                                                return
-                                                    vExprCheckRes:err
-                                                        cat
-                                                            "Type annotation mismatch on Dc constant at "
-                                                            formatSpan /span.
-                            const srResolvedVal/rv
-                                structNew srResolvedVal:
-                                    namespace:
-                                        option/s:some field /iv namespace:
-                                    originalName: field /iv originalName:
-                                    ty: field /iv ty:
-                                    dcId: field /iv dcId:
-                                }.
-                            const srModValState/nvst
-                                with /vst
-                                    resolvedValues:
-                                        concat
-                                            field /vst resolvedValues:
-                                            l/srResolvedValSite:
-                                                structNew srResolvedValSite:
-                                                    span: /span
-                                                    target: /rv
-                                                }
-                                            }.
-                            vExprCheckRes:ok
-                                structNew srExprCheckOk:
-                                    vst: /nvst
-                                    flow: /flow
-                                    ctx: /ctx
-                                    ty: field /iv ty:
-                                }.
-                        else
-                            vExprCheckRes:err
-                                cat
-                                    "Dc reference at "
-                                    formatSpan /span
-                                    " does not refer to a constant value".
+                            "Dc reference at "
+                            formatSpan /span
+                            " does not refer to a constant value".
 
 : Validates a StageR 3 local `buf/T` variable target for `bufPush`,
 : `bufExtend`, `bufFreeze`, `bufSet`, `len`, or `get`.
@@ -690,7 +690,7 @@ pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
         match
                 canonicalizeSrType
                     /rawTargetTy
-                    regTypeEnv /reg field /reg forbidStagelInternal:
+                    regTypeEnv /reg field /reg forbidSlInternal:
                     /span
             case ok srType/ct: /ct.
             case err s/e: return vTypeRes:err /e.
@@ -1647,7 +1647,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
             else
                 isStageLInt /lty.
         const b/rValid
-            or eq /rty mkPrimType srTypeKind:primU32 } eq /rty /neverTy.
+            or eq /rty mkPrimType srTypeKind:primU32 } } } eq /rty /neverTy.
         if and /lValid /rValid
             const srType/rt
                 if or eq /lty /neverTy } and /isTot eq /rty /neverTy
@@ -1693,7 +1693,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
             else
                 isStageLUnsignedInt /lty.
         const b/rValid
-            or eq /rty mkPrimType srTypeKind:primU32 } eq /rty /neverTy.
+            or eq /rty mkPrimType srTypeKind:primU32 } } } eq /rty /neverTy.
         if and /lValid /rValid
             const srType/rt
                 if or eq /lty /neverTy } eq /rty /neverTy

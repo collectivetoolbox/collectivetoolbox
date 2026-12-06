@@ -43,7 +43,7 @@ use std/formats/stager/validator_types:
     srLocalTypeEntry srDcTypeEntry srDcNameEntry srDcSymEntry
     srValExportEntry srRoutineExportEntry srNsExports srTypeDefs
     srTypeEnv formatSpan formatParamTypes emptyNsExports
-    isStagelInternalName typeReferencesStagelInternal
+    isStagelInternalName typeRefsSlInternal
     canonKeyListContains findPosStructDef findBrandDef
     findNamedStructDef findEnumDef canonicalizeSrType
     canonicalizeSrTypeList typeContainsBufWithDefs
@@ -96,7 +96,7 @@ pub struct srResolvedEnumSite:
 : Accumulated module symbol registry produced by Passes 0-3.
 pub struct srModuleSymReg:
     b/isStageR.
-    b/forbidStagelInternal.
+    b/forbidSlInternal.
     option/s/namespaceKey.
     l/srValCandEntry/valueCandidates.
     l/srRoutineCandEntry/routineCandidates.
@@ -348,7 +348,7 @@ pub v/srTypeDefs/regTypeDefs srModuleSymReg/reg
 pub v/srTypeEnv/regTypeEnv srModuleSymReg/reg b/forbidInternal
     structNew srTypeEnv:
         isStageR: field /reg isStageR:
-        forbidStagelInternal: /forbidInternal
+        forbidSlInternal: /forbidInternal
         localStructs: field /reg localStructs:
         dcStructs: field /reg dcStructs:
         localNominals: field /reg localNominals:
@@ -659,7 +659,7 @@ pub v/vSymRegRes/seedRegFromExports srModuleSymReg/initReg
     const srTypeEnv/detachedEnv
         structNew srTypeEnv:
             isStageR: field /reg isStageR:
-            forbidStagelInternal: false
+            forbidSlInternal: false
             localStructs: l/srLocalTypeEntry: }
             dcStructs: field /reg dcStructs:
             localNominals: l/srLocalTypeEntry: }
@@ -739,8 +739,8 @@ v/vVoidRes/checkImportedTypeForReg srModuleSymReg/reg srType/ty
         srSpan/span
     if
             and
-                field /reg forbidStagelInternal:
-                typeReferencesStagelInternal /ty
+                field /reg forbidSlInternal:
+                typeRefsSlInternal /ty
         return
             vVoidRes:err
                 cat
@@ -749,7 +749,7 @@ v/vVoidRes/checkImportedTypeForReg srModuleSymReg/reg srType/ty
     match
             canonicalizeSrType
                 /ty
-                regTypeEnv /reg field /reg forbidStagelInternal:
+                regTypeEnv /reg field /reg forbidSlInternal:
                 /span
         case err s/e: vVoidRes:err /e.
         case ok srType/ct:
@@ -766,7 +766,7 @@ v/vSymRegRes/regImportSymbol srModuleSymReg/reg srImportedSym/sym
     const s/orig importedSymOrigName /sym.
     if
             and
-                field /reg forbidStagelInternal:
+                field /reg forbidSlInternal:
                 isStagelInternalName /orig
         return
             vSymRegRes:err
@@ -1004,7 +1004,7 @@ v/vSymRegRes/regImportTypeSymbol srModuleSymReg/reg srImportedSym/sym
             foreach srNamedFieldDef/nf: field /nsd fields:
                 if
                         and
-                            field /reg forbidStagelInternal:
+                            field /reg forbidSlInternal:
                             isStagelInternalName field /nf name:
                     return
                         vSymRegRes:err
@@ -1049,7 +1049,7 @@ v/vSymRegRes/regImportTypeSymbol srModuleSymReg/reg srImportedSym/sym
             foreach srEnumVarDef/vd: field /ed variants:
                 if
                         and
-                            field /reg forbidStagelInternal:
+                            field /reg forbidSlInternal:
                             isStagelInternalName field /vd name:
                     return
                         vSymRegRes:err
@@ -1245,7 +1245,7 @@ v/vSymRegRes/resolveUseItem srModuleSymReg/initReg s/targetNs
                     case dcId dc/_d: importedSymOrigName /firstSym.
     if
             and
-                field /reg forbidStagelInternal:
+                field /reg forbidSlInternal:
                 isStagelInternalName /localName
         return
             vSymRegRes:err
@@ -1323,7 +1323,7 @@ v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
     let srModuleSymReg/reg /initReg.
     if
             and
-                field /reg forbidStagelInternal:
+                field /reg forbidSlInternal:
                 isStagelInternalName /name
         return
             vSymRegRes:err
@@ -1486,7 +1486,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
         match registerTypeHeaders /initReg /items
             case ok srModuleSymReg/r: /r.
             case err s/e: return vSymRegRes:err /e.
-    const b/forbid field /reg forbidStagelInternal:.
+    const b/forbid field /reg forbidSlInternal:.
     let buf/srPosStructDef/localPos bufNew srPosStructDef: u64:8.
     let buf/srBrandDef/localBrands bufNew srBrandDef: u64:8.
     let buf/srNamedStructDef/localNamed bufNew srNamedStructDef: u64:8.
@@ -1901,7 +1901,7 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
 : Registers one top-level `const` / `pub` value onto `reg` (Pass 3).
 v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg srTopValueDecl/v
     let srModuleSymReg/reg /initReg.
-    const b/forbid field /reg forbidStagelInternal:.
+    const b/forbid field /reg forbidSlInternal:.
     const srSpan/sp field /v span:.
     const s/vname field /v name:.
     if and /forbid isStagelInternalName /vname
@@ -2051,7 +2051,7 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg srTopValueDecl/v
 : Canonicalizes and validates formal `params` of routine `rname`.
 pub v/vTypeListRes/canonicalizeRoutineParams srModuleSymReg/reg
         s/rname l/srParam/params u8/retPol
-    const b/forbid field /reg forbidStagelInternal:.
+    const b/forbid field /reg forbidSlInternal:.
     const srTypeEnv/tenv regTypeEnv /reg /forbid.
     const srTypeDefs/defs regTypeDefs /reg.
     let l/s/seenParams l/s: }.
@@ -2125,7 +2125,7 @@ pub v/vTypeListRes/canonicalizeRoutineParams srModuleSymReg/reg
 v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
         srRoutineDecl/r
     let srModuleSymReg/reg /initReg.
-    const b/forbid field /reg forbidStagelInternal:.
+    const b/forbid field /reg forbidSlInternal:.
     const srSpan/sp field /r span:.
     const s/rname field /r name:.
     if and /forbid isStagelInternalName /rname
