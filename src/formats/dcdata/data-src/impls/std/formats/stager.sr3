@@ -65,7 +65,8 @@ pub v/result/l/u8/slNormalizeSource l/u8/input
 pub v/result/l/u8/srNormalizeSource l/u8/input
     normalizeStager3 /input.
 
-: Decodes a normalized `.sli3` / `.sri3` quoted literal interior back to
+: Decodes a normalized `.sli3` / `.sri3` quoted literal interior back
+: to
 : raw bytes.
 pub v/result/l/u8/sri3DecodeLiteralBody l/u8/body
     decodeSri3LiteralBody /body.
@@ -82,7 +83,8 @@ pub v/srLintReport/srLintSource s/relPath s/source
 pub v/srLintReport/emLintSource s/relPath s/source
     lintEm3Source /relPath /source.
 
-: Lints a `.sl3`, `.sr3`, or `.em3` source file inferred from `relPath`
+: Lints a `.sl3`, `.sr3`, or `.em3` source file inferred from
+: `relPath`
 : (defaulting to StageR 3 when extensionless).
 pub v/srLintReport/lintSourceByPath s/relPath s/source
     : Reason for fallback: extensionless source snippets default to
@@ -95,8 +97,7 @@ pub v/srLintReport/combineLintReports l/srLintReport/reports
     let srLintReport/acc
         structNew srLintReport:
             filesChecked: u64:0
-            violations:
-                field lintSr3Source "" "" } violations:
+            violations: field lintSr3Source "" "" } violations:
             unwrapOrTotal: u64:0
             unwrapOrVerified: u64:0
             unwrapOrUnverified:
@@ -108,7 +109,8 @@ pub v/srLintReport/combineLintReports l/srLintReport/reports
         set /acc mergeLintReports /acc /r.
     /acc.
 
-: Decodes a StageL 3 or StageR 3 Token-Dc module into an AST `srModule`.
+: Decodes a StageL 3 or StageR 3 Token-Dc module into an AST
+: `srModule`.
 pub v/result/srModule/decodeTokenModule l/dc/tokens
     decodeModuleFromDcTokens /tokens.
 
@@ -141,7 +143,8 @@ pub v/vSourceRes/slFormatSourceStrict s/source
             match formatModuleToSl3Strict /m
                 case ok s/out: vSourceRes:ok /out.
                 case err error/_fe:
-                    vSourceRes:err "StageL 3 strict formatting failed".
+                    vSourceRes:err
+                        "StageL 3 strict formatting failed".
 
 : Parses and formats StageR 3 `.sr3` source text into strict
 : `<= 70`-column `.sr3` source text, returning `ok(formatted)` or
@@ -153,7 +156,8 @@ pub v/vSourceRes/srFormatSourceStrict s/source
             match formatModuleToSr3Strict /m
                 case ok s/out: vSourceRes:ok /out.
                 case err error/_fe:
-                    vSourceRes:err "StageR 3 strict formatting failed".
+                    vSourceRes:err
+                        "StageR 3 strict formatting failed".
 
 : Validates a mixed StageL 3 / StageR 3 multi-module workspace.
 pub v/vWorkspaceRes/validateWorkspace l/srWorkspaceInput/inputs
@@ -163,12 +167,12 @@ pub v/vWorkspaceRes/validateWorkspace l/srWorkspaceInput/inputs
 pub v/vWorkspaceRes/validateStagerWorkspace l/srWorkspaceInput/inputs
     parseAndValidateStagerWorkspace /inputs.
 
-: Scans `workspace` for unassigned `: @dc` sites and validates assigned
+: Scans `workspace` for unassigned `: @dc` sites and validates
+: assigned
 : `: @dc` / `pub dc/...` IDs.
 pub v/vUnassignedRes/scanWorkspaceDcAssignments
         srValidatedWorkspace/workspace l/s/filePaths b/onlyStructs
-    collectUnassignedAndValidateAssignedDcs
-        /workspace
+    collectUnassignedAndValidateAssignedDcs /workspace
         /filePaths
         /onlyStructs.
 
@@ -198,8 +202,10 @@ pub v/capCallRes/bundleTokenModuleDeps capClient/cli l/dc/callerTokens
         b/allowStager
     bundleDcModuleDeps /cli /callerTokens /allowStager.
 
-: End-to-end self-test exercising the `std/formats/stager` facade across
-: `.sl3`/`.sr3` formatting, `.sl3`/`.sr3`/`.em3` linting, normalization,
+: End-to-end self-test exercising the `std/formats/stager` facade
+: across
+: `.sl3`/`.sr3` formatting, `.sl3`/`.sr3`/`.em3` linting,
+: normalization,
 : workspace validation, and `: @dc` graph artifact compilation.
 v/s/checkStagerFacadeSelfTest
     test
@@ -223,11 +229,9 @@ v/s/checkStagerFacadeSelfTest
             "pub v//u32//incTwo u32//x/n"
             "    inc inc //x./n".
     const srLintReport/slRep lintSourceByPath "demo//sl.sl3" /slSrc.
-    if lintReportHasFailures /slRep
-        return "sl3 lint failed".
+    if lintReportHasFailures /slRep } return "sl3 lint failed".
     const srLintReport/srRep lintSourceByPath "demo//sr.sr3" /srSrc.
-    if lintReportHasFailures /srRep
-        return "sr3 lint failed".
+    if lintReportHasFailures /srRep } return "sr3 lint failed".
     match slFormatSourceStrict /slSrc
         case err s/e: return cat "sl3 fmt: " /e.
         case ok s/_f: nop.
@@ -243,7 +247,8 @@ v/s/checkStagerFacadeSelfTest
                 l/srWorkspaceInput:
                     structNew srWorkspaceInput:
                         sourcePath:
-                            option/s:some "stage_1_impls//demo//sl.sl3"
+                            option/s:some
+                                "stage_1_impls//demo//sl.sl3"
                         source: /slSrc
                     }
                     structNew srWorkspaceInput:
