@@ -51,7 +51,7 @@ pub v/l/l/u8/explode l/u8/sep l/u8/input
         in b"," b"a,b,c"
         out l/l/u8: b"a" b"b" b"c" }
         in b"," b",a,,b,"
-        out l/l/u8: b"" b"a" b"" b"b" b"" }
+        out l/l/u8: b"" b"a" b"" b"b" b"" ::
         in b"," b""
         out l/l/u8: b"" }
         in b"--" b"a---b"
