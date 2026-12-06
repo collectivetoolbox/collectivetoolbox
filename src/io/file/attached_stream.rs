@@ -504,20 +504,31 @@ pub(crate) fn write_apple_double_companion_bytes(
         crate::path_policy::PathTraversalPolicy::StrictSandboxed,
     )?;
     let temp_name = format!(".ctb-apple-double-{}", uuid());
+    let staged_path = companion_path
+        .parent()
+        .context("AppleDouble companion has no parent")?
+        .join(&temp_name);
     let mut staged =
-        dest_dir.create_temp_file(&parent.as_fd(), &temp_name, 0o600)?;
+        Some(dest_dir.create_temp_file(&parent.as_fd(), &temp_name, 0o600)?);
     let result = (|| -> Result<()> {
-        std::io::Write::write_all(&mut staged, apple_double_bytes)
-            .context("Failed to stage AppleDouble companion bytes")?;
-        staged
-            .sync_all()
-            .context("Failed to sync staged AppleDouble companion")?;
+        if let Some(ref mut f) = staged {
+            std::io::Write::write_all(f, apple_double_bytes)
+                .context("Failed to stage AppleDouble companion bytes")?;
+            f.sync_all()
+                .context("Failed to sync staged AppleDouble companion")?;
+        }
+        // Close the writable descriptor before setting timestamps so legacy
+        // Darwin 1.2 HFS+ `hfs_close` cannot reset `mtime` to `now`.
+        staged = None;
         if let Some((atime, mtime)) = times {
-            filetime::set_file_handle_times(&staged, Some(atime), Some(mtime))
+            filetime::set_file_times(&staged_path, atime, mtime)
                 .context("Failed to stage AppleDouble companion timestamps")?;
-            staged.sync_all().context(
-                "Failed to sync staged AppleDouble companion timestamps",
-            )?;
+            // Best-effort metadata flush: POSIX permits `fsync` on `O_RDONLY`
+            // descriptors to fail with `EBADF`/`EINVAL`, while data was already
+            // durably synced on the writable descriptor above.
+            if let Ok(ro_file) = std::fs::File::open(&staged_path) {
+                let _ = ro_file.sync_all();
+            }
         }
         dest_dir.commit_atomic_file(
             &parent.as_fd(),
@@ -1447,11 +1458,15 @@ pub fn write_windows_ads_companions_with_warnings(
                 crate::path_policy::PathTraversalPolicy::StrictSandboxed,
             )?;
             let temp_name = format!(".ctb-windows-ads-{}", uuid());
-            let mut staged = dest_dir.create_temp_file(
+            let staged_path = companion_path
+                .parent()
+                .context("Windows ADS companion has no parent")?
+                .join(&temp_name);
+            let mut staged = Some(dest_dir.create_temp_file(
                 &parent.as_fd(),
                 &temp_name,
                 0o600,
-            )?;
+            )?);
             let result = (|| -> Result<()> {
                 let mut reader = stream_source.open(&stream)?;
                 let mut hasher = ctb_formats_checksum::Sha256Stream::new();
@@ -1468,9 +1483,11 @@ pub fn write_windows_ads_companions_with_warnings(
                     total_written = total_written
                         .checked_add(u64::try_from(n)?)
                         .context("Stream size overflow")?;
-                    std::io::Write::write_all(&mut staged, chunk).context(
-                        "Failed to stage Windows ADS companion bytes",
-                    )?;
+                    if let Some(ref mut f) = staged {
+                        std::io::Write::write_all(f, chunk).context(
+                            "Failed to stage Windows ADS companion bytes",
+                        )?;
+                    }
                 }
                 ensure!(
                     total_written == *expected_size
@@ -1478,21 +1495,22 @@ pub fn write_windows_ads_companions_with_warnings(
                     "Attached stream payload does not match its descriptor: {:?}",
                     stream.to_string_lossy()
                 );
-                staged
-                    .sync_all()
-                    .context("Failed to sync staged Windows ADS companion")?;
+                if let Some(ref mut f) = staged {
+                    f.sync_all().context(
+                        "Failed to sync staged Windows ADS companion",
+                    )?;
+                }
+                staged = None;
                 if let Some((atime, mtime)) = times {
-                    filetime::set_file_handle_times(
-                        &staged,
-                        Some(atime),
-                        Some(mtime),
-                    )
-                    .context(
-                        "Failed to stage Windows ADS companion timestamps",
-                    )?;
-                    staged.sync_all().context(
-                        "Failed to sync staged Windows ADS companion timestamps",
-                    )?;
+                    filetime::set_file_times(&staged_path, atime, mtime)
+                        .context(
+                            "Failed to stage Windows ADS companion timestamps",
+                        )?;
+                    // Best-effort metadata flush (`fsync` on `O_RDONLY` may
+                    // return `EBADF`/`EINVAL` on non-Darwin POSIX kernels).
+                    if let Ok(ro_file) = std::fs::File::open(&staged_path) {
+                        let _ = ro_file.sync_all();
+                    }
                 }
                 dest_dir.commit_atomic_file(
                     &parent.as_fd(),

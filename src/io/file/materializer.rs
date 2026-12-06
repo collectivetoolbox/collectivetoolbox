@@ -2089,16 +2089,16 @@ pub fn materialize_entity_with_stream_source(
                 }
             }
 
-            // Apply ownership, permissions, and timestamps to temp file (defer flags until after rename)
+            // Sync and close the writable handle before applying metadata; on
+            // Windows and legacy Darwin 1.2 HFS+, flushing or closing a writable
+            // handle after setting timestamps resets `mtime` to `now`.
+            temp_file.sync_all()?;
+            drop(temp_file);
             #[cfg(windows)]
-            let temp_file = {
-                temp_file.sync_all()?;
-                drop(temp_file);
-                std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(true)
-                    .open(&temp_path)?
-            };
+            let temp_file = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&temp_path)?;
             let mut warnings = path_warnings;
             warnings.extend(stream_warnings);
             warnings.extend(apply_entity_metadata(
@@ -2147,9 +2147,19 @@ pub fn materialize_entity_with_stream_source(
                 None
             };
 
-            // Sync temp file and parent directory
-            temp_file.sync_all()?;
-            drop(temp_file);
+            // Sync temp file metadata and parent directory
+            #[cfg(windows)]
+            {
+                temp_file.sync_all()?;
+                drop(temp_file);
+            }
+            // Best-effort metadata flush: POSIX permits `fsync` on `O_RDONLY`
+            // descriptors (or `0o000` mode files) to fail, while payload data
+            // was already durably synced via `temp_file.sync_all()?` above.
+            #[cfg(not(windows))]
+            if let Ok(ro_file) = std::fs::File::open(&temp_path) {
+                let _ = ro_file.sync_all();
+            }
 
             #[cfg(unix)]
             sync_parent_dir_best_effort(&parent_dir_fd, &parent_dir);
