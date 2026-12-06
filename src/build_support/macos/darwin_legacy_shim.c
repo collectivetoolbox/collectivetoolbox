@@ -7084,10 +7084,14 @@ void *dlopen(const char *path, int mode) {
     if (fn != CTB_SENTINEL) {
         return CTB_DARWIN_CALL2(void *, (fn_t)fn, path, mode);
     }
-    if (path == 0
-        || strcmp(path, "/usr/lib/libSystem.B.dylib") == 0
-        || strcmp(path, "/System/Library/Frameworks/System.framework/Versions/B/System") == 0) {
+    if (path == 0) {
         return (void *)(intptr_t)-2;
+    }
+    if (strcmp(path, "/usr/lib/libSystem.B.dylib") == 0
+        || strcmp(path, "/System/Library/Frameworks/System.framework/Versions/B/System") == 0) {
+        /* Distinct from RTLD_DEFAULT (-2) so ctb_lookup_libsystem never resolves
+         * back to our own ctb_ppc_weak_shim_lookup polyfills via dlsym. */
+        return (void *)(intptr_t)-4;
     }
     typedef const void *(*add_img_t)(const char *, uint32_t);
     static void *volatile s_add_img = 0;
@@ -7207,7 +7211,10 @@ void *dlsym(void *handle, const char *symbol) {
         if (res != 0) {
             return res;
         }
-        return ctb_ppc_weak_shim_lookup(symbol);
+        if (handle == (void *)(intptr_t)-2) {
+            return ctb_ppc_weak_shim_lookup(symbol);
+        }
+        return 0;
     }
     void *fn = __atomic_load_n(&s_native, __ATOMIC_ACQUIRE);
     if (fn == 0) {
