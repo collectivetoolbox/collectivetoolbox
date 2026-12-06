@@ -2194,8 +2194,26 @@ mod tests {
     use super::*;
     use object::read::macho::{MachHeader as _, MachOFile32};
 
+    fn has_ppc_elf_cross_toolchain() -> bool {
+        let has_clang = Command::new("clang")
+            .args(["--target=powerpc-unknown-linux-gnu", "--version"])
+            .output()
+            .is_ok_and(|out| out.status.success());
+        let has_lld = Command::new(find_lld_binary())
+            .arg("--version")
+            .output()
+            .is_ok_and(|out| out.status.success());
+        has_clang && has_lld
+    }
+
     #[test]
     fn test_link_minimal_ppc_executable_and_fail_closed() {
+        if !has_ppc_elf_cross_toolchain() {
+            println!(
+                "Notice: clang/ld.lld with powerpc-unknown-linux-gnu target not available; skipping PowerPC cross-linker test."
+            );
+            return;
+        }
         let tmp = TempDirGuard::create().unwrap();
         let dir = &tmp.path;
 
@@ -2332,6 +2350,12 @@ void start(void) { (void)mystery_unaudited_fn(1); }\n",
 
     #[test]
     fn test_link_ppc_progressive_dynamic_framework_imports() {
+        if !has_ppc_elf_cross_toolchain() {
+            println!(
+                "Notice: clang/ld.lld with powerpc-unknown-linux-gnu target not available; skipping PowerPC cross-linker test."
+            );
+            return;
+        }
         let tmp = TempDirGuard::create().unwrap();
         let dir = &tmp.path;
 
