@@ -139,6 +139,10 @@ vm_cmd_screenshot() {
     local tmp_ppm="/tmp/vm-screen-tmp-$$.ppm"
 
     if [[ ! -S "$monitor_sock" ]]; then
+        if declare -F platform_screenshot >/dev/null 2>&1; then
+            platform_screenshot "$out_path"
+            return $?
+        fi
         echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
         return 1
     fi
@@ -180,7 +184,7 @@ vm_cmd_screentext() {
         out_path="$tmp_png"
     fi
 
-    if [[ ! -S "$monitor_sock" ]]; then
+    if [[ ! -S "$monitor_sock" ]] && ! declare -F platform_screenshot >/dev/null 2>&1; then
         echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
         return 1
     fi
@@ -213,6 +217,10 @@ vm_cmd_screentext() {
 vm_cmd_send_keys() {
     local monitor_sock="$1"
     shift
+    if [[ ! -S "$monitor_sock" ]] && declare -F platform_send_keys >/dev/null 2>&1; then
+        platform_send_keys "$@"
+        return $?
+    fi
     for key in "$@"; do
         vm_cmd_monitor "$monitor_sock" "sendkey $key" >/dev/null
         sleep 0.2
@@ -224,6 +232,10 @@ vm_cmd_type() {
     local text="$2"
 
     if [[ ! -S "$monitor_sock" ]]; then
+        if declare -F platform_type >/dev/null 2>&1; then
+            platform_type "$text"
+            return $?
+        fi
         echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
         return 1
     fi
@@ -411,6 +423,8 @@ vm_cmd_mouse_move() {
         _vm_vnc_pointer "$vnc_sock" "$x" "$y" 0 0 "false"
     elif [[ -n "$monitor_sock" && -S "$monitor_sock" ]]; then
         vm_cmd_monitor "$monitor_sock" "mouse_move $x $y" >/dev/null
+    elif declare -F platform_mouse_move >/dev/null 2>&1; then
+        platform_mouse_move "$x" "$y"
     else
         echo "Error: Neither VNC socket ($vnc_sock) nor monitor socket available." >&2
         return 1
@@ -437,6 +451,8 @@ vm_cmd_mouse_click() {
             vm_cmd_monitor "$monitor_sock" "mouse_button 0" >/dev/null
             sleep 0.2
         done
+    elif declare -F platform_click >/dev/null 2>&1; then
+        platform_click "$x" "$y" "$button" "$clicks"
     else
         echo "Error: Neither VNC socket ($vnc_sock) nor monitor socket available." >&2
         return 1
