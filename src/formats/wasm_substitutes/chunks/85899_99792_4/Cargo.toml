@@ -11,21 +11,6 @@ doc = false
 [dependencies]
 ctb-wasm-substitute-rt = { path = "../../../wasm_substitute_rt" }
 ctb-wasm-substitutes-dispatch = { path = "../../dispatch" }
-ctb-wasm-sub-85899-83092 = { path = "../85899_83092" }
-ctb-wasm-sub-85899-83092-1 = { path = "../85899_83092_1" }
-ctb-wasm-sub-85899-83092-2 = { path = "../85899_83092_2" }
-ctb-wasm-sub-85899-84192 = { path = "../85899_84192" }
-ctb-wasm-sub-85899-88792 = { path = "../85899_88792" }
-ctb-wasm-sub-85899-88792-1 = { path = "../85899_88792_1" }
-ctb-wasm-sub-85899-88792-2 = { path = "../85899_88792_2" }
-ctb-wasm-sub-85899-92792 = { path = "../85899_92792" }
-ctb-wasm-sub-85899-92792-1 = { path = "../85899_92792_1" }
-ctb-wasm-sub-85899-92792-2 = { path = "../85899_92792_2" }
-ctb-wasm-sub-85899-92792-3 = { path = "../85899_92792_3" }
-ctb-wasm-sub-85899-99792 = { path = "../85899_99792" }
-ctb-wasm-sub-85899-99792-2 = { path = "../85899_99792_2" }
-ctb-wasm-sub-85899-99792-3 = { path = "../85899_99792_3" }
-ctb-wasm-sub-85900-04292 = { path = "../85900_04292" }
 
 [lints.rust]
 unsafe_code = "deny"

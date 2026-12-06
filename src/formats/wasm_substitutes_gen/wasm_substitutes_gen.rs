@@ -612,7 +612,7 @@ pub fn default_repo_root() -> PathBuf {
 
 fn wasm_compiler_fingerprint_sha256() -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-substitute-compiler-v2");
+    hasher.update(b"ctb-wasm-substitute-compiler-v3");
     hasher.update(SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION.to_le_bytes());
     hasher.finalize().into()
 }
