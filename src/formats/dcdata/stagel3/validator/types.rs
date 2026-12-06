@@ -17,9 +17,8 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Dialect-parameterized type canonicalization, linear buffer shape
-//! verification, unguarded value-size cycle detection, equality support, and
-//! total widening conversion predicates.
+//! StageL 3 type canonicalization, `buf/T` placement verification, unguarded
+//! value-size cycle detection, and structural equality support.
 
 #[allow(
     unused_imports,
@@ -28,51 +27,35 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
+use super::StructDef;
 use super::super::ast::{
-    Span, StageDialect, StageLType, StructTypeRef, format_dc_shorthand,
+    Span, StageLType, StructTypeRef, format_dc_shorthand,
 };
 use super::workspace::is_stagel_internal_name;
-use super::{BrandTypeDef, EnumDef, NamedStructDef, StructDef};
 use crate::{DcChar, DcShorthand};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// Policy controlling where `buf/T` is permitted when checking type shapes.
+/// Policy controlling where `buf/T` is permitted when checking StageL 3 type
+/// shapes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BufPolicy {
-    /// StageL 3 private local/routine/struct context: `buf/T` allowed
-    /// directly, inside tuples, and inside private positional structs, while
-    /// prohibited inside `l/...` and `buf/buf/...`.
+    /// Private local/routine/struct context: `buf/T` allowed directly, inside
+    /// tuples, and inside private positional structs, while prohibited inside
+    /// `l/...` and `buf/buf/...`.
     LocalAllowed,
-    /// Public StageL 3 API / module `const` position, or any non-`let` /
-    /// nested position in StageR 3: `buf/T` is disallowed anywhere.
+    /// Public StageL 3 API or module `const` position: `buf/T` is disallowed
+    /// anywhere.
     Disallowed,
-    /// StageR 3 local `let buf/T/name` or direct `/name` buffer annotation: a
-    /// top-level `buf/T` is allowed provided `T` itself forbids `buf/T`.
-    StageRDirectBufOnly,
 }
 
-/// Borrowed canonical definition tables for type-shape, cycle, and equality
-/// checks.
-#[derive(Clone, Copy)]
-pub(super) struct TypeDefs<'a> {
-    pub(super) struct_defs: &'a BTreeMap<(Option<String>, String), StructDef>,
-    pub(super) brand_types:
-        &'a BTreeMap<(Option<String>, String), BrandTypeDef>,
-    pub(super) named_structs:
-        &'a BTreeMap<(Option<String>, String), NamedStructDef>,
-    pub(super) enums: &'a BTreeMap<(Option<String>, String), EnumDef>,
-}
-
-/// Full symbol-resolution environment used to canonicalize syntactic types.
+/// Full symbol-resolution environment used to canonicalize syntactic StageL 3
+/// types.
 #[derive(Clone, Copy)]
 pub(super) struct TypeEnv<'a> {
-    pub(super) dialect: StageDialect,
     pub(super) forbid_stagel_internal: bool,
     pub(super) local_structs: &'a HashMap<String, (Option<String>, String)>,
     pub(super) dc_structs: &'a HashMap<DcChar, (Option<String>, String)>,
-    pub(super) local_nominals: &'a HashMap<String, (Option<String>, String)>,
-    pub(super) dc_nominals: &'a HashMap<DcChar, (Option<String>, String)>,
-    pub(super) defs: TypeDefs<'a>,
+    pub(super) struct_defs: &'a BTreeMap<(Option<String>, String), StructDef>,
     pub(super) top_dc_names: &'a HashMap<DcChar, String>,
 }
 
@@ -83,13 +66,13 @@ fn canonicalize_struct_ident(
 ) -> Result<StageLType> {
     if env.forbid_stagel_internal && is_stagel_internal_name(name) {
         bail!(
-            "StageL-internal type '{name}' cannot be referenced in Stage 2/StageR module at {span}"
+            "StageL-internal type '{name}' cannot be referenced outside Stage 1 at {span}"
         );
     }
     if let Some((ns, orig)) = env.local_structs.get(name) {
         if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
             bail!(
-                "StageL-internal struct '{orig}' cannot be referenced in Stage 2/StageR module at {span}"
+                "StageL-internal struct '{orig}' cannot be referenced outside Stage 1 at {span}"
             );
         }
         return Ok(StageLType::Struct(StructTypeRef::Canonical {
@@ -97,27 +80,7 @@ fn canonicalize_struct_ident(
             name: orig.clone(),
         }));
     }
-    if env.dialect == StageDialect::StageR3
-        && let Some((ns, orig)) = env.local_nominals.get(name)
-    {
-        if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
-            bail!(
-                "StageL-internal type '{orig}' cannot be referenced in Stage 2/StageR module at {span}"
-            );
-        }
-        return Ok(StageLType::Nominal(StructTypeRef::Canonical {
-            namespace: ns.clone(),
-            name: orig.clone(),
-        }));
-    }
-    match env.dialect {
-        StageDialect::StageL3 => {
-            bail!("Unknown StageL struct type '{name}' at {span}")
-        }
-        StageDialect::StageR3 => {
-            bail!("Unknown StageR struct/nominal type '{name}' at {span}")
-        }
-    }
+    bail!("Unknown StageL struct type '{name}' at {span}")
 }
 
 fn canonicalize_struct_dc(
@@ -131,13 +94,13 @@ fn canonicalize_struct_dc(
         && is_stagel_internal_name(orig)
     {
         bail!(
-            "StageL-internal struct '{orig}' ('dc/{sh}') cannot be referenced in Stage 2/StageR module at {span}"
+            "StageL-internal struct '{orig}' ('dc/{sh}') cannot be referenced outside Stage 1 at {span}"
         );
     }
     if let Some((ns, orig)) = env.dc_structs.get(&dc) {
         if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
             bail!(
-                "StageL-internal struct '{orig}' ('dc/{sh}') cannot be referenced in Stage 2/StageR module at {span}"
+                "StageL-internal struct '{orig}' ('dc/{sh}') cannot be referenced outside Stage 1 at {span}"
             );
         }
         return Ok(StageLType::Struct(StructTypeRef::Canonical {
@@ -145,105 +108,10 @@ fn canonicalize_struct_dc(
             name: orig.clone(),
         }));
     }
-    if env.dialect == StageDialect::StageR3
-        && let Some((ns, orig)) = env.dc_nominals.get(&dc)
-    {
-        if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
-            bail!(
-                "StageL-internal type '{orig}' ('dc/{sh}') cannot be referenced in Stage 2/StageR module at {span}"
-            );
-        }
-        return Ok(StageLType::Nominal(StructTypeRef::Canonical {
-            namespace: ns.clone(),
-            name: orig.clone(),
-        }));
-    }
-    match env.dialect {
-        StageDialect::StageL3 => {
-            bail!("Unknown StageL struct Dc reference 'dc/{sh}' at {span}")
-        }
-        StageDialect::StageR3 => bail!(
-            "Unknown StageR struct/nominal Dc reference 'dc/{sh}' at {span}"
-        ),
-    }
+    bail!("Unknown StageL struct Dc reference 'dc/{sh}' at {span}")
 }
 
-fn canonicalize_nominal_ident(
-    name: &str,
-    env: &TypeEnv<'_>,
-    span: Span,
-) -> Result<StageLType> {
-    if env.forbid_stagel_internal && is_stagel_internal_name(name) {
-        bail!(
-            "StageL-internal type '{name}' is forbidden in StageR 3 at {span}"
-        );
-    }
-    if let Some((ns, orig)) = env.local_nominals.get(name) {
-        if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
-            bail!(
-                "StageL-internal type '{orig}' is forbidden in StageR 3 at {span}"
-            );
-        }
-        return Ok(StageLType::Nominal(StructTypeRef::Canonical {
-            namespace: ns.clone(),
-            name: orig.clone(),
-        }));
-    }
-    if let Some((ns, orig)) = env.local_structs.get(name) {
-        if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
-            bail!(
-                "StageL-internal struct '{orig}' is forbidden in StageR 3 at {span}"
-            );
-        }
-        return Ok(StageLType::Struct(StructTypeRef::Canonical {
-            namespace: ns.clone(),
-            name: orig.clone(),
-        }));
-    }
-    bail!("Unknown StageR nominal type '{name}' at {span}")
-}
-
-fn canonicalize_nominal_dc(
-    dc: DcChar,
-    env: &TypeEnv<'_>,
-    span: Span,
-) -> Result<StageLType> {
-    let sh = format_dc_shorthand(dc);
-    if env.forbid_stagel_internal
-        && let Some(orig) = env.top_dc_names.get(&dc)
-        && is_stagel_internal_name(orig)
-    {
-        bail!(
-            "StageL-internal type '{orig}' ('dc/{sh}') is forbidden in StageR 3 at {span}"
-        );
-    }
-    if let Some((ns, orig)) = env.dc_nominals.get(&dc) {
-        if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
-            bail!(
-                "StageL-internal type '{orig}' ('dc/{sh}') is forbidden in StageR 3 at {span}"
-            );
-        }
-        return Ok(StageLType::Nominal(StructTypeRef::Canonical {
-            namespace: ns.clone(),
-            name: orig.clone(),
-        }));
-    }
-    if let Some((ns, orig)) = env.dc_structs.get(&dc) {
-        if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
-            bail!(
-                "StageL-internal struct '{orig}' ('dc/{sh}') is forbidden in StageR 3 at {span}"
-            );
-        }
-        return Ok(StageLType::Struct(StructTypeRef::Canonical {
-            namespace: ns.clone(),
-            name: orig.clone(),
-        }));
-    }
-    bail!("Unknown StageR nominal Dc reference 'dc/{sh}' at {span}")
-}
-
-/// Canonicalizes syntactic struct and nominal references inside `ty` according
-/// to `env.dialect`.
+/// Canonicalizes syntactic struct references inside `ty`.
 pub(super) fn canonicalize_type(
     ty: &StageLType,
     env: &TypeEnv<'_>,
@@ -258,46 +126,12 @@ pub(super) fn canonicalize_type(
         | StageLType::U64
         | StageLType::Void
         | StageLType::Never => Ok(ty.clone()),
-        StageLType::I128
-        | StageLType::U128
-        | StageLType::Int
-        | StageLType::Rat
-        | StageLType::Dc
-        | StageLType::Dcs
-        | StageLType::S
-        | StageLType::Error
-        | StageLType::View
-        | StageLType::Cursor => {
-            ensure!(
-                env.dialect == StageDialect::StageR3,
-                "StageR 3 type '{ty}' is not valid in StageL 3 validator at {span}"
-            );
-            Ok(ty.clone())
-        }
         StageLType::List(inner) => Ok(StageLType::List(Box::new(
             canonicalize_type(inner, env, span)?,
         ))),
         StageLType::Buf(inner) => Ok(StageLType::Buf(Box::new(
             canonicalize_type(inner, env, span)?,
         ))),
-        StageLType::Option(inner) => {
-            ensure!(
-                env.dialect == StageDialect::StageR3,
-                "StageR 3 type '{ty}' is not valid in StageL 3 validator at {span}"
-            );
-            Ok(StageLType::Option(Box::new(canonicalize_type(
-                inner, env, span,
-            )?)))
-        }
-        StageLType::Result(inner) => {
-            ensure!(
-                env.dialect == StageDialect::StageR3,
-                "StageR 3 type '{ty}' is not valid in StageL 3 validator at {span}"
-            );
-            Ok(StageLType::Result(Box::new(canonicalize_type(
-                inner, env, span,
-            )?)))
-        }
         StageLType::Tuple(elems) => {
             let mut out = Vec::with_capacity(elems.len());
             for el in elems {
@@ -313,92 +147,31 @@ pub(super) fn canonicalize_type(
         }
         StageLType::Struct(StructTypeRef::Canonical { namespace, name }) => {
             let key = (namespace.clone(), name.clone());
-            match env.dialect {
-                StageDialect::StageL3 => {
-                    ensure!(
-                        env.defs.struct_defs.contains_key(&key),
-                        "Unresolved canonical struct '{name}' at {span}"
-                    );
-                    Ok(ty.clone())
-                }
-                StageDialect::StageR3 => {
-                    if env.defs.named_structs.contains_key(&key)
-                        || env.defs.struct_defs.contains_key(&key)
-                    {
-                        Ok(StageLType::Struct(StructTypeRef::Canonical {
-                            namespace: namespace.clone(),
-                            name: name.clone(),
-                        }))
-                    } else if env.defs.brand_types.contains_key(&key)
-                        || env.defs.enums.contains_key(&key)
-                    {
-                        Ok(StageLType::Nominal(StructTypeRef::Canonical {
-                            namespace: namespace.clone(),
-                            name: name.clone(),
-                        }))
-                    } else {
-                        bail!(
-                            "Unknown canonical struct/nominal '{name}' at {span}"
-                        );
-                    }
-                }
-            }
-        }
-        StageLType::Nominal(nref) => {
             ensure!(
-                env.dialect == StageDialect::StageR3,
-                "StageR 3 type '{ty}' is not valid in StageL 3 validator at {span}"
+                env.struct_defs.contains_key(&key),
+                "Unresolved canonical struct '{name}' at {span}"
             );
-            match nref {
-                StructTypeRef::Ident(name) => {
-                    canonicalize_nominal_ident(name, env, span)
-                }
-                StructTypeRef::Dc(dc) => {
-                    canonicalize_nominal_dc(*dc, env, span)
-                }
-                StructTypeRef::Canonical { namespace, name } => {
-                    let key = (namespace.clone(), name.clone());
-                    if env.defs.brand_types.contains_key(&key)
-                        || env.defs.enums.contains_key(&key)
-                    {
-                        Ok(StageLType::Nominal(StructTypeRef::Canonical {
-                            namespace: namespace.clone(),
-                            name: name.clone(),
-                        }))
-                    } else if env.defs.named_structs.contains_key(&key)
-                        || env.defs.struct_defs.contains_key(&key)
-                    {
-                        Ok(StageLType::Struct(StructTypeRef::Canonical {
-                            namespace: namespace.clone(),
-                            name: name.clone(),
-                        }))
-                    } else {
-                        bail!("Unknown canonical nominal '{name}' at {span}");
-                    }
-                }
-            }
+            Ok(ty.clone())
         }
     }
 }
 
 /// Returns `true` if canonical type `ty` is `buf/T` or transitively holds one
-/// inside tuples, lists, options, results, or struct/nominal fields.
+/// inside tuples, lists, or positional struct fields.
 pub(super) fn type_contains_buf_with_defs(
     ty: &StageLType,
-    defs: &TypeDefs<'_>,
+    struct_defs: &BTreeMap<(Option<String>, String), StructDef>,
 ) -> bool {
     fn visit(
         ty: &StageLType,
-        defs: &TypeDefs<'_>,
+        struct_defs: &BTreeMap<(Option<String>, String), StructDef>,
         visited: &mut HashSet<(Option<String>, String)>,
     ) -> bool {
         match ty {
             StageLType::Buf(_) => true,
-            StageLType::List(inner)
-            | StageLType::Option(inner)
-            | StageLType::Result(inner) => visit(inner, defs, visited),
+            StageLType::List(inner) => visit(inner, struct_defs, visited),
             StageLType::Tuple(elems) => {
-                elems.iter().any(|e| visit(e, defs, visited))
+                elems.iter().any(|e| visit(e, struct_defs, visited))
             }
             StageLType::Struct(StructTypeRef::Canonical {
                 namespace,
@@ -408,35 +181,9 @@ pub(super) fn type_contains_buf_with_defs(
                 if !visited.insert(key.clone()) {
                     return false;
                 }
-                let has_buf = if let Some(sdef) = defs.struct_defs.get(&key) {
-                    sdef.fields.iter().any(|f| visit(f, defs, visited))
-                } else if let Some(nsdef) = defs.named_structs.get(&key) {
-                    nsdef.fields.iter().any(|(_, f)| visit(f, defs, visited))
-                } else {
-                    false
-                };
-                visited.remove(&key);
-                has_buf
-            }
-            StageLType::Nominal(StructTypeRef::Canonical {
-                namespace,
-                name,
-            }) => {
-                let key = (namespace.clone(), name.clone());
-                if !visited.insert(key.clone()) {
-                    return false;
-                }
-                let has_buf = if let Some(bdef) = defs.brand_types.get(&key) {
-                    visit(&bdef.inner_ty, defs, visited)
-                } else if let Some(edef) = defs.enums.get(&key) {
-                    edef.variants.iter().any(|v| {
-                        v.payload
-                            .as_ref()
-                            .is_some_and(|pty| visit(pty, defs, visited))
-                    })
-                } else {
-                    false
-                };
+                let has_buf = struct_defs.get(&key).is_some_and(|sdef| {
+                    sdef.fields.iter().any(|f| visit(f, struct_defs, visited))
+                });
                 visited.remove(&key);
                 has_buf
             }
@@ -444,38 +191,23 @@ pub(super) fn type_contains_buf_with_defs(
         }
     }
     let mut visited = HashSet::new();
-    visit(ty, defs, &mut visited)
+    visit(ty, struct_defs, &mut visited)
 }
 
-/// Returns `true` if `ty` may appear inside `l/T`, `option/T`, `result/T`, or
-/// `buf/T` without violating element-shape or buffer-transitivity rules.
+/// Returns `true` if `ty` may appear inside `l/T` or `buf/T` without violating
+/// element-shape or buffer-transitivity rules.
 pub(super) fn type_can_be_element_with_defs(
     ty: &StageLType,
-    defs: &TypeDefs<'_>,
+    struct_defs: &BTreeMap<(Option<String>, String), StructDef>,
 ) -> bool {
-    ty.can_be_element() && !type_contains_buf_with_defs(ty, defs)
+    ty.can_be_element() && !type_contains_buf_with_defs(ty, struct_defs)
 }
 
-/// Validates element/field/parameter shape in positions that forbid `void`,
-/// `never`, and `buf/T` (either directly or inside compound types).
-pub(super) fn check_stager_value_type_shape(
-    ty: &StageLType,
-    defs: &TypeDefs<'_>,
-    span: Span,
-) -> Result<()> {
-    ensure!(
-        type_can_be_element_with_defs(ty, defs),
-        "Type '{ty}' at {span} is not valid as a stored value, field, parameter, or element type"
-    );
-    Ok(())
-}
-
-/// Validates whether a canonicalized type `ty` is well-formed under `dialect`
-/// and `buf_policy`.
+/// Validates whether a canonicalized StageL 3 type `ty` is well-formed under
+/// `buf_policy`.
 pub(super) fn check_type_well_formed(
     ty: &StageLType,
-    defs: &TypeDefs<'_>,
-    dialect: StageDialect,
+    struct_defs: &BTreeMap<(Option<String>, String), StructDef>,
     buf_policy: BufPolicy,
     span: Span,
 ) -> Result<()> {
@@ -488,26 +220,9 @@ pub(super) fn check_type_well_formed(
         | StageLType::U64
         | StageLType::Void
         | StageLType::Never => Ok(()),
-        StageLType::I128
-        | StageLType::U128
-        | StageLType::Int
-        | StageLType::Rat
-        | StageLType::Dc
-        | StageLType::Dcs
-        | StageLType::S
-        | StageLType::Error
-        | StageLType::View
-        | StageLType::Cursor => {
-            ensure!(
-                dialect == StageDialect::StageR3,
-                "StageR 3 type '{}' is not supported in StageL 3 validator at {span}",
-                ty.display_name()
-            );
-            Ok(())
-        }
         StageLType::List(inner) => {
             ensure!(
-                type_can_be_element_with_defs(inner, defs),
+                type_can_be_element_with_defs(inner, struct_defs),
                 "Invalid list element type '{}' in 'l/{}' at {span}",
                 inner.display_name(),
                 inner.display_name()
@@ -517,87 +232,29 @@ pub(super) fn check_type_well_formed(
             } else {
                 BufPolicy::Disallowed
             };
-            check_type_well_formed(inner, defs, dialect, inner_policy, span)
+            check_type_well_formed(inner, struct_defs, inner_policy, span)
         }
         StageLType::Buf(inner) => {
-            match dialect {
-                StageDialect::StageL3 => {
-                    ensure!(
-                        buf_policy == BufPolicy::LocalAllowed,
-                        "Local buffer type 'buf/{}' is disallowed in public constants/signatures at {span}",
-                        inner.display_name()
-                    );
-                }
-                StageDialect::StageR3 => {
-                    ensure!(
-                        buf_policy == BufPolicy::StageRDirectBufOnly,
-                        "'buf/T' type '{ty}' is not permitted in this position at {span}"
-                    );
-                }
-            }
             ensure!(
-                type_can_be_element_with_defs(inner, defs),
+                buf_policy == BufPolicy::LocalAllowed,
+                "Local buffer type 'buf/{}' is disallowed in public constants/signatures at {span}",
+                inner.display_name()
+            );
+            ensure!(
+                type_can_be_element_with_defs(inner, struct_defs),
                 "Invalid buffer element type '{}' in 'buf/{}' at {span}",
                 inner.display_name(),
                 inner.display_name()
             );
             check_type_well_formed(
                 inner,
-                defs,
-                dialect,
-                if dialect == StageDialect::StageL3 {
-                    BufPolicy::LocalAllowed
-                } else {
-                    BufPolicy::Disallowed
-                },
-                span,
-            )
-        }
-        StageLType::Option(inner) => {
-            ensure!(
-                dialect == StageDialect::StageR3,
-                "StageR 3 type '{}' is not supported in StageL 3 validator at {span}",
-                ty.display_name()
-            );
-            ensure!(
-                type_can_be_element_with_defs(inner, defs),
-                "Invalid option element type '{}' in 'option/{}' at {span}",
-                inner.display_name(),
-                inner.display_name()
-            );
-            check_type_well_formed(
-                inner,
-                defs,
-                dialect,
-                BufPolicy::Disallowed,
-                span,
-            )
-        }
-        StageLType::Result(inner) => {
-            ensure!(
-                dialect == StageDialect::StageR3,
-                "StageR 3 type '{}' is not supported in StageL 3 validator at {span}",
-                ty.display_name()
-            );
-            ensure!(
-                *inner.as_ref() == StageLType::Void
-                    || type_can_be_element_with_defs(inner, defs),
-                "Invalid result ok type '{}' in 'result/{}' at {span}",
-                inner.display_name(),
-                inner.display_name()
-            );
-            check_type_well_formed(
-                inner,
-                defs,
-                dialect,
-                BufPolicy::Disallowed,
+                struct_defs,
+                BufPolicy::LocalAllowed,
                 span,
             )
         }
         StageLType::Tuple(elems) => {
-            let slot_policy = if dialect == StageDialect::StageR3
-                || buf_policy == BufPolicy::Disallowed
-            {
+            let slot_policy = if buf_policy == BufPolicy::Disallowed {
                 BufPolicy::Disallowed
             } else {
                 BufPolicy::LocalAllowed
@@ -609,31 +266,19 @@ pub(super) fn check_type_well_formed(
                     el.display_name(),
                     ty.display_name()
                 );
-                if dialect == StageDialect::StageR3 {
-                    ensure!(
-                        !el.is_or_contains_buf(),
-                        "'buf/T' cannot be stored inside compound type '{ty}' at {span}"
-                    );
-                }
-                check_type_well_formed(el, defs, dialect, slot_policy, span)?;
+                check_type_well_formed(el, struct_defs, slot_policy, span)?;
             }
             Ok(())
         }
         StageLType::Struct(StructTypeRef::Canonical { namespace, name }) => {
             let key = (namespace.clone(), name.clone());
-            let known = match dialect {
-                StageDialect::StageL3 => defs.struct_defs.contains_key(&key),
-                StageDialect::StageR3 => {
-                    defs.named_structs.contains_key(&key)
-                        || defs.struct_defs.contains_key(&key)
-                }
-            };
-            ensure!(known, "Unknown struct type '{name}' at {span}");
-            if dialect == StageDialect::StageR3
-                || buf_policy == BufPolicy::Disallowed
-            {
+            ensure!(
+                struct_defs.contains_key(&key),
+                "Unknown struct type '{name}' at {span}"
+            );
+            if buf_policy == BufPolicy::Disallowed {
                 ensure!(
-                    !type_contains_buf_with_defs(ty, defs),
+                    !type_contains_buf_with_defs(ty, struct_defs),
                     "Struct '{name}' containing local buffer 'buf/T' is disallowed in this position at {span}"
                 );
             }
@@ -645,36 +290,14 @@ pub(super) fn check_type_well_formed(
                 ty.display_name()
             )
         }
-        StageLType::Nominal(StructTypeRef::Canonical { namespace, name }) => {
-            ensure!(
-                dialect == StageDialect::StageR3,
-                "StageR 3 type '{}' is not supported in StageL 3 validator at {span}",
-                ty.display_name()
-            );
-            let key = (namespace.clone(), name.clone());
-            ensure!(
-                defs.brand_types.contains_key(&key)
-                    || defs.enums.contains_key(&key),
-                "Unknown nominal type '{name}' at {span}"
-            );
-            ensure!(
-                !type_contains_buf_with_defs(ty, defs),
-                "Nominal type '{name}' cannot contain 'buf/T' at {span}"
-            );
-            Ok(())
-        }
-        StageLType::Nominal(_) => {
-            bail!(
-                "StageR 3 or uncanonicalized nominal type '{}' at {span}",
-                ty.display_name()
-            )
-        }
     }
 }
 
 /// Rejects unguarded (infinite-size) recursive value-type cycles across
-/// `struct_defs`, `brand_types`, `named_structs`, and `enums`.
-pub(super) fn check_unguarded_type_cycles(defs: &TypeDefs<'_>) -> Result<()> {
+/// positional `struct_defs`.
+pub(super) fn check_unguarded_type_cycles(
+    struct_defs: &BTreeMap<(Option<String>, String), StructDef>,
+) -> Result<()> {
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum Mark {
         Visiting,
@@ -689,10 +312,6 @@ pub(super) fn check_unguarded_type_cycles(defs: &TypeDefs<'_>) -> Result<()> {
             StageLType::Struct(StructTypeRef::Canonical {
                 namespace,
                 name,
-            })
-            | StageLType::Nominal(StructTypeRef::Canonical {
-                namespace,
-                name,
             }) => {
                 out.push((namespace.clone(), name.clone()));
             }
@@ -701,9 +320,6 @@ pub(super) fn check_unguarded_type_cycles(defs: &TypeDefs<'_>) -> Result<()> {
                     collect_direct_edges(el, out);
                 }
             }
-            StageLType::Option(inner) | StageLType::Result(inner) => {
-                collect_direct_edges(inner, out);
-            }
             // `List(T)` and `Buf(T)` are heap-indirected sequence headers and break value-size cycles.
             _ => {}
         }
@@ -711,7 +327,7 @@ pub(super) fn check_unguarded_type_cycles(defs: &TypeDefs<'_>) -> Result<()> {
 
     fn dfs(
         key: &(Option<String>, String),
-        defs: &TypeDefs<'_>,
+        struct_defs: &BTreeMap<(Option<String>, String), StructDef>,
         marks: &mut HashMap<(Option<String>, String), Mark>,
         stack: &mut Vec<String>,
     ) -> Result<()> {
@@ -720,13 +336,9 @@ pub(super) fn check_unguarded_type_cycles(defs: &TypeDefs<'_>) -> Result<()> {
                 Mark::Visited => return Ok(()),
                 Mark::Visiting => {
                     stack.push(key.1.clone());
-                    let sp = defs
-                        .struct_defs
+                    let sp = struct_defs
                         .get(key)
                         .map(|d| d.span)
-                        .or_else(|| defs.named_structs.get(key).map(|d| d.span))
-                        .or_else(|| defs.brand_types.get(key).map(|d| d.span))
-                        .or_else(|| defs.enums.get(key).map(|d| d.span))
                         // Reason for fallback: Default 1:1 span only if definition table is missing.
                         .unwrap_or(Span { line: 1, col: 1 });
                     bail!(
@@ -739,28 +351,13 @@ pub(super) fn check_unguarded_type_cycles(defs: &TypeDefs<'_>) -> Result<()> {
         marks.insert(key.clone(), Mark::Visiting);
         stack.push(key.1.clone());
         let mut edges = Vec::new();
-        if let Some(sdef) = defs.struct_defs.get(key) {
+        if let Some(sdef) = struct_defs.get(key) {
             for f in &sdef.fields {
                 collect_direct_edges(f, &mut edges);
             }
         }
-        if let Some(nsdef) = defs.named_structs.get(key) {
-            for (_, fty) in &nsdef.fields {
-                collect_direct_edges(fty, &mut edges);
-            }
-        }
-        if let Some(bdef) = defs.brand_types.get(key) {
-            collect_direct_edges(&bdef.inner_ty, &mut edges);
-        }
-        if let Some(edef) = defs.enums.get(key) {
-            for v in &edef.variants {
-                if let Some(ref pty) = v.payload {
-                    collect_direct_edges(pty, &mut edges);
-                }
-            }
-        }
         for target in edges {
-            dfs(&target, defs, marks, stack)?;
+            dfs(&target, struct_defs, marks, stack)?;
         }
         let _ = stack.pop();
         marks.insert(key.clone(), Mark::Visited);
@@ -769,15 +366,9 @@ pub(super) fn check_unguarded_type_cycles(defs: &TypeDefs<'_>) -> Result<()> {
 
     let mut marks = HashMap::new();
     let mut stack = Vec::new();
-    for key in defs
-        .struct_defs
-        .keys()
-        .chain(defs.named_structs.keys())
-        .chain(defs.brand_types.keys())
-        .chain(defs.enums.keys())
-    {
+    for key in struct_defs.keys() {
         if !marks.contains_key(key) {
-            dfs(key, defs, &mut marks, &mut stack)?;
+            dfs(key, struct_defs, &mut marks, &mut stack)?;
         }
     }
     Ok(())
@@ -802,16 +393,14 @@ pub(super) fn types_compatible(
     actual == expected || *actual == StageLType::Never
 }
 
-/// Returns `true` if `ty` supports structural `eq` / `ne` under `dialect`.
+/// Returns `true` if `ty` supports structural `eq` / `ne` in StageL 3.
 pub(super) fn type_supports_eq(
     ty: &StageLType,
-    defs: &TypeDefs<'_>,
-    dialect: StageDialect,
+    struct_defs: &BTreeMap<(Option<String>, String), StructDef>,
 ) -> bool {
     fn visit(
         ty: &StageLType,
-        defs: &TypeDefs<'_>,
-        dialect: StageDialect,
+        struct_defs: &BTreeMap<(Option<String>, String), StructDef>,
         visiting: &mut HashSet<(Option<String>, String)>,
     ) -> bool {
         match ty {
@@ -821,31 +410,10 @@ pub(super) fn type_supports_eq(
             | StageLType::U32
             | StageLType::I64
             | StageLType::U64 => true,
-            StageLType::I128
-            | StageLType::U128
-            | StageLType::Int
-            | StageLType::Rat
-            | StageLType::Dc
-            | StageLType::Dcs
-            | StageLType::S
-            | StageLType::Error => dialect == StageDialect::StageR3,
-            StageLType::Void
-            | StageLType::Never
-            | StageLType::Buf(_)
-            | StageLType::View
-            | StageLType::Cursor => false,
-            StageLType::List(inner) => visit(inner, defs, dialect, visiting),
-            StageLType::Option(inner) => {
-                dialect == StageDialect::StageR3
-                    && visit(inner, defs, dialect, visiting)
-            }
-            StageLType::Result(inner) => {
-                dialect == StageDialect::StageR3
-                    && (**inner == StageLType::Void
-                        || visit(inner, defs, dialect, visiting))
-            }
+            StageLType::Void | StageLType::Never | StageLType::Buf(_) => false,
+            StageLType::List(inner) => visit(inner, struct_defs, visiting),
             StageLType::Tuple(elems) => {
-                elems.iter().all(|e| visit(e, defs, dialect, visiting))
+                elems.iter().all(|e| visit(e, struct_defs, visiting))
             }
             StageLType::Struct(StructTypeRef::Canonical {
                 namespace,
@@ -855,119 +423,19 @@ pub(super) fn type_supports_eq(
                 if !visiting.insert(key.clone()) {
                     return true;
                 }
-                let ok = if let Some(nsdef) = defs.named_structs.get(&key) {
-                    dialect == StageDialect::StageR3
-                        && nsdef
-                            .fields
-                            .iter()
-                            .all(|(_, fty)| visit(fty, defs, dialect, visiting))
-                } else if let Some(sdef) = defs.struct_defs.get(&key) {
+                let ok = struct_defs.get(&key).is_some_and(|sdef| {
                     sdef.fields
                         .iter()
-                        .all(|fty| visit(fty, defs, dialect, visiting))
-                } else {
-                    false
-                };
+                        .all(|fty| visit(fty, struct_defs, visiting))
+                });
                 visiting.remove(&key);
                 ok
             }
-            StageLType::Nominal(StructTypeRef::Canonical {
-                namespace,
-                name,
-            }) => {
-                if dialect != StageDialect::StageR3 {
-                    return false;
-                }
-                let key = (namespace.clone(), name.clone());
-                if !visiting.insert(key.clone()) {
-                    return true;
-                }
-                let ok = if let Some(bdef) = defs.brand_types.get(&key) {
-                    visit(&bdef.inner_ty, defs, dialect, visiting)
-                } else if let Some(edef) = defs.enums.get(&key) {
-                    edef.variants.iter().all(|v| {
-                        v.payload.as_ref().is_none_or(|pty| {
-                            visit(pty, defs, dialect, visiting)
-                        })
-                    })
-                } else {
-                    false
-                };
-                visiting.remove(&key);
-                ok
-            }
-            StageLType::Struct(_) | StageLType::Nominal(_) => false,
+            StageLType::Struct(_) => false,
         }
     }
     let mut visiting = HashSet::new();
-    visit(ty, defs, dialect, &mut visiting)
-}
-
-/// Returns `true` when `conv <src> <dst>` in StageR 3 is statically lossless
-/// (direct return type `dst` rather than `result/dst`).
-pub(crate) fn is_stager_widening_conv(
-    src: &StageLType,
-    dst: &StageLType,
-) -> bool {
-    if src == dst {
-        return true;
-    }
-    match (src, dst) {
-        (
-            StageLType::U8,
-            StageLType::I32
-            | StageLType::U32
-            | StageLType::I64
-            | StageLType::U64
-            | StageLType::I128
-            | StageLType::U128
-            | StageLType::Int
-            | StageLType::Rat,
-        ) => true,
-        (
-            StageLType::I32,
-            StageLType::I64
-            | StageLType::I128
-            | StageLType::Int
-            | StageLType::Rat,
-        ) => true,
-        (
-            StageLType::U32,
-            StageLType::I64
-            | StageLType::U64
-            | StageLType::I128
-            | StageLType::U128
-            | StageLType::Int
-            | StageLType::Rat,
-        ) => true,
-        (
-            StageLType::I64,
-            StageLType::I128 | StageLType::Int | StageLType::Rat,
-        ) => true,
-        (
-            StageLType::U64,
-            StageLType::I128
-            | StageLType::U128
-            | StageLType::Int
-            | StageLType::Rat,
-        ) => true,
-        (
-            StageLType::I128 | StageLType::U128,
-            StageLType::Int | StageLType::Rat,
-        ) => true,
-        (StageLType::Int, StageLType::Rat) => true,
-        (StageLType::List(inner), StageLType::Dcs)
-            if **inner == StageLType::Dc =>
-        {
-            true
-        }
-        (StageLType::Dcs, StageLType::List(inner))
-            if **inner == StageLType::Dc =>
-        {
-            true
-        }
-        _ => false,
-    }
+    visit(ty, struct_defs, &mut visiting)
 }
 
 /// Unifies two operand types satisfying `pred` with `never` bottom propagation.
@@ -1005,59 +473,5 @@ where
             );
             Ok(lty.clone())
         }
-    }
-}
-
-/// Maps well-known Stage 1 carrier structs (`std/i128::i128Val`, `std/u128::u128Val`,
-/// `std/bigint::bigInt`, `std/rat::ratVal`, `std/dctf::dcVal`) to native StageR 3
-/// primitive types (`i128`, `u128`, `int`, `rat`, `dc`), recursing in `l/T` and `tup`.
-#[must_use]
-pub(crate) fn bridge_stage1_type_for_stager(ty: &StageLType) -> StageLType {
-    match ty {
-        StageLType::Struct(StructTypeRef::Canonical {
-            namespace: Some(ns),
-            name,
-        }) => match (ns.as_str(), name.as_str()) {
-            ("std/i128", "i128Val") => StageLType::I128,
-            ("std/u128", "u128Val") => StageLType::U128,
-            ("std/bigint", "bigInt") => StageLType::Int,
-            ("std/rat", "ratVal") => StageLType::Rat,
-            ("std/dctf", "dcVal") => StageLType::Dc,
-            _ => ty.clone(),
-        },
-        StageLType::List(inner) => {
-            StageLType::List(Box::new(bridge_stage1_type_for_stager(inner)))
-        }
-        StageLType::Tuple(elems) => StageLType::Tuple(
-            elems.iter().map(bridge_stage1_type_for_stager).collect(),
-        ),
-        _ => ty.clone(),
-    }
-}
-
-/// Inverse of [`bridge_stage1_type_for_stager`]: maps StageR 3 primitive types
-/// backed by Stage 1 carriers (`i128`, `u128`, `int`, `rat`, `dc`) back to
-/// canonical Stage 1 struct types, recursing in `l/T` and `tup`.
-#[must_use]
-pub(crate) fn unbridge_stager_type_for_stage1(ty: &StageLType) -> StageLType {
-    let stage1_struct = |ns: &str, name: &str| {
-        StageLType::Struct(StructTypeRef::Canonical {
-            namespace: Some(ns.to_owned()),
-            name: name.to_owned(),
-        })
-    };
-    match ty {
-        StageLType::I128 => stage1_struct("std/i128", "i128Val"),
-        StageLType::U128 => stage1_struct("std/u128", "u128Val"),
-        StageLType::Int => stage1_struct("std/bigint", "bigInt"),
-        StageLType::Rat => stage1_struct("std/rat", "ratVal"),
-        StageLType::Dc => stage1_struct("std/dctf", "dcVal"),
-        StageLType::List(inner) => {
-            StageLType::List(Box::new(unbridge_stager_type_for_stage1(inner)))
-        }
-        StageLType::Tuple(elems) => StageLType::Tuple(
-            elems.iter().map(unbridge_stager_type_for_stage1).collect(),
-        ),
-        _ => ty.clone(),
     }
 }

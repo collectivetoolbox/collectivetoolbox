@@ -52,9 +52,9 @@ pub use runner::{
 };
 
 use super::ast::{
-    BinaryOp, BlockItem, Expr, RoutineDecl, Span, StageDialect, StageLType,
-    StructTypeRef, SymbolTarget, TernaryOp, TestExpected, TopDecl,
-    TopValueDecl, TypedIntLit, UnaryOp,
+    BinaryOp, BlockItem, Expr, RoutineDecl, Span, StageLType, StructTypeRef,
+    SymbolTarget, TernaryOp, TestExpected, TopDecl, TopValueDecl, TypedIntLit,
+    UnaryOp,
 };
 use super::rust_codegen::{
     analyze_block_captures, sanitize_ident, stagel_params_slug,
@@ -202,12 +202,6 @@ pub(crate) fn compile_workspace_internal(
     workspace: &ValidatedWorkspace,
     emit_test_dispatcher: bool,
 ) -> Result<(DcMstring, Vec<CompiledTestMeta>)> {
-    for vm in &workspace.modules {
-        ensure!(
-            vm.module.dialect == StageDialect::StageL3,
-            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-        );
-    }
     let lowered_ws = workspace.lowered_for_execution();
     let mut compiler = WorkspaceWasmCompiler::new(&lowered_ws)?;
     compiler.compile_all(emit_test_dispatcher)
@@ -224,21 +218,7 @@ fn stagel_wasm_valtype(ty: &StageLType) -> Option<WasmValType> {
         | StageLType::Tuple(_)
         | StageLType::Struct(_) => Some(WasmValType::I32),
         StageLType::I64 | StageLType::U64 => Some(WasmValType::I64),
-        StageLType::Void
-        | StageLType::Never
-        | StageLType::I128
-        | StageLType::U128
-        | StageLType::Int
-        | StageLType::Rat
-        | StageLType::Dc
-        | StageLType::Dcs
-        | StageLType::S
-        | StageLType::Error
-        | StageLType::View
-        | StageLType::Cursor
-        | StageLType::Option(_)
-        | StageLType::Result(_)
-        | StageLType::Nominal(_) => None,
+        StageLType::Void | StageLType::Never => None,
     }
 }
 
@@ -490,7 +470,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                         let sig = RoutineSig {
                             return_type: ret_ty,
                             params,
-                            is_slurpy: false,
                             is_pub: r.is_pub,
                             dc_id: r.dc_id,
                             may_fault: false,
@@ -505,13 +484,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                         }
                     }
                     TopDecl::Struct(_) | TopDecl::Comment(_) => {}
-                    TopDecl::BrandType(_)
-                    | TopDecl::NamedStruct(_)
-                    | TopDecl::Enum(_) => {
-                        bail!(
-                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                        );
-                    }
                 }
             }
         }
@@ -1288,13 +1260,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                         fctx.fb
                             .i64_const(i64::from_le_bytes(v.to_le_bytes()))?;
                     }
-                    TypedIntLit::I128(_)
-                    | TypedIntLit::U128(_)
-                    | TypedIntLit::Int(_) => {
-                        bail!(
-                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                        )
-                    }
                 }
                 Ok(value.stage_l_type())
             }
@@ -1446,7 +1411,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 ..
             } => self.emit_ternary_expr(fctx, *op, first, second, third),
             Expr::Conv {
-                total: false,
                 expr: inner,
                 target_ty,
                 ..
@@ -1456,26 +1420,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 target_ty,
                 ..
             } => self.emit_bitcast_expr(fctx, inner, target_ty),
-            Expr::Conv { total: true, .. }
-            | Expr::DctsString { .. }
-            | Expr::DcLit { .. }
-            | Expr::NamedStructNew { .. }
-            | Expr::EnumVariant { .. }
-            | Expr::OptionNone { .. }
-            | Expr::OptionSome { .. }
-            | Expr::ResultOk { .. }
-            | Expr::ResultErr { .. }
-            | Expr::ErrorTag { .. }
-            | Expr::NamedField { .. }
-            | Expr::NamedWith { .. }
-            | Expr::WrapNominal { .. }
-            | Expr::UnwrapNominal { .. }
-            | Expr::Match { .. }
-            | Expr::Propagate { .. } => {
-                bail!(
-                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                )
-            }
         }
     }
 
@@ -2201,7 +2145,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             let sig = RoutineSig {
                 return_type: self.canon_type(fctx.mod_idx, &nr.return_type)?,
                 params: canon_params,
-                is_slurpy: false,
                 is_pub: false,
                 dc_id: nr.dc_id,
                 may_fault: false,
@@ -2797,20 +2740,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 fctx.fb.call(fn_idx)?;
                 Ok(op_ty)
             }
-            UnaryOp::TotalNeg
-            | UnaryOp::IsSome
-            | UnaryOp::IsNone
-            | UnaryOp::IsOk
-            | UnaryOp::IsErr
-            | UnaryOp::ByteLen
-            | UnaryOp::DcFromU128
-            | UnaryOp::U128FromDc
-            | UnaryOp::DcsFromS
-            | UnaryOp::SFromDcs => {
-                bail!(
-                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                )
-            }
         }
     }
 
@@ -3036,24 +2965,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 fctx.fb.call(f)?;
                 Ok(StageLType::Void)
             }
-            BinaryOp::TotalAdd
-            | BinaryOp::TotalSub
-            | BinaryOp::TotalMul
-            | BinaryOp::TotalDiv
-            | BinaryOp::TotalMod
-            | BinaryOp::TotalTruncRem
-            | BinaryOp::TotalShl
-            | BinaryOp::TotalShr
-            | BinaryOp::TotalGet
-            | BinaryOp::UnwrapOr
-            | BinaryOp::OkOr
-            | BinaryOp::MakeRat
-            | BinaryOp::Explode
-            | BinaryOp::Implode => {
-                bail!(
-                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                )
-            }
         }
     }
 
@@ -3120,11 +3031,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 )?;
                 fctx.fb.call(f)?;
                 Ok(StageLType::Void)
-            }
-            TernaryOp::TotalSlice | TernaryOp::TotalBufSet => {
-                bail!(
-                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                )
             }
         }
     }
@@ -3654,7 +3560,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                                         &r.return_type,
                                     )?,
                                     params: canon_params,
-                                    is_slurpy: false,
                                     is_pub: false,
                                     dc_id: r.dc_id,
                                     may_fault: false,
@@ -3711,20 +3616,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     UnaryOp::RequestCapability => {
                         StageLType::List(Box::new(StageLType::U8))
                     }
-                    UnaryOp::TotalNeg
-                    | UnaryOp::IsSome
-                    | UnaryOp::IsNone
-                    | UnaryOp::IsOk
-                    | UnaryOp::IsErr
-                    | UnaryOp::ByteLen
-                    | UnaryOp::DcFromU128
-                    | UnaryOp::U128FromDc
-                    | UnaryOp::DcsFromS
-                    | UnaryOp::SFromDcs => {
-                        bail!(
-                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                        )
-                    }
                 })
             }
             Expr::Binary {
@@ -3772,24 +3663,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     },
                     BinaryOp::BufFill => StageLType::Buf(Box::new(lty)),
                     BinaryOp::BufPush | BinaryOp::BufExtend => StageLType::Void,
-                    BinaryOp::TotalAdd
-                    | BinaryOp::TotalSub
-                    | BinaryOp::TotalMul
-                    | BinaryOp::TotalDiv
-                    | BinaryOp::TotalMod
-                    | BinaryOp::TotalTruncRem
-                    | BinaryOp::TotalShl
-                    | BinaryOp::TotalShr
-                    | BinaryOp::TotalGet
-                    | BinaryOp::UnwrapOr
-                    | BinaryOp::OkOr
-                    | BinaryOp::MakeRat
-                    | BinaryOp::Explode
-                    | BinaryOp::Implode => {
-                        bail!(
-                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                        )
-                    }
                 })
             }
             Expr::Ternary {
@@ -3809,15 +3682,9 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                 Ok(match op {
                     TernaryOp::Slice => t1,
                     TernaryOp::BufSet => StageLType::Void,
-                    TernaryOp::TotalSlice | TernaryOp::TotalBufSet => {
-                        bail!(
-                            "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                        )
-                    }
                 })
             }
             Expr::Conv {
-                total: false,
                 expr: inner,
                 target_ty,
                 ..
@@ -3831,26 +3698,6 @@ impl<'a> WorkspaceWasmCompiler<'a> {
                     return Ok(StageLType::Never);
                 }
                 self.canon_type(fctx.mod_idx, target_ty)
-            }
-            Expr::Conv { total: true, .. }
-            | Expr::DctsString { .. }
-            | Expr::DcLit { .. }
-            | Expr::NamedStructNew { .. }
-            | Expr::EnumVariant { .. }
-            | Expr::OptionNone { .. }
-            | Expr::OptionSome { .. }
-            | Expr::ResultOk { .. }
-            | Expr::ResultErr { .. }
-            | Expr::ErrorTag { .. }
-            | Expr::NamedField { .. }
-            | Expr::NamedWith { .. }
-            | Expr::WrapNominal { .. }
-            | Expr::UnwrapNominal { .. }
-            | Expr::Match { .. }
-            | Expr::Propagate { .. } => {
-                bail!(
-                    "Direct WebAssembly codegen from StageR 3 (.sr3) is not yet implemented"
-                )
             }
         }
     }
@@ -3961,11 +3808,7 @@ fn workspace_has_nested_routines(workspace: &ValidatedWorkspace) -> bool {
                         return true;
                     }
                 }
-                TopDecl::Struct(_)
-                | TopDecl::Comment(_)
-                | TopDecl::BrandType(_)
-                | TopDecl::NamedStruct(_)
-                | TopDecl::Enum(_) => {}
+                TopDecl::Struct(_) | TopDecl::Comment(_) => {}
             }
         }
     }

@@ -37,8 +37,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::ast::{
-    BinaryOp, BlockItem, Expr, Module, RoutineDecl, Span, StageDialect,
-    StageLType, StructTypeRef, SymbolTarget, TernaryOp, TestExpected, TopDecl,
+    BinaryOp, BlockItem, Expr, Module, RoutineDecl, Span, StageLType,
+    StructTypeRef, SymbolTarget, TernaryOp, TestExpected, TopDecl,
     TopValueDecl, TypedIntLit, UnaryOp,
 };
 use super::parser::parse_module;
@@ -104,10 +104,6 @@ pub fn transpile_module_to_rust(
     module: &Module,
     options: &RustTranspileOptions,
 ) -> Result<String> {
-    ensure!(
-        module.dialect == StageDialect::StageL3,
-        "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
-    );
     let validated = validate_module(module)?;
     transpile_validated_module_to_rust(&validated, options)
 }
@@ -134,12 +130,6 @@ pub fn transpile_workspace_to_rust(
     workspace: &ValidatedWorkspace,
     options: &RustTranspileOptions,
 ) -> Result<String> {
-    for vm in &workspace.modules {
-        ensure!(
-            vm.module.dialect == StageDialect::StageL3,
-            "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
-        );
-    }
     let lowered_ws = workspace.lowered_for_execution();
     let workspace = &lowered_ws;
     let ws_index = WorkspaceRoutineIndex::build(workspace);
@@ -595,20 +585,7 @@ fn rust_type_copy_cheap(ty: &StageLType) -> bool {
         StageLType::Never
         | StageLType::List(_)
         | StageLType::Buf(_)
-        | StageLType::Struct(_)
-        | StageLType::I128
-        | StageLType::U128
-        | StageLType::Int
-        | StageLType::Rat
-        | StageLType::Dc
-        | StageLType::Dcs
-        | StageLType::S
-        | StageLType::Error
-        | StageLType::View
-        | StageLType::Cursor
-        | StageLType::Option(_)
-        | StageLType::Result(_)
-        | StageLType::Nominal(_) => false,
+        | StageLType::Struct(_) => false,
     }
 }
 
@@ -1054,38 +1031,6 @@ pub(super) fn stagel_type_slug(ty: &StageLType) -> String {
                 format!("st_dc_{}", sanitize_ident(&dc.to_string()))
             }
         },
-        StageLType::I128 => String::from("i128"),
-        StageLType::U128 => String::from("u128"),
-        StageLType::Int => String::from("int"),
-        StageLType::Rat => String::from("rat"),
-        StageLType::Dc => String::from("dc"),
-        StageLType::Dcs => String::from("dcs"),
-        StageLType::S => String::from("s"),
-        StageLType::Error => String::from("error"),
-        StageLType::View => String::from("view"),
-        StageLType::Cursor => String::from("cursor"),
-        StageLType::Option(inner) => format!("opt_{}", stagel_type_slug(inner)),
-        StageLType::Result(inner) => format!("res_{}", stagel_type_slug(inner)),
-        StageLType::Nominal(sref) => match sref {
-            StructTypeRef::Canonical {
-                namespace: Some(ns),
-                name,
-            } => format!(
-                "nom_ns_{}_{}",
-                sanitize_ident(ns),
-                sanitize_ident(name)
-            ),
-            StructTypeRef::Canonical {
-                namespace: None,
-                name,
-            } => format!("nom_loc_{}", sanitize_ident(name)),
-            StructTypeRef::Ident(name) => {
-                format!("nom_id_{}", sanitize_ident(name))
-            }
-            StructTypeRef::Dc(dc) => {
-                format!("nom_dc_{}", sanitize_ident(&dc.to_string()))
-            }
-        },
     }
 }
 
@@ -1441,7 +1386,6 @@ impl WorkspaceRoutineIndex {
                         let sig = RoutineSig {
                             return_type: ret_ty,
                             params,
-                            is_slurpy: false,
                             is_pub: r.is_pub,
                             dc_id: r.dc_id,
                             may_fault: false,
@@ -1463,11 +1407,7 @@ impl WorkspaceRoutineIndex {
                         }
                         routine_idx = routine_idx.saturating_add(1);
                     }
-                    TopDecl::Struct(_)
-                    | TopDecl::Comment(_)
-                    | TopDecl::BrandType(_)
-                    | TopDecl::NamedStruct(_)
-                    | TopDecl::Enum(_) => {}
+                    TopDecl::Struct(_) | TopDecl::Comment(_) => {}
                 }
             }
             mod_idents.push(mod_ident);
@@ -1562,21 +1502,6 @@ impl WorkspaceRoutineIndex {
                 }
             }
             StageLType::Struct(_) => format!("{rt_prefix}SlUnresolvedStruct"),
-            StageLType::I128
-            | StageLType::U128
-            | StageLType::Int
-            | StageLType::Rat
-            | StageLType::Dc
-            | StageLType::Dcs
-            | StageLType::S
-            | StageLType::Error
-            | StageLType::View
-            | StageLType::Cursor
-            | StageLType::Option(_)
-            | StageLType::Result(_)
-            | StageLType::Nominal(_) => {
-                format!("{rt_prefix}SlUnsupportedStageRType")
-            }
         }
     }
 }
@@ -3491,7 +3416,6 @@ impl<'a> ModuleEmitter<'a> {
                 ..
             } => self.emit_ternary(*op, first, second, third, indent_level),
             Expr::Conv {
-                total: false,
                 expr: inner,
                 target_ty,
                 ..
@@ -3501,26 +3425,6 @@ impl<'a> ModuleEmitter<'a> {
                 target_ty,
                 ..
             } => self.emit_bitcast(inner, target_ty, indent_level),
-            Expr::Conv { total: true, .. }
-            | Expr::DctsString { .. }
-            | Expr::DcLit { .. }
-            | Expr::NamedStructNew { .. }
-            | Expr::EnumVariant { .. }
-            | Expr::OptionNone { .. }
-            | Expr::OptionSome { .. }
-            | Expr::ResultOk { .. }
-            | Expr::ResultErr { .. }
-            | Expr::ErrorTag { .. }
-            | Expr::NamedField { .. }
-            | Expr::NamedWith { .. }
-            | Expr::WrapNominal { .. }
-            | Expr::UnwrapNominal { .. }
-            | Expr::Match { .. }
-            | Expr::Propagate { .. } => {
-                bail!(
-                    "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
-                )
-            }
         }
     }
 
@@ -3735,7 +3639,6 @@ impl<'a> ModuleEmitter<'a> {
                     .iter()
                     .map(|p| self.canon_type(&p.ty))
                     .collect(),
-                is_slurpy: false,
                 is_pub: false,
                 dc_id: None,
                 may_fault: false,
@@ -4083,20 +3986,6 @@ impl<'a> ModuleEmitter<'a> {
                     )
                 }
             },
-            UnaryOp::TotalNeg
-            | UnaryOp::IsSome
-            | UnaryOp::IsNone
-            | UnaryOp::IsOk
-            | UnaryOp::IsErr
-            | UnaryOp::ByteLen
-            | UnaryOp::DcFromU128
-            | UnaryOp::U128FromDc
-            | UnaryOp::DcsFromS
-            | UnaryOp::SFromDcs => {
-                bail!(
-                    "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
-                )
-            }
         }
     }
 
@@ -4242,24 +4131,6 @@ impl<'a> ModuleEmitter<'a> {
             BinaryOp::BufExtend => {
                 Ok((format!("({lc}).extend_list(&({rc}))"), StageLType::Void))
             }
-            BinaryOp::TotalAdd
-            | BinaryOp::TotalSub
-            | BinaryOp::TotalMul
-            | BinaryOp::TotalDiv
-            | BinaryOp::TotalMod
-            | BinaryOp::TotalTruncRem
-            | BinaryOp::TotalShl
-            | BinaryOp::TotalShr
-            | BinaryOp::TotalGet
-            | BinaryOp::UnwrapOr
-            | BinaryOp::OkOr
-            | BinaryOp::MakeRat
-            | BinaryOp::Explode
-            | BinaryOp::Implode => {
-                bail!(
-                    "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
-                )
-            }
         }
     }
 
@@ -4295,11 +4166,6 @@ impl<'a> ModuleEmitter<'a> {
             }
             TernaryOp::BufSet => {
                 Ok((format!("({c1c}).set({c2c}, {c3c})"), StageLType::Void))
-            }
-            TernaryOp::TotalSlice | TernaryOp::TotalBufSet => {
-                bail!(
-                    "Direct Rust codegen from StageR 3 (.sr3) is not yet implemented"
-                )
             }
         }
     }
@@ -4753,12 +4619,6 @@ fn emit_int_lit(lit: &TypedIntLit) -> Result<String> {
             }
         }
         TypedIntLit::U64(v) => Ok(format!("{v}u64")),
-        TypedIntLit::I128(_) | TypedIntLit::U128(_) | TypedIntLit::Int(_) => {
-            bail!(
-                "Direct Rust codegen from StageR 3 (.sr3) integer literal '{}' is not yet implemented",
-                lit.display_literal()
-            )
-        }
     }
 }
 
@@ -6818,7 +6678,6 @@ pub v/pair_i32/swap_pair pair_i32/inp
         use super::super::wasm_codegen::runner::{
             WasmTestConfig, run_workspace_inline_tests_wasm,
         };
-        use ctb_formats_dcdata::stagel3::ast::StageDialect;
 
         // Parse in StageR 3 (with +8 body / +4 closer indentation), then exercise
         // Token-Dc `Dc 2211 2240..2241` across StageR 3 formatting and StageL 3 VM/WASM/Rust.
@@ -6852,18 +6711,32 @@ pub v/u32/exerciseInlineAndSelf u32/seed
                 rec wrapSub /rem u32:1 } wrapAdd /acc u32:3.
         } u32:10000 /b.
 "#;
-        let mut parsed_mod = super::super::parser::parse_sr3_module(sr3_src)
-            .expect("parse sr3 inline_exec");
+        let mut sr3_toks =
+            super::super::dc_tokens::sr3_to_dc_tokens(sr3_src)
+                .expect("parse sr3 inline_exec to Token Dcs");
         let sr3_formatted =
-            super::super::dc_tokens::format_module_to_sr3(&parsed_mod)
-                .expect("format preserved StageR 3 AST");
+            super::super::dc_tokens::dc_tokens_to_sr3(&sr3_toks)
+                .expect("format preserved StageR 3 Token Dcs");
         assert!(
             !sr3_formatted.contains("$anon"),
-            "StageR 3 AST must preserve InlineCall without leaking $anon: {sr3_formatted}"
+            "StageR 3 formatter must preserve InlineCall without leaking $anon: {sr3_formatted}"
         );
 
         // Also verify raw StageL 3 Token-Dc / AST `Expr::InlineCall` execution & `.sl3` desugaring.
-        parsed_mod.dialect = StageDialect::StageL3;
+        assert_eq!(
+            sr3_toks.first().copied(),
+            Some(ctb_formats_dcdata::dc::DC_BEGIN_STAGER_MODULE)
+        );
+        sr3_toks[0] = ctb_formats_dcdata::dc::DC_BEGIN_MODULE;
+        let last_idx = sr3_toks.len() - 1;
+        assert_eq!(
+            sr3_toks[last_idx],
+            ctb_formats_dcdata::dc::DC_END_STAGER_MODULE
+        );
+        sr3_toks[last_idx] = ctb_formats_dcdata::dc::DC_END_MODULE;
+        let parsed_mod =
+            super::super::dc_tokens::decode_module_from_dc_tokens(&sr3_toks)
+                .expect("decode pure StageL 3 AST with InlineCall");
         let sg = ctb_formats_dcdata::SeedGraphIndex::shared()
             .expect("shared seed graph");
         let ws = ctb_formats_dcdata::stagel3::seed_linker::validate_parsed_module_with_seed_graph(
@@ -6918,7 +6791,6 @@ pub v/u32/exerciseInlineAndSelf u32/seed
                 ctb_formats_dcdata::stagel3::ast::AnonRoutine {
                     return_type: r.return_type.clone(),
                     params: Vec::new(),
-                    is_slurpy: false,
                     body: r.body.clone(),
                     span: r.span,
                 },

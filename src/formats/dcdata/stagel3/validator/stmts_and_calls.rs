@@ -17,9 +17,8 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Routine body, statement, lexical scope, control flow, `match`
-//! exhaustiveness, propagation `/`, linear buffer target checking, and
-//! overload-aware call validation.
+//! Routine body, statement, lexical scope, control flow, and overload-aware
+//! call validation for StageL 3 (`.sl3`).
 
 #[allow(
     unused_imports,
@@ -29,33 +28,20 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::super::ast::{
-    BinaryOp, BlockItem, Expr, MatchArm, RoutineDecl, Span, StageDialect,
-    StageLType, StageRErrorTag, StructTypeRef, SymbolTarget,
+    BlockItem, Expr, RoutineDecl, Span, StageLType, SymbolTarget,
     format_dc_shorthand, is_enclosing_routine_token_dc,
 };
 use super::consts_and_flow::{
-    BindingEntry, BindingKind, BodyCtx, BufState, FlowState, NestedVerbSummary,
+    AssignState, BindingEntry, BindingKind, BodyCtx, NestedVerbSummary,
     VerbTarget,
 };
 use super::imports_and_decls::{ModuleValidator, format_param_types};
-use super::types::{
-    BufPolicy, check_stager_value_type_shape, check_type_well_formed,
-    types_compatible,
-};
+use super::types::{BufPolicy, check_type_well_formed, types_compatible};
 use super::workspace::is_stagel_internal_name;
 use super::{
-    EnumDef, ImportedSymbol, ResolvedCallTarget, ResolvedValueTarget,
-    RoutineSig,
+    ImportedSymbol, ResolvedCallTarget, ResolvedValueTarget, RoutineSig,
 };
 use std::collections::{HashMap, HashSet};
-
-/// Resolved StageR 3 `match` scrutinee domain.
-enum MatchDomain {
-    Option(StageLType),
-    Result(StageLType),
-    Error,
-    Enum { def: EnumDef },
-}
 
 impl<'a> ModuleValidator<'a> {
     /// Validates a top-level routine body against its canonicalized parameters
@@ -67,7 +53,7 @@ impl<'a> ModuleValidator<'a> {
         canon_ret: &StageLType,
     ) -> Result<()> {
         let mut param_scope = HashMap::new();
-        let mut state = FlowState::new();
+        let mut state = AssignState::new();
         for (p, canon_pty) in r.params.iter().zip(canon_params) {
             ensure!(
                 !param_scope.contains_key(&p.name)
@@ -78,7 +64,7 @@ impl<'a> ModuleValidator<'a> {
                 p.span
             );
             let id = self.alloc_binding_id()?;
-            state.assign.mark_assigned(id);
+            state.mark_assigned(id);
             param_scope.insert(
                 p.name.clone(),
                 BindingEntry {
@@ -91,36 +77,21 @@ impl<'a> ModuleValidator<'a> {
         }
 
         self.local_scopes.push(param_scope);
-        let allow_propagate = self.dialect == StageDialect::StageR3
-            && matches!(
-                canon_ret,
-                StageLType::Option(_) | StageLType::Result(_)
-            );
-        let mut ctx = BodyCtx::new(canon_ret.clone(), allow_propagate);
+        let mut ctx = BodyCtx::new(canon_ret.clone());
         ctx.self_top_routine = Some((
             r.name.clone(),
             RoutineSig {
                 return_type: canon_ret.clone(),
                 params: canon_params.to_vec(),
-                is_slurpy: r.is_slurpy,
                 is_pub: r.is_pub,
                 dc_id: r.dc_id,
-                may_fault: self.dialect == StageDialect::StageL3
-                    && super::expr_syntactically_contains_fault(&r.body),
+                may_fault: super::expr_syntactically_contains_fault(&r.body),
             },
         ));
         let body_res = self.check_expr(&r.body, &mut state, &mut ctx);
         self.local_scopes.pop();
         let body_ty = body_res?;
 
-        if self.dialect == StageDialect::StageR3 {
-            ensure!(
-                !body_ty.is_or_contains_buf(),
-                "Linear 'buf/T' cannot be returned from routine '{}' at {}",
-                r.name,
-                r.span
-            );
-        }
         ensure!(
             types_compatible(&body_ty, canon_ret),
             "Body of routine '{}' at {} evaluates to '{}', expected return type '{}'",
@@ -140,7 +111,7 @@ impl<'a> ModuleValidator<'a> {
         nid: usize,
         canon_params: &[StageLType],
         canon_ret: &StageLType,
-        enclosing_state: &FlowState,
+        enclosing_state: &AssignState,
         outer_ids: &HashSet<usize>,
     ) -> Result<()> {
         ensure!(
@@ -153,7 +124,7 @@ impl<'a> ModuleValidator<'a> {
         let saved_pending = std::mem::take(&mut self.pending_nested_calls);
         let mut nested_state = enclosing_state.clone();
         for &oid in outer_ids {
-            nested_state.assign.mark_assigned(oid);
+            nested_state.mark_assigned(oid);
         }
 
         let mut param_scope = HashMap::new();
@@ -179,7 +150,7 @@ impl<'a> ModuleValidator<'a> {
                 );
             }
             let id = self.alloc_binding_id()?;
-            nested_state.assign.mark_assigned(id);
+            nested_state.mark_assigned(id);
             param_scope.insert(
                 p.name.clone(),
                 BindingEntry {
@@ -192,29 +163,13 @@ impl<'a> ModuleValidator<'a> {
         }
 
         self.local_scopes.push(param_scope);
-        let allow_propagate = self.dialect == StageDialect::StageR3
-            && matches!(
-                canon_ret,
-                StageLType::Option(_) | StageLType::Result(_)
-            );
-        let mut ctx = BodyCtx::for_nested(
-            canon_ret.clone(),
-            allow_propagate,
-            outer_ids.clone(),
-        );
+        let mut ctx =
+            BodyCtx::for_nested(canon_ret.clone(), outer_ids.clone());
         let body_res = self.check_expr(&r.body, &mut nested_state, &mut ctx);
         self.local_scopes.pop();
         self.pending_nested_calls = saved_pending;
         let body_ty = body_res?;
 
-        if self.dialect == StageDialect::StageR3 {
-            ensure!(
-                !body_ty.is_or_contains_buf(),
-                "Linear 'buf/T' cannot be returned from nested routine '{}' at {}",
-                r.name,
-                r.span
-            );
-        }
         ensure!(
             types_compatible(&body_ty, canon_ret),
             "Body of nested routine '{}' at {} evaluates to '{}', expected return type '{}'",
@@ -236,36 +191,31 @@ impl<'a> ModuleValidator<'a> {
     }
 
     /// Resolves a variable/constant reference (`ValueRef`), checking definite
-    /// assignment, StageL-internal gating, nested captures, and linear buffer
-    /// value rules.
+    /// assignment, StageL-internal gating, and nested captures.
     pub(super) fn check_value_ref(
         &mut self,
         ty: &Option<StageLType>,
         target: &SymbolTarget,
         span: Span,
-        state: &mut FlowState,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
-        allow_buf_direct: bool,
     ) -> Result<StageLType> {
         match target {
             SymbolTarget::Ident(name) => {
                 if self.forbid_stagel_internal && is_stagel_internal_name(name)
                 {
                     bail!(
-                        "StageL-internal value '{name}' cannot be referenced in Stage 2/StageR module at {span}"
+                        "StageL-internal value '{name}' cannot be referenced outside Stage 1 at {span}"
                     );
                 }
                 if let Some(entry) = self.lookup_local(name).cloned() {
                     if let Some(ann) = ty {
-                        let policy = if self.dialect == StageDialect::StageL3 {
-                            BufPolicy::LocalAllowed
-                        } else if allow_buf_direct {
-                            BufPolicy::StageRDirectBufOnly
-                        } else {
-                            BufPolicy::Disallowed
-                        };
                         let canon_ann = self.check_and_canonicalize_type(
-                            ann, policy, false, false, span,
+                            ann,
+                            BufPolicy::LocalAllowed,
+                            false,
+                            false,
+                            span,
                         )?;
                         ensure!(
                             canon_ann == entry.ty,
@@ -274,29 +224,14 @@ impl<'a> ModuleValidator<'a> {
                         );
                     }
                     ensure!(
-                        state.assign.is_assigned(entry.id),
+                        state.is_assigned(entry.id),
                         "Use of potentially uninitialized variable '{name}' before definite assignment at {span} (declared at {})",
                         entry.decl_span
                     );
-                    if ctx.outer_ids.contains(&entry.id) {
-                        if self.dialect == StageDialect::StageR3
-                            && matches!(entry.ty, StageLType::Buf(_))
-                        {
-                            bail!(
-                                "Linear buffer '{name}' at {span} cannot be captured or accessed inside a nested routine"
-                            );
-                        }
-                        if !ctx.always_written.contains(&entry.id) {
-                            ctx.captured_reads.insert(entry.id);
-                        }
-                    }
-                    if self.dialect == StageDialect::StageR3
-                        && matches!(entry.ty, StageLType::Buf(_))
-                        && !allow_buf_direct
+                    if ctx.outer_ids.contains(&entry.id)
+                        && !ctx.always_written.contains(&entry.id)
                     {
-                        bail!(
-                            "Linear 'buf/T' variable '{name}' at {span} cannot be moved or passed as a value; use buffer verbs directly on '/{name}'"
-                        );
+                        ctx.captured_reads.insert(entry.id);
                     }
                     self.value_ref_types
                         .insert((span.line, span.col), entry.ty.clone());
@@ -354,13 +289,12 @@ impl<'a> ModuleValidator<'a> {
                                 && is_stagel_internal_name(&original_name)
                             {
                                 bail!(
-                                    "StageL-internal imported constant '{original_name}' cannot be referenced in Stage 2/StageR module at {span}"
+                                    "StageL-internal imported constant '{original_name}' cannot be referenced outside Stage 1 at {span}"
                                 );
                             }
                             check_type_well_formed(
                                 &val_ty,
-                                &self.type_defs(),
-                                self.dialect,
+                                &self.struct_defs,
                                 BufPolicy::Disallowed,
                                 span,
                             )?;
@@ -395,70 +329,6 @@ impl<'a> ModuleValidator<'a> {
         }
     }
 
-    /// Validates direct buffer verb target `/b` (for `bufPush`, `bufExtend`,
-    /// `bufFreeze`, and `len`), enforcing StageR 3 linearity and loop freeze
-    /// protection.
-    pub(super) fn check_buf_target(
-        &mut self,
-        expr: &Expr,
-        op_name: &str,
-        require_buf: bool,
-        is_freeze: bool,
-        state: &mut FlowState,
-        ctx: &mut BodyCtx,
-    ) -> Result<StageLType> {
-        if self.dialect == StageDialect::StageL3 {
-            return self.check_subexpr(expr, state, ctx);
-        }
-
-        if let Expr::ValueRef {
-            ty,
-            target: SymbolTarget::Ident(name),
-            span,
-        } = expr
-            && let Some(entry) = self.lookup_local(name).cloned()
-            && matches!(entry.ty, StageLType::Buf(_))
-        {
-            let target_sym = SymbolTarget::Ident(name.clone());
-            let prev_tail = ctx.in_tail;
-            ctx.in_tail = false;
-            let ref_res =
-                self.check_value_ref(ty, &target_sym, *span, state, ctx, true);
-            ctx.in_tail = prev_tail;
-            let buf_ty = ref_res?;
-
-            match state.bufs.get(&entry.id).copied() {
-                Some(BufState::Unfrozen) => {}
-                Some(BufState::Frozen) => bail!(
-                    "Linear buffer '{name}' was already consumed by 'bufFreeze' and cannot be used in '{op_name}' at {span}"
-                ),
-                None => bail!(
-                    "Linear buffer '{name}' is not active in current scope for '{op_name}' at {span}"
-                ),
-            }
-
-            if is_freeze {
-                ensure!(
-                    !ctx.loop_protected_bufs.contains(&entry.id),
-                    "Cannot freeze outer buffer '{name}' with '{op_name}' inside a loop at {span}"
-                );
-                state.bufs.insert(entry.id, BufState::Frozen);
-            }
-
-            self.expr_types
-                .insert((span.line, span.col), buf_ty.clone());
-            return Ok(buf_ty);
-        }
-
-        if require_buf {
-            bail!(
-                "'{op_name}' in StageR 3 requires a local 'buf/T' identifier target at {}",
-                expr.span()
-            );
-        }
-        self.check_subexpr(expr, state, ctx)
-    }
-
     /// Validates a mutable local declaration (`let TYPE/name [init]`).
     pub(super) fn check_let(
         &mut self,
@@ -466,12 +336,12 @@ impl<'a> ModuleValidator<'a> {
         name: &str,
         init: Option<&Expr>,
         span: Span,
-        state: &mut FlowState,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         if self.forbid_stagel_internal && is_stagel_internal_name(name) {
             bail!(
-                "StageL-internal variable name '{name}' cannot be declared in Stage 2/StageR module at {span}"
+                "StageL-internal variable name '{name}' cannot be declared outside Stage 1 at {span}"
             );
         }
         ensure!(
@@ -479,69 +349,22 @@ impl<'a> ModuleValidator<'a> {
             "Local variable '{name}' at {span} duplicates/shadows an existing binding or symbol"
         );
 
-        let buf_policy = match self.dialect {
-            StageDialect::StageL3 => BufPolicy::LocalAllowed,
-            StageDialect::StageR3 => BufPolicy::StageRDirectBufOnly,
-        };
-        let canon_ty = self
-            .check_and_canonicalize_type(ty, buf_policy, false, false, span)?;
-
-        if self.dialect == StageDialect::StageR3 {
-            if matches!(canon_ty, StageLType::Buf(_)) {
-                let init_expr = init.with_context(|| {
-                    format!(
-                        "Linear 'buf/T' variable '{name}' at {span} must be immediately initialized with 'bufNew' or 'bufFill'"
-                    )
-                })?;
-                ensure!(
-                    matches!(
-                        init_expr,
-                        Expr::BufNew { .. }
-                            | Expr::Binary {
-                                op: BinaryOp::BufFill,
-                                ..
-                            }
-                    ),
-                    "Linear 'buf/T' variable '{name}' at {span} must be initialized directly with 'bufNew' or 'bufFill'"
-                );
-                let init_ty = self.check_subexpr(init_expr, state, ctx)?;
-                ensure!(
-                    types_compatible(&init_ty, &canon_ty),
-                    "Buffer variable '{name}' at {span} has declared type '{canon_ty}', initialized with '{init_ty}'"
-                );
-                let id = self.alloc_binding_id()?;
-                state.assign.mark_assigned(id);
-                state.bufs.insert(id, BufState::Unfrozen);
-                if let Some(scope) = self.local_scopes.last_mut() {
-                    scope.insert(
-                        name.to_owned(),
-                        BindingEntry {
-                            id,
-                            kind: BindingKind::Let,
-                            ty: canon_ty,
-                            decl_span: span,
-                        },
-                    );
-                }
-                return Ok(StageLType::Void);
-            }
-            check_stager_value_type_shape(&canon_ty, &self.type_defs(), span)?;
-        }
+        let canon_ty = self.check_and_canonicalize_type(
+            ty,
+            BufPolicy::LocalAllowed,
+            false,
+            false,
+            span,
+        )?;
 
         let id = self.alloc_binding_id()?;
         if let Some(init_expr) = init {
             let init_ty = self.check_subexpr(init_expr, state, ctx)?;
-            if self.dialect == StageDialect::StageR3 {
-                ensure!(
-                    !init_ty.is_or_contains_buf(),
-                    "Linear 'buf/T' cannot initialize non-buffer binding '{name}' at {span}"
-                );
-            }
             ensure!(
                 types_compatible(&init_ty, &canon_ty),
                 "Variable '{name}' at {span} has declared type '{canon_ty}', initialized with '{init_ty}'"
             );
-            state.assign.mark_assigned(id);
+            state.mark_assigned(id);
         }
 
         if let Some(scope) = self.local_scopes.last_mut() {
@@ -565,12 +388,12 @@ impl<'a> ModuleValidator<'a> {
         name: &str,
         value: &Expr,
         span: Span,
-        state: &mut FlowState,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         if self.forbid_stagel_internal && is_stagel_internal_name(name) {
             bail!(
-                "StageL-internal constant name '{name}' cannot be declared in Stage 2/StageR module at {span}"
+                "StageL-internal constant name '{name}' cannot be declared outside Stage 1 at {span}"
             );
         }
         ensure!(
@@ -578,30 +401,22 @@ impl<'a> ModuleValidator<'a> {
             "Local constant '{name}' at {span} duplicates/shadows an existing binding or symbol"
         );
 
-        let buf_policy = match self.dialect {
-            StageDialect::StageL3 => BufPolicy::LocalAllowed,
-            StageDialect::StageR3 => BufPolicy::Disallowed,
-        };
-        let canon_ty = self
-            .check_and_canonicalize_type(ty, buf_policy, false, false, span)?;
-        if self.dialect == StageDialect::StageR3 {
-            check_stager_value_type_shape(&canon_ty, &self.type_defs(), span)?;
-        }
+        let canon_ty = self.check_and_canonicalize_type(
+            ty,
+            BufPolicy::LocalAllowed,
+            false,
+            false,
+            span,
+        )?;
 
         let val_ty = self.check_subexpr(value, state, ctx)?;
-        if self.dialect == StageDialect::StageR3 {
-            ensure!(
-                !val_ty.is_or_contains_buf(),
-                "Linear 'buf/T' cannot initialize local constant '{name}' at {span}"
-            );
-        }
         ensure!(
             types_compatible(&val_ty, &canon_ty),
             "Local constant '{name}' at {span} has declared type '{canon_ty}', initialized with '{val_ty}'"
         );
 
         let id = self.alloc_binding_id()?;
-        state.assign.mark_assigned(id);
+        state.mark_assigned(id);
         if let Some(scope) = self.local_scopes.last_mut() {
             scope.insert(
                 name.to_owned(),
@@ -623,7 +438,7 @@ impl<'a> ModuleValidator<'a> {
         name: &str,
         value: &Expr,
         span: Span,
-        state: &mut FlowState,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         let Some(entry) = self.lookup_local(name).cloned() else {
@@ -643,21 +458,15 @@ impl<'a> ModuleValidator<'a> {
                 );
             }
         }
-        if self.dialect == StageDialect::StageR3
-            && matches!(entry.ty, StageLType::Buf(_))
-        {
-            bail!(
-                "Cannot re-assign linear buffer '{name}' at {span} with 'set'"
-            );
-        }
 
         if let Some(ann) = ty {
-            let policy = match self.dialect {
-                StageDialect::StageL3 => BufPolicy::LocalAllowed,
-                StageDialect::StageR3 => BufPolicy::Disallowed,
-            };
-            let canon_ann = self
-                .check_and_canonicalize_type(ann, policy, false, false, span)?;
+            let canon_ann = self.check_and_canonicalize_type(
+                ann,
+                BufPolicy::LocalAllowed,
+                false,
+                false,
+                span,
+            )?;
             ensure!(
                 canon_ann == entry.ty,
                 "Type annotation '{canon_ann}' on 'set' for '{name}' at {span} does not match declared type '{}'",
@@ -666,18 +475,12 @@ impl<'a> ModuleValidator<'a> {
         }
 
         let val_ty = self.check_subexpr(value, state, ctx)?;
-        if self.dialect == StageDialect::StageR3 {
-            ensure!(
-                !val_ty.is_or_contains_buf(),
-                "Linear 'buf/T' cannot be assigned via 'set' at {span}"
-            );
-        }
         ensure!(
             types_compatible(&val_ty, &entry.ty),
             "Cannot assign value of type '{val_ty}' to variable '{name}' of type '{}' at {span}",
             entry.ty
         );
-        state.assign.mark_assigned(entry.id);
+        state.mark_assigned(entry.id);
         if ctx.outer_ids.contains(&entry.id) {
             ctx.always_written.insert(entry.id);
         }
@@ -692,21 +495,13 @@ impl<'a> ModuleValidator<'a> {
         target: &SymbolTarget,
         args: &[Expr],
         span: Span,
-        state: &mut FlowState,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         let was_in_tail = ctx.in_tail;
         let mut arg_tys = Vec::with_capacity(args.len());
         for a in args {
-            let aty = self.check_subexpr(a, state, ctx)?;
-            if self.dialect == StageDialect::StageR3 {
-                ensure!(
-                    !aty.is_or_contains_buf(),
-                    "Linear 'buf/T' cannot be passed as a call argument at {}",
-                    a.span()
-                );
-            }
-            arg_tys.push(aty);
+            arg_tys.push(self.check_subexpr(a, state, ctx)?);
         }
 
         match target {
@@ -714,7 +509,7 @@ impl<'a> ModuleValidator<'a> {
                 if self.forbid_stagel_internal && is_stagel_internal_name(name)
                 {
                     bail!(
-                        "StageL-internal routine '{name}' cannot be called in Stage 2/StageR module at {span}"
+                        "StageL-internal routine '{name}' cannot be called outside Stage 1 at {span}"
                     );
                 }
 
@@ -729,7 +524,7 @@ impl<'a> ModuleValidator<'a> {
                     self.pending_nested_calls.push((
                         verb.id,
                         span,
-                        state.assign.clone(),
+                        state.clone(),
                     ));
                     if let Some(summary) =
                         self.nested_summaries.get(&verb.id).cloned()
@@ -737,7 +532,7 @@ impl<'a> ModuleValidator<'a> {
                     {
                         for cap_id in &summary.captured_reads {
                             ensure!(
-                                state.assign.is_assigned(*cap_id),
+                                state.is_assigned(*cap_id),
                                 "Calling nested routine '{name}' at {span} before captured 'let' variable is definitely assigned"
                             );
                             if ctx.outer_ids.contains(cap_id)
@@ -747,7 +542,7 @@ impl<'a> ModuleValidator<'a> {
                             }
                         }
                         for &written_id in &summary.always_written {
-                            state.assign.mark_assigned(written_id);
+                            state.mark_assigned(written_id);
                             ctx.always_written.insert(written_id);
                         }
                     }
@@ -779,7 +574,7 @@ impl<'a> ModuleValidator<'a> {
                     };
                     if self.forbid_stagel_internal && sig.may_fault {
                         bail!(
-                            "Faulting routine '{orig_name}' cannot be called in total StageR/Stage 2 module at {span}"
+                            "Faulting routine '{orig_name}' cannot be called in total Stage 2 module at {span}"
                         );
                     }
                     sig.check_call_arg_types(
@@ -815,7 +610,7 @@ impl<'a> ModuleValidator<'a> {
                         })?;
                     if self.forbid_stagel_internal && sig.may_fault {
                         bail!(
-                            "Faulting routine '{orig_name}' cannot be called in total StageR/Stage 2 module at {span}"
+                            "Faulting routine '{orig_name}' cannot be called in total Stage 2 module at {span}"
                         );
                     }
                     sig.check_call_arg_types(
@@ -849,27 +644,24 @@ impl<'a> ModuleValidator<'a> {
                                 && is_stagel_internal_name(&original_name)
                             {
                                 bail!(
-                                    "StageL-internal routine '{original_name}' cannot be called in Stage 2/StageR module at {span}"
+                                    "StageL-internal routine '{original_name}' cannot be called outside Stage 1 at {span}"
                                 );
                             }
                             if self.forbid_stagel_internal && sig.may_fault {
                                 bail!(
-                                    "Faulting routine '{original_name}' cannot be called in total StageR/Stage 2 module at {span}"
+                                    "Faulting routine '{original_name}' cannot be called in total Stage 2 module at {span}"
                                 );
                             }
-                            let defs = self.type_defs();
                             check_type_well_formed(
                                 &sig.return_type,
-                                &defs,
-                                self.dialect,
+                                &self.struct_defs,
                                 BufPolicy::Disallowed,
                                 span,
                             )?;
                             for pty in &sig.params {
                                 check_type_well_formed(
                                     pty,
-                                    &defs,
-                                    self.dialect,
+                                    &self.struct_defs,
                                     BufPolicy::Disallowed,
                                     span,
                                 )?;
@@ -920,21 +712,12 @@ impl<'a> ModuleValidator<'a> {
         let Some(first_cand) = cands.first() else {
             bail!("Unknown routine '{name}' at {span}");
         };
-        if first_cand.sig.is_slurpy {
-            let min_arity = first_cand.sig.fixed_arity();
-            ensure!(
-                arg_tys.len() >= min_arity,
-                "Slurpy routine '{name}' at {span} expects at least {min_arity} argument(s), found {}",
-                arg_tys.len()
-            );
-        } else {
-            let expected_arity = first_cand.sig.params.len();
-            ensure!(
-                arg_tys.len() == expected_arity,
-                "Routine '{name}' at {span} expects {expected_arity} argument(s), found {}",
-                arg_tys.len()
-            );
-        }
+        let expected_arity = first_cand.sig.params.len();
+        ensure!(
+            arg_tys.len() == expected_arity,
+            "Routine '{name}' at {span} expects {expected_arity} argument(s), found {}",
+            arg_tys.len()
+        );
 
         let matches: Vec<&ResolvedCallTarget> = cands
             .iter()
@@ -972,7 +755,7 @@ impl<'a> ModuleValidator<'a> {
                 || winner.sig.may_fault)
         {
             bail!(
-                "Faulting or StageL-internal routine '{}' cannot be called in total StageR/Stage 2 module at {span}",
+                "Faulting or StageL-internal routine '{}' cannot be called in total Stage 2 module at {span}",
                 winner.routine_name
             );
         }
@@ -994,8 +777,8 @@ impl<'a> ModuleValidator<'a> {
     pub(super) fn check_block(
         &mut self,
         stmts: &[BlockItem],
-        span: Span,
-        state: &mut FlowState,
+        _span: Span,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         let exprs: Vec<&Expr> = stmts
@@ -1028,7 +811,7 @@ impl<'a> ModuleValidator<'a> {
                     && is_stagel_internal_name(&r.name)
                 {
                     bail!(
-                        "StageL-internal nested routine '{}' cannot be declared in Stage 2/StageR module at {}",
+                        "StageL-internal nested routine '{}' cannot be declared outside Stage 1 at {}",
                         r.name,
                         r.span
                     );
@@ -1046,13 +829,9 @@ impl<'a> ModuleValidator<'a> {
                     r.span
                 );
 
-                let ret_policy = match self.dialect {
-                    StageDialect::StageL3 => BufPolicy::LocalAllowed,
-                    StageDialect::StageR3 => BufPolicy::Disallowed,
-                };
                 let canon_ret = self.check_and_canonicalize_type(
                     &r.return_type,
-                    ret_policy,
+                    BufPolicy::LocalAllowed,
                     true,
                     true,
                     r.span,
@@ -1078,30 +857,13 @@ impl<'a> ModuleValidator<'a> {
                         p.span
                     );
                     let canon_pty = self.check_and_canonicalize_type(
-                        &p.ty, ret_policy, false, false, p.span,
+                        &p.ty,
+                        BufPolicy::LocalAllowed,
+                        false,
+                        false,
+                        p.span,
                     )?;
-                    if self.dialect == StageDialect::StageR3 {
-                        check_stager_value_type_shape(
-                            &canon_pty,
-                            &self.type_defs(),
-                            p.span,
-                        )?;
-                    }
                     param_tys.push(canon_pty);
-                }
-                if r.is_slurpy {
-                    ensure!(
-                        self.dialect == StageDialect::StageR3,
-                        "Slurpy nested routine '{}' at {} is only allowed in StageR 3 (.sr3), not StageL 3",
-                        r.name,
-                        r.span
-                    );
-                    ensure!(
-                        matches!(param_tys.last(), Some(StageLType::List(_))),
-                        "Slurpy nested routine '{}' at {} must end with a list parameter 'l/<TYPE>/<name>'",
-                        r.name,
-                        r.span
-                    );
                 }
 
                 let nid = self.alloc_binding_id()?;
@@ -1115,12 +877,10 @@ impl<'a> ModuleValidator<'a> {
                             sig: RoutineSig {
                                 return_type: canon_ret,
                                 params: param_tys,
-                                is_slurpy: r.is_slurpy,
                                 is_pub: false,
                                 dc_id: r.dc_id,
-                                may_fault: self.dialect
-                                    == StageDialect::StageL3
-                                    && super::expr_syntactically_contains_fault(
+                                may_fault:
+                                    super::expr_syntactically_contains_fault(
                                         &r.body,
                                     ),
                             },
@@ -1240,7 +1000,7 @@ impl<'a> ModuleValidator<'a> {
                         if Self::lookup_is_declared_in_scope(
                             self.local_scopes.last(),
                             cap_id,
-                        ) && !state.assign.is_assigned(cap_id)
+                        ) && !state.is_assigned(cap_id)
                         {
                             bail!(
                                 "Nested routine '{}' at {} reads uninitialized 'let' variable",
@@ -1262,23 +1022,9 @@ impl<'a> ModuleValidator<'a> {
         ctx.in_tail = block_in_tail;
         self.pending_nested_calls = saved_pending;
         self.routine_scopes.pop();
-        let popped_locals = self.local_scopes.pop();
-        if self.dialect == StageDialect::StageR3
-            && let Some(popped) = popped_locals
-        {
-            for entry in popped.into_values() {
-                state.bufs.remove(&entry.id);
-            }
-        }
+        self.local_scopes.pop();
 
-        let last_ty = block_res?;
-        if self.dialect == StageDialect::StageR3 {
-            ensure!(
-                !last_ty.is_or_contains_buf(),
-                "Linear 'buf/T' cannot be returned from a 'do' block at {span}"
-            );
-        }
-        Ok(last_ty)
+        block_res
     }
 
     /// Validates an `if COND THEN ELSE` branch expression with 4-way `never`
@@ -1289,7 +1035,7 @@ impl<'a> ModuleValidator<'a> {
         then_branch: &Expr,
         else_branch: &Expr,
         span: Span,
-        state: &mut FlowState,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         let cond_ty = self.check_subexpr(cond, state, ctx)?;
@@ -1299,20 +1045,12 @@ impl<'a> ModuleValidator<'a> {
         );
 
         let mut then_state = state.clone();
-        let mut then_ctx = ctx.fork_child(
-            ctx.in_tail,
-            ctx.loop_depth,
-            ctx.loop_protected_bufs.clone(),
-        );
+        let mut then_ctx = ctx.fork_child(ctx.in_tail, ctx.loop_depth);
         let then_ty =
             self.check_expr(then_branch, &mut then_state, &mut then_ctx)?;
 
         let mut else_state = state.clone();
-        let mut else_ctx = ctx.fork_child(
-            ctx.in_tail,
-            ctx.loop_depth,
-            ctx.loop_protected_bufs.clone(),
-        );
+        let mut else_ctx = ctx.fork_child(ctx.in_tail, ctx.loop_depth);
         let else_ty =
             self.check_expr(else_branch, &mut else_state, &mut else_ctx)?;
 
@@ -1320,13 +1058,6 @@ impl<'a> ModuleValidator<'a> {
         ctx.captured_reads.extend(else_ctx.captured_reads);
         ctx.called_nested.extend(then_ctx.called_nested);
         ctx.called_nested.extend(else_ctx.called_nested);
-
-        if self.dialect == StageDialect::StageR3 {
-            ensure!(
-                !then_ty.is_or_contains_buf() && !else_ty.is_or_contains_buf(),
-                "Linear 'buf/T' cannot be returned from an 'if' expression at {span}"
-            );
-        }
 
         match (then_ty == StageLType::Never, else_ty == StageLType::Never) {
             (true, true) => {
@@ -1367,7 +1098,7 @@ impl<'a> ModuleValidator<'a> {
         cond: &Expr,
         body: &Expr,
         span: Span,
-        state: &mut FlowState,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         let cond_ty = self.check_subexpr(cond, state, ctx)?;
@@ -1381,11 +1112,7 @@ impl<'a> ModuleValidator<'a> {
             .loop_depth
             .checked_add(1)
             .context("Loop nesting depth overflow")?;
-        let mut protected = ctx.loop_protected_bufs.clone();
-        if self.dialect == StageDialect::StageR3 {
-            protected.extend(state.bufs.keys().copied());
-        }
-        let mut body_ctx = ctx.fork_child(false, next_depth, protected);
+        let mut body_ctx = ctx.fork_child(false, next_depth);
         let body_ty = self.check_expr(body, &mut body_state, &mut body_ctx)?;
         ctx.captured_reads.extend(body_ctx.captured_reads);
         ctx.called_nested.extend(body_ctx.called_nested);
@@ -1397,8 +1124,7 @@ impl<'a> ModuleValidator<'a> {
         Ok(StageLType::Void)
     }
 
-    /// Validates an immutable `foreach T/elem LIST BODY` loop over `l/T` (or
-    /// `dcs -> dc` in StageR 3).
+    /// Validates an immutable `foreach T/elem LIST BODY` loop over `l/T`.
     pub(super) fn check_foreach(
         &mut self,
         elem_ty: &StageLType,
@@ -1406,12 +1132,12 @@ impl<'a> ModuleValidator<'a> {
         list: &Expr,
         body: &Expr,
         span: Span,
-        state: &mut FlowState,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         if self.forbid_stagel_internal && is_stagel_internal_name(elem_name) {
             bail!(
-                "StageL-internal loop variable '{elem_name}' cannot be declared in Stage 2/StageR module at {span}"
+                "StageL-internal loop variable '{elem_name}' cannot be declared outside Stage 1 at {span}"
             );
         }
         ensure!(
@@ -1426,35 +1152,13 @@ impl<'a> ModuleValidator<'a> {
             false,
             span,
         )?;
-        if self.dialect == StageDialect::StageR3 {
-            check_stager_value_type_shape(
-                &canon_elem,
-                &self.type_defs(),
-                span,
-            )?;
-        }
 
         let list_ty = self.check_subexpr(list, state, ctx)?;
         if list_ty != StageLType::Never {
-            match self.dialect {
-                StageDialect::StageL3 => {
-                    ensure!(
-                        list_ty
-                            == StageLType::List(Box::new(canon_elem.clone())),
-                        "'foreach' requires sequence 'l/{canon_elem}', found '{list_ty}' at {span}"
-                    );
-                }
-                StageDialect::StageR3 => {
-                    let valid = list_ty
-                        == StageLType::List(Box::new(canon_elem.clone()))
-                        || (canon_elem == StageLType::Dc
-                            && list_ty == StageLType::Dcs);
-                    ensure!(
-                        valid,
-                        "'foreach' requires 'l/{canon_elem}' (or 'dcs' for 'dc/{elem_name}'), found '{list_ty}' at {span}"
-                    );
-                }
-            }
+            ensure!(
+                list_ty == StageLType::List(Box::new(canon_elem.clone())),
+                "'foreach' requires sequence 'l/{canon_elem}', found '{list_ty}' at {span}"
+            );
         }
 
         let elem_id = self.alloc_binding_id()?;
@@ -1470,16 +1174,12 @@ impl<'a> ModuleValidator<'a> {
         );
 
         let mut body_state = state.clone();
-        body_state.assign.mark_assigned(elem_id);
+        body_state.mark_assigned(elem_id);
         let next_depth = ctx
             .loop_depth
             .checked_add(1)
             .context("Loop nesting depth overflow")?;
-        let mut protected = ctx.loop_protected_bufs.clone();
-        if self.dialect == StageDialect::StageR3 {
-            protected.extend(state.bufs.keys().copied());
-        }
-        let mut body_ctx = ctx.fork_child(false, next_depth, protected);
+        let mut body_ctx = ctx.fork_child(false, next_depth);
 
         self.local_scopes.push(loop_scope);
         let body_res = self.check_expr(body, &mut body_state, &mut body_ctx);
@@ -1495,336 +1195,12 @@ impl<'a> ModuleValidator<'a> {
         Ok(StageLType::Void)
     }
 
-    fn resolve_match_domain(
-        &self,
-        scrut_ty: &StageLType,
-        span: Span,
-    ) -> Result<MatchDomain> {
-        match scrut_ty {
-            StageLType::Option(inner) => {
-                Ok(MatchDomain::Option((**inner).clone()))
-            }
-            StageLType::Result(inner) => {
-                Ok(MatchDomain::Result((**inner).clone()))
-            }
-            StageLType::Error => Ok(MatchDomain::Error),
-            StageLType::Nominal(StructTypeRef::Canonical {
-                namespace,
-                name,
-            }) => {
-                let key = (namespace.clone(), name.clone());
-                if let Some(def) = self.enums.get(&key) {
-                    Ok(MatchDomain::Enum { def: def.clone() })
-                } else {
-                    bail!(
-                        "'match' cannot destructure nominal/brand type '{name}' at {span} (only 'enum', 'option/T', 'result/T', and 'error' are matchable)"
-                    );
-                }
-            }
-            _ => bail!(
-                "'match' requires an 'enum', 'option/T', 'result/T', or 'error' scrutinee, found '{scrut_ty}' at {span}"
-            ),
-        }
-    }
-
-    fn expected_match_variants(domain: &MatchDomain) -> Vec<&str> {
-        match domain {
-            MatchDomain::Option(_) => vec!["none", "some"],
-            MatchDomain::Result(_) => vec!["ok", "err"],
-            MatchDomain::Error => StageRErrorTag::all_keywords().to_vec(),
-            MatchDomain::Enum { def } => {
-                def.variants.iter().map(|v| v.name.as_str()).collect()
-            }
-        }
-    }
-
-    fn arm_expected_payload(
-        domain: &MatchDomain,
-        arm: &MatchArm,
-    ) -> Result<Option<StageLType>> {
-        match domain {
-            MatchDomain::Option(inner) => match arm.variant.as_str() {
-                "none" => Ok(None),
-                "some" => Ok(Some(inner.clone())),
-                other => bail!(
-                    "Unknown 'option' variant 'case {other}' in 'match' at {}",
-                    arm.span
-                ),
-            },
-            MatchDomain::Result(inner) => match arm.variant.as_str() {
-                "ok" => {
-                    if *inner == StageLType::Void {
-                        Ok(None)
-                    } else {
-                        Ok(Some(inner.clone()))
-                    }
-                }
-                "err" => Ok(Some(StageLType::Error)),
-                other => bail!(
-                    "Unknown 'result' variant 'case {other}' in 'match' at {}",
-                    arm.span
-                ),
-            },
-            MatchDomain::Error => {
-                ensure!(
-                    StageRErrorTag::from_keyword(&arm.variant).is_some(),
-                    "Unknown 'error' tag 'case {}' in 'match' at {}",
-                    arm.variant,
-                    arm.span
-                );
-                Ok(None)
-            }
-            MatchDomain::Enum { def } => {
-                let variant_def = def
-                    .variants
-                    .iter()
-                    .find(|v| v.name == arm.variant)
-                    .with_context(|| {
-                        format!(
-                            "Unknown enum variant 'case {}' for enum '{}' at {}",
-                            arm.variant, def.original_name, arm.span
-                        )
-                    })?;
-                Ok(variant_def.payload.clone())
-            }
-        }
-    }
-
-    /// Validates a StageR 3 shallow exhaustive `match` expression.
-    #[allow(
-        clippy::too_many_lines,
-        reason = "Exhaustiveness, variant payload checking, and multi-arm flow join"
-    )]
-    pub(super) fn check_match(
-        &mut self,
-        scrutinee: &Expr,
-        arms: &[MatchArm],
-        fallback: Option<&Expr>,
-        span: Span,
-        state: &mut FlowState,
-        ctx: &mut BodyCtx,
-    ) -> Result<StageLType> {
-        ensure!(
-            self.dialect == StageDialect::StageR3,
-            "StageR 3 'match' expression is not supported in StageL 3 at {span}"
-        );
-        let scrut_ty = self.check_subexpr(scrutinee, state, ctx)?;
-        let domain = self.resolve_match_domain(&scrut_ty, span)?;
-
-        let mut seen: HashSet<String> = HashSet::new();
-        let mut branch_results: Vec<(FlowState, StageLType, BodyCtx)> =
-            Vec::with_capacity(arms.len());
-
-        for arm in arms {
-            ensure!(
-                seen.insert(arm.variant.clone()),
-                "Duplicate 'case {}' arm in 'match' at {}",
-                arm.variant,
-                arm.span
-            );
-            let expected_payload = Self::arm_expected_payload(&domain, arm)?;
-            let mut arm_state = state.clone();
-            let mut arm_ctx = ctx.fork_child(
-                ctx.in_tail,
-                ctx.loop_depth,
-                ctx.loop_protected_bufs.clone(),
-            );
-            let mut pushed_scope = false;
-
-            match (expected_payload, &arm.binding) {
-                (Some(exp_pty), Some((ann_ty, bname, bspan))) => {
-                    if self.forbid_stagel_internal
-                        && is_stagel_internal_name(bname)
-                    {
-                        bail!(
-                            "StageL-internal match binding '{bname}' cannot be declared in Stage 2/StageR module at {bspan}"
-                        );
-                    }
-                    ensure!(
-                        !self.name_exists_in_local_or_top(bname),
-                        "Match binding '{bname}' at {bspan} duplicates/shadows an existing binding or symbol"
-                    );
-                    let canon_ann = self.check_and_canonicalize_type(
-                        ann_ty,
-                        BufPolicy::Disallowed,
-                        false,
-                        false,
-                        *bspan,
-                    )?;
-                    check_stager_value_type_shape(
-                        &canon_ann,
-                        &self.type_defs(),
-                        *bspan,
-                    )?;
-                    ensure!(
-                        canon_ann == exp_pty,
-                        "Match arm 'case {}' binding '{bname}' at {bspan} has type '{canon_ann}', expected '{exp_pty}'",
-                        arm.variant
-                    );
-                    let id = self.alloc_binding_id()?;
-                    arm_state.assign.mark_assigned(id);
-                    let mut arm_scope = HashMap::new();
-                    arm_scope.insert(
-                        bname.clone(),
-                        BindingEntry {
-                            id,
-                            kind: BindingKind::Const,
-                            ty: canon_ann,
-                            decl_span: *bspan,
-                        },
-                    );
-                    self.local_scopes.push(arm_scope);
-                    pushed_scope = true;
-                }
-                (Some(exp_pty), None) => {
-                    bail!(
-                        "Variant 'case {}' at {} carries payload of type '{exp_pty}' and requires a binding",
-                        arm.variant,
-                        arm.span
-                    );
-                }
-                (None, Some((_, _, bspan))) => {
-                    bail!(
-                        "Unit variant 'case {}' at {bspan} does not carry a payload binding",
-                        arm.variant
-                    );
-                }
-                (None, None) => {}
-            }
-
-            let arm_res =
-                self.check_expr(&arm.body, &mut arm_state, &mut arm_ctx);
-            if pushed_scope {
-                self.local_scopes.pop();
-            }
-            ctx.captured_reads
-                .extend(arm_ctx.captured_reads.iter().copied());
-            ctx.called_nested
-                .extend(arm_ctx.called_nested.iter().copied());
-            let arm_ty = arm_res?;
-            ensure!(
-                !arm_ty.is_or_contains_buf(),
-                "Linear 'buf/T' cannot be returned from a 'match' arm at {}",
-                arm.span
-            );
-            branch_results.push((arm_state, arm_ty, arm_ctx));
-        }
-
-        let expected = Self::expected_match_variants(&domain);
-        let missing: Vec<&str> = expected
-            .iter()
-            .copied()
-            .filter(|v| !seen.contains(*v))
-            .collect();
-
-        if let Some(fb_expr) = fallback {
-            ensure!(
-                !missing.is_empty(),
-                "Redundant 'else' branch in exhaustive 'match' at {span}"
-            );
-            let mut fb_state = state.clone();
-            let mut fb_ctx = ctx.fork_child(
-                ctx.in_tail,
-                ctx.loop_depth,
-                ctx.loop_protected_bufs.clone(),
-            );
-            let fb_ty = self.check_expr(fb_expr, &mut fb_state, &mut fb_ctx)?;
-            ctx.captured_reads
-                .extend(fb_ctx.captured_reads.iter().copied());
-            ctx.called_nested
-                .extend(fb_ctx.called_nested.iter().copied());
-            ensure!(
-                !fb_ty.is_or_contains_buf(),
-                "Linear 'buf/T' cannot be returned from a 'match' else branch at {span}"
-            );
-            branch_results.push((fb_state, fb_ty, fb_ctx));
-        } else {
-            ensure!(
-                missing.is_empty(),
-                "Non-exhaustive 'match' at {span}: missing case(s): {}",
-                missing.join(", ")
-            );
-        }
-
-        if branch_results.is_empty() {
-            return Ok(StageLType::Never);
-        }
-
-        let mut unified_ty: Option<StageLType> = None;
-        let mut joined_state: Option<FlowState> = None;
-        let mut joined_writes: Option<HashSet<usize>> = None;
-        for (bstate, bty, bctx) in branch_results {
-            if bty == StageLType::Never {
-                continue;
-            }
-            match &unified_ty {
-                None => unified_ty = Some(bty),
-                Some(prev) => {
-                    ensure!(
-                        *prev == bty,
-                        "'match' arms have mismatched types '{prev}' and '{bty}' at {span}"
-                    );
-                }
-            }
-            match &mut joined_state {
-                None => joined_state = Some(bstate),
-                Some(acc) => acc.intersect_with(&bstate),
-            }
-            match &mut joined_writes {
-                None => joined_writes = Some(bctx.always_written),
-                Some(acc) => acc.retain(|id| bctx.always_written.contains(id)),
-            }
-        }
-
-        if let Some(js) = joined_state {
-            *state = js;
-        }
-        if let Some(jw) = joined_writes {
-            ctx.always_written.extend(jw);
-        }
-        Ok(unified_ty.unwrap_or(StageLType::Never)) // Reason for fallback: when all match arms evaluate to `never`, unified result type is `never`
-    }
-
-    /// Validates StageR 3 trailing propagation `/` (`Expr::Propagate`).
-    pub(super) fn check_propagate(
-        &mut self,
-        expr: &Expr,
-        span: Span,
-        state: &mut FlowState,
-        ctx: &mut BodyCtx,
-    ) -> Result<StageLType> {
-        ensure!(
-            self.dialect == StageDialect::StageR3,
-            "StageR 3 propagation '/' is not supported in StageL 3 at {span}"
-        );
-        ensure!(
-            ctx.allow_propagate,
-            "Propagation operator '/' at {span} is only allowed inside a routine returning 'option/T' or 'result/T'"
-        );
-        let inner_ty = self.check_subexpr(expr, state, ctx)?;
-        match (&inner_ty, &ctx.return_type) {
-            (StageLType::Never, _) => Ok(StageLType::Never),
-            (StageLType::Option(ok), StageLType::Option(_))
-            | (StageLType::Option(ok), StageLType::Result(_))
-            | (StageLType::Result(ok), StageLType::Result(_)) => {
-                Ok((**ok).clone())
-            }
-            (StageLType::Result(_), StageLType::Option(_)) => bail!(
-                "Cannot propagate 'result/T' error via '/' inside an 'option/R' routine at {span}"
-            ),
-            _ => bail!(
-                "Propagation operator '/' at {span} requires 'option/T' or 'result/T' operand compatible with routine return type '{}', found '{inner_ty}'",
-                ctx.return_type
-            ),
-        }
-    }
-
     /// Validates `ret` / `return [EXPR]`.
     pub(super) fn check_return(
         &mut self,
         value: Option<&Expr>,
         span: Span,
-        state: &mut FlowState,
+        state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
         let Some(val_expr) = value else {
@@ -1843,12 +1219,6 @@ impl<'a> ModuleValidator<'a> {
         ctx.in_tail = prev_tail;
         let val_ty = val_res?;
 
-        if self.dialect == StageDialect::StageR3 {
-            ensure!(
-                !val_ty.is_or_contains_buf(),
-                "Linear 'buf/T' cannot be returned at {span}"
-            );
-        }
         ensure!(
             types_compatible(&val_ty, &ctx.return_type),
             "'return' expression at {span} evaluates to '{val_ty}', expected routine return type '{}'",

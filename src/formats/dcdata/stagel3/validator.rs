@@ -17,9 +17,8 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Static semantic, totality, definite-assignment, linear-buffer, cycle, and
-//! cross-module `use` / PSR-4 validation for StageL 3 (`.sl3`) and StageR 3
-//! (`.sr3`) modules.
+//! Static semantic, totality, definite-assignment, buffer-placement, cycle, and
+//! cross-module `use` / PSR-4 validation for StageL 3 (`.sl3`) modules.
 
 #[allow(
     unused_imports,
@@ -40,18 +39,12 @@ pub use imports_and_decls::{
     validate_module_with_registry_and_dc_imports,
     validate_module_with_registry_and_dc_imports_and_options,
 };
-pub(crate) use types::{
-    bridge_stage1_type_for_stager, is_stager_widening_conv,
-    unbridge_stager_type_for_stage1,
-};
 pub(crate) use workspace::{
-    build_stager_import_context, can_overlay_namespace,
-    dialect_for_source_path, is_stage2_or_sr3_path, stage_rank_for_source_path,
-    top_decl_uses_stager, verify_psr4_path,
+    is_stage2_or_sr3_path, scan_imported_verb_arities,
+    stage_rank_for_source_path, verify_psr4_path,
 };
 pub use workspace::{
     parse_and_validate_stager_workspace, parse_and_validate_workspace,
-    parse_and_validate_workspace_with_dialect,
     validate_ordered_stagel3_modules,
 };
 
@@ -67,19 +60,17 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub struct ModuleInput<'a> {
     /// Optional path (e.g. `"std/dctf/codec.sl3"`) checked against `ns`.
     pub source_path: Option<&'a str>,
-    /// Raw `.sl3` or `.sr3` source text.
+    /// Raw `.sl3` (or `.sr3` when delegated to `stager_runner`) source text.
     pub source: &'a str,
 }
 
-/// Signature of a validated routine (`v/RET/name[:] PARAM...`).
+/// Signature of a validated StageL 3 routine (`v/RET/name[:] PARAM...`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoutineSig {
     /// Return type (`void` allowed; `never` allowed).
     pub return_type: StageLType,
     /// Ordered formal parameter types.
     pub params: Vec<StageLType>,
-    /// StageR 3-only: `true` if the final `l/ELEM` parameter is slurpy (`Dc 274`).
-    pub is_slurpy: bool,
     /// Export visibility.
     pub is_pub: bool,
     /// Optional Dc anchor.
@@ -89,47 +80,15 @@ pub struct RoutineSig {
 }
 
 impl RoutineSig {
-    /// Returns the number of fixed (non-slurpy) prefix parameters.
-    #[must_use]
-    pub fn fixed_arity(&self) -> usize {
-        if self.is_slurpy {
-            self.params.len().saturating_sub(1)
-        } else {
-            self.params.len()
-        }
-    }
-
-    /// Returns `true` if `arg_tys` satisfies this signature (including slurpy
-    /// trailing arguments when `self.is_slurpy` is `true`).
+    /// Returns `true` if `arg_tys` satisfies this fixed-arity signature.
     #[must_use]
     pub fn matches_arg_types(&self, arg_tys: &[StageLType]) -> bool {
-        if self.is_slurpy {
-            let Some(StageLType::List(elem_ty)) = self.params.last() else {
-                return false;
-            };
-            let fixed = self.fixed_arity();
-            if arg_tys.len() < fixed {
-                return false;
-            }
-            let prefix_ok = self
+        self.params.len() == arg_tys.len()
+            && self
                 .params
                 .iter()
-                .take(fixed)
-                .zip(arg_tys.iter().take(fixed))
-                .all(|(p, a)| types::types_compatible(a, p));
-            prefix_ok
-                && arg_tys
-                    .iter()
-                    .skip(fixed)
-                    .all(|a| types::types_compatible(a, elem_ty))
-        } else {
-            self.params.len() == arg_tys.len()
-                && self
-                    .params
-                    .iter()
-                    .zip(arg_tys)
-                    .all(|(p, a)| types::types_compatible(a, p))
-        }
+                .zip(arg_tys)
+                .all(|(p, a)| types::types_compatible(a, p))
     }
 
     /// Validates call argument count and types against this signature.
@@ -140,49 +99,20 @@ impl RoutineSig {
         mismatch_owner: &str,
         span: Span,
     ) -> Result<()> {
-        if self.is_slurpy {
-            let Some(StageLType::List(elem_ty)) = self.params.last() else {
-                bail!("Internal error: slurpy routine missing final list parameter at {span}");
-            };
-            let fixed = self.fixed_arity();
+        ensure!(
+            arg_tys.len() == self.params.len(),
+            "{arity_owner} at {span} expects {} argument(s), found {}",
+            self.params.len(),
+            arg_tys.len()
+        );
+        for (idx, (aty, pty)) in arg_tys.iter().zip(&self.params).enumerate() {
+            let arg_pos = idx.saturating_add(1);
             ensure!(
-                arg_tys.len() >= fixed,
-                "{arity_owner} at {span} expects at least {fixed} argument(s), found {}",
-                arg_tys.len()
+                types::types_compatible(aty, pty),
+                "Call argument type mismatch at argument {arg_pos} of {mismatch_owner} at {span}: expected '{pty}', found '{aty}'"
             );
-            for (idx, aty) in arg_tys.iter().enumerate() {
-                let pty = if let Some(fp) = self.params.get(idx)
-                    && idx < fixed
-                {
-                    fp
-                } else {
-                    elem_ty.as_ref()
-                };
-                let arg_pos = idx.checked_add(1).unwrap_or(idx); // Reason for fallback: formatting-only 1-based position on usize::MAX
-                ensure!(
-                    types::types_compatible(aty, pty),
-                    "Call argument type mismatch at argument {arg_pos} of {mismatch_owner} at {span}: expected '{pty}', found '{aty}'"
-                );
-            }
-            Ok(())
-        } else {
-            ensure!(
-                arg_tys.len() == self.params.len(),
-                "{arity_owner} at {span} expects {} argument(s), found {}",
-                self.params.len(),
-                arg_tys.len()
-            );
-            for (idx, (aty, pty)) in
-                arg_tys.iter().zip(&self.params).enumerate()
-            {
-                let arg_pos = idx.checked_add(1).unwrap_or(idx); // Reason for fallback: formatting-only 1-based position on usize::MAX
-                ensure!(
-                    types::types_compatible(aty, pty),
-                    "Call argument type mismatch at argument {arg_pos} of {mismatch_owner} at {span}: expected '{pty}', found '{aty}'"
-                );
-            }
-            Ok(())
         }
+        Ok(())
     }
 }
 
@@ -295,71 +225,7 @@ pub struct StructDef {
     pub span: Span,
 }
 
-/// Validated StageR 3 `brand` or opaque `type` definition (`Dc 2223`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BrandTypeDef {
-    /// Defining namespace path (`None` if declared in an anonymous module).
-    pub namespace: Option<String>,
-    /// Original identifier in its declaring module.
-    pub original_name: String,
-    /// `true` for module-opaque `type`, `false` for transparent `brand`.
-    pub is_opaque: bool,
-    /// Canonicalized underlying representation type.
-    pub inner_ty: StageLType,
-    /// Export visibility.
-    pub is_pub: bool,
-    /// Optional assigned graph Dc identity.
-    pub dc_id: Option<DcChar>,
-    /// Source declaration span.
-    pub span: Span,
-}
-
-/// Validated StageR 3 named-field `struct` definition (`Dc 2224`..`Dc 2225`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NamedStructDef {
-    /// Defining namespace path (`None` if declared in an anonymous module).
-    pub namespace: Option<String>,
-    /// Original struct identifier in its declaring module.
-    pub original_name: String,
-    /// Canonicalized ordered `(field_name, field_type)` pairs (`>= 1` field).
-    pub fields: Vec<(String, StageLType)>,
-    /// Export visibility.
-    pub is_pub: bool,
-    /// Optional assigned graph Dc identity.
-    pub dc_id: Option<DcChar>,
-    /// Source declaration span.
-    pub span: Span,
-}
-
-/// Canonicalized variant entry in a validated [`EnumDef`] (`Dc 2232`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EnumVariantDef {
-    /// Variant identifier.
-    pub name: String,
-    /// Canonicalized optional payload type (`None` for unit variant).
-    pub payload: Option<StageLType>,
-    /// Source declaration span.
-    pub span: Span,
-}
-
-/// Validated StageR 3 closed `enum` definition (`Dc 2230`..`Dc 2231`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EnumDef {
-    /// Defining namespace path (`None` if declared in an anonymous module).
-    pub namespace: Option<String>,
-    /// Original enum identifier in its declaring module.
-    pub original_name: String,
-    /// Canonicalized variants (`0` or more).
-    pub variants: Vec<EnumVariantDef>,
-    /// Export visibility.
-    pub is_pub: bool,
-    /// Optional assigned graph Dc identity.
-    pub dc_id: Option<DcChar>,
-    /// Source declaration span.
-    pub span: Span,
-}
-
-/// Exported items from one compiled namespace module.
+/// Exported items from one compiled StageL 3 namespace module.
 #[derive(Debug, Clone, Default)]
 pub struct NamespaceExports {
     /// Exported `pub` immutable values by unique constant name.
@@ -369,44 +235,23 @@ pub struct NamespaceExports {
     pub routines: HashMap<String, Vec<RoutineSig>>,
     /// Exported `pub` positional structs by exported name.
     pub structs: HashMap<String, StructDef>,
-    /// Exported `pub` StageR 3 `brand` / opaque `type` definitions by name.
-    pub brand_types: HashMap<String, BrandTypeDef>,
-    /// Exported `pub` StageR 3 named-field structs by name.
-    pub named_structs: HashMap<String, NamedStructDef>,
-    /// Exported `pub` StageR 3 enums by name.
-    pub enums: HashMap<String, EnumDef>,
     /// Transitive closure of canonical [`StructDef`]s reachable via this
     /// namespace's exports.
     pub all_structs: BTreeMap<(Option<String>, String), StructDef>,
-    /// Transitive closure of canonical [`BrandTypeDef`]s reachable via exports.
-    pub all_brand_types: BTreeMap<(Option<String>, String), BrandTypeDef>,
-    /// Transitive closure of canonical [`NamedStructDef`]s reachable via
-    /// exports.
-    pub all_named_structs: BTreeMap<(Option<String>, String), NamedStructDef>,
-    /// Transitive closure of canonical [`EnumDef`]s reachable via exports.
-    pub all_enums: BTreeMap<(Option<String>, String), EnumDef>,
     /// Assigned Dc shorthand mappings (`dc -> ImportedSymbol`).
     pub by_dc: HashMap<DcChar, ImportedSymbol>,
 }
 
 impl NamespaceExports {
-    fn has_type_name(&self, name: &str) -> bool {
-        self.structs.contains_key(name)
-            || self.brand_types.contains_key(name)
-            || self.named_structs.contains_key(name)
-            || self.enums.contains_key(name)
-    }
-
     fn has_any_export(&self, name: &str) -> bool {
-        self.has_type_name(name)
+        self.structs.contains_key(name)
             || self.values.contains_key(name)
             || self.routines.contains_key(name)
     }
 
     /// Merges a higher-stage overlay module's `pub` exports into `self` for
     /// the same namespace (`ns_key`), rejecting cross-stratum collisions across
-    /// types, constants, routine arities, and routine parameter signatures
-    /// (both raw and StageR-bridged).
+    /// structs, constants, routine arities, and routine parameter signatures.
     pub fn merge_overlay(&mut self, newer: Self, ns_key: &str) -> Result<()> {
         for (name, def) in newer.structs {
             ensure!(
@@ -414,27 +259,6 @@ impl NamespaceExports {
                 "Duplicate or conflicting 'pub' struct '{name}' across strata of namespace '{ns_key}'"
             );
             self.structs.insert(name, def);
-        }
-        for (name, def) in newer.brand_types {
-            ensure!(
-                !self.has_any_export(&name),
-                "Duplicate or conflicting 'pub' type/brand '{name}' across strata of namespace '{ns_key}'"
-            );
-            self.brand_types.insert(name, def);
-        }
-        for (name, def) in newer.named_structs {
-            ensure!(
-                !self.has_any_export(&name),
-                "Duplicate or conflicting 'pub' struct '{name}' across strata of namespace '{ns_key}'"
-            );
-            self.named_structs.insert(name, def);
-        }
-        for (name, def) in newer.enums {
-            ensure!(
-                !self.has_any_export(&name),
-                "Duplicate or conflicting 'pub' enum '{name}' across strata of namespace '{ns_key}'"
-            );
-            self.enums.insert(name, def);
         }
         for (name, val) in newer.values {
             ensure!(
@@ -445,16 +269,12 @@ impl NamespaceExports {
         }
         for (name, sigs) in newer.routines {
             ensure!(
-                !self.has_type_name(&name) && !self.values.contains_key(&name),
+                !self.structs.contains_key(&name)
+                    && !self.values.contains_key(&name),
                 "Conflicting 'pub' routine '{name}' across strata of namespace '{ns_key}': collides with a type or constant"
             );
             let target_sigs = self.routines.entry(name.clone()).or_default();
             for sig in sigs {
-                let bridged_params: Vec<StageLType> = sig
-                    .params
-                    .iter()
-                    .map(bridge_stage1_type_for_stager)
-                    .collect();
                 for existing in target_sigs.iter() {
                     ensure!(
                         existing.params.len() == sig.params.len(),
@@ -462,14 +282,8 @@ impl NamespaceExports {
                         existing.params.len(),
                         sig.params.len()
                     );
-                    let existing_bridged: Vec<StageLType> = existing
-                        .params
-                        .iter()
-                        .map(bridge_stage1_type_for_stager)
-                        .collect();
                     ensure!(
-                        existing.params != sig.params
-                            && existing_bridged != bridged_params,
+                        existing.params != sig.params,
                         "Duplicate overload signature for 'pub' routine '{name}' across strata of namespace '{ns_key}'"
                     );
                 }
@@ -478,15 +292,6 @@ impl NamespaceExports {
         }
         for (k, d) in newer.all_structs {
             self.all_structs.entry(k).or_insert(d);
-        }
-        for (k, d) in newer.all_brand_types {
-            self.all_brand_types.entry(k).or_insert(d);
-        }
-        for (k, d) in newer.all_named_structs {
-            self.all_named_structs.entry(k).or_insert(d);
-        }
-        for (k, d) in newer.all_enums {
-            self.all_enums.entry(k).or_insert(d);
         }
         for (dc, sym) in newer.by_dc {
             ensure!(
@@ -499,7 +304,7 @@ impl NamespaceExports {
     }
 }
 
-/// Resolved imported symbol entry inside a dependent module.
+/// Resolved imported symbol entry inside a dependent StageL 3 module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportedSymbol {
     /// Imported `pub` constant value `(namespace_key, original_name, ty, dc)`.
@@ -533,41 +338,6 @@ pub enum ImportedSymbol {
         /// Optional Dc identity.
         dc_id: Option<DcChar>,
     },
-    /// Imported `pub` StageR 3 `brand` / opaque `type` definition.
-    BrandType {
-        /// Defining namespace path key.
-        namespace: String,
-        /// Original exported nominal name.
-        original_name: String,
-        /// `true` for module-opaque `type`, `false` for transparent `brand`.
-        is_opaque: bool,
-        /// Canonicalized underlying representation type.
-        inner_ty: StageLType,
-        /// Optional Dc identity.
-        dc_id: Option<DcChar>,
-    },
-    /// Imported `pub` StageR 3 named-field `struct` type.
-    NamedStruct {
-        /// Defining namespace path key.
-        namespace: String,
-        /// Original exported struct name.
-        original_name: String,
-        /// Canonicalized ordered `(field_name, field_type)` pairs.
-        fields: Vec<(String, StageLType)>,
-        /// Optional Dc identity.
-        dc_id: Option<DcChar>,
-    },
-    /// Imported `pub` StageR 3 closed `enum` type.
-    Enum {
-        /// Defining namespace path key.
-        namespace: String,
-        /// Original exported enum name.
-        original_name: String,
-        /// Canonicalized enum variants.
-        variants: Vec<EnumVariantDef>,
-        /// Optional Dc identity.
-        dc_id: Option<DcChar>,
-    },
 }
 
 impl ImportedSymbol {
@@ -577,23 +347,7 @@ impl ImportedSymbol {
         match self {
             Self::Value { original_name, .. }
             | Self::Routine { original_name, .. }
-            | Self::Struct { original_name, .. }
-            | Self::BrandType { original_name, .. }
-            | Self::NamedStruct { original_name, .. }
-            | Self::Enum { original_name, .. } => original_name,
-        }
-    }
-
-    /// Returns `Some(original_name)` if this symbol is StageR 3-only.
-    #[must_use]
-    pub fn stager_only_name(&self) -> Option<&str> {
-        match self {
-            Self::BrandType { original_name, .. }
-            | Self::NamedStruct { original_name, .. }
-            | Self::Enum { original_name, .. } => Some(original_name),
-            Self::Value { .. } | Self::Routine { .. } | Self::Struct { .. } => {
-                None
-            }
+            | Self::Struct { original_name, .. } => original_name,
         }
     }
 
@@ -621,37 +375,12 @@ impl ImportedSymbol {
                 }
                 *fields = mapped;
             }
-            Self::BrandType { inner_ty, .. } => {
-                *inner_ty = f(inner_ty)?;
-            }
-            Self::NamedStruct { fields, .. } => {
-                let mut mapped = Vec::with_capacity(fields.len());
-                for (fname, fty) in fields.iter() {
-                    mapped.push((fname.clone(), f(fty)?));
-                }
-                *fields = mapped;
-            }
-            Self::Enum { variants, .. } => {
-                let mut mapped = Vec::with_capacity(variants.len());
-                for v in variants.iter() {
-                    let payload = match &v.payload {
-                        Some(pty) => Some(f(pty)?),
-                        None => None,
-                    };
-                    mapped.push(EnumVariantDef {
-                        name: v.name.clone(),
-                        payload,
-                        span: v.span,
-                    });
-                }
-                *variants = mapped;
-            }
         }
         Ok(())
     }
 }
 
-/// Metadata collected for a validated single module.
+/// Metadata collected for a validated single StageL 3 module.
 #[derive(Debug, Clone)]
 pub struct ValidatedModule {
     /// Index of this module in the caller's input slice (`0` for standalone
@@ -673,24 +402,9 @@ pub struct ValidatedModule {
     /// Local or imported struct Dcs mapped to canonical `(namespace,
     /// original_name)`.
     pub dc_structs: HashMap<DcChar, (Option<String>, String)>,
-    /// Local or imported StageR nominal names (`brand`/`type`/`enum`) mapped to
-    /// canonical keys.
-    pub local_nominals: HashMap<String, (Option<String>, String)>,
-    /// Local or imported StageR nominal Dcs (`brand`/`type`/`enum`) mapped to
-    /// canonical keys.
-    pub dc_nominals: HashMap<DcChar, (Option<String>, String)>,
     /// All canonical [`StructDef`]s declared or transitively reachable in this
     /// module.
     pub struct_defs: BTreeMap<(Option<String>, String), StructDef>,
-    /// All canonical [`BrandTypeDef`]s declared or transitively reachable in
-    /// this module.
-    pub brand_types: BTreeMap<(Option<String>, String), BrandTypeDef>,
-    /// All canonical [`NamedStructDef`]s declared or transitively reachable in
-    /// this module.
-    pub named_structs: BTreeMap<(Option<String>, String), NamedStructDef>,
-    /// All canonical [`EnumDef`]s declared or transitively reachable in this
-    /// module.
-    pub enums: BTreeMap<(Option<String>, String), EnumDef>,
     /// Tail-position annotations indexed by `Span` (`line`, `col`) of `Call`.
     pub tail_calls: HashSet<(usize, usize)>,
     /// Statically resolved top-level/imported routine call targets indexed by
@@ -702,13 +416,6 @@ pub struct ValidatedModule {
     /// Statically resolved positional `struct` targets for [`Expr::StructNew`]
     /// indexed by `Span` (`line`, `col`).
     pub resolved_structs: HashMap<(usize, usize), StructDef>,
-    /// Statically resolved named `struct` targets for [`Expr::NamedStructNew`]
-    /// indexed by `Span` (`line`, `col`).
-    pub resolved_named_structs: HashMap<(usize, usize), NamedStructDef>,
-    /// Statically resolved `(enum_key, variant_name)` targets for
-    /// [`Expr::EnumVariant`] indexed by `Span` (`line`, `col`).
-    pub resolved_enum_variants:
-        HashMap<(usize, usize), ((Option<String>, String), String)>,
     /// Statically resolved [`StageLType`] for every [`Expr::ValueRef`] site
     /// indexed by `Span` (`line`, `col`).
     pub value_ref_types: HashMap<(usize, usize), StageLType>,
@@ -720,9 +427,9 @@ pub struct ValidatedModule {
 }
 
 impl ValidatedModule {
-    /// Resolves any syntactic struct or nominal type references inside `ty` to
+    /// Resolves any syntactic positional struct references inside `ty` to
     /// canonical [`StructTypeRef::Canonical`] identities using this module's
-    /// symbol tables (with cross-dialect fallback between structs and nominals).
+    /// symbol tables.
     #[must_use]
     pub fn canonicalize_type(&self, ty: &StageLType) -> StageLType {
         match ty {
@@ -733,17 +440,7 @@ impl ValidatedModule {
             | StageLType::I64
             | StageLType::U64
             | StageLType::Void
-            | StageLType::Never
-            | StageLType::I128
-            | StageLType::U128
-            | StageLType::Int
-            | StageLType::Rat
-            | StageLType::Dc
-            | StageLType::Dcs
-            | StageLType::S
-            | StageLType::Error
-            | StageLType::View
-            | StageLType::Cursor => ty.clone(),
+            | StageLType::Never => ty.clone(),
             StageLType::List(inner) => {
                 StageLType::List(Box::new(self.canonicalize_type(inner)))
             }
@@ -759,11 +456,6 @@ impl ValidatedModule {
                         namespace: ns.clone(),
                         name: orig.clone(),
                     })
-                } else if let Some((ns, orig)) = self.local_nominals.get(name) {
-                    StageLType::Nominal(StructTypeRef::Canonical {
-                        namespace: ns.clone(),
-                        name: orig.clone(),
-                    })
                 } else {
                     ty.clone()
                 }
@@ -774,53 +466,11 @@ impl ValidatedModule {
                         namespace: ns.clone(),
                         name: orig.clone(),
                     })
-                } else if let Some((ns, orig)) = self.dc_nominals.get(dc) {
-                    StageLType::Nominal(StructTypeRef::Canonical {
-                        namespace: ns.clone(),
-                        name: orig.clone(),
-                    })
                 } else {
                     ty.clone()
                 }
             }
             StageLType::Struct(StructTypeRef::Canonical { .. }) => ty.clone(),
-            StageLType::Option(inner) => {
-                StageLType::Option(Box::new(self.canonicalize_type(inner)))
-            }
-            StageLType::Result(inner) => {
-                StageLType::Result(Box::new(self.canonicalize_type(inner)))
-            }
-            StageLType::Nominal(StructTypeRef::Ident(name)) => {
-                if let Some((ns, orig)) = self.local_nominals.get(name) {
-                    StageLType::Nominal(StructTypeRef::Canonical {
-                        namespace: ns.clone(),
-                        name: orig.clone(),
-                    })
-                } else if let Some((ns, orig)) = self.local_structs.get(name) {
-                    StageLType::Struct(StructTypeRef::Canonical {
-                        namespace: ns.clone(),
-                        name: orig.clone(),
-                    })
-                } else {
-                    ty.clone()
-                }
-            }
-            StageLType::Nominal(StructTypeRef::Dc(dc)) => {
-                if let Some((ns, orig)) = self.dc_nominals.get(dc) {
-                    StageLType::Nominal(StructTypeRef::Canonical {
-                        namespace: ns.clone(),
-                        name: orig.clone(),
-                    })
-                } else if let Some((ns, orig)) = self.dc_structs.get(dc) {
-                    StageLType::Struct(StructTypeRef::Canonical {
-                        namespace: ns.clone(),
-                        name: orig.clone(),
-                    })
-                } else {
-                    ty.clone()
-                }
-            }
-            StageLType::Nominal(StructTypeRef::Canonical { .. }) => ty.clone(),
         }
     }
 
@@ -847,7 +497,7 @@ impl ValidatedModule {
     }
 
     /// Returns a clone of this [`ValidatedModule`] with all inline anonymous
-    /// routine calls (`Expr::InlineCall`) and nested `Dc 599` self-references
+    /// routine calls (`Expr::InlineCall`) and nested `Dc 2242` self-references
     /// lowered into lexical `Expr::Block` + `Expr::RoutineDecl` nodes for VM
     /// evaluation and code generation.
     #[must_use]
@@ -868,7 +518,7 @@ pub struct ValidatedWorkspace {
 
 impl ValidatedWorkspace {
     /// Returns a clone of this [`ValidatedWorkspace`] with all inline anonymous
-    /// routine calls (`Expr::InlineCall`) and nested `Dc 599` self-references
+    /// routine calls (`Expr::InlineCall`) and nested `Dc 2242` self-references
     /// lowered for VM evaluation and code generation.
     #[must_use]
     pub fn lowered_for_execution(&self) -> Self {
@@ -894,34 +544,20 @@ pub(crate) fn expr_syntactically_contains_fault(expr: &Expr) -> bool {
         | Expr::ValueRef { .. }
         | Expr::Break { .. }
         | Expr::Continue { .. }
-        | Expr::Nop { .. }
-        | Expr::DctsString { .. }
-        | Expr::DcLit { .. }
-        | Expr::OptionNone { .. }
-        | Expr::ErrorTag { .. } => false,
+        | Expr::Nop { .. } => false,
         Expr::List { elements, .. } | Expr::TupleNew { elements, .. } => {
             elements.iter().any(expr_syntactically_contains_fault)
         }
         Expr::StructNew { fields, .. } => {
             fields.iter().any(expr_syntactically_contains_fault)
         }
-        Expr::NamedStructNew { fields, .. } => fields
-            .iter()
-            .any(|(_, val, _)| expr_syntactically_contains_fault(val)),
         Expr::Field { base, .. }
-        | Expr::NamedField { base, .. }
         | Expr::BufNew { capacity: base, .. }
         | Expr::Unary { operand: base, .. }
         | Expr::Conv { expr: base, .. }
         | Expr::Bitcast { expr: base, .. }
-        | Expr::WrapNominal { expr: base, .. }
-        | Expr::UnwrapNominal { expr: base, .. }
-        | Expr::Propagate { expr: base, .. }
         | Expr::Const { value: base, .. }
-        | Expr::Set { value: base, .. }
-        | Expr::OptionSome { value: base, .. }
-        | Expr::ResultOk { value: base, .. }
-        | Expr::ResultErr { error: base, .. } => {
+        | Expr::Set { value: base, .. } => {
             expr_syntactically_contains_fault(base)
         }
         Expr::Let { init, .. } => init
@@ -930,11 +566,7 @@ pub(crate) fn expr_syntactically_contains_fault(expr: &Expr) -> bool {
         Expr::Return { value, .. } => value
             .as_deref()
             .is_some_and(expr_syntactically_contains_fault),
-        Expr::EnumVariant { payload, .. } => payload
-            .as_deref()
-            .is_some_and(expr_syntactically_contains_fault),
         Expr::With { base, value, .. }
-        | Expr::NamedWith { base, value, .. }
         | Expr::Binary {
             left: base,
             right: value,
@@ -982,20 +614,6 @@ pub(crate) fn expr_syntactically_contains_fault(expr: &Expr) -> bool {
             BlockItem::Expr(sub) => expr_syntactically_contains_fault(sub),
             BlockItem::Comment(_) => false,
         }),
-        Expr::Match {
-            scrutinee,
-            arms,
-            fallback,
-            ..
-        } => {
-            expr_syntactically_contains_fault(scrutinee)
-                || arms
-                    .iter()
-                    .any(|a| expr_syntactically_contains_fault(&a.body))
-                || fallback
-                    .as_deref()
-                    .is_some_and(expr_syntactically_contains_fault)
-        }
     }
 }
 
@@ -1021,8 +639,8 @@ mod tests {
     use super::super::eval::EvalConfig;
     use super::super::parser::{parse_module, scan_module_header_paths};
     use super::super::stager_runner::{
-        run_stager_or_mixed_workspace_inline_tests,
-        validate_sr3_source, validate_stager_or_mixed_workspace,
+        run_stager_or_mixed_workspace_inline_tests, validate_sr3_source,
+        validate_stager_or_mixed_workspace,
     };
     use super::*;
 
@@ -1348,9 +966,6 @@ v/u32/caller u32/n
 
     #[crate::ctb_test]
     fn test_parameter_type_dispatch_and_typed_constants_validation() {
-        // 1. Positive: intra-module + cross-module `use` of overloaded routines,
-        // single-definition camelCase constants, optional types on `/name` and
-        // `set /name`, `nop`, and unambiguous single-definition `never` arg.
         let lib_src = r#"
 ns demo/math.
 
@@ -1562,7 +1177,6 @@ v/i32/outer i32/x
 
     #[crate::ctb_test]
     fn test_tuples_and_positional_structs_validation() {
-        // 1. Valid: 0/1/3-ary tuples, recursive `l/node`, coinductive `eq`/`ne`, cross-module alias + overloading.
         let lib_src = r#"ns geo/core.
 pub struct point: i32 i32.
 pub struct tree: point l/tree.
@@ -1644,8 +1258,6 @@ v/b/cmp :: eq structNew p1: i32:1 i32:2 :: structNew p2: i32:1 i32:2 ::.
     #[crate::ctb_test]
     fn test_stager_validator_match_exhaustiveness_and_definite_assignment()
     -> Result<()> {
-        // Exhaustive match across option, enum, and all 8 error tags, plus
-        // definite assignment along every non-never arm and 0-variant enum.
         let valid = r#"ns demo/matchok.
 
 enum emptyEnum: }.
@@ -1686,7 +1298,6 @@ v/i32/allArms color/c option/i32/opt error/e result/void/rv
 "#;
         validate_sr3(valid)?;
 
-        // Definite assignment fails when one arm omits `set`.
         let missing_assign = r#"ns demo/badassign.
 v/i32/f option/i32/opt
     let i32/x.
@@ -1697,7 +1308,6 @@ v/i32/f option/i32/opt
 "#;
         assert!(validate_sr3(missing_assign).is_err());
 
-        // `result/void` `ok` arm must not take a payload binding.
         let bad_res_void_bind = r#"ns demo/badresvoid.
 v/i32/f result/void/rv
     match /rv
@@ -1706,7 +1316,6 @@ v/i32/f result/void/rv
 "#;
         assert!(validate_sr3(bad_res_void_bind).is_err());
 
-        // Missing error tag, missing enum variant, duplicate arm, and redundant else fail.
         let missing_err_tag = r#"ns demo/misserr.
 v/i32/f error/e
     match /e
@@ -1738,8 +1347,6 @@ v/i32/f option/i32/opt
     #[crate::ctb_test]
     fn test_stager_validator_recursive_cycles_and_encapsulation() -> Result<()>
     {
-        // Direct struct cycle and mutual brand/struct cycle must fail, even
-        // through option/T (since only l/T and buf/T heap-indirect).
         let direct_cycle = r#"ns demo/cycledirect.
 struct bad:
     option/bad/next.
@@ -1753,7 +1360,6 @@ struct bWrap:
 "#;
         assert!(validate_sr3(mutual_cycle).is_err());
 
-        // List-guarded recursion on both named struct and enum is valid!
         let valid_rec = r#"ns demo/recok.
 pub struct tree:
     i32/val.
@@ -1764,8 +1370,6 @@ pub enum ast:
 "#;
         validate_sr3(valid_rec)?;
 
-        // Module-opaque `type` allows wrap/unwrap inside its defining module,
-        // rejects external wrap/unwrap across `use`, while `brand` allows both.
         let def_mod = r#"ns demo/opaque.
 pub type u64/secretId.
 pub brand u64/publicTag.
@@ -1832,7 +1436,6 @@ v/u64/leak u64/x :: unwrap make /x.
 
     #[crate::ctb_test]
     fn test_stager_validator_totality_buffers_and_conv_rules() -> Result<()> {
-        // `*StageLInternal` is blocked in Stage 2 (`impls/`) .sl3 modules too.
         let stage1_internal = r#"ns demo/internal.
 pub v/u32/fStageLInternal :: u32:1.
 "#;
@@ -1856,7 +1459,6 @@ pub v/u32/g :: fStageLInternal.
             )
             .is_err()
         );
-        // Allowed inside Stage 1 (`stage_1_impls/`):
         let stage1_caller = r#"ns demo/s1.
 use demo/internal: fStageLInternal ::.
 pub v/u32/g :: fStageLInternal.
@@ -1875,8 +1477,6 @@ pub v/u32/g :: fStageLInternal.
             true,
         )?;
 
-        // `.sr3` rejects `fault` and `unwrapSome`, and requires `result`/`option`
-        // for partial arithmetic/indexing plus `conv` narrowing.
         assert!(sr3_to_dc_tokens("ns demo/f.\nv/i32/f :: fault.\n").is_err());
         assert!(
             sr3_to_dc_tokens(
@@ -1895,15 +1495,12 @@ v/u32/bad i32/x :: conv u32: /x.
 "#;
         assert!(validate_sr3(wrong_narrow_conv).is_err());
 
-        // Widening `conv` (`u8 -> i32 -> i128 -> int -> rat`) is directly typed!
         let valid_conv = r#"ns demo/c2.
 v/rat/widen u8/x } conv rat: conv int: conv i128: conv i32: /x.
 v/result/i64/narrow rat/r } conv i64: /r.
 "#;
         validate_sr3(valid_conv)?;
 
-        // Linear `buf/T`: `bufSet` after `bufFreeze` fails statically, as does
-        // placing `buf/T` in a `pub struct` or `l/buf/T`!
         let use_after_freeze = r#"ns demo/b1.
 v/result/void/bad
     let buf/i32/mbuf bufNew i32: u64:2.
@@ -2012,7 +1609,6 @@ pub v/i32/useOpaque i32/a i32/b
         )?;
         assert_eq!(rep.ensure_all_passed()?, 1);
 
-        // Constructing or projecting an opaque Stage 1 positional struct in `.sr3` fails.
         for bad_sr3 in [
             "ns demo/srbad1.\nuse demo/s1types: internalPairStageLInternal }.\nv/i32/f } i32:0.\n",
             "ns demo/srbad2.\nuse demo/s1types: posPair mkPair }.\nv/i32/f } field mkPair i32:1 i32:2 } u32:0.\n",
@@ -2100,8 +1696,6 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
     #[crate::ctb_test]
     fn test_multi_stage_overlay_acceptance_and_collision_rejection()
     -> Result<()> {
-        // 1. Positive: Stage 2 overlay supplements Stage 1 exports, accesses earlier stratum via `use`,
-        // supports `dcs <-> l/dc` `conv`, infallible `dcFromU128`, and all 4 `numberOutside*Range` errors.
         let s1_src = concat!(
             "ns std/mxs.\n",
             "pub struct box: i32.\n",
@@ -2153,7 +1747,6 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
             false,
         )?;
 
-        // 2. Negative: same-stage duplicate namespace rejected.
         assert!(
             validate_stager_or_mixed_workspace(
                 &[
@@ -2172,7 +1765,6 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
             "Same-stage duplicate namespace must be rejected"
         );
 
-        // 3. Negative: Stage 1 module cannot import Stage 2-only exports.
         assert!(
             validate_stager_or_mixed_workspace(
                 &[
@@ -2195,7 +1787,6 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
             "Stage 1 must not be allowed to import Stage 2 stratum exports"
         );
 
-        // 4. Negative: cross-stratum `pub` collisions (type, const, same-param routine, differing-arity routine, @dc).
         for (label, col_s1, col_s2) in [
             (
                 "pub type",

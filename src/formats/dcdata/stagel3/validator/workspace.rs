@@ -17,8 +17,8 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Multi-module workspace loading, PSR-4 path enforcement, topological DAG
-//! sorting, import-context pre-scanning, and StageR dialect classification.
+//! Multi-module StageL 3 workspace loading, PSR-4 path enforcement, topological
+//! DAG sorting, and `use`-arity pre-scanning.
 
 #[allow(
     unused_imports,
@@ -27,109 +27,49 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
+use super::imports_and_decls::validate_module_with_registry_and_dc_imports_and_options;
 use super::super::ast::{
-    Expr, Module, RoutineDecl, StageDialect, StageLType, StructTypeRef,
-    TestExpected, TopDecl, TypedIntLit, format_dc_shorthand,
-    parse_dc_shorthand,
+    Module, TopDecl, format_dc_shorthand, parse_dc_shorthand,
 };
 use super::super::parser::{
-    StageRImportContext, StageRTypeKind, parse_module_with_imports,
-    parse_sr3_module_with_imports, scan_module_header_paths_with_dialect,
+    parse_module_with_imports, scan_module_header_paths,
 };
-use super::imports_and_decls::validate_module_with_registry_and_dc_imports_and_options;
 use super::{
-    EnumVariantDef, ImportedSymbol, ModuleInput, NamespaceExports,
-    ValidatedWorkspace,
+    ImportedSymbol, ModuleInput, NamespaceExports, ValidatedWorkspace,
 };
 use crate::DcChar;
 use std::collections::HashMap;
 
-/// Validates a collection of `.sl3` or `.sr3` source files (resolving PSR-4
+fn is_sr3_source_path(source_path: Option<&str>) -> bool {
+    source_path.is_some_and(|p| {
+        let norm = p.replace('\\', "/");
+        norm.ends_with(".sr3") || norm.ends_with(".sri3")
+    })
+}
+
+/// Validates a collection of StageL 3 (`.sl3`) source files (resolving PSR-4
 /// `ns` paths and acyclic `use` DAG imports).
 ///
-/// Files whose `source_path` ends with `.sr3` or `.sri3` are parsed and
-/// validated as StageR 3; other paths (and `None`) default to StageL 3. Use
-/// [`parse_and_validate_stager_workspace`] when validating anonymous StageR 3
-/// sources without file paths.
+/// If any input path ends with `.sr3` or `.sri3`, delegates to the transpiled
+/// `std/formats/stager` validator and lowers to a StageL 3
+/// [`ValidatedWorkspace`].
 pub fn parse_and_validate_workspace(
     inputs: &[ModuleInput<'_>],
 ) -> Result<ValidatedWorkspace> {
-    parse_and_validate_workspace_with_dialect(inputs, StageDialect::StageL3)
-}
-
-/// Validates a collection of StageR 3 (`.sr3`) source modules via the
-/// transpiled `std/formats/stager` validator and lowers them to a pure StageL 3
-/// [`ValidatedWorkspace`].
-pub fn parse_and_validate_stager_workspace(
-    inputs: &[ModuleInput<'_>],
-) -> Result<ValidatedWorkspace> {
-    super::super::stager_runner::validate_and_lower_stager_or_mixed_workspace(
-        inputs, true,
-    )
-}
-
-/// Returns the explicit bootstrap stage rank (`1` for `stage_1_impls/`,
-/// `2` for `stage_2_impls/`, `3` for `impls/`) when `source_path` resides in a
-/// staged implementation directory.
-#[must_use]
-pub(crate) fn stage_rank_for_source_path(
-    source_path: Option<&str>,
-) -> Option<u8> {
-    let norm = source_path?.replace('\\', "/");
-    for seg in norm.split('/') {
-        match seg {
-            "stage_1_impls" => return Some(1),
-            "stage_2_impls" => return Some(2),
-            "impls" => return Some(3),
-            _ => {}
-        }
+    if inputs.iter().any(|inp| is_sr3_source_path(inp.source_path)) {
+        return super::super::stager_runner::validate_and_lower_stager_or_mixed_workspace(
+            inputs, false,
+        );
     }
-    None
-}
 
-pub(crate) fn can_overlay_namespace(
-    prev_rank: Option<u8>,
-    prev_dialect: StageDialect,
-    cur_rank: Option<u8>,
-    cur_dialect: StageDialect,
-) -> bool {
-    match (prev_rank, cur_rank) {
-        (Some(pr), Some(cr)) => pr != cr,
-        _ => prev_dialect != cur_dialect,
-    }
-}
-
-/// Validates a collection of `.sl3` / `.sr3` source files using
-/// `default_dialect` for any input without a `.sl3`/`.sli3`/`.sr3`/`.sri3`
-/// file extension.
-#[allow(
-    clippy::too_many_lines,
-    reason = "Orchestrates staged PSR-4 verification, multi-stratum DAG resolution, topological sorting, and workspace validation"
-)]
-pub fn parse_and_validate_workspace_with_dialect(
-    inputs: &[ModuleInput<'_>],
-    default_dialect: StageDialect,
-) -> Result<ValidatedWorkspace> {
-    let mut dialects = Vec::with_capacity(inputs.len());
     let mut stage_ranks = Vec::with_capacity(inputs.len());
     let mut headers = Vec::with_capacity(inputs.len());
     let mut ns_strata: HashMap<String, Vec<usize>> = HashMap::new();
 
     for (idx, inp) in inputs.iter().enumerate() {
-        let dialect = dialect_for_source_path(inp.source_path, default_dialect);
         let rank = stage_rank_for_source_path(inp.source_path);
-        if let Some(src_path) = inp.source_path
-            && dialect == StageDialect::StageR3
-            && rank == Some(1)
-        {
-            bail!(
-                "Stage 1 ('stage_1_impls/') only allows StageL 3 (.sl3/.sli3) modules, not StageR 3 ('{src_path}')"
-            );
-        }
-        dialects.push(dialect);
         stage_ranks.push(rank);
-        let (ns_opt, uses) =
-            scan_module_header_paths_with_dialect(inp.source, dialect)?;
+        let (ns_opt, uses) = scan_module_header_paths(inp.source)?;
         let ns_key = ns_opt.as_ref().map(|segs| segs.join("/"));
         if let (Some(src_path), Some(key)) = (inp.source_path, &ns_key) {
             verify_psr4_path(src_path, key)?;
@@ -140,15 +80,8 @@ pub fn parse_and_validate_workspace_with_dialect(
                 let prev_rank = *stage_ranks
                     .get(prev_idx)
                     .context("Missing prior stage rank")?;
-                let prev_dialect =
-                    *dialects.get(prev_idx).context("Missing prior dialect")?;
                 ensure!(
-                    can_overlay_namespace(
-                        prev_rank,
-                        prev_dialect,
-                        rank,
-                        dialect
-                    ),
+                    matches!((prev_rank, rank), (Some(pr), Some(cr)) if pr != cr),
                     "Duplicate namespace declaration '{key}'"
                 );
             }
@@ -159,12 +92,9 @@ pub fn parse_and_validate_workspace_with_dialect(
 
     for strata in ns_strata.values_mut() {
         strata.sort_by_key(|&i| {
-            let r = stage_ranks.get(i).copied().flatten().unwrap_or(u8::MAX); // Reason for fallback: unranked caller modules order after explicit stages.
-            let d = match dialects.get(i).copied() {
-                Some(StageDialect::StageL3) | None => 0u8,
-                Some(StageDialect::StageR3) => 1u8,
-            };
-            (r, d, i)
+            // Reason for fallback: unranked caller modules order after explicit stages.
+            let r = stage_ranks.get(i).copied().flatten().unwrap_or(u8::MAX);
+            (r, i)
         });
     }
 
@@ -173,8 +103,6 @@ pub fn parse_and_validate_workspace_with_dialect(
         stage_ranks.get(idx).copied().flatten().unwrap_or(u8::MAX)
     };
 
-    // Build dependency edges (module -> prerequisite module indices) per stage
-    // barrier, enforcing downward stage visibility and multi-stratum acyclic order.
     let mut deps: Vec<Vec<usize>> = Vec::with_capacity(inputs.len());
     for (idx, (ns_key, uses)) in headers.iter().enumerate() {
         let caller_stage = order_stage(idx);
@@ -220,8 +148,6 @@ pub fn parse_and_validate_workspace_with_dialect(
                 }
             }
         }
-        // Within the same stage (e.g. unranked StageL3 + StageR3 sharing a namespace),
-        // also ensure consecutive strata of the same namespace validate in order.
         if let Some(key) = ns_key
             && let Some(strata) = ns_strata.get(key)
             && let Some(pos) = strata.iter().position(|&s| s == idx)
@@ -273,15 +199,14 @@ pub fn parse_and_validate_workspace_with_dialect(
                 .get(local_i)
                 .context("Invalid bucket topological index")?;
             let inp = inputs.get(idx).context("Invalid topological index")?;
-            let &dialect =
-                dialects.get(idx).context("Invalid dialect index")?;
-            let (parsed, _) = parse_with_resolved_use_arities_and_dialect(
+            let verb_arities = scan_imported_verb_arities(
                 inp.source,
-                dialect,
                 &ns_exports,
+                &HashMap::new(),
             )?;
-            let forbid_stagel_internal = dialect == StageDialect::StageR3
-                || inp.source_path.is_some_and(is_stage2_or_sr3_path);
+            let parsed = parse_module_with_imports(inp.source, &verb_arities)?;
+            let forbid_stagel_internal =
+                inp.source_path.is_some_and(is_stage2_or_sr3_path);
             let mut vm =
                 validate_module_with_registry_and_dc_imports_and_options(
                     &parsed,
@@ -306,6 +231,36 @@ pub fn parse_and_validate_workspace_with_dialect(
     })
 }
 
+/// Validates a collection of StageR 3 (`.sr3`) source modules via the
+/// transpiled `std/formats/stager` validator and lowers them to a pure StageL 3
+/// [`ValidatedWorkspace`].
+pub fn parse_and_validate_stager_workspace(
+    inputs: &[ModuleInput<'_>],
+) -> Result<ValidatedWorkspace> {
+    super::super::stager_runner::validate_and_lower_stager_or_mixed_workspace(
+        inputs, true,
+    )
+}
+
+/// Returns the explicit bootstrap stage rank (`1` for `stage_1_impls/`,
+/// `2` for `stage_2_impls/`, `3` for `impls/`) when `source_path` resides in a
+/// staged implementation directory.
+#[must_use]
+pub(crate) fn stage_rank_for_source_path(
+    source_path: Option<&str>,
+) -> Option<u8> {
+    let norm = source_path?.replace('\\', "/");
+    for seg in norm.split('/') {
+        match seg {
+            "stage_1_impls" => return Some(1),
+            "stage_2_impls" => return Some(2),
+            "impls" => return Some(3),
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Validates an already topologically ordered list of pure StageL 3
 /// [`Module`]s (including multi-stage namespace overlays) without requiring
 /// `SeedGraphIndex`.
@@ -316,20 +271,13 @@ pub fn validate_ordered_stagel3_modules(
     let mut validated_by_dc: HashMap<DcChar, ImportedSymbol> = HashMap::new();
     let mut validated_modules = Vec::with_capacity(modules.len());
     for (idx, m) in modules.iter().enumerate() {
-        ensure!(
-            m.dialect == StageDialect::StageL3,
-            "Expected pure StageL 3 module at index {idx}"
-        );
         let mut mod_dc_imports = validated_by_dc.clone();
         for item in &m.items {
             if let Some(dc) = match item {
                 TopDecl::Struct(s) => s.dc_id,
                 TopDecl::Value(v) => v.dc_id,
                 TopDecl::Routine(r) => r.dc_id,
-                TopDecl::Comment(_)
-                | TopDecl::BrandType(_)
-                | TopDecl::NamedStruct(_)
-                | TopDecl::Enum(_) => None,
+                TopDecl::Comment(_) => None,
             } {
                 mod_dc_imports.remove(&dc);
             }
@@ -356,28 +304,6 @@ pub fn validate_ordered_stagel3_modules(
     Ok(ValidatedWorkspace {
         modules: validated_modules,
     })
-}
-
-/// Resolves the active [`StageDialect`] for `source_path`, falling back to
-/// `default_dialect` when `source_path` is omitted or lacks a known suffix.
-#[must_use]
-pub(crate) fn dialect_for_source_path(
-    source_path: Option<&str>,
-    default_dialect: StageDialect,
-) -> StageDialect {
-    match source_path {
-        Some(p) => {
-            let norm = p.replace('\\', "/");
-            if norm.ends_with(".sr3") || norm.ends_with(".sri3") {
-                StageDialect::StageR3
-            } else if norm.ends_with(".sl3") || norm.ends_with(".sli3") {
-                StageDialect::StageL3
-            } else {
-                default_dialect
-            }
-        }
-        None => default_dialect,
-    }
 }
 
 /// Returns `true` when `source_path` designates a Stage 2 (`stage_2_impls/`),
@@ -479,37 +405,6 @@ fn topo_sort_modules(
     Ok(order)
 }
 
-fn parse_with_resolved_use_arities_and_dialect(
-    source: &str,
-    dialect: StageDialect,
-    ns_exports: &HashMap<String, NamespaceExports>,
-) -> Result<(Module, HashMap<String, usize>)> {
-    let empty_dc_imports = HashMap::new();
-    let import_ctx =
-        build_stager_import_context(source, ns_exports, &empty_dc_imports)?;
-    let module = match dialect {
-        StageDialect::StageL3 => {
-            parse_module_with_imports(source, &import_ctx.verb_arities)?
-        }
-        StageDialect::StageR3 => {
-            parse_sr3_module_with_imports(source, &import_ctx)?
-        }
-    };
-    Ok((module, import_ctx.verb_arities))
-}
-
-fn record_enum_variants_for_ctx(
-    ctx: &mut StageRImportContext,
-    key: StructTypeRef,
-    variants: &[EnumVariantDef],
-) {
-    let map: HashMap<String, bool> = variants
-        .iter()
-        .map(|v| (v.name.clone(), v.payload.is_some()))
-        .collect();
-    ctx.enum_variants.insert(key, map);
-}
-
 fn record_imported_verb_arity(
     verb_arities: &mut HashMap<String, usize>,
     name: &str,
@@ -527,35 +422,19 @@ fn record_imported_verb_arity(
 }
 
 /// Scans `source` header `use` clauses plus `extra_dc_imports` to build the
-/// parser [`StageRImportContext`] (imported verb arities, StageR type kinds,
-/// and enum variant payload arities).
-pub(crate) fn build_stager_import_context(
+/// StageL 3 imported verb arity map (`local_ident -> param_count`).
+pub(crate) fn scan_imported_verb_arities(
     source: &str,
     ns_exports: &HashMap<String, NamespaceExports>,
     extra_dc_imports: &HashMap<DcChar, ImportedSymbol>,
-) -> Result<StageRImportContext> {
-    let mut ctx = StageRImportContext::default();
+) -> Result<HashMap<String, usize>> {
+    let mut verb_arities = HashMap::new();
     for (&dc, sym) in extra_dc_imports {
-        let dc_word = format!("dc/{}", format_dc_shorthand(dc));
-        match sym {
-            ImportedSymbol::Routine { sig, .. } => {
-                ctx.verb_arities.insert(dc_word, sig.params.len());
-            }
-            ImportedSymbol::NamedStruct { .. } => {
-                ctx.type_kinds_by_dc.insert(dc, StageRTypeKind::NamedStruct);
-            }
-            ImportedSymbol::BrandType { .. } => {
-                ctx.type_kinds_by_dc.insert(dc, StageRTypeKind::Nominal);
-            }
-            ImportedSymbol::Enum { variants, .. } => {
-                ctx.type_kinds_by_dc.insert(dc, StageRTypeKind::Nominal);
-                record_enum_variants_for_ctx(
-                    &mut ctx,
-                    StructTypeRef::Dc(dc),
-                    variants,
-                );
-            }
-            ImportedSymbol::Value { .. } | ImportedSymbol::Struct { .. } => {}
+        if let ImportedSymbol::Routine { sig, .. } = sym {
+            verb_arities.insert(
+                format!("dc/{}", format_dc_shorthand(dc)),
+                sig.params.len(),
+            );
         }
     }
 
@@ -630,89 +509,23 @@ pub(crate) fn build_stager_import_context(
                     } else {
                         item_w
                     };
-                    match sym {
-                        ImportedSymbol::Routine {
-                            original_name, sig, ..
-                        } => {
-                            let new_arity = sig.params.len();
+                    if let ImportedSymbol::Routine {
+                        original_name, sig, ..
+                    } = sym
+                    {
+                        let new_arity = sig.params.len();
+                        record_imported_verb_arity(
+                            &mut verb_arities,
+                            local_name,
+                            new_arity,
+                        )?;
+                        if !has_alias {
                             record_imported_verb_arity(
-                                &mut ctx.verb_arities,
-                                local_name,
+                                &mut verb_arities,
+                                original_name,
                                 new_arity,
                             )?;
-                            if !has_alias {
-                                record_imported_verb_arity(
-                                    &mut ctx.verb_arities,
-                                    original_name,
-                                    new_arity,
-                                )?;
-                            }
                         }
-                        ImportedSymbol::NamedStruct {
-                            original_name, ..
-                        } => {
-                            ctx.type_kinds_by_name.insert(
-                                local_name.to_owned(),
-                                StageRTypeKind::NamedStruct,
-                            );
-                            if !has_alias {
-                                ctx.type_kinds_by_name.insert(
-                                    original_name.clone(),
-                                    StageRTypeKind::NamedStruct,
-                                );
-                                ctx.type_kinds_by_dc
-                                    .insert(dc, StageRTypeKind::NamedStruct);
-                            }
-                        }
-                        ImportedSymbol::BrandType { original_name, .. } => {
-                            ctx.type_kinds_by_name.insert(
-                                local_name.to_owned(),
-                                StageRTypeKind::Nominal,
-                            );
-                            if !has_alias {
-                                ctx.type_kinds_by_name.insert(
-                                    original_name.clone(),
-                                    StageRTypeKind::Nominal,
-                                );
-                                ctx.type_kinds_by_dc
-                                    .insert(dc, StageRTypeKind::Nominal);
-                            }
-                        }
-                        ImportedSymbol::Enum {
-                            original_name,
-                            variants,
-                            ..
-                        } => {
-                            ctx.type_kinds_by_name.insert(
-                                local_name.to_owned(),
-                                StageRTypeKind::Nominal,
-                            );
-                            record_enum_variants_for_ctx(
-                                &mut ctx,
-                                StructTypeRef::Ident(local_name.to_owned()),
-                                variants,
-                            );
-                            if !has_alias {
-                                ctx.type_kinds_by_name.insert(
-                                    original_name.clone(),
-                                    StageRTypeKind::Nominal,
-                                );
-                                ctx.type_kinds_by_dc
-                                    .insert(dc, StageRTypeKind::Nominal);
-                                record_enum_variants_for_ctx(
-                                    &mut ctx,
-                                    StructTypeRef::Ident(original_name.clone()),
-                                    variants,
-                                );
-                                record_enum_variants_for_ctx(
-                                    &mut ctx,
-                                    StructTypeRef::Dc(dc),
-                                    variants,
-                                );
-                            }
-                        }
-                        ImportedSymbol::Value { .. }
-                        | ImportedSymbol::Struct { .. } => {}
                     }
                 } else {
                     let local_name = if words.get(wi) == Some(&"as") {
@@ -732,31 +545,11 @@ pub(crate) fn build_stager_import_context(
                         );
                         for sig in sigs {
                             record_imported_verb_arity(
-                                &mut ctx.verb_arities,
+                                &mut verb_arities,
                                 local_name,
                                 sig.params.len(),
                             )?;
                         }
-                    } else if exports.named_structs.contains_key(item_w) {
-                        ctx.type_kinds_by_name.insert(
-                            local_name.to_owned(),
-                            StageRTypeKind::NamedStruct,
-                        );
-                    } else if exports.brand_types.contains_key(item_w) {
-                        ctx.type_kinds_by_name.insert(
-                            local_name.to_owned(),
-                            StageRTypeKind::Nominal,
-                        );
-                    } else if let Some(edef) = exports.enums.get(item_w) {
-                        ctx.type_kinds_by_name.insert(
-                            local_name.to_owned(),
-                            StageRTypeKind::Nominal,
-                        );
-                        record_enum_variants_for_ctx(
-                            &mut ctx,
-                            StructTypeRef::Ident(local_name.to_owned()),
-                            &edef.variants,
-                        );
                     } else if !exports.values.contains_key(item_w)
                         && !exports.structs.contains_key(item_w)
                     {
@@ -779,199 +572,5 @@ pub(crate) fn build_stager_import_context(
         }
         break;
     }
-    Ok(ctx)
-}
-
-fn type_uses_stager(ty: &StageLType) -> bool {
-    match ty {
-        StageLType::B
-        | StageLType::U8
-        | StageLType::I32
-        | StageLType::U32
-        | StageLType::I64
-        | StageLType::U64
-        | StageLType::Void
-        | StageLType::Never
-        | StageLType::Struct(_) => false,
-        StageLType::List(inner) | StageLType::Buf(inner) => {
-            type_uses_stager(inner)
-        }
-        StageLType::Tuple(elems) => elems.iter().any(type_uses_stager),
-        StageLType::I128
-        | StageLType::U128
-        | StageLType::Int
-        | StageLType::Rat
-        | StageLType::Dc
-        | StageLType::Dcs
-        | StageLType::S
-        | StageLType::Error
-        | StageLType::View
-        | StageLType::Cursor
-        | StageLType::Option(_)
-        | StageLType::Result(_)
-        | StageLType::Nominal(_) => true,
-    }
-}
-
-fn expr_uses_stager(expr: &Expr) -> bool {
-    match expr {
-        Expr::Bool { .. }
-        | Expr::Bytes { .. }
-        | Expr::Break { .. }
-        | Expr::Continue { .. }
-        | Expr::Fault { .. }
-        | Expr::Nop { .. } => false,
-        Expr::Int { value, .. } => matches!(
-            value,
-            TypedIntLit::I128(_) | TypedIntLit::U128(_) | TypedIntLit::Int(_)
-        ),
-        Expr::DctsString { .. }
-        | Expr::DcLit { .. }
-        | Expr::NamedStructNew { .. }
-        | Expr::EnumVariant { .. }
-        | Expr::OptionNone { .. }
-        | Expr::OptionSome { .. }
-        | Expr::ResultOk { .. }
-        | Expr::ResultErr { .. }
-        | Expr::ErrorTag { .. }
-        | Expr::NamedField { .. }
-        | Expr::NamedWith { .. }
-        | Expr::WrapNominal { .. }
-        | Expr::UnwrapNominal { .. }
-        | Expr::Match { .. }
-        | Expr::Propagate { .. } => true,
-        Expr::List {
-            elem_ty, elements, ..
-        } => type_uses_stager(elem_ty) || elements.iter().any(expr_uses_stager),
-        Expr::TupleNew { elements, .. } => {
-            elements.iter().any(expr_uses_stager)
-        }
-        Expr::StructNew { fields, .. } => fields.iter().any(expr_uses_stager),
-        Expr::Field { base, .. } => expr_uses_stager(base),
-        Expr::With { base, value, .. } => {
-            expr_uses_stager(base) || expr_uses_stager(value)
-        }
-        Expr::BufNew {
-            elem_ty, capacity, ..
-        } => type_uses_stager(elem_ty) || expr_uses_stager(capacity),
-        Expr::ValueRef { ty, .. } => ty.as_ref().is_some_and(type_uses_stager),
-        Expr::Let { ty, init, .. } => {
-            type_uses_stager(ty)
-                || init.as_deref().is_some_and(expr_uses_stager)
-        }
-        Expr::Const { ty, value, .. } => {
-            type_uses_stager(ty) || expr_uses_stager(value)
-        }
-        Expr::Set { ty, value, .. } => {
-            ty.as_ref().is_some_and(type_uses_stager) || expr_uses_stager(value)
-        }
-        Expr::RoutineDecl(r) => routine_uses_stager(r),
-        Expr::AnonRoutine(r) => anon_routine_uses_stager(r),
-        Expr::InlineCall { routine, args, .. } => {
-            anon_routine_uses_stager(routine)
-                || args.iter().any(expr_uses_stager)
-        }
-        Expr::Call { args, .. } => args.iter().any(expr_uses_stager),
-        Expr::Block { stmts, .. } => stmts.iter().any(|item| match item {
-            super::super::ast::BlockItem::Expr(e) => expr_uses_stager(e),
-            super::super::ast::BlockItem::Comment(_) => false,
-        }),
-        Expr::If {
-            cond,
-            then_branch,
-            else_branch,
-            ..
-        } => {
-            expr_uses_stager(cond)
-                || expr_uses_stager(then_branch)
-                || expr_uses_stager(else_branch)
-        }
-        Expr::While { cond, body, .. } => {
-            expr_uses_stager(cond) || expr_uses_stager(body)
-        }
-        Expr::ForEach {
-            elem_ty,
-            list,
-            body,
-            ..
-        } => {
-            type_uses_stager(elem_ty)
-                || expr_uses_stager(list)
-                || expr_uses_stager(body)
-        }
-        Expr::Return { value, .. } => {
-            value.as_deref().is_some_and(expr_uses_stager)
-        }
-        Expr::Unary { op, operand, .. } => {
-            op.dialect_restriction() == Some(StageDialect::StageR3)
-                || expr_uses_stager(operand)
-        }
-        Expr::Binary {
-            op, left, right, ..
-        } => {
-            op.dialect_restriction() == Some(StageDialect::StageR3)
-                || expr_uses_stager(left)
-                || expr_uses_stager(right)
-        }
-        Expr::Ternary {
-            op,
-            first,
-            second,
-            third,
-            ..
-        } => {
-            op.dialect_restriction() == Some(StageDialect::StageR3)
-                || expr_uses_stager(first)
-                || expr_uses_stager(second)
-                || expr_uses_stager(third)
-        }
-        Expr::Conv {
-            total,
-            expr,
-            target_ty,
-            ..
-        } => *total || type_uses_stager(target_ty) || expr_uses_stager(expr),
-        Expr::Bitcast {
-            expr, target_ty, ..
-        } => type_uses_stager(target_ty) || expr_uses_stager(expr),
-    }
-}
-
-fn anon_routine_uses_stager(r: &super::super::ast::AnonRoutine) -> bool {
-    r.is_slurpy
-        || type_uses_stager(&r.return_type)
-        || r.params.iter().any(|p| type_uses_stager(&p.ty))
-        || expr_uses_stager(&r.body)
-}
-
-fn routine_uses_stager(r: &RoutineDecl) -> bool {
-    r.is_slurpy
-        || type_uses_stager(&r.return_type)
-        || r.params.iter().any(|p| type_uses_stager(&p.ty))
-        || r.tests.iter().any(|tb| {
-            tb.cases.iter().any(|tc| {
-                tc.inputs.iter().any(expr_uses_stager)
-                    || match &tc.expected {
-                        TestExpected::Expr(e) => expr_uses_stager(e),
-                        TestExpected::Fault(_) | TestExpected::Void(_) => false,
-                    }
-            })
-        })
-        || expr_uses_stager(&r.body)
-}
-
-/// Returns `true` if a standalone [`TopDecl`] uses any StageR 3-only
-/// declaration, type, or expression construct.
-#[must_use]
-pub(crate) fn top_decl_uses_stager(decl: &TopDecl) -> bool {
-    match decl {
-        TopDecl::Struct(_) | TopDecl::Comment(_) => false,
-        TopDecl::BrandType(_) | TopDecl::NamedStruct(_) | TopDecl::Enum(_) => {
-            true
-        }
-        TopDecl::Value(v) => {
-            type_uses_stager(&v.ty) || expr_uses_stager(&v.value)
-        }
-        TopDecl::Routine(r) => routine_uses_stager(r),
-    }
+    Ok(verb_arities)
 }

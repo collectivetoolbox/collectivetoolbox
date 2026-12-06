@@ -17,8 +17,9 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Bidirectional converter between StageL 3 / StageR 3 AST (`.sl3` / `.sr3`)
-//! and Token Document Characters (`DcChar` stream).
+//! Bidirectional converter between StageL 3 AST (`.sl3`) and Token Document
+//! Characters (`DcChar` stream), plus Token-Dc / `.sr3` bridge helpers backed
+//! by transpiled `std/formats/stager`.
 //!
 //! Strips `: @dc <shorthand>` directive comments from emitted Token Dc comment
 //! nodes while encoding the assigned Dc ID in each declaration's header slot,
@@ -45,31 +46,21 @@ use crate::DcChar;
 use crate::dc::{
     DC_ADD_OP, DC_BEGIN_SINGLE_LINE_COMMENT,
     DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE, DC_BIT_AND_OP, DC_BIT_NOT_OP,
-    DC_BIT_OR_OP, DC_BIT_XOR_OP, DC_BYTE_LEN_OP, DC_CLZ_OP, DC_CTZ_OP,
-    DC_DC_FROM_U128_OP, DC_DCS_FROM_S_OP, DC_DIV_OP,
+    DC_BIT_OR_OP, DC_BIT_XOR_OP, DC_CLZ_OP, DC_CTZ_OP, DC_DIV_OP,
     DC_END_SINGLE_LINE_COMMENT, DC_EQ_OP, DC_ESCAPE, DC_GE_OP, DC_GT_OP,
     DC_LE_OP, DC_LOGICAL_AND_OP, DC_LOGICAL_NOT_OP, DC_LOGICAL_OR_OP, DC_LT_OP,
-    DC_MAKE_RAT_OP, DC_MUL_OP, DC_NE_OP, DC_NEG_OP, DC_OPTION_IS_NONE_OP,
-    DC_OPTION_IS_SOME_OP, DC_OPTION_OK_OR_OP, DC_POPCNT_OP, DC_REM_OP,
-    DC_REQUEST_HOST_CAPABILITY_OP, DC_RESULT_IS_ERR_OP, DC_RESULT_IS_OK_OP,
-    DC_ROTL_OP, DC_ROTR_OP, DC_S_FROM_DCS_OP, DC_SEQ_CONCAT_OP,
-    DC_SEQ_EXPLODE_OP, DC_SEQ_GET_OP, DC_SEQ_IMPLODE_OP, DC_SEQ_LEN_OP,
-    DC_SEQ_SLICE_OP, DC_SHL_OP, DC_SHR_OP, DC_STAGEL_BUF_EXTEND,
-    DC_STAGEL_BUF_FILL, DC_STAGEL_BUF_FREEZE, DC_STAGEL_BUF_PUSH,
-    DC_STAGEL_BUF_SET, DC_SUB_OP, DC_TOTAL_ADD_OP, DC_TOTAL_BUF_SET_OP,
-    DC_TOTAL_DIV_OP, DC_TOTAL_MOD_OP, DC_TOTAL_MUL_OP, DC_TOTAL_NEG_OP,
-    DC_TOTAL_SEQ_GET_OP, DC_TOTAL_SEQ_SLICE_OP, DC_TOTAL_SHL_OP,
-    DC_TOTAL_SHR_OP, DC_TOTAL_SUB_OP, DC_TOTAL_TRUNC_REM_OP,
-    DC_U128_FROM_DC_OP, DC_UNWRAP_OR_OP, DC_WRAP_ADD_OP, DC_WRAP_MUL_OP,
-    DC_WRAP_SUB_OP,
+    DC_MUL_OP, DC_NE_OP, DC_NEG_OP, DC_POPCNT_OP, DC_REM_OP,
+    DC_REQUEST_HOST_CAPABILITY_OP, DC_ROTL_OP, DC_ROTR_OP, DC_SEQ_CONCAT_OP,
+    DC_SEQ_GET_OP, DC_SEQ_LEN_OP, DC_SEQ_SLICE_OP, DC_SHL_OP, DC_SHR_OP,
+    DC_STAGEL_BUF_EXTEND, DC_STAGEL_BUF_FILL, DC_STAGEL_BUF_FREEZE,
+    DC_STAGEL_BUF_PUSH, DC_STAGEL_BUF_SET, DC_SUB_OP, DC_WRAP_ADD_OP,
+    DC_WRAP_MUL_OP, DC_WRAP_SUB_OP,
 };
-use crate::dcts::{DctsOptions, dclist_to_dcts_string_with_options};
 use crate::syntax::{DcRole, SyntaxRuleResolver};
 use ctb_utilities::format_id::FormatId;
 
 const UNARY_OPS: &[(UnaryOp, DcChar, DcRole)] = &[
     (UnaryOp::Neg, DC_NEG_OP, DcRole::NegOp),
-    (UnaryOp::TotalNeg, DC_TOTAL_NEG_OP, DcRole::TotalNegOp),
     (UnaryOp::BitNot, DC_BIT_NOT_OP, DcRole::BitNotOp),
     (UnaryOp::Not, DC_LOGICAL_NOT_OP, DcRole::LogicalNotOp),
     (UnaryOp::Clz, DC_CLZ_OP, DcRole::ClzOp),
@@ -82,31 +73,6 @@ const UNARY_OPS: &[(UnaryOp, DcChar, DcRole)] = &[
         DcRole::StagelBufFreeze,
     ),
     (
-        UnaryOp::IsSome,
-        DC_OPTION_IS_SOME_OP,
-        DcRole::OptionIsSomeOp,
-    ),
-    (
-        UnaryOp::IsNone,
-        DC_OPTION_IS_NONE_OP,
-        DcRole::OptionIsNoneOp,
-    ),
-    (UnaryOp::IsOk, DC_RESULT_IS_OK_OP, DcRole::ResultIsOkOp),
-    (UnaryOp::IsErr, DC_RESULT_IS_ERR_OP, DcRole::ResultIsErrOp),
-    (UnaryOp::ByteLen, DC_BYTE_LEN_OP, DcRole::ByteLenOp),
-    (
-        UnaryOp::DcFromU128,
-        DC_DC_FROM_U128_OP,
-        DcRole::DcFromU128Op,
-    ),
-    (
-        UnaryOp::U128FromDc,
-        DC_U128_FROM_DC_OP,
-        DcRole::U128FromDcOp,
-    ),
-    (UnaryOp::DcsFromS, DC_DCS_FROM_S_OP, DcRole::DcsFromSOp),
-    (UnaryOp::SFromDcs, DC_S_FROM_DCS_OP, DcRole::SFromDcsOp),
-    (
         UnaryOp::RequestCapability,
         DC_REQUEST_HOST_CAPABILITY_OP,
         DcRole::RequestHostCapabilityOp,
@@ -115,20 +81,10 @@ const UNARY_OPS: &[(UnaryOp, DcChar, DcRole)] = &[
 
 const BINARY_OPS: &[(BinaryOp, DcChar, DcRole)] = &[
     (BinaryOp::Add, DC_ADD_OP, DcRole::AddOp),
-    (BinaryOp::TotalAdd, DC_TOTAL_ADD_OP, DcRole::TotalAddOp),
     (BinaryOp::Sub, DC_SUB_OP, DcRole::SubOp),
-    (BinaryOp::TotalSub, DC_TOTAL_SUB_OP, DcRole::TotalSubOp),
     (BinaryOp::Mul, DC_MUL_OP, DcRole::MulOp),
-    (BinaryOp::TotalMul, DC_TOTAL_MUL_OP, DcRole::TotalMulOp),
     (BinaryOp::Div, DC_DIV_OP, DcRole::DivOp),
-    (BinaryOp::TotalDiv, DC_TOTAL_DIV_OP, DcRole::TotalDivOp),
     (BinaryOp::Rem, DC_REM_OP, DcRole::RemOp),
-    (BinaryOp::TotalMod, DC_TOTAL_MOD_OP, DcRole::TotalModOp),
-    (
-        BinaryOp::TotalTruncRem,
-        DC_TOTAL_TRUNC_REM_OP,
-        DcRole::TotalTruncRemOp,
-    ),
     (BinaryOp::WrapAdd, DC_WRAP_ADD_OP, DcRole::WrapAddOp),
     (BinaryOp::WrapSub, DC_WRAP_SUB_OP, DcRole::WrapSubOp),
     (BinaryOp::WrapMul, DC_WRAP_MUL_OP, DcRole::WrapMulOp),
@@ -136,9 +92,7 @@ const BINARY_OPS: &[(BinaryOp, DcChar, DcRole)] = &[
     (BinaryOp::BitOr, DC_BIT_OR_OP, DcRole::BitOrOp),
     (BinaryOp::BitXor, DC_BIT_XOR_OP, DcRole::BitXorOp),
     (BinaryOp::Shl, DC_SHL_OP, DcRole::ShlOp),
-    (BinaryOp::TotalShl, DC_TOTAL_SHL_OP, DcRole::TotalShlOp),
     (BinaryOp::Shr, DC_SHR_OP, DcRole::ShrOp),
-    (BinaryOp::TotalShr, DC_TOTAL_SHR_OP, DcRole::TotalShrOp),
     (BinaryOp::Rotl, DC_ROTL_OP, DcRole::RotlOp),
     (BinaryOp::Rotr, DC_ROTR_OP, DcRole::RotrOp),
     (BinaryOp::And, DC_LOGICAL_AND_OP, DcRole::LogicalAndOp),
@@ -150,11 +104,6 @@ const BINARY_OPS: &[(BinaryOp, DcChar, DcRole)] = &[
     (BinaryOp::Gt, DC_GT_OP, DcRole::GtOp),
     (BinaryOp::Ge, DC_GE_OP, DcRole::GeOp),
     (BinaryOp::Get, DC_SEQ_GET_OP, DcRole::SeqGetOp),
-    (
-        BinaryOp::TotalGet,
-        DC_TOTAL_SEQ_GET_OP,
-        DcRole::TotalSeqGetOp,
-    ),
     (BinaryOp::Concat, DC_SEQ_CONCAT_OP, DcRole::SeqConcatOp),
     (BinaryOp::BufFill, DC_STAGEL_BUF_FILL, DcRole::StagelBufFill),
     (BinaryOp::BufPush, DC_STAGEL_BUF_PUSH, DcRole::StagelBufPush),
@@ -163,26 +112,11 @@ const BINARY_OPS: &[(BinaryOp, DcChar, DcRole)] = &[
         DC_STAGEL_BUF_EXTEND,
         DcRole::StagelBufExtend,
     ),
-    (BinaryOp::UnwrapOr, DC_UNWRAP_OR_OP, DcRole::UnwrapOrOp),
-    (BinaryOp::OkOr, DC_OPTION_OK_OR_OP, DcRole::OptionOkOrOp),
-    (BinaryOp::MakeRat, DC_MAKE_RAT_OP, DcRole::MakeRatOp),
-    (BinaryOp::Explode, DC_SEQ_EXPLODE_OP, DcRole::SeqExplodeOp),
-    (BinaryOp::Implode, DC_SEQ_IMPLODE_OP, DcRole::SeqImplodeOp),
 ];
 
 const TERNARY_OPS: &[(TernaryOp, DcChar, DcRole)] = &[
     (TernaryOp::Slice, DC_SEQ_SLICE_OP, DcRole::SeqSliceOp),
-    (
-        TernaryOp::TotalSlice,
-        DC_TOTAL_SEQ_SLICE_OP,
-        DcRole::TotalSeqSliceOp,
-    ),
     (TernaryOp::BufSet, DC_STAGEL_BUF_SET, DcRole::StagelBufSet),
-    (
-        TernaryOp::TotalBufSet,
-        DC_TOTAL_BUF_SET_OP,
-        DcRole::TotalBufSetOp,
-    ),
 ];
 
 fn lookup_op_dc<T: PartialEq>(
@@ -211,11 +145,6 @@ fn lookup_dc_op<T: Copy>(
 fn format_dc_char_opt(fmt: FormatId) -> Result<DcChar> {
     fmt.dc_char()
         .with_context(|| format!("Missing DcChar mapping for {fmt:?}"))
-}
-
-fn dc_chars_to_dcts_string(chars: &[DcChar]) -> String {
-    let ids: Vec<u128> = chars.iter().copied().map(DcChar::to_u128).collect();
-    dclist_to_dcts_string_with_options(&ids, DctsOptions::default())
 }
 
 fn encode_dc_chars_to_dctf(tokens: &[DcChar]) -> Vec<u8> {
@@ -348,8 +277,8 @@ pub fn decode_module_from_dc_tokens(tokens: &[DcChar]) -> Result<Module> {
     decode::decode_module_from_dc_tokens(tokens)
 }
 
-/// Decodes a non-empty stream of one or more StageL/StageR Token Dc modules
-/// (`Dc 2192..2193` or `Dc 2221..2222`).
+/// Decodes a non-empty stream of one or more StageL 3 Token Dc modules
+/// (`Dc 2192..2193`).
 pub fn decode_modules_from_dc_tokens(tokens: &[DcChar]) -> Result<Vec<Module>> {
     decode::decode_modules_from_dc_tokens(tokens)
 }
@@ -454,24 +383,6 @@ pub fn format_sl3_source_strict(source: &str) -> Result<String> {
         .context("Formatted .sl3 is not valid UTF-8")
 }
 
-/// Renders a StageR 3 `Module` AST into canonical `.sr3` source text.
-pub fn format_module_to_sr3(module: &Module) -> Result<String> {
-    let toks = encode_module_to_dc_tokens(module)?;
-    dc_tokens_to_sr3(&toks)
-}
-
-/// Renders a StageR 3 `Module` AST and strictly enforces the `<= 70`-column,
-/// 4-space-indent, and mandatory-blank-line-before-verb formatting rules.
-pub fn format_module_to_sr3_strict(module: &Module) -> Result<String> {
-    let toks = encode_module_to_dc_tokens(module)?;
-    let dctf = encode_dc_chars_to_dctf(&toks);
-    let (ok, bytes) =
-        stager_host_bridge::format_module_dc_tokens(&dctf, true, true);
-    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
-    String::from_utf8(bytes.to_vec())
-        .context("Formatted .sr3 is not valid UTF-8")
-}
-
 /// Parses and strictly formats standalone StageR 3 `.sr3` source to `<= 70`
 /// columns (splitting overlong string and byte literals into `concat` chains).
 pub fn format_sr3_source_strict(source: &str) -> Result<String> {
@@ -492,18 +403,6 @@ pub fn format_top_decl_to_sl3(decl: &TopDecl) -> Result<String> {
     ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
     String::from_utf8(bytes.to_vec())
         .context("Formatted .sl3 top-level declaration is not valid UTF-8")
-}
-
-/// Formats a single top-level StageR 3 declaration (`TopDecl`) back into
-/// canonical `.sr3` source text.
-pub fn format_top_decl_to_sr3(decl: &TopDecl) -> Result<String> {
-    let toks = encode_top_decl_to_dc_tokens(decl)?;
-    let dctf = encode_dc_chars_to_dctf(&toks);
-    let (ok, bytes) =
-        stager_host_bridge::format_top_decl_dc_tokens(&dctf, true);
-    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
-    String::from_utf8(bytes.to_vec())
-        .context("Formatted .sr3 top-level declaration is not valid UTF-8")
 }
 
 #[cfg(test)]
@@ -903,10 +802,7 @@ v/void/voidRoutine u32/inputVal
                 TopDecl::Struct(s) => s.dc_id,
                 TopDecl::Value(v) => v.dc_id,
                 TopDecl::Routine(r) => r.dc_id,
-                TopDecl::Comment(_)
-                | TopDecl::BrandType(_)
-                | TopDecl::NamedStruct(_)
-                | TopDecl::Enum(_) => None,
+                TopDecl::Comment(_) => None,
             })
             .collect();
         assert_eq!(
@@ -1522,7 +1418,6 @@ pub v/result/u32/step tag/t u32/x
             EvalConfig {
                 compute_quota: 250_000_000,
                 max_call_depth: 512,
-                max_bigint_bits: 1_048_576,
                 max_seq_elems: 4_194_304,
             },
         )
@@ -1707,7 +1602,6 @@ pub v/b/verifySlurpy
             EvalConfig {
                 compute_quota: 100_000_000,
                 max_call_depth: 256,
-                max_bigint_bits: 1_048_576,
                 max_seq_elems: 4_194_304,
             },
         )
@@ -1872,7 +1766,6 @@ pub v/b/verifySlurpy
             EvalConfig {
                 compute_quota: 500_000_000,
                 max_call_depth: 512,
-                max_bigint_bits: 1_048_576,
                 max_seq_elems: 4_194_304,
             },
         )

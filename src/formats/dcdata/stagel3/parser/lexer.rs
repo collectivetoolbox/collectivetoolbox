@@ -17,8 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Lexer, quoted literal scanners, and StageR 3 propagation/block token helpers
-//! shared across StageL 3 (`.sl3`) and StageR 3 (`.sr3`) parsers.
+//! Lexer and quoted `b"..."` byte-literal scanner for StageL 3 (`.sl3`).
 
 #[allow(
     unused_imports,
@@ -27,17 +26,13 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
-use super::super::ast::{Expr, Span, StageDialect, parse_dc_shorthand};
+use super::super::ast::{Span, parse_dc_shorthand};
 use crate::DcChar;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum LexKind {
     Word(String),
     Bytes(Vec<u8>),
-    DctsString {
-        raw_dcts: String,
-        value: Vec<DcChar>,
-    },
     Dot,
     DoubleColon,
     Comment {
@@ -63,14 +58,7 @@ fn hex_nibble(b: u8) -> Option<u8> {
     }
 }
 
-pub(super) fn tokenize_with_dialect(
-    input: &str,
-    dialect: StageDialect,
-) -> Result<Vec<LexToken>> {
-    let dialect_name = match dialect {
-        StageDialect::StageL3 => "StageL 3",
-        StageDialect::StageR3 => "StageR 3",
-    };
+pub(super) fn tokenize(input: &str) -> Result<Vec<LexToken>> {
     let bytes = input.as_bytes();
     let mut tokens = Vec::new();
     let mut idx = 0usize;
@@ -109,12 +97,12 @@ pub(super) fn tokenize_with_dialect(
             }
             b'\t' => {
                 bail!(
-                    "Tab character at {line}:{col} is disallowed in {dialect_name}"
+                    "Tab character at {line}:{col} is disallowed in StageL 3"
                 );
             }
             b'{' => {
                 bail!(
-                    "Opening brace '{{' at {line}:{col} is disallowed in {dialect_name}"
+                    "Opening brace '{{' at {line}:{col} is disallowed in StageL 3"
                 );
             }
             b'.' | b';' => {
@@ -186,34 +174,16 @@ pub(super) fn tokenize_with_dialect(
                 only_spaces_on_line = false;
             }
             b'"' => {
-                let span = Span { line, col };
-                match dialect {
-                    StageDialect::StageL3 => {
-                        bail!(
-                            "Bare string literal '\"...\"' at {line}:{col} belongs to StageR 3; use b\"...\" in StageL 3"
-                        );
-                    }
-                    StageDialect::StageR3 => {
-                        idx = idx.saturating_add(1);
-                        col = col.saturating_add(1);
-                        let kind =
-                            lex_dcts_literal(bytes, &mut idx, &mut col, line)?;
-                        tokens.push(LexToken {
-                            kind,
-                            span,
-                            end_col: col,
-                        });
-                        only_spaces_on_line = false;
-                    }
-                }
+                bail!(
+                    "Bare string literal '\"...\"' at {line}:{col} belongs to StageR 3; use b\"...\" in StageL 3"
+                );
             }
             b'b' if bytes.get(idx.saturating_add(1)) == Some(&b'"') => {
                 let span = Span { line, col };
                 idx = idx.saturating_add(2);
                 col = col.saturating_add(2);
-                let payload = parse_quoted_literal_bytes(
-                    bytes, &mut idx, &mut col, line, false, "b\"...\"",
-                )?;
+                let payload =
+                    parse_quoted_literal_bytes(bytes, &mut idx, &mut col, line)?;
                 tokens.push(LexToken {
                     kind: LexKind::Bytes(payload),
                     span,
@@ -290,13 +260,11 @@ pub(super) fn parse_dc_directive_comment(text: &str) -> Result<Option<DcChar>> {
     Ok(None)
 }
 
-pub(super) fn parse_quoted_literal_bytes(
+fn parse_quoted_literal_bytes(
     bytes: &[u8],
     idx: &mut usize,
     col: &mut usize,
     line: usize,
-    allow_raw_utf8: bool,
-    literal_label: &str,
 ) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     while let Some(&b) = bytes.get(*idx) {
@@ -305,15 +273,11 @@ pub(super) fn parse_quoted_literal_bytes(
         match b {
             b'"' => return Ok(out),
             b'\r' | b'\n' => {
-                bail!(
-                    "Unescaped newline in {literal_label} literal on line {line}"
-                );
+                bail!("Unescaped newline in b\"...\" literal on line {line}");
             }
             b'/' => {
                 let esc = *bytes.get(*idx).with_context(|| {
-                    format!(
-                        "Truncated '/' escape in {literal_label} on line {line}"
-                    )
+                    format!("Truncated '/' escape in b\"...\" on line {line}")
                 })?;
                 *idx = idx.saturating_add(1);
                 *col = col.saturating_add(1);
@@ -352,64 +316,16 @@ pub(super) fn parse_quoted_literal_bytes(
                         out.push((n0 << 4) | n1);
                     }
                     other => bail!(
-                        "Invalid escape '/{}' in {literal_label} literal on line {line}",
+                        "Invalid escape '/{}' in b\"...\" literal on line {line}",
                         char::from(other)
                     ),
                 }
             }
             0x20..=0x7E => out.push(b),
-            0x80..=0xFF if allow_raw_utf8 => out.push(b),
             other => bail!(
-                "Disallowed raw byte 0x{other:02X} inside {literal_label} literal on line {line}; use /xHH"
+                "Disallowed raw byte 0x{other:02X} inside b\"...\" literal on line {line}; use /xHH"
             ),
         }
     }
-    bail!("Unclosed {literal_label} literal on line {line}")
-}
-
-pub(super) fn lex_dcts_literal(
-    bytes: &[u8],
-    idx: &mut usize,
-    col: &mut usize,
-    line: usize,
-) -> Result<LexKind> {
-    let payload =
-        parse_quoted_literal_bytes(bytes, idx, col, line, true, "\"...\"")?;
-    let raw_dcts = String::from_utf8(payload).with_context(|| {
-        format!(
-            "StageR 3 Dcts string literal on line {line} is not valid UTF-8"
-        )
-    })?;
-    let value = crate::dcts::parse_dcts_strict_to_dc_chars(raw_dcts.as_bytes())
-        .with_context(|| {
-            format!("Invalid Dcts string literal on line {line}")
-        })?;
-    Ok(LexKind::DctsString { raw_dcts, value })
-}
-
-pub(super) fn strip_trailing_prop(mut word: &str) -> (&str, usize) {
-    let mut count = 0usize;
-    while word.len() > 1 {
-        if let Some(prefix) = word.strip_suffix(['?', '/']) {
-            word = prefix;
-            count = count.saturating_add(1);
-        } else {
-            break;
-        }
-    }
-    (word, count)
-}
-
-pub(super) fn wrap_propagate(
-    mut expr: Expr,
-    prop_count: usize,
-    span: Span,
-) -> Expr {
-    for _ in 0..prop_count {
-        expr = Expr::Propagate {
-            expr: Box::new(expr),
-            span,
-        };
-    }
-    expr
+    bail!("Unclosed b\"...\" literal on line {line}")
 }

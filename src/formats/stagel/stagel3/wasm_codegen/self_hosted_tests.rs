@@ -876,14 +876,14 @@ pub v/l/u8/step l/u8/input
 
         // 3. Negative checks:
         //    (a) Non-exhaustive StageR `enum` `match` traps cleanly inside WASM `f1681`.
-        let bad_sr3_mod = crate::stagel3::parser::parse_sr3_module(concat!(
-            "ns app/bad_match.\n",
-            "enum pair:\n    :a.\n    :b.\n\n",
-            "pub v/l/u8/step l/u8/input\n",
-            "    const i32/_x\n        match pair:a\n            case a: i32:1.\n",
-            "    /input.\n",
-        ))?;
-        let bad_sr3_tokens = encode_module_to_dc_tokens(&bad_sr3_mod)?;
+        let bad_sr3_tokens =
+            ctb_formats_dcdata::stagel3::dc_tokens::sr3_to_dc_tokens(concat!(
+                "ns app/bad_match.\n",
+                "enum pair:\n    :a.\n    :b.\n\n",
+                "pub v/l/u8/step l/u8/input\n",
+                "    const i32/_x\n        match pair:a\n            case a: i32:1.\n",
+                "    /input.\n",
+            ))?;
         assert!(
             run_f1681_wasm_raw(&bad_sr3_tokens).is_err(),
             "Expected non-exhaustive StageR match to trap inside WASM f1681"
@@ -1034,8 +1034,9 @@ pub v/l/u8/step l/u8/input
                 &pure_dep_bundle,
             )?;
         assert!(
-            pure_bundle_mods.iter().all(|m| m.dialect
-                == ctb_formats_dcdata::stagel3::ast::StageDialect::StageL3),
+            !pure_bundle_mods.is_empty()
+                && !pure_dep_bundle
+                    .contains(&ctb_formats_dcdata::dc::DC_BEGIN_STAGER_MODULE),
             "Pure StageL 3 bundle for f1680 must exclude StageR 3 modules"
         );
         let pure_target_wasm =
@@ -1069,10 +1070,12 @@ pub v/l/u8/step l/u8/input
             ),
         ] {
             let m1 = parse_module(s1_col)?;
-            let m2_sr =
-                ctb_formats_dcdata::stagel3::parser::parse_sr3_module(s2_col)?;
             let mut sr_col_tokens = encode_module_to_dc_tokens(&m1)?;
-            sr_col_tokens.extend(encode_module_to_dc_tokens(&m2_sr)?);
+            sr_col_tokens.extend(
+                ctb_formats_dcdata::stagel3::dc_tokens::sr3_to_dc_tokens(
+                    s2_col,
+                )?,
+            );
             assert!(
                 run_f1681_wasm_raw(&sr_col_tokens).is_err(),
                 "[{label}] WASM f1681 must trap on cross-stratum pub collision"

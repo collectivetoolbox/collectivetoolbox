@@ -1854,7 +1854,6 @@ mod tests {
                 return_type: decoded_anon.return_type,
                 name: String::from("compute"),
                 params: decoded_anon.params,
-                is_slurpy: decoded_anon.is_slurpy,
                 inline_body: false,
                 tests: Vec::new(),
                 body: decoded_anon.body,

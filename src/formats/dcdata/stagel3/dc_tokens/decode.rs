@@ -18,7 +18,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! Token Document Character (`DcChar` stream) -> AST decoder for StageL 3
-//! (`.sl3`) and StageR 3 (`.sr3`).
+//! (`.sl3`).
 
 #[allow(
     unused_imports,
@@ -28,22 +28,19 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::super::ast::{
-    AnonRoutine, BlockItem, BrandTypeDecl, Comment, EnumDecl, EnumVariantDecl,
-    Expr, ImportTarget, MatchArm, Module, NamedFieldDecl, NamedStructDecl,
-    Param, PositionalStructDecl, RoutineDecl, Span, StageDialect, StageLType,
-    StageRErrorTag, StructTypeRef, SymbolTarget, TestBlock, TestCase,
-    TestExpected, TopDecl, TopValueDecl, TypedIntLit, UseImport, UseImportItem,
-    is_enclosing_routine_token_dc,
+    AnonRoutine, BlockItem, Comment, Expr, ImportTarget, Module, Param,
+    PositionalStructDecl, RoutineDecl, Span, StageLType, StructTypeRef,
+    SymbolTarget, TestBlock, TestCase, TestExpected, TopDecl, TopValueDecl,
+    TypedIntLit, UseImport, UseImportItem, is_enclosing_routine_token_dc,
 };
 use super::{
-    BINARY_OPS, TERNARY_OPS, UNARY_OPS, dc_chars_to_dcts_string,
-    format_dc_char_opt, lookup_dc_op,
+    BINARY_OPS, TERNARY_OPS, UNARY_OPS, format_dc_char_opt, lookup_dc_op,
 };
 use crate::dc_number_minimal::{
     dc_base64_char_to_digit_with_resolver, read_dc_number_u128_with_resolver,
 };
 use crate::syntax::{DcRole, SyntaxRuleResolver, default_syntax_resolver};
-use crate::{DC_INTEGER, DcChar, DcShorthand};
+use crate::{DcChar, DcShorthand};
 use ctb_utilities::format_id::FormatId;
 
 const PRIMITIVE_FORMAT_TYPES: &[(FormatId, fn() -> StageLType)] = &[
@@ -53,21 +50,8 @@ const PRIMITIVE_FORMAT_TYPES: &[(FormatId, fn() -> StageLType)] = &[
     (FormatId::U32, || StageLType::U32),
     (FormatId::I64, || StageLType::I64),
     (FormatId::U64, || StageLType::U64),
-    (FormatId::I128, || StageLType::I128),
-    (FormatId::U128, || StageLType::U128),
-    (FormatId::Integer, || StageLType::Int),
-    (FormatId::Rational, || StageLType::Rat),
-    (FormatId::DcMixed, || StageLType::S),
     (FormatId::Void, || StageLType::Void),
     (FormatId::Never, || StageLType::Never),
-];
-
-const ROLE_SCALAR_TYPES: &[(DcRole, fn() -> StageLType)] = &[
-    (DcRole::TypeAtomDc, || StageLType::Dc),
-    (DcRole::TypeString, || StageLType::Dcs),
-    (DcRole::TypeError, || StageLType::Error),
-    (DcRole::TypeView, || StageLType::View),
-    (DcRole::TypeCursor, || StageLType::Cursor),
 ];
 
 fn is_pub_dc_syntax(is_pub: bool, dc_id: Option<DcChar>) -> bool {
@@ -107,7 +91,7 @@ where
     }
 }
 
-/// Decodes a StageL/StageR Token Dc stream back into a `Module` AST.
+/// Decodes a StageL 3 Token Dc stream back into a `Module` AST.
 pub(super) fn decode_module_from_dc_tokens(
     tokens: &[DcChar],
 ) -> Result<Module> {
@@ -133,8 +117,8 @@ pub(super) fn decode_module_from_dc_tokens(
     Ok(module)
 }
 
-/// Decodes a non-empty stream of one or more StageL/StageR Token Dc modules
-/// (`Dc 2192..2193` or `Dc 2221..2222`).
+/// Decodes a non-empty stream of one or more StageL 3 Token Dc modules
+/// (`Dc 2192..2193`).
 pub(super) fn decode_modules_from_dc_tokens(
     tokens: &[DcChar],
 ) -> Result<Vec<Module>> {
@@ -160,7 +144,7 @@ pub(super) fn decode_modules_from_dc_tokens(
     }
     ensure!(
         !modules.is_empty(),
-        "Expected at least one StageL/StageR module in Token Dc stream"
+        "Expected at least one StageL 3 module in Token Dc stream"
     );
     Ok(modules)
 }
@@ -244,7 +228,7 @@ pub(super) fn decode_test_suite_from_dc_tokens_at_line(
 /// Rewrites outer `DcRole::EnclosingRoutine` (`Dc 2242`, or legacy `Dc 599` on
 /// historical pins) call targets inside `expr` (without descending into nested
 /// or inline routine bodies) back into `SymbolTarget::Ident(self_name)` for
-/// `.sl3` / `.sr3` source reconstruction.
+/// `.sl3` source reconstruction.
 pub(super) fn restore_outer_self_refs_in_expr(
     expr: &mut Expr,
     self_name: &str,
@@ -292,25 +276,13 @@ fn restore_outer_self_refs_inner(
                 restore_outer_self_refs_inner(f, self_name, resolver);
             }
         }
-        Expr::NamedStructNew { fields, .. } => {
-            for (_, val, _) in fields {
-                restore_outer_self_refs_inner(val, self_name, resolver);
-            }
-        }
         Expr::Field { base, .. }
-        | Expr::NamedField { base, .. }
         | Expr::BufNew { capacity: base, .. }
         | Expr::Const { value: base, .. }
         | Expr::Set { value: base, .. }
         | Expr::Unary { operand: base, .. }
         | Expr::Conv { expr: base, .. }
-        | Expr::Bitcast { expr: base, .. }
-        | Expr::OptionSome { value: base, .. }
-        | Expr::ResultOk { value: base, .. }
-        | Expr::ResultErr { error: base, .. }
-        | Expr::WrapNominal { expr: base, .. }
-        | Expr::UnwrapNominal { expr: base, .. }
-        | Expr::Propagate { expr: base, .. } => {
+        | Expr::Bitcast { expr: base, .. } => {
             restore_outer_self_refs_inner(base, self_name, resolver);
         }
         Expr::Let { init, .. } => {
@@ -323,13 +295,7 @@ fn restore_outer_self_refs_inner(
                 restore_outer_self_refs_inner(e, self_name, resolver);
             }
         }
-        Expr::EnumVariant { payload, .. } => {
-            if let Some(e) = payload {
-                restore_outer_self_refs_inner(e, self_name, resolver);
-            }
-        }
         Expr::With { base, value, .. }
-        | Expr::NamedWith { base, value, .. }
         | Expr::While {
             cond: base,
             body: value,
@@ -364,24 +330,6 @@ fn restore_outer_self_refs_inner(
             restore_outer_self_refs_inner(then_branch, self_name, resolver);
             restore_outer_self_refs_inner(else_branch, self_name, resolver);
         }
-        Expr::Match {
-            scrutinee,
-            arms,
-            fallback,
-            ..
-        } => {
-            restore_outer_self_refs_inner(scrutinee, self_name, resolver);
-            for arm in arms {
-                restore_outer_self_refs_inner(
-                    &mut arm.body,
-                    self_name,
-                    resolver,
-                );
-            }
-            if let Some(fb) = fallback {
-                restore_outer_self_refs_inner(fb, self_name, resolver);
-            }
-        }
         Expr::Bool { .. }
         | Expr::Int { .. }
         | Expr::Bytes { .. }
@@ -389,11 +337,7 @@ fn restore_outer_self_refs_inner(
         | Expr::Break { .. }
         | Expr::Continue { .. }
         | Expr::Fault { .. }
-        | Expr::Nop { .. }
-        | Expr::DctsString { .. }
-        | Expr::DcLit { .. }
-        | Expr::OptionNone { .. }
-        | Expr::ErrorTag { .. } => {}
+        | Expr::Nop { .. } => {}
     }
 }
 
@@ -418,7 +362,7 @@ pub(super) fn decode_filepath_dc_tokens(
     Ok(segs)
 }
 
-/// Decodes a canonical StageL 3 / StageR 3 static type Token Dc sequence.
+/// Decodes a canonical StageL 3 static type Token Dc sequence.
 pub(super) fn decode_stagel_type_dc_tokens(
     tokens: &[DcChar],
 ) -> Result<StageLType> {
@@ -592,20 +536,16 @@ impl Decoder<'_> {
     }
 
     fn read_module(&mut self) -> Result<Module> {
-        let open = self.next(
-            "Expected Dc 2192 BeginModule or Dc 2221 BeginStagerModule",
-        )?;
-        let (dialect, close_role) = if self
-            .token_fills(open, DcRole::BeginModule)
-        {
-            (StageDialect::StageL3, DcRole::EndModule)
-        } else if self.token_fills(open, DcRole::BeginStagerModule) {
-            (StageDialect::StageR3, DcRole::EndStagerModule)
-        } else {
+        let open = self.next("Expected Dc 2192 BeginModule")?;
+        if self.token_fills(open, DcRole::BeginStagerModule) {
             bail!(
-                "Expected Dc 2192 BeginModule or Dc 2221 BeginStagerModule, found {open}"
+                "StageR 3 module Token Dc {open} cannot be decoded as a pure StageL 3 module; lower to StageL 3 first"
             );
-        };
+        }
+        ensure!(
+            self.token_fills(open, DcRole::BeginModule),
+            "Expected Dc 2192 BeginModule, found {open}"
+        );
         let leading_comments = self.collect_comments()?;
 
         let first =
@@ -626,7 +566,7 @@ impl Decoder<'_> {
             let mut cs = self.collect_comments()?;
             carried_comments.append(&mut cs);
             if self.peek().is_none() {
-                bail!("Unclosed module (missing EndModule / EndStagerModule)");
+                bail!("Unclosed module (missing Dc 2193 EndModule)");
             }
             if !self.peek_fills_role(DcRole::BeginUseImport) {
                 break;
@@ -671,10 +611,10 @@ impl Decoder<'_> {
         loop {
             let mut cs = self.collect_comments()?;
             carried_comments.append(&mut cs);
-            let tok = self.peek().context(
-                "Unclosed module (missing EndModule / EndStagerModule)",
-            )?;
-            if self.token_fills(tok, close_role) {
+            let tok = self
+                .peek()
+                .context("Unclosed module (missing Dc 2193 EndModule)")?;
+            if self.token_fills(tok, DcRole::EndModule) {
                 self.pos = self.pos.saturating_add(1);
                 for c in carried_comments {
                     items.push(TopDecl::Comment(c));
@@ -683,20 +623,10 @@ impl Decoder<'_> {
             }
             let comments_before = std::mem::take(&mut carried_comments);
             let item = self.read_top_decl(comments_before)?;
-            if dialect == StageDialect::StageL3
-                && let TopDecl::Routine(r) = &item
-            {
-                ensure!(
-                    !r.is_slurpy,
-                    "Decoded Dc 274 ParamSlurpy on routine '{}' inside a Dc 2192 StageL 3 module (slurpy parameters belong exclusively to StageR 3)",
-                    r.name
-                );
-            }
             items.push(item);
         }
 
         Ok(Module {
-            dialect,
             namespace,
             uses,
             leading_comments,
@@ -710,7 +640,7 @@ impl Decoder<'_> {
     ) -> Result<TopDecl> {
         let tok = self
             .peek()
-            .context("Expected top-level StageL/StageR declaration Token Dc")?;
+            .context("Expected top-level StageL 3 declaration Token Dc")?;
         let sp = self.span();
         let is_pub_val = self.token_fills(tok, DcRole::DeclarePub);
         if is_pub_val || self.token_fills(tok, DcRole::DeclareConst) {
@@ -767,113 +697,7 @@ impl Decoder<'_> {
             let r = self.read_routine(comments_before)?;
             return Ok(TopDecl::Routine(r));
         }
-        if self.token_fills(tok, DcRole::DeclareBrandType) {
-            self.pos = self.pos.saturating_add(1);
-            let is_pub =
-                self.read_bool_role("visibility boolean inside Dc 2223")?;
-            let is_opaque =
-                self.read_bool_role("opacity boolean inside Dc 2223")?;
-            let dc_id = self.read_optional_atom_dc()?;
-            let pub_dc_syntax = is_pub_dc_syntax(is_pub, dc_id);
-            let inner_ty = self.read_stagel_type()?;
-            let name = self.read_identifier()?;
-            return Ok(TopDecl::BrandType(BrandTypeDecl {
-                is_pub,
-                pub_dc_syntax,
-                is_opaque,
-                dc_id,
-                inner_ty,
-                name,
-                comments_before,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::BeginNamedStructDecl) {
-            self.pos = self.pos.saturating_add(1);
-            let is_pub =
-                self.read_bool_role("visibility boolean inside Dc 2224")?;
-            let dc_id = self.read_optional_atom_dc()?;
-            let pub_dc_syntax = is_pub_dc_syntax(is_pub, dc_id);
-            let name = self.read_identifier()?;
-            let mut fields = Vec::new();
-            loop {
-                let fcomments = self.collect_comments()?;
-                let _ = self
-                    .peek()
-                    .context("Unclosed Dc 2224 named struct declaration")?;
-                if self.consume_if_role(DcRole::EndNamedStructDecl) {
-                    break;
-                }
-                let fsp = self.span();
-                self.expect_role(
-                    DcRole::NamedStructFieldDecl,
-                    "Expected Dc 2226 NamedStructFieldDecl inside Dc 2224",
-                )?;
-                let fty = self.read_stagel_type()?;
-                let fname = self.read_identifier()?;
-                fields.push(NamedFieldDecl {
-                    ty: fty,
-                    name: fname,
-                    comments_before: fcomments,
-                    span: fsp,
-                });
-            }
-            ensure!(
-                !fields.is_empty(),
-                "Decoded Dc 2224 named struct '{name}' has zero fields"
-            );
-            return Ok(TopDecl::NamedStruct(NamedStructDecl {
-                is_pub,
-                pub_dc_syntax,
-                dc_id,
-                name,
-                fields,
-                inline_body: true,
-                comments_before,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::BeginEnumDecl) {
-            self.pos = self.pos.saturating_add(1);
-            let is_pub =
-                self.read_bool_role("visibility boolean inside Dc 2230")?;
-            let dc_id = self.read_optional_atom_dc()?;
-            let pub_dc_syntax = is_pub_dc_syntax(is_pub, dc_id);
-            let name = self.read_identifier()?;
-            let mut variants = Vec::new();
-            loop {
-                let vcomments = self.collect_comments()?;
-                let _ =
-                    self.peek().context("Unclosed Dc 2230 enum declaration")?;
-                if self.consume_if_role(DcRole::EndEnumDecl) {
-                    break;
-                }
-                let vsp = self.span();
-                self.expect_role(
-                    DcRole::EnumVariantDecl,
-                    "Expected Dc 2232 EnumVariantDecl inside Dc 2230",
-                )?;
-                let payload = self.read_optional_stagel_type()?;
-                let vname = self.read_identifier()?;
-                variants.push(EnumVariantDecl {
-                    name: vname,
-                    payload,
-                    comments_before: vcomments,
-                    span: vsp,
-                });
-            }
-            return Ok(TopDecl::Enum(EnumDecl {
-                is_pub,
-                pub_dc_syntax,
-                dc_id,
-                name,
-                variants,
-                inline_body: true,
-                comments_before,
-                span: sp,
-            }));
-        }
-        bail!("Unexpected top-level StageL/StageR Token Dc {tok}")
+        bail!("Unexpected top-level StageL 3 Token Dc {tok}")
     }
 
     fn read_atom_dc(&mut self) -> Result<DcChar> {
@@ -1046,20 +870,11 @@ impl Decoder<'_> {
         };
         let u = tok.to_u128();
         tok.is_format()
-            || self.resolver.is_equivalent_to(u, DC_INTEGER.to_u128())
             || self.resolver.token_fills_role(u, DcRole::BeginTypeDef)
             || self.resolver.token_fills_role(u, DcRole::StagelListType)
             || self.resolver.token_fills_role(u, DcRole::StagelBufType)
             || self.resolver.token_fills_role(u, DcRole::TypeTuple)
             || self.resolver.token_fills_role(u, DcRole::TypeStruct)
-            || self.resolver.token_fills_role(u, DcRole::TypeAtomDc)
-            || self.resolver.token_fills_role(u, DcRole::TypeString)
-            || self.resolver.token_fills_role(u, DcRole::TypeOption)
-            || self.resolver.token_fills_role(u, DcRole::TypeResult)
-            || self.resolver.token_fills_role(u, DcRole::TypeError)
-            || self.resolver.token_fills_role(u, DcRole::TypeView)
-            || self.resolver.token_fills_role(u, DcRole::TypeCursor)
-            || self.resolver.token_fills_role(u, DcRole::TypeNominal)
     }
 
     fn skip_one_type_or_stagel_type(&mut self) -> Result<()> {
@@ -1089,18 +904,12 @@ impl Decoder<'_> {
     }
 
     fn read_stagel_type(&mut self) -> Result<StageLType> {
-        let tok = self.next("Expected StageL/StageR type token")?;
+        let tok = self.next("Expected StageL 3 type token")?;
         let u = tok.to_u128();
         if self.token_fills(tok, DcRole::BeginTypeDef) {
             let inner = self.read_stagel_type()?;
             self.expect_role(DcRole::EndTypeDef, "Expected Dc 263 EndTypeDef")?;
             return Ok(inner);
-        }
-        if self.token_fills(tok, DcRole::TypeOption) {
-            return Ok(StageLType::Option(Box::new(self.read_stagel_type()?)));
-        }
-        if self.token_fills(tok, DcRole::TypeResult) {
-            return Ok(StageLType::Result(Box::new(self.read_stagel_type()?)));
         }
         if self.token_fills(tok, DcRole::StagelListType) {
             return Ok(StageLType::List(Box::new(self.read_stagel_type()?)));
@@ -1146,21 +955,13 @@ impl Decoder<'_> {
         if self.token_fills(tok, DcRole::TypeStruct) {
             return Ok(StageLType::Struct(self.read_struct_type_ref()?));
         }
-        if self.token_fills(tok, DcRole::TypeNominal) {
-            return Ok(StageLType::Nominal(self.read_struct_type_ref()?));
-        }
-        for &(role, ctor) in ROLE_SCALAR_TYPES {
-            if self.token_fills(tok, role) {
-                return Ok(ctor());
-            }
-        }
         for &(fmt, ctor) in PRIMITIVE_FORMAT_TYPES {
             let fmt_dc = format_dc_char_opt(fmt)?;
             if self.resolver.is_equivalent_to(u, fmt_dc.to_u128()) {
                 return Ok(ctor());
             }
         }
-        bail!("Unrecognized StageL/StageR type Token Dc {tok}")
+        bail!("Unrecognized StageL 3 type Token Dc {tok}")
     }
 
     fn read_u128_number(&mut self) -> Result<u128> {
@@ -1179,24 +980,9 @@ impl Decoder<'_> {
     }
 
     fn read_typed_int(&mut self) -> Result<TypedIntLit> {
-        let start_pos = self.pos;
         self.expect_role(DcRole::BeginNumber, "Expected Dc 6 BeginNumber")?;
         let fmt_tok = self.next("Expected integer format token after Dc 6")?;
         let fmt_u = fmt_tok.to_u128();
-        if self.resolver.is_equivalent_to(fmt_u, DC_INTEGER.to_u128()) {
-            self.pos = start_pos;
-            let slice = self
-                .tokens
-                .get(start_pos..)
-                .context("Missing integer literal tokens")?;
-            let (_, val, consumed) =
-                crate::read_typed_dc_integer_with_resolver(
-                    slice,
-                    self.resolver,
-                )?;
-            self.pos = start_pos.saturating_add(consumed);
-            return Ok(TypedIntLit::Int(val));
-        }
         let is_negative = self.consume_if_role(DcRole::Negative);
         let mut val: u128 = 0;
         let mut digit_count = 0usize;
@@ -1244,10 +1030,6 @@ impl Decoder<'_> {
                 u64::try_from(val).context("u64 overflow")?,
             ));
         }
-        if is_fmt(FormatId::U128)? {
-            ensure!(!is_negative, "u128 literal cannot be negative");
-            return Ok(TypedIntLit::U128(val));
-        }
         if is_fmt(FormatId::I32)? {
             return Ok(TypedIntLit::I32(decode_signed_magnitude(
                 val,
@@ -1268,18 +1050,8 @@ impl Decoder<'_> {
                 "i64",
             )?));
         }
-        if is_fmt(FormatId::I128)? {
-            return Ok(TypedIntLit::I128(decode_signed_magnitude(
-                val,
-                is_negative,
-                i128::MIN,
-                i128::MIN.unsigned_abs(),
-                i128::checked_neg,
-                "i128",
-            )?));
-        }
         bail!(
-            "Unsupported integer format {fmt_tok} inside StageL number literal"
+            "Unsupported integer format {fmt_tok} inside StageL 3 number literal"
         )
     }
 
@@ -1345,7 +1117,7 @@ impl Decoder<'_> {
         Ok(bytes)
     }
 
-    fn read_routine_params(&mut self) -> Result<(Vec<Param>, bool)> {
+    fn read_routine_params(&mut self) -> Result<Vec<Param>> {
         let mut params = Vec::new();
         while self.peek_fills_role(DcRole::RoutineParam) {
             let psp = self.span();
@@ -1358,33 +1130,11 @@ impl Decoder<'_> {
                 span: psp,
             });
         }
-        let is_slurpy = if self.consume_if_role(DcRole::ParamSlurpy) {
-            let psp = self.span();
-            self.expect_role(
-                DcRole::RoutineParam,
-                "Expected Dc 2205 RoutineParam immediately after Dc 274 ParamSlurpy",
-            )?;
-            let pty = self.read_stagel_type()?;
-            ensure!(
-                matches!(pty, StageLType::List(_)),
-                "Slurpy Dc 274 parameter must have list type 'l/<TYPE>', found '{pty}'"
-            );
-            let pname = self.read_identifier()?;
-            params.push(Param {
-                ty: pty,
-                name: pname,
-                span: psp,
-            });
-            ensure!(
-                !self.peek_fills_role(DcRole::RoutineParam)
-                    && !self.peek_fills_role(DcRole::ParamSlurpy),
-                "Slurpy Dc 274 parameter must be the final formal parameter of a routine"
-            );
-            true
-        } else {
-            false
-        };
-        Ok((params, is_slurpy))
+        ensure!(
+            !self.peek_fills_role(DcRole::ParamSlurpy),
+            "Slurpy Dc 274 ParamSlurpy parameter belongs exclusively to StageR 3 and is forbidden in StageL 3"
+        );
+        Ok(params)
     }
 
     fn read_test_block(&mut self) -> Result<TestBlock> {
@@ -1449,13 +1199,12 @@ impl Decoder<'_> {
             "Expected Dc 2240 BeginRoutine",
         )?;
         let return_type = self.read_stagel_type()?;
-        let (params, is_slurpy) = self.read_routine_params()?;
+        let params = self.read_routine_params()?;
         let body = self.read_expr()?;
         self.expect_role(DcRole::EndRoutine, "Expected Dc 2241 EndRoutine")?;
         Ok(AnonRoutine {
             return_type,
             params,
-            is_slurpy,
             body,
             span: sp,
         })
@@ -1476,7 +1225,7 @@ impl Decoder<'_> {
         let pub_dc_syntax = is_pub_dc_syntax(is_pub, dc_id);
         let return_type = self.read_stagel_type()?;
         let name = self.read_identifier()?;
-        let (params, is_slurpy) = self.read_routine_params()?;
+        let params = self.read_routine_params()?;
 
         let mut tests = Vec::new();
         if self.peek_fills_role(DcRole::BeginTestBlock) {
@@ -1498,108 +1247,10 @@ impl Decoder<'_> {
             return_type,
             name,
             params,
-            is_slurpy,
             tests,
             body,
             inline_body,
             comments_before,
-            span: sp,
-        })
-    }
-
-    fn read_literal_expr(&mut self, sp: Span) -> Result<Expr> {
-        self.expect_role(DcRole::BeginLiteral, "Expected Dc 260 BeginLiteral")?;
-        self.expect_role(
-            DcRole::BeginTypeDef,
-            "Expected Dc 262 BeginTypeDef inside literal",
-        )?;
-        let ty_tok =
-            self.next("Expected Dc 264 or Dc 640 inside literal type")?;
-        self.expect_role(
-            DcRole::EndTypeDef,
-            "Expected Dc 263 EndTypeDef inside literal",
-        )?;
-
-        if self.token_fills(ty_tok, DcRole::TypeString) {
-            let value = self.read_escaped_literal_dcs(
-                "Expected escaped char inside string literal",
-                "Unclosed Dc 260 string literal (missing Dc 261)",
-            )?;
-            let raw_dcts = dc_chars_to_dcts_string(&value);
-            return Ok(Expr::DctsString {
-                raw_dcts,
-                value,
-                span: sp,
-            });
-        }
-        if self.token_fills(ty_tok, DcRole::TypeAtomDc) {
-            let first = self.next("Expected Dc scalar inside 'dc:' literal")?;
-            let value = if self.token_fills(first, DcRole::Escape) {
-                self.next("Expected escaped Dc scalar inside 'dc:' literal")?
-            } else {
-                first
-            };
-            self.expect_role(
-                DcRole::EndLiteral,
-                "Expected Dc 261 EndLiteral after 'dc:' literal",
-            )?;
-            return Ok(Expr::DcLit { value, span: sp });
-        }
-        bail!("Unsupported literal type token {ty_tok} inside Dc 260 literal")
-    }
-
-    fn read_match_expr(&mut self, sp: Span) -> Result<Expr> {
-        self.pos = self.pos.saturating_add(1);
-        let scrutinee = Box::new(self.read_expr()?);
-        let mut arms = Vec::new();
-        loop {
-            let cs = self.collect_comments()?;
-            let _ = self.peek().context("Unclosed Dc 2456 match expression")?;
-            if !self.peek_fills_role(DcRole::MatchCaseArm) {
-                ensure!(
-                    cs.is_empty(),
-                    "Unexpected comment outside Dc 2458 match arm inside Dc 2456"
-                );
-                break;
-            }
-            let asp = self.span();
-            self.pos = self.pos.saturating_add(1);
-            let variant = self.read_identifier()?;
-            let bty = self.read_optional_stagel_type()?;
-            let bname = if self.consume_optional_absent() {
-                None
-            } else {
-                Some(self.read_identifier()?)
-            };
-            let binding = match (bty, bname) {
-                (Some(ty), Some(name)) => Some((ty, name, asp)),
-                (None, None) => None,
-                _ => bail!(
-                    "Malformed Dc 2458 match arm binding for '{variant}': type and name must both be present or both absent"
-                ),
-            };
-            let body = self.read_expr()?;
-            arms.push(MatchArm {
-                variant,
-                binding,
-                body,
-                comments_before: cs,
-                span: asp,
-            });
-        }
-        let fallback = if self.consume_optional_absent() {
-            None
-        } else {
-            Some(Box::new(self.read_expr()?))
-        };
-        self.expect_role(
-            DcRole::EndMatch,
-            "Expected Dc 2457 EndMatch closing Dc 2456",
-        )?;
-        Ok(Expr::Match {
-            scrutinee,
-            arms,
-            fallback,
             span: sp,
         })
     }
@@ -1913,7 +1564,6 @@ impl Decoder<'_> {
             let expr = Box::new(self.read_expr()?);
             let target_ty = self.read_stagel_type()?;
             return Ok(Expr::Conv {
-                total: false,
                 expr,
                 target_ty,
                 span: sp,
@@ -1964,169 +1614,9 @@ impl Decoder<'_> {
             });
         }
 
-        if let Some(stager_expr) = self.read_stager_expr(tok, sp)? {
-            return Ok(stager_expr);
-        }
-
         bail!(
-            "Unexpected Token Dc {tok} at expression position {}",
+            "Unexpected Token Dc {tok} at StageL 3 expression position {}",
             self.pos
         )
-    }
-
-    fn read_stager_expr(
-        &mut self,
-        tok: DcChar,
-        sp: Span,
-    ) -> Result<Option<Expr>> {
-        if self.token_fills(tok, DcRole::BeginLiteral) {
-            return Ok(Some(self.read_literal_expr(sp)?));
-        }
-        if self.token_fills(tok, DcRole::BeginNamedStructValue) {
-            self.pos = self.pos.saturating_add(1);
-            let target = self.read_symbol_target()?;
-            let mut fields = Vec::new();
-            loop {
-                let _ = self
-                    .peek()
-                    .context("Unclosed Dc 2227 named struct constructor")?;
-                if self.consume_if_role(DcRole::EndNamedStructValue) {
-                    break;
-                }
-                let fsp = self.span();
-                self.expect_role(
-                    DcRole::NamedStructFieldInit,
-                    "Expected Dc 2229 NamedStructFieldInit inside Dc 2227",
-                )?;
-                let fname = self.read_identifier()?;
-                let fval = self.read_expr()?;
-                fields.push((fname, fval, fsp));
-            }
-            ensure!(
-                !fields.is_empty(),
-                "Decoded Dc 2227 named struct value has zero field initializers"
-            );
-            return Ok(Some(Expr::NamedStructNew {
-                target,
-                fields,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::EnumVariantValue) {
-            self.pos = self.pos.saturating_add(1);
-            let enum_ty = self.read_struct_type_ref()?;
-            let variant = self.read_identifier()?;
-            let payload = if self.consume_optional_absent() {
-                None
-            } else {
-                Some(Box::new(self.read_expr()?))
-            };
-            return Ok(Some(Expr::EnumVariant {
-                enum_ty,
-                variant,
-                payload,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::OptionNoneValue) {
-            self.pos = self.pos.saturating_add(1);
-            let inner_ty = self.read_stagel_type()?;
-            return Ok(Some(Expr::OptionNone { inner_ty, span: sp }));
-        }
-        if self.token_fills(tok, DcRole::OptionSomeValue) {
-            self.pos = self.pos.saturating_add(1);
-            let inner_ty = self.read_stagel_type()?;
-            let value = Box::new(self.read_expr()?);
-            return Ok(Some(Expr::OptionSome {
-                inner_ty,
-                value,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::ResultOkValue) {
-            self.pos = self.pos.saturating_add(1);
-            let ok_ty = self.read_stagel_type()?;
-            let value = Box::new(self.read_expr()?);
-            return Ok(Some(Expr::ResultOk {
-                ok_ty,
-                value,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::ResultErrValue) {
-            self.pos = self.pos.saturating_add(1);
-            let ok_ty = self.read_stagel_type()?;
-            let error = Box::new(self.read_expr()?);
-            return Ok(Some(Expr::ResultErr {
-                ok_ty,
-                error,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::ErrorTagValue) {
-            self.pos = self.pos.saturating_add(1);
-            let kw = self.read_identifier()?;
-            let tag = StageRErrorTag::from_keyword(&kw).with_context(|| {
-                format!("Unknown StageR error tag identifier '{kw}' in Dc 2238")
-            })?;
-            return Ok(Some(Expr::ErrorTag { tag, span: sp }));
-        }
-        if self.token_fills(tok, DcRole::GetNamedFieldOp) {
-            self.pos = self.pos.saturating_add(1);
-            let base = Box::new(self.read_expr()?);
-            let field = self.read_identifier()?;
-            return Ok(Some(Expr::NamedField {
-                base,
-                field,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::WithNamedFieldOp) {
-            self.pos = self.pos.saturating_add(1);
-            let base = Box::new(self.read_expr()?);
-            let field = self.read_identifier()?;
-            let value = Box::new(self.read_expr()?);
-            return Ok(Some(Expr::NamedWith {
-                base,
-                field,
-                value,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::WrapNominalOp) {
-            self.pos = self.pos.saturating_add(1);
-            let expr = Box::new(self.read_expr()?);
-            let target_ty = self.read_stagel_type()?;
-            return Ok(Some(Expr::WrapNominal {
-                expr,
-                target_ty,
-                span: sp,
-            }));
-        }
-        if self.token_fills(tok, DcRole::UnwrapNominalOp) {
-            self.pos = self.pos.saturating_add(1);
-            let expr = Box::new(self.read_expr()?);
-            return Ok(Some(Expr::UnwrapNominal { expr, span: sp }));
-        }
-        if self.token_fills(tok, DcRole::BeginMatch) {
-            return Ok(Some(self.read_match_expr(sp)?));
-        }
-        if self.token_fills(tok, DcRole::PropagateOp) {
-            self.pos = self.pos.saturating_add(1);
-            let expr = Box::new(self.read_expr()?);
-            return Ok(Some(Expr::Propagate { expr, span: sp }));
-        }
-        if self.token_fills(tok, DcRole::TotalConvertOp) {
-            self.pos = self.pos.saturating_add(1);
-            let expr = Box::new(self.read_expr()?);
-            let target_ty = self.read_stagel_type()?;
-            return Ok(Some(Expr::Conv {
-                total: true,
-                expr,
-                target_ty,
-                span: sp,
-            }));
-        }
-        Ok(None)
     }
 }

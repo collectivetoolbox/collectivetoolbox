@@ -906,6 +906,35 @@ fn collect_decl_signature_dc_refs(tokens: &[DcChar]) -> Result<Vec<DcChar>> {
     Ok(refs)
 }
 
+/// Reports whether a comment-stripped graph Token-Dc decomposition uses any
+/// StageR 3-only module, declaration, type, or expression constructs.
+pub(crate) fn graph_tokens_use_stager(
+    seed_graph: &SeedGraphIndex,
+    stripped: &[DcChar],
+) -> bool {
+    let Some(&first) = stripped.first() else {
+        return false;
+    };
+    if seed_graph
+        .token_fills_canonical_or_equiv_role(first.0, DcRole::BeginStagerModule)
+    {
+        return true;
+    }
+    if seed_graph
+        .token_fills_canonical_or_equiv_role(first.0, DcRole::BeginModule)
+    {
+        return false;
+    }
+    let dctf = encode_tokens_to_dctf(stripped);
+    if seed_graph
+        .token_fills_canonical_or_equiv_role(first.0, DcRole::BeginRoutine)
+    {
+        stager_host_bridge::anon_routine_uses_stager(&dctf)
+    } else {
+        stager_host_bridge::top_decl_uses_stager(&dctf)
+    }
+}
+
 fn reconstruct_graph_decl_tokens(
     seed_graph: &SeedGraphIndex,
     target_sh: DcShorthand,
@@ -2698,7 +2727,6 @@ fn lift_lowered_call_tests_in_module(module: &mut Module) {
                     return_type: synth_ret_ty,
                     name: format!("__sr_test_{orig_name}_{synth_seq}"),
                     params: Vec::new(),
-                    is_slurpy: false,
                     inline_body: false,
                     tests: vec![TestBlock {
                         label: tb.label.clone(),

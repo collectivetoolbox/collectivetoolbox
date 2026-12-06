@@ -18,13 +18,13 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! Deterministic reference evaluator and inline `test` runner for validated
-//! StageL 3 (`f656` `.sl3`) and StageR 3 (`.sr3`) modules and workspaces.
+//! StageL 3 (`f656` `.sl3`) modules and workspaces.
 //!
 //! Enforces strict left-to-right operand evaluation (short-circuiting `if`,
-//! `and`, and `or`), checked/wrapping/total integer arithmetic, exact `int`
-//! and `rat` bounds, mutable local `buf/T` freeze tracking, shared mutable
-//! capture cells for nested verbs, bounded compute quotas, and constant-stack
-//! tail-call trampolining.
+//! `and`, and `or`), checked and wrapping fixed-width integer arithmetic,
+//! mutable local `buf/T` freeze tracking, shared mutable capture cells for
+//! nested verbs, bounded compute quotas, and constant-stack tail-call
+//! trampolining.
 
 #[allow(
     unused_imports,
@@ -39,33 +39,23 @@ mod vm;
 pub use vm::StageLWorkspaceVm;
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use malachite::base::num::logic::traits::SignificantBits;
-use malachite::{Integer, Rational};
-
-use super::ast::{
-    StageDialect, StageLType, StageRErrorTag, StructTypeRef, TypedIntLit,
-};
-use super::parser::parse_module_with_dialect;
+use super::ast::{StageLType, StructTypeRef, TypedIntLit};
+use super::parser::parse_module;
 use super::validator::{
-    ModuleInput, ValidatedWorkspace, parse_and_validate_workspace_with_dialect,
+    ModuleInput, ValidatedWorkspace, parse_and_validate_workspace,
     validate_module,
 };
-use crate::DcChar;
 
-/// Configuration limits for StageL 3 and StageR 3 execution.
+/// Configuration limits for StageL 3 execution.
 #[derive(Debug, Clone, Copy)]
 pub struct EvalConfig {
     /// Maximum execution steps allowed before trapping with quota exhaustion.
     pub compute_quota: u64,
     /// Maximum non-tail call depth (tail calls execute in O(1) stack).
     pub max_call_depth: usize,
-    /// Maximum significant bit-width permitted for arbitrary-precision `int`
-    /// and `rat`.
-    pub max_bigint_bits: u64,
-    /// Maximum element count permitted for `l/T`, `buf/T`, `s`, or `dcs`.
+    /// Maximum element count permitted for `l/T` or `buf/T`.
     pub max_seq_elems: usize,
 }
 
@@ -74,7 +64,6 @@ impl Default for EvalConfig {
         Self {
             compute_quota: 2_000_000,
             max_call_depth: 1_024,
-            max_bigint_bits: 1_048_576,
             max_seq_elems: 1_048_576,
         }
     }
@@ -89,7 +78,7 @@ pub struct BufStorage {
     pub frozen: bool,
 }
 
-/// Runtime value in StageL 3 and StageR 3.
+/// Runtime value in StageL 3.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
     /// Boolean (`b`).
@@ -104,26 +93,6 @@ pub enum Value {
     I64(i64),
     /// Unsigned 64-bit integer (`u64`).
     U64(u64),
-    /// Signed 128-bit integer (`i128`, StageR 3).
-    I128(i128),
-    /// Unsigned 128-bit integer (`u128`, StageR 3).
-    U128(u128),
-    /// Arbitrary-precision signed integer (`int`, StageR 3).
-    Int(Integer),
-    /// Exact arbitrary-precision rational (`rat`, StageR 3).
-    Rat(Rational),
-    /// Standalone Document Character scalar (`dc`, StageR 3).
-    Dc(DcChar),
-    /// Pure Document Character sequence (`dcs`, StageR 3).
-    Dcs(Rc<Vec<DcChar>>),
-    /// Mixed-mode Document Character + binary string (`s`, StageR 3).
-    S(Rc<Vec<DcChar>>),
-    /// Structured camelCase semantic error tag (`error`, StageR 3).
-    Error(StageRErrorTag),
-    /// Tagged optional value (`option/T`, StageR 3).
-    Option(Option<Box<Value>>),
-    /// Tagged fallible result (`result/T`, StageR 3).
-    Result(std::result::Result<Box<Value>, StageRErrorTag>),
     /// Unit completion value (`void`).
     Void,
     /// Immutable value-semantics list (`l/T`).
@@ -140,54 +109,16 @@ pub enum Value {
         /// Positional field values.
         fields: Rc<Vec<Value>>,
     },
-    /// Immutable StageR 3 named-field `struct` instance.
-    NamedStruct {
-        /// Canonical `(namespace, original_name)` identity of the named
-        /// `struct`.
-        type_key: (Option<String>, String),
-        /// Field values keyed by field name.
-        fields: Rc<BTreeMap<String, Value>>,
-    },
-    /// Wrapped StageR 3 `brand` or opaque `type` instance.
-    NominalWrap {
-        /// Canonical `(namespace, original_name)` identity of the brand or
-        /// opaque type.
-        type_key: (Option<String>, String),
-        /// Wrapped underlying value.
-        inner: Box<Value>,
-    },
-    /// StageR 3 closed `enum` variant instance.
-    EnumVariant {
-        /// Canonical `(namespace, original_name)` identity of the enum type.
-        type_key: (Option<String>, String),
-        /// Variant constructor name.
-        variant: String,
-        /// Optional variant payload value.
-        payload: Option<Box<Value>>,
-    },
 }
 
 impl Value {
-    pub(super) fn from_typed_int(
-        lit: &TypedIntLit,
-        max_bigint_bits: u64,
-    ) -> std::result::Result<Self, String> {
+    pub(super) const fn from_typed_int(lit: &TypedIntLit) -> Self {
         match lit {
-            TypedIntLit::U8(v) => Ok(Self::U8(*v)),
-            TypedIntLit::I32(v) => Ok(Self::I32(*v)),
-            TypedIntLit::U32(v) => Ok(Self::U32(*v)),
-            TypedIntLit::I64(v) => Ok(Self::I64(*v)),
-            TypedIntLit::U64(v) => Ok(Self::U64(*v)),
-            TypedIntLit::I128(v) => Ok(Self::I128(*v)),
-            TypedIntLit::U128(v) => Ok(Self::U128(*v)),
-            TypedIntLit::Int(v) => {
-                if v.significant_bits() > max_bigint_bits {
-                    return Err(format!(
-                        "arbitrary-precision int literal exceeds max_bigint_bits ({max_bigint_bits})"
-                    ));
-                }
-                Ok(Self::Int(v.clone()))
-            }
+            TypedIntLit::U8(v) => Self::U8(*v),
+            TypedIntLit::I32(v) => Self::I32(*v),
+            TypedIntLit::U32(v) => Self::U32(*v),
+            TypedIntLit::I64(v) => Self::I64(*v),
+            TypedIntLit::U64(v) => Self::U64(*v),
         }
     }
 
@@ -208,23 +139,7 @@ impl Value {
             | (Self::U32(_), StageLType::U32)
             | (Self::I64(_), StageLType::I64)
             | (Self::U64(_), StageLType::U64)
-            | (Self::I128(_), StageLType::I128)
-            | (Self::U128(_), StageLType::U128)
-            | (Self::Int(_), StageLType::Int)
-            | (Self::Rat(_), StageLType::Rat)
-            | (Self::Dc(_), StageLType::Dc)
-            | (Self::Dcs(_), StageLType::Dcs)
-            | (Self::S(_), StageLType::S)
-            | (Self::Error(_), StageLType::Error)
             | (Self::Void, StageLType::Void) => true,
-            (Self::Option(None), StageLType::Option(_)) => true,
-            (Self::Option(Some(inner)), StageLType::Option(inner_ty)) => {
-                inner.matches_stagel_type(inner_ty)
-            }
-            (Self::Result(Err(_)), StageLType::Result(_)) => true,
-            (Self::Result(Ok(inner)), StageLType::Result(inner_ty)) => {
-                inner.matches_stagel_type(inner_ty)
-            }
             (Self::List(elems), StageLType::List(elem_ty)) => elems
                 .first()
                 .is_none_or(|first| first.matches_stagel_type(elem_ty)),
@@ -241,17 +156,8 @@ impl Value {
                         .all(|(v, t)| v.matches_stagel_type(t))
             }
             (
-                Self::Struct { type_key, .. }
-                | Self::NamedStruct { type_key, .. },
+                Self::Struct { type_key, .. },
                 StageLType::Struct(StructTypeRef::Canonical {
-                    namespace,
-                    name,
-                }),
-            )
-            | (
-                Self::NominalWrap { type_key, .. }
-                | Self::EnumVariant { type_key, .. },
-                StageLType::Nominal(StructTypeRef::Canonical {
                     namespace,
                     name,
                 }),
@@ -261,7 +167,7 @@ impl Value {
     }
 }
 
-/// Result of running a single StageL 3 / StageR 3 routine invocation.
+/// Result of running a single StageL 3 routine invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RoutineOutcome {
     /// Returned normally with a concrete value (or `Value::Void`).
@@ -328,29 +234,10 @@ impl TestSuiteReport {
     }
 }
 
-/// Parses, validates, and runs all inline `test` blocks of a single module
-/// under the requested `dialect` and [`EvalConfig`] limits.
-pub fn run_module_inline_tests_with_dialect(
-    source: &str,
-    dialect: StageDialect,
-    config: EvalConfig,
-) -> Result<TestSuiteReport> {
-    let parsed = parse_module_with_dialect(source, dialect)?;
-    let validated = validate_module(&parsed)?;
-    let ws = ValidatedWorkspace {
-        modules: vec![validated],
-    };
-    run_validated_workspace_inline_tests_with_config(&ws, config)
-}
-
 /// Parses, validates, and runs all inline `test` blocks of a single `.sl3`
 /// source module.
 pub fn run_module_inline_tests(source: &str) -> Result<TestSuiteReport> {
-    run_module_inline_tests_with_dialect(
-        source,
-        StageDialect::StageL3,
-        EvalConfig::default(),
-    )
+    run_module_inline_tests_with_config(source, EvalConfig::default())
 }
 
 /// Parses, validates, and runs all inline `test` blocks of a single `.sl3`
@@ -359,11 +246,16 @@ pub fn run_module_inline_tests_with_config(
     source: &str,
     config: EvalConfig,
 ) -> Result<TestSuiteReport> {
-    run_module_inline_tests_with_dialect(source, StageDialect::StageL3, config)
+    let parsed = parse_module(source)?;
+    let validated = validate_module(&parsed)?;
+    let ws = ValidatedWorkspace {
+        modules: vec![validated],
+    };
+    run_validated_workspace_inline_tests_with_config(&ws, config)
 }
 
 /// Parses, validates, and runs all inline `test` blocks inside a standalone
-/// StageR 3 `.sr3` module.
+/// StageR 3 `.sr3` module via transpiled `std/formats/stager` lowering.
 pub fn run_sr3_module_inline_tests(source: &str) -> Result<TestSuiteReport> {
     run_sr3_module_inline_tests_with_config(source, EvalConfig::default())
 }
@@ -384,33 +276,17 @@ pub fn run_sr3_module_inline_tests_with_config(
     )
 }
 
-/// Parses, validates, and runs all inline `test` blocks across a multi-module
-/// workspace using `default_dialect` when a module has no explicit `.sl3`/`.sr3`
-/// path suffix and explicit [`EvalConfig`] limits.
-pub fn run_workspace_inline_tests_with_dialect(
-    inputs: &[ModuleInput<'_>],
-    default_dialect: StageDialect,
-    config: EvalConfig,
-) -> Result<TestSuiteReport> {
-    let ws =
-        parse_and_validate_workspace_with_dialect(inputs, default_dialect)?;
-    run_validated_workspace_inline_tests_with_config(&ws, config)
-}
-
 /// Parses, validates (with PSR-4 `ns` and `use` DAG), and runs all inline
 /// `test` blocks across a multi-module workspace.
 pub fn run_workspace_inline_tests(
     inputs: &[ModuleInput<'_>],
 ) -> Result<TestSuiteReport> {
-    run_workspace_inline_tests_with_dialect(
-        inputs,
-        StageDialect::StageL3,
-        EvalConfig::default(),
-    )
+    let ws = parse_and_validate_workspace(inputs)?;
+    run_validated_workspace_inline_tests_with_config(&ws, EvalConfig::default())
 }
 
 /// Parses, validates, and runs all inline `test` blocks across a StageR 3
-/// `.sr3` workspace.
+/// `.sr3` workspace via transpiled `std/formats/stager` lowering.
 pub fn run_sr3_workspace_inline_tests(
     inputs: &[ModuleInput<'_>],
 ) -> Result<TestSuiteReport> {
@@ -651,7 +527,6 @@ pub v/u32/useImports u32/inputVal
         let ws = parse_and_validate_workspace(&inputs)
             .expect("workspace parse and validate");
 
-        // Verify 50,000 mutual tail calls run cleanly with max_call_depth = 32!
         let vm = StageLWorkspaceVm::from_validated_workspace(
             &ws,
             EvalConfig {
@@ -665,7 +540,6 @@ pub v/u32/useImports u32/inputVal
         let passed = report.ensure_all_passed().unwrap();
         assert_eq!(passed, 2);
 
-        // Also verify compute quota exhaustion produces a clean Fault (caught by 'out fault')
         let quota_src = r#"
 v/void/spin :: spin.
 v/u32/testQuota
@@ -938,7 +812,6 @@ pub v/b/checkPropagation
         )?;
         assert_eq!(report.ensure_all_passed()?, 2);
 
-        // Verify `max_seq_elems` cleanly traps both multi-limb `int` allocation and `bufFill`.
         let big_trap = r#"ns eval/bigtrap.
 pub v/int/boom
     test bigint limb seq trap

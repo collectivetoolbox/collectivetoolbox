@@ -18,7 +18,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! Type, binding, routine signature, literal, namespace, and built-in operator
-//! parsers shared across StageL 3 (`.sl3`) and StageR 3 (`.sr3`).
+//! parsers for StageL 3 (`.sl3`).
 
 #[allow(
     unused_imports,
@@ -28,38 +28,19 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::super::ast::{
-    BinaryOp, Span, StageDialect, StageLType, StructTypeRef, SymbolTarget,
-    TernaryOp, TypedIntLit, UnaryOp, parse_dc_shorthand,
+    BinaryOp, Span, StageLType, StructTypeRef, SymbolTarget, TernaryOp,
+    TypedIntLit, UnaryOp, parse_dc_shorthand,
 };
-use super::lexer::{LexKind, LexToken, strip_trailing_prop};
+use super::lexer::{LexKind, LexToken};
 use super::{
-    BUILTIN_TYPE_WORDS, StageRTypeKind, TypeParseCtx, check_routine_decl_ident,
-    check_valid_ident, contains_ascii_ci, is_valid_ident,
+    BUILTIN_TYPE_WORDS, check_routine_decl_ident, check_valid_ident,
+    contains_ascii_ci, is_valid_ident,
 };
-use malachite::Integer;
 use std::str::FromStr;
 
-fn wrap_user_type_ref(
-    type_ref: StructTypeRef,
-    kind: Option<StageRTypeKind>,
-    dialect: StageDialect,
-) -> StageLType {
-    if dialect == StageDialect::StageR3 {
-        match kind {
-            Some(StageRTypeKind::NamedStruct) => StageLType::Struct(type_ref),
-            Some(StageRTypeKind::Nominal) | None => {
-                StageLType::Nominal(type_ref)
-            }
-        }
-    } else {
-        StageLType::Struct(type_ref)
-    }
-}
-
-pub(super) fn parse_type_segments_with_ctx(
+pub(super) fn parse_type_segments(
     segs: &[&str],
     span: Span,
-    ctx: &TypeParseCtx<'_>,
 ) -> Result<StageLType> {
     let Some((&head, tail)) = segs.split_first() else {
         bail!("Empty type at {span}");
@@ -74,32 +55,6 @@ pub(super) fn parse_type_segments_with_ctx(
             "u64" => Ok(StageLType::U64),
             "void" => Ok(StageLType::Void),
             "never" => Ok(StageLType::Never),
-            "i128" if ctx.dialect == StageDialect::StageR3 => {
-                Ok(StageLType::I128)
-            }
-            "u128" if ctx.dialect == StageDialect::StageR3 => {
-                Ok(StageLType::U128)
-            }
-            "int" if ctx.dialect == StageDialect::StageR3 => {
-                Ok(StageLType::Int)
-            }
-            "rat" if ctx.dialect == StageDialect::StageR3 => {
-                Ok(StageLType::Rat)
-            }
-            "dc" if ctx.dialect == StageDialect::StageR3 => Ok(StageLType::Dc),
-            "dcs" if ctx.dialect == StageDialect::StageR3 => {
-                Ok(StageLType::Dcs)
-            }
-            "s" if ctx.dialect == StageDialect::StageR3 => Ok(StageLType::S),
-            "error" if ctx.dialect == StageDialect::StageR3 => {
-                Ok(StageLType::Error)
-            }
-            "view" if ctx.dialect == StageDialect::StageR3 => {
-                Ok(StageLType::View)
-            }
-            "cursor" if ctx.dialect == StageDialect::StageR3 => {
-                Ok(StageLType::Cursor)
-            }
             "dc" => {
                 bail!(
                     "Bare 'dc' type requires a shorthand (write 'dc/<shorthand>') at {span}"
@@ -110,23 +65,13 @@ pub(super) fn parse_type_segments_with_ctx(
                     "Parameterized type '{head}' requires a type argument at {span}"
                 )
             }
-            "option" | "result" if ctx.dialect == StageDialect::StageR3 => {
-                bail!(
-                    "Parameterized type '{head}' requires a type argument at {span}"
-                )
-            }
             other if contains_ascii_ci(BUILTIN_TYPE_WORDS, other) => {
                 bail!(
                     "Built-in StageR 3 type '{other}' at {span} is not available in StageL 3"
                 )
             }
             other if is_valid_ident(other) => {
-                let kind = ctx.types_by_name.get(other).copied();
-                Ok(wrap_user_type_ref(
-                    StructTypeRef::Ident(other.to_owned()),
-                    kind,
-                    ctx.dialect,
-                ))
+                Ok(StageLType::Struct(StructTypeRef::Ident(other.to_owned())))
             }
             other => bail!("Unknown type '{other}' at {span}"),
         };
@@ -136,72 +81,39 @@ pub(super) fn parse_type_segments_with_ctx(
             format!("Missing Dc shorthand in type at {span}")
         })?;
         let dc = parse_dc_shorthand(sh)?;
-        let kind = ctx.types_by_dc.get(&dc).copied();
-        return Ok(wrap_user_type_ref(
-            StructTypeRef::Dc(dc),
-            kind,
-            ctx.dialect,
-        ));
+        return Ok(StageLType::Struct(StructTypeRef::Dc(dc)));
     }
     match head {
-        "l" => Ok(StageLType::List(Box::new(parse_type_segments_with_ctx(
-            tail, span, ctx,
-        )?))),
-        "buf" => Ok(StageLType::Buf(Box::new(parse_type_segments_with_ctx(
-            tail, span, ctx,
-        )?))),
-        "option" if ctx.dialect == StageDialect::StageR3 => {
-            Ok(StageLType::Option(Box::new(parse_type_segments_with_ctx(
-                tail, span, ctx,
-            )?)))
-        }
-        "result" if ctx.dialect == StageDialect::StageR3 => {
-            Ok(StageLType::Result(Box::new(parse_type_segments_with_ctx(
-                tail, span, ctx,
-            )?)))
+        "l" => Ok(StageLType::List(Box::new(parse_type_segments(tail, span)?))),
+        "buf" => {
+            Ok(StageLType::Buf(Box::new(parse_type_segments(tail, span)?)))
         }
         other => bail!("Unknown compound type constructor '{other}' at {span}"),
     }
 }
 
-pub(super) fn parse_tup_type_outer_ctors_for(
-    word: &str,
-    dialect: StageDialect,
-) -> Option<Vec<&str>> {
+pub(super) fn parse_tup_type_outer_ctors(word: &str) -> Option<Vec<&str>> {
     let prefix = word.strip_suffix(':')?;
     let segs: Vec<&str> = prefix.split('/').collect();
     if segs.last() != Some(&"tup") {
         return None;
     }
     let outer = segs.get(..segs.len().saturating_sub(1))?;
-    let ok = outer.iter().all(|&s| {
-        s == "l"
-            || s == "buf"
-            || (dialect == StageDialect::StageR3
-                && (s == "option" || s == "result"))
-    });
+    let ok = outer.iter().all(|&s| s == "l" || s == "buf");
     if ok { Some(outer.to_vec()) } else { None }
 }
 
-pub(super) fn wrap_outer_type_ctors(
-    mut ty: StageLType,
-    outer: &[&str],
-) -> StageLType {
+fn wrap_outer_type_ctors(mut ty: StageLType, outer: &[&str]) -> StageLType {
     for &ctor in outer.iter().rev() {
         ty = match ctor {
             "l" => StageLType::List(Box::new(ty)),
-            "buf" => StageLType::Buf(Box::new(ty)),
-            "option" => StageLType::Option(Box::new(ty)),
-            _ => StageLType::Result(Box::new(ty)),
+            _ => StageLType::Buf(Box::new(ty)),
         };
     }
     ty
 }
 
-pub(super) fn skip_non_dc_comments(
-    tokens: &[LexToken],
-    pos: &mut usize,
-) -> Result<()> {
+fn skip_non_dc_comments(tokens: &[LexToken], pos: &mut usize) -> Result<()> {
     while let Some(tok) = tokens.get(*pos) {
         let LexKind::Comment { dc_directive, .. } = &tok.kind else {
             break;
@@ -216,12 +128,11 @@ pub(super) fn skip_non_dc_comments(
     Ok(())
 }
 
-pub(super) fn parse_tuple_type_tail_from_tokens_with_ctx(
+fn parse_tuple_type_tail_from_tokens(
     tokens: &[LexToken],
     pos: &mut usize,
     open_span: Span,
     outer_ctors: &[&str],
-    ctx: &TypeParseCtx<'_>,
 ) -> Result<(StageLType, LexToken)> {
     let mut elems = Vec::new();
     let close_tok = loop {
@@ -234,23 +145,18 @@ pub(super) fn parse_tuple_type_tail_from_tokens_with_ctx(
             *pos = pos.saturating_add(1);
             break ct;
         }
-        let (elem_ty, _) = parse_type_from_tokens_with_ctx(
-            tokens,
-            pos,
-            "tuple slot type",
-            ctx,
-        )?;
+        let (elem_ty, _) =
+            parse_type_from_tokens(tokens, pos, "tuple slot type")?;
         elems.push(elem_ty);
     };
     let ty = wrap_outer_type_ctors(StageLType::Tuple(elems), outer_ctors);
     Ok((ty, close_tok))
 }
 
-pub(super) fn parse_type_from_tokens_with_ctx(
+pub(super) fn parse_type_from_tokens(
     tokens: &[LexToken],
     pos: &mut usize,
     ctx_desc: &str,
-    ctx: &TypeParseCtx<'_>,
 ) -> Result<(StageLType, LexToken)> {
     skip_non_dc_comments(tokens, pos)?;
     let tok = tokens
@@ -261,25 +167,23 @@ pub(super) fn parse_type_from_tokens_with_ctx(
         bail!("Expected {ctx_desc} at {}, found {:?}", tok.span, tok.kind);
     };
     *pos = pos.saturating_add(1);
-    if let Some(outer_ctors) = parse_tup_type_outer_ctors_for(w, ctx.dialect) {
-        return parse_tuple_type_tail_from_tokens_with_ctx(
+    if let Some(outer_ctors) = parse_tup_type_outer_ctors(w) {
+        return parse_tuple_type_tail_from_tokens(
             tokens,
             pos,
             tok.span,
             &outer_ctors,
-            ctx,
         );
     }
     let segs: Vec<&str> = w.split('/').collect();
-    let ty = parse_type_segments_with_ctx(&segs, tok.span, ctx)?;
+    let ty = parse_type_segments(&segs, tok.span)?;
     Ok((ty, tok))
 }
 
-pub(super) fn parse_colon_type_from_tokens_with_ctx(
+pub(super) fn parse_colon_type_from_tokens(
     tokens: &[LexToken],
     pos: &mut usize,
     ctx_desc: &str,
-    ctx: &TypeParseCtx<'_>,
 ) -> Result<(StageLType, LexToken)> {
     skip_non_dc_comments(tokens, pos)?;
     let tok = tokens
@@ -289,9 +193,8 @@ pub(super) fn parse_colon_type_from_tokens_with_ctx(
     let LexKind::Word(ref w) = tok.kind else {
         bail!("Expected {ctx_desc} at {}, found {:?}", tok.span, tok.kind);
     };
-    if parse_tup_type_outer_ctors_for(w, ctx.dialect).is_some() {
-        let (ty, close_tok) =
-            parse_type_from_tokens_with_ctx(tokens, pos, ctx_desc, ctx)?;
+    if parse_tup_type_outer_ctors(w).is_some() {
+        let (ty, close_tok) = parse_type_from_tokens(tokens, pos, ctx_desc)?;
         let colon_tok = tokens
             .get(*pos)
             .with_context(|| {
@@ -319,15 +222,11 @@ pub(super) fn parse_colon_type_from_tokens_with_ctx(
     })?;
     *pos = pos.saturating_add(1);
     let segs: Vec<&str> = without_colon.split('/').collect();
-    let ty = parse_type_segments_with_ctx(&segs, tok.span, ctx)?;
+    let ty = parse_type_segments(&segs, tok.span)?;
     Ok((ty, tok))
 }
 
-pub(super) fn parse_typed_name_with_ctx(
-    word: &str,
-    span: Span,
-    ctx: &TypeParseCtx<'_>,
-) -> Result<(StageLType, String)> {
+fn parse_typed_name(word: &str, span: Span) -> Result<(StageLType, String)> {
     let segs: Vec<&str> = word.split('/').collect();
     ensure!(
         segs.len() >= 2,
@@ -337,7 +236,7 @@ pub(super) fn parse_typed_name_with_ctx(
         bail!("Invalid typed identifier '{word}' at {span}");
     };
     check_valid_ident(name, span, "binding")?;
-    let ty = parse_type_segments_with_ctx(type_segs, span, ctx)?;
+    let ty = parse_type_segments(type_segs, span)?;
     Ok((ty, name.to_owned()))
 }
 
@@ -419,11 +318,10 @@ fn parse_attached_tup_suffix_name(
     Ok(name.to_owned())
 }
 
-pub(super) fn parse_typed_name_from_tokens_with_ctx(
+pub(super) fn parse_typed_name_from_tokens(
     tokens: &[LexToken],
     pos: &mut usize,
     ctx_desc: &str,
-    ctx: &TypeParseCtx<'_>,
 ) -> Result<(StageLType, String, Span)> {
     skip_non_dc_comments(tokens, pos)?;
     let tok = tokens
@@ -433,24 +331,22 @@ pub(super) fn parse_typed_name_from_tokens_with_ctx(
     let LexKind::Word(ref tw) = tok.kind else {
         bail!("Expected 'TYPE/name' {ctx_desc} at {}", tok.span);
     };
-    if parse_tup_type_outer_ctors_for(tw, ctx.dialect).is_some() {
-        let (ty, close_tok) =
-            parse_type_from_tokens_with_ctx(tokens, pos, ctx_desc, ctx)?;
+    if parse_tup_type_outer_ctors(tw).is_some() {
+        let (ty, close_tok) = parse_type_from_tokens(tokens, pos, ctx_desc)?;
         let name = parse_attached_tup_suffix_name(
             tokens, pos, &close_tok, &ty, false, false,
         )?;
         return Ok((ty, name, tok.span));
     }
     *pos = pos.saturating_add(1);
-    let (ty, name) = parse_typed_name_with_ctx(tw, tok.span, ctx)?;
+    let (ty, name) = parse_typed_name(tw, tok.span)?;
     Ok((ty, name, tok.span))
 }
 
-pub(super) fn parse_colon_typed_name_from_tokens_with_ctx(
+pub(super) fn parse_colon_typed_name_from_tokens(
     tokens: &[LexToken],
     pos: &mut usize,
     ctx_desc: &str,
-    ctx: &TypeParseCtx<'_>,
 ) -> Result<(StageLType, String, Span)> {
     skip_non_dc_comments(tokens, pos)?;
     let tok = tokens
@@ -465,9 +361,8 @@ pub(super) fn parse_colon_typed_name_from_tokens_with_ctx(
             tok.span
         );
     };
-    if parse_tup_type_outer_ctors_for(tw, ctx.dialect).is_some() {
-        let (ty, close_tok) =
-            parse_type_from_tokens_with_ctx(tokens, pos, ctx_desc, ctx)?;
+    if parse_tup_type_outer_ctors(tw).is_some() {
+        let (ty, close_tok) = parse_type_from_tokens(tokens, pos, ctx_desc)?;
         let name_tok = tokens
             .get(*pos)
             .with_context(|| {
@@ -517,15 +412,14 @@ pub(super) fn parse_colon_typed_name_from_tokens_with_ctx(
         )
     })?;
     *pos = pos.saturating_add(1);
-    let (ty, name) = parse_typed_name_with_ctx(without_colon, tok.span, ctx)?;
+    let (ty, name) = parse_typed_name(without_colon, tok.span)?;
     Ok((ty, name, tok.span))
 }
 
-pub(super) fn parse_optional_typed_name_from_tokens_with_ctx(
+pub(super) fn parse_optional_typed_name_from_tokens(
     tokens: &[LexToken],
     pos: &mut usize,
     ctx_desc: &str,
-    ctx: &TypeParseCtx<'_>,
 ) -> Result<(Option<StageLType>, String, Span)> {
     skip_non_dc_comments(tokens, pos)?;
     let tok = tokens
@@ -547,15 +441,13 @@ pub(super) fn parse_optional_typed_name_from_tokens_with_ctx(
         *pos = pos.saturating_add(1);
         return Ok((None, name.to_owned(), tok.span));
     }
-    let (ty, name, sp) =
-        parse_typed_name_from_tokens_with_ctx(tokens, pos, ctx_desc, ctx)?;
+    let (ty, name, sp) = parse_typed_name_from_tokens(tokens, pos, ctx_desc)?;
     Ok((Some(ty), name, sp))
 }
 
-pub(super) fn parse_value_ref_word_with_ctx(
+pub(super) fn parse_value_ref_word(
     word: &str,
     span: Span,
-    ctx: &TypeParseCtx<'_>,
 ) -> Result<(Option<StageLType>, SymbolTarget)> {
     if let Some(sh) = word.strip_prefix("/dc/") {
         let dc = parse_dc_shorthand(sh)?;
@@ -579,18 +471,18 @@ pub(super) fn parse_value_ref_word_with_ctx(
         let sh = segs.last().copied().with_context(|| {
             format!("Missing Dc shorthand in '{word}' at {span}")
         })?;
-        let ty = parse_type_segments_with_ctx(type_segs, span, ctx)?;
+        let ty = parse_type_segments(type_segs, span)?;
         let dc = parse_dc_shorthand(sh)?;
         return Ok((Some(ty), SymbolTarget::Dc(dc)));
     }
-    let (ty, name) = parse_typed_name_with_ctx(word, span, ctx)?;
+    let (ty, name) = parse_typed_name(word, span)?;
     Ok((Some(ty), SymbolTarget::Ident(name)))
 }
 
-pub(super) fn parse_routine_sig_token_with_ctx(
+fn parse_routine_sig_token(
     word: &str,
     span: Span,
-    ctx: &TypeParseCtx<'_>,
+    allow_std_builtin_overloads: bool,
 ) -> Result<(StageLType, String)> {
     let segs: Vec<&str> = word.split('/').collect();
     ensure!(
@@ -600,18 +492,18 @@ pub(super) fn parse_routine_sig_token_with_ctx(
     let Some((&name, prefix)) = segs.split_last() else {
         bail!("Invalid routine signature '{word}' at {span}");
     };
-    check_routine_decl_ident(name, span, ctx.allow_std_builtin_overloads)?;
+    check_routine_decl_ident(name, span, allow_std_builtin_overloads)?;
     let ret_segs = prefix.get(1..).with_context(|| {
         format!("Missing return type in routine signature '{word}' at {span}")
     })?;
-    let return_type = parse_type_segments_with_ctx(ret_segs, span, ctx)?;
+    let return_type = parse_type_segments(ret_segs, span)?;
     Ok((return_type, name.to_owned()))
 }
 
-pub(super) fn parse_routine_sig_from_tokens_with_ctx(
+pub(super) fn parse_routine_sig_from_tokens(
     tokens: &[LexToken],
     pos: &mut usize,
-    ctx: &TypeParseCtx<'_>,
+    allow_std_builtin_overloads: bool,
 ) -> Result<(StageLType, String, Span)> {
     let sig_tok = tokens
         .get(*pos)
@@ -624,123 +516,90 @@ pub(super) fn parse_routine_sig_from_tokens_with_ctx(
         );
     };
     if let Some(after_v) = sig_word.strip_prefix("v/")
-        && let Some(outer_ctors) =
-            parse_tup_type_outer_ctors_for(after_v, ctx.dialect)
+        && let Some(outer_ctors) = parse_tup_type_outer_ctors(after_v)
     {
         *pos = pos.saturating_add(1);
-        let (return_type, close_tok) =
-            parse_tuple_type_tail_from_tokens_with_ctx(
-                tokens,
-                pos,
-                sig_tok.span,
-                &outer_ctors,
-                ctx,
-            )?;
+        let (return_type, close_tok) = parse_tuple_type_tail_from_tokens(
+            tokens,
+            pos,
+            sig_tok.span,
+            &outer_ctors,
+        )?;
         let name = parse_attached_tup_suffix_name(
             tokens,
             pos,
             &close_tok,
             &return_type,
             true,
-            ctx.allow_std_builtin_overloads,
+            allow_std_builtin_overloads,
         )?;
         return Ok((return_type, name, sig_tok.span));
     }
-    let (return_type, name) =
-        parse_routine_sig_token_with_ctx(sig_word, sig_tok.span, ctx)?;
+    let (return_type, name) = parse_routine_sig_token(
+        sig_word,
+        sig_tok.span,
+        allow_std_builtin_overloads,
+    )?;
     *pos = pos.saturating_add(1);
     Ok((return_type, name, sig_tok.span))
 }
 
-pub(super) fn parse_anon_routine_ret_after_head_with_ctx(
+fn is_anon_routine_ret_only_at(
     word: &str,
     span: Span,
     tokens: &[LexToken],
-    pos: &mut usize,
-    ctx: &TypeParseCtx<'_>,
-) -> Result<(StageLType, usize)> {
-    let after_v = word.strip_prefix("v/").with_context(|| {
-        format!("Expected 'v/<RETURN>' at {span}, found '{word}'")
-    })?;
-    if let Some(outer_ctors) =
-        parse_tup_type_outer_ctors_for(after_v, ctx.dialect)
-    {
-        let (return_type, close_tok) =
-            parse_tuple_type_tail_from_tokens_with_ctx(
-                tokens,
-                pos,
-                span,
-                &outer_ctors,
-                ctx,
-            )?;
-        if let Some(next_tok) = tokens.get(*pos)
+    mut after_head: usize,
+) -> bool {
+    let Some(after_v) = word.strip_prefix("v/") else {
+        return false;
+    };
+    if let Some(outer_ctors) = parse_tup_type_outer_ctors(after_v) {
+        let Ok((_, close_tok)) = parse_tuple_type_tail_from_tokens(
+            tokens,
+            &mut after_head,
+            span,
+            &outer_ctors,
+        ) else {
+            return false;
+        };
+        if let Some(next_tok) = tokens.get(after_head)
             && next_tok.span.line == close_tok.span.line
             && next_tok.span.col == close_tok.end_col
             && let LexKind::Word(ref nw) = next_tok.kind
+            && nw.starts_with('/')
         {
-            if ctx.dialect == StageDialect::StageR3
-                && !nw.is_empty()
-                && nw.bytes().all(|b| b == b'?' || b == b'/')
-            {
-                let extra_props = nw.len();
-                *pos = pos.saturating_add(1);
-                return Ok((return_type, extra_props));
-            }
-            if nw.starts_with('/') {
-                bail!(
-                    "Nested routine declaration 'v/{return_type}{nw}' at {span} must be prefixed with 'const' inside a block (write 'const v/{return_type}{nw} ...')"
-                );
-            }
+            return false;
         }
-        return Ok((return_type, 0));
+        return true;
     }
     let ret_segs: Vec<&str> = after_v.split('/').collect();
-    match parse_type_segments_with_ctx(&ret_segs, span, ctx) {
-        Ok(return_type) => Ok((return_type, 0)),
-        Err(type_err) => {
-            if parse_routine_sig_token_with_ctx(word, span, ctx).is_ok() {
-                bail!(
-                    "Nested routine declaration '{word}' at {span} must be prefixed with 'const' inside a block (write 'const {word} ...')"
-                );
-            }
-            Err(type_err)
-        }
-    }
+    parse_type_segments(&ret_segs, span).is_ok()
 }
 
-pub(super) fn is_named_routine_sig_at_with_ctx(
+pub(super) fn is_named_routine_sig_at(
     tokens: &[LexToken],
     idx: usize,
-    ctx: &TypeParseCtx<'_>,
+    allow_std_builtin_overloads: bool,
 ) -> bool {
     let Some(tok) = tokens.get(idx) else {
         return false;
     };
-    let LexKind::Word(ref raw_w) = tok.kind else {
+    let LexKind::Word(ref w) = tok.kind else {
         return false;
-    };
-    let (w, _) = if ctx.dialect == StageDialect::StageR3 {
-        strip_trailing_prop(raw_w)
-    } else {
-        (raw_w.as_str(), 0)
     };
     if !w.starts_with("v/") {
         return false;
     }
-    let mut after_head = idx.saturating_add(1);
-    if parse_anon_routine_ret_after_head_with_ctx(
-        w,
-        tok.span,
-        tokens,
-        &mut after_head,
-        ctx,
-    )
-    .is_ok()
-    {
+    if is_anon_routine_ret_only_at(w, tok.span, tokens, idx.saturating_add(1)) {
         return false;
     }
     let mut sig_pos = idx;
-    parse_routine_sig_from_tokens_with_ctx(tokens, &mut sig_pos, ctx).is_ok()
+    parse_routine_sig_from_tokens(
+        tokens,
+        &mut sig_pos,
+        allow_std_builtin_overloads,
+    )
+    .is_ok()
 }
 
 fn parse_fixed_int<T>(
@@ -758,10 +617,9 @@ where
     })
 }
 
-pub(super) fn parse_typed_int_literal_for(
+pub(super) fn parse_typed_int_literal(
     word: &str,
     span: Span,
-    dialect: StageDialect,
 ) -> Result<Option<TypedIntLit>> {
     let Some((ty_part, val_part)) = word.split_once(':') else {
         return Ok(None);
@@ -785,34 +643,14 @@ pub(super) fn parse_typed_int_literal_for(
         "u64" => {
             TypedIntLit::U64(parse_fixed_int(ty_part, val_part, word, span)?)
         }
-        "i128" if dialect == StageDialect::StageR3 => {
-            TypedIntLit::I128(parse_fixed_int(ty_part, val_part, word, span)?)
-        }
-        "u128" if dialect == StageDialect::StageR3 => {
-            TypedIntLit::U128(parse_fixed_int(ty_part, val_part, word, span)?)
-        }
-        "int" if dialect == StageDialect::StageR3 => {
-            // Reason for fallback: non-negative int literals lack a leading '-' sign, so val_part is already the unsigned digit slice to validate below.
-            let digits = val_part.strip_prefix('-').unwrap_or(val_part);
-            ensure!(
-                !digits.is_empty()
-                    && digits.bytes().all(|b| b.is_ascii_digit()),
-                "Invalid int literal '{word}' at {span}"
-            );
-            let v = Integer::from_str(val_part).map_err(|()| {
-                anyhow::anyhow!("Invalid int literal '{word}' at {span}")
-            })?;
-            TypedIntLit::Int(v)
-        }
         _ => return Ok(None),
     };
     Ok(Some(lit))
 }
 
-pub(super) fn parse_list_opener_with_ctx(
+pub(super) fn parse_list_opener(
     word: &str,
     span: Span,
-    ctx: &TypeParseCtx<'_>,
 ) -> Result<Option<StageLType>> {
     let Some(prefix) = word.strip_suffix(':') else {
         return Ok(None);
@@ -825,7 +663,7 @@ pub(super) fn parse_list_opener_with_ctx(
         let elem_segs = segs.get(1..).with_context(|| {
             format!("Missing list element type in '{word}' at {span}")
         })?;
-        let elem_ty = parse_type_segments_with_ctx(elem_segs, span, ctx)?;
+        let elem_ty = parse_type_segments(elem_segs, span)?;
         return Ok(Some(elem_ty));
     }
     Ok(None)
@@ -872,110 +710,62 @@ pub(super) fn parse_namespace_segments(
     Ok(out)
 }
 
-pub(super) fn match_unary_op(
-    word: &str,
-    dialect: StageDialect,
-) -> Option<UnaryOp> {
-    let op = match (dialect, word) {
-        (StageDialect::StageL3, "neg") => UnaryOp::Neg,
-        (StageDialect::StageR3, "neg") => UnaryOp::TotalNeg,
-        (StageDialect::StageR3, "isSome") => UnaryOp::IsSome,
-        (StageDialect::StageR3, "isNone") => UnaryOp::IsNone,
-        (StageDialect::StageR3, "isOk") => UnaryOp::IsOk,
-        (StageDialect::StageR3, "isErr") => UnaryOp::IsErr,
-        (StageDialect::StageR3, "byteLen") => UnaryOp::ByteLen,
-        (StageDialect::StageR3, "dcFromU128") => UnaryOp::DcFromU128,
-        (StageDialect::StageR3, "u128FromDc") => UnaryOp::U128FromDc,
-        (StageDialect::StageR3, "dcsFromS") => UnaryOp::DcsFromS,
-        (StageDialect::StageR3, "sFromDcs") => UnaryOp::SFromDcs,
-        (_, "requestCapability") => UnaryOp::RequestCapability,
-        (_, "bitNot") => UnaryOp::BitNot,
-        (_, "not") => UnaryOp::Not,
-        (_, "clz") => UnaryOp::Clz,
-        (_, "ctz") => UnaryOp::Ctz,
-        (_, "popcnt") => UnaryOp::Popcnt,
-        (_, "len") => UnaryOp::Len,
-        (_, "bufFreeze") => UnaryOp::BufFreeze,
+pub(super) fn match_unary_op(word: &str) -> Option<UnaryOp> {
+    let op = match word {
+        "neg" => UnaryOp::Neg,
+        "bitNot" => UnaryOp::BitNot,
+        "not" => UnaryOp::Not,
+        "clz" => UnaryOp::Clz,
+        "ctz" => UnaryOp::Ctz,
+        "popcnt" => UnaryOp::Popcnt,
+        "len" => UnaryOp::Len,
+        "bufFreeze" => UnaryOp::BufFreeze,
+        "requestCapability" => UnaryOp::RequestCapability,
         _ => return None,
     };
     Some(op)
 }
 
-pub(super) fn match_binary_op(
-    word: &str,
-    dialect: StageDialect,
-) -> Option<BinaryOp> {
-    let op = match (dialect, word) {
-        (StageDialect::StageL3, "add") => BinaryOp::Add,
-        (StageDialect::StageR3, "add") => BinaryOp::TotalAdd,
-        (StageDialect::StageL3, "sub") => BinaryOp::Sub,
-        (StageDialect::StageR3, "sub") => BinaryOp::TotalSub,
-        (StageDialect::StageL3, "mul") => BinaryOp::Mul,
-        (StageDialect::StageR3, "mul") => BinaryOp::TotalMul,
-        (StageDialect::StageL3, "div") => BinaryOp::Div,
-        (StageDialect::StageR3, "div") => BinaryOp::TotalDiv,
-        (StageDialect::StageL3, "rem") => BinaryOp::Rem,
-        (StageDialect::StageR3, "mod") => BinaryOp::TotalMod,
-        (StageDialect::StageR3, "truncRem") => BinaryOp::TotalTruncRem,
-        (StageDialect::StageL3, "shl") => BinaryOp::Shl,
-        (StageDialect::StageR3, "shl") => BinaryOp::TotalShl,
-        (StageDialect::StageL3, "shr") => BinaryOp::Shr,
-        (StageDialect::StageR3, "shr") => BinaryOp::TotalShr,
-        (StageDialect::StageL3, "get") => BinaryOp::Get,
-        (StageDialect::StageR3, "get") => BinaryOp::TotalGet,
-        (StageDialect::StageR3, "unwrapOr") => BinaryOp::UnwrapOr,
-        (StageDialect::StageR3, "okOr") => BinaryOp::OkOr,
-        (StageDialect::StageR3, "makeRat") => BinaryOp::MakeRat,
-        (StageDialect::StageR3, "explode") => BinaryOp::Explode,
-        (StageDialect::StageR3, "implode") => BinaryOp::Implode,
-        (_, "wrapAdd") => BinaryOp::WrapAdd,
-        (_, "wrapSub") => BinaryOp::WrapSub,
-        (_, "wrapMul") => BinaryOp::WrapMul,
-        (_, "bitAnd") => BinaryOp::BitAnd,
-        (_, "bitOr") => BinaryOp::BitOr,
-        (_, "bitXor") => BinaryOp::BitXor,
-        (_, "rotl") => BinaryOp::Rotl,
-        (_, "rotr") => BinaryOp::Rotr,
-        (_, "and") => BinaryOp::And,
-        (_, "or") => BinaryOp::Or,
-        (_, "eq") => BinaryOp::Eq,
-        (_, "ne") => BinaryOp::Ne,
-        (_, "lt") => BinaryOp::Lt,
-        (_, "le") => BinaryOp::Le,
-        (_, "gt") => BinaryOp::Gt,
-        (_, "ge") => BinaryOp::Ge,
-        (_, "concat") => BinaryOp::Concat,
-        (_, "bufFill") => BinaryOp::BufFill,
-        (_, "bufPush") => BinaryOp::BufPush,
-        (_, "bufExtend") => BinaryOp::BufExtend,
+pub(super) fn match_binary_op(word: &str) -> Option<BinaryOp> {
+    let op = match word {
+        "add" => BinaryOp::Add,
+        "sub" => BinaryOp::Sub,
+        "mul" => BinaryOp::Mul,
+        "div" => BinaryOp::Div,
+        "rem" => BinaryOp::Rem,
+        "wrapAdd" => BinaryOp::WrapAdd,
+        "wrapSub" => BinaryOp::WrapSub,
+        "wrapMul" => BinaryOp::WrapMul,
+        "bitAnd" => BinaryOp::BitAnd,
+        "bitOr" => BinaryOp::BitOr,
+        "bitXor" => BinaryOp::BitXor,
+        "shl" => BinaryOp::Shl,
+        "shr" => BinaryOp::Shr,
+        "rotl" => BinaryOp::Rotl,
+        "rotr" => BinaryOp::Rotr,
+        "and" => BinaryOp::And,
+        "or" => BinaryOp::Or,
+        "eq" => BinaryOp::Eq,
+        "ne" => BinaryOp::Ne,
+        "lt" => BinaryOp::Lt,
+        "le" => BinaryOp::Le,
+        "gt" => BinaryOp::Gt,
+        "ge" => BinaryOp::Ge,
+        "get" => BinaryOp::Get,
+        "concat" => BinaryOp::Concat,
+        "bufFill" => BinaryOp::BufFill,
+        "bufPush" => BinaryOp::BufPush,
+        "bufExtend" => BinaryOp::BufExtend,
         _ => return None,
     };
     Some(op)
 }
 
-pub(super) fn match_ternary_op(
-    word: &str,
-    dialect: StageDialect,
-) -> Option<TernaryOp> {
-    let op = match (dialect, word) {
-        (StageDialect::StageL3, "slice") => TernaryOp::Slice,
-        (StageDialect::StageR3, "slice") => TernaryOp::TotalSlice,
-        (StageDialect::StageL3, "bufSet") => TernaryOp::BufSet,
-        (StageDialect::StageR3, "bufSet") => TernaryOp::TotalBufSet,
+pub(super) fn match_ternary_op(word: &str) -> Option<TernaryOp> {
+    let op = match word {
+        "slice" => TernaryOp::Slice,
+        "bufSet" => TernaryOp::BufSet,
         _ => return None,
     };
     Some(op)
-}
-
-pub(super) fn is_forbidden_stagel_partial_op(word: &str) -> bool {
-    matches!(
-        word,
-        "fault"
-            | "rem"
-            | "bitcast"
-            | "unimplemented"
-            | "unwrapSome"
-            | "unwrapOk"
-            | "unwrapErr"
-    )
 }

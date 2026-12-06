@@ -17,9 +17,9 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Flow-state tracking (definite assignment and linear buffer state),
-//! module-level constant purity and acyclicity checks, inline test block
-//! validation, and `ModuleValidator` type/scope lookup helpers.
+//! Definite-assignment tracking, module-level constant purity and acyclicity
+//! checks, inline test block validation, and `ModuleValidator` type/scope
+//! lookup helpers for StageL 3 (`.sl3`).
 
 #[allow(
     unused_imports,
@@ -28,18 +28,18 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
-use super::super::ast::{
-    BlockItem, Expr, RoutineDecl, Span, StageDialect, StageLType, SymbolTarget,
-    TestExpected, TopValueDecl, TypedIntLit,
-};
 use super::RoutineSig;
 use super::imports_and_decls::ModuleValidator;
+use super::super::ast::{
+    BlockItem, Expr, RoutineDecl, Span, StageLType, SymbolTarget, TestExpected,
+    TopValueDecl,
+};
 use super::types::{
-    BufPolicy, TypeDefs, TypeEnv, canonicalize_type, check_type_well_formed,
+    BufPolicy, TypeEnv, canonicalize_type, check_type_well_formed,
     type_supports_eq, types_compatible,
 };
 use crate::DcChar;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 /// Definitely-assigned variable bitset tracked across structured control flow.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -72,47 +72,6 @@ impl AssignState {
     }
 }
 
-/// Linear buffer lifecycle state in StageR 3.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum BufState {
-    /// Buffer has not been frozen yet and accepts buffer verbs.
-    Unfrozen,
-    /// Buffer was consumed by `bufFreeze` and can never be accessed again.
-    Frozen,
-}
-
-/// Combined definite-assignment and StageR 3 linear buffer flow state.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct FlowState {
-    pub(super) assign: AssignState,
-    pub(super) bufs: BTreeMap<usize, BufState>,
-}
-
-impl FlowState {
-    /// Creates an empty initial [`FlowState`].
-    pub(super) fn new() -> Self {
-        Self {
-            assign: AssignState::new(),
-            bufs: BTreeMap::new(),
-        }
-    }
-
-    /// Joins two converging execution paths conservatively: assignment takes
-    /// intersection and any buffer frozen on either path becomes `Frozen`.
-    pub(super) fn intersect_with(&mut self, other: &Self) {
-        self.assign.intersect_with(&other.assign);
-        self.bufs.retain(|id, state| {
-            let Some(other_state) = other.bufs.get(id) else {
-                return false;
-            };
-            if *state == BufState::Frozen || *other_state == BufState::Frozen {
-                *state = BufState::Frozen;
-            }
-            true
-        });
-    }
-}
-
 /// Lexical binding kind within a routine scope.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BindingKind {
@@ -133,7 +92,7 @@ pub(super) struct BindingEntry {
     pub(super) decl_span: Span,
 }
 
-/// Nested routine signature and unique summary ID registered in a `do` block.
+/// Nested routine signature and unique summary ID registered in a block.
 #[derive(Debug, Clone)]
 pub(super) struct VerbTarget {
     pub(super) id: usize,
@@ -157,10 +116,7 @@ pub(super) struct BodyCtx {
     pub(super) return_type: StageLType,
     pub(super) loop_depth: usize,
     pub(super) in_tail: bool,
-    pub(super) allow_buf: bool,
-    pub(super) allow_propagate: bool,
     pub(super) outer_ids: HashSet<usize>,
-    pub(super) loop_protected_bufs: HashSet<usize>,
     pub(super) captured_reads: HashSet<usize>,
     pub(super) always_written: HashSet<usize>,
     pub(super) called_nested: HashSet<usize>,
@@ -169,15 +125,12 @@ pub(super) struct BodyCtx {
 
 impl BodyCtx {
     /// Constructs a top-level routine/initializer checking context.
-    pub(super) fn new(return_type: StageLType, allow_propagate: bool) -> Self {
+    pub(super) fn new(return_type: StageLType) -> Self {
         Self {
             return_type,
             loop_depth: 0,
             in_tail: true,
-            allow_buf: false,
-            allow_propagate,
             outer_ids: HashSet::new(),
-            loop_protected_bufs: HashSet::new(),
             captured_reads: HashSet::new(),
             always_written: HashSet::new(),
             called_nested: HashSet::new(),
@@ -185,20 +138,16 @@ impl BodyCtx {
         }
     }
 
-    /// Constructs a checking context for a nested routine inside a `do` block.
+    /// Constructs a checking context for a nested routine inside a block.
     pub(super) fn for_nested(
         return_type: StageLType,
-        allow_propagate: bool,
         outer_ids: HashSet<usize>,
     ) -> Self {
         Self {
             return_type,
             loop_depth: 0,
             in_tail: true,
-            allow_buf: false,
-            allow_propagate,
             outer_ids,
-            loop_protected_bufs: HashSet::new(),
             captured_reads: HashSet::new(),
             always_written: HashSet::new(),
             called_nested: HashSet::new(),
@@ -208,20 +157,12 @@ impl BodyCtx {
 
     /// Forks a child branch/loop context preserving current `always_written`
     /// while isolating new reads, writes, and nested calls for branch join.
-    pub(super) fn fork_child(
-        &self,
-        in_tail: bool,
-        loop_depth: usize,
-        loop_protected_bufs: HashSet<usize>,
-    ) -> Self {
+    pub(super) fn fork_child(&self, in_tail: bool, loop_depth: usize) -> Self {
         Self {
             return_type: self.return_type.clone(),
             loop_depth,
             in_tail,
-            allow_buf: self.allow_buf,
-            allow_propagate: self.allow_propagate,
             outer_ids: self.outer_ids.clone(),
-            loop_protected_bufs,
             captured_reads: HashSet::new(),
             always_written: self.always_written.clone(),
             called_nested: HashSet::new(),
@@ -241,10 +182,6 @@ pub(super) fn collect_value_deps(
         Expr::Bool { .. }
         | Expr::Int { .. }
         | Expr::Bytes { .. }
-        | Expr::DctsString { .. }
-        | Expr::DcLit { .. }
-        | Expr::ErrorTag { .. }
-        | Expr::OptionNone { .. }
         | Expr::Break { .. }
         | Expr::Continue { .. }
         | Expr::Fault { .. }
@@ -263,34 +200,23 @@ pub(super) fn collect_value_deps(
                 collect_value_deps(f, deps, dc_deps);
             }
         }
-        Expr::NamedStructNew { fields, .. } => {
-            for (_, fexpr, _) in fields {
-                collect_value_deps(fexpr, deps, dc_deps);
-            }
-        }
-        Expr::EnumVariant { payload, .. } => {
-            if let Some(p) = payload {
-                collect_value_deps(p, deps, dc_deps);
-            }
-        }
-        Expr::Field { base, .. } | Expr::NamedField { base, .. } => {
+        Expr::Field { base, .. }
+        | Expr::BufNew { capacity: base, .. }
+        | Expr::Const { value: base, .. }
+        | Expr::Set { value: base, .. }
+        | Expr::Unary { operand: base, .. }
+        | Expr::Conv { expr: base, .. }
+        | Expr::Bitcast { expr: base, .. } => {
             collect_value_deps(base, deps, dc_deps);
         }
-        Expr::With { base, value, .. }
-        | Expr::NamedWith { base, value, .. } => {
+        Expr::With { base, value, .. } => {
             collect_value_deps(base, deps, dc_deps);
             collect_value_deps(value, deps, dc_deps);
-        }
-        Expr::BufNew { capacity, .. } => {
-            collect_value_deps(capacity, deps, dc_deps);
         }
         Expr::Let { init, .. } => {
             if let Some(i) = init {
                 collect_value_deps(i, deps, dc_deps);
             }
-        }
-        Expr::Const { value, .. } | Expr::Set { value, .. } => {
-            collect_value_deps(value, deps, dc_deps);
         }
         Expr::RoutineDecl(r) => {
             collect_value_deps(&r.body, deps, dc_deps);
@@ -334,33 +260,10 @@ pub(super) fn collect_value_deps(
             collect_value_deps(list, deps, dc_deps);
             collect_value_deps(body, deps, dc_deps);
         }
-        Expr::Match {
-            scrutinee,
-            arms,
-            fallback,
-            ..
-        } => {
-            collect_value_deps(scrutinee, deps, dc_deps);
-            for arm in arms {
-                collect_value_deps(&arm.body, deps, dc_deps);
-            }
-            if let Some(fb) = fallback {
-                collect_value_deps(fb, deps, dc_deps);
-            }
-        }
         Expr::Return { value, .. } => {
             if let Some(v) = value {
                 collect_value_deps(v, deps, dc_deps);
             }
-        }
-        Expr::OptionSome { value, .. } | Expr::ResultOk { value, .. } => {
-            collect_value_deps(value, deps, dc_deps);
-        }
-        Expr::ResultErr { error, .. } => {
-            collect_value_deps(error, deps, dc_deps);
-        }
-        Expr::Unary { operand, .. } => {
-            collect_value_deps(operand, deps, dc_deps);
         }
         Expr::Binary { left, right, .. } => {
             collect_value_deps(left, deps, dc_deps);
@@ -376,37 +279,17 @@ pub(super) fn collect_value_deps(
             collect_value_deps(second, deps, dc_deps);
             collect_value_deps(third, deps, dc_deps);
         }
-        Expr::Conv { expr, .. }
-        | Expr::Bitcast { expr, .. }
-        | Expr::WrapNominal { expr, .. }
-        | Expr::UnwrapNominal { expr, .. }
-        | Expr::Propagate { expr, .. } => {
-            collect_value_deps(expr, deps, dc_deps);
-        }
     }
 }
 
 impl<'a> ModuleValidator<'a> {
-    /// Borrows all canonical type definition maps for shared type checks.
-    pub(super) fn type_defs(&self) -> TypeDefs<'_> {
-        TypeDefs {
-            struct_defs: &self.struct_defs,
-            brand_types: &self.brand_types,
-            named_structs: &self.named_structs,
-            enums: &self.enums,
-        }
-    }
-
     /// Borrows full symbol tables for syntactic type canonicalization.
     pub(super) fn type_env(&self) -> TypeEnv<'_> {
         TypeEnv {
-            dialect: self.dialect,
             forbid_stagel_internal: self.forbid_stagel_internal,
             local_structs: &self.local_structs,
             dc_structs: &self.dc_structs,
-            local_nominals: &self.local_nominals,
-            dc_nominals: &self.dc_nominals,
-            defs: self.type_defs(),
+            struct_defs: &self.struct_defs,
             top_dc_names: &self.top_dc_names,
         }
     }
@@ -425,7 +308,7 @@ impl<'a> ModuleValidator<'a> {
         self.local_scopes.iter().rev().find_map(|s| s.get(name))
     }
 
-    /// Resolves `name` across enclosing `do`-block nested routine scopes.
+    /// Resolves `name` across enclosing block nested routine scopes.
     pub(super) fn lookup_nested_routine(
         &self,
         name: &str,
@@ -449,11 +332,10 @@ impl<'a> ModuleValidator<'a> {
             || self.value_candidates.contains_key(name)
             || self.routine_candidates.contains_key(name)
             || self.local_structs.contains_key(name)
-            || self.local_nominals.contains_key(name)
     }
 
-    /// Canonicalizes syntactic `ty` under the active module's dialect and
-    /// symbol environment.
+    /// Canonicalizes syntactic `ty` under the active module's symbol
+    /// environment.
     pub(super) fn canonicalize_type(
         &self,
         ty: &StageLType,
@@ -463,7 +345,7 @@ impl<'a> ModuleValidator<'a> {
     }
 
     /// Canonicalizes `ty`, validates `void`/`never` allowance, and checks
-    /// dialect & buffer placement rules.
+    /// buffer placement rules.
     pub(super) fn check_and_canonicalize_type(
         &self,
         ty: &StageLType,
@@ -479,19 +361,13 @@ impl<'a> ModuleValidator<'a> {
         if !allow_never && canon == StageLType::Never {
             bail!("'never' type is not allowed in this position at {span}");
         }
-        check_type_well_formed(
-            &canon,
-            &self.type_defs(),
-            self.dialect,
-            buf_policy,
-            span,
-        )?;
+        check_type_well_formed(&canon, &self.struct_defs, buf_policy, span)?;
         Ok(canon)
     }
 
-    /// Returns `true` if `ty` supports structural `eq` / `ne` in `self.dialect`.
+    /// Returns `true` if `ty` supports structural `eq` / `ne`.
     pub(super) fn type_supports_eq(&self, ty: &StageLType) -> bool {
-        type_supports_eq(ty, &self.type_defs(), self.dialect)
+        type_supports_eq(ty, &self.struct_defs)
     }
 
     /// Validates all top-level constant initializers for acyclicity, constant
@@ -559,13 +435,13 @@ impl<'a> ModuleValidator<'a> {
         }
 
         for v in top_values {
-            self.check_const_purity(&v.value)?;
+            Self::check_const_purity(&v.value)?;
             let canon_ty = match self.value_candidates.get(&v.name) {
                 Some(target) => target.ty.clone(),
                 None => self.canonicalize_type(&v.ty, v.span)?,
             };
-            let mut state = FlowState::new();
-            let mut ctx = BodyCtx::new(canon_ty.clone(), false);
+            let mut state = AssignState::new();
+            let mut ctx = BodyCtx::new(canon_ty.clone());
             let calls_before = self.resolved_calls.len();
             let actual_ty = self.check_expr(&v.value, &mut state, &mut ctx)?;
             ensure!(
@@ -587,53 +463,36 @@ impl<'a> ModuleValidator<'a> {
         Ok(())
     }
 
-    /// Verifies that `expr` uses only side-effect-free constant operations valid
-    /// in `self.dialect`.
-    #[allow(
-        clippy::too_many_lines,
-        reason = "Exhaustive purity match across all AST Expr nodes"
-    )]
-    pub(super) fn check_const_purity(&self, expr: &Expr) -> Result<()> {
+    /// Verifies that `expr` uses only side-effect-free StageL 3 constant
+    /// operations.
+    pub(super) fn check_const_purity(expr: &Expr) -> Result<()> {
         match expr {
             Expr::Bool { .. }
+            | Expr::Int { .. }
             | Expr::Bytes { .. }
             | Expr::ValueRef { .. }
+            | Expr::Fault { .. }
             | Expr::Nop { .. } => Ok(()),
-            Expr::Int { value, span } => {
-                if self.dialect == StageDialect::StageL3
-                    && matches!(
-                        value,
-                        TypedIntLit::I128(_)
-                            | TypedIntLit::U128(_)
-                            | TypedIntLit::Int(_)
-                    )
-                {
-                    bail!(
-                        "StageR 3 integer literal '{value:?}' is not valid in StageL 3 at {span}"
-                    );
-                }
-                Ok(())
-            }
             Expr::List { elements, .. } | Expr::TupleNew { elements, .. } => {
                 for el in elements {
-                    self.check_const_purity(el)?;
+                    Self::check_const_purity(el)?;
                 }
                 Ok(())
             }
-            Expr::StructNew { fields, span, .. } => {
-                ensure!(
-                    self.dialect == StageDialect::StageL3,
-                    "Positional 'structNew' at {span} is forbidden in StageR 3"
-                );
+            Expr::StructNew { fields, .. } => {
                 for f in fields {
-                    self.check_const_purity(f)?;
+                    Self::check_const_purity(f)?;
                 }
                 Ok(())
             }
-            Expr::Field { base, .. } => self.check_const_purity(base),
+            Expr::Field { base, .. }
+            | Expr::Conv { expr: base, .. }
+            | Expr::Bitcast { expr: base, .. } => {
+                Self::check_const_purity(base)
+            }
             Expr::With { base, value, .. } => {
-                self.check_const_purity(base)?;
-                self.check_const_purity(value)
+                Self::check_const_purity(base)?;
+                Self::check_const_purity(value)
             }
             Expr::If {
                 cond,
@@ -641,23 +500,17 @@ impl<'a> ModuleValidator<'a> {
                 else_branch,
                 ..
             } => {
-                self.check_const_purity(cond)?;
-                self.check_const_purity(then_branch)?;
-                self.check_const_purity(else_branch)
+                Self::check_const_purity(cond)?;
+                Self::check_const_purity(then_branch)?;
+                Self::check_const_purity(else_branch)
             }
             Expr::Unary { op, operand, span } => {
-                ensure!(
-                    op.allowed_in(self.dialect),
-                    "Operator '{}' at {span} is forbidden in {:?}",
-                    op.keyword(),
-                    self.dialect
-                );
                 ensure!(
                     !op.is_imperative_buf_op(),
                     "Imperative buffer operation '{}' is not allowed in constant expression at {span}",
                     op.keyword()
                 );
-                self.check_const_purity(operand)
+                Self::check_const_purity(operand)
             }
             Expr::Binary {
                 op,
@@ -666,18 +519,12 @@ impl<'a> ModuleValidator<'a> {
                 span,
             } => {
                 ensure!(
-                    op.allowed_in(self.dialect),
-                    "Operator '{}' at {span} is forbidden in {:?}",
-                    op.keyword(),
-                    self.dialect
-                );
-                ensure!(
                     !op.is_imperative_buf_op(),
                     "Imperative buffer operation '{}' is not allowed in constant expression at {span}",
                     op.keyword()
                 );
-                self.check_const_purity(left)?;
-                self.check_const_purity(right)
+                Self::check_const_purity(left)?;
+                Self::check_const_purity(right)
             }
             Expr::Ternary {
                 op,
@@ -687,135 +534,19 @@ impl<'a> ModuleValidator<'a> {
                 span,
             } => {
                 ensure!(
-                    op.allowed_in(self.dialect),
-                    "Operator '{}' at {span} is forbidden in {:?}",
-                    op.keyword(),
-                    self.dialect
-                );
-                ensure!(
                     !op.is_imperative_buf_op(),
                     "Imperative buffer operation '{}' is not allowed in constant expression at {span}",
                     op.keyword()
                 );
-                self.check_const_purity(first)?;
-                self.check_const_purity(second)?;
-                self.check_const_purity(third)
-            }
-            Expr::Fault { span } => {
-                ensure!(
-                    self.dialect == StageDialect::StageL3,
-                    "'fault' trap at {span} is forbidden in total StageR 3"
-                );
-                Ok(())
-            }
-            Expr::Conv {
-                total, expr, span, ..
-            } => {
-                ensure!(
-                    *total == (self.dialect == StageDialect::StageR3),
-                    "Numeric 'conv' dialect mismatch at {span}"
-                );
-                self.check_const_purity(expr)
-            }
-            Expr::Bitcast { expr, span, .. } => {
-                ensure!(
-                    self.dialect == StageDialect::StageL3,
-                    "StageL 3 conversion/bitcast node at {span} is forbidden in StageR 3"
-                );
-                self.check_const_purity(expr)
-            }
-            Expr::DctsString { span, .. }
-            | Expr::DcLit { span, .. }
-            | Expr::OptionNone { span, .. }
-            | Expr::ErrorTag { span, .. } => {
-                ensure!(
-                    self.dialect == StageDialect::StageR3,
-                    "StageR 3 literal/tag expression is not supported in StageL 3 at {span}"
-                );
-                Ok(())
-            }
-            Expr::NamedStructNew { fields, span, .. } => {
-                ensure!(
-                    self.dialect == StageDialect::StageR3,
-                    "StageR 3 'structNew' is not supported in StageL 3 at {span}"
-                );
-                for (_, fexpr, _) in fields {
-                    self.check_const_purity(fexpr)?;
-                }
-                Ok(())
-            }
-            Expr::EnumVariant { payload, span, .. } => {
-                ensure!(
-                    self.dialect == StageDialect::StageR3,
-                    "StageR 3 enum constructor is not supported in StageL 3 at {span}"
-                );
-                if let Some(p) = payload {
-                    self.check_const_purity(p)?;
-                }
-                Ok(())
-            }
-            Expr::OptionSome { value, span, .. }
-            | Expr::ResultOk { value, span, .. } => {
-                ensure!(
-                    self.dialect == StageDialect::StageR3,
-                    "StageR 3 wrapper expression is not supported in StageL 3 at {span}"
-                );
-                self.check_const_purity(value)
-            }
-            Expr::ResultErr { error, span, .. } => {
-                ensure!(
-                    self.dialect == StageDialect::StageR3,
-                    "StageR 3 result:err expression is not supported in StageL 3 at {span}"
-                );
-                self.check_const_purity(error)
-            }
-            Expr::NamedField { base, span, .. }
-            | Expr::WrapNominal {
-                expr: base, span, ..
-            }
-            | Expr::UnwrapNominal {
-                expr: base, span, ..
-            } => {
-                ensure!(
-                    self.dialect == StageDialect::StageR3,
-                    "StageR 3 expression is not supported in StageL 3 at {span}"
-                );
-                self.check_const_purity(base)
-            }
-            Expr::NamedWith {
-                base, value, span, ..
-            } => {
-                ensure!(
-                    self.dialect == StageDialect::StageR3,
-                    "StageR 3 expression is not supported in StageL 3 at {span}"
-                );
-                self.check_const_purity(base)?;
-                self.check_const_purity(value)
-            }
-            Expr::Match {
-                scrutinee,
-                arms,
-                fallback,
-                span,
-            } => {
-                ensure!(
-                    self.dialect == StageDialect::StageR3,
-                    "StageR 3 'match' expression is not supported in StageL 3 at {span}"
-                );
-                self.check_const_purity(scrutinee)?;
-                for arm in arms {
-                    self.check_const_purity(&arm.body)?;
-                }
-                if let Some(fb) = fallback {
-                    self.check_const_purity(fb)?;
-                }
-                Ok(())
+                Self::check_const_purity(first)?;
+                Self::check_const_purity(second)?;
+                Self::check_const_purity(third)
             }
             Expr::BufNew { span, .. } => bail!(
                 "Mutable buffer allocation 'bufNew' is not allowed in constant expression at {span}"
             ),
             Expr::Block { span, .. } => bail!(
-                "Block statement 'do' is not allowed in constant expression at {span}"
+                "Block statement is not allowed in constant expression at {span}"
             ),
             Expr::Call { span, .. } | Expr::InlineCall { span, .. } => bail!(
                 "Routine calls are not allowed in constant expression at {span}"
@@ -832,8 +563,7 @@ impl<'a> ModuleValidator<'a> {
             | Expr::ForEach { .. }
             | Expr::Break { .. }
             | Expr::Continue { .. }
-            | Expr::Return { .. }
-            | Expr::Propagate { .. } => {
+            | Expr::Return { .. } => {
                 bail!(
                     "Imperative/control-flow construct is not allowed in constant expression at {}",
                     expr.span()
@@ -856,84 +586,35 @@ impl<'a> ModuleValidator<'a> {
 
         for tb in &r.tests {
             for tc in &tb.cases {
-                if r.is_slurpy {
-                    let Some(StageLType::List(elem_ty)) = canon_params.last()
-                    else {
-                        bail!(
-                            "Slurpy routine '{}' at {} must end with a list parameter",
-                            r.name,
-                            r.span
-                        );
-                    };
-                    let fixed = canon_params.len().saturating_sub(1);
+                ensure!(
+                    tc.inputs.len() == canon_params.len(),
+                    "Test case in routine '{}' at {} provides {} arguments, expected {}",
+                    r.name,
+                    tc.span,
+                    tc.inputs.len(),
+                    canon_params.len()
+                );
+                for (arg, param_ty) in tc.inputs.iter().zip(&canon_params) {
+                    Self::check_const_purity(arg)?;
+                    let mut state = AssignState::new();
+                    let mut ctx = BodyCtx::new(param_ty.clone());
+                    let calls_before = self.resolved_calls.len();
+                    let arg_ty =
+                        self.check_expr(arg, &mut state, &mut ctx)?;
                     ensure!(
-                        tc.inputs.len() >= fixed,
-                        "Test case in slurpy routine '{}' at {} provides {} arguments, expected at least {}",
+                        self.resolved_calls.len() == calls_before,
+                        "Routine/overloaded operator calls are not allowed in constant test input for '{}' at {}",
+                        r.name,
+                        tc.span
+                    );
+                    ensure!(
+                        types_compatible(&arg_ty, param_ty),
+                        "Test input in routine '{}' at {} has type '{}', expected '{}'",
                         r.name,
                         tc.span,
-                        tc.inputs.len(),
-                        fixed
+                        arg_ty,
+                        param_ty
                     );
-                    for (idx, arg) in tc.inputs.iter().enumerate() {
-                        let param_ty = if let Some(fp) = canon_params.get(idx)
-                            && idx < fixed
-                        {
-                            fp
-                        } else {
-                            elem_ty.as_ref()
-                        };
-                        self.check_const_purity(arg)?;
-                        let mut state = FlowState::new();
-                        let mut ctx = BodyCtx::new(param_ty.clone(), false);
-                        let calls_before = self.resolved_calls.len();
-                        let arg_ty =
-                            self.check_expr(arg, &mut state, &mut ctx)?;
-                        ensure!(
-                            self.resolved_calls.len() == calls_before,
-                            "Routine/overloaded operator calls are not allowed in constant test input for '{}' at {}",
-                            r.name,
-                            tc.span
-                        );
-                        ensure!(
-                            types_compatible(&arg_ty, param_ty),
-                            "Test input in routine '{}' at {} has type '{}', expected '{}'",
-                            r.name,
-                            tc.span,
-                            arg_ty,
-                            param_ty
-                        );
-                    }
-                } else {
-                    ensure!(
-                        tc.inputs.len() == canon_params.len(),
-                        "Test case in routine '{}' at {} provides {} arguments, expected {}",
-                        r.name,
-                        tc.span,
-                        tc.inputs.len(),
-                        canon_params.len()
-                    );
-                    for (arg, param_ty) in tc.inputs.iter().zip(&canon_params) {
-                        self.check_const_purity(arg)?;
-                        let mut state = FlowState::new();
-                        let mut ctx = BodyCtx::new(param_ty.clone(), false);
-                        let calls_before = self.resolved_calls.len();
-                        let arg_ty =
-                            self.check_expr(arg, &mut state, &mut ctx)?;
-                        ensure!(
-                            self.resolved_calls.len() == calls_before,
-                            "Routine/overloaded operator calls are not allowed in constant test input for '{}' at {}",
-                            r.name,
-                            tc.span
-                        );
-                        ensure!(
-                            types_compatible(&arg_ty, param_ty),
-                            "Test input in routine '{}' at {} has type '{}', expected '{}'",
-                            r.name,
-                            tc.span,
-                            arg_ty,
-                            param_ty
-                        );
-                    }
                 }
                 match &tc.expected {
                     TestExpected::Expr(expected_expr) => {
@@ -943,9 +624,9 @@ impl<'a> ModuleValidator<'a> {
                             r.name,
                             tc.span
                         );
-                        self.check_const_purity(expected_expr)?;
-                        let mut state = FlowState::new();
-                        let mut ctx = BodyCtx::new(canon_ret.clone(), false);
+                        Self::check_const_purity(expected_expr)?;
+                        let mut state = AssignState::new();
+                        let mut ctx = BodyCtx::new(canon_ret.clone());
                         let calls_before = self.resolved_calls.len();
                         let exp_ty = self.check_expr(
                             expected_expr,
@@ -967,13 +648,7 @@ impl<'a> ModuleValidator<'a> {
                             canon_ret
                         );
                     }
-                    TestExpected::Fault(sp) => {
-                        ensure!(
-                            self.dialect == StageDialect::StageL3,
-                            "'out fault' test expectation for '{}' at {sp} is forbidden in StageR 3 (StageR 3 is total)",
-                            r.name
-                        );
-                    }
+                    TestExpected::Fault(_) => {}
                     TestExpected::Void(sp) => {
                         ensure!(
                             canon_ret == StageLType::Void,

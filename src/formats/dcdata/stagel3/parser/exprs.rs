@@ -18,7 +18,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! Explicit call-closing and indented-block expression parser for StageL 3
-//! (`.sl3`) and StageR 3 (`.sr3`).
+//! (`.sl3`).
 //!
 //! Open parameter lists never terminate mid-line by pre-scanned verb arity;
 //! every call or prefix form remains open until closed by inline `}` (`::`),
@@ -35,24 +35,15 @@ use crate::utilities::*;
 use std::collections::HashMap;
 
 use super::super::ast::{
-    AnonRoutine, BlockItem, Expr, MatchArm, Param, Span, StageDialect,
-    StageLType, StageRErrorTag, StructTypeRef, SymbolTarget, TypedIntLit,
+    BlockItem, Expr, Span, StageLType, SymbolTarget, TypedIntLit,
     is_enclosing_routine_source_dc, parse_dc_shorthand,
 };
-use super::decls::NestedVerbPrescanScope;
-use super::lexer::{LexKind, strip_trailing_prop, wrap_propagate};
+use super::lexer::LexKind;
 use super::types_and_sigs::{
-    is_forbidden_stagel_partial_op, match_binary_op, match_ternary_op,
-    match_unary_op, parse_list_opener_with_ctx, parse_tup_type_outer_ctors_for,
-    parse_type_segments_with_ctx, parse_typed_int_literal_for,
-    parse_value_ref_word_with_ctx,
+    match_binary_op, match_ternary_op, match_unary_op, parse_list_opener,
+    parse_tup_type_outer_ctors, parse_typed_int_literal, parse_value_ref_word,
 };
 use super::{Parser, check_valid_ident};
-
-enum FieldSelector {
-    Slot(u32),
-    Named(String),
-}
 
 fn collapse_single_expr_block(mut stmts: Vec<BlockItem>, span: Span) -> Expr {
     if stmts.len() == 1
@@ -72,6 +63,16 @@ fn collapse_single_expr_block(mut stmts: Vec<BlockItem>, span: Span) -> Expr {
 }
 
 impl Parser {
+    fn prev_token_line(&self) -> Result<usize> {
+        Ok(self
+            .pos
+            .checked_sub(1)
+            .and_then(|idx| self.tokens.get(idx))
+            .context("Internal parser error: missing previously consumed token")?
+            .span
+            .line)
+    }
+
     pub(super) fn parse_block_statement(
         &mut self,
         enclosing_is_void: bool,
@@ -121,11 +122,6 @@ impl Parser {
         match &tok.kind {
             LexKind::Bytes(payload) => Ok(Expr::Bytes {
                 value: payload.clone(),
-                span: tok.span,
-            }),
-            LexKind::DctsString { raw_dcts, value } => Ok(Expr::DctsString {
-                raw_dcts: raw_dcts.clone(),
-                value: value.clone(),
                 span: tok.span,
             }),
             LexKind::Dot | LexKind::DoubleColon => {
@@ -190,16 +186,6 @@ impl Parser {
         (line_indent_col, same_line_depth, cont_threshold)
     }
 
-    /// Checks whether an open call opened on `head_line` with continuation
-    /// column `cont_threshold` is closed before the next non-comment token.
-    ///
-    /// Returns:
-    /// - `Ok(Some(true))` when closed by inline `}` / `::` (consumed; resets
-    ///   `last_expr_ended_with_block = false`).
-    /// - `Ok(Some(false))` when closed by `.` / `;`, EOF, inline `elif`/`else`,
-    ///   or newline dedent (`next.span.col < cont_threshold`), without consuming
-    ///   the closing token or comments belonging to an outer indentation level.
-    /// - `Ok(None)` when the open argument list continues.
     fn peek_call_close(
         &mut self,
         head_line: usize,
@@ -223,17 +209,11 @@ impl Parser {
         }
         if let Some(inline_if_line) = self.inline_if_stop_lines.last().copied()
             && next.span.line == inline_if_line
-            && let LexKind::Word(ref raw_w) = next.kind
+            && let LexKind::Word(ref w) = next.kind
+            && (w == "elif" || w == "else")
         {
-            let (base_w, _) = if self.dialect == StageDialect::StageR3 {
-                strip_trailing_prop(raw_w)
-            } else {
-                (raw_w.as_str(), 0)
-            };
-            if base_w == "elif" || base_w == "else" {
-                let _ = self.consume_comments(false)?;
-                return Ok(Some(false));
-            }
+            let _ = self.consume_comments(false)?;
+            return Ok(Some(false));
         }
         let _ = self.consume_comments(false)?;
         Ok(None)
@@ -308,7 +288,10 @@ impl Parser {
         }
         let extra_span = self
             .peek_skip_comments()
-            .map_or(head_span, |t| t.span);
+            .context(
+                "Internal parser error: open call neither closed nor followed by a token",
+            )?
+            .span;
         bail!(
             "Unexpected extra argument at {extra_span} after '{op_name}' starting at {head_span} (did you forget '}}' to close '{op_name}'?)"
         )
@@ -335,13 +318,8 @@ impl Parser {
         owner_span: Span,
         enclosing_is_void: bool,
     ) -> Result<Vec<BlockItem>> {
-        let nested_sigs = self.prescan_nested_verb_arities(
-            self.pos,
-            NestedVerbPrescanScope::Indented {
-                parent_col,
-                body_col,
-            },
-        )?;
+        let nested_sigs =
+            self.prescan_nested_verb_arities(self.pos, parent_col, body_col)?;
         let mut inner_scope = HashMap::new();
         for (k, v) in nested_sigs {
             ensure!(
@@ -435,42 +413,11 @@ impl Parser {
     fn parse_word_expr(
         &mut self,
         head_tok_idx: usize,
-        raw_word: &str,
-        span: Span,
-        enclosing_is_void: bool,
-    ) -> Result<Expr> {
-        let (word, prop_count) = if self.dialect == StageDialect::StageR3 {
-            strip_trailing_prop(raw_word)
-        } else {
-            (raw_word, 0)
-        };
-        let expr = self.parse_word_expr_base(
-            head_tok_idx,
-            word,
-            raw_word,
-            span,
-            enclosing_is_void,
-        )?;
-        Ok(wrap_propagate(expr, prop_count, span))
-    }
-
-    fn parse_word_expr_base(
-        &mut self,
-        head_tok_idx: usize,
         word: &str,
-        raw_word: &str,
         span: Span,
         enclosing_is_void: bool,
     ) -> Result<Expr> {
-        if self.dialect == StageDialect::StageR3
-            && is_forbidden_stagel_partial_op(word)
-        {
-            bail!(
-                "Operation '{word}' at {span} is forbidden in StageR 3 (total checked semantics required)"
-            );
-        }
-
-        if let Some(expr) = self.parse_shared_keyword_expr(
+        if let Some(expr) = self.parse_keyword_expr(
             head_tok_idx,
             word,
             span,
@@ -490,8 +437,7 @@ impl Parser {
                         cont_threshold,
                         "target type",
                     )?;
-                    let target_ty =
-                        this.parse_colon_type_operand(span, "conv")?;
+                    let target_ty = this.parse_colon_type_operand("conv")?;
                     this.ensure_call_not_closed_before_operand(
                         "conv",
                         span,
@@ -501,14 +447,13 @@ impl Parser {
                     let expr = Box::new(this.parse_expr(enclosing_is_void)?);
                     this.finish_fixed_call("conv", span, cont_threshold)?;
                     Ok(Expr::Conv {
-                        total: this.dialect == StageDialect::StageR3,
                         expr,
                         target_ty,
                         span,
                     })
                 });
             }
-            "bitcast" if self.dialect == StageDialect::StageL3 => {
+            "bitcast" => {
                 let (_, _, cont_threshold) =
                     self.compute_call_cont_threshold(head_tok_idx, span.line);
                 return self.with_open_call_line(span.line, |this| {
@@ -518,8 +463,7 @@ impl Parser {
                         cont_threshold,
                         "target type",
                     )?;
-                    let target_ty =
-                        this.parse_colon_type_operand(span, "bitcast")?;
+                    let target_ty = this.parse_colon_type_operand("bitcast")?;
                     this.ensure_call_not_closed_before_operand(
                         "bitcast",
                         span,
@@ -555,7 +499,7 @@ impl Parser {
             _ => {}
         }
 
-        if let Some(op) = match_unary_op(word, self.dialect) {
+        if let Some(op) = match_unary_op(word) {
             let mut args = self.collect_open_call_args(
                 head_tok_idx,
                 span,
@@ -570,7 +514,7 @@ impl Parser {
             let operand = Box::new(args.remove(0));
             return Ok(Expr::Unary { op, operand, span });
         }
-        if let Some(op) = match_binary_op(word, self.dialect) {
+        if let Some(op) = match_binary_op(word) {
             let mut args = self.collect_open_call_args(
                 head_tok_idx,
                 span,
@@ -591,7 +535,7 @@ impl Parser {
                 span,
             });
         }
-        if let Some(op) = match_ternary_op(word, self.dialect) {
+        if let Some(op) = match_ternary_op(word) {
             let mut args = self.collect_open_call_args(
                 head_tok_idx,
                 span,
@@ -615,27 +559,10 @@ impl Parser {
             });
         }
 
-        if self.dialect == StageDialect::StageR3
-            && let Some(expr) = self.try_parse_stager_colon_word_expr(
-                head_tok_idx,
-                word,
-                raw_word,
-                span,
-                enclosing_is_void,
-            )?
-        {
-            return Ok(expr);
-        }
-
-        self.parse_shared_tail_word_expr(
-            head_tok_idx,
-            word,
-            span,
-            enclosing_is_void,
-        )
+        self.parse_tail_word_expr(head_tok_idx, word, span, enclosing_is_void)
     }
 
-    fn parse_shared_keyword_expr(
+    fn parse_keyword_expr(
         &mut self,
         head_tok_idx: usize,
         word: &str,
@@ -648,30 +575,18 @@ impl Parser {
             "break" => Ok(Some(Expr::Break { span })),
             "continue" => Ok(Some(Expr::Continue { span })),
             "nop" => Ok(Some(Expr::Nop { span })),
-            "fault" if self.dialect == StageDialect::StageL3 => {
-                Ok(Some(Expr::Fault { span }))
-            }
+            "fault" => Ok(Some(Expr::Fault { span })),
             "pub" => {
                 bail!("'pub' at {span} is only allowed at module top level")
             }
             "struct" => bail!(
                 "'struct' declaration at {span} is only allowed at module top level"
             ),
-            "brand" | "type" | "enum"
-                if self.dialect == StageDialect::StageR3 =>
-            {
-                bail!(
-                    "'{word}' declaration at {span} is only allowed at module top level"
-                )
-            }
             "elif" => {
                 bail!("Unexpected 'elif' outside 'if' at {span}")
             }
             "else" => {
-                bail!("Unexpected 'else' outside 'if' or 'match' at {span}")
-            }
-            "case" if self.dialect == StageDialect::StageR3 => {
-                bail!("Unexpected 'case' outside 'match' at {span}")
+                bail!("Unexpected 'else' outside 'if' at {span}")
             }
             "ns" | "use" => {
                 bail!("'{word}' at {span} is only allowed at module header")
@@ -764,11 +679,7 @@ impl Parser {
                     self.compute_call_cont_threshold(head_tok_idx, span.line);
                 let (ty, name, _) =
                     self.parse_typed_name_from_tokens("after 'let'")?;
-                let name_end_line = self
-                    .pos
-                    .checked_sub(1)
-                    .and_then(|idx| self.tokens.get(idx))
-                    .map_or(span.line, |t| t.span.line);
+                let name_end_line = self.prev_token_line()?;
                 let expected_body_col = line_indent_col.saturating_add(4);
                 if same_line_depth == 0
                     && self.next_starts_indented_block(
@@ -824,11 +735,7 @@ impl Parser {
                     self.compute_call_cont_threshold(head_tok_idx, span.line);
                 let (ty, name, _) =
                     self.parse_typed_name_from_tokens("after 'const'")?;
-                let name_end_line = self
-                    .pos
-                    .checked_sub(1)
-                    .and_then(|idx| self.tokens.get(idx))
-                    .map_or(span.line, |t| t.span.line);
+                let name_end_line = self.prev_token_line()?;
                 let expected_body_col = line_indent_col.saturating_add(4);
                 let value = if same_line_depth == 0
                     && self.next_starts_indented_block(
@@ -883,11 +790,7 @@ impl Parser {
                     self.compute_call_cont_threshold(head_tok_idx, span.line);
                 let (ty, name, _) =
                     self.parse_optional_typed_name_from_tokens("after 'set'")?;
-                let name_end_line = self
-                    .pos
-                    .checked_sub(1)
-                    .and_then(|idx| self.tokens.get(idx))
-                    .map_or(span.line, |t| t.span.line);
+                let name_end_line = self.prev_token_line()?;
                 let expected_body_col = line_indent_col.saturating_add(4);
                 let value = if same_line_depth == 0
                     && self.next_starts_indented_block(
@@ -953,8 +856,7 @@ impl Parser {
                         cont_threshold,
                         "element type",
                     )?;
-                    let elem_ty =
-                        this.parse_colon_type_operand(span, "bufNew")?;
+                    let elem_ty = this.parse_colon_type_operand("bufNew")?;
                     this.ensure_call_not_closed_before_operand(
                         "bufNew",
                         span,
@@ -985,47 +887,6 @@ impl Parser {
                 )?;
                 Ok(Some(Expr::TupleNew { elements, span }))
             }
-            "wrap" if self.dialect == StageDialect::StageR3 => {
-                let (_, _, cont_threshold) =
-                    self.compute_call_cont_threshold(head_tok_idx, span.line);
-                let expr = self.with_open_call_line(span.line, |this| {
-                    this.ensure_call_not_closed_before_operand(
-                        "wrap",
-                        span,
-                        cont_threshold,
-                        "target brand/nominal type",
-                    )?;
-                    let target_ty =
-                        this.parse_colon_type_operand(span, "wrap")?;
-                    this.ensure_call_not_closed_before_operand(
-                        "wrap",
-                        span,
-                        cont_threshold,
-                        "inner expression",
-                    )?;
-                    let expr = Box::new(this.parse_expr(enclosing_is_void)?);
-                    this.finish_fixed_call("wrap", span, cont_threshold)?;
-                    Ok(Expr::WrapNominal {
-                        expr,
-                        target_ty,
-                        span,
-                    })
-                })?;
-                Ok(Some(expr))
-            }
-            "unwrap" if self.dialect == StageDialect::StageR3 => {
-                let mut args = self.collect_open_call_args(
-                    head_tok_idx,
-                    span,
-                    enclosing_is_void,
-                )?;
-                Self::ensure_arity("'unwrap'", span, 1, args.len())?;
-                let expr = Box::new(args.remove(0));
-                Ok(Some(Expr::UnwrapNominal { expr, span }))
-            }
-            "match" if self.dialect == StageDialect::StageR3 => Ok(Some(
-                self.parse_match_expr(head_tok_idx, span, enclosing_is_void)?,
-            )),
             _ => Ok(None),
         }
     }
@@ -1047,11 +908,7 @@ impl Parser {
             )?;
             this.parse_expr(enclosing_is_void)
         })?);
-        let cond_end_line = self
-            .pos
-            .checked_sub(1)
-            .and_then(|idx| self.tokens.get(idx))
-            .map_or(span.line, |t| t.span.line);
+        let cond_end_line = self.prev_token_line()?;
         let expected_body_col = line_indent_col.saturating_add(4);
         if same_line_depth == 0
             && self.next_starts_indented_block(cond_end_line, expected_body_col)
@@ -1095,11 +952,7 @@ impl Parser {
             self.compute_call_cont_threshold(head_tok_idx, span.line);
         let (elem_ty, elem_name, _) =
             self.parse_colon_typed_name_from_tokens("after 'foreach'")?;
-        let bind_line = self
-            .pos
-            .checked_sub(1)
-            .and_then(|idx| self.tokens.get(idx))
-            .map_or(span.line, |t| t.span.line);
+        let bind_line = self.prev_token_line()?;
         let list = Box::new(self.with_open_call_line(bind_line, |this| {
             this.ensure_call_not_closed_before_operand(
                 "foreach",
@@ -1109,11 +962,7 @@ impl Parser {
             )?;
             this.parse_expr(enclosing_is_void)
         })?);
-        let list_end_line = self
-            .pos
-            .checked_sub(1)
-            .and_then(|idx| self.tokens.get(idx))
-            .map_or(span.line, |t| t.span.line);
+        let list_end_line = self.prev_token_line()?;
         let expected_body_col = line_indent_col.saturating_add(4);
         if same_line_depth == 0
             && self.next_starts_indented_block(list_end_line, expected_body_col)
@@ -1154,40 +1003,23 @@ impl Parser {
     fn peek_elif_or_else_at_col(
         &self,
         expected_col: Option<usize>,
-    ) -> Result<Option<(&'static str, Span)>> {
-        let Some(next) = self.peek_skip_comments() else {
-            return Ok(None);
-        };
+    ) -> Option<(&'static str, Span)> {
+        let next = self.peek_skip_comments()?;
         if let Some(col) = expected_col
             && next.span.col != col
         {
-            return Ok(None);
+            return None;
         }
-        let LexKind::Word(ref raw_w) = next.kind else {
-            return Ok(None);
+        let LexKind::Word(ref w) = next.kind else {
+            return None;
         };
-        let (base_w, props) = if self.dialect == StageDialect::StageR3 {
-            strip_trailing_prop(raw_w)
-        } else {
-            (raw_w.as_str(), 0)
-        };
-        if base_w == "elif" {
-            ensure!(
-                props == 0,
-                "Error propagation belongs on the leading 'if?' rather than 'elif' at {}",
-                next.span
-            );
-            return Ok(Some(("elif", next.span)));
+        if w == "elif" {
+            return Some(("elif", next.span));
         }
-        if base_w == "else" {
-            ensure!(
-                props == 0,
-                "Error propagation belongs on the leading 'if?' rather than 'else' at {}",
-                next.span
-            );
-            return Ok(Some(("else", next.span)));
+        if w == "else" {
+            return Some(("else", next.span));
         }
-        Ok(None)
+        None
     }
 
     fn parse_if_expr(
@@ -1207,11 +1039,7 @@ impl Parser {
             )?;
             this.parse_expr(enclosing_is_void)
         })?);
-        let cond_end_line = self
-            .pos
-            .checked_sub(1)
-            .and_then(|idx| self.tokens.get(idx))
-            .map_or(span.line, |t| t.span.line);
+        let cond_end_line = self.prev_token_line()?;
         let expected_body_col = line_indent_col.saturating_add(4);
 
         if same_line_depth == 0
@@ -1226,10 +1054,12 @@ impl Parser {
             )?);
             let mut clauses = vec![(cond, then_branch, span)];
             while let Some(("elif", elif_span)) =
-                self.peek_elif_or_else_at_col(Some(line_indent_col))?
+                self.peek_elif_or_else_at_col(Some(line_indent_col))
             {
-                let _ =
-                    self.consume_comments_indented_past(line_indent_col.saturating_sub(1), false)?;
+                let _ = self.consume_comments_indented_past(
+                    line_indent_col.saturating_sub(1),
+                    false,
+                )?;
                 self.pos = self.pos.saturating_add(1);
                 let elif_cond = Box::new(
                     self.with_open_call_line(elif_span.line, |this| {
@@ -1246,10 +1076,12 @@ impl Parser {
                 clauses.push((elif_cond, elif_then, elif_span));
             }
             let mut acc = if let Some(("else", else_span)) =
-                self.peek_elif_or_else_at_col(Some(line_indent_col))?
+                self.peek_elif_or_else_at_col(Some(line_indent_col))
             {
-                let _ =
-                    self.consume_comments_indented_past(line_indent_col.saturating_sub(1), false)?;
+                let _ = self.consume_comments_indented_past(
+                    line_indent_col.saturating_sub(1),
+                    false,
+                )?;
                 self.pos = self.pos.saturating_add(1);
                 self.parse_indented_value_or_block(
                     line_indent_col,
@@ -1273,7 +1105,6 @@ impl Parser {
             return Ok(acc);
         }
 
-        // Inline `if`: `if <cond> <then> [elif <c> <t>]* [[else] <else>]`
         self.with_open_call_line(span.line, |this| {
             this.ensure_call_not_closed_before_operand(
                 "if",
@@ -1282,47 +1113,51 @@ impl Parser {
                 "then-branch",
             )?;
             this.inline_if_stop_lines.push(span.line);
-            let clauses_and_else: Result<(Vec<(Box<Expr>, Box<Expr>, Span)>, bool)> =
-                (|| {
-                    let then_branch =
-                        Box::new(this.parse_expr(enclosing_is_void)?);
-                    let mut clauses = vec![(cond, then_branch, span)];
-                    let mut saw_else = false;
-                    loop {
-                        if let Some((kw, kw_span)) =
-                            this.peek_elif_or_else_at_col(None)?
-                            && kw_span.line == span.line
-                        {
-                            let _ = this.consume_comments(false)?;
-                            this.pos = this.pos.saturating_add(1);
-                            if kw == "elif" {
-                                let ec =
-                                    Box::new(this.with_open_call_line(span.line, |p| {
-                                        p.parse_expr(enclosing_is_void)
-                                    })?);
-                                let et = Box::new(this.parse_expr(enclosing_is_void)?);
-                                clauses.push((ec, et, kw_span));
-                                continue;
-                            }
-                            saw_else = true;
-                            break;
-                        }
-                        if this.peek_call_close(span.line, cont_threshold)?.is_some()
-                        {
-                            ensure!(
-                                clauses.len() == 1,
-                                "Inline 'if' with 'elif' starting at {span} requires an 'else' branch"
+            let clauses_and_else: Result<(
+                Vec<(Box<Expr>, Box<Expr>, Span)>,
+                bool,
+            )> = (|| {
+                let then_branch =
+                    Box::new(this.parse_expr(enclosing_is_void)?);
+                let mut clauses = vec![(cond, then_branch, span)];
+                let mut saw_else = false;
+                loop {
+                    if let Some((kw, kw_span)) =
+                        this.peek_elif_or_else_at_col(None)
+                        && kw_span.line == span.line
+                    {
+                        let _ = this.consume_comments(false)?;
+                        this.pos = this.pos.saturating_add(1);
+                        if kw == "elif" {
+                            let ec = Box::new(
+                                this.with_open_call_line(span.line, |p| {
+                                    p.parse_expr(enclosing_is_void)
+                                })?,
                             );
-                            return Ok((clauses, false));
+                            let et =
+                                Box::new(this.parse_expr(enclosing_is_void)?);
+                            clauses.push((ec, et, kw_span));
+                            continue;
                         }
-                        ensure!(
-                            clauses.len() == 1 || saw_else,
-                            "Expected 'else' before final branch after 'elif' in inline 'if' starting at {span}"
-                        );
+                        saw_else = true;
                         break;
                     }
-                    Ok((clauses, true))
-                })();
+                    if this.peek_call_close(span.line, cont_threshold)?.is_some()
+                    {
+                        ensure!(
+                            clauses.len() == 1,
+                            "Inline 'if' with 'elif' starting at {span} requires an 'else' branch"
+                        );
+                        return Ok((clauses, false));
+                    }
+                    ensure!(
+                        clauses.len() == 1 || saw_else,
+                        "Expected 'else' before final branch after 'elif' in inline 'if' starting at {span}"
+                    );
+                    break;
+                }
+                Ok((clauses, true))
+            })();
             let _ = this.inline_if_stop_lines.pop();
             let (mut clauses, has_else) = clauses_and_else?;
             let mut acc = if has_else {
@@ -1349,19 +1184,15 @@ impl Parser {
         span: Span,
         enclosing_is_void: bool,
     ) -> Result<Expr> {
-        let placeholder = match self.dialect {
-            StageDialect::StageL3 => "<struct>:",
-            StageDialect::StageR3 => "<Struct>:",
-        };
         let target_tok = self
             .peek()
             .with_context(|| {
-                format!("Expected '{placeholder}' after 'structNew' at {span}")
+                format!("Expected '<struct>:' after 'structNew' at {span}")
             })?
             .clone();
         let LexKind::Word(raw_target) = target_tok.kind else {
             bail!(
-                "Expected '{placeholder}' after 'structNew' at {}",
+                "Expected '<struct>:' after 'structNew' at {}",
                 target_tok.span
             );
         };
@@ -1386,114 +1217,17 @@ impl Parser {
         let unclosed_msg = format!(
             "Unclosed 'structNew {raw_target}' constructor starting at {span}"
         );
-        match self.dialect {
-            StageDialect::StageL3 => {
-                let fields = self.parse_exprs_until_double_colon(
-                    &unclosed_msg,
-                    enclosing_is_void,
-                )?;
-                ensure!(
-                    !fields.is_empty(),
-                    "'structNew {raw_target}' at {span} must supply at least one positional slot expression"
-                );
-                Ok(Expr::StructNew {
-                    target,
-                    fields,
-                    span,
-                })
-            }
-            StageDialect::StageR3 => {
-                let saved_stops = std::mem::take(&mut self.inline_if_stop_lines);
-                let fields_res: Result<Vec<(String, Expr, Span)>> = (|| {
-                    let mut fields = Vec::new();
-                    loop {
-                        let _ = self.consume_comments(false)?;
-                        let next = self
-                            .peek()
-                            .with_context(|| unclosed_msg.clone())?
-                            .clone();
-                        if matches!(next.kind, LexKind::DoubleColon) {
-                            self.pos = self.pos.saturating_add(1);
-                            break;
-                        }
-                        let LexKind::Word(raw_fname) = next.kind else {
-                            bail!(
-                                "Expected '<field>:' or '}}' in 'structNew {raw_target}' at {}",
-                                next.span
-                            );
-                        };
-                        let fname = raw_fname.strip_suffix(':').with_context(|| {
-                            format!(
-                                "Expected ':' after field identifier '{raw_fname}' in 'structNew {raw_target}' at {} (write '{raw_fname}:')",
-                                next.span
-                            )
-                        })?;
-                        check_valid_ident(
-                            fname,
-                            next.span,
-                            "named struct field",
-                        )?;
-                        self.pos = self.pos.saturating_add(1);
-                        let val = self.parse_expr(enclosing_is_void)?;
-                        fields.push((fname.to_owned(), val, next.span));
-                    }
-                    Ok(fields)
-                })();
-                self.inline_if_stop_lines = saved_stops;
-                let fields = fields_res?;
-                self.last_expr_ended_with_block = false;
-                ensure!(
-                    !fields.is_empty(),
-                    "'structNew {raw_target}' at {span} must supply at least one field initializer"
-                );
-                Ok(Expr::NamedStructNew {
-                    target,
-                    fields,
-                    span,
-                })
-            }
-        }
-    }
-
-    fn parse_field_selector(
-        &mut self,
-        op_span: Span,
-        op_name: &str,
-    ) -> Result<FieldSelector> {
-        if self.dialect == StageDialect::StageL3 {
-            return Ok(FieldSelector::Slot(
-                self.parse_u32_slot_index(op_span, op_name)?,
-            ));
-        }
-        let _ = self.consume_comments(false)?;
-        let next = self
-            .peek()
-            .with_context(|| {
-                format!(
-                    "Expected field identifier or 'u32:<index>' after '{op_name}' at {op_span}"
-                )
-            })?
-            .clone();
-        let LexKind::Word(w) = next.kind else {
-            bail!(
-                "Expected field identifier or 'u32:<index>' after '{op_name}' at {}",
-                next.span
-            );
-        };
-        if w.starts_with("u32:") {
-            return Ok(FieldSelector::Slot(
-                self.parse_u32_slot_index(op_span, op_name)?,
-            ));
-        }
-        let fname = w.strip_suffix(':').with_context(|| {
-            format!(
-                "Expected ':' after field identifier '{w}' in '{op_name}' at {} (write '{w}:')",
-                next.span
-            )
-        })?;
-        check_valid_ident(fname, next.span, "struct field")?;
-        self.pos = self.pos.saturating_add(1);
-        Ok(FieldSelector::Named(fname.to_owned()))
+        let fields = self
+            .parse_exprs_until_double_colon(&unclosed_msg, enclosing_is_void)?;
+        ensure!(
+            !fields.is_empty(),
+            "'structNew {raw_target}' at {span} must supply at least one positional slot expression"
+        );
+        Ok(Expr::StructNew {
+            target,
+            fields,
+            span,
+        })
     }
 
     fn parse_field_expr(
@@ -1518,15 +1252,10 @@ impl Parser {
                 cont_threshold,
                 "field selector",
             )?;
-            let selector = this.parse_field_selector(span, "field")?;
+            let index = this.parse_u32_slot_index(span, "field")?;
             this.last_expr_ended_with_block = false;
             this.finish_fixed_call("field", span, cont_threshold)?;
-            Ok(match selector {
-                FieldSelector::Slot(index) => Expr::Field { base, index, span },
-                FieldSelector::Named(field) => {
-                    Expr::NamedField { base, field, span }
-                }
-            })
+            Ok(Expr::Field { base, index, span })
         })
     }
 
@@ -1552,7 +1281,7 @@ impl Parser {
                 cont_threshold,
                 "field selector",
             )?;
-            let selector = this.parse_field_selector(span, "with")?;
+            let index = this.parse_u32_slot_index(span, "with")?;
             this.ensure_call_not_closed_before_operand(
                 "with",
                 span,
@@ -1561,192 +1290,13 @@ impl Parser {
             )?;
             let value = Box::new(this.parse_expr(enclosing_is_void)?);
             this.finish_fixed_call("with", span, cont_threshold)?;
-            Ok(match selector {
-                FieldSelector::Slot(index) => Expr::With {
-                    base,
-                    index,
-                    value,
-                    span,
-                },
-                FieldSelector::Named(field) => Expr::NamedWith {
-                    base,
-                    field,
-                    value,
-                    span,
-                },
+            Ok(Expr::With {
+                base,
+                index,
+                value,
+                span,
             })
         })
-    }
-
-    fn try_parse_stager_colon_word_expr(
-        &mut self,
-        head_tok_idx: usize,
-        word: &str,
-        raw_word: &str,
-        span: Span,
-        enclosing_is_void: bool,
-    ) -> Result<Option<Expr>> {
-        let Some((prefix, suffix)) = word.split_once(':') else {
-            return Ok(None);
-        };
-        if prefix == "dc" {
-            ensure!(
-                !suffix.is_empty(),
-                "Empty Dc shorthand in 'dc:' literal at {span}"
-            );
-            let dc = parse_dc_shorthand(suffix)?;
-            return Ok(Some(Expr::DcLit { value: dc, span }));
-        }
-        if prefix == "error" {
-            let tag =
-                StageRErrorTag::from_keyword(suffix).with_context(|| {
-                    format!("Unknown StageR error tag '{word}' at {span}")
-                })?;
-            return Ok(Some(Expr::ErrorTag { tag, span }));
-        }
-        if suffix.is_empty()
-            || matches!(
-                prefix,
-                "u8" | "i32" | "u32" | "i64" | "u64" | "i128" | "u128" | "int"
-            )
-            || parse_tup_type_outer_ctors_for(word, StageDialect::StageR3)
-                .is_some()
-        {
-            return Ok(None);
-        }
-        if prefix.starts_with("option/") || prefix.starts_with("result/") {
-            let segs: Vec<&str> = prefix.split('/').collect();
-            let ty =
-                parse_type_segments_with_ctx(&segs, span, &self.type_ctx())?;
-            return self
-                .parse_stager_compound_ctor(
-                    head_tok_idx,
-                    ty,
-                    suffix,
-                    span,
-                    enclosing_is_void,
-                )
-                .map(Some);
-        }
-        let enum_ref = if let Some(sh) = prefix.strip_prefix("dc/")
-            && !sh.contains('/')
-        {
-            StructTypeRef::Dc(parse_dc_shorthand(sh)?)
-        } else {
-            check_valid_ident(prefix, span, "enum constructor type")?;
-            StructTypeRef::Ident(prefix.to_owned())
-        };
-        check_valid_ident(suffix, span, "enum variant")?;
-        let has_payload = self
-            .stager_enum_variants
-            .get(&enum_ref)
-            .and_then(|vars| vars.get(suffix))
-            .copied()
-            .with_context(|| {
-                format!(
-                    "Unknown enum variant '{word}' (originally '{raw_word}') at {span}"
-                )
-            })?;
-        let mut args = self.collect_open_call_args(
-            head_tok_idx,
-            span,
-            enclosing_is_void,
-        )?;
-        let expected_arity = usize::from(has_payload);
-        Self::ensure_arity(
-            &format!("Enum constructor '{word}'"),
-            span,
-            expected_arity,
-            args.len(),
-        )?;
-        let payload = args.pop().map(Box::new);
-        Ok(Some(Expr::EnumVariant {
-            enum_ty: enum_ref,
-            variant: suffix.to_owned(),
-            payload,
-            span,
-        }))
-    }
-
-    fn parse_stager_compound_ctor(
-        &mut self,
-        head_tok_idx: usize,
-        ty: StageLType,
-        ctor_kind: &str,
-        span: Span,
-        enclosing_is_void: bool,
-    ) -> Result<Expr> {
-        match ty {
-            StageLType::Option(inner_ty) => match ctor_kind {
-                "none" => Ok(Expr::OptionNone {
-                    inner_ty: *inner_ty,
-                    span,
-                }),
-                "some" => {
-                    let mut args = self.collect_open_call_args(
-                        head_tok_idx,
-                        span,
-                        enclosing_is_void,
-                    )?;
-                    Self::ensure_arity(
-                        "'option/...:some'",
-                        span,
-                        1,
-                        args.len(),
-                    )?;
-                    let value = Box::new(args.remove(0));
-                    Ok(Expr::OptionSome {
-                        inner_ty: *inner_ty,
-                        value,
-                        span,
-                    })
-                }
-                other => bail!(
-                    "Invalid option constructor ':{other}' at {span} (expected ':none' or ':some')"
-                ),
-            },
-            StageLType::Result(ok_ty) => match ctor_kind {
-                "ok" => {
-                    let mut args = self.collect_open_call_args(
-                        head_tok_idx,
-                        span,
-                        enclosing_is_void,
-                    )?;
-                    Self::ensure_arity("'result/...:ok'", span, 1, args.len())?;
-                    let value = Box::new(args.remove(0));
-                    Ok(Expr::ResultOk {
-                        ok_ty: *ok_ty,
-                        value,
-                        span,
-                    })
-                }
-                "err" => {
-                    let mut args = self.collect_open_call_args(
-                        head_tok_idx,
-                        span,
-                        enclosing_is_void,
-                    )?;
-                    Self::ensure_arity(
-                        "'result/...:err'",
-                        span,
-                        1,
-                        args.len(),
-                    )?;
-                    let error = Box::new(args.remove(0));
-                    Ok(Expr::ResultErr {
-                        ok_ty: *ok_ty,
-                        error,
-                        span,
-                    })
-                }
-                other => bail!(
-                    "Invalid result constructor ':{other}' at {span} (expected ':ok' or ':err')"
-                ),
-            },
-            other => bail!(
-                "Unexpected constructor ':{ctor_kind}' for non-sum type '{other}' at {span}"
-            ),
-        }
     }
 
     fn parse_exprs_until_double_colon(
@@ -1793,22 +1343,18 @@ impl Parser {
         })
     }
 
-    fn parse_shared_tail_word_expr(
+    fn parse_tail_word_expr(
         &mut self,
         head_tok_idx: usize,
         word: &str,
         span: Span,
         enclosing_is_void: bool,
     ) -> Result<Expr> {
-        if let Some(lit) =
-            parse_typed_int_literal_for(word, span, self.dialect)?
-        {
+        if let Some(lit) = parse_typed_int_literal(word, span)? {
             return Ok(Expr::Int { value: lit, span });
         }
 
-        if let Some(elem_ty) =
-            parse_list_opener_with_ctx(word, span, &self.type_ctx())?
-        {
+        if let Some(elem_ty) = parse_list_opener(word, span)? {
             return self.parse_list_literal_body(
                 elem_ty,
                 span,
@@ -1816,15 +1362,14 @@ impl Parser {
             );
         }
 
-        if parse_tup_type_outer_ctors_for(word, self.dialect).is_some() {
+        if parse_tup_type_outer_ctors(word).is_some() {
             self.pos = self.pos.saturating_sub(1);
             let (ty, close_tok) = self.parse_type_from_tokens("tuple type")?;
-            let suffix_tok_idx = self.pos;
             let next_tok = self
                 .peek()
                 .with_context(|| {
                     format!(
-                        "Expected '/name', '/dc/<shorthand>', or constructor suffix immediately after '{ty}' at {}",
+                        "Expected '/name', '/dc/<shorthand>', or ':' immediately after '{ty}' at {}",
                         close_tok.span
                     )
                 })?
@@ -1832,12 +1377,12 @@ impl Parser {
             ensure!(
                 next_tok.span.line == close_tok.span.line
                     && next_tok.span.col == close_tok.end_col,
-                "Expected '/name', '/dc/<shorthand>', or constructor suffix attached with no whitespace after '{ty}' at {}",
+                "Expected '/name', '/dc/<shorthand>', or ':' attached with no whitespace after '{ty}' at {}",
                 close_tok.span
             );
             let LexKind::Word(ref suffix_word) = next_tok.kind else {
                 bail!(
-                    "Expected '/name', '/dc/<shorthand>', or constructor suffix immediately after '{ty}' at {}",
+                    "Expected '/name', '/dc/<shorthand>', or ':' immediately after '{ty}' at {}",
                     next_tok.span
                 );
             };
@@ -1855,31 +1400,9 @@ impl Parser {
                     enclosing_is_void,
                 );
             }
-            if self.dialect == StageDialect::StageR3
-                && let Some(ctor_base) = suffix_word.strip_prefix(':')
-            {
-                let (ctor_kind, suffix_prop_count) =
-                    strip_trailing_prop(ctor_base);
-                self.pos = self.pos.saturating_add(1);
-                let ctor_expr = self.parse_stager_compound_ctor(
-                    suffix_tok_idx,
-                    ty,
-                    ctor_kind,
-                    next_tok.span,
-                    enclosing_is_void,
-                )?;
-                return Ok(wrap_propagate(ctor_expr, suffix_prop_count, span));
-            }
-            let (raw_target_word, suffix_prop_count) =
-                if self.dialect == StageDialect::StageR3 {
-                    strip_trailing_prop(suffix_word)
-                } else {
-                    (suffix_word.as_str(), 0usize)
-                };
-            let target = if let Some(sh) = raw_target_word.strip_prefix("/dc/")
-            {
+            let target = if let Some(sh) = suffix_word.strip_prefix("/dc/") {
                 SymbolTarget::Dc(parse_dc_shorthand(sh)?)
-            } else if let Some(name) = raw_target_word.strip_prefix('/') {
+            } else if let Some(name) = suffix_word.strip_prefix('/') {
                 ensure!(
                     !name.contains('/'),
                     "Expected '/name' or '/dc/<shorthand>' after '{ty}' at {}, found '{suffix_word}'",
@@ -1894,32 +1417,22 @@ impl Parser {
                 );
             };
             self.pos = self.pos.saturating_add(1);
-            let val_expr = Expr::ValueRef {
+            return Ok(Expr::ValueRef {
                 ty: Some(ty),
                 target,
                 span,
-            };
-            return Ok(wrap_propagate(val_expr, suffix_prop_count, span));
+            });
         }
 
         if word.starts_with("v/") {
-            ensure!(
-                self.dialect == StageDialect::StageR3,
+            bail!(
                 "Inline anonymous routine call '{word}' at {span} belongs to StageR 3; declare a local named routine with 'const v/<RETURN>/<name> ...' in StageL 3"
-            );
-            return self.parse_inline_anon_call(
-                head_tok_idx,
-                word,
-                span,
-                enclosing_is_void,
             );
         }
 
         if word.contains('/') {
             if let Some(sh) = word.strip_prefix("dc/")
                 && !sh.contains('/')
-                && (self.dialect == StageDialect::StageL3
-                    || parse_dc_shorthand(sh).is_ok())
             {
                 let dc = parse_dc_shorthand(sh)?;
                 let arity = if is_enclosing_routine_source_dc(
@@ -1958,8 +1471,7 @@ impl Parser {
                     span,
                 });
             }
-            let (ty, target) =
-                parse_value_ref_word_with_ctx(word, span, &self.type_ctx())?;
+            let (ty, target) = parse_value_ref_word(word, span)?;
             return Ok(Expr::ValueRef { ty, target, span });
         }
 
@@ -1985,290 +1497,6 @@ impl Parser {
         })
     }
 
-    fn parse_inline_anon_call(
-        &mut self,
-        head_tok_idx: usize,
-        word: &str,
-        span: Span,
-        enclosing_is_void: bool,
-    ) -> Result<Expr> {
-        let (line_indent_col, _, single_line_cont_thresh) =
-            self.compute_call_cont_threshold(head_tok_idx, span.line);
-        let expected_close_col = line_indent_col.saturating_add(4);
-        let expected_body_col = line_indent_col.saturating_add(8);
-
-        let (return_type, extra_props) =
-            self.parse_anon_routine_ret_after_head(word, span)?;
-        let mut params = Vec::new();
-        let open_dd_span = loop {
-            let _ = self.consume_comments(false)?;
-            let next = self
-                .peek()
-                .with_context(|| {
-                    format!(
-                        "Expected '}}' opening inline routine body for '{word}' starting at {span}"
-                    )
-                })?
-                .clone();
-            if next.span.line > span.line {
-                ensure!(
-                    next.span.col >= expected_close_col,
-                    "Parameter/header continuation at {} for inline routine starting at {span} must be indented to at least column {expected_close_col}",
-                    next.span
-                );
-            }
-            if matches!(next.kind, LexKind::DoubleColon) {
-                self.pos = self.pos.saturating_add(1);
-                break next.span;
-            }
-            ensure!(
-                !matches!(next.kind, LexKind::Dot),
-                "Expected '}}' opening inline routine body for '{word}' starting at {span}, found '.' at {}",
-                next.span
-            );
-            let (ty, pname, pspan) =
-                self.parse_typed_name_from_tokens("on inline routine header")?;
-            params.push(Param {
-                ty,
-                name: pname,
-                span: pspan,
-            });
-        };
-
-        let arity = params.len();
-        let is_void = return_type == StageLType::Void;
-        let first_body_tok = self.peek().with_context(|| {
-            format!("Unclosed inline routine starting at {span}")
-        })?;
-        let starts_on_open_line = first_body_tok.span.line == open_dd_span.line;
-
-        let saved_stops = std::mem::take(&mut self.inline_if_stop_lines);
-        self.enclosing_routine_arities.push(arity);
-        let body_res = if starts_on_open_line {
-            self.parse_single_line_inline_routine_body(
-                span,
-                open_dd_span.line,
-                line_indent_col,
-                expected_body_col,
-                is_void,
-            )
-        } else {
-            self.parse_multiline_inline_routine_body(
-                span,
-                open_dd_span.line,
-                line_indent_col,
-                is_void,
-            )
-        };
-        let _ = self.enclosing_routine_arities.pop();
-        self.inline_if_stop_lines = saved_stops;
-        let (body, close_dd_line) = body_res?;
-        self.last_expr_ended_with_block = false;
-
-        let args_cont_thresh = if starts_on_open_line {
-            single_line_cont_thresh
-        } else {
-            expected_close_col
-        };
-        let args = self.with_open_call_line(close_dd_line, |this| {
-            this.collect_remaining_call_args(
-                close_dd_line,
-                args_cont_thresh,
-                enclosing_is_void,
-            )
-        })?;
-        Self::ensure_arity("Inline routine call", span, arity, args.len())?;
-
-        let inline_expr = Expr::InlineCall {
-            routine: Box::new(AnonRoutine {
-                return_type,
-                params,
-                is_slurpy: false,
-                body,
-                span,
-            }),
-            args,
-            span,
-        };
-        Ok(wrap_propagate(inline_expr, extra_props, span))
-    }
-
-    fn parse_single_line_inline_routine_body(
-        &mut self,
-        span: Span,
-        open_line: usize,
-        line_indent_col: usize,
-        expected_body_col: usize,
-        is_void: bool,
-    ) -> Result<(Expr, usize)> {
-        let mut stmts = Vec::new();
-        let close_line = loop {
-            let mut pc = self.consume_comments(false)?;
-            for c in pc.comments.drain(..) {
-                stmts.push(BlockItem::Comment(c));
-            }
-            let next = self
-                .peek()
-                .with_context(|| {
-                    format!("Unclosed inline routine starting at {span}")
-                })?
-                .clone();
-            ensure!(
-                next.span.line == open_line,
-                "Multi-line inline routine starting at {span} must begin its body on a new line indented to column {expected_body_col} (+8 spaces from line start column {line_indent_col}), found newline continuation at {}",
-                next.span
-            );
-            if matches!(next.kind, LexKind::DoubleColon) {
-                self.pos = self.pos.saturating_add(1);
-                break next.span.line;
-            }
-            if matches!(next.kind, LexKind::Dot) {
-                self.pos = self.pos.saturating_add(1);
-                continue;
-            }
-            let stmt = self.parse_expr(is_void)?;
-            stmts.push(BlockItem::Expr(stmt));
-            if let Some(after) = self.peek()
-                && matches!(after.kind, LexKind::Dot)
-            {
-                self.pos = self.pos.saturating_add(1);
-            }
-        };
-        let body = if stmts.is_empty() {
-            Expr::Nop { span }
-        } else {
-            collapse_single_expr_block(stmts, span)
-        };
-        Ok((body, close_line))
-    }
-
-    fn parse_multiline_inline_routine_body(
-        &mut self,
-        span: Span,
-        open_line: usize,
-        line_indent_col: usize,
-        is_void: bool,
-    ) -> Result<(Expr, usize)> {
-        let expected_close_col = line_indent_col.saturating_add(4);
-        let expected_body_col = line_indent_col.saturating_add(8);
-
-        let nested_sigs = self.prescan_nested_verb_arities(
-            self.pos,
-            NestedVerbPrescanScope::InlineAnonBody {
-                close_col: expected_close_col,
-                body_col: expected_body_col,
-            },
-        )?;
-        let mut inner_scope = HashMap::new();
-        for (k, v) in nested_sigs {
-            ensure!(
-                !inner_scope.contains_key(&k),
-                "Duplicate nested routine name '{k}' inside inline routine at {span}"
-            );
-            inner_scope.insert(k, v);
-        }
-        self.verb_scopes.push(inner_scope);
-
-        let mut stmts = Vec::new();
-        let mut prev_line = open_line;
-        let close_res: Result<usize> = (|| {
-            loop {
-                while let Some(ctok) = self.peek().cloned() {
-                    if ctok.span.col <= expected_close_col {
-                        break;
-                    }
-                    let LexKind::Comment {
-                        inline,
-                        text,
-                        dc_directive,
-                    } = ctok.kind
-                    else {
-                        break;
-                    };
-                    ensure!(
-                        dc_directive.is_none(),
-                        "': @dc' directive comment at {} is only allowed directly above top-level declarations",
-                        ctok.span
-                    );
-                    ensure!(
-                        ctok.span.line > prev_line,
-                        "Comment at {} inside multi-line inline routine body must start on a new line",
-                        ctok.span
-                    );
-                    ensure!(
-                        ctok.span.col == expected_body_col,
-                        "Invalid comment indentation inside multi-line inline routine body at {} (expected column {expected_body_col}, +8 spaces from line start column {line_indent_col}, found column {})",
-                        ctok.span,
-                        ctok.span.col
-                    );
-                    prev_line = ctok.span.line;
-                    stmts.push(BlockItem::Comment(super::super::ast::Comment {
-                        inline,
-                        text,
-                        span: ctok.span,
-                    }));
-                    self.pos = self.pos.saturating_add(1);
-                }
-                let next = self
-                    .peek()
-                    .with_context(|| {
-                        format!("Unclosed inline routine starting at {span}")
-                    })?
-                    .clone();
-                if matches!(next.kind, LexKind::DoubleColon)
-                    && next.span.col == expected_close_col
-                {
-                    ensure!(
-                        next.span.line > prev_line,
-                        "Closing '}}' of multi-line inline routine at {} must start on its own line indented to column {expected_close_col}",
-                        next.span
-                    );
-                    self.pos = self.pos.saturating_add(1);
-                    return Ok(next.span.line);
-                }
-                ensure!(
-                    next.span.line > prev_line,
-                    "Statement at {} inside multi-line inline routine body must start on a new line indented to column {expected_body_col}",
-                    next.span
-                );
-                ensure!(
-                    next.span.col == expected_body_col,
-                    "Invalid indentation inside multi-line inline routine body at {} (expected column {expected_body_col}, +8 spaces from line start column {line_indent_col}, found column {})",
-                    next.span,
-                    next.span.col
-                );
-
-                let stmt_tok_start = self.pos;
-                let stmt = self.parse_block_statement(is_void)?;
-                stmts.push(BlockItem::Expr(stmt));
-
-                for tok in self
-                    .tokens
-                    .get(stmt_tok_start..self.pos)
-                    .into_iter()
-                    .flatten()
-                {
-                    ensure!(
-                        tok.span.col >= expected_body_col,
-                        "Continuation line at {} inside multi-line inline routine body must stay indented to at least column {expected_body_col} (found column {})",
-                        tok.span,
-                        tok.span.col
-                    );
-                    prev_line = tok.span.line;
-                }
-            }
-        })();
-        let _ = self.verb_scopes.pop();
-        let close_line = close_res?;
-
-        let body = if stmts.is_empty() {
-            Expr::Nop { span }
-        } else {
-            collapse_single_expr_block(stmts, span)
-        };
-        Ok((body, close_line))
-    }
-
     fn parse_u32_slot_index(
         &mut self,
         op_span: Span,
@@ -2290,7 +1518,7 @@ impl Parser {
             );
         };
         let Some(TypedIntLit::U32(idx)) =
-            parse_typed_int_literal_for(&w, tok.span, self.dialect)?
+            parse_typed_int_literal(&w, tok.span)?
         else {
             bail!(
                 "Expected 'u32:<index>' compile-time slot index for '{op_name}' at {}, found '{w}'",
@@ -2301,230 +1529,9 @@ impl Parser {
         Ok(idx)
     }
 
-    fn parse_colon_type_operand(
-        &mut self,
-        op_span: Span,
-        op_name: &str,
-    ) -> Result<StageLType> {
-        let _ = op_span;
+    fn parse_colon_type_operand(&mut self, op_name: &str) -> Result<StageLType> {
         let desc = format!("type operand for '{op_name}'");
         let (ty, _) = self.parse_colon_type_from_tokens(&desc)?;
         Ok(ty)
-    }
-
-    fn parse_match_expr(
-        &mut self,
-        head_tok_idx: usize,
-        span: Span,
-        enclosing_is_void: bool,
-    ) -> Result<Expr> {
-        let (m_line_indent_col, _, cont_threshold) =
-            self.compute_call_cont_threshold(head_tok_idx, span.line);
-        let scrutinee =
-            Box::new(self.with_open_call_line(span.line, |this| {
-                this.ensure_call_not_closed_before_operand(
-                    "match",
-                    span,
-                    cont_threshold,
-                    "scrutinee",
-                )?;
-                this.parse_expr(enclosing_is_void)
-            })?);
-
-        // 0-arm match (`match <scrutinee> }`)
-        if let Some(next) = self.peek_skip_comments()
-            && matches!(next.kind, LexKind::DoubleColon)
-        {
-            let _ = self.consume_comments(false)?;
-            self.pos = self.pos.saturating_add(1);
-            self.last_expr_ended_with_block = false;
-            return Ok(Expr::Match {
-                scrutinee,
-                arms: Vec::new(),
-                fallback: None,
-                span,
-            });
-        }
-
-        let arm_col = m_line_indent_col.saturating_add(4);
-        let mut arms = Vec::new();
-        let mut fallback: Option<Box<Expr>> = None;
-        let saved_stops = std::mem::take(&mut self.inline_if_stop_lines);
-
-        let loop_res: Result<()> = (|| {
-            loop {
-                let Some(peek_code) = self.peek_skip_comments().cloned() else {
-                    break;
-                };
-                if peek_code.span.col < arm_col {
-                    break;
-                }
-                let pc = self
-                    .consume_comments_indented_past(m_line_indent_col, false)?;
-                let next = self
-                    .peek()
-                    .with_context(|| {
-                        format!("Unexpected EOF in 'match' starting at {span}")
-                    })?
-                    .clone();
-                ensure!(
-                    next.span.col == arm_col,
-                    "Invalid arm indentation in 'match' starting at {span} (expected column {arm_col}, found column {} at {})",
-                    next.span.col,
-                    next.span
-                );
-                match &next.kind {
-                    LexKind::Word(w) if w == "case" => {
-                        ensure!(
-                            fallback.is_none(),
-                            "'case' arm at {} cannot follow 'else' arm in 'match' starting at {span}",
-                            next.span
-                        );
-                        self.pos = self.pos.saturating_add(1);
-                        let _ = self.consume_comments(false)?;
-                        let var_tok = self
-                            .peek()
-                            .with_context(|| {
-                                format!(
-                                    "Expected variant name after 'case' at {}",
-                                    next.span
-                                )
-                            })?
-                            .clone();
-                        let LexKind::Word(raw_variant) = var_tok.kind else {
-                            bail!(
-                                "Expected variant name after 'case' at {}",
-                                var_tok.span
-                            );
-                        };
-                        let (variant, binding) = if let Some(unit_var) =
-                            raw_variant.strip_suffix(':')
-                        {
-                            check_valid_ident(
-                                unit_var,
-                                var_tok.span,
-                                "match case variant",
-                            )?;
-                            self.pos = self.pos.saturating_add(1);
-                            (unit_var.to_owned(), None)
-                        } else {
-                            check_valid_ident(
-                                &raw_variant,
-                                var_tok.span,
-                                "match case variant",
-                            )?;
-                            self.pos = self.pos.saturating_add(1);
-                            if let Some(cand_tok) = self.peek_skip_comments()
-                                && cand_tok.span.line > var_tok.span.line
-                            {
-                                let expected_bind_col =
-                                    arm_col.saturating_add(8);
-                                ensure!(
-                                    cand_tok.span.col == expected_bind_col,
-                                    "Multi-line 'case {raw_variant}' binding at {} must be indented to column {expected_bind_col} (+8 spaces from 'case' column {arm_col})",
-                                    cand_tok.span
-                                );
-                            }
-                            let bind = self
-                                .parse_colon_typed_name_from_tokens(
-                                    "in 'case' arm",
-                                )
-                                .with_context(|| {
-                                    format!(
-                                        "Expected ':' after unit variant ('case {raw_variant}:') or 'TYPE/name:' payload binding after 'case {raw_variant}' at {}",
-                                        var_tok.span
-                                    )
-                                })?;
-                            (raw_variant, Some(bind))
-                        };
-                        let head_end_line = self
-                            .pos
-                            .checked_sub(1)
-                            .and_then(|idx| self.tokens.get(idx))
-                            .map_or(var_tok.span.line, |t| t.span.line);
-                        let arm_body_col = arm_col.saturating_add(4);
-                        let body = if self.next_starts_indented_block(
-                            head_end_line,
-                            arm_body_col,
-                        ) {
-                            self.parse_indented_value_or_block(
-                                arm_col,
-                                arm_body_col,
-                                "'case' arm",
-                                next.span,
-                                enclosing_is_void,
-                            )?
-                        } else {
-                            let (b, ended_block) =
-                                self.parse_stmt_expr(enclosing_is_void)?;
-                            if !ended_block {
-                                self.expect_dot("after inline 'case' arm")?;
-                            }
-                            b
-                        };
-                        arms.push(MatchArm {
-                            variant,
-                            binding,
-                            body,
-                            comments_before: pc.comments,
-                            span: next.span,
-                        });
-                    }
-                    LexKind::Word(w) if w == "else" => {
-                        ensure!(
-                            fallback.is_none(),
-                            "Duplicate 'else' arm at {} in 'match' starting at {span}",
-                            next.span
-                        );
-                        self.pos = self.pos.saturating_add(1);
-                        let arm_body_col = arm_col.saturating_add(4);
-                        let fb = if self.next_starts_indented_block(
-                            next.span.line,
-                            arm_body_col,
-                        ) {
-                            self.parse_indented_value_or_block(
-                                arm_col,
-                                arm_body_col,
-                                "'else' arm",
-                                next.span,
-                                enclosing_is_void,
-                            )?
-                        } else {
-                            let (b, ended_block) =
-                                self.parse_stmt_expr(enclosing_is_void)?;
-                            if !ended_block {
-                                self.expect_dot(
-                                    "after inline 'else' arm in 'match'",
-                                )?;
-                            }
-                            b
-                        };
-                        fallback = Some(Box::new(fb));
-                    }
-                    _ => {
-                        bail!(
-                            "Expected 'case' or 'else' arm in 'match' at {}, found {:?}",
-                            next.span,
-                            next.kind
-                        );
-                    }
-                }
-            }
-            Ok(())
-        })();
-        self.inline_if_stop_lines = saved_stops;
-        loop_res?;
-
-        ensure!(
-            !arms.is_empty() || fallback.is_some(),
-            "'match' expression starting at {span} has no 'case' or 'else' arms (use 'match <scrutinee> }}' for an empty never-scrutinee match)"
-        );
-        self.last_expr_ended_with_block = true;
-        Ok(Expr::Match {
-            scrutinee,
-            arms,
-            fallback,
-            span,
-        })
     }
 }
