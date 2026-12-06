@@ -509,13 +509,16 @@ pub(crate) fn write_apple_double_companion_bytes(
     let result = (|| -> Result<()> {
         std::io::Write::write_all(&mut staged, apple_double_bytes)
             .context("Failed to stage AppleDouble companion bytes")?;
-        if let Some((atime, mtime)) = times {
-            filetime::set_file_handle_times(&staged, Some(atime), Some(mtime))
-                .context("Failed to stage AppleDouble companion timestamps")?;
-        }
         staged
             .sync_all()
             .context("Failed to sync staged AppleDouble companion")?;
+        if let Some((atime, mtime)) = times {
+            filetime::set_file_handle_times(&staged, Some(atime), Some(mtime))
+                .context("Failed to stage AppleDouble companion timestamps")?;
+            staged.sync_all().context(
+                "Failed to sync staged AppleDouble companion timestamps",
+            )?;
+        }
         dest_dir.commit_atomic_file(
             &parent.as_fd(),
             &temp_name,
@@ -1475,6 +1478,9 @@ pub fn write_windows_ads_companions_with_warnings(
                     "Attached stream payload does not match its descriptor: {:?}",
                     stream.to_string_lossy()
                 );
+                staged
+                    .sync_all()
+                    .context("Failed to sync staged Windows ADS companion")?;
                 if let Some((atime, mtime)) = times {
                     filetime::set_file_handle_times(
                         &staged,
@@ -1484,10 +1490,10 @@ pub fn write_windows_ads_companions_with_warnings(
                     .context(
                         "Failed to stage Windows ADS companion timestamps",
                     )?;
+                    staged.sync_all().context(
+                        "Failed to sync staged Windows ADS companion timestamps",
+                    )?;
                 }
-                staged
-                    .sync_all()
-                    .context("Failed to sync staged Windows ADS companion")?;
                 dest_dir.commit_atomic_file(
                     &parent.as_fd(),
                     &temp_name,

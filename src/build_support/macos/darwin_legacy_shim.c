@@ -495,6 +495,17 @@ static int ctb_raw_lstat32(const char *path, struct ctb_darwin8_stat *out) {
     return CTB_DARWIN_CALL2(int, raw_fn, path, out);
 }
 
+static int ctb_raw_stat32(const char *path, struct ctb_darwin8_stat *out) {
+    typedef int (*fn_t)(const char *, struct ctb_darwin8_stat *);
+    static void *volatile s_fn = 0;
+    fn_t raw_fn = (fn_t)ctb_lookup_libsystem(&s_fn, "stat");
+    if (raw_fn == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    return CTB_DARWIN_CALL2(int, raw_fn, path, out);
+}
+
 static int ctb_raw_fcntl(int fd, int cmd, intptr_t arg) {
     typedef int (*fn_t)(int, int, intptr_t);
     static void *volatile s_u2003 = 0;
@@ -724,12 +735,20 @@ static int ctb_open_common(const char *path, int oflag, mode_t mode) {
     }
 
     int want_nofollow = (oflag & CTB_O_NOFOLLOW) != 0;
+    int want_dir = (oflag & CTB_O_DIRECTORY) != 0;
     struct ctb_darwin8_stat pre_st;
     int have_pre_st = 0;
-    if (want_nofollow) {
-        if (ctb_raw_lstat32(path, &pre_st) == 0) {
-            if (S_ISLNK(pre_st.st_mode)) {
+    if (want_nofollow || want_dir) {
+        int sr = want_nofollow
+            ? ctb_raw_lstat32(path, &pre_st)
+            : ctb_raw_stat32(path, &pre_st);
+        if (sr == 0) {
+            if (want_nofollow && S_ISLNK(pre_st.st_mode)) {
                 errno = ELOOP;
+                return -1;
+            }
+            if (want_dir && !S_ISDIR(pre_st.st_mode)) {
+                errno = ENOTDIR;
                 return -1;
             }
             have_pre_st = 1;
@@ -738,10 +757,11 @@ static int ctb_open_common(const char *path, int oflag, mode_t mode) {
         }
     }
 
-    int want_dir = (oflag & CTB_O_DIRECTORY) != 0;
     int stripped = oflag & ~(CTB_O_CLOEXEC | CTB_O_DIRECTORY | CTB_O_NOFOLLOW);
+    int temp_nonblock = (want_dir && (stripped & O_NONBLOCK) == 0);
+    int open_flags = temp_nonblock ? (stripped | O_NONBLOCK) : stripped;
 
-    int fd = CTB_DARWIN_CALL3(int, raw_open, path, stripped, (int)mode);
+    int fd = CTB_DARWIN_CALL3(int, raw_open, path, open_flags, (int)mode);
     if (fd < 0) {
         return -1;
     }
@@ -763,6 +783,12 @@ static int ctb_open_common(const char *path, int oflag, mode_t mode) {
             close(fd);
             errno = ENOTDIR;
             return -1;
+        }
+    }
+    if (temp_nonblock) {
+        int fl = ctb_raw_fcntl(fd, F_GETFL, 0);
+        if (fl >= 0) {
+            (void)ctb_raw_fcntl(fd, F_SETFL, fl & ~O_NONBLOCK);
         }
     }
     if (want_cloexec) {
@@ -2560,6 +2586,19 @@ int utimensat(
         tbuf.acc_ts.tv_sec = tv[0].tv_sec;
         tbuf.acc_ts.tv_nsec = tv[0].tv_usec * 1000;
         if (setattrlist(resolved, &al, &tbuf, sizeof(tbuf), CTB_FSOPT_NOFOLLOW) != 0) {
+            int saved_err = errno;
+            struct ctb_stat_inode64 still_lnk;
+            if ((saved_err == ENOENT || saved_err == EINVAL ||
+                 saved_err == ENOSYS || saved_err == ENOTSUP ||
+                 saved_err == EOPNOTSUPP) &&
+                ctb_lstat_inode64(resolved, &still_lnk) == 0 &&
+                S_ISLNK(still_lnk.st_mode)) {
+                /* Pre-Darwin-8 / Rhapsody UFS lacks `lutimes` and `setattrlist`
+                 * either rejects non-HFS volumes or follows dangling symlinks. */
+                errno = ENOTSUP;
+            } else {
+                errno = saved_err;
+            }
             return -1;
         }
         /* Darwin 8 HFS+ `setattrlist(..., FSOPT_NOFOLLOW)` returns 0 on `VLNK`

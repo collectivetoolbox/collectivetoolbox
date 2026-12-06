@@ -50,7 +50,19 @@ impl FilesystemInfo {
     pub fn supports_sparse(&self) -> Option<bool> {
         match self.fs_type.as_str() {
             "ext4" | "xfs" | "btrfs" | "zfs" | "f2fs" | "tmpfs" | "apfs"
-            | "ufs" | "ntfs" | "refs" => Some(true),
+            | "ntfs" | "refs" => Some(true),
+            "ufs" => {
+                #[cfg(any(target_os = "macos", target_os = "openbsd"))]
+                {
+                    // Darwin/Rhapsody UFS and OpenBSD FFS allocate holes on seek+write,
+                    // but their kernels do not implement SEEK_DATA/SEEK_HOLE extent discovery.
+                    None
+                }
+                #[cfg(not(any(target_os = "macos", target_os = "openbsd")))]
+                {
+                    Some(true)
+                }
+            }
             "vfat" | "exfat" | "iso9660" | "cdfs" | "udf" | "hfsplus"
             | "ramfs" => Some(false),
             _ => None,
@@ -630,6 +642,9 @@ mod tests {
             resolution_nsec: 1,
         };
         assert_eq!(ext4_info.supports_sparse(), Some(true));
+        #[cfg(any(target_os = "macos", target_os = "openbsd"))]
+        assert_eq!(map_bsd_fstype("ffs").supports_sparse(), None);
+        #[cfg(not(any(target_os = "macos", target_os = "openbsd")))]
         assert_eq!(map_bsd_fstype("ffs").supports_sparse(), Some(true));
         assert_eq!(map_bsd_fstype("hfs").supports_sparse(), Some(false));
 

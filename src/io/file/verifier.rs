@@ -1444,7 +1444,11 @@ fn unix_kernel_lacks_symlink_utimes() -> bool {
         let Ok(info) = nix::sys::utsname::uname() else {
             return false;
         };
-        if info.sysname().to_string_lossy() != "Darwin" {
+        let sysname = info.sysname().to_string_lossy();
+        if sysname == "Rhapsody" {
+            return true;
+        }
+        if sysname != "Darwin" {
             return false;
         }
         let release = info.release().to_string_lossy();
