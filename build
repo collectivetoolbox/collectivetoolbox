@@ -412,14 +412,18 @@ cleanup_build_permissions() {
 trap cleanup_build_permissions EXIT
 fix_target_permissions_if_available
 
-cp .cargo/config.default.toml .cargo/config.toml
-
+desired_cargo_config="$(mktemp "${TMPDIR:-/tmp}/ctb-cargo-cfg-XXXXXX")"
+cat .cargo/config.default.toml > "$desired_cargo_config"
 if [[ "$offline" == "--offline" ]]; then
-    cat .cargo/config.vendored.toml >> .cargo/config.toml
+    cat .cargo/config.vendored.toml >> "$desired_cargo_config"
     find vendor \( -name '*.gitignore-2528979c-1cdc-49a3-83ec-a1cdea2ed741.moved' -o -name '*.gitattributes-2528979c-1cdc-49a3-83ec-a1cdea2ed741.moved' \) | while read -r file; do
         mv "$file" "${file%-2528979c-1cdc-49a3-83ec-a1cdea2ed741.moved}"
     done
 fi
+if [[ ! -f .cargo/config.toml ]] || ! cmp -s "$desired_cargo_config" .cargo/config.toml; then
+    cp "$desired_cargo_config" .cargo/config.toml
+fi
+rm "$desired_cargo_config"
 
 if [[ -f ~/"ctb-deploy.branding-enabled" ]]; then
     branding="true"
@@ -445,10 +449,12 @@ if [[ -z "$build_docs" ]]; then
     fi
 fi
 
-# Ensure all rustc, cargo, and rustdoc warnings are suppressed throughout the build
-export RUSTFLAGS="${RUSTFLAGS:--Awarnings -Aunfulfilled_lint_expectations}"
-export RUSTDOCFLAGS="${RUSTDOCFLAGS:--Awarnings}"
-export CARGO_HOST_RUSTFLAGS="${CARGO_HOST_RUSTFLAGS:--Awarnings -Aunfulfilled_lint_expectations}"
+# Preserve caller-supplied RUSTFLAGS / RUSTDOCFLAGS overrides if explicitly set,
+# while leaving them unset by default so .cargo/config.toml supplies canonical
+# fingerprints shared across ./build, ./lint, and interactive cargo commands.
+user_rustflags="${RUSTFLAGS:-}"
+user_rustdocflags="${RUSTDOCFLAGS:-}"
+unset RUSTFLAGS RUSTDOCFLAGS CARGO_HOST_RUSTFLAGS
 
 if [[ ! -f "built/v86_out/build/v86.wasm" || ! -f "built/v86_out/bios/seabios.bin" || ! -f "built/v86_out/bios/vgabios.bin" ]]; then
     echo "=== Building v86 WASM and SeaBIOS in temporary build folder ==="
@@ -673,11 +679,15 @@ for p in "${platforms[@]}"; do
         fi
     fi
 
-    target_rustflags="$RUSTFLAGS"
-    target_rustdocflags="$RUSTDOCFLAGS"
-    if [[ "$target" == *-unknown-linux-* ]]; then
-        # I think there may be AGPL compatibility issues that would prevent static linking on Mac or Windows, so this is Linux-only for now.
-        target_rustflags="$target_rustflags -C target-feature=+crt-static"
+    default_base_flags="-A warnings -A unfulfilled_lint_expectations"
+    default_base_docflags="-A warnings -A unfulfilled_lint_expectations"
+    extra_target_rustflags=""
+    extra_target_rustdocflags=""
+    if [[ "$target" == *-unknown-linux-gnu ]]; then
+        # musl targets already declare +crt-static in .cargo/config.default.toml.
+        extra_target_rustflags="-C target-feature=+crt-static"
+    elif [[ "$target" == *-unknown-linux-musl && -n "$user_rustflags" ]]; then
+        extra_target_rustflags="-C target-feature=+crt-static"
     fi
 
     unset __CARGO_TESTS_ONLY_SRC_ROOT
@@ -693,9 +703,9 @@ for p in "${platforms[@]}"; do
         x86_64-w64-mingw32-ar crs "target/$target/libctb_win7_shim.a" \
             "target/$target/combase_shim.o"
         gcc_lib_dir="$(dirname "$(x86_64-w64-mingw32-gcc -print-file-name=libgcc.a)")"
-        windows_link_flags="-C linker=clang -C link-arg=--target=x86_64-w64-windows-gnu -C link-arg=-fuse-ld=lld -C link-arg=-Wl,--allow-multiple-definition -L native=$gcc_lib_dir -L native=$PWD/target/$target"
-        target_rustflags="$target_rustflags $windows_link_flags -l static=ctb_win7_shim"
-        target_rustdocflags="$target_rustdocflags $windows_link_flags"
+        windows_link_flags="-C linker=$PWD/scripts/x86_64-win7-clang -C link-arg=--target=x86_64-w64-windows-gnu -C link-arg=-fuse-ld=lld -C link-arg=-Wl,--allow-multiple-definition -L native=$gcc_lib_dir -L native=$PWD/target/$target"
+        extra_target_rustflags="${extra_target_rustflags:+$extra_target_rustflags }$windows_link_flags -l static=ctb_win7_shim"
+        extra_target_rustdocflags="${extra_target_rustdocflags:+$extra_target_rustdocflags }$windows_link_flags"
     fi
 
     if [[ "$target" == "x86_64-unknown-freebsd" ]]; then
@@ -734,12 +744,24 @@ for p in "${platforms[@]}"; do
             # and build-std artifacts. On native Darwin DTK test runs, test executables
             # also need the DTK LC_UNIXTHREAD flavor in order to exec on the host kernel.
             if [[ "$(uname -s)" == "Darwin" && "$run_tests" == "true" ]]; then
-                target_rustflags="$target_rustflags -C link-arg=-Wl,-tiger_dtk_thread_state"
-                target_rustdocflags="$target_rustdocflags -C link-arg=-Wl,-tiger_dtk_thread_state"
+                extra_target_rustflags="${extra_target_rustflags:+$extra_target_rustflags }-C link-arg=-Wl,-tiger_dtk_thread_state"
+                extra_target_rustdocflags="${extra_target_rustdocflags:+$extra_target_rustdocflags }-C link-arg=-Wl,-tiger_dtk_thread_state"
             else
                 target_bin_rustc_args=(-C link-arg=-Wl,-tiger_dtk_thread_state)
             fi
         fi
+    fi
+
+    cargo_target_env=(CTB_BRANDING="$branding")
+    cargo_target_test_env=(CTB_BRANDING="$branding" RUST_LOG=debug)
+    if [[ -n "$user_rustflags" || -n "$extra_target_rustflags" ]]; then
+        resolved_rf="${user_rustflags:-$default_base_flags}${extra_target_rustflags:+ $extra_target_rustflags}"
+        cargo_target_env+=(RUSTFLAGS="$resolved_rf")
+        cargo_target_test_env+=(RUSTFLAGS="$resolved_rf")
+    fi
+    if [[ -n "$user_rustdocflags" || -n "$extra_target_rustdocflags" ]]; then
+        resolved_rdf="${user_rustdocflags:-$default_base_docflags}${extra_target_rustdocflags:+ $extra_target_rustdocflags}"
+        cargo_target_test_env+=(RUSTDOCFLAGS="$resolved_rdf")
     fi
 
     workspace_exclude_flags=()
@@ -788,18 +810,18 @@ for p in "${platforms[@]}"; do
 
         # Build workspace examples so example-based integration tests (which
         # spawn standalone example binaries) have their targets available.
-        CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" --examples --target "$cargo_target"
+        env "${cargo_target_env[@]}" cargo build $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" --examples --target "$cargo_target"
 
         # Run tests if RUST_LOG is set (to get more verbose output). By default
         # even debug tests are quiet.
         if [[ -n "${RUST_LOG-}" ]]; then
-            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$cargo_target" -- "${test_harness_args[@]}" --nocapture || exit 1
+            env "${cargo_target_test_env[@]}" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$cargo_target" -- "${test_harness_args[@]}" --nocapture || exit 1
         else
-            CTB_BRANDING="$branding" RUST_LOG=debug RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$cargo_target" -- "${test_harness_args[@]}" || exit 1
+            env "${cargo_target_test_env[@]}" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace "${workspace_exclude_flags[@]}" "${extra_test_args[@]}" --all-targets --no-fail-fast --target "$cargo_target" -- "${test_harness_args[@]}" || exit 1
         fi
 
         if [[ "$target" == *windows* ]]; then
-            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" RUSTDOCFLAGS="$target_rustdocflags" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace --doc --no-fail-fast --target "$cargo_target" || exit 1
+            env "${cargo_target_test_env[@]}" "${test_env_prefix[@]}" cargo test $offline "${extra_cargo_flags[@]}" --workspace --doc --no-fail-fast --target "$cargo_target" || exit 1
         fi
 
         if [[ "$build_binaries" != "true" ]]; then
@@ -808,7 +830,7 @@ for p in "${platforms[@]}"; do
             if [[ "$release" == "release" ]]; then
                 cli_build_args=(--release)
             fi
-            CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" "${cli_build_args[@]}" || exit 1
+            env "${cargo_target_env[@]}" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" "${cli_build_args[@]}" || exit 1
             if [[ "$target" == *windows* ]]; then
                 env -u DISPLAY bash scripts/test-compression-cli "$CARGO_TARGET_X86_64_WIN7_WINDOWS_GNU_RUNNER $PWD/target/$target/$release/ctoolbox.exe" || exit 1
             elif [[ "$target" == *darwin* && "$(uname -s)" != "Darwin" ]]; then
@@ -827,28 +849,28 @@ for p in "${platforms[@]}"; do
     if [[ "$build_binaries" == "true" ]]; then
         if [[ "$release" == "release" ]]; then
             if [[ "${#target_bin_rustc_args[@]}" -gt 0 ]]; then
-                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --release -- "${target_bin_rustc_args[@]}"
+                env "${cargo_target_env[@]}" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --release -- "${target_bin_rustc_args[@]}"
                 if [[ "$build_installer" == "true" ]]; then
-                    CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" --release -- "${target_bin_rustc_args[@]}"
+                    env "${cargo_target_env[@]}" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" --release -- "${target_bin_rustc_args[@]}"
                 fi
             else
-                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --release
+                env "${cargo_target_env[@]}" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --release
                 if [[ "$build_installer" == "true" ]]; then
-                    CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" --release
+                    env "${cargo_target_env[@]}" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" --release
                 fi
             fi
         else
             # Cargo errors if you pass --debug for some reason
             # SLOW builds - add to RUSTFLAGS only when needed: ` -C passes=ee-instrument<post-inline>`
             if [[ "${#target_bin_rustc_args[@]}" -gt 0 ]]; then
-                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --features debug -- "${target_bin_rustc_args[@]}"
+                env "${cargo_target_env[@]}" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --features debug -- "${target_bin_rustc_args[@]}"
                 if [[ "$build_installer" == "true" ]]; then
-                    CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" -- "${target_bin_rustc_args[@]}"
+                    env "${cargo_target_env[@]}" cargo rustc $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" -- "${target_bin_rustc_args[@]}"
                 fi
             else
-                CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --features debug
+                env "${cargo_target_env[@]}" cargo build $offline "${extra_cargo_flags[@]}" -p ctoolbox --bin ctoolbox --target "$cargo_target" --features debug
                 if [[ "$build_installer" == "true" ]]; then
-                    CTB_BRANDING="$branding" RUSTFLAGS="$target_rustflags" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" # --features debug
+                    env "${cargo_target_env[@]}" cargo build $offline "${extra_cargo_flags[@]}" -p ctb-installer --bin ctoolbox-installer --target "$cargo_target" # --features debug
                 fi
             fi
         fi

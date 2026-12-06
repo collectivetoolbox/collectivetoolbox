@@ -2,30 +2,36 @@
 
 [build]
 # rustflags = ["--cfg", "tokio_unstable"]
-# You may need to adjust this depending on your system.
-# This is to avoid overloading the system when building.
-#jobs = 4
+# rustc jobs default to CPU count; linker concurrency is capped independently
+# via scripts/with-link-slot (CTB_MAX_LINK_JOBS, default 4) so high rustc
+# parallelism does not exhaust RAM during linking. Override rustc jobs via
+# CARGO_BUILD_JOBS=<n> or `cargo ... -j <n>` if needed.
 incremental = false
 rustflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations"]
-rustdocflags = ["-A", "warnings"]
+rustdocflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations"]
 
 [host]
 rustflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations"]
 
+[target.x86_64-unknown-linux-gnu]
+linker = "scripts/host-cc-linker"
+
 [target.x86_64-unknown-linux-musl]
 linker = "scripts/x86_64-musl-gcc"
+rustflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations", "-C", "target-feature=+crt-static"]
 
 [target.i586-unknown-linux-musl]
 linker = "scripts/i586-musl-gcc"
+rustflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations", "-C", "target-feature=+crt-static"]
 
 # [target.x86_64-pc-windows-gnu]
 # linker = "x86_64-w64-mingw32-gcc"
 # ar = "x86_64-w64-mingw32-gcc-ar"
 
 [target.x86_64-win7-windows-gnu]
-linker = "x86_64-w64-mingw32-gcc"
+linker = "scripts/x86_64-mingw-gcc"
 ar = "x86_64-w64-mingw32-gcc-ar"
-rustflags = ["-C", "link-arg=-fuse-ld=lld"]
+rustflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations", "-C", "link-arg=-fuse-ld=lld"]
 
 [target.x86_64-unknown-freebsd]
 linker = "scripts/x86_64-freebsd-clang"

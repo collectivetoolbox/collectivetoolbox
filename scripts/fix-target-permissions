@@ -39,20 +39,23 @@ fix_tree() {
 
     if [[ "$uid" -eq 0 ]]; then
         if [[ "$repo_uid" != "0" ]]; then
-            find "$dir" -path "$graph_ledger_dir" -prune -o -user 0 -exec chown -h "$repo_owner" {} + 2>/dev/null || true
+            find "$dir" -path "$graph_ledger_dir" -prune \
+                -o \( -type d ! -perm -0777 -exec chmod 0777 {} + \) \
+                , \( -type f ! -perm -0666 -exec chmod a+rw {} + \) \
+                , \( -user 0 -exec chown -h "$repo_owner" {} + \) 2>/dev/null || true
+        else
+            find "$dir" -path "$graph_ledger_dir" -prune \
+                -o \( -type d ! -perm -0777 -exec chmod 0777 {} + \) \
+                , \( -type f ! -perm -0666 -exec chmod a+rw {} + \) 2>/dev/null || true
         fi
-        find "$dir" -path "$graph_ledger_dir" -prune -o -type d ! -perm -0777 -exec chmod 0777 {} + 2>/dev/null || true
-        find "$dir" -path "$graph_ledger_dir" -prune -o -type f ! -perm -0666 -exec chmod a+rw {} + 2>/dev/null || true
         return 0
     fi
 
-    # Ensure directories owned by the current user are world-writable/searchable
-    # (without sticky bit) so both host and dev-container UIDs can replace files.
-    find "$dir" -path "$graph_ledger_dir" -prune -o -type d -user "$uid" ! -perm -0777 -exec chmod 0777 {} + 2>/dev/null || true
-
-    # Upgrade regular files owned by the current user (e.g. headers copied with
-    # 0644 by std::fs::copy) to a+rw in bulk.
-    find "$dir" -path "$graph_ledger_dir" -prune -o -type f -user "$uid" ! -perm -0666 -exec chmod a+rw {} + 2>/dev/null || true
+    # Ensure directories and regular files owned by the current user are world-writable
+    # in a single traversal so both host and dev-container UIDs can replace files.
+    find "$dir" -path "$graph_ledger_dir" -prune \
+        -o \( -type d -user "$uid" ! -perm -0777 -exec chmod 0777 {} + \) \
+        , \( -type f -user "$uid" ! -perm -0666 -exec chmod a+rw {} + \) 2>/dev/null || true
 
     # Atomically replace any regular file owned by another UID (even if already
     # 0666/writable!) inside its writable parent directory so the current UID
@@ -95,14 +98,10 @@ fix_repo_root_owned() {
     [[ ${#repo_dirs[@]} -gt 0 ]] || return 0
 
     find "${repo_dirs[@]}" \
-        \( -name .git -o -path "$nodes_dir" \) -prune -o \
-        -user 0 -type d ! -perm -0777 -exec chmod 0777 {} + 2>/dev/null || true
-    find "${repo_dirs[@]}" \
-        \( -name .git -o -path "$nodes_dir" \) -prune -o \
-        -user 0 -type f ! -perm -0666 -exec chmod a+rw {} + 2>/dev/null || true
-    find "${repo_dirs[@]}" \
-        \( -name .git -o -path "$nodes_dir" \) -prune -o \
-        -user 0 -exec chown -h "$repo_owner" {} + 2>/dev/null || true
+        \( -name .git -o -path "$nodes_dir" \) -prune \
+        -o \( -user 0 -type d ! -perm -0777 -exec chmod 0777 {} + \) \
+        , \( -user 0 -type f ! -perm -0666 -exec chmod a+rw {} + \) \
+        , \( -user 0 -exec chown -h "$repo_owner" {} + \) 2>/dev/null || true
 }
 
 if [[ $# -gt 0 ]]; then

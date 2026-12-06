@@ -210,4 +210,4 @@ fi
 
 ld_args+=("-lgcc_s.1" "-lSystem")
 
-"$macho_ld" "${ld_args[@]}"
+"$workspace_root/scripts/with-link-slot" "$macho_ld" "${ld_args[@]}"

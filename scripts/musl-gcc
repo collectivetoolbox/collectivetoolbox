@@ -19,6 +19,7 @@
 set -euo pipefail
 
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+workspace_root="$(pwd)"
 cd - >/dev/null || exit 1
 
 arch="$(uname -m)"
@@ -227,4 +228,4 @@ fi
 if ! has_arg "-m32" "$@" && ! has_arg "-m64" "$@"; then
     set -- -m"$width" "$@"
 fi
-exec "$cc" "$@"
+exec "$workspace_root/scripts/with-link-slot" "$cc" "$@"

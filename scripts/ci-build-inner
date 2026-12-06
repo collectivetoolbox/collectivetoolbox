@@ -259,10 +259,8 @@ export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
 export CARGO_PROFILE_DEV_DEBUG="line-tables-only"
 export CARGO_PROFILE_TEST_DEBUG="line-tables-only"
 
-# Suppress all compiler and doc warnings in CI
-export RUSTFLAGS="${RUSTFLAGS:--Awarnings -Aunfulfilled_lint_expectations}"
-export RUSTDOCFLAGS="${RUSTDOCFLAGS:--Awarnings}"
-export CARGO_HOST_RUSTFLAGS="${CARGO_HOST_RUSTFLAGS:--Awarnings -Aunfulfilled_lint_expectations}"
+# Warning suppression and target rustflags are configured in .cargo/config.default.toml
+# so CI, ./build, ./lint, and interactive cargo invocations share identical fingerprints.
 
 if ! command -v cargo-deny >/dev/null 2>&1; then
     echo "Installing cargo-deny..."

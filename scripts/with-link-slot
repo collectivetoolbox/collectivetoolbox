@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of Collective Toolbox, a database and document workspace and utilities.
+# Copyright (C) 2026 Collective Toolbox Developers
+# Contact: info@collectivetoolbox.com
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+# A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+# Caps concurrent linker invocations across all Cargo / rustc processes to
+# CTB_MAX_LINK_JOBS (default: 4) using kernel flock(2) slot files so rustc can
+# scale across all CPU cores without exhausting RAM during linking.
+
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+cd - >/dev/null || exit 1
+
+if [ "$#" -eq 0 ]; then
+    exit 0
+fi
+
+# Re-entrant guard and fast bypass when disabled (CTB_MAX_LINK_JOBS=0) or when
+# invoked as a C/assembly compiler or version/target probe rather than a linker.
+max_link_jobs="${CTB_MAX_LINK_JOBS:-4}"
+if [ "${CTB_LINK_SLOT_HELD:-0}" = "1" ] || [ "$max_link_jobs" = "0" ] || [ "$#" -le 1 ]; then
+    exec "$@"
+fi
+
+for arg in "${@:2}"; do
+    case "$arg" in
+        -c|-S|-E|-M|-MM|-v|--version|-dumpversion|-dumpmachine|--print-*|-print-*)
+            exec "$@"
+            ;;
+    esac
+done
+
+exec python3 -c '
+import fcntl
+import os
+import sys
+import time
+
+argv = sys.argv[1:]
+try:
+    max_jobs = int(os.environ.get("CTB_MAX_LINK_JOBS", "4"))
+except ValueError:
+    max_jobs = 4
+
+if max_jobs <= 0:
+    os.execvp(argv[0], argv)
+
+lock_dir = os.environ.get("CTB_LINK_LOCK_DIR", "/tmp/ctb-link-slots")
+os.makedirs(lock_dir, mode=0o777, exist_ok=True)
+try:
+    os.chmod(lock_dir, 0o777)
+except OSError:
+    pass
+
+def open_lock(name: str) -> int:
+    path = os.path.join(lock_dir, name)
+    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o666)
+    try:
+        os.chmod(path, 0o666)
+    except OSError:
+        pass
+    return fd
+
+def try_acquire_any_slot(n: int):
+    start = os.getpid() % n
+    for off in range(n):
+        idx = (start + off) % n
+        fd = open_lock(f"slot-{idx}.lock")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            os.close(fd)
+    return None
+
+slot_fd = try_acquire_any_slot(max_jobs)
+if slot_fd is None:
+    queue_fd = open_lock("queue.lock")
+    try:
+        fcntl.flock(queue_fd, fcntl.LOCK_EX)
+        while True:
+            slot_fd = try_acquire_any_slot(max_jobs)
+            if slot_fd is not None:
+                break
+            time.sleep(0.02)
+    finally:
+        os.close(queue_fd)
+
+os.set_inheritable(slot_fd, True)
+os.environ["CTB_LINK_SLOT_HELD"] = "1"
+os.execvp(argv[0], argv)
+' "$@"

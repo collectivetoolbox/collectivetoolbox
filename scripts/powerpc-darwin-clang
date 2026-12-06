@@ -226,4 +226,4 @@ ld_args+=(
     "-lSystem"
 )
 
-"$macho_ld" "${ld_args[@]}"
+"$workspace_root/scripts/with-link-slot" "$macho_ld" "${ld_args[@]}"

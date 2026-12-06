@@ -103,7 +103,7 @@ elif [ "$use_lld" = true ]; then
     ld_flags=(-fuse-ld=lld)
 fi
 
-exec "$cmd" \
+exec "$workspace_root/scripts/with-link-slot" "$cmd" \
     --target="$target_triple" \
     --sysroot="$sysroot" \
     -F"$sysroot/System/Library/Frameworks" \

@@ -71,7 +71,7 @@ for arg in "$@"; do
     fi
 done
 
-exec "$cmd" \
+exec "$workspace_root/scripts/with-link-slot" "$cmd" \
     --target=x86_64-unknown-freebsd \
     --sysroot="$sysroot" \
     -fuse-ld=lld \
