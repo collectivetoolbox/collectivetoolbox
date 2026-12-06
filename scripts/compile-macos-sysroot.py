@@ -467,11 +467,18 @@ def apply_surgical_patches(target_inc_dir, patches_list):
 
 
 if os.path.lexists(sysroot):
-    print(f"Cleaning existing macOS sysroot at {sysroot}...")
+    print(f"Cleaning existing macOS sysroot at {sysroot} (preserving unchanged rust-src)...")
     if os.path.islink(sysroot) or not os.path.isdir(sysroot):
         os.unlink(sysroot)
     else:
-        shutil.rmtree(sysroot)
+        for entry in os.listdir(sysroot):
+            if entry == "rust-src":
+                continue
+            ep = os.path.join(sysroot, entry)
+            if os.path.islink(ep) or not os.path.isdir(ep):
+                os.unlink(ep)
+            else:
+                shutil.rmtree(ep)
 
 inc_dir = os.path.join(sysroot, "usr/include")
 lib_dir = os.path.join(sysroot, "usr/lib")
@@ -1719,11 +1726,27 @@ if rust_src_dirs:
                         "tv_sec: dur.as_secs() as i64,\n            tv_nsec: dur.subsec_nanos() as i64,",
                         "tv_sec: dur.as_secs() as libc::time_t,\n            tv_nsec: dur.subsec_nanos() as libc::c_long,",
                     )
-                    with open(d_path, "w", encoding="utf-8") as wfp:
-                        wfp.write(patched_text)
+                    existing_text = None
+                    if os.path.isfile(d_path) and not os.path.islink(d_path):
+                        with open(d_path, "r", encoding="utf-8") as efp:
+                            existing_text = efp.read()
+                    if existing_text != patched_text:
+                        if os.path.lexists(d_path):
+                            os.unlink(d_path)
+                        with open(d_path, "w", encoding="utf-8") as wfp:
+                            wfp.write(patched_text)
                 else:
+                    if os.path.islink(d_path):
+                        os.unlink(d_path)
                     build_symlink_overlay(s_path, d_path, depth + 1)
             else:
+                if os.path.islink(d_path) and os.readlink(d_path) == s_path:
+                    continue
+                if os.path.lexists(d_path):
+                    if os.path.islink(d_path) or not os.path.isdir(d_path):
+                        os.unlink(d_path)
+                    else:
+                        shutil.rmtree(d_path)
                 os.symlink(s_path, d_path)
 
     build_symlink_overlay(orig_rust_src, overlay_rust_src, 0)

@@ -6279,9 +6279,13 @@ static int ctb_xattr_resolve_target(
 
 static int ctb_hfs_get_finder_info(
     const char *target_path,
+    int32_t dev,
     int nofollow,
     uint8_t out_fndr[32]
 ) {
+    if (!ctb_pre_darwin8_dev_is_hfs(dev)) {
+        return -1;
+    }
     struct ctb_attrlist al;
     struct {
         uint32_t length;
@@ -6358,7 +6362,7 @@ static ssize_t ctb_legacy_getxattr_common(
     }
     int nofollow = (fd >= 0) ? 1 : ((options & CTB_XATTR_NOFOLLOW) != 0);
     uint8_t fndr[32];
-    if (ctb_hfs_get_finder_info(target, nofollow, fndr) != 0) {
+    if (ctb_hfs_get_finder_info(target, st.st_dev, nofollow, fndr) != 0) {
         errno = ENOTSUP;
         return -1;
     }
@@ -6478,7 +6482,7 @@ static int ctb_legacy_setxattr_common(
     }
     int nofollow = (fd >= 0) ? 1 : ((options & CTB_XATTR_NOFOLLOW) != 0);
     uint8_t fndr[32];
-    if (ctb_hfs_get_finder_info(target, nofollow, fndr) != 0) {
+    if (ctb_hfs_get_finder_info(target, st.st_dev, nofollow, fndr) != 0) {
         errno = ENOTSUP;
         return -1;
     }
@@ -6589,7 +6593,7 @@ static ssize_t ctb_legacy_listxattr_common(
     }
     int nofollow = (fd >= 0) ? 1 : ((options & CTB_XATTR_NOFOLLOW) != 0);
     uint8_t fndr[32];
-    if (ctb_hfs_get_finder_info(target, nofollow, fndr) != 0) {
+    if (ctb_hfs_get_finder_info(target, st.st_dev, nofollow, fndr) != 0) {
         errno = ENOTSUP;
         return -1;
     }
@@ -6646,7 +6650,7 @@ static int ctb_legacy_removexattr_common(
     }
     int nofollow = (fd >= 0) ? 1 : ((options & CTB_XATTR_NOFOLLOW) != 0);
     uint8_t fndr[32];
-    if (ctb_hfs_get_finder_info(target, nofollow, fndr) != 0) {
+    if (ctb_hfs_get_finder_info(target, st.st_dev, nofollow, fndr) != 0) {
         errno = ENOTSUP;
         return -1;
     }
