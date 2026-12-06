@@ -3470,7 +3470,11 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                 with /baseCtx capturedReads:
                     u64ListUnion
                         field /baseCtx capturedReads:
-                        field field /rok ctx: } capturedReads:
+                        field
+                            field
+                                /rok
+                                ctx:
+                            capturedReads:
                 calledNested:
                 u64ListUnion
                     field /baseCtx calledNested:
