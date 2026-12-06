@@ -30,17 +30,14 @@ use crate::utilities::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use ctb_storage_minimal::global_graph_layout::{
-    SYSTEM_REGION_END, SYSTEM_REGION_START,
-};
+use ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_END;
 use ctb_storage_minimal::shorthand::DcShorthand;
 
 use crate::dc::{
     DC_BEGIN_WASM_PROGRAM, DC_CANONICAL_DECOMPOSITION,
     DC_DATA_FORMAT_DESCRIPTION, DC_DECOMPOSITION, DC_DESCRIPTION,
     DC_IN_CONTEXT_OF, DC_IS_ASSOCIATED_WITH, DC_PROGRAMMATIC_IDENTIFIER,
-    DC_ROUTINE_TEST_SUITE, DC_SEMANTIC_DECOMPOSITION, DC_TYPE_NOMINAL,
-    DC_TYPE_ROUTINE, DC_TYPE_STRUCT, DcChar,
+    DC_ROUTINE_TEST_SUITE, DC_SEMANTIC_DECOMPOSITION, DC_TYPE_ROUTINE, DcChar,
 };
 use crate::format_spec::FormatExpr;
 use crate::graph_ledger::{
@@ -51,26 +48,14 @@ use crate::graph_ledger::{
 };
 use crate::report::ValidationReport;
 use crate::seed_graph::SeedGraphIndex;
-use crate::stagel3::ast::{
-    BlockItem, BrandTypeDecl, EnumDecl, EnumVariantDecl, Expr, MatchArm,
-    NamedFieldDecl, NamedStructDecl, Param, PositionalStructDecl, RoutineDecl,
-    StageDialect, StageLType, StructTypeRef, SymbolTarget, TestBlock, TestCase,
-    TestExpected, TopDecl, TopValueDecl, format_dc_shorthand,
-};
+use crate::stagel3::ast::{StageDialect, TopDecl};
 use crate::stagel3::dc_tokens::{
-    decode_anon_routine_from_dc_tokens_at_line, decode_module_from_dc_tokens,
-    decode_test_suite_from_dc_tokens_at_line, decode_top_decl_from_dc_tokens,
-    encode_filepath_dc_tokens, encode_routine_decomp_to_dc_tokens,
-    encode_stagel_type_dc_tokens, encode_test_suite_to_dc_tokens,
-    encode_top_decl_to_dc_tokens, format_module_to_sl3,
-    format_module_to_sl3_strict, format_module_to_sr3,
-    format_module_to_sr3_strict, format_top_decl_to_sl3,
-    format_top_decl_to_sr3, restore_outer_self_refs_in_expr,
+    format_module_to_sl3_strict, format_module_to_sr3_strict,
 };
 use crate::stagel3::eval::run_validated_workspace_inline_tests;
+use crate::stagel3::stager_host_bridge;
 use crate::stagel3::validator::{
-    ModuleInput, RoutineKey, ValidatedModule, ValidatedWorkspace, ValueKey,
-    parse_and_validate_workspace, top_decl_uses_stager,
+    ModuleInput, ValidatedWorkspace, parse_and_validate_workspace,
 };
 pub use crate::wat::ImplStage;
 
@@ -336,174 +321,6 @@ fn parse_validate_and_test_stagel_files(
     Ok(workspace)
 }
 
-fn build_workspace_type_dcs(
-    workspace: &ValidatedWorkspace,
-) -> (
-    HashMap<(Option<String>, String), DcChar>,
-    HashMap<(Option<String>, String), DcChar>,
-) {
-    let mut struct_dcs = HashMap::new();
-    let mut nominal_dcs = HashMap::new();
-    for vm in &workspace.modules {
-        for item in &vm.module.items {
-            match item {
-                TopDecl::Struct(s) => {
-                    if let Some(dc) = s.dc_id {
-                        struct_dcs.insert(
-                            (vm.namespace_key.clone(), s.name.clone()),
-                            dc,
-                        );
-                    }
-                }
-                TopDecl::NamedStruct(s) => {
-                    if let Some(dc) = s.dc_id {
-                        struct_dcs.insert(
-                            (vm.namespace_key.clone(), s.name.clone()),
-                            dc,
-                        );
-                    }
-                }
-                TopDecl::BrandType(b) => {
-                    if let Some(dc) = b.dc_id {
-                        nominal_dcs.insert(
-                            (vm.namespace_key.clone(), b.name.clone()),
-                            dc,
-                        );
-                    }
-                }
-                TopDecl::Enum(e) => {
-                    if let Some(dc) = e.dc_id {
-                        nominal_dcs.insert(
-                            (vm.namespace_key.clone(), e.name.clone()),
-                            dc,
-                        );
-                    }
-                }
-                TopDecl::Value(_)
-                | TopDecl::Routine(_)
-                | TopDecl::Comment(_) => {}
-            }
-        }
-    }
-    (struct_dcs, nominal_dcs)
-}
-
-fn rewrite_type_to_struct_dcs(
-    ty: &StageLType,
-    vm: &ValidatedModule,
-    struct_dcs: &HashMap<(Option<String>, String), DcChar>,
-    nominal_dcs: &HashMap<(Option<String>, String), DcChar>,
-) -> StageLType {
-    fn map_canon(
-        ty: &StageLType,
-        struct_dcs: &HashMap<(Option<String>, String), DcChar>,
-        nominal_dcs: &HashMap<(Option<String>, String), DcChar>,
-    ) -> StageLType {
-        match ty {
-            StageLType::B
-            | StageLType::U8
-            | StageLType::I32
-            | StageLType::U32
-            | StageLType::I64
-            | StageLType::U64
-            | StageLType::Void
-            | StageLType::Never
-            | StageLType::I128
-            | StageLType::U128
-            | StageLType::Int
-            | StageLType::Rat
-            | StageLType::Dc
-            | StageLType::Dcs
-            | StageLType::S
-            | StageLType::Error
-            | StageLType::View
-            | StageLType::Cursor => ty.clone(),
-            StageLType::List(inner) => StageLType::List(Box::new(map_canon(
-                inner,
-                struct_dcs,
-                nominal_dcs,
-            ))),
-            StageLType::Buf(inner) => StageLType::Buf(Box::new(map_canon(
-                inner,
-                struct_dcs,
-                nominal_dcs,
-            ))),
-            StageLType::Tuple(elems) => StageLType::Tuple(
-                elems
-                    .iter()
-                    .map(|e| map_canon(e, struct_dcs, nominal_dcs))
-                    .collect(),
-            ),
-            StageLType::Struct(StructTypeRef::Canonical {
-                namespace,
-                name,
-            }) => {
-                let key = (namespace.clone(), name.clone());
-                if let Some(&dc) = struct_dcs.get(&key) {
-                    StageLType::Struct(StructTypeRef::Dc(dc))
-                } else {
-                    StageLType::Struct(StructTypeRef::Ident(name.clone()))
-                }
-            }
-            StageLType::Struct(other) => StageLType::Struct(other.clone()),
-            StageLType::Option(inner) => StageLType::Option(Box::new(
-                map_canon(inner, struct_dcs, nominal_dcs),
-            )),
-            StageLType::Result(inner) => StageLType::Result(Box::new(
-                map_canon(inner, struct_dcs, nominal_dcs),
-            )),
-            StageLType::Nominal(StructTypeRef::Canonical {
-                namespace,
-                name,
-            }) => {
-                let key = (namespace.clone(), name.clone());
-                if let Some(&dc) = nominal_dcs.get(&key) {
-                    StageLType::Nominal(StructTypeRef::Dc(dc))
-                } else {
-                    StageLType::Nominal(StructTypeRef::Ident(name.clone()))
-                }
-            }
-            StageLType::Nominal(other) => StageLType::Nominal(other.clone()),
-        }
-    }
-    let canon = vm.canonicalize_type(ty);
-    map_canon(&canon, struct_dcs, nominal_dcs)
-}
-
-pub(crate) fn class_value_spec_for_top_decl(
-    decl: &TopDecl,
-) -> Result<ValueSpec> {
-    match decl {
-        TopDecl::Routine(_) => Ok(ValueSpec::Direct(sh(DC_TYPE_ROUTINE))),
-        TopDecl::Struct(_) | TopDecl::NamedStruct(_) => {
-            Ok(ValueSpec::Direct(sh(DC_TYPE_STRUCT)))
-        }
-        TopDecl::BrandType(_) | TopDecl::Enum(_) => {
-            Ok(ValueSpec::Direct(sh(DC_TYPE_NOMINAL)))
-        }
-        TopDecl::Value(val) => {
-            let type_chars = encode_stagel_type_dc_tokens(&val.ty)?;
-            let shorthands: Vec<DcShorthand> = type_chars
-                .iter()
-                .map(|c| DcShorthand::from_global_id(c.to_u128()))
-                .collect();
-            if shorthands.len() == 1
-                && let Some(&only) = shorthands.first()
-            {
-                Ok(ValueSpec::Direct(only))
-            } else {
-                Ok(ValueSpec::ValueNode {
-                    tokens: shorthands,
-                    comment: format!("StageL type {}", val.ty),
-                })
-            }
-        }
-        TopDecl::Comment(_) => {
-            bail!("Standalone comment does not have a graph entity class")
-        }
-    }
-}
-
 #[derive(Debug)]
 struct UnassignedDeclSite {
     file_idx: usize,
@@ -512,122 +329,41 @@ struct UnassignedDeclSite {
     label: String,
 }
 
-fn collect_unassigned_and_validate_assigned_dcs(
-    workspace: &ValidatedWorkspace,
+fn scan_unassigned_via_bridge(
     files: &[DiscoveredStagelFile],
     only_structs: bool,
 ) -> Result<Vec<UnassignedDeclSite>> {
-    // Process files in deterministic `files` order so allocated IDs follow
-    // lexicographical file order and top-to-bottom declaration order.
-    let mut vm_by_file_idx: BTreeMap<usize, &ValidatedModule> = BTreeMap::new();
-    for vm in &workspace.modules {
-        vm_by_file_idx.insert(vm.input_index, vm);
+    let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> = files
+        .iter()
+        .map(|f| {
+            (
+                std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                std::sync::Arc::from(f.source.as_bytes()),
+            )
+        })
+        .collect();
+    let (ok, unassigned, err_utf8) =
+        stager_host_bridge::scan_unassigned(&raw_files, only_structs);
+    if !ok {
+        bail!("{}", String::from_utf8_lossy(&err_utf8));
     }
-
-    let (struct_dcs, nominal_dcs) = build_workspace_type_dcs(workspace);
-    let mut seen_dc_ids: HashMap<DcChar, String> = HashMap::new();
-    let mut unassigned = Vec::new();
-
-    for (&fidx, &vm) in &vm_by_file_idx {
-        let fmeta = files.get(fidx).context("Invalid file index")?;
-        // Reason for fallback: validated namespace modules always set namespace_key above.
-        let ns_key = vm.namespace_key.as_deref().unwrap_or("");
-
-        for item in &vm.module.items {
-            let (name, span, dc_opt, pub_dc_syntax) = match item {
-                TopDecl::Routine(r) => {
-                    (r.name.as_str(), r.span, r.dc_id, r.pub_dc_syntax)
-                }
-                TopDecl::Value(v) => {
-                    (v.name.as_str(), v.span, v.dc_id, v.pub_dc_syntax)
-                }
-                TopDecl::Struct(s) => {
-                    (s.name.as_str(), s.span, s.dc_id, s.pub_dc_syntax)
-                }
-                TopDecl::BrandType(b) => {
-                    (b.name.as_str(), b.span, b.dc_id, b.pub_dc_syntax)
-                }
-                TopDecl::NamedStruct(s) => {
-                    (s.name.as_str(), s.span, s.dc_id, s.pub_dc_syntax)
-                }
-                TopDecl::Enum(e) => {
-                    (e.name.as_str(), e.span, e.dc_id, e.pub_dc_syntax)
-                }
-                TopDecl::Comment(_) => continue,
-            };
-            let loc_desc =
-                format!("{} ({ns_key}::{name})", fmeta.repo_rel_path);
-
-            if let Some(dc) = dc_opt {
-                if let Some(prev) = seen_dc_ids.insert(dc, loc_desc.clone()) {
-                    bail!(
-                        "Duplicate StageL Dc identity '{}' shared by {prev} and {loc_desc}",
-                        format_dc_shorthand(dc)
-                    );
-                }
-                let dc_sh = DcShorthand::from_global_id(dc.to_u128());
-                if pub_dc_syntax {
-                    ensure!(
-                        matches!(
-                            dc_sh,
-                            DcShorthand::Short(_) | DcShorthand::Format(_)
-                        ),
-                        "'pub dc/{dc_sh}' in {loc_desc} must target a Short or Format Dc"
-                    );
-                } else {
-                    let DcShorthand::Long(nid) = dc_sh else {
-                        bail!(
-                            "': @dc {dc_sh}' on {loc_desc} must be a System-block 'l<id>' node ID (use 'pub dc/{dc_sh}' for Short/Format Dcs)"
-                        );
-                    };
-                    ensure!(
-                        (SYSTEM_REGION_START..=SYSTEM_REGION_END)
-                            .contains(&nid),
-                        "': @dc l{nid}' on {loc_desc} is outside System region ({SYSTEM_REGION_START}..={SYSTEM_REGION_END})"
-                    );
-                }
-            } else {
-                ensure!(
-                    !pub_dc_syntax,
-                    "Missing target Dc on 'pub dc/...' declaration in {loc_desc}"
-                );
-                if only_structs
-                    && !matches!(
-                        item,
-                        TopDecl::Struct(_)
-                            | TopDecl::NamedStruct(_)
-                            | TopDecl::BrandType(_)
-                            | TopDecl::Enum(_)
-                    )
-                {
-                    continue;
-                }
-                let class_spec = match item {
-                    TopDecl::Value(v) => {
-                        let rewritten_val = TopDecl::Value(TopValueDecl {
-                            ty: rewrite_type_to_struct_dcs(
-                                &v.ty,
-                                vm,
-                                &struct_dcs,
-                                &nominal_dcs,
-                            ),
-                            ..v.clone()
-                        });
-                        class_value_spec_for_top_decl(&rewritten_val)?
-                    }
-                    other => class_value_spec_for_top_decl(other)?,
-                };
-                unassigned.push(UnassignedDeclSite {
-                    file_idx: fidx,
-                    one_based_line: span.line,
-                    class_spec,
-                    label: format!("{ns_key}::{name}"),
-                });
-            }
-        }
+    let mut out = Vec::with_capacity(unassigned.len());
+    for (fidx_u64, line_u64, class_dctf, label_utf8) in unassigned.iter() {
+        let file_idx =
+            usize::try_from(*fidx_u64).context("File index exceeds usize")?;
+        let one_based_line =
+            usize::try_from(*line_u64).context("Line number exceeds usize")?;
+        let class_shs = decode_dctf_to_shorthands(class_dctf)?;
+        let class_spec = class_value_spec_from_shorthands(class_shs)?;
+        let label = String::from_utf8(label_utf8.to_vec())?;
+        out.push(UnassignedDeclSite {
+            file_idx,
+            one_based_line,
+            class_spec,
+            label,
+        });
     }
-
-    Ok(unassigned)
+    Ok(out)
 }
 
 fn insert_dc_directives_into_source(
@@ -637,37 +373,20 @@ fn insert_dc_directives_into_source(
     if insertions_one_based_line_to_id.is_empty() {
         return Ok(original.to_owned());
     }
-    let lines: Vec<&str> = original.split('\n').collect();
-    for &line_no in insertions_one_based_line_to_id.keys() {
-        ensure!(
-            line_no >= 1 && line_no <= lines.len(),
-            "Invalid declaration line {line_no} (file has {} lines)",
-            lines.len()
-        );
+    let mut ins_vec = Vec::with_capacity(insertions_one_based_line_to_id.len());
+    for (&ln, &eid) in insertions_one_based_line_to_id {
+        let ln_u64 = u64::try_from(ln).context("Line number exceeds u64")?;
+        ins_vec.push((ln_u64, std::sync::Arc::from(eid.to_string().into_bytes())));
     }
-
-    let mut out = String::with_capacity(original.len().saturating_add(
-        insertions_one_based_line_to_id.len().saturating_mul(24),
-    ));
-    for (idx, &raw_line) in lines.iter().enumerate() {
-        let one_based = idx.saturating_add(1);
-        if let Some(&entity_id) =
-            insertions_one_based_line_to_id.get(&one_based)
-        {
-            out.push_str(": @dc l");
-            out.push_str(&entity_id.to_string());
-            if raw_line.ends_with('\r') {
-                out.push_str("\r\n");
-            } else {
-                out.push('\n');
-            }
-        }
-        out.push_str(raw_line);
-        if idx.saturating_add(1) < lines.len() {
-            out.push('\n');
-        }
+    let (ok, upd_bytes) = stager_host_bridge::insert_dc_directives(
+        original.as_bytes(),
+        &ins_vec,
+    );
+    if !ok {
+        bail!("{}", String::from_utf8_lossy(&upd_bytes));
     }
-    Ok(out)
+    String::from_utf8(upd_bytes.to_vec())
+        .context("Updated source after ': @dc' insertion is not valid UTF-8")
 }
 
 #[derive(Debug, Clone)]
@@ -876,10 +595,8 @@ pub fn check_stagel_files_need_no_dc_updates(repo_root: &Path) -> Result<()> {
         }
     }
     let files = discover_stagel_namespace_files(&data_dir)?;
-    let workspace = parse_validate_and_test_stagel_files(&files)?;
-    let unassigned = collect_unassigned_and_validate_assigned_dcs(
-        &workspace, &files, false,
-    )?;
+    let _workspace = parse_validate_and_test_stagel_files(&files)?;
+    let unassigned = scan_unassigned_via_bridge(&files, false)?;
     if let Some(first) = unassigned.first() {
         let fmeta = files.get(first.file_idx).context("Invalid file index")?;
         bail!(
@@ -1018,16 +735,16 @@ pub fn assign_and_update_stagel_dc_ids(
 
     let mut total_entities_allocated = 0usize;
     let mut touched_file_indices = BTreeSet::new();
+    let mut validated_current = false;
 
     // Allocate positional `struct` entities first so any unassigned `TopDecl::Value`
     // whose type references a new struct encodes `[303 l<struct_id>]` in its entity class.
     for only_structs in [true, false] {
-        let workspace = parse_validate_and_test_stagel_files(&files)?;
-        let unassigned = collect_unassigned_and_validate_assigned_dcs(
-            &workspace,
-            &files,
-            only_structs,
-        )?;
+        if !validated_current {
+            let _workspace = parse_validate_and_test_stagel_files(&files)?;
+            validated_current = true;
+        }
+        let unassigned = scan_unassigned_via_bridge(&files, only_structs)?;
         if unassigned.is_empty() {
             continue;
         }
@@ -1055,12 +772,8 @@ pub fn assign_and_update_stagel_dc_ids(
                 fmeta.source = preview;
                 fmeta.raw_bytes = fmeta.source.as_bytes().to_vec();
             }
-            let dry_ws = parse_validate_and_test_stagel_files(&dry_files)?;
-            let dry_rem = collect_unassigned_and_validate_assigned_dcs(
-                &dry_ws,
-                &dry_files,
-                only_structs,
-            )?;
+            let _dry_ws = parse_validate_and_test_stagel_files(&dry_files)?;
+            let dry_rem = scan_unassigned_via_bridge(&dry_files, only_structs)?;
             ensure!(
                 dry_rem.is_empty(),
                 "Internal error: {} StageL items remained unassigned in dry-run ': @dc' insertion",
@@ -1106,12 +819,9 @@ pub fn assign_and_update_stagel_dc_ids(
             }
             touched_file_indices.insert(fidx);
         }
-        let revalidated_ws = parse_validate_and_test_stagel_files(&files)?;
-        let remaining = collect_unassigned_and_validate_assigned_dcs(
-            &revalidated_ws,
-            &files,
-            only_structs,
-        )?;
+        let _revalidated_ws = parse_validate_and_test_stagel_files(&files)?;
+        validated_current = true;
+        let remaining = scan_unassigned_via_bridge(&files, only_structs)?;
         ensure!(
             remaining.is_empty(),
             "Internal error: {} StageL items remained unassigned after ': @dc' insertion",
@@ -1150,14 +860,14 @@ pub fn assign_stagel_dc_ids_in_memory(
 ) -> Result<(Vec<LedgerNode>, StagelAllocStats)> {
     let mut total_entities_allocated = 0usize;
     let mut touched_file_indices = BTreeSet::new();
+    let mut validated_current = false;
 
     for only_structs in [true, false] {
-        let workspace = parse_validate_and_test_stagel_files(files)?;
-        let unassigned = collect_unassigned_and_validate_assigned_dcs(
-            &workspace,
-            files,
-            only_structs,
-        )?;
+        if !validated_current {
+            let _workspace = parse_validate_and_test_stagel_files(files)?;
+            validated_current = true;
+        }
+        let unassigned = scan_unassigned_via_bridge(files, only_structs)?;
         if unassigned.is_empty() {
             continue;
         }
@@ -1187,8 +897,12 @@ pub fn assign_stagel_dc_ids_in_memory(
             fmeta.raw_bytes = fmeta.source.as_bytes().to_vec();
             touched_file_indices.insert(fidx);
         }
+        validated_current = false;
         total_entities_allocated =
             total_entities_allocated.saturating_add(allocated_ids.len());
+    }
+    if !validated_current {
+        let _workspace = parse_validate_and_test_stagel_files(files)?;
     }
 
     Ok((
@@ -1198,1127 +912,6 @@ pub fn assign_stagel_dc_ids_in_memory(
             files_updated: touched_file_indices.len(),
         },
     ))
-}
-
-struct DeclRewriteMaps<'a> {
-    vm: &'a ValidatedModule,
-    all_struct_dcs: &'a HashMap<(Option<String>, String), DcChar>,
-    all_nominal_dcs: &'a HashMap<(Option<String>, String), DcChar>,
-    value_dcs_by_span: HashMap<(usize, usize), DcChar>,
-    routine_dcs_by_span: HashMap<(usize, usize), DcChar>,
-    struct_dcs_by_span: HashMap<(usize, usize), DcChar>,
-    named_struct_dcs_by_span: HashMap<(usize, usize), DcChar>,
-    enum_dcs_by_span: HashMap<(usize, usize), DcChar>,
-}
-
-impl DeclRewriteMaps<'_> {
-    fn rewrite_type(&self, ty: &StageLType) -> StageLType {
-        rewrite_type_to_struct_dcs(
-            ty,
-            self.vm,
-            self.all_struct_dcs,
-            self.all_nominal_dcs,
-        )
-    }
-}
-
-#[derive(Default)]
-struct LexicalShadowScope {
-    values: HashSet<String>,
-    routines: HashSet<String>,
-}
-
-struct LexicalShadows {
-    layers: Vec<LexicalShadowScope>,
-}
-
-impl LexicalShadows {
-    fn new() -> Self {
-        Self { layers: Vec::new() }
-    }
-
-    fn has_value(&self, name: &str) -> bool {
-        self.layers.iter().any(|l| l.values.contains(name))
-    }
-
-    fn has_routine(&self, name: &str) -> bool {
-        self.layers.iter().any(|l| l.routines.contains(name))
-    }
-}
-
-fn rewrite_top_decl_refs_to_dc(
-    decl: &TopDecl,
-    maps: &DeclRewriteMaps<'_>,
-) -> TopDecl {
-    match decl {
-        TopDecl::Value(v) => {
-            let mut shadows = LexicalShadows::new();
-            TopDecl::Value(TopValueDecl {
-                is_pub: v.is_pub,
-                pub_dc_syntax: v.pub_dc_syntax,
-                dc_id: v.dc_id,
-                ty: maps.rewrite_type(&v.ty),
-                name: v.name.clone(),
-                value: rewrite_expr_refs(&v.value, maps, &mut shadows),
-                comments_before: v.comments_before.clone(),
-                span: v.span,
-            })
-        }
-        TopDecl::Routine(r) => {
-            let mut shadows = LexicalShadows::new();
-            TopDecl::Routine(rewrite_routine_refs(r, maps, &mut shadows))
-        }
-        TopDecl::Struct(s) => TopDecl::Struct(PositionalStructDecl {
-            is_pub: s.is_pub,
-            pub_dc_syntax: s.pub_dc_syntax,
-            dc_id: s.dc_id,
-            name: s.name.clone(),
-            fields: s.fields.iter().map(|f| maps.rewrite_type(f)).collect(),
-            inline_body: s.inline_body,
-            comments_before: s.comments_before.clone(),
-            span: s.span,
-        }),
-        TopDecl::BrandType(b) => TopDecl::BrandType(BrandTypeDecl {
-            is_pub: b.is_pub,
-            pub_dc_syntax: b.pub_dc_syntax,
-            is_opaque: b.is_opaque,
-            dc_id: b.dc_id,
-            inner_ty: maps.rewrite_type(&b.inner_ty),
-            name: b.name.clone(),
-            comments_before: b.comments_before.clone(),
-            span: b.span,
-        }),
-        TopDecl::NamedStruct(s) => TopDecl::NamedStruct(NamedStructDecl {
-            is_pub: s.is_pub,
-            pub_dc_syntax: s.pub_dc_syntax,
-            dc_id: s.dc_id,
-            name: s.name.clone(),
-            fields: s
-                .fields
-                .iter()
-                .map(|f| NamedFieldDecl {
-                    ty: maps.rewrite_type(&f.ty),
-                    name: f.name.clone(),
-                    comments_before: f.comments_before.clone(),
-                    span: f.span,
-                })
-                .collect(),
-            inline_body: s.inline_body,
-            comments_before: s.comments_before.clone(),
-            span: s.span,
-        }),
-        TopDecl::Enum(e) => TopDecl::Enum(EnumDecl {
-            is_pub: e.is_pub,
-            pub_dc_syntax: e.pub_dc_syntax,
-            dc_id: e.dc_id,
-            name: e.name.clone(),
-            variants: e
-                .variants
-                .iter()
-                .map(|v| EnumVariantDecl {
-                    name: v.name.clone(),
-                    payload: v.payload.as_ref().map(|p| maps.rewrite_type(p)),
-                    comments_before: v.comments_before.clone(),
-                    span: v.span,
-                })
-                .collect(),
-            inline_body: e.inline_body,
-            comments_before: e.comments_before.clone(),
-            span: e.span,
-        }),
-        TopDecl::Comment(c) => TopDecl::Comment(c.clone()),
-    }
-}
-
-fn rewrite_anon_routine_refs(
-    r: &crate::stagel3::ast::AnonRoutine,
-    maps: &DeclRewriteMaps<'_>,
-    shadows: &mut LexicalShadows,
-) -> crate::stagel3::ast::AnonRoutine {
-    let mut param_layer = LexicalShadowScope::default();
-    for p in &r.params {
-        param_layer.values.insert(p.name.clone());
-    }
-    shadows.layers.push(param_layer);
-    let rewritten_body = rewrite_expr_refs(&r.body, maps, shadows);
-    let _ = shadows.layers.pop();
-    crate::stagel3::ast::AnonRoutine {
-        return_type: maps.rewrite_type(&r.return_type),
-        params: r
-            .params
-            .iter()
-            .map(|p| Param {
-                ty: maps.rewrite_type(&p.ty),
-                name: p.name.clone(),
-                span: p.span,
-            })
-            .collect(),
-        is_slurpy: r.is_slurpy,
-        body: rewritten_body,
-        span: r.span,
-    }
-}
-
-fn rewrite_routine_refs(
-    r: &RoutineDecl,
-    maps: &DeclRewriteMaps<'_>,
-    shadows: &mut LexicalShadows,
-) -> RoutineDecl {
-    let mut param_layer = LexicalShadowScope::default();
-    for p in &r.params {
-        param_layer.values.insert(p.name.clone());
-    }
-    shadows.layers.push(param_layer);
-
-    let rewritten_tests: Vec<TestBlock> = r
-        .tests
-        .iter()
-        .map(|tb| TestBlock {
-            label: tb.label.clone(),
-            cases: tb
-                .cases
-                .iter()
-                .map(|tc| TestCase {
-                    inputs: tc
-                        .inputs
-                        .iter()
-                        .map(|inp| rewrite_expr_refs(inp, maps, shadows))
-                        .collect(),
-                    expected: match &tc.expected {
-                        TestExpected::Expr(e) => TestExpected::Expr(
-                            rewrite_expr_refs(e, maps, shadows),
-                        ),
-                        TestExpected::Fault(sp) => TestExpected::Fault(*sp),
-                        TestExpected::Void(sp) => TestExpected::Void(*sp),
-                    },
-                    span: tc.span,
-                })
-                .collect(),
-            span: tb.span,
-        })
-        .collect();
-
-    let rewritten_body = rewrite_expr_refs(&r.body, maps, shadows);
-    let _ = shadows.layers.pop();
-
-    RoutineDecl {
-        is_pub: r.is_pub,
-        pub_dc_syntax: r.pub_dc_syntax,
-        dc_id: r.dc_id,
-        return_type: maps.rewrite_type(&r.return_type),
-        name: r.name.clone(),
-        params: r
-            .params
-            .iter()
-            .map(|p| Param {
-                ty: maps.rewrite_type(&p.ty),
-                name: p.name.clone(),
-                span: p.span,
-            })
-            .collect(),
-        is_slurpy: r.is_slurpy,
-        tests: rewritten_tests,
-        body: rewritten_body,
-        inline_body: r.inline_body,
-        comments_before: r.comments_before.clone(),
-        span: r.span,
-    }
-}
-
-fn rewrite_expr_refs(
-    expr: &Expr,
-    maps: &DeclRewriteMaps<'_>,
-    shadows: &mut LexicalShadows,
-) -> Expr {
-    match expr {
-        Expr::Bool { .. } | Expr::Int { .. } | Expr::Bytes { .. } => {
-            expr.clone()
-        }
-        Expr::List {
-            elem_ty,
-            elements,
-            span,
-        } => Expr::List {
-            elem_ty: maps.rewrite_type(elem_ty),
-            elements: elements
-                .iter()
-                .map(|e| rewrite_expr_refs(e, maps, shadows))
-                .collect(),
-            span: *span,
-        },
-        Expr::BufNew {
-            elem_ty,
-            capacity,
-            span,
-        } => Expr::BufNew {
-            elem_ty: maps.rewrite_type(elem_ty),
-            capacity: Box::new(rewrite_expr_refs(capacity, maps, shadows)),
-            span: *span,
-        },
-        Expr::ValueRef { ty, target, span } => {
-            let new_target = match target {
-                SymbolTarget::Ident(name) if !shadows.has_value(name) => {
-                    if let Some(&dc) =
-                        maps.value_dcs_by_span.get(&(span.line, span.col))
-                    {
-                        SymbolTarget::Dc(dc)
-                    } else {
-                        SymbolTarget::Ident(name.clone())
-                    }
-                }
-                other => other.clone(),
-            };
-            Expr::ValueRef {
-                ty: ty.as_ref().map(|t| maps.rewrite_type(t)),
-                target: new_target,
-                span: *span,
-            }
-        }
-        Expr::Let {
-            ty,
-            name,
-            init,
-            span,
-        } => {
-            let new_init = init
-                .as_ref()
-                .map(|e| Box::new(rewrite_expr_refs(e, maps, shadows)));
-            if let Some(top) = shadows.layers.last_mut() {
-                top.values.insert(name.clone());
-            }
-            Expr::Let {
-                ty: maps.rewrite_type(ty),
-                name: name.clone(),
-                init: new_init,
-                span: *span,
-            }
-        }
-        Expr::Const {
-            ty,
-            name,
-            dc_id,
-            value,
-            span,
-        } => {
-            let new_val = Box::new(rewrite_expr_refs(value, maps, shadows));
-            if let Some(top) = shadows.layers.last_mut() {
-                top.values.insert(name.clone());
-            }
-            Expr::Const {
-                ty: maps.rewrite_type(ty),
-                name: name.clone(),
-                dc_id: *dc_id,
-                value: new_val,
-                span: *span,
-            }
-        }
-        Expr::Set {
-            ty,
-            name,
-            value,
-            span,
-        } => Expr::Set {
-            ty: ty.as_ref().map(|t| maps.rewrite_type(t)),
-            name: name.clone(),
-            value: Box::new(rewrite_expr_refs(value, maps, shadows)),
-            span: *span,
-        },
-        Expr::RoutineDecl(nr) => {
-            Expr::RoutineDecl(Box::new(rewrite_routine_refs(nr, maps, shadows)))
-        }
-        Expr::AnonRoutine(ar) => Expr::AnonRoutine(Box::new(
-            rewrite_anon_routine_refs(ar, maps, shadows),
-        )),
-        Expr::InlineCall {
-            routine,
-            args,
-            span,
-        } => {
-            let new_args = args
-                .iter()
-                .map(|a| rewrite_expr_refs(a, maps, shadows))
-                .collect();
-            let new_routine =
-                Box::new(rewrite_anon_routine_refs(routine, maps, shadows));
-            Expr::InlineCall {
-                routine: new_routine,
-                args: new_args,
-                span: *span,
-            }
-        }
-        Expr::Call { target, args, span } => {
-            let new_target = match target {
-                SymbolTarget::Ident(name) if !shadows.has_routine(name) => {
-                    if let Some(&dc) =
-                        maps.routine_dcs_by_span.get(&(span.line, span.col))
-                    {
-                        SymbolTarget::Dc(dc)
-                    } else {
-                        SymbolTarget::Ident(name.clone())
-                    }
-                }
-                other => other.clone(),
-            };
-            let new_args = args
-                .iter()
-                .map(|a| rewrite_expr_refs(a, maps, shadows))
-                .collect();
-            Expr::Call {
-                target: new_target,
-                args: new_args,
-                span: *span,
-            }
-        }
-        Expr::Block { stmts, span } => {
-            let mut block_layer = LexicalShadowScope::default();
-            for item in stmts {
-                if let BlockItem::Expr(Expr::RoutineDecl(nr)) = item {
-                    block_layer.routines.insert(nr.name.clone());
-                }
-            }
-            shadows.layers.push(block_layer);
-            let mut out_stmts = Vec::with_capacity(stmts.len());
-            for item in stmts {
-                match item {
-                    BlockItem::Comment(c) => {
-                        out_stmts.push(BlockItem::Comment(c.clone()));
-                    }
-                    BlockItem::Expr(e) => {
-                        out_stmts.push(BlockItem::Expr(rewrite_expr_refs(
-                            e, maps, shadows,
-                        )));
-                    }
-                }
-            }
-            let _ = shadows.layers.pop();
-            Expr::Block {
-                stmts: out_stmts,
-                span: *span,
-            }
-        }
-        Expr::If {
-            cond,
-            then_branch,
-            else_branch,
-            span,
-        } => Expr::If {
-            cond: Box::new(rewrite_expr_refs(cond, maps, shadows)),
-            then_branch: Box::new(rewrite_expr_refs(
-                then_branch,
-                maps,
-                shadows,
-            )),
-            else_branch: Box::new(rewrite_expr_refs(
-                else_branch,
-                maps,
-                shadows,
-            )),
-            span: *span,
-        },
-        Expr::While { cond, body, span } => Expr::While {
-            cond: Box::new(rewrite_expr_refs(cond, maps, shadows)),
-            body: Box::new(rewrite_expr_refs(body, maps, shadows)),
-            span: *span,
-        },
-        Expr::ForEach {
-            elem_ty,
-            elem_name,
-            list,
-            body,
-            span,
-        } => {
-            let new_list = Box::new(rewrite_expr_refs(list, maps, shadows));
-            let mut iter_layer = LexicalShadowScope::default();
-            iter_layer.values.insert(elem_name.clone());
-            shadows.layers.push(iter_layer);
-            let new_body = Box::new(rewrite_expr_refs(body, maps, shadows));
-            let _ = shadows.layers.pop();
-            Expr::ForEach {
-                elem_ty: maps.rewrite_type(elem_ty),
-                elem_name: elem_name.clone(),
-                list: new_list,
-                body: new_body,
-                span: *span,
-            }
-        }
-        Expr::Break { .. }
-        | Expr::Continue { .. }
-        | Expr::Fault { .. }
-        | Expr::Nop { .. } => expr.clone(),
-        Expr::Return { value, span } => Expr::Return {
-            value: value
-                .as_ref()
-                .map(|v| Box::new(rewrite_expr_refs(v, maps, shadows))),
-            span: *span,
-        },
-        Expr::Unary { op, operand, span } => Expr::Unary {
-            op: *op,
-            operand: Box::new(rewrite_expr_refs(operand, maps, shadows)),
-            span: *span,
-        },
-        Expr::Binary {
-            op,
-            left,
-            right,
-            span,
-        } => Expr::Binary {
-            op: *op,
-            left: Box::new(rewrite_expr_refs(left, maps, shadows)),
-            right: Box::new(rewrite_expr_refs(right, maps, shadows)),
-            span: *span,
-        },
-        Expr::Ternary {
-            op,
-            first,
-            second,
-            third,
-            span,
-        } => Expr::Ternary {
-            op: *op,
-            first: Box::new(rewrite_expr_refs(first, maps, shadows)),
-            second: Box::new(rewrite_expr_refs(second, maps, shadows)),
-            third: Box::new(rewrite_expr_refs(third, maps, shadows)),
-            span: *span,
-        },
-        Expr::Conv {
-            total,
-            expr: inner,
-            target_ty,
-            span,
-        } => Expr::Conv {
-            total: *total,
-            expr: Box::new(rewrite_expr_refs(inner, maps, shadows)),
-            target_ty: maps.rewrite_type(target_ty),
-            span: *span,
-        },
-        Expr::Bitcast {
-            expr: inner,
-            target_ty,
-            span,
-        } => Expr::Bitcast {
-            expr: Box::new(rewrite_expr_refs(inner, maps, shadows)),
-            target_ty: maps.rewrite_type(target_ty),
-            span: *span,
-        },
-        Expr::TupleNew { elements, span } => Expr::TupleNew {
-            elements: elements
-                .iter()
-                .map(|e| rewrite_expr_refs(e, maps, shadows))
-                .collect(),
-            span: *span,
-        },
-        Expr::StructNew {
-            target,
-            fields,
-            span,
-        } => {
-            let new_target = match target {
-                SymbolTarget::Ident(_) => {
-                    if let Some(&dc) =
-                        maps.struct_dcs_by_span.get(&(span.line, span.col))
-                    {
-                        SymbolTarget::Dc(dc)
-                    } else {
-                        target.clone()
-                    }
-                }
-                other => other.clone(),
-            };
-            Expr::StructNew {
-                target: new_target,
-                fields: fields
-                    .iter()
-                    .map(|f| rewrite_expr_refs(f, maps, shadows))
-                    .collect(),
-                span: *span,
-            }
-        }
-        Expr::Field { index, base, span } => Expr::Field {
-            index: *index,
-            base: Box::new(rewrite_expr_refs(base, maps, shadows)),
-            span: *span,
-        },
-        Expr::With {
-            index,
-            base,
-            value,
-            span,
-        } => Expr::With {
-            index: *index,
-            base: Box::new(rewrite_expr_refs(base, maps, shadows)),
-            value: Box::new(rewrite_expr_refs(value, maps, shadows)),
-            span: *span,
-        },
-        Expr::DctsString { .. }
-        | Expr::DcLit { .. }
-        | Expr::ErrorTag { .. } => expr.clone(),
-        Expr::NamedStructNew {
-            target,
-            fields,
-            span,
-        } => {
-            let new_target = match target {
-                SymbolTarget::Ident(_) => {
-                    if let Some(&dc) = maps
-                        .named_struct_dcs_by_span
-                        .get(&(span.line, span.col))
-                    {
-                        SymbolTarget::Dc(dc)
-                    } else {
-                        target.clone()
-                    }
-                }
-                other @ SymbolTarget::Dc(_) => other.clone(),
-            };
-            Expr::NamedStructNew {
-                target: new_target,
-                fields: fields
-                    .iter()
-                    .map(|(fname, fexpr, fspan)| {
-                        (
-                            fname.clone(),
-                            rewrite_expr_refs(fexpr, maps, shadows),
-                            *fspan,
-                        )
-                    })
-                    .collect(),
-                span: *span,
-            }
-        }
-        Expr::EnumVariant {
-            enum_ty,
-            variant,
-            payload,
-            span,
-        } => {
-            let new_enum_ty = match enum_ty {
-                StructTypeRef::Ident(_) => {
-                    if let Some(&dc) =
-                        maps.enum_dcs_by_span.get(&(span.line, span.col))
-                    {
-                        StructTypeRef::Dc(dc)
-                    } else {
-                        enum_ty.clone()
-                    }
-                }
-                StructTypeRef::Canonical { namespace, name } => {
-                    if let Some(&dc) = maps
-                        .all_nominal_dcs
-                        .get(&(namespace.clone(), name.clone()))
-                    {
-                        StructTypeRef::Dc(dc)
-                    } else {
-                        enum_ty.clone()
-                    }
-                }
-                other @ StructTypeRef::Dc(_) => other.clone(),
-            };
-            Expr::EnumVariant {
-                enum_ty: new_enum_ty,
-                variant: variant.clone(),
-                payload: payload
-                    .as_ref()
-                    .map(|p| Box::new(rewrite_expr_refs(p, maps, shadows))),
-                span: *span,
-            }
-        }
-        Expr::OptionNone { inner_ty, span } => Expr::OptionNone {
-            inner_ty: maps.rewrite_type(inner_ty),
-            span: *span,
-        },
-        Expr::OptionSome {
-            inner_ty,
-            value,
-            span,
-        } => Expr::OptionSome {
-            inner_ty: maps.rewrite_type(inner_ty),
-            value: Box::new(rewrite_expr_refs(value, maps, shadows)),
-            span: *span,
-        },
-        Expr::ResultOk { ok_ty, value, span } => Expr::ResultOk {
-            ok_ty: maps.rewrite_type(ok_ty),
-            value: Box::new(rewrite_expr_refs(value, maps, shadows)),
-            span: *span,
-        },
-        Expr::ResultErr { ok_ty, error, span } => Expr::ResultErr {
-            ok_ty: maps.rewrite_type(ok_ty),
-            error: Box::new(rewrite_expr_refs(error, maps, shadows)),
-            span: *span,
-        },
-        Expr::NamedField { base, field, span } => Expr::NamedField {
-            base: Box::new(rewrite_expr_refs(base, maps, shadows)),
-            field: field.clone(),
-            span: *span,
-        },
-        Expr::NamedWith {
-            base,
-            field,
-            value,
-            span,
-        } => Expr::NamedWith {
-            base: Box::new(rewrite_expr_refs(base, maps, shadows)),
-            field: field.clone(),
-            value: Box::new(rewrite_expr_refs(value, maps, shadows)),
-            span: *span,
-        },
-        Expr::WrapNominal {
-            expr: inner,
-            target_ty,
-            span,
-        } => Expr::WrapNominal {
-            expr: Box::new(rewrite_expr_refs(inner, maps, shadows)),
-            target_ty: maps.rewrite_type(target_ty),
-            span: *span,
-        },
-        Expr::UnwrapNominal { expr: inner, span } => Expr::UnwrapNominal {
-            expr: Box::new(rewrite_expr_refs(inner, maps, shadows)),
-            span: *span,
-        },
-        Expr::Match {
-            scrutinee,
-            arms,
-            fallback,
-            span,
-        } => {
-            let new_scrutinee =
-                Box::new(rewrite_expr_refs(scrutinee, maps, shadows));
-            let mut new_arms = Vec::with_capacity(arms.len());
-            for arm in arms {
-                let (new_binding, new_body) = if let Some((bty, bname, bsp)) =
-                    &arm.binding
-                {
-                    let mut arm_layer = LexicalShadowScope::default();
-                    arm_layer.values.insert(bname.clone());
-                    shadows.layers.push(arm_layer);
-                    let body = rewrite_expr_refs(&arm.body, maps, shadows);
-                    let _ = shadows.layers.pop();
-                    (Some((maps.rewrite_type(bty), bname.clone(), *bsp)), body)
-                } else {
-                    (None, rewrite_expr_refs(&arm.body, maps, shadows))
-                };
-                new_arms.push(MatchArm {
-                    variant: arm.variant.clone(),
-                    binding: new_binding,
-                    body: new_body,
-                    comments_before: arm.comments_before.clone(),
-                    span: arm.span,
-                });
-            }
-            let new_fallback = fallback
-                .as_ref()
-                .map(|fb| Box::new(rewrite_expr_refs(fb, maps, shadows)));
-            Expr::Match {
-                scrutinee: new_scrutinee,
-                arms: new_arms,
-                fallback: new_fallback,
-                span: *span,
-            }
-        }
-        Expr::Propagate { expr: inner, span } => Expr::Propagate {
-            expr: Box::new(rewrite_expr_refs(inner, maps, shadows)),
-            span: *span,
-        },
-    }
-}
-
-/// Compiles `files` into `desired` (populating `allocated_entities`, `single_properties`,
-/// `single_property_contexts`, and `multi_properties` with self-contained StageL Token Dcs).
-pub(crate) fn compile_stagel_files_into_desired_state(
-    files: &[DiscoveredStagelFile],
-    desired: &mut DesiredDatasetState,
-) -> Result<()> {
-    if files.is_empty() {
-        return Ok(());
-    }
-    let workspace = parse_validate_and_test_stagel_files(files)?;
-    let unassigned =
-        collect_unassigned_and_validate_assigned_dcs(&workspace, files, false)?;
-    if let Some(first) = unassigned.first() {
-        let fmeta = files.get(first.file_idx).context("Invalid file index")?;
-        bail!(
-            "StageL declaration '{}' in {} (line {}) is missing ': @dc l<id>' during ledger reconciliation",
-            first.label,
-            fmeta.repo_rel_path,
-            first.one_based_line
-        );
-    }
-
-    let (all_struct_dcs, all_nominal_dcs) =
-        build_workspace_type_dcs(&workspace);
-
-    for vm in &workspace.modules {
-        let ns_segs =
-            vm.module.namespace.as_ref().context(
-                "Expected namespace segments on staged StageL module",
-            )?;
-        let ns_key = ns_segs.join("/");
-        let fp_chars = encode_filepath_dc_tokens(ns_segs)?;
-        let fp_shorthands: Vec<DcShorthand> = fp_chars
-            .iter()
-            .map(|c| DcShorthand::from_global_id(c.to_u128()))
-            .collect();
-        let ns_ctx_spec = ValueSpec::ValueNode {
-            tokens: fp_shorthands,
-            comment: format!("FilePath {ns_key:?}"),
-        };
-
-        let mut local_value_dcs: HashMap<ValueKey, DcChar> = HashMap::new();
-        let mut local_routine_dcs: HashMap<RoutineKey, DcChar> = HashMap::new();
-        for item in &vm.module.items {
-            match item {
-                TopDecl::Value(v) => {
-                    let dc = v.dc_id.with_context(|| {
-                        format!("Missing Dc on '{}::{}'", ns_key, v.name)
-                    })?;
-                    local_value_dcs.insert(vm.value_key(v), dc);
-                }
-                TopDecl::Routine(r) => {
-                    let dc = r.dc_id.with_context(|| {
-                        format!("Missing Dc on '{}::{}'", ns_key, r.name)
-                    })?;
-                    local_routine_dcs.insert(vm.routine_key(r), dc);
-                }
-                TopDecl::Struct(s) => {
-                    let _ = s.dc_id.with_context(|| {
-                        format!("Missing Dc on '{}::{}'", ns_key, s.name)
-                    })?;
-                }
-                TopDecl::BrandType(b) => {
-                    let _ = b.dc_id.with_context(|| {
-                        format!("Missing Dc on '{}::{}'", ns_key, b.name)
-                    })?;
-                }
-                TopDecl::NamedStruct(s) => {
-                    let _ = s.dc_id.with_context(|| {
-                        format!("Missing Dc on '{}::{}'", ns_key, s.name)
-                    })?;
-                }
-                TopDecl::Enum(e) => {
-                    let _ = e.dc_id.with_context(|| {
-                        format!("Missing Dc on '{}::{}'", ns_key, e.name)
-                    })?;
-                }
-                TopDecl::Comment(_) => {}
-            }
-        }
-
-        let mut value_dcs_by_span: HashMap<(usize, usize), DcChar> =
-            HashMap::with_capacity(vm.resolved_values.len());
-        for (&span_key, rv) in &vm.resolved_values {
-            let vkey = rv.value_key();
-            let target_dc = if rv.namespace.is_some() {
-                rv.dc_id.with_context(|| {
-                    format!(
-                        "Imported constant '{}/{}' in '{ns_key}' has no assigned Dc",
-                        vkey.ty, vkey.name
-                    )
-                })?
-            } else {
-                rv.dc_id
-                    .or_else(|| local_value_dcs.get(&vkey).copied())
-                    .with_context(|| {
-                        format!(
-                            "Local constant '{}/{}' in '{ns_key}' has no assigned Dc",
-                            vkey.ty, vkey.name
-                        )
-                    })?
-            };
-            value_dcs_by_span.insert(span_key, target_dc);
-        }
-
-        let mut routine_dcs_by_span: HashMap<(usize, usize), DcChar> =
-            HashMap::with_capacity(vm.resolved_calls.len());
-        for (&span_key, rc) in &vm.resolved_calls {
-            let rkey = rc.routine_key();
-            let target_dc = if rc.namespace.is_some() {
-                rc.sig.dc_id.with_context(|| {
-                    format!(
-                        "Imported routine '{}' in '{ns_key}' has no assigned Dc",
-                        rkey.name
-                    )
-                })?
-            } else {
-                rc.sig
-                    .dc_id
-                    .or_else(|| local_routine_dcs.get(&rkey).copied())
-                    .with_context(|| {
-                        format!(
-                            "Local routine '{}' in '{ns_key}' has no assigned Dc",
-                            rkey.name
-                        )
-                    })?
-            };
-            routine_dcs_by_span.insert(span_key, target_dc);
-        }
-
-        let mut struct_dcs_by_span: HashMap<(usize, usize), DcChar> =
-            HashMap::with_capacity(vm.resolved_structs.len());
-        for (&span_key, sdef) in &vm.resolved_structs {
-            let skey = (sdef.namespace.clone(), sdef.original_name.clone());
-            let target_dc = sdef
-                .dc_id
-                .or_else(|| all_struct_dcs.get(&skey).copied())
-                .with_context(|| {
-                    format!(
-                        "Struct '{}' in '{ns_key}' has no assigned Dc",
-                        sdef.original_name
-                    )
-                })?;
-            struct_dcs_by_span.insert(span_key, target_dc);
-        }
-
-        let mut named_struct_dcs_by_span: HashMap<(usize, usize), DcChar> =
-            HashMap::with_capacity(vm.resolved_named_structs.len());
-        for (&span_key, nsdef) in &vm.resolved_named_structs {
-            let skey = (nsdef.namespace.clone(), nsdef.original_name.clone());
-            let target_dc = nsdef
-                .dc_id
-                .or_else(|| all_struct_dcs.get(&skey).copied())
-                .with_context(|| {
-                    format!(
-                        "Named struct '{}' in '{ns_key}' has no assigned Dc",
-                        nsdef.original_name
-                    )
-                })?;
-            named_struct_dcs_by_span.insert(span_key, target_dc);
-        }
-
-        let mut enum_dcs_by_span: HashMap<(usize, usize), DcChar> =
-            HashMap::with_capacity(vm.resolved_enum_variants.len());
-        for (&span_key, ((enum_ns, enum_name), _)) in &vm.resolved_enum_variants
-        {
-            let ekey = (enum_ns.clone(), enum_name.clone());
-            let target_dc =
-                all_nominal_dcs.get(&ekey).copied().with_context(|| {
-                    format!(
-                        "Enum '{enum_name}' in '{ns_key}' has no assigned Dc"
-                    )
-                })?;
-            enum_dcs_by_span.insert(span_key, target_dc);
-        }
-
-        let maps = DeclRewriteMaps {
-            vm,
-            all_struct_dcs: &all_struct_dcs,
-            all_nominal_dcs: &all_nominal_dcs,
-            value_dcs_by_span,
-            routine_dcs_by_span,
-            struct_dcs_by_span,
-            named_struct_dcs_by_span,
-            enum_dcs_by_span,
-        };
-
-        for item in &vm.module.items {
-            let (item_name, is_pub, pub_dc_syntax, item_dc) = match item {
-                TopDecl::Value(v) => (
-                    v.name.as_str(),
-                    v.is_pub,
-                    v.pub_dc_syntax,
-                    v.dc_id.context("Missing Dc on validated StageL value")?,
-                ),
-                TopDecl::Routine(r) => (
-                    r.name.as_str(),
-                    r.is_pub,
-                    r.pub_dc_syntax,
-                    r.dc_id
-                        .context("Missing Dc on validated StageL routine")?,
-                ),
-                TopDecl::Struct(s) => (
-                    s.name.as_str(),
-                    s.is_pub,
-                    s.pub_dc_syntax,
-                    s.dc_id.context("Missing Dc on validated StageL struct")?,
-                ),
-                TopDecl::BrandType(b) => (
-                    b.name.as_str(),
-                    b.is_pub,
-                    b.pub_dc_syntax,
-                    b.dc_id
-                        .context("Missing Dc on validated StageR brand/type")?,
-                ),
-                TopDecl::NamedStruct(s) => (
-                    s.name.as_str(),
-                    s.is_pub,
-                    s.pub_dc_syntax,
-                    s.dc_id.context(
-                        "Missing Dc on validated StageR named struct",
-                    )?,
-                ),
-                TopDecl::Enum(e) => (
-                    e.name.as_str(),
-                    e.is_pub,
-                    e.pub_dc_syntax,
-                    e.dc_id.context("Missing Dc on validated StageR enum")?,
-                ),
-                TopDecl::Comment(_) => continue,
-            };
-
-            let subj_sh = DcShorthand::from_global_id(item_dc.to_u128());
-            let label = format!("{ns_key}::{item_name}");
-            let rewritten = rewrite_top_decl_refs_to_dc(item, &maps);
-
-            if !pub_dc_syntax {
-                let DcShorthand::Long(entity_id) = subj_sh else {
-                    bail!(
-                        "Expected Long entity ID for {label}, found {subj_sh}"
-                    );
-                };
-                let class_spec = class_value_spec_for_top_decl(&rewritten)?;
-                desired
-                    .allocated_entities
-                    .insert(entity_id, (class_spec, label.clone()));
-
-                if is_pub {
-                    let prop_key = (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
-                    desired.single_properties.insert(
-                        prop_key,
-                        (
-                            make_string_value_spec(item_name),
-                            format!("{subj_sh} StageL export {item_name:?} in {ns_key}"),
-                        ),
-                    );
-                    desired.single_property_contexts.insert(
-                        (prop_key, ns_ctx_spec.clone()),
-                        format!("In context of ({ns_key})"),
-                    );
-                } else if matches!(rewritten, TopDecl::Routine(_)) {
-                    let prop_key = (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
-                    desired.single_properties.insert(
-                        prop_key,
-                        (
-                            make_string_value_spec(item_name),
-                            format!(
-                                "{subj_sh} StageL private routine {item_name:?}"
-                            ),
-                        ),
-                    );
-                    desired.direct_statements.insert(
-                        (
-                            sh(DC_IS_ASSOCIATED_WITH),
-                            subj_sh,
-                            ns_ctx_spec.clone(),
-                        ),
-                        format!("{subj_sh} associated with module ({ns_key})"),
-                    );
-                }
-
-                if let TopDecl::Routine(r) = &rewritten
-                    && !r.comments_before.is_empty()
-                {
-                    let doc_text = r
-                        .comments_before
-                        .iter()
-                        .map(|c| c.text.as_str())
-                        .collect::<Vec<_>>()
-                        .join("\n");
-                    desired.single_properties.insert(
-                        (subj_sh, sh(DC_DESCRIPTION)),
-                        (
-                            make_string_value_spec(&doc_text),
-                            format!("{subj_sh} description ({label})"),
-                        ),
-                    );
-                }
-            }
-
-            let decomp_dc = if pub_dc_syntax {
-                DC_SEMANTIC_DECOMPOSITION
-            } else {
-                DC_CANONICAL_DECOMPOSITION
-            };
-
-            if let TopDecl::Routine(r) = &rewritten {
-                if r.tests.iter().any(|tb| !tb.cases.is_empty()) {
-                    let suite_chars = encode_test_suite_to_dc_tokens(&r.tests)?;
-                    let _ = decode_test_suite_from_dc_tokens_at_line(
-                        &suite_chars,
-                        1,
-                    )?;
-                    let suite_shorthands: Vec<DcShorthand> = suite_chars
-                        .iter()
-                        .map(|c| DcShorthand::from_global_id(c.to_u128()))
-                        .collect();
-                    let suite_spec = ValueSpec::ValueNode {
-                        tokens: suite_shorthands,
-                        comment: format!("StageL 3 test suite {label}"),
-                    };
-                    desired.multi_properties.insert(
-                        (subj_sh, sh(DC_ROUTINE_TEST_SUITE), suite_spec),
-                        format!("{subj_sh} routine test suite ({label})"),
-                    );
-                }
-
-                let dc_chars = encode_routine_decomp_to_dc_tokens(r)?;
-                // Gate 4 lossless Token-Dc roundtrip verification before ledger emission:
-                let mut decoded_anon =
-                    decode_anon_routine_from_dc_tokens_at_line(&dc_chars, 1)?;
-                restore_outer_self_refs_in_expr(
-                    &mut decoded_anon.body,
-                    &r.name,
-                );
-                let recon_decl = TopDecl::Routine(RoutineDecl {
-                    comments_before: Vec::new(),
-                    is_pub: r.is_pub,
-                    pub_dc_syntax: r.pub_dc_syntax,
-                    dc_id: r.dc_id,
-                    return_type: decoded_anon.return_type,
-                    name: r.name.clone(),
-                    params: decoded_anon.params,
-                    is_slurpy: decoded_anon.is_slurpy,
-                    inline_body: false,
-                    tests: Vec::new(),
-                    body: decoded_anon.body,
-                    span: r.span,
-                });
-                if vm.module.dialect == StageDialect::StageR3
-                    || top_decl_uses_stager(&recon_decl)
-                {
-                    let _formatted = format_top_decl_to_sr3(&recon_decl)?;
-                } else {
-                    let _formatted = format_top_decl_to_sl3(&recon_decl)?;
-                }
-
-                let token_shorthands: Vec<DcShorthand> = dc_chars
-                    .iter()
-                    .map(|c| DcShorthand::from_global_id(c.to_u128()))
-                    .collect();
-                let body_spec = ValueSpec::ValueNode {
-                    tokens: token_shorthands,
-                    comment: format!("StageL 3 routine {label}"),
-                };
-                desired.multi_properties.insert(
-                    (subj_sh, sh(decomp_dc), body_spec),
-                    format!("{subj_sh} StageL 3 decomposition ({label})"),
-                );
-            } else {
-                let dc_chars = encode_top_decl_to_dc_tokens(&rewritten)?;
-                // Gate 4 lossless Token-Dc roundtrip verification before ledger emission:
-                let decoded = decode_top_decl_from_dc_tokens(&dc_chars)?;
-                if vm.module.dialect == StageDialect::StageR3
-                    || top_decl_uses_stager(&decoded)
-                {
-                    let _formatted = format_top_decl_to_sr3(&decoded)?;
-                } else {
-                    let _formatted = format_top_decl_to_sl3(&decoded)?;
-                }
-
-                let token_shorthands: Vec<DcShorthand> = dc_chars
-                    .iter()
-                    .map(|c| DcShorthand::from_global_id(c.to_u128()))
-                    .collect();
-                let body_spec = ValueSpec::ValueNode {
-                    tokens: token_shorthands,
-                    comment: format!("StageL 3 Token-Dc {label}"),
-                };
-                desired.multi_properties.insert(
-                    (subj_sh, sh(decomp_dc), body_spec),
-                    format!("{subj_sh} StageL 3 decomposition ({label})"),
-                );
-            }
-        }
-    }
-
-    Ok(())
 }
 
 fn decode_dctf_to_shorthands(bytes: &[u8]) -> Result<Vec<DcShorthand>> {
@@ -2423,107 +1016,25 @@ pub(crate) fn class_value_spec_from_shorthands(
     }
 }
 
-/// In-memory `: @dc` entity allocator delegating site discovery and directive
-/// insertion to `stager_host_bridge` (`std/formats/stager/graph`).
-pub fn assign_stagel_dc_ids_in_memory_via_bridge(
-    mut existing_nodes: Vec<LedgerNode>,
-    files: &mut [DiscoveredStagelFile],
-) -> Result<(Vec<LedgerNode>, StagelAllocStats)> {
-    let mut total_entities_allocated = 0usize;
-    let mut touched_file_indices = BTreeSet::new();
-
-    for only_structs in [true, false] {
-        let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> =
-            files
-                .iter()
-                .map(|f| {
-                    (
-                        std::sync::Arc::from(f.repo_rel_path.as_bytes()),
-                        std::sync::Arc::from(f.source.as_bytes()),
-                    )
-                })
-                .collect();
-        let (ok, unassigned, err_utf8) =
-            crate::stagel3::stager_host_bridge::scan_unassigned(
-                &raw_files,
-                only_structs,
-            );
-        if !ok {
-            bail!("{}", String::from_utf8_lossy(&err_utf8));
-        }
-        if unassigned.is_empty() {
-            continue;
-        }
-
-        let mut specs = Vec::with_capacity(unassigned.len());
-        for (_, _, class_dctf, label_utf8) in unassigned.iter() {
-            let class_shs = decode_dctf_to_shorthands(class_dctf)?;
-            let class_spec = class_value_spec_from_shorthands(class_shs)?;
-            let label = String::from_utf8(label_utf8.to_vec())?;
-            specs.push((class_spec, label));
-        }
-        let (updated_nodes, allocated_ids) =
-            allocate_stagel_entities_in_memory(existing_nodes, &specs)?;
-        existing_nodes = updated_nodes;
-
-        let mut per_file_insertions: BTreeMap<usize, BTreeMap<u64, u128>> =
-            BTreeMap::new();
-        for ((fidx_u64, line_u64, _, _), &entity_id) in
-            unassigned.iter().zip(allocated_ids.iter())
-        {
-            let fidx = usize::try_from(*fidx_u64)
-                .context("File index exceeds usize")?;
-            per_file_insertions
-                .entry(fidx)
-                .or_default()
-                .insert(*line_u64, entity_id);
-        }
-
-        for (fidx, line_map) in per_file_insertions {
-            let fmeta = files.get_mut(fidx).context("Invalid file index")?;
-            let ins_vec: Vec<(u64, std::sync::Arc<[u8]>)> = line_map
-                .into_iter()
-                .map(|(ln, eid)| {
-                    (ln, std::sync::Arc::from(eid.to_string().into_bytes()))
-                })
-                .collect();
-            let (ins_ok, upd_bytes) =
-                crate::stagel3::stager_host_bridge::insert_dc_directives(
-                    fmeta.source.as_bytes(),
-                    &ins_vec,
-                );
-            if !ins_ok {
-                bail!(
-                    "bridgeInsertDcDirectives failed on {}: {}",
-                    fmeta.repo_rel_path,
-                    String::from_utf8_lossy(&upd_bytes)
-                );
-            }
-            fmeta.source = String::from_utf8(upd_bytes.to_vec())?;
-            fmeta.raw_bytes = fmeta.source.as_bytes().to_vec();
-            touched_file_indices.insert(fidx);
-        }
-        total_entities_allocated =
-            total_entities_allocated.saturating_add(allocated_ids.len());
-    }
-
-    Ok((
-        existing_nodes,
-        StagelAllocStats {
-            entities_allocated: total_entities_allocated,
-            files_updated: touched_file_indices.len(),
-        },
-    ))
-}
-
 /// Compiles `files` into `desired` by delegating to the transpiled in-graph
 /// `std/formats/stager/graph::compileValidatedWorkspaceArtifacts` implementation.
-pub(crate) fn compile_stagel_files_into_desired_state_via_bridge(
+pub(crate) fn compile_stagel_files_into_desired_state(
     files: &[DiscoveredStagelFile],
     desired: &mut DesiredDatasetState,
 ) -> Result<()> {
+    compile_stagel_files_into_desired_state_with_options(files, desired, true)
+}
+
+fn compile_stagel_files_into_desired_state_with_options(
+    files: &[DiscoveredStagelFile],
+    desired: &mut DesiredDatasetState,
+    run_inline_tests: bool,
+) -> Result<()> {
     if files.is_empty() {
         return Ok(());
+    }
+    if run_inline_tests {
+        let _workspace = parse_validate_and_test_stagel_files(files)?;
     }
     let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> = files
         .iter()
@@ -2812,7 +1323,11 @@ pub fn reconcile_stagel_and_csv_in_memory(
             format_defns,
             known_scripts,
             named_types_bytes,
-            |desired| compile_stagel_files_into_desired_state(files, desired),
+            |desired| {
+                compile_stagel_files_into_desired_state_with_options(
+                    files, desired, false,
+                )
+            },
         )?;
     ledger_stats.nodes_appended =
         ledger_stats.nodes_appended.saturating_add(alloc_appended);
@@ -2893,18 +1408,19 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                     );
                 }
 
-                // 2. StageL Token-Dc lossless roundtrip check: every StageL Token-Dc node
-                // in the System graph must decode and format back to valid `.sl3`.
+                // 2. StageL/StageR Token-Dc lossless roundtrip check via transpiled stager_host_bridge.
                 if index.tokens_are_stagel_item_or_module(&val_node.tokens) {
                     let expanded =
                         index.expand_interned_string_nodes(&val_node.tokens);
                     let roundtrip_res: Result<()> = (|| {
                         let mut chars = Vec::with_capacity(expanded.len());
+                        let mut dctf = Vec::with_capacity(expanded.len().saturating_mul(4));
                         for t in expanded {
                             let gid = t.to_global_id().with_context(|| {
                                 format!("Invalid DcShorthand {t}")
                             })?;
                             chars.push(DcChar::from_u128(gid));
+                            dctf.extend_from_slice(&crate::dctf::encode_dctf(gid));
                         }
                         let stripped =
                             crate::stagel3::dc_tokens::strip_comment_frames(
@@ -2912,61 +1428,36 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                             );
                         if let Some(first) = stripped.first().copied() {
                             let u = first.to_u128();
-                            if index.token_fills_canonical_or_equiv_role(
+                            let (ok, out) = if index.token_fills_canonical_or_equiv_role(
                                 u,
                                 crate::syntax::DcRole::BeginModule,
                             ) {
-                                let m = decode_module_from_dc_tokens(&chars)?;
-                                let _ = format_module_to_sl3(&m)?;
-                                Ok(())
+                                stager_host_bridge::format_module_dc_tokens(
+                                    &dctf, false, false,
+                                )
                             } else if index.token_fills_canonical_or_equiv_role(
                                 u,
                                 crate::syntax::DcRole::BeginStagerModule,
                             ) {
-                                let m = decode_module_from_dc_tokens(&chars)?;
-                                let _ = format_module_to_sr3(&m)?;
-                                Ok(())
+                                stager_host_bridge::format_module_dc_tokens(
+                                    &dctf, true, false,
+                                )
                             } else if index.token_fills_canonical_or_equiv_role(
                                 u,
                                 crate::syntax::DcRole::BeginRoutine,
                             ) {
-                                let mut anon =
-                                    decode_anon_routine_from_dc_tokens_at_line(
-                                        &chars, 1,
-                                    )?;
-                                restore_outer_self_refs_in_expr(
-                                    &mut anon.body,
-                                    "__anon",
-                                );
-                                let d = TopDecl::Routine(RoutineDecl {
-                                    comments_before: Vec::new(),
-                                    is_pub: true,
-                                    pub_dc_syntax: false,
-                                    dc_id: None,
-                                    return_type: anon.return_type,
-                                    name: String::from("__anon"),
-                                    params: anon.params,
-                                    is_slurpy: anon.is_slurpy,
-                                    inline_body: false,
-                                    tests: Vec::new(),
-                                    body: anon.body,
-                                    span: anon.span,
-                                });
-                                if top_decl_uses_stager(&d) {
-                                    let _ = format_top_decl_to_sr3(&d)?;
-                                } else {
-                                    let _ = format_top_decl_to_sl3(&d)?;
-                                }
-                                Ok(())
+                                stager_host_bridge::format_routine_decomp_dc_tokens(
+                                    &dctf, b"__anon", true, false, &[], false,
+                                )
                             } else {
-                                let d = decode_top_decl_from_dc_tokens(&chars)?;
-                                if top_decl_uses_stager(&d) {
-                                    let _ = format_top_decl_to_sr3(&d)?;
-                                } else {
-                                    let _ = format_top_decl_to_sl3(&d)?;
-                                }
-                                Ok(())
-                            }
+                                let is_sr =
+                                    stager_host_bridge::top_decl_uses_stager(&dctf);
+                                stager_host_bridge::format_top_decl_dc_tokens(
+                                    &dctf, is_sr,
+                                )
+                            };
+                            ensure!(ok, "{}", String::from_utf8_lossy(&out));
+                            Ok(())
                         } else {
                             bail!(
                                 "Empty StageL/StageR Token-Dc decomposition node"
@@ -3007,14 +1498,16 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
             };
             let expanded = index.expand_interned_string_nodes(&val_node.tokens);
             let suite_res: Result<()> = (|| {
-                let mut chars = Vec::with_capacity(expanded.len());
+                let mut dctf = Vec::with_capacity(expanded.len().saturating_mul(4));
                 for t in expanded {
                     let gid = t
                         .to_global_id()
                         .with_context(|| format!("Invalid DcShorthand {t}"))?;
-                    chars.push(DcChar::from_u128(gid));
+                    dctf.extend_from_slice(&crate::dctf::encode_dctf(gid));
                 }
-                let _ = decode_test_suite_from_dc_tokens_at_line(&chars, 1)?;
+                let (ok, reenc) =
+                    stager_host_bridge::roundtrip_test_suite_dc_tokens(&dctf);
+                ensure!(ok, "{}", String::from_utf8_lossy(&reenc));
                 Ok(())
             })();
             if let Err(err) = suite_res {
@@ -3093,9 +1586,7 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
         }
     };
 
-    match collect_unassigned_and_validate_assigned_dcs(
-        &workspace, &files, false,
-    ) {
+    match scan_unassigned_via_bridge(&files, false) {
         Ok(unassigned) => {
             for site in unassigned {
                 // Reason for fallback: site.file_idx was constructed from files indices.
@@ -3298,7 +1789,12 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
 mod tests {
     use super::*;
     use crate::dc::{DC_SUPERSEDES, DC_WASM_START};
+    use crate::global_graph_layout::SYSTEM_REGION_START;
     use crate::graph_ledger::encode_statement_tokens;
+    use crate::stagel3::ast::RoutineDecl;
+    use crate::stagel3::dc_tokens::{
+        decode_anon_routine_from_dc_tokens_at_line, format_top_decl_to_sl3,
+    };
 
     fn make_mem_file(
         stage: ImplStage,
@@ -4156,6 +2652,16 @@ pub v/result/u64/runCheck
 
     #[crate::ctb_test]
     fn test_full_repo_stagel_reconcile_and_gate4_in_memory() -> Result<()> {
+        let handle = std::thread::Builder::new()
+            .name(String::from("full_repo_stagel_reconcile"))
+            .stack_size(64 * 1024 * 1024)
+            .spawn(run_full_repo_stagel_reconcile_and_gate4_in_memory)?;
+        handle
+            .join()
+            .map_err(|_| anyhow::anyhow!("full_repo_stagel_reconcile panicked"))?
+    }
+
+    fn run_full_repo_stagel_reconcile_and_gate4_in_memory() -> Result<()> {
         let _full_repo_guard = crate::lock_full_repo_graph_test();
         let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let repo_root = manifest_dir
@@ -4335,101 +2841,5 @@ pub v/result/u64/runCheck
 
     fn priv_dc_str(s: &str) -> &str {
         s
-    }
-
-    #[crate::ctb_test]
-    fn test_host_bridge_graph_canonicalizer_matches_stagel_dc_alloc() -> Result<()> {
-        let handle = std::thread::Builder::new()
-            .name(String::from("bridge_graph_parity"))
-            .stack_size(64 * 1024 * 1024)
-            .spawn(|| -> Result<()> {
-                let repo_root = crate::find_repository_root()?;
-                let existing_nodes =
-                    load_ledger_nodes_from_dir(&repo_root.join("assets/data/graph"))?;
-                let data_src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("data-src");
-                let all_files = discover_stagel_namespace_files(&data_src_dir)?;
-                assert!(
-                    all_files.len() >= 77,
-                    "Expected >= 77 staged files, found {}",
-                    all_files.len()
-                );
-
-                // 1. Run in-memory `: @dc` allocation on BOTH copies across all 77 files!
-                let mut files_rust = all_files.clone();
-                let mut files_bridge = all_files;
-                let (nodes_rust, stats_rust) =
-                    assign_stagel_dc_ids_in_memory(existing_nodes.clone(), &mut files_rust)?;
-                let (nodes_bridge, stats_bridge) =
-                    assign_stagel_dc_ids_in_memory_via_bridge(existing_nodes, &mut files_bridge)?;
-
-                assert_eq!(stats_bridge, stats_rust, "StagelAllocStats mismatch");
-                assert_eq!(
-                    nodes_bridge.len(),
-                    nodes_rust.len(),
-                    "Allocated ledger node count mismatch"
-                );
-                for (nb, nr) in nodes_bridge.iter().zip(nodes_rust.iter()) {
-                    assert_eq!(nb.id, nr.id);
-                    assert_eq!(nb.tokens, nr.tokens);
-                    assert_eq!(nb.comment, nr.comment);
-                }
-                for (fb, fr) in files_bridge.iter().zip(files_rust.iter()) {
-                    assert_eq!(
-                        fb.source, fr.source,
-                        "Updated ': @dc' source mismatch on {}",
-                        fb.repo_rel_path
-                    );
-                }
-
-                // 2. Compare full DesiredDatasetState maps byte-for-byte across all 77 allocated files!
-                let mut desired_rust = DesiredDatasetState::default();
-                compile_stagel_files_into_desired_state(&files_rust, &mut desired_rust)?;
-
-                let mut desired_bridge = DesiredDatasetState::default();
-                compile_stagel_files_into_desired_state_via_bridge(
-                    &files_bridge,
-                    &mut desired_bridge,
-                )?;
-
-                assert_eq!(
-                    desired_bridge.allocated_entities,
-                    desired_rust.allocated_entities,
-                    "allocated_entities mismatch"
-                );
-                assert_eq!(
-                    desired_bridge.single_properties,
-                    desired_rust.single_properties,
-                    "single_properties mismatch"
-                );
-                assert_eq!(
-                    desired_bridge.single_property_contexts,
-                    desired_rust.single_property_contexts,
-                    "single_property_contexts mismatch"
-                );
-                assert_eq!(
-                    desired_bridge.direct_statements,
-                    desired_rust.direct_statements,
-                    "direct_statements mismatch"
-                );
-                if desired_bridge.multi_properties != desired_rust.multi_properties {
-                    for (k, v) in &desired_rust.multi_properties {
-                        if !desired_bridge.multi_properties.contains_key(k) {
-                            panic!("Missing in bridge multi_properties: {v} -> {k:?}");
-                        }
-                    }
-                    for (k, v) in &desired_bridge.multi_properties {
-                        if !desired_rust.multi_properties.contains_key(k) {
-                            panic!("Extra in bridge multi_properties: {v} -> {k:?}");
-                        }
-                    }
-                }
-                assert_eq!(
-                    desired_bridge.multi_properties,
-                    desired_rust.multi_properties,
-                    "multi_properties mismatch"
-                );
-                Ok(())
-            })?;
-        handle.join().unwrap()
     }
 }

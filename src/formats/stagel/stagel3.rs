@@ -21,6 +21,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! source normalizer, AST parser, static validator, Token-Dc codec, and inline
 //! test evaluator.
 //!
+//! Source normalization delegates to the transpiled in-graph
+//! `std/formats/stager/normalize` implementation (`stager_host_bridge`).
 //! See `src/formats/stagel/docs/sl3.md` and `src/formats/stagel/docs/sr3.md`
 //! for the full language and intermediate-format specifications.
 
@@ -31,10 +33,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
-pub use ctb_formats_dcdata::stagel3::ast::StageDialect;
 pub use ctb_formats_dcdata::stagel3::{
-    ast, dc_tokens, eval, parser, seed_linker, stager_host_bridge,
-    stager_strings, validator,
+    ast, dc_tokens, eval, parser, seed_linker, stager_host_bridge, validator,
 };
 pub mod rust_codegen;
 pub mod stager_codegen;
@@ -47,115 +47,6 @@ pub const fn is_sli3_byte(b: u8) -> bool {
     matches!(b, b'A'..=b'Z' | b'/' | b':' | b' ' | b'\n' | b'"' | b'.')
 }
 
-fn hex_nibble_value(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b.saturating_sub(b'0')),
-        b'a'..=b'f' => Some(b.saturating_sub(b'a').saturating_add(10)),
-        b'A'..=b'F' => Some(b.saturating_sub(b'A').saturating_add(10)),
-        _ => None,
-    }
-}
-
-/// Encodes an arbitrary byte `byte` as `/X<HI><LO>` where `<HI>` and `<LO>`
-/// map nibbles `0..=15` to `'A'..='P'`.
-fn push_sli3_hex_byte_escape(byte: u8, out: &mut Vec<u8>) {
-    let hi = b'A'.saturating_add(byte >> 4);
-    let lo = b'A'.saturating_add(byte & 0x0F);
-    out.extend_from_slice(&[b'/', b'X', hi, lo]);
-}
-
-/// Encodes a decimal digit `'0'..='9'` outside literals as `N:<A-J>:`.
-fn push_sli3_digit_token(digit_byte: u8, out: &mut Vec<u8>) {
-    let shifted = b'A'.saturating_add(digit_byte.saturating_sub(b'0'));
-    out.extend_from_slice(&[b'N', b':', shifted, b':']);
-}
-
-/// Escapes a disallowed comment byte `raw` as `:CHAR:<shifted_dec>:` so that
-/// comments never emit characters outside the 32-character `.sli3` alphabet
-/// (and never emit raw `"` quotes inside comments).
-fn push_comment_char_escape(raw: u8, out: &mut Vec<u8>) {
-    out.extend_from_slice(b":CHAR:");
-    for dec_byte in raw.to_string().bytes() {
-        let shifted = b'A'.saturating_add(dec_byte.saturating_sub(b'0'));
-        out.push(shifted);
-    }
-    out.push(b':');
-}
-
-fn normalize_byte_or_dcts_literal(
-    input: &[u8],
-    pos: &mut usize,
-    allow_raw_utf8: bool,
-    prefix: &[u8],
-    out: &mut Vec<u8>,
-) -> Result<()> {
-    out.extend_from_slice(prefix);
-    while let Some(&b) = input.get(*pos) {
-        *pos = pos.saturating_add(1);
-        match b {
-            b'"' => {
-                out.push(b'"');
-                return Ok(());
-            }
-            b'\r' | b'\n' => {
-                bail!("Unescaped newline in quoted literal");
-            }
-            b'/' => {
-                let esc = *input
-                    .get(*pos)
-                    .context("Truncated '/' escape at end of quoted literal")?;
-                *pos = pos.saturating_add(1);
-                match esc {
-                    b'"' => out.extend_from_slice(b"/\""),
-                    b'/' => out.extend_from_slice(b"//"),
-                    b'0' => push_sli3_hex_byte_escape(0x00, out),
-                    b'a' => out.extend_from_slice(b"/A"),
-                    b'b' => out.extend_from_slice(b"/B"),
-                    b't' => out.extend_from_slice(b"/T"),
-                    b'n' => out.extend_from_slice(b"/N"),
-                    b'v' => out.extend_from_slice(b"/V"),
-                    b'f' => out.extend_from_slice(b"/F"),
-                    b'r' => out.extend_from_slice(b"/R"),
-                    b'x' => {
-                        let h0 = *input.get(*pos).context(
-                            "Expected two hex digits after '/x' in quoted literal",
-                        )?;
-                        let h1 = *input.get(pos.saturating_add(1)).context(
-                            "Expected second hex digit after '/x' in quoted literal",
-                        )?;
-                        *pos = pos.saturating_add(2);
-                        let n0 = hex_nibble_value(h0).with_context(|| {
-                            format!(
-                                "Invalid hex digit '{}' in '/x' escape",
-                                char::from(h0)
-                            )
-                        })?;
-                        let n1 = hex_nibble_value(h1).with_context(|| {
-                            format!(
-                                "Invalid hex digit '{}' in '/x' escape",
-                                char::from(h1)
-                            )
-                        })?;
-                        push_sli3_hex_byte_escape((n0 << 4) | n1, out);
-                    }
-                    other => bail!(
-                        "Invalid '/' escape '/{}' in quoted literal",
-                        char::from(other)
-                    ),
-                }
-            }
-            b'A'..=b'Z' | b' ' | b':' | b'.' => out.push(b),
-            0x21..=0x7E => push_sli3_hex_byte_escape(b, out),
-            0x80..=0xFF if allow_raw_utf8 => push_sli3_hex_byte_escape(b, out),
-            other => bail!(
-                "Disallowed raw byte 0x{other:02X} in quoted literal (use /x{:02x} or a slash escape)",
-                other
-            ),
-        }
-    }
-    bail!("Unclosed quoted literal")
-}
-
 /// Decodes the normalized interior bytes (between opening `"` and closing `"`)
 /// of a `.sli3` `B"..."` or `.sri3` `"..."` literal back into raw payload bytes.
 ///
@@ -163,56 +54,14 @@ fn normalize_byte_or_dcts_literal(
 /// Returns an error if the normalized body contains malformed `/` escapes or
 /// bytes outside the 32-character intermediate alphabet.
 pub fn decode_sli3_byte_literal_body(body: &[u8]) -> Result<Vec<u8>> {
-    let mut out = Vec::new();
-    let mut pos = 0usize;
-    while let Some(&b) = body.get(pos) {
-        pos = pos.saturating_add(1);
-        if b == b'/' {
-            let esc = *body
-                .get(pos)
-                .context("Truncated '/' escape in normalized byte literal")?;
-            pos = pos.saturating_add(1);
-            match esc {
-                b'"' => out.push(b'"'),
-                b'/' => out.push(b'/'),
-                b'A' => out.push(0x07),
-                b'B' => out.push(0x08),
-                b'T' => out.push(0x09),
-                b'N' => out.push(0x0A),
-                b'V' => out.push(0x0B),
-                b'F' => out.push(0x0C),
-                b'R' => out.push(0x0D),
-                b'X' => {
-                    let hi = *body.get(pos).context(
-                        "Truncated '/X' escape in normalized byte literal",
-                    )?;
-                    let lo = *body.get(pos.saturating_add(1)).context(
-                        "Truncated '/X' escape in normalized byte literal",
-                    )?;
-                    pos = pos.saturating_add(2);
-                    ensure!(
-                        matches!(hi, b'A'..=b'P') && matches!(lo, b'A'..=b'P'),
-                        "Invalid '/X' nibble letters in normalized byte literal"
-                    );
-                    out.push(
-                        ((hi.saturating_sub(b'A')) << 4)
-                            | lo.saturating_sub(b'A'),
-                    );
-                }
-                other => bail!(
-                    "Invalid normalized escape '/{}' in byte literal",
-                    char::from(other)
-                ),
-            }
-        } else {
-            ensure!(
-                matches!(b, b'A'..=b'Z' | b' ' | b':' | b'.'),
-                "Unexpected unescaped byte 0x{b:02X} in normalized byte literal"
-            );
-            out.push(b);
-        }
+    let (ok, out) = stager_host_bridge::decode_sri3_body(body);
+    if !ok {
+        bail!(
+            "Invalid normalized byte literal body: {}",
+            String::from_utf8_lossy(&out)
+        );
     }
-    Ok(out)
+    Ok(out.to_vec())
 }
 
 /// Normalizes StageL 3 (`.sl3` -> `.sli3`) source bytes into the 32-character
@@ -222,7 +71,14 @@ pub fn decode_sli3_byte_literal_body(body: &[u8]) -> Result<Vec<u8>> {
 /// Returns an error if disallowed bytes, bare StageR `"..."` literals, or
 /// malformed/unclosed literals appear outside comments.
 pub fn normalize(input: &[u8]) -> Result<Vec<u8>> {
-    normalize_with_dialect(input, StageDialect::StageL3)
+    let (ok, out) = stager_host_bridge::normalize_sl3(input);
+    if !ok {
+        bail!(
+            "StageL 3 normalization failed: {}",
+            String::from_utf8_lossy(&out)
+        );
+    }
+    Ok(out.to_vec())
 }
 
 /// Normalizes StageR 3 (`.sr3` -> `.sri3`) source bytes (including bare `"..."`
@@ -234,187 +90,14 @@ pub fn normalize(input: &[u8]) -> Result<Vec<u8>> {
 pub fn normalize_stager3(input: &[u8]) -> Result<Vec<u8>> {
     let _ = std::str::from_utf8(input)
         .context("StageR 3 source must be valid UTF-8")?;
-    normalize_with_dialect(input, StageDialect::StageR3)
-}
-
-/// Normalizes StageL 3 or StageR 3 source bytes according to `dialect`.
-///
-/// # Errors
-/// Returns an error on lexical errors, unclosed literals, or disallowed bytes.
-pub fn normalize_with_dialect(
-    input: &[u8],
-    dialect: StageDialect,
-) -> Result<Vec<u8>> {
-    let mut out = Vec::with_capacity(input.len());
-    let mut pos = 0usize;
-    let mut at_line_start = true;
-    let mut at_expr_boundary = true;
-
-    while let Some(&raw) = input.get(pos) {
-        // Normalize CRLF / CR line endings outside literals.
-        if raw == b'\r' {
-            pos = pos.saturating_add(1);
-            if input.get(pos) == Some(&b'\n') {
-                pos = pos.saturating_add(1);
-            }
-            out.push(b'\n');
-            at_line_start = true;
-            at_expr_boundary = true;
-            continue;
-        }
-        if raw == b'\n' {
-            pos = pos.saturating_add(1);
-            out.push(b'\n');
-            at_line_start = true;
-            at_expr_boundary = true;
-            continue;
-        }
-
-        // Check for line comment at line start (after optional leading spaces):
-        // `:` followed by `' '`, `\r`, `\n`, or EOF starts a comment (whereas `::` is a delimiter).
-        if at_line_start && raw == b':' {
-            let next = input.get(pos.saturating_add(1)).copied();
-            if matches!(next, None | Some(b' ' | b'\r' | b'\n')) {
-                out.push(b':');
-                pos = pos.saturating_add(1);
-                while let Some(&cb) = input.get(pos) {
-                    if cb == b'\r' {
-                        pos = pos.saturating_add(1);
-                        if input.get(pos) == Some(&b'\n') {
-                            pos = pos.saturating_add(1);
-                        }
-                        out.push(b'\n');
-                        break;
-                    }
-                    if cb == b'\n' {
-                        pos = pos.saturating_add(1);
-                        out.push(b'\n');
-                        break;
-                    }
-                    pos = pos.saturating_add(1);
-                    match cb {
-                        b'a'..=b'z' => out.push(cb.to_ascii_uppercase()),
-                        b'A'..=b'Z' | b' ' | b'.' | b'/' | b':' => out.push(cb),
-                        b';' => out.push(b'.'),
-                        b'0'..=b'9' => push_sli3_digit_token(cb, &mut out),
-                        other => push_comment_char_escape(other, &mut out),
-                    }
-                }
-                at_line_start = true;
-                at_expr_boundary = true;
-                continue;
-            }
-        }
-
-        if raw == b' ' {
-            pos = pos.saturating_add(1);
-            out.push(b' ');
-            at_expr_boundary = true;
-            continue;
-        }
-
-        at_line_start = false;
-
-        // Check for prefixed byte literal `b"..."` at an expression boundary.
-        if at_expr_boundary
-            && matches!(raw, b'b' | b'B')
-            && input.get(pos.saturating_add(1)) == Some(&b'"')
-        {
-            pos = pos.saturating_add(2);
-            normalize_byte_or_dcts_literal(
-                input, &mut pos, false, b"B\"", &mut out,
-            )?;
-            at_expr_boundary = false;
-            continue;
-        }
-
-        // Check for bare `"..."` Dcts string literal.
-        if raw == b'"' {
-            ensure!(
-                at_expr_boundary,
-                "Unexpected '\"' attached directly to preceding token in StageL/StageR source"
-            );
-            ensure!(
-                dialect == StageDialect::StageR3,
-                "Bare '\"...\"' Dcts string literals belong to StageR 3; use b\"...\" (bytes) in StageL 3"
-            );
-            pos = pos.saturating_add(1);
-            normalize_byte_or_dcts_literal(
-                input, &mut pos, true, b"\"", &mut out,
-            )?;
-            at_expr_boundary = false;
-            continue;
-        }
-
-        pos = pos.saturating_add(1);
-        match raw {
-            b';' | b'.' => {
-                out.push(b'.');
-                at_expr_boundary = true;
-            }
-            b'}' => {
-                out.extend_from_slice(b"::");
-                at_expr_boundary = true;
-            }
-            b':' => {
-                out.push(b':');
-                if input.get(pos) == Some(&b'-')
-                    && input
-                        .get(pos.saturating_add(1))
-                        .is_some_and(u8::is_ascii_digit)
-                {
-                    pos = pos.saturating_add(1);
-                    out.extend_from_slice(b"N:M:");
-                    at_expr_boundary = false;
-                } else {
-                    at_expr_boundary = true;
-                }
-            }
-            b'/' => {
-                out.push(b'/');
-                at_expr_boundary = false;
-            }
-            b'?' => {
-                ensure!(
-                    dialect == StageDialect::StageR3,
-                    "'?' error-propagation alias belongs to StageR 3; StageL 3 does not use '?'"
-                );
-                let prev_is_alnum_or_close = pos
-                    .checked_sub(2)
-                    .and_then(|i| input.get(i))
-                    .is_some_and(|&b| b.is_ascii_alphanumeric() || b == b'}');
-                let next_byte = input.get(pos).copied();
-                let next_is_delim = matches!(
-                    next_byte,
-                    None | Some(b' ' | b'\r' | b'\n' | b'.' | b';' | b'}')
-                ) || (next_byte == Some(b':')
-                    && input.get(pos.saturating_add(1)) == Some(&b':'));
-                ensure!(
-                    !at_expr_boundary && prev_is_alnum_or_close && next_is_delim,
-                    "'?' in StageR 3 is only valid as a trailing error-propagation suffix on a verb or value reference"
-                );
-                out.push(b'/');
-                at_expr_boundary = false;
-            }
-            b'a'..=b'z' => {
-                out.push(raw.to_ascii_uppercase());
-                at_expr_boundary = false;
-            }
-            b'A'..=b'Z' => {
-                out.push(raw);
-                at_expr_boundary = false;
-            }
-            b'0'..=b'9' => {
-                push_sli3_digit_token(raw, &mut out);
-                at_expr_boundary = false;
-            }
-            other => {
-                bail!("Disallowed byte 0x{other:02X} in StageL/StageR source");
-            }
-        }
+    let (ok, out) = stager_host_bridge::normalize_sr3(input);
+    if !ok {
+        bail!(
+            "StageR 3 normalization failed: {}",
+            String::from_utf8_lossy(&out)
+        );
     }
-
-    Ok(out)
+    Ok(out.to_vec())
 }
 
 #[cfg(test)]
@@ -630,10 +313,16 @@ pub v/result/b/roundtripCheck dc/inDc
         let tokens2 = dc_tokens::sr3_to_dc_tokens(&text1)?;
         assert_eq!(tokens1, tokens2);
 
-        // 2. Direct parser + validator + evaluator entry points
-        let parsed = parser::parse_sr3_module(program)?;
-        let validated = validator::validate_module(&parsed)?;
-        assert_eq!(validated.exports.brand_types.len(), 2);
+        // 2. Direct validator + evaluator entry points
+        let (ws_ok, ws_err) = stager_host_bridge::validate_workspace(
+            &[(
+                true,
+                std::sync::Arc::from(&b"demo/api.sr3"[..]),
+                std::sync::Arc::from(program.as_bytes()),
+            )],
+            true,
+        );
+        assert!(ws_ok, "{}", String::from_utf8_lossy(&ws_err));
         let report = eval::run_sr3_module_inline_tests(program)?;
         assert_eq!(report.ensure_all_passed()?, 1);
 
@@ -709,8 +398,15 @@ pub v/result/u64/doubleNz u64/x
     fn test_sr3_fixture_parses_validates_roundtrips_and_runs_tests()
     -> Result<()> {
         let src = include_str!("fixtures/sr3/input.sr3");
-        let parsed = parser::parse_sr3_module(src)?;
-        let _validated = validator::validate_module(&parsed)?;
+        let (ws_ok, ws_err) = stager_host_bridge::validate_workspace(
+            &[(
+                false,
+                std::sync::Arc::from(&b""[..]),
+                std::sync::Arc::from(src.as_bytes()),
+            )],
+            true,
+        );
+        assert!(ws_ok, "{}", String::from_utf8_lossy(&ws_err));
 
         let tokens1 = dc_tokens::sr3_to_dc_tokens(src)?;
         let text1 = dc_tokens::dc_tokens_to_sr3(&tokens1)?;
@@ -727,13 +423,13 @@ pub v/result/u64/doubleNz u64/x
 
         // Multi-line inline anonymous routine calls in StageR 3 must indent body +8 and closing "}" +4.
         assert!(
-            parser::parse_sr3_module(
+            dc_tokens::sr3_to_dc_tokens(
                 "v/void/bad\n    let u32/acc u32:0.\n    v/void u32/d }\n        set /acc wrapAdd /acc /d.\n    } u32:5.\n"
             )
             .is_err()
         );
         assert!(
-            parser::parse_sr3_module(
+            dc_tokens::sr3_to_dc_tokens(
                 "v/void/badCloser\n    let u32/acc u32:0.\n    v/void u32/d }\n            set /acc wrapAdd /acc /d.\n    } u32:5.\n"
             )
             .is_err()
@@ -773,8 +469,6 @@ pub v/u64/useFields u64/in u64/out u64/s u64/b u64/len u64/type u64/error
             case error s/txt: byteLen /txt.
     wrapAdd /v wrapAdd field /r type: } wrapAdd field /r error: } wrapAdd field /r len: } wrapAdd field /r b: } wrapAdd field /r s: } field /r out:.
 "#;
-        let parsed = parser::parse_sr3_module(sr3_program)?;
-        let _validated = validator::validate_module(&parsed)?;
         let tokens1 = dc_tokens::sr3_to_dc_tokens(sr3_program)?;
         let text1 = dc_tokens::dc_tokens_to_sr3(&tokens1)?;
         let tokens2 = dc_tokens::sr3_to_dc_tokens(&text1)?;
@@ -808,26 +502,26 @@ v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
         assert_eq!(in_rep.ensure_all_passed()?, 1);
 
         // Built-in type keywords (unified StageL 3 ⊂ StageR 3) must be rejected on type decls
-        assert!(parser::parse_sr3_module("brand u64/i32.\n").is_err());
-        assert!(parser::parse_sr3_module("type u64/s.\n").is_err());
-        assert!(parser::parse_sr3_module("struct option: u64/x.\n").is_err());
-        assert!(parser::parse_sr3_module("enum result: :unit.\n").is_err());
+        assert!(dc_tokens::sr3_to_dc_tokens("brand u64/i32.\n").is_err());
+        assert!(dc_tokens::sr3_to_dc_tokens("type u64/s.\n").is_err());
+        assert!(dc_tokens::sr3_to_dc_tokens("struct option: u64/x.\n").is_err());
+        assert!(dc_tokens::sr3_to_dc_tokens("enum result: :unit.\n").is_err());
         assert!(parser::parse_module("struct s: u32.\n").is_err());
         assert!(parser::parse_module("struct option: u32.\n").is_err());
         assert!(parser::parse_module("struct U32: u32.\n").is_err());
 
         // Built-in head forms and verbs (unified StageL 3 ⊂ StageR 3) must be rejected as routine names
-        assert!(parser::parse_sr3_module("v/u64/if u64/x :: /x.\n").is_err());
-        assert!(parser::parse_sr3_module("v/u64/add u64/x :: /x.\n").is_err());
+        assert!(dc_tokens::sr3_to_dc_tokens("v/u64/if u64/x :: /x.\n").is_err());
+        assert!(dc_tokens::sr3_to_dc_tokens("v/u64/add u64/x :: /x.\n").is_err());
         assert!(
-            parser::parse_sr3_module("v/u64/match u64/x :: /x.\n").is_err()
+            dc_tokens::sr3_to_dc_tokens("v/u64/match u64/x :: /x.\n").is_err()
         );
         assert!(
-            parser::parse_sr3_module("v/u64/fault u64/x :: /x.\n").is_err()
+            dc_tokens::sr3_to_dc_tokens("v/u64/fault u64/x :: /x.\n").is_err()
         );
-        assert!(parser::parse_sr3_module("v/u64/rem u64/x :: /x.\n").is_err());
+        assert!(dc_tokens::sr3_to_dc_tokens("v/u64/rem u64/x :: /x.\n").is_err());
         assert!(
-            parser::parse_sr3_module("v/u64/bitcast u64/x :: /x.\n").is_err()
+            dc_tokens::sr3_to_dc_tokens("v/u64/bitcast u64/x :: /x.\n").is_err()
         );
         assert!(parser::parse_module("v/u32/add u32/x :: /x.\n").is_err());
         assert!(parser::parse_module("v/u32/ADD u32/x :: /x.\n").is_err());
@@ -845,7 +539,7 @@ v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
             .is_ok()
         );
         assert!(
-            parser::parse_sr3_module(
+            dc_tokens::sr3_to_dc_tokens(
                 "ns std/bytes.\npub v/l/u8/explode l/u8/x :: /x.\n"
             )
             .is_err()

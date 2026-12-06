@@ -34,13 +34,13 @@ use crate::utilities::*;
 
 mod decode;
 mod encode;
-mod format;
 
 use super::ast::{
     AnonRoutine, BinaryOp, Expr, Module, RoutineDecl, StageLType, TernaryOp,
     TestBlock, TopDecl, UnaryOp,
 };
-use super::parser::{parse_module, parse_sr3_module};
+use super::parser::parse_module;
+use super::stager_host_bridge;
 use crate::DcChar;
 use crate::dc::{
     DC_ADD_OP, DC_BEGIN_SINGLE_LINE_COMMENT,
@@ -218,6 +218,27 @@ fn dc_chars_to_dcts_string(chars: &[DcChar]) -> String {
     dclist_to_dcts_string_with_options(&ids, DctsOptions::default())
 }
 
+fn encode_dc_chars_to_dctf(tokens: &[DcChar]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(tokens.len().saturating_mul(4));
+    for tok in tokens {
+        out.extend_from_slice(&crate::dctf::encode_dctf(tok.0));
+    }
+    out
+}
+
+fn decode_dctf_to_dc_chars(bytes: &[u8]) -> Result<Vec<DcChar>> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    while pos < bytes.len() {
+        let tail = bytes.get(pos..).context("DcTF slice out of bounds")?;
+        let (cp, used) = crate::dctf::decode_dctf_buf(tail)
+            .with_context(|| format!("Invalid DcTF at byte {pos}"))?;
+        out.push(DcChar(cp));
+        pos = pos.checked_add(used).context("DcTF offset overflow")?;
+    }
+    Ok(out)
+}
+
 /// Converts StageL 3 `.sl3` source (standalone module) into StageL Token Dcs.
 pub fn sl3_to_dc_tokens(source: &str) -> Result<Vec<DcChar>> {
     let module = parse_module(source)?;
@@ -226,20 +247,30 @@ pub fn sl3_to_dc_tokens(source: &str) -> Result<Vec<DcChar>> {
 
 /// Converts a StageL Token Dc stream back into reconstructed `.sl3` source.
 pub fn dc_tokens_to_sl3(tokens: &[DcChar]) -> Result<String> {
-    let module = decode_module_from_dc_tokens(tokens)?;
-    format_module_to_sl3(&module)
+    let dctf = encode_dc_chars_to_dctf(tokens);
+    let (ok, bytes) =
+        stager_host_bridge::format_module_dc_tokens(&dctf, false, false);
+    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
+    String::from_utf8(bytes.to_vec())
+        .context("Reconstructed .sl3 is not valid UTF-8")
 }
 
-/// Converts StageR 3 `.sr3` source (standalone module) into StageL Token Dcs.
+/// Converts StageR 3 `.sr3` source (standalone module) into StageR Token Dcs.
 pub fn sr3_to_dc_tokens(source: &str) -> Result<Vec<DcChar>> {
-    let module = parse_sr3_module(source)?;
-    encode_module_to_dc_tokens(&module)
+    let (ok, dctf, _lines, err_utf8) =
+        stager_host_bridge::parse_sr3_with_decl_lines(source.as_bytes());
+    ensure!(ok, "{}", String::from_utf8_lossy(&err_utf8));
+    decode_dctf_to_dc_chars(&dctf)
 }
 
-/// Converts a StageL Token Dc stream back into reconstructed `.sr3` source.
+/// Converts a StageL/StageR Token Dc stream back into reconstructed `.sr3` source.
 pub fn dc_tokens_to_sr3(tokens: &[DcChar]) -> Result<String> {
-    let module = decode_module_from_dc_tokens(tokens)?;
-    format_module_to_sr3(&module)
+    let dctf = encode_dc_chars_to_dctf(tokens);
+    let (ok, bytes) =
+        stager_host_bridge::format_module_dc_tokens(&dctf, true, false);
+    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
+    String::from_utf8(bytes.to_vec())
+        .context("Reconstructed .sr3 is not valid UTF-8")
 }
 
 /// Strips `Dc 246` / `Dc 247`..`Dc 248` single-line source comment frames from
@@ -391,56 +422,88 @@ pub fn decode_stagel_type_dc_tokens(tokens: &[DcChar]) -> Result<StageLType> {
     decode::decode_stagel_type_dc_tokens(tokens)
 }
 
-pub use format::MAX_STAGEL_LINE_COLS;
+/// Maximum permitted line length (in Unicode scalar columns) for `.sl3` and `.sr3`.
+pub const MAX_STAGEL_LINE_COLS: usize = 70;
 
-/// Renders a StageL 3 `Module` AST into canonical `.sl3` source text,
-/// reconstructing comments, `: @dc <shorthand>` / `pub dc/<shorthand>`,
-/// camelCase identifiers, and `test` blocks.
+/// Renders a StageL 3 `Module` AST into canonical `.sl3` source text via the
+/// transpiled `std/formats/stager/format` implementation.
 pub fn format_module_to_sl3(module: &Module) -> Result<String> {
-    format::format_module_to_sl3(module)
+    let toks = encode_module_to_dc_tokens(module)?;
+    dc_tokens_to_sl3(&toks)
 }
 
 /// Renders a StageL 3 `Module` AST and strictly enforces the `<= 70`-column,
 /// 4-space-indent, and mandatory-blank-line-before-verb formatting rules.
 pub fn format_module_to_sl3_strict(module: &Module) -> Result<String> {
-    format::format_module_to_sl3_strict(module)
+    let toks = encode_module_to_dc_tokens(module)?;
+    let dctf = encode_dc_chars_to_dctf(&toks);
+    let (ok, bytes) =
+        stager_host_bridge::format_module_dc_tokens(&dctf, false, true);
+    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
+    String::from_utf8(bytes.to_vec())
+        .context("Formatted .sl3 is not valid UTF-8")
 }
 
 /// Parses and strictly formats standalone StageL 3 `.sl3` source to `<= 70`
 /// columns (splitting overlong byte literals into `concat` chains).
 pub fn format_sl3_source_strict(source: &str) -> Result<String> {
-    let module = parse_module(source)?;
-    format::format_module_to_sl3_strict(&module)
+    let (ok, bytes) =
+        stager_host_bridge::format_source(source.as_bytes(), false, true);
+    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
+    String::from_utf8(bytes.to_vec())
+        .context("Formatted .sl3 is not valid UTF-8")
 }
 
 /// Renders a StageR 3 `Module` AST into canonical `.sr3` source text.
 pub fn format_module_to_sr3(module: &Module) -> Result<String> {
-    format::format_module_to_sr3(module)
+    let toks = encode_module_to_dc_tokens(module)?;
+    dc_tokens_to_sr3(&toks)
 }
 
 /// Renders a StageR 3 `Module` AST and strictly enforces the `<= 70`-column,
 /// 4-space-indent, and mandatory-blank-line-before-verb formatting rules.
 pub fn format_module_to_sr3_strict(module: &Module) -> Result<String> {
-    format::format_module_to_sr3_strict(module)
+    let toks = encode_module_to_dc_tokens(module)?;
+    let dctf = encode_dc_chars_to_dctf(&toks);
+    let (ok, bytes) =
+        stager_host_bridge::format_module_dc_tokens(&dctf, true, true);
+    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
+    String::from_utf8(bytes.to_vec())
+        .context("Formatted .sr3 is not valid UTF-8")
 }
 
 /// Parses and strictly formats standalone StageR 3 `.sr3` source to `<= 70`
 /// columns (splitting overlong string and byte literals into `concat` chains).
 pub fn format_sr3_source_strict(source: &str) -> Result<String> {
-    let module = parse_sr3_module(source)?;
-    format::format_module_to_sr3_strict(&module)
+    let (ok, bytes) =
+        stager_host_bridge::format_source(source.as_bytes(), true, true);
+    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
+    String::from_utf8(bytes.to_vec())
+        .context("Formatted .sr3 is not valid UTF-8")
 }
 
 /// Formats a single top-level declaration (`TopDecl`) back into canonical
 /// `.sl3` source text.
 pub fn format_top_decl_to_sl3(decl: &TopDecl) -> Result<String> {
-    format::format_top_decl_to_sl3(decl)
+    let toks = encode_top_decl_to_dc_tokens(decl)?;
+    let dctf = encode_dc_chars_to_dctf(&toks);
+    let (ok, bytes) =
+        stager_host_bridge::format_top_decl_dc_tokens(&dctf, false);
+    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
+    String::from_utf8(bytes.to_vec())
+        .context("Formatted .sl3 top-level declaration is not valid UTF-8")
 }
 
 /// Formats a single top-level StageR 3 declaration (`TopDecl`) back into
 /// canonical `.sr3` source text.
 pub fn format_top_decl_to_sr3(decl: &TopDecl) -> Result<String> {
-    format::format_top_decl_to_sr3(decl)
+    let toks = encode_top_decl_to_dc_tokens(decl)?;
+    let dctf = encode_dc_chars_to_dctf(&toks);
+    let (ok, bytes) =
+        stager_host_bridge::format_top_decl_dc_tokens(&dctf, true);
+    ensure!(ok, "{}", String::from_utf8_lossy(&bytes));
+    String::from_utf8(bytes.to_vec())
+        .context("Formatted .sr3 top-level declaration is not valid UTF-8")
 }
 
 #[cfg(test)]
@@ -458,6 +521,7 @@ mod tests {
     use super::super::ast::{
         StageDialect, TopDecl, format_dc_shorthand, parse_dc_shorthand,
     };
+    use super::super::parser::parse_sr3_module;
     use super::super::validator::validate_module;
     use super::*;
     use crate::dc::{
@@ -1607,7 +1671,7 @@ pub v/result/u32/step tag/t u32/x
         use super::encode::{
             encode_module_to_dc_tokens, encode_routine_decomp_to_dc_tokens,
         };
-        use super::format::{format_module_to_sl3, format_module_to_sr3};
+        use super::{format_module_to_sl3, format_module_to_sr3};
         use crate::dc::{DC_BEGIN_MODULE, DC_END_MODULE, DC_PARAM_SLURPY};
         use crate::seed_graph::SeedGraphIndex;
 
@@ -2061,9 +2125,6 @@ pub v/result/u32/step tag/t u32/x
                 source: src.as_str(),
             })
             .collect();
-        let full_ws = parse_and_validate_workspace(&all_inputs)
-            .expect("full workspace must validate");
-
         let stage1_ws = parse_and_validate_workspace(&all_inputs[..stage1_count])
             .expect("Stage 1 workspace must validate");
         let stager_mod_idx = stage1_ws
@@ -2086,57 +2147,11 @@ pub v/result/u32/step tag/t u32/x
         )
         .expect("build StageLWorkspaceVm");
 
-        for (idx, (rel, src)) in loaded_all.iter().enumerate().skip(stage1_count) {
-            let ws_mod = full_ws
-                .modules
-                .iter()
-                .find(|m| m.input_index == idx)
-                .unwrap_or_else(|| panic!("Missing ws_mod for {rel}"));
-            let mut ctx = StageRImportContext::default();
-            for (local_name, syms) in &ws_mod.imports {
-                for sym in syms {
-                    match sym {
-                        ImportedSymbol::Routine { sig, .. } => {
-                            ctx.verb_arities
-                                .insert(local_name.clone(), sig.params.len());
-                        }
-                        ImportedSymbol::Enum { variants, .. } => {
-                            let vmap = variants
-                                .iter()
-                                .map(|v| (v.name.clone(), v.payload.is_some()))
-                                .collect();
-                            ctx.enum_variants.insert(
-                                super::super::ast::StructTypeRef::Ident(
-                                    local_name.clone(),
-                                ),
-                                vmap,
-                            );
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            let has_slurpy_decl = src.lines().any(|l| {
-                let t = l.trim_start();
-                let after_pub = t.strip_prefix("pub ").unwrap_or(t);
-                after_pub.starts_with("v/")
-                    && after_pub
-                        .split_whitespace()
-                        .next()
-                        .is_some_and(|head| head.ends_with(':'))
-            });
-            let expected = if has_slurpy_decl {
-                None
-            } else {
-                let raw_parsed = parse_sr3_module_legacy_with_imports(src, &ctx)
-                    .unwrap_or_else(|e| {
-                        panic!("Rust parse_sr3_module_legacy({rel}): {e}")
-                    });
-                Some(
-                    encode_module_to_dc_tokens(&raw_parsed)
-                        .unwrap_or_else(|e| panic!("Rust encode({rel}): {e}")),
-                )
-            };
+        for (_idx, (rel, src)) in
+            loaded_all.iter().enumerate().skip(stage1_count)
+        {
+            let expected = sr3_to_dc_tokens(src)
+                .unwrap_or_else(|e| panic!("sr3_to_dc_tokens({rel}): {e}"));
             let arg = Value::List(Rc::new(
                 src.as_bytes().iter().copied().map(Value::U8).collect(),
             ));
@@ -2186,9 +2201,7 @@ pub v/result/u32/step tag/t u32/x
                     other => panic!("Unexpected dcVal {other:?}"),
                 })
                 .collect();
-            if let Some(expected) = expected
-                && actual != expected
-            {
+            if actual != expected {
                 let mismatch = actual
                     .iter()
                     .zip(expected.iter())
