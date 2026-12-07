@@ -30,24 +30,32 @@ use std/dctf:
     encodeDcStream
 }.
 use std/utilities/seq:
-    noRegionId u128ShortBase dcAtOr u8sToUnicodeDcs dcListEq
-    listContainsU128 hasAnySysRegionToken
+    noRegionId u128ShortBase u128Dc1927 dcAtOr u8sToUnicodeDcs
+    dcListEq listContainsU128 isSysRegionId hasAnySysRegionToken
 }.
 use std/formats/dcstring/framing:
     strStep strStepRes u128Step optU128Step errRecord skipAllComments
-    stripLeadingComments readStringLiteralAt readIdentNameAt
+    stripLeadingComments skipBalancedFrame readStringLiteralAt
+    readIdentNameAt isRoutineNamedConstruct parsePinDescriptionAt
     escapeDcsForMixedOutput
 }.
 use std/formats/dcdata/graph_client:
-    capClient capCallRes capOptNodeRes wasmDecompRes capU128ListRes
-    capBoolRes emptyClient expandInternedNodesInner dcIsEquiv
-    collectEquivClass resolveWasmDecomp execPureWasmBytesStep
-    execPureWasmStep stripConvertTargetPin
+    capClient capCallRes capRawBytesRes capOptNodeRes wasmDecompRes
+    capU128ListRes capBoolRes emptyClient pinClientTo
+    mergePinnedClientCache queryWatermark expandInternedNodesInner
+    dcIsEquiv collectEquivClass resolveWasmDecomp
+    decodeWasmDecompTokens expandWasmTokens execPureWasmBytesStep
+    execPureWasmStep parseConvertInvocationTarget
+    stripConvertTargetPin
 }.
 use std/formats/dcstring/converter_chain:
     convStep convListRes listAllActiveConverterSteps
     findShortestConverterChain findDirectOneHopConverter
-    execConverterChain
+    compileGraphRoutineWasm execConverterChain
+}.
+use std/formats/transformations/stagel3_to_wasm:
+    buildStaticOutputWasmProgram lowerStageR3TokensToStageL3
+    compileStageL3TokensToWasm
 }.
 
 : Declarative document evaluation variable binding `(name, value)`.
@@ -1013,6 +1021,70 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                 nextPos: field /sayRes nextPos:
                 errTokens: l/dc: }
             }.
+    const capBoolRes/isPin1938
+        docTokMatchesRole /curCli /head dc:1938.
+    set /curCli field /isPin1938 cli:.
+    if not field /isPin1938 ok:
+        return
+            structNew docValStepRes:
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /isPin1938 errTokens:
+            }.
+    if field /isPin1938 val:
+        return
+            evalDocResolveToPinAt /curCli
+                /tokens
+                /pos
+                /p
+                /env
+                /wantString.
+    const capBoolRes/isConv2608
+        docTokMatchesRole /curCli /head dc:2608.
+    set /curCli field /isConv2608 cli:.
+    if not field /isConv2608 ok:
+        return
+            structNew docValStepRes:
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /isConv2608 errTokens:
+            }.
+    if field /isConv2608 val:
+        return
+            evalDocConvertDcStringToWasmAt /curCli
+                /tokens
+                /pos
+                /p
+                /env.
+    if eq dcShortId /head } u32:1927
+        const u64/wEnd skipBalancedFrame /tokens /p dc:1927 dc:1928.
+        match slice /tokens /p /wEnd
+            case some l/dc/wProg:
+                const capCallRes/wr
+                    execPureWasmStep /curCli /wProg l/dc: }.
+                set /curCli field /wr cli:.
+                if not field /wr ok:
+                    return
+                        structNew docValStepRes:
+                            cli: /curCli
+                            ok: false
+                            valTokens: l/dc: }
+                            nextPos: /pos
+                            errTokens: field /wr payload:
+                        }.
+                return
+                    structNew docValStepRes:
+                        cli: /curCli
+                        ok: true
+                        valTokens: field /wr payload:
+                        nextPos: /wEnd
+                        errTokens: l/dc: }
+                    }.
+            case none: nop.
     structNew docValStepRes:
         cli: /curCli
         ok: false
@@ -1292,12 +1364,12 @@ v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok
     }.
 
 : Checks whether `tok` matches any stream-level value expression role
-: (`540`,
-: `276`, `397`, `561`).
+: (`540`, `276`, `397`, `561`, `1938`, `2608`).
 : @dc l8590005243
 v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
     let capClient/curCli /cli.
-    const l/dc/roles l/dc: dc:540 dc:276 dc:397 dc:561 }.
+    const l/dc/roles
+        l/dc: dc:540 dc:276 dc:397 dc:561 dc:1938 dc:2608 }.
     foreach dc/role: /roles
         const capBoolRes/mr docTokMatchesRole /curCli /tok /role.
         set /curCli field /mr cli:.
@@ -1407,6 +1479,423 @@ v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
         cli: /curCli
         ok: true
         val: false
+        errTokens: l/dc: }
+    }.
+
+: Parses a `[pin_description]` (`Dc 641 <pin>`) at `pos`, evaluating a
+: value expression when the pin operand is computed.
+v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
+        capClient/cliIn l/dc/tokens u64/pos l/docBinding/env
+    let capClient/cli /cliIn.
+    const u64/p skipAllComments /tokens /pos.
+    if ge /p len /tokens
+        return
+            tupNew:
+                /cli
+                false
+                u128:0
+                /pos
+                errRecord
+                    concat
+                        b"ResolveToPin requires a valid leading [pin"
+                        b"_description]"
+            }.
+    const dc/head dcAtOr /tokens /p dc:0.
+    const capBoolRes/m641 docTokMatchesRole /cli /head dc:641.
+    set /cli field /m641 cli:.
+    if not field /m641 ok:
+        return
+            tupNew: /cli false u128:0 /pos field /m641 errTokens: }.
+    if not field /m641 val:
+        return
+            tupNew:
+                /cli
+                false
+                u128:0
+                /pos
+                errRecord
+                    concat
+                        b"Expected Dc 641 at start of [pin_descript"
+                        b"ion]"
+            }.
+    const u64/p1 skipAllComments /tokens wrapAdd /p u64:1.
+    if ge /p1 len /tokens
+        return
+            tupNew:
+                /cli
+                false
+                u128:0
+                /pos
+                errRecord
+                    concat
+                        b"Missing System-block node ID operand aft"
+                        b"er Dc 641"
+            }.
+    let buf/dc/normBuf
+        bufNew dc: wrapAdd wrapSub len /tokens } /p1 } u64:1.
+    bufPush /normBuf dc:641.
+    match slice /tokens /p1 len /tokens
+        case some l/dc/rest: bufExtend /normBuf /rest.
+        case none: nop.
+    match parsePinDescriptionAt bufFreeze /normBuf } u64:0
+        case some u128Step/ps:
+            return
+                tupNew:
+                    /cli
+                    true
+                    field /ps val:
+                    wrapAdd /p1 wrapSub field /ps nextPos: } u64:1
+                    l/dc: }
+                }.
+        case none: nop.
+        case err l/dc/_e: nop.
+    const docValStepRes/ev
+        evalDocValueExprAt /cli /tokens /p1 /env false.
+    set /cli field /ev cli:.
+    if not field /ev ok:
+        return
+            tupNew: /cli false u128:0 /pos field /ev errTokens: }.
+    let buf/dc/evPin
+        bufNew dc: wrapAdd len field /ev valTokens: } u64:1.
+    bufPush /evPin dc:641.
+    bufExtend /evPin field /ev valTokens:.
+    const l/dc/evPinList bufFreeze /evPin.
+    match parsePinDescriptionAt /evPinList u64:0
+        case some u128Step/ps2:
+            if ne field /ps2 nextPos: } len /evPinList
+                return
+                    tupNew:
+                        /cli
+                        false
+                        u128:0
+                        /pos
+                        errRecord
+                            concat
+                                b"Evaluated Dc 641 pin_description "
+                                b"must be one node ID"
+                    }.
+            tupNew:
+                /cli
+                true
+                field /ps2 val:
+                field /ev nextPos:
+                l/dc: }
+            }.
+        case none:
+            tupNew:
+                /cli
+                false
+                u128:0
+                /pos
+                errRecord b"Invalid evaluated Dc 641 pin_description"
+            }.
+        case err l/dc/e:
+            tupNew: /cli false u128:0 /pos /e }.
+
+: Evaluates `Dc 2608` (`Convert Dc string to WASM`) at `p` in document
+: expression position.
+v/docValStepRes/evalDocConvertDcStringToWasmAt capClient/cliIn
+        l/dc/tokens u64/pos u64/p l/docBinding/env
+    let capClient/cli /cliIn.
+    const dc/headDc dcAtOr /tokens /p dc:0.
+    let u64/ap skipAllComments /tokens wrapAdd /p u64:1.
+    let b/wrapped false.
+    if lt /ap len /tokens
+        const capBoolRes/po
+            docTokMatchesRole /cli dcAtOr /tokens /ap dc:0 } dc:258.
+        set /cli field /po cli:.
+        if not field /po ok:
+            return
+                structNew docValStepRes:
+                    cli: /cli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens: field /po errTokens:
+                }.
+        if field /po val:
+            set /wrapped true.
+            set /ap skipAllComments /tokens wrapAdd /ap u64:1.
+    const docValStepRes/argRes
+        evalDocValueExprAt /cli /tokens /ap /env true.
+    set /cli field /argRes cli:.
+    if not field /argRes ok: } } return /argRes.
+    let u64/endPos field /argRes nextPos:.
+    if /wrapped
+        set /endPos skipAllComments /tokens /endPos.
+        if ge /endPos len /tokens
+            return
+                structNew docValStepRes:
+                    cli: /cli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens:
+                        errRecord
+                            concat
+                                b"Unclosed Dc 258..Dc 259 in Conver"
+                                b"tDcStringToWasm"
+                }.
+        const capBoolRes/pc
+            docTokMatchesRole /cli
+                dcAtOr /tokens /endPos dc:0
+                dc:259.
+        set /cli field /pc cli:.
+        if not field /pc ok:
+            return
+                structNew docValStepRes:
+                    cli: /cli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens: field /pc errTokens:
+                }.
+        if not field /pc val:
+            return
+                structNew docValStepRes:
+                    cli: /cli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens:
+                        errRecord
+                            concat
+                                b"Expected Dc 259 closing parameter "
+                                b"in ConvertDcStringToWasm"
+                }.
+        set /endPos wrapAdd /endPos u64:1.
+    let buf/dc/callBuf
+        bufNew dc: wrapAdd len field /argRes valTokens: } u64:1.
+    bufPush /callBuf /headDc.
+    bufExtend /callBuf field /argRes valTokens:.
+    const l/dc/canonCall bufFreeze /callBuf.
+    if field /cli hasPinOverride:
+        const tup: capRawBytesRes u8 l/convStep }/p2608
+            compileGraphRoutineWasm /cli
+                dc:2608
+                l/convStep: }
+                l/convStep: }.
+        const capRawBytesRes/pr field /p2608 u32:0.
+        set /cli field /pr cli:.
+        if eq field /p2608 u32:1 } u8:2
+            return
+                structNew docValStepRes:
+                    cli: /cli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens: field /pr errTokens:
+                }.
+        if eq field /p2608 u32:1 } u8:1
+            const capCallRes/runP
+                execPureWasmBytesStep /cli
+                    field /pr rawBytes:
+                    /canonCall.
+            set /cli field /runP cli:.
+            if not field /runP ok:
+                return
+                    structNew docValStepRes:
+                        cli: /cli
+                        ok: false
+                        valTokens: l/dc: }
+                        nextPos: /pos
+                        errTokens: field /runP payload:
+                    }.
+            return
+                structNew docValStepRes:
+                    cli: /cli
+                    ok: true
+                    valTokens: field /runP payload:
+                    nextPos: /endPos
+                    errTokens: l/dc: }
+                }.
+    const capCallRes/inv parseConvertInvocationTarget /cli /canonCall.
+    set /cli field /inv cli:.
+    if not field /inv ok:
+        return
+            structNew docValStepRes:
+                cli: /cli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /inv payload:
+            }.
+    const capCallRes/convRes
+        evalConvertBodyWithClient /cli field /inv payload:.
+    set /cli field /convRes cli:.
+    if not field /convRes ok:
+        return
+            structNew docValStepRes:
+                cli: /cli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /convRes payload:
+            }.
+    structNew docValStepRes:
+        cli: /cli
+        ok: true
+        valTokens: field /convRes payload:
+        nextPos: /endPos
+        errTokens: l/dc: }
+    }.
+
+: Evaluates `Dc 1938` (`Resolve to pin`) at `p` in document expression
+: position, monotonically narrowing `cliIn` to the requested snapshot.
+v/docValStepRes/evalDocResolveToPinAt capClient/cliIn l/dc/tokens
+        u64/pos u64/p l/docBinding/env b/wantString
+    let capClient/outerCli /cliIn.
+    const tup: capClient b u128 u64 l/dc }/pinStep
+        evalPinDescriptionAt /outerCli
+            /tokens
+            wrapAdd /p u64:1
+            /env.
+    set /outerCli field /pinStep u32:0.
+    if not field /pinStep u32:1
+        return
+            structNew docValStepRes:
+                cli: /outerCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /pinStep u32:4
+            }.
+    const tup: capClient b l/dc }/pr
+        pinClientTo /outerCli field /pinStep u32:2.
+    set /outerCli mergePinnedClientCache /outerCli field /pr u32:0.
+    if not field /pr u32:1
+        return
+            structNew docValStepRes:
+                cli: /outerCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /pr u32:2
+            }.
+    let capClient/pinnedCli field /pr u32:0.
+    const u64/opPos skipAllComments /tokens field /pinStep u32:3.
+    if ge /opPos len /tokens
+        return
+            structNew docValStepRes:
+                cli: /outerCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens:
+                    errRecord
+                        concat
+                            b"ResolveToPin is missing its target ([v"
+                            b"alue] | [atom_dc]) operand"
+            }.
+    const docValStepRes/subVal
+        evalDocValueExprAt /pinnedCli /tokens /opPos /env /wantString.
+    if field /subVal ok:
+        return
+            with /subVal cli:
+                mergePinnedClientCache /outerCli field /subVal cli:.
+    set /pinnedCli field /subVal cli:.
+    const l/dc/subErr field /subVal errTokens:.
+    const l/dc/unsupErr
+        errRecord b"Unsupported value expression in Dc document".
+    if not dcListEq /subErr /unsupErr
+        return
+            structNew docValStepRes:
+                cli: mergePinnedClientCache /outerCli /pinnedCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: /subErr
+            }.
+    const dc/opHead dcAtOr /tokens /opPos dc:0.
+    const u32/opSid dcShortId /opHead.
+    if or eq /opSid u32:255 } eq /opSid u32:2239
+        const docStreamRes/esc
+            evalDocEscapeStepAt /pinnedCli
+                /tokens
+                /opSid
+                /opPos
+                len /tokens
+                /env.
+        if not field /esc ok:
+            return
+                structNew docValStepRes:
+                    cli:
+                        mergePinnedClientCache /outerCli
+                            field /esc cli:
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens: field /esc errTokens:
+                }.
+        return
+            structNew docValStepRes:
+                cli: mergePinnedClientCache /outerCli field /esc cli:
+                ok: true
+                valTokens: field /esc outTokens:
+                nextPos: field /esc nextPos:
+                errTokens: l/dc: }
+            }.
+    const tup: capRawBytesRes u8 l/convStep }/opComp
+        compileGraphRoutineWasm /pinnedCli
+            /opHead
+            l/convStep: }
+            l/convStep: }.
+    const capRawBytesRes/opRaw field /opComp u32:0.
+    set /pinnedCli field /opRaw cli:.
+    if eq field /opComp u32:1 } u8:2
+        return
+            structNew docValStepRes:
+                cli: mergePinnedClientCache /outerCli /pinnedCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /opRaw errTokens:
+            }.
+    if eq field /opComp u32:1 } u8:1
+        const l/dc/callSlice
+            match slice /tokens /opPos len /tokens
+                case some l/dc/s: /s.
+                case none: l/dc: }.
+        const capCallRes/wOut
+            execPureWasmBytesStep /pinnedCli
+                field /opRaw rawBytes:
+                /callSlice.
+        set /pinnedCli field /wOut cli:.
+        if not field /wOut ok:
+            return
+                structNew docValStepRes:
+                    cli: mergePinnedClientCache /outerCli /pinnedCli
+                    ok: false
+                    valTokens: l/dc: }
+                    nextPos: /pos
+                    errTokens: field /wOut payload:
+                }.
+        return
+            structNew docValStepRes:
+                cli: mergePinnedClientCache /outerCli /pinnedCli
+                ok: true
+                valTokens: field /wOut payload:
+                nextPos: len /tokens
+                errTokens: l/dc: }
+            }.
+    if or eq /opSid u32:203 } eq /opSid u32:616
+        return
+            structNew docValStepRes:
+                cli: mergePinnedClientCache /outerCli /pinnedCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens:
+                    errRecord
+                        concat
+                            b"ResolveToPin target operand did not m"
+                            b"atch [value] or [atom_dc]"
+            }.
+    structNew docValStepRes:
+        cli: mergePinnedClientCache /outerCli /pinnedCli
+        ok: true
+        valTokens: l/dc: /opHead }
+        nextPos: wrapAdd /opPos u64:1
         errTokens: l/dc: }
     }.
 
@@ -1541,6 +2030,317 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
         }
         /pool
     }.
+
+: Compiles a non-pinned body token sequence to Dc-WASM under `cliIn`.
+v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
+    let capClient/cli /cliIn.
+    const dc/firstBody dcAtOr /body u64:0 dc:0.
+    if or eq /firstBody dc:1927 } isRoutineNamedConstruct /body
+        return expandWasmTokens /cli /body.
+    if eq len /body } u64:1
+        const capOptNodeRes/hd
+            decodeWasmDecompTokens resolveWasmDecomp /cli /firstBody.
+        set /cli field /hd cli:.
+        if eq field /hd tag: } u8:2
+            return
+                structNew capCallRes:
+                    cli: /cli
+                    ok: false
+                    payload: field /hd payload:
+                }.
+        if eq field /hd tag: } u8:1
+            return expandWasmTokens /cli field /hd payload:.
+    const capU128ListRes/srcEqRes collectEquivClass /cli /firstBody.
+    set /cli field /srcEqRes cli:.
+    if not field /srcEqRes ok:
+        return
+            structNew capCallRes:
+                cli: /cli
+                ok: false
+                payload: field /srcEqRes errTokens:
+            }.
+    const l/u128/srcEqIds field /srcEqRes ids:.
+    if listContainsU128 /srcEqIds /u128Dc1927
+        return expandWasmTokens /cli /body.
+    const capU128ListRes/wmChk queryWatermark /cli.
+    set /cli field /wmChk cli:.
+    if not field /wmChk ok:
+        return
+            structNew capCallRes:
+                cli: /cli
+                ok: false
+                payload: field /wmChk errTokens:
+            }.
+    if eq len field /wmChk ids: } } u64:0
+        return
+            structNew capCallRes:
+                cli: /cli
+                ok: false
+                payload:
+                    errRecord
+                        concat
+                            concat
+                                b"ConvertDcStringToWasm requires a "
+                                b"non-empty Syst"
+                            b"em graph snapshot"
+            }.
+    let l/convStep/pool l/convStep: }.
+    if listContainsU128 /srcEqIds u128:1116304
+        const tup: capCallRes l/convStep }/wRes
+            compileStageL3TokensToWasm /cli /body /pool.
+        return field /wRes u32:0.
+    if not listContainsU128 /srcEqIds u128:1116333
+        let b/canHaveDirect false.
+        foreach u128/eqId: /srcEqIds
+            if ge /eqId /u128ShortBase } set /canHaveDirect true.
+        if /canHaveDirect
+            const convListRes/dirWasm
+                findDirectOneHopConverter /cli /srcEqIds dc:1927.
+            set /cli field /dirWasm cli:.
+            if not field /dirWasm ok:
+                return
+                    structNew capCallRes:
+                        cli: /cli
+                        ok: false
+                        payload: field /dirWasm errTokens:
+                    }.
+            let l/convStep/wChain field /dirWasm steps:.
+            if eq len /wChain } u64:0
+                const convListRes/allSteps
+                    listAllActiveConverterSteps /cli.
+                set /cli field /allSteps cli:.
+                if not field /allSteps ok:
+                    return
+                        structNew capCallRes:
+                            cli: /cli
+                            ok: false
+                            payload: field /allSteps errTokens:
+                        }.
+                set /pool field /allSteps steps:.
+                const convListRes/chRes
+                    findShortestConverterChain /cli
+                        /pool
+                        /srcEqIds
+                        dc:1927.
+                set /cli field /chRes cli:.
+                if not field /chRes ok:
+                    return
+                        structNew capCallRes:
+                            cli: /cli
+                            ok: false
+                            payload: field /chRes errTokens:
+                        }.
+                set /wChain field /chRes steps:.
+            if gt len /wChain } u64:0
+                const capCallRes/cExec
+                    execConverterChain /cli /body /wChain /pool.
+                set /cli field /cExec cli:.
+                if not field /cExec ok: } } return /cExec.
+                const l/dc/cToks field /cExec payload:.
+                const u64/cn len /cToks.
+                const b/validW
+                    or
+                        and
+                            ge /cn u64:2
+                            and
+                                eq dcAtOr /cToks u64:0 dc:0 } dc:1927
+                                eq
+                                    dcAtOr /cToks
+                                        wrapSub /cn u64:1
+                                        dc:0
+                                    dc:1928
+                        isRoutineNamedConstruct /cToks.
+                if not /validW
+                    return
+                        structNew capCallRes:
+                            cli: /cli
+                            ok: false
+                            payload:
+                                errRecord
+                                    concat
+                                        b"Converter chain did not e"
+                                        b"mit a valid Dc-WASM program"
+                        }.
+                return expandWasmTokens /cli /cToks.
+            const convListRes/chSr3
+                findShortestConverterChain /cli
+                    /pool
+                    /srcEqIds
+                    dc:2221.
+            set /cli field /chSr3 cli:.
+            if not field /chSr3 ok:
+                return
+                    structNew capCallRes:
+                        cli: /cli
+                        ok: false
+                        payload: field /chSr3 errTokens:
+                    }.
+            if gt len field /chSr3 steps: } } u64:0
+                const capCallRes/sr3Exec
+                    execConverterChain /cli
+                        /body
+                        field /chSr3 steps:
+                        /pool.
+                set /cli field /sr3Exec cli:.
+                if not field /sr3Exec ok: } } return /sr3Exec.
+                const tup: capCallRes l/convStep }/slStep
+                    lowerStageR3TokensToStageL3 /cli
+                        field /sr3Exec payload:
+                        /pool.
+                const capCallRes/slRes field /slStep u32:0.
+                set /pool field /slStep u32:1.
+                set /cli field /slRes cli:.
+                if not field /slRes ok: } } return /slRes.
+                const tup: capCallRes l/convStep }/wStep
+                    compileStageL3TokensToWasm /cli
+                        field /slRes payload:
+                        /pool.
+                return field /wStep u32:0.
+        const docStreamRes/docEval
+            evalDeclarativeDocRange /cli
+                /body
+                u64:0
+                false
+                dc:0
+                u64:0
+                l/docBinding: }.
+        set /cli field /docEval cli:.
+        if not field /docEval ok:
+            return
+                structNew capCallRes:
+                    cli: /cli
+                    ok: false
+                    payload: field /docEval errTokens:
+                }.
+        const convListRes/hasF1681
+            findDirectOneHopConverter /cli
+                l/u128: u128:1116333 }
+                dc:2192.
+        set /cli field /hasF1681 cli:.
+        if not field /hasF1681 ok:
+            return
+                structNew capCallRes:
+                    cli: /cli
+                    ok: false
+                    payload: field /hasF1681 errTokens:
+                }.
+        if eq len field /hasF1681 steps: } } u64:0
+            return
+                structNew capCallRes:
+                    cli: /cli
+                    ok: true
+                    payload:
+                        buildStaticOutputWasmProgram
+                            field /docEval outTokens:
+                }.
+        const l/dc/srMod
+            buildStaticOutputStageR3Module field /docEval outTokens:.
+        const tup: capCallRes l/convStep }/slStep2
+            lowerStageR3TokensToStageL3 /cli /srMod /pool.
+        const capCallRes/slRes2 field /slStep2 u32:0.
+        set /pool field /slStep2 u32:1.
+        set /cli field /slRes2 cli:.
+        if not field /slRes2 ok: } } return /slRes2.
+        const tup: capCallRes l/convStep }/wStep2
+            compileStageL3TokensToWasm /cli
+                field /slRes2 payload:
+                /pool.
+        return field /wStep2 u32:0.
+    const tup: capCallRes l/convStep }/sl3Step
+        lowerStageR3TokensToStageL3 /cli /body /pool.
+    const capCallRes/sl3Res field /sl3Step u32:0.
+    set /pool field /sl3Step u32:1.
+    set /cli field /sl3Res cli:.
+    if not field /sl3Res ok: } } return /sl3Res.
+    const tup: capCallRes l/convStep }/wasmStep
+        compileStageL3TokensToWasm /cli
+            field /sl3Res payload:
+            /pool.
+    field /wasmStep u32:0.
+
+: Evaluates `rawTarget` to Dc-WASM under `cliIn`, supporting leading
+: `Dc 641` pins and in-graph `Dc 1938` (`Resolve to pin`) delegation.
+pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
+        l/dc/rawTarget
+    const capCallRes/pinRes stripConvertTargetPin /cliIn /rawTarget.
+    let capClient/cli field /pinRes cli:.
+    if not field /pinRes ok: } } return /pinRes.
+    const l/dc/body field /pinRes payload:.
+    const dc/firstBody dcAtOr /body u64:0 dc:0.
+    const capBoolRes/is1938 docTokMatchesRole /cli /firstBody dc:1938.
+    set /cli field /is1938 cli:.
+    if not field /is1938 ok:
+        return
+            structNew capCallRes:
+                cli: /cli
+                ok: false
+                payload: field /is1938 errTokens:
+            }.
+    if not field /is1938 val:
+        return compileStrippedBodyToWasm /cli /body.
+    const tup: capClient b u128 u64 l/dc }/ps
+        evalPinDescriptionAt /cli /body u64:1 l/docBinding: }.
+    set /cli field /ps u32:0.
+    if not field /ps u32:1
+        return
+            structNew capCallRes:
+                cli: /cli
+                ok: false
+                payload: field /ps u32:4
+            }.
+    const tup: capClient b l/dc }/pr pinClientTo /cli field /ps u32:2.
+    set /cli mergePinnedClientCache /cli field /pr u32:0.
+    if not field /pr u32:1
+        return
+            structNew capCallRes:
+                cli: /cli
+                ok: false
+                payload: field /pr u32:2
+            }.
+    let capClient/pinnedCli field /pr u32:0.
+    const u64/afterPin skipAllComments /body field /ps u32:3.
+    if ge /afterPin len /body
+        return
+            structNew capCallRes:
+                cli: /cli
+                ok: false
+                payload:
+                    errRecord
+                        concat
+                            b"ResolveToPin is missing its target ([v"
+                            b"alue] | [atom_dc]) operand"
+            }.
+    const l/dc/target
+        match slice /body /afterPin len /body
+            case some l/dc/s: /s.
+            case none: l/dc: }.
+    const tup: capRawBytesRes u8 l/convStep }/p2608
+        compileGraphRoutineWasm /pinnedCli
+            dc:2608
+            l/convStep: }
+            l/convStep: }.
+    const capRawBytesRes/compRaw field /p2608 u32:0.
+    set /pinnedCli field /compRaw cli:.
+    if eq field /p2608 u32:1 } u8:2
+        return
+            structNew capCallRes:
+                cli: mergePinnedClientCache /cli /pinnedCli
+                ok: false
+                payload: field /compRaw errTokens:
+            }.
+    if eq field /p2608 u32:1 } u8:1
+        let buf/dc/callBuf bufNew dc: wrapAdd len /target } u64:4.
+        bufPush /callBuf dc:2608.
+        bufExtend /callBuf tokEscapedLiteral dc:264 /target.
+        const capCallRes/pRun
+            execPureWasmBytesStep /pinnedCli
+                field /compRaw rawBytes:
+                bufFreeze /callBuf.
+        return
+            with /pRun cli:
+                mergePinnedClientCache /cli field /pRun cli:.
+    const capCallRes/sub rec /pinnedCli /target.
+    with /sub cli: mergePinnedClientCache /cli field /sub cli:.
 
 : Standalone `.Formats:transformation` implementation of
 : `FormatId::DcStringToStageR3` (`f1682`).

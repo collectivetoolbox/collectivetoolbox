@@ -2778,7 +2778,8 @@ pub v/capRawBytesRes/execPureWasmBytesToRawBytes capClient/cli
         bufNew u8:
             wrapAdd
                 len /pinPrefixBytes
-                wrapAdd u64:4 wrapAdd len /rawWasmBytes } len /litBytes.
+                wrapAdd u64:4
+                    wrapAdd len /rawWasmBytes } len /litBytes.
     bufExtend /reqBuf /pinPrefixBytes.
     bufExtend /reqBuf b"/xf4/x90/x9e/x94".
     bufExtend /reqBuf /rawWasmBytes.

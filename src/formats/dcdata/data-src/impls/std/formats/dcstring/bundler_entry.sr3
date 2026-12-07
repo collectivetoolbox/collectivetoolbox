@@ -192,7 +192,8 @@ pub v/capBoolRes/verifyStdDcsExports capClient/cliIn
                         ne dcAtOr /st u64:0 dc:0 } dc:584
                         ne dcAtOr /st u64:2 dc:0 } dc:574
                 continue.
-            const capRawBytesRes/idr resolveHasAValueAscii /cli /hasAId.
+            const capRawBytesRes/idr
+                resolveHasAValueAscii /cli /hasAId.
             set /cli field /idr cli:.
             if not field /idr ok:
                 return
@@ -349,7 +350,10 @@ v/capBoolRes/isRoutine2240Public capClient/cliIn dc/routineDc
 : Classifies `(retStart..retEnd)` and `(pStart..pEnd)` with `usesSr`
 : into `u8` (`0=none, 1=SlBytes, 2=SrBytes, 3=SlDcs, 4=SrDcs`).
 v/u8/classifyRoutineSig l/dc/toks u64/r0 u64/r1 u64/p0 u64/p1 b/usesSr
-    if and sliceIsBytesType /toks /r0 /r1 } sliceIsBytesType /toks /p0 /p1
+    if
+        and
+            sliceIsBytesType /toks /r0 /r1
+            sliceIsBytesType /toks /p0 /p1
         return if /usesSr u8:2 u8:1.
     if and sliceIsDcsType /toks /r0 /r1 } sliceIsDcsType /toks /p0 /p1
         return if /usesSr u8:4 u8:3.
@@ -395,7 +399,7 @@ v/tup: capClient b u8 l/dc }/inspectRoutine2240 capClient/cliIn
             field /srRes u32:2.
     tupNew: /cli true /kind l/dc: } }.
 
-: Inspects `routineDc` in `cli`, returning `(cli, ok, kind, errTokens)`
+: Inspects `routineDc` in `cli`, returning `(cli, ok, kind, errs)`
 : where `kind` is `0=none, 1=StageLBytes, 2=StageRBytes, 3=StageLDcs,
 : 4=StageRDcs`.
 pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
@@ -427,14 +431,17 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
             const capBoolRes/eqSr dcIsEquiv /cli /first dc:2221.
             set /cli field /eqSr cli:.
             if not field /eqSr ok:
-                return tupNew: /cli false u8:0 field /eqSr errTokens: }.
+                return
+                    tupNew: /cli false u8:0 field /eqSr errTokens: }.
             set /isModSr field /eqSr val:.
             if not /isModSr
                 const capBoolRes/eqSl dcIsEquiv /cli /first dc:2192.
                 set /cli field /eqSl cli:.
                 if not field /eqSl ok:
                     return
-                        tupNew: /cli false u8:0 field /eqSl errTokens: }.
+                        tupNew:
+                            /cli false u8:0 field /eqSl errTokens:
+                        }.
                 set /isModSl field /eqSl val:.
     let l/dc/declSlice /stripped.
     if or /isModSr /isModSl
@@ -548,9 +555,12 @@ pub v/tup: b l/u8 l/u8 }/bridgeBundleDcModuleDeps l/u8/entryDctf
                 encodeDcStream errRecord b"Invalid entry DcTF stream"
             }.
     const capCallRes/res
-        bundleDcModuleDeps emptyClient field /dec u32:1 } /allowStager.
+        bundleDcModuleDeps emptyClient
+            field /dec u32:1
+            /allowStager.
     if not field /res ok:
-        return tupNew: false b"" encodeDcStream field /res payload: } }.
+        return
+            tupNew: false b"" encodeDcStream field /res payload: } }.
     tupNew: true encodeDcStream field /res payload: } b"" }.
 
 : Primitive-ABI host bridge: bundles StageL dependencies and prepends
@@ -567,11 +577,13 @@ pub v/tup: b l/u8 l/u8 }/bridgeBundleForWasmConverter l/u8/entryDctf
     const capCallRes/bun
         bundleDcModuleDeps emptyClient field /dec u32:1 } false.
     if not field /bun ok:
-        return tupNew: false b"" encodeDcStream field /bun payload: } }.
+        return
+            tupNew: false b"" encodeDcStream field /bun payload: } }.
     const capCallRes/kv
         prependStage0KvMap field /bun cli: } field /bun payload:.
     if not field /kv ok:
-        return tupNew: false b"" encodeDcStream field /kv payload: } }.
+        return
+            tupNew: false b"" encodeDcStream field /kv payload: } }.
     tupNew: true encodeDcStream field /kv payload: } b"" }.
 
 : Primitive-ABI host bridge: inspects `routineDctf`, returning
@@ -596,8 +608,8 @@ pub v/tup: b u8 l/u8 }/bridgeInspectGraphRoutine l/u8/routineDctf
 : Primitive-ABI host bridge: validates `routineDctf` against `mode`
 : (`0 = StageLBytes, 1 = StageRBytes, 2 = StageRDcs`) and builds its
 : Token-Dc entry module.
-pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule l/u8/routineDctf
-        u8/mode
+pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule
+        l/u8/routineDctf u8/mode
     const tup: b l/dc }/dec decodeDcStream /routineDctf.
     if or not field /dec u32:0 } } ne len field /dec u32:1 } } u64:1
         return
@@ -674,7 +686,11 @@ pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule l/u8/routineDctf
     const capBoolRes/expOk verifyStdDcsExports /cli.
     if not field /expOk ok:
         return
-            tupNew: false b"" encodeDcStream field /expOk errTokens: } }.
+            tupNew:
+                false
+                b""
+                encodeDcStream field /expOk errTokens:
+            }.
     if not field /expOk val:
         return
             tupNew:

@@ -808,7 +808,7 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
 
 : Finds the active `2192 -> 1927` (`StageL 3 -> WASM`) WASM converter
 : body in `chain` or `poolIn`.
-v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findStageLToWasmStep
+v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findS2WStep
         capClient/cliIn l/convStep/chain l/convStep/poolIn
     let capClient/cli /cliIn.
     let l/convStep/pool /poolIn.
@@ -885,10 +885,11 @@ v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findStageLToWasmStep
     }.
 
 : Resolves or compiles `routineDc` (`.WASM`, StageL 3, or StageR 3) in
-: `cliIn` into raw DcTF-encoded `Dc 1927 .. Dc 1928` WASM program bytes
+: `cliIn` into raw DcTF-encoded `Dc 1927..1928` WASM program bytes
 : (`tag = 0` absent, `1` compiled, `2` capability/compile error).
-pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineToWasmBytes
-        capClient/cliIn dc/routineDc l/convStep/chain l/convStep/poolIn
+pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
+        capClient/cliIn dc/routineDc l/convStep/chain
+        l/convStep/poolIn
     let capClient/cli /cliIn.
     let l/convStep/pool /poolIn.
     const wasmDecompRes/wb resolveWasmDecomp /cli /routineDc.
@@ -1003,15 +1004,17 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineToWasmBytes
                             errTokens:
                                 errRecord
                                     concat
-                                        b"std//dcs missing decodeDcsDc"
-                                        b"tf or encodeDcsDctf"
+                                        b"std//dcs missing decodeDcs"
+                                        b"Dctf or encodeDcsDctf"
                         }
                         u8:2
                         /pool
                     }.
             set /srEntry buildStageRDcsEntryModule /routineDc.
         const convListRes/dirSr
-            findDirectOneHopConverter /cli l/u128: u128:1116333 } dc:2192.
+            findDirectOneHopConverter /cli
+                l/u128: u128:1116333 }
+                dc:2192.
         set /cli field /dirSr cli:.
         if not field /dirSr ok:
             return
@@ -1028,7 +1031,8 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineToWasmBytes
         let l/convStep/srChain field /dirSr steps:.
         if eq len /srChain } u64:0
             if eq len /pool } u64:0
-                const convListRes/allSteps listAllActiveConverterSteps /cli.
+                const convListRes/allSteps
+                    listAllActiveConverterSteps /cli.
                 set /cli field /allSteps cli:.
                 if not field /allSteps ok:
                     return
@@ -1095,7 +1099,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineToWasmBytes
                 }.
         set /sl3Entry field /lowRes payload:.
     const tup: capClient b b b l/dc l/u8 l/dc l/convStep }/s2w
-        findStageLToWasmStep /cli /chain /pool.
+        findS2WStep /cli /chain /pool.
     set /cli field /s2w u32:0.
     set /pool field /s2w u32:7.
     if not field /s2w u32:1
@@ -1176,7 +1180,7 @@ pub v/tup: capCallRes l/convStep }/execStageLConverterStep
         capClient/cliIn convStep/step l/dc/hopInput l/convStep/chain
         l/convStep/poolIn
     const tup: capRawBytesRes u8 l/convStep }/cr
-        compileGraphRoutineToWasmBytes /cliIn
+        compileGraphRoutineWasm /cliIn
             field /step subj:
             /chain
             /poolIn.

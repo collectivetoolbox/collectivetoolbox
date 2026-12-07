@@ -278,7 +278,8 @@ pub v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
 : FilePath
 : encodings.
 : @dc l8589992855
-pub v/capU128ListRes/findFilePathContextNodes capClient/cli l/l/u8/segs
+pub v/capU128ListRes/findFilePathContextNodes capClient/cli
+        l/l/u8/segs
     const v/l/l/u128/expandCombos l/l/u128/perSeg
         let l/l/u128/acc l/l/u128: l/u128: } }.
         foreach l/u128/choices: /perSeg
