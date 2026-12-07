@@ -259,7 +259,7 @@ fn decode_graph_stagel_entry_at_line(
         return Ok(None);
     };
     let stripped = strip_comment_frames(&chars);
-    if super::stager_runner::graph_tokens_use_stager(seed_graph, &stripped) {
+    if super::stager_runner::graph_tokens_use_stager(seed_graph, &stripped)? {
         return Ok(Some(DecodedGraphEntry::StageROnly));
     }
 
@@ -2519,61 +2519,235 @@ const STAGE0_WASM_OPERATOR_DCS: &[DcChar] = &[
     crate::dc::DC_REQUEST_HOST_CAPABILITY_OP,
 ];
 
+fn build_bytes_entry_module_tokens(
+    routine_dc: DcChar,
+    is_stager: bool,
+    seed_graph: &SeedGraphIndex,
+) -> Result<Vec<DcChar>> {
+    use super::stager_runner::{
+        StandaloneGraphRoutineKind, inspect_standalone_graph_routine,
+        push_atom_dc, push_identifier_tokens,
+    };
+    use crate::dc::{
+        DC_BEGIN_MODULE, DC_BEGIN_ROUTINE_CALL, DC_BEGIN_ROUTINE_DECL,
+        DC_BEGIN_STAGER_MODULE, DC_BOOLEAN_FALSE, DC_END_MODULE,
+        DC_END_ROUTINE_CALL, DC_END_ROUTINE_DECL, DC_END_STAGER_MODULE,
+        DC_OPTIONAL_ABSENT, DC_ROUTINE_PARAM, DC_STAGEL_LIST_TYPE,
+        DC_TYPED_VALUE_REF,
+    };
+
+    let target_sh = DcShorthand::from_global_id(routine_dc.to_u128());
+    let kind = inspect_standalone_graph_routine(seed_graph, target_sh)?
+        .with_context(|| {
+            format!(
+                "Graph routine {target_sh} is missing or does not declare a public 1-parameter routine in snapshot"
+            )
+        })?;
+    if is_stager {
+        ensure!(
+            matches!(
+                kind,
+                StandaloneGraphRoutineKind::StageLBytes
+                    | StandaloneGraphRoutineKind::StageRBytes
+            ),
+            "Graph routine {target_sh} does not accept (l/u8 -> l/u8) bytes signature"
+        );
+    } else {
+        ensure!(
+            kind == StandaloneGraphRoutineKind::StageLBytes,
+            "Graph routine {target_sh} is not a pure StageL 3 (l/u8 -> l/u8) routine"
+        );
+    }
+
+    let u8_dc = super::dc_tokens::format_dc_char_opt(
+        ctb_utilities::format_id::FormatId::U8,
+    )?;
+    let mut out = Vec::with_capacity(32);
+    out.push(if is_stager {
+        DC_BEGIN_STAGER_MODULE
+    } else {
+        DC_BEGIN_MODULE
+    });
+    out.push(DC_OPTIONAL_ABSENT);
+    out.push(DC_BEGIN_ROUTINE_DECL);
+    out.push(DC_BOOLEAN_FALSE);
+    out.push(DC_OPTIONAL_ABSENT);
+    out.push(DC_STAGEL_LIST_TYPE);
+    out.push(u8_dc);
+    push_identifier_tokens(&mut out, "step")?;
+    out.push(DC_ROUTINE_PARAM);
+    out.push(DC_STAGEL_LIST_TYPE);
+    out.push(u8_dc);
+    push_identifier_tokens(&mut out, "input")?;
+    out.push(DC_BEGIN_ROUTINE_CALL);
+    push_atom_dc(&mut out, routine_dc);
+    out.push(DC_TYPED_VALUE_REF);
+    out.push(DC_OPTIONAL_ABSENT);
+    push_identifier_tokens(&mut out, "input")?;
+    out.push(DC_END_ROUTINE_CALL);
+    out.push(DC_END_ROUTINE_DECL);
+    out.push(if is_stager {
+        DC_END_STAGER_MODULE
+    } else {
+        DC_END_MODULE
+    });
+    Ok(out)
+}
+
 /// Synthesizes a minimal StageL 3 Token-Dc entry module (`v/l/u8/step l/u8/input`)
 /// that delegates directly to `routine_dc` (`pub dc/<shorthand> v/l/u8/... l/u8/input`)
-/// in `seed_graph`.
+/// in `seed_graph`, directly in Token Dcs without invoking text-format parsers.
 ///
 /// # Errors
 /// Returns an error if `routine_dc` cannot be resolved in `seed_graph` or does not have
-/// a single-parameter routine signature.
+/// a single-parameter `(l/u8 -> l/u8)` StageL 3 routine signature.
 pub fn build_entry_module_for_graph_routine_dc(
     routine_dc: DcChar,
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    let sh = super::ast::format_dc_shorthand(routine_dc);
-    let src = format!("v/l/u8/step l/u8/input :: dc/{sh} /input.\n");
-    sl3_to_dc_tokens_with_seed_graph(&src, seed_graph)
+    build_bytes_entry_module_tokens(routine_dc, false, seed_graph)
 }
 
 /// Synthesizes a minimal StageR 3 Token-Dc entry module (`v/l/u8/step l/u8/input`)
 /// that delegates directly to `routine_dc` (`pub dc/<shorthand> v/l/u8/... l/u8/input`)
-/// in `seed_graph`.
+/// in `seed_graph`, directly in Token Dcs without invoking text-format parsers.
 ///
 /// # Errors
-/// Returns an error if `routine_dc` cannot be resolved in `seed_graph` or fails
-/// StageR 3 validation.
+/// Returns an error if `routine_dc` cannot be resolved in `seed_graph` or does not have
+/// a single-parameter `(l/u8 -> l/u8)` routine signature.
 pub fn build_stager_bytes_entry_module_for_graph_routine_dc(
     routine_dc: DcChar,
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    let sh = super::ast::format_dc_shorthand(routine_dc);
-    let src = format!("v/l/u8/step l/u8/input :: dc/{sh} /input.\n");
-    sr3_to_dc_tokens_with_seed_graph(&src, seed_graph)
+    build_bytes_entry_module_tokens(routine_dc, true, seed_graph)
 }
 
 /// Synthesizes a minimal StageR 3 Token-Dc entry module (`v/l/u8/step
 /// l/u8/input`) that decodes DcTF bytes into `dcs` and delegates to
-/// `routine_dc` (`pub dc/<shorthand> v/dcs/... dcs/input`) in `seed_graph`.
+/// `routine_dc` (`pub dc/<shorthand> v/dcs/... dcs/input`) in `seed_graph`,
+/// constructed directly as canonical Token Dcs without invoking text-format
+/// parsers.
 ///
 /// # Errors
-/// Returns an error if `routine_dc` cannot be resolved in `seed_graph` or fails
-/// StageR 3 validation.
+/// Returns an error if `routine_dc` or `std/dcs` cannot be resolved in
+/// `seed_graph` or does not declare a `(dcs -> dcs)` routine signature.
 pub fn build_stager_dcs_entry_module_for_graph_routine_dc(
     routine_dc: DcChar,
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    let sh = super::ast::format_dc_shorthand(routine_dc);
-    let src = format!(
-        concat!(
-            "use std/dcs: decodeDcsDctf encodeDcsDctf }}.\n",
-            "v/l/u8/step l/u8/input\n",
-            "    match decodeDcsDctf /input\n",
-            "        case ok dcs/d: encodeDcsDctf dc/{sh} /d.\n",
-            "        case err error/_e: l/u8: }}.\n",
+    use super::dc_tokens::encode_filepath_dc_tokens;
+    use super::stager_runner::{
+        StandaloneGraphRoutineKind, inspect_standalone_graph_routine,
+        push_atom_dc, push_identifier_tokens,
+    };
+    use crate::dc::{
+        DC_BEGIN_MATCH, DC_BEGIN_ROUTINE_CALL, DC_BEGIN_ROUTINE_DECL,
+        DC_BEGIN_STAGEL_LIST, DC_BEGIN_STAGER_MODULE, DC_BEGIN_USE_IMPORT,
+        DC_BOOLEAN_FALSE, DC_END_MATCH, DC_END_ROUTINE_CALL,
+        DC_END_ROUTINE_DECL, DC_END_STAGEL_LIST, DC_END_STAGER_MODULE,
+        DC_END_USE_IMPORT, DC_MATCH_CASE_ARM, DC_OPTIONAL_ABSENT,
+        DC_ROUTINE_PARAM, DC_STAGEL_LIST_TYPE, DC_TYPE_ERROR, DC_TYPE_STRING,
+        DC_TYPED_VALUE_REF, DC_USE_IMPORT_ITEM,
+    };
+
+    let target_sh = DcShorthand::from_global_id(routine_dc.to_u128());
+    let kind = inspect_standalone_graph_routine(seed_graph, target_sh)?
+        .with_context(|| {
+            format!(
+                "Graph routine {target_sh} is missing or does not declare a public 1-parameter routine in snapshot"
+            )
+        })?;
+    ensure!(
+        matches!(
+            kind,
+            StandaloneGraphRoutineKind::StageLDcs
+                | StandaloneGraphRoutineKind::StageRDcs
         ),
-        sh = sh,
+        "Graph routine {target_sh} does not declare a (dcs -> dcs) routine signature"
     );
-    sr3_to_dc_tokens_with_seed_graph(&src, seed_graph)
+    let std_dcs_exports = seed_graph
+        .resolve_stagel_namespace_exports(&[
+            String::from("std"),
+            String::from("dcs"),
+        ])?;
+    ensure!(
+        std_dcs_exports.contains_key("decodeDcsDctf")
+            && std_dcs_exports.contains_key("encodeDcsDctf"),
+        "Namespace 'std/dcs' in snapshot does not export decodeDcsDctf and encodeDcsDctf"
+    );
+
+    let u8_dc = super::dc_tokens::format_dc_char_opt(
+        ctb_utilities::format_id::FormatId::U8,
+    )?;
+    let mut out = Vec::with_capacity(96);
+    out.push(DC_BEGIN_STAGER_MODULE);
+    out.push(DC_OPTIONAL_ABSENT);
+
+    // `use std/dcs: decodeDcsDctf encodeDcsDctf }`
+    out.push(DC_BEGIN_USE_IMPORT);
+    out.extend(encode_filepath_dc_tokens(&[
+        String::from("std"),
+        String::from("dcs"),
+    ])?);
+    out.push(DC_USE_IMPORT_ITEM);
+    push_identifier_tokens(&mut out, "decodeDcsDctf")?;
+    out.push(DC_OPTIONAL_ABSENT);
+    out.push(DC_USE_IMPORT_ITEM);
+    push_identifier_tokens(&mut out, "encodeDcsDctf")?;
+    out.push(DC_OPTIONAL_ABSENT);
+    out.push(DC_END_USE_IMPORT);
+
+    // `v/l/u8/step l/u8/input`
+    out.push(DC_BEGIN_ROUTINE_DECL);
+    out.push(DC_BOOLEAN_FALSE);
+    out.push(DC_OPTIONAL_ABSENT);
+    out.push(DC_STAGEL_LIST_TYPE);
+    out.push(u8_dc);
+    push_identifier_tokens(&mut out, "step")?;
+    out.push(DC_ROUTINE_PARAM);
+    out.push(DC_STAGEL_LIST_TYPE);
+    out.push(u8_dc);
+    push_identifier_tokens(&mut out, "input")?;
+
+    // `match decodeDcsDctf /input`
+    out.push(DC_BEGIN_MATCH);
+    out.push(DC_BEGIN_ROUTINE_CALL);
+    push_identifier_tokens(&mut out, "decodeDcsDctf")?;
+    out.push(DC_TYPED_VALUE_REF);
+    out.push(DC_OPTIONAL_ABSENT);
+    push_identifier_tokens(&mut out, "input")?;
+    out.push(DC_END_ROUTINE_CALL);
+
+    // `case ok dcs/d: encodeDcsDctf dc/<sh> /d`
+    out.push(DC_MATCH_CASE_ARM);
+    push_identifier_tokens(&mut out, "ok")?;
+    out.push(DC_TYPE_STRING);
+    push_identifier_tokens(&mut out, "d")?;
+    out.push(DC_BEGIN_ROUTINE_CALL);
+    push_identifier_tokens(&mut out, "encodeDcsDctf")?;
+    out.push(DC_BEGIN_ROUTINE_CALL);
+    push_atom_dc(&mut out, routine_dc);
+    out.push(DC_TYPED_VALUE_REF);
+    out.push(DC_OPTIONAL_ABSENT);
+    push_identifier_tokens(&mut out, "d")?;
+    out.push(DC_END_ROUTINE_CALL);
+    out.push(DC_END_ROUTINE_CALL);
+
+    // `case err error/_e: l/u8: }`
+    out.push(DC_MATCH_CASE_ARM);
+    push_identifier_tokens(&mut out, "err")?;
+    out.push(DC_TYPE_ERROR);
+    push_identifier_tokens(&mut out, "_e")?;
+    out.push(DC_BEGIN_STAGEL_LIST);
+    out.push(u8_dc);
+    out.push(DC_END_STAGEL_LIST);
+
+    // No `else` fallback arm (`Dc 316`), then `Dc 2457`.
+    out.push(DC_OPTIONAL_ABSENT);
+    out.push(DC_END_MATCH);
+    out.push(DC_END_ROUTINE_DECL);
+    out.push(DC_END_STAGER_MODULE);
+    Ok(out)
 }
 
 /// Prepends topologically sorted transitive `use` / `dc/<shorthand>` StageL or StageR
@@ -4014,6 +4188,40 @@ pub v/b/verifyAll
             .context("Failed to spawn dc2608 StageL VM lowering test thread")?;
         handle.join().map_err(|_| {
             anyhow::anyhow!("dc2608 StageL VM lowering thread panicked")
+        })?
+    }
+
+    #[crate::ctb_test]
+    fn test_stager3_to_stagel3_lowers_historical_pinned_dc_2608() -> Result<()> {
+        let handle = std::thread::Builder::new()
+            .name(String::from("sr3_to_sl3_dc2608_pinned"))
+            .stack_size(64 * 1024 * 1024)
+            .spawn(|| -> Result<()> {
+                let pinned_sg =
+                    SeedGraphIndex::load_at_most_recent_from_asset_bundle(
+                        8_589_993_361,
+                    )?;
+                let compiler =
+                    Stager3VmCompiler::new_with_quota(&pinned_sg, 500_000_000)?;
+                let entry_tokens =
+                    build_stager_dcs_entry_module_for_graph_routine_dc(
+                        crate::dc::DC_CONVERT_DC_STRING_TO_WASM,
+                        &pinned_sg,
+                    )?;
+                let bundled =
+                    bundle_dc_module_dependencies(&entry_tokens, &pinned_sg)?;
+                let lowered = compiler.compile_tokens(&bundled)?;
+                let decoded_mods = decode_modules_from_dc_tokens(&lowered)?;
+                assert!(
+                    !decoded_mods.is_empty()
+                        && !lowered.contains(&crate::dc::DC_BEGIN_STAGER_MODULE),
+                    "Expected lowered pure StageL 3 modules for historical pinned Dc 2608"
+                );
+                Ok(())
+            })
+            .context("Failed to spawn historical pinned dc2608 test thread")?;
+        handle.join().map_err(|_| {
+            anyhow::anyhow!("historical pinned dc2608 test thread panicked")
         })?
     }
 }

@@ -258,7 +258,7 @@ pub fn validate_sr3_source(source: &str) -> Result<()> {
     )
 }
 
-fn push_atom_dc(out: &mut Vec<DcChar>, dc: DcChar) {
+pub(super) fn push_atom_dc(out: &mut Vec<DcChar>, dc: DcChar) {
     if dc == DC_START_ENCAPSULATION_BINARY
         || dc == DC_ESCAPE
         || dc == DC_EVALUATE_VALUE_AS_ATOM
@@ -269,7 +269,10 @@ fn push_atom_dc(out: &mut Vec<DcChar>, dc: DcChar) {
     out.push(dc);
 }
 
-fn push_identifier_tokens(out: &mut Vec<DcChar>, name: &str) -> Result<()> {
+pub(super) fn push_identifier_tokens(
+    out: &mut Vec<DcChar>,
+    name: &str,
+) -> Result<()> {
     ensure!(!name.is_empty(), "StageL identifier must not be empty");
     out.push(DC_BEGIN_IDENTIFIER);
     for (idx, ch) in name.chars().enumerate() {
@@ -287,6 +290,32 @@ fn push_identifier_tokens(out: &mut Vec<DcChar>, name: &str) -> Result<()> {
     Ok(())
 }
 
+fn skip_escape_at(tokens: &[DcChar], pos: usize) -> Result<usize> {
+    let tok = *tokens.get(pos).context("Unexpected EOF at escape token")?;
+    if tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+        let nx = *tokens
+            .get(pos.checked_add(1).context("Escape index overflow")?)
+            .context("Trailing Dc 2239 atom quote")?;
+        if nx == DC_ESCAPE {
+            ensure!(
+                tokens
+                    .get(pos.checked_add(2).context("Escape index overflow")?)
+                    .is_some(),
+                "Trailing Dc 2239 Dc 255 escape at index {pos}"
+            );
+            return pos.checked_add(3).context("Escape skip overflow");
+        }
+        return pos.checked_add(2).context("Escape skip overflow");
+    }
+    ensure!(
+        tokens
+            .get(pos.checked_add(1).context("Escape index overflow")?)
+            .is_some(),
+        "Trailing Dc 255 escape at index {pos}"
+    );
+    pos.checked_add(2).context("Escape skip overflow")
+}
+
 fn skip_escaped_frame(
     tokens: &[DcChar],
     start: usize,
@@ -295,11 +324,7 @@ fn skip_escaped_frame(
     let mut i = start.checked_add(1).context("Frame start overflow")?;
     while let Some(&tok) = tokens.get(i) {
         if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
-            ensure!(
-                tokens.get(i.saturating_add(1)).is_some(),
-                "Trailing Dc 255/2239 escape inside Token-Dc frame starting at index {start}"
-            );
-            i = i.checked_add(2).context("Escape skip overflow")?;
+            i = skip_escape_at(tokens, i)?;
             continue;
         }
         i = i.checked_add(1).context("Frame cursor overflow")?;
@@ -310,15 +335,86 @@ fn skip_escaped_frame(
     bail!("Unclosed Token-Dc frame starting at index {start}")
 }
 
+fn skip_test_block_frame(tokens: &[DcChar], start: usize) -> Result<usize> {
+    ensure!(
+        tokens.get(start) == Some(&crate::dc::DC_BEGIN_TEST_BLOCK),
+        "Expected Dc 2206 BeginTestBlock at index {start}"
+    );
+    let mut depth = 1usize;
+    let mut cur = start.checked_add(1).context("TestBlock start overflow")?;
+    while depth > 0 {
+        let tok = *tokens
+            .get(cur)
+            .with_context(|| format!("Unclosed Dc 2206..2207 test block starting at {start}"))?;
+        if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+            cur = skip_escape_at(tokens, cur)?;
+            continue;
+        }
+        if tok == DC_BEGIN_LITERAL {
+            cur = skip_escaped_frame(tokens, cur, DC_END_LITERAL)?;
+            continue;
+        }
+        if tok == DC_BEGIN_IDENTIFIER {
+            cur = skip_escaped_frame(tokens, cur, DC_END_IDENTIFIER)?;
+            continue;
+        }
+        if tok == DC_START_ENCAPSULATION_BINARY {
+            cur = skip_escaped_frame(tokens, cur, DC_END_ENCAPSULATION_BINARY)?;
+            continue;
+        }
+        if tok == DC_BEGIN_SINGLE_LINE_COMMENT
+            || tok == DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE
+        {
+            cur = skip_escaped_frame(tokens, cur, DC_END_SINGLE_LINE_COMMENT)?;
+            continue;
+        }
+        if tok == crate::dc::DC_BEGIN_BLOCK_COMMENT
+            || tok == crate::dc::DC_BEGIN_BLOCK_COMMENT_NEW_LINE
+        {
+            cur = skip_escaped_frame(
+                tokens,
+                cur,
+                crate::dc::DC_END_BLOCK_COMMENT,
+            )?;
+            continue;
+        }
+        if tok == crate::dc::DC_BEGIN_TEST_BLOCK {
+            depth = depth.saturating_add(1);
+        } else if tok == crate::dc::DC_END_TEST_BLOCK {
+            depth = depth.saturating_sub(1);
+        }
+        cur = cur.checked_add(1).context("TestBlock cursor overflow")?;
+    }
+    Ok(cur)
+}
+
 fn skip_atom_or_opt_dc(tokens: &[DcChar], pos: usize) -> Result<(Option<DcChar>, usize)> {
     let tok = *tokens.get(pos).context("Unexpected EOF reading atom Dc")?;
     if tok == DC_OPTIONAL_ABSENT {
         return Ok((None, pos.checked_add(1).context("Index overflow")?));
     }
-    if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+    if tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+        let nx = *tokens
+            .get(pos.checked_add(1).context("Index overflow")?)
+            .context("Trailing Dc 2239 atom quote")?;
+        if nx == DC_ESCAPE {
+            let val = *tokens
+                .get(pos.checked_add(2).context("Index overflow")?)
+                .context("Trailing Dc 2239 Dc 255 escape")?;
+            return Ok((
+                Some(val),
+                pos.checked_add(3).context("Index overflow")?,
+            ));
+        }
+        return Ok((
+            Some(nx),
+            pos.checked_add(2).context("Index overflow")?,
+        ));
+    }
+    if tok == DC_ESCAPE {
         let val = *tokens
             .get(pos.checked_add(1).context("Index overflow")?)
-            .context("Trailing Dc 255/2239 escape")?;
+            .context("Trailing Dc 255 escape")?;
         return Ok((
             Some(val),
             pos.checked_add(2).context("Index overflow")?,
@@ -480,8 +576,8 @@ pub(crate) fn split_token_dc_modules(tokens: &[DcChar]) -> Result<Vec<Vec<DcChar
                 pos = skip_escaped_frame(tokens, pos, DC_END_ENCAPSULATION_BINARY)?;
                 continue;
             }
-            if tok == DC_ESCAPE {
-                pos = pos.checked_add(2).context("Escape overflow")?;
+            if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+                pos = skip_escape_at(tokens, pos)?;
                 continue;
             }
             if resolver.token_fills_role(tok.0, close_role) {
@@ -678,7 +774,7 @@ pub(crate) fn scan_token_dc_module(tokens: &[DcChar]) -> Result<ScannedTokenModu
                 continue;
             }
         }
-        if tok == DC_ESCAPE {
+        if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
             let (_, after_esc) = skip_atom_or_opt_dc(&stripped, cur)?;
             cur = after_esc;
             continue;
@@ -747,12 +843,12 @@ fn replace_outer_self_refs_in_body(
             cur = end;
             continue;
         }
-        if tok == DC_ESCAPE {
-            out.push(tok);
-            if let Some(&esc) = body_tokens.get(cur.saturating_add(1)) {
-                out.push(esc);
+        if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+            let next_cur = skip_escape_at(body_tokens, cur)?;
+            if let Some(sl) = body_tokens.get(cur..next_cur) {
+                out.extend_from_slice(sl);
             }
-            cur = cur.saturating_add(2);
+            cur = next_cur;
             continue;
         }
         if tok == DC_BEGIN_ROUTINE || tok == DC_BEGIN_ROUTINE_DECL {
@@ -910,33 +1006,805 @@ fn collect_decl_signature_dc_refs(tokens: &[DcChar]) -> Result<Vec<DcChar>> {
     Ok(refs)
 }
 
+const STAGEL_PRIMITIVE_FORMATS: &[FormatId] = &[
+    FormatId::Boolean,
+    FormatId::U8,
+    FormatId::I32,
+    FormatId::U32,
+    FormatId::I64,
+    FormatId::U64,
+    FormatId::Void,
+    FormatId::Never,
+];
+
+const STAGER_ONLY_PRIMITIVE_FORMATS: &[FormatId] = &[
+    FormatId::I128,
+    FormatId::U128,
+    FormatId::Integer,
+    FormatId::Rational,
+    FormatId::DcMixed,
+];
+
+const STAGEL_INT_LITERAL_FORMATS: &[FormatId] = &[
+    FormatId::U8,
+    FormatId::U32,
+    FormatId::U64,
+    FormatId::I32,
+    FormatId::I64,
+];
+
+const STAGER_ONLY_INT_LITERAL_FORMATS: &[FormatId] = &[
+    FormatId::U128,
+    FormatId::I128,
+    FormatId::Integer,
+];
+
+const STAGER_ONLY_TYPE_ROLES: &[DcRole] = &[
+    DcRole::TypeOption,
+    DcRole::TypeResult,
+    DcRole::TypeError,
+    DcRole::TypeView,
+    DcRole::TypeCursor,
+    DcRole::TypeNominal,
+    DcRole::TypeString,
+    DcRole::TypeAtomDc,
+];
+
+const STAGER_ONLY_EXPR_ROLES: &[DcRole] = &[
+    DcRole::BeginLiteral,
+    DcRole::ErrorTagValue,
+    DcRole::BeginNamedStructValue,
+    DcRole::EnumVariantValue,
+    DcRole::OptionNoneValue,
+    DcRole::OptionSomeValue,
+    DcRole::ResultOkValue,
+    DcRole::ResultErrValue,
+    DcRole::GetNamedFieldOp,
+    DcRole::WithNamedFieldOp,
+    DcRole::WrapNominalOp,
+    DcRole::UnwrapNominalOp,
+    DcRole::BeginMatch,
+    DcRole::PropagateOp,
+    DcRole::TotalConvertOp,
+    DcRole::TotalAddOp,
+    DcRole::TotalSubOp,
+    DcRole::TotalMulOp,
+    DcRole::TotalDivOp,
+    DcRole::TotalModOp,
+    DcRole::TotalTruncRemOp,
+    DcRole::TotalNegOp,
+    DcRole::TotalShlOp,
+    DcRole::TotalShrOp,
+    DcRole::TotalSeqGetOp,
+    DcRole::TotalSeqSliceOp,
+    DcRole::TotalBufSetOp,
+    DcRole::OptionIsSomeOp,
+    DcRole::OptionIsNoneOp,
+    DcRole::ResultIsOkOp,
+    DcRole::ResultIsErrOp,
+    DcRole::UnwrapOrOp,
+    DcRole::OptionOkOrOp,
+    DcRole::ByteLenOp,
+    DcRole::MakeRatOp,
+    DcRole::DcFromU128Op,
+    DcRole::U128FromDcOp,
+    DcRole::DcsFromSOp,
+    DcRole::SFromDcsOp,
+    DcRole::SeqExplodeOp,
+    DcRole::SeqImplodeOp,
+];
+
+struct TokenDialectScanner<'a> {
+    seed_graph: &'a SeedGraphIndex,
+    tokens: &'a [DcChar],
+    pos: usize,
+}
+
+impl TokenDialectScanner<'_> {
+    fn peek(&self) -> Option<DcChar> {
+        self.tokens.get(self.pos).copied()
+    }
+
+    fn next(&mut self, ctx_msg: &str) -> Result<DcChar> {
+        let tok = self.peek().with_context(|| {
+            format!("Unexpected EOF scanning Token-Dc dialect ({ctx_msg})")
+        })?;
+        self.pos = self.pos.saturating_add(1);
+        Ok(tok)
+    }
+
+    fn fills(&self, tok: DcChar, role: DcRole) -> bool {
+        self.seed_graph
+            .token_fills_canonical_or_equiv_role(tok.to_u128(), role)
+    }
+
+    fn peek_fills(&self, role: DcRole) -> bool {
+        self.peek().is_some_and(|t| self.fills(t, role))
+    }
+
+    fn consume_if(&mut self, role: DcRole) -> bool {
+        if self.peek_fills(role) {
+            self.pos = self.pos.saturating_add(1);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn expect_role(&mut self, role: DcRole, ctx_msg: &str) -> Result<()> {
+        let tok = self.next(ctx_msg)?;
+        ensure!(self.fills(tok, role), "{ctx_msg}, found {tok}");
+        Ok(())
+    }
+
+    fn matches_fmt(&self, tok: DcChar, fmt: FormatId) -> Result<bool> {
+        let fmt_dc = super::dc_tokens::format_dc_char_opt(fmt)?;
+        Ok(self
+            .seed_graph
+            .tokens_are_equiv(tok.to_u128(), fmt_dc.to_u128()))
+    }
+
+    fn skip_comments(&mut self) -> Result<()> {
+        while let Some(tok) = self.peek() {
+            let close_role = if self.fills(tok, DcRole::BeginSingleLineComment)
+                || self.fills(tok, DcRole::BeginSingleLineCommentNewLine)
+            {
+                Some(DcRole::EndSingleLineComment)
+            } else if self.fills(tok, DcRole::BeginBlockComment)
+                || self.fills(tok, DcRole::BeginBlockCommentNewLine)
+            {
+                Some(DcRole::EndBlockComment)
+            } else {
+                None
+            };
+            let Some(end_role) = close_role else {
+                break;
+            };
+            self.pos = self.pos.saturating_add(1);
+            let mut closed = false;
+            while let Some(inner) = self.peek() {
+                if self.fills(inner, DcRole::Escape)
+                    || self.fills(inner, DcRole::QuoteFollowingDcAsAtom)
+                {
+                    self.pos = skip_escape_at(self.tokens, self.pos)?;
+                    continue;
+                }
+                self.pos = self.pos.saturating_add(1);
+                if self.fills(inner, end_role) {
+                    closed = true;
+                    break;
+                }
+            }
+            ensure!(closed, "Unclosed comment frame in Token-Dc stream");
+        }
+        Ok(())
+    }
+
+    fn skip_bool(&mut self, ctx_msg: &str) -> Result<()> {
+        let tok = self.next(ctx_msg)?;
+        ensure!(
+            self.fills(tok, DcRole::BooleanTrue)
+                || self.fills(tok, DcRole::BooleanFalse),
+            "Expected boolean Token Dc ({ctx_msg}), found {tok}"
+        );
+        Ok(())
+    }
+
+    fn skip_opt_atom_dc(&mut self) -> Result<()> {
+        let (_, next_pos) = skip_atom_or_opt_dc(self.tokens, self.pos)?;
+        self.pos = next_pos;
+        Ok(())
+    }
+
+    fn skip_ident(&mut self) -> Result<()> {
+        let tok = self.peek().context("Expected Dc 270 BeginIdentifier")?;
+        ensure!(
+            self.fills(tok, DcRole::BeginIdentifier),
+            "Expected Dc 270 BeginIdentifier, found {tok}"
+        );
+        self.pos = skip_escaped_frame(self.tokens, self.pos, DC_END_IDENTIFIER)?;
+        Ok(())
+    }
+
+    fn skip_sym_target(&mut self) -> Result<()> {
+        let (_, next_pos) = skip_ident_or_atom_dc(self.tokens, self.pos)?;
+        self.pos = next_pos;
+        Ok(())
+    }
+
+    fn read_u64_numeral(&mut self, ctx_msg: &str) -> Result<u64> {
+        self.expect_role(DcRole::BeginNumber, ctx_msg)?;
+        let fmt_tok = self.next("Expected f199 Integer format in numeral")?;
+        ensure!(
+            self.matches_fmt(fmt_tok, FormatId::Integer)?,
+            "Expected f199 Integer format in {ctx_msg}, found {fmt_tok}"
+        );
+        ensure!(
+            !self.peek_fills(DcRole::Negative),
+            "Unexpected negative sign in unsigned {ctx_msg}"
+        );
+        let mut val = 0u64;
+        let mut digits = 0usize;
+        let mut closed = false;
+        while let Some(tok) = self.peek() {
+            self.pos = self.pos.saturating_add(1);
+            if self.fills(tok, DcRole::EndNumber) {
+                closed = true;
+                break;
+            }
+            let sid = tok
+                .to_u128()
+                .checked_sub(ctb_utilities::dc_char::SHORT_REGION_START)
+                .and_then(|d| u64::try_from(d).ok())
+                .context("Invalid Base64 digit token in numeral")?;
+            ensure!(
+                (127..=190).contains(&sid),
+                "Invalid Base64 digit Short Dc {sid} in {ctx_msg}"
+            );
+            let dig = sid.saturating_sub(127);
+            val = val
+                .checked_mul(64)
+                .and_then(|v| v.checked_add(dig))
+                .context("Overflow in unsigned u64 numeral")?;
+            digits = digits.saturating_add(1);
+        }
+        ensure!(closed && digits > 0, "Malformed Dc 6..7 numeral ({ctx_msg})");
+        Ok(val)
+    }
+
+    fn peek_starts_any_type(&self) -> bool {
+        let Some(tok) = self.peek() else {
+            return false;
+        };
+        tok.is_format()
+            || self.fills(tok, DcRole::BeginTypeDef)
+            || self.fills(tok, DcRole::StagelListType)
+            || self.fills(tok, DcRole::StagelBufType)
+            || self.fills(tok, DcRole::TypeTuple)
+            || self.fills(tok, DcRole::TypeStruct)
+            || STAGER_ONLY_TYPE_ROLES.iter().any(|&r| self.fills(tok, r))
+    }
+
+    fn skip_general_or_scan_type(&mut self) -> Result<bool> {
+        let tok = self.peek().context("Expected type header token")?;
+        if self.fills(tok, DcRole::BeginTypeDef) {
+            let mut depth = 1usize;
+            self.pos = self.pos.saturating_add(1);
+            while depth > 0 {
+                let t = self.next("Unclosed Dc 262..263 type definition")?;
+                if self.fills(t, DcRole::Escape)
+                    || self.fills(t, DcRole::QuoteFollowingDcAsAtom)
+                {
+                    self.pos =
+                        skip_escape_at(self.tokens, self.pos.saturating_sub(1))?;
+                    continue;
+                }
+                if self.fills(t, DcRole::BeginTypeDef) {
+                    depth = depth.saturating_add(1);
+                } else if self.fills(t, DcRole::EndTypeDef) {
+                    depth = depth.saturating_sub(1);
+                }
+            }
+            return Ok(false);
+        }
+        self.scan_type()
+    }
+
+    fn scan_type(&mut self) -> Result<bool> {
+        self.skip_comments()?;
+        let tok = self.next("Expected StageL/StageR type token")?;
+        if STAGER_ONLY_TYPE_ROLES.iter().any(|&r| self.fills(tok, r)) {
+            return Ok(true);
+        }
+        for &sr_fmt in STAGER_ONLY_PRIMITIVE_FORMATS {
+            if self.matches_fmt(tok, sr_fmt)? {
+                return Ok(true);
+            }
+        }
+        if self.fills(tok, DcRole::BeginTypeDef) {
+            if self.scan_type()? {
+                return Ok(true);
+            }
+            self.expect_role(DcRole::EndTypeDef, "Expected Dc 263 EndTypeDef")?;
+            return Ok(false);
+        }
+        if self.fills(tok, DcRole::StagelListType)
+            || self.fills(tok, DcRole::StagelBufType)
+        {
+            return self.scan_type();
+        }
+        if self.fills(tok, DcRole::TypeStruct) {
+            self.skip_sym_target()?;
+            return Ok(false);
+        }
+        if self.fills(tok, DcRole::TypeTuple) {
+            self.expect_role(
+                DcRole::BeginList,
+                "Expected Dc 310 BeginList after TypeTuple",
+            )?;
+            self.skip_comments()?;
+            if self.peek_fills(DcRole::BeginNumber) {
+                let _ = self.read_u64_numeral("TypeTuple length")?;
+            }
+            if self.skip_general_or_scan_type()? {
+                return Ok(true);
+            }
+            let mut expect_elem = true;
+            loop {
+                self.skip_comments()?;
+                let _ = self.peek().context("Unclosed Dc 310 TypeTuple")?;
+                if self.consume_if(DcRole::EndList) {
+                    break;
+                }
+                if self.consume_if(DcRole::ListElementSeparator) {
+                    ensure!(!expect_elem, "Unexpected Dc 312 in TypeTuple");
+                    expect_elem = true;
+                    continue;
+                }
+                ensure!(expect_elem, "Missing Dc 312 in TypeTuple");
+                if self.scan_type()? {
+                    return Ok(true);
+                }
+                expect_elem = false;
+            }
+            return Ok(false);
+        }
+        for &sl_fmt in STAGEL_PRIMITIVE_FORMATS {
+            if self.matches_fmt(tok, sl_fmt)? {
+                return Ok(false);
+            }
+        }
+        bail!("Unrecognized StageL/StageR type Token Dc {tok}")
+    }
+
+    fn scan_params(&mut self) -> Result<bool> {
+        loop {
+            self.skip_comments()?;
+            if self.peek_fills(DcRole::ParamSlurpy) {
+                return Ok(true);
+            }
+            if !self.consume_if(DcRole::RoutineParam) {
+                return Ok(false);
+            }
+            if self.scan_type()? {
+                return Ok(true);
+            }
+            self.skip_ident()?;
+        }
+    }
+
+    fn scan_test_block(&mut self) -> Result<bool> {
+        self.expect_role(DcRole::BeginTestBlock, "Expected Dc 2206")?;
+        loop {
+            self.skip_comments()?;
+            let tok =
+                self.next("Expected Dc 2208 BeginTestCase or Dc 2207 EndTestBlock")?;
+            if self.fills(tok, DcRole::EndTestBlock) {
+                return Ok(false);
+            }
+            ensure!(
+                self.fills(tok, DcRole::BeginTestCase),
+                "Expected Dc 2208 BeginTestCase, found {tok}"
+            );
+            loop {
+                self.skip_comments()?;
+                if self.consume_if(DcRole::TestExpectedOut) {
+                    break;
+                }
+                if self.scan_expr()? {
+                    return Ok(true);
+                }
+            }
+            self.skip_comments()?;
+            if !self.consume_if(DcRole::OptionalAbsent)
+                && !self.consume_if(DcRole::FaultTrap)
+                && self.scan_expr()?
+            {
+                return Ok(true);
+            }
+            self.skip_comments()?;
+            self.expect_role(DcRole::EndTestCase, "Expected Dc 2210 EndTestCase")?;
+        }
+    }
+
+    fn scan_anon_routine(&mut self) -> Result<bool> {
+        self.expect_role(DcRole::BeginRoutine, "Expected Dc 2240 BeginRoutine")?;
+        if self.scan_type()? || self.scan_params()? || self.scan_expr()? {
+            return Ok(true);
+        }
+        self.skip_comments()?;
+        self.expect_role(DcRole::EndRoutine, "Expected Dc 2241 EndRoutine")?;
+        Ok(false)
+    }
+
+    fn scan_routine_decl(&mut self) -> Result<bool> {
+        self.expect_role(
+            DcRole::BeginRoutineDecl,
+            "Expected Dc 2203 BeginRoutineDecl",
+        )?;
+        self.skip_bool("Dc 2203 visibility")?;
+        self.skip_opt_atom_dc()?;
+        if self.scan_type()? {
+            return Ok(true);
+        }
+        self.skip_ident()?;
+        if self.scan_params()? {
+            return Ok(true);
+        }
+        loop {
+            self.skip_comments()?;
+            if !self.peek_fills(DcRole::BeginTestBlock) {
+                break;
+            }
+            if self.scan_test_block()? {
+                return Ok(true);
+            }
+        }
+        if self.scan_expr()? {
+            return Ok(true);
+        }
+        self.skip_comments()?;
+        self.expect_role(
+            DcRole::EndRoutineDecl,
+            "Expected Dc 2204 EndRoutineDecl",
+        )?;
+        Ok(false)
+    }
+
+    fn scan_top_decl(&mut self) -> Result<bool> {
+        self.skip_comments()?;
+        let tok = self.peek().context("Expected top-level declaration Token Dc")?;
+        if self.fills(tok, DcRole::DeclareBrandType)
+            || self.fills(tok, DcRole::BeginNamedStructDecl)
+            || self.fills(tok, DcRole::BeginEnumDecl)
+        {
+            return Ok(true);
+        }
+        if self.fills(tok, DcRole::DeclarePub)
+            || self.fills(tok, DcRole::DeclareConst)
+        {
+            self.pos = self.pos.saturating_add(1);
+            self.skip_opt_atom_dc()?;
+            if self.scan_type()? {
+                return Ok(true);
+            }
+            self.skip_ident()?;
+            return self.scan_expr();
+        }
+        if self.fills(tok, DcRole::BeginPositionalStructDecl) {
+            self.pos = self.pos.saturating_add(1);
+            self.skip_bool("Dc 2217 visibility")?;
+            self.skip_opt_atom_dc()?;
+            self.skip_ident()?;
+            loop {
+                self.skip_comments()?;
+                let _ = self.peek().context("Unclosed Dc 2217 struct decl")?;
+                if self.consume_if(DcRole::EndPositionalStructDecl) {
+                    return Ok(false);
+                }
+                if self.scan_type()? {
+                    return Ok(true);
+                }
+            }
+        }
+        if self.fills(tok, DcRole::BeginRoutineDecl) {
+            return self.scan_routine_decl();
+        }
+        bail!("Unexpected top-level Token Dc {tok} in TokenDialectScanner")
+    }
+
+    fn scan_expr(&mut self) -> Result<bool> {
+        self.skip_comments()?;
+        let tok = self.peek().context("Expected expression Token Dc")?;
+        if STAGER_ONLY_EXPR_ROLES.iter().any(|&r| self.fills(tok, r)) {
+            return Ok(true);
+        }
+        if self.fills(tok, DcRole::BooleanTrue)
+            || self.fills(tok, DcRole::BooleanFalse)
+            || self.fills(tok, DcRole::BreakLoop)
+            || self.fills(tok, DcRole::ContinueLoop)
+            || self.fills(tok, DcRole::FaultTrap)
+            || self.fills(tok, DcRole::NoOp)
+        {
+            self.pos = self.pos.saturating_add(1);
+            return Ok(false);
+        }
+        if self.fills(tok, DcRole::BeginNumber) {
+            self.pos = self.pos.saturating_add(1);
+            let fmt_tok = self.next("Expected format token after Dc 6")?;
+            let _ = self.consume_if(DcRole::Negative);
+            let mut closed = false;
+            let mut digits = 0usize;
+            while let Some(d) = self.peek() {
+                self.pos = self.pos.saturating_add(1);
+                if self.fills(d, DcRole::EndNumber) {
+                    closed = true;
+                    break;
+                }
+                digits = digits.saturating_add(1);
+            }
+            ensure!(closed && digits > 0, "Malformed Dc 6..7 number literal");
+            for &sr_fmt in STAGER_ONLY_INT_LITERAL_FORMATS {
+                if self.matches_fmt(fmt_tok, sr_fmt)? {
+                    return Ok(true);
+                }
+            }
+            for &sl_fmt in STAGEL_INT_LITERAL_FORMATS {
+                if self.matches_fmt(fmt_tok, sl_fmt)? {
+                    return Ok(false);
+                }
+            }
+            bail!("Unrecognized integer format {fmt_tok} in Dc 6..7 literal");
+        }
+        if self.fills(tok, DcRole::StartEncapsulationBinary) {
+            self.pos = skip_escaped_frame(
+                self.tokens,
+                self.pos,
+                DC_END_ENCAPSULATION_BINARY,
+            )?;
+            return Ok(false);
+        }
+        if self.fills(tok, DcRole::BeginStagelList) {
+            self.pos = self.pos.saturating_add(1);
+            if self.scan_type()? {
+                return Ok(true);
+            }
+            loop {
+                self.skip_comments()?;
+                if self.consume_if(DcRole::EndStagelList) {
+                    return Ok(false);
+                }
+                if self.scan_expr()? {
+                    return Ok(true);
+                }
+            }
+        }
+        if self.fills(tok, DcRole::BeginTuple) {
+            self.pos = self.pos.saturating_add(1);
+            let arity = usize::try_from(self.read_u64_numeral("TupleNew arity")?)
+                .context("Tuple arity exceeds usize")?;
+            let mut skipped_types = 0usize;
+            while skipped_types < arity {
+                self.skip_comments()?;
+                if !self.peek_starts_any_type() {
+                    break;
+                }
+                if self.skip_general_or_scan_type()? {
+                    return Ok(true);
+                }
+                skipped_types = skipped_types.saturating_add(1);
+            }
+            for idx in 0..arity {
+                self.skip_comments()?;
+                if idx > 0 {
+                    self.expect_role(
+                        DcRole::ListElementSeparator,
+                        "Expected Dc 312 in TupleNew",
+                    )?;
+                }
+                if self.scan_expr()? {
+                    return Ok(true);
+                }
+            }
+            self.skip_comments()?;
+            self.expect_role(DcRole::EndTuple, "Expected Dc 2216 EndTuple")?;
+            return Ok(false);
+        }
+        if self.fills(tok, DcRole::BeginPositionalStructValue) {
+            self.pos = self.pos.saturating_add(1);
+            self.skip_sym_target()?;
+            loop {
+                self.skip_comments()?;
+                let _ = self.peek().context("Unclosed Dc 2219 struct value")?;
+                if self.consume_if(DcRole::EndPositionalStructValue) {
+                    return Ok(false);
+                }
+                if self.scan_expr()? {
+                    return Ok(true);
+                }
+            }
+        }
+        if self.fills(tok, DcRole::GetPositionalFieldOp) {
+            self.pos = self.pos.saturating_add(1);
+            if self.scan_expr()? {
+                return Ok(true);
+            }
+            self.skip_comments()?;
+            let _ = self.read_u64_numeral("Positional field index")?;
+            return Ok(false);
+        }
+        if self.fills(tok, DcRole::WithPositionalFieldOp) {
+            self.pos = self.pos.saturating_add(1);
+            if self.scan_expr()? {
+                return Ok(true);
+            }
+            self.skip_comments()?;
+            let _ = self.read_u64_numeral("Positional with index")?;
+            return self.scan_expr();
+        }
+        if self.fills(tok, DcRole::StagelBufNew) {
+            self.pos = self.pos.saturating_add(1);
+            if self.scan_type()? {
+                return Ok(true);
+            }
+            return self.scan_expr();
+        }
+        if self.fills(tok, DcRole::TypedValueRef) {
+            self.pos = self.pos.saturating_add(1);
+            if !self.consume_if(DcRole::OptionalAbsent) && self.scan_type()? {
+                return Ok(true);
+            }
+            self.skip_sym_target()?;
+            return Ok(false);
+        }
+        if self.fills(tok, DcRole::DeclareLet) {
+            self.pos = self.pos.saturating_add(1);
+            if self.scan_type()? {
+                return Ok(true);
+            }
+            self.skip_ident()?;
+            self.skip_comments()?;
+            if self.consume_if(DcRole::OptionalAbsent) {
+                return Ok(false);
+            }
+            return self.scan_expr();
+        }
+        if self.fills(tok, DcRole::DeclareConst) {
+            self.pos = self.pos.saturating_add(1);
+            self.skip_opt_atom_dc()?;
+            if self.scan_type()? {
+                return Ok(true);
+            }
+            self.skip_ident()?;
+            return self.scan_expr();
+        }
+        if self.fills(tok, DcRole::AssignSet) {
+            self.pos = self.pos.saturating_add(1);
+            if !self.consume_if(DcRole::OptionalAbsent) && self.scan_type()? {
+                return Ok(true);
+            }
+            self.skip_ident()?;
+            return self.scan_expr();
+        }
+        if self.fills(tok, DcRole::BeginRoutineDecl) {
+            return self.scan_routine_decl();
+        }
+        if self.fills(tok, DcRole::BeginRoutine) {
+            return self.scan_anon_routine();
+        }
+        if self.fills(tok, DcRole::BeginRoutineCall) {
+            self.pos = self.pos.saturating_add(1);
+            self.skip_comments()?;
+            if self.peek_fills(DcRole::BeginRoutine) {
+                if self.scan_anon_routine()? {
+                    return Ok(true);
+                }
+            } else {
+                self.skip_sym_target()?;
+            }
+            loop {
+                self.skip_comments()?;
+                if self.consume_if(DcRole::EndRoutineCall) {
+                    return Ok(false);
+                }
+                if self.scan_expr()? {
+                    return Ok(true);
+                }
+            }
+        }
+        if self.fills(tok, DcRole::BeginCodeBlock) {
+            self.pos = self.pos.saturating_add(1);
+            loop {
+                self.skip_comments()?;
+                let _ = self.peek().context("Unclosed Dc 2213 code block")?;
+                if self.consume_if(DcRole::EndCodeBlock) {
+                    return Ok(false);
+                }
+                if self.scan_expr()? {
+                    return Ok(true);
+                }
+            }
+        }
+        if self.fills(tok, DcRole::IfConditional) {
+            self.pos = self.pos.saturating_add(1);
+            return Ok(
+                self.scan_expr()? || self.scan_expr()? || self.scan_expr()?,
+            );
+        }
+        if self.fills(tok, DcRole::WhileLoop) {
+            self.pos = self.pos.saturating_add(1);
+            return Ok(self.scan_expr()? || self.scan_expr()?);
+        }
+        if self.fills(tok, DcRole::ForEach) {
+            self.pos = self.pos.saturating_add(1);
+            if self.scan_type()? {
+                return Ok(true);
+            }
+            self.skip_ident()?;
+            return Ok(self.scan_expr()? || self.scan_expr()?);
+        }
+        if self.fills(tok, DcRole::ReturnRoutine) {
+            self.pos = self.pos.saturating_add(1);
+            self.skip_comments()?;
+            if self.consume_if(DcRole::OptionalAbsent) {
+                return Ok(false);
+            }
+            return self.scan_expr();
+        }
+        if self.fills(tok, DcRole::ConvertOp)
+            || self.fills(tok, DcRole::BitcastOp)
+        {
+            self.pos = self.pos.saturating_add(1);
+            return Ok(self.scan_expr()? || self.scan_type()?);
+        }
+        if super::dc_tokens::UNARY_OPS
+            .iter()
+            .any(|(_, _, r)| self.fills(tok, *r))
+        {
+            self.pos = self.pos.saturating_add(1);
+            return self.scan_expr();
+        }
+        if super::dc_tokens::BINARY_OPS
+            .iter()
+            .any(|(_, _, r)| self.fills(tok, *r))
+        {
+            self.pos = self.pos.saturating_add(1);
+            return Ok(self.scan_expr()? || self.scan_expr()?);
+        }
+        if super::dc_tokens::TERNARY_OPS
+            .iter()
+            .any(|(_, _, r)| self.fills(tok, *r))
+        {
+            self.pos = self.pos.saturating_add(1);
+            return Ok(
+                self.scan_expr()? || self.scan_expr()? || self.scan_expr()?,
+            );
+        }
+        bail!("Unexpected Token Dc {tok} in StageL/StageR expression")
+    }
+}
+
 /// Reports whether a comment-stripped graph Token-Dc decomposition uses any
-/// StageR 3-only module, declaration, type, or expression constructs.
+/// StageR 3-only module, declaration, type, or expression constructs, scanning
+/// Token Dcs directly against `seed_graph`'s `DcRole` and `FormatId` rules.
 pub(crate) fn graph_tokens_use_stager(
     seed_graph: &SeedGraphIndex,
     stripped: &[DcChar],
-) -> bool {
+) -> Result<bool> {
     let Some(&first) = stripped.first() else {
-        return false;
+        return Ok(false);
     };
     if seed_graph
         .token_fills_canonical_or_equiv_role(first.0, DcRole::BeginStagerModule)
     {
-        return true;
+        return Ok(true);
     }
     if seed_graph
         .token_fills_canonical_or_equiv_role(first.0, DcRole::BeginModule)
     {
-        return false;
+        return Ok(false);
     }
-    let dctf = encode_tokens_to_dctf(stripped);
-    if seed_graph
+    let mut scanner = TokenDialectScanner {
+        seed_graph,
+        tokens: stripped,
+        pos: 0,
+    };
+    let uses_sr = if seed_graph
         .token_fills_canonical_or_equiv_role(first.0, DcRole::BeginRoutine)
     {
-        stager_host_bridge::anon_routine_uses_stager(&dctf)
+        scanner.scan_anon_routine()?
     } else {
-        stager_host_bridge::top_decl_uses_stager(&dctf)
+        scanner.scan_top_decl()?
+    };
+    if !uses_sr {
+        scanner.skip_comments()?;
+        ensure!(
+            scanner.pos == stripped.len(),
+            "Unexpected trailing Token Dcs after pure StageL 3 item at index {}",
+            scanner.pos
+        );
     }
+    Ok(uses_sr)
 }
 
 fn reconstruct_graph_decl_tokens(
@@ -992,6 +1860,7 @@ fn reconstruct_graph_decl_tokens(
             .get(pos..stripped.len().saturating_sub(1))
             .context("Module body slice bounds error")?;
         return patch_top_decl_tokens(
+            seed_graph,
             body_slice,
             target_dc,
             override_name,
@@ -1005,8 +1874,7 @@ fn reconstruct_graph_decl_tokens(
     if seed_graph
         .token_fills_canonical_or_equiv_role(first.0, DcRole::BeginRoutine)
     {
-        let dctf = encode_tokens_to_dctf(&stripped);
-        let is_stager = stager_host_bridge::anon_routine_uses_stager(&dctf);
+        let is_stager = graph_tokens_use_stager(seed_graph, &stripped)?;
         let meta = seed_graph.resolve_stagel_routine_metadata(target_sh)?;
         let sp = super::ast::Span { line: 1, col: 1 };
         let allow_std = meta
@@ -1059,21 +1927,25 @@ fn reconstruct_graph_decl_tokens(
     }
 
     // Case 3: Top-level type or constant Token-Dc declaration.
-    patch_top_decl_tokens(&stripped, target_dc, override_name, force_pub, None)
-        .map(Some)
+    patch_top_decl_tokens(
+        seed_graph,
+        &stripped,
+        target_dc,
+        override_name,
+        force_pub,
+        None,
+    )
+    .map(Some)
 }
 
 fn patch_top_decl_tokens(
+    seed_graph: &SeedGraphIndex,
     stripped: &[DcChar],
     target_dc: DcChar,
     override_name: Option<&str>,
     force_pub: bool,
     known_is_sr: Option<bool>,
 ) -> Result<ReconstructedGraphDecl> {
-    let dctf = encode_tokens_to_dctf(stripped);
-    // Reason for fallback: when caller does not know module dialect up front, inspect the TopDecl Token Dcs via the transpiled classifier.
-    let is_stager = known_is_sr
-        .unwrap_or_else(|| stager_host_bridge::top_decl_uses_stager(&dctf));
     let head = *stripped.first().context("Empty TopDecl Token-Dc slice")?;
     let mut dummy_refs = Vec::new();
 
@@ -1105,6 +1977,10 @@ fn patch_top_decl_tokens(
         out.extend_from_slice(
             stripped.get(expr_start..).context("Value expr slice")?,
         );
+        let is_stager = match known_is_sr {
+            Some(v) => v,
+            None => graph_tokens_use_stager(seed_graph, &out)?,
+        };
         return Ok(ReconstructedGraphDecl {
             dc: target_dc,
             orig_is_pub,
@@ -1179,10 +2055,18 @@ fn patch_top_decl_tokens(
         out.extend_from_slice(
             stripped.get(rest_start..).context("Type body slice")?,
         );
+        let is_stager = if head != DC_BEGIN_POSITIONAL_STRUCT_DECL {
+            true
+        } else {
+            match known_is_sr {
+                Some(v) => v,
+                None => graph_tokens_use_stager(seed_graph, &out)?,
+            }
+        };
         return Ok(ReconstructedGraphDecl {
             dc: target_dc,
             orig_is_pub,
-            is_stager: is_stager || head != DC_BEGIN_POSITIONAL_STRUCT_DECL,
+            is_stager,
             sort_group: GraphDeclSortGroup::TypeDecl,
             decl_tokens: out,
         });
@@ -1195,7 +2079,6 @@ fn patch_top_decl_tokens(
         let ident_start =
             skip_token_dc_type(stripped, ty_start, &mut dummy_refs)?;
         let (_, params_start) = skip_ident_or_atom_dc(stripped, ident_start)?;
-        // Strip any inline `Dc 2206..2207` test block when pulling from graph.
         let mut out = Vec::with_capacity(stripped.len().saturating_add(8));
         out.push(DC_BEGIN_ROUTINE_DECL);
         out.push(if force_pub {
@@ -1216,19 +2099,50 @@ fn patch_top_decl_tokens(
                     .context("Routine ident")?,
             );
         }
+        // Advance past formal `(Dc 2205 ty ident)*` and optional slurpy
+        // `[Dc 274 Dc 2205 ty ident]` parameters, then strip any header
+        // `(Dc 2206 .. Dc 2207)*` inline test blocks before copying the body
+        // verbatim so `dc:2206` literals inside routine bodies are untouched.
         let mut cur = params_start;
-        while let Some(&t) = stripped.get(cur) {
-            if t == crate::dc::DC_BEGIN_TEST_BLOCK {
-                cur = skip_escaped_frame(
-                    stripped,
-                    cur,
-                    crate::dc::DC_END_TEST_BLOCK,
-                )?;
-                continue;
-            }
-            out.push(t);
-            cur = cur.saturating_add(1);
+        while stripped.get(cur) == Some(&DC_ROUTINE_PARAM) {
+            let p_ty_end = skip_token_dc_type(
+                stripped,
+                cur.saturating_add(1),
+                &mut dummy_refs,
+            )?;
+            let (_, next_cur) = skip_ident_or_atom_dc(stripped, p_ty_end)?;
+            cur = next_cur;
         }
+        if stripped.get(cur) == Some(&DC_PARAM_SLURPY) {
+            ensure!(
+                stripped.get(cur.saturating_add(1)) == Some(&DC_ROUTINE_PARAM),
+                "Expected Dc 2205 RoutineParam after Dc 274 ParamSlurpy"
+            );
+            let p_ty_end = skip_token_dc_type(
+                stripped,
+                cur.saturating_add(2),
+                &mut dummy_refs,
+            )?;
+            let (_, next_cur) = skip_ident_or_atom_dc(stripped, p_ty_end)?;
+            cur = next_cur;
+        }
+        out.extend_from_slice(
+            stripped
+                .get(params_start..cur)
+                .context("Routine params slice")?,
+        );
+        while stripped.get(cur) == Some(&crate::dc::DC_BEGIN_TEST_BLOCK) {
+            cur = skip_test_block_frame(stripped, cur)?;
+        }
+        out.extend_from_slice(
+            stripped
+                .get(cur..)
+                .context("Routine body and closing Dc 2204 slice")?,
+        );
+        let is_stager = match known_is_sr {
+            Some(v) => v,
+            None => graph_tokens_use_stager(seed_graph, &out)?,
+        };
         return Ok(ReconstructedGraphDecl {
             dc: target_dc,
             orig_is_pub,
@@ -2178,8 +3092,7 @@ pub(crate) fn inspect_standalone_graph_routine(
         ) {
             return Ok(None);
         }
-        let dctf = encode_tokens_to_dctf(&stripped);
-        let uses_sr = stager_host_bridge::anon_routine_uses_stager(&dctf);
+        let uses_sr = graph_tokens_use_stager(seed_graph, &stripped)?;
         return Ok(if is_bytes_ty(p_slice) && is_bytes_ty(ret_slice) {
             Some(if uses_sr {
                 StandaloneGraphRoutineKind::StageRBytes
@@ -2261,8 +3174,11 @@ pub(crate) fn inspect_standalone_graph_routine(
     ) {
         return Ok(None);
     }
-    let dctf = encode_tokens_to_dctf(decl_slice);
-    let uses_sr = is_mod_sr || stager_host_bridge::top_decl_uses_stager(&dctf);
+    let uses_sr = if is_mod_sr {
+        true
+    } else {
+        graph_tokens_use_stager(seed_graph, decl_slice)?
+    };
     Ok(if is_bytes_ty(p_slice) && is_bytes_ty(ret_slice) {
         Some(if uses_sr {
             StandaloneGraphRoutineKind::StageRBytes

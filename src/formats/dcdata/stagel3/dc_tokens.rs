@@ -62,7 +62,7 @@ use crate::dc::{
 use crate::syntax::{DcRole, SyntaxRuleResolver};
 use ctb_utilities::format_id::FormatId;
 
-const UNARY_OPS: &[(UnaryOp, DcChar, DcRole)] = &[
+pub(super) const UNARY_OPS: &[(UnaryOp, DcChar, DcRole)] = &[
     (UnaryOp::Neg, DC_NEG_OP, DcRole::NegOp),
     (UnaryOp::BitNot, DC_BIT_NOT_OP, DcRole::BitNotOp),
     (UnaryOp::Not, DC_LOGICAL_NOT_OP, DcRole::LogicalNotOp),
@@ -82,7 +82,7 @@ const UNARY_OPS: &[(UnaryOp, DcChar, DcRole)] = &[
     ),
 ];
 
-const BINARY_OPS: &[(BinaryOp, DcChar, DcRole)] = &[
+pub(super) const BINARY_OPS: &[(BinaryOp, DcChar, DcRole)] = &[
     (BinaryOp::Add, DC_ADD_OP, DcRole::AddOp),
     (BinaryOp::Sub, DC_SUB_OP, DcRole::SubOp),
     (BinaryOp::Mul, DC_MUL_OP, DcRole::MulOp),
@@ -117,7 +117,7 @@ const BINARY_OPS: &[(BinaryOp, DcChar, DcRole)] = &[
     ),
 ];
 
-const TERNARY_OPS: &[(TernaryOp, DcChar, DcRole)] = &[
+pub(super) const TERNARY_OPS: &[(TernaryOp, DcChar, DcRole)] = &[
     (TernaryOp::Slice, DC_SEQ_SLICE_OP, DcRole::SeqSliceOp),
     (TernaryOp::BufSet, DC_STAGEL_BUF_SET, DcRole::StagelBufSet),
 ];
@@ -145,7 +145,7 @@ fn lookup_dc_op<T: Copy>(
     })
 }
 
-fn format_dc_char_opt(fmt: FormatId) -> Result<DcChar> {
+pub(super) fn format_dc_char_opt(fmt: FormatId) -> Result<DcChar> {
     fmt.dc_char()
         .with_context(|| format!("Missing DcChar mapping for {fmt:?}"))
 }
@@ -210,15 +210,50 @@ pub fn dc_tokens_to_sr3(tokens: &[DcChar]) -> Result<String> {
 /// identifier, binary-encapsulation, and escaped-atom payloads verbatim.
 #[must_use]
 pub fn strip_comment_frames(tokens: &[DcChar]) -> Vec<DcChar> {
+    fn copy_escape_seq(
+        tokens: &[DcChar],
+        idx: usize,
+        out: &mut Vec<DcChar>,
+    ) -> usize {
+        if let Some(&tok) = tokens.get(idx) {
+            out.push(tok);
+            if let Some(&nx) = tokens.get(idx.saturating_add(1)) {
+                out.push(nx);
+                if tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM
+                    && nx == DC_ESCAPE
+                    && let Some(&esc) = tokens.get(idx.saturating_add(2))
+                {
+                    out.push(esc);
+                    return idx.saturating_add(3);
+                }
+                return idx.saturating_add(2);
+            }
+            return idx.saturating_add(1);
+        }
+        idx
+    }
+
+    fn skip_escape_seq(tokens: &[DcChar], idx: usize) -> usize {
+        if let Some(&tok) = tokens.get(idx) {
+            if let Some(&nx) = tokens.get(idx.saturating_add(1)) {
+                if tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM
+                    && nx == DC_ESCAPE
+                    && tokens.get(idx.saturating_add(2)).is_some()
+                {
+                    return idx.saturating_add(3);
+                }
+                return idx.saturating_add(2);
+            }
+            return idx.saturating_add(1);
+        }
+        idx
+    }
+
     let mut out = Vec::with_capacity(tokens.len());
     let mut idx = 0usize;
     while let Some(&tok) = tokens.get(idx) {
         if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
-            out.push(tok);
-            if let Some(&esc) = tokens.get(idx.saturating_add(1)) {
-                out.push(esc);
-            }
-            idx = idx.saturating_add(2);
+            idx = copy_escape_seq(tokens, idx, &mut out);
             continue;
         }
         let passthrough_close = if tok == DC_BEGIN_LITERAL {
@@ -234,12 +269,9 @@ pub fn strip_comment_frames(tokens: &[DcChar]) -> Vec<DcChar> {
             out.push(tok);
             idx = idx.saturating_add(1);
             while let Some(&inner) = tokens.get(idx) {
-                if inner == DC_ESCAPE || inner == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
-                    out.push(inner);
-                    if let Some(&esc) = tokens.get(idx.saturating_add(1)) {
-                        out.push(esc);
-                    }
-                    idx = idx.saturating_add(2);
+                if inner == DC_ESCAPE || inner == DC_QUOTE_FOLLOWING_DC_AS_ATOM
+                {
+                    idx = copy_escape_seq(tokens, idx, &mut out);
                     continue;
                 }
                 out.push(inner);
@@ -264,8 +296,9 @@ pub fn strip_comment_frames(tokens: &[DcChar]) -> Vec<DcChar> {
         if let Some(end_comment) = comment_close {
             idx = idx.saturating_add(1);
             while let Some(&inner) = tokens.get(idx) {
-                if inner == DC_ESCAPE || inner == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
-                    idx = idx.saturating_add(2);
+                if inner == DC_ESCAPE || inner == DC_QUOTE_FOLLOWING_DC_AS_ATOM
+                {
+                    idx = skip_escape_seq(tokens, idx);
                     continue;
                 }
                 idx = idx.saturating_add(1);

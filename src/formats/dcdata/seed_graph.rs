@@ -3852,7 +3852,27 @@ impl SeedGraphIndex {
         let mut comment_close: Option<DcShorthand> = None;
         let mut i = 0usize;
         while let Some(&tok) = tokens.get(i) {
-            if tok == sh_escape || tok == sh_quote_atom {
+            if tok == sh_quote_atom {
+                out.push(tok);
+                if let Some(&next_tok) = tokens.get(i.saturating_add(1)) {
+                    out.push(next_tok);
+                    if next_tok == sh_escape
+                        && let Some(&esc_tok) = tokens.get(i.saturating_add(2))
+                    {
+                        out.push(esc_tok);
+                        i = i.saturating_add(3);
+                    } else {
+                        i = i.saturating_add(2);
+                    }
+                } else {
+                    i = i.saturating_add(1);
+                }
+                if in_ident {
+                    ident_has_payload = true;
+                }
+                continue;
+            }
+            if tok == sh_escape {
                 out.push(tok);
                 if let Some(&next_tok) = tokens.get(i.saturating_add(1)) {
                     out.push(next_tok);
@@ -4127,6 +4147,45 @@ impl SeedGraphIndex {
             u,
             crate::syntax::DcRole::DeclareConst,
         )
+    }
+
+    pub(crate) fn tokens_are_equiv(&self, a: u128, b: u128) -> bool {
+        if a == b {
+            return true;
+        }
+        let eq_verb = sh(crate::dc::DC_IS_EQUAL_TO);
+        let target = DcShorthand::from_global_id(b);
+        let start = DcShorthand::from_global_id(a);
+        let mut visited = HashSet::new();
+        visited.insert(start);
+        let mut stack = vec![start];
+        while let Some(cur) = stack.pop() {
+            if let Some(objs) =
+                self.direct_objects_by_verb_subj.get(&(eq_verb, cur))
+            {
+                for &partner in objs {
+                    if partner == target {
+                        return true;
+                    }
+                    if visited.insert(partner) {
+                        stack.push(partner);
+                    }
+                }
+            }
+            if let Some(subjs) =
+                self.direct_subjects_by_verb_obj.get(&(eq_verb, cur))
+            {
+                for &partner in subjs {
+                    if partner == target {
+                        return true;
+                    }
+                    if visited.insert(partner) {
+                        stack.push(partner);
+                    }
+                }
+            }
+        }
+        false
     }
 
     pub(crate) fn token_fills_canonical_or_equiv_role(
