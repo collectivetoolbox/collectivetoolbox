@@ -7601,7 +7601,7 @@ pub fn run_graph_stager_dcs_routine_with_quota(
 /// Historical snapshots predating StageR `Dc 2608` (`< l8589993123`) bootstrap
 /// through this fixed frozen pin rather than unpinned `HEAD`, ensuring future
 /// changes to `dc_to_wasm.sr3` cannot alter historical pin replay.
-pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_525;
+pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_560;
 
 /// Loads the frozen [`DatasetRuleResolver`](ctb_formats_dcdata::syntax::DatasetRuleResolver)
 /// at [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`].

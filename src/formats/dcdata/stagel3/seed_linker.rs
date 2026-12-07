@@ -3875,6 +3875,17 @@ pub v/b/verifyAll
                     bundle_dc_module_dependencies(&entry_tokens, seed_graph)?;
                 let lowered = compiler.compile_tokens(&bundled)?;
                 let decoded_mods = decode_modules_from_dc_tokens(&lowered)?;
+                let resolver = crate::syntax::default_syntax_resolver();
+                let for_wasm = bundle_dc_module_for_wasm_converter(
+                    &lowered,
+                    seed_graph,
+                    resolver.as_ref(),
+                )?;
+                assert_eq!(
+                    for_wasm.first().copied(),
+                    Some(crate::dc::DC_BEGIN_KV_MAP),
+                    "Expected leading Stage 0 KV map in bundled WASM converter input"
+                );
                 assert!(
                     !decoded_mods.is_empty()
                         && !lowered.contains(&crate::dc::DC_BEGIN_STAGER_MODULE),

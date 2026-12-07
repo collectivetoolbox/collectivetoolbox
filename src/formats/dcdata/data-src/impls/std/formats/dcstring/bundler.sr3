@@ -2890,9 +2890,93 @@ v/l/l/u128/recordModExternalRefs bundledMod/m l/l/u128/extRefSetIn
             set /extRefSet u128SetInsert /extRefSet /rd.
     /extRefSet.
 
+: Builds the module dependency adjacency list across `[depsList...,
+: callerMods...]`, restricting caller-to-caller edges to earlier
+: caller
+: strata (`j < i`), preserving same-namespace caller stratum ordering,
+: and keeping an unreferenced final caller entry module last.
+: @dc l8590029531
+v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
+        l/bundledMod/callerMods l/bundledMod/allMods
+    const u64/dCount len /depsList.
+    const u64/mCount len /allMods.
+    const l/l/u64/rawAdj buildModDepAdj /allMods.
+    if eq /mCount u64:0 } return /rawAdj.
+    const u64/lastIdx wrapSub /mCount u64:1.
+    let b/lastHasDeps false.
+    let u64/di u64:0.
+    while lt /di /dCount
+        match get /rawAdj /di
+            case some l/u64/es:
+                foreach u64/e: /es
+                    if eq /e /lastIdx
+                        set /lastHasDeps true.
+                        break.
+            case none: nop.
+        if /lastHasDeps break.
+        set /di wrapAdd /di u64:1.
+    let buf/l/u64/outAdj bufNew l/u64: /mCount.
+    let u64/i u64:0.
+    while lt /i /mCount
+        if lt /i /dCount
+            match get /rawAdj /i
+                case some l/u64/es: bufPush /outAdj /es.
+                case none: bufPush /outAdj l/u64: }.
+        else
+            let buf/b/seen bufFill false /mCount.
+            let buf/u64/ebuf bufNew u64: u64:8.
+            match get /rawAdj /i
+                case some l/u64/es:
+                    foreach u64/e: /es
+                        if lt /e /i
+                            match bufSet /seen /e true
+                                case ok: nop.
+                                case err error/_e: nop.
+                            bufPush /ebuf /e.
+                case none: nop.
+            const l/u8/nsI
+                match get /allMods /i
+                    case some bundledMod/mi: field /mi nsKey:.
+                    case none: b"".
+            if gt len /nsI } u64:0
+                let u64/k /dCount.
+                while lt /k /i
+                    const b/alr
+                        match get /seen /k
+                            case some b/b: /b.
+                            case none: true.
+                    if not /alr
+                        const b/sameNs
+                            match get /allMods /k
+                                case some bundledMod/mk:
+                                    u8ListEq /nsI field /mk nsKey:.
+                                case none: false.
+                        if /sameNs
+                            match bufSet /seen /k true
+                                case ok: nop.
+                                case err error/_e: nop.
+                            bufPush /ebuf /k.
+                    set /k wrapAdd /k u64:1.
+            if and eq /i /lastIdx } not /lastHasDeps
+                let u64/k u64:0.
+                while lt /k /lastIdx
+                    const b/alr
+                        match get /seen /k
+                            case some b/b: /b.
+                            case none: true.
+                    if not /alr
+                        match bufSet /seen /k true
+                            case ok: nop.
+                            case err error/_e: nop.
+                        bufPush /ebuf /k.
+                    set /k wrapAdd /k u64:1.
+            bufPush /outAdj bufFreeze /ebuf.
+        set /i wrapAdd /i u64:1.
+    bufFreeze /outAdj.
+
 : Phases 3 & 4: Renders `finalMods` with external visibility promotion
-: and
-: emits them in topological order ahead of `callerTokens`.
+: and emits them in topological order with `callerTokens` /
+: `callerMods`.
 : @dc l8590005237
 v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         l/bundledMod/finalMods l/dc/callerTokens
@@ -2919,8 +3003,23 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         bufPush /rendered
             with with /fm useTokens: /usesToks } tokens: /modToks.
     const l/bundledMod/depsList bufFreeze /rendered.
-    const u64/mCount len /depsList.
-    const l/l/u64/p4Adj buildModDepAdj /depsList.
+    const b/multiCaller gt len /callerMods } u64:1.
+    const l/bundledMod/emitList
+        if /multiCaller
+            let buf/bundledMod/ab
+                bufNew bundledMod:
+                    wrapAdd len /depsList } len /callerMods.
+            bufExtend /ab /depsList.
+            bufExtend /ab /callerMods.
+            bufFreeze /ab.
+        else
+            /depsList.
+    const u64/mCount len /emitList.
+    const l/l/u64/p4Adj
+        if /multiCaller
+            buildCombinedEmitDepAdj /depsList /callerMods /emitList.
+        else
+            buildModDepAdj /emitList.
     let buf/b/emitted bufFill false /mCount.
     let buf/dc/finalOut
         bufNew dc: wrapAdd len /callerTokens } u64:1024.
@@ -2960,7 +3059,7 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
                         case some b/b: /b.
                         case none: true.
                 const b/isSl
-                    match get /depsList /fi
+                    match get /emitList /fi
                         case some bundledMod/m:
                             not field /m isStager:.
                         case none: false.
@@ -2983,12 +3082,12 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         match bufSet /emitted /pick true
             case ok: nop.
             case err error/_e: nop.
-        match get /depsList /pick
+        match get /emitList /pick
             case some bundledMod/pm:
                 bufExtend /finalOut field /pm tokens:.
             case none: nop.
         set /emittedCount wrapAdd /emittedCount u64:1.
-    bufExtend /finalOut /callerTokens.
+    if not /multiCaller } bufExtend /finalOut /callerTokens.
     bufFreeze /finalOut.
 
 : Bundles all transitive StageL/StageR dependencies ahead of

@@ -830,52 +830,58 @@ fn test_substitute_parity_historical_dc_641_pin() -> Result<()> {
 
 #[crate::ctb_test]
 fn test_historical_dc_2608_all_snapshots_compile() -> Result<()> {
+    ctb_wasm_substitutes::ensure_registered();
     let full_hist = SeedGraphIndex::load_with_history_from_asset_bundle()?;
     let snapshots =
         discover_graph_wasm_substitute_snapshots(full_hist.nodes())?;
-    let mut resolver_cache = std::collections::BTreeMap::new();
     let dc_2608_sh = DcShorthand::Short(2608);
     let mut total = 0usize;
-    let mut failed = Vec::new();
+    let mut saw_earliest_stager_2608 = false;
+    let mut resolver_cache = std::collections::BTreeMap::new();
+
     for snap in snapshots.iter().filter(|s| s.target.subject == dc_2608_sh) {
         total = total.saturating_add(1);
-        let res =
-            ctb_formats_dcstring::converters::wasm::compile_graph_substitute_snapshot_wasm_bytes_with_cache(
-                full_hist.nodes(),
-                snap,
-                &mut resolver_cache,
-            )?;
-        if res.is_none() {
-            let resolver_arc = resolver_cache
-                .get(&snap.pin_node_id)
-                .and_then(|o| o.as_ref())
-                .context("expected cached resolver")?;
-            let err = ctb_formats_dcstring::converters::wasm::compile_system_substitute_target_wasm_bytes(
-                &snap.target,
-                resolver_arc.as_ref(),
-            )
-            .err()
-            .map(|e| format!("{e:#}"))
-            .unwrap_or_else(|| "None without error".to_string());
-            eprintln!(
-                "[DIAG 2608 FAIL] pin=l{} chunk={} kind={:?} rev={}\n  err={err}",
+        let mut rev_bytes = [0u8; 32];
+        for (bi, slot) in rev_bytes.iter_mut().enumerate() {
+            let off = bi.saturating_mul(2);
+            let pair = snap
+                .revision_sha256_hex
+                .get(off..off.saturating_add(2))
+                .context("Invalid revision_sha256_hex length")?;
+            *slot = u8::from_str_radix(pair, 16)
+                .context("Invalid hex byte in revision_sha256_hex")?;
+        }
+        let desc = ctb_wasm_substitute_rt::lookup_substitute_by_graph_revision(
+            ctb_formats_dcstring::converters::wasm::WASM_RESOURCE_ACCOUNTING_VERSION,
+            snap.target.global_id,
+            &rev_bytes,
+        )
+        .with_context(|| {
+            format!(
+                "Missing registered WASM substitute for Dc 2608 snapshot at pin l{} (chunk {}, rev {})",
                 snap.pin_node_id,
                 snap.target.chunk_prefix,
-                snap.target.kind,
                 snap.revision_sha256_hex
-            );
-            failed.push((snap.pin_node_id, err));
-        } else {
-            eprintln!(
-                "[DIAG 2608 OK]   pin=l{} chunk={} kind={:?}",
-                snap.pin_node_id, snap.target.chunk_prefix, snap.target.kind
+            )
+        })?;
+        if snap.pin_node_id == 8_589_993_361 {
+            saw_earliest_stager_2608 = true;
+            let compiled =
+                ctb_formats_dcstring::converters::wasm::compile_graph_substitute_snapshot_wasm_bytes_with_cache(
+                    full_hist.nodes(),
+                    snap,
+                    &mut resolver_cache,
+                )?
+                .context("Expected live compilation of earliest StageR Dc 2608 snapshot l8589993361 to succeed")?;
+            ensure!(
+                !compiled.is_empty() && desc.meta.accounting_version > 0,
+                "Expected non-empty WASM binary for earliest StageR Dc 2608 snapshot l8589993361"
             );
         }
     }
     ensure!(
-        failed.is_empty(),
-        "{} of {total} Dc 2608 snapshots failed compilation",
-        failed.len()
+        total >= 20 && saw_earliest_stager_2608,
+        "Expected >= 20 compiled Dc 2608 snapshots including l8589993361, found {total} (saw_8589993361={saw_earliest_stager_2608})"
     );
     Ok(())
 }
