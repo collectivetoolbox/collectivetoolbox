@@ -221,7 +221,7 @@ if [[ "$target_env" == "vm" ]]; then
 	fi
 	if [[ ! -f "$ssh_key" ]]; then
 		echo "Error: VM SSH key not found at $ssh_key." >&2
-		echo "Please run ./scripts/setup-linux-vm-image to provision the VM and key, or pass --ssh-key <path>." >&2
+		echo "Please run ./ci-logs/vm-scripts/lib/setup-linux-vm-image to provision the VM and key, or pass --ssh-key <path>." >&2
 		exit 1
 	fi
 elif [[ -n "$config_dir" ]]; then
