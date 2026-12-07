@@ -40,7 +40,7 @@ use crate::convert_bytes::{
 };
 use ctb_formats_dcstring::character_description::{
     ControlNameFormat, DescriptionMode, DescriptionOptions, UnicodeVersion,
-    describe_graph_id,
+    describe_graph_id, write_graph_id_description_line,
 };
 pub use ctb_formats_unicode::cli::{
     CliControlNameFormat, CliDescriptionMode, CliUnicodeVersion,
@@ -228,10 +228,1024 @@ impl From<&CharacterDescriptionArgs> for DescriptionOptions {
     }
 }
 
-/// Executes `character_description` CLI command logic.
+const STREAM_IO_CHUNK_BYTES: usize = 64 * 1024;
+const CTBNBDL_MAGIC_V1: [u8; 8] = *b"CTBNBDL\x01";
+const CTBNBDL_MAGIC_V2: [u8; 8] = *b"CTBNBDL\x02";
+const CSC_ARCHIVE_MAGIC_V1: [u8; 8] = *b"CTBCSCA\x01";
+const CSC_ARCHIVE_MAGIC_V2: [u8; 8] = *b"CTBCSCA\x02";
+
+struct PreparedCharacterDescriptionInput<R> {
+    resolved_format: SupportedDcInputFormat,
+    peek_buf: Vec<u8>,
+    eof_in_peek: bool,
+    reader: R,
+    filename_hint: Option<String>,
+}
+
+fn is_v4_or_newer_cscjournal_magic(magic: &[u8]) -> bool {
+    magic == b"CTBCSCJ\x05"
+        || magic == b"CTBCSCJ\x04"
+        || (magic.starts_with(b"CTBCSCJ")
+            && magic.get(7).is_some_and(|&v| v >= 4))
+        || magic == CSC_ARCHIVE_MAGIC_V2
+        || magic == CSC_ARCHIVE_MAGIC_V1
+}
+
+fn is_legacy_cscjournal_magic(magic: &[u8]) -> bool {
+    magic == b"CTBMETA1"
+        || (magic.starts_with(b"CTBCSCJ")
+            && magic.get(7).is_some_and(|&v| v < 4))
+}
+
+fn validate_strict_dcmm_header_prefix(
+    bytes: &[u8],
+    eof_reached: bool,
+    version: ctb_formats_dcstring::DcmmVersionExpectation,
+) -> Result<()> {
+    use ctb_formats_dcstring::{
+        DCMM_HEADER_LEN, DCMM_MAGIC, DCMM_UUID, DCMM_UUID_V1, DcMixedError,
+        DcmmVersionExpectation,
+    };
+
+    if bytes.len() < DCMM_HEADER_LEN {
+        if eof_reached {
+            return Err(DcMixedError::TooShort { len: bytes.len() }.into());
+        }
+        return Ok(());
+    }
+    let Some(magic_slice) = bytes.get(..5) else {
+        return Ok(());
+    };
+    if magic_slice != DCMM_MAGIC {
+        let mut found = [0u8; 5];
+        found.copy_from_slice(magic_slice);
+        return Err(DcMixedError::InvalidMagic { found }.into());
+    }
+    let Some(uuid_slice) = bytes.get(5..21) else {
+        return Ok(());
+    };
+    let valid_uuid = match version {
+        DcmmVersionExpectation::Any => {
+            uuid_slice == DCMM_UUID || uuid_slice == DCMM_UUID_V1
+        }
+        DcmmVersionExpectation::V1Only => uuid_slice == DCMM_UUID_V1,
+        DcmmVersionExpectation::V2Only => uuid_slice == DCMM_UUID,
+    };
+    if !valid_uuid {
+        let mut found = [0u8; 16];
+        found.copy_from_slice(uuid_slice);
+        return Err(DcMixedError::InvalidUuid { found }.into());
+    }
+    Ok(())
+}
+
+fn prepare_character_description_input<R: std::io::Read>(
+    args: &CharacterDescriptionArgs,
+    mut reader: R,
+) -> Result<PreparedCharacterDescriptionInput<R>> {
+    let filename_hint = args.file.as_deref().and_then(|p| {
+        if p == Path::new("-") {
+            None
+        } else {
+            p.file_name().and_then(|n| n.to_str()).map(str::to_owned)
+        }
+    });
+
+    let mut peek_buf = Vec::with_capacity(STREAM_IO_CHUNK_BYTES);
+    let mut tmp = [0u8; 16 * 1024];
+    let mut eof_in_peek = false;
+    while peek_buf.len() < STREAM_IO_CHUNK_BYTES {
+        let max_take =
+            STREAM_IO_CHUNK_BYTES.saturating_sub(peek_buf.len()).min(tmp.len());
+        let Some(slot) = tmp.get_mut(..max_take) else {
+            break;
+        };
+        let n = reader.read(slot)?;
+        if n == 0 {
+            eof_in_peek = true;
+            break;
+        }
+        if let Some(read_slice) = slot.get(..n) {
+            peek_buf.extend_from_slice(read_slice);
+        }
+    }
+
+    let resolved_format = if let Some(fmt) = args.from {
+        fmt
+    } else {
+        let fid = ctb_formats_detection::detect_format_id_in_categories(
+            Some(&peek_buf),
+            filename_hint.as_deref(),
+            &[
+                ctb_utilities::FormatCategory::Document,
+                ctb_utilities::FormatCategory::Encoding,
+                ctb_utilities::FormatCategory::Database,
+                ctb_utilities::FormatCategory::Programming,
+            ],
+        );
+        let detected = match fid {
+            Some(FormatId::Text) => Some(SupportedDcInputFormat::Utf8),
+            Some(id) => SupportedDcInputFormat::from_format_id(id),
+            None => None,
+        };
+        if let Some(fmt) = detected {
+            fmt
+        } else if peek_buf.is_empty() {
+            SupportedDcInputFormat::Utf8
+        } else {
+            bail!(
+                "{}",
+                format_supported_input_formats_table(
+                    "Unable to autodetect document format for input. Specify --from with one of:"
+                )
+            );
+        }
+    };
+
+    if !args.permissive && args.transform.is_empty() {
+        use ctb_formats_dcstring::DcmmVersionExpectation;
+        match resolved_format {
+            SupportedDcInputFormat::DcMixed => {
+                validate_strict_dcmm_header_prefix(
+                    &peek_buf,
+                    eof_in_peek,
+                    DcmmVersionExpectation::Any,
+                )?;
+            }
+            SupportedDcInputFormat::DcMixed1 => {
+                validate_strict_dcmm_header_prefix(
+                    &peek_buf,
+                    eof_in_peek,
+                    DcmmVersionExpectation::V1Only,
+                )
+                .context(
+                    "Input bytes do not conform to valid DcMixed1 (.dcmm) format",
+                )?;
+            }
+            SupportedDcInputFormat::DcMixed2 => {
+                validate_strict_dcmm_header_prefix(
+                    &peek_buf,
+                    eof_in_peek,
+                    DcmmVersionExpectation::V2Only,
+                )
+                .context(
+                    "Input bytes do not conform to valid DcMixed2 (.dcmm) format",
+                )?;
+            }
+            SupportedDcInputFormat::CtbNodeBundle => {
+                if let Some(rest) = peek_buf.strip_prefix(&CTBNBDL_MAGIC_V2) {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V2Only,
+                    )
+                    .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v2 (.ctbnbdl) format")?;
+                } else if let Some(rest) =
+                    peek_buf.strip_prefix(&CTBNBDL_MAGIC_V1)
+                {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V1Only,
+                    )
+                    .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v1 (.ctbnbdl) format")?;
+                } else if eof_in_peek || peek_buf.len() >= 8 {
+                    bail!(
+                        "Input bytes do not start with valid CTBNBDL\\x01 or CTBNBDL\\x02 magic header"
+                    );
+                }
+            }
+            SupportedDcInputFormat::CtbNodeBundle1 => {
+                if let Some(rest) = peek_buf.strip_prefix(&CTBNBDL_MAGIC_V1) {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V1Only,
+                    )
+                    .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v1 (.ctbnbdl) format")?;
+                } else if eof_in_peek || peek_buf.len() >= 8 {
+                    bail!(
+                        "Input bytes do not start with valid CTBNBDL\\x01 magic header"
+                    );
+                }
+            }
+            SupportedDcInputFormat::CtbNodeBundle2 => {
+                if let Some(rest) = peek_buf.strip_prefix(&CTBNBDL_MAGIC_V2) {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V2Only,
+                    )
+                    .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v2 (.ctbnbdl) format")?;
+                } else if eof_in_peek || peek_buf.len() >= 8 {
+                    bail!(
+                        "Input bytes do not start with valid CTBNBDL\\x02 magic header"
+                    );
+                }
+            }
+            SupportedDcInputFormat::CscArchive => {
+                if let Some(rest) =
+                    peek_buf.strip_prefix(&CSC_ARCHIVE_MAGIC_V2)
+                {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V2Only,
+                    )?;
+                } else if let Some(rest) =
+                    peek_buf.strip_prefix(&CSC_ARCHIVE_MAGIC_V1)
+                {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V1Only,
+                    )?;
+                } else if eof_in_peek || peek_buf.len() >= 8 {
+                    bail!(
+                        "Input bytes do not start with valid CTBCSCA\\x01 or CTBCSCA\\x02 magic header"
+                    );
+                }
+            }
+            SupportedDcInputFormat::CscArchive1 => {
+                if let Some(rest) =
+                    peek_buf.strip_prefix(&CSC_ARCHIVE_MAGIC_V1)
+                {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V1Only,
+                    )?;
+                } else if eof_in_peek || peek_buf.len() >= 8 {
+                    bail!(
+                        "Input bytes do not start with valid CTBCSCA\\x01 magic header"
+                    );
+                }
+            }
+            SupportedDcInputFormat::CscArchive2 => {
+                if let Some(rest) =
+                    peek_buf.strip_prefix(&CSC_ARCHIVE_MAGIC_V2)
+                {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V2Only,
+                    )?;
+                } else if eof_in_peek || peek_buf.len() >= 8 {
+                    bail!(
+                        "Input bytes do not start with valid CTBCSCA\\x02 magic header"
+                    );
+                }
+            }
+            SupportedDcInputFormat::CscJournal => {
+                if peek_buf.len() < 8 {
+                    if eof_in_peek {
+                        bail!("CscJournal data is too short (< 8 bytes)");
+                    }
+                } else if let Some(magic) = peek_buf.get(..8) {
+                    if is_v4_or_newer_cscjournal_magic(magic) {
+                        if let Some(rest) = peek_buf.get(8..) {
+                            validate_strict_dcmm_header_prefix(
+                                rest,
+                                eof_in_peek,
+                                DcmmVersionExpectation::Any,
+                            )?;
+                        }
+                    } else if !is_legacy_cscjournal_magic(magic) {
+                        bail!(
+                            "Invalid or unrecognized cscjournal magic bytes: {magic:?}"
+                        );
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    Ok(PreparedCharacterDescriptionInput {
+        resolved_format,
+        peek_buf,
+        eof_in_peek,
+        reader,
+        filename_hint,
+    })
+}
+
+fn stream_utf8_chars<R: std::io::Read, F>(
+    reader: &mut R,
+    permissive: bool,
+    mut on_char: F,
+) -> Result<ctb_formats_utilities::FormatLog>
+where
+    F: FnMut(ctb_formats_dcstring::DcChar) -> Result<()>,
+{
+    let mut log = ctb_formats_utilities::FormatLog::default();
+    let mut chunk = vec![0u8; STREAM_IO_CHUNK_BYTES];
+    let mut carry = Vec::with_capacity(STREAM_IO_CHUNK_BYTES.saturating_add(4));
+    let mut stream_offset = 0usize;
+    let mut eof = false;
+
+    while !eof {
+        let prev_len = carry.len();
+        let n = reader.read(&mut chunk)?;
+        if n == 0 {
+            eof = true;
+        } else if let Some(read_slice) = chunk.get(..n) {
+            carry.extend_from_slice(read_slice);
+        }
+        if carry.is_empty() {
+            break;
+        }
+
+        let mut consumed = 0usize;
+        while let Some(cursor) = carry.get(consumed..) {
+            if cursor.is_empty() {
+                break;
+            }
+            match std::str::from_utf8(cursor) {
+                Ok(valid) => {
+                    for ch in valid.chars() {
+                        on_char(ctb_formats_dcstring::DcChar::from(ch))?;
+                    }
+                    stream_offset = stream_offset.saturating_add(valid.len());
+                    consumed = consumed.saturating_add(valid.len());
+                    break;
+                }
+                Err(err) => {
+                    let valid_up_to = err.valid_up_to();
+                    if valid_up_to > 0
+                        && let Some(valid_bytes) = cursor.get(..valid_up_to)
+                        && let Ok(valid_str) = std::str::from_utf8(valid_bytes)
+                    {
+                        for ch in valid_str.chars() {
+                            on_char(ctb_formats_dcstring::DcChar::from(ch))?;
+                        }
+                        stream_offset =
+                            stream_offset.saturating_add(valid_up_to);
+                        consumed = consumed.saturating_add(valid_up_to);
+                    }
+                    if let Some(error_len) = err.error_len() {
+                        if !permissive {
+                            return Err(anyhow::anyhow!(
+                                "Input is not valid UTF-8 text: {err}"
+                            ))
+                            .context(
+                                "NOTE: Parsing as UTF-8. If you want DcText, pass `--from dctext` on the command line.",
+                            );
+                        }
+                        log.import_warning(
+                            u64::try_from(stream_offset)?,
+                            &format!(
+                                "Invalid UTF-8 sequence ({error_len} bytes) at offset {stream_offset}; substituting U+FFFD"
+                            ),
+                        );
+                        on_char(ctb_formats_dcstring::DcChar::from(
+                            '\u{FFFD}',
+                        ))?;
+                        stream_offset = stream_offset.saturating_add(error_len);
+                        consumed = consumed.saturating_add(error_len);
+                    } else if eof {
+                        if !permissive {
+                            return Err(anyhow::anyhow!(
+                                "Input is not valid UTF-8 text: {err}"
+                            ))
+                            .context(
+                                "NOTE: Parsing as UTF-8. If you want DcText, pass `--from dctext` on the command line.",
+                            );
+                        }
+                        let rem_len = carry.len().saturating_sub(consumed);
+                        log.import_warning(
+                            u64::try_from(stream_offset)?,
+                            &format!(
+                                "Invalid UTF-8 sequence ({rem_len} bytes) at offset {stream_offset}; substituting U+FFFD"
+                            ),
+                        );
+                        on_char(ctb_formats_dcstring::DcChar::from(
+                            '\u{FFFD}',
+                        ))?;
+                        stream_offset = stream_offset.saturating_add(rem_len);
+                        consumed = carry.len();
+                        break;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+        if consumed > 0 {
+            carry.drain(..consumed);
+        } else if !eof && carry.len() == prev_len && prev_len >= 4 {
+            unreachable!("UTF-8 incomplete tail is at most 3 bytes");
+        }
+    }
+
+    Ok(log)
+}
+
+fn stream_single_byte_encoding_chars<R: std::io::Read, F>(
+    reader: &mut R,
+    format_id: FormatId,
+    mut on_char: F,
+) -> Result<ctb_formats_utilities::FormatLog>
+where
+    F: FnMut(ctb_formats_dcstring::DcChar) -> Result<()>,
+{
+    let enc = ctb_formats_encoding::CharEncoding::from_format_id(format_id)
+        .ok_or_else(|| {
+            anyhow::anyhow!("Unsupported single-byte encoding: {format_id:?}")
+        })?;
+    let mut chunk = vec![0u8; STREAM_IO_CHUNK_BYTES];
+    loop {
+        let n = reader.read(&mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        if let Some(slice) = chunk.get(..n) {
+            let text = ctb_formats_encoding::decode(enc, slice)?;
+            for ch in text.chars() {
+                on_char(ctb_formats_dcstring::DcChar::from(ch))?;
+            }
+        }
+    }
+    Ok(ctb_formats_utilities::FormatLog::default())
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "Dispatches bounded-memory streaming decoders across DcMixed, CtbNodeBundle, CscArchive, CscJournal, DcTF/DcUtf, UTF-8, single-byte encodings, and fallback formats"
+)]
+fn write_character_description_from_prepared<
+    R: std::io::Read,
+    W: std::io::Write,
+>(
+    args: &CharacterDescriptionArgs,
+    prepared: PreparedCharacterDescriptionInput<R>,
+    writer: &mut W,
+) -> Result<ctb_formats_utilities::FormatLog> {
+    use ctb_formats_dcstring::{
+        DcProjectionPolicy, DcmmStreamOptions, DcmmVersionExpectation,
+        stream_dcmm_chars_with_options,
+        stream_dctf_or_dcutf_chars_with_options,
+    };
+    use std::io::Read as _;
+
+    let options = DescriptionOptions::from(args);
+    let policy = if args.permissive {
+        DcProjectionPolicy::forgiving()
+    } else {
+        DcProjectionPolicy::strict()
+    };
+    let dcmm_opts = DcmmStreamOptions {
+        best_effort: args.permissive,
+    };
+    let mut line_scratch = String::with_capacity(256);
+    let mut emit_char = |ch: ctb_formats_dcstring::DcChar| -> Result<()> {
+        write_graph_id_description_line(
+            writer,
+            &mut line_scratch,
+            ch.0,
+            options,
+        )
+        .context("Failed writing character description output")
+    };
+
+    let PreparedCharacterDescriptionInput {
+        resolved_format,
+        peek_buf,
+        eof_in_peek,
+        reader,
+        filename_hint,
+    } = prepared;
+
+    if args.transform.is_empty() {
+        match resolved_format {
+            SupportedDcInputFormat::Utf8 => {
+                let mut chained = std::io::Cursor::new(peek_buf).chain(reader);
+                return stream_utf8_chars(
+                    &mut chained,
+                    args.permissive,
+                    &mut emit_char,
+                );
+            }
+            SupportedDcInputFormat::DcTf => {
+                let mut chained = std::io::Cursor::new(peek_buf).chain(reader);
+                return stream_dctf_or_dcutf_chars_with_options(
+                    &mut chained,
+                    false,
+                    args.permissive,
+                    &mut emit_char,
+                );
+            }
+            SupportedDcInputFormat::DcUtf => {
+                let mut chained = std::io::Cursor::new(peek_buf).chain(reader);
+                return stream_dctf_or_dcutf_chars_with_options(
+                    &mut chained,
+                    true,
+                    args.permissive,
+                    &mut emit_char,
+                );
+            }
+            SupportedDcInputFormat::DcMixed => {
+                let mut chained = std::io::Cursor::new(peek_buf).chain(reader);
+                return stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::Any,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                );
+            }
+            SupportedDcInputFormat::DcMixed1 => {
+                let mut chained = std::io::Cursor::new(peek_buf).chain(reader);
+                return stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V1Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )
+                .context(
+                    "Input bytes do not conform to valid DcMixed1 (.dcmm) format",
+                );
+            }
+            SupportedDcInputFormat::DcMixed2 => {
+                let mut chained = std::io::Cursor::new(peek_buf).chain(reader);
+                return stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V2Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )
+                .context(
+                    "Input bytes do not conform to valid DcMixed2 (.dcmm) format",
+                );
+            }
+            SupportedDcInputFormat::CtbNodeBundle => {
+                let (skip, ver, warn_missing) =
+                    if peek_buf.starts_with(&CTBNBDL_MAGIC_V2) {
+                        (8usize, DcmmVersionExpectation::V2Only, false)
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V1) {
+                        (8usize, DcmmVersionExpectation::V1Only, false)
+                    } else if !args.permissive {
+                        bail!(
+                            "Input bytes do not start with valid CTBNBDL\\x01 or CTBNBDL\\x02 magic header"
+                        );
+                    } else {
+                        (0usize, DcmmVersionExpectation::Any, true)
+                    };
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(u64::try_from(skip)?);
+                let mut chained = cursor.chain(reader);
+                let mut log = stream_dcmm_chars_with_options(
+                    &mut chained,
+                    ver,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )
+                .context("Input bytes do not conform to valid Collective Toolbox Node Bundle (.ctbnbdl) format")?;
+                if warn_missing {
+                    log.warn("Missing or invalid CTBNBDL magic header; decoded payload in permissive mode");
+                }
+                return Ok(log);
+            }
+            SupportedDcInputFormat::CtbNodeBundle1 => {
+                let (skip, warn_missing) =
+                    if peek_buf.starts_with(&CTBNBDL_MAGIC_V1) {
+                        (8usize, false)
+                    } else if !args.permissive {
+                        bail!(
+                            "Input bytes do not start with valid CTBNBDL\\x01 magic header"
+                        );
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V2) {
+                        (8usize, true)
+                    } else {
+                        (0usize, true)
+                    };
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(u64::try_from(skip)?);
+                let mut chained = cursor.chain(reader);
+                let mut log = stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V1Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )
+                .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v1 (.ctbnbdl) format")?;
+                if warn_missing {
+                    log.warn("Missing or mismatched CTBNBDL\\x01 magic header; decoded payload in permissive mode");
+                }
+                return Ok(log);
+            }
+            SupportedDcInputFormat::CtbNodeBundle2 => {
+                let (skip, warn_missing) =
+                    if peek_buf.starts_with(&CTBNBDL_MAGIC_V2) {
+                        (8usize, false)
+                    } else if !args.permissive {
+                        bail!(
+                            "Input bytes do not start with valid CTBNBDL\\x02 magic header"
+                        );
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V1) {
+                        (8usize, true)
+                    } else {
+                        (0usize, true)
+                    };
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(u64::try_from(skip)?);
+                let mut chained = cursor.chain(reader);
+                let mut log = stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V2Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )
+                .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v2 (.ctbnbdl) format")?;
+                if warn_missing {
+                    log.warn("Missing or mismatched CTBNBDL\\x02 magic header; decoded payload in permissive mode");
+                }
+                return Ok(log);
+            }
+            SupportedDcInputFormat::CscArchive => {
+                let (skip, ver, warn_missing) =
+                    if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V2) {
+                        (8usize, DcmmVersionExpectation::V2Only, false)
+                    } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V1) {
+                        (8usize, DcmmVersionExpectation::V1Only, false)
+                    } else if !args.permissive {
+                        bail!(
+                            "Input bytes do not start with valid CTBCSCA\\x01 or CTBCSCA\\x02 magic header"
+                        );
+                    } else {
+                        (0usize, DcmmVersionExpectation::Any, true)
+                    };
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(u64::try_from(skip)?);
+                let mut chained = cursor.chain(reader);
+                let mut log = stream_dcmm_chars_with_options(
+                    &mut chained,
+                    ver,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )?;
+                if warn_missing {
+                    log.warn("Missing or invalid CTBCSCA magic header; decoded payload in permissive mode");
+                }
+                return Ok(log);
+            }
+            SupportedDcInputFormat::CscArchive1 => {
+                let (skip, warn_missing) =
+                    if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V1) {
+                        (8usize, false)
+                    } else if !args.permissive {
+                        bail!(
+                            "Input bytes do not start with valid CTBCSCA\\x01 magic header"
+                        );
+                    } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V2) {
+                        (8usize, true)
+                    } else {
+                        (0usize, true)
+                    };
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(u64::try_from(skip)?);
+                let mut chained = cursor.chain(reader);
+                let mut log = stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V1Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )?;
+                if warn_missing {
+                    log.warn("Missing or mismatched CTBCSCA\\x01 magic header; decoded payload in permissive mode");
+                }
+                return Ok(log);
+            }
+            SupportedDcInputFormat::CscArchive2 => {
+                let (skip, warn_missing) =
+                    if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V2) {
+                        (8usize, false)
+                    } else if !args.permissive {
+                        bail!(
+                            "Input bytes do not start with valid CTBCSCA\\x02 magic header"
+                        );
+                    } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V1) {
+                        (8usize, true)
+                    } else {
+                        (0usize, true)
+                    };
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(u64::try_from(skip)?);
+                let mut chained = cursor.chain(reader);
+                let mut log = stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V2Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )?;
+                if warn_missing {
+                    log.warn("Missing or mismatched CTBCSCA\\x02 magic header; decoded payload in permissive mode");
+                }
+                return Ok(log);
+            }
+            SupportedDcInputFormat::CscJournal
+                if peek_buf
+                    .get(..8)
+                    .is_some_and(is_v4_or_newer_cscjournal_magic) =>
+            {
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(8);
+                let mut chained = cursor.chain(reader);
+                return stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::Any,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                );
+            }
+            SupportedDcInputFormat::Cp437
+            | SupportedDcInputFormat::MacRoman
+            | SupportedDcInputFormat::Win1252
+            | SupportedDcInputFormat::Iso88591
+            | SupportedDcInputFormat::AlphaSmartNeo
+            | SupportedDcInputFormat::AlphaSmartNeoLowGrUs
+            | SupportedDcInputFormat::AlphaSmartNeoLowGrUaMac
+            | SupportedDcInputFormat::AlphaSmartNeoLowGrUaPc
+            | SupportedDcInputFormat::AlphaSmartNeoLowCtlUs
+            | SupportedDcInputFormat::AlphaSmartNeoLowCtlUaMac
+            | SupportedDcInputFormat::AlphaSmartNeoLowCtlUaPc => {
+                let mut chained = std::io::Cursor::new(peek_buf).chain(reader);
+                return stream_single_byte_encoding_chars(
+                    &mut chained,
+                    resolved_format.to_format_id(),
+                    &mut emit_char,
+                );
+            }
+            _ => {}
+        }
+    }
+
+    let mut input_bytes = peek_buf;
+    if !eof_in_peek {
+        let mut rest = reader;
+        rest.read_to_end(&mut input_bytes)?;
+    }
+    let conversion = convert_bytes_to_dcmstring(
+        &input_bytes,
+        filename_hint.as_deref(),
+        &DcConversionOptions {
+            format: FormatSpec::Format(resolved_format),
+            allow_binary_encapsulation: false,
+            permissive: args.permissive,
+        },
+    )?;
+    drop(input_bytes);
+    let mut log = conversion.log;
+    let doc = if args.transform.is_empty() {
+        conversion.document
+    } else {
+        let (tr_doc, tr_log) = ctb_formats_dcstring::apply_dc_transformations(
+            &conversion.document,
+            &args.transform,
+        )?;
+        log.merge(&tr_log);
+        tr_doc
+    };
+    doc.try_for_each_dc_char_with_policy(&policy, &mut emit_char)?;
+    Ok(log)
+}
+
+/// Streams `character_description` output directly from `reader` into `writer`
+/// in bounded `O(1)` memory for streamable formats without buffering the whole
+/// output document in memory.
+pub fn write_character_description_from_reader<
+    R: std::io::Read,
+    W: std::io::Write,
+>(
+    args: &CharacterDescriptionArgs,
+    reader: R,
+    writer: &mut W,
+) -> Result<ctb_formats_utilities::FormatLog> {
+    if let Some(ref cp_str) = args.codepoint {
+        let options = DescriptionOptions::from(args);
+        let id = parse_codepoint_arg(cp_str)?;
+        let mut scratch = String::new();
+        write_graph_id_description_line(writer, &mut scratch, id, options)
+            .context("Failed writing character description output")?;
+        return Ok(ctb_formats_utilities::FormatLog::default());
+    }
+    let prepared = prepare_character_description_input(args, reader)?;
+    let mut buffered =
+        std::io::BufWriter::with_capacity(STREAM_IO_CHUNK_BYTES, writer);
+    let log =
+        write_character_description_from_prepared(args, prepared, &mut buffered)?;
+    std::io::Write::flush(&mut buffered)
+        .context("Failed flushing character description output")?;
+    Ok(log)
+}
+
+struct ChannelStdoutWriter {
+    tx: std::sync::mpsc::SyncSender<Result<OutputChunk>>,
+    buf: Vec<u8>,
+}
+
+impl ChannelStdoutWriter {
+    fn new(tx: std::sync::mpsc::SyncSender<Result<OutputChunk>>) -> Self {
+        Self {
+            tx,
+            buf: Vec::with_capacity(STREAM_IO_CHUNK_BYTES),
+        }
+    }
+
+    fn flush_chunk(&mut self) -> std::io::Result<()> {
+        if self.buf.is_empty() {
+            return Ok(());
+        }
+        let chunk = std::mem::replace(
+            &mut self.buf,
+            Vec::with_capacity(STREAM_IO_CHUNK_BYTES),
+        );
+        self.tx
+            .send(Ok(OutputChunk::Stdout(chunk)))
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::BrokenPipe))
+    }
+}
+
+impl std::io::Write for ChannelStdoutWriter {
+    fn write(&mut self, mut data: &[u8]) -> std::io::Result<usize> {
+        let total = data.len();
+        while !data.is_empty() {
+            let space = STREAM_IO_CHUNK_BYTES.saturating_sub(self.buf.len());
+            if space == 0 {
+                self.flush_chunk()?;
+                continue;
+            }
+            let take = space.min(data.len());
+            if let Some(head) = data.get(..take) {
+                self.buf.extend_from_slice(head);
+            }
+            let Some(rest) = data.get(take..) else {
+                break;
+            };
+            data = rest;
+            if self.buf.len() >= STREAM_IO_CHUNK_BYTES {
+                self.flush_chunk()?;
+            }
+        }
+        Ok(total)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.flush_chunk()
+    }
+}
+
+fn is_broken_pipe_error(err: &anyhow::Error) -> bool {
+    err.chain().any(|cause| {
+        cause
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|io_err| io_err.kind() == std::io::ErrorKind::BrokenPipe)
+    })
+}
+
+/// Runs the `character_description` CLI command with true end-to-end streaming
+/// (returning [`ToolResult::Streaming`] for stdout and streaming directly to a
+/// buffered file writer when `-o` is specified).
+pub fn run_cli_character_description<FOpen>(
+    args: CharacterDescriptionArgs,
+    open_reader: FOpen,
+) -> Result<ToolResult>
+where
+    FOpen: Fn(&Path) -> Result<Box<dyn std::io::Read + Send>>,
+{
+    let out_dest = args.output_dest();
+    if let Some(out_path) = out_dest.output_path()
+        && out_path.exists()
+        && !args.force
+    {
+        bail!(
+            "Output file '{}' already exists. Use -F / --force to overwrite.",
+            out_path.display()
+        );
+    }
+
+    if let Some(ref cp_str) = args.codepoint {
+        let options = DescriptionOptions::from(&args);
+        let id = parse_codepoint_arg(cp_str)?;
+        let mut out = describe_graph_id(id, options);
+        out.push('\n');
+        let maybe_stdout = out_dest.write_or_stdout(out.into_bytes())?;
+        return Ok(ToolResult::immediate_ok(
+            // Reason for fallback: write_or_stdout returns None when bytes were written to -o file.
+            maybe_stdout.unwrap_or_default(),
+        ));
+    }
+
+    let reader: Box<dyn std::io::Read + Send> =
+        if let Some(ref path) = args.file {
+            open_reader(path)?
+        } else if let Some(ref val) = args.input {
+            Box::new(std::io::Cursor::new(val.clone().into_bytes()))
+        } else {
+            open_reader(Path::new("-"))?
+        };
+
+    let prepared = prepare_character_description_input(&args, reader)?;
+
+    if let Some(out_path) = out_dest.output_path() {
+        let file = std::fs::File::create(out_path).with_context(|| {
+            format!(
+                "Failed to write output file: {path_display}",
+                path_display = out_path.display()
+            )
+        })?;
+        let mut writer =
+            std::io::BufWriter::with_capacity(STREAM_IO_CHUNK_BYTES, file);
+        let log = write_character_description_from_prepared(
+            &args,
+            prepared,
+            &mut writer,
+        )?;
+        std::io::Write::flush(&mut writer).with_context(|| {
+            format!(
+                "Failed to flush output file: {path_display}",
+                path_display = out_path.display()
+            )
+        })?;
+        log.auto_log();
+        let mut stderr = Vec::new();
+        if log.has_errors() {
+            stderr.extend_from_slice(log.format_errors().trim_end().as_bytes());
+            stderr.push(b'\n');
+        }
+        if log.has_warnings() {
+            stderr
+                .extend_from_slice(log.format_warnings().trim_end().as_bytes());
+            stderr.push(b'\n');
+        }
+        return Ok(ToolResult::Immediate {
+            stdout: Vec::new(),
+            stderr,
+            exit_code: 0,
+        });
+    }
+
+    // Bounded capacity (2 * 64 KiB) applies backpressure so large inputs never
+    // buffer multi-megabyte stdout queues in memory.
+    let (tx, rx) = std::sync::mpsc::sync_channel::<Result<OutputChunk>>(2);
+    std::thread::Builder::new()
+        .name("ctb-chardesc-stream".to_owned())
+        .spawn(move || {
+            let mut chan_writer = ChannelStdoutWriter::new(tx.clone());
+            match write_character_description_from_prepared(
+                &args,
+                prepared,
+                &mut chan_writer,
+            ) {
+                Ok(log) => {
+                    if std::io::Write::flush(&mut chan_writer).is_err() {
+                        return;
+                    }
+                    log.auto_log();
+                    let mut stderr = Vec::new();
+                    if log.has_errors() {
+                        stderr.extend_from_slice(
+                            log.format_errors().trim_end().as_bytes(),
+                        );
+                        stderr.push(b'\n');
+                    }
+                    if log.has_warnings() {
+                        stderr.extend_from_slice(
+                            log.format_warnings().trim_end().as_bytes(),
+                        );
+                        stderr.push(b'\n');
+                    }
+                    if !stderr.is_empty() {
+                        let _ = tx.send(Ok(OutputChunk::Stderr(stderr)));
+                    }
+                }
+                Err(err) => {
+                    if !is_broken_pipe_error(&err) {
+                        let _ = tx.send(Err(err));
+                    }
+                }
+            }
+        })
+        .context("Failed to spawn character_description streaming worker")?;
+
+    Ok(ToolResult::streaming_from_iter(rx.into_iter()))
+}
+
+/// Executes `character_description` CLI command logic into an owned byte buffer
+/// (or `-o` destination file) on top of [`write_character_description_from_reader`].
 ///
-/// Uses the unified single-function [`convert_bytes_to_dcmstring`] conversion API to
-/// parse any supported input format directly into a `DcMstring`.
+/// Prefer [`run_cli_character_description`] or
+/// [`write_character_description_from_reader`] for large inputs so output is
+/// streamed in bounded memory rather than buffered in a single `Vec<u8>`.
 ///
 /// Returns `Ok(Some(bytes))` if stdout output should be emitted, or
 /// `Ok(None)` if output was written to a destination file.
@@ -242,44 +1256,33 @@ pub fn execute_cli_character_description<FRead>(
 where
     FRead: Fn(&Path) -> Result<Vec<u8>>,
 {
-    let options = DescriptionOptions::from(&args);
-
-    let result = if let Some(ref cp_str) = args.codepoint {
-        let id = parse_codepoint_arg(cp_str)?;
-        let mut out = describe_graph_id(id, options);
-        out.push('\n');
-        out
-    } else {
-        let input_bytes = args.input_source().read_bytes(&read_data)?;
-        let filename_hint = args.file.as_deref().and_then(|p| {
-            if p == Path::new("-") {
-                None
-            } else {
-                p.file_name().and_then(|n| n.to_str())
-            }
-        });
-        let conversion = convert_bytes_to_dcmstring(
-            &input_bytes,
-            filename_hint,
-            &DcConversionOptions {
-                // Reason for fallback: When no source format is explicitly specified via CLI, auto-detection is used.
-                format: args.from.map_or(FormatSpec::Auto, FormatSpec::Format),
-                allow_binary_encapsulation: false,
-                permissive: args.permissive,
-            },
-        )?;
-        let mut log = conversion.log;
-        let doc = if args.transform.is_empty() {
-            conversion.document
+    let out_dest = args.output_dest();
+    if let Some(out_path) = out_dest.output_path() {
+        if out_path.exists() && !args.force {
+            bail!(
+                "Output file '{}' already exists. Use -F / --force to overwrite.",
+                out_path.display()
+            );
+        }
+        let input_bytes = if args.codepoint.is_some() {
+            Vec::new()
         } else {
-            let (tr_doc, tr_log) =
-                ctb_formats_dcstring::apply_dc_transformations(
-                    &conversion.document,
-                    &args.transform,
-                )?;
-            log.merge(&tr_log);
-            tr_doc
+            args.input_source().read_bytes(&read_data)?
         };
+        let file = std::fs::File::create(out_path).with_context(|| {
+            format!(
+                "Failed to write output file: {path_display}",
+                path_display = out_path.display()
+            )
+        })?;
+        let mut writer =
+            std::io::BufWriter::with_capacity(STREAM_IO_CHUNK_BYTES, file);
+        let log = write_character_description_from_reader(
+            &args,
+            std::io::Cursor::new(input_bytes),
+            &mut writer,
+        )?;
+        std::io::Write::flush(&mut writer)?;
         log.auto_log();
         if log.has_errors() {
             eprintln!("{}", log.format_errors().trim_end());
@@ -287,24 +1290,28 @@ where
         if log.has_warnings() {
             eprintln!("{}", log.format_warnings().trim_end());
         }
-        let policy = if args.permissive {
-            ctb_formats_dcstring::DcProjectionPolicy::forgiving()
-        } else {
-            ctb_formats_dcstring::DcProjectionPolicy::strict()
-        };
-        let dc_string = doc.to_dc_string_with_policy(&policy)?;
-        drop(doc);
-        let mut out = String::new();
-        for ch in dc_string.chars() {
-            let line = describe_graph_id(ch.0, options);
-            out.push_str(&line);
-            out.push('\n');
-        }
-        drop(dc_string);
-        out
-    };
+        return Ok(None);
+    }
 
-    args.output_dest().write_or_stdout(result.into_bytes())
+    let input_bytes = if args.codepoint.is_some() {
+        Vec::new()
+    } else {
+        args.input_source().read_bytes(&read_data)?
+    };
+    let mut out = Vec::new();
+    let log = write_character_description_from_reader(
+        &args,
+        std::io::Cursor::new(input_bytes),
+        &mut out,
+    )?;
+    log.auto_log();
+    if log.has_errors() {
+        eprintln!("{}", log.format_errors().trim_end());
+    }
+    if log.has_warnings() {
+        eprintln!("{}", log.format_warnings().trim_end());
+    }
+    Ok(Some(out))
 }
 
 /// Execution arguments for the `convert` CLI tool.
@@ -932,91 +1939,133 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_cli_character_description_ctbnbdl_and_dc203_tokens() {
-        use std::io::{Read, Seek, SeekFrom};
-
         let ctbnbdl_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../assets/data/graph-bundles/85899_34592.ctbnbdl");
-        // Extract the real `.ctbnbdl` header + first checksummed node + final
-        // checksummed node from `85899_34592.ctbnbdl` so the test exercises live
-        // generated node framing (including Dc 203, Dc 618, Dc 1941, Dc 545, and
-        // trailing Dc 204) without formatting all ~15M tokens of the multi-MB
-        // full graph bundle into a multi-hundred-MB stdout buffer on 32-bit VMs.
-        let mut marker_doc = ctb_formats_dcstring::DcString::new();
-        marker_doc.push(ctb_formats_dcdata::dc::DC_BEGIN_CHECKSUMMED_SECTION);
-        marker_doc.push(ctb_formats_dcdata::dc::DC_BEGIN_GRAPH_NODE_DEFINITION);
-        let node_start = marker_doc.as_bytes();
-
-        let mut file = std::fs::File::open(&ctbnbdl_path)
-            .expect("open assets/data/graph-bundles/85899_34592.ctbnbdl");
-        let file_len = file
-            .metadata()
-            .expect("stat assets/data/graph-bundles/85899_34592.ctbnbdl")
-            .len();
-        let head_len = usize::try_from(file_len.min(16 * 1024)).unwrap();
-        let mut head = vec![0_u8; head_len];
-        file.read_exact(&mut head).expect("read ctbnbdl head");
-
-        let tail_len = usize::try_from(file_len.min(16 * 1024)).unwrap();
-        file.seek(SeekFrom::End(-i64::try_from(tail_len).unwrap()))
-            .expect("seek ctbnbdl tail");
-        let mut tail = vec![0_u8; tail_len];
-        file.read_exact(&mut tail).expect("read ctbnbdl tail");
-
-        let first_node = head
-            .windows(node_start.len())
-            .position(|w| w == node_start)
-            .expect("locate first node in 85899_34592.ctbnbdl");
-        let second_node = first_node
-            + node_start.len()
-            + head[first_node + node_start.len()..]
-                .windows(node_start.len())
-                .position(|w| w == node_start)
-                .expect("locate second node in 85899_34592.ctbnbdl");
-        let last_node = tail
-            .windows(node_start.len())
-            .rposition(|w| w == node_start)
-            .expect("locate final node in 85899_34592.ctbnbdl");
-
-        let mut ctbnbdl_bytes = Vec::with_capacity(
-            second_node + (tail.len() - last_node),
-        );
-        ctbnbdl_bytes.extend_from_slice(&head[..second_node]);
-        ctbnbdl_bytes.extend_from_slice(&tail[last_node..]);
-
-        let out = execute_cli_character_description(
+        let mut tool_res = run_cli_character_description(
             CharacterDescriptionArgs {
-                file: Some(PathBuf::from(
-                    "assets/data/graph-bundles/85899_34592.ctbnbdl",
-                )),
+                file: Some(ctbnbdl_path.clone()),
                 ..Default::default()
             },
-            |_| Ok(ctbnbdl_bytes.clone()),
+            |path| {
+                let file = std::fs::File::open(path)?;
+                Ok(Box::new(file))
+            },
         )
-        .expect("character_description on 85899_34592.ctbnbdl must succeed")
-        .unwrap();
-        let text = String::from_utf8(out).unwrap();
+        .expect("character_description on full 85899_34592.ctbnbdl must succeed");
+
+        match &tool_res {
+            ToolResult::Streaming { exit_code, .. } => {
+                assert_eq!(*exit_code, 0);
+            }
+            ToolResult::Immediate { .. } => {
+                panic!(
+                    "Expected run_cli_character_description on stdout to return ToolResult::Streaming"
+                );
+            }
+        }
+
+        let mut saw_dc203 = false;
+        let mut saw_dc618 = false;
+        let mut saw_dc1941 = false;
+        let mut saw_dc545 = false;
+        let mut total_lines = 0usize;
+        let mut total_bytes = 0usize;
+        let mut max_chunk_len = 0usize;
+        let mut line_carry = Vec::new();
+        let mut last_nonempty_line = String::new();
+
+        while let Some(item) = tool_res.next_chunk_blocking() {
+            let chunk =
+                item.expect("streamed character_description chunk must succeed");
+            match chunk {
+                OutputChunk::Stdout(bytes) => {
+                    max_chunk_len = max_chunk_len.max(bytes.len());
+                    total_bytes = total_bytes.saturating_add(bytes.len());
+                    line_carry.extend_from_slice(&bytes);
+                    let mut start = 0usize;
+                    while let Some(rel_nl) =
+                        line_carry[start..].iter().position(|&b| b == b'\n')
+                    {
+                        let end = start + rel_nl;
+                        let line = std::str::from_utf8(&line_carry[start..end])
+                            .expect("valid UTF-8 description line");
+                        total_lines += 1;
+                        if !saw_dc203
+                            && line.contains(
+                                "1114315 : <Dc> Begin encapsulated binary data",
+                            )
+                        {
+                            saw_dc203 = true;
+                        }
+                        if !saw_dc618
+                            && line.contains(
+                                "1114730 : <Dc> End graph node definition",
+                            )
+                        {
+                            saw_dc618 = true;
+                        }
+                        if !saw_dc1941
+                            && line.contains(
+                                "1116053 : <Dc> Section timestamp: node creation time",
+                            )
+                        {
+                            saw_dc1941 = true;
+                        }
+                        if !saw_dc545
+                            && line.contains("1114657 : <Dc> Section digest")
+                        {
+                            saw_dc545 = true;
+                        }
+                        if !line.is_empty() {
+                            last_nonempty_line.clear();
+                            last_nonempty_line.push_str(line);
+                        }
+                        start = end + 1;
+                    }
+                    if start > 0 {
+                        line_carry.drain(..start);
+                    }
+                }
+                OutputChunk::Stderr(err_bytes) => {
+                    panic!(
+                        "Unexpected stderr during strict 85899_34592.ctbnbdl stream: {}",
+                        String::from_utf8_lossy(&err_bytes)
+                    );
+                }
+            }
+        }
         assert!(
-            text.contains("1114315 : <Dc> Begin encapsulated binary data"),
+            line_carry.is_empty(),
+            "Expected trailing newline at end of character_description stream"
+        );
+        assert!(
+            max_chunk_len <= STREAM_IO_CHUNK_BYTES,
+            "Expected bounded <= 64 KiB output chunks, got {max_chunk_len}"
+        );
+        assert!(
+            total_lines > 1_000_000 && total_bytes > 100_000_000,
+            "Expected full 85899_34592.ctbnbdl bundle to be described (got {total_lines} lines, {total_bytes} bytes)"
+        );
+        assert!(
+            saw_dc203,
             "Expected Dc 203 character descriptions in 85899_34592.ctbnbdl output"
         );
         assert!(
-            text.contains("1114730 : <Dc> End graph node definition"),
+            saw_dc618,
             "Expected End graph node definition (Dc 618) in 85899_34592.ctbnbdl output"
         );
         assert!(
-            text.contains(
-                "1116053 : <Dc> Section timestamp: node creation time"
-            ),
+            saw_dc1941,
             "Expected Section timestamp: node creation time (Dc 1941) in 85899_34592.ctbnbdl output"
         );
         assert!(
-            text.contains("1114657 : <Dc> Section digest"),
+            saw_dc545,
             "Expected Section digest (Dc 545) in 85899_34592.ctbnbdl output"
         );
         assert!(
-            text.lines().last().is_some_and(|line| line
-                .starts_with("1114316 : <Dc> End encapsulated binary data")),
-            "Expected trailing End encapsulated binary data (Dc 204, closing trailing Dc 545 SHA-256 digest) at end of 85899_34592.ctbnbdl output"
+            last_nonempty_line
+                .starts_with("1114316 : <Dc> End encapsulated binary data"),
+            "Expected trailing End encapsulated binary data (Dc 204, closing trailing Dc 545 SHA-256 digest) at end of 85899_34592.ctbnbdl output, got: {last_nonempty_line}"
         );
 
         let dcsh_out = execute_cli_character_description(
@@ -1034,6 +2083,36 @@ mod tests {
             dcsh_text
                 .starts_with("1114315 : <Dc> Begin encapsulated binary data"),
             "Unexpected output: {dcsh_text}"
+        );
+
+        // Verify mid-stream strict corruption past the 64 KiB peek window
+        // propagates an Err chunk through ToolResult::Streaming rather than
+        // silently succeeding.
+        let mut mid_corrupt = Vec::from(CTBNBDL_MAGIC_V2);
+        let mut valid_prefix = ctb_formats_dcstring::DcMstring::new();
+        valid_prefix.push_str(&"A".repeat(STREAM_IO_CHUNK_BYTES * 2));
+        mid_corrupt.extend_from_slice(valid_prefix.as_bytes());
+        mid_corrupt.push(0xFF);
+
+        let mut corrupt_res = run_cli_character_description(
+            CharacterDescriptionArgs {
+                file: Some(PathBuf::from("corrupt.ctbnbdl")),
+                ..Default::default()
+            },
+            |_| Ok(Box::new(std::io::Cursor::new(mid_corrupt.clone()))),
+        )
+        .expect("initial header is valid so streaming starts");
+        assert!(matches!(corrupt_res, ToolResult::Streaming { .. }));
+        let mut saw_mid_stream_err = false;
+        while let Some(item) = corrupt_res.next_chunk_blocking() {
+            if item.is_err() {
+                saw_mid_stream_err = true;
+                break;
+            }
+        }
+        assert!(
+            saw_mid_stream_err,
+            "Mid-stream strict corruption must propagate as an error chunk"
         );
     }
 

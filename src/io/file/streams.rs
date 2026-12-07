@@ -2032,24 +2032,38 @@ pub(crate) mod tests {
                 .is_err()
         );
         write_streams(&path, None, std::slice::from_ref(&stream), false)?;
-        if !is_pre_darwin8_without_named_xattrs() {
+        if is_pre_darwin8_without_named_xattrs() {
+            // Pre-Darwin-8 kernels lack arbitrary user.* xattrs; materialize
+            // the adapted companion stream so audit_entity still exercises
+            // best-effort NUL -> U+FFFD name matching end-to-end.
+            let adapted = stream
+                .name
+                .as_ref()
+                .unwrap()
+                .canonicalize_native_for_materialization(false)?
+                .to_native_os_string()?;
+            let mut companion_os = path.file_name().unwrap().to_os_string();
+            companion_os.push(":");
+            companion_os.push(&adapted);
+            fs::write(temp.path().join(companion_os), b"metadata")?;
+        } else {
             ensure!(
                 xattr::get(&path, "user.\u{fffd}name")?.as_deref()
                     == Some(&b"metadata"[..])
             );
-            let mut entity = FileEntity::from_filesystem(&path, None)?;
-            entity.streams = vec![stream.clone()];
-            let options = EntityAuditOptions {
-                best_effort: true,
-                ..Default::default()
-            };
-            ensure!(
-                !audit_entity(&path, &entity, &options)?
-                    .iter()
-                    .any(|diff| matches!(diff, DiffKind::StreamMismatch { .. })),
-                "Audit did not recognize best-effort adapted name"
-            );
         }
+        let mut entity = FileEntity::from_filesystem(&path, None)?;
+        entity.streams = vec![stream.clone()];
+        let options = EntityAuditOptions {
+            best_effort: true,
+            ..Default::default()
+        };
+        ensure!(
+            !audit_entity(&path, &entity, &options)?
+                .iter()
+                .any(|diff| matches!(diff, DiffKind::StreamMismatch { .. })),
+            "Audit did not recognize best-effort adapted name"
+        );
         let mut collision = stream.clone();
         collision.name = Some(StreamName::from_str("user.\u{fffd}name"));
         ensure!(
@@ -2070,14 +2084,20 @@ pub(crate) mod tests {
         let temp = tempfile::tempdir()?;
         let path = temp.path().join("file");
         fs::write(&path, b"main")?;
-        if let Err(err) = xattr::set(&path, "user.\u{fffd}", b"metadata") {
-            if is_pre_darwin8_without_named_xattrs()
-                && err.raw_os_error() == Some(nix::libc::ENOTSUP)
-            {
-                return Ok(());
-            }
-            return Err(err.into());
-        }
+        let companion_fallback =
+            if let Err(err) = xattr::set(&path, "user.\u{fffd}", b"metadata") {
+                if is_pre_darwin8_without_named_xattrs()
+                    && err.raw_os_error() == Some(nix::libc::ENOTSUP)
+                {
+                    let companion = temp.path().join("file:user.\u{fffd}");
+                    fs::write(&companion, b"metadata")?;
+                    Some(companion)
+                } else {
+                    return Err(err.into());
+                }
+            } else {
+                None
+            };
         let mut entity = FileEntity::from_filesystem(&path, None)?;
         entity.streams = vec![AttachedStream::from_data(
             Some(StreamName::from_bytes(b"user.\xff")),
@@ -2101,7 +2121,11 @@ pub(crate) mod tests {
                 .any(|diff| matches!(diff, DiffKind::StreamMismatch { .. })),
             "Best-effort audit rejected a replacement-encoded name"
         );
-        xattr::set(&path, "user.\u{fffd}", b"corrupted")?;
+        if let Some(ref companion) = companion_fallback {
+            fs::write(companion, b"corrupted")?;
+        } else {
+            xattr::set(&path, "user.\u{fffd}", b"corrupted")?;
+        }
         ensure!(
             audit_entity(&path, &entity, &best_effort)?.iter().any(
                 |diff| matches!(

@@ -332,7 +332,7 @@ async fn dispatch_tool_result(result: ToolResult) -> Result<i32> {
             let mut so = stdout().lock();
             let mut se = stderr().lock();
             while let Some(chunk) = stream.next().await {
-                match chunk {
+                match chunk? {
                     OutputChunk::Stdout(d) => so.write_all(&d)?,
                     OutputChunk::Stderr(d) => se.write_all(&d)?,
                 }

@@ -40,9 +40,10 @@ pub enum ToolResult {
         stderr: Vec<u8>,
         exit_code: i32,
     },
-    // Streaming output (future extensibility)
+    // Streaming output with fallible chunk production so mid-stream parse/IO
+    // errors propagate as command failures instead of exiting 0.
     Streaming {
-        stream: Pin<Box<dyn Stream<Item = OutputChunk> + Send>>,
+        stream: Pin<Box<dyn Stream<Item = anyhow::Result<OutputChunk>> + Send>>,
         exit_code: i32,
     },
 }
@@ -65,6 +66,32 @@ impl ToolResult {
             stdout: Vec::new(),
             stderr,
             exit_code: code,
+        }
+    }
+    /// Wraps a fallible chunk iterator into a streaming [`ToolResult`].
+    pub fn streaming_from_iter<I>(iter: I) -> Self
+    where
+        I: IntoIterator<Item = anyhow::Result<OutputChunk>>,
+        I::IntoIter: Send + 'static,
+    {
+        ToolResult::Streaming {
+            stream: Box::pin(futures::stream::iter(iter)),
+            exit_code: 0,
+        }
+    }
+
+    /// Synchronously pulls the next [`OutputChunk`] from a [`ToolResult::Streaming`]
+    /// result, returning `None` once the stream finishes (or if `self` is
+    /// [`ToolResult::Immediate`]).
+    pub fn next_chunk_blocking(
+        &mut self,
+    ) -> Option<anyhow::Result<OutputChunk>> {
+        use futures::StreamExt as _;
+        match self {
+            ToolResult::Streaming { stream, .. } => {
+                futures::executor::block_on(stream.next())
+            }
+            ToolResult::Immediate { .. } => None,
         }
     }
 }

@@ -886,6 +886,22 @@ fn read_file_or_stdin(path: &std::path::Path) -> Result<Vec<u8>> {
     }
 }
 
+fn open_file_or_stdin_reader(
+    path: &std::path::Path,
+) -> Result<Box<dyn std::io::Read + Send>> {
+    if path.to_str() == Some("-") {
+        Ok(Box::new(std::io::stdin()))
+    } else {
+        let file = std::fs::File::open(path).with_context(|| {
+            format!(
+                "Could not read file: {path_display}",
+                path_display = path.display()
+            )
+        })?;
+        Ok(Box::new(file))
+    }
+}
+
 fn check_overwrite_prompt(path: &std::path::Path, force: bool) -> Result<bool> {
     use std::io::IsTerminal;
     if force || path == std::path::Path::new("-") || !path.exists() {
@@ -1058,16 +1074,10 @@ pub async fn run_lightweight_command(cmd: &Command) -> Result<ToolResult> {
             Ok(ToolResult::immediate_ok(output.into_bytes()))
         }
         Command::CharacterDescription(args) => {
-            let out =
-                ctb_formats_conversion::cli::execute_cli_character_description(
-                    args.clone(),
-                    read_file_or_stdin,
-                )?;
-            let bytes = match out {
-                Some(b) => b,
-                None => Vec::new(),
-            };
-            Ok(ToolResult::immediate_ok(bytes))
+            ctb_formats_conversion::cli::run_cli_character_description(
+                args.clone(),
+                open_file_or_stdin_reader,
+            )
         }
         Command::Convert(args) => {
             let out = ctb_formats_conversion::cli::execute_cli_convert(

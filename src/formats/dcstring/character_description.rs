@@ -44,76 +44,187 @@ use crate::converters::dcal::dcal_to_dclist;
 /// Formats a single Global Graph ID (or Unicode codepoint / Dc / Format ID) into a description line.
 #[must_use]
 pub fn describe_graph_id(id: u128, options: DescriptionOptions) -> String {
-    if id <= 0x10_FFFF {
-        if let Ok(cp) = u32::try_from(id) {
-            return describe_codepoint_with_options(cp, options);
+    let mut out = String::new();
+    append_graph_id_description(&mut out, id, options);
+    out
+}
+
+const CACHED_SHORT_DC_LIMIT: usize = 4096;
+const CACHED_ASCII_LIMIT: u32 = 128;
+
+fn cached_short_dc_lines() -> &'static [Option<Box<str>>] {
+    static CACHE: std::sync::OnceLock<Box<[Option<Box<str>>]>> =
+        std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        let mut entries = Vec::with_capacity(CACHED_SHORT_DC_LIMIT);
+        let mut scratch = String::new();
+        for idx in 0..CACHED_SHORT_DC_LIMIT {
+            if ctb_formats_dcdata::get_short_dc_defn(idx).is_some()
+                && let Ok(short_dc) = u32::try_from(idx)
+            {
+                let gid = dc_to_gid(u64::from(short_dc));
+                scratch.clear();
+                write_dc_id_description(&mut scratch, gid, short_dc);
+                scratch.push('\n');
+                entries.push(Some(scratch.as_str().into()));
+            } else {
+                entries.push(None);
+            }
         }
+        entries.into_boxed_slice()
+    })
+}
+
+fn cached_default_ascii_lines() -> &'static [Box<str>] {
+    static CACHE: std::sync::OnceLock<Box<[Box<str>]>> =
+        std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        let opts = DescriptionOptions::default();
+        let mut entries = Vec::with_capacity(128);
+        for cp in 0..CACHED_ASCII_LIMIT {
+            let mut line = describe_codepoint_with_options(cp, opts);
+            line.push('\n');
+            entries.push(line.into_boxed_str());
+        }
+        entries.into_boxed_slice()
+    })
+}
+
+/// Appends the formatted description (without trailing newline) for `id` into
+/// `out`.
+pub fn append_graph_id_description(
+    out: &mut String,
+    id: u128,
+    options: DescriptionOptions,
+) {
+    use std::fmt::Write as _;
+
+    if id <= 0x10_FFFF
+        && let Ok(cp) = u32::try_from(id)
+    {
+        if options == DescriptionOptions::default()
+            && let Ok(idx) = usize::try_from(cp)
+            && let Some(line) = cached_default_ascii_lines().get(idx)
+        {
+            out.push_str(line.trim_end_matches('\n'));
+            return;
+        }
+        out.push_str(&describe_codepoint_with_options(cp, options));
+        return;
     }
 
     if (SHORT_DC_REGION_START..=SHORT_DC_REGION_END).contains(&id) {
         let diff = id.saturating_sub(SHORT_DC_REGION_START);
         if let Ok(short_dc) = u32::try_from(diff) {
-            return describe_dc_id(id, short_dc);
+            if let Ok(idx) = usize::try_from(short_dc)
+                && let Some(Some(line)) = cached_short_dc_lines().get(idx)
+            {
+                out.push_str(line.trim_end_matches('\n'));
+                return;
+            }
+            write_dc_id_description(out, id, short_dc);
+            return;
         }
     }
 
     if (FORMAT_REGION_START..=FORMAT_REGION_END).contains(&id) {
         let diff = id.saturating_sub(FORMAT_REGION_START);
         if let Ok(short_fmt) = usize::try_from(diff) {
-            return describe_format_id(id, short_fmt);
+            write_format_id_description(out, id, short_fmt);
+            return;
         }
     }
 
-    format!("{id} : <reserved> (Global Graph Block)")
+    let _ = write!(out, "{id} : <reserved> (Global Graph Block)");
 }
 
-fn describe_dc_id(gid: u128, short_dc: u32) -> String {
-    let defn = ctb_formats_dcdata::get_dc_defn(gid);
-    let (is_known, name) = match defn {
-        Some(d) => (true, d.name.clone()),
-        None => (false, format!("<unknown Dc {short_dc}>")),
-    };
-
-    let mut annotations = Vec::new();
-    let mut abbreviation = None;
-
-    if let Some(d) = defn {
-        if let Some(syntax) = &d.syntax {
-            annotations.push(format!("syntax: `{}`", syntax.raw));
-        }
-        for alias in &d.aliases {
-            let trimmed = alias.trim();
-            if trimmed.starts_with('[') && trimmed.ends_with(']') {
-                abbreviation = Some(trimmed.to_string());
-            } else {
-                annotations.push(trimmed.to_string());
-            }
-        }
-        for xref in &d.cross_references {
-            annotations.push(xref.clone());
-        }
-        for decomp in &d.decompositions {
-            annotations.push(decomp.clone());
+/// Writes the formatted description line (including trailing `'\n'`) for `id`
+/// directly to `writer`, reusing `scratch` to avoid per-token allocations.
+pub fn write_graph_id_description_line<W: std::io::Write>(
+    writer: &mut W,
+    scratch: &mut String,
+    id: u128,
+    options: DescriptionOptions,
+) -> std::io::Result<()> {
+    if options == DescriptionOptions::default()
+        && let Ok(idx) = usize::try_from(id)
+        && let Some(line) = cached_default_ascii_lines().get(idx)
+    {
+        return writer.write_all(line.as_bytes());
+    }
+    if (SHORT_DC_REGION_START..=SHORT_DC_REGION_END).contains(&id) {
+        let diff = id.saturating_sub(SHORT_DC_REGION_START);
+        if let Ok(idx) = usize::try_from(diff)
+            && let Some(Some(line)) = cached_short_dc_lines().get(idx)
+        {
+            return writer.write_all(line.as_bytes());
         }
     }
+    scratch.clear();
+    append_graph_id_description(scratch, id, options);
+    scratch.push('\n');
+    writer.write_all(scratch.as_bytes())
+}
 
-    let display_name = if is_known && !name.starts_with('<') {
-        format!("<Dc> {name}")
-    } else {
-        name
+fn write_dc_id_description(out: &mut String, gid: u128, short_dc: u32) {
+    use std::fmt::Write as _;
+
+    let defn = ctb_formats_dcdata::get_dc_defn(gid);
+    let Some(d) = defn else {
+        let _ = write!(out, "{gid} : <unknown Dc {short_dc}>");
+        return;
     };
 
-    let mut out = format!("{gid} : {display_name}");
+    if d.name.starts_with('<') {
+        let _ = write!(out, "{gid} : {}", d.name);
+    } else {
+        let _ = write!(out, "{gid} : <Dc> {}", d.name);
+    }
+
+    let mut abbreviation: Option<&str> = None;
+    for alias in &d.aliases {
+        let trimmed = alias.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            abbreviation = Some(trimmed);
+        }
+    }
     if let Some(abbr) = abbreviation {
         out.push(' ');
-        out.push_str(&abbr);
-    }
-    if !annotations.is_empty() {
-        let joined = annotations.join("; ");
-        out.push_str(&format!(" {{{joined}}}"));
+        out.push_str(abbr);
     }
 
-    out
+    let mut wrote_any_annotation = false;
+    let push_sep = |buf: &mut String, wrote: &mut bool| {
+        if *wrote {
+            buf.push_str("; ");
+        } else {
+            buf.push_str(" {");
+            *wrote = true;
+        }
+    };
+
+    if let Some(syntax) = &d.syntax {
+        push_sep(out, &mut wrote_any_annotation);
+        let _ = write!(out, "syntax: `{}`", syntax.raw);
+    }
+    for alias in &d.aliases {
+        let trimmed = alias.trim();
+        if !(trimmed.starts_with('[') && trimmed.ends_with(']')) {
+            push_sep(out, &mut wrote_any_annotation);
+            out.push_str(trimmed);
+        }
+    }
+    for xref in &d.cross_references {
+        push_sep(out, &mut wrote_any_annotation);
+        out.push_str(xref);
+    }
+    for decomp in &d.decompositions {
+        push_sep(out, &mut wrote_any_annotation);
+        out.push_str(decomp);
+    }
+    if wrote_any_annotation {
+        out.push('}');
+    }
 }
 
 /// Formats detailed character metadata for a short Document Character (Dc) ID.
@@ -180,18 +291,19 @@ pub fn describe_dc(short_dc: u32) -> Result<String> {
     Ok(lines.join("\n"))
 }
 
-fn describe_format_id(gid: u128, short_fmt: usize) -> String {
+fn write_format_id_description(out: &mut String, gid: u128, short_fmt: usize) {
+    use std::fmt::Write as _;
+
     if let Some(info) = ctb_formats_utilities::get_format_info(short_fmt) {
-        let mut out = format!("{gid} : {}", info.label);
+        let _ = write!(out, "{gid} : {}", info.label);
         if !info.category.is_empty() {
-            out.push_str(&format!(" [{}]", info.category));
+            let _ = write!(out, " [{}]", info.category);
         }
         if !info.extensions.is_empty() {
-            out.push_str(&format!(" {{{}}}", info.extensions));
+            let _ = write!(out, " {{{}}}", info.extensions);
         }
-        out
     } else {
-        format!("{gid} : Format {short_fmt}")
+        let _ = write!(out, "{gid} : Format {short_fmt}");
     }
 }
 
@@ -200,8 +312,7 @@ fn describe_format_id(gid: u128, short_fmt: usize) -> String {
 pub fn describe_dclist(dclist: &[u128], options: DescriptionOptions) -> String {
     let mut out = String::new();
     for &id in dclist {
-        let line = describe_graph_id(id, options);
-        out.push_str(&line);
+        append_graph_id_description(&mut out, id, options);
         out.push('\n');
     }
     out

@@ -580,25 +580,95 @@ pub(crate) fn write_text_with_policy_and_resolver(
     policy: &crate::DcProjectionPolicy,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<()> {
+    try_for_each_text_char_with_policy_and_resolver(
+        data,
+        metadata,
+        policy,
+        resolver,
+        &mut |ch| {
+            target.push(ch);
+            Ok(())
+        },
+    )
+}
+
+/// Emits the textual binary-encapsulation prefix (`Dc 203`, optional type,
+/// payload length number, and optional checksum) for an encapsulation of
+/// `payload_len` bytes.
+pub(crate) fn emit_encapsulation_prefix_chars<F>(
+    payload_len: usize,
+    metadata: &DcStr,
+    policy: &crate::DcProjectionPolicy,
+    resolver: &dyn SyntaxRuleResolver,
+    on_char: &mut F,
+) -> Result<()>
+where
+    F: FnMut(DcChar) -> Result<()>,
+{
     let metadata =
         parse_metadata_with_policy_and_resolver(metadata, policy, resolver)?;
-    target.push(DC_START_ENCAPSULATION_BINARY);
+    on_char(DC_START_ENCAPSULATION_BINARY)?;
     if let Some(data_type) = metadata.data_type {
-        target.push_dc_str(data_type);
+        for ch in data_type.chars() {
+            on_char(ch)?;
+        }
     }
     for ch in crate::dc_number::integer_to_dc_number_chars(
-        &crate::Integer::from(data.len()),
+        &crate::Integer::from(payload_len),
     )? {
-        target.push(ch);
+        on_char(ch)?;
     }
     if let Some(checksum) = metadata.checksum {
-        target.push_dc_str(checksum);
+        for ch in checksum.chars() {
+            on_char(ch)?;
+        }
     }
-    for dc in ctb_formats_eite::dc::bytes_to_dc_encapsulated_raw(data)? {
-        target.push(DcChar::from_short(dc));
-    }
-    target.push(DC_END_ENCAPSULATION_BINARY);
     Ok(())
+}
+
+/// Emits the base64 Dc body characters for `chunk` (which must be a multiple
+/// of 3 bytes unless it is the final chunk of the payload).
+pub(crate) fn emit_encapsulation_body_chunk_chars<F>(
+    chunk: &[u8],
+    on_char: &mut F,
+) -> Result<()>
+where
+    F: FnMut(DcChar) -> Result<()>,
+{
+    if chunk.is_empty() {
+        return Ok(());
+    }
+    for dc in ctb_formats_eite::dc::bytes_to_dc_encapsulated_raw(chunk)? {
+        on_char(DcChar::from_short(dc))?;
+    }
+    Ok(())
+}
+
+/// Projects a binary encapsulation (`data` + `metadata`) into textual `DcChar`
+/// tokens in bounded memory without allocating an intermediate `DcString` or
+/// full-payload `Vec<u16>`.
+pub(crate) fn try_for_each_text_char_with_policy_and_resolver<F>(
+    data: &[u8],
+    metadata: &DcStr,
+    policy: &crate::DcProjectionPolicy,
+    resolver: &dyn SyntaxRuleResolver,
+    on_char: &mut F,
+) -> Result<()>
+where
+    F: FnMut(DcChar) -> Result<()>,
+{
+    emit_encapsulation_prefix_chars(
+        data.len(),
+        metadata,
+        policy,
+        resolver,
+        on_char,
+    )?;
+    // 3,072 bytes = 1,024 base64 3-byte triplets (4,096 Dc tokens per batch).
+    for chunk in data.chunks(3 * 1024) {
+        emit_encapsulation_body_chunk_chars(chunk, on_char)?;
+    }
+    on_char(DC_END_ENCAPSULATION_BINARY)
 }
 
 pub(crate) fn checksum_text(format: DcChar, digest: &[u8]) -> Result<DcString> {

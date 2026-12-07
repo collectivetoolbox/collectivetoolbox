@@ -91,10 +91,12 @@ pub use dc_char::{DcChar, DcCharExt};
 pub use dc_mixed::{
     DCMM_HEADER_LEN, DCMM_MAGIC, DCMM_UUID, DCMM_UUID_V1, DcMixed,
     DcMixedChunk, DcMixedError, DcMixedOwned, DcMstSlice, DcMstr, DcMstring,
-    DcmmStreamOptions, dcmm_to_dcmstring, dcmm_to_dcmstring_with_options,
-    dcmm1_to_dcmstring, dcmm1_to_dcmstring_with_options, dcmm2_to_dcmstring,
+    DcmmStreamOptions, DcmmVersionExpectation, dcmm_to_dcmstring,
+    dcmm_to_dcmstring_with_options, dcmm1_to_dcmstring,
+    dcmm1_to_dcmstring_with_options, dcmm2_to_dcmstring,
     dcmm2_to_dcmstring_with_options, dcmstring_to_dcmm, dcmstring_to_dcmm1,
-    dcmstring_to_dcmm2, validate_and_copy_dcmm_stream,
+    dcmstring_to_dcmm2, stream_dcmm_chars_with_options,
+    stream_dctf_or_dcutf_chars_with_options, validate_and_copy_dcmm_stream,
     validate_and_copy_dcmm_stream_with_options, validate_dcmst,
 };
 pub use dc_mixed_serde::{
