@@ -454,7 +454,7 @@ fi
 # fingerprints shared across ./build, ./lint, and interactive cargo commands.
 user_rustflags="${RUSTFLAGS:-}"
 user_rustdocflags="${RUSTDOCFLAGS:-}"
-unset RUSTFLAGS RUSTDOCFLAGS CARGO_HOST_RUSTFLAGS
+unset RUSTFLAGS RUSTDOCFLAGS CARGO_HOST_RUSTFLAGS CTB_BRANDING
 
 if [[ ! -f "built/v86_out/build/v86.wasm" || ! -f "built/v86_out/bios/seabios.bin" || ! -f "built/v86_out/bios/vgabios.bin" ]]; then
     echo "=== Building v86 WASM and SeaBIOS in temporary build folder ==="
@@ -752,8 +752,15 @@ for p in "${platforms[@]}"; do
         fi
     fi
 
-    cargo_target_env=(CTB_BRANDING="$branding")
-    cargo_target_test_env=(CTB_BRANDING="$branding" RUST_LOG=debug)
+    # Leave CTB_BRANDING unset when unbranded so option_env!("CTB_BRANDING") in
+    # ctb-utilities shares the exact `None` fingerprint with direct `cargo` and
+    # `./lint` invocations rather than invalidating the workspace with "false".
+    cargo_target_env=()
+    cargo_target_test_env=(RUST_LOG=debug)
+    if [[ "$branding" == "true" ]]; then
+        cargo_target_env+=(CTB_BRANDING=true)
+        cargo_target_test_env+=(CTB_BRANDING=true)
+    fi
     if [[ -n "$user_rustflags" || -n "$extra_target_rustflags" ]]; then
         resolved_rf="${user_rustflags:-$default_base_flags}${extra_target_rustflags:+ $extra_target_rustflags}"
         cargo_target_env+=(RUSTFLAGS="$resolved_rf")

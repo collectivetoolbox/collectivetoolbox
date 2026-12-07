@@ -60,18 +60,20 @@ ctb_binary_commit() {
 }
 
 ctb_run_dev() {
-    local root resolve=false offline=() head="" status="" platform target suffix=""
+    local root resolve=false offline=() profile_flag=--debug head="" status="" platform target suffix=""
     root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --resolve) resolve=true; shift ;;
             --offline) offline=(--offline); shift ;;
+            --debug) profile_flag=--debug; shift ;;
+            --release) profile_flag=--release; shift ;;
             --) shift; break ;;
             *) break ;;
         esac
     done
     if $resolve && [[ $# -ne 0 ]]; then
-        echo "Usage: scripts/run-dev-ctb --resolve [--offline]" >&2
+        echo "Usage: scripts/run-dev-ctb --resolve [--offline] [--debug|--release]" >&2
         return 1
     fi
 
@@ -132,8 +134,8 @@ ctb_run_dev() {
     fi
 
     if [[ -z "$binary" ]]; then
-        echo "Building ctoolbox for $platform..." >&2
-        (cd "$root" && ./build --quick --no-test --release "${offline[@]}" "$platform") >&2 || return
+        echo "Building ctoolbox for $platform ($profile_flag)..." >&2
+        (cd "$root" && ./build --quick --no-test "$profile_flag" "${offline[@]}" "$platform") >&2 || return
         binary="$root/built/$platform/ctoolbox$suffix"
         if [[ ! -x "$binary" ]]; then
             echo "Error: Build did not produce an executable at $binary." >&2
