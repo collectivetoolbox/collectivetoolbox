@@ -827,3 +827,55 @@ fn test_substitute_parity_historical_dc_641_pin() -> Result<()> {
     );
     Ok(())
 }
+
+#[crate::ctb_test]
+fn test_historical_dc_2608_all_snapshots_compile() -> Result<()> {
+    let full_hist = SeedGraphIndex::load_with_history_from_asset_bundle()?;
+    let snapshots =
+        discover_graph_wasm_substitute_snapshots(full_hist.nodes())?;
+    let mut resolver_cache = std::collections::BTreeMap::new();
+    let dc_2608_sh = DcShorthand::Short(2608);
+    let mut total = 0usize;
+    let mut failed = Vec::new();
+    for snap in snapshots.iter().filter(|s| s.target.subject == dc_2608_sh) {
+        total = total.saturating_add(1);
+        let res =
+            ctb_formats_dcstring::converters::wasm::compile_graph_substitute_snapshot_wasm_bytes_with_cache(
+                full_hist.nodes(),
+                snap,
+                &mut resolver_cache,
+            )?;
+        if res.is_none() {
+            let resolver_arc = resolver_cache
+                .get(&snap.pin_node_id)
+                .and_then(|o| o.as_ref())
+                .context("expected cached resolver")?;
+            let err = ctb_formats_dcstring::converters::wasm::compile_system_substitute_target_wasm_bytes(
+                &snap.target,
+                resolver_arc.as_ref(),
+            )
+            .err()
+            .map(|e| format!("{e:#}"))
+            .unwrap_or_else(|| "None without error".to_string());
+            eprintln!(
+                "[DIAG 2608 FAIL] pin=l{} chunk={} kind={:?} rev={}\n  err={err}",
+                snap.pin_node_id,
+                snap.target.chunk_prefix,
+                snap.target.kind,
+                snap.revision_sha256_hex
+            );
+            failed.push((snap.pin_node_id, err));
+        } else {
+            eprintln!(
+                "[DIAG 2608 OK]   pin=l{} chunk={} kind={:?}",
+                snap.pin_node_id, snap.target.chunk_prefix, snap.target.kind
+            );
+        }
+    }
+    ensure!(
+        failed.is_empty(),
+        "{} of {total} Dc 2608 snapshots failed compilation",
+        failed.len()
+    );
+    Ok(())
+}
