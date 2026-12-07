@@ -48,13 +48,69 @@
 
 #include "ppc_darwin_abi.h"
 
-#define CTB_RTLD_LAZY  0x1
-#define CTB_RTLD_LOCAL 0x4
+#define CTB_RTLD_LAZY   0x1
+#define CTB_RTLD_LOCAL  0x4
+#define CTB_RTLD_GLOBAL 0x8
 extern void *dlopen(const char *path, int mode);
 extern void *dlsym(void *handle, const char *symbol);
 extern int sched_yield(void);
 
 #define CTB_PPC_SENTINEL ((void *)(uintptr_t)1)
+
+static void *ctb_ppc_sym(void *volatile *cache, const char *name);
+
+static void *volatile s_ppc_objc_handle = 0;
+static int volatile s_ppc_objc_init_state = 0;
+
+/*
+ * Ensures the Objective-C runtime (`libobjc.A.dylib` on Mac OS X 10.0+, or
+ * `System.framework` on Mac OS X Server 1.0 / Rhapsody 5.3) is loaded and
+ * `_objcInit()` has run before any Objective-C class/selector lookup or Cocoa
+ * framework load. On pre-10.3 releases (Rhapsody 5.3 and Mac OS X 10.0–10.2),
+ * Apple's `crt1.o` invoked `_objcInit()` explicitly rather than relying on a
+ * dyld library initializer, so dynamically loading Cocoa frameworks without
+ * running `_objcInit()` leaves `libobjc`'s class hash table uninitialized.
+ */
+static void *ctb_ppc_ensure_objc_initialized(void) {
+    int state = __atomic_load_n(&s_ppc_objc_init_state, __ATOMIC_ACQUIRE);
+    if (state != 2) {
+        int expected = 0;
+        if (__atomic_compare_exchange_n(
+                &s_ppc_objc_init_state,
+                &expected,
+                1,
+                false,
+                __ATOMIC_ACQ_REL,
+                __ATOMIC_ACQUIRE)) {
+            void *h = dlopen(
+                "/usr/lib/libobjc.A.dylib",
+                CTB_RTLD_LAZY | CTB_RTLD_GLOBAL
+            );
+            if (h == 0) {
+                h = CTB_PPC_SENTINEL;
+            }
+            __atomic_store_n(&s_ppc_objc_handle, h, __ATOMIC_RELEASE);
+
+            void *fn_init = 0;
+            if (h != CTB_PPC_SENTINEL) {
+                fn_init = dlsym(h, "_objcInit");
+            }
+            if (fn_init == 0) {
+                static void *volatile s_sys_objc_init = 0;
+                fn_init = ctb_ppc_sym(&s_sys_objc_init, "_objcInit");
+            }
+            if (fn_init != 0) {
+                CTB_DARWIN_CALL0_VOID(fn_init);
+            }
+            __atomic_store_n(&s_ppc_objc_init_state, 2, __ATOMIC_RELEASE);
+        } else {
+            while (__atomic_load_n(&s_ppc_objc_init_state, __ATOMIC_ACQUIRE) != 2) {
+                (void)sched_yield();
+            }
+        }
+    }
+    return __atomic_load_n(&s_ppc_objc_handle, __ATOMIC_RELAXED);
+}
 
 static void *ctb_ppc_libsystem(void) {
     static void *volatile s_handle = 0;
@@ -97,18 +153,10 @@ static void *ctb_ppc_sym(void *volatile *cache, const char *name) {
 }
 
 static void *ctb_ppc_libobjc_sym(void *volatile *cache, const char *name) {
-    static void *volatile s_objc_handle = 0;
     void *fn = __atomic_load_n(cache, __ATOMIC_RELAXED);
     if (fn == 0) {
-        void *h = __atomic_load_n(&s_objc_handle, __ATOMIC_RELAXED);
-        if (h == 0) {
-            h = dlopen("/usr/lib/libobjc.A.dylib", CTB_RTLD_LAZY | CTB_RTLD_LOCAL);
-            if (h == 0) {
-                h = CTB_PPC_SENTINEL;
-            }
-            __atomic_store_n(&s_objc_handle, h, __ATOMIC_RELEASE);
-        }
-        if (h != CTB_PPC_SENTINEL) {
+        void *h = ctb_ppc_ensure_objc_initialized();
+        if (h != 0 && h != CTB_PPC_SENTINEL) {
             fn = dlsym(h, name);
         }
         if (fn == 0) {
@@ -2485,24 +2533,30 @@ static void *ctb_ppc_opt_fw_sym(
 }
 
 void __ctb_ppc_macos_gui_activate_process(int initial) {
-    /* Ensure Foundation + AppKit Objective-C classes are registered even when
-     * no direct Mach-O symbol from Foundation/AppKit is referenced. */
+    /* Initialize the Objective-C runtime BEFORE loading Foundation/AppKit so
+     * `libobjc`'s dyld image-addition hooks register all Cocoa classes. */
+    (void)ctb_ppc_ensure_objc_initialized();
     if (initial != 0) {
-        (void)dlopen(
+        void *fn_fw = dlopen(
             "/System/Library/Frameworks/Foundation.framework/Foundation",
-            CTB_RTLD_LAZY | CTB_RTLD_LOCAL
+            CTB_RTLD_LAZY | CTB_RTLD_GLOBAL
         );
         void *ak = dlopen(
             "/System/Library/Frameworks/AppKit.framework/AppKit",
-            CTB_RTLD_LAZY | CTB_RTLD_LOCAL
+            CTB_RTLD_LAZY | CTB_RTLD_GLOBAL
         );
+        if (fn_fw != 0) {
+            (void)dlsym(fn_fw, "NSDefaultRunLoopMode");
+        }
+        if (ak != 0) {
+            (void)dlsym(ak, "NSApp");
+        }
         static void *volatile s_nsappload = 0;
         void *fn_load = ctb_ppc_opt_fw_sym(
             &s_nsappload,
             "/System/Library/Frameworks/AppKit.framework/AppKit",
             "NSApplicationLoad"
         );
-        (void)ak;
         if (fn_load != 0) {
             (void)CTB_DARWIN_CALL0(uint32_t, fn_load);
         }

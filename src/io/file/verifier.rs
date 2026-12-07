@@ -859,9 +859,17 @@ pub fn audit_entity_detailed(
     // 6. Streams and Extended Attributes
     if !options.ignore_xattrs {
         let mut on_disk_streams = read_and_hash_streams(path)?;
-        if on_disk_streams.is_empty() && !expected.streams.is_empty() {
+        if on_disk_streams.len() < expected.streams.len() {
             let mut check_entity = expected.clone();
-            check_entity.streams.clear();
+            check_entity.streams.clone_from(&on_disk_streams);
+            if let (Some(actual_leaf), Some(rel_mut)) = (
+                path.file_name(),
+                check_entity.identity.relative_path.as_mut(),
+            ) {
+                if rel_mut.file_name() != Some(actual_leaf) {
+                    rel_mut.set_file_name(actual_leaf);
+                }
+            }
             let all_apple_opts = crate::apple_double::AppleReadOptions {
                 read_apple_double_alongside: true,
                 read_apple_double_zip: true,
@@ -872,8 +880,11 @@ pub fn audit_entity_detailed(
                 read_apple_single_asf: true,
                 read_windows_ads_alongside: true,
             };
-            let base_dir =
-                expected.identity.relative_path.as_deref().and_then(|rel| {
+            let base_dir = check_entity
+                .identity
+                .relative_path
+                .as_deref()
+                .and_then(|rel| {
                     let count = rel
                         .components()
                         .filter(|c| {

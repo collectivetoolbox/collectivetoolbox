@@ -1726,12 +1726,27 @@ fn extract_archive(
         );
     }
     for member in &reader.members {
-        let relative = member
+        let orig_relative = member
             .entity
             .identity
             .relative_path
             .as_deref()
             .context("Missing archive member path")?;
+        let adapted_buf;
+        let relative = if options.strict_lossless
+            || orig_relative.as_os_str().is_empty()
+            || orig_relative == Path::new(".")
+        {
+            orig_relative
+        } else {
+            let (adapted, _) =
+                ctb_io::file::adapt_relative_path_for_materialization(
+                    orig_relative,
+                    cfg!(windows),
+                );
+            adapted_buf = adapted;
+            &adapted_buf
+        };
         let path = destination.join(relative);
         for ancestor in path
             .ancestors()

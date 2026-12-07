@@ -1270,19 +1270,27 @@ static void ctb_normalize_pre_darwin8_hfs_stat(struct ctb_stat_inode64 *dst) {
 
 /* Pre-Darwin-8 XNU HFS+ `hfs_vnop_lookup` returns `ENOENT` instead of POSIX
  * `ENAMETOOLONG` during `stat`/`lstat` when a path component exceeds HFS+'s
- * 255-UTF-16-unit (`HFSUniStr255` / `NAME_MAX`) limit. Detect overlong
- * components on `ENOENT` so `stat$INODE64`/`lstat$INODE64` match Darwin 8+. */
-static int ctb_path_has_overlong_component(const char *path) {
-    if (path == 0) {
+ * 255-UTF-16-unit (`HFSUniStr255` / `NAME_MAX`) limit. Following POSIX
+ * left-to-right `namei` path resolution, normalize `ENOENT` -> `ENAMETOOLONG`
+ * only when the parent directory prefix immediately preceding the first
+ * overlong component actually exists and is a directory (`S_ISDIR`). */
+static int ctb_path_has_overlong_component(
+    const char *path,
+    int (*stat_fn)(const char *, struct ctb_darwin8_stat *)
+) {
+    if (path == 0 || stat_fn == 0) {
         return 0;
     }
-    const unsigned char *p = (const unsigned char *)path;
+    const unsigned char *base = (const unsigned char *)path;
+    const unsigned char *p = base;
     while (*p != '\0') {
         while (*p == '/') {
             p++;
         }
+        const unsigned char *comp_start = p;
         size_t utf16_units = 0;
         size_t raw_bytes = 0;
+        int overlong = 0;
         while (*p != '\0' && *p != '/') {
             unsigned char b = *p;
             raw_bytes++;
@@ -1305,8 +1313,40 @@ static int ctb_path_has_overlong_component(const char *path) {
                 p += 1;
             }
             if (utf16_units > 255u || raw_bytes > 1023u) {
-                return 1;
+                overlong = 1;
             }
+        }
+        if (overlong) {
+            int saved_err = errno;
+            size_t prefix_len = (size_t)(comp_start - base);
+            while (prefix_len > 1u && base[prefix_len - 1u] == '/') {
+                prefix_len--;
+            }
+            char parent_stack[1024];
+            char *parent_heap = 0;
+            const char *parent_path = ".";
+            if (prefix_len > 0u) {
+                char *buf = parent_stack;
+                if (prefix_len + 1u > sizeof(parent_stack)) {
+                    parent_heap = (char *)malloc(prefix_len + 1u);
+                    if (parent_heap == 0) {
+                        errno = saved_err;
+                        return 0;
+                    }
+                    buf = parent_heap;
+                }
+                memcpy(buf, base, prefix_len);
+                buf[prefix_len] = '\0';
+                parent_path = buf;
+            }
+            struct ctb_darwin8_stat parent_st;
+            int parent_ok = (CTB_DARWIN_CALL2(int, stat_fn, parent_path, &parent_st) == 0)
+                && ((parent_st.st_mode & 0170000u) == 0040000u);
+            if (parent_heap != 0) {
+                free(parent_heap);
+            }
+            errno = saved_err;
+            return parent_ok ? 1 : 0;
         }
     }
     return 0;
@@ -1330,7 +1370,7 @@ int ctb_stat_inode64(const char *path, struct ctb_stat_inode64 *buf) {
     }
     struct ctb_darwin8_stat st32;
     if (CTB_DARWIN_CALL2(int, legacy, path, &st32) != 0) {
-        if (errno == ENOENT && ctb_path_has_overlong_component(path)) {
+        if (errno == ENOENT && ctb_path_has_overlong_component(path, legacy)) {
             errno = ENAMETOOLONG;
         }
         return -1;
@@ -1363,7 +1403,12 @@ int ctb_lstat_inode64(const char *path, struct ctb_stat_inode64 *buf) {
     }
     struct ctb_darwin8_stat st32;
     if (CTB_DARWIN_CALL2(int, legacy, path, &st32) != 0) {
-        if (errno == ENOENT && ctb_path_has_overlong_component(path)) {
+        static void *volatile s_stat32 = 0;
+        fn32_t stat_legacy = (fn32_t)ctb_lookup_libsystem(&s_stat32, "stat");
+        if (stat_legacy == 0) {
+            stat_legacy = legacy;
+        }
+        if (errno == ENOENT && ctb_path_has_overlong_component(path, stat_legacy)) {
             errno = ENAMETOOLONG;
         }
         return -1;

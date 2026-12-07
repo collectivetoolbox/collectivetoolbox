@@ -742,10 +742,14 @@ pub fn run_wasm_session_pure_with_graph_capabilities(
 )]
 mod tests {
     use super::*;
+    use crate::DcShorthand;
     use ctb_formats_dcdata::dc::{
-        DC_BOOLEAN_TRUE, DC_CANONICAL_NAME, DC_END_WASM_PROGRAM,
-        DC_EXECUTE_PURE_WASM_PROGRAM, DC_HAS_A, DC_HAS_VALUE, DC_IS_STABLE,
-        DC_MINIMAL_SYSTEM_GRAPH_QUERY, DC_WILDCARD_PATTERN,
+        DC_BEGIN_GRAPH_NODE_DEFINITION, DC_BEGIN_LIST, DC_BOOLEAN_TRUE,
+        DC_CANONICAL_NAME, DC_END_GRAPH_NODE_DEFINITION, DC_END_LIST,
+        DC_END_WASM_PROGRAM, DC_EXECUTE_PURE_WASM_PROGRAM,
+        DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DC_HAS_A,
+        DC_HAS_VALUE, DC_IS_STABLE, DC_MINIMAL_SYSTEM_GRAPH_QUERY,
+        DC_OPTIONAL_ABSENT, DC_WILDCARD_PATTERN,
     };
     use ctb_formats_dcdata::graph_ledger::{
         LedgerNode, encode_statement_tokens,
