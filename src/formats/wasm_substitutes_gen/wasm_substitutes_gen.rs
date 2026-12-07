@@ -946,6 +946,7 @@ fn enforce_no_substitute_regressions(
     baseline: Option<&BTreeMap<(u128, String), RecordedRevStatus>>,
     updated: &BTreeMap<(u128, String), RecordedRevStatus>,
     evaluated_snapshots: &[GraphWasmSubstituteSnapshot],
+    is_full_regen: bool,
 ) -> Result<()> {
     let dc_2608_gid = ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM.0;
     for snap in evaluated_snapshots {
@@ -975,8 +976,18 @@ fn enforce_no_substitute_regressions(
         }
     }
     if let Some(prev_map) = baseline {
+        let mut prev_compiled_by_target: BTreeMap<u128, usize> = BTreeMap::new();
+        let mut new_compiled_by_target: BTreeMap<u128, usize> = BTreeMap::new();
+        for ((target_gid, _), status) in updated {
+            if matches!(status, RecordedRevStatus::Compiled(_)) {
+                let slot = new_compiled_by_target.entry(*target_gid).or_insert(0);
+                *slot = slot.saturating_add(1);
+            }
+        }
         for ((target_gid, rev_hex), prev_status) in prev_map {
             if let RecordedRevStatus::Compiled(prev_sha) = prev_status {
+                let slot = prev_compiled_by_target.entry(*target_gid).or_insert(0);
+                *slot = slot.saturating_add(1);
                 match updated.get(&(*target_gid, rev_hex.clone())) {
                     Some(RecordedRevStatus::Compiled(_)) => {}
                     Some(RecordedRevStatus::Skipped) => {
@@ -985,13 +996,24 @@ fn enforce_no_substitute_regressions(
                             encode_hex_lower(prev_sha),
                         );
                     }
-                    None => {
+                    None if !is_full_regen => {
                         bail!(
                             "Substitute regression: previously compiled target l{target_gid} @ {rev_hex} (ok:{}) disappeared from discovered revisions",
                             encode_hex_lower(prev_sha),
                         );
                     }
+                    None => {}
                 }
+            }
+        }
+        for (target_gid, prev_count) in prev_compiled_by_target {
+            // Reason for fallback: targets with zero compiled revisions in `updated` map to `0`.
+            let new_count =
+                new_compiled_by_target.get(&target_gid).copied().unwrap_or(0);
+            if new_count < prev_count {
+                bail!(
+                    "Substitute regression: target l{target_gid} dropped from {prev_count} compiled revisions to {new_count}"
+                );
             }
         }
     }
@@ -1097,7 +1119,12 @@ fn sync_substitutes_dir_with_nodes(
             "Generated substitute registry '{}' is out of date; run ./scripts/generate-wasm-substitutes",
             registry_path.display()
         );
-        enforce_no_substitute_regressions(None, &manifest.revisions, &[])?;
+        enforce_no_substitute_regressions(
+            None,
+            &manifest.revisions,
+            &[],
+            false,
+        )?;
         let compiled_revs = manifest
             .revisions
             .values()
@@ -1195,6 +1222,7 @@ fn sync_substitutes_dir_with_nodes(
                 baseline_revisions.as_ref(),
                 &manifest.revisions,
                 &pending_snaps,
+                false,
             )?;
 
             let new_inputs: Vec<SubstituteBundleInput<'_>> = lowered
@@ -1293,6 +1321,7 @@ fn sync_substitutes_dir_with_nodes(
         baseline_revisions.as_ref(),
         &lowered.rev_updates,
         &all_snapshots,
+        true,
     )?;
 
     let all_inputs: Vec<SubstituteBundleInput<'_>> = lowered

@@ -18,7 +18,7 @@ ctb-wasm-sub-85899-92692 = { path = "../85899_92692" }
 ctb-wasm-sub-85899-93892 = { path = "../85899_93892" }
 ctb-wasm-sub-85899-97792 = { path = "../85899_97792" }
 ctb-wasm-sub-85899-98092 = { path = "../85899_98092" }
-ctb-wasm-sub-85899-99792-2 = { path = "../85899_99792_2" }
+ctb-wasm-sub-85899-99792-5 = { path = "../85899_99792_5" }
 
 [lints.rust]
 unsafe_code = "deny"

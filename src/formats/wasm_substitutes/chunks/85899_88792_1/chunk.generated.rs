@@ -244,12 +244,486 @@ impl ChunkFns {
     return Err(WasmTrap::Unreachable);
     }
 
-    pub fn f_3594571ef794(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    pub fn f_93af815d1803(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
+    let mut l1: i64 = 0i64;
     let mut l2: i32 = 0i32;
     let mut l3: i32 = 0i32;
     let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i64 = 0i64;
+    let mut l7: i64 = 0i64;
+    let mut l8: i64 = 0i64;
+    let mut l9: i64 = 0i64;
+    let mut l10: i32 = 0i32;
+    let mut l11: i32 = 0i32;
+    let mut l12: i32 = 0i32;
+    let mut l13: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i64_0: i64 = 0i64;
+    let mut s_i32_1: i32 = 0i32;
+    let mut s_i64_1: i64 = 0i64;
+    let mut s_i32_2: i32 = 0i32;
+    let mut s_i64_2: i64 = 0i64;
+    let mut s_i32_3: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
+    l1 = s_i64_0;
+    s_i64_0 = l1;
+    s_i64_1 = 4i64;
+    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 0i32;
+            l2 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+            l3 = s_i32_0;
+            s_i32_0 = 8i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+            vm.exit_call();
+            let __t0 = __call_res?;
+            s_i32_0 = __t0;
+            l4 = s_i32_0;
+            s_i32_0 = l4;
+            s_i32_1 = l2;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l4;
+            s_i32_1 = l3;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l4;
+            l5 = s_i32_0;
+            s_i32_0 = l5;
+            return Ok(s_i32_0);
+        } else {
+        }
+    }
+    s_i64_0 = l1;
+    s_i64_1 = 0i64;
+    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
+    'blk_2: {
+        if s_i32_0 != 0 {
+            s_i32_0 = l0;
+            s_i64_1 = 0i64;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, s_i32_0, s_i64_1, host);
+            vm.exit_call();
+            let __t1 = __call_res?;
+            s_i32_0 = __t1;
+            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
+        } else {
+            s_i64_0 = 0i64;
+        }
+    }
+    l6 = s_i64_0;
+    s_i64_0 = l1;
+    s_i64_1 = 1i64;
+    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
+    'blk_3: {
+        if s_i32_0 != 0 {
+            s_i32_0 = l0;
+            s_i64_1 = 1i64;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, s_i32_0, s_i64_1, host);
+            vm.exit_call();
+            let __t2 = __call_res?;
+            s_i32_0 = __t2;
+            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
+        } else {
+            s_i64_0 = 0i64;
+        }
+    }
+    l7 = s_i64_0;
+    s_i64_0 = l1;
+    s_i64_1 = 2i64;
+    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
+    'blk_4: {
+        if s_i32_0 != 0 {
+            s_i32_0 = l0;
+            s_i64_1 = 2i64;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, s_i32_0, s_i64_1, host);
+            vm.exit_call();
+            let __t3 = __call_res?;
+            s_i32_0 = __t3;
+            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
+        } else {
+            s_i64_0 = 0i64;
+        }
+    }
+    l8 = s_i64_0;
+    s_i64_0 = l1;
+    s_i64_1 = 3i64;
+    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
+    'blk_5: {
+        if s_i32_0 != 0 {
+            s_i32_0 = l0;
+            s_i64_1 = 3i64;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, s_i32_0, s_i64_1, host);
+            vm.exit_call();
+            let __t4 = __call_res?;
+            s_i32_0 = __t4;
+            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
+        } else {
+            s_i64_0 = 0i64;
+        }
+    }
+    l9 = s_i64_0;
+    s_i32_0 = 1i32;
+    l10 = s_i32_0;
+    s_i64_0 = l6;
+    s_i64_1 = l7;
+    s_i32_2 = 32i32;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i64_i32_ret_i64(vm, c_map, 3usize, s_i64_1, s_i32_2, host);
+    vm.exit_call();
+    let __t5 = __call_res?;
+    s_i64_1 = __t5;
+    s_i64_0 = ops::i64_or(s_i64_0, s_i64_1);
+    s_i64_1 = l8;
+    s_i64_2 = l9;
+    s_i32_3 = 32i32;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i64_i32_ret_i64(vm, c_map, 3usize, s_i64_2, s_i32_3, host);
+    vm.exit_call();
+    let __t6 = __call_res?;
+    s_i64_2 = __t6;
+    s_i64_1 = ops::i64_or(s_i64_1, s_i64_2);
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i64_i64_ret_i32(vm, c_map, 4usize, s_i64_0, s_i64_1, host);
+    vm.exit_call();
+    let __t7 = __call_res?;
+    s_i32_0 = __t7;
+    l11 = s_i32_0;
+    s_i32_0 = 8i32;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+    vm.exit_call();
+    let __t8 = __call_res?;
+    s_i32_0 = __t8;
+    l12 = s_i32_0;
+    s_i32_0 = l12;
+    s_i32_1 = l10;
+    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+    s_i32_0 = l12;
+    s_i32_1 = l11;
+    ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+    s_i32_0 = l12;
+    l13 = s_i32_0;
+    s_i32_0 = l13;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_ac9ed96b8296(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = 0i32;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut l8: i32 = 0i32;
+    let mut l9: i32 = 0i32;
+    let mut l10: i32 = 0i32;
+    let mut l11: i32 = 0i32;
+    let mut l12: i32 = 0i32;
+    let mut l13: i32 = 0i32;
+    let mut l14: i32 = 0i32;
+    let mut l15: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 0i32;
+            l1 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+            l2 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
+            l3 = s_i32_0;
+            s_i32_0 = 12i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+            vm.exit_call();
+            let __t0 = __call_res?;
+            s_i32_0 = __t0;
+            l4 = s_i32_0;
+            s_i32_0 = l4;
+            s_i32_1 = l1;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l4;
+            s_i32_1 = l2;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l4;
+            s_i32_1 = l3;
+            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+            s_i32_0 = l4;
+            l5 = s_i32_0;
+            s_i32_0 = l5;
+            return Ok(s_i32_0);
+        } else {
+        }
+    }
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+    vm.exit_call();
+    let __t1 = __call_res?;
+    s_i32_0 = __t1;
+    l6 = s_i32_0;
+    s_i32_0 = l6;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    'blk_2: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 1i32;
+            l7 = s_i32_0;
+            s_i32_0 = l6;
+            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+            l8 = s_i32_0;
+            s_i32_0 = 0i32;
+            l9 = s_i32_0;
+            s_i32_0 = 12i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+            vm.exit_call();
+            let __t2 = __call_res?;
+            s_i32_0 = __t2;
+            l10 = s_i32_0;
+            s_i32_0 = l10;
+            s_i32_1 = l7;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l10;
+            s_i32_1 = l8;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l10;
+            s_i32_1 = l9;
+            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+            s_i32_0 = l10;
+        } else {
+            s_i32_0 = 0i32;
+            l11 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+            l12 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
+            l13 = s_i32_0;
+            s_i32_0 = 12i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+            vm.exit_call();
+            let __t3 = __call_res?;
+            s_i32_0 = __t3;
+            l14 = s_i32_0;
+            s_i32_0 = l14;
+            s_i32_1 = l11;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l14;
+            s_i32_1 = l12;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l14;
+            s_i32_1 = l13;
+            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+            s_i32_0 = l14;
+        }
+    }
+    l15 = s_i32_0;
+    s_i32_0 = l15;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_56b1ab258317(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = 0i32;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut l8: i32 = 0i32;
+    let mut l9: i32 = 0i32;
+    let mut l10: i32 = 0i32;
+    let mut l11: i32 = 0i32;
+    let mut l12: i32 = 0i32;
+    let mut l13: i32 = 0i32;
+    let mut l14: i32 = 0i32;
+    let mut l15: i32 = 0i32;
+    let mut l16: i32 = 0i32;
+    let mut l17: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    let mut s_i64_1: i64 = 0i64;
+    let mut s_i64_2: i64 = 0i64;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    l1 = s_i32_0;
+    s_i32_0 = l1;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    s_i32_0 = ops::i32_eqz(s_i32_0);
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 0i32;
+            l2 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+            l3 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
+            l4 = s_i32_0;
+            s_i32_0 = 12i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+            vm.exit_call();
+            let __t1 = __call_res?;
+            s_i32_0 = __t1;
+            l5 = s_i32_0;
+            s_i32_0 = l5;
+            s_i32_1 = l2;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l3;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l4;
+            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+            s_i32_0 = l5;
+            l6 = s_i32_0;
+            s_i32_0 = l6;
+            return Ok(s_i32_0);
+        } else {
+        }
+    }
+    s_i32_0 = l1;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    l7 = s_i32_0;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    'blk_2: {
+        if s_i32_0 != 0 {
+            s_i32_0 = l7;
+            s_i64_1 = 0i64;
+            s_i64_2 = i64::MIN;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i64_i64_ret_i32(vm, c_map, 3usize, s_i64_1, s_i64_2, host);
+            vm.exit_call();
+            let __t2 = __call_res?;
+            s_i32_1 = __t2;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, s_i32_0, s_i32_1, host);
+            vm.exit_call();
+            let __t3 = __call_res?;
+            s_i32_0 = __t3;
+            'blk_3: {
+                if s_i32_0 != 0 {
+                    s_i32_0 = 1i32;
+                    l8 = s_i32_0;
+                    s_i32_0 = vm.get_i32(*g_map.get(2usize).ok_or(WasmTrap::Unreachable)?)?;
+                    l9 = s_i32_0;
+                    s_i32_0 = 0i32;
+                    l10 = s_i32_0;
+                    s_i32_0 = 12i32;
+                    vm.enter_call()?;
+                    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+                    vm.exit_call();
+                    let __t4 = __call_res?;
+                    s_i32_0 = __t4;
+                    l11 = s_i32_0;
+                    s_i32_0 = l11;
+                    s_i32_1 = l8;
+                    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+                    s_i32_0 = l11;
+                    s_i32_1 = l9;
+                    ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+                    s_i32_0 = l11;
+                    s_i32_1 = l10;
+                    ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+                    s_i32_0 = l11;
+                } else {
+                    s_i32_0 = l7;
+                    vm.enter_call()?;
+                    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 5usize, s_i32_0, host);
+                    vm.exit_call();
+                    let __t5 = __call_res?;
+                    s_i32_0 = __t5;
+                    l12 = s_i32_0;
+                    s_i32_0 = l12;
+                    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+                    s_i32_0 = ops::i32_eqz(s_i32_0);
+                    'blk_4: {
+                        if s_i32_0 != 0 {
+                            s_i32_0 = 0i32;
+                            l13 = s_i32_0;
+                            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+                            l14 = s_i32_0;
+                            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
+                            l15 = s_i32_0;
+                            s_i32_0 = 12i32;
+                            vm.enter_call()?;
+                            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+                            vm.exit_call();
+                            let __t6 = __call_res?;
+                            s_i32_0 = __t6;
+                            l16 = s_i32_0;
+                            s_i32_0 = l16;
+                            s_i32_1 = l13;
+                            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+                            s_i32_0 = l16;
+                            s_i32_1 = l14;
+                            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+                            s_i32_0 = l16;
+                            s_i32_1 = l15;
+                            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+                            s_i32_0 = l16;
+                        } else {
+                            s_i32_0 = l12;
+                            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+                            let __t7 = s_i32_0;
+                            return dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, __t7, host);
+                        }
+                    }
+                }
+            }
+        } else {
+            s_i32_0 = l7;
+            let __t8 = s_i32_0;
+            return dispatch.call_p_i32_ret_i32(vm, c_map, 5usize, __t8, host);
+        }
+    }
+    l17 = s_i32_0;
+    s_i32_0 = l17;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_a01f25005cd0(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = 0i32;
+    let mut l2: i32 = 0i32;
+    let mut l3: i64 = 0i64;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
     let mut s_i32_0: i32 = 0i32;
     let mut s_i64_0: i64 = 0i64;
     let mut s_i32_1: i32 = 0i32;
@@ -260,76 +734,60 @@ impl ChunkFns {
     vm.exit_call();
     __call_res?;
     s_i32_0 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    l2 = s_i32_0;
-    s_i32_0 = l1;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    l3 = s_i32_0;
-    'blk_1: {
-        'blk_2: loop {
-            vm.deduct_1(host)?;
-            s_i32_0 = l3;
-            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
-            s_i64_1 = 0i64;
-            s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
-            s_i32_0 = ops::i32_eqz(s_i32_0);
-            if s_i32_0 != 0 {
-                break 'blk_1;
-            }
-            s_i32_0 = l2;
-            s_i32_1 = l3;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
-            vm.exit_call();
-            let __t0 = __call_res?;
-            s_i32_0 = __t0;
-            l4 = s_i32_0;
-            s_i32_0 = l3;
-            l2 = s_i32_0;
-            s_i32_0 = l4;
-            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-            l3 = s_i32_0;
-            continue 'blk_2;
-            break 'blk_2;
-        }
-    }
-    s_i32_0 = 0i32;
-    s_i32_1 = l2;
-    let __t1 = s_i32_0;
-    let __t2 = s_i32_1;
-    return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, __t1, __t2, host);
-    }
-
-    pub fn f_e02bb7a5ce3b(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
     vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_1 = l1;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
     vm.exit_call();
     let __t0 = __call_res?;
     s_i32_0 = __t0;
-    s_i32_1 = 0i32;
-    s_i32_0 = ops::i32_ge_s(s_i32_0, s_i32_1);
-    l2 = s_i32_0;
-    s_i32_0 = l2;
+    l1 = s_i32_0;
+    s_i32_0 = l1;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    s_i32_0 = ops::i32_eqz(s_i32_0);
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 0i32;
+            l2 = s_i32_0;
+            s_i64_0 = 0i64;
+            l3 = s_i64_0;
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+            l4 = s_i32_0;
+            s_i32_0 = 20i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+            vm.exit_call();
+            let __t1 = __call_res?;
+            s_i32_0 = __t1;
+            l5 = s_i32_0;
+            s_i32_0 = l5;
+            s_i32_1 = l2;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i64_1 = l3;
+            ops::i64_store(vm, 0, s_i32_0, 8u32, s_i64_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l4;
+            ops::i32_store8(vm, 0, s_i32_0, 16u32, s_i32_1)?;
+            s_i32_0 = l5;
+        } else {
+            s_i32_0 = l1;
+            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+            let __t2 = s_i32_0;
+            return dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, __t2, host);
+        }
+    }
+    l6 = s_i32_0;
+    s_i32_0 = l6;
     return Ok(s_i32_0);
     }
 
-    pub fn f_868a5fcb144d(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    pub fn f_e8394947df8a(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
+    let mut l1: i32 = 0i32;
     let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
     let mut s_i32_0: i32 = 0i32;
     let mut s_i32_1: i32 = 0i32;
     vm.deduct_1(host)?;
@@ -338,16 +796,111 @@ impl ChunkFns {
     vm.exit_call();
     __call_res?;
     s_i32_0 = l0;
-    s_i32_1 = l1;
     vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
     vm.exit_call();
     let __t0 = __call_res?;
     s_i32_0 = __t0;
-    s_i32_1 = 0i32;
-    s_i32_0 = ops::i32_gt_s(s_i32_0, s_i32_1);
-    l2 = s_i32_0;
-    s_i32_0 = l2;
+    l1 = s_i32_0;
+    s_i32_0 = l1;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    s_i32_0 = ops::i32_eqz(s_i32_0);
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 0i32;
+            l2 = s_i32_0;
+            s_i32_0 = 0i32;
+            l3 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+            l4 = s_i32_0;
+            s_i32_0 = 12i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+            vm.exit_call();
+            let __t1 = __call_res?;
+            s_i32_0 = __t1;
+            l5 = s_i32_0;
+            s_i32_0 = l5;
+            s_i32_1 = l2;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l3;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l4;
+            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+            s_i32_0 = l5;
+        } else {
+            s_i32_0 = l1;
+            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+            let __t2 = s_i32_0;
+            return dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, __t2, host);
+        }
+    }
+    l6 = s_i32_0;
+    s_i32_0 = l6;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_3f199480863a(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = 0i32;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    l1 = s_i32_0;
+    s_i32_0 = l1;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    s_i32_0 = ops::i32_eqz(s_i32_0);
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 0i32;
+            l2 = s_i32_0;
+            s_i32_0 = 0i32;
+            l3 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+            l4 = s_i32_0;
+            s_i32_0 = 4i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+            vm.exit_call();
+            let __t1 = __call_res?;
+            s_i32_0 = __t1;
+            l5 = s_i32_0;
+            s_i32_0 = l5;
+            s_i32_1 = l2;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l3;
+            ops::i32_store8(vm, 0, s_i32_0, 1u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l4;
+            ops::i32_store8(vm, 0, s_i32_0, 2u32, s_i32_1)?;
+            s_i32_0 = l5;
+        } else {
+            s_i32_0 = l1;
+            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+            let __t2 = s_i32_0;
+            return dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, __t2, host);
+        }
+    }
+    l6 = s_i32_0;
+    s_i32_0 = l6;
     return Ok(s_i32_0);
     }
 
@@ -536,1309 +1089,6 @@ impl ChunkFns {
     return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 10usize, __t10, __t11, host);
     }
 
-    pub fn f_f1d61f915b91(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i64_0: i64 = 0i64;
-    let mut s_i64_1: i64 = 0i64;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
-    s_i64_1 = 0i64;
-    s_i32_0 = ops::i64_eq(s_i64_0, s_i64_1);
-    l1 = s_i32_0;
-    s_i32_0 = l1;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_c56c009f41de(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_1 = l1;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    s_i32_1 = 0i32;
-    s_i32_0 = ops::i32_le_s(s_i32_0, s_i32_1);
-    l2 = s_i32_0;
-    s_i32_0 = l2;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_cfe54f4f1606(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_1 = l1;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    s_i32_1 = 0i32;
-    s_i32_0 = ops::i32_lt_s(s_i32_0, s_i32_1);
-    l2 = s_i32_0;
-    s_i32_0 = l2;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_da603e0969cb(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i64_0: i64 = 0i64;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i64_1: i64 = 0i64;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l1;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    l2 = s_i32_0;
-    s_i32_0 = l2;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
-    s_i64_1 = 0i64;
-    s_i32_0 = ops::i64_eq(s_i64_0, s_i64_1);
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-        } else {
-            s_i32_0 = l0;
-            l3 = s_i32_0;
-            s_i32_0 = l2;
-            l4 = s_i32_0;
-            s_i32_0 = 8i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_0 = __t1;
-            l5 = s_i32_0;
-            s_i32_0 = l5;
-            s_i32_1 = l3;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l4;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l5;
-        }
-    }
-    l6 = s_i32_0;
-    s_i32_0 = l6;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_0364226cb1e8(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i32_2: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    s_i32_1 = l1;
-    s_i32_1 = ops::i32_load8_u(vm, 0, s_i32_1, 0u32)?;
-    s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
-    s_i32_1 = l0;
-    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
-    s_i32_2 = l1;
-    s_i32_2 = ops::i32_load(vm, 0, s_i32_2, 4u32)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_1, s_i32_2, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_1 = __t0;
-    let __t1 = s_i32_0;
-    let __t2 = s_i32_1;
-    return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, __t1, __t2, host);
-    }
-
-    pub fn f_f6699ee6758d(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-        } else {
-            s_i32_0 = l0;
-            s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-            s_i32_0 = ops::i32_eqz(s_i32_0);
-            l1 = s_i32_0;
-            s_i32_0 = l0;
-            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-            l2 = s_i32_0;
-            s_i32_0 = 8i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_0 = __t1;
-            l3 = s_i32_0;
-            s_i32_0 = l3;
-            s_i32_1 = l1;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l3;
-            s_i32_1 = l2;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l3;
-        }
-    }
-    l4 = s_i32_0;
-    s_i32_0 = l4;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_194f062f76fc(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_1 = l1;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_1, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_1 = __t0;
-    let __t1 = s_i32_0;
-    let __t2 = s_i32_1;
-    return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, __t1, __t2, host);
-    }
-
-    pub fn f_4a4ae773c3d4(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l1;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 0i32;
-            l2 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-            l3 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
-            l4 = s_i32_0;
-            s_i32_0 = 12i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_0 = __t1;
-            l5 = s_i32_0;
-            s_i32_0 = l5;
-            s_i32_1 = l2;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l3;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l4;
-            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-            s_i32_0 = l5;
-            l6 = s_i32_0;
-            s_i32_0 = l6;
-            return Ok(s_i32_0);
-        } else {
-        }
-    }
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    s_i32_1 = l1;
-    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, s_i32_0, s_i32_1, host);
-    vm.exit_call();
-    let __t2 = __call_res?;
-    s_i32_0 = __t2;
-    l7 = s_i32_0;
-    s_i32_0 = 1i32;
-    l8 = s_i32_0;
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    s_i32_1 = l1;
-    s_i32_1 = ops::i32_load8_u(vm, 0, s_i32_1, 0u32)?;
-    s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
-    s_i32_1 = l7;
-    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 0u32)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, s_i32_0, s_i32_1, host);
-    vm.exit_call();
-    let __t3 = __call_res?;
-    s_i32_0 = __t3;
-    l9 = s_i32_0;
-    s_i32_0 = 0i32;
-    l10 = s_i32_0;
-    s_i32_0 = 12i32;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-    vm.exit_call();
-    let __t4 = __call_res?;
-    s_i32_0 = __t4;
-    l11 = s_i32_0;
-    s_i32_0 = l11;
-    s_i32_1 = l8;
-    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-    s_i32_0 = l11;
-    s_i32_1 = l9;
-    ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-    s_i32_0 = l11;
-    s_i32_1 = l10;
-    ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-    s_i32_0 = l11;
-    l12 = s_i32_0;
-    s_i32_0 = l12;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_1592393fe606(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut l13: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_1 = l1;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    l2 = s_i32_0;
-    s_i32_0 = l2;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    s_i32_0 = ops::i32_eqz(s_i32_0);
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = l2;
-            l3 = s_i32_0;
-            s_i32_0 = l3;
-            return Ok(s_i32_0);
-        } else {
-        }
-    }
-    s_i32_0 = l2;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    l4 = s_i32_0;
-    s_i32_0 = l4;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    'blk_2: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 1i32;
-            l5 = s_i32_0;
-            s_i32_0 = l4;
-            s_i32_1 = l1;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_1, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_1 = __t1;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, s_i32_0, s_i32_1, host);
-            vm.exit_call();
-            let __t2 = __call_res?;
-            s_i32_0 = __t2;
-            l6 = s_i32_0;
-            s_i32_0 = 0i32;
-            l7 = s_i32_0;
-            s_i32_0 = 12i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, s_i32_0, host);
-            vm.exit_call();
-            let __t3 = __call_res?;
-            s_i32_0 = __t3;
-            l8 = s_i32_0;
-            s_i32_0 = l8;
-            s_i32_1 = l5;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l8;
-            s_i32_1 = l6;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l8;
-            s_i32_1 = l7;
-            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-            s_i32_0 = l8;
-        } else {
-            s_i32_0 = 1i32;
-            l9 = s_i32_0;
-            s_i32_0 = l4;
-            l10 = s_i32_0;
-            s_i32_0 = 0i32;
-            l11 = s_i32_0;
-            s_i32_0 = 12i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, s_i32_0, host);
-            vm.exit_call();
-            let __t4 = __call_res?;
-            s_i32_0 = __t4;
-            l12 = s_i32_0;
-            s_i32_0 = l12;
-            s_i32_1 = l9;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l12;
-            s_i32_1 = l10;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l12;
-            s_i32_1 = l11;
-            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-            s_i32_0 = l12;
-        }
-    }
-    l13 = s_i32_0;
-    s_i32_0 = l13;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_56b1ab258317(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut l13: i32 = 0i32;
-    let mut l14: i32 = 0i32;
-    let mut l15: i32 = 0i32;
-    let mut l16: i32 = 0i32;
-    let mut l17: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i64_1: i64 = 0i64;
-    let mut s_i64_2: i64 = 0i64;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    l1 = s_i32_0;
-    s_i32_0 = l1;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    s_i32_0 = ops::i32_eqz(s_i32_0);
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 0i32;
-            l2 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-            l3 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
-            l4 = s_i32_0;
-            s_i32_0 = 12i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_0 = __t1;
-            l5 = s_i32_0;
-            s_i32_0 = l5;
-            s_i32_1 = l2;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l3;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l4;
-            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-            s_i32_0 = l5;
-            l6 = s_i32_0;
-            s_i32_0 = l6;
-            return Ok(s_i32_0);
-        } else {
-        }
-    }
-    s_i32_0 = l1;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    l7 = s_i32_0;
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    'blk_2: {
-        if s_i32_0 != 0 {
-            s_i32_0 = l7;
-            s_i64_1 = 0i64;
-            s_i64_2 = i64::MIN;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i64_i64_ret_i32(vm, c_map, 3usize, s_i64_1, s_i64_2, host);
-            vm.exit_call();
-            let __t2 = __call_res?;
-            s_i32_1 = __t2;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, s_i32_0, s_i32_1, host);
-            vm.exit_call();
-            let __t3 = __call_res?;
-            s_i32_0 = __t3;
-            'blk_3: {
-                if s_i32_0 != 0 {
-                    s_i32_0 = 1i32;
-                    l8 = s_i32_0;
-                    s_i32_0 = vm.get_i32(*g_map.get(2usize).ok_or(WasmTrap::Unreachable)?)?;
-                    l9 = s_i32_0;
-                    s_i32_0 = 0i32;
-                    l10 = s_i32_0;
-                    s_i32_0 = 12i32;
-                    vm.enter_call()?;
-                    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-                    vm.exit_call();
-                    let __t4 = __call_res?;
-                    s_i32_0 = __t4;
-                    l11 = s_i32_0;
-                    s_i32_0 = l11;
-                    s_i32_1 = l8;
-                    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-                    s_i32_0 = l11;
-                    s_i32_1 = l9;
-                    ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-                    s_i32_0 = l11;
-                    s_i32_1 = l10;
-                    ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-                    s_i32_0 = l11;
-                } else {
-                    s_i32_0 = l7;
-                    vm.enter_call()?;
-                    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 5usize, s_i32_0, host);
-                    vm.exit_call();
-                    let __t5 = __call_res?;
-                    s_i32_0 = __t5;
-                    l12 = s_i32_0;
-                    s_i32_0 = l12;
-                    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-                    s_i32_0 = ops::i32_eqz(s_i32_0);
-                    'blk_4: {
-                        if s_i32_0 != 0 {
-                            s_i32_0 = 0i32;
-                            l13 = s_i32_0;
-                            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-                            l14 = s_i32_0;
-                            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
-                            l15 = s_i32_0;
-                            s_i32_0 = 12i32;
-                            vm.enter_call()?;
-                            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-                            vm.exit_call();
-                            let __t6 = __call_res?;
-                            s_i32_0 = __t6;
-                            l16 = s_i32_0;
-                            s_i32_0 = l16;
-                            s_i32_1 = l13;
-                            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-                            s_i32_0 = l16;
-                            s_i32_1 = l14;
-                            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-                            s_i32_0 = l16;
-                            s_i32_1 = l15;
-                            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-                            s_i32_0 = l16;
-                        } else {
-                            s_i32_0 = l12;
-                            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-                            let __t7 = s_i32_0;
-                            return dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, __t7, host);
-                        }
-                    }
-                }
-            }
-        } else {
-            s_i32_0 = l7;
-            let __t8 = s_i32_0;
-            return dispatch.call_p_i32_ret_i32(vm, c_map, 5usize, __t8, host);
-        }
-    }
-    l17 = s_i32_0;
-    s_i32_0 = l17;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_e8394947df8a(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    l1 = s_i32_0;
-    s_i32_0 = l1;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    s_i32_0 = ops::i32_eqz(s_i32_0);
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 0i32;
-            l2 = s_i32_0;
-            s_i32_0 = 0i32;
-            l3 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-            l4 = s_i32_0;
-            s_i32_0 = 12i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_0 = __t1;
-            l5 = s_i32_0;
-            s_i32_0 = l5;
-            s_i32_1 = l2;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l3;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l4;
-            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-            s_i32_0 = l5;
-        } else {
-            s_i32_0 = l1;
-            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-            let __t2 = s_i32_0;
-            return dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, __t2, host);
-        }
-    }
-    l6 = s_i32_0;
-    s_i32_0 = l6;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_a01f25005cd0(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut l2: i32 = 0i32;
-    let mut l3: i64 = 0i64;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i64_0: i64 = 0i64;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i64_1: i64 = 0i64;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    l1 = s_i32_0;
-    s_i32_0 = l1;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    s_i32_0 = ops::i32_eqz(s_i32_0);
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 0i32;
-            l2 = s_i32_0;
-            s_i64_0 = 0i64;
-            l3 = s_i64_0;
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-            l4 = s_i32_0;
-            s_i32_0 = 20i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_0 = __t1;
-            l5 = s_i32_0;
-            s_i32_0 = l5;
-            s_i32_1 = l2;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i64_1 = l3;
-            ops::i64_store(vm, 0, s_i32_0, 8u32, s_i64_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l4;
-            ops::i32_store8(vm, 0, s_i32_0, 16u32, s_i32_1)?;
-            s_i32_0 = l5;
-        } else {
-            s_i32_0 = l1;
-            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-            let __t2 = s_i32_0;
-            return dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, __t2, host);
-        }
-    }
-    l6 = s_i32_0;
-    s_i32_0 = l6;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_ac9ed96b8296(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut l13: i32 = 0i32;
-    let mut l14: i32 = 0i32;
-    let mut l15: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 0i32;
-            l1 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-            l2 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
-            l3 = s_i32_0;
-            s_i32_0 = 12i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-            vm.exit_call();
-            let __t0 = __call_res?;
-            s_i32_0 = __t0;
-            l4 = s_i32_0;
-            s_i32_0 = l4;
-            s_i32_1 = l1;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l4;
-            s_i32_1 = l2;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l4;
-            s_i32_1 = l3;
-            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-            s_i32_0 = l4;
-            l5 = s_i32_0;
-            s_i32_0 = l5;
-            return Ok(s_i32_0);
-        } else {
-        }
-    }
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-    vm.exit_call();
-    let __t1 = __call_res?;
-    s_i32_0 = __t1;
-    l6 = s_i32_0;
-    s_i32_0 = l6;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    'blk_2: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 1i32;
-            l7 = s_i32_0;
-            s_i32_0 = l6;
-            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-            l8 = s_i32_0;
-            s_i32_0 = 0i32;
-            l9 = s_i32_0;
-            s_i32_0 = 12i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-            vm.exit_call();
-            let __t2 = __call_res?;
-            s_i32_0 = __t2;
-            l10 = s_i32_0;
-            s_i32_0 = l10;
-            s_i32_1 = l7;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l10;
-            s_i32_1 = l8;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l10;
-            s_i32_1 = l9;
-            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-            s_i32_0 = l10;
-        } else {
-            s_i32_0 = 0i32;
-            l11 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-            l12 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
-            l13 = s_i32_0;
-            s_i32_0 = 12i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-            vm.exit_call();
-            let __t3 = __call_res?;
-            s_i32_0 = __t3;
-            l14 = s_i32_0;
-            s_i32_0 = l14;
-            s_i32_1 = l11;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l14;
-            s_i32_1 = l12;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l14;
-            s_i32_1 = l13;
-            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-            s_i32_0 = l14;
-        }
-    }
-    l15 = s_i32_0;
-    s_i32_0 = l15;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_3f199480863a(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    l1 = s_i32_0;
-    s_i32_0 = l1;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    s_i32_0 = ops::i32_eqz(s_i32_0);
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 0i32;
-            l2 = s_i32_0;
-            s_i32_0 = 0i32;
-            l3 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-            l4 = s_i32_0;
-            s_i32_0 = 4i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_0 = __t1;
-            l5 = s_i32_0;
-            s_i32_0 = l5;
-            s_i32_1 = l2;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l3;
-            ops::i32_store8(vm, 0, s_i32_0, 1u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l4;
-            ops::i32_store8(vm, 0, s_i32_0, 2u32, s_i32_1)?;
-            s_i32_0 = l5;
-        } else {
-            s_i32_0 = l1;
-            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-            let __t2 = s_i32_0;
-            return dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, __t2, host);
-        }
-    }
-    l6 = s_i32_0;
-    s_i32_0 = l6;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_04c43103713a(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l1;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-    vm.exit_call();
-    let __t0 = __call_res?;
-    s_i32_0 = __t0;
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 0i32;
-            l2 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-            l3 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
-            l4 = s_i32_0;
-            s_i32_0 = 12i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_0 = __t1;
-            l5 = s_i32_0;
-            s_i32_0 = l5;
-            s_i32_1 = l2;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l3;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l5;
-            s_i32_1 = l4;
-            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-            s_i32_0 = l5;
-            l6 = s_i32_0;
-            s_i32_0 = l6;
-            return Ok(s_i32_0);
-        } else {
-        }
-    }
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    s_i32_1 = l1;
-    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, s_i32_0, s_i32_1, host);
-    vm.exit_call();
-    let __t2 = __call_res?;
-    s_i32_0 = __t2;
-    l7 = s_i32_0;
-    s_i32_0 = 1i32;
-    l8 = s_i32_0;
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
-    s_i32_1 = l7;
-    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, s_i32_0, s_i32_1, host);
-    vm.exit_call();
-    let __t3 = __call_res?;
-    s_i32_0 = __t3;
-    l9 = s_i32_0;
-    s_i32_0 = 0i32;
-    l10 = s_i32_0;
-    s_i32_0 = 12i32;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
-    vm.exit_call();
-    let __t4 = __call_res?;
-    s_i32_0 = __t4;
-    l11 = s_i32_0;
-    s_i32_0 = l11;
-    s_i32_1 = l8;
-    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-    s_i32_0 = l11;
-    s_i32_1 = l9;
-    ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-    s_i32_0 = l11;
-    s_i32_1 = l10;
-    ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
-    s_i32_0 = l11;
-    l12 = s_i32_0;
-    s_i32_0 = l12;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_4374122c356c(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i64 = 0i64;
-    let mut l2: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i64_0: i64 = 0i64;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i64_1: i64 = 0i64;
-    let mut s_i64_2: i64 = 0i64;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
-    l1 = s_i64_0;
-    'blk_1: {
-        'blk_2: loop {
-            vm.deduct_1(host)?;
-            s_i64_0 = l1;
-            s_i64_1 = 0i64;
-            s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
-            'blk_3: {
-                if s_i32_0 != 0 {
-                    s_i32_0 = l0;
-                    s_i64_1 = l1;
-                    s_i64_2 = 1i64;
-                    vm.enter_call()?;
-                    let __call_res = dispatch.call_p_i64_i64_ret_i64(vm, c_map, 1usize, s_i64_1, s_i64_2, host);
-                    vm.exit_call();
-                    let __t0 = __call_res?;
-                    s_i64_1 = __t0;
-                    vm.enter_call()?;
-                    let __call_res = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, s_i32_0, s_i64_1, host);
-                    vm.exit_call();
-                    let __t1 = __call_res?;
-                    s_i32_0 = __t1;
-                    s_i32_1 = 0i32;
-                    s_i32_0 = ops::i32_eq(s_i32_0, s_i32_1);
-                } else {
-                    s_i32_0 = 0i32;
-                }
-            }
-            s_i32_0 = ops::i32_eqz(s_i32_0);
-            if s_i32_0 != 0 {
-                break 'blk_1;
-            }
-            s_i64_0 = l1;
-            s_i64_1 = 1i64;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i64_i64_ret_i64(vm, c_map, 1usize, s_i64_0, s_i64_1, host);
-            vm.exit_call();
-            let __t2 = __call_res?;
-            s_i64_0 = __t2;
-            l1 = s_i64_0;
-            continue 'blk_2;
-            break 'blk_2;
-        }
-    }
-    s_i64_0 = l1;
-    s_i32_1 = l0;
-    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
-    s_i64_1 = ops::i64_extend_i32_u(s_i32_1);
-    s_i32_0 = ops::i64_eq(s_i64_0, s_i64_1);
-    'blk_4: {
-        if s_i32_0 != 0 {
-            s_i32_0 = l0;
-        } else {
-            s_i32_0 = l0;
-            s_i64_1 = 0i64;
-            s_i64_2 = l1;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_i64_i64_ret_i32(vm, c_map, 3usize, s_i32_0, s_i64_1, s_i64_2, host);
-            vm.exit_call();
-            let __t3 = __call_res?;
-            s_i32_0 = __t3;
-        }
-    }
-    l2 = s_i32_0;
-    s_i32_0 = l2;
-    return Ok(s_i32_0);
-    }
-
-    pub fn f_93af815d1803(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i64 = 0i64;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i64 = 0i64;
-    let mut l7: i64 = 0i64;
-    let mut l8: i64 = 0i64;
-    let mut l9: i64 = 0i64;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut l13: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i64_0: i64 = 0i64;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i64_1: i64 = 0i64;
-    let mut s_i32_2: i32 = 0i32;
-    let mut s_i64_2: i64 = 0i64;
-    let mut s_i32_3: i32 = 0i32;
-    vm.deduct_1(host)?;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
-    l1 = s_i64_0;
-    s_i64_0 = l1;
-    s_i64_1 = 4i64;
-    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 0i32;
-            l2 = s_i32_0;
-            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
-            l3 = s_i32_0;
-            s_i32_0 = 8i32;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-            vm.exit_call();
-            let __t0 = __call_res?;
-            s_i32_0 = __t0;
-            l4 = s_i32_0;
-            s_i32_0 = l4;
-            s_i32_1 = l2;
-            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = l4;
-            s_i32_1 = l3;
-            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-            s_i32_0 = l4;
-            l5 = s_i32_0;
-            s_i32_0 = l5;
-            return Ok(s_i32_0);
-        } else {
-        }
-    }
-    s_i64_0 = l1;
-    s_i64_1 = 0i64;
-    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
-    'blk_2: {
-        if s_i32_0 != 0 {
-            s_i32_0 = l0;
-            s_i64_1 = 0i64;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, s_i32_0, s_i64_1, host);
-            vm.exit_call();
-            let __t1 = __call_res?;
-            s_i32_0 = __t1;
-            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
-        } else {
-            s_i64_0 = 0i64;
-        }
-    }
-    l6 = s_i64_0;
-    s_i64_0 = l1;
-    s_i64_1 = 1i64;
-    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
-    'blk_3: {
-        if s_i32_0 != 0 {
-            s_i32_0 = l0;
-            s_i64_1 = 1i64;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, s_i32_0, s_i64_1, host);
-            vm.exit_call();
-            let __t2 = __call_res?;
-            s_i32_0 = __t2;
-            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
-        } else {
-            s_i64_0 = 0i64;
-        }
-    }
-    l7 = s_i64_0;
-    s_i64_0 = l1;
-    s_i64_1 = 2i64;
-    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
-    'blk_4: {
-        if s_i32_0 != 0 {
-            s_i32_0 = l0;
-            s_i64_1 = 2i64;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, s_i32_0, s_i64_1, host);
-            vm.exit_call();
-            let __t3 = __call_res?;
-            s_i32_0 = __t3;
-            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
-        } else {
-            s_i64_0 = 0i64;
-        }
-    }
-    l8 = s_i64_0;
-    s_i64_0 = l1;
-    s_i64_1 = 3i64;
-    s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
-    'blk_5: {
-        if s_i32_0 != 0 {
-            s_i32_0 = l0;
-            s_i64_1 = 3i64;
-            vm.enter_call()?;
-            let __call_res = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, s_i32_0, s_i64_1, host);
-            vm.exit_call();
-            let __t4 = __call_res?;
-            s_i32_0 = __t4;
-            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
-        } else {
-            s_i64_0 = 0i64;
-        }
-    }
-    l9 = s_i64_0;
-    s_i32_0 = 1i32;
-    l10 = s_i32_0;
-    s_i64_0 = l6;
-    s_i64_1 = l7;
-    s_i32_2 = 32i32;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i64_i32_ret_i64(vm, c_map, 3usize, s_i64_1, s_i32_2, host);
-    vm.exit_call();
-    let __t5 = __call_res?;
-    s_i64_1 = __t5;
-    s_i64_0 = ops::i64_or(s_i64_0, s_i64_1);
-    s_i64_1 = l8;
-    s_i64_2 = l9;
-    s_i32_3 = 32i32;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i64_i32_ret_i64(vm, c_map, 3usize, s_i64_2, s_i32_3, host);
-    vm.exit_call();
-    let __t6 = __call_res?;
-    s_i64_2 = __t6;
-    s_i64_1 = ops::i64_or(s_i64_1, s_i64_2);
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i64_i64_ret_i32(vm, c_map, 4usize, s_i64_0, s_i64_1, host);
-    vm.exit_call();
-    let __t7 = __call_res?;
-    s_i32_0 = __t7;
-    l11 = s_i32_0;
-    s_i32_0 = 8i32;
-    vm.enter_call()?;
-    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
-    vm.exit_call();
-    let __t8 = __call_res?;
-    s_i32_0 = __t8;
-    l12 = s_i32_0;
-    s_i32_0 = l12;
-    s_i32_1 = l10;
-    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-    s_i32_0 = l12;
-    s_i32_1 = l11;
-    ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
-    s_i32_0 = l12;
-    l13 = s_i32_0;
-    s_i32_0 = l13;
-    return Ok(s_i32_0);
-    }
-
     pub fn f_2af4fe9e7d26(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = p0;
     let mut l1: i32 = p1;
@@ -1960,6 +1210,221 @@ impl ChunkFns {
     s_i32_0 = 0i32;
     l11 = s_i32_0;
     s_i32_0 = l11;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_ca8d871e077c(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    l2 = s_i32_0;
+    s_i32_0 = l1;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    l3 = s_i32_0;
+    s_i32_0 = l2;
+    s_i32_1 = l3;
+    s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = l2;
+            'blk_2: {
+                if s_i32_0 != 0 {
+                    s_i32_0 = -1i32;
+                } else {
+                    s_i32_0 = 1i32;
+                }
+            }
+        } else {
+            s_i32_0 = l0;
+            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+            s_i32_1 = l1;
+            s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
+            vm.exit_call();
+            let __t0 = __call_res?;
+            s_i32_0 = __t0;
+            l4 = s_i32_0;
+            s_i32_0 = l2;
+            'blk_3: {
+                if s_i32_0 != 0 {
+                    s_i32_0 = l4;
+                    vm.enter_call()?;
+                    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+                    vm.exit_call();
+                    let __t1 = __call_res?;
+                    s_i32_0 = __t1;
+                } else {
+                    s_i32_0 = l4;
+                }
+            }
+        }
+    }
+    l5 = s_i32_0;
+    s_i32_0 = l5;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_cfe54f4f1606(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_1 = l1;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    s_i32_1 = 0i32;
+    s_i32_0 = ops::i32_lt_s(s_i32_0, s_i32_1);
+    l2 = s_i32_0;
+    s_i32_0 = l2;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_c56c009f41de(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_1 = l1;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    s_i32_1 = 0i32;
+    s_i32_0 = ops::i32_le_s(s_i32_0, s_i32_1);
+    l2 = s_i32_0;
+    s_i32_0 = l2;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_868a5fcb144d(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_1 = l1;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    s_i32_1 = 0i32;
+    s_i32_0 = ops::i32_gt_s(s_i32_0, s_i32_1);
+    l2 = s_i32_0;
+    s_i32_0 = l2;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_e02bb7a5ce3b(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_1 = l1;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    s_i32_1 = 0i32;
+    s_i32_0 = ops::i32_ge_s(s_i32_0, s_i32_1);
+    l2 = s_i32_0;
+    s_i32_0 = l2;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_f6699ee6758d(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = 0i32;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+        } else {
+            s_i32_0 = l0;
+            s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+            s_i32_0 = ops::i32_eqz(s_i32_0);
+            l1 = s_i32_0;
+            s_i32_0 = l0;
+            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+            l2 = s_i32_0;
+            s_i32_0 = 8i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+            vm.exit_call();
+            let __t1 = __call_res?;
+            s_i32_0 = __t1;
+            l3 = s_i32_0;
+            s_i32_0 = l3;
+            s_i32_1 = l1;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l3;
+            s_i32_1 = l2;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l3;
+        }
+    }
+    l4 = s_i32_0;
+    s_i32_0 = l4;
     return Ok(s_i32_0);
     }
 
@@ -2559,6 +2024,159 @@ impl ChunkFns {
     s_i32_0 = __t18;
     let __t19 = s_i32_0;
     return dispatch.call_p_i32_ret_i32(vm, c_map, 11usize, __t19, host);
+    }
+
+    pub fn f_40871f360722(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    let mut s_i32_2: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    l2 = s_i32_0;
+    s_i32_0 = l1;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    l3 = s_i32_0;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    l4 = s_i32_0;
+    s_i32_0 = l1;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    l5 = s_i32_0;
+    s_i32_0 = l2;
+    s_i32_1 = l3;
+    s_i32_0 = ops::i32_eq(s_i32_0, s_i32_1);
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = l2;
+            s_i32_1 = l4;
+            s_i32_2 = l5;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_1, s_i32_2, host);
+            vm.exit_call();
+            let __t0 = __call_res?;
+            s_i32_1 = __t0;
+            let __t1 = s_i32_0;
+            let __t2 = s_i32_1;
+            return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, __t1, __t2, host);
+        } else {
+            s_i32_0 = l4;
+            s_i32_1 = l5;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, s_i32_0, s_i32_1, host);
+            vm.exit_call();
+            let __t3 = __call_res?;
+            s_i32_0 = __t3;
+            l6 = s_i32_0;
+            s_i32_0 = l6;
+            s_i32_1 = 0i32;
+            s_i32_0 = ops::i32_eq(s_i32_0, s_i32_1);
+            'blk_2: {
+                if s_i32_0 != 0 {
+                    s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+                } else {
+                    s_i32_0 = l6;
+                    s_i32_1 = 0i32;
+                    s_i32_0 = ops::i32_gt_s(s_i32_0, s_i32_1);
+                    'blk_3: {
+                        if s_i32_0 != 0 {
+                            s_i32_0 = l2;
+                            s_i32_1 = l4;
+                            s_i32_2 = l5;
+                            vm.enter_call()?;
+                            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, s_i32_1, s_i32_2, host);
+                            vm.exit_call();
+                            let __t4 = __call_res?;
+                            s_i32_1 = __t4;
+                            let __t5 = s_i32_0;
+                            let __t6 = s_i32_1;
+                            return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, __t5, __t6, host);
+                        } else {
+                            s_i32_0 = l3;
+                            s_i32_1 = l5;
+                            s_i32_2 = l4;
+                            vm.enter_call()?;
+                            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, s_i32_1, s_i32_2, host);
+                            vm.exit_call();
+                            let __t7 = __call_res?;
+                            s_i32_1 = __t7;
+                            let __t8 = s_i32_0;
+                            let __t9 = s_i32_1;
+                            return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, __t8, __t9, host);
+                        }
+                    }
+                    return Err(WasmTrap::Unreachable);
+                }
+            }
+        }
+    }
+    l7 = s_i32_0;
+    s_i32_0 = l7;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_194f062f76fc(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_1 = l1;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_1, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_1 = __t0;
+    let __t1 = s_i32_0;
+    let __t2 = s_i32_1;
+    return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, __t1, __t2, host);
+    }
+
+    pub fn f_0364226cb1e8(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    let mut s_i32_2: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    s_i32_1 = l1;
+    s_i32_1 = ops::i32_load8_u(vm, 0, s_i32_1, 0u32)?;
+    s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
+    s_i32_1 = l0;
+    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
+    s_i32_2 = l1;
+    s_i32_2 = ops::i32_load(vm, 0, s_i32_2, 4u32)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_1, s_i32_2, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_1 = __t0;
+    let __t1 = s_i32_0;
+    let __t2 = s_i32_1;
+    return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, __t1, __t2, host);
     }
 
     pub fn f_d3a85f461ba8(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
@@ -3445,6 +3063,410 @@ impl ChunkFns {
     s_i32_0 = l48;
     l49 = s_i32_0;
     s_i32_0 = l49;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_4a4ae773c3d4(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut l8: i32 = 0i32;
+    let mut l9: i32 = 0i32;
+    let mut l10: i32 = 0i32;
+    let mut l11: i32 = 0i32;
+    let mut l12: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l1;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 0i32;
+            l2 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+            l3 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
+            l4 = s_i32_0;
+            s_i32_0 = 12i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+            vm.exit_call();
+            let __t1 = __call_res?;
+            s_i32_0 = __t1;
+            l5 = s_i32_0;
+            s_i32_0 = l5;
+            s_i32_1 = l2;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l3;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l4;
+            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+            s_i32_0 = l5;
+            l6 = s_i32_0;
+            s_i32_0 = l6;
+            return Ok(s_i32_0);
+        } else {
+        }
+    }
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    s_i32_1 = l1;
+    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, s_i32_0, s_i32_1, host);
+    vm.exit_call();
+    let __t2 = __call_res?;
+    s_i32_0 = __t2;
+    l7 = s_i32_0;
+    s_i32_0 = 1i32;
+    l8 = s_i32_0;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    s_i32_1 = l1;
+    s_i32_1 = ops::i32_load8_u(vm, 0, s_i32_1, 0u32)?;
+    s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
+    s_i32_1 = l7;
+    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 0u32)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, s_i32_0, s_i32_1, host);
+    vm.exit_call();
+    let __t3 = __call_res?;
+    s_i32_0 = __t3;
+    l9 = s_i32_0;
+    s_i32_0 = 0i32;
+    l10 = s_i32_0;
+    s_i32_0 = 12i32;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+    vm.exit_call();
+    let __t4 = __call_res?;
+    s_i32_0 = __t4;
+    l11 = s_i32_0;
+    s_i32_0 = l11;
+    s_i32_1 = l8;
+    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+    s_i32_0 = l11;
+    s_i32_1 = l9;
+    ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+    s_i32_0 = l11;
+    s_i32_1 = l10;
+    ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+    s_i32_0 = l11;
+    l12 = s_i32_0;
+    s_i32_0 = l12;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_04c43103713a(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut l8: i32 = 0i32;
+    let mut l9: i32 = 0i32;
+    let mut l10: i32 = 0i32;
+    let mut l11: i32 = 0i32;
+    let mut l12: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l1;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 0i32;
+            l2 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(0usize).ok_or(WasmTrap::Unreachable)?)?;
+            l3 = s_i32_0;
+            s_i32_0 = vm.get_i32(*g_map.get(1usize).ok_or(WasmTrap::Unreachable)?)?;
+            l4 = s_i32_0;
+            s_i32_0 = 12i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+            vm.exit_call();
+            let __t1 = __call_res?;
+            s_i32_0 = __t1;
+            l5 = s_i32_0;
+            s_i32_0 = l5;
+            s_i32_1 = l2;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l3;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l5;
+            s_i32_1 = l4;
+            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+            s_i32_0 = l5;
+            l6 = s_i32_0;
+            s_i32_0 = l6;
+            return Ok(s_i32_0);
+        } else {
+        }
+    }
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    s_i32_1 = l1;
+    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, s_i32_0, s_i32_1, host);
+    vm.exit_call();
+    let __t2 = __call_res?;
+    s_i32_0 = __t2;
+    l7 = s_i32_0;
+    s_i32_0 = 1i32;
+    l8 = s_i32_0;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    s_i32_1 = l7;
+    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, s_i32_0, s_i32_1, host);
+    vm.exit_call();
+    let __t3 = __call_res?;
+    s_i32_0 = __t3;
+    l9 = s_i32_0;
+    s_i32_0 = 0i32;
+    l10 = s_i32_0;
+    s_i32_0 = 12i32;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host);
+    vm.exit_call();
+    let __t4 = __call_res?;
+    s_i32_0 = __t4;
+    l11 = s_i32_0;
+    s_i32_0 = l11;
+    s_i32_1 = l8;
+    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+    s_i32_0 = l11;
+    s_i32_1 = l9;
+    ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+    s_i32_0 = l11;
+    s_i32_1 = l10;
+    ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+    s_i32_0 = l11;
+    l12 = s_i32_0;
+    s_i32_0 = l12;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_1592393fe606(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut l8: i32 = 0i32;
+    let mut l9: i32 = 0i32;
+    let mut l10: i32 = 0i32;
+    let mut l11: i32 = 0i32;
+    let mut l12: i32 = 0i32;
+    let mut l13: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_1 = l1;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    l2 = s_i32_0;
+    s_i32_0 = l2;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    s_i32_0 = ops::i32_eqz(s_i32_0);
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = l2;
+            l3 = s_i32_0;
+            s_i32_0 = l3;
+            return Ok(s_i32_0);
+        } else {
+        }
+    }
+    s_i32_0 = l2;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    l4 = s_i32_0;
+    s_i32_0 = l4;
+    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+    'blk_2: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 1i32;
+            l5 = s_i32_0;
+            s_i32_0 = l4;
+            s_i32_1 = l1;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_1, host);
+            vm.exit_call();
+            let __t1 = __call_res?;
+            s_i32_1 = __t1;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, s_i32_0, s_i32_1, host);
+            vm.exit_call();
+            let __t2 = __call_res?;
+            s_i32_0 = __t2;
+            l6 = s_i32_0;
+            s_i32_0 = 0i32;
+            l7 = s_i32_0;
+            s_i32_0 = 12i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, s_i32_0, host);
+            vm.exit_call();
+            let __t3 = __call_res?;
+            s_i32_0 = __t3;
+            l8 = s_i32_0;
+            s_i32_0 = l8;
+            s_i32_1 = l5;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l8;
+            s_i32_1 = l6;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l8;
+            s_i32_1 = l7;
+            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+            s_i32_0 = l8;
+        } else {
+            s_i32_0 = 1i32;
+            l9 = s_i32_0;
+            s_i32_0 = l4;
+            l10 = s_i32_0;
+            s_i32_0 = 0i32;
+            l11 = s_i32_0;
+            s_i32_0 = 12i32;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, s_i32_0, host);
+            vm.exit_call();
+            let __t4 = __call_res?;
+            s_i32_0 = __t4;
+            l12 = s_i32_0;
+            s_i32_0 = l12;
+            s_i32_1 = l9;
+            ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
+            s_i32_0 = l12;
+            s_i32_1 = l10;
+            ops::i32_store(vm, 0, s_i32_0, 4u32, s_i32_1)?;
+            s_i32_0 = l12;
+            s_i32_1 = l11;
+            ops::i32_store8(vm, 0, s_i32_0, 8u32, s_i32_1)?;
+            s_i32_0 = l12;
+        }
+    }
+    l13 = s_i32_0;
+    s_i32_0 = l13;
+    return Ok(s_i32_0);
+    }
+
+    pub fn f_3594571ef794(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i64_0: i64 = 0i64;
+    let mut s_i32_1: i32 = 0i32;
+    let mut s_i64_1: i64 = 0i64;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l0;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    l2 = s_i32_0;
+    s_i32_0 = l1;
+    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+    l3 = s_i32_0;
+    'blk_1: {
+        'blk_2: loop {
+            vm.deduct_1(host)?;
+            s_i32_0 = l3;
+            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+            s_i64_0 = ops::i64_extend_i32_u(s_i32_0);
+            s_i64_1 = 0i64;
+            s_i32_0 = ops::i64_gt_u(s_i64_0, s_i64_1);
+            s_i32_0 = ops::i32_eqz(s_i32_0);
+            if s_i32_0 != 0 {
+                break 'blk_1;
+            }
+            s_i32_0 = l2;
+            s_i32_1 = l3;
+            vm.enter_call()?;
+            let __call_res = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, s_i32_1, host);
+            vm.exit_call();
+            let __t0 = __call_res?;
+            s_i32_0 = __t0;
+            l4 = s_i32_0;
+            s_i32_0 = l3;
+            l2 = s_i32_0;
+            s_i32_0 = l4;
+            s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
+            l3 = s_i32_0;
+            continue 'blk_2;
+            break 'blk_2;
+        }
+    }
+    s_i32_0 = 0i32;
+    s_i32_1 = l2;
+    let __t1 = s_i32_0;
+    let __t2 = s_i32_1;
+    return dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, __t1, __t2, host);
+    }
+
+    pub fn f_67329667d7fd(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    vm.deduct_1(host)?;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host);
+    vm.exit_call();
+    __call_res?;
+    s_i32_0 = l1;
+    vm.enter_call()?;
+    let __call_res = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, s_i32_0, host);
+    vm.exit_call();
+    let __t0 = __call_res?;
+    s_i32_0 = __t0;
+    s_i32_0 = ops::i32_eqz(s_i32_0);
+    l2 = s_i32_0;
+    s_i32_0 = l2;
     return Ok(s_i32_0);
     }
 
