@@ -542,10 +542,26 @@ vm_package_fixtures() {
     touch "$exchange_dir/.ctoolbox_workspace_root"
     cp "$repo_root/Cargo.toml" "$exchange_dir/Cargo.toml"
     cp "$repo_root/deny.toml" "$exchange_dir/deny.toml"
-    mkdir -p "$exchange_dir/src/formats/dcdata"
+    mkdir -p "$exchange_dir/src/formats/dcdata/stagel3" "$exchange_dir/src/formats/dcdata/syntax"
     cp -r "$repo_root/src/formats/dcdata/data-src" "$exchange_dir/src/formats/dcdata/"
     cp -r "$repo_root/src/formats/dcdata/format_spec" "$exchange_dir/src/formats/dcdata/"
     cp "$repo_root/src/formats/dcdata/dc.generated.rs" "$exchange_dir/src/formats/dcdata/"
+    if [[ -f "$repo_root/src/formats/dcdata/stagel3/stager_host_bridge.generated.rs" ]]; then
+        cp "$repo_root/src/formats/dcdata/stagel3/stager_host_bridge.generated.rs" "$exchange_dir/src/formats/dcdata/stagel3/"
+    fi
+    if [[ -f "$repo_root/src/formats/dcdata/syntax/role.generated.rs" ]]; then
+        cp "$repo_root/src/formats/dcdata/syntax/role.generated.rs" "$exchange_dir/src/formats/dcdata/syntax/"
+    fi
+    if [[ -f "$repo_root/src/formats/stagel/stagel3/stage1_compiler.generated.rs" ]]; then
+        mkdir -p "$exchange_dir/src/formats/stagel/stagel3"
+        cp "$repo_root/src/formats/stagel/stagel3/stage1_compiler.generated.rs" "$exchange_dir/src/formats/stagel/stagel3/"
+    fi
+    mkdir -p "$exchange_dir/src/formats/utilities"
+    for gf in encoding.generated.rs extension_data.generated.rs; do
+        if [[ -f "$repo_root/src/formats/utilities/$gf" ]]; then
+            cp "$repo_root/src/formats/utilities/$gf" "$exchange_dir/src/formats/utilities/"
+        fi
+    done
     mkdir -p "$exchange_dir/assets/data"
     cp -r "$repo_root/assets/data/graph" "$exchange_dir/assets/data/"
     if [[ -d "$repo_root/assets/data/graph-bundles" ]]; then
