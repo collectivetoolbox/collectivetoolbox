@@ -49,7 +49,7 @@ use std/formats/dcdata/graph_client:
 
 : Single graph-resident StageL/StageR declaration item.
 : @dc l8589992784
-struct graphDeclItem:
+pub struct graphDeclItem:
     dc/subj.
     u128/subjId.
     b/isStager.
@@ -65,7 +65,7 @@ struct graphDeclItem:
 
 : Bundled StageL/StageR module with namespace, uses, and items.
 : @dc l8589992785
-struct bundledMod:
+pub struct bundledMod:
     b/isStager.
     b/isCaller.
     b/wasPub.
@@ -84,7 +84,7 @@ struct bundledMod:
 
 : Result of scanning a caller module token stream.
 : @dc l8589992786
-struct scanModRes: b/ok l/bundledMod/mods.
+pub struct scanModRes: b/ok l/bundledMod/mods.
 
 : Mapping from a defined Dc ID to its owning module index.
 : @dc l8589994024
@@ -93,11 +93,15 @@ struct dcOwner: u128/id u64/modIdx.
 : Loads active declarations for a namespace (`segs`) into `(sl3Mod,
 : sr3Mod)`.
 : @dc l8589992787
-struct loadNsRes: capClient/cli b/ok l/bundledMod/mods l/dc/errTokens.
+pub struct loadNsRes:
+    capClient/cli.
+    b/ok.
+    l/bundledMod/mods.
+    l/dc/errTokens.
 
 : Result of resolving an entity's namespace path segments.
 : @dc l8589992788
-struct resolveNsSegsRes:
+pub struct resolveNsSegsRes:
     capClient/cli.
     b/ok.
     b/found.
@@ -143,7 +147,7 @@ v/l/l/u8/splitNsKey l/u8/nsKey
 
 : Reads slash-delimited file/namespace path segments at `pos`.
 : @dc l8589992853
-v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
+pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
     const u64/n len /tokens.
     let u64/p skipAllComments /tokens /pos.
     if
@@ -226,7 +230,7 @@ v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
 : `516 f228`,
 : `2` = omit `516 f228`).
 : @dc l8589992854
-v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
+pub v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
         u8/segMode u8/hdrMode
     let buf/dc/out bufNew dc: u64:32.
     bufPush /out dc:511.
@@ -274,7 +278,7 @@ v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
 : FilePath
 : encodings.
 : @dc l8589992855
-v/capU128ListRes/findFilePathContextNodes capClient/cli l/l/u8/segs
+pub v/capU128ListRes/findFilePathContextNodes capClient/cli l/l/u8/segs
     const v/l/l/u128/expandCombos l/l/u128/perSeg
         let l/l/u128/acc l/l/u128: l/u128: } }.
         foreach l/u128/choices: /perSeg
@@ -338,9 +342,9 @@ v/capU128ListRes/findFilePathContextNodes capClient/cli l/l/u8/segs
         errTokens: l/dc: }
     }.
 
-: Reads `[255]? <atom>` in Token-Dc encoding (`decode.rs:658`).
+: Reads `[255 | 2239 255?]? <atom>` in Token-Dc encoding.
 : @dc l8589992856
-v/option/u128Step/readTokAtom l/dc/tokens u64/pos
+pub v/option/u128Step/readTokAtom l/dc/tokens u64/pos
     const u64/n len /tokens.
     if ge /pos /n } return option/u128Step:none.
     const dc/tok dcAtOr /tokens /pos dc:0.
@@ -353,6 +357,25 @@ v/option/u128Step/readTokAtom l/dc/tokens u64/pos
                     val: u128FromDc dcAtOr /tokens /p1 dc:0
                     nextPos: wrapAdd /p1 u64:1
                 }.
+    if eq /tok dc:2239
+        const u64/p1 wrapAdd /pos u64:1.
+        if ge /p1 /n } return option/u128Step:none.
+        const dc/nx dcAtOr /tokens /p1 dc:0.
+        if eq /nx dc:255
+            const u64/p2 wrapAdd /pos u64:2.
+            if ge /p2 /n } return option/u128Step:none.
+            return
+                option/u128Step:some
+                    structNew u128Step:
+                        val: u128FromDc dcAtOr /tokens /p2 dc:0
+                        nextPos: wrapAdd /p2 u64:1
+                    }.
+        return
+            option/u128Step:some
+                structNew u128Step:
+                    val: u128FromDc /nx
+                    nextPos: wrapAdd /p1 u64:1
+                }.
     option/u128Step:some
         structNew u128Step:
             val: u128FromDc /tok
@@ -361,7 +384,7 @@ v/option/u128Step/readTokAtom l/dc/tokens u64/pos
 
 : Reads an optional escaped atom token at `pos`.
 : @dc l8589992857
-v/option/u128Step/readTokOptAtom l/dc/tokens u64/pos
+pub v/option/u128Step/readTokOptAtom l/dc/tokens u64/pos
     if
         and
             lt /pos len /tokens
@@ -376,7 +399,7 @@ v/option/u128Step/readTokOptAtom l/dc/tokens u64/pos
 
 : Skips a Token-Dc type expression starting at `pos`.
 : @dc l8589992859
-v/u64/skipTokenDcType l/dc/tokens u64/pos
+pub v/u64/skipTokenDcType l/dc/tokens u64/pos
     const u64/n len /tokens.
     let u64/i /pos.
     let u64/need u64:1.
@@ -423,19 +446,35 @@ v/u64/skipTokenDcType l/dc/tokens u64/pos
         set /need wrapSub /need u64:1.
     /i.
 
+: Advances past a `Dc 255` or `Dc 2239` atom escape at `pos`.
+v/u64/skipEscapedAtomAt l/dc/tokens u64/pos u64/limit
+    const u32/sid dcShortId dcAtOr /tokens /pos dc:0.
+    const u64/p1 wrapAdd /pos u64:1.
+    const u64/step
+        if
+            and
+                eq /sid u32:2239
+                and
+                    lt /p1 /limit
+                    eq dcShortId dcAtOr /tokens /p1 dc:0 } } u32:255
+            u64:3
+        else
+            u64:2.
+    const u64/nx wrapAdd /pos /step.
+    if gt /nx /limit } /limit /nx.
+
 : Scans Token-Dc stream `tokens[start..end]` (stopping before module
 : end) for
 : external Dc symbol references (returns `l/u128`, raw global Dc IDs).
 : @dc l8589992860
-v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
+pub v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
     let buf/u128/refs bufNew u128: u64:16.
     let u64/i /start.
     while lt /i /end
         const dc/t dcAtOr /tokens /i dc:0.
         const u32/sid dcShortId /t.
-        if eq /sid u32:255
-            set /i wrapAdd /i u64:2.
-            if gt /i /end } set /i /end.
+        if or eq /sid u32:255 } eq /sid u32:2239
+            set /i skipEscapedAtomAt /tokens /i /end.
             continue.
         if
             or
@@ -628,9 +667,8 @@ v/b/tokensRawRangeHas2577 l/dc/tokens u64/start u64/end
     let u64/i /start.
     while lt /i /end
         const u32/sid dcShortId dcAtOr /tokens /i dc:0.
-        if eq /sid u32:255
-            set /i wrapAdd /i u64:2.
-            if gt /i /end } set /i /end.
+        if or eq /sid u32:255 } eq /sid u32:2239
+            set /i skipEscapedAtomAt /tokens /i /end.
             continue.
         if eq /sid u32:2577 } return true.
         if
@@ -661,9 +699,8 @@ v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
     let u64/i skipAllComments /tokens /start.
     while lt /i /end
         const u32/sid dcShortId dcAtOr /tokens /i dc:0.
-        if eq /sid u32:255
-            set /i wrapAdd /i u64:2.
-            if gt /i /end } set /i /end.
+        if or eq /sid u32:255 } eq /sid u32:2239
+            set /i skipEscapedAtomAt /tokens /i /end.
             continue.
         if
             or
@@ -702,6 +739,12 @@ v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
                 set /p field /idr u32:2.
             while lt /p /end
                 set /p skipAllComments /tokens /p.
+                if ge /p /end } break.
+                const u32/psid dcShortId dcAtOr /tokens /p dc:0.
+                if eq /psid u32:274
+                    set /p skipAllComments /tokens wrapAdd /p u64:1.
+                elif ne /psid u32:2205
+                    break.
                 if
                     or
                         ge /p /end
@@ -786,8 +829,8 @@ v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
 : detecting StageR
 : constructs too.
 : @dc l8589992863
-v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens u64/start
-        u64/end
+pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
+        u64/start u64/end
     let buf/u128/locs bufNew u128: u64:8.
     let b/usesStager false.
     let b/prevWasDc6 false.
@@ -795,9 +838,9 @@ v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens u64/start
     while lt /i /end
         const dc/t dcAtOr /tokens /i dc:0.
         const u32/sid dcShortId /t.
-        if eq /sid u32:255
-            set /i wrapAdd /i u64:2.
-            if gt /i /end } set /i /end.
+        if or eq /sid u32:255 } eq /sid u32:2239
+            if eq /sid u32:2239 } set /usesStager true.
+            set /i skipEscapedAtomAt /tokens /i /end.
             set /prevWasDc6 false.
             continue.
         if
@@ -902,6 +945,12 @@ v/l/dc/stripRoutineTestBlocks l/dc/tokens
     set /p field /idr u32:2.
     while lt /p /n
         set /p skipAllComments /tokens /p.
+        if ge /p /n } break.
+        const dc/ptok dcAtOr /tokens /p dc:0.
+        if eq /ptok dc:274
+            set /p skipAllComments /tokens wrapAdd /p u64:1.
+        elif ne /ptok dc:2205
+            break.
         if or ge /p /n } ne dcAtOr /tokens /p dc:0 } dc:2205
             break.
         set /p skipTokenDcType /tokens wrapAdd /p u64:1.
@@ -1181,7 +1230,7 @@ v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos b/isCaller
 
 : Scans a caller StageL/StageR module token stream.
 : @dc l8589992866
-v/scanModRes/parseCallerModuleStream l/dc/tokens
+pub v/scanModRes/parseCallerModuleStream l/dc/tokens
     let buf/bundledMod/mods bufNew bundledMod: u64:4.
     let u64/p u64:0.
     const u64/n len /tokens.
@@ -1479,7 +1528,7 @@ v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
 
 : Loads all graph-resident StageL/StageR modules for a namespace.
 : @dc l8589992873
-v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
+pub v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
         b/allowStager
     let capClient/curCli /cli.
     const l/u8/nsKey joinNsSegs /segs.
@@ -1716,7 +1765,7 @@ v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
 
 : Resolves the declaring namespace path segments for `subj`.
 : @dc l8589992874
-v/resolveNsSegsRes/resolveEntityNamespace capClient/cli dc/subj
+pub v/resolveNsSegsRes/resolveEntityNamespace capClient/cli dc/subj
     let capClient/curCli /cli.
     const capPropListRes/identQ
         queryMultiProperty /curCli /subj dc:574.
@@ -1944,8 +1993,10 @@ v/bundledMod/mergeBundledModGroup bundledMod/base l/bundledMod/extras
     foreach u128/rd: field /base refDcs:
         set /refSet u128SetInsert /refSet /rd.
     let b/hasBuf field /base hasBuf:.
+    let b/isSr field /base isStager:.
     foreach bundledMod/ex: /extras
         if field /ex hasBuf: } set /hasBuf true.
+        if field /ex isStager: } set /isSr true.
         bufExtend /itemsBuf field /ex items:.
         foreach l/u8/uk: field /ex useKeys:
             set /useKeysSet appendUniqueU8Seq /useKeysSet /uk.
@@ -1959,7 +2010,7 @@ v/bundledMod/mergeBundledModGroup bundledMod/base l/bundledMod/extras
                 set /refSet u128SetInsert /refSet /rd.
                 bufPush /refBuf /rd.
     structNew bundledMod:
-        isStager: field /base isStager:
+        isStager: and not /hasBuf } /isSr
         isCaller: field /base isCaller:
         wasPub: field /base wasPub:
         hasBuf: /hasBuf
@@ -2488,6 +2539,47 @@ v/l/l/b/computeModReachMatrix l/bundledMod/postMods
         set /rs wrapAdd /rs u64:1.
     bufFreeze /reachBuf.
 
+: Promotes non-`hasBuf` dependency modules that transitively reach any
+: StageR module to `isStager = true` when `allowStager` is enabled.
+v/l/bundledMod/promoteTransitiveStagerMods l/bundledMod/mods
+    const u64/n len /mods.
+    const l/l/b/reachMat computeModReachMatrix /mods.
+    let buf/bundledMod/out bufNew bundledMod: /n.
+    let u64/i u64:0.
+    while lt /i /n
+        match get /mods /i
+            case some bundledMod/m:
+                if or field /m isStager: } field /m hasBuf:
+                    bufPush /out /m.
+                else
+                    const l/b/row
+                        match get /reachMat /i
+                            case some l/b/r: /r.
+                            case none: l/b: }.
+                    let b/reachesSr false.
+                    let u64/j u64:0.
+                    while lt /j /n
+                        const b/canReach
+                            match get /row /j
+                                case some b/b: /b.
+                                case none: false.
+                        if /canReach
+                            match get /mods /j
+                                case some bundledMod/mj:
+                                    if field /mj isStager:
+                                        set /reachesSr true.
+                                        break.
+                                case none: nop.
+                        set /j wrapAdd /j u64:1.
+                    bufPush /out
+                        if /reachesSr
+                            with /m isStager: true
+                        else
+                            /m.
+            case none: nop.
+        set /i wrapAdd /i u64:1.
+    bufFreeze /out.
+
 : Phase 2: Condenses strongly connected components on surviving
 : modules (`<= 1`
 : real namespace per SCC).
@@ -2750,7 +2842,12 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
         absorbPrivateGraphHelpers /callerMods
             field /tr u32:1
             /depList.
-    const l/bundledMod/finalMods condenseBundledModSccs /postMods.
+    const l/bundledMod/promotedMods
+        if /allowStager
+            promoteTransitiveStagerMods /postMods
+        else
+            /postMods.
+    const l/bundledMod/finalMods condenseBundledModSccs /promotedMods.
     const l/dc/bundled
         renderAndTopoEmitBundledMods /callerMods
             /finalMods
@@ -2951,9 +3048,7 @@ pub v/l/dc/buildStageLConverterEntryModule dc/converterDc
     : 316 270
     : "input" 271 2212`)
     bufPush /out dc:2211.
-    if or eq /converterDc dc:255 } eq /converterDc dc:270
-        bufPush /out dc:255.
-    bufPush /out /converterDc.
+    bufExtend /out tokAtomDc /converterDc.
     bufPush /out dc:2202.
     bufPush /out dc:316.
     bufPush /out dc:270.

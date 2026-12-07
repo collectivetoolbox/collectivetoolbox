@@ -791,7 +791,11 @@ pub v/b/isStageRShortU32 u32/sid b/treatLit260AsStageR
     if and ge /sid u32:2549 } le /sid u32:2572 } } return true.
     if and ge /sid u32:2609 } le /sid u32:2615 } } return true.
     if and ge /sid u32:2674 } le /sid u32:2679 } } return true.
-    if or eq /sid u32:264 } eq /sid u32:640 } } return true.
+    if
+        or
+            eq /sid u32:264
+            or eq /sid u32:274 } eq /sid u32:640
+        return true.
     and /treatLit260AsStageR eq /sid u32:260.
 
 : Returns true iff format Dc `fid` is a StageR-only type token.
@@ -818,6 +822,7 @@ pub v/b/rawTokensHaveStageRMarker l/dc/tokens
             if gt /i /n } set /i /n.
             set /prevWasDc6 false.
             continue.
+        if eq /sid u32:2239 } return true.
         if
             or
                 or eq /sid u32:246 } eq /sid u32:247
@@ -868,8 +873,23 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
     if and ne /openSid /noRegionId } ne /closeSid /noRegionId
         while and lt /i /n } gt /depth u64:0
             const u32/tsid dcShortId dcAtOr /tokens /i dc:0.
-            if or eq /tsid u32:255 } eq /tsid u32:2239
+            if eq /tsid u32:255
                 set /i wrapAdd /i u64:2.
+                if gt /i /n } set /i /n.
+                continue.
+            if eq /tsid u32:2239
+                const u64/i1 wrapAdd /i u64:1.
+                const u64/step
+                    if
+                        and
+                            lt /i1 /n
+                            eq
+                                dcShortId dcAtOr /tokens /i1 dc:0
+                                u32:255
+                        u64:3
+                    else
+                        u64:2.
+                set /i wrapAdd /i /step.
                 if gt /i /n } set /i /n.
                 continue.
             if eq /tsid /openSid
@@ -881,8 +901,21 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
     while and lt /i /n } gt /depth u64:0
         const dc/t dcAtOr /tokens /i dc:0.
         const u32/tsid dcShortId /t.
-        if or eq /tsid u32:255 } eq /tsid u32:2239
+        if eq /tsid u32:255
             set /i wrapAdd /i u64:2.
+            if gt /i /n } set /i /n.
+            continue.
+        if eq /tsid u32:2239
+            const u64/i1 wrapAdd /i u64:1.
+            const u64/step
+                if
+                    and
+                        lt /i1 /n
+                        eq dcShortId dcAtOr /tokens /i1 dc:0 } } u32:255
+                    u64:3
+                else
+                    u64:2.
+            set /i wrapAdd /i /step.
             if gt /i /n } set /i /n.
             continue.
         if eq /t /openTok

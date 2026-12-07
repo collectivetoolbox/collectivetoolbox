@@ -38,7 +38,7 @@ use std/formats/dcstring/converter_chain:
 
 : Builds a minimal WASM program that emits static `outDcs`.
 : @dc l8590004225
-v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
+pub v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
     test
         in l/dc: }
         out l/dc: dc:1927 dc:648 dc:1928 }

@@ -361,3 +361,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Design and implement GUI drawing primitives, styling/shaping (`Cf` format characters such as ZWJ/BiDi controls are currently rejected with other `C*`/`!C*` controls except `U+0085`), dimensionality-reduction document transformations (e.g. flattening 3D/higher-dimensional coordinates to 2D), and non-teletype render targets (`Videoterminal`, `Web`, `Raster`, `Vector`, `Print`, VR).
 
 - stager_runner.rs looks like it has a lot of logic that should be ported to StageR implementations in the graph, and it should become a trivial wrapper that is just responsible for the native filesystem operations.
+
+- Lot of bare Dc-number-as-integer in StageL/R code. Should use same const generator to a module as dc.generated.rs, but to a generated StageL/R module, and then import them.
+

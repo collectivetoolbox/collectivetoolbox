@@ -22,7 +22,7 @@
 : System-graph format converter discovery, shortest-path BFS,
 : and Option B `Dc 1940` multi-step converter chain execution.
 ns std/formats/dcstring/converter_chain.
-use std/dctf: dcShortId }.
+use std/dctf: dcShortId encodeDcStream }.
 use std/utilities/seq:
     dcAtOr listContainsU128 emptyU128Set u128SetContains u128SetInsert
     isSysRegionId
@@ -37,13 +37,17 @@ use std/formats/dcdata/graph_client:
     capPropListRes queryNodeRaw queryNodeExpanded
     queryNodesByExactTokens queryTriples isDirectStatementPresent
     queryMultiProperty hasEntityClassDef collectEquivClass
-    resolveStageLOrRDecomp resolveWasmDecomp
+    resolveStageLOrRDecomp resolveWasmDecomp expandWasmTokens
     execPureWasmBytesToRawBytes execPureWasmToRawBytes
     execPureWasmBytesStep execPureWasmStep
 }.
 use std/formats/dcstring/bundler:
     bundleDcModuleDeps prependStage0KvMap
     buildStageLConverterEntryModule
+}.
+use std/formats/dcstring/bundler_entry:
+    buildStageRBytesEntryModule buildStageRDcsEntryModule
+    verifyStdDcsExports inspectStandaloneGraphRoutine
 }.
 
 : Single converter step `(src, dst, routineDc, isStageL, ...)`.
@@ -802,19 +806,12 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
         errTokens: l/dc: }
     }.
 
-: Compiles a StageL converter `step` via the active `2192 -> 1927`
-: WASM
-: converter and runs it on `hopInput`.
-: @dc l8590005249
-pub v/tup: capCallRes l/convStep }/execStageLConverterStep
-        capClient/cliIn convStep/step l/dc/hopInput l/convStep/chain
-        l/convStep/poolIn
+: Finds the active `2192 -> 1927` (`StageL 3 -> WASM`) WASM converter
+: body in `chain` or `poolIn`.
+v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findStageLToWasmStep
+        capClient/cliIn l/convStep/chain l/convStep/poolIn
     let capClient/cli /cliIn.
-    let l/convStep/allStepsPool /poolIn.
-    let b/hasS2W false.
-    let b/hasS2wRaw false.
-    let l/dc/s2wProg l/dc: }.
-    let l/u8/s2wRawBytes b"".
+    let l/convStep/pool /poolIn.
     foreach convStep/cs: /chain
         if
             and
@@ -824,58 +821,303 @@ pub v/tup: capCallRes l/convStep }/execStageLConverterStep
                     and
                         eq dcShortId field /cs src: } } u32:2192
                         eq dcShortId field /cs dst: } } u32:1927
-            set /hasS2W true.
-            set /hasS2wRaw field /cs hasRawWasm:.
-            set /s2wProg field /cs bodyTokens:.
-            set /s2wRawBytes field /cs rawWasmBytes:.
-            break.
-    if not /hasS2W
-        if eq len /allStepsPool } u64:0
-            const convListRes/s2wSteps
-                listAllActiveConverterSteps /cli.
-            set /cli field /s2wSteps cli:.
-            if not field /s2wSteps ok:
+            return
+                tupNew:
+                    /cli
+                    true
+                    true
+                    field /cs hasRawWasm:
+                    field /cs bodyTokens:
+                    field /cs rawWasmBytes:
+                    l/dc: }
+                    /pool
+                }.
+    if eq len /pool } u64:0
+        const convListRes/s2wSteps listAllActiveConverterSteps /cli.
+        set /cli field /s2wSteps cli:.
+        if not field /s2wSteps ok:
+            return
+                tupNew:
+                    /cli
+                    false
+                    false
+                    false
+                    l/dc: }
+                    b""
+                    field /s2wSteps errTokens:
+                    /pool
+                }.
+        set /pool field /s2wSteps steps:.
+    foreach convStep/cs: /pool
+        if
+            and
+                eq dcShortId field /cs src: } } u32:2192
+                eq dcShortId field /cs dst: } } u32:1927
+            const wasmDecompRes/wb
+                resolveWasmDecomp /cli field /cs subj:.
+            set /cli field /wb cli:.
+            if eq field /wb tag: } u8:2
                 return
                     tupNew:
-                        structNew capCallRes:
-                            cli: /cli
-                            ok: false
-                            payload: field /s2wSteps errTokens:
-                        }
-                        /allStepsPool
+                        /cli
+                        false
+                        false
+                        false
+                        l/dc: }
+                        b""
+                        field /wb payload:
+                        /pool
                     }.
-            set /allStepsPool field /s2wSteps steps:.
-        foreach convStep/cs: /allStepsPool
-            if
-                and
-                    eq dcShortId field /cs src: } } u32:2192
-                    eq dcShortId field /cs dst: } } u32:1927
-                const wasmDecompRes/wb
-                    resolveWasmDecomp /cli field /cs subj:.
-                set /cli field /wb cli:.
-                if eq field /wb tag: } u8:2
-                    return
-                        tupNew:
-                            structNew capCallRes:
-                                cli: /cli
-                                ok: false
-                                payload: field /wb payload:
-                            }
-                            /allStepsPool
-                        }.
-                if eq field /wb tag: } u8:1
-                    set /hasS2W true.
-                    set /hasS2wRaw field /wb hasRawWasm:.
-                    set /s2wProg field /wb payload:.
-                    set /s2wRawBytes field /wb rawWasmBytes:.
-                    break.
-    if not /hasS2W
+            if eq field /wb tag: } u8:1
+                return
+                    tupNew:
+                        /cli
+                        true
+                        true
+                        field /wb hasRawWasm:
+                        field /wb payload:
+                        field /wb rawWasmBytes:
+                        l/dc: }
+                        /pool
+                    }.
+    tupNew:
+        /cli true false false l/dc: } b"" l/dc: } /pool
+    }.
+
+: Resolves or compiles `routineDc` (`.WASM`, StageL 3, or StageR 3) in
+: `cliIn` into raw DcTF-encoded `Dc 1927 .. Dc 1928` WASM program bytes
+: (`tag = 0` absent, `1` compiled, `2` capability/compile error).
+pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineToWasmBytes
+        capClient/cliIn dc/routineDc l/convStep/chain l/convStep/poolIn
+    let capClient/cli /cliIn.
+    let l/convStep/pool /poolIn.
+    const wasmDecompRes/wb resolveWasmDecomp /cli /routineDc.
+    set /cli field /wb cli:.
+    if eq field /wb tag: } u8:2
         return
             tupNew:
-                structNew capCallRes:
+                structNew capRawBytesRes:
                     cli: /cli
                     ok: false
-                    payload:
+                    rawBytes: b""
+                    errTokens: field /wb payload:
+                }
+                u8:2
+                /pool
+            }.
+    if eq field /wb tag: } u8:1
+        if field /wb hasRawWasm:
+            return
+                tupNew:
+                    structNew capRawBytesRes:
+                        cli: /cli
+                        ok: true
+                        rawBytes: field /wb rawWasmBytes:
+                        errTokens: l/dc: }
+                    }
+                    u8:1
+                    /pool
+                }.
+        const capCallRes/exp expandWasmTokens /cli field /wb payload:.
+        set /cli field /exp cli:.
+        if not field /exp ok:
+            return
+                tupNew:
+                    structNew capRawBytesRes:
+                        cli: /cli
+                        ok: false
+                        rawBytes: b""
+                        errTokens: field /exp payload:
+                    }
+                    u8:2
+                    /pool
+                }.
+        return
+            tupNew:
+                structNew capRawBytesRes:
+                    cli: /cli
+                    ok: true
+                    rawBytes: encodeDcStream field /exp payload:
+                    errTokens: l/dc: }
+                }
+                u8:1
+                /pool
+            }.
+    const tup: capClient b u8 l/dc }/ir
+        inspectStandaloneGraphRoutine /cli /routineDc.
+    set /cli field /ir u32:0.
+    if not field /ir u32:1
+        return
+            tupNew:
+                structNew capRawBytesRes:
+                    cli: /cli
+                    ok: false
+                    rawBytes: b""
+                    errTokens: field /ir u32:3
+                }
+                u8:2
+                /pool
+            }.
+    const u8/rKind field /ir u32:2.
+    if eq /rKind u8:0
+        return
+            tupNew:
+                structNew capRawBytesRes:
+                    cli: /cli
+                    ok: true
+                    rawBytes: b""
+                    errTokens: l/dc: }
+                }
+                u8:0
+                /pool
+            }.
+    let l/dc/sl3Entry l/dc: }.
+    if eq /rKind u8:1
+        set /sl3Entry buildStageLConverterEntryModule /routineDc.
+    else
+        let l/dc/srEntry l/dc: }.
+        if eq /rKind u8:2
+            set /srEntry buildStageRBytesEntryModule /routineDc.
+        else
+            const capBoolRes/expOk verifyStdDcsExports /cli.
+            set /cli field /expOk cli:.
+            if not field /expOk ok:
+                return
+                    tupNew:
+                        structNew capRawBytesRes:
+                            cli: /cli
+                            ok: false
+                            rawBytes: b""
+                            errTokens: field /expOk errTokens:
+                        }
+                        u8:2
+                        /pool
+                    }.
+            if not field /expOk val:
+                return
+                    tupNew:
+                        structNew capRawBytesRes:
+                            cli: /cli
+                            ok: false
+                            rawBytes: b""
+                            errTokens:
+                                errRecord
+                                    concat
+                                        b"std//dcs missing decodeDcsDc"
+                                        b"tf or encodeDcsDctf"
+                        }
+                        u8:2
+                        /pool
+                    }.
+            set /srEntry buildStageRDcsEntryModule /routineDc.
+        const convListRes/dirSr
+            findDirectOneHopConverter /cli l/u128: u128:1116333 } dc:2192.
+        set /cli field /dirSr cli:.
+        if not field /dirSr ok:
+            return
+                tupNew:
+                    structNew capRawBytesRes:
+                        cli: /cli
+                        ok: false
+                        rawBytes: b""
+                        errTokens: field /dirSr errTokens:
+                    }
+                    u8:2
+                    /pool
+                }.
+        let l/convStep/srChain field /dirSr steps:.
+        if eq len /srChain } u64:0
+            if eq len /pool } u64:0
+                const convListRes/allSteps listAllActiveConverterSteps /cli.
+                set /cli field /allSteps cli:.
+                if not field /allSteps ok:
+                    return
+                        tupNew:
+                            structNew capRawBytesRes:
+                                cli: /cli
+                                ok: false
+                                rawBytes: b""
+                                errTokens: field /allSteps errTokens:
+                            }
+                            u8:2
+                            /pool
+                        }.
+                set /pool field /allSteps steps:.
+            const convListRes/chSr
+                findShortestConverterChain /cli
+                    /pool
+                    l/u128: u128:1116333 }
+                    dc:2192.
+            set /cli field /chSr cli:.
+            if not field /chSr ok:
+                return
+                    tupNew:
+                        structNew capRawBytesRes:
+                            cli: /cli
+                            ok: false
+                            rawBytes: b""
+                            errTokens: field /chSr errTokens:
+                        }
+                        u8:2
+                        /pool
+                    }.
+            set /srChain field /chSr steps:.
+        if eq len /srChain } u64:0
+            return
+                tupNew:
+                    structNew capRawBytesRes:
+                        cli: /cli
+                        ok: false
+                        rawBytes: b""
+                        errTokens:
+                            errRecord
+                                concat
+                                    b"No active StageR 3 -> StageL 3 "
+                                    b"converter in snapshot"
+                    }
+                    u8:2
+                    /pool
+                }.
+        const capCallRes/lowRes
+            execConverterChain /cli /srEntry /srChain /pool.
+        set /cli field /lowRes cli:.
+        if not field /lowRes ok:
+            return
+                tupNew:
+                    structNew capRawBytesRes:
+                        cli: /cli
+                        ok: false
+                        rawBytes: b""
+                        errTokens: field /lowRes payload:
+                    }
+                    u8:2
+                    /pool
+                }.
+        set /sl3Entry field /lowRes payload:.
+    const tup: capClient b b b l/dc l/u8 l/dc l/convStep }/s2w
+        findStageLToWasmStep /cli /chain /pool.
+    set /cli field /s2w u32:0.
+    set /pool field /s2w u32:7.
+    if not field /s2w u32:1
+        return
+            tupNew:
+                structNew capRawBytesRes:
+                    cli: /cli
+                    ok: false
+                    rawBytes: b""
+                    errTokens: field /s2w u32:6
+                }
+                u8:2
+                /pool
+            }.
+    if not field /s2w u32:2
+        return
+            tupNew:
+                structNew capRawBytesRes:
+                    cli: /cli
+                    ok: false
+                    rawBytes: b""
+                    errTokens:
                         errRecord
                             concat
                                 concat
@@ -883,39 +1125,87 @@ pub v/tup: capCallRes l/convStep }/execStageLConverterStep
                                     b"verter found "
                                 b"in System graph snapshot"
                 }
-                /allStepsPool
+                u8:2
+                /pool
             }.
-    const l/dc/entryMod
-        buildStageLConverterEntryModule field /step subj:.
-    const capCallRes/eBun bundleDcModuleDeps /cli /entryMod false.
+    const capCallRes/eBun bundleDcModuleDeps /cli /sl3Entry false.
     set /cli field /eBun cli:.
-    if not field /eBun ok: } } return tupNew: /eBun /allStepsPool }.
+    if not field /eBun ok:
+        return
+            tupNew:
+                structNew capRawBytesRes:
+                    cli: /cli
+                    ok: false
+                    rawBytes: b""
+                    errTokens: field /eBun payload:
+                }
+                u8:2
+                /pool
+            }.
     const capCallRes/eKv prependStage0KvMap /cli field /eBun payload:.
     set /cli field /eKv cli:.
-    if not field /eKv ok: } } return tupNew: /eKv /allStepsPool }.
+    if not field /eKv ok:
+        return
+            tupNew:
+                structNew capRawBytesRes:
+                    cli: /cli
+                    ok: false
+                    rawBytes: b""
+                    errTokens: field /eKv payload:
+                }
+                u8:2
+                /pool
+            }.
     const capRawBytesRes/compRaw
-        if /hasS2wRaw
+        if field /s2w u32:3
             execPureWasmBytesToRawBytes /cli
-                /s2wRawBytes
+                field /s2w u32:5
                 field /eKv payload:.
         else
-            execPureWasmToRawBytes /cli /s2wProg field /eKv payload:.
-    set /cli field /compRaw cli:.
+            execPureWasmToRawBytes /cli
+                field /s2w u32:4
+                field /eKv payload:.
     if not field /compRaw ok:
+        return tupNew: /compRaw u8:2 /pool }.
+    tupNew: /compRaw u8:1 /pool }.
+
+: Compiles a StageL or StageR converter `step` and runs it on
+: `hopInput`.
+: @dc l8590005249
+pub v/tup: capCallRes l/convStep }/execStageLConverterStep
+        capClient/cliIn convStep/step l/dc/hopInput l/convStep/chain
+        l/convStep/poolIn
+    const tup: capRawBytesRes u8 l/convStep }/cr
+        compileGraphRoutineToWasmBytes /cliIn
+            field /step subj:
+            /chain
+            /poolIn.
+    const capRawBytesRes/compRaw field /cr u32:0.
+    const l/convStep/pool field /cr u32:2.
+    if ne field /cr u32:1 } u8:1
+        const l/dc/errT
+            if eq field /cr u32:1 } u8:2
+                field /compRaw errTokens:.
+            else
+                errRecord
+                    concat
+                        b"Converter step does not declare a compil"
+                        b"able routine".
         return
             tupNew:
                 structNew capCallRes:
-                    cli: /cli
+                    cli: field /compRaw cli:
                     ok: false
-                    payload: field /compRaw errTokens:
+                    payload: /errT
                 }
-                /allStepsPool
+                /pool
             }.
     const capCallRes/runRes
-        execPureWasmBytesStep /cli
+        execPureWasmBytesStep
+            field /compRaw cli:
             field /compRaw rawBytes:
             /hopInput.
-    tupNew: /runRes /allStepsPool }.
+    tupNew: /runRes /pool }.
 
 : Executes each converter step in `chain` sequentially via `Dc 1940`.
 : @dc l8590005250

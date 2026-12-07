@@ -62,12 +62,15 @@ pub struct capEntry: u64/reqHash l/dc/req l/dc/resp.
 : @dc l8589992773
 pub struct tripleRec: u128/stmtId dc/verb dc/subj dc/obj.
 
-: Capability client holding a 64-bucket query cache and watermark.
+: Capability client holding a 64-bucket query cache, watermark, and
+: optional active `Dc 1938` / `Dc 641` pin override.
 : @dc l8589992774
 pub struct capClient:
     l/l/capEntry/buckets.
     b/hasWatermark.
     u128/watermark.
+    b/hasPinOverride.
+    u128/pinOverride.
 
 : Result of a host capability call returning Dc tokens.
 : @dc l8589992775
@@ -243,11 +246,31 @@ v/l/l/capEntry/insertCapCache l/l/capEntry/buckets u64/reqHash
         case err error/_e: nop.
     bufFreeze /out.
 
+: Wraps `req` in `Dc 1938 (Dc 641 <pin>)` when `cli` carries a pin
+: override.
+pub v/l/dc/wrapReqWithClientPin capClient/cli l/dc/req
+    if not field /cli hasPinOverride: } } return /req.
+    const dc/pinDc dcFromU128 field /cli pinOverride:.
+    let buf/dc/out bufNew dc: wrapAdd len /req } u64:4.
+    bufPush /out dc:1938.
+    bufPush /out dc:641.
+    if
+        or
+            eq /pinDc dc:203
+            or
+                eq /pinDc dc:255
+                or eq /pinDc dc:616 } eq /pinDc dc:2239
+        bufPush /out dc:255.
+    bufPush /out /pinDc.
+    bufExtend /out /req.
+    bufFreeze /out.
+
 : Executes a capability request using `cli`'s query cache.
 : @dc l8589992822
 v/capCallRes/capCallCached capClient/cli l/dc/req
-    const u64/reqHash hashDcList /req.
-    match lookupCapCache field /cli buckets: } /reqHash /req
+    const l/dc/effReq wrapReqWithClientPin /cli /req.
+    const u64/reqHash hashDcList /effReq.
+    match lookupCapCache field /cli buckets: } /reqHash /effReq
         case some l/dc/resp:
             return
                 structNew capCallRes:
@@ -257,7 +280,7 @@ v/capCallRes/capCallCached capClient/cli l/dc/req
                 }.
         case none:
             const l/u8/respBytes
-                requestCapabilityBytes encodeDcStream /req.
+                requestCapabilityBytes encodeDcStream /effReq.
             if eq /respBytes b"/xf4/x90/x88/x86"
                 return
                     structNew capCallRes:
@@ -290,7 +313,7 @@ v/capCallRes/capCallCached capClient/cli l/dc/req
                     insertCapCache
                         field /cli buckets:
                         /reqHash
-                        /req
+                        /effReq
                         /resp.
             return
                 structNew capCallRes:
@@ -302,7 +325,9 @@ v/capCallRes/capCallCached capClient/cli l/dc/req
 : Executes a capability request directly without caching.
 : @dc l8589992823
 v/capCallRes/capCallUncached capClient/cli l/dc/req
-    const l/u8/respBytes requestCapabilityBytes encodeDcStream /req.
+    const l/dc/effReq wrapReqWithClientPin /cli /req.
+    const l/u8/respBytes
+        requestCapabilityBytes encodeDcStream /effReq.
     if eq /respBytes b"/xf4/x90/x88/x86"
         return
             structNew capCallRes:
@@ -1475,7 +1500,75 @@ pub v/capClient/emptyClient
         buckets: bufFreeze /bs
         hasWatermark: false
         watermark: /u128Zero
+        hasPinOverride: false
+        pinOverride: /u128Zero
     }.
+
+: Narrows `cliIn` monotonically to System-region snapshot `pinId`.
+pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
+    if not isSysRegionId /pinId
+        return
+            tupNew:
+                /cliIn
+                false
+                errRecord
+                    concat
+                        concat
+                            b"Invalid System-block most recent node "
+                            b"ID in Dc 641 "
+                        b"pin_description"
+            }.
+    const capU128ListRes/wmRes queryWatermark /cliIn.
+    const capClient/cli field /wmRes cli:.
+    if not field /wmRes ok:
+        return tupNew: /cli false field /wmRes errTokens: }.
+    if eq len field /wmRes ids: } } u64:0
+        return
+            tupNew:
+                /cli
+                false
+                errRecord
+                    concat
+                        b"Cannot resolve Dc 641 pin against an empty"
+                        b" System graph"
+            }.
+    match get field /wmRes ids: } u64:0
+        case some u128/wm:
+            if gt /pinId /wm
+                return
+                    tupNew:
+                        /cli
+                        false
+                        errRecord
+                            concat
+                                concat
+                                    b"Document pin Dc 641 exceeds ac"
+                                    b"tive pinned S"
+                                b"ystem graph snapshot"
+                    }.
+        case none: nop.
+    if
+        and
+            field /cli hasPinOverride:
+            eq field /cli pinOverride: } /pinId
+        return tupNew: /cli true l/dc: } }.
+    const capClient/pinned
+        with
+            with
+                with
+                    with /cli hasPinOverride: true
+                    pinOverride:
+                    /pinId
+                hasWatermark:
+                true
+            watermark:
+            /pinId.
+    tupNew: /pinned true l/dc: } }.
+
+: Preserves `outerCli`'s pin state while keeping `innerCli`'s cache.
+pub v/capClient/mergePinnedClientCache capClient/outerCli
+        capClient/innerCli
+    with /outerCli buckets: field /innerCli buckets:.
 
 : Queries the System graph's current watermark node ID.
 : @dc l8589992824
@@ -1589,8 +1682,9 @@ pub v/nodeRawBytesRes/queryNodeRawBytes capClient/cli u128/nodeId
     bufPush /reqBuf /idDc.
     bufPush /reqBuf dc:600.
     bufPush /reqBuf dc:618.
+    const l/dc/effReq wrapReqWithClientPin /cli bufFreeze /reqBuf.
     const l/u8/respBytes
-        requestCapabilityBytes encodeDcStream bufFreeze /reqBuf.
+        requestCapabilityBytes encodeDcStream /effReq.
     if eq /respBytes b"/xf4/x90/x84/xbc"
         return
             structNew nodeRawBytesRes:
@@ -2665,9 +2759,27 @@ pub v/capRawBytesRes/execPureWasmBytesToRawBytes capClient/cli
         l/u8/rawWasmBytes l/dc/childInput
     const l/u8/litBytes
         encodeDcStream tokEscapedLiteral dc:264 /childInput.
+    let l/u8/pinPrefixBytes b"".
+    if field /cli hasPinOverride:
+        const dc/pinDc dcFromU128 field /cli pinOverride:.
+        let buf/dc/pinDcs bufNew dc: u64:4.
+        bufPush /pinDcs dc:1938.
+        bufPush /pinDcs dc:641.
+        if
+            or
+                eq /pinDc dc:203
+                or
+                    eq /pinDc dc:255
+                    or eq /pinDc dc:616 } eq /pinDc dc:2239
+            bufPush /pinDcs dc:255.
+        bufPush /pinDcs /pinDc.
+        set /pinPrefixBytes encodeDcStream bufFreeze /pinDcs.
     let buf/u8/reqBuf
         bufNew u8:
-            wrapAdd u64:4 wrapAdd len /rawWasmBytes } len /litBytes.
+            wrapAdd
+                len /pinPrefixBytes
+                wrapAdd u64:4 wrapAdd len /rawWasmBytes } len /litBytes.
+    bufExtend /reqBuf /pinPrefixBytes.
     bufExtend /reqBuf b"/xf4/x90/x9e/x94".
     bufExtend /reqBuf /rawWasmBytes.
     bufExtend /reqBuf /litBytes.
@@ -3023,35 +3135,16 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
     const l/dc/normPinBody bufFreeze /pinCheck.
     match parsePinDescriptionAt /normPinBody u64:0
         case some u128Step/ps:
-            const capU128ListRes/wmRes queryWatermark /cli.
-            set /cli field /wmRes cli:.
-            if not field /wmRes ok:
+            const tup: capClient b l/dc }/pr
+                pinClientTo /cli field /ps val:.
+            set /cli field /pr u32:0.
+            if not field /pr u32:1
                 return
                     structNew capCallRes:
                         cli: /cli
                         ok: false
-                        payload: field /wmRes errTokens:
+                        payload: field /pr u32:2
                     }.
-            match get field /wmRes ids: } u64:0
-                case some u128/wm:
-                    if gt field /ps val: } /wm
-                        return
-                            structNew capCallRes:
-                                cli: /cli
-                                ok: false
-                                payload:
-                                    errRecord
-                                        concat
-                                            concat
-                                                b"Inner document D"
-                                                b"c 641 pin exc"
-                                            concat
-                                                concat
-                                                    b"eeds active "
-                                                    b"pinned System"
-                                                b" graph snapshot"
-                            }.
-                case none: nop.
             set /body
                 match slice /body field /ps nextPos: } len /body
                     case some l/dc/after: stripLeadingComments /after.
