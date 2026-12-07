@@ -44,6 +44,19 @@ pub struct BoilerplateViolation {
     pub mod_line: usize,
 }
 
+/// Canonical identifiers matched by [`TestModuleVisitor`] and [`may_have_findings`].
+const TESTS_MOD_IDENT: &str = "tests";
+const CFG_ATTR_IDENT: &str = "cfg";
+const TEST_CFG_TOKEN: &str = "test";
+
+/// Fast conservative precheck derived from [`TESTS_MOD_IDENT`], [`CFG_ATTR_IDENT`],
+/// and [`TEST_CFG_TOKEN`], used only to skip `syn::parse_file` on `.generated.rs` files.
+#[must_use]
+pub fn may_have_findings(content: &str) -> bool {
+    content.contains(TESTS_MOD_IDENT)
+        || (content.contains(CFG_ATTR_IDENT) && content.contains(TEST_CFG_TOKEN))
+}
+
 pub struct TestModuleVisitor<'a> {
     pub file_path: &'a Path,
     pub violations: Vec<BoilerplateViolation>,
@@ -51,16 +64,16 @@ pub struct TestModuleVisitor<'a> {
 
 impl<'ast> Visit<'ast> for TestModuleVisitor<'_> {
     fn visit_item_mod(&mut self, item_mod: &'ast syn::ItemMod) {
-        let is_tests_ident = item_mod.ident == "tests";
+        let is_tests_ident = item_mod.ident == TESTS_MOD_IDENT;
         let has_cfg_test = item_mod.attrs.iter().any(|attr| {
-            if attr.path().is_ident("cfg")
+            if attr.path().is_ident(CFG_ATTR_IDENT)
                 && let syn::Meta::List(ref list) = attr.meta
             {
                 let s = list.tokens.to_string();
                 if is_tests_ident {
-                    return s.contains("test");
+                    return s.contains(TEST_CFG_TOKEN);
                 }
-                return s.trim() == "test";
+                return s.trim() == TEST_CFG_TOKEN;
             }
             false
         });
@@ -313,8 +326,7 @@ pub fn run(workspace_root: &Path, do_fix: bool) -> Result<()> {
             format!("failed to read {}", file_path.display())
         })?;
 
-        // Quick substring check to avoid parsing files without test modules
-        if !content.contains("tests") && !content.contains("cfg(test)") {
+        if !may_have_findings(&content) {
             continue;
         }
 
@@ -365,5 +377,38 @@ pub fn run(workspace_root: &Path, do_fix: bool) -> Result<()> {
         bail!(
             "Found {total_violations} test boilerplate violations across {files_with_violations} files. Run `./scripts/lint-test-boilerplate --fix` to fix them automatically."
         );
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard repository test boilerplate"
+)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_may_have_findings_covers_tests_mod_and_spaced_cfg_test() {
+        let snippets = [
+            "mod tests { #[test] fn t() {} }",
+            "#[cfg( test )] mod custom_suite { #[test] fn t() {} }",
+        ];
+        for snippet in snippets {
+            let syntax = syn::parse_file(snippet).expect("valid snippet");
+            let v = check_file_ast(Path::new("src/example.rs"), &syntax);
+            assert!(!v.is_empty(), "expected violation on: {snippet}");
+            assert!(
+                may_have_findings(snippet),
+                "may_have_findings missed: {snippet}"
+            );
+        }
+        assert!(!may_have_findings("pub const TABLE: &[u32] = &[1, 2];"));
     }
 }

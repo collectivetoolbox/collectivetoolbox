@@ -62,14 +62,450 @@ pub fn should_skip_path(rel_path: &str) -> bool {
         || rel_path.contains("vendor")
 }
 
-/// Checks a single parsed Rust file AST for discarded `FormatLog` violations.
+/// Canonical `FormatLog` type identifier and wrapper `log` field identifier.
+const FORMAT_LOG_TYPE_NAME: &str = "FormatLog";
+const LOG_FIELD_IDENT: &str = "log";
+
+/// Seed wrapper types `(TypeName, PayloadFieldNames)` containing `pub log: FormatLog`.
+/// Workspace-wide struct/type-alias discovery automatically augments this set.
+const DEFAULT_WRAPPER_SPECS: &[(&str, &[&str])] = &[
+    ("ConversionOutput", &["result"]),
+    ("DcConversionResult", &["document"]),
+    ("DcExportResult", &["bytes"]),
+    ("StreamConversionReceipt", &["bytes_written"]),
+    ("StreamExportReceipt", &["bytes_written"]),
+];
+
+/// Naming conventions for functions returning `(..., FormatLog)` tuples, used
+/// alongside workspace-wide AST return-signature discovery.
+const DEFAULT_TUPLE_FN_PREFIXES: &[&str] =
+    &["dca_to_", "dca_from_", "dcmstring_to_"];
+const DEFAULT_TUPLE_FN_SUFFIXES: &[&str] = &["_with_log"];
+
+/// Core `(..., FormatLog)` tuple-returning function names seeded for standalone
+/// single-snippet checks; workspace runs also auto-discover all matching `fn`s.
+const DEFAULT_TUPLE_FN_NAMES: &[&str] = &[
+    "dcmm_to_dcmstring",
+    "dcmm_to_dcmstring_best_effort",
+    "dcmm_to_dcmstring_with_options",
+    "validate_and_copy_dcmm_stream_with_options",
+    "dc_to_format",
+    "dc_from_format",
+    "import_document",
+    "export_document",
+    "import_and_export",
+];
+
+/// Core conversion-wrapper-returning function names seeded for standalone
+/// single-snippet checks; workspace runs also auto-discover all matching `fn`s.
+const DEFAULT_WRAPPER_FN_NAMES: &[&str] = &[
+    "convert_bytes_to_dcmstring",
+    "convert_dcmstring_to_bytes",
+    "convert_file_to_dcmstring",
+    "convert_dcmstring_to_file",
+    "stream_file_to_dcmwriter",
+    "stream_reader_to_dcmwriter",
+    "stream_dcmfile_to_writer",
+    "stream_dcmreader_to_writer",
+    "dctext_to_dcstring",
+    "dcts_to_dcstring",
+    "dcal_to_dclist",
+    "dcal_to_dcstring",
+    "utf8_to_dclist",
+    "utf8_to_dcstring",
+    "ascii_to_dclist",
+    "ascii_to_dcstring",
+    "eite_to_dcstring",
+    "dcarray_to_dclist",
+    "dcarray_to_dcstring",
+    "dclist_to_dcarray",
+    "dcstring_to_dcarray",
+];
+
+/// Core `FormatLog` inspection/reporting methods (`&self` / `self`), augmented
+/// automatically from `impl FormatLog` blocks during workspace discovery.
+const DEFAULT_CONSUMING_METHODS: &[&str] = &[
+    "auto_log",
+    "format_all",
+    "format_errors",
+    "format_warnings",
+    "format_debug",
+    "get_errors",
+    "get_warnings",
+    "has_errors",
+    "has_no_errors",
+    "has_warnings",
+    "has_debug_messages",
+    "has_any",
+    "has_warnings_or_errors",
+    "has_no_warnings_or_errors",
+    "to_string",
+];
+
+/// Workspace-discovered + seed registry of `FormatLog` wrapper types, payload
+/// fields, consuming methods, and functions returning `FormatLog` values.
+#[derive(Debug, Clone)]
+pub struct FormatLogRegistry {
+    wrapper_types: HashSet<String>,
+    payload_fields: HashSet<String>,
+    tuple_log_fns: HashSet<String>,
+    wrapper_fns: HashSet<String>,
+    consuming_methods: HashSet<String>,
+}
+
+impl Default for FormatLogRegistry {
+    fn default() -> Self {
+        let mut wrapper_types = HashSet::new();
+        let mut payload_fields = HashSet::new();
+        for (ty_name, fields) in DEFAULT_WRAPPER_SPECS {
+            wrapper_types.insert((*ty_name).to_string());
+            for field in *fields {
+                payload_fields.insert((*field).to_string());
+            }
+        }
+        Self {
+            wrapper_types,
+            payload_fields,
+            tuple_log_fns: DEFAULT_TUPLE_FN_NAMES
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+            wrapper_fns: DEFAULT_WRAPPER_FN_NAMES
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+            consuming_methods: DEFAULT_CONSUMING_METHODS
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+        }
+    }
+}
+
+impl FormatLogRegistry {
+    /// Auto-discovers `FormatLog`-carrying structs, type aliases, `FormatLog`
+    /// `&self`/`self` methods, and functions/methods returning `(..., FormatLog)`
+    /// or wrapper structs across `rs_files` under `src/`.
+    #[must_use]
+    pub fn discover_from_paths(
+        workspace_root: &Path,
+        rs_files: &[ std::path::PathBuf ],
+    ) -> Self {
+        let mut candidates: Vec<(String, String)> = Vec::new();
+        for file_path in rs_files {
+            let rel_path = file_path
+                .strip_prefix(workspace_root)
+                .unwrap_or(file_path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if !rel_path.starts_with("src/") || should_skip_path(&rel_path) {
+                continue;
+            }
+            if let Ok(content) = fs::read_to_string(file_path) {
+                candidates.push((rel_path, content));
+            }
+        }
+        let refs: Vec<(&str, &str)> = candidates
+            .iter()
+            .map(|(p, c)| (p.as_str(), c.as_str()))
+            .collect();
+        Self::discover_from_sources(&refs)
+    }
+
+    /// Auto-discovers `FormatLog` types and signatures from `(rel_path, content)`
+    /// source pairs without requiring manual list updates when new converters or
+    /// receipt structs are added.
+    #[must_use]
+    pub fn discover_from_sources(sources: &[(&str, &str)]) -> Self {
+        let mut reg = Self::default();
+        let mut parsed_indices: HashMap<usize, syn::File> = HashMap::new();
+
+        // Fixed-point discovery of wrapper structs, `impl FormatLog` consuming
+        // methods, and type aliases referencing `FormatLog` or wrapper structs.
+        loop {
+            let mut newly_parsed = false;
+            for (idx, &(rel_path, content)) in sources.iter().enumerate() {
+                if should_skip_path(rel_path)
+                    || parsed_indices.contains_key(&idx)
+                {
+                    continue;
+                }
+                let mentions_relevant_type =
+                    content.contains(FORMAT_LOG_TYPE_NAME)
+                        || reg
+                            .wrapper_types
+                            .iter()
+                            .any(|w| content.contains(w.as_str()));
+                if mentions_relevant_type
+                    && let Ok(syntax) = syn::parse_file(content)
+                {
+                    parsed_indices.insert(idx, syntax);
+                    newly_parsed = true;
+                }
+            }
+
+            let prev_wrapper_count = reg.wrapper_types.len();
+            for syntax in parsed_indices.values() {
+                reg.collect_types_and_methods_from_items(&syntax.items);
+            }
+            if !newly_parsed && reg.wrapper_types.len() == prev_wrapper_count {
+                break;
+            }
+        }
+
+        // Collect all functions/methods returning `(..., FormatLog)` or any
+        // discovered wrapper struct across the relevant parsed files.
+        for syntax in parsed_indices.values() {
+            reg.collect_fn_return_sigs_from_items(&syntax.items);
+        }
+
+        reg
+    }
+
+    /// Fast conservative single-pass identifier precheck derived directly from
+    /// this registry's canonical rules and discovered symbols. Used only to skip
+    /// `syn::parse_file` on large `.generated.rs` files that have no `FormatLog`
+    /// definitions or call sites.
+    #[must_use]
+    pub fn may_have_findings(&self, content: &str) -> bool {
+        if content.contains('\\') || content.contains("include!") {
+            return true;
+        }
+        content
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .filter(|ident| !ident.is_empty())
+            .any(|ident| {
+                ident == FORMAT_LOG_TYPE_NAME
+                    || ident == LOG_FIELD_IDENT
+                    || ident.ends_with("_log")
+                    || DEFAULT_TUPLE_FN_PREFIXES
+                        .iter()
+                        .any(|p| ident.starts_with(p))
+                    || DEFAULT_TUPLE_FN_SUFFIXES
+                        .iter()
+                        .any(|s| ident.ends_with(s))
+                    || self.wrapper_types.contains(ident)
+                    || self.tuple_log_fns.contains(ident)
+                    || self.wrapper_fns.contains(ident)
+            })
+    }
+
+    fn is_format_log_tuple_fn(&self, name: &str) -> bool {
+        DEFAULT_TUPLE_FN_PREFIXES
+            .iter()
+            .any(|p| name.starts_with(p))
+            || DEFAULT_TUPLE_FN_SUFFIXES.iter().any(|s| name.ends_with(s))
+            || self.tuple_log_fns.contains(name)
+    }
+
+    fn is_conversion_wrapper_fn(&self, name: &str) -> bool {
+        self.wrapper_fns.contains(name)
+    }
+
+    fn is_conversion_wrapper_type(&self, type_name: &str) -> bool {
+        self.wrapper_types.contains(type_name)
+    }
+
+    fn is_wrapper_payload_field(&self, field_name: &str) -> bool {
+        self.payload_fields.contains(field_name)
+    }
+
+    fn is_consuming_method(&self, method_name: &str) -> bool {
+        self.consuming_methods.contains(method_name)
+    }
+
+    fn collect_types_and_methods_from_items(&mut self, items: &[syn::Item]) {
+        for item in items {
+            match item {
+                syn::Item::Mod(item_mod) => {
+                    if !is_test_mod(item_mod)
+                        && let Some((_, ref sub_items)) = item_mod.content
+                    {
+                        self.collect_types_and_methods_from_items(sub_items);
+                    }
+                }
+                syn::Item::Struct(item_struct) => {
+                    if has_test_attr(&item_struct.attrs) {
+                        continue;
+                    }
+                    if let syn::Fields::Named(ref named) = item_struct.fields {
+                        let has_format_log_field =
+                            named.named.iter().any(|f| {
+                                f.ident.as_ref().is_some_and(|id| {
+                                    id == LOG_FIELD_IDENT
+                                }) && type_mentions_format_log(&f.ty)
+                            });
+                        if has_format_log_field {
+                            self.wrapper_types
+                                .insert(item_struct.ident.to_string());
+                            for f in &named.named {
+                                if let Some(ref id) = f.ident
+                                    && id != LOG_FIELD_IDENT
+                                {
+                                    self.payload_fields.insert(id.to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+                syn::Item::Type(item_type) => {
+                    if has_test_attr(&item_type.attrs) {
+                        continue;
+                    }
+                    let target = unwrap_result_or_wrapper_return(&item_type.ty);
+                    if let syn::Type::Path(tp) = target
+                        && let Some(seg) = tp.path.segments.last()
+                        && self.wrapper_types.contains(&seg.ident.to_string())
+                    {
+                        self.wrapper_types.insert(item_type.ident.to_string());
+                    }
+                }
+                syn::Item::Impl(item_impl) => {
+                    if has_test_attr(&item_impl.attrs) {
+                        continue;
+                    }
+                    if type_mentions_format_log(&item_impl.self_ty) {
+                        for impl_item in &item_impl.items {
+                            if let syn::ImplItem::Fn(m) = impl_item
+                                && !has_test_attr(&m.attrs)
+                                && let Some(syn::FnArg::Receiver(recv)) =
+                                    m.sig.inputs.first()
+                                && recv.mutability.is_none()
+                            {
+                                self.consuming_methods
+                                    .insert(m.sig.ident.to_string());
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn collect_fn_return_sigs_from_items(&mut self, items: &[syn::Item]) {
+        for item in items {
+            match item {
+                syn::Item::Mod(item_mod) => {
+                    if !is_test_mod(item_mod)
+                        && let Some((_, ref sub_items)) = item_mod.content
+                    {
+                        self.collect_fn_return_sigs_from_items(sub_items);
+                    }
+                }
+                syn::Item::Fn(item_fn) => {
+                    if !has_test_attr(&item_fn.attrs) {
+                        self.record_sig(&item_fn.sig);
+                    }
+                }
+                syn::Item::Impl(item_impl) => {
+                    if !has_test_attr(&item_impl.attrs) {
+                        for impl_item in &item_impl.items {
+                            if let syn::ImplItem::Fn(m) = impl_item
+                                && !has_test_attr(&m.attrs)
+                            {
+                                self.record_sig(&m.sig);
+                            }
+                        }
+                    }
+                }
+                syn::Item::Trait(item_trait) => {
+                    if !has_test_attr(&item_trait.attrs) {
+                        for trait_item in &item_trait.items {
+                            if let syn::TraitItem::Fn(m) = trait_item
+                                && !has_test_attr(&m.attrs)
+                            {
+                                self.record_sig(&m.sig);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn record_sig(&mut self, sig: &syn::Signature) {
+        let syn::ReturnType::Type(_, ref ret_ty) = sig.output else {
+            return;
+        };
+        let fn_name = sig.ident.to_string();
+        // Test-assertion helpers (`assert_*` / `_assert_*`) validate the log internally.
+        if fn_name.starts_with("assert_") || fn_name.starts_with("_assert_") {
+            return;
+        }
+        let payload_ty = unwrap_result_or_wrapper_return(ret_ty);
+        match payload_ty {
+            syn::Type::Tuple(tup)
+                if tup.elems.len() >= 2
+                    && tup
+                        .elems
+                        .last()
+                        .is_some_and(type_mentions_format_log) =>
+            {
+                self.tuple_log_fns.insert(fn_name);
+            }
+            syn::Type::Path(tp) => {
+                if let Some(seg) = tp.path.segments.last()
+                    && self.wrapper_types.contains(&seg.ident.to_string())
+                {
+                    self.wrapper_fns.insert(fn_name);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn unwrap_result_or_wrapper_return(mut ty: &syn::Type) -> &syn::Type {
+    loop {
+        match ty {
+            syn::Type::Paren(p) => ty = &p.elem,
+            syn::Type::Group(g) => ty = &g.elem,
+            syn::Type::Path(tp) => {
+                if let Some(seg) = tp.path.segments.last()
+                    && matches!(
+                        seg.ident.to_string().as_str(),
+                        "Result" | "Option" | "Poll"
+                    )
+                    && let syn::PathArguments::AngleBracketed(ref ab) =
+                        seg.arguments
+                    && let Some(syn::GenericArgument::Type(inner_ty)) =
+                        ab.args.first()
+                {
+                    ty = inner_ty;
+                    continue;
+                }
+                return ty;
+            }
+            _ => return ty,
+        }
+    }
+}
+
+/// Checks a single parsed Rust file AST for discarded `FormatLog` violations
+/// using symbols discovered from `syntax` plus the default seed registry.
 #[must_use]
 pub fn check_file_ast(
     rel_path: &str,
     syntax: &syn::File,
 ) -> Vec<FormatLogViolation> {
+    let mut registry = FormatLogRegistry::default();
+    registry.collect_types_and_methods_from_items(&syntax.items);
+    registry.collect_fn_return_sigs_from_items(&syntax.items);
+    check_file_ast_with_registry(rel_path, syntax, &registry)
+}
+
+/// Checks a single parsed Rust file AST using a workspace-wide [`FormatLogRegistry`].
+#[must_use]
+pub fn check_file_ast_with_registry(
+    rel_path: &str,
+    syntax: &syn::File,
+    registry: &FormatLogRegistry,
+) -> Vec<FormatLogViolation> {
     let mut visitor = FileFormatLogVisitor {
         rel_path,
+        registry,
         violations: Vec::new(),
     };
     visitor.visit_file(syntax);
@@ -78,6 +514,7 @@ pub fn check_file_ast(
 
 struct FileFormatLogVisitor<'a> {
     rel_path: &'a str,
+    registry: &'a FormatLogRegistry,
     violations: Vec<FormatLogViolation>,
 }
 
@@ -95,6 +532,7 @@ impl<'ast> Visit<'ast> for FileFormatLogVisitor<'_> {
         }
         check_fn_like(
             self.rel_path,
+            self.registry,
             &node.sig.inputs,
             &node.block,
             &mut self.violations,
@@ -108,6 +546,7 @@ impl<'ast> Visit<'ast> for FileFormatLogVisitor<'_> {
         }
         check_fn_like(
             self.rel_path,
+            self.registry,
             &node.sig.inputs,
             &node.block,
             &mut self.violations,
@@ -142,7 +581,7 @@ fn type_mentions_format_log(ty: &syn::Type) -> bool {
             .path
             .segments
             .last()
-            .is_some_and(|seg| seg.ident == "FormatLog"),
+            .is_some_and(|seg| seg.ident == FORMAT_LOG_TYPE_NAME),
         syn::Type::Reference(type_ref) => {
             type_mentions_format_log(&type_ref.elem)
         }
@@ -164,6 +603,7 @@ fn type_mentions_format_log(ty: &syn::Type) -> bool {
 ///    logged, merged, or returned.
 fn check_fn_like(
     rel_path: &str,
+    registry: &FormatLogRegistry,
     inputs: &syn::punctuated::Punctuated<syn::FnArg, syn::Token![,]>,
     block: &syn::Block,
     violations: &mut Vec<FormatLogViolation>,
@@ -202,7 +642,7 @@ fn check_fn_like(
         }
     }
 
-    let mut analyzer = FnBodyAnalyzer::new(rel_path);
+    let mut analyzer = FnBodyAnalyzer::new(rel_path, registry);
     analyzer.visit_block(block);
 
     for (param_name, line) in format_log_params {
@@ -237,6 +677,7 @@ struct LocalFormatLogInfo {
 
 struct FnBodyAnalyzer<'a> {
     rel_path: &'a str,
+    registry: &'a FormatLogRegistry,
     violations: Vec<FormatLogViolation>,
     referenced_idents: HashSet<String>,
     wrapper_vars: HashMap<String, WrapperVarInfo>,
@@ -244,9 +685,10 @@ struct FnBodyAnalyzer<'a> {
 }
 
 impl<'a> FnBodyAnalyzer<'a> {
-    fn new(rel_path: &'a str) -> Self {
+    fn new(rel_path: &'a str, registry: &'a FormatLogRegistry) -> Self {
         Self {
             rel_path,
+            registry,
             violations: Vec::new(),
             referenced_idents: HashSet::new(),
             wrapper_vars: HashMap::new(),
@@ -299,11 +741,11 @@ impl<'a> FnBodyAnalyzer<'a> {
         pat: &syn::Pat,
         init_expr: Option<&syn::Expr>,
     ) {
-        let is_tuple_log_call =
-            init_expr.is_some_and(expr_returns_format_log_tuple);
+        let is_tuple_log_call = init_expr
+            .is_some_and(|e| expr_returns_format_log_tuple(e, self.registry));
         let is_any_log_call = init_expr.is_some_and(|e| {
-            expr_returns_format_log_tuple(e)
-                || expr_returns_conversion_wrapper(e)
+            expr_returns_format_log_tuple(e, self.registry)
+                || expr_returns_conversion_wrapper(e, self.registry)
         });
 
         match pat {
@@ -330,7 +772,7 @@ impl<'a> FnBodyAnalyzer<'a> {
                         ),
                     });
                 } else if let Some(init) = init_expr {
-                    if expr_returns_conversion_wrapper(init) {
+                    if expr_returns_conversion_wrapper(init, self.registry) {
                         self.wrapper_vars.insert(
                             name,
                             WrapperVarInfo {
@@ -422,11 +864,12 @@ impl<'a> FnBodyAnalyzer<'a> {
                     .last()
                     .map(|s| s.ident.to_string())
                     .unwrap_or_default();
-                let is_wrapper_struct = is_conversion_wrapper_type(&type_name);
+                let is_wrapper_struct =
+                    self.registry.is_conversion_wrapper_type(&type_name);
                 let mut has_log_field = false;
                 for field_pat in &pat_struct.fields {
                     if let syn::Member::Named(ref ident) = field_pat.member
-                        && ident == "log"
+                        && ident == LOG_FIELD_IDENT
                     {
                         has_log_field = true;
                         match &*field_pat.pat {
@@ -494,8 +937,8 @@ impl<'ast> Visit<'ast> for FnBodyAnalyzer<'_> {
             let field_name = field_ident.to_string();
 
             // Check direct field access on a temporary conversion call: `foo()?.result`
-            if is_wrapper_payload_field(&field_name)
-                && expr_returns_conversion_wrapper(&node.base)
+            if self.registry.is_wrapper_payload_field(&field_name)
+                && expr_returns_conversion_wrapper(&node.base, self.registry)
             {
                 self.violations.push(FormatLogViolation {
                     file: self.rel_path.to_string(),
@@ -510,9 +953,12 @@ impl<'ast> Visit<'ast> for FnBodyAnalyzer<'_> {
             if let Some(base_ident) = extract_root_ident(&node.base) {
                 self.referenced_idents.insert(base_ident.clone());
                 if let Some(info) = self.wrapper_vars.get_mut(&base_ident) {
-                    if field_name == "log" {
+                    if field_name == LOG_FIELD_IDENT {
                         info.log_field_accessed = true;
-                    } else if is_wrapper_payload_field(&field_name) {
+                    } else if self
+                        .registry
+                        .is_wrapper_payload_field(&field_name)
+                    {
                         info.payload_field_accessed = true;
                     }
                 }
@@ -529,7 +975,7 @@ impl<'ast> Visit<'ast> for FnBodyAnalyzer<'_> {
             self.referenced_idents.insert(recv_ident.clone());
             if let Some(log_info) = self.local_format_logs.get_mut(&recv_ident)
             {
-                if is_format_log_consuming_method(&method_name) {
+                if self.registry.is_consuming_method(&method_name) {
                     log_info.consumed_or_returned = true;
                 }
             }
@@ -675,7 +1121,7 @@ fn expr_creates_format_log(expr: &syn::Expr) -> bool {
             .collect();
         if segs.len() >= 2
             && segs.get(segs.len().saturating_sub(2)).map(String::as_str)
-                == Some("FormatLog")
+                == Some(FORMAT_LOG_TYPE_NAME)
             && matches!(
                 segs.last().map(String::as_str),
                 Some("default" | "new")
@@ -688,105 +1134,25 @@ fn expr_creates_format_log(expr: &syn::Expr) -> bool {
 }
 
 /// Returns true if `expr` is a call to a function/method that returns a `(..., FormatLog)` tuple.
-fn expr_returns_format_log_tuple(expr: &syn::Expr) -> bool {
+fn expr_returns_format_log_tuple(
+    expr: &syn::Expr,
+    registry: &FormatLogRegistry,
+) -> bool {
     let Some(name) = extract_called_fn_name(expr) else {
         return false;
     };
-    is_format_log_tuple_fn(&name)
+    registry.is_format_log_tuple_fn(&name)
 }
 
-/// Returns true if `expr` is a call to a function that returns a conversion wrapper struct
-/// (`ConversionOutput`, `DcConversionResult`, `DcExportResult`, `StreamConversionReceipt`, `StreamExportReceipt`).
-fn expr_returns_conversion_wrapper(expr: &syn::Expr) -> bool {
+/// Returns true if `expr` is a call to a function that returns a `FormatLog` wrapper struct.
+fn expr_returns_conversion_wrapper(
+    expr: &syn::Expr,
+    registry: &FormatLogRegistry,
+) -> bool {
     let Some(name) = extract_called_fn_name(expr) else {
         return false;
     };
-    is_conversion_wrapper_fn(&name)
-}
-
-fn is_format_log_tuple_fn(name: &str) -> bool {
-    if name.ends_with("_with_log")
-        || name.starts_with("dca_to_")
-        || name.starts_with("dca_from_")
-        || name.starts_with("dcmstring_to_")
-    {
-        return true;
-    }
-    matches!(
-        name,
-        "dcmm_to_dcmstring"
-            | "dcmm_to_dcmstring_best_effort"
-            | "dcmm_to_dcmstring_with_options"
-            | "validate_and_copy_dcmm_stream_with_options"
-            | "dc_to_format"
-            | "dc_from_format"
-            | "import_document"
-            | "export_document"
-            | "import_and_export"
-    )
-}
-
-fn is_conversion_wrapper_fn(name: &str) -> bool {
-    matches!(
-        name,
-        "convert_bytes_to_dcmstring"
-            | "convert_dcmstring_to_bytes"
-            | "convert_stream_to_dcmm"
-            | "convert_dcmm_to_stream"
-            | "convert_stream_to_stream"
-            | "dctext_to_dcstring"
-            | "dcts_to_dcstring"
-            | "dcal_to_dclist"
-            | "dcal_to_dcstring"
-            | "utf8_to_dclist"
-            | "utf8_to_dcstring"
-            | "ascii_to_dclist"
-            | "ascii_to_dcstring"
-            | "eite_to_dcstring"
-            | "dcarray_to_dclist"
-            | "dcarray_to_dcstring"
-            | "dclist_to_dcarray"
-            | "dcstring_to_dcarray"
-    )
-}
-
-fn is_conversion_wrapper_type(type_name: &str) -> bool {
-    matches!(
-        type_name,
-        "ConversionOutput"
-            | "DcConversionResult"
-            | "DcExportResult"
-            | "StreamConversionReceipt"
-            | "StreamExportReceipt"
-    )
-}
-
-fn is_wrapper_payload_field(field_name: &str) -> bool {
-    matches!(
-        field_name,
-        "result" | "document" | "bytes" | "bytes_written"
-    )
-}
-
-fn is_format_log_consuming_method(method_name: &str) -> bool {
-    matches!(
-        method_name,
-        "auto_log"
-            | "format_all"
-            | "format_errors"
-            | "format_warnings"
-            | "format_debug"
-            | "get_errors"
-            | "get_warnings"
-            | "has_errors"
-            | "has_no_errors"
-            | "has_warnings"
-            | "has_debug_messages"
-            | "has_any"
-            | "has_warnings_or_errors"
-            | "has_no_warnings_or_errors"
-            | "to_string"
-    )
+    registry.is_conversion_wrapper_fn(&name)
 }
 
 /// Runs the standalone `format-log` linter across `src/`.
@@ -794,6 +1160,8 @@ pub fn run(workspace_root: &Path) -> Result<()> {
     let src_dir = workspace_root.join("src");
     let mut files = Vec::new();
     collect_rs_files(&src_dir, &mut files)?;
+
+    let registry = FormatLogRegistry::discover_from_paths(workspace_root, &files);
 
     let mut violations = Vec::new();
     for file_path in &files {
@@ -810,11 +1178,18 @@ pub fn run(workspace_root: &Path) -> Result<()> {
         let Ok(content) = fs::read_to_string(file_path) else {
             continue;
         };
+        if rel_path.ends_with(".generated.rs")
+            && !registry.may_have_findings(&content)
+        {
+            continue;
+        }
         let Ok(syntax) = syn::parse_file(&content) else {
             continue;
         };
 
-        violations.extend(check_file_ast(&rel_path, &syntax));
+        violations.extend(check_file_ast_with_registry(
+            &rel_path, &syntax, &registry,
+        ));
     }
 
     if violations.is_empty() {
@@ -965,5 +1340,88 @@ mod tests {
             "#,
         );
         assert!(v.is_empty(), "expected no violations, got: {v:?}");
+    }
+
+    #[test]
+    fn test_auto_discovers_custom_structs_aliases_and_functions_across_files() {
+        let defs_file = r"
+            pub struct CustomWidgetReceipt {
+                pub widget_count: usize,
+                pub log: FormatLog,
+            }
+        ";
+        let api_file = r"
+            pub type AliasedWidgetReceipt = CustomWidgetReceipt;
+            pub fn build_custom_tuple(input: &[u8]) -> Result<(Vec<u8>, FormatLog)> {
+                todo!()
+            }
+            pub fn build_custom_widget(input: &[u8]) -> Result<AliasedWidgetReceipt> {
+                todo!()
+            }
+        ";
+        let caller_file = r"
+            fn bad_caller(input: &[u8]) -> Result<usize> {
+                let (bytes, _) = build_custom_tuple(input)?;
+                let receipt = build_custom_widget(&bytes)?;
+                let AliasedWidgetReceipt { widget_count, .. } = build_custom_widget(&bytes)?;
+                Ok(receipt.widget_count + widget_count)
+            }
+        ";
+
+        let registry = FormatLogRegistry::discover_from_sources(&[
+            ("src/defs.rs", defs_file),
+            ("src/api.rs", api_file),
+            ("src/caller.rs", caller_file),
+        ]);
+
+        // Even if `caller.rs` were a `.generated.rs` file without mentioning
+        // `FormatLog` or `log`, `may_have_findings` catches it via the
+        // auto-discovered function and wrapper type names.
+        assert!(registry.may_have_findings(caller_file));
+        assert!(
+            !registry.may_have_findings(
+                "pub const CHUNK: &[u8] = &[1, 2, 3, 4];"
+            )
+        );
+
+        let caller_ast =
+            syn::parse_file(caller_file).expect("valid caller Rust snippet");
+        let violations = check_file_ast_with_registry(
+            "src/caller.rs",
+            &caller_ast,
+            &registry,
+        );
+        assert_eq!(
+            violations.len(),
+            3,
+            "expected tuple discard, unconsumed local receipt, and `..` struct pattern violations; got: {violations:?}"
+        );
+    }
+
+    #[test]
+    fn test_may_have_findings_covers_all_violation_shapes() {
+        let registry = FormatLogRegistry::default();
+        let positive_snippets = [
+            "fn f(x: &str, _l: &mut FormatLog) {}",
+            "fn f() { let (doc, _) = dcmm_to_dcmstring(b\"\").unwrap(); }",
+            "fn f() { let (doc, _log) = unknown_fn(); }",
+            "fn f() { let out = dctext_to_dcstring(b\"\").unwrap(); let _ = out.result; }",
+            "fn f() { let Foo { log : _, .. } = bar(); }",
+            "fn f() { let DcExportResult { bytes, .. } = bar(); }",
+            "fn f() { let mut l = FormatLog::default(); fill(&mut l); }",
+        ];
+        for snippet in positive_snippets {
+            let syntax = syn::parse_file(snippet).expect("valid snippet");
+            let v =
+                check_file_ast_with_registry("src/check.rs", &syntax, &registry);
+            assert!(
+                !v.is_empty(),
+                "fixture should produce a violation: {snippet}"
+            );
+            assert!(
+                registry.may_have_findings(snippet),
+                "may_have_findings missed a snippet with violations: {snippet}"
+            );
+        }
     }
 }

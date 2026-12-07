@@ -1798,7 +1798,8 @@ impl<'a> DcDocumentNavigator<'a> {
         if is_v1 {
             wrapped.extend_from_slice(&crate::dc_mixed::DCMM_UUID_V1);
             wrapped.extend_from_slice(&raw_bytes);
-            let (mst, _) = crate::dc_mixed::dcmm1_to_dcmstring(&wrapped)?;
+            let (mst, log) = crate::dc_mixed::dcmm1_to_dcmstring(&wrapped)?;
+            log.auto_log();
             Ok(mst)
         } else {
             wrapped.extend_from_slice(&DCMM_UUID);

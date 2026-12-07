@@ -255,10 +255,12 @@ where
         }
     } else if let Some(ref prog_in_path) = args.program_input_file {
         let raw_in = read_data(prog_in_path)?;
-        let (parsed_in, _) =
+        let (parsed_in, in_log) =
             ctb_formats_dcstring::utf8::utf8_to_dcmstring_with_options(
-                &raw_in, true,
+                &raw_in,
+                !args.strict,
             )?;
+        emit_format_log(&in_log);
         program_input_doc = parsed_in;
     }
 

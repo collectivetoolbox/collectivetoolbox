@@ -149,12 +149,23 @@ impl<'ast> Visit<'ast> for WriteCheckVisitor {
     }
 }
 
+/// Canonical test attribute identifiers recognized by [`is_test_fn`] and
+/// [`may_have_findings`]. Keep this single slice as the sole source of truth.
+const TEST_ATTR_NAMES: &[&str] = &["ctb_test", "test"];
+
+/// Fast conservative precheck derived from [`TEST_ATTR_NAMES`], used only to
+/// skip `syn::parse_file` on large `.generated.rs` files that contain no tests.
+#[must_use]
+pub fn may_have_findings(content: &str) -> bool {
+    TEST_ATTR_NAMES.iter().any(|attr| content.contains(attr))
+}
+
 pub fn is_test_fn(item: &syn::ItemFn) -> bool {
     item.attrs.iter().any(|attr| {
         let segments = &attr.path().segments;
         if let Some(last_segment) = segments.last() {
             let last_segment_str = last_segment.ident.to_string();
-            last_segment_str == "ctb_test" || last_segment_str == "test"
+            TEST_ATTR_NAMES.contains(&last_segment_str.as_str())
         } else {
             false
         }
@@ -309,4 +320,33 @@ pub fn run(workspace_root: &Path) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard repository test boilerplate"
+)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_may_have_findings_matches_all_test_attr_names() {
+        for attr in TEST_ATTR_NAMES {
+            let snippet = format!(
+                "#[{attr}]\nfn writes() {{ std::fs::write(\"a\", b\"b\").unwrap(); }}\n"
+            );
+            let syntax = syn::parse_file(&snippet).expect("valid snippet");
+            let v = check_file_ast(Path::new("fixture.rs"), &snippet, &syntax);
+            assert_eq!(v.len(), 1);
+            assert!(may_have_findings(&snippet));
+        }
+        assert!(!may_have_findings("pub const BYTES: &[u8] = &[0, 1];"));
+    }
 }

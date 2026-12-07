@@ -78,63 +78,6 @@ impl AstAnalysisResults {
     }
 }
 
-fn content_may_have_test_fns(content: &str) -> bool {
-    content.contains("ctb_test") || content.contains("test")
-}
-
-fn content_may_have_unwrap_or(content: &str) -> bool {
-    content.contains("unwrap_or")
-        || content.contains("map_or")
-        || content.contains("reason = \"")
-        || content.to_ascii_lowercase().contains("reason for fallback")
-}
-
-fn content_may_have_format_log(content: &str) -> bool {
-    const TOKENS: &[&str] = &[
-        "FormatLog",
-        "_log",
-        "log:",
-        ".result",
-        ".document",
-        ".bytes",
-        "ConversionOutput",
-        "DcConversionResult",
-        "DcExportResult",
-        "StreamConversionReceipt",
-        "StreamExportReceipt",
-        "_with_log",
-        "dca_to_",
-        "dca_from_",
-        "dcmstring_to_",
-        "dcmm_to_",
-        "validate_and_copy_dcmm_stream_with_options",
-        "dc_to_format",
-        "dc_from_format",
-        "import_document",
-        "export_document",
-        "import_and_export",
-        "convert_bytes_to_dcmstring",
-        "convert_dcmstring_to_bytes",
-        "convert_stream_to_dcmm",
-        "convert_dcmm_to_stream",
-        "convert_stream_to_stream",
-        "dctext_to_dcstring",
-        "dcts_to_dcstring",
-        "dcal_to_dclist",
-        "dcal_to_dcstring",
-        "utf8_to_dclist",
-        "utf8_to_dcstring",
-        "ascii_to_dclist",
-        "ascii_to_dcstring",
-        "eite_to_dcstring",
-        "dcarray_to_dclist",
-        "dcarray_to_dcstring",
-        "dclist_to_dcarray",
-        "dcstring_to_dcarray",
-    ];
-    TOKENS.iter().any(|t| content.contains(t))
-}
-
 /// Runs all Rust-based linters in a unified, high-performance execution.
 pub fn run_all(
     workspace_root: &Path,
@@ -172,6 +115,13 @@ pub fn run_all(
     // AST linter files (all .rs files in workspace, preserving scope across generated/):
     let mut ast_rs_files = Vec::new();
     helper::find_rs_files(workspace_root, &mut ast_rs_files)?;
+
+    // Auto-discover FormatLog wrapper types, aliases, methods, and return signatures
+    // across `src/` so new functions/structs never require manual linter list edits.
+    let format_log_registry = format_log::FormatLogRegistry::discover_from_paths(
+        workspace_root,
+        &ast_rs_files,
+    );
 
     let header_rs_set: HashSet<&Path> =
         header_rs_files.iter().map(PathBuf::as_path).collect();
@@ -469,27 +419,27 @@ pub fn run_all(
 
             let is_in_src = rel_path.starts_with("src/");
             let is_generated = rel_path.ends_with(".generated.rs");
-            let run_tempdir = content_may_have_test_fns(&content);
-            let run_boilerplate = is_in_src
-                && (content.contains("tests") || content.contains("cfg(test)"));
-            let run_unwrap = is_in_src
-                && !unwrap_or::should_skip_path(&rel_path)
-                && content_may_have_unwrap_or(&content);
-            let run_format_log = is_in_src
-                && !format_log::should_skip_path(&rel_path)
-                && content_may_have_format_log(&content);
+            let eligible_unwrap =
+                is_in_src && !unwrap_or::should_skip_path(&rel_path);
+            let eligible_format_log =
+                is_in_src && !format_log::should_skip_path(&rel_path);
 
-            // Generated Rust files (78+ MB across WASM substitute chunks and transpiled bridges)
-            // are already syntax-checked by rustc/clippy; skip `syn::parse_file` when no AST
-            // lint predicate can match. Handwritten files still parse unconditionally so syntax
-            // errors continue to surface immediately.
-            if is_generated
-                && !run_tempdir
-                && !run_boilerplate
-                && !run_unwrap
-                && !run_format_log
-            {
-                return acc;
+            // Generated Rust files (75+ MiB across WASM substitute chunks and transpiled bridges)
+            // are already syntax-checked by rustc/clippy; skip `syn::parse_file` only when each
+            // linter's canonical `may_have_findings` precheck confirms no rule can match.
+            // All non-generated `.rs` files parse and run every applicable AST visitor
+            // unconditionally, without any string-matching precheck.
+            if is_generated {
+                let gen_needs_parse = helper::may_have_findings(&content)
+                    || (is_in_src
+                        && test_boilerplate::may_have_findings(&content))
+                    || (eligible_unwrap
+                        && unwrap_or::may_have_findings(&content))
+                    || (eligible_format_log
+                        && format_log_registry.may_have_findings(&content));
+                if !gen_needs_parse {
+                    return acc;
+                }
             }
 
             // Parse AST only once per file
@@ -502,21 +452,19 @@ pub fn run_all(
             };
 
             // AST check 1: Tempdir write violations
-            if run_tempdir {
-                let tempdir_v =
-                    helper::check_file_ast(file_path, &content, &syntax);
-                acc.tempdir_violations.extend(tempdir_v);
-            }
+            let tempdir_v =
+                helper::check_file_ast(file_path, &content, &syntax);
+            acc.tempdir_violations.extend(tempdir_v);
 
             // AST check 2: Test boilerplate violations
-            if run_boilerplate {
+            if is_in_src {
                 let boilerplate_v =
                     test_boilerplate::check_file_ast(file_path, &syntax);
                 acc.boilerplate_violations.extend(boilerplate_v);
             }
 
             // AST check 3: unwrap_or domain fallbacks
-            if run_unwrap {
+            if eligible_unwrap {
                 let lines: Vec<&str> = content.lines().collect();
                 unwrap_or::check_fallback_warnings(
                     &rel_path,
@@ -544,9 +492,12 @@ pub fn run_all(
             }
 
             // AST check 4: FormatLog discard violations
-            if run_format_log {
-                let format_log_v =
-                    format_log::check_file_ast(&rel_path, &syntax);
+            if eligible_format_log {
+                let format_log_v = format_log::check_file_ast_with_registry(
+                    &rel_path,
+                    &syntax,
+                    &format_log_registry,
+                );
                 acc.format_log_violations.extend(format_log_v);
             }
 

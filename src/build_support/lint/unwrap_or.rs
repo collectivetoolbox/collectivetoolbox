@@ -248,15 +248,50 @@ fn has_test_attribute(attrs: &[syn::Attribute]) -> bool {
     })
 }
 
+/// Canonical fallback call/method identifiers checked by [`FallbackVisitor`] and
+/// [`may_have_findings`]. Keep this single slice as the sole source of truth.
+const FALLBACK_CALL_NAMES: &[&str] = &[
+    "unwrap_or",
+    "unwrap_or_default",
+    "unwrap_or_else",
+    "map_or",
+    "map_or_else",
+];
+
+/// Lowercase comment/attribute markers checked by [`check_fallback_warnings`] and
+/// [`may_have_findings`]. Keep this single slice as the sole source of truth.
+const FALLBACK_REASON_LOWER_MARKERS: &[&str] =
+    &["reason for fallback", "reason = \""];
+
+fn contains_ascii_case_insensitive(haystack: &str, needle_lower: &str) -> bool {
+    let hb = haystack.as_bytes();
+    let nb = needle_lower.as_bytes();
+    if nb.is_empty() {
+        return true;
+    }
+    if hb.len() < nb.len() {
+        return false;
+    }
+    hb.windows(nb.len()).any(|win| {
+        win.iter()
+            .zip(nb.iter())
+            .all(|(h, n)| h.to_ascii_lowercase() == *n)
+    })
+}
+
+/// Fast conservative precheck derived directly from [`FALLBACK_CALL_NAMES`] and
+/// [`FALLBACK_REASON_LOWER_MARKERS`], used only to skip `syn::parse_file` on
+/// large `.generated.rs` files without allocating copies.
+#[must_use]
+pub fn may_have_findings(content: &str) -> bool {
+    FALLBACK_CALL_NAMES.iter().any(|name| content.contains(name))
+        || FALLBACK_REASON_LOWER_MARKERS
+            .iter()
+            .any(|marker| contains_ascii_case_insensitive(content, marker))
+}
+
 fn is_fallback_name(name: &str) -> bool {
-    matches!(
-        name,
-        "unwrap_or"
-            | "unwrap_or_default"
-            | "unwrap_or_else"
-            | "map_or"
-            | "map_or_else"
-    )
+    FALLBACK_CALL_NAMES.contains(&name)
 }
 
 pub fn is_occurrence_verified(call: &FallbackCall, lines: &[&str]) -> bool {
@@ -345,8 +380,9 @@ pub fn check_fallback_warnings(
 }
 
 fn is_fallback_reason_start(line: &str) -> bool {
-    let lower = line.to_lowercase();
-    lower.contains("reason for fallback") || lower.contains("reason = \"")
+    FALLBACK_REASON_LOWER_MARKERS
+        .iter()
+        .any(|marker| contains_ascii_case_insensitive(line, marker))
 }
 
 fn contains_within_bounds(text: &str) -> bool {
@@ -532,5 +568,20 @@ mod tests {
         let mut warnings = Vec::new();
         check_fallback_warnings("src/example.rs", &lines, &mut warnings);
         assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn test_may_have_findings_covers_all_fallback_calls_and_reason_markers() {
+        for call_name in FALLBACK_CALL_NAMES {
+            let snippet = format!("fn f(opt: Option<u8>) -> u8 {{ opt.{call_name}(0) }}");
+            assert!(may_have_findings(&snippet));
+        }
+        assert!(may_have_findings(
+            "// REASON FOR FALLBACK: within bounds\nfn f() {}"
+        ));
+        assert!(may_have_findings(
+            "#[allow(clippy::unwrap_used, reason = \"within bounds\")]\nfn f() {}"
+        ));
+        assert!(!may_have_findings("pub const DATA: &[u8] = &[1, 2, 3];"));
     }
 }
