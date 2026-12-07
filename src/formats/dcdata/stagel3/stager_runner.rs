@@ -1234,7 +1234,7 @@ impl TokenDialectScanner<'_> {
             }
             let sid = tok
                 .to_u128()
-                .checked_sub(ctb_utilities::dc_char::SHORT_REGION_START)
+                .checked_sub(ctb_utilities::dc_char::SHORT_DC_REGION_START)
                 .and_then(|d| u64::try_from(d).ok())
                 .context("Invalid Base64 digit token in numeral")?;
             ensure!(

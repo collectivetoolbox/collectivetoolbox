@@ -4197,12 +4197,35 @@ pub v/b/verifyAll
             .name(String::from("sr3_to_sl3_dc2608_pinned"))
             .stack_size(64 * 1024 * 1024)
             .spawn(|| -> Result<()> {
+                use std::rc::Rc;
+
+                use super::super::eval::{
+                    EvalConfig, RoutineOutcome, StageLWorkspaceVm, Value,
+                };
+
                 let pinned_sg =
                     SeedGraphIndex::load_at_most_recent_from_asset_bundle(
                         8_589_993_361,
                     )?;
-                let compiler =
-                    Stager3VmCompiler::new_with_quota(&pinned_sg, 500_000_000)?;
+                let f1681_dc = super::super::dc_tokens::format_dc_char_opt(
+                    ctb_utilities::format_id::FormatId::StageR3ToStageL3,
+                )?;
+                let f1681_entry = build_entry_module_for_graph_routine_dc(
+                    f1681_dc,
+                    &pinned_sg,
+                )?;
+                let f1681_ws =
+                    validate_dc_tokens_with_seed_graph(&f1681_entry, &pinned_sg)?;
+                let eval_cfg = EvalConfig {
+                    compute_quota: 500_000_000,
+                    max_call_depth: 256,
+                    max_seq_elems: 4_194_304,
+                };
+                let f1681_vm = StageLWorkspaceVm::from_validated_workspace(
+                    &f1681_ws, eval_cfg,
+                )?;
+                let f1681_mod_idx = f1681_ws.modules.len() - 1;
+
                 let entry_tokens =
                     build_stager_dcs_entry_module_for_graph_routine_dc(
                         crate::dc::DC_CONVERT_DC_STRING_TO_WASM,
@@ -4210,12 +4233,47 @@ pub v/b/verifyAll
                     )?;
                 let bundled =
                     bundle_dc_module_dependencies(&entry_tokens, &pinned_sg)?;
-                let lowered = compiler.compile_tokens(&bundled)?;
+                let mut in_bytes = Vec::with_capacity(bundled.len() * 4);
+                for t in &bundled {
+                    in_bytes.extend_from_slice(&ctb_formats_dctf::encode_dctf(t.0));
+                }
+                let arg = Value::List(Rc::new(
+                    in_bytes.into_iter().map(Value::U8).collect(),
+                ));
+                let out_bytes: Vec<u8> = match f1681_vm.call_routine(
+                    f1681_mod_idx,
+                    "step",
+                    vec![arg],
+                )? {
+                    RoutineOutcome::Returned(Value::List(items)) => items
+                        .iter()
+                        .map(|v| match v {
+                            Value::U8(b) => Ok(*b),
+                            other => bail!("Expected u8 element, got {other:?}"),
+                        })
+                        .collect::<Result<Vec<u8>>>()?,
+                    RoutineOutcome::Returned(other) => {
+                        bail!("Expected u8 list from pinned f1681, got {other:?}")
+                    }
+                    RoutineOutcome::Trapped(trap) => {
+                        bail!("Pinned f1681 trapped: {trap}")
+                    }
+                };
+                let lowered = Stager3VmCompiler::decode_tokens(&out_bytes)?;
                 let decoded_mods = decode_modules_from_dc_tokens(&lowered)?;
                 assert!(
                     !decoded_mods.is_empty()
                         && !lowered.contains(&crate::dc::DC_BEGIN_STAGER_MODULE),
                     "Expected lowered pure StageL 3 modules for historical pinned Dc 2608"
+                );
+                let last_mod = decoded_mods.last().context(
+                    "Missing final entry module in lowered historical Dc 2608",
+                )?;
+                assert!(
+                    last_mod.items.iter().any(|item| {
+                        matches!(item, TopDecl::Routine(r) if r.name == "step")
+                    }),
+                    "Expected final lowered historical Dc 2608 module to define 'step'"
                 );
                 Ok(())
             })
