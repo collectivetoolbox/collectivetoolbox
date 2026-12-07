@@ -476,12 +476,25 @@ pub fn audit_entries_against_target(
                     }
                 });
             if let Some(s_name) = stream_name_opt {
-                let mut comp_os = disk_rel_path.as_os_str().to_os_string();
-                comp_os.push(":");
-                comp_os.push(s_name.to_string_lossy().as_ref());
-                let comp_rel = PathBuf::from(comp_os);
-                if target_dir.join(&comp_rel).symlink_metadata().is_ok() {
-                    result.verified_paths.insert(normalize_rel_path(&comp_rel));
+                let mut candidates = Vec::with_capacity(2);
+                if let Ok(native_os) = s_name.to_os_string() {
+                    candidates.push(native_os);
+                }
+                let lossy_os =
+                    std::ffi::OsString::from(s_name.to_string_lossy().as_ref());
+                if !candidates.contains(&lossy_os) {
+                    candidates.push(lossy_os);
+                }
+                for stream_os in candidates {
+                    let mut comp_os = disk_rel_path.as_os_str().to_os_string();
+                    comp_os.push(":");
+                    comp_os.push(stream_os);
+                    let comp_rel = PathBuf::from(comp_os);
+                    if target_dir.join(&comp_rel).symlink_metadata().is_ok() {
+                        result
+                            .verified_paths
+                            .insert(normalize_rel_path(&comp_rel));
+                    }
                 }
             }
         }

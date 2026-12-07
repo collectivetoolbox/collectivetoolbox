@@ -7979,6 +7979,11 @@ double trunc(double x) {
 }
 
 float truncf(float x) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_lookup_libsystem(&s_fn, "truncf");
+    if (fn != 0) {
+        return ctb_darwin_call_f32_1(fn, x);
+    }
     return (float)trunc((double)x);
 }
 
@@ -8002,6 +8007,11 @@ double round(double x) {
 }
 
 float roundf(float x) {
+    static void *volatile s_fn = 0;
+    void *fn = ctb_lookup_libsystem(&s_fn, "roundf");
+    if (fn != 0) {
+        return ctb_darwin_call_f32_1(fn, x);
+    }
     return (float)round((double)x);
 }
 

@@ -3314,19 +3314,45 @@ mod tests {
         let file = src.join("data.bin");
         fs::write(&file, b"Main stream payload").expect("write file");
 
-        xattr::set(&file, "user.test_attr", b"Value of attr 1")
-            .expect("set xattr 1");
-        xattr::set(
-            &file,
-            "user.complex_stream",
-            b"Multi-line\nstream\x00with\x01binary\xFFdata",
-        )
-        .expect("set xattr 2");
+        let attr1_payload = b"Value of attr 1";
+        let attr2_payload = b"Multi-line\nstream\x00with\x01binary\xFFdata";
+        let rsrc_payload = b"Native HFS+ resource fork\x00\xFF";
 
-        let args = default_test_args(
+        let mut args = default_test_args(
             vec![PathBuf::from(format!("{}/", src.display())), dest.clone()],
             state,
         );
+        let mut used_windows_ads_companions = false;
+        let mut has_native_resource_fork = false;
+        match xattr::set(&file, "user.test_attr", attr1_payload) {
+            Ok(()) => {
+                xattr::set(&file, "user.complex_stream", attr2_payload)
+                    .expect("set xattr 2");
+            }
+            Err(err) if err.raw_os_error() == Some(nix::libc::ENOTSUP) => {
+                used_windows_ads_companions = true;
+                fs::write(src.join("data.bin:user.test_attr"), attr1_payload)
+                    .expect("write companion stream 1");
+                fs::write(
+                    src.join("data.bin:user.complex_stream"),
+                    attr2_payload,
+                )
+                .expect("write companion stream 2");
+                match xattr::set(&file, "com.apple.ResourceFork", rsrc_payload)
+                {
+                    Ok(()) => has_native_resource_fork = true,
+                    Err(rsrc_err)
+                        if rsrc_err.raw_os_error()
+                            == Some(nix::libc::ENOTSUP) => {}
+                    Err(rsrc_err) => {
+                        panic!("set com.apple.ResourceFork: {rsrc_err:?}")
+                    }
+                }
+                args.read_windows_ads = true;
+                args.maybe_write_windows_ads = true;
+            }
+            Err(err) => panic!("set xattr 1: {err:?}"),
+        }
 
         run_csc(args).expect("run csc with xattrs");
 
@@ -3336,15 +3362,35 @@ mod tests {
             b"Main stream payload"
         );
 
-        let val1 = xattr::get(&dest_file, "user.test_attr")
-            .expect("get xattr 1")
-            .expect("attr 1 exists");
-        assert_eq!(val1, b"Value of attr 1");
+        if used_windows_ads_companions {
+            assert_eq!(
+                fs::read(dest.join("data.bin:user.test_attr"))
+                    .expect("read dest companion stream 1"),
+                attr1_payload
+            );
+            assert_eq!(
+                fs::read(dest.join("data.bin:user.complex_stream"))
+                    .expect("read dest companion stream 2"),
+                attr2_payload
+            );
+            if has_native_resource_fork {
+                let rsrc_val =
+                    xattr::get(&dest_file, "com.apple.ResourceFork")
+                        .expect("get com.apple.ResourceFork")
+                        .expect("com.apple.ResourceFork exists");
+                assert_eq!(rsrc_val, rsrc_payload);
+            }
+        } else {
+            let val1 = xattr::get(&dest_file, "user.test_attr")
+                .expect("get xattr 1")
+                .expect("attr 1 exists");
+            assert_eq!(val1, attr1_payload);
 
-        let val2 = xattr::get(&dest_file, "user.complex_stream")
-            .expect("get xattr 2")
-            .expect("attr 2 exists");
-        assert_eq!(val2, b"Multi-line\nstream\x00with\x01binary\xFFdata");
+            let val2 = xattr::get(&dest_file, "user.complex_stream")
+                .expect("get xattr 2")
+                .expect("attr 2 exists");
+            assert_eq!(val2, attr2_payload);
+        }
     }
 
     #[crate::ctb_test]
@@ -3444,10 +3490,20 @@ mod tests {
                 Err(err) => panic!("write mis_file: {err:?}"),
             };
 
-        // 4. Stream name with binary junk (falling back to valid UTF-8 unusual stream name if kernel enforces UTF-8 xattr names)
+        // 4. Stream name with binary junk (falling back to valid UTF-8 unusual stream name if kernel enforces UTF-8 xattr names,
+        // and to alongside Windows ADS companions on kernels without arbitrary user.* xattrs)
         let raw_stream = std::ffi::OsString::from_vec(
             b"user.stream_\xFF\xFE_\x80_junk".to_vec(),
         );
+        let fallback_utf8_stream =
+            std::ffi::OsString::from("user.stream_\u{2603}_junk");
+        let write_ads_companion = |stream_name: &std::ffi::OsStr| {
+            let mut comp = mis_file.as_os_str().to_os_string();
+            comp.push(":");
+            comp.push(stream_name);
+            fs::write(PathBuf::from(comp), b"Stream with binary name")
+        };
+        let mut used_windows_ads_companion = false;
         let misencoded_stream = match xattr::set(
             &mis_file,
             &raw_stream,
@@ -3460,23 +3516,54 @@ mod tests {
                     Some(nix::libc::EINVAL | nix::libc::EILSEQ)
                 ) =>
             {
-                let fallback_stream =
-                    std::ffi::OsString::from("user.stream_\u{2603}_junk");
-                xattr::set(
+                match xattr::set(
                     &mis_file,
-                    &fallback_stream,
+                    &fallback_utf8_stream,
                     b"Stream with binary name",
-                )
-                .expect("set fallback stream");
-                fallback_stream
+                ) {
+                    Ok(()) => fallback_utf8_stream,
+                    Err(err2)
+                        if err2.raw_os_error()
+                            == Some(nix::libc::ENOTSUP) =>
+                    {
+                        used_windows_ads_companion = true;
+                        write_ads_companion(&fallback_utf8_stream)
+                            .expect("write fallback companion stream");
+                        fallback_utf8_stream
+                    }
+                    Err(err2) => panic!("set fallback stream: {err2:?}"),
+                }
+            }
+            Err(err) if err.raw_os_error() == Some(nix::libc::ENOTSUP) => {
+                used_windows_ads_companion = true;
+                match write_ads_companion(&raw_stream) {
+                    Ok(()) => raw_stream,
+                    Err(comp_err)
+                        if matches!(
+                            comp_err.raw_os_error(),
+                            Some(nix::libc::EINVAL | nix::libc::EILSEQ)
+                        ) =>
+                    {
+                        write_ads_companion(&fallback_utf8_stream)
+                            .expect("write fallback companion stream");
+                        fallback_utf8_stream
+                    }
+                    Err(comp_err) => {
+                        panic!("write binary companion stream: {comp_err:?}")
+                    }
+                }
             }
             Err(err) => panic!("set binary stream: {err:?}"),
         };
 
-        let args = default_test_args(
+        let mut args = default_test_args(
             vec![PathBuf::from(format!("{}/", src.display())), dest.clone()],
             state,
         );
+        if used_windows_ads_companion {
+            args.read_windows_ads = true;
+            args.maybe_write_windows_ads = true;
+        }
 
         run_csc(args).expect("run csc with unusual names");
 
@@ -3496,10 +3583,21 @@ mod tests {
             b"Misencoded filename payload"
         );
 
-        let stream_val = xattr::get(&dest_mis, &misencoded_stream)
-            .expect("get binary stream")
-            .expect("stream exists");
-        assert_eq!(stream_val, b"Stream with binary name");
+        if used_windows_ads_companion {
+            let mut dest_comp = dest_mis.as_os_str().to_os_string();
+            dest_comp.push(":");
+            dest_comp.push(&misencoded_stream);
+            assert_eq!(
+                fs::read(PathBuf::from(dest_comp))
+                    .expect("read binary companion stream"),
+                b"Stream with binary name"
+            );
+        } else {
+            let stream_val = xattr::get(&dest_mis, &misencoded_stream)
+                .expect("get binary stream")
+                .expect("stream exists");
+            assert_eq!(stream_val, b"Stream with binary name");
+        }
     }
 
     #[crate::ctb_test]

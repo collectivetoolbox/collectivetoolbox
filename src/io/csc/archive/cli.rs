@@ -4324,20 +4324,107 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum UnixTestStreamCarrier {
+        NativeXattr(&'static str),
+        WindowsAdsAlongside(&'static str),
+    }
+
+    #[cfg(unix)]
+    impl UnixTestStreamCarrier {
+        fn probe(
+            directory: &Path,
+            preferred_user_xattr: &'static str,
+        ) -> Result<Self> {
+            let probe_path = directory.join(".ctb_xattr_probe");
+            std::fs::write(&probe_path, b"probe")?;
+            let carrier = match xattr::set(
+                &probe_path,
+                preferred_user_xattr,
+                b"probe",
+            ) {
+                Ok(()) => Self::NativeXattr(preferred_user_xattr),
+                Err(err)
+                    if err.raw_os_error() == Some(nix::libc::ENOTSUP) =>
+                {
+                    match xattr::set(
+                        &probe_path,
+                        "com.apple.ResourceFork",
+                        b"probe",
+                    ) {
+                        Ok(()) => Self::NativeXattr("com.apple.ResourceFork"),
+                        Err(rsrc_err)
+                            if rsrc_err.raw_os_error()
+                                == Some(nix::libc::ENOTSUP) =>
+                        {
+                            Self::WindowsAdsAlongside(preferred_user_xattr)
+                        }
+                        Err(rsrc_err) => return Err(rsrc_err.into()),
+                    }
+                }
+                Err(err) => return Err(err.into()),
+            };
+            std::fs::remove_file(&probe_path)?;
+            Ok(carrier)
+        }
+
+        const fn stream_name(self) -> &'static str {
+            match self {
+                Self::NativeXattr(name) | Self::WindowsAdsAlongside(name) => {
+                    name
+                }
+            }
+        }
+
+        fn create_options(self) -> ArchiveCreateOptions {
+            let mut options = ArchiveCreateOptions::default();
+            if matches!(self, Self::WindowsAdsAlongside(_)) {
+                options.apple_read.read_windows_ads = true;
+            }
+            options
+        }
+
+        fn write_source_stream(
+            self,
+            target_file: &Path,
+            payload: &[u8],
+        ) -> Result<()> {
+            match self {
+                Self::NativeXattr(name) => {
+                    xattr::set(target_file, name, payload)?;
+                }
+                Self::WindowsAdsAlongside(name) => {
+                    let mut companion = target_file.as_os_str().to_os_string();
+                    companion.push(":");
+                    companion.push(name);
+                    std::fs::write(PathBuf::from(companion), payload)?;
+                }
+            }
+            Ok(())
+        }
+    }
+
+    #[cfg(unix)]
     #[crate::ctb_test]
     fn archive_links_and_attached_streams_capture_fidelity_contract()
     -> Result<()> {
         let temporary = tempfile::tempdir()?;
+        let carrier = UnixTestStreamCarrier::probe(
+            temporary.path(),
+            "user.ctb.archive",
+        )?;
         let source = temporary.path().join("source");
         std::fs::create_dir(&source)?;
         std::fs::write(source.join("data"), b"linked payload")?;
         std::fs::hard_link(source.join("data"), source.join("hardlink"))?;
         std::os::unix::fs::symlink("data", source.join("symlink"))?;
-        xattr::set(source.join("data"), "user.ctb.archive", b"stream payload")?;
+        carrier.write_source_stream(&source.join("data"), b"stream payload")?;
         let archive_path = temporary.path().join("backup.cscarchive");
         let sources = vec![source.clone()];
-        let plan = plan_sources(&sources, &archive_path)?;
-        let outcome = create_archive(
+        let create_options = carrier.create_options();
+        let plan =
+            plan_sources_with_options(&sources, &archive_path, &create_options)?;
+        let outcome = create_archive_with_options(
             File::create(&archive_path)?,
             &sources,
             &archive_path,
@@ -4345,6 +4432,7 @@ mod tests {
             false,
             None,
             false,
+            &create_options,
         )?;
         let clean = outcome.completed
             && outcome.error_count == 0
@@ -4435,6 +4523,7 @@ mod tests {
             assert_links_and_attached_streams_restored(
                 &reader,
                 &temporary.path().join("restored"),
+                carrier,
             )?;
         }
         Ok(())
@@ -4445,6 +4534,11 @@ mod tests {
     fn archive_links_and_attached_streams_declared_source_free_roundtrip()
     -> Result<()> {
         let temporary = tempfile::tempdir()?;
+        let carrier = UnixTestStreamCarrier::probe(
+            temporary.path(),
+            "user.ctb.archive",
+        )?;
+        let stream_name = carrier.stream_name().as_bytes();
         let archive_path = temporary.path().join("declared.cscarchive");
         let session = JournalSessionRecord {
             sources: Vec::new(),
@@ -4460,8 +4554,8 @@ mod tests {
         let mut data = FileEntity::from_vec(b"linked payload".to_vec());
         data.identity.relative_path = Some(PathBuf::from("source/data"));
         data.streams.push(ctb_io::file::AttachedStream::from_data(
-            Some(ctb_io::file::StreamName::from_bytes(b"user.ctb.archive")),
-            ctb_io::file::StreamKind::infer_from_name(b"user.ctb.archive"),
+            Some(ctb_io::file::StreamName::from_bytes(stream_name)),
+            ctb_io::file::StreamKind::infer_from_name(stream_name),
             b"stream payload".to_vec(),
         )?);
         let mut payload =
@@ -4493,6 +4587,7 @@ mod tests {
         assert_links_and_attached_streams_restored(
             &reader,
             &temporary.path().join("restored"),
+            carrier,
         )
     }
 
@@ -4500,13 +4595,18 @@ mod tests {
     fn assert_links_and_attached_streams_restored(
         reader: &JournalReader,
         destination: &Path,
+        carrier: UnixTestStreamCarrier,
     ) -> Result<()> {
         use std::os::unix::fs::MetadataExt;
         reader.verify()?;
-        let options = MaterializeOptions {
+        let mut options = MaterializeOptions {
             force_overwrite: true,
             ..Default::default()
         };
+        if matches!(carrier, UnixTestStreamCarrier::WindowsAdsAlongside(_)) {
+            options.apple_write_mode =
+                ctb_io::file::AppleWriteMode::MaybeWindowsAds;
+        }
         extract_archive(reader, destination, &options, false)?;
         let data = destination.join("source/data");
         let hardlink = destination.join("source/hardlink");
@@ -4520,14 +4620,24 @@ mod tests {
             std::fs::read_link(destination.join("source/symlink"))?
                 == Path::new("data")
         );
-        ensure!(
-            xattr::get(&data, "user.ctb.archive")?
-                == Some(b"stream payload".to_vec())
-        );
-        ensure!(
-            xattr::get(hardlink, "user.ctb.archive")?
-                == Some(b"stream payload".to_vec())
-        );
+        match carrier {
+            UnixTestStreamCarrier::NativeXattr(attr_name) => {
+                ensure!(
+                    xattr::get(&data, attr_name)?
+                        == Some(b"stream payload".to_vec())
+                );
+                ensure!(
+                    xattr::get(hardlink, attr_name)?
+                        == Some(b"stream payload".to_vec())
+                );
+            }
+            UnixTestStreamCarrier::WindowsAdsAlongside(attr_name) => {
+                let mut companion = data.as_os_str().to_os_string();
+                companion.push(":");
+                companion.push(attr_name);
+                ensure!(std::fs::read(PathBuf::from(companion))? == b"stream payload");
+            }
+        }
         Ok(())
     }
 
@@ -4545,9 +4655,16 @@ mod tests {
         std::fs::write(&file2, vec![0x42; 256])?;
 
         #[cfg(unix)]
-        {
-            xattr::set(&file1, "user.ctb.test", b"stream body")?;
-        }
+        let create_options = {
+            let carrier = UnixTestStreamCarrier::probe(
+                temporary.path(),
+                "user.ctb.test",
+            )?;
+            carrier.write_source_stream(&file1, b"stream body")?;
+            carrier.create_options()
+        };
+        #[cfg(not(unix))]
+        let create_options = ArchiveCreateOptions::default();
 
         let journal_path = temporary.path().join("manifest.cscjournal");
         let result = run_archive(&ArchiveArgs {
@@ -4557,7 +4674,7 @@ mod tests {
                 resume: false,
                 continue_on_error: false,
                 journal: true,
-                options: ArchiveCreateOptions::default(),
+                options: create_options,
             },
         })?;
         ensure!(matches!(result, ToolResult::Immediate { exit_code: 0, .. }));
@@ -4578,18 +4695,25 @@ mod tests {
             !reader.members.is_empty(),
             "Journal must have committed members"
         );
+        let mut saw_committed_stream = false;
         for member in &reader.members {
             ensure!(
                 member.payload.is_none(),
                 "Journal format must omit file payloads"
             );
             for stream in &member.entity.streams {
+                saw_committed_stream = true;
                 ensure!(
                     stream.data.is_none() && stream.payload.is_none(),
                     "Journal format must omit stream bodies"
                 );
             }
         }
+        #[cfg(unix)]
+        ensure!(
+            saw_committed_stream,
+            "Journal must record attached stream metadata for hello.txt"
+        );
 
         // 3. Verify it can be used with csc-verify against the source directory
         let verify_args =

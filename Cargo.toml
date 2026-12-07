@@ -315,6 +315,8 @@ tantivy = { path = "vendor/tantivy" }
 
 # Remove hard dependency on io_uring feature which ftbfs
 turso_sdk_kit = { path = "vendor/turso_sdk_kit" }
+# Big-endian SQLite B-tree page pointer fix (u32::from_be) in turso_core 0.6.1
+turso_core = { path = "vendor/turso_core" }
 
 #tiny-xlib = { path = "vendor/tiny-xlib" }
 #x11-dl = { path = "vendor/x11-dl" }

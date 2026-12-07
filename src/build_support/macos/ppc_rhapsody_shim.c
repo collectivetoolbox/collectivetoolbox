@@ -301,88 +301,9 @@ ssize_t pwrite(int fd, const void *buf, size_t nbyte, off_t offset) {
 }
 
 /* ========================================================================== *
- * 2. C99 Floating-Point Math (`trunc`, `round`, `log2`)                      *
+ * 2. C99 Floating-Point Math (`trunc`, `round`, `log2` live in               *
+ *    `darwin_legacy_shim.c` for all legacy Darwin/Rhapsody targets)          *
  * ========================================================================== */
-
-double trunc(double x) {
-    static void *volatile s_fn = 0;
-    void *native = ctb_rhap_sys_sym(&s_fn, "trunc");
-    if (native != 0) {
-        return ctb_darwin_call_f64_1(native, x);
-    }
-    union {
-        double   d;
-        uint64_t u;
-    } b;
-    b.d = x;
-    int exp = (int)((b.u >> 52) & 0x7ffu) - 1023;
-    if (exp < 0) {
-        b.u &= 0x8000000000000000ULL;
-        return b.d;
-    }
-    if (exp >= 52) {
-        return x;
-    }
-    uint64_t mask = (1ULL << (52 - exp)) - 1ULL;
-    b.u &= ~mask;
-    return b.d;
-}
-
-float truncf(float x) {
-    static void *volatile s_fn = 0;
-    void *native = ctb_rhap_sys_sym(&s_fn, "truncf");
-    if (native != 0) {
-        return ctb_darwin_call_f32_1(native, x);
-    }
-    return (float)trunc((double)x);
-}
-
-double round(double x) {
-    static void *volatile s_fn = 0;
-    void *native = ctb_rhap_sys_sym(&s_fn, "round");
-    if (native != 0) {
-        return ctb_darwin_call_f64_1(native, x);
-    }
-    if (x != x) {
-        return x;
-    }
-    double t = trunc(x);
-    double diff = x - t;
-    if (diff >= 0.5) {
-        return t + 1.0;
-    }
-    if (diff <= -0.5) {
-        return t - 1.0;
-    }
-    return t;
-}
-
-float roundf(float x) {
-    static void *volatile s_fn = 0;
-    void *native = ctb_rhap_sys_sym(&s_fn, "roundf");
-    if (native != 0) {
-        return ctb_darwin_call_f32_1(native, x);
-    }
-    return (float)round((double)x);
-}
-
-double log2(double x) {
-    static void *volatile s_fn = 0;
-    void *native = ctb_rhap_sys_sym(&s_fn, "log2");
-    if (native != 0) {
-        return ctb_darwin_call_f64_1(native, x);
-    }
-    return log(x) * 1.44269504088896340736;
-}
-
-float log2f(float x) {
-    static void *volatile s_fn = 0;
-    void *native = ctb_rhap_sys_sym(&s_fn, "log2f");
-    if (native != 0) {
-        return ctb_darwin_call_f32_1(native, x);
-    }
-    return (float)log2((double)x);
-}
 
 /* ========================================================================== *
  * 3. Rhapsody 5.3 POSIX `pthread_*` Over Mach `cthreads`                     *
