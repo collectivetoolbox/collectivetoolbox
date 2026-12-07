@@ -300,10 +300,54 @@ pub fn discover_stagel_namespace_files(
     Ok(files)
 }
 
+type CompiledArtifactsList =
+    std::sync::Arc<[std::sync::Arc<[std::sync::Arc<[u8]>]>]>;
+
+#[derive(Default)]
+struct StagelWorkspaceMemo {
+    validated_ok: HashSet<String>,
+    unassigned: HashMap<(String, bool), Vec<UnassignedDeclSite>>,
+    compiled_artifacts: HashMap<String, CompiledArtifactsList>,
+}
+
+fn stagel_workspace_memo() -> &'static std::sync::Mutex<StagelWorkspaceMemo> {
+    static MEMO: std::sync::OnceLock<std::sync::Mutex<StagelWorkspaceMemo>> =
+        std::sync::OnceLock::new();
+    MEMO.get_or_init(|| std::sync::Mutex::new(StagelWorkspaceMemo::default()))
+}
+
+fn compute_stagel_files_cache_key(
+    files: &[DiscoveredStagelFile],
+) -> Result<String> {
+    let mut buf = Vec::with_capacity(files.len().saturating_mul(128));
+    let count_u64 =
+        u64::try_from(files.len()).context("StageL file count exceeds u64")?;
+    buf.extend_from_slice(&count_u64.to_le_bytes());
+    for f in files {
+        buf.extend_from_slice(f.stage.dir_name().as_bytes());
+        buf.push(0);
+        buf.extend_from_slice(f.psr4_rel_path.as_bytes());
+        buf.push(0);
+        buf.extend_from_slice(f.repo_rel_path.as_bytes());
+        buf.push(0);
+        let file_sha = crate::graph_ledger::sha256_bytes_hex(&f.raw_bytes);
+        buf.extend_from_slice(file_sha.as_bytes());
+        buf.push(b'\n');
+    }
+    Ok(crate::graph_ledger::sha256_bytes_hex(&buf))
+}
+
 fn parse_validate_and_test_stagel_files(
     files: &[DiscoveredStagelFile],
 ) -> Result<()> {
     if files.is_empty() {
+        return Ok(());
+    }
+
+    let cache_key = compute_stagel_files_cache_key(files)?;
+    if let Ok(guard) = stagel_workspace_memo().lock()
+        && guard.validated_ok.contains(&cache_key)
+    {
         return Ok(());
     }
 
@@ -367,10 +411,16 @@ fn parse_validate_and_test_stagel_files(
     )
     .context("Inline contract test or validation failed in staged StageL/StageR library")?;
     report.ensure_all_passed()?;
+    if let Ok(mut guard) = stagel_workspace_memo().lock() {
+        if guard.validated_ok.len() >= 8 {
+            guard.validated_ok.clear();
+        }
+        guard.validated_ok.insert(cache_key);
+    }
     Ok(())
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct UnassignedDeclSite {
     file_idx: usize,
     one_based_line: usize,
@@ -382,6 +432,14 @@ fn scan_unassigned_via_bridge(
     files: &[DiscoveredStagelFile],
     only_structs: bool,
 ) -> Result<Vec<UnassignedDeclSite>> {
+    let cache_key = compute_stagel_files_cache_key(files)?;
+    if let Ok(guard) = stagel_workspace_memo().lock()
+        && let Some(cached) =
+            guard.unassigned.get(&(cache_key.clone(), only_structs))
+    {
+        return Ok(cached.clone());
+    }
+
     let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> = files
         .iter()
         .map(|f| {
@@ -411,6 +469,14 @@ fn scan_unassigned_via_bridge(
             class_spec,
             label,
         });
+    }
+    if let Ok(mut guard) = stagel_workspace_memo().lock() {
+        if guard.unassigned.len() >= 8 {
+            guard.unassigned.clear();
+        }
+        guard
+            .unassigned
+            .insert((cache_key, only_structs), out.clone());
     }
     Ok(out)
 }
@@ -1082,23 +1148,36 @@ fn compile_stagel_files_into_desired_state_with_options(
     if run_inline_tests {
         let _workspace = parse_validate_and_test_stagel_files(files)?;
     }
-    let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> = files
-        .iter()
-        .map(|f| {
-            (
-                std::sync::Arc::from(f.repo_rel_path.as_bytes()),
-                std::sync::Arc::from(f.source.as_bytes()),
-            )
-        })
-        .collect();
-    let (ok, artifacts, err_utf8) =
-        crate::stagel3::stager_host_bridge::compile_artifacts(&raw_files);
-    if !ok {
-        bail!(
-            "{}",
-            String::from_utf8_lossy(&err_utf8)
-        );
-    }
+    let cache_key = compute_stagel_files_cache_key(files)?;
+    let cached_artifacts = stagel_workspace_memo()
+        .lock()
+        .ok()
+        .and_then(|g| g.compiled_artifacts.get(&cache_key).cloned());
+    let artifacts = if let Some(cached) = cached_artifacts {
+        cached
+    } else {
+        let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> = files
+            .iter()
+            .map(|f| {
+                (
+                    std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                    std::sync::Arc::from(f.source.as_bytes()),
+                )
+            })
+            .collect();
+        let (ok, built, err_utf8) =
+            crate::stagel3::stager_host_bridge::compile_artifacts(&raw_files);
+        if !ok {
+            bail!("{}", String::from_utf8_lossy(&err_utf8));
+        }
+        if let Ok(mut guard) = stagel_workspace_memo().lock() {
+            if guard.compiled_artifacts.len() >= 2 {
+                guard.compiled_artifacts.clear();
+            }
+            guard.compiled_artifacts.insert(cache_key, built.clone());
+        }
+        built
+    };
 
     for art in artifacts.iter() {
         ensure!(
