@@ -19920,6 +19920,31 @@ mod transpiled {
                         sl_v_i = (sl_v_i).wrapping_add(1u64);
                         continue
                     }
+                    if ((sl_v_inLit) && (sl_v_litIsAtomDc)) && (((sl_v_sid) == (*super::sl_mod_29_std_utilities_seq::sl_c_noRegionId)) && ((super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionDc(sl_v_tok.clone())) && ((sl_v_prevSid) == (263u32)))) {
+                        let sl_v_i1: u64 = (sl_v_i).wrapping_add(1u64);
+                        if ((sl_v_i1) >= (sl_v_n)) || ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_29_std_utilities_seq::sl_fn_dcAtOr(sl_v_tokens.clone(), sl_v_i1, sl3_rt::SlStruct5(1114112u64, 0u64)))) != (261u32)) {
+                            let sl_v_swU: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_tok.clone());
+                            if !(super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_visIds.clone(), sl_v_swU.clone())) {
+                                let sl_v_swNr: sl3_rt::SlStruct11 = sl_fn_queryNodeRaw(sl_v_curCli.clone(), sl_v_swU.clone());
+                                sl_v_curCli = sl3_rt::clone_ref(&sl_v_swNr.0);
+                                if (sl_v_swNr.1) == (2u8) {
+                                    return sl_v_swNr.clone()
+                                }
+                                if (sl_v_swNr.1) == (1u8) {
+                                    let sl_v_swCh: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v_swNr.2);
+                                    if ((sl3_rt::list_len(&(sl_v_swCh.clone()))) == (2u64)) && (((super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_29_std_utilities_seq::sl_fn_dcAtOr(sl_v_swCh.clone(), 0u64, sl3_rt::SlStruct5(1114112u64, 0u64)))) == (260u32)) && ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_29_std_utilities_seq::sl_fn_dcAtOr(sl_v_swCh.clone(), 1u64, sl3_rt::SlStruct5(1114112u64, 0u64)))) == (261u32))) {
+                                        (sl_v_out.clone()).extend_list(&(sl_v_swCh.clone()));
+                                        sl_v_inLit = false;
+                                        sl_v_litIsAtomDc = false;
+                                        sl_v_prevSid = 261u32;
+                                        sl_v_hasPrev = true;
+                                        sl_v_i = sl_v_i1;
+                                        continue
+                                    }
+                                }
+                            }
+                        }
+                    }
                     let sl_v_allowInFrame: bool = ((sl_v_inComment) || ((sl_v_inIdent) || (!(sl_v_litIsAtomDc)))) && (((sl_v_sid) == (*super::sl_mod_29_std_utilities_seq::sl_c_noRegionId)) && ((super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionDc(sl_v_tok.clone())) && ((!(sl_v_inLit)) || ((!(sl_v_hasPrev)) || (((sl_v_prevSid) != (616u32)) && ((sl_v_prevSid) != (640u32)))))));
                     if sl_v_allowInFrame {
                         let sl_v_escLeadType: bool = (sl_v_inIdent) && ((!(sl_v_identHasType)) && (!(sl_v_identHasPayload)));

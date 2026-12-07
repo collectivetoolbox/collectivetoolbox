@@ -4022,6 +4022,17 @@ impl SeedGraphIndex {
                         sh_lit_close,
                         false,
                     );
+                } else if lit_is_atom_dc
+                    && let DcShorthand::Long(child_id) = tok
+                    && out.last().copied() == Some(sh(DC_END_TYPE_DEF))
+                    && tokens.get(i.saturating_add(1)) != Some(&sh_lit_close)
+                    && !visiting.contains(&child_id)
+                    && let Some(child_tokens) = lookup(child_id)
+                    && child_tokens == [sh_lit_open, sh_lit_close]
+                {
+                    out.extend_from_slice(child_tokens);
+                    in_lit = false;
+                    lit_is_atom_dc = false;
                 } else {
                     out.push(tok);
                 }

@@ -2234,7 +2234,7 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
 : (`< l8589993123`).
 : @dc l8590028910
 v/u128/preDc2608BootstrapPinNodeId
-    u128:8590029579.
+    u128:8590029592.
 
 : Delegates `canonCall` (`[Dc 2608 [string]]`) to `pinnedCli`'s own
 : StageR `Dc 2608` when present (`>= l8589993123`), or to

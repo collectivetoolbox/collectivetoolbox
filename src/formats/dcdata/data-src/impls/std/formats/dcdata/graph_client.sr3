@@ -1808,6 +1808,50 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
                 set /hasPrev true.
                 set /i wrapAdd /i u64:1.
                 continue.
+            if
+                and
+                    and /inLit /litIsAtomDc
+                    and
+                        eq /sid /noRegionId
+                        and isSysRegionDc /tok } eq /prevSid u32:263
+                const u64/i1 wrapAdd /i u64:1.
+                if
+                    or
+                        ge /i1 /n
+                        ne
+                            dcShortId dcAtOr /tokens /i1 dc:0
+                            u32:261
+                    const u128/swU u128FromDc /tok.
+                    if not listContainsU128 /visIds /swU
+                        const capOptNodeRes/swNr
+                            queryNodeRaw /curCli /swU.
+                        set /curCli field /swNr cli:.
+                        if eq field /swNr tag: } u8:2 } return /swNr.
+                        if eq field /swNr tag: } u8:1
+                            const l/dc/swCh field /swNr payload:.
+                            if
+                                and
+                                    eq len /swCh } u64:2
+                                    and
+                                        eq
+                                            dcShortId
+                                                dcAtOr /swCh
+                                                    u64:0
+                                                    dc:0
+                                            u32:260
+                                        eq
+                                            dcShortId
+                                                dcAtOr /swCh
+                                                    u64:1
+                                                    dc:0
+                                            u32:261
+                                bufExtend /out /swCh.
+                                set /inLit false.
+                                set /litIsAtomDc false.
+                                set /prevSid u32:261.
+                                set /hasPrev true.
+                                set /i /i1.
+                                continue.
             const b/allowInFrame
                 and
                     or /inComment or /inIdent not /litIsAtomDc

@@ -840,6 +840,14 @@ fn test_historical_dc_2608_all_snapshots_compile() -> Result<()> {
     let mut resolver_cache = std::collections::BTreeMap::new();
 
     for snap in snapshots.iter().filter(|s| s.target.subject == dc_2608_sh) {
+        if snap.pin_node_id < 8_589_993_123 {
+            ensure!(
+                snap.pin_node_id == 8_589_979_098,
+                "Unexpected pre-StageR Dc 2608 snapshot at pin l{}",
+                snap.pin_node_id
+            );
+            continue;
+        }
         total = total.saturating_add(1);
         let mut rev_bytes = [0u8; 32];
         for (bi, slot) in rev_bytes.iter_mut().enumerate() {

@@ -934,13 +934,39 @@ struct SyncOutcome {
     updated_files: usize,
 }
 
+/// Content SHA-256 of the single pre-StageR Stage 0 `.WASM` literal-unescaper
+/// snapshot (`l8589979096` at `l8589979098`), which exported `_start` rather
+/// than `"step"` or `"main"` and is executed via TinyWASM rather than the
+/// `"step"`/`"main"` native substitute ABI.
+const PRE_STAGER_DC_2608_STAGE0_START_REV_HEX: &str =
+    "7ef270f3480cdd7a5b741377c2f52113af5b4f1b9f607b15aa1383e798114730";
+const FIRST_STAGER_DC_2608_PIN_NODE_ID: u128 = 8_589_993_123;
+
 fn enforce_no_substitute_regressions(
     baseline: Option<&BTreeMap<(u128, String), RecordedRevStatus>>,
     updated: &BTreeMap<(u128, String), RecordedRevStatus>,
+    evaluated_snapshots: &[GraphWasmSubstituteSnapshot],
 ) -> Result<()> {
     let dc_2608_gid = ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM.0;
+    for snap in evaluated_snapshots {
+        if snap.target.global_id == dc_2608_gid
+            && snap.pin_node_id >= FIRST_STAGER_DC_2608_PIN_NODE_ID
+        {
+            let key =
+                (snap.target.global_id, snap.revision_sha256_hex.clone());
+            if !matches!(updated.get(&key), Some(RecordedRevStatus::Compiled(_)))
+            {
+                bail!(
+                    "Substitute regression: StageR Dc 2608 (Convert Dc string to WASM, l{dc_2608_gid}) snapshot at pin l{} (rev {}) failed to compile (`skip`)",
+                    snap.pin_node_id,
+                    snap.revision_sha256_hex,
+                );
+            }
+        }
+    }
     for ((target_gid, rev_hex), status) in updated {
         if *target_gid == dc_2608_gid
+            && rev_hex != PRE_STAGER_DC_2608_STAGE0_START_REV_HEX
             && !matches!(status, RecordedRevStatus::Compiled(_))
         {
             bail!(
@@ -1071,7 +1097,7 @@ fn sync_substitutes_dir_with_nodes(
             "Generated substitute registry '{}' is out of date; run ./scripts/generate-wasm-substitutes",
             registry_path.display()
         );
-        enforce_no_substitute_regressions(None, &manifest.revisions)?;
+        enforce_no_substitute_regressions(None, &manifest.revisions, &[])?;
         let compiled_revs = manifest
             .revisions
             .values()
@@ -1168,6 +1194,7 @@ fn sync_substitutes_dir_with_nodes(
             enforce_no_substitute_regressions(
                 baseline_revisions.as_ref(),
                 &manifest.revisions,
+                &pending_snaps,
             )?;
 
             let new_inputs: Vec<SubstituteBundleInput<'_>> = lowered
@@ -1265,6 +1292,7 @@ fn sync_substitutes_dir_with_nodes(
     enforce_no_substitute_regressions(
         baseline_revisions.as_ref(),
         &lowered.rev_updates,
+        &all_snapshots,
     )?;
 
     let all_inputs: Vec<SubstituteBundleInput<'_>> = lowered
