@@ -1671,14 +1671,16 @@ mod tests {
         assert_eq!(sha1, sha2);
 
         let bundle_file = File::options().write(true).open(&bundle_path)?;
-        // Reason for fallback: on filesystems that preallocate or environments with limited disk space
-        // (<5GB free), setting 5GB file length may fail with StorageFull or Windows error 112.
+        // Reason for fallback: on filesystems that preallocate, have limited disk space (<5GB free),
+        // or enforce a <5GB maximum file size (such as 4.4BSD UFS returning EFBIG on Rhapsody 5.3),
+        // setting 5GB file length may fail with StorageFull, EFBIG, or Windows error 112.
         let set_res = bundle_file.set_len(5_000_000_000);
         let len_set = match set_res {
             Ok(()) => true,
             Err(e)
                 if e.kind() == std::io::ErrorKind::StorageFull
-                    || e.raw_os_error() == Some(112) =>
+                    || e.raw_os_error() == Some(112)
+                    || e.raw_os_error() == Some(27) =>
             {
                 bundle_file.set_len(100_000).is_ok()
             }

@@ -6305,6 +6305,7 @@ mod tests {
         let journal_path = repo_root.join(LEDGER_JOURNAL_REL_PATH);
         let parsed_journal = inspect_ledger_journal(&journal_path)?;
         let committed_pairs = parsed_journal.committed_pairs;
+        let full_nodes_len = full_nodes.len();
         let (noop_items, _, noop_updated, noop_stats) =
             plan_csv_reconciliation_items_for_repo(
                 repo_root,
@@ -6316,7 +6317,10 @@ mod tests {
         assert_eq!(noop_stats.nodes_appended, 0);
         assert_eq!(noop_stats.nodes_superseded, 0);
         assert_eq!(noop_stats.nodes_retracted, 0);
-        assert_eq!(noop_updated.len(), full_nodes.len());
+        assert_eq!(noop_updated.len(), full_nodes_len);
+        drop(noop_items);
+        drop(noop_updated);
+        drop(committed_pairs);
 
         let live_index =
             crate::seed_graph::SeedGraphIndex::from_nodes(full_nodes);
@@ -6332,6 +6336,7 @@ mod tests {
             })
             .count();
         assert_eq!(active_ambiguous_count, 602);
+        drop(live_index);
 
         // 2. Self-contained synthetic test: when an existing ledger contains duplicate active
         // single-valued and multi-valued property statements alongside an active Dc 348

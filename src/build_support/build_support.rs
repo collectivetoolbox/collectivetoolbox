@@ -93,10 +93,12 @@ pub fn find_repository_root() -> Result<PathBuf> {
         cur = parent.to_path_buf();
     }
 
-    if let Ok(win_root) = std::env::var("CTB_WIN_TEST_ROOT") {
-        let p = PathBuf::from(win_root);
-        if is_workspace_root(&p) {
-            return Ok(p);
+    for env_var in ["CTB_HOST_WORKSPACE_ROOT", "CTB_WIN_TEST_ROOT"] {
+        if let Ok(alt_root) = std::env::var(env_var) {
+            let p = PathBuf::from(alt_root);
+            if is_workspace_root(&p) {
+                return Ok(p);
+            }
         }
     }
 

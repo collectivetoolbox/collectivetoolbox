@@ -27,7 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use crate::ctbnbdl::{
     CtbnbdlFramingDcs, LedgerNode, load_ledger_nodes_from_dir,
-    parse_statement_tokens_with, partition_active_and_inactive_nodes_with,
+    parse_statement_tokens_with, retain_active_nodes_in_place,
 };
 use crate::shorthand::DcShorthand;
 use anyhow::{Context, Result, bail, ensure};
@@ -65,7 +65,6 @@ pub struct BuildPropertyEntry {
 pub struct BuildGraphIndex {
     framing: CtbnbdlFramingDcs,
     active_nodes: Vec<LedgerNode>,
-    node_tokens_by_id: HashMap<u128, Vec<DcShorthand>>,
     strings_by_id: HashMap<u128, String>,
     ident_to_shorthand: HashMap<String, DcShorthand>,
     shorthand_to_ident: HashMap<DcShorthand, String>,
@@ -100,7 +99,7 @@ impl BuildGraphIndex {
     /// Returns an error if `graph_dir` cannot be read or graph bootstrapping fails.
     pub fn from_graph_dir(graph_dir: &Path) -> Result<Self> {
         let nodes = load_ledger_nodes_from_dir(graph_dir)?;
-        Self::from_nodes(&nodes)
+        Self::from_owned_nodes(nodes)
     }
 
     /// Loads and indexes the system graph from `repo_root/assets/data/graph`.
@@ -122,9 +121,17 @@ impl BuildGraphIndex {
     /// # Errors
     /// Returns an error if framing Dc resolution fails.
     pub fn from_nodes(nodes: &[LedgerNode]) -> Result<Self> {
-        let framing = resolve_ctbnbdl_framing_dcs_from_nodes(nodes)?;
-        let (active_nodes, _inactive_nodes) =
-            partition_active_and_inactive_nodes_with(nodes, framing);
+        Self::from_owned_nodes(nodes.to_vec())
+    }
+
+    /// Builds a [`BuildGraphIndex`] by filtering an owned `Vec<LedgerNode>` in place
+    /// without duplicating token vectors.
+    ///
+    /// # Errors
+    /// Returns an error if framing Dc resolution fails.
+    pub fn from_owned_nodes(mut active_nodes: Vec<LedgerNode>) -> Result<Self> {
+        let framing = resolve_ctbnbdl_framing_dcs_from_nodes(&active_nodes)?;
+        retain_active_nodes_in_place(&mut active_nodes, framing);
 
         let sh_has_a = framing.has_a;
         let sh_has_value = framing.has_value;
@@ -132,8 +139,6 @@ impl BuildGraphIndex {
         let sh_enclosing_doc = framing.enclosing_document;
         let sh_is_instance_of = framing.is_instance_of;
 
-        let mut node_tokens_by_id: HashMap<u128, Vec<DcShorthand>> =
-            HashMap::with_capacity(active_nodes.len());
         let mut strings_by_id: HashMap<u128, String> = HashMap::new();
         let mut has_a_claims: HashMap<u128, (DcShorthand, DcShorthand)> =
             HashMap::new();
@@ -142,7 +147,6 @@ impl BuildGraphIndex {
             HashMap::new();
 
         for node in &active_nodes {
-            node_tokens_by_id.insert(node.id, node.tokens.clone());
             if let Some(s) = decode_unicode_string_tokens(&node.tokens) {
                 strings_by_id.insert(node.id, s);
             }
@@ -359,7 +363,6 @@ impl BuildGraphIndex {
         Ok(Self {
             framing,
             active_nodes,
-            node_tokens_by_id,
             strings_by_id,
             ident_to_shorthand,
             shorthand_to_ident,
@@ -386,7 +389,11 @@ impl BuildGraphIndex {
     /// Returns the raw shorthand tokens of an active node by its node ID.
     #[must_use]
     pub fn node_tokens(&self, node_id: u128) -> Option<&[DcShorthand]> {
-        self.node_tokens_by_id.get(&node_id).map(Vec::as_slice)
+        let idx = self
+            .active_nodes
+            .binary_search_by_key(&node_id, |n| n.id)
+            .ok()?;
+        self.active_nodes.get(idx).map(|n| n.tokens.as_slice())
     }
 
     /// Returns the decoded UTF-8 string for a string value node ID.

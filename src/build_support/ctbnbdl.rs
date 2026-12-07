@@ -2382,10 +2382,10 @@ pub fn parse_for_each_statement_tokens_with(
 /// 4. Any non-statement value node that is transitively referenced by an inactive statement
 ///    and is not transitively referenced by any active statement.
 #[must_use]
-pub fn partition_active_and_inactive_nodes_with(
+fn compute_active_node_ids_with(
     nodes: &[LedgerNode],
     framing: CtbnbdlFramingDcs,
-) -> (Vec<LedgerNode>, Vec<LedgerNode>) {
+) -> std::collections::HashSet<u128> {
     use std::collections::{HashMap, HashSet};
 
     let mut node_by_id: HashMap<u128, &LedgerNode> =
@@ -2558,9 +2558,7 @@ pub fn partition_active_and_inactive_nodes_with(
     let reachable_from_active = collect_reachable(&active_stmt_ids);
     let reachable_from_inactive = collect_reachable(&inactive_stmt_ids);
 
-    // Pass 4: Partition `nodes` in ascending ID order.
-    let mut active_nodes = Vec::with_capacity(nodes.len());
-    let mut inactive_nodes = Vec::new();
+    let mut active_ids = HashSet::with_capacity(nodes.len());
     for node in nodes {
         let is_active = if active_stmt_ids.contains(&node.id) {
             true
@@ -2574,12 +2572,38 @@ pub fn partition_active_and_inactive_nodes_with(
             !reachable_from_inactive.contains(&node.id)
         };
         if is_active {
+            active_ids.insert(node.id);
+        }
+    }
+    active_ids
+}
+
+/// Filters `nodes` in place to keep only active nodes (avoiding cloning token vectors).
+pub fn retain_active_nodes_in_place(
+    nodes: &mut Vec<LedgerNode>,
+    framing: CtbnbdlFramingDcs,
+) {
+    let active_ids = compute_active_node_ids_with(nodes, framing);
+    nodes.retain(|node| active_ids.contains(&node.id));
+}
+
+/// Partitions `nodes` into `(active_nodes, inactive_nodes)` in ascending ID order.
+#[must_use]
+pub fn partition_active_and_inactive_nodes_with(
+    nodes: &[LedgerNode],
+    framing: CtbnbdlFramingDcs,
+) -> (Vec<LedgerNode>, Vec<LedgerNode>) {
+    let active_ids = compute_active_node_ids_with(nodes, framing);
+    let mut active_nodes = Vec::with_capacity(active_ids.len());
+    let mut inactive_nodes =
+        Vec::with_capacity(nodes.len().saturating_sub(active_ids.len()));
+    for node in nodes {
+        if active_ids.contains(&node.id) {
             active_nodes.push(node.clone());
         } else {
             inactive_nodes.push(node.clone());
         }
     }
-
     (active_nodes, inactive_nodes)
 }
 

@@ -671,13 +671,21 @@ mod tests {
         assert_eq!(to_screaming_snake_case("ALREADY_UPPER"), "ALREADY_UPPER");
     }
 
+    fn shared_test_graph_index() -> &'static BuildGraphIndex {
+        static INDEX: std::sync::OnceLock<BuildGraphIndex> =
+            std::sync::OnceLock::new();
+        INDEX.get_or_init(|| {
+            let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+            let repo_root = crate::find_repository_root_from(manifest).unwrap();
+            let graph_dir = repo_root.join("assets").join("data").join("graph");
+            BuildGraphIndex::from_graph_dir(&graph_dir).unwrap()
+        })
+    }
+
     #[test]
     fn test_generate_dc_code_succeeds() {
-        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let repo_root = crate::find_repository_root_from(manifest).unwrap();
-        let graph_dir = repo_root.join("assets").join("data").join("graph");
-
-        let code = generate_dc_code(&graph_dir).unwrap();
+        let code =
+            generate_dc_code_from_index(shared_test_graph_index()).unwrap();
         assert!(
             code.contains(
                 "pub const DC_RANGE: DcChar = DcChar::from_short(4);"
@@ -692,11 +700,8 @@ mod tests {
 
     #[test]
     fn test_generate_role_code_succeeds() {
-        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let repo_root = crate::find_repository_root_from(manifest).unwrap();
-        let graph_dir = repo_root.join("assets").join("data").join("graph");
-
-        let code = generate_role_code(&graph_dir).unwrap();
+        let code =
+            generate_role_code_from_index(shared_test_graph_index()).unwrap();
         assert!(code.contains("pub enum DcRole {"));
         assert!(code.contains("BeginNumber,"));
         assert!(code.contains("BeginLiteral,"));
@@ -716,11 +721,7 @@ mod tests {
 
     #[test]
     fn test_resolve_ctbnbdl_framing_dcs_succeeds() {
-        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let repo_root = crate::find_repository_root_from(manifest).unwrap();
-        let graph_dir = repo_root.join("assets").join("data").join("graph");
-
-        let framing = resolve_ctbnbdl_framing_dcs(&graph_dir).unwrap();
+        let framing = shared_test_graph_index().framing();
         assert_eq!(framing.begin_node, DcShorthand::Short(617));
         assert_eq!(framing.end_node, DcShorthand::Short(618));
         assert_eq!(framing.escape, DcShorthand::Short(255));
