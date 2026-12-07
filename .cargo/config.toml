@@ -15,9 +15,11 @@ rustflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations"]
 
 [host.x86_64-unknown-linux-gnu]
 linker = "scripts/host-cc-linker"
+rustflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations"]
 
 [target.x86_64-unknown-linux-gnu]
 linker = "scripts/host-cc-linker"
+rustflags = ["-A", "warnings", "-A", "unfulfilled_lint_expectations"]
 
 [target.x86_64-unknown-linux-musl]
 linker = "scripts/x86_64-musl-gcc"
