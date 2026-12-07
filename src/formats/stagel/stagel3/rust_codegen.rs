@@ -231,7 +231,7 @@ fn emit_runtime_prelude(
         out,
         "#[allow(dead_code, reason = \"Transpiled StageL 3 runtime prelude defines shared primitives not called by every module\")]"
     )?;
-    writeln!(out, "mod sl3_rt {{")?;
+    writeln!(out, "pub mod sl3_rt {{")?;
     writeln!(out, "    use std::cell::RefCell;")?;
     writeln!(out, "    use std::rc::Rc;")?;
     writeln!(out, "    use std::sync::Arc;")?;
@@ -498,14 +498,57 @@ fn emit_runtime_prelude(
     writeln!(out, "        Arc::from(out)")?;
     writeln!(out, "    }}")?;
     writeln!(out)?;
+    writeln!(out, "    pub type SlCapHandler = Rc<dyn Fn(&[u8]) -> Vec<u8>>;")?;
+    writeln!(out, "    std::thread_local! {{")?;
     writeln!(
         out,
-        "    pub fn request_capability(_req: &[u8]) -> SlList<u8> {{"
+        "        static ACTIVE_CAP_HANDLER: RefCell<Option<SlCapHandler>> = const {{ RefCell::new(None) }};"
+    )?;
+    writeln!(out, "    }}")?;
+    writeln!(out)?;
+    writeln!(
+        out,
+        "    pub fn with_capability_handler<R>(handler: SlCapHandler, run: impl FnOnce() -> R) -> R {{"
+    )?;
+    writeln!(out, "        struct Guard(Option<SlCapHandler>);")?;
+    writeln!(out, "        impl Drop for Guard {{")?;
+    writeln!(out, "            fn drop(&mut self) {{")?;
+    writeln!(
+        out,
+        "                let prev = self.0.take();"
     )?;
     writeln!(
         out,
-        "        panic!(\"requestCapability (Dc 2616) requires a WASM capability runtime\");"
+        "                ACTIVE_CAP_HANDLER.with(|cell| {{ *cell.borrow_mut() = prev; }});"
     )?;
+    writeln!(out, "            }}")?;
+    writeln!(out, "        }}")?;
+    writeln!(
+        out,
+        "        let prev = ACTIVE_CAP_HANDLER.with(|cell| cell.borrow_mut().replace(handler));"
+    )?;
+    writeln!(out, "        let _guard = Guard(prev);")?;
+    writeln!(out, "        run()")?;
+    writeln!(out, "    }}")?;
+    writeln!(out)?;
+    writeln!(
+        out,
+        "    pub fn request_capability(req: &[u8]) -> SlList<u8> {{"
+    )?;
+    writeln!(
+        out,
+        "        let handler = ACTIVE_CAP_HANDLER.with(|cell| cell.borrow().clone());"
+    )?;
+    writeln!(
+        out,
+        "        let Some(cb) = handler else {{"
+    )?;
+    writeln!(
+        out,
+        "            panic!(\"requestCapability (Dc 2616) requires a capability handler\");"
+    )?;
+    writeln!(out, "        }};")?;
+    writeln!(out, "        Arc::from(cb(req))")?;
     writeln!(out, "    }}")?;
     writeln!(out)?;
     writeln!(out, "    pub fn cap_new<T>() -> SlCap<T> {{")?;

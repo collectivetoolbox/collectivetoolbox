@@ -2349,10 +2349,7 @@ pub fn sr3_to_dc_tokens_with_seed_graph(
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
     let toks = super::dc_tokens::sr3_to_dc_tokens(source)?;
-    let _ = super::stager_runner::assemble_token_dc_workspace_with_seed_graph(
-        &[(None, toks.clone())],
-        seed_graph,
-    )?;
+    let _ = bundle_dc_module_dependencies(&toks, seed_graph)?;
     Ok(toks)
 }
 
@@ -2476,127 +2473,35 @@ pub fn eval_stager_workspace_inline_tests_with_seed_graph(
     )
 }
 
-const STAGE0_WASM_OPERATOR_DCS: &[DcChar] = &[
-    crate::dc::DC_ADD_OP,
-    crate::dc::DC_SUB_OP,
-    crate::dc::DC_MUL_OP,
-    crate::dc::DC_DIV_OP,
-    crate::dc::DC_REM_OP,
-    crate::dc::DC_NEG_OP,
-    crate::dc::DC_WRAP_ADD_OP,
-    crate::dc::DC_WRAP_SUB_OP,
-    crate::dc::DC_WRAP_MUL_OP,
-    crate::dc::DC_BIT_AND_OP,
-    crate::dc::DC_BIT_OR_OP,
-    crate::dc::DC_BIT_XOR_OP,
-    crate::dc::DC_BIT_NOT_OP,
-    crate::dc::DC_SHL_OP,
-    crate::dc::DC_SHR_OP,
-    crate::dc::DC_ROTL_OP,
-    crate::dc::DC_ROTR_OP,
-    crate::dc::DC_CLZ_OP,
-    crate::dc::DC_CTZ_OP,
-    crate::dc::DC_POPCNT_OP,
-    crate::dc::DC_LOGICAL_NOT_OP,
-    crate::dc::DC_EQ_OP,
-    crate::dc::DC_NE_OP,
-    crate::dc::DC_LT_OP,
-    crate::dc::DC_LE_OP,
-    crate::dc::DC_GT_OP,
-    crate::dc::DC_GE_OP,
-    crate::dc::DC_CONVERT_OP,
-    crate::dc::DC_BITCAST_OP,
-    crate::dc::DC_SEQ_LEN_OP,
-    crate::dc::DC_SEQ_GET_OP,
-    crate::dc::DC_SEQ_SLICE_OP,
-    crate::dc::DC_SEQ_CONCAT_OP,
-    crate::dc::DC_STAGEL_BUF_NEW,
-    crate::dc::DC_STAGEL_BUF_FILL,
-    crate::dc::DC_STAGEL_BUF_PUSH,
-    crate::dc::DC_STAGEL_BUF_EXTEND,
-    crate::dc::DC_STAGEL_BUF_SET,
-    crate::dc::DC_STAGEL_BUF_FREEZE,
-    crate::dc::DC_REQUEST_HOST_CAPABILITY_OP,
-];
-
-fn build_bytes_entry_module_tokens(
+fn build_routine_entry_via_in_graph_bridge(
     routine_dc: DcChar,
-    is_stager: bool,
+    mode: u8,
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    use super::stager_runner::{
-        StandaloneGraphRoutineKind, inspect_standalone_graph_routine,
-        push_atom_dc, push_identifier_tokens,
-    };
-    use crate::dc::{
-        DC_BEGIN_MODULE, DC_BEGIN_ROUTINE_CALL, DC_BEGIN_ROUTINE_DECL,
-        DC_BEGIN_STAGER_MODULE, DC_BOOLEAN_FALSE, DC_END_MODULE,
-        DC_END_ROUTINE_CALL, DC_END_ROUTINE_DECL, DC_END_STAGER_MODULE,
-        DC_OPTIONAL_ABSENT, DC_ROUTINE_PARAM, DC_STAGEL_LIST_TYPE,
-        DC_TYPED_VALUE_REF,
-    };
-
-    let target_sh = DcShorthand::from_global_id(routine_dc.to_u128());
-    let kind = inspect_standalone_graph_routine(seed_graph, target_sh)?
-        .with_context(|| {
-            format!(
-                "Graph routine {target_sh} is missing or does not declare a public 1-parameter routine in snapshot"
-            )
-        })?;
-    if is_stager {
-        ensure!(
-            matches!(
-                kind,
-                StandaloneGraphRoutineKind::StageLBytes
-                    | StandaloneGraphRoutineKind::StageRBytes
-            ),
-            "Graph routine {target_sh} does not accept (l/u8 -> l/u8) bytes signature"
-        );
-    } else {
-        ensure!(
-            kind == StandaloneGraphRoutineKind::StageLBytes,
-            "Graph routine {target_sh} is not a pure StageL 3 (l/u8 -> l/u8) routine"
+    let routine_dctf = crate::dctf::encode_dctf(routine_dc.to_u128()).to_vec();
+    let (ok, entry_dctf, err_dctf) =
+        crate::minimal_query::with_seed_graph_capability_handler(
+            seed_graph,
+            move || {
+                super::stager_host_bridge::build_routine_entry_module(
+                    &routine_dctf,
+                    mode,
+                )
+            },
+        )?;
+    if !ok {
+        bail!(
+            "Graph routine {}: {}",
+            DcShorthand::from_global_id(routine_dc.to_u128()),
+            crate::minimal_query::format_bridge_error_dctf(&err_dctf)
         );
     }
-
-    let u8_dc = super::dc_tokens::format_dc_char_opt(
-        ctb_utilities::format_id::FormatId::U8,
-    )?;
-    let mut out = Vec::with_capacity(32);
-    out.push(if is_stager {
-        DC_BEGIN_STAGER_MODULE
-    } else {
-        DC_BEGIN_MODULE
-    });
-    out.push(DC_OPTIONAL_ABSENT);
-    out.push(DC_BEGIN_ROUTINE_DECL);
-    out.push(DC_BOOLEAN_FALSE);
-    out.push(DC_OPTIONAL_ABSENT);
-    out.push(DC_STAGEL_LIST_TYPE);
-    out.push(u8_dc);
-    push_identifier_tokens(&mut out, "step")?;
-    out.push(DC_ROUTINE_PARAM);
-    out.push(DC_STAGEL_LIST_TYPE);
-    out.push(u8_dc);
-    push_identifier_tokens(&mut out, "input")?;
-    out.push(DC_BEGIN_ROUTINE_CALL);
-    push_atom_dc(&mut out, routine_dc);
-    out.push(DC_TYPED_VALUE_REF);
-    out.push(DC_OPTIONAL_ABSENT);
-    push_identifier_tokens(&mut out, "input")?;
-    out.push(DC_END_ROUTINE_CALL);
-    out.push(DC_END_ROUTINE_DECL);
-    out.push(if is_stager {
-        DC_END_STAGER_MODULE
-    } else {
-        DC_END_MODULE
-    });
-    Ok(out)
+    super::stager_runner::decode_dctf_to_tokens(&entry_dctf)
 }
 
 /// Synthesizes a minimal StageL 3 Token-Dc entry module (`v/l/u8/step l/u8/input`)
 /// that delegates directly to `routine_dc` (`pub dc/<shorthand> v/l/u8/... l/u8/input`)
-/// in `seed_graph`, directly in Token Dcs without invoking text-format parsers.
+/// in `seed_graph`, via in-graph `std/formats/dcstring/bundler_entry`.
 ///
 /// # Errors
 /// Returns an error if `routine_dc` cannot be resolved in `seed_graph` or does not have
@@ -2605,12 +2510,12 @@ pub fn build_entry_module_for_graph_routine_dc(
     routine_dc: DcChar,
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    build_bytes_entry_module_tokens(routine_dc, false, seed_graph)
+    build_routine_entry_via_in_graph_bridge(routine_dc, 0, seed_graph)
 }
 
 /// Synthesizes a minimal StageR 3 Token-Dc entry module (`v/l/u8/step l/u8/input`)
 /// that delegates directly to `routine_dc` (`pub dc/<shorthand> v/l/u8/... l/u8/input`)
-/// in `seed_graph`, directly in Token Dcs without invoking text-format parsers.
+/// in `seed_graph`, via in-graph `std/formats/dcstring/bundler_entry`.
 ///
 /// # Errors
 /// Returns an error if `routine_dc` cannot be resolved in `seed_graph` or does not have
@@ -2619,14 +2524,13 @@ pub fn build_stager_bytes_entry_module_for_graph_routine_dc(
     routine_dc: DcChar,
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    build_bytes_entry_module_tokens(routine_dc, true, seed_graph)
+    build_routine_entry_via_in_graph_bridge(routine_dc, 1, seed_graph)
 }
 
 /// Synthesizes a minimal StageR 3 Token-Dc entry module (`v/l/u8/step
 /// l/u8/input`) that decodes DcTF bytes into `dcs` and delegates to
 /// `routine_dc` (`pub dc/<shorthand> v/dcs/... dcs/input`) in `seed_graph`,
-/// constructed directly as canonical Token Dcs without invoking text-format
-/// parsers.
+/// via in-graph `std/formats/dcstring/bundler_entry`.
 ///
 /// # Errors
 /// Returns an error if `routine_dc` or `std/dcs` cannot be resolved in
@@ -2635,124 +2539,12 @@ pub fn build_stager_dcs_entry_module_for_graph_routine_dc(
     routine_dc: DcChar,
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    use super::dc_tokens::encode_filepath_dc_tokens;
-    use super::stager_runner::{
-        StandaloneGraphRoutineKind, inspect_standalone_graph_routine,
-        push_atom_dc, push_identifier_tokens,
-    };
-    use crate::dc::{
-        DC_BEGIN_MATCH, DC_BEGIN_ROUTINE_CALL, DC_BEGIN_ROUTINE_DECL,
-        DC_BEGIN_STAGEL_LIST, DC_BEGIN_STAGER_MODULE, DC_BEGIN_USE_IMPORT,
-        DC_BOOLEAN_FALSE, DC_END_MATCH, DC_END_ROUTINE_CALL,
-        DC_END_ROUTINE_DECL, DC_END_STAGEL_LIST, DC_END_STAGER_MODULE,
-        DC_END_USE_IMPORT, DC_MATCH_CASE_ARM, DC_OPTIONAL_ABSENT,
-        DC_ROUTINE_PARAM, DC_STAGEL_LIST_TYPE, DC_TYPE_ERROR, DC_TYPE_STRING,
-        DC_TYPED_VALUE_REF, DC_USE_IMPORT_ITEM,
-    };
-
-    let target_sh = DcShorthand::from_global_id(routine_dc.to_u128());
-    let kind = inspect_standalone_graph_routine(seed_graph, target_sh)?
-        .with_context(|| {
-            format!(
-                "Graph routine {target_sh} is missing or does not declare a public 1-parameter routine in snapshot"
-            )
-        })?;
-    ensure!(
-        matches!(
-            kind,
-            StandaloneGraphRoutineKind::StageLDcs
-                | StandaloneGraphRoutineKind::StageRDcs
-        ),
-        "Graph routine {target_sh} does not declare a (dcs -> dcs) routine signature"
-    );
-    let std_dcs_exports = seed_graph
-        .resolve_stagel_namespace_exports(&[
-            String::from("std"),
-            String::from("dcs"),
-        ])?;
-    ensure!(
-        std_dcs_exports.contains_key("decodeDcsDctf")
-            && std_dcs_exports.contains_key("encodeDcsDctf"),
-        "Namespace 'std/dcs' in snapshot does not export decodeDcsDctf and encodeDcsDctf"
-    );
-
-    let u8_dc = super::dc_tokens::format_dc_char_opt(
-        ctb_utilities::format_id::FormatId::U8,
-    )?;
-    let mut out = Vec::with_capacity(96);
-    out.push(DC_BEGIN_STAGER_MODULE);
-    out.push(DC_OPTIONAL_ABSENT);
-
-    // `use std/dcs: decodeDcsDctf encodeDcsDctf }`
-    out.push(DC_BEGIN_USE_IMPORT);
-    out.extend(encode_filepath_dc_tokens(&[
-        String::from("std"),
-        String::from("dcs"),
-    ])?);
-    out.push(DC_USE_IMPORT_ITEM);
-    push_identifier_tokens(&mut out, "decodeDcsDctf")?;
-    out.push(DC_OPTIONAL_ABSENT);
-    out.push(DC_USE_IMPORT_ITEM);
-    push_identifier_tokens(&mut out, "encodeDcsDctf")?;
-    out.push(DC_OPTIONAL_ABSENT);
-    out.push(DC_END_USE_IMPORT);
-
-    // `v/l/u8/step l/u8/input`
-    out.push(DC_BEGIN_ROUTINE_DECL);
-    out.push(DC_BOOLEAN_FALSE);
-    out.push(DC_OPTIONAL_ABSENT);
-    out.push(DC_STAGEL_LIST_TYPE);
-    out.push(u8_dc);
-    push_identifier_tokens(&mut out, "step")?;
-    out.push(DC_ROUTINE_PARAM);
-    out.push(DC_STAGEL_LIST_TYPE);
-    out.push(u8_dc);
-    push_identifier_tokens(&mut out, "input")?;
-
-    // `match decodeDcsDctf /input`
-    out.push(DC_BEGIN_MATCH);
-    out.push(DC_BEGIN_ROUTINE_CALL);
-    push_identifier_tokens(&mut out, "decodeDcsDctf")?;
-    out.push(DC_TYPED_VALUE_REF);
-    out.push(DC_OPTIONAL_ABSENT);
-    push_identifier_tokens(&mut out, "input")?;
-    out.push(DC_END_ROUTINE_CALL);
-
-    // `case ok dcs/d: encodeDcsDctf dc/<sh> /d`
-    out.push(DC_MATCH_CASE_ARM);
-    push_identifier_tokens(&mut out, "ok")?;
-    out.push(DC_TYPE_STRING);
-    push_identifier_tokens(&mut out, "d")?;
-    out.push(DC_BEGIN_ROUTINE_CALL);
-    push_identifier_tokens(&mut out, "encodeDcsDctf")?;
-    out.push(DC_BEGIN_ROUTINE_CALL);
-    push_atom_dc(&mut out, routine_dc);
-    out.push(DC_TYPED_VALUE_REF);
-    out.push(DC_OPTIONAL_ABSENT);
-    push_identifier_tokens(&mut out, "d")?;
-    out.push(DC_END_ROUTINE_CALL);
-    out.push(DC_END_ROUTINE_CALL);
-
-    // `case err error/_e: l/u8: }`
-    out.push(DC_MATCH_CASE_ARM);
-    push_identifier_tokens(&mut out, "err")?;
-    out.push(DC_TYPE_ERROR);
-    push_identifier_tokens(&mut out, "_e")?;
-    out.push(DC_BEGIN_STAGEL_LIST);
-    out.push(u8_dc);
-    out.push(DC_END_STAGEL_LIST);
-
-    // No `else` fallback arm (`Dc 316`), then `Dc 2457`.
-    out.push(DC_OPTIONAL_ABSENT);
-    out.push(DC_END_MATCH);
-    out.push(DC_END_ROUTINE_DECL);
-    out.push(DC_END_STAGER_MODULE);
-    Ok(out)
+    build_routine_entry_via_in_graph_bridge(routine_dc, 2, seed_graph)
 }
 
 /// Prepends topologically sorted transitive `use` / `dc/<shorthand>` StageL or StageR
-/// Token-Dc dependency modules from `seed_graph` ahead of `entry_tokens`, without
-/// prepending the Stage 0 `.WASM` operator KV map.
+/// Token-Dc dependency modules from `seed_graph` ahead of `entry_tokens`, via the
+/// single in-graph `std/formats/dcstring/bundler`.
 ///
 /// # Errors
 /// Returns an error if a transitive dependency in `seed_graph` fails to resolve or encode.
@@ -2760,124 +2552,39 @@ pub fn bundle_dc_module_dependencies(
     entry_tokens: &[DcChar],
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    if let Ok(slices) = super::stager_runner::split_token_dc_modules(entry_tokens)
-        && slices.iter().any(|sl| {
-            super::stager_runner::scan_token_dc_module(sl)
-                .is_ok_and(|sc| sc.is_stager)
-        })
-    {
-        return super::stager_runner::bundle_raw_token_dc_dependencies(
-            entry_tokens,
-            seed_graph,
-        );
+    let entry_dctf = super::stager_runner::encode_tokens_to_dctf(entry_tokens);
+    let (parse_ok, uses_stager) =
+        super::stager_host_bridge::caller_stream_uses_stager(&entry_dctf);
+    if !parse_ok {
+        return Ok(entry_tokens.to_vec());
     }
-    let mut module_stream: Vec<DcChar> = Vec::new();
-    if let Ok(caller_mods) = decode_modules_from_dc_tokens(entry_tokens) {
-        let single_caller = caller_mods.len() == 1;
-        let tagged: Vec<CallerSpec> = caller_mods
-            .into_iter()
-            .enumerate()
-            .map(|(input_index, module)| CallerSpec {
-                module,
-                forbid_stagel_internal: false,
-                stage_rank: None,
-                ordered_stream: true,
-                input_index,
-            })
-            .collect();
-        let assembled =
-            assemble_topo_sorted_modules_with_seed_graph(tagged, seed_graph)?;
-        let entry_idx = assembled.all_modules.len().saturating_sub(1);
-        for &idx in &assembled.order {
-            if single_caller && idx == entry_idx {
-                continue;
-            }
-            let dep_mod = assembled
-                .all_modules
-                .get(idx)
-                .context("Invalid dependency module index")?;
-            module_stream.extend(encode_module_to_dc_tokens(dep_mod)?);
-        }
-        if single_caller {
-            module_stream.extend_from_slice(entry_tokens);
-        }
-    } else {
-        // Malformed Token-Dc input is forwarded directly so the downstream converter
-        // traps under the active task quota rather than failing in host Rust.
-        module_stream.extend_from_slice(entry_tokens);
-    }
-    Ok(module_stream)
+    super::stager_runner::bundle_raw_token_dc_dependencies(
+        entry_tokens,
+        seed_graph,
+        uses_stager,
+    )
 }
 
 /// Bundles an entry StageL 3 Token-Dc module (`Dc 2192`..`Dc 2193`) with its
-/// transitive `use` / `dc/<shorthand>` StageL Token-Dc dependency modules and
-/// active contextual Stage 0 `.WASM` built-ins from `seed_graph` so the pure
-/// linear-memory `f1680_stagel3_to_wasm.wat` transformation can compile the
-/// document deterministically at `seed_graph`'s pinned snapshot without host
-/// callbacks or Rust AST validation.
+/// transitive StageL Token-Dc dependencies and Stage 0 `.WASM` built-in KV map
+/// from `seed_graph`, via in-graph `std/formats/dcstring/bundler`.
 pub fn bundle_dc_module_for_wasm_converter(
     entry_tokens: &[DcChar],
     seed_graph: &SeedGraphIndex,
-    resolver: &dyn crate::syntax::SyntaxRuleResolver,
+    _resolver: &dyn crate::syntax::SyntaxRuleResolver,
 ) -> Result<Vec<DcChar>> {
-    use crate::dc::{
-        DC_BEGIN_KV_MAP, DC_BEGIN_KV_PAIR, DC_BEGIN_LIST, DC_END_KV_MAP,
-        DC_END_KV_PAIR, DC_END_LIST, DC_EQ_OP, DC_LIST_ELEMENT_SEPARATOR,
-        DC_NE_OP, DC_STAGEL_BUF_NEW, DC_TYPE_ANY,
-    };
-
-    let module_stream =
-        bundle_dc_module_dependencies(entry_tokens, seed_graph)?;
-
-    let mut present_ops: HashSet<DcChar> = HashSet::new();
-    present_ops.insert(DC_STAGEL_BUF_NEW);
-    for &tok in &module_stream {
-        for &op_dc in STAGE0_WASM_OPERATOR_DCS {
-            if tok == op_dc
-                || resolver.is_equivalent_to(tok.to_u128(), op_dc.to_u128())
-            {
-                present_ops.insert(op_dc);
-                if op_dc == DC_EQ_OP || op_dc == DC_NE_OP {
-                    present_ops.insert(DC_EQ_OP);
-                    present_ops.insert(DC_NE_OP);
-                }
-            }
-        }
+    let entry_dctf = super::stager_runner::encode_tokens_to_dctf(entry_tokens);
+    let (ok, out_dctf, err_dctf) =
+        crate::minimal_query::with_seed_graph_capability_handler(
+            seed_graph,
+            move || {
+                super::stager_host_bridge::bundle_for_wasm_converter(&entry_dctf)
+            },
+        )?;
+    if !ok {
+        bail!("{}", crate::minimal_query::format_bridge_error_dctf(&err_dctf));
     }
-
-    let mut out = Vec::new();
-    out.push(DC_BEGIN_KV_MAP);
-    out.push(DC_TYPE_ANY);
-    out.push(DC_TYPE_ANY);
-
-    for &op_dc in STAGE0_WASM_OPERATOR_DCS {
-        if !present_ops.contains(&op_dc) {
-            continue;
-        }
-        let op_sh = DcShorthand::from_global_id(op_dc.to_u128());
-        for (ctx_tokens, wasm_tokens) in
-            seed_graph.list_active_contextual_wasm_definitions(op_sh)
-        {
-            out.push(DC_BEGIN_KV_PAIR);
-            out.push(DC_BEGIN_LIST);
-            out.push(DC_TYPE_ANY);
-            out.push(op_dc);
-            for ctx_sh in ctx_tokens {
-                out.push(DC_LIST_ELEMENT_SEPARATOR);
-                out.push(DcChar::from_u128(ctx_sh.to_global_id()?));
-            }
-            out.push(DC_END_LIST);
-            out.push(DC_LIST_ELEMENT_SEPARATOR);
-            for w_sh in wasm_tokens {
-                out.push(DcChar::from_u128(w_sh.to_global_id()?));
-            }
-            out.push(DC_END_KV_PAIR);
-        }
-    }
-
-    out.push(DC_END_KV_MAP);
-    out.extend(module_stream);
-    Ok(out)
+    super::stager_runner::decode_dctf_to_tokens(&out_dctf)
 }
 
 #[cfg(test)]

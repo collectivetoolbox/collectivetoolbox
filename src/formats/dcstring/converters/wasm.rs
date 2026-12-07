@@ -2876,6 +2876,7 @@ pub struct DcWasmSession {
     raw_wasm_bytes: Vec<u8>,
     instrumented_bytes: std::sync::OnceLock<Vec<u8>>,
     used_native_substitute: bool,
+    execution_backend: DcWasmExecutionBackend,
     worker: std::sync::Mutex<SessionWorkerHandle>,
     entry_func_name: String,
     base_io_offset: usize,
@@ -4728,6 +4729,7 @@ impl DcWasmSession {
             raw_wasm_bytes,
             instrumented_bytes,
             used_native_substitute,
+            execution_backend: backend,
             worker: std::sync::Mutex::new(worker),
             entry_func_name: init_info.entry_func_name,
             base_io_offset: init_info.base_io_offset,
@@ -4804,6 +4806,7 @@ impl DcWasmSession {
             raw_wasm_bytes: Vec::new(),
             instrumented_bytes: std::sync::OnceLock::new(),
             used_native_substitute: true,
+            execution_backend: DcWasmExecutionBackend::Auto,
             worker: std::sync::Mutex::new(worker),
             entry_func_name: init_info.entry_func_name,
             base_io_offset: init_info.base_io_offset,
@@ -5160,6 +5163,12 @@ impl DcWasmSession {
             reply,
         })
         .unwrap_or(0)
+    }
+
+    /// Returns the execution backend selection configured for this session.
+    #[must_use]
+    pub const fn execution_backend(&self) -> DcWasmExecutionBackend {
+        self.execution_backend
     }
 
     /// Returns the byte offset (`input_ptr`) where the host places the input payload in linear memory.
@@ -7585,14 +7594,33 @@ pub fn run_graph_stager_dcs_routine_with_quota(
     Ok(Some(output))
 }
 
+/// First immutable System-graph node ID whose `Dc 2608` (`Convert Dc string to
+/// WASM`) supports pre-`Dc 2608` snapshots (`< l8589993361`) and in-graph
+/// `Dc 1938` (`Resolve to pin`).
+///
+/// Historical snapshots predating `Dc 2608` (`< l8589993361`) bootstrap through
+/// this fixed frozen pin rather than unpinned `HEAD`, ensuring future changes
+/// to `dc_to_wasm.sr3` cannot alter historical pin replay.
+pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8590028999;
+
+/// Loads the frozen [`DatasetRuleResolver`](ctb_formats_dcdata::syntax::DatasetRuleResolver)
+/// at [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`].
+pub(crate) fn pre_dc_2608_bootstrap_syntax_resolver()
+-> Result<std::sync::Arc<ctb_formats_dcdata::syntax::DatasetRuleResolver>> {
+    ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+        PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID,
+    )
+}
+
 /// Executes the System-graph StageR 3 implementation of `Dc 2608`
 /// (`Convert Dc string to WASM`) via [`DcWasmSession`] with Option B
 /// capability support (`Dc 1939` / `Dc 1940`), charging runtime execution to
 /// `shared_quota`.
 ///
-/// Returns `Ok(None)` when `resolver` carries no `SeedGraphIndex` snapshot or
-/// the pinned snapshot predates `Dc 2608` having an active StageR 3
-/// decomposition, allowing callers to fall back strictly for pre-migration pins.
+/// When `resolver`'s snapshot predates `Dc 2608` having an active StageR 3
+/// decomposition (`< l8589993361`), instantiates the frozen `Dc 2608` WASM at
+/// [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`] while executing all `Dc 1939` /
+/// `Dc 1940` capabilities strictly against `resolver`.
 ///
 /// # Errors
 /// Returns an error on bootstrap compilation failure, quota exhaustion
@@ -7603,12 +7631,71 @@ pub fn run_graph_stager_dc_2608_with_quota(
     resolver: &dyn SyntaxRuleResolver,
     shared_quota: Option<SharedWasmTaskQuota>,
 ) -> Result<Option<DcMstring>> {
-    run_graph_stager_dcs_routine_with_quota(
+    const BOOTSTRAP_DC_2608_MAX_INSTRUCTIONS: u64 = 4_000_000_000;
+    const BOOTSTRAP_DC_2608_MAX_MEMORY_PAGES: usize = 8192;
+    const BOOTSTRAP_DC_2608_MAX_STEP_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
+    const BOOTSTRAP_DC_2608_MAX_SESSION_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
+
+    if let Some(doc) = run_graph_stager_dcs_routine_with_quota(
         ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM,
         call_tokens,
         resolver,
-        shared_quota,
-    )
+        shared_quota.clone(),
+    )? {
+        return Ok(Some(doc));
+    }
+    if resolver.seed_graph().is_none() {
+        return Ok(None);
+    }
+
+    let boot_res = pre_dc_2608_bootstrap_syntax_resolver()?;
+    let mut input_doc = DcMstring::new();
+    for &tok in call_tokens {
+        input_doc.push_char(tok);
+    }
+    // Reason for fallback: Direct un-metered host calls allocate a bounded
+    // routine-step quota sufficient for frozen `Dc 2608` bootstrap execution.
+    let active_quota = shared_quota.unwrap_or_else(|| {
+        SharedWasmTaskQuota::new(
+            DcWasmResourceLimits::default()
+                .with_max_instructions_per_step(
+                    BOOTSTRAP_DC_2608_MAX_INSTRUCTIONS,
+                )
+                .with_max_memory_pages(BOOTSTRAP_DC_2608_MAX_MEMORY_PAGES)
+                .with_max_step_output_bytes(
+                    BOOTSTRAP_DC_2608_MAX_STEP_OUTPUT_BYTES,
+                )
+                .with_max_session_output_bytes(
+                    BOOTSTRAP_DC_2608_MAX_SESSION_OUTPUT_BYTES,
+                )
+                .with_max_capability_payload_bytes(
+                    BOOTSTRAP_DC_2608_MAX_STEP_OUTPUT_BYTES,
+                ),
+        )
+    });
+    let mut limits = active_quota.snapshot()?.active_limits;
+    limits.max_capability_payload_bytes = limits
+        .max_capability_payload_bytes
+        .max(limits.max_step_output_bytes);
+    let mut session = instantiate_graph_stager_dcs_routine_session_with_limits(
+        ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM,
+        &input_doc,
+        boot_res.as_ref(),
+        limits,
+    )?
+    .context("Missing Dc 2608 routine at PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID")?;
+    session.set_shared_task_quota(active_quota.clone())?;
+    let output = super::run_wasm_session_pure_with_graph_capabilities(
+        &mut session,
+        resolver,
+        Some(active_quota),
+    )?;
+    if let Some(err_msg) =
+        decode_dc_error_record_if_present(&output, boot_res.as_ref())?
+    {
+        bail!("Dc 2608 Convert Dc string to WASM failed: {err_msg}");
+    }
+    Ok(Some(output))
 }
 
 /// Lowers and assembles the uninstrumented canonical `.wasm` bytes for a

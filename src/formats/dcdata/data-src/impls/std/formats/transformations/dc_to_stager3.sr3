@@ -44,7 +44,8 @@ use std/formats/dcdata/graph_client:
     capU128ListRes capBoolRes emptyClient pinClientTo
     mergePinnedClientCache queryWatermark expandInternedNodesInner
     dcIsEquiv collectEquivClass resolveWasmDecomp
-    decodeWasmDecompTokens expandWasmTokens execPureWasmBytesStep
+    resolveStageLOrRDecomp decodeWasmDecompTokens expandWasmTokens
+    execPureWasmBytesStep
     execPureWasmStep parseConvertInvocationTarget
     stripConvertTargetPin
 }.
@@ -1505,7 +1506,7 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
     set /cli field /m641 cli:.
     if not field /m641 ok:
         return
-            tupNew: /cli false u128:0 /pos field /m641 errTokens: }.
+            tupNew: /cli false u128:0 /pos field /m641 errTokens: } }.
     if not field /m641 val:
         return
             tupNew:
@@ -1554,9 +1555,9 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
     set /cli field /ev cli:.
     if not field /ev ok:
         return
-            tupNew: /cli false u128:0 /pos field /ev errTokens: }.
+            tupNew: /cli false u128:0 /pos field /ev errTokens: } }.
     let buf/dc/evPin
-        bufNew dc: wrapAdd len field /ev valTokens: } u64:1.
+        bufNew dc: wrapAdd len field /ev valTokens: } } u64:1.
     bufPush /evPin dc:641.
     bufExtend /evPin field /ev valTokens:.
     const l/dc/evPinList bufFreeze /evPin.
@@ -1665,47 +1666,32 @@ v/docValStepRes/evalDocConvertDcStringToWasmAt capClient/cliIn
                 }.
         set /endPos wrapAdd /endPos u64:1.
     let buf/dc/callBuf
-        bufNew dc: wrapAdd len field /argRes valTokens: } u64:1.
+        bufNew dc: wrapAdd len field /argRes valTokens: } } u64:1.
     bufPush /callBuf /headDc.
     bufExtend /callBuf field /argRes valTokens:.
     const l/dc/canonCall bufFreeze /callBuf.
     if field /cli hasPinOverride:
-        const tup: capRawBytesRes u8 l/convStep }/p2608
-            compileGraphRoutineWasm /cli
-                dc:2608
-                l/convStep: }
-                l/convStep: }.
-        const capRawBytesRes/pr field /p2608 u32:0.
-        set /cli field /pr cli:.
-        if eq field /p2608 u32:1 } u8:2
-            return
-                structNew docValStepRes:
-                    cli: /cli
-                    ok: false
-                    valTokens: l/dc: }
-                    nextPos: /pos
-                    errTokens: field /pr errTokens:
-                }.
-        if eq field /p2608 u32:1 } u8:1
-            const capCallRes/runP
-                execPureWasmBytesStep /cli
-                    field /pr rawBytes:
-                    /canonCall.
-            set /cli field /runP cli:.
-            if not field /runP ok:
+        const tup: capClient capCallRes b }/del
+            delegateCallToPinnedOrBootstrapDc2608 /cliIn
+                /cli
+                /canonCall.
+        set /cli field /del u32:0.
+        if field /del u32:2
+            const capCallRes/dr field /del u32:1.
+            if not field /dr ok:
                 return
                     structNew docValStepRes:
                         cli: /cli
                         ok: false
                         valTokens: l/dc: }
                         nextPos: /pos
-                        errTokens: field /runP payload:
+                        errTokens: field /dr payload:
                     }.
             return
                 structNew docValStepRes:
                     cli: /cli
                     ok: true
-                    valTokens: field /runP payload:
+                    valTokens: field /dr payload:
                     nextPos: /endPos
                     errTokens: l/dc: }
                 }.
@@ -2258,6 +2244,135 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
             /pool.
     field /wasmStep u32:0.
 
+: Returns the first System-graph node ID whose `Dc 2608` (`Convert Dc
+: string to WASM`) supports pre-`Dc 2608` snapshots (`< l8589993361`).
+v/u128/preDc2608BootstrapPinNodeId
+    u128:8590099999.
+
+: Delegates `canonCall` (`[Dc 2608 [string]]`) to `pinnedCli`'s own
+: StageR `Dc 2608` when present (`>= l8589993361`), or to
+: `preDc2608BootstrapPinNodeId`'s frozen `Dc 2608` when `pinnedCli`
+: predates StageR `Dc 2608` and `outerCli` is newer than that floor pin.
+v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
+        capClient/outerCliIn capClient/pinnedCliIn l/dc/canonCall
+    let capClient/outerCli /outerCliIn.
+    let capClient/pinnedCli /pinnedCliIn.
+    let u128/outerMax u128:0.
+    if field /outerCli hasPinOverride:
+        set /outerMax field /outerCli pinOverride:.
+    else
+        const capU128ListRes/wm queryWatermark /outerCli.
+        set /outerCli field /wm cli:.
+        if and field /wm ok: } gt len field /wm ids: } } u64:0
+            set /outerMax
+                unwrapOr get field /wm ids: } u64:0 } u128:0.
+    if
+        or
+            not field /pinnedCli hasPinOverride:
+            and
+                gt /outerMax u128:0
+                ge field /pinnedCli pinOverride: } /outerMax
+        const capClient/sameCli
+            mergePinnedClientCache /outerCli /pinnedCli.
+        return
+            tupNew:
+                /sameCli
+                structNew capCallRes:
+                    cli: /sameCli
+                    ok: true
+                    payload: l/dc: }
+                }
+                false
+            }.
+    const capOptNodeRes/sl2608
+        resolveStageLOrRDecomp /pinnedCli dc:2608 false.
+    set /pinnedCli field /sl2608 cli:.
+    if eq field /sl2608 tag: } u8:2
+        const capClient/mCli
+            mergePinnedClientCache /outerCli /pinnedCli.
+        return
+            tupNew:
+                /mCli
+                structNew capCallRes:
+                    cli: /mCli
+                    ok: false
+                    payload: field /sl2608 payload:
+                }
+                true
+            }.
+    if eq field /sl2608 tag: } u8:1
+        const tup: capRawBytesRes u8 l/convStep }/p2608
+            compileGraphRoutineWasm /pinnedCli
+                dc:2608
+                l/convStep: }
+                l/convStep: }.
+        const capRawBytesRes/compRaw field /p2608 u32:0.
+        set /pinnedCli field /compRaw cli:.
+        if eq field /p2608 u32:1 } u8:2
+            const capClient/mCli
+                mergePinnedClientCache /outerCli /pinnedCli.
+            return
+                tupNew:
+                    /mCli
+                    structNew capCallRes:
+                        cli: /mCli
+                        ok: false
+                        payload: field /compRaw errTokens:
+                    }
+                    true
+                }.
+        if eq field /p2608 u32:1 } u8:1
+            const capCallRes/pRun
+                execPureWasmBytesStep /pinnedCli
+                    field /compRaw rawBytes:
+                    /canonCall.
+            const capClient/mCli
+                mergePinnedClientCache /outerCli field /pRun cli:.
+            return tupNew: /mCli with /pRun cli: /mCli } true }.
+    const u128/floorPin preDc2608BootstrapPinNodeId.
+    if gt /outerMax /floorPin
+        const tup: capClient b l/dc }/bpr
+            pinClientTo /outerCli /floorPin.
+        set /outerCli
+            mergePinnedClientCache /outerCli field /bpr u32:0.
+        if field /bpr u32:1
+            let capClient/bootCli field /bpr u32:0.
+            const tup: capRawBytesRes u8 l/convStep }/b2608
+                compileGraphRoutineWasm /bootCli
+                    dc:2608
+                    l/convStep: }
+                    l/convStep: }.
+            const capRawBytesRes/bRaw field /b2608 u32:0.
+            set /bootCli field /bRaw cli:.
+            set /outerCli mergePinnedClientCache /outerCli /bootCli.
+            if eq field /b2608 u32:1 } u8:2
+                const capClient/mCli
+                    mergePinnedClientCache /outerCli /pinnedCli.
+                return
+                    tupNew:
+                        /mCli
+                        structNew capCallRes:
+                            cli: /mCli
+                            ok: false
+                            payload: field /bRaw errTokens:
+                        }
+                        true
+                    }.
+            if eq field /b2608 u32:1 } u8:1
+                const capCallRes/bRun
+                    execPureWasmBytesStep /pinnedCli
+                        field /bRaw rawBytes:
+                        /canonCall.
+                const capClient/mCli
+                    mergePinnedClientCache /outerCli field /bRun cli:.
+                return tupNew: /mCli with /bRun cli: /mCli } true }.
+    const capClient/mCli mergePinnedClientCache /outerCli /pinnedCli.
+    tupNew:
+        /mCli
+        structNew capCallRes: cli: /mCli ok: true payload: l/dc: } }
+        false
+    }.
+
 : Evaluates `rawTarget` to Dc-WASM under `cliIn`, supporting leading
 : `Dc 641` pins and in-graph `Dc 1938` (`Resolve to pin`) delegation.
 pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
@@ -2266,6 +2381,22 @@ pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
     let capClient/cli field /pinRes cli:.
     if not field /pinRes ok: } } return /pinRes.
     const l/dc/body field /pinRes payload:.
+    const b/narrowedBy641
+        and
+            field /cli hasPinOverride:
+            or
+                not field /cliIn hasPinOverride:
+                lt field /cli pinOverride: } field /cliIn pinOverride:.
+    if /narrowedBy641
+        let buf/dc/cBuf bufNew dc: wrapAdd len /body } u64:4.
+        bufPush /cBuf dc:2608.
+        bufExtend /cBuf tokEscapedLiteral dc:264 /body.
+        const tup: capClient capCallRes b }/del641
+            delegateCallToPinnedOrBootstrapDc2608 /cliIn
+                /cli
+                bufFreeze /cBuf.
+        set /cli field /del641 u32:0.
+        if field /del641 u32:2 } return field /del641 u32:1.
     const dc/firstBody dcAtOr /body u64:0 dc:0.
     const capBoolRes/is1938 docTokMatchesRole /cli /firstBody dc:1938.
     set /cli field /is1938 cli:.
@@ -2314,33 +2445,17 @@ pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
         match slice /body /afterPin len /body
             case some l/dc/s: /s.
             case none: l/dc: }.
-    const tup: capRawBytesRes u8 l/convStep }/p2608
-        compileGraphRoutineWasm /pinnedCli
-            dc:2608
-            l/convStep: }
-            l/convStep: }.
-    const capRawBytesRes/compRaw field /p2608 u32:0.
-    set /pinnedCli field /compRaw cli:.
-    if eq field /p2608 u32:1 } u8:2
-        return
-            structNew capCallRes:
-                cli: mergePinnedClientCache /cli /pinnedCli
-                ok: false
-                payload: field /compRaw errTokens:
-            }.
-    if eq field /p2608 u32:1 } u8:1
-        let buf/dc/callBuf bufNew dc: wrapAdd len /target } u64:4.
-        bufPush /callBuf dc:2608.
-        bufExtend /callBuf tokEscapedLiteral dc:264 /target.
-        const capCallRes/pRun
-            execPureWasmBytesStep /pinnedCli
-                field /compRaw rawBytes:
-                bufFreeze /callBuf.
-        return
-            with /pRun cli:
-                mergePinnedClientCache /cli field /pRun cli:.
+    let buf/dc/callBuf bufNew dc: wrapAdd len /target } u64:4.
+    bufPush /callBuf dc:2608.
+    bufExtend /callBuf tokEscapedLiteral dc:264 /target.
+    const tup: capClient capCallRes b }/del1938
+        delegateCallToPinnedOrBootstrapDc2608 /cli
+            /pinnedCli
+            bufFreeze /callBuf.
+    if field /del1938 u32:2 } return field /del1938 u32:1.
     const capCallRes/sub rec /pinnedCli /target.
-    with /sub cli: mergePinnedClientCache /cli field /sub cli:.
+    with /sub cli:
+        mergePinnedClientCache field /del1938 u32:0 } field /sub cli:.
 
 : Standalone `.Formats:transformation` implementation of
 : `FormatId::DcStringToStageR3` (`f1682`).

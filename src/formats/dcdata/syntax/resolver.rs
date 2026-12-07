@@ -1809,6 +1809,7 @@ impl DatasetRuleResolver {
     pub fn from_seed_graph_arc(
         index: std::sync::Arc<crate::seed_graph::SeedGraphIndex>,
     ) -> Result<Self> {
+        crate::seed_graph::SeedGraphIndex::register_arc(&index);
         let dc_defns = index.reconstruct_dc_defns_for_resolver()?;
         let format_defns = index.reconstruct_format_defns_for_resolver()?;
         let named_types = index

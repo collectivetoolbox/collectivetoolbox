@@ -36,20 +36,18 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use ctb_formats_dcdata::dc::{
-    DC_BEGIN_ERROR_RECORD, DC_BEGIN_GRAPH_NODE_DEFINITION, DC_BEGIN_LIST,
-    DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF, DC_END_ERROR_RECORD,
-    DC_END_GRAPH_NODE_DEFINITION, DC_END_LIST, DC_END_LITERAL, DC_END_TYPE_DEF,
-    DC_ESCAPE, DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
-    DC_LIST_ELEMENT_SEPARATOR, DC_OPTIONAL_ABSENT, DC_TYPE_STRING,
+    DC_BEGIN_ERROR_RECORD, DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF,
+    DC_END_ERROR_RECORD, DC_END_LITERAL, DC_END_TYPE_DEF, DC_ESCAPE,
+    DC_TYPE_STRING,
 };
+use ctb_formats_dcdata::minimal_query::eval_minimal_system_graph_query_tokens;
 use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
 use ctb_formats_dcdata::syntax::{DcRole, SyntaxRuleResolver, SyntaxTerm};
-use ctb_storage_minimal::shorthand::DcShorthand;
 use sha2::{Digest, Sha256};
 
 use super::wasm::{
-    DcWasmResourceLimits, DcWasmSession, SharedWasmTaskQuota,
-    WasmResourceInterruption, WasmStepOutcome,
+    DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
+    SharedWasmTaskQuota, WasmResourceInterruption, WasmStepOutcome,
 };
 use crate::navigator::{
     DcByteSpan, SyntaxEvalContext, tokens_match_named_construct_with_resolver,
@@ -170,50 +168,6 @@ pub fn encode_capability_error_record(msg: &str) -> DcMstring {
     out
 }
 
-fn encode_atom_dc(
-    out: &mut DcMstring,
-    ch: DcChar,
-    resolver: &dyn SyntaxRuleResolver,
-) {
-    let u = ch.to_u128();
-    if resolver.token_fills_role(u, DcRole::StartEncapsulationBinary)
-        || resolver.token_fills_role(u, DcRole::Escape)
-        || resolver.token_fills_role(u, DcRole::EvaluateValueAsAtom)
-        || resolver.token_fills_role(u, DcRole::QuoteFollowingDcAsAtom)
-    {
-        out.push_char(DC_ESCAPE);
-    }
-    out.push_char(ch);
-}
-
-fn consume_atom_dc(
-    tokens: &[DcChar],
-    pos: usize,
-    resolver: &dyn SyntaxRuleResolver,
-) -> Result<(DcChar, bool, usize)> {
-    let &first = tokens
-        .get(pos)
-        .context("Unexpected EOF reading [atom_dc]")?;
-    let first_u = first.to_u128();
-    if resolver.token_fills_role(first_u, DcRole::Escape)
-        || resolver.token_fills_role(first_u, DcRole::QuoteFollowingDcAsAtom)
-    {
-        let next_pos = pos.saturating_add(1);
-        let &escaped = tokens
-            .get(next_pos)
-            .context("Dangling Dc 255/2239 escape in [atom_dc]")?;
-        return Ok((escaped, true, next_pos.saturating_add(1)));
-    }
-    ensure!(
-        !resolver.token_fills_role(first_u, DcRole::StartEncapsulationBinary)
-            && !resolver.token_fills_role(first_u, DcRole::EvaluateValueAsAtom)
-            && !resolver
-                .token_fills_role(first_u, DcRole::QuoteFollowingDcAsAtom),
-        "Unsupported non-atomic Dc {first} in minimal [atom_dc] operand"
-    );
-    Ok((first, false, pos.saturating_add(1)))
-}
-
 fn eval_system_graph_query(
     rest: &[DcChar],
     resolver: &dyn SyntaxRuleResolver,
@@ -223,198 +177,16 @@ fn eval_system_graph_query(
             "Missing SeedGraphIndex snapshot for Dc 1939 query",
         ));
     };
-
-    // 1. Watermark query: `Dc 641 Dc 600`
-    if rest.len() == 2
-        && let (Some(first), Some(second)) = (rest.first(), rest.get(1))
-        && resolver.token_fills_role(
-            first.to_u128(),
-            DcRole::GlobalGraphSystemBlockMostRecentNodeId,
-        )
-        && resolver.token_fills_role(second.to_u128(), DcRole::WildcardPattern)
-    {
-        let mut out = DcMstring::new();
-        if let Some(wm) = sg.system_block_most_recent_node_id() {
-            out.push_char(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
-            out.push_char(DcChar::from_u128(wm));
-        } else {
-            out.push_char(DC_OPTIONAL_ABSENT);
-        }
-        return Ok(out);
-    }
-
-    // 2. Node definition read / reverse lookup: `Dc 617 ... Dc 618`
-    if rest.len() >= 3
-        && let (Some(first), Some(last)) = (rest.first(), rest.last())
-        && resolver
-            .token_fills_role(first.to_u128(), DcRole::BeginGraphNodeDefinition)
-        && resolver
-            .token_fills_role(last.to_u128(), DcRole::EndGraphNodeDefinition)
-    {
-        let body_end = rest.len().saturating_sub(1);
-        let Some(&second) = rest.get(1) else {
-            return Ok(encode_capability_error_record(
-                "Malformed Dc 617..Dc 618 node query",
-            ));
-        };
-        // Form 2a: `617 600 <tokens...> 618` -> exact-token reverse lookup
-        if resolver.token_fills_role(second.to_u128(), DcRole::WildcardPattern)
-        {
-            let Some(target_tokens) = rest.get(2..body_end) else {
-                return Ok(encode_capability_error_record(
-                    "Dc 1939 reverse node lookup requires at least one token inside 617 600 ... 618",
-                ));
-            };
-            if target_tokens.is_empty() {
-                return Ok(encode_capability_error_record(
-                    "Dc 1939 reverse node lookup requires at least one token inside 617 600 ... 618",
-                ));
-            }
-            let mut target_shorthands = Vec::with_capacity(target_tokens.len());
-            for &ch in target_tokens {
-                target_shorthands
-                    .push(DcShorthand::from_global_id(ch.to_u128()));
-            }
-            let matching_ids =
-                sg.query_active_nodes_by_exact_tokens(&target_shorthands);
-            let mut out = DcMstring::new();
-            out.push_char(DC_BEGIN_LIST);
-            for (idx, &node_id) in matching_ids.iter().enumerate() {
-                if idx > 0 {
-                    out.push_char(DC_LIST_ELEMENT_SEPARATOR);
-                }
-                out.push_char(DcChar::from_u128(node_id));
-            }
-            out.push_char(DC_END_LIST);
-            return Ok(out);
-        }
-
-        // Form 2b: `617 <node_id_atom> 600 618` -> verbatim node payload
-        let Ok((id_dc, _, after_id)) = consume_atom_dc(rest, 1, resolver)
-        else {
-            return Ok(encode_capability_error_record(
-                "Invalid node ID in Dc 1939 node read",
-            ));
-        };
-        if after_id.saturating_add(1) != body_end
-            || !rest.get(after_id).is_some_and(|tok| {
-                resolver
-                    .token_fills_role(tok.to_u128(), DcRole::WildcardPattern)
-            })
-        {
-            return Ok(encode_capability_error_record(
-                "Expected `Dc 617 <node_id> Dc 600 Dc 618` or `Dc 617 Dc 600 <tokens...> Dc 618`",
-            ));
-        }
-        let mut out = DcMstring::new();
-        if let Some(node_tokens) =
-            sg.query_active_node_verbatim(id_dc.to_u128())
-        {
-            let mut node_chars = Vec::with_capacity(node_tokens.len());
-            for &sh in node_tokens {
-                let Ok(gid) = sh.to_global_id() else {
-                    return Ok(encode_capability_error_record(&format!(
-                        "Invalid DcShorthand {sh} in node l{}",
-                        id_dc.to_u128()
-                    )));
-                };
-                node_chars.push(DcChar::from_u128(gid));
-            }
-            out = encode_dc_string_literal(&node_chars);
-        } else {
-            out.push_char(DC_OPTIONAL_ABSENT);
-        }
-        return Ok(out);
-    }
-
-    // 3. Relationship triple query: `<rel_verb|600> <subj|600> <obj|600>`
-    if rest.is_empty() {
-        return Ok(encode_capability_error_record("Empty Dc 1939 query"));
-    }
-    let Ok((verb_dc, verb_escaped, pos_after_verb)) =
-        consume_atom_dc(rest, 0, resolver)
-    else {
-        return Ok(encode_capability_error_record(
-            "Invalid verb operand in Dc 1939 relationship query",
-        ));
-    };
-    let verb_filter = if !verb_escaped
-        && resolver.token_fills_role(verb_dc.to_u128(), DcRole::WildcardPattern)
-    {
-        None
-    } else if resolver
-        .matches_script(".Semantic:Relationship", verb_dc.to_u128())
-    {
-        let canon_verb = resolver.canonical_token(verb_dc.to_u128());
-        Some(DcShorthand::from_global_id(canon_verb))
-    } else {
-        return Ok(encode_capability_error_record(&format!(
-            "Unsupported Dc 1939 query head {verb_dc}"
-        )));
-    };
-    let Ok((subj_dc, subj_escaped, pos_after_subj)) =
-        consume_atom_dc(rest, pos_after_verb, resolver)
-    else {
-        return Ok(encode_capability_error_record(
-            "Invalid subject operand in Dc 1939 relationship query",
-        ));
-    };
-    let Ok((obj_dc, obj_escaped, pos_after_obj)) =
-        consume_atom_dc(rest, pos_after_subj, resolver)
-    else {
-        return Ok(encode_capability_error_record(
-            "Invalid object operand in Dc 1939 relationship query",
-        ));
-    };
-    if pos_after_obj != rest.len() {
-        return Ok(encode_capability_error_record(
-            "Unexpected trailing tokens in Dc 1939 relationship query",
-        ));
-    }
-
-    let subj_filter = if !subj_escaped
-        && resolver.token_fills_role(subj_dc.to_u128(), DcRole::WildcardPattern)
-    {
-        None
-    } else {
-        Some(DcShorthand::from_global_id(subj_dc.to_u128()))
-    };
-    let obj_filter = if !obj_escaped
-        && resolver.token_fills_role(obj_dc.to_u128(), DcRole::WildcardPattern)
-    {
-        None
-    } else {
-        Some(DcShorthand::from_global_id(obj_dc.to_u128()))
-    };
-
-    let triples = sg.query_active_relationship_triples(
-        verb_filter,
-        subj_filter,
-        obj_filter,
-    );
+    let rest_u128s: Vec<u128> = rest.iter().map(|c| c.to_u128()).collect();
+    let resp_tokens = eval_minimal_system_graph_query_tokens(
+        sg,
+        Some(resolver),
+        &rest_u128s,
+    )?;
     let mut out = DcMstring::new();
-    out.push_char(DC_BEGIN_LIST);
-    for (idx, (stmt_id, v_sh, s_sh, o_sh)) in triples.into_iter().enumerate() {
-        if idx > 0 {
-            out.push_char(DC_LIST_ELEMENT_SEPARATOR);
-        }
-        let (Ok(v_gid), Ok(s_gid), Ok(o_gid)) = (
-            v_sh.to_global_id(),
-            s_sh.to_global_id(),
-            o_sh.to_global_id(),
-        ) else {
-            return Ok(encode_capability_error_record(
-                "Invalid shorthand in matching graph statement triple",
-            ));
-        };
-        out.push_char(DC_BEGIN_GRAPH_NODE_DEFINITION);
-        out.push_char(DcChar::from_u128(stmt_id));
-        out.push_char(DcChar::from_u128(v_gid));
-        encode_atom_dc(&mut out, DcChar::from_u128(s_gid), resolver);
-        encode_atom_dc(&mut out, DcChar::from_u128(o_gid), resolver);
-        out.push_char(DC_END_GRAPH_NODE_DEFINITION);
+    for tok in resp_tokens {
+        out.push_char(DcChar::from_u128(tok.0));
     }
-    out.push_char(DC_END_LIST);
     Ok(out)
 }
 
@@ -499,6 +271,7 @@ fn eval_execute_pure_wasm(
     resolver: &dyn SyntaxRuleResolver,
     shared_quota: Option<SharedWasmTaskQuota>,
     depth: usize,
+    backend: DcWasmExecutionBackend,
 ) -> Result<DcMstring> {
     if depth >= MAX_PURE_WASM_NESTING_DEPTH {
         return Ok(encode_capability_error_record(&format!(
@@ -506,13 +279,23 @@ fn eval_execute_pure_wasm(
         )));
     }
 
+    let boot_holder = if resolver.resolve_named_type("wasm_program").is_none() {
+        Some(super::wasm::pre_dc_2608_bootstrap_syntax_resolver()?)
+    } else {
+        None
+    };
+    let env_res: &dyn SyntaxRuleResolver = match boot_holder {
+        Some(ref b) => b.as_ref(),
+        None => resolver,
+    };
+
     let mut rest_dc_str = DcString::new();
     for &ch in rest {
         rest_dc_str.push(ch);
     }
     let mut nav = DcDocumentNavigator::from_dc_str(&rest_dc_str);
     let start_pos = nav.position();
-    let mut ctx = SyntaxEvalContext::new(resolver, None);
+    let mut ctx = SyntaxEvalContext::new(env_res, None);
     let matched_prog = nav.eval_term_single(
         &SyntaxTerm::NamedConstruct {
             name: "wasm_program".to_owned(),
@@ -541,7 +324,7 @@ fn eval_execute_pure_wasm(
     };
     if str_slice.is_empty()
         || !tokens_match_named_construct_with_resolver(
-            str_slice, "string", resolver,
+            str_slice, "string", env_res,
         )?
     {
         return Ok(encode_capability_error_record(
@@ -557,7 +340,7 @@ fn eval_execute_pure_wasm(
     let mut lit_nav = DcDocumentNavigator::from_dc_str(&lit_dc_str);
     let mut arena = crate::DcSyntaxArena::new();
     if let Err(err) = lit_nav
-        .parse_document_into_arena_with_resolver(&mut arena, &policy, resolver)
+        .parse_document_into_arena_with_resolver(&mut arena, &policy, env_res)
     {
         return Ok(encode_capability_error_record(&format!(
             "Failed to parse Dc 1940 [string] input: {err}"
@@ -569,20 +352,20 @@ fn eval_execute_pure_wasm(
         ));
     };
     let Some((_, child_input)) =
-        arena.decode_literal_with_resolver(root, resolver)
+        arena.decode_literal_with_resolver(root, env_res)
     else {
         return Ok(encode_capability_error_record(
             "Dc 1940 second operand did not decode as a literal [string]",
         ));
     };
     let child_dc_str =
-        child_input.to_dc_string_with_policy_and_resolver(&policy, resolver)?;
+        child_input.to_dc_string_with_policy_and_resolver(&policy, env_res)?;
     let mut raw_child_input = DcMstring::new();
     for ch in child_dc_str.chars() {
         raw_child_input.push_char(ch);
     }
 
-    let wasm_bytes = match compile_cached_wasm_doc(&wasm_dc_str, resolver) {
+    let wasm_bytes = match compile_cached_wasm_doc(&wasm_dc_str, env_res) {
         Ok(b) => b,
         Err(err) => {
             return Ok(encode_capability_error_record(&format!(
@@ -604,11 +387,12 @@ fn eval_execute_pure_wasm(
     };
     let result_cache =
         PURE_WASM_RESULT_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(cached) = result_cache
-        .lock()
-        .map_err(|_| anyhow!("PURE_WASM_RESULT_CACHE mutex poisoned"))?
-        .get(&result_key)
-        .cloned()
+    if backend == DcWasmExecutionBackend::Auto
+        && let Some(cached) = result_cache
+            .lock()
+            .map_err(|_| anyhow!("PURE_WASM_RESULT_CACHE mutex poisoned"))?
+            .get(&result_key)
+            .cloned()
     {
         charge_cached_pure_wasm_result(shared_quota.as_ref(), &cached)?;
         let out_mstr = DcMstring::from_slice(&cached.output_bytes)?;
@@ -622,25 +406,27 @@ fn eval_execute_pure_wasm(
         DcWasmResourceLimits::default()
     };
 
-    let mut child_session = match DcWasmSession::from_wasm_bytes_with_limits(
-        wasm_bytes.as_slice(),
-        &raw_child_input,
-        most_recent,
-        limits,
-    ) {
-        Ok(s) => s,
-        Err(err) => {
-            if err
-                .downcast_ref::<super::wasm::WasmResourceInterruption>()
-                .is_some()
-            {
-                return Err(err);
+    let mut child_session =
+        match DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+            wasm_bytes.as_slice(),
+            &raw_child_input,
+            most_recent,
+            limits,
+            backend,
+        ) {
+            Ok(s) => s,
+            Err(err) => {
+                if err
+                    .downcast_ref::<super::wasm::WasmResourceInterruption>()
+                    .is_some()
+                {
+                    return Err(err);
+                }
+                return Ok(encode_capability_error_record(&format!(
+                    "Failed to instantiate Dc 1940 child WASM: {err}"
+                )));
             }
-            return Ok(encode_capability_error_record(&format!(
-                "Failed to instantiate Dc 1940 child WASM: {err}"
-            )));
-        }
-    };
+        };
     if let Some(ref q) = shared_quota {
         child_session.set_shared_task_quota(q.clone())?;
     }
@@ -663,7 +449,7 @@ fn eval_execute_pure_wasm(
             } else {
                 0
             };
-            if cap_yields == 0 {
+            if backend == DcWasmExecutionBackend::Auto && cap_yields == 0 {
                 let output_len =
                     after_out_bytes.saturating_sub(before_out_bytes);
                 let cached = CachedPureWasmResult {
@@ -696,9 +482,149 @@ fn eval_execute_pure_wasm(
     }
 }
 
+fn eval_pure_graph_capability_tokens_with_backend(
+    req_chars: &[DcChar],
+    resolver: &dyn SyntaxRuleResolver,
+    shared_quota: Option<SharedWasmTaskQuota>,
+    depth: usize,
+    backend: DcWasmExecutionBackend,
+) -> Result<DcMstring> {
+    let [head, rest @ ..] = req_chars else {
+        return Ok(encode_capability_error_record(
+            "Empty pure capability request",
+        ));
+    };
+    let head_u = head.to_u128();
+    if resolver.token_fills_role(head_u, DcRole::ResolveToPin)
+        || head_u == ctb_formats_dcdata::dc::DC_RESOLVE_TO_PIN.to_u128()
+    {
+        let Some(&first_pin) = rest.first() else {
+            return Ok(encode_capability_error_record(
+                "Missing [pin_description] in Dc 1938 capability request",
+            ));
+        };
+        let pin_len = if resolver
+            .resolve_named_type("pin_description")
+            .is_some()
+        {
+            let mut rest_dc_str = DcString::new();
+            for &ch in rest {
+                rest_dc_str.push(ch);
+            }
+            let mut nav = DcDocumentNavigator::from_dc_str(&rest_dc_str);
+            let start_pos = nav.position();
+            let mut ctx = SyntaxEvalContext::new(resolver, None);
+            let matched = nav.eval_term_single(
+                &SyntaxTerm::NamedConstruct {
+                    name: "pin_description".to_owned(),
+                    subtype: None,
+                    capture_var: None,
+                },
+                &mut ctx,
+            )?;
+            if !matched || ctx.has_errors || nav.position() <= start_pos {
+                return Ok(encode_capability_error_record(
+                    "Invalid [pin_description] in Dc 1938 capability request",
+                ));
+            }
+            let pin_end = nav.position();
+            nav.read_tokens_in_span(DcByteSpan::new(start_pos, pin_end))?
+                .len()
+        } else {
+            if !first_pin.fills_role_with(
+                DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+                resolver,
+            ) {
+                return Ok(encode_capability_error_record(
+                    "Expected Dc 641 in Dc 1938 capability [pin_description]",
+                ));
+            }
+            let Some(&sec) = rest.get(1) else {
+                return Ok(encode_capability_error_record(
+                    "Missing node ID operand after Dc 641 in Dc 1938 capability request",
+                ));
+            };
+            if sec.fills_role_with(DcRole::Escape, resolver) {
+                3usize
+            } else if sec
+                .fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+            {
+                if rest
+                    .get(2)
+                    .is_some_and(|c| c.fills_role_with(DcRole::Escape, resolver))
+                {
+                    4usize
+                } else {
+                    3usize
+                }
+            } else {
+                2usize
+            }
+        };
+        let (Some(pin_slice), Some(inner_req)) =
+            (rest.get(..pin_len), rest.get(pin_len..))
+        else {
+            return Ok(encode_capability_error_record(
+                "Truncated Dc 1938 capability request",
+            ));
+        };
+        if inner_req.is_empty() {
+            return Ok(encode_capability_error_record(
+                "Dc 1938 capability request is missing its inner capability operand",
+            ));
+        }
+        let pin_id = match crate::navigator::extract_pin_node_id_from_pin_description(
+            pin_slice,
+            resolver,
+            shared_quota.clone(),
+        ) {
+            Ok(id) => id,
+            Err(err) => {
+                return Ok(encode_capability_error_record(&err.to_string()));
+            }
+        };
+        let pinned_res = match crate::navigator::resolve_pinned_syntax_resolver(
+            resolver, pin_id,
+        ) {
+            Ok(r) => r,
+            Err(err) => {
+                return Ok(encode_capability_error_record(&err.to_string()));
+            }
+        };
+        return eval_pure_graph_capability_tokens_with_backend(
+            inner_req,
+            pinned_res.as_ref(),
+            shared_quota,
+            depth,
+            backend,
+        );
+    }
+    if resolver.token_fills_role(head_u, DcRole::MinimalSystemGraphQuery)
+        || head_u
+            == ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128()
+    {
+        return eval_system_graph_query(rest, resolver);
+    }
+    if resolver.token_fills_role(head_u, DcRole::ExecutePureWasmProgram)
+        || head_u
+            == ctb_formats_dcdata::dc::DC_EXECUTE_PURE_WASM_PROGRAM.to_u128()
+    {
+        return eval_execute_pure_wasm(
+            rest,
+            resolver,
+            shared_quota,
+            depth,
+            backend,
+        );
+    }
+    bail!(
+        "Pure WASM capability runner rejected non-pure capability request starting with Dc {head}"
+    )
+}
+
 /// Evaluates a single pure host capability request (`Dc 1939` system graph
-/// query or `Dc 1940` pure child WASM execution) against `resolver` under the
-/// shared quota.
+/// query, `Dc 1940` pure child WASM execution, or `Dc 1938`-scoped capability
+/// request) against `resolver` under the shared quota.
 ///
 /// # Errors
 /// Propagates [`WasmResourceInterruption`](super::wasm::WasmResourceInterruption)
@@ -710,20 +636,12 @@ pub fn eval_pure_graph_capability_request(
     depth: usize,
 ) -> Result<DcMstring> {
     let req_chars: Vec<DcChar> = request.to_dc_string()?.chars().collect();
-    let [head, rest @ ..] = req_chars.as_slice() else {
-        return Ok(encode_capability_error_record(
-            "Empty pure capability request",
-        ));
-    };
-    let head_u = head.to_u128();
-    if resolver.token_fills_role(head_u, DcRole::MinimalSystemGraphQuery) {
-        return eval_system_graph_query(rest, resolver);
-    }
-    if resolver.token_fills_role(head_u, DcRole::ExecutePureWasmProgram) {
-        return eval_execute_pure_wasm(rest, resolver, shared_quota, depth);
-    }
-    bail!(
-        "Pure WASM capability runner rejected non-pure capability request starting with Dc {head}"
+    eval_pure_graph_capability_tokens_with_backend(
+        &req_chars,
+        resolver,
+        shared_quota,
+        depth,
+        DcWasmExecutionBackend::Auto,
     )
 }
 
@@ -733,6 +651,7 @@ fn run_wasm_session_pure_with_graph_capabilities_inner(
     shared_quota: Option<SharedWasmTaskQuota>,
     depth: usize,
 ) -> Result<(DcMstring, usize)> {
+    let backend = session.execution_backend();
     let mut frames_or_empty: Option<DcString> = None;
     let mut cap_yields = 0usize;
     loop {
@@ -775,11 +694,14 @@ fn run_wasm_session_pure_with_graph_capabilities_inner(
             }
             WasmStepOutcome::RequestCapability(req_doc) => {
                 cap_yields = cap_yields.saturating_add(1);
-                let resp = eval_pure_graph_capability_request(
-                    &req_doc,
+                let req_chars: Vec<DcChar> =
+                    req_doc.to_dc_string()?.chars().collect();
+                let resp = eval_pure_graph_capability_tokens_with_backend(
+                    &req_chars,
                     resolver,
                     shared_quota.clone(),
                     depth,
+                    backend,
                 )?;
                 session.provide_capability_response(&resp)?;
             }

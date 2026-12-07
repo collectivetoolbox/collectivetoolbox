@@ -498,13 +498,57 @@ impl SeedGraphIndex {
     pub fn shared() -> Result<&'static Arc<Self>> {
         let res = SHARED_SEED_GRAPH.get_or_init(|| {
             Self::load_from_asset_bundle()
-                .map(Arc::new)
+                .map(|sg| {
+                    let arc = Arc::new(sg);
+                    Self::register_arc(&arc);
+                    arc
+                })
                 .map_err(|err| format!("{err:#}"))
         });
         match res {
             Ok(arc) => Ok(arc),
             Err(msg) => bail!("{msg}"),
         }
+    }
+
+    /// Registers `arc` in a weak lookup table so `&SeedGraphIndex` callers can
+    /// upgrade to `Arc<SeedGraphIndex>` without cloning.
+    pub fn register_arc(arc: &Arc<Self>) {
+        Self::with_arc_registry(|guard| {
+            if guard.len() >= 256 {
+                guard.retain(|_, w| w.strong_count() > 0);
+            }
+            guard.insert(arc.instance_id(), Arc::downgrade(arc));
+        });
+    }
+
+    /// Upgrades `self` to an `Arc<SeedGraphIndex>` if registered via [`Self::register_arc`].
+    #[must_use]
+    pub fn try_upgrade_arc(&self) -> Option<Arc<Self>> {
+        if let Some(Ok(shared)) = SHARED_SEED_GRAPH.get()
+            && shared.instance_id() == self.instance_id
+        {
+            return Some(Arc::clone(shared));
+        }
+        Self::with_arc_registry(|map| {
+            map.get(&self.instance_id).and_then(std::sync::Weak::upgrade)
+        })
+    }
+
+    fn with_arc_registry<R>(
+        f: impl FnOnce(
+            &mut HashMap<u64, std::sync::Weak<SeedGraphIndex>>,
+        ) -> R,
+    ) -> R {
+        static REGISTRY: OnceLock<
+            std::sync::Mutex<HashMap<u64, std::sync::Weak<SeedGraphIndex>>>,
+        > = OnceLock::new();
+        let mtx = REGISTRY.get_or_init(|| std::sync::Mutex::new(HashMap::new()));
+        // Reason for fallback: weak-pointer cache remains valid if a previous caller panicked.
+        let mut guard = mtx
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        f(&mut guard)
     }
 
     /// Loads all active `data/graph/*.ctbnbdl` bundle files (beginning with
@@ -649,7 +693,9 @@ impl SeedGraphIndex {
             )?;
         index.from_asset_bundle = true;
         index.validate_or_warn_graph_invariants(recover_graph)?;
-        Ok(Arc::new(index))
+        let arc = Arc::new(index);
+        Self::register_arc(&arc);
+        Ok(arc)
     }
 
     /// Reconstructs a `SeedGraphIndex` pinned to `most_recent_node_id` from separate

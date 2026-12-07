@@ -38,8 +38,7 @@ use std/formats/dcstring/framing:
 use std/formats/dcdata/graph_client:
     capClient capCallRes capRawBytesRes capOptNodeRes capBoolRes
     capU128ListRes capTripleListRes tripleRec emptyClient queryNodeRaw
-    queryTriples hasEntityClassDef dcIsEquiv resolveStageLOrRDecomp
-    resolveHasAValueAscii
+    queryTriples dcIsEquiv resolveStageLOrRDecomp resolveHasAValueAscii
 }.
 use std/formats/dcstring/bundler:
     bundledMod scanModRes resolveNsSegsRes readFilePathSegs
@@ -85,11 +84,15 @@ pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
     bufPush /out dc:316.
     bufPush /out dc:2195.
     bufExtend /out
-        encodeFilePathVariant l/l/u8: b"std" b"dcs" } l/u128: }.
-    bufPush /out dc:2198.
+        encodeFilePathVariant
+            l/l/u8: b"std" b"dcs" }
+            l/u128: }
+            u8:0
+            u8:0.
+    bufPush /out dc:2197.
     bufExtend /out tokIdent b"decodeDcsDctf".
     bufPush /out dc:316.
-    bufPush /out dc:2198.
+    bufPush /out dc:2197.
     bufExtend /out tokIdent b"encodeDcsDctf".
     bufPush /out dc:316.
     bufPush /out dc:2196.
@@ -125,11 +128,11 @@ pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
     bufPush /out dc:2212.
     bufPush /out dc:2458.
     bufExtend /out tokIdent b"err".
-    bufPush /out dc:551.
+    bufPush /out dc:2676.
     bufExtend /out tokIdent b"_e".
-    bufPush /out dc:2448.
+    bufPush /out dc:2578.
     bufPush /out dc:f203.
-    bufPush /out dc:2449.
+    bufPush /out dc:2579.
     bufPush /out dc:316.
     bufPush /out dc:2457.
     bufPush /out dc:2204.
@@ -225,12 +228,12 @@ pub v/capBoolRes/verifyStdDcsExports capClient/cliIn
 : Skips an identifier (`Dc 270..271`) or atom Dc at `pos`.
 v/tup: b u64 }/skipIdentOrAtomAt l/dc/tokens u64/pos
     const u64/p skipAllComments /tokens /pos.
-    if ge /p len /tokens } return tupNew: false /pos }.
+    if ge /p len /tokens } } return tupNew: false /pos }.
     if eq dcShortId dcAtOr /tokens /p dc:0 } } u32:270
         const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
         return tupNew: field /idr u32:0 } field /idr u32:2 } }.
     match readTokAtom /tokens /p
-        case some u128Step/st: tupNew: true field /st nextPos: }.
+        case some u128Step/st: tupNew: true field /st nextPos: } }.
         case none: tupNew: false /pos }.
 
 : Returns true iff `tokens[start..end]` equals `l/u8` (`2576 f203`).
@@ -273,7 +276,7 @@ pub v/tup: capClient b b l/dc }/graphTokensUseStager capClient/cliIn
             resolveStageLOrRDecomp /cli dcFromU128 /refId } true.
         set /cli field /dnr cli:.
         if eq field /dnr tag: } u8:2
-            return tupNew: /cli false false field /dnr payload: }.
+            return tupNew: /cli false false field /dnr payload: } }.
         if eq field /dnr tag: } u8:1
             const l/dc/depToks field /dnr payload:.
             const l/dc/st stripLeadingComments /depToks.
@@ -330,14 +333,30 @@ v/capBoolRes/isRoutine2240Public capClient/cliIn dc/routineDc
                 errTokens: l/dc: }
             }.
     if isSysRegionId /gid
-        const capBoolRes/ec hasEntityClassDef /cli /gid.
-        set /cli field /ec cli:.
-        if not field /ec ok: } } return /ec.
+        const capOptNodeRes/selfRaw queryNodeRaw /cli /gid.
+        set /cli field /selfRaw cli:.
+        if eq field /selfRaw tag: } u8:2
+            return
+                structNew capBoolRes:
+                    cli: /cli
+                    ok: false
+                    val: false
+                    errTokens: field /selfRaw payload:
+                }.
+        let b/direct2240 false.
+        if eq field /selfRaw tag: } u8:1
+            const l/dc/srSt
+                stripLeadingComments field /selfRaw payload:.
+            if
+                and
+                    gt len /srSt } u64:0
+                    eq dcShortId dcAtOr /srSt u64:0 dc:0 } } u32:2240
+                set /direct2240 true.
         return
             structNew capBoolRes:
                 cli: /cli
                 ok: true
-                val: not field /ec val:
+                val: /direct2240
                 errTokens: l/dc: }
             }.
     structNew capBoolRes:
@@ -365,7 +384,7 @@ v/tup: capClient b u8 l/dc }/inspectRoutine2240 capClient/cliIn
     const capBoolRes/pubRes isRoutine2240Public /cliIn /routineDc.
     let capClient/cli field /pubRes cli:.
     if not field /pubRes ok:
-        return tupNew: /cli false u8:0 field /pubRes errTokens: }.
+        return tupNew: /cli false u8:0 field /pubRes errTokens: } }.
     if not field /pubRes val:
         return tupNew: /cli true u8:0 l/dc: } }.
     const u64/retEnd skipTokenDcType /stripped u64:1.
@@ -389,7 +408,7 @@ v/tup: capClient b u8 l/dc }/inspectRoutine2240 capClient/cliIn
         graphTokensUseStager /cli /stripped.
     set /cli field /srRes u32:0.
     if not field /srRes u32:1
-        return tupNew: /cli false u8:0 field /srRes u32:3 }.
+        return tupNew: /cli false u8:0 field /srRes u32:3 } }.
     const u8/kind
         classifyRoutineSig /stripped
             u64:1
@@ -408,7 +427,7 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
         resolveStageLOrRDecomp /cliIn /routineDc true.
     let capClient/cli field /dnr cli:.
     if eq field /dnr tag: } u8:2
-        return tupNew: /cli false u8:0 field /dnr payload: }.
+        return tupNew: /cli false u8:0 field /dnr payload: } }.
     if ne field /dnr tag: } u8:1
         return tupNew: /cli true u8:0 l/dc: } }.
     const l/dc/stripped stripLeadingComments field /dnr payload:.
@@ -420,7 +439,7 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
         const capBoolRes/eqR dcIsEquiv /cli /first dc:2240.
         set /cli field /eqR cli:.
         if not field /eqR ok:
-            return tupNew: /cli false u8:0 field /eqR errTokens: }.
+            return tupNew: /cli false u8:0 field /eqR errTokens: } }.
         set /is2240 field /eqR val:.
     if /is2240
         return inspectRoutine2240 /cli /routineDc /stripped.
@@ -432,7 +451,7 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
             set /cli field /eqSr cli:.
             if not field /eqSr ok:
                 return
-                    tupNew: /cli false u8:0 field /eqSr errTokens: }.
+                    tupNew: /cli false u8:0 field /eqSr errTokens: } }.
             set /isModSr field /eqSr val:.
             if not /isModSr
                 const capBoolRes/eqSl dcIsEquiv /cli /first dc:2192.
@@ -440,7 +459,10 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
                 if not field /eqSl ok:
                     return
                         tupNew:
-                            /cli false u8:0 field /eqSl errTokens:
+                            /cli
+                            false
+                            u8:0
+                            field /eqSl errTokens:
                         }.
                 set /isModSl field /eqSl val:.
     let l/dc/declSlice /stripped.
@@ -520,7 +542,7 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
             graphTokensUseStager /cli /declSlice.
         set /cli field /srR u32:0.
         if not field /srR u32:1
-            return tupNew: /cli false u8:0 field /srR u32:3 }.
+            return tupNew: /cli false u8:0 field /srR u32:3 } }.
         set /usesSr field /srR u32:2.
     const u8/kind
         classifyRoutineSig /declSlice
@@ -554,14 +576,21 @@ pub v/tup: b l/u8 l/u8 }/bridgeBundleDcModuleDeps l/u8/entryDctf
                 b""
                 encodeDcStream errRecord b"Invalid entry DcTF stream"
             }.
+    const capClient/cli emptyClient.
     const capCallRes/res
-        bundleDcModuleDeps emptyClient
-            field /dec u32:1
-            /allowStager.
+        bundleDcModuleDeps /cli field /dec u32:1 } /allowStager.
     if not field /res ok:
         return
-            tupNew: false b"" encodeDcStream field /res payload: } }.
-    tupNew: true encodeDcStream field /res payload: } b"" }.
+            tupNew:
+                false
+                b""
+                encodeDcStream field /res payload:
+            }.
+    tupNew:
+        true
+        encodeDcStream field /res payload:
+        b""
+    }.
 
 : Primitive-ABI host bridge: bundles StageL dependencies and prepends
 : the Stage 0 `.WASM` operator KV map ahead of `entryDctf`.
@@ -574,17 +603,53 @@ pub v/tup: b l/u8 l/u8 }/bridgeBundleForWasmConverter l/u8/entryDctf
                 b""
                 encodeDcStream errRecord b"Invalid entry DcTF stream"
             }.
+    const capClient/cli emptyClient.
     const capCallRes/bun
-        bundleDcModuleDeps emptyClient field /dec u32:1 } false.
+        bundleDcModuleDeps /cli field /dec u32:1 } false.
     if not field /bun ok:
         return
-            tupNew: false b"" encodeDcStream field /bun payload: } }.
+            tupNew:
+                false
+                b""
+                encodeDcStream field /bun payload:
+            }.
     const capCallRes/kv
         prependStage0KvMap field /bun cli: } field /bun payload:.
     if not field /kv ok:
         return
-            tupNew: false b"" encodeDcStream field /kv payload: } }.
-    tupNew: true encodeDcStream field /kv payload: } b"" }.
+            tupNew:
+                false
+                b""
+                encodeDcStream field /kv payload:
+            }.
+    tupNew:
+        true
+        encodeDcStream field /kv payload:
+        b""
+    }.
+
+: Primitive-ABI host bridge: checks whether `dctfBytes` directly or
+: transitively uses StageR-only constructs in the active snapshot.
+pub v/tup: b b l/u8 }/bridgeGraphTokensUseStager l/u8/dctfBytes
+    const tup: b l/dc }/dec decodeDcStream /dctfBytes.
+    if not field /dec u32:0
+        return
+            tupNew:
+                false
+                false
+                encodeDcStream errRecord b"Invalid DcTF stream"
+            }.
+    const capClient/cli emptyClient.
+    const tup: capClient b b l/dc }/sr
+        graphTokensUseStager /cli field /dec u32:1.
+    if not field /sr u32:1
+        return
+            tupNew:
+                false
+                false
+                encodeDcStream field /sr u32:3
+            }.
+    tupNew: true field /sr u32:2 } b"" }.
 
 : Primitive-ABI host bridge: inspects `routineDctf`, returning
 : `(ok, kind, errDctf)`.
@@ -598,11 +663,16 @@ pub v/tup: b u8 l/u8 }/bridgeInspectGraphRoutine l/u8/routineDctf
                 encodeDcStream errRecord b"Invalid routine DcTF"
             }.
     const dc/rDc dcAtOr field /dec u32:1 } u64:0 dc:0.
+    const capClient/cli0 emptyClient.
     const tup: capClient b u8 l/dc }/ir
-        inspectStandaloneGraphRoutine emptyClient /rDc.
+        inspectStandaloneGraphRoutine /cli0 /rDc.
     if not field /ir u32:1
         return
-            tupNew: false u8:0 encodeDcStream field /ir u32:3 } }.
+            tupNew:
+                false
+                u8:0
+                encodeDcStream field /ir u32:3
+            }.
     tupNew: true field /ir u32:2 } b"" }.
 
 : Primitive-ABI host bridge: validates `routineDctf` against `mode`
@@ -619,11 +689,17 @@ pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule
                 encodeDcStream errRecord b"Invalid routine DcTF"
             }.
     const dc/rDc dcAtOr field /dec u32:1 } u64:0 dc:0.
+    const capClient/cli0 emptyClient.
     const tup: capClient b u8 l/dc }/ir
-        inspectStandaloneGraphRoutine emptyClient /rDc.
+        inspectStandaloneGraphRoutine /cli0 /rDc.
     let capClient/cli field /ir u32:0.
     if not field /ir u32:1
-        return tupNew: false b"" encodeDcStream field /ir u32:3 } }.
+        return
+            tupNew:
+                false
+                b""
+                encodeDcStream field /ir u32:3
+            }.
     const u8/kind field /ir u32:2.
     if eq /kind u8:0
         return

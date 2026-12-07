@@ -152,6 +152,11 @@ const HOST_BRIDGE_CLOSURE_PATHS: &[&str] = &[
     "stage_2_impls/std/math.sr3",
     "stage_2_impls/std/dcs.sr3",
     "impls/std/formats/encoding/unicode/from_dcs.sr3",
+    "impls/std/utilities/seq.sr3",
+    "impls/std/formats/dcstring/framing.sr3",
+    "impls/std/formats/dcdata/graph_client.sr3",
+    "impls/std/formats/dcstring/bundler.sr3",
+    "impls/std/formats/dcstring/bundler_entry.sr3",
     "impls/std/formats/em3/chars.sr3",
     "impls/std/formats/stager/ast.sr3",
     "impls/std/formats/stager/decode_prim.sr3",
@@ -240,8 +245,27 @@ impl NativeStage1Bootstrap {
         append_pure_sl3_paths: &[&str],
         sr3_dctf_cache: &mut HashMap<String, Vec<u8>>,
     ) -> Result<ValidatedWorkspace> {
-        let mut combined_dctf = Vec::new();
+        let mut loaded_srcs = Vec::with_capacity(rel_paths.len());
         for &rel in rel_paths {
+            let full = data_src_dir.join(rel);
+            let src = std::fs::read_to_string(&full).with_context(|| {
+                format!("Failed to read {}", full.display())
+            })?;
+            loaded_srcs.push((rel, src));
+        }
+        let val_inputs: Vec<ModuleInput<'_>> = loaded_srcs
+            .iter()
+            .map(|(rel, src)| ModuleInput {
+                source_path: Some(rel),
+                source: src.as_str(),
+            })
+            .collect();
+        ctb_formats_dcdata::stagel3::stager_runner::validate_stager_or_mixed_workspace(
+            &val_inputs,
+            false,
+        )?;
+        let mut combined_dctf = Vec::new();
+        for &(rel, ref src) in &loaded_srcs {
             if rel.ends_with(".sl3") {
                 let cached = self.stage1_dctf_by_rel.get(rel).with_context(|| {
                     format!("Missing Stage 1 pre-encoded DcTF for {rel}")
@@ -250,11 +274,7 @@ impl NativeStage1Bootstrap {
             } else if let Some(cached) = sr3_dctf_cache.get(rel) {
                 combined_dctf.extend_from_slice(cached);
             } else {
-                let full = data_src_dir.join(rel);
-                let raw = std::fs::read(&full).with_context(|| {
-                    format!("Failed to read {}", full.display())
-                })?;
-                let mod_dctf = Self::parse_sr3_to_dctf(&raw, rel)?;
+                let mod_dctf = Self::parse_sr3_to_dctf(src.as_bytes(), rel)?;
                 combined_dctf.extend_from_slice(&mod_dctf);
                 sr3_dctf_cache.insert(String::from(rel), mod_dctf);
             }
@@ -508,9 +528,11 @@ fn generate_all_stager_rust_sources_inner(
     )?;
     let hb_raw = transpile_workspace_to_rust(&hb_ws, &opts)?;
     let hb_mod = find_mod_ident(&hb_ws, "std/formats/stager/host_bridge")?;
+    let bundler_mod =
+        find_mod_ident(&hb_ws, "std/formats/dcstring/bundler_entry")?;
     let lowerer_mod = find_mod_ident(&hb_ws, "std/stager3_to_stagel3")?;
     let mut hb_out = wrap_transpiled_module(&hb_raw);
-    emit_host_bridge_wrappers(&mut hb_out, &hb_mod, &lowerer_mod)?;
+    emit_host_bridge_wrappers(&mut hb_out, &hb_mod, &bundler_mod, &lowerer_mod)?;
 
     Ok((linter_out, hb_out))
 }
@@ -522,6 +544,7 @@ fn generate_all_stager_rust_sources_inner(
 fn emit_host_bridge_wrappers(
     out: &mut String,
     hb_mod: &str,
+    bundler_mod: &str,
     lowerer_mod: &str,
 ) -> Result<()> {
     writeln!(out, "use std::sync::Arc;")?;
@@ -826,6 +849,103 @@ fn emit_host_bridge_wrappers(
          ) -> (bool, Arc<[Arc<[Arc<[u8]>]>]>, Arc<[u8]>) {{\n\
          \x20   let arg: Arc<[(Arc<[u8]>, Arc<[u8]>)]> = Arc::from(files);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeCompileArtifacts(arg)\n\
+         }}\n"
+    )?;
+    writeln!(
+        out,
+        "/// Runs `run` with `handler` servicing `Dc 2616` capability calls."
+    )?;
+    writeln!(
+        out,
+        "pub fn with_capability_handler<R>(\n\
+         \x20   handler: std::rc::Rc<dyn Fn(&[u8]) -> Vec<u8>>,\n\
+         \x20   run: impl FnOnce() -> R,\n\
+         ) -> R {{\n\
+         \x20   transpiled::sl3_rt::with_capability_handler(handler, run)\n\
+         }}\n"
+    )?;
+    writeln!(
+        out,
+        "/// Returns `(parse_ok, any_mod_is_stager)` for `entry_dctf`."
+    )?;
+    writeln!(
+        out,
+        "#[must_use]\n\
+         pub fn caller_stream_uses_stager(entry_dctf: &[u8]) -> (bool, bool) {{\n\
+         \x20   let arg: Arc<[u8]> = Arc::from(entry_dctf);\n\
+         \x20   transpiled::{bundler_mod}::sl_fn_bridgeCallerStreamUsesStager(arg)\n\
+         }}\n"
+    )?;
+    writeln!(
+        out,
+        "/// Bundles transitive StageL/StageR dependencies ahead of `entry_dctf`."
+    )?;
+    writeln!(
+        out,
+        "#[must_use]\n\
+         pub fn bundle_dc_module_deps(\n\
+         \x20   entry_dctf: &[u8],\n\
+         \x20   allow_stager: bool,\n\
+         ) -> (bool, Arc<[u8]>, Arc<[u8]>) {{\n\
+         \x20   let arg: Arc<[u8]> = Arc::from(entry_dctf);\n\
+         \x20   transpiled::{bundler_mod}::sl_fn_bridgeBundleDcModuleDeps(arg, allow_stager)\n\
+         }}\n"
+    )?;
+    writeln!(
+        out,
+        "/// Bundles StageL dependencies and prepends the Stage 0 `.WASM` operator KV map."
+    )?;
+    writeln!(
+        out,
+        "#[must_use]\n\
+         pub fn bundle_for_wasm_converter(\n\
+         \x20   entry_dctf: &[u8],\n\
+         ) -> (bool, Arc<[u8]>, Arc<[u8]>) {{\n\
+         \x20   let arg: Arc<[u8]> = Arc::from(entry_dctf);\n\
+         \x20   transpiled::{bundler_mod}::sl_fn_bridgeBundleForWasmConverter(arg)\n\
+         }}\n"
+    )?;
+    writeln!(
+        out,
+        "/// Checks whether `dctf_bytes` directly or transitively uses StageR-only constructs."
+    )?;
+    writeln!(
+        out,
+        "#[must_use]\n\
+         pub fn graph_tokens_use_stager(\n\
+         \x20   dctf_bytes: &[u8],\n\
+         ) -> (bool, bool, Arc<[u8]>) {{\n\
+         \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
+         \x20   transpiled::{bundler_mod}::sl_fn_bridgeGraphTokensUseStager(arg)\n\
+         }}\n"
+    )?;
+    writeln!(
+        out,
+        "/// Inspects standalone routine `routine_dctf` (`0=none, 1=SlBytes, 2=SrBytes, 3=SlDcs, 4=SrDcs`)."
+    )?;
+    writeln!(
+        out,
+        "#[must_use]\n\
+         pub fn inspect_graph_routine(\n\
+         \x20   routine_dctf: &[u8],\n\
+         ) -> (bool, u8, Arc<[u8]>) {{\n\
+         \x20   let arg: Arc<[u8]> = Arc::from(routine_dctf);\n\
+         \x20   transpiled::{bundler_mod}::sl_fn_bridgeInspectGraphRoutine(arg)\n\
+         }}\n"
+    )?;
+    writeln!(
+        out,
+        "/// Builds the Token-Dc entry module (`mode`: `0=SlBytes, 1=SrBytes, 2=SrDcs`) for `routine_dctf`."
+    )?;
+    writeln!(
+        out,
+        "#[must_use]\n\
+         pub fn build_routine_entry_module(\n\
+         \x20   routine_dctf: &[u8],\n\
+         \x20   mode: u8,\n\
+         ) -> (bool, Arc<[u8]>, Arc<[u8]>) {{\n\
+         \x20   let arg: Arc<[u8]> = Arc::from(routine_dctf);\n\
+         \x20   transpiled::{bundler_mod}::sl_fn_bridgeBuildRoutineEntryModule(arg, mode)\n\
          }}"
     )?;
     Ok(())

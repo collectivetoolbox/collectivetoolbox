@@ -1521,7 +1521,7 @@ pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
     const capU128ListRes/wmRes queryWatermark /cliIn.
     const capClient/cli field /wmRes cli:.
     if not field /wmRes ok:
-        return tupNew: /cli false field /wmRes errTokens: }.
+        return tupNew: /cli false field /wmRes errTokens: } }.
     if eq len field /wmRes ids: } } u64:0
         return
             tupNew:
@@ -1546,6 +1546,8 @@ pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
                                     b"tive pinned S"
                                 b"ystem graph snapshot"
                     }.
+            if eq /pinId /wm
+                return tupNew: /cli true l/dc: } }.
         case none: nop.
     if
         and

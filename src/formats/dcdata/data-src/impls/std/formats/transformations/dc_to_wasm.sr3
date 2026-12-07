@@ -40,7 +40,7 @@ use std/formats/transformations/dc_to_stager3:
 : @dc l8589992882
 v/dcRes/runConvertDcStringToWasm l/dc/inputTokens
     const capCallRes/inv
-        parseConvertInvocationTarget emptyClient /inputTokens.
+        parseConvertInvocationTarget emptyClient } /inputTokens.
     if not field /inv ok: } } return dcRes:err field /inv payload:.
     const capCallRes/res
         evalConvertBodyWithClient

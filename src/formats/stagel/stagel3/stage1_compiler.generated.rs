@@ -41,7 +41,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 mod transpiled {
 
     #[allow(dead_code, reason = "Transpiled StageL 3 runtime prelude defines shared primitives not called by every module")]
-    mod sl3_rt {
+    pub mod sl3_rt {
         use std::cell::RefCell;
         use std::rc::Rc;
         use std::sync::Arc;
@@ -382,8 +382,30 @@ mod transpiled {
             Arc::from(out)
         }
 
-        pub fn request_capability(_req: &[u8]) -> SlList<u8> {
-            panic!("requestCapability (Dc 2616) requires a WASM capability runtime");
+        pub type SlCapHandler = Rc<dyn Fn(&[u8]) -> Vec<u8>>;
+        std::thread_local! {
+            static ACTIVE_CAP_HANDLER: RefCell<Option<SlCapHandler>> = const { RefCell::new(None) };
+        }
+
+        pub fn with_capability_handler<R>(handler: SlCapHandler, run: impl FnOnce() -> R) -> R {
+            struct Guard(Option<SlCapHandler>);
+            impl Drop for Guard {
+                fn drop(&mut self) {
+                    let prev = self.0.take();
+                    ACTIVE_CAP_HANDLER.with(|cell| { *cell.borrow_mut() = prev; });
+                }
+            }
+            let prev = ACTIVE_CAP_HANDLER.with(|cell| cell.borrow_mut().replace(handler));
+            let _guard = Guard(prev);
+            run()
+        }
+
+        pub fn request_capability(req: &[u8]) -> SlList<u8> {
+            let handler = ACTIVE_CAP_HANDLER.with(|cell| cell.borrow().clone());
+            let Some(cb) = handler else {
+                panic!("requestCapability (Dc 2616) requires a capability handler");
+            };
+            Arc::from(cb(req))
         }
 
         pub fn cap_new<T>() -> SlCap<T> {

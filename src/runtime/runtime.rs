@@ -2198,9 +2198,26 @@ impl ExecutionContext {
                 resolver
             };
 
+        let boot_asm_holder = if exec_res
+            .resolve_named_type("wasm_routine")
+            .is_none()
+            && exec_res
+                .seed_graph()
+                .is_some_and(SeedGraphIndex::is_from_asset_bundle)
+        {
+            Some(
+                ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
+                    ctb_formats_dcstring::converters::wasm::PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID,
+                )?,
+            )
+        } else {
+            None
+        };
         let wasm_asm_res: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
             if exec_res.resolve_named_type("wasm_routine").is_some() {
                 exec_res
+            } else if let Some(ref boot_res) = boot_asm_holder {
+                boot_res.as_ref()
             } else {
                 resolver
             };
@@ -5977,16 +5994,17 @@ pub v/l/u8/step l/u8/input
             "ok:hi"
         );
 
-        // 2. Pre-migration pin returns None from graph StageR 3 lookup and
-        //    succeeds through the historical host Rust fallback.
+        // 2. Pre-migration pin lacks a local Dc 2608 decomposition at `pre_pin`,
+        //    and resolves cleanly via the frozen PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID
+        //    in-graph StageR 3 implementation against `pre_res`.
         assert!(
             ctb_formats_dcstring::converters::wasm::run_graph_stager_dc_2608_with_quota(
                 &call_tokens,
                 &pre_res,
                 None,
             )?
-            .is_none(),
-            "Pre-migration pin must return None so historical Rust fallback handles Dc 2608"
+            .is_some(),
+            "Pre-migration pin must resolve via frozen PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID in-graph StageR 3 Dc 2608"
         );
         let mut env_pre_res = ExecutionContext::new(false)
             .with_system_supervisor_admission(high_adm.clone());

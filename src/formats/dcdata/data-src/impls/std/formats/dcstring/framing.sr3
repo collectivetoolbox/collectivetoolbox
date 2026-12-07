@@ -756,9 +756,9 @@ pub v/b/isBuiltInWasmOrSyntaxFormatId u128/fid
 : Returns true iff short Dc `sid` is an entity-ID prefix token.
 : @dc l8589993560
 pub v/b/isEntityIdPrefixShortU32 u32/sid
-    if or eq /sid u32:517 } or eq /sid u32:518 } eq /sid u32:584
-        return true.
-    or eq /sid u32:586 } or eq /sid u32:610 } eq /sid u32:646.
+    or
+        eq /sid u32:584
+        or eq /sid u32:586 } or eq /sid u32:610 } eq /sid u32:646.
 
 : Returns true iff `c` is an entity-ID prefix Document Character.
 : @dc l8589993417
@@ -862,14 +862,47 @@ pub v/b/rawTokensHaveStageRMarker l/dc/tokens
         set /i wrapAdd /i u64:1.
     false.
 
+: Advances from `pos + 1` past the first unescaped `closeSid`
+: (honoring `Dc 255` and `Dc 2239` escapes without nesting).
+v/u64/skipUnescapedUntilShort l/dc/tokens u64/pos u32/closeSid
+    const u64/n len /tokens.
+    let u64/i wrapAdd /pos u64:1.
+    while lt /i /n
+        const u32/tsid dcShortId dcAtOr /tokens /i dc:0.
+        if eq /tsid u32:255
+            set /i wrapAdd /i u64:2.
+            if gt /i /n } set /i /n.
+            continue.
+        if eq /tsid u32:2239
+            const u64/i1 wrapAdd /i u64:1.
+            const u64/step
+                if
+                    and
+                        lt /i1 /n
+                        eq dcShortId dcAtOr /tokens /i1 dc:0 } } u32:255
+                    u64:3.
+                else
+                    u64:2.
+            set /i wrapAdd /i /step.
+            if gt /i /n } set /i /n.
+            continue.
+        set /i wrapAdd /i u64:1.
+        if eq /tsid /closeSid } return /i.
+    /i.
+
 : Skips a balanced `openTok..closeTok` token frame from `pos`.
 : @dc l8589992858
 pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
     const u64/n len /tokens.
-    let u64/i wrapAdd /pos u64:1.
-    let u64/depth u64:1.
     const u32/openSid dcShortId /openTok.
     const u32/closeSid dcShortId /closeTok.
+    if
+        and
+            ne /closeSid /noRegionId
+            or eq /openSid u32:260 } eq /openSid u32:270
+        return skipUnescapedUntilShort /tokens /pos /closeSid.
+    let u64/i wrapAdd /pos u64:1.
+    let u64/depth u64:1.
     if and ne /openSid /noRegionId } ne /closeSid /noRegionId
         while and lt /i /n } gt /depth u64:0
             const u32/tsid dcShortId dcAtOr /tokens /i dc:0.
@@ -886,7 +919,7 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
                             eq
                                 dcShortId dcAtOr /tokens /i1 dc:0
                                 u32:255
-                        u64:3
+                        u64:3.
                     else
                         u64:2.
                 set /i wrapAdd /i /step.
@@ -894,8 +927,31 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
                 continue.
             if eq /tsid /openSid
                 set /depth wrapAdd /depth u64:1.
-            elif eq /tsid /closeSid
+                set /i wrapAdd /i u64:1.
+                continue.
+            if eq /tsid /closeSid
                 set /depth wrapSub /depth u64:1.
+                set /i wrapAdd /i u64:1.
+                continue.
+            if eq /tsid u32:203
+                set /i wrapAdd /i u64:1.
+                while lt /i /n
+                    const u32/bsid dcShortId dcAtOr /tokens /i dc:0.
+                    set /i wrapAdd /i u64:1.
+                    if eq /bsid u32:204 } break.
+                continue.
+            if
+                or
+                    or eq /tsid u32:246 } eq /tsid u32:247
+                    or eq /tsid u32:249 } eq /tsid u32:250
+                set /i skipAllComments /tokens /i.
+                continue.
+            if eq /tsid u32:260
+                set /i skipUnescapedUntilShort /tokens /i u32:261.
+                continue.
+            if eq /tsid u32:270
+                set /i skipUnescapedUntilShort /tokens /i u32:271.
+                continue.
             set /i wrapAdd /i u64:1.
         return /i.
     while and lt /i /n } gt /depth u64:0
@@ -914,7 +970,7 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
                         eq
                             dcShortId dcAtOr /tokens /i1 dc:0
                             u32:255
-                    u64:3
+                    u64:3.
                 else
                     u64:2.
             set /i wrapAdd /i /step.
@@ -922,8 +978,18 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
             continue.
         if eq /t /openTok
             set /depth wrapAdd /depth u64:1.
-        elif eq /t /closeTok
+            set /i wrapAdd /i u64:1.
+            continue.
+        if eq /t /closeTok
             set /depth wrapSub /depth u64:1.
+            set /i wrapAdd /i u64:1.
+            continue.
+        if eq /tsid u32:260
+            set /i skipUnescapedUntilShort /tokens /i u32:261.
+            continue.
+        if eq /tsid u32:270
+            set /i skipUnescapedUntilShort /tokens /i u32:271.
+            continue.
         set /i wrapAdd /i u64:1.
     /i.
 

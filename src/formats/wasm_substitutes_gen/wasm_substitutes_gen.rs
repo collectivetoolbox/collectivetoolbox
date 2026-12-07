@@ -510,7 +510,7 @@ pub fn default_repo_root() -> PathBuf {
 
 fn wasm_compiler_fingerprint_sha256() -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-substitute-compiler-v3");
+    hasher.update(b"ctb-wasm-substitute-compiler-v4");
     hasher.update(SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION.to_le_bytes());
     hasher.finalize().into()
 }
@@ -934,6 +934,44 @@ struct SyncOutcome {
     updated_files: usize,
 }
 
+fn enforce_no_substitute_regressions(
+    baseline: Option<&BTreeMap<(u128, String), RecordedRevStatus>>,
+    updated: &BTreeMap<(u128, String), RecordedRevStatus>,
+) -> Result<()> {
+    let dc_2608_gid = ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM.0;
+    for ((target_gid, rev_hex), status) in updated {
+        if *target_gid == dc_2608_gid
+            && !matches!(status, RecordedRevStatus::Compiled(_))
+        {
+            bail!(
+                "Substitute regression: Dc 2608 (Convert Dc string to WASM, l{target_gid}) revision {rev_hex} failed to compile (`skip`)"
+            );
+        }
+    }
+    if let Some(prev_map) = baseline {
+        for ((target_gid, rev_hex), prev_status) in prev_map {
+            if let RecordedRevStatus::Compiled(prev_sha) = prev_status {
+                match updated.get(&(*target_gid, rev_hex.clone())) {
+                    Some(RecordedRevStatus::Compiled(_)) => {}
+                    Some(RecordedRevStatus::Skipped) => {
+                        bail!(
+                            "Substitute regression: previously compiled target l{target_gid} @ {rev_hex} (ok:{}) regressed to `skip`",
+                            encode_hex_lower(prev_sha),
+                        );
+                    }
+                    None => {
+                        bail!(
+                            "Substitute regression: previously compiled target l{target_gid} @ {rev_hex} (ok:{}) disappeared from discovered revisions",
+                            encode_hex_lower(prev_sha),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn sync_substitutes_dir_with_nodes(
     out_dir: &Path,
     cache_root_dir: Option<&Path>,
@@ -954,6 +992,10 @@ fn sync_substitutes_dir_with_nodes(
     // Reason for fallback: SHA-256 hex digest is always 64 ASCII chars.
     let short_hex = bundle_hex.get(..12).unwrap_or(&bundle_hex);
     let disk_files = list_disk_generated_rs_files(out_dir)?;
+    let baseline_revisions = fs::read_to_string(&registry_path)
+        .ok()
+        .and_then(|s| parse_manifest_from_registry_str(&s).ok().flatten())
+        .map(|m| m.revisions);
 
     if opts.check {
         let reg_content =
@@ -1029,6 +1071,7 @@ fn sync_substitutes_dir_with_nodes(
             "Generated substitute registry '{}' is out of date; run ./scripts/generate-wasm-substitutes",
             registry_path.display()
         );
+        enforce_no_substitute_regressions(None, &manifest.revisions)?;
         let compiled_revs = manifest
             .revisions
             .values()
@@ -1122,6 +1165,10 @@ fn sync_substitutes_dir_with_nodes(
             for (k, v) in lowered.rev_updates {
                 manifest.revisions.insert(k, v);
             }
+            enforce_no_substitute_regressions(
+                baseline_revisions.as_ref(),
+                &manifest.revisions,
+            )?;
 
             let new_inputs: Vec<SubstituteBundleInput<'_>> = lowered
                 .compiled
@@ -1215,6 +1262,10 @@ fn sync_substitutes_dir_with_nodes(
         !lowered.compiled.is_empty(),
         "Zero snapshots compiled to WASM across discovered substitute snapshots"
     );
+    enforce_no_substitute_regressions(
+        baseline_revisions.as_ref(),
+        &lowered.rev_updates,
+    )?;
 
     let all_inputs: Vec<SubstituteBundleInput<'_>> = lowered
         .compiled
@@ -1564,5 +1615,35 @@ mod tests {
         )?;
 
         Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_enforce_no_substitute_regressions_rejects_downgrade_and_dc_2608_skip() {
+        let rev_hex = "a".repeat(64);
+        let mut baseline = BTreeMap::new();
+        baseline.insert((12345u128, rev_hex.clone()), RecordedRevStatus::Compiled([0x11; 32]));
+
+        let mut regressed = BTreeMap::new();
+        regressed.insert((12345u128, rev_hex.clone()), RecordedRevStatus::Skipped);
+        assert!(
+            enforce_no_substitute_regressions(Some(&baseline), &regressed).is_err(),
+            "Compiled -> Skipped downgrade must fail hard"
+        );
+
+        let missing = BTreeMap::new();
+        assert!(
+            enforce_no_substitute_regressions(Some(&baseline), &missing).is_err(),
+            "Missing previously compiled target must fail hard"
+        );
+
+        let mut dc_2608_skip = baseline.clone();
+        dc_2608_skip.insert(
+            (ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM.0, "b".repeat(64)),
+            RecordedRevStatus::Skipped,
+        );
+        assert!(
+            enforce_no_substitute_regressions(Some(&baseline), &dc_2608_skip).is_err(),
+            "Any skipped Dc 2608 snapshot must fail hard"
+        );
     }
 }

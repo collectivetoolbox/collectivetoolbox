@@ -458,7 +458,7 @@ v/u64/skipEscapedAtomAt l/dc/tokens u64/pos u64/limit
                 and
                     lt /p1 /limit
                     eq dcShortId dcAtOr /tokens /p1 dc:0 } } u32:255
-            u64:3
+            u64:3.
         else
             u64:2.
     const u64/nx wrapAdd /pos /step.
@@ -978,6 +978,61 @@ v/l/dc/stripRoutineTestBlocks l/dc/tokens
         case none: nop.
     bufFreeze /out.
 
+: Strips `Dc 2206..Dc 2207` test blocks from every top-level `Dc 2203`
+: routine declaration in `bodyTokens`.
+v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
+    const u64/n len /bodyTokens.
+    let buf/dc/out bufNew dc: /n.
+    let u64/copyFrom u64:0.
+    let u64/i u64:0.
+    let b/changed false.
+    while lt /i /n
+        const u32/sid dcShortId dcAtOr /bodyTokens /i dc:0.
+        if or eq /sid u32:255 } eq /sid u32:2239
+            set /i skipEscapedAtomAt /bodyTokens /i /n.
+            continue.
+        if eq /sid u32:203
+            set /i wrapAdd /i u64:1.
+            while lt /i /n
+                const u32/bsid dcShortId dcAtOr /bodyTokens /i dc:0.
+                set /i wrapAdd /i u64:1.
+                if eq /bsid u32:204 } break.
+            continue.
+        if
+            or
+                or eq /sid u32:246 } eq /sid u32:247
+                or eq /sid u32:249 } eq /sid u32:250
+            set /i skipAllComments /bodyTokens /i.
+            continue.
+        if eq /sid u32:260
+            set /i skipBalancedFrame /bodyTokens /i dc:260 dc:261.
+            continue.
+        if eq /sid u32:270
+            set /i skipBalancedFrame /bodyTokens /i dc:270 dc:271.
+            continue.
+        if eq /sid u32:2203
+            const u64/endR
+                skipBalancedFrame /bodyTokens /i dc:2203 dc:2204.
+            match slice /bodyTokens /copyFrom /i
+                case some l/dc/pre: bufExtend /out /pre.
+                case none: nop.
+            match slice /bodyTokens /i /endR
+                case some l/dc/rSlice:
+                    const l/dc/stripped stripRoutineTestBlocks /rSlice.
+                    if ne len /stripped } len /rSlice
+                        set /changed true.
+                    bufExtend /out /stripped.
+                case none: nop.
+            set /copyFrom /endR.
+            set /i /endR.
+            continue.
+        set /i wrapAdd /i u64:1.
+    if not /changed } return /bodyTokens.
+    match slice /bodyTokens /copyFrom /n
+        case some l/dc/tail: bufExtend /out /tail.
+        case none: nop.
+    bufFreeze /out.
+
 : Parses a single StageL/StageR Token-Dc module frame starting at
 : `pos`
 : (`2192..2193` or `2221..2222`).
@@ -1298,7 +1353,7 @@ v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dc/subj u128/sid
                 case none: l/dc: }.
         const l/dc/bodySlice
             match slice /tokens /bp wrapSub /n u64:1
-                case some l/dc/s: stripRoutineTestBlocks /s.
+                case some l/dc/s: stripAllRoutineTestBlocks /s.
                 case none: l/dc: }.
         const graphDeclItem/it
             structNew graphDeclItem:
@@ -2185,6 +2240,17 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
     let l/l/u128/knownLocalSet emptyU128Set.
     let l/l/u128/callerLocalSet emptyU128Set.
     foreach bundledMod/cm: /callerMods
+        if
+            and
+                field /cm isStager:
+                and
+                    gt len field /cm nsKey: } } u64:0
+                    not
+                        listContainsU8Seq /enqueuedNs
+                            field /cm nsKey:
+            set /enqueuedNs
+                appendUniqueU8Seq /enqueuedNs field /cm nsKey:.
+            bufPush /nsQueue field /cm nsKey:.
         foreach u128/ld: field /cm localDcs:
             set /knownLocalSet u128SetInsert /knownLocalSet /ld.
             set /callerLocalSet u128SetInsert /callerLocalSet /ld.
@@ -2215,6 +2281,19 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
             if not field /lnr ok:
                 return tupNew: /lnr /callerLocalSet }.
             foreach bundledMod/dm: field /lnr mods:
+                let b/shadowed false.
+                foreach bundledMod/cm: /callerMods
+                    if
+                        and
+                            eq
+                                field /cm isStager:
+                                field /dm isStager:
+                            u8ListEq
+                                field /cm nsKey:
+                                field /dm nsKey:
+                        set /shadowed true.
+                        break.
+                if /shadowed continue.
                 bufPush /depModsBuf /dm.
                 foreach u128/ld: field /dm localDcs:
                     set /knownLocalSet
@@ -2394,6 +2473,151 @@ v/l/u64/findAnchorReachableHelpers u64/ai u64/nd l/bundledMod/depList
             case none: nop.
     bufFreeze /hq.
 
+: Rebuilds one `bundledMod` for `(nsKey, nsSegs, isSr)` from `items`.
+v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs b/isSr
+        l/graphDeclItem/rawItems
+    const l/graphDeclItem/sorted sortGraphDeclItems /rawItems.
+    let buf/dc/uToks bufNew dc: u64:16.
+    let buf/u128/locs bufNew u128: u64:16.
+    let buf/u128/refs bufNew u128: u64:32.
+    let l/l/u8/uKeys l/l/u8: }.
+    let b/anyBuf false.
+    foreach graphDeclItem/it: /sorted
+        foreach l/u8/uk: field /it useKeys:
+            set /uKeys appendUniqueU8Seq /uKeys /uk.
+        bufExtend /uToks field /it useTokens:.
+        bufExtend /locs field /it localDcs:.
+        bufExtend /refs field /it refDcs:.
+        if field /it hasBuf: } set /anyBuf true.
+    const l/dc/dedupUses extractTopUseItems bufFreeze /uToks } /nsKey.
+    structNew bundledMod:
+        isStager: /isSr
+        isCaller: false
+        wasPub: true
+        hasBuf: /anyBuf
+        isRealNs: true
+        isAnchor: true
+        synthDc: u128:0
+        nsKey: /nsKey
+        nsSegs: /segs
+        useKeys: /uKeys
+        useTokens: /dedupUses
+        localDcs: bufFreeze /locs
+        refDcs: bufFreeze /refs
+        items: /sorted
+        tokens: l/dc: }
+    }.
+
+: Fixed-point propagates `isStager = true` across non-`hasBuf` graph
+: declarations that transitively reference a StageR declaration, moving
+: promoted declarations into their namespace's StageR stratum.
+v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
+    let l/l/u128/srSet emptyU128Set.
+    foreach bundledMod/m: /depList
+        foreach graphDeclItem/it: field /m items:
+            if field /it isStager:
+                set /srSet u128SetInsert /srSet field /it subjId:.
+    let b/changed true.
+    let b/anyPromoted false.
+    while /changed
+        set /changed false.
+        foreach bundledMod/m: /depList
+            foreach graphDeclItem/it: field /m items:
+                const u128/sid field /it subjId:.
+                if
+                    and
+                        not field /it hasBuf:
+                        not u128SetContains /srSet /sid
+                    let b/hitsSr false.
+                    foreach u128/rd: field /it refDcs:
+                        if u128SetContains /srSet /rd
+                            set /hitsSr true.
+                            break.
+                    if /hitsSr
+                        set /srSet u128SetInsert /srSet /sid.
+                        set /changed true.
+                        set /anyPromoted true.
+    if not /anyPromoted } return /depList.
+    const u64/n len /depList.
+    let buf/b/consumedSr bufFill false /n.
+    let buf/bundledMod/out bufNew bundledMod: /n.
+    let u64/i u64:0.
+    while lt /i /n
+        const b/skipI
+            match get /consumedSr /i
+                case some b/b: /b.
+                case none: false.
+        if /skipI
+            set /i wrapAdd /i u64:1.
+            continue.
+        match get /depList /i
+            case some bundledMod/m:
+                if not field /m isRealNs:
+                    let b/mSr field /m isStager:.
+                    let buf/graphDeclItem/ib
+                        bufNew graphDeclItem: len field /m items:.
+                    foreach graphDeclItem/it: field /m items:
+                        if u128SetContains /srSet field /it subjId:
+                            set /mSr true.
+                            bufPush /ib with /it isStager: true.
+                        else
+                            bufPush /ib /it.
+                    bufPush /out
+                        with
+                            with /m isStager: /mSr
+                            items: bufFreeze /ib.
+                elif field /m isStager:
+                    bufPush /out /m.
+                else
+                    let buf/graphDeclItem/keepSl
+                        bufNew graphDeclItem: len field /m items:.
+                    let buf/graphDeclItem/moveSr
+                        bufNew graphDeclItem: u64:4.
+                    foreach graphDeclItem/it: field /m items:
+                        if u128SetContains /srSet field /it subjId:
+                            bufPush /moveSr with /it isStager: true.
+                        else
+                            bufPush /keepSl /it.
+                    if eq len /moveSr } u64:0
+                        bufPush /out /m.
+                    else
+                        let u64/j wrapAdd /i u64:1.
+                        while lt /j /n
+                            match get /depList /j
+                                case some bundledMod/mj:
+                                    if
+                                        and
+                                            field /mj isRealNs:
+                                            and
+                                                field /mj isStager:
+                                                u8ListEq
+                                                    field /mj nsKey:
+                                                    field /m nsKey:
+                                        match
+                                            bufSet /consumedSr /j true
+                                            case ok: nop.
+                                            case err error/_e: nop.
+                                        bufExtend /moveSr
+                                            field /mj items:.
+                                case none: nop.
+                            set /j wrapAdd /j u64:1.
+                        if gt len /keepSl } u64:0
+                            bufPush /out
+                                buildNsStratumBundledMod
+                                    field /m nsKey:
+                                    field /m nsSegs:
+                                    false
+                                    bufFreeze /keepSl.
+                        bufPush /out
+                            buildNsStratumBundledMod
+                                field /m nsKey:
+                                field /m nsSegs:
+                                true
+                                bufFreeze /moveSr.
+            case none: nop.
+        set /i wrapAdd /i u64:1.
+    bufFreeze /out.
+
 : Phase 1: Absorbs private `$graph_dc_*` helpers that belong to a
 : unique
 : same-dialect anchor module.
@@ -2539,47 +2763,6 @@ v/l/l/b/computeModReachMatrix l/bundledMod/postMods
         bufPush /reachBuf bufFreeze /vis.
         set /rs wrapAdd /rs u64:1.
     bufFreeze /reachBuf.
-
-: Promotes non-`hasBuf` dependency modules that transitively reach any
-: StageR module to `isStager = true` when `allowStager` is enabled.
-v/l/bundledMod/promoteTransitiveStagerMods l/bundledMod/mods
-    const u64/n len /mods.
-    const l/l/b/reachMat computeModReachMatrix /mods.
-    let buf/bundledMod/out bufNew bundledMod: /n.
-    let u64/i u64:0.
-    while lt /i /n
-        match get /mods /i
-            case some bundledMod/m:
-                if or field /m isStager: } field /m hasBuf:
-                    bufPush /out /m.
-                else
-                    const l/b/row
-                        match get /reachMat /i
-                            case some l/b/r: /r.
-                            case none: l/b: }.
-                    let b/reachesSr false.
-                    let u64/j u64:0.
-                    while lt /j /n
-                        const b/canReach
-                            match get /row /j
-                                case some b/b: /b.
-                                case none: false.
-                        if /canReach
-                            match get /mods /j
-                                case some bundledMod/mj:
-                                    if field /mj isStager:
-                                        set /reachesSr true.
-                                        break.
-                                case none: nop.
-                        set /j wrapAdd /j u64:1.
-                    bufPush /out
-                        if /reachesSr
-                            with /m isStager: true
-                        else
-                            /m.
-            case none: nop.
-        set /i wrapAdd /i u64:1.
-    bufFreeze /out.
 
 : Phase 2: Condenses strongly connected components on surviving
 : modules (`<= 1`
@@ -2839,16 +3022,16 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
                 ok: true
                 payload: /callerTokens
             }.
+    const l/bundledMod/normDeps
+        if /allowStager
+            propagateTransitiveStagerDecls /depList.
+        else
+            /depList.
     const l/bundledMod/postMods
         absorbPrivateGraphHelpers /callerMods
             field /tr u32:1
-            /depList.
-    const l/bundledMod/promotedMods
-        if /allowStager
-            promoteTransitiveStagerMods /postMods
-        else
-            /postMods.
-    const l/bundledMod/finalMods condenseBundledModSccs /promotedMods.
+            /normDeps.
+    const l/bundledMod/finalMods condenseBundledModSccs /postMods.
     const l/dc/bundled
         renderAndTopoEmitBundledMods /callerMods
             /finalMods

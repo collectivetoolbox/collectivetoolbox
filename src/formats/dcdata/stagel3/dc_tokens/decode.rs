@@ -965,10 +965,18 @@ impl Decoder<'_> {
     }
 
     fn read_u128_number(&mut self) -> Result<u128> {
+        let mut end = self.pos;
+        while let Some(&tok) = self.tokens.get(end) {
+            end = end.saturating_add(1);
+            if self.token_fills(tok, DcRole::EndNumber) {
+                break;
+            }
+        }
+        ensure!(end > self.pos, "Expected Dc 6..Dc 7 number, found EOF");
         let slice_u128: Vec<u128> = self
             .tokens
-            .get(self.pos..)
-            .context("Expected Dc 6..Dc 7 number, found EOF")?
+            .get(self.pos..end)
+            .context("Number token slice out of bounds")?
             .iter()
             .copied()
             .map(DcChar::to_u128)

@@ -43,6 +43,7 @@ pub mod dc_number_minimal;
 pub mod dcts;
 pub mod format_spec;
 pub mod lookup;
+pub mod minimal_query;
 pub mod seed_graph;
 pub mod stagel3;
 pub mod support;
