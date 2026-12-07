@@ -8008,56 +8008,63 @@ float copysignf(float x, float y) {
 }
 
 double trunc(double x) {
-    static void *volatile s_fn = 0;
-    void *fn = ctb_lookup_libsystem(&s_fn, "trunc");
-    if (fn != 0) {
-        return ctb_darwin_call_f64_1(fn, x);
+    uint64_t u = 0;
+    memcpy(&u, &x, sizeof(u));
+    int exp = (int)((u >> 52) & 0x7ffULL) - 1023;
+    if (exp < 0) {
+        u &= 0x8000000000000000ULL;
+    } else if (exp < 52) {
+        u &= ~(0x000fffffffffffffULL >> exp);
     }
-    if (x != x) {
-        return x;
-    }
-    static void *volatile s_fl = 0;
-    static void *volatile s_ce = 0;
-    return (x >= 0.0)
-        ? ctb_call_libm_f64_1(&s_fl, "floor", x)
-        : ctb_call_libm_f64_1(&s_ce, "ceil", x);
+    memcpy(&x, &u, sizeof(x));
+    return x;
 }
 
 float truncf(float x) {
-    static void *volatile s_fn = 0;
-    void *fn = ctb_lookup_libsystem(&s_fn, "truncf");
-    if (fn != 0) {
-        return ctb_darwin_call_f32_1(fn, x);
+    uint32_t u = 0;
+    memcpy(&u, &x, sizeof(u));
+    int exp = (int)((u >> 23) & 0xffu) - 127;
+    if (exp < 0) {
+        u &= 0x80000000u;
+    } else if (exp < 23) {
+        u &= ~(0x007fffffu >> exp);
     }
-    return (float)trunc((double)x);
+    memcpy(&x, &u, sizeof(x));
+    return x;
 }
 
 double round(double x) {
-    static void *volatile s_fn = 0;
-    void *fn = ctb_lookup_libsystem(&s_fn, "round");
-    if (fn != 0) {
-        return ctb_darwin_call_f64_1(fn, x);
+    uint64_t u = 0;
+    memcpy(&u, &x, sizeof(u));
+    int exp = (int)((u >> 52) & 0x7ffULL) - 1023;
+    if (exp < -1) {
+        u &= 0x8000000000000000ULL;
+    } else if (exp == -1) {
+        u = (u & 0x8000000000000000ULL) | 0x3ff0000000000000ULL;
+    } else if (exp < 52) {
+        uint64_t mask = 0x000fffffffffffffULL >> exp;
+        u += (mask + 1ULL) >> 1;
+        u &= ~mask;
     }
-    if (x != x) {
-        return x;
-    }
-    static void *volatile s_fl = 0;
-    static void *volatile s_ce = 0;
-    if (x >= 0.0) {
-        double f = ctb_call_libm_f64_1(&s_fl, "floor", x);
-        return ((x - f) >= 0.5) ? (f + 1.0) : f;
-    }
-    double c = ctb_call_libm_f64_1(&s_ce, "ceil", x);
-    return ((c - x) >= 0.5) ? (c - 1.0) : c;
+    memcpy(&x, &u, sizeof(x));
+    return x;
 }
 
 float roundf(float x) {
-    static void *volatile s_fn = 0;
-    void *fn = ctb_lookup_libsystem(&s_fn, "roundf");
-    if (fn != 0) {
-        return ctb_darwin_call_f32_1(fn, x);
+    uint32_t u = 0;
+    memcpy(&u, &x, sizeof(u));
+    int exp = (int)((u >> 23) & 0xffu) - 127;
+    if (exp < -1) {
+        u &= 0x80000000u;
+    } else if (exp == -1) {
+        u = (u & 0x80000000u) | 0x3f800000u;
+    } else if (exp < 23) {
+        uint32_t mask = 0x007fffffu >> exp;
+        u += (mask + 1u) >> 1;
+        u &= ~mask;
     }
-    return (float)round((double)x);
+    memcpy(&x, &u, sizeof(x));
+    return x;
 }
 
 float hypotf(float x, float y) {

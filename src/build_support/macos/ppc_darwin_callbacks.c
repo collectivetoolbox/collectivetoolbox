@@ -2058,6 +2058,7 @@ struct ctb_sig_slot {
     volatile int       is_siginfo;
 };
 static volatile uint8_t s_sig_lock = 0;
+static volatile int s_kernel_lacks_sa_siginfo = -1;
 static struct ctb_sig_slot s_sig_slots[CTB_DARWIN_NSIG];
 
 void __ctb_ppc_signal_run(int sig, siginfo_t *info, void *uctx);
@@ -2072,19 +2073,27 @@ void __ctb_ppc_signal_run(int sig, siginfo_t *info, void *uctx) {
     }
     if (is_si) {
         siginfo_t fallback_info;
-        if ((uintptr_t)info < 4096u) {
+        int lacks_si = __atomic_load_n(
+            &s_kernel_lacks_sa_siginfo, __ATOMIC_RELAXED
+        );
+        if (lacks_si > 0 || (uintptr_t)info < 4096u) {
             /*
              * Rhapsody 5.3 (Mac OS X Server 1.0) predates POSIX SA_SIGINFO and
              * invokes 4.4BSD `(int sig, int code, struct sigcontext *)` where
-             * `r4` (`info`) is 0 (NULL) for software signals or a small fault
-             * subcode inside unmapped `__PAGEZERO` (`< 4096`) for traps.
-             * Synthesize a stack-allocated zeroed `siginfo_t` with `si_signo`
-             * and `si_code` so `signal-hook-registry` / `tokio::signal` never
-             * abort on a NULL `siginfo_t *`.
+             * `r4` (`info`) is 0 (NULL) for software signals, a small fault
+             * subcode for traps, or the faulting virtual address (`DAR`, often
+             * `>= 4096`) for hardware `SIGBUS`/`SIGSEGV` faults. Synthesize a
+             * stack-allocated zeroed `siginfo_t` so Rust's stack-overflow
+             * handler and `signal-hook-registry` / `tokio::signal` never
+             * dereference `r4` as a `siginfo_t *`.
              */
             memset(&fallback_info, 0, sizeof(fallback_info));
             fallback_info.si_signo = sig;
-            fallback_info.si_code = (int)(uintptr_t)info;
+            if (sig == SIGBUS || sig == SIGSEGV) {
+                fallback_info.si_addr = (void *)info;
+            } else {
+                fallback_info.si_code = (int)(uintptr_t)info;
+            }
             info = &fallback_info;
         }
         typedef void (*sa_fn_t)(int, siginfo_t *, void *);
@@ -2105,6 +2114,13 @@ int sigaction(int sig, const struct sigaction *act, struct sigaction *oact) {
     if (sig <= 0 || sig >= CTB_DARWIN_NSIG) {
         errno = EINVAL;
         return -1;
+    }
+    if (__atomic_load_n(&s_kernel_lacks_sa_siginfo, __ATOMIC_RELAXED) < 0) {
+        static void *volatile s_pt_self = 0;
+        int lacks_si = (ctb_ppc_sym(&s_pt_self, "pthread_self") == 0) ? 1 : 0;
+        __atomic_store_n(
+            &s_kernel_lacks_sa_siginfo, lacks_si, __ATOMIC_RELEASE
+        );
     }
 
     struct sigaction wrapped;

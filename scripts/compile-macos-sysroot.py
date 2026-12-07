@@ -1522,6 +1522,7 @@ i386_cc_flags = [
     "-msse2",
     "-mdynamic-no-pic",
     "-femulated-tls",
+    "-fno-builtin",
     f"--sysroot={sysroot}",
     "-Qunused-arguments",
 ]
@@ -1570,6 +1571,7 @@ ppc_cc_flags = [
     "clang",
     "--target=powerpc-unknown-linux-gnu",
     *PPC_DARWIN_CC_FLAGS,
+    "-fno-builtin",
     f"--sysroot={sysroot}",
     "-Qunused-arguments",
 ]

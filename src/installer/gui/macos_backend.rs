@@ -1313,7 +1313,16 @@ mod runtime {
         }
 
         // Rhapsody 5.3 / OpenStep fallback: query `[[NSScreen mainScreen] frame]`.
+        // Ensure `[NSApplication sharedApplication]` has connected to the
+        // Display PostScript WindowServer first so `_PScountframebuffers`
+        // never dereferences a null `DPSContext` on Rhapsody 5.3.
         if !classes.ns_screen.is_null() {
+            if !classes.ns_application.is_null() {
+                // SAFETY: `+sharedApplication` is idempotent on OpenStep 4.2+.
+                let _ = unsafe {
+                    msg_id_0(classes.ns_application, sels.shared_application)
+                };
+            }
             // SAFETY: `[NSScreen mainScreen]` and `-[NSScreen frame]` are OpenStep 4.2+ selectors.
             let main_scr = unsafe { msg_id_0(classes.ns_screen, sels.main_screen) };
             if !main_scr.is_null() {
@@ -1426,6 +1435,7 @@ struct Selectors {
     declare_types: *mut c_void,
     set_pb_string: *mut c_void,
     string_for_type: *mut c_void,
+    pb_types: *mut c_void,
 }
 
 #[cfg(target_os = "macos")]
@@ -1494,6 +1504,7 @@ impl Selectors {
             declare_types: sel(c"declareTypes:owner:"),
             set_pb_string: sel(c"setString:forType:"),
             string_for_type: sel(c"stringForType:"),
+            pb_types: sel(c"types"),
         }
     }
 }
@@ -1565,12 +1576,15 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
         c"NSDefaultRunLoopMode",
         "NSDefaultRunLoopMode",
     )?;
+    // In OpenStep, Rhapsody, and macOS AppKit, `NSStringPboardType`'s runtime
+    // string value is `"NeXT plain ascii pasteboard type"` (retained from
+    // NeXTSTEP for `pbs` wire compatibility), NOT `"NSStringPboardType"`.
     let pboard_string_type = runtime::lookup_nsstring_global(
         &classes,
         &sels,
         c"/System/Library/Frameworks/AppKit.framework/AppKit",
         c"NSStringPboardType",
-        "NSStringPboardType",
+        "NeXT plain ascii pasteboard type",
     )?;
     let device_rgb_space = runtime::lookup_nsstring_global(
         &classes,
@@ -1589,6 +1603,20 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
     let height_u16 = f32_to_u16_approx(size.y.clamp(240.0, 4096.0).round())?;
     let width = usize::from(width_u16);
     let height = usize::from(height_u16);
+
+    // SAFETY: Initialize `NSApp` and its WindowServer connection before
+    // querying `NSScreen` so pre-Quartz Display PostScript (`_PScountframebuffers`
+    // on Mac OS X Server 1.0 / Rhapsody 5.3) has an active `DPSContext`.
+    let ns_app = unsafe {
+        let app =
+            runtime::msg_id_0(classes.ns_application, sels.shared_application);
+        ensure!(
+            !app.is_null(),
+            "NSApplication sharedApplication returned null"
+        );
+        runtime::msg_void_0(app, sels.finish_launching);
+        app
+    };
 
     // Position the installer near the top-left of the desktop (below the 22px
     // menu bar and well clear of the Dock) so external windows opened on the
@@ -1610,17 +1638,9 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
         },
     };
 
-    // SAFETY: Initializes `NSApp`, creates buffered `NSWindow` + `NSImageView`,
-    // sets window title, and orders window front with keyboard focus.
-    let (ns_app, ns_window, image_view) = unsafe {
-        let app =
-            runtime::msg_id_0(classes.ns_application, sels.shared_application);
-        ensure!(
-            !app.is_null(),
-            "NSApplication sharedApplication returned null"
-        );
-        runtime::msg_void_0(app, sels.finish_launching);
-
+    // SAFETY: Creates buffered `NSWindow` + `NSImageView`, sets window title,
+    // and orders window front with keyboard focus.
+    let (ns_window, image_view) = unsafe {
         let style = NS_WINDOW_STYLE_TITLED
             | NS_WINDOW_STYLE_CLOSABLE
             | NS_WINDOW_STYLE_MINIATURIZABLE;
@@ -1664,18 +1684,7 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
             runtime::msg_void_bool(iv, sels.set_animates, OBJC_NO);
         }
         runtime::msg_void_id(win, sels.set_content_view, iv);
-
-        runtime::msg_void_id(
-            win,
-            sels.make_key_and_order_front,
-            ptr::null_mut(),
-        );
-        runtime::msg_void_bool(
-            app,
-            sels.activate_ignoring_other_apps,
-            OBJC_YES,
-        );
-        (app, win, iv)
+        (win, iv)
     };
 
     let egui_context = egui::Context::default();
@@ -1690,6 +1699,10 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
     let mut pixels = vec![[255u8; 4]; pixel_count];
     let mut last_uploaded_pixels: Vec<[u8; 4]> = Vec::new();
     let mut force_upload = true;
+    let mut window_shown = false;
+    let mut rendered_frames: u8 = 0;
+    let mut frames_to_render: u8 = 3;
+    let mut next_repaint_deadline: Option<Instant> = None;
     let mut current_modifiers = egui::Modifiers::default();
     let mut deferred_input_events: Vec<egui::Event> = Vec::new();
     let start_time = Instant::now();
@@ -1714,6 +1727,8 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
         };
 
         let mut input_events = std::mem::take(&mut deferred_input_events);
+        let mut saw_cocoa_event = false;
+        let mut yielded_after_button = false;
 
         loop {
             // SAFETY: Poll next queued `NSEvent` non-blockingly (`0.0` timeout).
@@ -1735,6 +1750,8 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
             if ev.is_null() {
                 break;
             }
+            saw_cocoa_event = true;
+            let prev_len = input_events.len();
             if dispatch_cocoa_event(
                 &classes,
                 &sels,
@@ -1752,17 +1769,49 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
                 should_quit = true;
                 break;
             }
+            // Process each mouse button transition or Tab focus-advance key in
+            // its own egui pass: trailing PointerMoved events would otherwise
+            // overwrite interact_pos before click hit-testing, and egui stores
+            // only a single FocusDirection per pass for Key::Tab.
+            if input_events.get(prev_len..).is_some_and(|added| {
+                added.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::PointerButton { .. }
+                            | egui::Event::Key {
+                                key: egui::Key::Tab,
+                                pressed: true,
+                                ..
+                            }
+                    )
+                })
+            }) {
+                yielded_after_button = true;
+                break;
+            }
         }
 
         // Check if the user closed the window via the Aqua red close button.
         // SAFETY: `ns_window` is valid until loop exit (`releasedWhenClosed == NO`).
         if !should_quit
+            && window_shown
             && unsafe { !runtime::msg_bool_0(ns_window, sels.is_visible) }
         {
             should_quit = true;
         }
 
-        if !should_quit {
+        if saw_cocoa_event || !input_events.is_empty() {
+            frames_to_render = frames_to_render.max(2);
+        }
+        if let Some(deadline) = next_repaint_deadline {
+            if Instant::now() >= deadline {
+                frames_to_render = frames_to_render.max(1);
+            }
+        }
+
+        if !should_quit && frames_to_render > 0 {
+            frames_to_render = frames_to_render.saturating_sub(1);
+
             let raw_input = build_macos_raw_input(
                 f32::from(width_u16),
                 f32::from(height_u16),
@@ -1787,9 +1836,11 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
             }
 
             let mut close_requested = false;
+            let mut repaint_delay = Duration::MAX;
             if let Some(vp_out) =
                 full_output.viewport_output.get(&ViewportId::ROOT)
             {
+                repaint_delay = vp_out.repaint_delay;
                 for command in &vp_out.commands {
                     match command {
                         egui::ViewportCommand::Close => close_requested = true,
@@ -1837,6 +1888,17 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
                 }
             }
 
+            if !deferred_input_events.is_empty() {
+                frames_to_render = frames_to_render.max(2);
+            }
+            if repaint_delay.is_zero() {
+                frames_to_render = frames_to_render.max(1);
+                next_repaint_deadline = None;
+            } else {
+                next_repaint_deadline =
+                    Instant::now().checked_add(repaint_delay);
+            }
+
             let primitives = egui_context
                 .tessellate(full_output.shapes, full_output.pixels_per_point);
 
@@ -1852,8 +1914,10 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
                 px[3] = 255;
             }
 
-            if force_upload
-                || buffer_ref.data != last_uploaded_pixels.as_slice()
+            rendered_frames = rendered_frames.saturating_add(1);
+            if rendered_frames >= 2
+                && (force_upload
+                    || buffer_ref.data != last_uploaded_pixels.as_slice())
             {
                 present_rgba_frame(
                     &classes,
@@ -1870,6 +1934,25 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
                 force_upload = false;
             }
 
+            if !window_shown && rendered_frames >= 2 && !close_requested {
+                // SAFETY: Orders the populated NSWindow front and activates NSApp
+                // only after the settled 2-pass initial egui frame is in the view.
+                unsafe {
+                    runtime::msg_void_id(
+                        ns_window,
+                        sels.make_key_and_order_front,
+                        ptr::null_mut(),
+                    );
+                    runtime::msg_void_bool(
+                        ns_app,
+                        sels.activate_ignoring_other_apps,
+                        OBJC_YES,
+                    );
+                    runtime::msg_void_0(ns_window, sels.flush_window);
+                }
+                window_shown = true;
+            }
+
             if close_requested {
                 should_quit = true;
             }
@@ -1882,7 +1965,7 @@ pub(crate) fn run_app_with_macos_backend<T: App>(
             }
         }
 
-        if !should_quit {
+        if !should_quit && window_shown && !yielded_after_button {
             if let Some(rem) = frame_interval.checked_sub(frame_start.elapsed())
             {
                 std::thread::sleep(rem);
@@ -2210,16 +2293,33 @@ fn read_pasteboard_string(
     sels: &Selectors,
     pboard_string_type: *mut c_void,
 ) -> Option<String> {
-    // SAFETY: Reads `NSStringPboardType` from `[NSPasteboard generalPasteboard]`.
+    // SAFETY: Syncs `[pb types]` with `pbs` and reads `NSStringPboardType`
+    // (`"NeXT plain ascii pasteboard type"` on Mac OS X 10.0+ and literal
+    // `"NSStringPboardType"` on Rhapsody 5.3 / Mac OS X Server 1.0).
     unsafe {
         let pb =
             runtime::msg_id_0(classes.ns_pasteboard, sels.general_pasteboard);
         if pb.is_null() {
             return None;
         }
+        let _ = runtime::msg_id_0(pb, sels.pb_types);
         let ns_str =
             runtime::msg_id_id(pb, sels.string_for_type, pboard_string_type);
-        nsstring_to_rust(sels, ns_str)
+        if let Some(text) = nsstring_to_rust(sels, ns_str) {
+            if !text.is_empty() {
+                return Some(text);
+            }
+        }
+        let Ok(rhap_type) =
+            runtime::nsstring_from_str(classes, sels, "NSStringPboardType")
+        else {
+            return None;
+        };
+        let alt_ns =
+            runtime::msg_id_id(pb, sels.string_for_type, rhap_type);
+        let alt_text = nsstring_to_rust(sels, alt_ns);
+        runtime::msg_void_0(rhap_type, sels.release);
+        alt_text
     }
 }
 
@@ -2300,7 +2400,9 @@ fn build_macos_raw_input(
 }
 
 fn cocoa_point_to_egui_pos(loc: NSPoint, view_size: NSSize) -> Option<Pos2> {
-    if loc.x < 0.0
+    if !loc.x.is_finite()
+        || !loc.y.is_finite()
+        || loc.x < 0.0
         || loc.y < 0.0
         || loc.x >= view_size.width
         || loc.y >= view_size.height
