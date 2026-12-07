@@ -730,7 +730,40 @@ impl SourceSnapshot {
     ) -> Result<()> {
         let before = std::fs::symlink_metadata(&self.path)?;
         self.retain_changes(self.validate_metadata(&before)?)?;
-        crate::metadata::restore_symlink_access_time(&self.path, observed)?;
+        if let Err(error) =
+            crate::metadata::restore_symlink_access_time(&self.path, observed)
+        {
+            let is_unsupported_or_unpermitted = error.chain().any(|cause| {
+                cause.downcast_ref::<nix::errno::Errno>().is_some_and(|e| {
+                    matches!(
+                        *e,
+                        nix::errno::Errno::ENOTSUP
+                            | nix::errno::Errno::EOPNOTSUPP
+                            | nix::errno::Errno::ENOSYS
+                            | nix::errno::Errno::EPERM
+                            | nix::errno::Errno::EROFS
+                    )
+                }) || cause.downcast_ref::<std::io::Error>().is_some_and(|e| {
+                    matches!(
+                        e.raw_os_error(),
+                        Some(
+                            nix::libc::ENOTSUP
+                                | nix::libc::EOPNOTSUPP
+                                | nix::libc::ENOSYS
+                                | nix::libc::EPERM
+                                | nix::libc::EROFS
+                        )
+                    )
+                })
+            });
+            if !is_unsupported_or_unpermitted {
+                return Err(error);
+            }
+            self.retain_cleanup_warnings(vec![format!(
+                "Failed to restore source symlink timestamps after reading {}: {error:#}; inspection may have changed source metadata",
+                self.path.display()
+            )])?;
+        }
         let after = std::fs::symlink_metadata(&self.path)?;
         self.restored(&before, after)
     }

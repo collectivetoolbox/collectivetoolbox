@@ -1630,6 +1630,7 @@ if rust_src_dirs:
             )
         prefix_hdr = os.path.join(macos_support_dir, "ppc_libunwind_prefix.h")
         common_unw = [
+            f"-I{macos_support_dir}",
             f"-I{libunwind_inc}",
             f"-I{libunwind_src}",
             "-include",

@@ -17,7 +17,9 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <stddef.h>
 #include <stdint.h>
+#include "link.h"
 #include "ppc_darwin_abi.h"
 
 /*
@@ -48,6 +50,46 @@ __attribute__((section(".data"), used)) volatile uint32_t __ctb_ppc_dylibs_va = 
 __attribute__((section(".data"), used)) volatile uint32_t __ctb_ppc_dylibs_count = 0;
 __attribute__((section(".data"), used)) volatile uint32_t __ctb_ppc_imports_va = 0;
 __attribute__((section(".data"), used)) volatile uint32_t __ctb_ppc_imports_count = 0;
+static uint32_t s_ppc_mach_task_self_fallback = 0;
+
+extern char _mh_execute_header[];
+extern char __eh_frame_hdr_start[];
+extern char __eh_frame_hdr_end[];
+
+int dl_iterate_phdr(
+    int (*callback)(struct dl_phdr_info *info, size_t size, void *data),
+    void *data
+) {
+    uintptr_t text_start = (uintptr_t)_mh_execute_header;
+    uintptr_t hdr_start = (uintptr_t)__eh_frame_hdr_start;
+    uintptr_t hdr_end = (uintptr_t)__eh_frame_hdr_end;
+    if (callback == 0 || hdr_end <= hdr_start || hdr_start <= text_start) {
+        return 0;
+    }
+    Elf32_Phdr phdrs[2];
+    phdrs[0].p_type = PT_LOAD;
+    phdrs[0].p_offset = 0u;
+    phdrs[0].p_vaddr = 0u;
+    phdrs[0].p_paddr = 0u;
+    phdrs[0].p_filesz = (uint32_t)(hdr_start - text_start);
+    phdrs[0].p_memsz = (uint32_t)(hdr_start - text_start);
+    phdrs[0].p_flags = 5u;
+    phdrs[0].p_align = 4096u;
+    phdrs[1].p_type = PT_GNU_EH_FRAME;
+    phdrs[1].p_offset = (uint32_t)(hdr_start - text_start);
+    phdrs[1].p_vaddr = (uint32_t)(hdr_start - text_start);
+    phdrs[1].p_paddr = (uint32_t)(hdr_start - text_start);
+    phdrs[1].p_filesz = (uint32_t)(hdr_end - hdr_start);
+    phdrs[1].p_memsz = (uint32_t)(hdr_end - hdr_start);
+    phdrs[1].p_flags = 4u;
+    phdrs[1].p_align = 4u;
+    struct dl_phdr_info info;
+    info.dlpi_addr = (Elf32_Addr)text_start;
+    info.dlpi_name = "";
+    info.dlpi_phdr = phdrs;
+    info.dlpi_phnum = 2u;
+    return callback(&info, sizeof(info), data);
+}
 
 extern int __ctb_boot_NSIsSymbolNameDefined(const char *symbolName);
 extern void *__ctb_boot_NSLookupAndBindSymbol(const char *symbolName);
@@ -355,6 +397,8 @@ static void ctb_ppc_resolve_imports_phase(int phase) {
                 resolved = (void *)(uintptr_t)&s_ppc_cfbool_true_ref;
             } else if (ctb_ppc_streq(macho_sym, "_kCFBooleanFalse")) {
                 resolved = (void *)(uintptr_t)&s_ppc_cfbool_false_ref;
+            } else if (ctb_ppc_streq(macho_sym, "_mach_task_self_")) {
+                resolved = (void *)(uintptr_t)&s_ppc_mach_task_self_fallback;
             } else if (macho_sym[0] == '_' && macho_sym[1] == 'k' && (
                 (macho_sym[2] == 'S' && (macho_sym[3] == 'C' || macho_sym[3] == 'e')) ||
                 (macho_sym[2] == 'I' && macho_sym[3] == 'O') ||
@@ -503,6 +547,14 @@ void __ctb_darwin_start(uintptr_t *initial_sp) {
     if (&_cthread_init_routine != 0 && _cthread_init_routine != 0) {
         (void)CTB_DARWIN_CALL0(int, _cthread_init_routine);
     }
+#if defined(__powerpc__) || defined(__ppc__) || defined(__POWERPC__)
+    {
+        void *mts_fn = ctb_ppc_boot_ns_lookup("_mach_task_self");
+        if (mts_fn != 0) {
+            s_ppc_mach_task_self_fallback = CTB_DARWIN_CALL0(uint32_t, mts_fn);
+        }
+    }
+#endif
 
     int *ns_argc = _NSGetArgc();
     if (ns_argc != 0) {

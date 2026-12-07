@@ -884,6 +884,7 @@ SECTIONS {{\n\
     .eh_frame : ALIGN(4) {{\n\
         PROVIDE_HIDDEN(__eh_frame_start = .);\n\
         KEEP(*(.eh_frame .eh_frame.*))\n\
+        LONG(0);\n\
         PROVIDE_HIDDEN(__eh_frame_end = .);\n\
     }}\n\
     . = ALIGN(0x{PAGE_SIZE:x});\n\

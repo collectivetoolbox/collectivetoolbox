@@ -26,7 +26,6 @@
 #endif
 
 #undef __APPLE__
-#define _LIBUNWIND_IS_BAREMETAL 1
 #define _LIBUNWIND_IS_NATIVE_ONLY 1
 #define _LIBUNWIND_USE_DLADDR 0
 

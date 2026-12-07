@@ -44,14 +44,21 @@ pub mod verifier;
 pub(crate) fn run_permission_test_unprivileged(
     test_path: &str,
 ) -> Result<bool> {
+    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::process::CommandExt;
     if nix::unistd::geteuid().as_raw() != 0 {
         return Ok(false);
     }
+    let child_tmp = tempfile::tempdir()?;
+    std::fs::set_permissions(
+        child_tmp.path(),
+        std::fs::Permissions::from_mode(0o1777),
+    )?;
     let output = std::process::Command::new(std::env::current_exe()?)
         .arg("--exact")
         .arg(test_path)
         .arg("--nocapture")
+        .env("TMPDIR", child_tmp.path())
         .env_remove("CTB_TEST_STORAGE_DIR")
         .uid(65534)
         .gid(65534)

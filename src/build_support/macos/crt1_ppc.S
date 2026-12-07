@@ -30,6 +30,8 @@
     .p2align 2
 start:
 _start:
+    .cfi_startproc
+    .cfi_undefined lr
     mr 3, 1
     clrrwi 1, 1, 4
     addi 1, 1, -64
@@ -38,6 +40,7 @@ _start:
     mtlr 0
     bl __ctb_darwin_start@PLT
     trap
+    .cfi_endproc
 
 /*
  * SVR4 PowerPC `setjmp` / `_setjmp` / `sigsetjmp` / `longjmp` / `_longjmp` / `siglongjmp`.
@@ -186,6 +189,8 @@ siglongjmp:
     .type tramp_name,@function ; \
     .p2align 2 ; \
 tramp_name: ; \
+    .cfi_startproc ; \
+    .cfi_undefined lr ; \
     mflr 0 ; \
     stw 0, 8(1) ; \
     stwu 1, -32(1) ; \
@@ -195,7 +200,8 @@ tramp_name: ; \
     addi 1, 1, 32 ; \
     lwz 0, 8(1) ; \
     mtlr 0 ; \
-    blr
+    blr ; \
+    .cfi_endproc
 
 CTB_PPC_DARWIN_TO_SVR4_TRAMPOLINE(__ctb_ppc_pthread_trampoline, __ctb_ppc_pthread_run)
 CTB_PPC_DARWIN_TO_SVR4_TRAMPOLINE(__ctb_ppc_once_trampoline, __ctb_ppc_once_run)
@@ -216,6 +222,8 @@ CTB_PPC_DARWIN_TO_SVR4_TRAMPOLINE(__ctb_ppc_signal_trampoline, __ctb_ppc_signal_
     .type __ctb_ppc_tsd_tramp_##idx,@function ; \
     .p2align 2 ; \
 __ctb_ppc_tsd_tramp_##idx: ; \
+    .cfi_startproc ; \
+    .cfi_undefined lr ; \
     mflr 0 ; \
     stw 0, 8(1) ; \
     stwu 1, -32(1) ; \
@@ -226,7 +234,8 @@ __ctb_ppc_tsd_tramp_##idx: ; \
     addi 1, 1, 32 ; \
     lwz 0, 8(1) ; \
     mtlr 0 ; \
-    blr
+    blr ; \
+    .cfi_endproc
 
 CTB_PPC_TSD_SLOT(0)
 CTB_PPC_TSD_SLOT(1)
