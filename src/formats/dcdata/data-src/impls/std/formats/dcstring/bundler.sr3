@@ -2891,10 +2891,13 @@ v/l/l/u128/recordModExternalRefs bundledMod/m l/l/u128/extRefSetIn
     /extRefSet.
 
 : Builds the module dependency adjacency list across `[depsList...,
-: callerMods...]`, restricting caller-to-caller edges to earlier
-: caller
-: strata (`j < i`), preserving same-namespace caller stratum ordering,
-: and keeping an unreferenced final caller entry module last.
+: callerMods...]`, keeping direct `refDcs` and non-split `use` edges
+: (such as `f1681`-injected `std/dcmst`) while dropping backward
+: overlay `use` edges when an earlier caller stratum for that
+: namespace
+: already precedes `i`, preserving same-namespace caller stratum
+: ordering, and keeping an unreferenced final caller entry module
+: last.
 : @dc l8590029531
 v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
         l/bundledMod/callerMods l/bundledMod/allMods
@@ -2925,19 +2928,59 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
         else
             let buf/b/seen bufFill false /mCount.
             let buf/u64/ebuf bufNew u64: u64:8.
+            const l/u8/nsI
+                match get /allMods /i
+                    case some bundledMod/mi: field /mi nsKey:.
+                    case none: b"".
+            const l/u128/refsI
+                match get /allMods /i
+                    case some bundledMod/mi: field /mi refDcs:.
+                    case none: l/u128: }.
             match get /rawAdj /i
                 case some l/u64/es:
                     foreach u64/e: /es
-                        if lt /e /i
+                        let b/keep lt /e /i.
+                        if and not /keep } ne /e /i
+                            const l/u8/nsE
+                                match get /allMods /e
+                                    case some bundledMod/me:
+                                        field /me nsKey:.
+                                    case none: b"".
+                            const l/u128/locsE
+                                match get /allMods /e
+                                    case some bundledMod/me:
+                                        field /me localDcs:.
+                                    case none: l/u128: }.
+                            foreach u128/rd: /refsI
+                                if listContainsU128 /locsE /rd
+                                    set /keep true.
+                                    break.
+                            if
+                                and
+                                    not /keep
+                                    and
+                                        gt len /nsE } u64:0
+                                        not u8ListEq /nsI /nsE
+                                let b/hasEarlier false.
+                                let u64/p /dCount.
+                                while lt /p /i
+                                    const b/pMatch
+                                        match get /allMods /p
+                                            case some bundledMod/mp:
+                                                u8ListEq /nsE
+                                                    field /mp nsKey:.
+                                            case none: false.
+                                    if /pMatch
+                                        set /hasEarlier true.
+                                        break.
+                                    set /p wrapAdd /p u64:1.
+                                if not /hasEarlier } set /keep true.
+                        if /keep
                             match bufSet /seen /e true
                                 case ok: nop.
                                 case err error/_e: nop.
                             bufPush /ebuf /e.
                 case none: nop.
-            const l/u8/nsI
-                match get /allMods /i
-                    case some bundledMod/mi: field /mi nsKey:.
-                    case none: b"".
             if gt len /nsI } u64:0
                 let u64/k /dCount.
                 while lt /k /i

@@ -7601,7 +7601,7 @@ pub fn run_graph_stager_dcs_routine_with_quota(
 /// Historical snapshots predating StageR `Dc 2608` (`< l8589993123`) bootstrap
 /// through this fixed frozen pin rather than unpinned `HEAD`, ensuring future
 /// changes to `dc_to_wasm.sr3` cannot alter historical pin replay.
-pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_560;
+pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_579;
 
 /// Loads the frozen [`DatasetRuleResolver`](ctb_formats_dcdata::syntax::DatasetRuleResolver)
 /// at [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`].
@@ -12456,6 +12456,36 @@ mod tests {
         assert_eq!(entries[0].call_count, 2);
         assert_eq!(entries[0].total_duration_ns, 4_000);
         assert_eq!(entries[0].executed_instructions, 42);
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_compile_system_dc_2608_head_and_earliest_stager_pin() -> Result<()>
+    {
+        use ctb_storage_minimal::shorthand::DcShorthand;
+
+        let head_res = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let head_wasm = compile_system_subject_wasm_bytes(
+            DcShorthand::Short(2608),
+            head_res.as_ref(),
+        )?;
+        assert!(
+            head_wasm.starts_with(b"\0asm"),
+            "Expected valid WASM header for HEAD Dc 2608"
+        );
+
+        let early_res =
+            ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                8_589_993_361,
+            )?;
+        let early_wasm = compile_system_subject_wasm_bytes(
+            DcShorthand::Short(2608),
+            early_res.as_ref(),
+        )?;
+        assert!(
+            early_wasm.starts_with(b"\0asm"),
+            "Expected valid WASM header for earliest StageR Dc 2608 (l8589993361)"
+        );
         Ok(())
     }
 }

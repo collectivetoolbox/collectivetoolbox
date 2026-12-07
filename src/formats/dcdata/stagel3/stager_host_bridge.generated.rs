@@ -24542,33 +24542,141 @@ mod transpiled {
                 } else {
                     let sl_v_seen: sl3_rt::SlBuf<bool> = sl3_rt::SlBuf::<bool>::filled(false, sl_v_mCount);
                     let sl_v_ebuf: sl3_rt::SlBuf<u64> = sl3_rt::SlBuf::<u64>::new_with_cap(8u64);
-                    {
-                        let sl_v___sr_g282: (bool, sl3_rt::SlList<u64>) = {
-                            let sl_v___sr_g284: sl3_rt::SlList<sl3_rt::SlList<u64>> = sl_v_rawAdj.clone();
+                    let sl_v_nsI: sl3_rt::SlList<u8> = {
+                        let sl_v___sr_g282: (bool, sl3_rt::SlStruct20) = {
+                            let sl_v___sr_g284: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_allMods.clone();
                             let sl_v___sr_g283: u64 = sl_v_i;
                             if (sl_v___sr_g283) < (sl3_rt::list_len(&(sl_v___sr_g284.clone()))) {
                                 (true, sl3_rt::list_get(&(sl_v___sr_g284.clone()), sl_v___sr_g283))
                             } else {
-                                (false, sl3_rt::list_from_vec::<u64>(Vec::new()))
+                                (false, sl3_rt::SlStruct20(false, false, false, false, false, false, sl3_rt::SlStruct224(0u64, 0u64), sl3_rt::list_from_vec::<u8>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
                             }
                         };
                         if sl_v___sr_g282.0 {
-                            let sl_v_es: sl3_rt::SlList<u64> = sl3_rt::clone_ref(&sl_v___sr_g282.1);
-                            { let __sl_fe_78 = sl_v_es.clone(); for &sl_v_e in __sl_fe_78.iter() {
-                                if (sl_v_e) < (sl_v_i) {
+                            let sl_v_mi: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g282.1);
+                            sl3_rt::clone_ref(&sl_v_mi.7)
+                        } else {
+                            sl3_rt::bytes_lit(&[])
+                        }
+                    };
+                    let sl_v_refsI: sl3_rt::SlList<sl3_rt::SlStruct224> = {
+                        let sl_v___sr_g285: (bool, sl3_rt::SlStruct20) = {
+                            let sl_v___sr_g287: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_allMods.clone();
+                            let sl_v___sr_g286: u64 = sl_v_i;
+                            if (sl_v___sr_g286) < (sl3_rt::list_len(&(sl_v___sr_g287.clone()))) {
+                                (true, sl3_rt::list_get(&(sl_v___sr_g287.clone()), sl_v___sr_g286))
+                            } else {
+                                (false, sl3_rt::SlStruct20(false, false, false, false, false, false, sl3_rt::SlStruct224(0u64, 0u64), sl3_rt::list_from_vec::<u8>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
+                            }
+                        };
+                        if sl_v___sr_g285.0 {
+                            let sl_v_mi: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g285.1);
+                            sl3_rt::clone_ref(&sl_v_mi.12)
+                        } else {
+                            sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new())
+                        }
+                    };
+                    {
+                        let sl_v___sr_g288: (bool, sl3_rt::SlList<u64>) = {
+                            let sl_v___sr_g290: sl3_rt::SlList<sl3_rt::SlList<u64>> = sl_v_rawAdj.clone();
+                            let sl_v___sr_g289: u64 = sl_v_i;
+                            if (sl_v___sr_g289) < (sl3_rt::list_len(&(sl_v___sr_g290.clone()))) {
+                                (true, sl3_rt::list_get(&(sl_v___sr_g290.clone()), sl_v___sr_g289))
+                            } else {
+                                (false, sl3_rt::list_from_vec::<u64>(Vec::new()))
+                            }
+                        };
+                        if sl_v___sr_g288.0 {
+                            let sl_v_es: sl3_rt::SlList<u64> = sl3_rt::clone_ref(&sl_v___sr_g288.1);
+                            { let __sl_fe_79 = sl_v_es.clone(); for &sl_v_e in __sl_fe_79.iter() {
+                                let mut sl_v_keep: bool = (sl_v_e) < (sl_v_i);
+                                if (!(sl_v_keep)) && ((sl_v_e) != (sl_v_i)) {
+                                    let sl_v_nsE: sl3_rt::SlList<u8> = {
+                                        let sl_v___sr_g291: (bool, sl3_rt::SlStruct20) = {
+                                            let sl_v___sr_g293: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_allMods.clone();
+                                            let sl_v___sr_g292: u64 = sl_v_e;
+                                            if (sl_v___sr_g292) < (sl3_rt::list_len(&(sl_v___sr_g293.clone()))) {
+                                                (true, sl3_rt::list_get(&(sl_v___sr_g293.clone()), sl_v___sr_g292))
+                                            } else {
+                                                (false, sl3_rt::SlStruct20(false, false, false, false, false, false, sl3_rt::SlStruct224(0u64, 0u64), sl3_rt::list_from_vec::<u8>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
+                                            }
+                                        };
+                                        if sl_v___sr_g291.0 {
+                                            let sl_v_me: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g291.1);
+                                            sl3_rt::clone_ref(&sl_v_me.7)
+                                        } else {
+                                            sl3_rt::bytes_lit(&[])
+                                        }
+                                    };
+                                    let sl_v_locsE: sl3_rt::SlList<sl3_rt::SlStruct224> = {
+                                        let sl_v___sr_g294: (bool, sl3_rt::SlStruct20) = {
+                                            let sl_v___sr_g296: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_allMods.clone();
+                                            let sl_v___sr_g295: u64 = sl_v_e;
+                                            if (sl_v___sr_g295) < (sl3_rt::list_len(&(sl_v___sr_g296.clone()))) {
+                                                (true, sl3_rt::list_get(&(sl_v___sr_g296.clone()), sl_v___sr_g295))
+                                            } else {
+                                                (false, sl3_rt::SlStruct20(false, false, false, false, false, false, sl3_rt::SlStruct224(0u64, 0u64), sl3_rt::list_from_vec::<u8>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
+                                            }
+                                        };
+                                        if sl_v___sr_g294.0 {
+                                            let sl_v_me: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g294.1);
+                                            sl3_rt::clone_ref(&sl_v_me.11)
+                                        } else {
+                                            sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new())
+                                        }
+                                    };
+                                    { let __sl_fe_78 = sl_v_refsI.clone(); for sl_v_rd in __sl_fe_78.iter() {
+                                        if super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_locsE.clone(), sl3_rt::clone_ref(sl_v_rd)) {
+                                            sl_v_keep = true;
+                                            break
+                                        }
+                                    } }
+                                    if (!(sl_v_keep)) && (((sl3_rt::list_len(&(sl_v_nsE.clone()))) > (0u64)) && (!(super::sl_mod_29_std_utilities_seq::sl_fn_u8ListEq(sl_v_nsI.clone(), sl_v_nsE.clone())))) {
+                                        let mut sl_v_hasEarlier: bool = false;
+                                        let mut sl_v_p: u64 = sl_v_dCount;
+                                        while (sl_v_p) < (sl_v_i) {
+                                            let sl_v_pMatch: bool = {
+                                                let sl_v___sr_g297: (bool, sl3_rt::SlStruct20) = {
+                                                    let sl_v___sr_g299: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_allMods.clone();
+                                                    let sl_v___sr_g298: u64 = sl_v_p;
+                                                    if (sl_v___sr_g298) < (sl3_rt::list_len(&(sl_v___sr_g299.clone()))) {
+                                                        (true, sl3_rt::list_get(&(sl_v___sr_g299.clone()), sl_v___sr_g298))
+                                                    } else {
+                                                        (false, sl3_rt::SlStruct20(false, false, false, false, false, false, sl3_rt::SlStruct224(0u64, 0u64), sl3_rt::list_from_vec::<u8>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
+                                                    }
+                                                };
+                                                if sl_v___sr_g297.0 {
+                                                    let sl_v_mp: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g297.1);
+                                                    super::sl_mod_29_std_utilities_seq::sl_fn_u8ListEq(sl_v_nsE.clone(), sl3_rt::clone_ref(&sl_v_mp.7))
+                                                } else {
+                                                    false
+                                                }
+                                            };
+                                            if sl_v_pMatch {
+                                                sl_v_hasEarlier = true;
+                                                break
+                                            }
+                                            sl_v_p = (sl_v_p).wrapping_add(1u64);
+                                        }
+                                        if !(sl_v_hasEarlier) {
+                                            sl_v_keep = true;
+                                        }
+                                    }
+                                }
+                                if sl_v_keep {
                                     {
-                                        let sl_v___sr_g285: (bool, u8) = {
-                                            let sl_v___sr_g286: u64 = sl_v_e;
-                                            let sl_v___sr_g287: bool = true;
-                                            if (sl_v___sr_g286) < ((sl_v_seen.clone()).len()) {
-                                                (sl_v_seen.clone()).set(sl_v___sr_g286, sl_v___sr_g287);
+                                        let sl_v___sr_g300: (bool, u8) = {
+                                            let sl_v___sr_g301: u64 = sl_v_e;
+                                            let sl_v___sr_g302: bool = true;
+                                            if (sl_v___sr_g301) < ((sl_v_seen.clone()).len()) {
+                                                (sl_v_seen.clone()).set(sl_v___sr_g301, sl_v___sr_g302);
                                                 (true, 0u8)
                                             } else {
                                                 (false, 2u8)
                                             }
                                         };
-                                        if sl_v___sr_g285.0 {} else {
-                                            let sl_v__e: u8 = sl_v___sr_g285.1;
+                                        if sl_v___sr_g300.0 {} else {
+                                            let sl_v__e: u8 = sl_v___sr_g300.1;
                                         }
                                     }
                                     (sl_v_ebuf.clone()).push(sl_v_e);
@@ -24576,37 +24684,20 @@ mod transpiled {
                             } }
                         }
                     }
-                    let sl_v_nsI: sl3_rt::SlList<u8> = {
-                        let sl_v___sr_g288: (bool, sl3_rt::SlStruct20) = {
-                            let sl_v___sr_g290: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_allMods.clone();
-                            let sl_v___sr_g289: u64 = sl_v_i;
-                            if (sl_v___sr_g289) < (sl3_rt::list_len(&(sl_v___sr_g290.clone()))) {
-                                (true, sl3_rt::list_get(&(sl_v___sr_g290.clone()), sl_v___sr_g289))
-                            } else {
-                                (false, sl3_rt::SlStruct20(false, false, false, false, false, false, sl3_rt::SlStruct224(0u64, 0u64), sl3_rt::list_from_vec::<u8>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
-                            }
-                        };
-                        if sl_v___sr_g288.0 {
-                            let sl_v_mi: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g288.1);
-                            sl3_rt::clone_ref(&sl_v_mi.7)
-                        } else {
-                            sl3_rt::bytes_lit(&[])
-                        }
-                    };
                     if (sl3_rt::list_len(&(sl_v_nsI.clone()))) > (0u64) {
                         let mut sl_v_k: u64 = sl_v_dCount;
                         while (sl_v_k) < (sl_v_i) {
                             let sl_v_alr: bool = {
-                                let sl_v___sr_g291: (bool, bool) = {
-                                    let sl_v___sr_g292: u64 = sl_v_k;
-                                    if (sl_v___sr_g292) < ((sl_v_seen.clone()).len()) {
-                                        (true, (sl_v_seen.clone()).get(sl_v___sr_g292))
+                                let sl_v___sr_g303: (bool, bool) = {
+                                    let sl_v___sr_g304: u64 = sl_v_k;
+                                    if (sl_v___sr_g304) < ((sl_v_seen.clone()).len()) {
+                                        (true, (sl_v_seen.clone()).get(sl_v___sr_g304))
                                     } else {
                                         (false, false)
                                     }
                                 };
-                                if sl_v___sr_g291.0 {
-                                    let sl_v_b: bool = sl_v___sr_g291.1;
+                                if sl_v___sr_g303.0 {
+                                    let sl_v_b: bool = sl_v___sr_g303.1;
                                     sl_v_b
                                 } else {
                                     true
@@ -24614,17 +24705,17 @@ mod transpiled {
                             };
                             if !(sl_v_alr) {
                                 let sl_v_sameNs: bool = {
-                                    let sl_v___sr_g293: (bool, sl3_rt::SlStruct20) = {
-                                        let sl_v___sr_g295: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_allMods.clone();
-                                        let sl_v___sr_g294: u64 = sl_v_k;
-                                        if (sl_v___sr_g294) < (sl3_rt::list_len(&(sl_v___sr_g295.clone()))) {
-                                            (true, sl3_rt::list_get(&(sl_v___sr_g295.clone()), sl_v___sr_g294))
+                                    let sl_v___sr_g305: (bool, sl3_rt::SlStruct20) = {
+                                        let sl_v___sr_g307: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_allMods.clone();
+                                        let sl_v___sr_g306: u64 = sl_v_k;
+                                        if (sl_v___sr_g306) < (sl3_rt::list_len(&(sl_v___sr_g307.clone()))) {
+                                            (true, sl3_rt::list_get(&(sl_v___sr_g307.clone()), sl_v___sr_g306))
                                         } else {
                                             (false, sl3_rt::SlStruct20(false, false, false, false, false, false, sl3_rt::SlStruct224(0u64, 0u64), sl3_rt::list_from_vec::<u8>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
                                         }
                                     };
-                                    if sl_v___sr_g293.0 {
-                                        let sl_v_mk: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g293.1);
+                                    if sl_v___sr_g305.0 {
+                                        let sl_v_mk: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g305.1);
                                         super::sl_mod_29_std_utilities_seq::sl_fn_u8ListEq(sl_v_nsI.clone(), sl3_rt::clone_ref(&sl_v_mk.7))
                                     } else {
                                         false
@@ -24632,18 +24723,18 @@ mod transpiled {
                                 };
                                 if sl_v_sameNs {
                                     {
-                                        let sl_v___sr_g296: (bool, u8) = {
-                                            let sl_v___sr_g297: u64 = sl_v_k;
-                                            let sl_v___sr_g298: bool = true;
-                                            if (sl_v___sr_g297) < ((sl_v_seen.clone()).len()) {
-                                                (sl_v_seen.clone()).set(sl_v___sr_g297, sl_v___sr_g298);
+                                        let sl_v___sr_g308: (bool, u8) = {
+                                            let sl_v___sr_g309: u64 = sl_v_k;
+                                            let sl_v___sr_g310: bool = true;
+                                            if (sl_v___sr_g309) < ((sl_v_seen.clone()).len()) {
+                                                (sl_v_seen.clone()).set(sl_v___sr_g309, sl_v___sr_g310);
                                                 (true, 0u8)
                                             } else {
                                                 (false, 2u8)
                                             }
                                         };
-                                        if sl_v___sr_g296.0 {} else {
-                                            let sl_v__e: u8 = sl_v___sr_g296.1;
+                                        if sl_v___sr_g308.0 {} else {
+                                            let sl_v__e: u8 = sl_v___sr_g308.1;
                                         }
                                     }
                                     (sl_v_ebuf.clone()).push(sl_v_k);
@@ -24656,16 +24747,16 @@ mod transpiled {
                         let mut sl_v_k: u64 = 0u64;
                         while (sl_v_k) < (sl_v_lastIdx) {
                             let sl_v_alr: bool = {
-                                let sl_v___sr_g299: (bool, bool) = {
-                                    let sl_v___sr_g300: u64 = sl_v_k;
-                                    if (sl_v___sr_g300) < ((sl_v_seen.clone()).len()) {
-                                        (true, (sl_v_seen.clone()).get(sl_v___sr_g300))
+                                let sl_v___sr_g311: (bool, bool) = {
+                                    let sl_v___sr_g312: u64 = sl_v_k;
+                                    if (sl_v___sr_g312) < ((sl_v_seen.clone()).len()) {
+                                        (true, (sl_v_seen.clone()).get(sl_v___sr_g312))
                                     } else {
                                         (false, false)
                                     }
                                 };
-                                if sl_v___sr_g299.0 {
-                                    let sl_v_b: bool = sl_v___sr_g299.1;
+                                if sl_v___sr_g311.0 {
+                                    let sl_v_b: bool = sl_v___sr_g311.1;
                                     sl_v_b
                                 } else {
                                     true
@@ -24673,18 +24764,18 @@ mod transpiled {
                             };
                             if !(sl_v_alr) {
                                 {
-                                    let sl_v___sr_g301: (bool, u8) = {
-                                        let sl_v___sr_g302: u64 = sl_v_k;
-                                        let sl_v___sr_g303: bool = true;
-                                        if (sl_v___sr_g302) < ((sl_v_seen.clone()).len()) {
-                                            (sl_v_seen.clone()).set(sl_v___sr_g302, sl_v___sr_g303);
+                                    let sl_v___sr_g313: (bool, u8) = {
+                                        let sl_v___sr_g314: u64 = sl_v_k;
+                                        let sl_v___sr_g315: bool = true;
+                                        if (sl_v___sr_g314) < ((sl_v_seen.clone()).len()) {
+                                            (sl_v_seen.clone()).set(sl_v___sr_g314, sl_v___sr_g315);
                                             (true, 0u8)
                                         } else {
                                             (false, 2u8)
                                         }
                                     };
-                                    if sl_v___sr_g301.0 {} else {
-                                        let sl_v__e: u8 = sl_v___sr_g301.1;
+                                    if sl_v___sr_g313.0 {} else {
+                                        let sl_v__e: u8 = sl_v___sr_g313.1;
                                     }
                                 }
                                 (sl_v_ebuf.clone()).push(sl_v_k);
@@ -24701,18 +24792,18 @@ mod transpiled {
 
         pub(super) fn sl_fn_renderAndTopoEmitBundledMods(sl_v_callerMods: sl3_rt::SlList<sl3_rt::SlStruct20>, sl_v_finalMods: sl3_rt::SlList<sl3_rt::SlStruct20>, sl_v_callerTokens: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlList<sl3_rt::SlStruct5> {
             let mut sl_v_extRefSet: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct224>> = super::sl_mod_29_std_utilities_seq::sl_fn_emptyU128Set();
-            { let __sl_fe_79 = sl_v_callerMods.clone(); for sl_v_cm in __sl_fe_79.iter() {
+            { let __sl_fe_80 = sl_v_callerMods.clone(); for sl_v_cm in __sl_fe_80.iter() {
                 sl_v_extRefSet = sl_fn_recordModExternalRefs(sl3_rt::clone_ref(sl_v_cm), sl_v_extRefSet.clone());
             } }
-            { let __sl_fe_80 = sl_v_finalMods.clone(); for sl_v_fm in __sl_fe_80.iter() {
+            { let __sl_fe_81 = sl_v_finalMods.clone(); for sl_v_fm in __sl_fe_81.iter() {
                 sl_v_extRefSet = sl_fn_recordModExternalRefs(sl3_rt::clone_ref(sl_v_fm), sl_v_extRefSet.clone());
             } }
             let sl_v_rendered: sl3_rt::SlBuf<sl3_rt::SlStruct20> = sl3_rt::SlBuf::<sl3_rt::SlStruct20>::new_with_cap(sl3_rt::list_len(&(sl_v_finalMods.clone())));
-            { let __sl_fe_85 = sl_v_finalMods.clone(); for sl_v_fm in __sl_fe_85.iter() {
+            { let __sl_fe_86 = sl_v_finalMods.clone(); for sl_v_fm in __sl_fe_86.iter() {
                 let sl_v_usesToks: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_extractTopUseItems(sl3_rt::clone_ref(&sl_v_fm.10), sl3_rt::clone_ref(&sl_v_fm.7));
                 let sl_v_bodyToks: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_renderDeclListBody(sl3_rt::clone_ref(&sl_v_fm.13), sl_v_extRefSet.clone());
                 let sl_v_modToks: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_buildSyntheticModuleTokens(sl_v_fm.0, true, sl3_rt::clone_ref(&sl_v_fm.8), sl_v_usesToks.clone(), sl_v_bodyToks.clone());
-                (sl_v_rendered.clone()).push({ let __sl_wb_83 = { let __sl_wb_81 = sl3_rt::clone_ref(sl_v_fm); let __sl_wv_82 = sl_v_usesToks.clone(); sl3_rt::SlStruct20(__sl_wb_81.0, __sl_wb_81.1, __sl_wb_81.2, __sl_wb_81.3, __sl_wb_81.4, __sl_wb_81.5, __sl_wb_81.6, __sl_wb_81.7, __sl_wb_81.8, __sl_wb_81.9, __sl_wv_82, __sl_wb_81.11, __sl_wb_81.12, __sl_wb_81.13, __sl_wb_81.14) }; let __sl_wv_84 = sl_v_modToks.clone(); sl3_rt::SlStruct20(__sl_wb_83.0, __sl_wb_83.1, __sl_wb_83.2, __sl_wb_83.3, __sl_wb_83.4, __sl_wb_83.5, __sl_wb_83.6, __sl_wb_83.7, __sl_wb_83.8, __sl_wb_83.9, __sl_wb_83.10, __sl_wb_83.11, __sl_wb_83.12, __sl_wb_83.13, __sl_wv_84) });
+                (sl_v_rendered.clone()).push({ let __sl_wb_84 = { let __sl_wb_82 = sl3_rt::clone_ref(sl_v_fm); let __sl_wv_83 = sl_v_usesToks.clone(); sl3_rt::SlStruct20(__sl_wb_82.0, __sl_wb_82.1, __sl_wb_82.2, __sl_wb_82.3, __sl_wb_82.4, __sl_wb_82.5, __sl_wb_82.6, __sl_wb_82.7, __sl_wb_82.8, __sl_wb_82.9, __sl_wv_83, __sl_wb_82.11, __sl_wb_82.12, __sl_wb_82.13, __sl_wb_82.14) }; let __sl_wv_85 = sl_v_modToks.clone(); sl3_rt::SlStruct20(__sl_wb_84.0, __sl_wb_84.1, __sl_wb_84.2, __sl_wb_84.3, __sl_wb_84.4, __sl_wb_84.5, __sl_wb_84.6, __sl_wb_84.7, __sl_wb_84.8, __sl_wb_84.9, __sl_wb_84.10, __sl_wb_84.11, __sl_wb_84.12, __sl_wb_84.13, __sl_wv_85) });
             } }
             let sl_v_depsList: sl3_rt::SlList<sl3_rt::SlStruct20> = (sl_v_rendered.clone()).freeze();
             let sl_v_multiCaller: bool = (sl3_rt::list_len(&(sl_v_callerMods.clone()))) > (1u64);
@@ -24738,16 +24829,16 @@ mod transpiled {
                 let mut sl_v_ci: u64 = 0u64;
                 while (sl_v_ci) < (sl_v_mCount) {
                     let sl_v_done: bool = {
-                        let sl_v___sr_g304: (bool, bool) = {
-                            let sl_v___sr_g305: u64 = sl_v_ci;
-                            if (sl_v___sr_g305) < ((sl_v_emitted.clone()).len()) {
-                                (true, (sl_v_emitted.clone()).get(sl_v___sr_g305))
+                        let sl_v___sr_g316: (bool, bool) = {
+                            let sl_v___sr_g317: u64 = sl_v_ci;
+                            if (sl_v___sr_g317) < ((sl_v_emitted.clone()).len()) {
+                                (true, (sl_v_emitted.clone()).get(sl_v___sr_g317))
                             } else {
                                 (false, false)
                             }
                         };
-                        if sl_v___sr_g304.0 {
-                            let sl_v_b: bool = sl_v___sr_g304.1;
+                        if sl_v___sr_g316.0 {
+                            let sl_v_b: bool = sl_v___sr_g316.1;
                             sl_v_b
                         } else {
                             true
@@ -24756,29 +24847,29 @@ mod transpiled {
                     if !(sl_v_done) {
                         let mut sl_v_ready: bool = true;
                         {
-                            let sl_v___sr_g306: (bool, sl3_rt::SlList<u64>) = {
-                                let sl_v___sr_g308: sl3_rt::SlList<sl3_rt::SlList<u64>> = sl_v_p4Adj.clone();
-                                let sl_v___sr_g307: u64 = sl_v_ci;
-                                if (sl_v___sr_g307) < (sl3_rt::list_len(&(sl_v___sr_g308.clone()))) {
-                                    (true, sl3_rt::list_get(&(sl_v___sr_g308.clone()), sl_v___sr_g307))
+                            let sl_v___sr_g318: (bool, sl3_rt::SlList<u64>) = {
+                                let sl_v___sr_g320: sl3_rt::SlList<sl3_rt::SlList<u64>> = sl_v_p4Adj.clone();
+                                let sl_v___sr_g319: u64 = sl_v_ci;
+                                if (sl_v___sr_g319) < (sl3_rt::list_len(&(sl_v___sr_g320.clone()))) {
+                                    (true, sl3_rt::list_get(&(sl_v___sr_g320.clone()), sl_v___sr_g319))
                                 } else {
                                     (false, sl3_rt::list_from_vec::<u64>(Vec::new()))
                                 }
                             };
-                            if sl_v___sr_g306.0 {
-                                let sl_v_deps: sl3_rt::SlList<u64> = sl3_rt::clone_ref(&sl_v___sr_g306.1);
-                                { let __sl_fe_86 = sl_v_deps.clone(); for &sl_v_di in __sl_fe_86.iter() {
+                            if sl_v___sr_g318.0 {
+                                let sl_v_deps: sl3_rt::SlList<u64> = sl3_rt::clone_ref(&sl_v___sr_g318.1);
+                                { let __sl_fe_87 = sl_v_deps.clone(); for &sl_v_di in __sl_fe_87.iter() {
                                     let sl_v_dDone: bool = {
-                                        let sl_v___sr_g309: (bool, bool) = {
-                                            let sl_v___sr_g310: u64 = sl_v_di;
-                                            if (sl_v___sr_g310) < ((sl_v_emitted.clone()).len()) {
-                                                (true, (sl_v_emitted.clone()).get(sl_v___sr_g310))
+                                        let sl_v___sr_g321: (bool, bool) = {
+                                            let sl_v___sr_g322: u64 = sl_v_di;
+                                            if (sl_v___sr_g322) < ((sl_v_emitted.clone()).len()) {
+                                                (true, (sl_v_emitted.clone()).get(sl_v___sr_g322))
                                             } else {
                                                 (false, false)
                                             }
                                         };
-                                        if sl_v___sr_g309.0 {
-                                            let sl_v_b: bool = sl_v___sr_g309.1;
+                                        if sl_v___sr_g321.0 {
+                                            let sl_v_b: bool = sl_v___sr_g321.1;
                                             sl_v_b
                                         } else {
                                             true
@@ -24802,33 +24893,33 @@ mod transpiled {
                     let mut sl_v_fi: u64 = 0u64;
                     while (sl_v_fi) < (sl_v_mCount) {
                         let sl_v_done: bool = {
-                            let sl_v___sr_g311: (bool, bool) = {
-                                let sl_v___sr_g312: u64 = sl_v_fi;
-                                if (sl_v___sr_g312) < ((sl_v_emitted.clone()).len()) {
-                                    (true, (sl_v_emitted.clone()).get(sl_v___sr_g312))
+                            let sl_v___sr_g323: (bool, bool) = {
+                                let sl_v___sr_g324: u64 = sl_v_fi;
+                                if (sl_v___sr_g324) < ((sl_v_emitted.clone()).len()) {
+                                    (true, (sl_v_emitted.clone()).get(sl_v___sr_g324))
                                 } else {
                                     (false, false)
                                 }
                             };
-                            if sl_v___sr_g311.0 {
-                                let sl_v_b: bool = sl_v___sr_g311.1;
+                            if sl_v___sr_g323.0 {
+                                let sl_v_b: bool = sl_v___sr_g323.1;
                                 sl_v_b
                             } else {
                                 true
                             }
                         };
                         let sl_v_isSl: bool = {
-                            let sl_v___sr_g313: (bool, sl3_rt::SlStruct20) = {
-                                let sl_v___sr_g315: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_emitList.clone();
-                                let sl_v___sr_g314: u64 = sl_v_fi;
-                                if (sl_v___sr_g314) < (sl3_rt::list_len(&(sl_v___sr_g315.clone()))) {
-                                    (true, sl3_rt::list_get(&(sl_v___sr_g315.clone()), sl_v___sr_g314))
+                            let sl_v___sr_g325: (bool, sl3_rt::SlStruct20) = {
+                                let sl_v___sr_g327: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_emitList.clone();
+                                let sl_v___sr_g326: u64 = sl_v_fi;
+                                if (sl_v___sr_g326) < (sl3_rt::list_len(&(sl_v___sr_g327.clone()))) {
+                                    (true, sl3_rt::list_get(&(sl_v___sr_g327.clone()), sl_v___sr_g326))
                                 } else {
                                     (false, sl3_rt::SlStruct20(false, false, false, false, false, false, sl3_rt::SlStruct224(0u64, 0u64), sl3_rt::list_from_vec::<u8>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
                                 }
                             };
-                            if sl_v___sr_g313.0 {
-                                let sl_v_m: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g313.1);
+                            if sl_v___sr_g325.0 {
+                                let sl_v_m: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g325.1);
                                 !(sl_v_m.0)
                             } else {
                                 false
@@ -24845,16 +24936,16 @@ mod transpiled {
                     let mut sl_v_fi2: u64 = 0u64;
                     while (sl_v_fi2) < (sl_v_mCount) {
                         let sl_v_done: bool = {
-                            let sl_v___sr_g316: (bool, bool) = {
-                                let sl_v___sr_g317: u64 = sl_v_fi2;
-                                if (sl_v___sr_g317) < ((sl_v_emitted.clone()).len()) {
-                                    (true, (sl_v_emitted.clone()).get(sl_v___sr_g317))
+                            let sl_v___sr_g328: (bool, bool) = {
+                                let sl_v___sr_g329: u64 = sl_v_fi2;
+                                if (sl_v___sr_g329) < ((sl_v_emitted.clone()).len()) {
+                                    (true, (sl_v_emitted.clone()).get(sl_v___sr_g329))
                                 } else {
                                     (false, false)
                                 }
                             };
-                            if sl_v___sr_g316.0 {
-                                let sl_v_b: bool = sl_v___sr_g316.1;
+                            if sl_v___sr_g328.0 {
+                                let sl_v_b: bool = sl_v___sr_g328.1;
                                 sl_v_b
                             } else {
                                 true
@@ -24871,32 +24962,32 @@ mod transpiled {
                     break
                 }
                 {
-                    let sl_v___sr_g318: (bool, u8) = {
-                        let sl_v___sr_g319: u64 = sl_v_pick;
-                        let sl_v___sr_g320: bool = true;
-                        if (sl_v___sr_g319) < ((sl_v_emitted.clone()).len()) {
-                            (sl_v_emitted.clone()).set(sl_v___sr_g319, sl_v___sr_g320);
+                    let sl_v___sr_g330: (bool, u8) = {
+                        let sl_v___sr_g331: u64 = sl_v_pick;
+                        let sl_v___sr_g332: bool = true;
+                        if (sl_v___sr_g331) < ((sl_v_emitted.clone()).len()) {
+                            (sl_v_emitted.clone()).set(sl_v___sr_g331, sl_v___sr_g332);
                             (true, 0u8)
                         } else {
                             (false, 2u8)
                         }
                     };
-                    if sl_v___sr_g318.0 {} else {
-                        let sl_v__e: u8 = sl_v___sr_g318.1;
+                    if sl_v___sr_g330.0 {} else {
+                        let sl_v__e: u8 = sl_v___sr_g330.1;
                     }
                 }
                 {
-                    let sl_v___sr_g321: (bool, sl3_rt::SlStruct20) = {
-                        let sl_v___sr_g323: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_emitList.clone();
-                        let sl_v___sr_g322: u64 = sl_v_pick;
-                        if (sl_v___sr_g322) < (sl3_rt::list_len(&(sl_v___sr_g323.clone()))) {
-                            (true, sl3_rt::list_get(&(sl_v___sr_g323.clone()), sl_v___sr_g322))
+                    let sl_v___sr_g333: (bool, sl3_rt::SlStruct20) = {
+                        let sl_v___sr_g335: sl3_rt::SlList<sl3_rt::SlStruct20> = sl_v_emitList.clone();
+                        let sl_v___sr_g334: u64 = sl_v_pick;
+                        if (sl_v___sr_g334) < (sl3_rt::list_len(&(sl_v___sr_g335.clone()))) {
+                            (true, sl3_rt::list_get(&(sl_v___sr_g335.clone()), sl_v___sr_g334))
                         } else {
                             (false, sl3_rt::SlStruct20(false, false, false, false, false, false, sl3_rt::SlStruct224(0u64, 0u64), sl3_rt::list_from_vec::<u8>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlList<u8>>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct22>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new())))
                         }
                     };
-                    if sl_v___sr_g321.0 {
-                        let sl_v_pm: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g321.1);
+                    if sl_v___sr_g333.0 {
+                        let sl_v_pm: sl3_rt::SlStruct20 = sl3_rt::clone_ref(&sl_v___sr_g333.1);
                         (sl_v_finalOut.clone()).extend_list(&(sl3_rt::clone_ref(&sl_v_pm.14)));
                     }
                 }
@@ -24941,35 +25032,35 @@ mod transpiled {
             (sl_v_presentBuf.clone()).push(sl3_rt::SlStruct5(1116692u64, 0u64));
             let sl_v_seenOp: sl3_rt::SlBuf<bool> = sl3_rt::SlBuf::<bool>::filled(false, 128u64);
             {
-                let sl_v___sr_g324: (bool, u8) = {
-                    let sl_v___sr_g325: u64 = 68u64;
-                    let sl_v___sr_g326: bool = true;
-                    if (sl_v___sr_g325) < ((sl_v_seenOp.clone()).len()) {
-                        (sl_v_seenOp.clone()).set(sl_v___sr_g325, sl_v___sr_g326);
+                let sl_v___sr_g336: (bool, u8) = {
+                    let sl_v___sr_g337: u64 = 68u64;
+                    let sl_v___sr_g338: bool = true;
+                    if (sl_v___sr_g337) < ((sl_v_seenOp.clone()).len()) {
+                        (sl_v_seenOp.clone()).set(sl_v___sr_g337, sl_v___sr_g338);
                         (true, 0u8)
                     } else {
                         (false, 2u8)
                     }
                 };
-                if sl_v___sr_g324.0 {} else {
-                    let sl_v__e: u8 = sl_v___sr_g324.1;
+                if sl_v___sr_g336.0 {} else {
+                    let sl_v__e: u8 = sl_v___sr_g336.1;
                 }
             }
-            { let __sl_fe_87 = sl_v_moduleStream.clone(); for sl_v_tok in __sl_fe_87.iter() {
+            { let __sl_fe_88 = sl_v_moduleStream.clone(); for sl_v_tok in __sl_fe_88.iter() {
                 let sl_v_tsid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::clone_ref(sl_v_tok));
                 if ((sl_v_tsid) != (*super::sl_mod_29_std_utilities_seq::sl_c_noRegionId)) && (super::sl_mod_30_std_formats_dcstring_framing::sl_fn_isStageLBuiltinShortU32(sl_v_tsid)) {
                     let sl_v_opIdx: u64 = (u64::from(sl_v_tsid)).wrapping_sub(2512u64);
                     let sl_v_seenTok: bool = {
-                        let sl_v___sr_g327: (bool, bool) = {
-                            let sl_v___sr_g328: u64 = sl_v_opIdx;
-                            if (sl_v___sr_g328) < ((sl_v_seenOp.clone()).len()) {
-                                (true, (sl_v_seenOp.clone()).get(sl_v___sr_g328))
+                        let sl_v___sr_g339: (bool, bool) = {
+                            let sl_v___sr_g340: u64 = sl_v_opIdx;
+                            if (sl_v___sr_g340) < ((sl_v_seenOp.clone()).len()) {
+                                (true, (sl_v_seenOp.clone()).get(sl_v___sr_g340))
                             } else {
                                 (false, false)
                             }
                         };
-                        if sl_v___sr_g327.0 {
-                            let sl_v_b: bool = sl_v___sr_g327.1;
+                        if sl_v___sr_g339.0 {
+                            let sl_v_b: bool = sl_v___sr_g339.1;
                             sl_v_b
                         } else {
                             false
@@ -24977,34 +25068,34 @@ mod transpiled {
                     };
                     if !(sl_v_seenTok) {
                         {
-                            let sl_v___sr_g329: (bool, u8) = {
-                                let sl_v___sr_g330: u64 = sl_v_opIdx;
-                                let sl_v___sr_g331: bool = true;
-                                if (sl_v___sr_g330) < ((sl_v_seenOp.clone()).len()) {
-                                    (sl_v_seenOp.clone()).set(sl_v___sr_g330, sl_v___sr_g331);
+                            let sl_v___sr_g341: (bool, u8) = {
+                                let sl_v___sr_g342: u64 = sl_v_opIdx;
+                                let sl_v___sr_g343: bool = true;
+                                if (sl_v___sr_g342) < ((sl_v_seenOp.clone()).len()) {
+                                    (sl_v_seenOp.clone()).set(sl_v___sr_g342, sl_v___sr_g343);
                                     (true, 0u8)
                                 } else {
                                     (false, 2u8)
                                 }
                             };
-                            if sl_v___sr_g329.0 {} else {
-                                let sl_v__e: u8 = sl_v___sr_g329.1;
+                            if sl_v___sr_g341.0 {} else {
+                                let sl_v__e: u8 = sl_v___sr_g341.1;
                             }
                         }
                         (sl_v_presentBuf.clone()).push(sl3_rt::clone_ref(sl_v_tok));
                     }
                     if (sl_v_tsid) == (2535u32) {
                         let sl_v_seenNe: bool = {
-                            let sl_v___sr_g332: (bool, bool) = {
-                                let sl_v___sr_g333: u64 = 24u64;
-                                if (sl_v___sr_g333) < ((sl_v_seenOp.clone()).len()) {
-                                    (true, (sl_v_seenOp.clone()).get(sl_v___sr_g333))
+                            let sl_v___sr_g344: (bool, bool) = {
+                                let sl_v___sr_g345: u64 = 24u64;
+                                if (sl_v___sr_g345) < ((sl_v_seenOp.clone()).len()) {
+                                    (true, (sl_v_seenOp.clone()).get(sl_v___sr_g345))
                                 } else {
                                     (false, false)
                                 }
                             };
-                            if sl_v___sr_g332.0 {
-                                let sl_v_b: bool = sl_v___sr_g332.1;
+                            if sl_v___sr_g344.0 {
+                                let sl_v_b: bool = sl_v___sr_g344.1;
                                 sl_v_b
                             } else {
                                 false
@@ -25012,34 +25103,34 @@ mod transpiled {
                         };
                         if !(sl_v_seenNe) {
                             {
-                                let sl_v___sr_g334: (bool, u8) = {
-                                    let sl_v___sr_g335: u64 = 24u64;
-                                    let sl_v___sr_g336: bool = true;
-                                    if (sl_v___sr_g335) < ((sl_v_seenOp.clone()).len()) {
-                                        (sl_v_seenOp.clone()).set(sl_v___sr_g335, sl_v___sr_g336);
+                                let sl_v___sr_g346: (bool, u8) = {
+                                    let sl_v___sr_g347: u64 = 24u64;
+                                    let sl_v___sr_g348: bool = true;
+                                    if (sl_v___sr_g347) < ((sl_v_seenOp.clone()).len()) {
+                                        (sl_v_seenOp.clone()).set(sl_v___sr_g347, sl_v___sr_g348);
                                         (true, 0u8)
                                     } else {
                                         (false, 2u8)
                                     }
                                 };
-                                if sl_v___sr_g334.0 {} else {
-                                    let sl_v__e: u8 = sl_v___sr_g334.1;
+                                if sl_v___sr_g346.0 {} else {
+                                    let sl_v__e: u8 = sl_v___sr_g346.1;
                                 }
                             }
                             (sl_v_presentBuf.clone()).push(sl3_rt::SlStruct5(1116648u64, 0u64));
                         }
                     } else if (sl_v_tsid) == (2536u32) {
                         let sl_v_seenEq: bool = {
-                            let sl_v___sr_g337: (bool, bool) = {
-                                let sl_v___sr_g338: u64 = 23u64;
-                                if (sl_v___sr_g338) < ((sl_v_seenOp.clone()).len()) {
-                                    (true, (sl_v_seenOp.clone()).get(sl_v___sr_g338))
+                            let sl_v___sr_g349: (bool, bool) = {
+                                let sl_v___sr_g350: u64 = 23u64;
+                                if (sl_v___sr_g350) < ((sl_v_seenOp.clone()).len()) {
+                                    (true, (sl_v_seenOp.clone()).get(sl_v___sr_g350))
                                 } else {
                                     (false, false)
                                 }
                             };
-                            if sl_v___sr_g337.0 {
-                                let sl_v_b: bool = sl_v___sr_g337.1;
+                            if sl_v___sr_g349.0 {
+                                let sl_v_b: bool = sl_v___sr_g349.1;
                                 sl_v_b
                             } else {
                                 false
@@ -25047,18 +25138,18 @@ mod transpiled {
                         };
                         if !(sl_v_seenEq) {
                             {
-                                let sl_v___sr_g339: (bool, u8) = {
-                                    let sl_v___sr_g340: u64 = 23u64;
-                                    let sl_v___sr_g341: bool = true;
-                                    if (sl_v___sr_g340) < ((sl_v_seenOp.clone()).len()) {
-                                        (sl_v_seenOp.clone()).set(sl_v___sr_g340, sl_v___sr_g341);
+                                let sl_v___sr_g351: (bool, u8) = {
+                                    let sl_v___sr_g352: u64 = 23u64;
+                                    let sl_v___sr_g353: bool = true;
+                                    if (sl_v___sr_g352) < ((sl_v_seenOp.clone()).len()) {
+                                        (sl_v_seenOp.clone()).set(sl_v___sr_g352, sl_v___sr_g353);
                                         (true, 0u8)
                                     } else {
                                         (false, 2u8)
                                     }
                                 };
-                                if sl_v___sr_g339.0 {} else {
-                                    let sl_v__e: u8 = sl_v___sr_g339.1;
+                                if sl_v___sr_g351.0 {} else {
+                                    let sl_v__e: u8 = sl_v___sr_g351.1;
                                 }
                             }
                             (sl_v_presentBuf.clone()).push(sl3_rt::SlStruct5(1116647u64, 0u64));
@@ -25072,15 +25163,15 @@ mod transpiled {
             (sl_v_out.clone()).push(sl3_rt::SlStruct5(1114387u64, 0u64));
             (sl_v_out.clone()).push(sl3_rt::SlStruct5(1114387u64, 0u64));
             let sl_v_decompPreds: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(1114723u64, 0u64), sl3_rt::SlStruct5(1114683u64, 0u64), sl3_rt::SlStruct5(1114726u64, 0u64)]);
-            { let __sl_fe_92 = sl_v_presentOps.clone(); for sl_v_opDc in __sl_fe_92.iter() {
+            { let __sl_fe_93 = sl_v_presentOps.clone(); for sl_v_opDc in __sl_fe_93.iter() {
                 let sl_v_seenCtxBuf: sl3_rt::SlBuf<sl3_rt::SlList<sl3_rt::SlStruct5>> = sl3_rt::SlBuf::<sl3_rt::SlList<sl3_rt::SlStruct5>>::new_with_cap(4u64);
-                { let __sl_fe_91 = sl_v_decompPreds.clone(); for sl_v_pred in __sl_fe_91.iter() {
+                { let __sl_fe_92 = sl_v_decompPreds.clone(); for sl_v_pred in __sl_fe_92.iter() {
                     let sl_v_pr: sl3_rt::SlStruct12 = super::sl_mod_31_std_formats_dcdata_graph_client::sl_fn_queryMultiProperty(sl_v_curCli.clone(), sl3_rt::clone_ref(sl_v_opDc), sl3_rt::clone_ref(sl_v_pred));
                     sl_v_curCli = sl3_rt::clone_ref(&sl_v_pr.0);
                     if !(sl_v_pr.1) {
                         return sl3_rt::SlStruct8(sl_v_curCli.clone(), false, sl3_rt::clone_ref(&sl_v_pr.3))
                     }
-                    { let __sl_fe_90 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_90.iter() {
+                    { let __sl_fe_91 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_91.iter() {
                         let sl_v_nodeId: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl3_rt::clone_ref(&sl_v_pe.1));
                         if !(super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionId(sl_v_nodeId.clone())) {
                             continue
@@ -25114,7 +25205,7 @@ mod transpiled {
                             (sl_v_wWrap.clone()).extend_list(&(sl_v_rawWasm.clone()));
                         }
                         let sl_v_wasmToks: sl3_rt::SlList<sl3_rt::SlStruct5> = (sl_v_wWrap.clone()).freeze();
-                        { let __sl_fe_89 = sl3_rt::clone_ref(&sl_v_ctxQ.2); for sl_v_ct in __sl_fe_89.iter() {
+                        { let __sl_fe_90 = sl3_rt::clone_ref(&sl_v_ctxQ.2); for sl_v_ct in __sl_fe_90.iter() {
                             let sl_v_ctxU: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl3_rt::clone_ref(&sl_v_ct.3));
                             let mut sl_v_ctxToks: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new());
                             if super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionId(sl_v_ctxU.clone()) {
@@ -25135,16 +25226,16 @@ mod transpiled {
                             let mut sl_v_sci: u64 = 0u64;
                             while (sl_v_sci) < (sl_v_scn) {
                                 let sl_v_matched: bool = {
-                                    let sl_v___sr_g342: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>) = {
-                                        let sl_v___sr_g343: u64 = sl_v_sci;
-                                        if (sl_v___sr_g343) < ((sl_v_seenCtxBuf.clone()).len()) {
-                                            (true, (sl_v_seenCtxBuf.clone()).get(sl_v___sr_g343))
+                                    let sl_v___sr_g354: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>) = {
+                                        let sl_v___sr_g355: u64 = sl_v_sci;
+                                        if (sl_v___sr_g355) < ((sl_v_seenCtxBuf.clone()).len()) {
+                                            (true, (sl_v_seenCtxBuf.clone()).get(sl_v___sr_g355))
                                         } else {
                                             (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))
                                         }
                                     };
-                                    if sl_v___sr_g342.0 {
-                                        let sl_v_ex: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v___sr_g342.1);
+                                    if sl_v___sr_g354.0 {
+                                        let sl_v_ex: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v___sr_g354.1);
                                         super::sl_mod_29_std_utilities_seq::sl_fn_dcListEq(sl_v_ex.clone(), sl_v_ctxToks.clone())
                                     } else {
                                         false
@@ -25164,7 +25255,7 @@ mod transpiled {
                             (sl_v_out.clone()).push(sl3_rt::SlStruct5(1114422u64, 0u64));
                             (sl_v_out.clone()).push(sl3_rt::SlStruct5(1114387u64, 0u64));
                             (sl_v_out.clone()).push(sl3_rt::clone_ref(sl_v_opDc));
-                            { let __sl_fe_88 = sl_v_ctxToks.clone(); for sl_v_ctok in __sl_fe_88.iter() {
+                            { let __sl_fe_89 = sl_v_ctxToks.clone(); for sl_v_ctok in __sl_fe_89.iter() {
                                 (sl_v_out.clone()).push(sl3_rt::SlStruct5(1114424u64, 0u64));
                                 (sl_v_out.clone()).push(sl3_rt::clone_ref(sl_v_ctok));
                             } }
