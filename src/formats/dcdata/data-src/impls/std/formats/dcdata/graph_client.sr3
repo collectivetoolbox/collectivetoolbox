@@ -248,6 +248,7 @@ v/l/l/capEntry/insertCapCache l/l/capEntry/buckets u64/reqHash
 
 : Wraps `req` in `Dc 1938 (Dc 641 <pin>)` when `cli` carries a pin
 : override.
+: @dc l8590028879
 pub v/l/dc/wrapReqWithClientPin capClient/cli l/dc/req
     if not field /cli hasPinOverride: } } return /req.
     const dc/pinDc dcFromU128 field /cli pinOverride:.
@@ -1505,12 +1506,12 @@ pub v/capClient/emptyClient
     }.
 
 : Narrows `cliIn` monotonically to System-region snapshot `pinId`.
+: @dc l8590028880
 pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
     if not isSysRegionId /pinId
         return
             tupNew:
-                /cliIn
-                false
+                /cliIn false
                 errRecord
                     concat
                         concat
@@ -1525,8 +1526,7 @@ pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
     if eq len field /wmRes ids: } } u64:0
         return
             tupNew:
-                /cli
-                false
+                /cli false
                 errRecord
                     concat
                         b"Cannot resolve Dc 641 pin against an empty"
@@ -1537,8 +1537,7 @@ pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
             if gt /pinId /wm
                 return
                     tupNew:
-                        /cli
-                        false
+                        /cli false
                         errRecord
                             concat
                                 concat
@@ -1546,8 +1545,7 @@ pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
                                     b"tive pinned S"
                                 b"ystem graph snapshot"
                     }.
-            if eq /pinId /wm
-                return tupNew: /cli true l/dc: } }.
+            if eq /pinId /wm } return tupNew: /cli true l/dc: } }.
         case none: nop.
     if
         and
@@ -1568,6 +1566,7 @@ pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
     tupNew: /pinned true l/dc: } }.
 
 : Preserves `outerCli`'s pin state while keeping `innerCli`'s cache.
+: @dc l8590028881
 pub v/capClient/mergePinnedClientCache capClient/outerCli
         capClient/innerCli
     with /outerCli buckets: field /innerCli buckets:.

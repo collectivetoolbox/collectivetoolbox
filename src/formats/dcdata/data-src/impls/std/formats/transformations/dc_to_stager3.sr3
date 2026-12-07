@@ -45,9 +45,8 @@ use std/formats/dcdata/graph_client:
     mergePinnedClientCache queryWatermark expandInternedNodesInner
     dcIsEquiv collectEquivClass resolveWasmDecomp
     resolveStageLOrRDecomp decodeWasmDecompTokens expandWasmTokens
-    execPureWasmBytesStep
-    execPureWasmStep parseConvertInvocationTarget
-    stripConvertTargetPin
+    execPureWasmBytesStep execPureWasmStep
+    parseConvertInvocationTarget stripConvertTargetPin
 }.
 use std/formats/dcstring/converter_chain:
     convStep convListRes listAllActiveConverterSteps
@@ -1485,6 +1484,7 @@ v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
 
 : Parses a `[pin_description]` (`Dc 641 <pin>`) at `pos`, evaluating a
 : value expression when the pin operand is computed.
+: @dc l8590028906
 v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
         capClient/cliIn l/dc/tokens u64/pos l/docBinding/env
     let capClient/cli /cliIn.
@@ -1492,10 +1492,7 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
     if ge /p len /tokens
         return
             tupNew:
-                /cli
-                false
-                u128:0
-                /pos
+                /cli false u128:0 /pos
                 errRecord
                     concat
                         b"ResolveToPin requires a valid leading [pin"
@@ -1510,10 +1507,7 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
     if not field /m641 val:
         return
             tupNew:
-                /cli
-                false
-                u128:0
-                /pos
+                /cli false u128:0 /pos
                 errRecord
                     concat
                         b"Expected Dc 641 at start of [pin_descript"
@@ -1523,10 +1517,7 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
     if ge /p1 len /tokens
         return
             tupNew:
-                /cli
-                false
-                u128:0
-                /pos
+                /cli false u128:0 /pos
                 errRecord
                     concat
                         b"Missing System-block node ID operand aft"
@@ -1542,8 +1533,7 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
         case some u128Step/ps:
             return
                 tupNew:
-                    /cli
-                    true
+                    /cli true
                     field /ps val:
                     wrapAdd /p1 wrapSub field /ps nextPos: } u64:1
                     l/dc: }
@@ -1566,35 +1556,28 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
             if ne field /ps2 nextPos: } len /evPinList
                 return
                     tupNew:
-                        /cli
-                        false
-                        u128:0
-                        /pos
+                        /cli false u128:0 /pos
                         errRecord
                             concat
                                 b"Evaluated Dc 641 pin_description "
                                 b"must be one node ID"
                     }.
             tupNew:
-                /cli
-                true
+                /cli true
                 field /ps2 val:
                 field /ev nextPos:
                 l/dc: }
             }.
         case none:
             tupNew:
-                /cli
-                false
-                u128:0
-                /pos
+                /cli false u128:0 /pos
                 errRecord b"Invalid evaluated Dc 641 pin_description"
             }.
-        case err l/dc/e:
-            tupNew: /cli false u128:0 /pos /e }.
+        case err l/dc/e: tupNew: /cli false u128:0 /pos /e }.
 
 : Evaluates `Dc 2608` (`Convert Dc string to WASM`) at `p` in document
 : expression position.
+: @dc l8590028907
 v/docValStepRes/evalDocConvertDcStringToWasmAt capClient/cliIn
         l/dc/tokens u64/pos u64/p l/docBinding/env
     let capClient/cli /cliIn.
@@ -1728,6 +1711,7 @@ v/docValStepRes/evalDocConvertDcStringToWasmAt capClient/cliIn
 
 : Evaluates `Dc 1938` (`Resolve to pin`) at `p` in document expression
 : position, monotonically narrowing `cliIn` to the requested snapshot.
+: @dc l8590028908
 v/docValStepRes/evalDocResolveToPinAt capClient/cliIn l/dc/tokens
         u64/pos u64/p l/docBinding/env b/wantString
     let capClient/outerCli /cliIn.
@@ -2018,6 +2002,7 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
     }.
 
 : Compiles a non-pinned body token sequence to Dc-WASM under `cliIn`.
+: @dc l8590028909
 v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
     let capClient/cli /cliIn.
     const dc/firstBody dcAtOr /body u64:0 dc:0.
@@ -2245,14 +2230,18 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
     field /wasmStep u32:0.
 
 : Returns the first System-graph node ID whose `Dc 2608` (`Convert Dc
-: string to WASM`) supports pre-`Dc 2608` snapshots (`< l8589993361`).
+: string to WASM`) supports pre-StageR-`Dc 2608` snapshots
+: (`< l8589993123`).
+: @dc l8590028910
 v/u128/preDc2608BootstrapPinNodeId
-    u128:8590099999.
+    u128:8590029525.
 
 : Delegates `canonCall` (`[Dc 2608 [string]]`) to `pinnedCli`'s own
-: StageR `Dc 2608` when present (`>= l8589993361`), or to
+: StageR `Dc 2608` when present (`>= l8589993123`), or to
 : `preDc2608BootstrapPinNodeId`'s frozen `Dc 2608` when `pinnedCli`
-: predates StageR `Dc 2608` and `outerCli` is newer than that floor pin.
+: predates StageR `Dc 2608` and `outerCli` is newer than that floor
+: pin.
+: @dc l8590028911
 v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
         capClient/outerCliIn capClient/pinnedCliIn l/dc/canonCall
     let capClient/outerCli /outerCliIn.
@@ -2375,6 +2364,7 @@ v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
 
 : Evaluates `rawTarget` to Dc-WASM under `cliIn`, supporting leading
 : `Dc 641` pins and in-graph `Dc 1938` (`Resolve to pin`) delegation.
+: @dc l8590028912
 pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
         l/dc/rawTarget
     const capCallRes/pinRes stripConvertTargetPin /cliIn /rawTarget.
@@ -2386,7 +2376,9 @@ pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
             field /cli hasPinOverride:
             or
                 not field /cliIn hasPinOverride:
-                lt field /cli pinOverride: } field /cliIn pinOverride:.
+                lt
+                    field /cli pinOverride:
+                    field /cliIn pinOverride:.
     if /narrowedBy641
         let buf/dc/cBuf bufNew dc: wrapAdd len /body } u64:4.
         bufPush /cBuf dc:2608.

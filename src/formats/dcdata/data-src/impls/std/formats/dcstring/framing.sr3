@@ -791,10 +791,7 @@ pub v/b/isStageRShortU32 u32/sid b/treatLit260AsStageR
     if and ge /sid u32:2549 } le /sid u32:2572 } } return true.
     if and ge /sid u32:2609 } le /sid u32:2615 } } return true.
     if and ge /sid u32:2674 } le /sid u32:2679 } } return true.
-    if
-        or
-            eq /sid u32:264
-            or eq /sid u32:274 } eq /sid u32:640
+    if or eq /sid u32:264 } or eq /sid u32:274 } eq /sid u32:640
         return true.
     and /treatLit260AsStageR eq /sid u32:260.
 
@@ -864,6 +861,7 @@ pub v/b/rawTokensHaveStageRMarker l/dc/tokens
 
 : Advances from `pos + 1` past the first unescaped `closeSid`
 : (honoring `Dc 255` and `Dc 2239` escapes without nesting).
+: @dc l8590028905
 v/u64/skipUnescapedUntilShort l/dc/tokens u64/pos u32/closeSid
     const u64/n len /tokens.
     let u64/i wrapAdd /pos u64:1.
@@ -879,7 +877,9 @@ v/u64/skipUnescapedUntilShort l/dc/tokens u64/pos u32/closeSid
                 if
                     and
                         lt /i1 /n
-                        eq dcShortId dcAtOr /tokens /i1 dc:0 } } u32:255
+                        eq
+                            dcShortId dcAtOr /tokens /i1 dc:0
+                            u32:255
                     u64:3.
                 else
                     u64:2.

@@ -808,6 +808,7 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
 
 : Finds the active `2192 -> 1927` (`StageL 3 -> WASM`) WASM converter
 : body in `chain` or `poolIn`.
+: @dc l8590028903
 v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findS2WStep
         capClient/cliIn l/convStep/chain l/convStep/poolIn
     let capClient/cli /cliIn.
@@ -823,14 +824,11 @@ v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findS2WStep
                         eq dcShortId field /cs dst: } } u32:1927
             return
                 tupNew:
-                    /cli
-                    true
-                    true
+                    /cli true true
                     field /cs hasRawWasm:
                     field /cs bodyTokens:
                     field /cs rawWasmBytes:
-                    l/dc: }
-                    /pool
+                    l/dc: } /pool
                 }.
     if eq len /pool } u64:0
         const convListRes/s2wSteps listAllActiveConverterSteps /cli.
@@ -838,12 +836,7 @@ v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findS2WStep
         if not field /s2wSteps ok:
             return
                 tupNew:
-                    /cli
-                    false
-                    false
-                    false
-                    l/dc: }
-                    b""
+                    /cli false false false l/dc: } b""
                     field /s2wSteps errTokens:
                     /pool
                 }.
@@ -859,34 +852,25 @@ v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findS2WStep
             if eq field /wb tag: } u8:2
                 return
                     tupNew:
-                        /cli
-                        false
-                        false
-                        false
-                        l/dc: }
-                        b""
+                        /cli false false false l/dc: } b""
                         field /wb payload:
                         /pool
                     }.
             if eq field /wb tag: } u8:1
                 return
                     tupNew:
-                        /cli
-                        true
-                        true
+                        /cli true true
                         field /wb hasRawWasm:
                         field /wb payload:
                         field /wb rawWasmBytes:
-                        l/dc: }
-                        /pool
+                        l/dc: } /pool
                     }.
-    tupNew:
-        /cli true false false l/dc: } b"" l/dc: } /pool
-    }.
+    tupNew: /cli true false false l/dc: } b"" l/dc: } /pool }.
 
 : Resolves or compiles `routineDc` (`.WASM`, StageL 3, or StageR 3) in
 : `cliIn` into raw DcTF-encoded `Dc 1927..1928` WASM program bytes
 : (`tag = 0` absent, `1` compiled, `2` capability/compile error).
+: @dc l8590028904
 pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
         capClient/cliIn dc/routineDc l/convStep/chain
         l/convStep/poolIn
@@ -903,8 +887,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     rawBytes: b""
                     errTokens: field /wb payload:
                 }
-                u8:2
-                /pool
+                u8:2 /pool
             }.
     if eq field /wb tag: } u8:1
         if field /wb hasRawWasm:
@@ -916,8 +899,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                         rawBytes: field /wb rawWasmBytes:
                         errTokens: l/dc: }
                     }
-                    u8:1
-                    /pool
+                    u8:1 /pool
                 }.
         const capCallRes/exp expandWasmTokens /cli field /wb payload:.
         set /cli field /exp cli:.
@@ -930,8 +912,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                         rawBytes: b""
                         errTokens: field /exp payload:
                     }
-                    u8:2
-                    /pool
+                    u8:2 /pool
                 }.
         return
             tupNew:
@@ -941,8 +922,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     rawBytes: encodeDcStream field /exp payload:
                     errTokens: l/dc: }
                 }
-                u8:1
-                /pool
+                u8:1 /pool
             }.
     const tup: capClient b u8 l/dc }/ir
         inspectStandaloneGraphRoutine /cli /routineDc.
@@ -956,8 +936,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     rawBytes: b""
                     errTokens: field /ir u32:3
                 }
-                u8:2
-                /pool
+                u8:2 /pool
             }.
     const u8/rKind field /ir u32:2.
     if eq /rKind u8:0
@@ -969,8 +948,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     rawBytes: b""
                     errTokens: l/dc: }
                 }
-                u8:0
-                /pool
+                u8:0 /pool
             }.
     let l/dc/sl3Entry l/dc: }.
     if eq /rKind u8:1
@@ -991,8 +969,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                             rawBytes: b""
                             errTokens: field /expOk errTokens:
                         }
-                        u8:2
-                        /pool
+                        u8:2 /pool
                     }.
             if not field /expOk val:
                 return
@@ -1007,8 +984,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                                         b"std//dcs missing decodeDcs"
                                         b"Dctf or encodeDcsDctf"
                         }
-                        u8:2
-                        /pool
+                        u8:2 /pool
                     }.
             set /srEntry buildStageRDcsEntryModule /routineDc.
         const convListRes/dirSr
@@ -1025,8 +1001,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                         rawBytes: b""
                         errTokens: field /dirSr errTokens:
                     }
-                    u8:2
-                    /pool
+                    u8:2 /pool
                 }.
         let l/convStep/srChain field /dirSr steps:.
         if eq len /srChain } u64:0
@@ -1043,8 +1018,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                                 rawBytes: b""
                                 errTokens: field /allSteps errTokens:
                             }
-                            u8:2
-                            /pool
+                            u8:2 /pool
                         }.
                 set /pool field /allSteps steps:.
             const convListRes/chSr
@@ -1062,8 +1036,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                             rawBytes: b""
                             errTokens: field /chSr errTokens:
                         }
-                        u8:2
-                        /pool
+                        u8:2 /pool
                     }.
             set /srChain field /chSr steps:.
         if eq len /srChain } u64:0
@@ -1079,8 +1052,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                                     b"No active StageR 3 -> StageL 3 "
                                     b"converter in snapshot"
                     }
-                    u8:2
-                    /pool
+                    u8:2 /pool
                 }.
         const capCallRes/lowRes
             execConverterChain /cli /srEntry /srChain /pool.
@@ -1094,8 +1066,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                         rawBytes: b""
                         errTokens: field /lowRes payload:
                     }
-                    u8:2
-                    /pool
+                    u8:2 /pool
                 }.
         set /sl3Entry field /lowRes payload:.
     const tup: capClient b b b l/dc l/u8 l/dc l/convStep }/s2w
@@ -1111,8 +1082,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     rawBytes: b""
                     errTokens: field /s2w u32:6
                 }
-                u8:2
-                /pool
+                u8:2 /pool
             }.
     if not field /s2w u32:2
         return
@@ -1129,8 +1099,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                                     b"verter found "
                                 b"in System graph snapshot"
                 }
-                u8:2
-                /pool
+                u8:2 /pool
             }.
     const capCallRes/eBun bundleDcModuleDeps /cli /sl3Entry false.
     set /cli field /eBun cli:.
@@ -1143,8 +1112,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     rawBytes: b""
                     errTokens: field /eBun payload:
                 }
-                u8:2
-                /pool
+                u8:2 /pool
             }.
     const capCallRes/eKv prependStage0KvMap /cli field /eBun payload:.
     set /cli field /eKv cli:.
@@ -1157,8 +1125,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     rawBytes: b""
                     errTokens: field /eKv payload:
                 }
-                u8:2
-                /pool
+                u8:2 /pool
             }.
     const capRawBytesRes/compRaw
         if field /s2w u32:3

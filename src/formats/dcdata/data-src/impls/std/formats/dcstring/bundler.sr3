@@ -448,6 +448,7 @@ pub v/u64/skipTokenDcType l/dc/tokens u64/pos
     /i.
 
 : Advances past a `Dc 255` or `Dc 2239` atom escape at `pos`.
+: @dc l8590028882
 v/u64/skipEscapedAtomAt l/dc/tokens u64/pos u64/limit
     const u32/sid dcShortId dcAtOr /tokens /pos dc:0.
     const u64/p1 wrapAdd /pos u64:1.
@@ -980,6 +981,7 @@ v/l/dc/stripRoutineTestBlocks l/dc/tokens
 
 : Strips `Dc 2206..Dc 2207` test blocks from every top-level `Dc 2203`
 : routine declaration in `bodyTokens`.
+: @dc l8590028883
 v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
     const u64/n len /bodyTokens.
     let buf/dc/out bufNew dc: /n.
@@ -1018,7 +1020,8 @@ v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
                 case none: nop.
             match slice /bodyTokens /i /endR
                 case some l/dc/rSlice:
-                    const l/dc/stripped stripRoutineTestBlocks /rSlice.
+                    const l/dc/stripped
+                        stripRoutineTestBlocks /rSlice.
                     if ne len /stripped } len /rSlice
                         set /changed true.
                     bufExtend /out /stripped.
@@ -2245,9 +2248,7 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
                 field /cm isStager:
                 and
                     gt len field /cm nsKey: } } u64:0
-                    not
-                        listContainsU8Seq /enqueuedNs
-                            field /cm nsKey:
+                    not listContainsU8Seq /enqueuedNs field /cm nsKey:
             set /enqueuedNs
                 appendUniqueU8Seq /enqueuedNs field /cm nsKey:.
             bufPush /nsQueue field /cm nsKey:.
@@ -2474,6 +2475,7 @@ v/l/u64/findAnchorReachableHelpers u64/ai u64/nd l/bundledMod/depList
     bufFreeze /hq.
 
 : Rebuilds one `bundledMod` for `(nsKey, nsSegs, isSr)` from `items`.
+: @dc l8590028884
 v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs b/isSr
         l/graphDeclItem/rawItems
     const l/graphDeclItem/sorted sortGraphDeclItems /rawItems.
@@ -2509,8 +2511,10 @@ v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs b/isSr
     }.
 
 : Fixed-point propagates `isStager = true` across non-`hasBuf` graph
-: declarations that transitively reference a StageR declaration, moving
+: declarations that transitively reference a StageR declaration,
+: moving
 : promoted declarations into their namespace's StageR stratum.
+: @dc l8590028885
 v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
     let l/l/u128/srSet emptyU128Set.
     foreach bundledMod/m: /depList
@@ -2565,7 +2569,8 @@ v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
                     bufPush /out
                         with
                             with /m isStager: /mSr
-                            items: bufFreeze /ib.
+                            items:
+                            bufFreeze /ib.
                 elif field /m isStager:
                     bufPush /out /m.
                 else
