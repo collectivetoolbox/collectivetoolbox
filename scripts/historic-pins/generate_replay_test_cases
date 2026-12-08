@@ -164,7 +164,7 @@ trap cleanup EXIT
 
 CLONE_DIR="${WORK_DIR}/repo"
 OUT_STAGE_DIR="${WORK_DIR}/staged_fixtures"
-if [ -d "$OUT_STAGE_DIR" ]; then
+if [ -z "$COMMIT_FILTER" ] && [ -d "$OUT_STAGE_DIR" ]; then
     chmod -R u+w "$OUT_STAGE_DIR"
     rm -r "$OUT_STAGE_DIR"
 fi
@@ -2280,7 +2280,6 @@ fn compile_and_run_fe9d(
     for ch in chars {
         if ch.fills_role_with(DcRole::Escape, head_res)
             || ch.fills_role_with(DcRole::EndLiteral, head_res)
-            || ch.fills_role_with(DcRole::QuoteFollowingDcAsAtom, head_res)
         {
             dispatch.push(DC_ESCAPE);
         }
@@ -2707,6 +2706,10 @@ run_probe_for_commit() {
     local compact_date="${commit_date//-/}"
     local commit_folder="${compact_date}_${short_sha}"
     local commit_out_dir="${OUT_STAGE_DIR}/${commit_folder}"
+    if [ -d "$commit_out_dir" ]; then
+        chmod -R u+w "$commit_out_dir"
+        rm -r "$commit_out_dir"
+    fi
 
     echo "[historic-pins] === Building & probing ${commit_folder} (${sha}) ==="
     write_probe_for_commit "$short_sha" "$is_current"
