@@ -301,14 +301,35 @@ pub(crate) fn resolve_pinned_syntax_resolver(
             "Document pin Dc 641 requires a newer System graph snapshot than the local graph (l{pin_node_id} > l{head_id})"
         );
         if !sg.is_from_asset_bundle() {
+            use std::collections::HashMap;
+            use std::sync::{Mutex, OnceLock};
+
+            static CUSTOM_PINNED_RESOLVER_CACHE: OnceLock<
+                Mutex<HashMap<(u64, u128), Arc<DatasetRuleResolver>>>,
+            > = OnceLock::new();
+            let key = (sg.instance_id(), pin_node_id);
+            let cache = CUSTOM_PINNED_RESOLVER_CACHE
+                .get_or_init(|| Mutex::new(HashMap::new()));
+            if let Some(hit) =
+                cache.lock().ok().and_then(|guard| guard.get(&key).cloned())
+            {
+                return Ok(hit);
+            }
             let pinned_sg =
                 Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
                     sg.nodes().to_vec(),
                     pin_node_id,
                 ));
-            return Ok(Arc::new(DatasetRuleResolver::from_seed_graph_arc(
-                pinned_sg,
-            )?));
+            SeedGraphIndex::register_arc(&pinned_sg);
+            let built =
+                Arc::new(DatasetRuleResolver::from_seed_graph_arc(pinned_sg)?);
+            if let Ok(mut guard) = cache.lock() {
+                if guard.len() >= 16 {
+                    guard.clear();
+                }
+                guard.insert(key, Arc::clone(&built));
+            }
+            return Ok(built);
         }
     }
     ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(pin_node_id)
@@ -327,7 +348,8 @@ pub(crate) fn extract_pin_node_id_from_pin_description(
         first.fills_role_with(
             DcRole::GlobalGraphSystemBlockMostRecentNodeId,
             resolver
-        ),
+        ) || DcRole::GlobalGraphSystemBlockMostRecentNodeId
+            .matches_canonical(first.to_u128()),
         "Unsupported pin_description opener {first} in ResolveToPin (expected Dc 641)"
     );
     // Reason for fallback: missing operand after Dc 641 produces an empty slice rejected below.
@@ -337,7 +359,9 @@ pub(crate) fn extract_pin_node_id_from_pin_description(
         .copied()
         .context("Missing System-block node ID operand after Dc 641")?;
     if second.fills_role_with(DcRole::Escape, resolver)
+        || DcRole::Escape.matches_canonical(second.to_u128())
         || second.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+        || DcRole::QuoteFollowingDcAsAtom.matches_canonical(second.to_u128())
     {
         ensure!(
             operand_slice.len() == 2,

@@ -151,6 +151,71 @@ pub fn encode_dc_string_literal(chars: &[DcChar]) -> DcMstring {
     out
 }
 
+/// Decodes the `[string]` literal transport operand of `Dc 1940`
+/// (`[Dc 260, (Dc 262, Dc 264, Dc 263)?, ...Dc-255-escaped payload..., Dc 261]`)
+/// into its raw unescaped child input [`DcMstring`] without evaluating
+/// prose/expression constructs inside the literal payload.
+fn decode_dc_1940_string_literal_payload(
+    str_slice: &[DcChar],
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<DcMstring> {
+    let is_role = |ch: DcChar, role: DcRole, canon: DcChar| -> bool {
+        ch == canon || ch.fills_role_with(role, resolver)
+    };
+    let Some(&open) = str_slice.first() else {
+        bail!("Empty [string] operand in Dc 1940");
+    };
+    ensure!(
+        is_role(open, DcRole::BeginLiteral, DC_BEGIN_LITERAL),
+        "Expected Dc 260 opening [string] operand in Dc 1940"
+    );
+    let mut idx = 1usize;
+    if let Some(&t1) = str_slice.get(idx) {
+        if is_role(t1, DcRole::TypeString, DC_TYPE_STRING) {
+            idx = idx.saturating_add(1);
+        } else if is_role(t1, DcRole::BeginTypeDef, DC_BEGIN_TYPE_DEF) {
+            let Some(&t2) = str_slice.get(idx.saturating_add(1)) else {
+                bail!("Truncated [type_definition] in Dc 1940 [string] operand");
+            };
+            let Some(&t3) = str_slice.get(idx.saturating_add(2)) else {
+                bail!("Truncated [type_definition] in Dc 1940 [string] operand");
+            };
+            ensure!(
+                is_role(t2, DcRole::TypeString, DC_TYPE_STRING)
+                    && is_role(t3, DcRole::EndTypeDef, DC_END_TYPE_DEF),
+                "Expected [string] type definition (Dc 262 264 263) in Dc 1940 [string] operand"
+            );
+            idx = idx.saturating_add(3);
+        }
+    }
+
+    let mut out = DcMstring::new();
+    let mut closed = false;
+    while let Some(&ch) = str_slice.get(idx) {
+        if is_role(ch, DcRole::Escape, DC_ESCAPE) {
+            let next_idx = idx.saturating_add(1);
+            let Some(&escaped) = str_slice.get(next_idx) else {
+                bail!("Dangling Dc 255 escape in Dc 1940 [string] operand");
+            };
+            out.push_char(escaped);
+            idx = next_idx.saturating_add(1);
+            continue;
+        }
+        if is_role(ch, DcRole::EndLiteral, DC_END_LITERAL) {
+            ensure!(
+                idx.saturating_add(1) == str_slice.len(),
+                "Unexpected trailing tokens after closing Dc 261 in Dc 1940 [string] operand"
+            );
+            closed = true;
+            break;
+        }
+        out.push_char(ch);
+        idx = idx.saturating_add(1);
+    }
+    ensure!(closed, "Unclosed Dc 260..Dc 261 [string] operand in Dc 1940");
+    Ok(out)
+}
+
 /// Encodes an error message inside a structured `Dc 552 .. Dc 553` error
 /// record.
 #[must_use]
@@ -322,48 +387,15 @@ fn eval_execute_pure_wasm(
             "Expected valid [string] input operand after [wasm_program] in Dc 1940",
         ));
     };
-    if str_slice.is_empty()
-        || !tokens_match_named_construct_with_resolver(
-            str_slice, "string", env_res,
-        )?
-    {
-        return Ok(encode_capability_error_record(
-            "Expected valid [string] input operand after [wasm_program] in Dc 1940",
-        ));
-    }
-
-    let mut lit_dc_str = DcString::new();
-    for &ch in str_slice {
-        lit_dc_str.push(ch);
-    }
-    let policy = DcProjectionPolicy::strict();
-    let mut lit_nav = DcDocumentNavigator::from_dc_str(&lit_dc_str);
-    let mut arena = crate::DcSyntaxArena::new();
-    if let Err(err) = lit_nav
-        .parse_document_into_arena_with_resolver(&mut arena, &policy, env_res)
-    {
-        return Ok(encode_capability_error_record(&format!(
-            "Failed to parse Dc 1940 [string] input: {err}"
-        )));
-    }
-    let Some(root) = arena.roots().first().copied() else {
-        return Ok(encode_capability_error_record(
-            "Missing decoded root in Dc 1940 [string] input",
-        ));
-    };
-    let Some((_, child_input)) =
-        arena.decode_literal_with_resolver(root, env_res)
-    else {
-        return Ok(encode_capability_error_record(
-            "Dc 1940 second operand did not decode as a literal [string]",
-        ));
-    };
-    let child_dc_str =
-        child_input.to_dc_string_with_policy_and_resolver(&policy, env_res)?;
-    let mut raw_child_input = DcMstring::new();
-    for ch in child_dc_str.chars() {
-        raw_child_input.push_char(ch);
-    }
+    let raw_child_input =
+        match decode_dc_1940_string_literal_payload(str_slice, env_res) {
+            Ok(m) => m,
+            Err(err) => {
+                return Ok(encode_capability_error_record(&format!(
+                    "Expected valid [string] input operand after [wasm_program] in Dc 1940: {err}"
+                )));
+            }
+        };
 
     let wasm_bytes = match compile_cached_wasm_doc(&wasm_dc_str, env_res) {
         Ok(b) => b,
@@ -534,7 +566,9 @@ fn eval_pure_graph_capability_tokens_with_backend(
             if !first_pin.fills_role_with(
                 DcRole::GlobalGraphSystemBlockMostRecentNodeId,
                 resolver,
-            ) {
+            ) && !DcRole::GlobalGraphSystemBlockMostRecentNodeId
+                .matches_canonical(first_pin.to_u128())
+            {
                 return Ok(encode_capability_error_record(
                     "Expected Dc 641 in Dc 1938 capability [pin_description]",
                 ));
@@ -544,15 +578,19 @@ fn eval_pure_graph_capability_tokens_with_backend(
                     "Missing node ID operand after Dc 641 in Dc 1938 capability request",
                 ));
             };
-            if sec.fills_role_with(DcRole::Escape, resolver) {
+            if sec.fills_role_with(DcRole::Escape, resolver)
+                || DcRole::Escape.matches_canonical(sec.to_u128())
+            {
                 3usize
             } else if sec
                 .fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+                || DcRole::QuoteFollowingDcAsAtom
+                    .matches_canonical(sec.to_u128())
             {
-                if rest
-                    .get(2)
-                    .is_some_and(|c| c.fills_role_with(DcRole::Escape, resolver))
-                {
+                if rest.get(2).is_some_and(|c| {
+                    c.fills_role_with(DcRole::Escape, resolver)
+                        || DcRole::Escape.matches_canonical(c.to_u128())
+                }) {
                     4usize
                 } else {
                     3usize

@@ -92,11 +92,8 @@ fn token_fills_role_in_context(
     tok: u128,
     role: DcRole,
 ) -> bool {
-    if let Some(res) = resolver {
-        res.token_fills_role(tok, role)
-    } else {
-        sg.token_fills_canonical_or_equiv_role(tok, role)
-    }
+    resolver.is_some_and(|res| res.token_fills_role(tok, role))
+        || sg.token_fills_canonical_or_equiv_role(tok, role)
 }
 
 fn resolve_relationship_verb(
@@ -104,13 +101,12 @@ fn resolve_relationship_verb(
     resolver: Option<&dyn SyntaxRuleResolver>,
     verb_gid: u128,
 ) -> Option<DcShorthand> {
-    if let Some(res) = resolver {
-        if res.matches_script(".Semantic:Relationship", verb_gid) {
-            return Some(DcShorthand::from_global_id(
-                res.canonical_token(verb_gid),
-            ));
-        }
-        return None;
+    if let Some(res) = resolver
+        && res.matches_script(".Semantic:Relationship", verb_gid)
+    {
+        return Some(DcShorthand::from_global_id(
+            res.canonical_token(verb_gid),
+        ));
     }
     let rel_script_id = sg
         .seed_entity_ids
@@ -155,8 +151,11 @@ fn resolve_relationship_verb(
         if let Some(canon_id) = best {
             return Some(DcShorthand::from_global_id(canon_id));
         }
-        return None;
     }
+    // Early historical snapshots (e.g. `l8589958834`) predate relationship Dcs
+    // added in later System-graph epochs (such as `Dc 646` context qualifiers);
+    // allow those canonical relationship verbs in `Dc 1939` triple queries so
+    // querying `sg` cleanly returns zero matching triples instead of failing.
     let def_res = default_syntax_resolver();
     def_res
         .matches_script(".Semantic:Relationship", verb_gid)
@@ -568,10 +567,33 @@ pub fn eval_seed_graph_capability_dctf(
                 }
             }
         } else {
-            Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
-                sg.nodes().to_vec(),
-                pin_id,
-            ))
+            use std::collections::HashMap;
+            use std::sync::{Mutex, OnceLock};
+
+            static CUSTOM_PINNED_SG_CACHE: OnceLock<
+                Mutex<HashMap<(u64, u128), Arc<SeedGraphIndex>>>,
+            > = OnceLock::new();
+            let key = (sg.instance_id(), pin_id);
+            let cache = CUSTOM_PINNED_SG_CACHE
+                .get_or_init(|| Mutex::new(HashMap::new()));
+            let cached =
+                cache.lock().ok().and_then(|guard| guard.get(&key).cloned());
+            if let Some(hit) = cached {
+                hit
+            } else {
+                let built = Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
+                    sg.nodes().to_vec(),
+                    pin_id,
+                ));
+                SeedGraphIndex::register_arc(&built);
+                if let Ok(mut guard) = cache.lock() {
+                    if guard.len() >= 16 {
+                        guard.clear();
+                    }
+                    guard.insert(key, Arc::clone(&built));
+                }
+                built
+            }
         };
         pinned_holder = Some(next_sg);
         // Reason for fallback: empty slice after pin is rejected below.

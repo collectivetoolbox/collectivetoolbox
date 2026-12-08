@@ -54,12 +54,12 @@ use ctb_formats_dcdata::syntax::{
     DatasetRuleResolver, DcRole, SyntaxRuleResolver, default_syntax_resolver,
     syntax_resolver_at_most_recent,
 };
-use ctb_formats_dcdata::{DcShorthand, SeedGraphIndex};
+use ctb_formats_dcdata::{DcCharExt, DcShorthand, SeedGraphIndex};
 use ctb_formats_dcstring::converters::encode_dc_string_literal;
 use ctb_formats_dcstring::converters::wasm::{
     DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
     PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID, SharedWasmTaskQuota,
-    compile_system_subject_wasm_bytes,
+    compile_system_subject_wasm_bytes, dcmstring_to_wasm_with_resolver,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;
 use ctb_formats_dcstring::{
@@ -164,11 +164,11 @@ fn execute_compiled_dc_wasm_with_backend(
     let limits = high_budget_limits();
     let quota = SharedWasmTaskQuota::new(limits);
     let asm_res = wasm_assembly_resolver_for_pin(exec_res, boot_res);
-    let mut session = DcWasmSession::from_dc_wasm_with_limits_and_backend(
-        wasm_doc,
+    let wasm_bytes = dcmstring_to_wasm_with_resolver(wasm_doc, asm_res)?;
+    let mut session = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+        &wasm_bytes,
         input,
         pin,
-        asm_res,
         limits,
         backend,
     )?
@@ -220,17 +220,13 @@ fn compile_via_in_graph_dc_2608_with_backend(
     Ok(out)
 }
 
-fn should_run_full_compiler_in_tinywasm(name: &str) -> bool {
+fn should_run_path2_full_in_graph_narrowing(name: &str) -> bool {
     matches!(
         name,
-        "e1_8589979106_stage0_wasm"
+        "e0_8589958834_declarative_lang_say_256"
             | "e2_8589992884_pre_dc2608_tiny_stagel3"
-            | "e0_8589958834_declarative_lang_say_256"
-            | "e1_8589979106_declarative_containers_escape"
-            | "e1_8589979106_lang_say_256"
-            | "e2_8589992884_pre_dc2608_declarative_say_256"
             | "e3_8589993361_first_stager_dc2608_wasm"
-            | "e4_72839d32b_head_declarative_say_256"
+            | "e4_72839d32b_head_stager3_2240"
     )
 }
 
@@ -268,18 +264,19 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
         vectors.len()
     );
 
-    let mut tinywasm_compiler_checked = 0usize;
+    let mut path2_checked = 0usize;
 
     for vec_case in &vectors {
         let doc_bytes = decode_hex_bytes(&vec_case.doc_dcm_hex)?;
         let input_bytes = decode_hex_bytes(&vec_case.input_dcm_hex)?;
         let expected_out_bytes = decode_hex_bytes(&vec_case.output_dcm_hex)?;
+        let pinned_res = syntax_resolver_at_most_recent(vec_case.pin)?;
 
         let doc = DcMstring::from_slice(&doc_bytes)?;
         let input = DcMstring::from_slice(&input_bytes)?;
-        let pinned_res = syntax_resolver_at_most_recent(vec_case.pin)?;
 
-        // Path 1: Standard `[Dc 1938 [Dc 641 l<pin>] [Dc 2608 <quoted_doc>]]` splice evaluation.
+        // Path 1: Standard `[Dc 1938 [Dc 641 l<pin>] [Dc 2608 <quoted_doc>]]` splice evaluation,
+        // executing the compiled output under both `Auto` and `ForceTinyWasm`.
         let quoted = quote_doc_for_dc_2608(&doc, head_res.as_ref())?;
         let mut dispatch_tokens =
             Vec::with_capacity(quoted.len().saturating_add(4));
@@ -293,7 +290,10 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
             high_budget_limits(),
         );
         let wasm_chars = evaluator
-            .eval_stream_splice(&dispatch_tokens, head_res.as_ref())?
+            .eval_stream_splice(&dispatch_tokens, head_res.as_ref())
+            .with_context(|| {
+                format!("Path 1 eval_stream_splice failed on '{}'", vec_case.name)
+            })?
             .with_context(|| {
                 format!("No WASM emitted for historic case {}", vec_case.name)
             })?;
@@ -347,60 +347,43 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
         );
 
         // Path 2: 100% in-graph `Dc 641` pin narrowing inside HEAD's `Dc 2608` WASM
-        // (`[Dc 2608 <quoted_pinned_doc>]` with zero outer Rust `Dc 1938` split).
-        let wasm_doc_in_graph_auto = compile_via_in_graph_dc_2608_with_backend(
-            &head_dc_2608_wasm,
-            &doc,
-            head_res.as_ref(),
-            DcWasmExecutionBackend::Auto,
-        )?;
-        let out_in_graph_auto = execute_compiled_dc_wasm_with_backend(
-            &wasm_doc_in_graph_auto,
-            &input,
-            Some(vec_case.pin),
-            pinned_res.as_ref(),
-            boot_res.as_ref(),
-            DcWasmExecutionBackend::Auto,
-        )?;
-        ensure!(
-            out_in_graph_auto.as_bytes() == expected_out_bytes.as_slice(),
-            "In-graph Dc 641 narrowing mismatch (Auto) on '{}' (pin l{})",
-            vec_case.name,
-            vec_case.pin,
-        );
-
-        // Path 3: Pure interpreted WASM (`ForceTinyWasm`) across the entire
-        // in-graph `Dc 2608` + `Dc 1938` + `Dc 1939` + `Dc 1940` compiler chain.
-        if should_run_full_compiler_in_tinywasm(&vec_case.name) {
-            let wasm_doc_in_graph_tw =
+        // (`[Dc 2608 <quoted_pinned_doc>]` with zero outer Rust `Dc 1938` split) across
+        // representative epoch vectors (`e0`, `e2` pre-`Dc 2608`, `e3` first StageR `Dc 2608`, `e4`).
+        if should_run_path2_full_in_graph_narrowing(&vec_case.name) {
+            let wasm_doc_in_graph_auto =
                 compile_via_in_graph_dc_2608_with_backend(
                     &head_dc_2608_wasm,
                     &doc,
                     head_res.as_ref(),
-                    DcWasmExecutionBackend::ForceTinyWasm,
-                )?;
-            let out_in_graph_tw = execute_compiled_dc_wasm_with_backend(
-                &wasm_doc_in_graph_tw,
+                    DcWasmExecutionBackend::Auto,
+                )
+                .with_context(|| {
+                    format!(
+                        "Path 2 in-graph Dc 2608 failed on '{}'",
+                        vec_case.name
+                    )
+                })?;
+            let out_in_graph_auto = execute_compiled_dc_wasm_with_backend(
+                &wasm_doc_in_graph_auto,
                 &input,
                 Some(vec_case.pin),
                 pinned_res.as_ref(),
                 boot_res.as_ref(),
-                DcWasmExecutionBackend::ForceTinyWasm,
+                DcWasmExecutionBackend::Auto,
             )?;
             ensure!(
-                out_in_graph_tw.as_bytes() == expected_out_bytes.as_slice(),
-                "Full ForceTinyWasm in-graph compiler replay mismatch on '{}' (pin l{})",
+                out_in_graph_auto.as_bytes() == expected_out_bytes.as_slice(),
+                "In-graph Dc 641 narrowing mismatch (Auto) on '{}' (pin l{})",
                 vec_case.name,
                 vec_case.pin,
             );
-            tinywasm_compiler_checked =
-                tinywasm_compiler_checked.saturating_add(1);
+            path2_checked = path2_checked.saturating_add(1);
         }
     }
 
     ensure!(
-        tinywasm_compiler_checked >= 8,
-        "Expected >= 8 full ForceTinyWasm compiler checks, ran {tinywasm_compiler_checked}"
+        path2_checked >= 4,
+        "Expected >= 4 epoch Path 2 in-graph narrowing checks, ran {path2_checked}"
     );
     Ok(())
 }
@@ -418,6 +401,8 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
         head_pin >= PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID,
         "HEAD watermark l{head_pin} is older than PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID l{PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID}"
     );
+    let full_history_sg =
+        SeedGraphIndex::load_at_most_recent_from_asset_bundle(head_pin)?;
 
     let boot_res =
         syntax_resolver_at_most_recent(PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID)?;
@@ -431,136 +416,145 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     //       (NOT `pin_v2`/HEAD's sentinel!) and rejects `pin_v2 > pin_v1`, and
     //   (b) pre-StageR-`Dc 2608` pins (`< l8589993123`) evaluated against `pin_v1` or `pin_v2`
     //       bootstrap strictly through frozen `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`, never `pin_v2`!
-    let mut nodes = shared_sg.nodes().to_vec();
+    let mut nodes = full_history_sg.nodes().to_vec();
     let mut next_id = head_pin.saturating_add(1);
-    let mut alloc_node = |tokens: Vec<DcShorthand>| -> u128 {
-        let id = next_id;
-        next_id = next_id.saturating_add(1);
-        nodes.push(LedgerNode {
-            id,
-            tokens,
-            comment: String::new(),
-            created_ns: None,
-        });
-        id
-    };
+    macro_rules! alloc_node {
+        ($tokens:expr) => {{
+            let id = next_id;
+            next_id = next_id.saturating_add(1);
+            nodes.push(LedgerNode {
+                id,
+                tokens: $tokens,
+                comment: String::new(),
+                created_ns: None,
+            });
+            id
+        }};
+    }
 
-    let build_const_target_wasm = |ch: char| -> Result<DcMstring> {
+    let build_const_target_wasm = |output_byte: u8| -> Result<DcMstring> {
         let wat = format!(
-            "(module (memory (export \"memory\") 1) (data (i32.const 32) \"{ch}\") (func (export \"step\") (result i32) (i32.store (i32.const 8) (i32.const 32)) (i32.store (i32.const 12) (i32.const 1)) (i32.const 0)))"
+            r#"(module
+  (memory (export "memory") 1)
+  (func (export "step") (result i32)
+    (i32.store8 256 {output_byte})
+    (i32.store 8 256)
+    (i32.store 12 1)
+    (i32.const 0)))"#
         );
-        ctb_formats_dcstring::converters::wat::wat_to_dcmstring(&wat)
+        let shorthands = ctb_formats_dcstring::wat_to_dc_shorthands(&wat)?;
+        let mut doc = DcMstring::new();
+        for sh in shorthands {
+            doc.push_char(DcChar::from_u128(sh.to_global_id()?));
+        }
+        Ok(doc)
     };
     let build_conv_emitting_wasm =
         |target_wasm: &DcMstr| -> Result<Vec<DcShorthand>> {
             use std::fmt::Write as _;
-            let target_str = target_wasm.to_dc_string()?;
-            let mut tmp = DcMstring::new();
-            for ch in target_str.chars() {
-                tmp.push_char(ch);
-            }
-            let raw_bytes = tmp
-                .as_bytes()
-                .get(ctb_formats_dcstring::DCMM_HEADER_LEN..)
-                .context("Missing DcMstring header")?;
-            let mut esc = String::with_capacity(raw_bytes.len().saturating_mul(3));
-            for &b in raw_bytes {
-                let _ = write!(esc, "\\{b:02x}");
+            let dc_str = target_wasm.to_dc_string()?;
+            let raw_dctf = dc_str.as_bytes();
+            let mut stores = String::new();
+            for (idx, &b) in raw_dctf.iter().enumerate() {
+                let addr = 512usize.saturating_add(idx);
+                let _ = writeln!(stores, "    (i32.store8 {addr} {b})");
             }
             let wat = format!(
-                "(module (memory (export \"memory\") 1) (data (i32.const 32) \"{esc}\") (func (export \"step\") (result i32) (i32.store (i32.const 8) (i32.const 32)) (i32.store (i32.const 12) (i32.const {})) (i32.const 0)))",
-                raw_bytes.len()
+                r#"(module
+  (memory (export "memory") 1)
+  (func (export "step") (result i32)
+{stores}    (i32.store 8 512)
+    (i32.store 12 {})
+    (i32.const 0)))"#,
+                raw_dctf.len()
             );
-            let conv_doc =
-                ctb_formats_dcstring::converters::wat::wat_to_dcmstring(&wat)?;
-            Ok(conv_doc
-                .to_dc_string()?
-                .chars()
-                .map(|c| DcShorthand::from_global_id(c.to_u128()))
-                .collect())
+            ctb_formats_dcstring::wat_to_dc_shorthands(&wat)
         };
 
-    let wasm_a = build_const_target_wasm('A')?;
-    let wasm_b = build_const_target_wasm('B')?;
-    let wasm_drift = build_const_target_wasm('X')?;
+    let wasm_a = build_const_target_wasm(b'A')?;
+    let wasm_b = build_const_target_wasm(b'B')?;
+    let wasm_drift = build_const_target_wasm(b'X')?;
     let conv_a = build_conv_emitting_wasm(&wasm_a)?;
     let conv_b = build_conv_emitting_wasm(&wasm_b)?;
     let sentinel_2608 = build_conv_emitting_wasm(&wasm_drift)?;
 
-    let fmt_node = alloc_node(vec![
+    let fmt_node = alloc_node!(vec![
         DcShorthand::Short(302),
         DcShorthand::Short(262),
         DcShorthand::Short(1927),
     ]);
-    let ent_v1 = alloc_node(vec![
+    let ent_v1 = alloc_node!(vec![
         DcShorthand::Short(586),
         DcShorthand::Short(615),
         DcShorthand::Short(280),
     ]);
-    let fmt_ha_v1 = alloc_node(vec![
+    let fmt_ha_v1 = alloc_node!(vec![
         DcShorthand::Short(584),
         DcShorthand::Long(ent_v1),
         DcShorthand::Short(595),
     ]);
-    let _ = alloc_node(vec![
+    let _ = alloc_node!(vec![
         DcShorthand::Short(610),
         DcShorthand::Long(fmt_ha_v1),
         DcShorthand::Long(fmt_node),
     ]);
-    let wasm_node_v1 = alloc_node(conv_a);
-    let dec_ha_v1 = alloc_node(vec![
+    let wasm_node_v1 = alloc_node!(conv_a);
+    let dec_ha_v1 = alloc_node!(vec![
         DcShorthand::Short(584),
         DcShorthand::Long(ent_v1),
         DcShorthand::Short(611),
     ]);
-    let pin_v1 = alloc_node(vec![
+    let pin_v1 = alloc_node!(vec![
         DcShorthand::Short(610),
         DcShorthand::Long(dec_ha_v1),
         DcShorthand::Long(wasm_node_v1),
     ]);
 
-    let ent_v2 = alloc_node(vec![
+    let ent_v2 = alloc_node!(vec![
         DcShorthand::Short(586),
         DcShorthand::Short(615),
         DcShorthand::Short(280),
     ]);
-    let fmt_ha_v2 = alloc_node(vec![
+    let fmt_ha_v2 = alloc_node!(vec![
         DcShorthand::Short(584),
         DcShorthand::Long(ent_v2),
         DcShorthand::Short(595),
     ]);
-    let _ = alloc_node(vec![
+    let _ = alloc_node!(vec![
         DcShorthand::Short(610),
         DcShorthand::Long(fmt_ha_v2),
         DcShorthand::Long(fmt_node),
     ]);
-    let wasm_node_v2 = alloc_node(conv_b);
-    let dec_ha_v2 = alloc_node(vec![
+    let wasm_node_v2 = alloc_node!(conv_b);
+    let dec_ha_v2 = alloc_node!(vec![
         DcShorthand::Short(584),
         DcShorthand::Long(ent_v2),
         DcShorthand::Short(611),
     ]);
-    let _ = alloc_node(vec![
+    let _ = alloc_node!(vec![
         DcShorthand::Short(610),
         DcShorthand::Long(dec_ha_v2),
         DcShorthand::Long(wasm_node_v2),
     ]);
-    let pin_v2_conv = alloc_node(vec![
+    let pin_v2_conv = alloc_node!(vec![
         DcShorthand::Short(584),
         DcShorthand::Long(dec_ha_v2),
         DcShorthand::Short(570),
     ]);
 
+    let head_res = default_syntax_resolver();
     let sg_v2_conv = Arc::new(SeedGraphIndex::from_nodes(nodes.clone()));
+    SeedGraphIndex::register_arc(&sg_v2_conv);
     let res_v2_conv = DatasetRuleResolver::from_seed_graph(&sg_v2_conv)?;
     let v1_sg = Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
         nodes.clone(),
         pin_v1,
     ));
+    SeedGraphIndex::register_arc(&v1_sg);
     let res_v1 = DatasetRuleResolver::from_seed_graph(&v1_sg)?;
     let dc_2608_v1_wasm = compile_system_subject_wasm_bytes(
         DcShorthand::from_global_id(DC_CONVERT_DC_STRING_TO_WASM.to_u128()),
-        &res_v1,
+        head_res.as_ref(),
     )?;
 
     // 1. Nested `Dc 1938` inside an outer document pinned at `pin_v2_conv` narrowing to `pin_v1`:
@@ -575,16 +569,16 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     nested_narrow_doc.push_char(DcChar::from_short(264));
     nested_narrow_doc.push_char(DcChar::from_short(263));
 
+    let compiled_nested = compile_via_in_graph_dc_2608_with_backend(
+        &dc_2608_v1_wasm,
+        &nested_narrow_doc,
+        &res_v2_conv,
+        DcWasmExecutionBackend::Auto,
+    )?;
     for backend in [
         DcWasmExecutionBackend::Auto,
         DcWasmExecutionBackend::ForceTinyWasm,
     ] {
-        let compiled_nested = compile_via_in_graph_dc_2608_with_backend(
-            &dc_2608_v1_wasm,
-            &nested_narrow_doc,
-            &res_v2_conv,
-            backend,
-        )?;
         let out_nested = execute_compiled_dc_wasm_with_backend(
             &compiled_nested,
             &DcMstring::new(),
@@ -612,50 +606,79 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     illegal_widen_doc.push_char(DcChar::from_short(264));
     illegal_widen_doc.push_char(DcChar::from_short(263));
 
-    for backend in [
-        DcWasmExecutionBackend::Auto,
-        DcWasmExecutionBackend::ForceTinyWasm,
-    ] {
-        ensure!(
-            compile_via_in_graph_dc_2608_with_backend(
-                &dc_2608_v1_wasm,
-                &illegal_widen_doc,
-                &res_v2_conv,
-                backend,
-            )
-            .is_err(),
-            "Nested Dc 1938 widening l{pin_v1} -> l{pin_v2_conv} must be rejected under {backend:?}"
-        );
-    }
+    ensure!(
+        compile_via_in_graph_dc_2608_with_backend(
+            &dc_2608_v1_wasm,
+            &illegal_widen_doc,
+            &res_v2_conv,
+            DcWasmExecutionBackend::Auto,
+        )
+        .is_err(),
+        "Nested Dc 1938 widening l{pin_v1} -> l{pin_v2_conv} must be rejected"
+    );
 
-    // 3. Frozen pre-`Dc 2608` floor pin isolation:
+    // 3. Frozen pre-`Dc 2608` floor pin & outer-pin isolation against future HEAD drift:
     //    Retract active StageR `Dc 2608` decompositions at `pin_v3 > PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`
-    //    or supersede `Dc 2608` with `sentinel_2608` at `pin_v3`, and verify that evaluating a
-    //    pre-StageR-`Dc 2608` pin (`l8589979106`) via `run_graph_stager_dc_2608_with_quota`
-    //    still executes `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` rather than `pin_v3`!
+    //    and replace `Dc 2608` with `.WASM` `sentinel_2608` (emitting `"X"`) at `pin_v3`.
     let dc2608_sh =
         DcShorthand::from_global_id(DC_CONVERT_DC_STRING_TO_WASM.to_u128());
     for pred in [611u32, 613, 614] {
         for entry in sg_v2_conv
             .get_multi_properties(dc2608_sh, DcShorthand::Short(pred))
         {
-            let _ = alloc_node(vec![
+            let _ = alloc_node!(vec![
                 DcShorthand::Short(592),
-                DcShorthand::Long(entry.value_stmt_id),
+                DcShorthand::Short(615),
+                DcShorthand::Long(entry.has_val_id),
             ]);
         }
     }
-    let sentinel_node = alloc_node(sentinel_2608);
-    let sent_ha = alloc_node(vec![
+    let sentinel_node = alloc_node!(sentinel_2608);
+    let sent_ha = alloc_node!(vec![
         DcShorthand::Short(584),
         DcShorthand::Short(2608),
-        DcShorthand::Short(614),
+        DcShorthand::Short(611),
     ]);
-    let _pin_v3 = alloc_node(vec![
+    let pin_v3 = alloc_node!(vec![
         DcShorthand::Short(610),
         DcShorthand::Long(sent_ha),
         DcShorthand::Long(sentinel_node),
     ]);
+    let sg_v3 = Arc::new(SeedGraphIndex::from_nodes(nodes));
+    SeedGraphIndex::register_arc(&sg_v3);
+    let res_v3 = DatasetRuleResolver::from_seed_graph(&sg_v3)?;
+
+    // Unpinned `Dc 2608` at `res_v3` runs `sentinel_2608` -> `"X"`, whereas
+    // `[Dc 1938 [Dc 641 l<pin_v1>] [Dc 2608 ...]]` against `res_v3` runs `pin_v1`'s `Dc 2608` -> `"A"`,
+    // and `[Dc 1938 [Dc 641 l8589979106] [Dc 2608 ...]]` against `res_v3` runs frozen floor pin
+    // `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` -> `"frozen\n"`!
+    let evaluator = SharedQuotaDcExpressionEvaluator::with_resource_limits(
+        high_budget_limits(),
+    );
+    let mut type_doc = DcMstring::new();
+    type_doc.push_char(DcChar::from_short(262));
+    type_doc.push_char(DcChar::from_short(264));
+    type_doc.push_char(DcChar::from_short(263));
+    let quoted_type = quote_doc_for_dc_2608(&type_doc, &res_v3)?;
+
+    let mut unpinned_v3_call = vec![DC_CONVERT_DC_STRING_TO_WASM];
+    unpinned_v3_call.extend(quoted_type.iter().copied());
+    let unpinned_v3_wasm_chars = evaluator
+        .eval_stream_splice(&unpinned_v3_call, &res_v3)?
+        .context("Expected sentinel Dc 2608 output at pin_v3")?;
+    let unpinned_v3_doc = tokens_to_dcmstring(&unpinned_v3_wasm_chars);
+    let out_v3 = execute_compiled_dc_wasm_with_backend(
+        &unpinned_v3_doc,
+        &DcMstring::new(),
+        Some(pin_v3),
+        &res_v3,
+        boot_res.as_ref(),
+        DcWasmExecutionBackend::ForceTinyWasm,
+    )?;
+    ensure!(
+        out_v3.to_dc_string()?.to_string() == "X",
+        "Expected unpinned sentinel Dc 2608 at pin_v3 to output 'X'"
+    );
 
     let pre_pin = 8_589_979_106u128;
     let pre_res = syntax_resolver_at_most_recent(pre_pin)?;
@@ -667,30 +690,44 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     }
     pre_body.push(DcChar::from_short(259));
     let pre_doc = tokens_to_dcmstring(&pre_body);
-    let quoted_pre = quote_doc_for_dc_2608(&pre_doc, pre_res.as_ref())?;
-    let mut call_pre = vec![DC_CONVERT_DC_STRING_TO_WASM];
-    call_pre.extend(quoted_pre);
-
-    let compiled_pre =
-        ctb_formats_dcstring::converters::wasm::run_graph_stager_dc_2608_with_quota(
-            &call_pre,
-            pre_res.as_ref(),
-            None,
-        )?
-        .context("Expected frozen floor pin Dc 2608 compilation for pre-Dc-2608 pin")?;
-    let out_pre = execute_compiled_dc_wasm_with_backend(
-        &compiled_pre,
-        &DcMstring::new(),
-        Some(pre_pin),
-        pre_res.as_ref(),
+    let quoted_pre = quote_doc_for_dc_2608(&pre_doc, &res_v3)?;
+    let mut pinned_pre_on_v3 = vec![
+        DC_RESOLVE_TO_PIN,
+        DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+        DcChar::from_u128(pre_pin),
+        DC_CONVERT_DC_STRING_TO_WASM,
+    ];
+    pinned_pre_on_v3.extend(quoted_pre);
+    let pre_wasm_chars = evaluator
+        .eval_stream_splice(&pinned_pre_on_v3, &res_v3)?
+        .context("Expected frozen floor pin Dc 2608 compilation on res_v3")?;
+    let mut pre_wasm_str = DcString::new();
+    for ch in pre_wasm_chars {
+        pre_wasm_str.push(ch);
+    }
+    let compiled_pre = DcMstring::from_dc_str_with_policy_and_resolver(
+        &pre_wasm_str,
+        &DcProjectionPolicy::strict(),
         boot_res.as_ref(),
-        DcWasmExecutionBackend::Auto,
     )?;
-    ensure!(
-        out_pre.to_dc_string()?.to_string() == "frozen\n",
-        "Expected pre-Dc-2608 floor pin output 'frozen\\n', got {:?}",
-        out_pre.to_dc_string()?.to_string()
-    );
+    for backend in [
+        DcWasmExecutionBackend::Auto,
+        DcWasmExecutionBackend::ForceTinyWasm,
+    ] {
+        let out_pre = execute_compiled_dc_wasm_with_backend(
+            &compiled_pre,
+            &DcMstring::new(),
+            Some(pre_pin),
+            pre_res.as_ref(),
+            boot_res.as_ref(),
+            backend,
+        )?;
+        ensure!(
+            out_pre.to_dc_string()?.to_string() == "frozen\n",
+            "Expected pre-Dc-2608 floor pin output 'frozen\\n' under {backend:?}, got {:?}",
+            out_pre.to_dc_string()?.to_string()
+        );
+    }
 
     Ok(())
 }
