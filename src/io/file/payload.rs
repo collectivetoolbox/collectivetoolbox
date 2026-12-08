@@ -629,16 +629,28 @@ const fn symlink_attrs_match_enclosing_parent(
         && symlink_ctime.1 == parent_ctime.1
 }
 
-/// NeXTSTEP / Rhapsody 5.3 (Mac OS X Server 1.0) UFS does not store independent
-/// permission bits or timestamps on symlinks: `lstat` on any UFS `VLNK`
-/// synthesizes `st_mode = S_IFLNK | (parent.st_mode & 07777)`, `st_atime`,
-/// `st_mtime`, and `st_ctime` live from the enclosing parent directory vnode.
-/// Creating a sibling file (such as a state journal or sibling copy target) in
-/// the same parent directory therefore advances the symlink's kernel-reported
+#[cfg(any(unix, test))]
+#[must_use]
+const fn is_legacy_parent_symlink_kernel_name(
+    sysname: &[u8],
+    release: &[u8],
+) -> bool {
+    matches!(sysname, b"Rhapsody")
+        || (matches!(sysname, b"Darwin")
+            && matches!(release, [b'1', b'.', ..]))
+}
+
+/// NeXTSTEP / Rhapsody 5.3 (Mac OS X Server 1.0) and Darwin 1.x (`xnu-103`,
+/// Mac OS X 10.0 Public Beta) UFS do not store independent permission bits or
+/// timestamps on symlinks: `lstat` on any UFS `VLNK` synthesizes
+/// `st_mode = S_IFLNK | (parent.st_mode & 07777)`, `st_atime`, `st_mtime`, and
+/// `st_ctime` live from the enclosing parent directory vnode. Creating a
+/// sibling file (such as a state journal or sibling copy target) in the same
+/// parent directory therefore advances the symlink's kernel-reported
 /// `mtime`/`ctime` even though the symlink entry itself (`st_dev`, `st_ino`,
 /// `file_type`, and `st_size`) is untouched.
 #[cfg(unix)]
-fn rhapsody_ufs_symlink_inherits_parent_attrs(
+fn legacy_apple_symlink_inherits_parent_attrs(
     path: &Path,
     current: &std::fs::Metadata,
 ) -> bool {
@@ -647,15 +659,20 @@ fn rhapsody_ufs_symlink_inherits_parent_attrs(
     if !current.file_type().is_symlink() {
         return false;
     }
-    static IS_RHAPSODY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let is_rhapsody = *IS_RHAPSODY.get_or_init(|| {
-        nix::sys::utsname::uname()
-            .is_ok_and(|info| info.sysname().to_string_lossy() == "Rhapsody")
+    static IS_LEGACY_KERNEL: std::sync::OnceLock<bool> =
+        std::sync::OnceLock::new();
+    let is_legacy_kernel = *IS_LEGACY_KERNEL.get_or_init(|| {
+        nix::sys::utsname::uname().is_ok_and(|info| {
+            let sys = info.sysname().to_string_lossy();
+            let rel = info.release().to_string_lossy();
+            is_legacy_parent_symlink_kernel_name(sys.as_bytes(), rel.as_bytes())
+        })
     });
-    if !is_rhapsody {
+    if !is_legacy_kernel {
         return false;
     }
-    if crate::filesystem::query_filesystem_type(path, current) != "ufs" {
+    let fstype = crate::filesystem::query_filesystem_type(path, current);
+    if fstype != "ufs" && fstype != "hfs" {
         return false;
     }
     let parent = match path.parent() {
@@ -680,10 +697,19 @@ impl SourceSnapshot {
     /// Best effort permits metadata drift with retained warnings, never identity
     /// or type replacement. Payload length and checksum checks remain mandatory.
     pub fn capture(path: &Path, best_effort: bool) -> Result<Self> {
-        let metadata = std::fs::symlink_metadata(path)?;
+        let initial_metadata = std::fs::symlink_metadata(path)?;
+        let children = directory_inventory(path, &initial_metadata)?;
+        // On Darwin 1.x (`xnu-103`) HFS+, `SYS_link` updates catalog valence
+        // lazily until `readdir` runs on the parent directory; re-stat after
+        // `directory_inventory` so captured directory metadata reflects the
+        // post-`readdir` kernel vnode attributes.
+        let metadata = if children.is_some() {
+            std::fs::symlink_metadata(path)?
+        } else {
+            initial_metadata
+        };
         let identity = crate::identity::extract_file_identity(path, &metadata)?;
         let change_time = physical_change_time(path, &metadata)?;
-        let children = directory_inventory(path, &metadata)?;
         Ok(Self {
             path: path.to_path_buf(),
             identity,
@@ -1000,10 +1026,11 @@ impl SourceSnapshot {
         let cur_change_time = physical_change_time(&self.path, current)?;
         #[cfg(unix)]
         let parent_synthesized_symlink_attrs =
-            rhapsody_ufs_symlink_inherits_parent_attrs(&self.path, current);
+            legacy_apple_symlink_inherits_parent_attrs(&self.path, current);
         #[cfg(not(unix))]
         let parent_synthesized_symlink_attrs = false;
-        let changed = cur_len != orig_len
+        let len_changed = !current.is_dir() && cur_len != orig_len;
+        let changed = len_changed
             || (!parent_synthesized_symlink_attrs
                 && (cur_modified != orig_modified
                     || cur_permissions != orig_permissions
@@ -2059,6 +2086,10 @@ mod tests {
             (925_519_584, 0),
             (925_519_586, 0),
         ));
+        assert!(is_legacy_parent_symlink_kernel_name(b"Rhapsody", b"5.3"));
+        assert!(is_legacy_parent_symlink_kernel_name(b"Darwin", b"1.2"));
+        assert!(!is_legacy_parent_symlink_kernel_name(b"Darwin", b"7.9.0"));
+        assert!(!is_legacy_parent_symlink_kernel_name(b"Linux", b"6.12.0"));
     }
 
     #[cfg(unix)]
