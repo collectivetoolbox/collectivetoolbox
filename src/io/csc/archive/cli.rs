@@ -1433,7 +1433,11 @@ fn capture_archive<W: ArchiveOutput>(
         if matches!(entity.kind, FileEntityKind::Regular { .. })
             && entity.identity.nlink > 1
         {
-            match hardlinks.lookup(&entity, &effective_relative) {
+            match hardlinks.lookup_with_snapshot(
+                &entity,
+                &effective_relative,
+                Some(&snapshot),
+            ) {
                 Ok(Some(target)) => {
                     entity.kind = FileEntityKind::Hardlink {
                         target_relative_path: LinkPath::from_relative_path(

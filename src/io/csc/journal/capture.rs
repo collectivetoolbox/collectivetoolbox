@@ -126,6 +126,15 @@ impl CapturedTree {
         self.snapshots.push(snapshot.clone());
     }
 
+    pub fn sync_shared_inode_ctimes(&self) -> Result<()> {
+        for updated in &self.snapshots {
+            for target in &self.snapshots {
+                target.sync_shared_inode_restored_ctime(updated)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn snapshot_for_path(&self, path: &Path) -> Option<&SourceSnapshot> {
         self.snapshots
             .iter()
@@ -133,6 +142,7 @@ impl CapturedTree {
     }
 
     pub fn validate(&self) -> Result<()> {
+        self.sync_shared_inode_ctimes()?;
         for snapshot in &self.snapshots {
             snapshot.retain_changes(snapshot.validate()?)?;
         }
@@ -256,10 +266,11 @@ struct CommittedHardlink {
 }
 
 impl CommittedHardlinks {
-    pub fn lookup(
+    pub fn lookup_with_snapshot(
         &self,
         entity: &FileEntity,
         relative: &Path,
+        current_snapshot: Option<&SourceSnapshot>,
     ) -> Result<Option<&Path>> {
         let FileOrigin::Filesystem { key, .. } = &entity.identity.origin else {
             return Ok(None);
@@ -271,6 +282,9 @@ impl CommittedHardlinks {
             return Ok(None);
         }
         if let Some(snapshot) = &definition.snapshot {
+            if let Some(current) = current_snapshot {
+                snapshot.sync_shared_inode_restored_ctime(current)?;
+            }
             ensure!(
                 snapshot.validate()?.is_empty(),
                 "Hardlink defining source version changed: {}",
@@ -285,6 +299,14 @@ impl CommittedHardlinks {
             relative.display()
         );
         Ok(Some(&definition.relative))
+    }
+
+    pub fn lookup(
+        &self,
+        entity: &FileEntity,
+        relative: &Path,
+    ) -> Result<Option<&Path>> {
+        self.lookup_with_snapshot(entity, relative, None)
     }
 
     pub fn validate_existing_before_read(

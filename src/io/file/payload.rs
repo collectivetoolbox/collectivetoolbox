@@ -556,6 +556,7 @@ pub struct SourceSnapshot {
 
 struct SourceState {
     metadata: std::fs::Metadata,
+    accepted_change_times: Vec<Option<(i64, u32)>>,
     change_time: Option<(i64, u32)>,
     children: Option<Vec<std::ffi::OsString>>,
 }
@@ -688,6 +689,7 @@ impl SourceSnapshot {
             identity,
             state: std::sync::Arc::new(std::sync::Mutex::new(SourceState {
                 metadata,
+                accepted_change_times: vec![change_time],
                 change_time,
                 children,
             })),
@@ -917,8 +919,55 @@ impl SourceSnapshot {
                 anyhow::anyhow!("Source snapshot lock poisoned")
             })?;
         }
-        state.change_time = physical_change_time(&self.path, &after)?;
+        let after_ctime = physical_change_time(&self.path, &after)?;
+        if !state.accepted_change_times.contains(&after_ctime) {
+            state.accepted_change_times.push(after_ctime);
+        }
+        state.change_time = after_ctime;
         state.metadata = after;
+        Ok(())
+    }
+
+    /// Propagates a verified non-mutating `atime`-restoration `ctime` advance
+    /// from `updated` to `self` when both snapshots refer to the exact same
+    /// physical inode (`identity`) and `self`'s expected `change_time` belongs
+    /// to `updated`'s unbroken chain of verified `accepted_change_times`.
+    pub fn sync_shared_inode_restored_ctime(
+        &self,
+        updated: &Self,
+    ) -> Result<()> {
+        if self.identity != updated.identity
+            || std::ptr::eq(
+                std::sync::Arc::as_ptr(&self.state),
+                std::sync::Arc::as_ptr(&updated.state),
+            )
+        {
+            return Ok(());
+        }
+        let (accepted_chain, latest_ctime) = {
+            let other = updated
+                .state
+                .lock()
+                .map_err(|_| anyhow::anyhow!("Source snapshot lock poisoned"))?;
+            if other.accepted_change_times.len() <= 1 {
+                return Ok(());
+            }
+            (other.accepted_change_times.clone(), other.change_time)
+        };
+        let mut mine = self
+            .state
+            .lock()
+            .map_err(|_| anyhow::anyhow!("Source snapshot lock poisoned"))?;
+        if mine.change_time != latest_ctime
+            && accepted_chain.contains(&mine.change_time)
+        {
+            for step in &accepted_chain {
+                if !mine.accepted_change_times.contains(step) {
+                    mine.accepted_change_times.push(*step);
+                }
+            }
+            mine.change_time = latest_ctime;
+        }
         Ok(())
     }
 
@@ -1015,6 +1064,9 @@ impl SourceSnapshot {
                 if !retained.contains(&warning) {
                     warn_fmt!("{warning}");
                     retained.push(warning);
+                }
+                if !original.accepted_change_times.contains(&change_time) {
+                    original.accepted_change_times.push(change_time);
                 }
                 original.change_time = change_time;
             }
@@ -2007,5 +2059,52 @@ mod tests {
             (925_519_584, 0),
             (925_519_586, 0),
         ));
+    }
+
+    #[cfg(unix)]
+    #[crate::ctb_test]
+    fn test_sync_shared_inode_restored_ctime_chain_and_external_rejection() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("first");
+        let second = dir.path().join("second");
+        std::fs::write(&first, b"hardlink payload").unwrap();
+        std::fs::hard_link(&first, &second).unwrap();
+
+        let snap_first = SourceSnapshot::capture(&first, false).unwrap();
+        let snap_second = SourceSnapshot::capture(&second, false).unwrap();
+        let orig_ctime =
+            snap_first.state.lock().unwrap().change_time.unwrap();
+
+        // Simulate a verified two-step non-mutating `atime`-restoration `ctime`
+        // advance (`orig -> c1 -> c2`) recorded on `snap_second`.
+        let c1 = Some((orig_ctime.0.saturating_add(1), orig_ctime.1));
+        let c2 = Some((orig_ctime.0.saturating_add(2), orig_ctime.1));
+        {
+            let mut st2 = snap_second.state.lock().unwrap();
+            st2.accepted_change_times.push(c1);
+            st2.accepted_change_times.push(c2);
+            st2.change_time = c2;
+        }
+        snap_first
+            .sync_shared_inode_restored_ctime(&snap_second)
+            .unwrap();
+        assert_eq!(snap_first.state.lock().unwrap().change_time, c2);
+
+        // An unrelated snapshot whose `accepted_change_times` does NOT bridge
+        // `c2` (e.g., captured after an external modification at `c_ext`) must
+        // NOT overwrite `snap_first.change_time`.
+        let snap_external = SourceSnapshot::capture(&second, false).unwrap();
+        let c_ext = Some((orig_ctime.0.saturating_add(99), orig_ctime.1));
+        let c_ext_after =
+            Some((orig_ctime.0.saturating_add(100), orig_ctime.1));
+        {
+            let mut st_ext = snap_external.state.lock().unwrap();
+            st_ext.accepted_change_times = vec![c_ext, c_ext_after];
+            st_ext.change_time = c_ext_after;
+        }
+        snap_first
+            .sync_shared_inode_restored_ctime(&snap_external)
+            .unwrap();
+        assert_eq!(snap_first.state.lock().unwrap().change_time, c2);
     }
 }
