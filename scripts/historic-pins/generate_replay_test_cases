@@ -907,21 +907,22 @@ v/result/u32/scoreRecord recordSpec/rec summaryOp/op
         case plain: result/u32:ok /base.
         case scaled u32/factor: mul /base /factor.
 
-v/l/u8/formatDecimalU32 u32/val
+v/l/u8/formatHexU32 u32/val
     if eq /val u32:0 } return b"0".
     let u32/remVal /val.
     let buf/u8/rev bufNew u8: u64:12.
     while gt /remVal u32:0
-        const result/u32/dRes rem /remVal u32:10.
-        : Reason for fallback: divisor `u32:10` is nonzero.
-        const u32/digit unwrapOr /dRes u32:0.
-        const result/u8/chRes conv u8: wrapAdd u32:48 /digit.
-        : Reason for fallback: `48 + (0..=9)` is always in `48..=57`.
+        const u32/nib bitAnd /remVal u32:15.
+        const u32/ascii
+            if lt /nib u32:10
+                wrapAdd u32:48 /nib
+            else
+                wrapAdd u32:87 /nib.
+        const result/u8/chRes conv u8: /ascii.
+        : Reason for fallback: hex nibble ASCII code is always in `48..=102`.
         const u8/ch unwrapOr /chRes u8:48.
         bufPush /rev /ch.
-        const result/u32/qRes div /remVal u32:10.
-        : Reason for fallback: divisor `u32:10` is nonzero.
-        set /remVal unwrapOr /qRes u32:0.
+        set /remVal shr /remVal u32:4.
     const l/u8/revFrozen bufFreeze /rev.
     let buf/u8/fwd bufNew u8: len /revFrozen.
     let u64/k len /revFrozen.
@@ -951,7 +952,7 @@ pub v/l/u8/step l/u8/input
         const result/u32/scRes scoreRecord /rec summaryOp:scaled u32:3.
         : Reason for fallback: small fixture score cannot overflow `u32`.
         const u32/sc unwrapOr /scRes u32:0.
-        const l/u8/scStr formatDecimalU32 /sc.
+        const l/u8/scStr formatHexU32 /sc.
         const l/u8/rhs concat b"=" /scStr.
         const l/u8/entry concat field /rec label: } /rhs.
         bufPush /rendered /entry.
@@ -967,7 +968,7 @@ pub v/l/u8/step l/u8/input
     let verify_in = DcMstring::from("alpha,beta,gamma");
     let verify_out = run_wasm_doc(&transpiled_wasm_dcs, &verify_in, head_pin, head_res.as_ref())?;
     ensure!(
-        verify_out.as_mstr() == "batch:alpha=45;beta=72;gamma=105",
+        verify_out.as_mstr() == "batch:alpha=2d;beta=48;gamma=69",
         "Unexpected complex StageR 3 execution result: {:?}",
         verify_out.to_dc_string()?
     );
