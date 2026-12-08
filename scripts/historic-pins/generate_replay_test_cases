@@ -786,6 +786,11 @@ pub v/l/u8/step l/u8/input
     // 3. Multi-argument binary (l/u8, u64, l/u8, b) -> l/u8 StageR 3 function call at HEAD pin.
     let sr3_bin_src = r#"ns app/stager_binary_multi_arg.
 
+v/l/u8/sliceBytesOrEmpty l/u8/bs u64/start u64/end
+    match slice /bs /start /end
+        case some l/u8/s: /s.
+        case none: b"".
+
 v/l/u8/frameDc203RawBinary l/u8/raw
     let buf/u8/hdr bufNew u8: u64:24.
     bufPush /hdr u8:244.
@@ -795,17 +800,16 @@ v/l/u8/frameDc203RawBinary l/u8/raw
     let u64/z u64:0.
     while lt /z u64:16
         bufPush /hdr u8:0.
-        set /z add? /z u64:1 } unwrapOr u64:16.
-        : Reason for fallback: loop bound `/z < 16` cannot overflow `u64`.
-    const u8/nByte conv? u8: len /raw } unwrapOr u8:0.
+        set /z wrapAdd /z u64:1.
     : Reason for fallback: test fixture payload is strictly under 255 bytes.
+    const u8/nByte unwrapOr conv u8: len /raw } u8:0.
     bufPush /hdr /nByte.
     concat bufFreeze /hdr } /raw.
 
 v/l/u8/weaveBinaryFrames l/u8/header u64/seed l/u8/body b/appendChecksum
     let buf/u8/outBuf bufNew u8: u64:32.
-    let u8/acc conv? u8: bitAnd /seed u64:255 } unwrapOr u8:0.
     : Reason for fallback: `bitAnd /seed u64:255` is always in `0..=255`.
+    let u8/acc unwrapOr conv u8: bitAnd /seed u64:255 } u8:0.
     foreach u8/hb: /header
         const u8/x bitXor /hb /acc.
         bufPush /outBuf /x.
@@ -820,31 +824,25 @@ v/l/u8/weaveBinaryFrames l/u8/header u64/seed l/u8/body b/appendChecksum
     bufFreeze /outBuf.
 
 pub v/l/u8/step l/u8/input
-    const l/u8/pkt slice? /input u64:21 len /input } unwrapOr b"".
-    : Reason for fallback: input DcMixed2 binary chunk always starts with a 21-byte Dc 203 header.
+    const l/u8/pkt sliceBytesOrEmpty /input u64:21 len /input.
     const u8/hdrLenB
         match get /pkt u64:0
             case some u8/v: /v.
             case none: u8:0.
     const u64/hdrLen conv u64: /hdrLenB.
-    const u64/hdrEnd add? u64:1 /hdrLen } unwrapOr u64:1.
-    : Reason for fallback: `1 + u8` cannot overflow `u64`.
-    const l/u8/hdr slice? /pkt u64:1 /hdrEnd } unwrapOr b"".
-    : Reason for fallback: fixture packet encodes valid `hdrLen` bounds.
+    const u64/hdrEnd wrapAdd u64:1 /hdrLen.
+    const l/u8/hdr sliceBytesOrEmpty /pkt u64:1 /hdrEnd.
     const u8/seedB
         match get /pkt /hdrEnd
             case some u8/v: /v.
             case none: u8:0.
-    const u64/flagIdx add? /hdrEnd u64:1 } unwrapOr u64:0.
-    : Reason for fallback: small packet index cannot overflow `u64`.
+    const u64/flagIdx wrapAdd /hdrEnd u64:1.
     const u8/flagB
         match get /pkt /flagIdx
             case some u8/v: /v.
             case none: u8:0.
-    const u64/bodyStart add? /hdrEnd u64:2 } unwrapOr u64:0.
-    : Reason for fallback: small packet index cannot overflow `u64`.
-    const l/u8/body slice? /pkt /bodyStart len /pkt } unwrapOr b"".
-    : Reason for fallback: fixture packet encodes valid body slice tail.
+    const u64/bodyStart wrapAdd /hdrEnd u64:2.
+    const l/u8/body sliceBytesOrEmpty /pkt /bodyStart len /pkt.
     const l/u8/woven
         weaveBinaryFrames /hdr conv u64: /seedB } /body ne /flagB u8:0.
     frameDc203RawBinary /woven.
@@ -915,19 +913,18 @@ v/l/u8/formatDecimalU32 u32/val
     let u32/remVal /val.
     let buf/u8/rev bufNew u8: u64:12.
     while gt /remVal u32:0
-        const u32/digit rem? /remVal u32:10 } unwrapOr u32:0.
         : Reason for fallback: divisor `u32:10` is nonzero.
-        const u8/ch conv? u8: add? u32:48 /digit } unwrapOr u32:48 } unwrapOr u8:48.
+        const u32/digit unwrapOr rem /remVal u32:10 } u32:0.
         : Reason for fallback: `48 + (0..=9)` is always in `48..=57`.
+        const u8/ch unwrapOr conv u8: wrapAdd u32:48 /digit } u8:48.
         bufPush /rev /ch.
-        set /remVal div? /remVal u32:10 } unwrapOr u32:0.
         : Reason for fallback: divisor `u32:10` is nonzero.
+        set /remVal unwrapOr div /remVal u32:10 } u32:0.
     const l/u8/revFrozen bufFreeze /rev.
     let buf/u8/fwd bufNew u8: len /revFrozen.
     let u64/k len /revFrozen.
     while gt /k u64:0
-        set /k sub? /k u64:1 } unwrapOr u64:0.
-        : Reason for fallback: `/k > 0` guarantees `k - 1 >= 0`.
+        set /k wrapSub /k u64:1.
         match get /revFrozen /k
             case some u8/c: bufPush /fwd /c.
             case none: nop.
@@ -938,21 +935,19 @@ pub v/l/u8/step l/u8/input
     let buf/l/u8/rendered bufNew l/u8: len /items.
     let u32/idx u32:1.
     foreach l/u8/item: /items
-        const u32/itemLen conv? u32: len /item } unwrapOr u32:0.
         : Reason for fallback: test input tokens are short ASCII labels.
+        const u32/itemLen unwrapOr conv u32: len /item } u32:0.
         const recordSpec/rec
             structNew recordSpec:
-                batch: wrap batchId: mul? /idx u32:10 } unwrapOr u32:0
+                batch: wrap batchId: wrapMul /idx u32:10
                 label: /item
                 weight: /itemLen
             }.
-        : Reason for fallback: small fixture item index cannot overflow `u32`.
-        const u32/sc scoreRecord /rec summaryOp:scaled u32:3 } unwrapOr u32:0.
         : Reason for fallback: small fixture score cannot overflow `u32`.
+        const u32/sc unwrapOr scoreRecord /rec summaryOp:scaled u32:3 } u32:0.
         bufPush /rendered
             concat field /rec label: } concat b"=" formatDecimalU32 /sc.
-        set /idx add? /idx u32:1 } unwrapOr /idx.
-        : Reason for fallback: small fixture item count cannot overflow `u32`.
+        set /idx wrapAdd /idx u32:1.
     concat b"batch:" implode b";" bufFreeze /rendered.
 "#;
     let complex_tokens =
