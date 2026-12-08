@@ -896,14 +896,9 @@ use std/bytes: explode implode }.
 
 brand u32/batchId.
 
-struct recordSpec
-    batchId/batch.
-    l/u8/label.
-    u32/weight.
+struct recordSpec: batchId/batch l/u8/label u32/weight.
 
-enum summaryOp
-    plain.
-    u32/scaled.
+enum summaryOp: :plain u32/scaled.
 
 v/result/u32/scoreRecord recordSpec/rec summaryOp/op
     const u32/idVal unwrap field /rec batch:.
