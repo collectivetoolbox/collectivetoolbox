@@ -2789,7 +2789,7 @@ def matches_filter(commit_dir_name: str) -> bool:
     short_part = commit_dir_name.split("_", 1)[-1]
     return any(short_part.startswith(f) or f.startswith(short_part) for f in commit_filter)
 
-staged_commits = sorted([p.name for p in staged.iterdir() if p.is_dir()])
+staged_commits = sorted([p.name for p in staged.iterdir() if p.is_dir() and matches_filter(p.name)])
 disk_commits = sorted([p.name for p in on_disk.iterdir() if p.is_dir() and matches_filter(p.name)])
 
 if staged_commits != disk_commits:
