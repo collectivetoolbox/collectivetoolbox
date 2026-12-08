@@ -251,9 +251,24 @@ prepare_clone_at_commit() {
         if [ -e "${src_guix_dir}/guix_posix_initrd.cpio.gz" ] && [ ! -e "${dst_guix_dir}/guix_posix_initrd.cpio.gz" ] && [ ! -L "${dst_guix_dir}/guix_posix_initrd.cpio.gz" ]; then
             ln -s "${src_guix_dir}/guix_posix_initrd.cpio.gz" "${dst_guix_dir}/guix_posix_initrd.cpio.gz"
         fi
+        if [ -d "${src_guix_dir}/guix-rootfs-flat" ] && [ ! -e "${dst_guix_dir}/guix-rootfs-flat" ] && [ ! -L "${dst_guix_dir}/guix-rootfs-flat" ]; then
+            ln -s "${src_guix_dir}/guix-rootfs-flat" "${dst_guix_dir}/guix-rootfs-flat"
+        fi
     fi
-    if [ -e "${src_guix_dir}/guix_posix_initrd.cpio.gz" ] && [ ! -e "${CLONE_DIR}/built/guix_posix_initrd.cpio.gz" ] && [ ! -L "${CLONE_DIR}/built/guix_posix_initrd.cpio.gz" ]; then
-        ln -s "${src_guix_dir}/guix_posix_initrd.cpio.gz" "${CLONE_DIR}/built/guix_posix_initrd.cpio.gz"
+    if [ -e "${src_guix_dir}/guix_posix_initrd.cpio.gz" ]; then
+        if [ -L "${CLONE_DIR}/built/guix_posix_initrd.cpio.gz" ]; then
+            rm "${CLONE_DIR}/built/guix_posix_initrd.cpio.gz"
+        fi
+        if [ ! -e "${CLONE_DIR}/built/guix_posix_initrd.cpio.gz" ]; then
+            cp "${src_guix_dir}/guix_posix_initrd.cpio.gz" "${CLONE_DIR}/built/guix_posix_initrd.cpio.gz"
+        fi
+        touch "${CLONE_DIR}/built/guix_posix_initrd.cpio.gz"
+    fi
+    if [ -e "${REPO_ROOT}/built/v86_images.rsrc" ] && [ ! -e "${CLONE_DIR}/built/v86_images.rsrc" ] && [ ! -L "${CLONE_DIR}/built/v86_images.rsrc" ]; then
+        cp "${REPO_ROOT}/built/v86_images.rsrc" "${CLONE_DIR}/built/v86_images.rsrc"
+    fi
+    if [ -e "${CLONE_DIR}/built/v86_images.rsrc" ]; then
+        touch "${CLONE_DIR}/built/v86_images.rsrc"
     fi
 }
 
@@ -485,6 +500,35 @@ txt = txt.replace(
 txt += "\n[[bin]]\nname = \"historic_pin_probe\"\npath = \"historic_pin_probe.rs\"\n"
 p.write_text(txt)
 PY
+    elif [ ! -e "${CLONE_DIR}/src/storage/asset_bundle/build.rs" ]; then
+        python3 - "$cargo_toml" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+txt = p.read_text()
+txt = txt.replace(
+    "[dependencies]\n",
+    "[dependencies]\nctb-build-support = { path = \"../../build_support\" }\n",
+    1,
+)
+txt += "\n[[bin]]\nname = \"historic_pin_probe\"\npath = \"historic_pin_probe.rs\"\n"
+p.write_text(txt)
+PY
+        cat >> "$probe_rs" <<'RS_PRE_ASSET_BUNDLE'
+fn ensure_pre_asset_bundle_rsrc() -> Result<()> {
+    let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../..")
+        .canonicalize()?;
+    let options = ctb_build_support::asset_packer::PrepareOptions {
+        prepare_runtime_bundle: true,
+        prepare_minimal_assets: false,
+        include_rust_docs: false,
+        archive_source: false,
+        write_debug_stubs: true,
+    };
+    let _ = ctb_build_support::asset_packer::prepare_assets(&workspace_root, &options)?;
+    Ok(())
+}
+RS_PRE_ASSET_BUNDLE
     else
         cat >> "$cargo_toml" <<'TOML'
 
@@ -992,6 +1036,7 @@ RS_CURRENT
 use ctb_formats_dcstring::{DcMstring, DcProjectionPolicy};
 
 fn main() -> Result<()> {
+    ensure_pre_asset_bundle_rsrc()?;
     let args: Vec<String> = env::args().collect();
     let out_dir = PathBuf::from(args.get(1).context("Missing out_dir")?);
     let commit_sha = args.get(2).context("Missing commit_sha")?;
@@ -1095,6 +1140,7 @@ use ctb_formats_dcstring::{DcMstring, DcProjectionPolicy};
 const DIRECT_WASM_DOC_HEX: &str = "44634d4d00b0327a84b745492cb39d77c2827e3a6ff4909e87f49088aff4908493f4908493f4908882f490848e73746570f490848ff49084b8f4908484f4908486f4908498f888a08390f4908487f49084b6f49088b5f888a08390f49084b7f4908b88f4908086f888a08387f4908282f4908087f4908aa8f4908086f888a08387f49081bff4908087f4908a89f49084bcf4908a8af49084bcf4908aa7f4908086f888a08387f49081bff4908087f4908b8cf4908a94f4908086f888a08387f4908280f4908087f4908aa7f4908086f888a08387f49081bff4908087f4908b88f4908086f888a08387f4908280f4908087f4908bb2f4908aa8f4908086f888a08387f49081bff4908087f4908a93f4908086f888a08387f49081bff4908087f4908a92f4908a92f4908b88f4908086f888a08387f4908283f49081bff4908087f4908b88f4908086f888a08387f4908280f4908299f4908087f4908b81f4908086f888a08387f49081bff4908087f4908086f888a08387f49081bff4908087f4908086f888a08387f49081bff4908087f4908b88f4908086f888a08387f4908287f4908087f4908b88f4908086f888a08387f4908283f49081bff4908087f4908abdf4908086f888a08387f49081bff4908087f4908086f888a08387f4908281f4908087f4908086f888a08387f49081bff4908087f4908b88f4908086f888a08387f490828bf4908087f4908b88f4908086f888a08387f4908280f4908087f4908abdf4908086f888a08387f49081bff4908087f4908086f888a08387f4908281f4908087f4908086f888a08387f49081bff4908087f4908b88f4908086f888a08387f49081bff4908087f4908485f4908883f49088b0f4909e88";
 
 fn main() -> Result<()> {
+    ensure_pre_asset_bundle_rsrc()?;
     let args: Vec<String> = env::args().collect();
     let out_dir = PathBuf::from(args.get(1).context("Missing out_dir")?);
     let commit_sha = args.get(2).context("Missing commit_sha")?;
@@ -1185,6 +1231,7 @@ use ctb_formats_dcstring::{
 const DIRECT_WASM_DOC_HEX: &str = "44634d4d00b0327a84b745492cb39d77c2827e3a6ff4909e87f49088aff4908493f4908493f4908882f490848e73746570f490848ff49084b8f4908484f4908486f4908498f888a08390f4908487f49084b6f49088b5f888a08390f49084b7f4908b88f4908086f888a08387f4908282f4908087f4908aa8f4908086f888a08387f49081bff4908087f4908a89f49084bcf4908a8af49084bcf4908aa7f4908086f888a08387f49081bff4908087f4908b8cf4908a94f4908086f888a08387f4908280f4908087f4908aa7f4908086f888a08387f49081bff4908087f4908b88f4908086f888a08387f4908280f4908087f4908bb2f4908aa8f4908086f888a08387f49081bff4908087f4908a93f4908086f888a08387f49081bff4908087f4908a92f4908a92f4908b88f4908086f888a08387f4908283f49081bff4908087f4908b88f4908086f888a08387f4908280f4908299f4908087f4908b81f4908086f888a08387f49081bff4908087f4908086f888a08387f49081bff4908087f4908086f888a08387f49081bff4908087f4908b88f4908086f888a08387f4908287f4908087f4908b88f4908086f888a08387f4908283f49081bff4908087f4908abdf4908086f888a08387f49081bff4908087f4908086f888a08387f4908281f4908087f4908086f888a08387f49081bff4908087f4908b88f4908086f888a08387f490828bf4908087f4908b88f4908086f888a08387f4908280f4908087f4908abdf4908086f888a08387f49081bff4908087f4908086f888a08387f4908281f4908087f4908086f888a08387f49081bff4908087f4908b88f4908086f888a08387f49081bff4908087f4908485f4908883f49088b0f4909e88";
 
 fn main() -> Result<()> {
+    ensure_pre_asset_bundle_rsrc()?;
     let args: Vec<String> = env::args().collect();
     let out_dir = PathBuf::from(args.get(1).context("Missing out_dir")?);
     let commit_sha = args.get(2).context("Missing commit_sha")?;
