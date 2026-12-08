@@ -2253,6 +2253,8 @@ v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
         const capU128ListRes/wm queryWatermark /outerCli.
         set /outerCli field /wm cli:.
         if and field /wm ok: } gt len field /wm ids: } } u64:0
+            : Reason for fallback: u128:0 is the absent-watermark
+            : sentinel checked below for synthetic graphs.
             set /outerMax
                 unwrapOr get field /wm ids: } u64:0 } u128:0.
     if

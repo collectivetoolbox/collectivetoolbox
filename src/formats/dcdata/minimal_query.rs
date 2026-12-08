@@ -127,6 +127,9 @@ fn resolve_relationship_verb(
             if matches_rel
                 && let Ok(cid) = cur.to_global_id()
             {
+                // Reason for fallback: When no equivalent relationship verb has
+                // been recorded yet, the first matching candidate initializes
+                // the running minimum.
                 best = Some(best.map_or(cid, |prev| prev.min(cid)));
             }
             if let Some(objs) =
