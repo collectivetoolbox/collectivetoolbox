@@ -7636,16 +7636,38 @@ pub fn run_graph_stager_dc_2608_with_quota(
     const BOOTSTRAP_DC_2608_MAX_STEP_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
     const BOOTSTRAP_DC_2608_MAX_SESSION_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
 
-    if let Some(doc) = run_graph_stager_dcs_routine_with_quota(
-        ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM,
-        call_tokens,
-        resolver,
-        shared_quota.clone(),
-    )? {
-        return Ok(Some(doc));
-    }
-    if resolver.seed_graph().is_none() {
+    const FIRST_STAGER_DC_2608_PIN_NODE_ID: u128 = 8_589_993_123;
+
+    let Some(sg) = resolver.seed_graph() else {
         return Ok(None);
+    };
+    let dc2608 = ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM;
+    if sg
+        .system_block_most_recent_node_id()
+        .is_none_or(|pin| pin >= FIRST_STAGER_DC_2608_PIN_NODE_ID)
+    {
+        if let Some(wasm_shorthands) =
+            resolver.resolve_wasm_definition_tokens(dc2608.to_u128())
+        {
+            let output = run_graph_wasm_tokens_on_dc_slice_with_quota(
+                wasm_shorthands,
+                call_tokens,
+                resolver,
+                shared_quota,
+            )?;
+            if let Some(err_msg) =
+                decode_dc_error_record_if_present(&output, resolver)?
+            {
+                bail!("Dc 2608 Convert Dc string to WASM failed: {err_msg}");
+            }
+            return Ok(Some(output));
+        }
+        return run_graph_stager_dcs_routine_with_quota(
+            dc2608,
+            call_tokens,
+            resolver,
+            shared_quota,
+        );
     }
 
     let boot_res = pre_dc_2608_bootstrap_syntax_resolver()?;

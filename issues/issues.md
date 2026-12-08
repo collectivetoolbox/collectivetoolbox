@@ -364,3 +364,4 @@ Maybe it could print the surrounding area, like Rust does.
 
 - Lot of bare Dc-number-as-integer in StageL/R code. Should use same const generator to a module as dc.generated.rs, but to a generated StageL/R module, and then import them.
 
+- `cons`

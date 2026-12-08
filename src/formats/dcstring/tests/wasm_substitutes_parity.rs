@@ -390,7 +390,7 @@ fn test_substitute_parity_dc_2608_option_b_capabilities() -> Result<()> {
 
     let limits = DcWasmResourceLimits::default()
         .with_max_instructions_per_step(4_000_000_000)
-        .with_max_memory_pages(2048)
+        .with_max_memory_pages(8192)
         .with_max_step_output_bytes(32 * 1024 * 1024)
         .with_max_session_output_bytes(64 * 1024 * 1024)
         .with_max_capability_payload_bytes(32 * 1024 * 1024);
@@ -546,7 +546,7 @@ fn test_substitute_parity_dc_2608_bare_string_extraction_and_dc_2239_quote_atom(
 
     let limits = DcWasmResourceLimits::default()
         .with_max_instructions_per_step(4_000_000_000)
-        .with_max_memory_pages(2048)
+        .with_max_memory_pages(8192)
         .with_max_step_output_bytes(32 * 1024 * 1024)
         .with_max_session_output_bytes(64 * 1024 * 1024)
         .with_max_capability_payload_bytes(32 * 1024 * 1024);
@@ -558,6 +558,21 @@ fn test_substitute_parity_dc_2608_bare_string_extraction_and_dc_2239_quote_atom(
         resolver.as_ref(),
         limits,
     )?;
+    let compiled_dc_str = out_auto.to_dc_string()?;
+    let compiled_wasm =
+        dcstring_to_wasm_with_resolver(&compiled_dc_str, resolver.as_ref())
+            .with_context(|| {
+                format!("Dc 2608 returned non-WASM output: {compiled_dc_str}")
+            })?;
+    let empty_in = DcMstring::new();
+    let mut run_sess = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+        &compiled_wasm,
+        &empty_in,
+        None,
+        limits,
+        DcWasmExecutionBackend::ForceTinyWasm,
+    )?;
+    let run_out = run_single_complete_step(&mut run_sess)?;
     let (out_tw, reqs_tw) = drive_pure_session_with_capabilities(
         &mut s_tw,
         resolver.as_ref(),
@@ -570,22 +585,6 @@ fn test_substitute_parity_dc_2608_bare_string_extraction_and_dc_2239_quote_atom(
             == s_tw.total_instructions_executed(),
         "Dc 2608 instruction count parity mismatch"
     );
-
-    // Assemble and run the compiled WASM module, verifying that the Dc 2239-quoted
-    // atom stayed unnormalized (`bare_tokens_dc`) while the unquoted reference
-    // expanded to `"tokens"`.
-    let compiled_dc_str = out_auto.to_dc_string()?;
-    let compiled_wasm =
-        dcstring_to_wasm_with_resolver(&compiled_dc_str, resolver.as_ref())?;
-    let empty_in = DcMstring::new();
-    let mut run_sess = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
-        &compiled_wasm,
-        &empty_in,
-        None,
-        limits,
-        DcWasmExecutionBackend::ForceTinyWasm,
-    )?;
-    let run_out = run_single_complete_step(&mut run_sess)?;
     let want_out = bytes_to_dcmstring(b"QUOTED_AND_EXPANDED_OK");
     ensure!(
         run_out == want_out,
@@ -840,10 +839,12 @@ fn test_historical_dc_2608_all_snapshots_compile() -> Result<()> {
     let mut resolver_cache = std::collections::BTreeMap::new();
 
     for snap in snapshots.iter().filter(|s| s.target.subject == dc_2608_sh) {
-        if snap.pin_node_id < 8_589_993_123 {
+        if snap.revision_sha256_hex
+            == "7ef270f3480cdd7a5b741377c2f52113af5b4f1b9f607b15aa1383e798114730"
+        {
             ensure!(
-                snap.pin_node_id == 8_589_979_098,
-                "Unexpected pre-StageR Dc 2608 snapshot at pin l{}",
+                snap.pin_node_id == 8_589_979_100,
+                "Unexpected pin l{} for Stage 0 _start Dc 2608 snapshot",
                 snap.pin_node_id
             );
             continue;

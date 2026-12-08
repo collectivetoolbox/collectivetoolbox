@@ -401,22 +401,21 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
         head_pin >= PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID,
         "HEAD watermark l{head_pin} is older than PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID l{PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID}"
     );
-    let full_history_sg =
-        SeedGraphIndex::load_at_most_recent_from_asset_bundle(head_pin)?;
-
     let boot_res =
         syntax_resolver_at_most_recent(PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID)?;
-
-    // Build an extended in-memory System graph with two synthetic revisions above HEAD:
-    // - Revision `pin_v1` adds a `[Dc 302 262 1927]` converter emitting `"V1"`.
-    // - Revision `pin_v2 > pin_v1` adds a preferred `[Dc 302 262 1927]` converter emitting `"V2"`
-    //   AND supersedes `Dc 2608` at `pin_v2` with a sentinel `.WASM` routine emitting `"FUTURE_DRIFT"`,
-    //   proving both:
-    //   (a) nested `Dc 1938` inside an outer document pinned at `pin_v1` runs `pin_v1`'s `Dc 2608`
-    //       (NOT `pin_v2`/HEAD's sentinel!) and rejects `pin_v2 > pin_v1`, and
-    //   (b) pre-StageR-`Dc 2608` pins (`< l8589993123`) evaluated against `pin_v1` or `pin_v2`
-    //       bootstrap strictly through frozen `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`, never `pin_v2`!
-    let mut nodes = full_history_sg.nodes().to_vec();
+    // `load_at_most_recent_from_asset_bundle(head_pin)` shortcuts to `shared()`
+    // (active-only split bundle without superseded historical nodes), so load
+    // `head_pin - 1` (`active + history`) and append the `head_pin` node(s) from
+    // `shared_sg` so synthetic future graphs retain full historical replay data.
+    let history_prefix_sg = SeedGraphIndex::load_at_most_recent_from_asset_bundle(
+        head_pin.saturating_sub(1),
+    )?;
+    let mut nodes = history_prefix_sg.nodes().to_vec();
+    for n in shared_sg.nodes() {
+        if n.id >= head_pin {
+            nodes.push(n.clone());
+        }
+    }
     let mut next_id = head_pin.saturating_add(1);
     macro_rules! alloc_node {
         ($tokens:expr) => {{
@@ -622,7 +621,7 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     //    and replace `Dc 2608` with `.WASM` `sentinel_2608` (emitting `"X"`) at `pin_v3`.
     let dc2608_sh =
         DcShorthand::from_global_id(DC_CONVERT_DC_STRING_TO_WASM.to_u128());
-    for pred in [611u32, 613, 614] {
+    for pred in [611u32, 571, 614] {
         for entry in sg_v2_conv
             .get_multi_properties(dc2608_sh, DcShorthand::Short(pred))
         {
