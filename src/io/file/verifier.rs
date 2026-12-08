@@ -478,14 +478,23 @@ pub fn has_cache_flush_privileges() -> bool {
 /// Audits a materialized filesystem entry at `path` against an `expected` `FileEntity` definition,
 /// returning both detected discrepancies and a count of differences that were ignored due to
 /// best-effort tolerance or ignore options.
-#[expect(
-    clippy::too_many_lines,
-    reason = "Comprehensive audit of all entity attributes, hashes, streams, and extents"
-)]
 pub fn audit_entity_detailed(
     path: &Path,
     expected: &FileEntity,
     options: &EntityAuditOptions,
+) -> Result<(Vec<DiffKind>, IgnoredDifferences)> {
+    audit_entity_detailed_with_snapshot(path, expected, options, None)
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "Comprehensive audit of all entity attributes, hashes, streams, and extents"
+)]
+fn audit_entity_detailed_with_snapshot(
+    path: &Path,
+    expected: &FileEntity,
+    options: &EntityAuditOptions,
+    snapshot: Option<&crate::payload::SourceSnapshot>,
 ) -> Result<(Vec<DiffKind>, IgnoredDifferences)> {
     #[cfg(not(any(unix, windows)))]
     anyhow::ensure!(
@@ -897,11 +906,12 @@ pub fn audit_entity_detailed(
                     }
                     Some(cur)
                 });
-            if crate::apple_double::join_apple_double_or_single(
+            if crate::apple_double::join_apple_double_or_single_captured(
                 &mut check_entity,
                 path,
                 base_dir,
                 &all_apple_opts,
+                snapshot,
             )
             .is_ok()
             {
@@ -1480,6 +1490,29 @@ pub fn verify_materialized_entity_ext(
     check_ctime: bool,
     check_birthtime: bool,
 ) -> Result<()> {
+    verify_captured_source_entity_ext(
+        dest_path,
+        entity,
+        None,
+        strict_lossless,
+        check_atime,
+        check_ctime,
+        check_birthtime,
+    )
+}
+
+/// Verifies a source or materialized entity while binding any captured
+/// [`crate::payload::SourceSnapshot`] so alongside companion reads update
+/// dependency timestamp cleanup tracking on strict-`atime` filesystems.
+pub fn verify_captured_source_entity_ext(
+    dest_path: &Path,
+    entity: &FileEntity,
+    snapshot: Option<&crate::payload::SourceSnapshot>,
+    strict_lossless: bool,
+    check_atime: bool,
+    check_ctime: bool,
+    check_birthtime: bool,
+) -> Result<()> {
     let mut options = EntityAuditOptions::default();
     options.drop_caches = true;
     options.check_sparse = true;
@@ -1488,7 +1521,9 @@ pub fn verify_materialized_entity_ext(
     options.ignore_atime = !check_atime;
     options.best_effort = !strict_lossless;
 
-    let diffs = audit_entity(dest_path, entity, &options)?;
+    let (diffs, _) = audit_entity_detailed_with_snapshot(
+        dest_path, entity, &options, snapshot,
+    )?;
     for difference in &diffs {
         if strict_lossless {
             let symlink_ts_unmodifiable = entity.is_symlink()

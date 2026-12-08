@@ -107,6 +107,12 @@ impl CapturedTree {
         self.snapshots.push(snapshot.clone());
     }
 
+    pub fn snapshot_for_path(&self, path: &Path) -> Option<&SourceSnapshot> {
+        self.snapshots
+            .iter()
+            .find(|snapshot| snapshot.path() == path)
+    }
+
     pub fn validate(&self) -> Result<()> {
         for snapshot in &self.snapshots {
             snapshot.retain_changes(snapshot.validate()?)?;

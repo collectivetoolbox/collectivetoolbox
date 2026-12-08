@@ -1440,6 +1440,33 @@ pub fn capture_native_metadata(
             values
                 .insert(name.to_owned(), NativeMetadataValue::Unsigned(value));
         }
+        #[cfg(any(
+            target_vendor = "apple",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd",
+            target_os = "dragonfly"
+        ))]
+        {
+            #[cfg(target_vendor = "apple")]
+            use std::os::darwin::fs::MetadataExt as BsdMetadataExt;
+            #[cfg(target_os = "dragonfly")]
+            use std::os::dragonfly::fs::MetadataExt as BsdMetadataExt;
+            #[cfg(target_os = "freebsd")]
+            use std::os::freebsd::fs::MetadataExt as BsdMetadataExt;
+            #[cfg(target_os = "netbsd")]
+            use std::os::netbsd::fs::MetadataExt as BsdMetadataExt;
+            #[cfg(target_os = "openbsd")]
+            use std::os::openbsd::fs::MetadataExt as BsdMetadataExt;
+
+            let generation = BsdMetadataExt::st_gen(meta);
+            if generation != 0 {
+                values.insert(
+                    "inode_generation".to_owned(),
+                    NativeMetadataValue::Unsigned(u64::from(generation)),
+                );
+            }
+        }
     }
     #[cfg(windows)]
     {

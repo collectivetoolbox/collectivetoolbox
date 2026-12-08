@@ -323,5 +323,6 @@ pub use verifier::{
     DiffKind, EntityAuditOptions, IgnoredDifferences, StreamDiffKind,
     audit_entity, audit_entity_detailed, evict_fd_cache,
     has_cache_flush_privileges, hex_encode, try_drop_system_caches,
-    verify_materialized_entity, verify_materialized_entity_ext,
+    verify_captured_source_entity_ext, verify_materialized_entity,
+    verify_materialized_entity_ext,
 };

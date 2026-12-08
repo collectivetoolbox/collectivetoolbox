@@ -609,6 +609,12 @@ impl SourceSnapshot {
         })
     }
 
+    /// Returns the captured filesystem path.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// Returns true when metadata drift is permitted under best-effort policy.
     pub fn is_best_effort(&self) -> bool {
         self.best_effort

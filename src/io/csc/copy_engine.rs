@@ -43,7 +43,8 @@ use ctb_io::file::payload::{Extent, PayloadSource};
 use ctb_io::file::sandboxable_dir::SandboxableDir;
 use ctb_io::file::streams::write_streams;
 use ctb_io::file::verifier::{
-    try_drop_system_caches, verify_materialized_entity_ext,
+    try_drop_system_caches, verify_captured_source_entity_ext,
+    verify_materialized_entity_ext,
 };
 use ctb_io::file::{query_block_device_size, verify_directory_filenames_exact};
 use std::io::{Read, Seek, SeekFrom};
@@ -1241,9 +1242,10 @@ pub fn execute_copy_pipeline(
             let is_special_as_regular = false;
 
             if !is_special_as_regular {
-                if let Err(e) = verify_materialized_entity_ext(
+                if let Err(e) = verify_captured_source_entity_ext(
                     src_path,
                     entity,
+                    captured_tree.snapshot_for_path(src_path),
                     strict_lossless,
                     check_atime,
                     args.should_check_ctime(),
@@ -2250,6 +2252,47 @@ fn is_verified_resumed_destination_entry(
     .is_ok()
 }
 
+fn canonicalize_preserving_missing_or_leaf(
+    path: &Path,
+    preserve_leaf: bool,
+) -> Result<PathBuf> {
+    if !preserve_leaf {
+        if let Ok(canonical) = std::fs::canonicalize(path) {
+            return Ok(canonical);
+        }
+    }
+    let abs = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .context("Failed to read current working directory")?
+            .join(path)
+    };
+    let mut suffix: Vec<std::ffi::OsString> = Vec::new();
+    let mut cur = abs.as_path();
+    loop {
+        if (!preserve_leaf || !suffix.is_empty())
+            && let Ok(mut canonical_base) = std::fs::canonicalize(cur)
+        {
+            for comp in suffix.into_iter().rev() {
+                canonical_base.push(comp);
+            }
+            return Ok(canonical_base);
+        }
+        let Some(name) = cur.file_name() else {
+            return std::fs::canonicalize(cur).with_context(|| {
+                format!("Failed to canonicalize path {}", path.display())
+            });
+        };
+        suffix.push(name.to_os_string());
+        // Reason for fallback: relative or root-adjacent path with empty parent resolves to current directory "."
+        cur = cur
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+    }
+}
+
 pub(crate) fn compute_journal_relative_path(
     journal_dest: &Path,
     dest_path: &Path,
@@ -2270,16 +2313,32 @@ pub(crate) fn compute_journal_relative_path(
     if let Ok(rel) = dest_path.strip_prefix(journal_dest) {
         return Ok(rel.to_path_buf());
     }
+    if norm_journal.is_relative()
+        && dest_path.is_absolute()
+        && let Ok(cwd) = std::env::current_dir()
+        && let Ok(rel) = dest_path.strip_prefix(cwd.join(norm_journal))
+    {
+        return Ok(rel.to_path_buf());
+    }
 
     let canonical_root =
-        std::fs::canonicalize(journal_dest).with_context(|| {
-            format!(
-                "Failed to resolve journal destination {}",
-                journal_dest.display()
-            )
-        })?;
-    let relative =
-        dest_path.strip_prefix(&canonical_root).with_context(|| {
+        canonicalize_preserving_missing_or_leaf(journal_dest, false)
+            .with_context(|| {
+                format!(
+                    "Failed to resolve journal destination {}",
+                    journal_dest.display()
+                )
+            })?;
+    if let Ok(relative) = dest_path.strip_prefix(&canonical_root) {
+        return Ok(relative.to_path_buf());
+    }
+    let canonical_dest =
+        canonicalize_preserving_missing_or_leaf(dest_path, true).with_context(
+            || format!("Failed to resolve journal entry {}", dest_path.display()),
+        )?;
+    let relative = canonical_dest
+        .strip_prefix(&canonical_root)
+        .with_context(|| {
             format!(
                 "Journal entry {} is outside destination {}",
                 dest_path.display(),
@@ -3090,6 +3149,36 @@ mod tests {
             ToolResult::Immediate { exit_code, .. } => assert_eq!(exit_code, 0),
             _ => panic!("Expected immediate verification result"),
         }
+    }
+
+    #[cfg(unix)]
+    #[crate::ctb_test]
+    fn test_compute_journal_relative_path_handles_symlinked_ancestor_and_dangling_leaf()
+    -> Result<()> {
+        let temp = tempdir()?;
+        let private_tmp = temp.path().join("private_tmp");
+        let symlink_tmp = temp.path().join("tmp");
+        fs::create_dir(&private_tmp)?;
+        std::os::unix::fs::symlink(&private_tmp, &symlink_tmp)?;
+
+        let real_dest = private_tmp.join("job/destination");
+        fs::create_dir_all(&real_dest)?;
+        let symlink_dest = symlink_tmp.join("job/destination");
+        let dangling_leaf = symlink_dest.join("dangling_link");
+        std::os::unix::fs::symlink("nonexistent_target", &dangling_leaf)?;
+
+        assert_eq!(
+            compute_journal_relative_path(&real_dest, &dangling_leaf)?,
+            Path::new("dangling_link")
+        );
+        assert_eq!(
+            compute_journal_relative_path(
+                &symlink_dest,
+                &real_dest.join("nested/uncreated.bin")
+            )?,
+            Path::new("nested/uncreated.bin")
+        );
+        Ok(())
     }
 
     #[cfg(unix)]

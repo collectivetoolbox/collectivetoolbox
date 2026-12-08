@@ -1085,6 +1085,28 @@ pub(crate) fn execute_journaled_source_deletion(
     Ok(())
 }
 
+fn has_matching_inode_generation(
+    actual: &ctb_io::file::FileMetadata,
+    expected: &ctb_io::file::FileMetadata,
+) -> bool {
+    use ctb_io::file::metadata::NativeMetadataValue;
+    if let (Some(actual_native), Some(expected_native)) =
+        (actual.native.as_ref(), expected.native.as_ref())
+        && let (
+            Some(NativeMetadataValue::Unsigned(actual_gen)),
+            Some(NativeMetadataValue::Unsigned(expected_gen)),
+        ) = (
+            actual_native.values.get("inode_generation"),
+            expected_native.values.get("inode_generation"),
+        )
+        && *actual_gen != 0
+        && *expected_gen != 0
+    {
+        return actual_gen == expected_gen;
+    }
+    true
+}
+
 fn verify_source_identity(source: &Path, expected: &FileEntity) -> Result<()> {
     let actual = FileEntity::from_filesystem_metadata_only(source, None)?;
     match (&actual.identity.origin, &expected.identity.origin) {
@@ -1107,6 +1129,11 @@ fn verify_source_identity(source: &Path, expected: &FileEntity) -> Result<()> {
             source.display()
         ),
     }
+    anyhow::ensure!(
+        has_matching_inode_generation(&actual.metadata, &expected.metadata),
+        "Source entry was replaced (inode generation changed): {}",
+        source.display()
+    );
     Ok(())
 }
 #[cfg(test)]
@@ -1693,6 +1720,81 @@ mod tests {
                 .map(|r| r.disposition),
             Some(MoveSourceDisposition::Renamed)
         );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_verify_source_identity_rejects_reused_inode_with_different_generation()
+    -> Result<()> {
+        use ctb_io::file::metadata::{NativeMetadata, NativeMetadataValue};
+        let temp = tempdir()?;
+        let file = temp.path().join("reused_inode.txt");
+        fs::write(&file, b"payload")?;
+        let mut expected =
+            FileEntity::from_filesystem_metadata_only(&file, None)?;
+        verify_source_identity(&file, &expected)?;
+
+        let actual_gen = expected
+            .metadata
+            .native
+            .as_ref()
+            .and_then(|n| match n.values.get("inode_generation") {
+                Some(NativeMetadataValue::Unsigned(g)) if *g != 0 => Some(*g),
+                _ => None,
+            });
+        if let Some(g) = actual_gen {
+            expected
+                .metadata
+                .native
+                .get_or_insert_with(|| NativeMetadata {
+                    source_os: ctb_io::file::OsFamily::CURRENT,
+                    values: std::collections::BTreeMap::new(),
+                })
+                .values
+                .insert(
+                    "inode_generation".to_owned(),
+                    NativeMetadataValue::Unsigned(g.wrapping_add(1).max(1)),
+                );
+            let err = verify_source_identity(&file, &expected)
+                .expect_err("Mismatched inode_generation must be rejected");
+            assert!(
+                format!("{err:#}").contains("inode generation changed"),
+                "Unexpected error: {err:#}"
+            );
+        }
+
+        let mut meta_a = expected.metadata.clone();
+        let mut meta_b = expected.metadata.clone();
+        for (gen_a, gen_b, should_match) in
+            [(41_u64, 41_u64, true), (42, 41, false), (0, 41, true)]
+        {
+            meta_a
+                .native
+                .get_or_insert_with(|| NativeMetadata {
+                    source_os: ctb_io::file::OsFamily::CURRENT,
+                    values: std::collections::BTreeMap::new(),
+                })
+                .values
+                .insert(
+                    "inode_generation".to_owned(),
+                    NativeMetadataValue::Unsigned(gen_a),
+                );
+            meta_b
+                .native
+                .get_or_insert_with(|| NativeMetadata {
+                    source_os: ctb_io::file::OsFamily::CURRENT,
+                    values: std::collections::BTreeMap::new(),
+                })
+                .values
+                .insert(
+                    "inode_generation".to_owned(),
+                    NativeMetadataValue::Unsigned(gen_b),
+                );
+            assert_eq!(
+                has_matching_inode_generation(&meta_a, &meta_b),
+                should_match
+            );
+        }
         Ok(())
     }
 }

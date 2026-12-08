@@ -1252,6 +1252,22 @@ static int ctb_pre_darwin8_dev_is_hfs(int32_t dev) {
     return is_hfs;
 }
 
+static int ctb_is_pre_darwin8_non_hfs(int32_t dev) {
+    static int volatile s_has_xattr = 0;
+    int hx = __atomic_load_n(&s_has_xattr, __ATOMIC_RELAXED);
+    if (hx == 0) {
+        static void *volatile s_gx = 0;
+        hx = (ctb_lookup_libsystem(&s_gx, "getxattr") != 0) ? 1 : -1;
+        __atomic_store_n(&s_has_xattr, hx, __ATOMIC_RELEASE);
+    }
+    if (hx > 0) {
+        /* Darwin 8+ (10.4+) supports `FSOPT_NOFOLLOW` in `setattrlist` and
+         * rejects non-HFS volumes cleanly in the kernel. */
+        return 0;
+    }
+    return !ctb_pre_darwin8_dev_is_hfs(dev);
+}
+
 static void ctb_normalize_pre_darwin8_hfs_stat(struct ctb_stat_inode64 *dst) {
     /*
      * Pre-Darwin-8 (Mac OS X 10.0–10.3.9) HFS+ stores 1-second catalog
@@ -2323,6 +2339,64 @@ int symlinkat(const char *target, int newdirfd, const char *linkpath) {
     return symlink(target, resolved);
 }
 
+int link(const char *path1, const char *path2) {
+    typedef int (*fn_t)(const char *, const char *);
+    typedef int (*open_fn)(const char *, int, ...);
+    static void *volatile s_fn = 0;
+    static void *volatile s_op = 0;
+    static int volatile s_has_futimes = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "link");
+    if (native == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    int rc = CTB_DARWIN_CALL2(int, native, path1, path2);
+    if (rc != 0 || path2 == 0) {
+        return rc;
+    }
+    int hf = __atomic_load_n(&s_has_futimes, __ATOMIC_RELAXED);
+    if (hf == 0) {
+        static void *volatile s_ft = 0;
+        hf = (ctb_lookup_libsystem(&s_ft, "futimes") != 0) ? 1 : -1;
+        __atomic_store_n(&s_has_futimes, hf, __ATOMIC_RELEASE);
+    }
+    if (hf < 0) {
+        /*
+         * Pre-Darwin-6 (`xnu-103` / Mac OS X 10.0–10.1) HFS+ `hfs_vnop_link`
+         * when adding a 3rd+ link to an existing indirect node sets lazy
+         * `C_UPDATE | C_CHANGE` flags on the target parent directory cnode
+         * without materializing `c_mtime`/`c_ctime` for `stat`/`lstat` until
+         * `hfs_fsync`/`hfs_update` runs. Flush the parent directory vnode now
+         * so post-`link()` `stat()` immediately observes the updated directory
+         * timestamps as required by POSIX.
+         */
+        int saved_err = errno;
+        char parent[PATH_MAX];
+        const char *slash = strrchr(path2, '/');
+        const char *dir_path = ".";
+        if (slash != 0) {
+            size_t dir_len = (slash == path2) ? 1u : (size_t)(slash - path2);
+            if (dir_len < sizeof(parent)) {
+                memcpy(parent, path2, dir_len);
+                parent[dir_len] = '\0';
+                dir_path = parent;
+            }
+        }
+        open_fn rop = (open_fn)ctb_lookup_libsystem(&s_op, "open");
+        if (rop != 0) {
+            int dfd = CTB_DARWIN_CALL3(int, rop, dir_path, O_RDONLY, 0);
+            if (dfd >= 0) {
+                if (fsync(dfd) != 0) {
+                    sync();
+                }
+                (void)ctb_raw_close(dfd);
+            }
+        }
+        errno = saved_err;
+    }
+    return 0;
+}
+
 int linkat(
     int olddirfd,
     const char *oldpath,
@@ -2667,6 +2741,12 @@ int utimensat(
         }
         if (!S_ISLNK(cur.st_mode)) {
             return utimes(resolved, tv);
+        }
+        if (ctb_is_pre_darwin8_non_hfs(cur.st_dev)) {
+            /* Pre-Darwin-8 non-HFS volumes (e.g. Rhapsody 5.3 UFS) lack
+             * `lutimes` and `FSOPT_NOFOLLOW` `setattrlist` support. */
+            errno = ENOTSUP;
+            return -1;
         }
         struct ctb_attrlist al;
         struct {
@@ -4968,6 +5048,12 @@ int32_t SecTrustSettingsCopyTrustSettings(
  * 15. Remaining 10.5+ BSD Syscall & Fortify/SSP Helpers                      *
  * ========================================================================== */
 
+static int ctb_resolve_verified_fd_path(
+    int fd,
+    char out_path[PATH_MAX],
+    struct ctb_stat_inode64 *out_st
+);
+
 int fsetattrlist(
     int fd,
     void *attrList,
@@ -5028,17 +5114,14 @@ int fsetattrlist(
         return futimes(fd, tv);
     }
     char pathbuf[PATH_MAX];
-    if (ctb_get_fd_path(fd, pathbuf) != 0) {
-        return -1;
-    }
     struct ctb_stat_inode64 fd_st;
-    struct ctb_stat_inode64 path_st;
-    if (ctb_fstat_inode64(fd, &fd_st) != 0 ||
-        ctb_lstat_inode64(pathbuf, &path_st) != 0) {
+    if (ctb_resolve_verified_fd_path(fd, pathbuf, &fd_st) != 0) {
         return -1;
     }
-    if (fd_st.st_dev != path_st.st_dev || fd_st.st_ino != path_st.st_ino) {
-        errno = ENOENT;
+    if (ctb_is_pre_darwin8_non_hfs(fd_st.st_dev)) {
+        /* Pre-Darwin-8 non-HFS volumes lack `fsetattrlist` and
+         * `FSOPT_NOFOLLOW` `setattrlist` support. */
+        errno = ENOTSUP;
         return -1;
     }
     return setattrlist(pathbuf, attrList, attrBuf, attrBufSize, options | CTB_FSOPT_NOFOLLOW);
@@ -5163,6 +5246,68 @@ int lutimes(const char *path, const struct timeval tv[2]) {
     ts[1].tv_sec = tv[1].tv_sec;
     ts[1].tv_nsec = (long)tv[1].tv_usec * 1000L;
     return utimensat(CTB_AT_FDCWD, path, ts, CTB_AT_SYMLINK_NOFOLLOW);
+}
+
+int setsockopt(
+    int socket_fd,
+    int level,
+    int option_name,
+    const void *option_value,
+    uint32_t option_len
+) {
+    typedef int (*fn_t)(int, int, int, const void *, uint32_t);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "setsockopt");
+    if (native == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    int saved_err = errno;
+    int rc = CTB_DARWIN_CALL5(
+        int,
+        native,
+        socket_fd,
+        level,
+        option_name,
+        option_value,
+        option_len
+    );
+    /*
+     * `SO_NOSIGPIPE` (`0x1022` at `SOL_SOCKET` `0xffff`) was introduced in
+     * Mac OS X 10.2 Jaguar (`Darwin 6`). Pre-10.2 kernels (`Darwin 1.2` and
+     * `Rhapsody 5.3`) return `ENOPROTOOPT` (42), causing Rust `std` Unix
+     * domain socket creation to abort even though Rust `std` already masks
+     * `SIGPIPE` to `SIG_IGN` at process startup.
+     */
+    if (rc == -1 && level == 0xffff && option_name == 0x1022
+        && (errno == ENOPROTOOPT || errno == EINVAL)) {
+        errno = saved_err;
+        return 0;
+    }
+    return rc;
+}
+
+int setgroups(int ngroups, const gid_t *gidset) {
+    typedef int (*fn_t)(int, const gid_t *);
+    static void *volatile s_fn = 0;
+    fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "setgroups");
+    if (native == 0) {
+        errno = ENOSYS;
+        return -1;
+    }
+    int rc = CTB_DARWIN_CALL2(int, native, ngroups, gidset);
+    /*
+     * 4.4BSD / Rhapsody 5.3 / early XNU (`kern_prot.c`) rejects
+     * `setgroups(0, NULL)` with `EINVAL` (`gidsetsize < 1`). Rust `std`
+     * `CommandExt::uid().gid()` calls `setgid(gid)` followed by
+     * `setgroups(0, NULL)` to drop supplementary root groups; retry with the
+     * current effective GID as the sole group.
+     */
+    if (rc == -1 && ngroups == 0 && errno == EINVAL) {
+        gid_t egid = getegid();
+        rc = CTB_DARWIN_CALL2(int, native, 1, &egid);
+    }
+    return rc;
 }
 
 struct ctb_sf_hdtr {
@@ -7333,6 +7478,7 @@ static void *ctb_ppc_weak_shim_lookup(const char *symbol) {
     if (strcmp(symbol, "unlinkat") == 0) return (void *)&unlinkat;
     if (strcmp(symbol, "mkdirat") == 0) return (void *)&mkdirat;
     if (strcmp(symbol, "symlinkat") == 0) return (void *)&symlinkat;
+    if (strcmp(symbol, "link") == 0) return (void *)&link;
     if (strcmp(symbol, "linkat") == 0) return (void *)&linkat;
     if (strcmp(symbol, "fchownat") == 0) return (void *)&fchownat;
     if (strcmp(symbol, "fchmodat") == 0) return (void *)&fchmodat;
@@ -7342,6 +7488,8 @@ static void *ctb_ppc_weak_shim_lookup(const char *symbol) {
     if (strcmp(symbol, "utimensat") == 0) return (void *)&utimensat;
     if (strcmp(symbol, "futimes") == 0) return (void *)&futimes;
     if (strcmp(symbol, "lutimes") == 0) return (void *)&lutimes;
+    if (strcmp(symbol, "setsockopt") == 0) return (void *)&setsockopt;
+    if (strcmp(symbol, "setgroups") == 0) return (void *)&setgroups;
     if (strcmp(symbol, "fdopendir") == 0 || strcmp(symbol, "fdopendir$INODE64") == 0) {
         return (void *)&fdopendir;
     }
