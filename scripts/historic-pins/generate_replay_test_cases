@@ -724,17 +724,17 @@ v/l/u8/frameDc203RawBinary l/u8/raw
 v/l/u8/mixBinaryPayloads l/u8/lhs u32/maskAndRot l/u8/rhs
     const u8/mask conv u8: bitAnd /maskAndRot u32:255.
     const u32/rot bitAnd shr /maskAndRot u32:8 } u32:7.
-    let buf/u8/out bufNew u8: u64:32.
+    let buf/u8/outBuf bufNew u8: u64:32.
     let u64/i u64:0.
     while lt /i len /lhs
-        bufPush /out rotl bitXor get /lhs /i } /mask } /rot.
+        bufPush /outBuf rotl bitXor get /lhs /i } /mask } /rot.
         set /i add /i u64:1.
-    bufPush /out u8:193.
+    bufPush /outBuf u8:193.
     let u64/j u64:0.
     while lt /j len /rhs
-        bufPush /out bitXor get /rhs /j } u8:255.
+        bufPush /outBuf bitXor get /rhs /j } u8:255.
         set /j add /j u64:1.
-    bufFreeze /out.
+    bufFreeze /outBuf.
 
 pub v/l/u8/step l/u8/input
     const l/u8/pkt slice /input u64:21 len /input.
@@ -803,21 +803,21 @@ v/l/u8/frameDc203RawBinary l/u8/raw
     concat bufFreeze /hdr } /raw.
 
 v/l/u8/weaveBinaryFrames l/u8/header u64/seed l/u8/body b/appendChecksum
-    let buf/u8/out bufNew u8: u64:32.
+    let buf/u8/outBuf bufNew u8: u64:32.
     let u8/acc conv? u8: bitAnd /seed u64:255 } unwrapOr u8:0.
     : Reason for fallback: `bitAnd /seed u64:255` is always in `0..=255`.
     foreach u8/hb: /header
         const u8/x bitXor /hb /acc.
-        bufPush /out /x.
+        bufPush /outBuf /x.
         set /acc bitXor /x u8:165.
-    bufPush /out u8:254.
+    bufPush /outBuf u8:254.
     foreach u8/bb: /body
         const u8/y bitXor /bb /acc.
-        bufPush /out /y.
+        bufPush /outBuf /y.
         set /acc rotl /y u32:1.
     if /appendChecksum
-        bufPush /out /acc.
-    bufFreeze /out.
+        bufPush /outBuf /acc.
+    bufFreeze /outBuf.
 
 pub v/l/u8/step l/u8/input
     const l/u8/pkt slice? /input u64:21 len /input } unwrapOr b"".
@@ -1572,21 +1572,21 @@ v/l/u8/mixBinaryPayloads l/u8/lhs u32/maskAndRot l/u8/rhs
     do
         let u8/mask conv bitAnd /maskAndRot u32:255 u8.
         let u32/rot bitAnd shr /maskAndRot u32:8 u32:7.
-        let buf/u8/out bufNew u8 u64:32.
+        let buf/u8/outBuf bufNew u8 u64:32.
         let u64/i u64:0.
         while lt /i len /lhs
             do
-                bufPush /out rotl bitXor get /lhs /i /mask /rot.
+                bufPush /outBuf rotl bitXor get /lhs /i /mask /rot.
                 set /i add /i u64:1.
             ::.
-        bufPush /out u8:170.
+        bufPush /outBuf u8:170.
         let u64/j u64:0.
         while lt /j len /rhs
             do
-                bufPush /out bitXor get /rhs /j u8:255.
+                bufPush /outBuf bitXor get /rhs /j u8:255.
                 set /j add /j u64:1.
             ::.
-        bufFreeze /out.
+        bufFreeze /outBuf.
     ::.
 
 v/l/u8/step l/u8/input
