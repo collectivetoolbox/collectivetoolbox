@@ -1,0 +1,11 @@
+{
+  "name": "p3_8589979364_stage0_stagel3_greeting",
+  "commit": "8853f856e3c867d5d08ea12edafa9df27ac49b29",
+  "commit_short": "8853f856e",
+  "commit_date": "2026-11-21",
+  "pin": 8589979364,
+  "evaluation_mode": "dc_2608_wasm",
+  "shared_case_id": "pin_8589979364_stagel3_greeting",
+  "path2_in_graph_narrowing": true,
+  "description": "Cross-commit verification on 8853f856e that earlier Stage 0 pin l8589979364 remained intact while HEAD l8589995915 was broken."
+}

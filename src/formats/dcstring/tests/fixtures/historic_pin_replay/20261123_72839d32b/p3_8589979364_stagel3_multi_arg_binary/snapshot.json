@@ -1,0 +1,12 @@
+{
+  "name": "p3_8589979364_stagel3_multi_arg_binary",
+  "commit": "72839d32b61c3a9f9662a113f89ac65b6d3a4bb5",
+  "commit_short": "72839d32b",
+  "commit_date": "2026-11-23",
+  "pin": 8589979364,
+  "evaluation_mode": "dc_2608_wasm",
+  "shared_case_id": "pin_8589979364_stagel3_multi_arg_binary",
+  "path2_in_graph_narrowing": true,
+  "binary_output_payload_hex": "24bfd22daa7f01fe803c",
+  "description": "Cross-commit verification on 2026-11-23 (72839d32b) of 2026-11-14 l8589979364 multi-argument binary StageL 3 function."
+}

@@ -1,0 +1,11 @@
+{
+  "name": "p3_8589979364_head_stage0_stagel3_greeting",
+  "commit": "d0b04de191da7fb6f41a1a3ea7c1762abde04972",
+  "commit_short": "d0b04de19",
+  "commit_date": "2026-11-14",
+  "pin": 8589979364,
+  "evaluation_mode": "dc_2608_wasm",
+  "shared_case_id": "pin_8589979364_stagel3_greeting",
+  "path2_in_graph_narrowing": true,
+  "description": "First Dc 1938 + Dc 2608 + Stage 0 f1680 StageL 3 pinned WASM commit (2026-11-14, HEAD l8589979364)."
+}

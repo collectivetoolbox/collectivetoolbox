@@ -1,0 +1,11 @@
+{
+  "name": "p4_8589984203_be91a316e_stager3_kernel",
+  "commit": "0fdebaf323253df7ee15a21de7adf34ee904acc0",
+  "commit_short": "0fdebaf32",
+  "commit_date": "2026-11-20",
+  "pin": 8589984203,
+  "evaluation_mode": "dc_2608_wasm",
+  "shared_case_id": "pin_8589984203_stager3_kernel",
+  "path2_in_graph_narrowing": true,
+  "description": "Cross-commit verification on 2026-11-20 (0fdebaf32) of 2026-11-15 l8589984203 StageR 3 example."
+}

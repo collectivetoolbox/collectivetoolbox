@@ -1,0 +1,10 @@
+{
+  "name": "e1_8589979106_declarative_containers_escape",
+  "commit": "72839d32b61c3a9f9662a113f89ac65b6d3a4bb5",
+  "commit_short": "72839d32b",
+  "commit_date": "2026-11-23",
+  "pin": 8589979106,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "description": "Declarative Dc 235..236 container with Dc 255-escaped Dc 236 closer at pin l8589979106."
+}

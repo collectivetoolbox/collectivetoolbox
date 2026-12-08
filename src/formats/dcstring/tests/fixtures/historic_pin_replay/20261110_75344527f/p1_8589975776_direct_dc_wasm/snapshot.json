@@ -1,0 +1,11 @@
+{
+  "name": "p1_8589975776_direct_dc_wasm",
+  "commit": "75344527fbdf33b63e9a689d80d42c9f9e48dc3d",
+  "commit_short": "75344527f",
+  "commit_date": "2026-11-10",
+  "pin": 8589975776,
+  "evaluation_mode": "direct_dc_wasm",
+  "shared_case_id": "pin_8589975776_direct_dc_wasm",
+  "path2_in_graph_narrowing": false,
+  "description": "Cross-commit verification on 2026-11-10 (75344527f) of 2026-11-08 l8589975776 direct Dc-WASM."
+}

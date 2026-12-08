@@ -1,0 +1,11 @@
+{
+  "name": "p2_8589975805_head_self_hosted_lang_say_256",
+  "commit": "75344527fbdf33b63e9a689d80d42c9f9e48dc3d",
+  "commit_short": "75344527f",
+  "commit_date": "2026-11-10",
+  "pin": 8589975805,
+  "evaluation_mode": "navigator_stream_splice",
+  "shared_case_id": "pin_8589975805_self_hosted_lang_say",
+  "path2_in_graph_narrowing": true,
+  "description": "First self-hosted graph .WASM Dc 256 (lang.say with trailing LF) commit (2026-11-10, HEAD l8589975805)."
+}

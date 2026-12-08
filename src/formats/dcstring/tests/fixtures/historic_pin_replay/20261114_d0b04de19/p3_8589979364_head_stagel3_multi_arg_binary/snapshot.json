@@ -1,0 +1,12 @@
+{
+  "name": "p3_8589979364_head_stagel3_multi_arg_binary",
+  "commit": "d0b04de191da7fb6f41a1a3ea7c1762abde04972",
+  "commit_short": "d0b04de19",
+  "commit_date": "2026-11-14",
+  "pin": 8589979364,
+  "evaluation_mode": "dc_2608_wasm",
+  "shared_case_id": "pin_8589979364_stagel3_multi_arg_binary",
+  "path2_in_graph_narrowing": true,
+  "binary_output_payload_hex": "24bfd22daa7f01fe803c",
+  "description": "Multi-argument binary StageL 3 function (l/u8, u32, l/u8) -> l/u8 on 2026-11-14 (d0b04de19, HEAD l8589979364)."
+}

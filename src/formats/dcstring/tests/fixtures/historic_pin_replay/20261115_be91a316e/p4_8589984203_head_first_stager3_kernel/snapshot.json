@@ -1,0 +1,11 @@
+{
+  "name": "p4_8589984203_head_first_stager3_kernel",
+  "commit": "be91a316eb2ba31e536bbf0fb8c3a6682586d78d",
+  "commit_short": "be91a316e",
+  "commit_date": "2026-11-15",
+  "pin": 8589984203,
+  "evaluation_mode": "dc_2608_wasm",
+  "shared_case_id": "pin_8589984203_stager3_kernel",
+  "path2_in_graph_narrowing": true,
+  "description": "First end-to-end StageR 3 (f1681 -> f1680) WASM commit (2026-11-15, HEAD l8589984203)."
+}

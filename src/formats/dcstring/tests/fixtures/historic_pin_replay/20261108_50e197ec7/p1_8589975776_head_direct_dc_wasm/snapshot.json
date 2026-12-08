@@ -1,0 +1,11 @@
+{
+  "name": "p1_8589975776_head_direct_dc_wasm",
+  "commit": "50e197ec7ec4c9cabcc891364ca4dd3a69885daf",
+  "commit_short": "50e197ec7",
+  "commit_date": "2026-11-08",
+  "pin": 8589975776,
+  "evaluation_mode": "direct_dc_wasm",
+  "shared_case_id": "pin_8589975776_direct_dc_wasm",
+  "path2_in_graph_narrowing": false,
+  "description": "Gate 1/2 WASM snapshot isolation commit (2026-11-08, HEAD l8589975776): direct Dc 1927..1928 WASM execution."
+}

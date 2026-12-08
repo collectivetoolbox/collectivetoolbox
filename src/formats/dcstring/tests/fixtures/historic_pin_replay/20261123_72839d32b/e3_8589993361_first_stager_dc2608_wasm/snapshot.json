@@ -1,0 +1,10 @@
+{
+  "name": "e3_8589993361_first_stager_dc2608_wasm",
+  "commit": "72839d32b61c3a9f9662a113f89ac65b6d3a4bb5",
+  "commit_short": "72839d32b",
+  "commit_date": "2026-11-23",
+  "pin": 8589993361,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "description": "Earliest graph-resident StageR Dc 2608 snapshot (pin l8589993361) compiling a Dc 1927..1928 WASM routine."
+}

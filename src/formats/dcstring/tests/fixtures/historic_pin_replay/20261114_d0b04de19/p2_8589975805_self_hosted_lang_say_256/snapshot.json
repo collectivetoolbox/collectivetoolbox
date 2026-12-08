@@ -1,0 +1,11 @@
+{
+  "name": "p2_8589975805_self_hosted_lang_say_256",
+  "commit": "d0b04de191da7fb6f41a1a3ea7c1762abde04972",
+  "commit_short": "d0b04de19",
+  "commit_date": "2026-11-14",
+  "pin": 8589975805,
+  "evaluation_mode": "navigator_stream_splice",
+  "shared_case_id": "pin_8589975805_self_hosted_lang_say",
+  "path2_in_graph_narrowing": true,
+  "description": "Cross-commit verification on 2026-11-14 (d0b04de19) of 2026-11-10 l8589975805 self-hosted Dc 256."
+}

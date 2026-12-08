@@ -1,0 +1,10 @@
+{
+  "name": "e2_8589992884_pre_dc2608_std_stagel3",
+  "commit": "0fdebaf323253df7ee15a21de7adf34ee904acc0",
+  "commit_short": "0fdebaf32",
+  "commit_date": "2026-11-20",
+  "pin": 8589992884,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": false,
+  "description": "Pre-StageR-Dc-2608 StageL 3 document importing std/bytes and std/math at pin l8589992884 on 2026-11-20 (0fdebaf32)."
+}

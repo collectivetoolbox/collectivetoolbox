@@ -1,0 +1,10 @@
+{
+  "name": "e1_8589979106_stage0_wasm",
+  "commit": "0fdebaf323253df7ee15a21de7adf34ee904acc0",
+  "commit_short": "0fdebaf32",
+  "commit_date": "2026-11-20",
+  "pin": 8589979106,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": false,
+  "description": "Stage 0 .WASM routine stamped with Dc 641 l8589979106 compiled and executed on 2026-11-20 (0fdebaf32)."
+}

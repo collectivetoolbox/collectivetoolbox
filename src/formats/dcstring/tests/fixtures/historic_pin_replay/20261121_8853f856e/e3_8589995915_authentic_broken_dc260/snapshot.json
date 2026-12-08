@@ -1,0 +1,11 @@
+{
+  "name": "e3_8589995915_authentic_broken_dc260",
+  "commit": "8853f856e3c867d5d08ea12edafa9df27ac49b29",
+  "commit_short": "8853f856e",
+  "commit_date": "2026-11-21",
+  "pin": 8589995915,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "expected_error_substring": "Expected Dc 261",
+  "description": "Authentic negative replay for commits 0c62a50a4..8853f856e (2026-11-21, pin l8589995915), where unclosed dc:260 interning genuinely broke Dc 2608 until superseded in fe9d129bf."
+}

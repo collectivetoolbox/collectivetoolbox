@@ -369,3 +369,5 @@ Maybe it could print the surrounding area, like Rust does.
 - ctoolbox -h is much slower than build from b1ccf7faa30ff4af3467e5fdd31e99ae41ddf114
 - How will EM3 programs interact with the graph storage? Probably EM3 should hold all the logic for migrations and such in some database-independent way, so that it can hold the logic for indexing, schemas, inferred/derived graph statements from documents, etc. rather than leaving that to the host.
 - Make sure there's some nice way to do a deep copy in EM3.
+- Dithering
+- E2e installer test in VM

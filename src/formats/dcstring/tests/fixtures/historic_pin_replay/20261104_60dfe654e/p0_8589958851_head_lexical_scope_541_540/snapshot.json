@@ -1,0 +1,11 @@
+{
+  "name": "p0_8589958851_head_lexical_scope_541_540",
+  "commit": "60dfe654e2803f4f21f92b4cca293bb3ee7f0cf3",
+  "commit_short": "60dfe654e",
+  "commit_date": "2026-11-04",
+  "pin": 8589958851,
+  "evaluation_mode": "pre_wasm_dcmixed_decode",
+  "shared_case_id": "pin_8589958851_lexical_scope_541_540",
+  "path2_in_graph_narrowing": false,
+  "description": "Oldest pin-system commit (2026-11-04, HEAD l8589958851): Dc 541..542 lexical scope Dc 268 binding and Dc 540 variable evaluation."
+}

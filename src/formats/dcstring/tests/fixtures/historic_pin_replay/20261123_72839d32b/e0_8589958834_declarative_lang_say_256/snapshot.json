@@ -1,0 +1,10 @@
+{
+  "name": "e0_8589958834_declarative_lang_say_256",
+  "commit": "72839d32b61c3a9f9662a113f89ac65b6d3a4bb5",
+  "commit_short": "72839d32b",
+  "commit_date": "2026-11-23",
+  "pin": 8589958834,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "description": "Declarative Dc 235..236 document with pre-Unicode short-Dc Dc 256 lang.say and Dc 255 escape at pin l8589958834."
+}

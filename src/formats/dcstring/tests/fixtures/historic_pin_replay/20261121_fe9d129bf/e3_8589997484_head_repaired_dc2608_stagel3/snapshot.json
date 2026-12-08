@@ -1,0 +1,10 @@
+{
+  "name": "e3_8589997484_head_repaired_dc2608_stagel3",
+  "commit": "fe9d129bf0afce606dcc59e5de235b9d106afd9f",
+  "commit_short": "fe9d129bf",
+  "commit_date": "2026-11-21",
+  "pin": 8589997484,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "description": "Commit fe9d129bf (2026-11-21, HEAD l8589997484, immediately after 8853f856e): repaired interning restores Dc 2608 compilation."
+}

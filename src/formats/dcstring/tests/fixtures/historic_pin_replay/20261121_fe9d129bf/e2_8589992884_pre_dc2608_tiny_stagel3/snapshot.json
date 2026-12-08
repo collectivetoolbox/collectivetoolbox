@@ -1,0 +1,11 @@
+{
+  "name": "e2_8589992884_pre_dc2608_tiny_stagel3",
+  "commit": "fe9d129bf0afce606dcc59e5de235b9d106afd9f",
+  "commit_short": "fe9d129bf",
+  "commit_date": "2026-11-21",
+  "pin": 8589992884,
+  "evaluation_mode": "dc_2608_wasm",
+  "shared_case_id": "pin_8589992884_pre_dc2608_tiny_stagel3",
+  "path2_in_graph_narrowing": true,
+  "description": "Cross-commit verification on fe9d129bf of l8589992884 pre-Dc-2608 StageL 3 pin example."
+}

@@ -1,0 +1,10 @@
+{
+  "name": "e3_8589994087_0fdebaf32_head_stager3_2203",
+  "commit": "72839d32b61c3a9f9662a113f89ac65b6d3a4bb5",
+  "commit_short": "72839d32b",
+  "commit_date": "2026-11-23",
+  "pin": 8589994087,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": false,
+  "description": "StageR 3 module compiled against Dc 2203 graph routines at pin l8589994087."
+}
