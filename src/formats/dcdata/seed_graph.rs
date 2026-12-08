@@ -4022,18 +4022,19 @@ impl SeedGraphIndex {
                         sh_lit_close,
                         false,
                     );
-                } else if lit_is_atom_dc
-                    && let DcShorthand::Long(child_id) = tok
-                    && out.last().copied() == Some(sh(DC_END_TYPE_DEF))
-                    && tokens.get(i.saturating_add(1)) != Some(&sh_lit_close)
-                    && !visiting.contains(&child_id)
-                    && let Some(child_tokens) = lookup(child_id)
-                    && child_tokens == [sh_lit_open, sh_lit_close]
-                {
-                    out.extend_from_slice(child_tokens);
-                    in_lit = false;
-                    lit_is_atom_dc = false;
                 } else {
+                    // Note on historical commit range `0c62a50a4`..`8853f856e`
+                    // (2026-11-21, nodes `l8589994095`..`l8589995915`, repaired
+                    // in the next commit `fe9d129bf` at `l8589997484`):
+                    // `0c62a50a4` interned the trailing `[Dc 260, Dc 261]` of
+                    // `dc:260` (`260 262 640 263 260 261`) into `l8589994151`,
+                    // leaving `260 262 640 263 l8589994151` unclosed. Because
+                    // `0c62a50a4` failed its asset-bundle journal check and
+                    // `8853f856e` genuinely failed `Dc 2608` compilation at
+                    // `l8589995915`, we intentionally do NOT synthesize a
+                    // missing `Dc 261` closer here so historical pin replay at
+                    // `l8589995915` authentically preserves its contemporary
+                    // failure rather than performing an ahistoric repair.
                     out.push(tok);
                 }
                 i = i.saturating_add(1);

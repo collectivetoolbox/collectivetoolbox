@@ -849,6 +849,20 @@ fn test_historical_dc_2608_all_snapshots_compile() -> Result<()> {
             );
             continue;
         }
+        // Historical commits `0c62a50a4`..`8853f856e` (`2026-11-21`, pin `l8589995915`,
+        // superseded in `fe9d129bf` at `l8589997484`) genuinely failed `Dc 2608`
+        // compilation due to unclosed `dc:260` interning and must not have an
+        // ahistoric substitute registered.
+        if snap.revision_sha256_hex
+            == "c8bf5eff930c15ba19169a8e2b8491ed914c47838d64e6f0bd395ad25d89850a"
+        {
+            ensure!(
+                snap.pin_node_id == 8_589_995_915,
+                "Unexpected pin l{} for broken WIP 8853f856e Dc 2608 snapshot",
+                snap.pin_node_id
+            );
+            continue;
+        }
         total = total.saturating_add(1);
         let mut rev_bytes = [0u8; 32];
         for (bi, slot) in rev_bytes.iter_mut().enumerate() {

@@ -2890,6 +2890,42 @@ v/l/l/u128/recordModExternalRefs bundledMod/m l/l/u128/extRefSetIn
             set /extRefSet u128SetInsert /extRefSet /rd.
     /extRefSet.
 
+: Returns true iff any module in `allMods[start..end]` has `nsKey ==
+: ns`.
+: @dc l8590029618
+v/b/hasEarlierSameNsMod l/bundledMod/allMods u64/start u64/end l/u8/ns
+    let u64/p /start.
+    while lt /p /end
+        const b/pMatch
+            match get /allMods /p
+                case some bundledMod/mp:
+                    u8ListEq /ns field /mp nsKey:.
+                case none: false.
+        if /pMatch return true.
+        set /p wrapAdd /p u64:1.
+    false.
+
+: Returns true iff caller module `i` should retain raw dependency edge
+: `e` during combined multi-module emission.
+: @dc l8590029619
+v/b/shouldKeepCallerModEmitEdge l/bundledMod/allMods u64/dCount u64/i
+        l/u8/nsI l/u128/refsI u64/e
+    if lt /e /i } return true.
+    if eq /e /i } return false.
+    const l/u8/nsE
+        match get /allMods /e
+            case some bundledMod/me: field /me nsKey:.
+            case none: b"".
+    const l/u128/locsE
+        match get /allMods /e
+            case some bundledMod/me: field /me localDcs:.
+            case none: l/u128: }.
+    foreach u128/rd: /refsI
+        if listContainsU128 /locsE /rd } return true.
+    if eq len /nsE } u64:0 } return false.
+    if u8ListEq /nsI /nsE } return false.
+    not hasEarlierSameNsMod /allMods /dCount /i /nsE.
+
 : Builds the module dependency adjacency list across `[depsList...,
 : callerMods...]`, keeping direct `refDcs` and non-split `use` edges
 : (such as `f1681`-injected `std/dcmst`) while dropping backward
@@ -2939,43 +2975,13 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
             match get /rawAdj /i
                 case some l/u64/es:
                     foreach u64/e: /es
-                        let b/keep lt /e /i.
-                        if and not /keep } ne /e /i
-                            const l/u8/nsE
-                                match get /allMods /e
-                                    case some bundledMod/me:
-                                        field /me nsKey:.
-                                    case none: b"".
-                            const l/u128/locsE
-                                match get /allMods /e
-                                    case some bundledMod/me:
-                                        field /me localDcs:.
-                                    case none: l/u128: }.
-                            foreach u128/rd: /refsI
-                                if listContainsU128 /locsE /rd
-                                    set /keep true.
-                                    break.
-                            if
-                                and
-                                    not /keep
-                                    and
-                                        gt len /nsE } u64:0
-                                        not u8ListEq /nsI /nsE
-                                let b/hasEarlier false.
-                                let u64/p /dCount.
-                                while lt /p /i
-                                    const b/pMatch
-                                        match get /allMods /p
-                                            case some bundledMod/mp:
-                                                u8ListEq /nsE
-                                                    field /mp nsKey:.
-                                            case none: false.
-                                    if /pMatch
-                                        set /hasEarlier true.
-                                        break.
-                                    set /p wrapAdd /p u64:1.
-                                if not /hasEarlier } set /keep true.
-                        if /keep
+                        if
+                            shouldKeepCallerModEmitEdge /allMods
+                                /dCount
+                                /i
+                                /nsI
+                                /refsI
+                                /e
                             match bufSet /seen /e true
                                 case ok: nop.
                                 case err error/_e: nop.

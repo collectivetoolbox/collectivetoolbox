@@ -2325,6 +2325,54 @@ int mkdirat(int dirfd, const char *path, mode_t mode) {
     return mkdir(resolved, mode);
 }
 
+static void ctb_flush_pre_darwin6_link_parent(const char *target_path) {
+    typedef int (*open_fn)(const char *, int, ...);
+    static void *volatile s_op = 0;
+    static int volatile s_has_futimes = 0;
+    if (target_path == 0) {
+        return;
+    }
+    int hf = __atomic_load_n(&s_has_futimes, __ATOMIC_RELAXED);
+    if (hf == 0) {
+        static void *volatile s_ft = 0;
+        hf = (ctb_lookup_libsystem(&s_ft, "futimes") != 0) ? 1 : -1;
+        __atomic_store_n(&s_has_futimes, hf, __ATOMIC_RELEASE);
+    }
+    if (hf >= 0) {
+        return;
+    }
+    /*
+     * Pre-Darwin-6 (`xnu-103` / Mac OS X 10.0–10.1) HFS+ `hfs_vnop_link` sets
+     * lazy `C_UPDATE | C_CHANGE` flags on the target parent directory cnode
+     * when adding a 3rd+ hard link without materializing `c_mtime`/`c_ctime`
+     * for `stat`/`lstat` until `hfs_fsync`/`hfs_update` runs. Flush the parent
+     * directory vnode synchronously before returning to user space.
+     */
+    int saved_err = errno;
+    char parent[PATH_MAX];
+    const char *slash = strrchr(target_path, '/');
+    const char *dir_path = ".";
+    if (slash != 0) {
+        size_t dir_len = (slash == target_path) ? 1u : (size_t)(slash - target_path);
+        if (dir_len < sizeof(parent)) {
+            memcpy(parent, target_path, dir_len);
+            parent[dir_len] = '\0';
+            dir_path = parent;
+        }
+    }
+    open_fn rop = (open_fn)ctb_lookup_libsystem(&s_op, "open");
+    if (rop != 0) {
+        int dfd = CTB_DARWIN_CALL3(int, rop, dir_path, O_RDONLY, 0);
+        if (dfd >= 0) {
+            if (fsync(dfd) != 0) {
+                sync();
+            }
+            (void)ctb_raw_close(dfd);
+        }
+    }
+    errno = saved_err;
+}
+
 int symlinkat(const char *target, int newdirfd, const char *linkpath) {
     typedef int (*fn_t)(const char *, int, const char *);
     static void *volatile s_fn = 0;
@@ -2341,60 +2389,17 @@ int symlinkat(const char *target, int newdirfd, const char *linkpath) {
 
 int link(const char *path1, const char *path2) {
     typedef int (*fn_t)(const char *, const char *);
-    typedef int (*open_fn)(const char *, int, ...);
     static void *volatile s_fn = 0;
-    static void *volatile s_op = 0;
-    static int volatile s_has_futimes = 0;
     fn_t native = (fn_t)ctb_lookup_libsystem(&s_fn, "link");
     if (native == 0) {
         errno = ENOSYS;
         return -1;
     }
     int rc = CTB_DARWIN_CALL2(int, native, path1, path2);
-    if (rc != 0 || path2 == 0) {
-        return rc;
+    if (rc == 0) {
+        ctb_flush_pre_darwin6_link_parent(path2);
     }
-    int hf = __atomic_load_n(&s_has_futimes, __ATOMIC_RELAXED);
-    if (hf == 0) {
-        static void *volatile s_ft = 0;
-        hf = (ctb_lookup_libsystem(&s_ft, "futimes") != 0) ? 1 : -1;
-        __atomic_store_n(&s_has_futimes, hf, __ATOMIC_RELEASE);
-    }
-    if (hf < 0) {
-        /*
-         * Pre-Darwin-6 (`xnu-103` / Mac OS X 10.0–10.1) HFS+ `hfs_vnop_link`
-         * when adding a 3rd+ link to an existing indirect node sets lazy
-         * `C_UPDATE | C_CHANGE` flags on the target parent directory cnode
-         * without materializing `c_mtime`/`c_ctime` for `stat`/`lstat` until
-         * `hfs_fsync`/`hfs_update` runs. Flush the parent directory vnode now
-         * so post-`link()` `stat()` immediately observes the updated directory
-         * timestamps as required by POSIX.
-         */
-        int saved_err = errno;
-        char parent[PATH_MAX];
-        const char *slash = strrchr(path2, '/');
-        const char *dir_path = ".";
-        if (slash != 0) {
-            size_t dir_len = (slash == path2) ? 1u : (size_t)(slash - path2);
-            if (dir_len < sizeof(parent)) {
-                memcpy(parent, path2, dir_len);
-                parent[dir_len] = '\0';
-                dir_path = parent;
-            }
-        }
-        open_fn rop = (open_fn)ctb_lookup_libsystem(&s_op, "open");
-        if (rop != 0) {
-            int dfd = CTB_DARWIN_CALL3(int, rop, dir_path, O_RDONLY, 0);
-            if (dfd >= 0) {
-                if (fsync(dfd) != 0) {
-                    sync();
-                }
-                (void)ctb_raw_close(dfd);
-            }
-        }
-        errno = saved_err;
-    }
-    return 0;
+    return rc;
 }
 
 int linkat(

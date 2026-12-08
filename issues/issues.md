@@ -367,4 +367,4 @@ Maybe it could print the surrounding area, like Rust does.
 - `cons`
 - Observed e4_72839d32b_head_stager3_2240 appears to contain padding characters in a Dc number
 - ctoolbox -h is much slower than build from b1ccf7faa30ff4af3467e5fdd31e99ae41ddf114
-- How will EM3 programs interact with the graph storage? Probably EM3 should hold all the logic for migrations and such in some database-independent way, so that it can hold the logic for indexing, etc.
+- How will EM3 programs interact with the graph storage? Probably EM3 should hold all the logic for migrations and such in some database-independent way, so that it can hold the logic for indexing, schemas, inferred/derived graph statements from documents, etc. rather than leaving that to the host.

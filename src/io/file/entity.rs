@@ -1344,7 +1344,7 @@ impl FileEntity {
                                     && (after_read.atime() != orig_atime.unix_seconds()
                                         || after_read.atime_nsec() != i64::from(orig_atime.nanoseconds()))
                                 {
-                                    if let Err(error) = filetime::set_file_handle_times(&file, Some(orig_atime), None) {
+                                    if let Err(error) = crate::metadata::restore_open_file_access_time(&file, orig_atime, &sym_meta) {
                                         metadata.push_warning(format!("Failed to restore source timestamps after reading {}: {error}; inspection may have changed source metadata", path.display()));
                                     } else {
                                         match file.metadata() {

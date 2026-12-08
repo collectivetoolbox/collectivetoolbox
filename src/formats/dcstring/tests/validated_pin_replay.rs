@@ -19,19 +19,24 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Validated historical pin replay integration suite.
 //!
-//! Replays ground-truth `(document, pin, input -> output)` vectors harvested
-//! directly from historic `ctoolbox` commits (`0fdebaf32` and `72839d32b`)
-//! across System-graph epochs (`l8589958834`..`HEAD`), verifying:
+//! Walks the split fixture tree under
+//! `src/formats/dcstring/tests/fixtures/historic_pin_replay/<YYYYMMDD>_<short_commit>/<case_name>/`
+//! harvested from historic `ctoolbox` commits (`2026-11-04` `60dfe654e` through
+//! `HEAD`) via `scripts/historic-pins/generate_replay_test_cases`, verifying:
 //! 1. Bit-for-bit identical output bytes via 100% in-graph `Dc 2608` /
 //!    `Dc 1938` / `Dc 641` pin resolution under both
 //!    [`DcWasmExecutionBackend::Auto`] and
-//!    [`DcWasmExecutionBackend::ForceTinyWasm`].
-//! 2. Nested `Dc 1938` (`Resolve to pin`) inside an outer pinned document
+//!    [`DcWasmExecutionBackend::ForceTinyWasm`], plus pre-WASM
+//!    [`DcMstr::decode`] parity on `2026-11-04` `Dc 641` header-pinned cases.
+//! 2. Cross-commit consistency across shared pin examples (`shared_case_id`),
+//!    binary (`l/u8`) multi-argument StageL 3 and StageR 3 `DcMixed2` `Dc 203`
+//!    payload preservation, full StageR 3 -> WASM-Dc transpilation replay, and
+//!    authentic error preservation on genuinely broken historic snapshots
+//!    (`20261121_8853f856e` at `l8589995915`).
+//! 3. Nested `Dc 1938` (`Resolve to pin`) inside an outer pinned document
 //!    executes the outer pin's resolver (never `HEAD`) and enforces monotonic
-//!    `P_inner <= P_outer` narrowing.
-//! 3. Pre-StageR-`Dc 2608` pins (`< l8589993123`) remain locked to the frozen
-//!    floor pin [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`] even when newer revisions
-//!    above that floor pin alter `Dc 2608`.
+//!    `P_inner <= P_outer` narrowing, while pre-StageR-`Dc 2608` pins
+//!    (`< l8589993123`) remain locked to [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`].
 
 #[expect(
     unused_imports,
@@ -40,6 +45,9 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use ctb_utilities::*;
 
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -63,22 +71,49 @@ use ctb_formats_dcstring::converters::wasm::{
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;
 use ctb_formats_dcstring::{
-    DcChar, DcExpressionEvaluator, DcMstr, DcMstring, DcProjectionPolicy,
-    DcString, SharedQuotaDcExpressionEvaluator,
+    DcChar, DcExpressionEvaluator, DcMixedChunk, DcMstr, DcMstring,
+    DcProjectionPolicy, DcString, SharedQuotaDcExpressionEvaluator,
 };
 
-const HISTORIC_VECTORS_JSONL: &str =
-    include_str!("fixtures/historic_pin_replay_vectors.jsonl");
-
-#[derive(Debug, serde::Deserialize)]
-struct HistoricReplayVector {
+#[derive(Debug, Clone, serde::Deserialize)]
+struct ReplaySnapshotMeta {
     name: String,
     commit: String,
+    commit_short: String,
+    commit_date: String,
     pin: u128,
-    doc_dcm_hex: String,
-    input_dcm_hex: String,
-    output_dcm_hex: String,
-    output_debug: String,
+    evaluation_mode: String,
+    #[serde(default)]
+    shared_case_id: Option<String>,
+    #[serde(default)]
+    path2_in_graph_narrowing: bool,
+    #[serde(default)]
+    binary_output_payload_hex: Option<String>,
+    #[serde(default)]
+    expected_error_substring: Option<String>,
+    #[serde(default)]
+    verify_compiled_input_hex: Option<String>,
+    #[serde(default)]
+    verify_compiled_output_hex: Option<String>,
+    description: String,
+}
+
+struct LoadedReplayFixture {
+    commit_dir_name: String,
+    case_dir: PathBuf,
+    meta: ReplaySnapshotMeta,
+    doc_bytes: Vec<u8>,
+    input_bytes: Vec<u8>,
+    expected_output_bytes: Option<Vec<u8>>,
+}
+
+struct SharedCaseBaseline {
+    origin_label: String,
+    pin: u128,
+    doc_bytes: Vec<u8>,
+    input_bytes: Vec<u8>,
+    output_bytes: Option<Vec<u8>>,
+    count: usize,
 }
 
 fn decode_hex_bytes(hex: &str) -> Result<Vec<u8>> {
@@ -100,6 +135,135 @@ fn decode_hex_bytes(hex: &str) -> Result<Vec<u8>> {
         idx = idx.saturating_add(2);
     }
     Ok(out)
+}
+
+fn encode_hex_bytes(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(bytes.len().saturating_mul(2));
+    for &b in bytes {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
+fn fixture_root_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("historic_pin_replay")
+}
+
+fn load_all_replay_fixtures(root: &Path) -> Result<Vec<LoadedReplayFixture>> {
+    ensure!(
+        root.is_dir(),
+        "Historic pin replay fixture directory missing: {}",
+        root.display()
+    );
+    ensure!(
+        root.join("README.md").is_file(),
+        "Expected README.md in {}",
+        root.display()
+    );
+
+    let mut commit_dirs: Vec<(String, PathBuf)> = Vec::new();
+    for entry_res in fs::read_dir(root)
+        .with_context(|| format!("Failed to read {}", root.display()))?
+    {
+        let entry = entry_res?;
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| anyhow::anyhow!("Non-UTF-8 commit dir name"))?;
+        commit_dirs.push((name, entry.path()));
+    }
+    commit_dirs.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let mut fixtures = Vec::new();
+    for (commit_dir_name, commit_path) in commit_dirs {
+        let mut case_dirs: Vec<(String, PathBuf)> = Vec::new();
+        for case_res in fs::read_dir(&commit_path).with_context(|| {
+            format!("Failed to read {}", commit_path.display())
+        })? {
+            let entry = case_res?;
+            if !entry.file_type()?.is_dir() {
+                continue;
+            }
+            let name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| anyhow::anyhow!("Non-UTF-8 case dir name"))?;
+            case_dirs.push((name, entry.path()));
+        }
+        case_dirs.sort_by(|a, b| a.0.cmp(&b.0));
+        ensure!(
+            !case_dirs.is_empty(),
+            "Commit fixture directory {} contains zero case folders",
+            commit_path.display()
+        );
+
+        for (case_dir_name, case_dir) in case_dirs {
+            let snap_path = case_dir.join("snapshot.json");
+            let snap_str = fs::read_to_string(&snap_path).with_context(|| {
+                format!("Missing snapshot.json in {}", case_dir.display())
+            })?;
+            let meta: ReplaySnapshotMeta = serde_json::from_str(&snap_str)
+                .with_context(|| {
+                    format!("Invalid snapshot.json in {}", case_dir.display())
+                })?;
+            ensure!(
+                meta.name == case_dir_name,
+                "snapshot.json name '{}' does not match folder '{}' in {}",
+                meta.name,
+                case_dir_name,
+                case_dir.display()
+            );
+            ensure!(
+                meta.commit.len() == 40
+                    && meta.commit.starts_with(&meta.commit_short)
+                    && commit_dir_name.ends_with(&meta.commit_short)
+                    && !meta.commit_date.is_empty()
+                    && !meta.description.is_empty(),
+                "Malformed commit metadata in {}",
+                snap_path.display()
+            );
+
+            let doc_bytes =
+                fs::read(case_dir.join("document.dcmm")).with_context(|| {
+                    format!("Missing document.dcmm in {}", case_dir.display())
+                })?;
+            let input_bytes =
+                fs::read(case_dir.join("input.dcmm")).with_context(|| {
+                    format!("Missing input.dcmm in {}", case_dir.display())
+                })?;
+            let out_path = case_dir.join("output.dcmm");
+            let expected_output_bytes = if meta.expected_error_substring.is_some()
+            {
+                ensure!(
+                    !out_path.exists(),
+                    "Negative replay fixture {} must not contain output.dcmm",
+                    case_dir.display()
+                );
+                None
+            } else {
+                Some(fs::read(&out_path).with_context(|| {
+                    format!("Missing output.dcmm in {}", case_dir.display())
+                })?)
+            };
+
+            fixtures.push(LoadedReplayFixture {
+                commit_dir_name: commit_dir_name.clone(),
+                case_dir,
+                meta,
+                doc_bytes,
+                input_bytes,
+                expected_output_bytes,
+            });
+        }
+    }
+    Ok(fixtures)
 }
 
 fn high_budget_limits() -> DcWasmResourceLimits {
@@ -220,17 +384,70 @@ fn compile_via_in_graph_dc_2608_with_backend(
     Ok(out)
 }
 
-fn should_run_path2_full_in_graph_narrowing(name: &str) -> bool {
-    matches!(
-        name,
-        "e0_8589958834_declarative_lang_say_256"
-            | "e2_8589992884_pre_dc2608_tiny_stagel3"
-            | "e3_8589993361_first_stager_dc2608_wasm"
-            | "e4_72839d32b_head_stager3_2240"
+fn compile_via_splice_at_pin(
+    doc: &DcMstr,
+    pin: u128,
+    head_res: &dyn SyntaxRuleResolver,
+    asm_res: &dyn SyntaxRuleResolver,
+) -> Result<DcMstring> {
+    let quoted = quote_doc_for_dc_2608(doc, head_res)?;
+    let mut dispatch_tokens = Vec::with_capacity(quoted.len().saturating_add(4));
+    dispatch_tokens.push(DC_RESOLVE_TO_PIN);
+    dispatch_tokens.push(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    dispatch_tokens.push(DcChar::from_u128(pin));
+    dispatch_tokens.push(DC_CONVERT_DC_STRING_TO_WASM);
+    dispatch_tokens.extend(quoted);
+
+    let evaluator = SharedQuotaDcExpressionEvaluator::with_resource_limits(
+        high_budget_limits(),
+    );
+    let wasm_chars = evaluator
+        .eval_stream_splice(&dispatch_tokens, head_res)?
+        .context("eval_stream_splice returned None for Dc 1938 -> Dc 2608")?;
+    let mut wasm_dc_str = DcString::new();
+    for ch in wasm_chars {
+        wasm_dc_str.push(ch);
+    }
+    DcMstring::from_dc_str_with_policy_and_resolver(
+        &wasm_dc_str,
+        &DcProjectionPolicy::strict(),
+        asm_res,
     )
 }
 
+fn verify_binary_output_chunk(
+    out_doc: &DcMstr,
+    expected_raw_hex: &str,
+    case_label: &str,
+) -> Result<()> {
+    let expected_raw = decode_hex_bytes(expected_raw_hex)?;
+    let mut collected_bin = Vec::new();
+    let mut saw_binary_chunk = false;
+    for chunk in out_doc.chunks() {
+        match chunk {
+            DcMixedChunk::Binary { data, .. }
+            | DcMixedChunk::BinaryWithMetadata { data, .. } => {
+                saw_binary_chunk = true;
+                collected_bin.extend_from_slice(data);
+            }
+            DcMixedChunk::Text(_) => {}
+        }
+    }
+    ensure!(
+        saw_binary_chunk && collected_bin == expected_raw,
+        "Binary DcMixed2 Dc 203 payload mismatch on {case_label}: expected {} ({} bytes), got {} (saw_binary_chunk={saw_binary_chunk})",
+        expected_raw_hex,
+        expected_raw.len(),
+        encode_hex_bytes(&collected_bin),
+    );
+    Ok(())
+}
+
 #[crate::ctb_test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "Walks all split historic replay commits, modes, binary chunks, transpilation outputs, and cross-commit invariants"
+)]
 fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
 {
     ctb_wasm_substitutes::ensure_registered();
@@ -243,147 +460,340 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
         head_res.as_ref(),
     )?;
 
-    let mut vectors: Vec<HistoricReplayVector> = Vec::new();
-    for (line_idx, raw_line) in HISTORIC_VECTORS_JSONL.lines().enumerate() {
-        let trimmed = raw_line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let parsed: HistoricReplayVector = serde_json::from_str(trimmed)
-            .with_context(|| {
-                format!(
-                    "Failed to parse historic replay vector at line {}",
-                    line_idx.saturating_add(1)
-                )
-            })?;
-        vectors.push(parsed);
-    }
+    let root = fixture_root_dir();
+    let fixtures = load_all_replay_fixtures(&root)?;
     ensure!(
-        vectors.len() >= 14,
-        "Expected at least 14 harvested historic replay vectors, found {}",
-        vectors.len()
+        fixtures.len() >= 26,
+        "Expected at least 26 split historic replay fixtures across commit epochs, found {}",
+        fixtures.len()
     );
 
+    let mut distinct_commits = std::collections::BTreeSet::new();
+    let mut shared_baselines: BTreeMap<String, SharedCaseBaseline> =
+        BTreeMap::new();
     let mut path2_checked = 0usize;
+    let mut pre_wasm_checked = 0usize;
+    let mut binary_checked = 0usize;
+    let mut transpile_only_checked = 0usize;
+    let mut negative_checked = 0usize;
 
-    for vec_case in &vectors {
-        let doc_bytes = decode_hex_bytes(&vec_case.doc_dcm_hex)?;
-        let input_bytes = decode_hex_bytes(&vec_case.input_dcm_hex)?;
-        let expected_out_bytes = decode_hex_bytes(&vec_case.output_dcm_hex)?;
-        let pinned_res = syntax_resolver_at_most_recent(vec_case.pin)?;
-
-        let doc = DcMstring::from_slice(&doc_bytes)?;
-        let input = DcMstring::from_slice(&input_bytes)?;
-
-        // Path 1: Standard `[Dc 1938 [Dc 641 l<pin>] [Dc 2608 <quoted_doc>]]` splice evaluation,
-        // executing the compiled output under both `Auto` and `ForceTinyWasm`.
-        let quoted = quote_doc_for_dc_2608(&doc, head_res.as_ref())?;
-        let mut dispatch_tokens =
-            Vec::with_capacity(quoted.len().saturating_add(4));
-        dispatch_tokens.push(DC_RESOLVE_TO_PIN);
-        dispatch_tokens.push(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
-        dispatch_tokens.push(DcChar::from_u128(vec_case.pin));
-        dispatch_tokens.push(DC_CONVERT_DC_STRING_TO_WASM);
-        dispatch_tokens.extend(quoted);
-
-        let evaluator = SharedQuotaDcExpressionEvaluator::with_resource_limits(
-            high_budget_limits(),
+    for fx in &fixtures {
+        let case_label = format!(
+            "{}/{} (commit {}, pin l{})",
+            fx.commit_dir_name, fx.meta.name, fx.meta.commit_short, fx.meta.pin
         );
-        let wasm_chars = evaluator
-            .eval_stream_splice(&dispatch_tokens, head_res.as_ref())
-            .with_context(|| {
-                format!("Path 1 eval_stream_splice failed on '{}'", vec_case.name)
-            })?
-            .with_context(|| {
-                format!("No WASM emitted for historic case {}", vec_case.name)
-            })?;
-        let mut wasm_dc_str = DcString::new();
-        for ch in wasm_chars {
-            wasm_dc_str.push(ch);
+        distinct_commits.insert(fx.commit_dir_name.clone());
+
+        if let Some(ref shared_id) = fx.meta.shared_case_id {
+            if let Some(base) = shared_baselines.get_mut(shared_id) {
+                ensure!(
+                    base.pin == fx.meta.pin
+                        && base.doc_bytes == fx.doc_bytes
+                        && base.input_bytes == fx.input_bytes
+                        && base.output_bytes == fx.expected_output_bytes,
+                    "Cross-commit inconsistency for shared_case_id '{shared_id}' between {} and {case_label}",
+                    base.origin_label,
+                );
+                base.count = base.count.saturating_add(1);
+            } else {
+                shared_baselines.insert(
+                    shared_id.clone(),
+                    SharedCaseBaseline {
+                        origin_label: case_label.clone(),
+                        pin: fx.meta.pin,
+                        doc_bytes: fx.doc_bytes.clone(),
+                        input_bytes: fx.input_bytes.clone(),
+                        output_bytes: fx.expected_output_bytes.clone(),
+                        count: 1,
+                    },
+                );
+            }
         }
+
+        let pinned_res = syntax_resolver_at_most_recent(fx.meta.pin)
+            .with_context(|| {
+                format!("Failed to load resolver for {case_label}")
+            })?;
         let asm_res = wasm_assembly_resolver_for_pin(
             pinned_res.as_ref(),
             boot_res.as_ref(),
         );
-        let wasm_doc_splice = DcMstring::from_dc_str_with_policy_and_resolver(
-            &wasm_dc_str,
-            &DcProjectionPolicy::strict(),
-            asm_res,
-        )?;
+        let doc = DcMstring::from_slice(&fx.doc_bytes)
+            .with_context(|| format!("Invalid document.dcmm in {case_label}"))?;
+        let input = DcMstring::from_slice(&fx.input_bytes)
+            .with_context(|| format!("Invalid input.dcmm in {case_label}"))?;
 
-        let out_splice_auto = execute_compiled_dc_wasm_with_backend(
-            &wasm_doc_splice,
-            &input,
-            Some(vec_case.pin),
-            pinned_res.as_ref(),
-            boot_res.as_ref(),
-            DcWasmExecutionBackend::Auto,
-        )?;
-        let out_splice_tw = execute_compiled_dc_wasm_with_backend(
-            &wasm_doc_splice,
-            &input,
-            Some(vec_case.pin),
-            pinned_res.as_ref(),
-            boot_res.as_ref(),
-            DcWasmExecutionBackend::ForceTinyWasm,
-        )?;
-        ensure!(
-            out_splice_auto.as_bytes() == expected_out_bytes.as_slice(),
-            "Historic replay mismatch (Auto) on '{}' (commit {}, pin l{}): expected {:?} ({}), got {:?} ({})",
-            vec_case.name,
-            vec_case.commit,
-            vec_case.pin,
-            vec_case.output_debug,
-            vec_case.output_dcm_hex,
-            out_splice_auto.to_dc_string()?.to_string(),
-            out_splice_auto.as_bytes().len(),
-        );
-        ensure!(
-            out_splice_tw.as_bytes() == expected_out_bytes.as_slice(),
-            "Historic replay mismatch (ForceTinyWasm target) on '{}' (commit {}, pin l{})",
-            vec_case.name,
-            vec_case.commit,
-            vec_case.pin,
-        );
+        if let Some(ref want_err) = fx.meta.expected_error_substring {
+            let res = compile_via_splice_at_pin(
+                &doc,
+                fx.meta.pin,
+                head_res.as_ref(),
+                asm_res,
+            );
+            let Err(err) = res else {
+                bail!(
+                    "Expected authentic historic failure containing '{want_err}' on {case_label}, but compilation succeeded"
+                );
+            };
+            let err_text = format!("{err:#}");
+            ensure!(
+                err_text.contains(want_err),
+                "Authentic error mismatch on {case_label}: expected substring '{want_err}', got '{err_text}'"
+            );
+            if fx.meta.path2_in_graph_narrowing {
+                ensure!(
+                    compile_via_in_graph_dc_2608_with_backend(
+                        &head_dc_2608_wasm,
+                        &doc,
+                        head_res.as_ref(),
+                        DcWasmExecutionBackend::Auto,
+                    )
+                    .is_err(),
+                    "Expected in-graph Dc 2608 narrowing to fail on authentic broken pin {case_label}"
+                );
+            }
+            negative_checked = negative_checked.saturating_add(1);
+            continue;
+        }
 
-        // Path 2: 100% in-graph `Dc 641` pin narrowing inside HEAD's `Dc 2608` WASM
-        // (`[Dc 2608 <quoted_pinned_doc>]` with zero outer Rust `Dc 1938` split) across
-        // representative epoch vectors (`e0`, `e2` pre-`Dc 2608`, `e3` first StageR `Dc 2608`, `e4`).
-        if should_run_path2_full_in_graph_narrowing(&vec_case.name) {
-            let wasm_doc_in_graph_auto =
-                compile_via_in_graph_dc_2608_with_backend(
-                    &head_dc_2608_wasm,
+        let expected_out_bytes = fx
+            .expected_output_bytes
+            .as_deref()
+            .context("Non-error fixture missing expected_output_bytes")?;
+
+        match fx.meta.evaluation_mode.as_str() {
+            "pre_wasm_dcmixed_decode" => {
+                let decoded: DcMstring =
+                    doc.decode(&DcProjectionPolicy::strict()).with_context(
+                        || format!("pre-WASM DcMstr::decode failed on {case_label}"),
+                    )?;
+                ensure!(
+                    decoded.as_bytes() == expected_out_bytes,
+                    "Pre-WASM DcMstr::decode mismatch on {case_label}: expected {}, got {}",
+                    encode_hex_bytes(expected_out_bytes),
+                    encode_hex_bytes(decoded.as_bytes()),
+                );
+                pre_wasm_checked = pre_wasm_checked.saturating_add(1);
+
+                if fx.meta.path2_in_graph_narrowing {
+                    let wasm_doc = compile_via_splice_at_pin(
+                        &doc,
+                        fx.meta.pin,
+                        head_res.as_ref(),
+                        asm_res,
+                    )
+                    .with_context(|| {
+                        format!(
+                            "Declarative Dc 2608 bridge failed on pre-WASM case {case_label}"
+                        )
+                    })?;
+                    for backend in [
+                        DcWasmExecutionBackend::Auto,
+                        DcWasmExecutionBackend::ForceTinyWasm,
+                    ] {
+                        let out = execute_compiled_dc_wasm_with_backend(
+                            &wasm_doc,
+                            &input,
+                            Some(fx.meta.pin),
+                            pinned_res.as_ref(),
+                            boot_res.as_ref(),
+                            backend,
+                        )?;
+                        ensure!(
+                            out.as_bytes() == expected_out_bytes,
+                            "Declarative WASM parity mismatch ({backend:?}) on pre-WASM case {case_label}"
+                        );
+                    }
+                    path2_checked = path2_checked.saturating_add(1);
+                }
+            }
+            "direct_dc_wasm" | "navigator_stream_splice" | "dc_2608_wasm" => {
+                let wasm_doc_splice = compile_via_splice_at_pin(
                     &doc,
+                    fx.meta.pin,
                     head_res.as_ref(),
+                    asm_res,
+                )
+                .with_context(|| {
+                    format!("Path 1 eval_stream_splice failed on {case_label}")
+                })?;
+
+                let out_auto = execute_compiled_dc_wasm_with_backend(
+                    &wasm_doc_splice,
+                    &input,
+                    Some(fx.meta.pin),
+                    pinned_res.as_ref(),
+                    boot_res.as_ref(),
                     DcWasmExecutionBackend::Auto,
+                )?;
+                let out_tw = execute_compiled_dc_wasm_with_backend(
+                    &wasm_doc_splice,
+                    &input,
+                    Some(fx.meta.pin),
+                    pinned_res.as_ref(),
+                    boot_res.as_ref(),
+                    DcWasmExecutionBackend::ForceTinyWasm,
+                )?;
+                ensure!(
+                    out_auto.as_bytes() == expected_out_bytes,
+                    "Historic replay mismatch (Auto) on {case_label} ({}): expected {}, got {}",
+                    fx.case_dir.display(),
+                    encode_hex_bytes(expected_out_bytes),
+                    encode_hex_bytes(out_auto.as_bytes()),
+                );
+                ensure!(
+                    out_tw.as_bytes() == expected_out_bytes,
+                    "Historic replay mismatch (ForceTinyWasm) on {case_label}",
+                );
+
+                if let Some(ref raw_bin_hex) = fx.meta.binary_output_payload_hex
+                {
+                    verify_binary_output_chunk(
+                        &out_auto,
+                        raw_bin_hex,
+                        &case_label,
+                    )?;
+                    verify_binary_output_chunk(
+                        &out_tw,
+                        raw_bin_hex,
+                        &case_label,
+                    )?;
+                    binary_checked = binary_checked.saturating_add(1);
+                }
+
+                if fx.meta.path2_in_graph_narrowing {
+                    let wasm_doc_in_graph =
+                        compile_via_in_graph_dc_2608_with_backend(
+                            &head_dc_2608_wasm,
+                            &doc,
+                            head_res.as_ref(),
+                            DcWasmExecutionBackend::Auto,
+                        )
+                        .with_context(|| {
+                            format!(
+                                "Path 2 in-graph Dc 2608 failed on {case_label}"
+                            )
+                        })?;
+                    let out_in_graph = execute_compiled_dc_wasm_with_backend(
+                        &wasm_doc_in_graph,
+                        &input,
+                        Some(fx.meta.pin),
+                        pinned_res.as_ref(),
+                        boot_res.as_ref(),
+                        DcWasmExecutionBackend::Auto,
+                    )?;
+                    ensure!(
+                        out_in_graph.as_bytes() == expected_out_bytes,
+                        "In-graph Dc 641 narrowing mismatch on {case_label}",
+                    );
+                    path2_checked = path2_checked.saturating_add(1);
+                }
+            }
+            "dc_2608_transpile_only" => {
+                let emitted_splice = compile_via_splice_at_pin(
+                    &doc,
+                    fx.meta.pin,
+                    head_res.as_ref(),
+                    asm_res,
                 )
                 .with_context(|| {
                     format!(
-                        "Path 2 in-graph Dc 2608 failed on '{}'",
-                        vec_case.name
+                        "Transpile-only splice failed on {case_label}"
                     )
                 })?;
-            let out_in_graph_auto = execute_compiled_dc_wasm_with_backend(
-                &wasm_doc_in_graph_auto,
-                &input,
-                Some(vec_case.pin),
-                pinned_res.as_ref(),
-                boot_res.as_ref(),
-                DcWasmExecutionBackend::Auto,
-            )?;
-            ensure!(
-                out_in_graph_auto.as_bytes() == expected_out_bytes.as_slice(),
-                "In-graph Dc 641 narrowing mismatch (Auto) on '{}' (pin l{})",
-                vec_case.name,
-                vec_case.pin,
-            );
-            path2_checked = path2_checked.saturating_add(1);
+                ensure!(
+                    emitted_splice.as_bytes() == expected_out_bytes,
+                    "Transpiled WASM-Dc mismatch (splice) on {case_label}: expected {} bytes, got {} bytes",
+                    expected_out_bytes.len(),
+                    emitted_splice.as_bytes().len(),
+                );
+
+                for backend in [
+                    DcWasmExecutionBackend::Auto,
+                    DcWasmExecutionBackend::ForceTinyWasm,
+                ] {
+                    let emitted_direct =
+                        compile_via_in_graph_dc_2608_with_backend(
+                            &head_dc_2608_wasm,
+                            &doc,
+                            head_res.as_ref(),
+                            backend,
+                        )?;
+                    ensure!(
+                        emitted_direct.as_bytes() == expected_out_bytes,
+                        "Transpiled WASM-Dc mismatch ({backend:?}) on {case_label}",
+                    );
+                }
+
+                if let (Some(in_hex), Some(out_hex)) = (
+                    &fx.meta.verify_compiled_input_hex,
+                    &fx.meta.verify_compiled_output_hex,
+                ) {
+                    let verify_in =
+                        DcMstring::from_bytes(decode_hex_bytes(in_hex)?)?;
+                    let want_verify_out = decode_hex_bytes(out_hex)?;
+                    for backend in [
+                        DcWasmExecutionBackend::Auto,
+                        DcWasmExecutionBackend::ForceTinyWasm,
+                    ] {
+                        let actual_out = execute_compiled_dc_wasm_with_backend(
+                            &emitted_splice,
+                            &verify_in,
+                            Some(fx.meta.pin),
+                            pinned_res.as_ref(),
+                            boot_res.as_ref(),
+                            backend,
+                        )?;
+                        ensure!(
+                            actual_out.as_bytes()
+                                == want_verify_out.as_slice(),
+                            "Executing transpiled WASM-Dcs failed ({backend:?}) on {case_label}",
+                        );
+                    }
+                }
+                transpile_only_checked =
+                    transpile_only_checked.saturating_add(1);
+            }
+            other => {
+                bail!(
+                    "Unsupported evaluation_mode '{other}' in {case_label}"
+                );
+            }
         }
     }
 
+    let multi_commit_shared_groups = shared_baselines
+        .values()
+        .filter(|b| b.count >= 2)
+        .count();
+    ensure!(
+        distinct_commits.len() >= 9,
+        "Expected >= 9 distinct commit directories in historic_pin_replay, found {}",
+        distinct_commits.len()
+    );
+    ensure!(
+        pre_wasm_checked >= 3,
+        "Expected >= 3 pre-WASM 2026-11-04 pin fixtures, ran {pre_wasm_checked}"
+    );
+    ensure!(
+        binary_checked >= 3,
+        "Expected >= 3 multi-argument binary l/u8 pin fixtures, ran {binary_checked}"
+    );
+    ensure!(
+        transpile_only_checked >= 1,
+        "Expected >= 1 full StageR -> WASM-Dc transpilation fixture, ran {transpile_only_checked}"
+    );
+    ensure!(
+        negative_checked >= 1,
+        "Expected >= 1 authentic broken-pin negative fixture (8853f856e @ l8589995915), ran {negative_checked}"
+    );
+    ensure!(
+        multi_commit_shared_groups >= 5,
+        "Expected >= 5 cross-commit shared_case_id consistency groups, found {multi_commit_shared_groups}"
+    );
     ensure!(
         path2_checked >= 4,
-        "Expected >= 4 epoch Path 2 in-graph narrowing checks, ran {path2_checked}"
+        "Expected >= 4 Path 2 in-graph Dc 641 narrowing checks, ran {path2_checked}"
     );
     Ok(())
 }
@@ -647,10 +1057,6 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     SeedGraphIndex::register_arc(&sg_v3);
     let res_v3 = DatasetRuleResolver::from_seed_graph(&sg_v3)?;
 
-    // Unpinned `Dc 2608` at `res_v3` runs `sentinel_2608` -> `"X"`, whereas
-    // `[Dc 1938 [Dc 641 l<pin_v1>] [Dc 2608 ...]]` against `res_v3` runs `pin_v1`'s `Dc 2608` -> `"A"`,
-    // and `[Dc 1938 [Dc 641 l8589979106] [Dc 2608 ...]]` against `res_v3` runs frozen floor pin
-    // `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` -> `"frozen\n"`!
     let evaluator = SharedQuotaDcExpressionEvaluator::with_resource_limits(
         high_budget_limits(),
     );
@@ -661,7 +1067,7 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     let quoted_type = quote_doc_for_dc_2608(&type_doc, &res_v3)?;
 
     let mut unpinned_v3_call = vec![DC_CONVERT_DC_STRING_TO_WASM];
-    unpinned_v3_call.extend(quoted_type.iter().copied());
+    unpinned_v3_call.extend(quoted_type);
     let unpinned_v3_wasm_chars = evaluator
         .eval_stream_splice(&unpinned_v3_call, &res_v3)?
         .context("Expected sentinel Dc 2608 output at pin_v3")?;

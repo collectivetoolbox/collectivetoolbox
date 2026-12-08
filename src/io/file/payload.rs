@@ -584,6 +584,72 @@ fn physical_change_time(
     }
 }
 
+/// Returns true when `symlink` permission bits and `mtime`/`ctime` match the
+/// enclosing parent directory's permission bits and `mtime`/`ctime` (used to
+/// validate NeXTSTEP / Rhapsody 5.3 UFS directory-synthesized symlink entries).
+#[cfg(any(unix, test))]
+#[must_use]
+const fn symlink_attrs_match_enclosing_parent(
+    symlink_mode: u32,
+    symlink_mtime: (i64, i64),
+    symlink_ctime: (i64, i64),
+    parent_mode: u32,
+    parent_mtime: (i64, i64),
+    parent_ctime: (i64, i64),
+) -> bool {
+    (symlink_mode & 0o7777) == (parent_mode & 0o7777)
+        && symlink_mtime.0 == parent_mtime.0
+        && symlink_mtime.1 == parent_mtime.1
+        && symlink_ctime.0 == parent_ctime.0
+        && symlink_ctime.1 == parent_ctime.1
+}
+
+/// NeXTSTEP / Rhapsody 5.3 (Mac OS X Server 1.0) UFS does not store independent
+/// permission bits or timestamps on symlinks: `lstat` on any UFS `VLNK`
+/// synthesizes `st_mode = S_IFLNK | (parent.st_mode & 07777)`, `st_atime`,
+/// `st_mtime`, and `st_ctime` live from the enclosing parent directory vnode.
+/// Creating a sibling file (such as a state journal or sibling copy target) in
+/// the same parent directory therefore advances the symlink's kernel-reported
+/// `mtime`/`ctime` even though the symlink entry itself (`st_dev`, `st_ino`,
+/// `file_type`, and `st_size`) is untouched.
+#[cfg(unix)]
+fn rhapsody_ufs_symlink_inherits_parent_attrs(
+    path: &Path,
+    current: &std::fs::Metadata,
+) -> bool {
+    use std::os::unix::fs::MetadataExt;
+
+    if !current.file_type().is_symlink() {
+        return false;
+    }
+    static IS_RHAPSODY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let is_rhapsody = *IS_RHAPSODY.get_or_init(|| {
+        nix::sys::utsname::uname()
+            .is_ok_and(|info| info.sysname().to_string_lossy() == "Rhapsody")
+    });
+    if !is_rhapsody {
+        return false;
+    }
+    if crate::filesystem::query_filesystem_type(path, current) != "ufs" {
+        return false;
+    }
+    let parent = match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    let Ok(parent_meta) = std::fs::metadata(parent) else {
+        return false;
+    };
+    symlink_attrs_match_enclosing_parent(
+        current.mode(),
+        (current.mtime(), current.mtime_nsec()),
+        (current.ctime(), current.ctime_nsec()),
+        parent_meta.mode(),
+        (parent_meta.mtime(), parent_meta.mtime_nsec()),
+        (parent_meta.ctime(), parent_meta.ctime_nsec()),
+    )
+}
+
 impl SourceSnapshot {
     /// Captures physical state independently of any decoded payload size.
     /// Best effort permits metadata drift with retained warnings, never identity
@@ -838,16 +904,36 @@ impl SourceSnapshot {
             "Source directory inventory changed since capture: {}",
             self.path.display()
         );
-        let changed = current.len() != original.metadata.len()
-            || current.modified()? != original.metadata.modified()?
-            || current.permissions() != original.metadata.permissions()
-            || physical_change_time(&self.path, current)?
-                != original.change_time;
+        let orig_len = original.metadata.len();
+        let cur_len = current.len();
+        let orig_modified = original.metadata.modified()?;
+        let cur_modified = current.modified()?;
+        let orig_permissions = original.metadata.permissions();
+        let cur_permissions = current.permissions();
+        let cur_change_time = physical_change_time(&self.path, current)?;
+        #[cfg(unix)]
+        let parent_synthesized_symlink_attrs =
+            rhapsody_ufs_symlink_inherits_parent_attrs(&self.path, current);
+        #[cfg(not(unix))]
+        let parent_synthesized_symlink_attrs = false;
+        let changed = cur_len != orig_len
+            || (!parent_synthesized_symlink_attrs
+                && (cur_modified != orig_modified
+                    || cur_permissions != orig_permissions
+                    || cur_change_time != original.change_time));
         if changed {
             anyhow::ensure!(
                 self.best_effort,
-                "Source metadata changed since capture: {}",
-                self.path.display()
+                "Source metadata changed since capture: {} (len: {} -> {}, modified: {:?} -> {:?}, permissions: {:?} -> {:?}, change_time: {:?} -> {:?})",
+                self.path.display(),
+                orig_len,
+                cur_len,
+                orig_modified,
+                cur_modified,
+                orig_permissions,
+                cur_permissions,
+                original.change_time,
+                cur_change_time,
             );
             return Ok(vec![format!(
                 "Source file {} changed during copy; proceeding best-effort.",
@@ -1846,6 +1932,42 @@ mod tests {
             &expected,
             &actual_dense,
             65_536
+        ));
+    }
+
+    #[crate::ctb_test]
+    fn test_rhapsody_ufs_parent_synthesized_symlink_attr_matching() {
+        assert!(symlink_attrs_match_enclosing_parent(
+            0o120_750,
+            (925_519_584, 0),
+            (925_519_586, 0),
+            0o040_750,
+            (925_519_584, 0),
+            (925_519_586, 0),
+        ));
+        assert!(symlink_attrs_match_enclosing_parent(
+            0o121_777,
+            (925_519_584, 0),
+            (925_519_584, 0),
+            0o041_777,
+            (925_519_584, 0),
+            (925_519_584, 0),
+        ));
+        assert!(!symlink_attrs_match_enclosing_parent(
+            0o120_755,
+            (925_519_584, 0),
+            (925_519_586, 0),
+            0o040_700,
+            (925_519_584, 0),
+            (925_519_586, 0),
+        ));
+        assert!(!symlink_attrs_match_enclosing_parent(
+            0o120_700,
+            (925_519_580, 0),
+            (925_519_586, 0),
+            0o040_700,
+            (925_519_584, 0),
+            (925_519_586, 0),
         ));
     }
 }

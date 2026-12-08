@@ -940,7 +940,20 @@ struct SyncOutcome {
 /// `"step"`/`"main"` native substitute ABI.
 const PRE_STAGER_DC_2608_STAGE0_START_REV_HEX: &str =
     "7ef270f3480cdd7a5b741377c2f52113af5b4f1b9f607b15aa1383e798114730";
+/// Content SHA-256 of the genuinely broken WIP `Dc 2608` snapshot at
+/// `l8589995915` (commits `0c62a50a4`..`8853f856e` on `2026-11-21`, superseded
+/// in the next commit `fe9d129bf` at `l8589997484`), where `dc:260` interned
+/// its trailing `[Dc 260, Dc 261]` into `l8589994151` and could not decode.
+const BROKEN_WIP_8853F856E_DC_2608_REV_HEX: &str =
+    "c8bf5eff930c15ba19169a8e2b8491ed914c47838d64e6f0bd395ad25d89850a";
+const RETIRED_REPAIRED_8853F856E_DC_2608_REV_HEX: &str =
+    "9e9ca95fa341718b313425ece1046395cc5e75ad53b1e6bcf7398e237892ecbd";
 const FIRST_STAGER_DC_2608_PIN_NODE_ID: u128 = 8_589_993_123;
+
+fn is_known_non_runnable_dc_2608_rev(rev_hex: &str) -> bool {
+    rev_hex == PRE_STAGER_DC_2608_STAGE0_START_REV_HEX
+        || rev_hex == BROKEN_WIP_8853F856E_DC_2608_REV_HEX
+}
 
 fn enforce_no_substitute_regressions(
     baseline: Option<&BTreeMap<(u128, String), RecordedRevStatus>>,
@@ -952,6 +965,7 @@ fn enforce_no_substitute_regressions(
     for snap in evaluated_snapshots {
         if snap.target.global_id == dc_2608_gid
             && snap.pin_node_id >= FIRST_STAGER_DC_2608_PIN_NODE_ID
+            && !is_known_non_runnable_dc_2608_rev(&snap.revision_sha256_hex)
         {
             let key =
                 (snap.target.global_id, snap.revision_sha256_hex.clone());
@@ -967,7 +981,7 @@ fn enforce_no_substitute_regressions(
     }
     for ((target_gid, rev_hex), status) in updated {
         if *target_gid == dc_2608_gid
-            && rev_hex != PRE_STAGER_DC_2608_STAGE0_START_REV_HEX
+            && !is_known_non_runnable_dc_2608_rev(rev_hex)
             && !matches!(status, RecordedRevStatus::Compiled(_))
         {
             bail!(
@@ -985,6 +999,12 @@ fn enforce_no_substitute_regressions(
             }
         }
         for ((target_gid, rev_hex), prev_status) in prev_map {
+            if *target_gid == dc_2608_gid
+                && (rev_hex == BROKEN_WIP_8853F856E_DC_2608_REV_HEX
+                    || rev_hex == RETIRED_REPAIRED_8853F856E_DC_2608_REV_HEX)
+            {
+                continue;
+            }
             if let RecordedRevStatus::Compiled(prev_sha) = prev_status {
                 let slot = prev_compiled_by_target.entry(*target_gid).or_insert(0);
                 *slot = slot.saturating_add(1);
