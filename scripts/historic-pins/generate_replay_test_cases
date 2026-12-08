@@ -892,7 +892,7 @@ pub v/l/u8/step l/u8/input
     //   (a) Full StageR 3 -> WASM-Dcs (`Dc 1927`..`Dc 1928`) transpilation output (`dc_2608_transpile_only`),
     //   (b) End-to-end execution of that StageR 3 module (`dc_2608_wasm`).
     let complex_sr3_src = r#"ns app/transpile_showcase.
-use std/bytes: explode implode }.
+use std/math: canAdd }.
 
 brand u32/batchId.
 
@@ -902,6 +902,7 @@ enum summaryOp: :plain u32/scaled.
 
 v/result/u32/scoreRecord recordSpec/rec summaryOp/op
     const u32/idVal unwrap field /rec batch:.
+    if not canAdd /idVal field /rec weight: } } return mul u32:0 u32:0.
     const u32/base add? /idVal field /rec weight:.
     match /op
         case plain: result/u32:ok /base.
@@ -988,7 +989,7 @@ pub v/l/u8/step l/u8/input
             expected_error_substring: None,
             verify_compiled_input_hex: Some(encode_hex_bytes(verify_in.as_bytes())),
             verify_compiled_output_hex: Some(encode_hex_bytes(verify_out.as_bytes())),
-            description: "Full StageR 3 module (ns, use std/bytes, brand, struct, enum, match, ?, loops, buffers) transpiled to WASM-Dcs (Dc 1927..Dc 1928) via Dc 2608 at HEAD pin.",
+            description: "Full StageR 3 module (ns, use std/math, brand, struct, enum, match, ?, loops, buffers, explode/implode) transpiled to WASM-Dcs (Dc 1927..Dc 1928) via Dc 2608 at HEAD pin.",
             doc_bytes: complex_doc.as_bytes(),
             input_bytes: empty_in.as_bytes(),
             output_bytes: Some(transpiled_wasm_dcs.as_bytes()),
