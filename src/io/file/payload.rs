@@ -455,6 +455,30 @@ pub fn is_unix_ctime_restore_limit_warning(warning: &str) -> bool {
     warning.contains("Unix cannot restore change time")
 }
 
+/// Returns true when a source cleanup diagnostic reports an inherent OS or
+/// filesystem incapability to preserve source timestamps across non-mutating
+/// reads (either Unix `ctime` advancing when restoring `atime`, or a kernel
+/// lacking `lutimes`/`utimensat(AT_SYMLINK_NOFOLLOW)`). Privilege or mount
+/// state errors (`EPERM`, `EROFS`) return `false` because user intervention can
+/// resolve them.
+pub fn is_source_timestamp_restore_caveat_warning(warning: &str) -> bool {
+    is_unix_ctime_restore_limit_warning(warning)
+        || warning.contains("platform cannot restore symlink access time")
+}
+
+/// Returns true when a source cleanup diagnostic reports any source timestamp
+/// restoration issue after reading (either an inherent platform caveat or a
+/// permission/read-only-mount restoration warning accepted under best-effort
+/// source-change mode).
+pub fn is_source_timestamp_cleanup_warning(warning: &str) -> bool {
+    is_source_timestamp_restore_caveat_warning(warning)
+        || warning
+            .starts_with("Failed to restore payload source timestamps for ")
+        || warning.starts_with(
+            "Failed to restore source symlink timestamps after reading ",
+        )
+}
+
 /// Returns true when a materialization diagnostic reports that the host OS
 /// kernel does not support modifying symlink timestamps.
 pub fn is_unsupported_symlink_timestamp_warning(warning: &str) -> bool {
@@ -805,15 +829,13 @@ impl SourceSnapshot {
         if let Err(error) =
             crate::metadata::restore_symlink_access_time(&self.path, observed)
         {
-            let is_unsupported_or_unpermitted = error.chain().any(|cause| {
+            let is_unsupported_by_platform = error.chain().any(|cause| {
                 cause.downcast_ref::<nix::errno::Errno>().is_some_and(|e| {
                     matches!(
                         *e,
                         nix::errno::Errno::ENOTSUP
                             | nix::errno::Errno::EOPNOTSUPP
                             | nix::errno::Errno::ENOSYS
-                            | nix::errno::Errno::EPERM
-                            | nix::errno::Errno::EROFS
                     )
                 }) || cause.downcast_ref::<std::io::Error>().is_some_and(|e| {
                     matches!(
@@ -822,17 +844,33 @@ impl SourceSnapshot {
                             nix::libc::ENOTSUP
                                 | nix::libc::EOPNOTSUPP
                                 | nix::libc::ENOSYS
-                                | nix::libc::EPERM
-                                | nix::libc::EROFS
                         )
                     )
                 })
             });
-            if !is_unsupported_or_unpermitted {
+            let is_unpermitted = error.chain().any(|cause| {
+                cause.downcast_ref::<nix::errno::Errno>().is_some_and(|e| {
+                    matches!(
+                        *e,
+                        nix::errno::Errno::EPERM | nix::errno::Errno::EROFS
+                    )
+                }) || cause.downcast_ref::<std::io::Error>().is_some_and(|e| {
+                    matches!(
+                        e.raw_os_error(),
+                        Some(nix::libc::EPERM | nix::libc::EROFS)
+                    )
+                })
+            });
+            if !is_unsupported_by_platform && !is_unpermitted {
                 return Err(error);
             }
+            let suffix = if is_unsupported_by_platform {
+                "platform cannot restore symlink access time"
+            } else {
+                "inspection may have changed source metadata"
+            };
             self.retain_cleanup_warnings(vec![format!(
-                "Failed to restore source symlink timestamps after reading {}: {error:#}; inspection may have changed source metadata",
+                "Failed to restore source symlink timestamps after reading {}: {error:#}; {suffix}",
                 self.path.display()
             )])?;
         }
@@ -1202,7 +1240,7 @@ impl PayloadSource for DiskPayloadSource {
                     if restored.ctime() != current.ctime()
                         || restored.ctime_nsec() != current.ctime_nsec()
                     {
-                        self.warnings.push(format!("Restoring payload source access time changed the source change time for {}; Unix cannot restore change time", self.path.display()));
+                        self.warnings.push(format!("Restoring source access time changed source change time on {}; Unix cannot restore change time", self.path.display()));
                     }
                     if let Some(snapshot) = &self.snapshot {
                         snapshot.restored(&current, restored.clone())?;

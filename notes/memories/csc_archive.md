@@ -26,9 +26,26 @@
   staged publication, but paired-file crash recovery remains pending.
 - Both magics use journal top-level error/warning records, not separate checked
   diagnostic sections. Completion and byte integrity do not imply clean capture;
-  `verify_integrity` is separate from `verify`, which rejects retained diagnostics
-  and semantic metadata warnings. Resume refuses committed diagnostics before
-  truncation until resolution semantics and durable inventory exist.
+  `verify_integrity` is separate from `verify`, which rejects retained errors,
+  non-caveat warnings, and semantic metadata warnings. Under the three-mode
+  fidelity contract:
+  - **Default mode** (`archive create` / `verify` / `extract` without
+    `--strict`): succeeds as losslessly as the OS and filesystems involved can
+    make it, recording inherent OS/filesystem source-timestamp restoration
+    caveats (`JournalWarningRecord::is_platform_caveat`, e.g. Unix `ctime`
+    advancing after restoring `atime` when `O_NOATIME`/`noatime`/`fsetattrlist`
+    are unavailable, or `ENOTSUP`/`EOPNOTSUPP`/`ENOSYS` on symlink `utimensat`),
+    while failing closed on errors or privilege/mount warnings (`EPERM`,
+    `EROFS`, concurrent source changes) that user intervention could resolve.
+  - **Strict mode** (`--strict` on `archive create`, `archive verify`, and
+    `archive extract`): requires 100% losslessness and fails closed even on
+    inherent platform timestamp caveats (`verify_strict` /
+    `verify_self_contained_strict`).
+  - **Best-effort mode** (`--on-source-change best-effort` /
+    `--best-effort-metadata`): continues through source-change and permission
+    restoration warnings, logging and persisting them in the archive.
+  Resume refuses committed errors and non-caveat warnings (and under `--strict`,
+  any platform caveat warnings) before truncation.
 - Creation can continue only after source failures. The core records source and
   sink failures separately; sink/encoding ambiguity is fatal. File-output
   rollback discards BufWriter bytes via `into_parts` before truncating/seeking;

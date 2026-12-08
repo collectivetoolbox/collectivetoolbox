@@ -77,17 +77,33 @@ impl JournalReader {
     }
 
     /// Continues encoding after the caller verifies and positions the output.
+    #[cfg(test)]
     pub(crate) fn resume_writer<W: Write>(
         &self,
         writer: W,
+    ) -> Result<JournalWriter<W>> {
+        self.resume_writer_with_policy(writer, false)
+    }
+
+    /// Continues encoding after the caller verifies and positions the output,
+    /// enforcing strict zero-caveat requirements when `strict` is enabled.
+    pub(crate) fn resume_writer_with_policy<W: Write>(
+        &self,
+        writer: W,
+        strict: bool,
     ) -> Result<JournalWriter<W>> {
         ensure!(
             !self.is_legacy,
             "Cannot resume a legacy CSC archive or journal"
         );
         ensure!(!self.is_completed(), "Cannot resume a completed archive");
+        let has_disallowed_diagnostics = if strict {
+            self.has_strict_diagnostics()
+        } else {
+            self.has_diagnostics()
+        };
         ensure!(
-            !self.has_diagnostics(),
+            !has_disallowed_diagnostics,
             "Cannot resume an archive containing capture diagnostics"
         );
         for member in &self.members {
@@ -246,14 +262,33 @@ impl JournalReader {
         self.verify_contents()
     }
 
+    /// Verifies completion, payload integrity, and zero warnings of any kind,
+    /// including inherent OS/filesystem timestamp caveats.
+    pub fn verify_strict(&self) -> Result<()> {
+        ensure!(self.completed, "Archive is incomplete");
+        self.verify_contents_strict()
+    }
+
     /// Requires a clean completed capture with all regular-file bodies present.
     pub fn verify_self_contained(&self) -> Result<()> {
         self.verify()?;
         self.require_payloads()
     }
 
+    /// Requires a strictly lossless completed capture (zero platform caveats)
+    /// with all regular-file bodies present.
+    pub fn verify_self_contained_strict(&self) -> Result<()> {
+        self.verify_strict()?;
+        self.require_payloads()
+    }
+
     pub(crate) fn verify_self_contained_prefix(&self) -> Result<()> {
         self.verify_contents()?;
+        self.require_payloads()
+    }
+
+    pub(crate) fn verify_self_contained_prefix_strict(&self) -> Result<()> {
+        self.verify_contents_strict()?;
         self.require_payloads()
     }
 
@@ -275,11 +310,18 @@ impl JournalReader {
 
     pub fn has_diagnostics(&self) -> bool {
         !self.errors.is_empty()
-            || !self.warnings.is_empty()
+            || self
+                .warnings
+                .iter()
+                .any(|warning| !warning.is_platform_caveat())
             || self
                 .members
                 .iter()
                 .any(|member| ensure_clean_metadata(&member.entity).is_err())
+    }
+
+    pub fn has_strict_diagnostics(&self) -> bool {
+        self.has_diagnostics() || !self.warnings.is_empty()
     }
 
     /// Checks completion and structural/payload integrity, not capture success
@@ -296,6 +338,24 @@ impl JournalReader {
     }
 
     pub(crate) fn verify_contents(&self) -> Result<()> {
+        for member in &self.members {
+            ensure_clean_metadata(&member.entity)?;
+        }
+        let non_caveat_warnings = self
+            .warnings
+            .iter()
+            .filter(|warning| !warning.is_platform_caveat())
+            .count();
+        ensure!(
+            self.errors.is_empty() && non_caveat_warnings == 0,
+            "Journal capture has {} errors and {} warnings",
+            self.errors.len(),
+            non_caveat_warnings
+        );
+        self.verify_payloads()
+    }
+
+    pub(crate) fn verify_contents_strict(&self) -> Result<()> {
         for member in &self.members {
             ensure_clean_metadata(&member.entity)?;
         }
@@ -744,6 +804,40 @@ mod tests {
         archive.verify_integrity()?;
         ensure!(archive.errors.is_empty() && archive.warnings.len() == 1);
         ensure!(archive.verify().is_err());
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn archive_platform_caveat_warning_passes_default_verify_and_fails_strict()
+    -> Result<()> {
+        let mut writer = diagnostic_writer()?;
+        let caveat = JournalWarningRecord {
+            code: "FileReadWarning".to_owned(),
+            message: "Restoring source access time changed source change time on /tmp/data; Unix cannot restore change time".to_owned(),
+            timestamp_sec: 1,
+        };
+        ensure!(caveat.is_platform_caveat());
+        writer.record_warning(&caveat)?;
+        let prefix = writer.output_mut().clone();
+        let recovered = JournalReader::recover(archive_file(&prefix)?)?;
+        recovered.verify_contents()?;
+        ensure!(recovered.verify_contents_strict().is_err());
+        ensure!(
+            recovered
+                .resume_writer_with_policy(Vec::new(), false)
+                .is_ok()
+        );
+        ensure!(
+            recovered
+                .resume_writer_with_policy(Vec::new(), true)
+                .is_err()
+        );
+        let archive = JournalReader::new(archive_file(&writer.finish()?)?)?;
+        ensure!(!archive.has_diagnostics() && archive.has_strict_diagnostics());
+        archive.verify()?;
+        archive.verify_self_contained()?;
+        ensure!(archive.verify_strict().is_err());
+        ensure!(archive.verify_self_contained_strict().is_err());
         Ok(())
     }
 

@@ -183,6 +183,18 @@ pub struct JournalWarningRecord {
     pub timestamp_sec: i64,
 }
 
+impl JournalWarningRecord {
+    /// Returns true when this warning records an inherent OS or filesystem
+    /// limitation restoring source timestamps after non-mutating reads.
+    #[must_use]
+    pub fn is_platform_caveat(&self) -> bool {
+        self.code == "FileReadWarning"
+            && ctb_io::file::is_source_timestamp_restore_caveat_warning(
+                &self.message,
+            )
+    }
+}
+
 /// Persistent operation session record bounded by Dc 547..548.
 #[derive(
     Debug,

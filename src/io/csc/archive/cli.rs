@@ -60,6 +60,9 @@ pub struct ArchiveCreateOptions {
     /// (e.g. network discovery for public IP addresses and server time synchronization).
     #[arg(long)]
     pub full_provenance: bool,
+    /// Require lossless source preservation, failing if the OS or filesystem cannot preserve source timestamps.
+    #[arg(long)]
+    pub strict: bool,
     /// Behavior when a source file is modified during capture.
     #[arg(long, value_enum, default_value_t = crate::args::SourceChangePolicy::Error)]
     pub on_source_change: crate::args::SourceChangePolicy,
@@ -69,6 +72,18 @@ pub struct ArchiveCreateOptions {
     /// Optional AppleDouble, AppleSingle, and Windows ADS companion reading flags.
     #[command(flatten)]
     pub apple_read: crate::args::AppleReadCliArgs,
+}
+
+impl ArchiveCreateOptions {
+    pub(crate) fn validate(&self) -> Result<()> {
+        ensure!(
+            !(self.strict
+                && self.on_source_change
+                    == crate::args::SourceChangePolicy::BestEffort),
+            "Cannot combine --strict with --on-source-change best-effort"
+        );
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -100,6 +115,9 @@ pub enum ArchiveCommand {
     /// Verify archive structure, checksums, and file contents without sources.
     Verify {
         archive: PathBuf,
+        /// Reject archives that recorded inherent platform timestamp caveats during capture.
+        #[arg(long, conflicts_with = "recover")]
+        strict: bool,
         /// Allow verification of incomplete archives or archives containing capture errors.
         #[arg(
             long,
@@ -168,6 +186,7 @@ pub(crate) fn run_archive_with_stdout(
             journal,
             options: create_options,
         } => {
+            create_options.validate()?;
             let _scope = if create_options.full_provenance {
                 ctb_io_environment::GlobalEnvironmentScope::enter_full()
             } else {
@@ -203,31 +222,70 @@ pub(crate) fn run_archive_with_stdout(
             }
             let plan =
                 plan_sources_with_options(sources, archive, create_options)?;
-            let (error_count, warning_count, completed) = if archive
-                == Path::new("-")
-            {
-                if let Some(ref output) = stdout_handle {
-                    validate_output_identity(output, sources, &plan.members)?;
-                }
-                if let Some(file) = stdout_override {
-                    let outcome = create_archive_with_options(
-                        ForwardFileOutput(file),
-                        sources,
-                        archive,
-                        &plan,
-                        *continue_on_error,
-                        None,
-                        *journal,
-                        create_options,
-                    )?;
-                    (
-                        outcome.error_count,
-                        outcome.warning_count,
-                        outcome.completed,
-                    )
+            let (error_count, warning_count, caveat_count, completed) =
+                if archive == Path::new("-") {
+                    if let Some(ref output) = stdout_handle {
+                        validate_output_identity(
+                            output,
+                            sources,
+                            &plan.members,
+                        )?;
+                    }
+                    if let Some(file) = stdout_override {
+                        let outcome = create_archive_with_options(
+                            ForwardFileOutput(file),
+                            sources,
+                            archive,
+                            &plan,
+                            *continue_on_error,
+                            None,
+                            *journal,
+                            create_options,
+                        )?;
+                        (
+                            outcome.error_count,
+                            outcome.warning_count,
+                            outcome.caveat_count,
+                            outcome.completed,
+                        )
+                    } else {
+                        let outcome = create_archive_with_options(
+                            std::io::stdout().lock(),
+                            sources,
+                            archive,
+                            &plan,
+                            *continue_on_error,
+                            None,
+                            *journal,
+                            create_options,
+                        )?;
+                        (
+                            outcome.error_count,
+                            outcome.warning_count,
+                            outcome.caveat_count,
+                            outcome.completed,
+                        )
+                    }
                 } else {
+                    let mut options = OpenOptions::new();
+                    options.write(true).create_new(true);
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::OpenOptionsExt;
+                        options.mode(0o600);
+                    }
+                    let file = options.open(archive).with_context(|| {
+                        format!("Cannot create {}", archive.display())
+                    })?;
+                    if let Err(error) =
+                        validate_output_identity(&file, sources, &plan.members)
+                    {
+                        drop(file);
+                        let _ = std::fs::remove_file(archive);
+                        return Err(error);
+                    }
                     let outcome = create_archive_with_options(
-                        std::io::stdout().lock(),
+                        FileArchiveOutput::new(file),
                         sources,
                         archive,
                         &plan,
@@ -239,51 +297,48 @@ pub(crate) fn run_archive_with_stdout(
                     (
                         outcome.error_count,
                         outcome.warning_count,
+                        outcome.caveat_count,
                         outcome.completed,
                     )
-                }
-            } else {
-                let mut options = OpenOptions::new();
-                options.write(true).create_new(true);
-                #[cfg(unix)]
+                };
+            let non_caveat_warnings = warning_count.saturating_sub(caveat_count);
+            let clean = completed
+                && error_count == 0
+                && if create_options.strict {
+                    warning_count == 0
+                } else if create_options.on_source_change
+                    == crate::args::SourceChangePolicy::BestEffort
                 {
-                    use std::os::unix::fs::OpenOptionsExt;
-                    options.mode(0o600);
-                }
-                let file = options.open(archive).with_context(|| {
-                    format!("Cannot create {}", archive.display())
-                })?;
-                if let Err(error) =
-                    validate_output_identity(&file, sources, &plan.members)
-                {
-                    drop(file);
-                    let _ = std::fs::remove_file(archive);
-                    return Err(error);
-                }
-                let outcome = create_archive_with_options(
-                    FileArchiveOutput::new(file),
-                    sources,
-                    archive,
-                    &plan,
-                    *continue_on_error,
-                    None,
-                    *journal,
-                    create_options,
-                )?;
-                (
-                    outcome.error_count,
-                    outcome.warning_count,
-                    outcome.completed,
-                )
-            };
-            let clean = completed && error_count == 0 && warning_count == 0;
+                    true
+                } else {
+                    non_caveat_warnings == 0
+                };
             Ok(ToolResult::Immediate {
                 stdout: Vec::new(),
                 stderr: if clean {
-                    b"Archive created.\n".to_vec()
+                    if warning_count == 0 {
+                        b"Archive created.\n".to_vec()
+                    } else if non_caveat_warnings == 0 {
+                        format!(
+                            "Archive created.\nRecorded {caveat_count} platform caveat warning(s).\n"
+                        )
+                        .into_bytes()
+                    } else {
+                        format!(
+                            "Archive created.\nRecorded {warning_count} warning(s).\n"
+                        )
+                        .into_bytes()
+                    }
                 } else {
-                    format!("Archive capture {}: {error_count} errors; {warning_count} warnings.\n",
-                        if completed { "finished with diagnostics" } else { "stopped incomplete" }).into_bytes()
+                    format!(
+                        "Archive capture {}: {error_count} errors; {warning_count} warnings.\n",
+                        if completed {
+                            "finished with diagnostics"
+                        } else {
+                            "stopped incomplete"
+                        }
+                    )
+                    .into_bytes()
                 },
                 exit_code: i32::from(!clean),
             })
@@ -340,9 +395,14 @@ pub(crate) fn run_archive_with_stdout(
                 )?;
             }
             for warning in &reader.warnings {
+                let label = if warning.is_platform_caveat() {
+                    "Capture caveat"
+                } else {
+                    "Capture warning"
+                };
                 writeln!(
                     diagnostics,
-                    "Capture warning ({}): {}",
+                    "{label} ({}): {}",
                     warning.code, warning.message
                 )?;
             }
@@ -362,7 +422,11 @@ pub(crate) fn run_archive_with_stdout(
                 ),
             })
         }
-        ArchiveCommand::Verify { archive, recover } => {
+        ArchiveCommand::Verify {
+            archive,
+            strict,
+            recover,
+        } => {
             let reader = if *recover {
                 JournalReader::read(
                     File::open(archive)?,
@@ -374,6 +438,8 @@ pub(crate) fn run_archive_with_stdout(
             };
             if *recover {
                 reader.verify_recover()?;
+            } else if *strict {
+                reader.verify_self_contained_strict()?;
             } else {
                 reader.verify_self_contained()?;
             }
@@ -401,7 +467,11 @@ pub(crate) fn run_archive_with_stdout(
                     exit_code: 1,
                 })
             } else {
-                Ok(ToolResult::immediate_ok(b"Archive verified.\n".to_vec()))
+                Ok(ToolResult::Immediate {
+                    stdout: b"Archive verified.\n".to_vec(),
+                    stderr: diagnostics.into_bytes(),
+                    exit_code: 0,
+                })
             }
         }
         ArchiveCommand::Extract {
@@ -460,6 +530,9 @@ pub(crate) fn run_archive_with_stdout(
                 apple_single_write_extension,
                 ..Default::default()
             };
+            if (*strict || *check_ctime) && !*recover {
+                reader.verify_self_contained_strict()?;
+            }
             let extraction_losses =
                 extract_archive(&reader, destination, &options, *recover)?;
             let mut diagnostics = String::new();
@@ -490,7 +563,11 @@ pub(crate) fn run_archive_with_stdout(
                     exit_code: 1,
                 })
             } else {
-                Ok(ToolResult::immediate_ok(b"Archive extracted.\n".to_vec()))
+                Ok(ToolResult::Immediate {
+                    stdout: b"Archive extracted.\n".to_vec(),
+                    stderr: diagnostics.into_bytes(),
+                    exit_code: 0,
+                })
             }
         }
     }
@@ -553,6 +630,7 @@ fn plan_sources_with_options(
     archive: &Path,
     options: &ArchiveCreateOptions,
 ) -> Result<SourcePlan> {
+    options.validate()?;
     ensure!(!sources.is_empty(), "At least one source is required");
     if archive != Path::new("-") {
         validate_output_path_overlap(archive, sources)?;
@@ -979,7 +1057,14 @@ struct CaptureOutcome<W> {
     output: W,
     error_count: usize,
     warning_count: usize,
+    caveat_count: usize,
     completed: bool,
+}
+
+impl<W> CaptureOutcome<W> {
+    const fn non_caveat_warning_count(&self) -> usize {
+        self.warning_count.saturating_sub(self.caveat_count)
+    }
 }
 
 trait CaptureSource {
@@ -1105,6 +1190,7 @@ fn persist_warning_record<W: ArchiveOutput>(
     code: &str,
     message: String,
     count: &mut usize,
+    caveat_count: &mut usize,
 ) -> Result<()> {
     let warning = JournalWarningRecord {
         code: code.to_owned(),
@@ -1115,16 +1201,17 @@ fn persist_warning_record<W: ArchiveOutput>(
                 .as_secs(),
         )?,
     };
+    let is_caveat = warning.is_platform_caveat();
     writer.record_warning(&warning).with_context(|| {
         format!("Cannot persist metadata warning: {}", warning.message)
     })?;
     writer.output_mut().flush().with_context(|| {
         format!("Cannot flush metadata warning: {}", warning.message)
     })?;
-    writer.output_mut().sync().with_context(|| {
-        format!("Cannot sync metadata warning: {}", warning.message)
-    })?;
     *count = count.saturating_add(1);
+    if is_caveat {
+        *caveat_count = caveat_count.saturating_add(1);
+    }
     Ok(())
 }
 
@@ -1133,6 +1220,7 @@ fn persist_metadata_warnings<W: ArchiveOutput>(
     entity: &FileEntity,
     path: &Path,
     count: &mut usize,
+    caveat_count: &mut usize,
 ) -> Result<()> {
     crate::journal::capture::visit_warnings(entity, &mut |_entity, message| {
         persist_warning_record(
@@ -1140,6 +1228,7 @@ fn persist_metadata_warnings<W: ArchiveOutput>(
             "FileReadWarning",
             format!("{}: {message}", path.display()),
             count,
+            caveat_count,
         )
     })
 }
@@ -1158,6 +1247,7 @@ fn capture_archive<W: ArchiveOutput>(
         journal,
         options,
     } = request;
+    options.validate()?;
     let best_effort_source_change =
         options.on_source_change == crate::args::SourceChangePolicy::BestEffort;
     let apple_read_options = options.apple_read.resolve();
@@ -1186,12 +1276,13 @@ fn capture_archive<W: ArchiveOutput>(
         crate::journal::stream::JournalMagic::ArchiveV2
     };
     let mut writer = if let Some(recovered) = recovered {
-        recovered.resume_writer(output)?
+        recovered.resume_writer_with_policy(output, options.strict)?
     } else {
         JournalWriter::new(output, &session, magic)?
     };
     let mut error_count = 0_usize;
     let mut warning_count = 0_usize;
+    let mut caveat_count = 0_usize;
     for diagnostic in &plan.diagnostics {
         persist_source_error(&mut writer, diagnostic)?;
         error_count = error_count.saturating_add(1);
@@ -1201,6 +1292,7 @@ fn capture_archive<W: ArchiveOutput>(
             output: writer.into_output(),
             error_count,
             warning_count,
+            caveat_count,
             completed: false,
         });
     }
@@ -1247,6 +1339,7 @@ fn capture_archive<W: ArchiveOutput>(
                     output: writer.into_output(),
                     error_count,
                     warning_count,
+                    caveat_count,
                     completed: false,
                 });
             }
@@ -1282,19 +1375,24 @@ fn capture_archive<W: ArchiveOutput>(
             &mut entity,
             &mut |_, _| Ok(()),
         )?;
-        if best_effort_source_change {
-            let change_warnings = snapshot.change_warnings()?;
-            entity.metadata.warnings.retain(|w| {
-                !change_warnings.contains(w)
-                    && !ctb_io::file::is_unix_ctime_restore_limit_warning(w)
-            });
-        }
+        let change_warnings = if best_effort_source_change {
+            snapshot.change_warnings()?
+        } else {
+            Vec::new()
+        };
+        crate::journal::capture::strip_accepted_entity_warnings(
+            &mut entity,
+            &change_warnings,
+            !options.strict,
+            best_effort_source_change,
+        );
         tree.visit_pending_warnings(&mut |code, message| {
             persist_warning_record(
                 &mut writer,
                 code,
                 message.to_owned(),
                 &mut warning_count,
+                &mut caveat_count,
             )
         })?;
         entity.identity.relative_path = Some(effective_relative.clone());
@@ -1307,6 +1405,7 @@ fn capture_archive<W: ArchiveOutput>(
             &entity,
             &member.source,
             &mut warning_count,
+            &mut caveat_count,
         )?;
         if let Err(error) =
             crate::journal::stream::ensure_clean_metadata(&entity)
@@ -1327,6 +1426,7 @@ fn capture_archive<W: ArchiveOutput>(
                 output: writer.into_output(),
                 error_count,
                 warning_count,
+                caveat_count,
                 completed: false,
             });
         }
@@ -1359,6 +1459,7 @@ fn capture_archive<W: ArchiveOutput>(
                         output: writer.into_output(),
                         error_count,
                         warning_count,
+                        caveat_count,
                         completed: false,
                     });
                 }
@@ -1380,8 +1481,10 @@ fn capture_archive<W: ArchiveOutput>(
                 }
                 Ok(None) => {
                     match capture.open(&member.source).and_then(|payload| {
-                        crate::journal::capture::CapturedPayload::new(
-                            payload, &snapshot,
+                        crate::journal::capture::CapturedPayload::new_with_caveat_policy(
+                            payload,
+                            &snapshot,
+                            !options.strict,
                         )
                     }) {
                         Ok(captured) => Ok(Box::new(captured)),
@@ -1409,6 +1512,7 @@ fn capture_archive<W: ArchiveOutput>(
                         output: writer.into_output(),
                         error_count,
                         warning_count,
+                        caveat_count,
                         completed: false,
                     });
                 }
@@ -1464,6 +1568,7 @@ fn capture_archive<W: ArchiveOutput>(
                 output: writer.into_output(),
                 error_count,
                 warning_count,
+                caveat_count,
                 completed: false,
             });
         }
@@ -1488,6 +1593,7 @@ fn capture_archive<W: ArchiveOutput>(
                 output: writer.into_output(),
                 error_count,
                 warning_count,
+                caveat_count,
                 completed: false,
             });
         }
@@ -1498,6 +1604,7 @@ fn capture_archive<W: ArchiveOutput>(
             code,
             message.to_owned(),
             &mut warning_count,
+            &mut caveat_count,
         )
     })?;
     let mut output = writer.finish()?;
@@ -1506,6 +1613,7 @@ fn capture_archive<W: ArchiveOutput>(
         output,
         error_count,
         warning_count,
+        caveat_count,
         completed: true,
     })
 }
@@ -1520,6 +1628,7 @@ fn resume_archive_with_options(
     journal: bool,
     options: &ArchiveCreateOptions,
 ) -> Result<()> {
+    options.validate()?;
     let mut file = OpenOptions::new().read(true).write(true).open(path)?;
     let mut magic = [0_u8; 8];
     file.seek(SeekFrom::Start(0))?;
@@ -1535,7 +1644,13 @@ fn resume_archive_with_options(
     );
     ensure!(!recovered.completed, "Cannot resume a completed archive");
     if is_journal {
-        recovered.verify_contents()?;
+        if options.strict {
+            recovered.verify_contents_strict()?;
+        } else {
+            recovered.verify_contents()?;
+        }
+    } else if options.strict {
+        recovered.verify_self_contained_prefix_strict()?;
     } else {
         recovered.verify_self_contained_prefix()?;
     }
@@ -1596,10 +1711,17 @@ fn resume_archive_with_options(
         is_journal,
         options,
     )?;
+    let allowed_warnings = if options.strict {
+        outcome.warning_count == 0
+    } else if options.on_source_change
+        == crate::args::SourceChangePolicy::BestEffort
+    {
+        true
+    } else {
+        outcome.non_caveat_warning_count() == 0
+    };
     ensure!(
-        outcome.completed
-            && outcome.error_count == 0
-            && outcome.warning_count == 0,
+        outcome.completed && outcome.error_count == 0 && allowed_warnings,
         "Resumed archive has capture diagnostics"
     );
     Ok(())
@@ -1695,9 +1817,14 @@ fn append_reader_diagnostics(
         )?;
     }
     for warning in &reader.warnings {
+        let label = if warning.is_platform_caveat() {
+            "Capture caveat"
+        } else {
+            "Capture warning"
+        };
         writeln!(
             diagnostics,
-            "Capture warning ({}): {}",
+            "{label} ({}): {}",
             warning.code, warning.message
         )?;
     }
@@ -1715,7 +1842,11 @@ fn extract_archive(
         "Sandboxed archive extraction is unsupported on this platform"
     );
     if !recover {
-        reader.verify_self_contained()?;
+        if options.check_ctime && !cfg!(windows) {
+            reader.verify_self_contained_strict()?;
+        } else {
+            reader.verify_self_contained()?;
+        }
     }
     validate_members(reader)?;
     let mut losses = Vec::new();
@@ -2357,6 +2488,7 @@ mod tests {
     static DEFAULT_CREATE_OPTIONS: ArchiveCreateOptions =
         ArchiveCreateOptions {
             full_provenance: false,
+            strict: false,
             on_source_change: crate::args::SourceChangePolicy::Error,
             one_file_system: false,
             apple_read: crate::args::AppleReadCliArgs {
@@ -2464,7 +2596,7 @@ mod tests {
         ensure!(
             outcome.completed
                 && outcome.error_count == 0
-                && outcome.warning_count == 0
+                && outcome.non_caveat_warning_count() == 0
         );
         drop(outcome.output);
         std::fs::remove_dir_all(&source)?;
@@ -2994,7 +3126,7 @@ mod tests {
                         && outcome.completed == continue_on_error
                 );
                 ensure!(
-                    outcome.warning_count
+                    outcome.non_caveat_warning_count()
                         == usize::from(matches!(fault, CaptureFault::Warning))
                 );
                 drop(outcome.output);
@@ -3018,19 +3150,21 @@ mod tests {
                         == expected_stage
                 );
                 ensure!(
-                    reader.warnings.len()
+                    reader
+                        .warnings
+                        .iter()
+                        .filter(|warning| !warning.is_platform_caveat())
+                        .count()
                         == usize::from(matches!(fault, CaptureFault::Warning))
                 );
                 if matches!(fault, CaptureFault::Warning) {
                     ensure!(!capture.opened.contains(&failed));
-                    ensure!(
-                        reader
-                            .warnings
-                            .first()
-                            .context("Missing warning")?
-                            .message
-                            .contains("injected recursive warning")
-                    );
+                    ensure!(reader.warnings.iter().any(|warning| {
+                        !warning.is_platform_caveat()
+                            && warning
+                                .message
+                                .contains("injected recursive warning")
+                    }));
                 }
             }
         }
@@ -3069,7 +3203,7 @@ mod tests {
                 )?;
                 ensure!(
                     outcome.error_count == 1
-                        && outcome.warning_count == 0
+                        && outcome.non_caveat_warning_count() == 0
                         && outcome.completed == continue_on_error
                 );
                 drop(outcome.output);
@@ -3322,6 +3456,7 @@ mod tests {
             run_archive(&ArchiveArgs {
                 command: ArchiveCommand::Verify {
                     archive: archive.clone(),
+                    strict: false,
                     recover: false
                 }
             })
@@ -3353,6 +3488,7 @@ mod tests {
         let verify_recover = run_archive(&ArchiveArgs {
             command: ArchiveCommand::Verify {
                 archive: archive.clone(),
+                strict: false,
                 recover: true,
             },
         })?;
@@ -3557,7 +3693,7 @@ mod tests {
         ensure!(
             outcome.completed
                 && outcome.error_count == 0
-                && outcome.warning_count == 0
+                && outcome.non_caveat_warning_count() == 0
         );
         drop(outcome.output);
         let mut reader = JournalReader::new(File::open(&archive)?)?;
@@ -3673,6 +3809,7 @@ mod tests {
         let verify_recover = run_archive(&ArchiveArgs {
             command: ArchiveCommand::Verify {
                 archive: archive_path.clone(),
+                strict: false,
                 recover: true,
             },
         })?;
@@ -3844,7 +3981,7 @@ mod tests {
         ensure!(
             outcome.completed
                 && outcome.error_count == 0
-                && outcome.warning_count == 0
+                && outcome.non_caveat_warning_count() == 0
         );
         drop(outcome.output);
         std::fs::remove_dir_all(&source)?;
@@ -3944,7 +4081,7 @@ mod tests {
         ensure!(
             outcome.completed
                 && outcome.error_count == 0
-                && outcome.warning_count == 0
+                && outcome.non_caveat_warning_count() == 0
         );
         drop(outcome.output);
         let completed = std::fs::read(&path)?;
@@ -3987,7 +4124,7 @@ mod tests {
         ensure!(
             outcome.completed
                 && outcome.error_count == 0
-                && outcome.warning_count == 0
+                && outcome.non_caveat_warning_count() == 0
         );
         drop(outcome.output);
         let length = std::fs::metadata(&path)?.len();
@@ -4040,7 +4177,7 @@ mod tests {
         ensure!(
             outcome.completed
                 && outcome.error_count == 0
-                && outcome.warning_count == 0
+                && outcome.non_caveat_warning_count() == 0
         );
         drop(outcome.output);
         let reader = JournalReader::new(File::open(&path)?)?;
@@ -4428,6 +4565,10 @@ mod tests {
             temporary.path(),
             "user.ctb.archive",
         )?;
+
+        // 1. Default mode (`strict: false`): succeeds as losslessly as the OS/filesystem
+        // allows, recording inherent Unix `ctime` restoration caveats when present and
+        // completing full roundtrip verification and extraction.
         let source = temporary.path().join("source");
         std::fs::create_dir(&source)?;
         std::fs::write(source.join("data"), b"linked payload")?;
@@ -4449,97 +4590,172 @@ mod tests {
             false,
             &create_options,
         )?;
-        let clean = outcome.completed
-            && outcome.error_count == 0
-            && outcome.warning_count == 0;
-        if !clean {
-            ensure!(
-                !outcome.completed
-                    && outcome.error_count == 1
-                    && outcome.warning_count > 0
-            );
-        }
-        let error_count = outcome.error_count;
-        let warning_count = outcome.warning_count;
+        ensure!(
+            outcome.completed
+                && outcome.error_count == 0
+                && outcome.non_caveat_warning_count() == 0
+        );
+        let caveat_count = outcome.caveat_count;
         drop(outcome.output);
         std::fs::remove_dir_all(&source)?;
-        if !clean {
-            let reader = JournalReader::recover(File::open(&archive_path)?)?;
-            ensure!(!reader.is_completed());
-            ensure!(
-                reader.errors.len() == error_count
-                    && reader.warnings.len() == warning_count
-            );
-            let link = source.join("symlink");
-            let data = source.join("data");
-            ensure!(reader.warnings.iter().any(|warning| {
-                (warning.message.contains(&link.display().to_string())
-                    || warning.message.contains(&data.display().to_string()))
-                    && warning
-                        .message
-                        .contains("Unix cannot restore change time")
-            }));
-            ensure!(reader.errors.iter().any(|error| {
-                (error.path == link || error.path == data)
-                    && (error.stage == JournalErrorStage::MetadataRead
-                        || error.stage == JournalErrorStage::PayloadRead)
-                    && error
-                        .error_message
-                        .contains("Unix cannot restore change time")
-            }));
-            ensure!(
-                !reader.members.iter().any(|member| member
-                    .entity
-                    .identity
-                    .relative_path
-                    .as_deref()
-                    == Some(Path::new("source/symlink")))
-            );
-            ensure!(reader.verify().is_err());
-            ensure!(JournalReader::new(File::open(&archive_path)?).is_err());
-            let listed = run_archive(&ArchiveArgs {
-                command: ArchiveCommand::List {
-                    archive: archive_path.clone(),
-                },
-            })?;
-            ensure!(
-                matches!(listed, ToolResult::Immediate { exit_code: 1, stderr, .. }
-                if String::from_utf8_lossy(&stderr).contains("Unix cannot restore change time"))
-            );
+        let reader = JournalReader::new(File::open(&archive_path)?)?;
+        ensure!(
+            reader.is_completed()
+                && reader.errors.is_empty()
+                && reader.warnings.len() == caveat_count
+                && reader.warnings.iter().all(JournalWarningRecord::is_platform_caveat)
+        );
+        assert_links_and_attached_streams_restored(
+            &reader,
+            &temporary.path().join("restored"),
+            carrier,
+        )?;
+        let listed = run_archive(&ArchiveArgs {
+            command: ArchiveCommand::List {
+                archive: archive_path.clone(),
+            },
+        })?;
+        ensure!(matches!(
+            listed,
+            ToolResult::Immediate { exit_code: 0, .. }
+        ));
+        let verified_default = run_archive(&ArchiveArgs {
+            command: ArchiveCommand::Verify {
+                archive: archive_path.clone(),
+                strict: false,
+                recover: false,
+            },
+        })?;
+        ensure!(matches!(
+            verified_default,
+            ToolResult::Immediate { exit_code: 0, .. }
+        ));
+        if caveat_count > 0 {
+            ensure!(reader.verify_strict().is_err());
             ensure!(
                 run_archive(&ArchiveArgs {
                     command: ArchiveCommand::Verify {
-                        archive: archive_path.clone(),
-                        recover: false
+                        archive: archive_path,
+                        strict: true,
+                        recover: false,
+                    },
+                })
+                .is_err()
+            );
+        } else {
+            reader.verify_strict()?;
+        }
+
+        // 2. Strict mode (`strict: true`): requires 100% losslessness and refuses capture
+        // if the OS/filesystem cannot preserve source `ctime`.
+        let strict_source = temporary.path().join("strict_source");
+        std::fs::create_dir(&strict_source)?;
+        std::fs::write(strict_source.join("data"), b"linked payload")?;
+        std::fs::hard_link(
+            strict_source.join("data"),
+            strict_source.join("hardlink"),
+        )?;
+        std::os::unix::fs::symlink("data", strict_source.join("symlink"))?;
+        carrier.write_source_stream(
+            &strict_source.join("data"),
+            b"stream payload",
+        )?;
+        let strict_archive = temporary.path().join("strict.cscarchive");
+        let strict_sources = vec![strict_source.clone()];
+        let mut strict_options = carrier.create_options();
+        strict_options.strict = true;
+        let strict_plan = plan_sources_with_options(
+            &strict_sources,
+            &strict_archive,
+            &strict_options,
+        )?;
+        let strict_outcome = create_archive_with_options(
+            File::create(&strict_archive)?,
+            &strict_sources,
+            &strict_archive,
+            &strict_plan,
+            false,
+            None,
+            false,
+            &strict_options,
+        )?;
+        let strict_clean = strict_outcome.completed
+            && strict_outcome.error_count == 0
+            && strict_outcome.warning_count == 0;
+        if !strict_clean {
+            ensure!(
+                !strict_outcome.completed
+                    && strict_outcome.error_count == 1
+                    && strict_outcome.warning_count > 0
+            );
+        }
+        let strict_error_count = strict_outcome.error_count;
+        let strict_warning_count = strict_outcome.warning_count;
+        drop(strict_outcome.output);
+        std::fs::remove_dir_all(&strict_source)?;
+        if !strict_clean {
+            let strict_reader =
+                JournalReader::recover(File::open(&strict_archive)?)?;
+            ensure!(!strict_reader.is_completed());
+            ensure!(
+                strict_reader.errors.len() == strict_error_count
+                    && strict_reader.warnings.len() == strict_warning_count
+            );
+            let link = strict_source.join("symlink");
+            let data = strict_source.join("data");
+            ensure!(strict_reader.warnings.iter().any(|warning| {
+                (warning.message.contains(&link.display().to_string())
+                    || warning.message.contains(&data.display().to_string()))
+                    && ctb_io::file::is_source_timestamp_restore_caveat_warning(
+                        &warning.message,
+                    )
+            }));
+            ensure!(strict_reader.errors.iter().any(|error| {
+                (error.path == link || error.path == data)
+                    && (error.stage == JournalErrorStage::MetadataRead
+                        || error.stage == JournalErrorStage::PayloadRead)
+                    && ctb_io::file::is_source_timestamp_restore_caveat_warning(
+                        &error.error_message,
+                    )
+            }));
+            ensure!(strict_reader.verify().is_err());
+            ensure!(
+                JournalReader::new(File::open(&strict_archive)?).is_err()
+            );
+            let strict_listed = run_archive(&ArchiveArgs {
+                command: ArchiveCommand::List {
+                    archive: strict_archive.clone(),
+                },
+            })?;
+            ensure!(matches!(
+                strict_listed,
+                ToolResult::Immediate { exit_code: 1, .. }
+            ));
+            ensure!(
+                run_archive(&ArchiveArgs {
+                    command: ArchiveCommand::Verify {
+                        archive: strict_archive,
+                        strict: true,
+                        recover: false,
                     }
                 })
                 .is_err()
             );
-            let destination = temporary.path().join("refused");
+            let refused_dest = temporary.path().join("refused");
             ensure!(
                 extract_archive(
-                    &reader,
-                    &destination,
-                    &MaterializeOptions {
-                        ..Default::default()
-                    },
+                    &strict_reader,
+                    &refused_dest,
+                    &MaterializeOptions::default(),
                     false
                 )
                 .is_err()
             );
-            ensure!(!destination.exists());
+            ensure!(!refused_dest.exists());
         } else {
-            let reader = JournalReader::new(File::open(&archive_path)?)?;
-            ensure!(
-                reader.is_completed()
-                    && reader.errors.is_empty()
-                    && reader.warnings.is_empty()
-            );
-            assert_links_and_attached_streams_restored(
-                &reader,
-                &temporary.path().join("restored"),
-                carrier,
-            )?;
+            let strict_reader =
+                JournalReader::new(File::open(&strict_archive)?)?;
+            strict_reader.verify_self_contained_strict()?;
         }
         Ok(())
     }
@@ -4945,6 +5161,7 @@ mod tests {
             run_archive(&ArchiveArgs {
                 command: ArchiveCommand::Verify {
                     archive: completed_path.clone(),
+                    strict: false,
                     recover: false,
                 },
             })
@@ -4955,6 +5172,7 @@ mod tests {
         let verify_recover = run_archive(&ArchiveArgs {
             command: ArchiveCommand::Verify {
                 archive: completed_path,
+                strict: false,
                 recover: true,
             },
         })?;

@@ -38,14 +38,24 @@ use std::path::{Path, PathBuf};
 pub(crate) struct CapturedPayload<P> {
     source: P,
     snapshot: SourceSnapshot,
+    allow_platform_caveats: bool,
 }
 
 impl<P: PayloadSource> CapturedPayload<P> {
-    pub fn new(mut source: P, snapshot: &SourceSnapshot) -> Result<Self> {
+    pub fn new(source: P, snapshot: &SourceSnapshot) -> Result<Self> {
+        Self::new_with_caveat_policy(source, snapshot, false)
+    }
+
+    pub fn new_with_caveat_policy(
+        mut source: P,
+        snapshot: &SourceSnapshot,
+        allow_platform_caveats: bool,
+    ) -> Result<Self> {
         source.bind_snapshot(snapshot)?;
         Ok(Self {
             source,
             snapshot: snapshot.clone(),
+            allow_platform_caveats,
         })
     }
 }
@@ -79,7 +89,16 @@ impl<P: PayloadSource> PayloadSource for CapturedPayload<P> {
             Ok(warnings
                 .into_iter()
                 .filter(|w| {
-                    !ctb_io::file::payload::is_unix_ctime_restore_limit_warning(
+                    !ctb_io::file::payload::is_source_timestamp_cleanup_warning(
+                        w,
+                    )
+                })
+                .collect())
+        } else if self.allow_platform_caveats {
+            Ok(warnings
+                .into_iter()
+                .filter(|w| {
+                    !ctb_io::file::payload::is_source_timestamp_restore_caveat_warning(
                         w,
                     )
                 })
@@ -742,6 +761,36 @@ mod tests {
                 .is_err()
         );
         Ok(())
+    }
+}
+
+pub(crate) fn strip_accepted_entity_warnings(
+    entity: &mut FileEntity,
+    change_warnings: &[String],
+    allow_platform_caveats: bool,
+    best_effort_source_change: bool,
+) {
+    entity.metadata.warnings.retain(|w| {
+        if best_effort_source_change
+            && (change_warnings.contains(w)
+                || ctb_io::file::is_source_timestamp_cleanup_warning(w))
+        {
+            return false;
+        }
+        if allow_platform_caveats
+            && ctb_io::file::is_source_timestamp_restore_caveat_warning(w)
+        {
+            return false;
+        }
+        true
+    });
+    for stream in &mut entity.streams {
+        strip_accepted_entity_warnings(
+            &mut stream.entity,
+            change_warnings,
+            allow_platform_caveats,
+            best_effort_source_change,
+        );
     }
 }
 
