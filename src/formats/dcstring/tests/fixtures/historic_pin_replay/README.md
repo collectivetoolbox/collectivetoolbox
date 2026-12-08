@@ -132,10 +132,10 @@ multi-argument `(l/u8, ..., l/u8) -> l/u8` function, and frames the returned raw
    snapshot isolation and `Dc 1936` execution kernel introduction.
 3. **`20261110_75344527f`** (`2026-11-10`, `l8589975805`): First self-hosted
    graph `.WASM` `Dc 256` (`lang.say` with trailing LF) and `Dc 1936`/`1937`.
-4. **`20261114_d0b04de19`** (`2026-11-14`, `l8589982560`): First `Dc 1938` +
+4. **`20261114_d0b04de19`** (`2026-11-14`, `l8589979364`): First `Dc 1938` +
    `Dc 2608` + Stage 0 `f1680` StageL 3 pinned WASM execution (including
    multi-argument binary `l/u8` StageL 3 execution).
-5. **`20261115_be91a316e`** (`2026-11-15`, `l8589984209`): First end-to-end
+5. **`20261115_be91a316e`** (`2026-11-15`, `l8589984203`): First end-to-end
    StageR 3 (`f1681 -> f1680`) WASM execution.
 6. **`20261120_0fdebaf32`** (`2026-11-20`, `l8589994087`): First graph-resident
    StageR 3 `Dc 2608` implementation.

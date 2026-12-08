@@ -1460,7 +1460,7 @@ fn main() -> Result<()> {
     let sg = SeedGraphIndex::shared()?;
     let head_res = default_syntax_resolver();
     let head_pin = sg.system_block_most_recent_node_id().context("Missing HEAD pin")?;
-    ensure!(head_pin == 8_589_982_560, "Unexpected d0b04de19 HEAD pin l{head_pin}");
+    ensure!(head_pin == 8_589_979_364, "Unexpected d0b04de19 HEAD pin l{head_pin}");
 
     // 1. Cross-commit consistency check of 2026-11-10 self-hosted Dc 256 (`l8589975805`).
     let say_pin = 8_589_975_805u128;
@@ -1518,7 +1518,7 @@ fn main() -> Result<()> {
         },
     )?;
 
-    // 2. Stage 0 `f1680` StageL 3 greeting at `l8589982560`.
+    // 2. Stage 0 `f1680` StageL 3 greeting at `l8589979364`.
     let greet_doc = stamp_sl3(
         "v/l/u8/step l/u8/input\n    concat b\"d0b0:\" /input.\n",
         sg,
@@ -1533,23 +1533,23 @@ fn main() -> Result<()> {
         commit_short,
         commit_date,
         &CaseSpec {
-            name: "p3_8589982560_head_stage0_stagel3_greeting",
+            name: "p3_8589979364_head_stage0_stagel3_greeting",
             pin: head_pin,
             evaluation_mode: "dc_2608_wasm",
-            shared_case_id: Some("pin_8589982560_stagel3_greeting"),
+            shared_case_id: Some("pin_8589979364_stagel3_greeting"),
             path2_in_graph_narrowing: true,
             binary_output_payload_hex: None,
             expected_error_substring: None,
             verify_compiled_input_hex: None,
             verify_compiled_output_hex: None,
-            description: "First Dc 1938 + Dc 2608 + Stage 0 f1680 StageL 3 pinned WASM commit (2026-11-14, HEAD l8589982560).",
+            description: "First Dc 1938 + Dc 2608 + Stage 0 f1680 StageL 3 pinned WASM commit (2026-11-14, HEAD l8589979364).",
             doc_bytes: greet_doc.as_bytes(),
             input_bytes: greet_in.as_bytes(),
             output_bytes: Some(greet_out.as_bytes()),
         },
     )?;
 
-    // 3. Multi-argument binary `(l/u8, u32, l/u8) -> l/u8` StageL 3 function at `l8589982560`.
+    // 3. Multi-argument binary `(l/u8, u32, l/u8) -> l/u8` StageL 3 function at `l8589979364`.
     let bin_sl3 = r#"
 v/l/u8/frameDc203RawBinary l/u8/raw
     do
@@ -1614,16 +1614,16 @@ v/l/u8/step l/u8/input
         commit_short,
         commit_date,
         &CaseSpec {
-            name: "p3_8589982560_head_stagel3_multi_arg_binary",
+            name: "p3_8589979364_head_stagel3_multi_arg_binary",
             pin: head_pin,
             evaluation_mode: "dc_2608_wasm",
-            shared_case_id: Some("pin_8589982560_stagel3_multi_arg_binary"),
+            shared_case_id: Some("pin_8589979364_stagel3_multi_arg_binary"),
             path2_in_graph_narrowing: true,
             binary_output_payload_hex: Some("24bfd22daa7f01fe803c"),
             expected_error_substring: None,
             verify_compiled_input_hex: None,
             verify_compiled_output_hex: None,
-            description: "Multi-argument binary StageL 3 function (l/u8, u32, l/u8) -> l/u8 on 2026-11-14 (d0b04de19, HEAD l8589982560).",
+            description: "Multi-argument binary StageL 3 function (l/u8, u32, l/u8) -> l/u8 on 2026-11-14 (d0b04de19, HEAD l8589979364).",
             doc_bytes: bin_doc.as_bytes(),
             input_bytes: bin_in.as_bytes(),
             output_bytes: Some(bin_out.as_bytes()),
@@ -1720,7 +1720,7 @@ fn main() -> Result<()> {
     let sg = SeedGraphIndex::shared()?;
     let head_res = default_syntax_resolver();
     let head_pin = sg.system_block_most_recent_node_id().context("Missing HEAD pin")?;
-    ensure!(head_pin == 8_589_984_209, "Unexpected be91a316e HEAD pin l{head_pin}");
+    ensure!(head_pin == 8_589_984_203, "Unexpected be91a316e HEAD pin l{head_pin}");
 
     let sr3_src = r#"ns app/first_stager3_epoch.
 
@@ -1772,16 +1772,16 @@ pub v/l/u8/step l/u8/input
         commit_short,
         commit_date,
         &CaseSpec {
-            name: "p4_8589984209_head_first_stager3_kernel",
+            name: "p4_8589984203_head_first_stager3_kernel",
             pin: head_pin,
             evaluation_mode: "dc_2608_wasm",
-            shared_case_id: Some("pin_8589984209_stager3_kernel"),
+            shared_case_id: Some("pin_8589984203_stager3_kernel"),
             path2_in_graph_narrowing: true,
             binary_output_payload_hex: None,
             expected_error_substring: None,
             verify_compiled_input_hex: None,
             verify_compiled_output_hex: None,
-            description: "First end-to-end StageR 3 (f1681 -> f1680) WASM commit (2026-11-15, HEAD l8589984209).",
+            description: "First end-to-end StageR 3 (f1681 -> f1680) WASM commit (2026-11-15, HEAD l8589984203).",
             doc_bytes: sr_doc.as_bytes(),
             input_bytes: sr_in.as_bytes(),
             output_bytes: Some(sr_out.as_bytes()),
@@ -2013,14 +2013,14 @@ fn main() -> Result<()> {
         },
     )?;
 
-    // 5. Cross-commit consistency check of 2026-11-15 `be91a316e` StageR 3 pin example (`l8589984209`).
+    // 5. Cross-commit consistency check of 2026-11-15 `be91a316e` StageR 3 pin example (`l8589984203`).
     let be91_case_dir = out_dir
         .parent()
         .context("Missing staged root")?
         .join("20261115_be91a316e")
-        .join("p4_8589984209_head_first_stager3_kernel");
+        .join("p4_8589984203_head_first_stager3_kernel");
     if be91_case_dir.is_dir() {
-        let be91_pin = 8_589_984_209u128;
+        let be91_pin = 8_589_984_203u128;
         let be91_res = syntax_resolver_at_most_recent(be91_pin)?;
         let be91_doc = DcMstring::from_bytes(fs::read(be91_case_dir.join("document.dcmm"))?)?;
         let be91_in = DcMstring::from_bytes(fs::read(be91_case_dir.join("input.dcmm"))?)?;
@@ -2038,16 +2038,16 @@ fn main() -> Result<()> {
             commit_short,
             commit_date,
             &CaseSpec {
-                name: "p4_8589984209_be91a316e_stager3_kernel",
+                name: "p4_8589984203_be91a316e_stager3_kernel",
                 pin: be91_pin,
                 evaluation_mode: "dc_2608_wasm",
-                shared_case_id: Some("pin_8589984209_stager3_kernel"),
+                shared_case_id: Some("pin_8589984203_stager3_kernel"),
                 path2_in_graph_narrowing: true,
                 binary_output_payload_hex: None,
                 expected_error_substring: None,
                 verify_compiled_input_hex: None,
                 verify_compiled_output_hex: None,
-                description: "Cross-commit verification on 2026-11-20 (0fdebaf32) of 2026-11-15 l8589984209 StageR 3 example.",
+                description: "Cross-commit verification on 2026-11-20 (0fdebaf32) of 2026-11-15 l8589984203 StageR 3 example.",
                 doc_bytes: be91_doc.as_bytes(),
                 input_bytes: be91_in.as_bytes(),
                 output_bytes: Some(be91_out.as_bytes()),
@@ -2170,14 +2170,14 @@ fn main() -> Result<()> {
         },
     )?;
 
-    // 2. Verify earlier Stage 0 pin `l8589982560` (`d0b04de19`) still replayed identically on `8853f856e`.
+    // 2. Verify earlier Stage 0 pin `l8589979364` (`d0b04de19`) still replayed identically on `8853f856e`.
     let d0b0_case = out_dir
         .parent()
         .context("Missing staged root")?
         .join("20261114_d0b04de19")
-        .join("p3_8589982560_head_stage0_stagel3_greeting");
+        .join("p3_8589979364_head_stage0_stagel3_greeting");
     if d0b0_case.is_dir() {
-        let p = 8_589_982_560u128;
+        let p = 8_589_979_364u128;
         let pres = syntax_resolver_at_most_recent(p)?;
         let pdoc = DcMstring::from_bytes(fs::read(d0b0_case.join("document.dcmm"))?)?;
         let pinp = DcMstring::from_bytes(fs::read(d0b0_case.join("input.dcmm"))?)?;
@@ -2209,16 +2209,16 @@ fn main() -> Result<()> {
             commit_short,
             commit_date,
             &CaseSpec {
-                name: "p3_8589982560_stage0_stagel3_greeting",
+                name: "p3_8589979364_stage0_stagel3_greeting",
                 pin: p,
                 evaluation_mode: "dc_2608_wasm",
-                shared_case_id: Some("pin_8589982560_stagel3_greeting"),
+                shared_case_id: Some("pin_8589979364_stagel3_greeting"),
                 path2_in_graph_narrowing: true,
                 binary_output_payload_hex: None,
                 expected_error_substring: None,
                 verify_compiled_input_hex: None,
                 verify_compiled_output_hex: None,
-                description: "Cross-commit verification on 8853f856e that earlier Stage 0 pin l8589982560 remained intact while HEAD l8589995915 was broken.",
+                description: "Cross-commit verification on 8853f856e that earlier Stage 0 pin l8589979364 remained intact while HEAD l8589995915 was broken.",
                 doc_bytes: pdoc.as_bytes(),
                 input_bytes: pinp.as_bytes(),
                 output_bytes: Some(pout.as_bytes()),
@@ -2639,14 +2639,14 @@ fn main() -> Result<()> {
         )?;
     }
 
-    // 12. Cross-commit consistency check of 2026-11-14 multi-argument binary StageL 3 (`l8589982560`).
+    // 12. Cross-commit consistency check of 2026-11-14 multi-argument binary StageL 3 (`l8589979364`).
     let d0b0_bin_dir = out_dir
         .parent()
         .context("Missing staged root")?
         .join("20261114_d0b04de19")
-        .join("p3_8589982560_head_stagel3_multi_arg_binary");
+        .join("p3_8589979364_head_stagel3_multi_arg_binary");
     if d0b0_bin_dir.is_dir() {
-        let bin_pin = 8_589_982_560u128;
+        let bin_pin = 8_589_979_364u128;
         let bin_res = syntax_resolver_at_most_recent(bin_pin)?;
         let bin_doc = DcMstring::from_bytes(fs::read(d0b0_bin_dir.join("document.dcmm"))?)?;
         let bin_in = DcMstring::from_bytes(fs::read(d0b0_bin_dir.join("input.dcmm"))?)?;
@@ -2668,16 +2668,16 @@ fn main() -> Result<()> {
             commit_short,
             commit_date,
             &CaseSpec {
-                name: "p3_8589982560_stagel3_multi_arg_binary",
+                name: "p3_8589979364_stagel3_multi_arg_binary",
                 pin: bin_pin,
                 evaluation_mode: "dc_2608_wasm",
-                shared_case_id: Some("pin_8589982560_stagel3_multi_arg_binary"),
+                shared_case_id: Some("pin_8589979364_stagel3_multi_arg_binary"),
                 path2_in_graph_narrowing: true,
                 binary_output_payload_hex: Some("24bfd22daa7f01fe803c"),
                 expected_error_substring: None,
                 verify_compiled_input_hex: None,
                 verify_compiled_output_hex: None,
-                description: "Cross-commit verification on 2026-11-23 (72839d32b) of 2026-11-14 l8589982560 multi-argument binary StageL 3 function.",
+                description: "Cross-commit verification on 2026-11-23 (72839d32b) of 2026-11-14 l8589979364 multi-argument binary StageL 3 function.",
                 doc_bytes: bin_doc.as_bytes(),
                 input_bytes: bin_in.as_bytes(),
                 output_bytes: Some(actual_bin_out.as_bytes()),
