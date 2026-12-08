@@ -301,33 +301,87 @@ pub(crate) fn resolve_pinned_syntax_resolver(
             "Document pin Dc 641 requires a newer System graph snapshot than the local graph (l{pin_node_id} > l{head_id})"
         );
         if !sg.is_from_asset_bundle() {
-            use std::collections::HashMap;
-            use std::sync::{Mutex, OnceLock};
+            use std::collections::VecDeque;
+            use std::sync::{Mutex, OnceLock, Weak};
 
-            static CUSTOM_PINNED_RESOLVER_CACHE: OnceLock<
-                Mutex<HashMap<(u64, u128), Arc<DatasetRuleResolver>>>,
-            > = OnceLock::new();
-            let key = (sg.instance_id(), pin_node_id);
-            let cache = CUSTOM_PINNED_RESOLVER_CACHE
-                .get_or_init(|| Mutex::new(HashMap::new()));
-            if let Some(hit) =
-                cache.lock().ok().and_then(|guard| guard.get(&key).cloned())
-            {
-                return Ok(hit);
+            struct CachedCustomPinnedResolver {
+                parent_id: u64,
+                pin_id: u128,
+                parent_weak: Option<Weak<SeedGraphIndex>>,
+                holds_parent_arc: bool,
+                resolver: Arc<DatasetRuleResolver>,
             }
-            let pinned_sg =
-                Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
-                    sg.nodes().to_vec(),
-                    pin_node_id,
-                ));
-            SeedGraphIndex::register_arc(&pinned_sg);
+
+            const MAX_CUSTOM_PINNED_RESOLVER_CACHE_ENTRIES: usize =
+                if cfg!(target_pointer_width = "32") {
+                    1
+                } else {
+                    4
+                };
+            static CUSTOM_PINNED_RESOLVER_CACHE: OnceLock<
+                Mutex<VecDeque<CachedCustomPinnedResolver>>,
+            > = OnceLock::new();
+
+            let prune_dead_parents =
+                |guard: &mut VecDeque<CachedCustomPinnedResolver>| {
+                    let mut dead_parent_ids: Vec<u64> = Vec::new();
+                    for entry in guard.iter() {
+                        if let Some(ref w) = entry.parent_weak {
+                            let internal_self_refs = guard
+                                .iter()
+                                .filter(|e| {
+                                    e.parent_id == entry.parent_id
+                                        && e.holds_parent_arc
+                                })
+                                .count();
+                            if w.strong_count() <= internal_self_refs
+                                && !dead_parent_ids.contains(&entry.parent_id)
+                            {
+                                dead_parent_ids.push(entry.parent_id);
+                            }
+                        }
+                    }
+                    if !dead_parent_ids.is_empty() {
+                        guard.retain(|e| !dead_parent_ids.contains(&e.parent_id));
+                    }
+                };
+
+            let parent_id = sg.instance_id();
+            let cache = CUSTOM_PINNED_RESOLVER_CACHE
+                .get_or_init(|| Mutex::new(VecDeque::new()));
+            if let Ok(mut guard) = cache.lock() {
+                prune_dead_parents(&mut guard);
+                if let Some(pos) = guard.iter().position(|entry| {
+                    entry.parent_id == parent_id && entry.pin_id == pin_node_id
+                }) && let Some(entry) = guard.remove(pos)
+                {
+                    let hit = Arc::clone(&entry.resolver);
+                    guard.push_back(entry);
+                    return Ok(hit);
+                }
+            }
+            let pinned_sg = sg.pinned_custom_snapshot(pin_node_id);
+            let holds_parent_arc = pinned_sg.instance_id() == parent_id;
             let built =
                 Arc::new(DatasetRuleResolver::from_seed_graph_arc(pinned_sg)?);
+            let parent_weak = sg.try_upgrade_arc().map(|a| Arc::downgrade(&a));
             if let Ok(mut guard) = cache.lock() {
-                if guard.len() >= 16 {
-                    guard.clear();
+                prune_dead_parents(&mut guard);
+                if let Some(pos) = guard.iter().position(|entry| {
+                    entry.parent_id == parent_id && entry.pin_id == pin_node_id
+                }) {
+                    let _ = guard.remove(pos);
                 }
-                guard.insert(key, Arc::clone(&built));
+                while guard.len() >= MAX_CUSTOM_PINNED_RESOLVER_CACHE_ENTRIES {
+                    let _ = guard.pop_front();
+                }
+                guard.push_back(CachedCustomPinnedResolver {
+                    parent_id,
+                    pin_id: pin_node_id,
+                    parent_weak,
+                    holds_parent_arc,
+                    resolver: Arc::clone(&built),
+                });
             }
             return Ok(built);
         }

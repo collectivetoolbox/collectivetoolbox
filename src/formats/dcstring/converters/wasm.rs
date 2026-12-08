@@ -3768,7 +3768,12 @@ fn spawn_session_worker(
     let (init_tx, init_rx) =
         std::sync::mpsc::channel::<Result<WorkerInitSuccess>>();
 
-    const SESSION_WORKER_STACK_BYTES: usize = 16 * 1024 * 1024;
+    const SESSION_WORKER_STACK_BYTES: usize =
+        if cfg!(target_pointer_width = "32") {
+            8 * 1024 * 1024
+        } else {
+            16 * 1024 * 1024
+        };
 
     std::thread::Builder::new()
         .name("ctb-wasm-session".to_owned())
@@ -5832,7 +5837,12 @@ pub fn run_dc_wasm_pure_conversion_with_resolver(
 const MAX_MEMOIZED_PURE_WASM_MODULE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_MEMOIZED_PURE_INPUT_BYTES: usize = 256 * 1024;
 const MAX_MEMOIZED_PURE_OUTPUT_BYTES: usize = 1024 * 1024;
-const MAX_MEMOIZED_PURE_CACHE_ENTRIES: usize = 512;
+const MAX_MEMOIZED_PURE_CACHE_ENTRIES: usize =
+    if cfg!(target_pointer_width = "32") {
+        64
+    } else {
+        512
+    };
 
 #[derive(Clone)]
 struct CachedPureWasmConversion {
@@ -6535,7 +6545,13 @@ pub fn run_graph_wasm_tokens_on_dc_slice_with_quota(
                 dcmstring_to_wasm_with_resolver(&wasm_doc, resolver)?,
             );
             if let Ok(mut guard) = cache.lock() {
-                if guard.len() >= 512 {
+                const MAX_GRAPH_WASM_SHORTHANDS_CACHE_ENTRIES: usize =
+                    if cfg!(target_pointer_width = "32") {
+                        64
+                    } else {
+                        512
+                    };
+                if guard.len() >= MAX_GRAPH_WASM_SHORTHANDS_CACHE_ENTRIES {
                     guard.clear();
                 }
                 guard.insert(key, std::sync::Arc::clone(&assembled));
@@ -6889,19 +6905,26 @@ pub fn run_active_converter_step_on_dc_slice_with_quota(
                         let compile_output_bytes = a
                             .cumulative_output_bytes
                             .saturating_sub(b.cumulative_output_bytes);
-                        cache_map
-                            .lock()
-                            .map_err(|_| {
-                                anyhow!("STAGEL_CONVERTER_CACHE mutex poisoned")
-                            })?
-                            .insert(
-                                cache_key,
-                                CachedStageLConverterWasm {
-                                    wasm_bytes: assembled_bytes.clone(),
-                                    compile_instructions,
-                                    compile_output_bytes,
-                                },
-                            );
+                        let mut guard = cache_map.lock().map_err(|_| {
+                            anyhow!("STAGEL_CONVERTER_CACHE mutex poisoned")
+                        })?;
+                        const MAX_STAGEL_CONVERTER_CACHE_ENTRIES: usize =
+                            if cfg!(target_pointer_width = "32") {
+                                8
+                            } else {
+                                64
+                            };
+                        if guard.len() >= MAX_STAGEL_CONVERTER_CACHE_ENTRIES {
+                            guard.clear();
+                        }
+                        guard.insert(
+                            cache_key,
+                            CachedStageLConverterWasm {
+                                wasm_bytes: assembled_bytes.clone(),
+                                compile_instructions,
+                                compile_output_bytes,
+                            },
+                        );
                     }
                     assembled_bytes
                 }
@@ -7136,6 +7159,15 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
     assemble_compiled_wasm_doc(&compiled_wasm_doc, resolver).map(|bytes| {
         let assembled = std::sync::Arc::new(bytes);
         if let Ok(mut guard) = cache.lock() {
+            const MAX_STAGER_ROUTINE_WASM_CACHE_ENTRIES: usize =
+                if cfg!(target_pointer_width = "32") {
+                    16
+                } else {
+                    128
+                };
+            if guard.len() >= MAX_STAGER_ROUTINE_WASM_CACHE_ENTRIES {
+                guard.clear();
+            }
             guard.insert(cache_key, std::sync::Arc::clone(&assembled));
         }
         Some(assembled)

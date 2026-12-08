@@ -821,6 +821,7 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
         head_pin.saturating_sub(1),
     )?;
     let mut nodes = history_prefix_sg.nodes().to_vec();
+    drop(history_prefix_sg);
     for n in shared_sg.nodes() {
         if n.id >= head_pin {
             nodes.push(n.clone());
@@ -1002,6 +1003,8 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
             out_nested.to_dc_string()?.to_string()
         );
     }
+    drop(res_v1);
+    drop(v1_sg);
 
     // 2. Monotonic ceiling: outer document pinned at `pin_v1` attempting nested
     //    `[Dc 1938 [Dc 641 l<pin_v2_conv>] ...]` (`pin_v2_conv > pin_v1`) MUST fail!
@@ -1025,6 +1028,7 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
         .is_err(),
         "Nested Dc 1938 widening l{pin_v1} -> l{pin_v2_conv} must be rejected"
     );
+    drop(res_v2_conv);
 
     // 3. Frozen pre-`Dc 2608` floor pin & outer-pin isolation against future HEAD drift:
     //    Retract active StageR `Dc 2608` decompositions at `pin_v3 > PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`
@@ -1042,6 +1046,7 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
             ]);
         }
     }
+    drop(sg_v2_conv);
     let sentinel_node = alloc_node!(sentinel_2608);
     let sent_ha = alloc_node!(vec![
         DcShorthand::Short(584),

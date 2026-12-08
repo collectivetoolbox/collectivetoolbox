@@ -85,6 +85,7 @@ pub fn load_document(
     use ctb_formats_conversion::convert_api::{
         DcConversionOptions, FormatSpec, convert_bytes_to_dcmstring,
     };
+    ctb_wasm_substitutes::ensure_registered();
     let options = DcConversionOptions {
         format: match from {
             Some(fmt) => FormatSpec::Format(fmt),
@@ -118,6 +119,7 @@ pub fn prepare_display_frame_with_resolver(
 ) -> Result<ctb_formats_dcstring::DcMstring> {
     use ctb_formats_dcstring::DcChar;
 
+    ctb_wasm_substitutes::ensure_registered();
     let opt_pin = SystemSupervisorAdmission::scan_first_pin_description(
         doc, resolver,
     )?;
@@ -4907,7 +4909,7 @@ mod tests {
         let pin_v2 = pref_v2;
 
         let custom_sg = std::sync::Arc::new(SeedGraphIndex::from_nodes(nodes));
-        let custom_res = DatasetRuleResolver::from_seed_graph(&custom_sg)?;
+        let custom_res = DatasetRuleResolver::from_seed_graph_arc(custom_sg)?;
         let empty_in = DcMstring::new();
 
         // Pinned to `pin_v1` -> executes converter V1 -> outputs "A"
@@ -5038,7 +5040,7 @@ mod tests {
         let pin = decomp_val;
 
         let custom_sg = std::sync::Arc::new(SeedGraphIndex::from_nodes(nodes));
-        let custom_res = DatasetRuleResolver::from_seed_graph(&custom_sg)?;
+        let custom_res = DatasetRuleResolver::from_seed_graph_arc(custom_sg)?;
         let empty_in = DcMstring::new();
 
         let mut doc = DcMstring::new();
@@ -5347,14 +5349,17 @@ v/l/u8/step l/u8/input
                 .cloned()
                 .collect();
         let snapshot_v1 = SeedGraphIndex::from_nodes(v1_only_nodes);
-        let custom_sg =
-            std::sync::Arc::new(SeedGraphIndex::from_nodes(combined_nodes));
-        let custom_res = DatasetRuleResolver::from_seed_graph(&custom_sg)?;
-
         let caller_tag_src =
             "use demo/ver: tag }.\nv/l/u8/step l/u8/inp } concat tag } /inp.\n";
         let raw_tag_body =
             sl3_source_to_dc_document(caller_tag_src, &snapshot_v1, None)?;
+        let caller_legacy_src = "use demo/ver: onlyInV1 }.\nv/l/u8/step l/u8/inp } concat onlyInV1 } /inp.\n";
+        let raw_legacy_body =
+            sl3_source_to_dc_document(caller_legacy_src, &snapshot_v1, None)?;
+        drop(snapshot_v1);
+        let custom_sg =
+            std::sync::Arc::new(SeedGraphIndex::from_nodes(combined_nodes));
+        let custom_res = DatasetRuleResolver::from_seed_graph_arc(custom_sg)?;
 
         let mut doc_tag_v1_str = DcString::new();
         doc_tag_v1_str
@@ -5400,10 +5405,6 @@ v/l/u8/step l/u8/input
         );
 
         // Calling `onlyInV1` succeeds when pinned to `pin_v1` and fails cleanly when pinned to `pin_v2`:
-        let caller_legacy_src = "use demo/ver: onlyInV1 }.\nv/l/u8/step l/u8/inp } concat onlyInV1 } /inp.\n";
-        let raw_legacy_body =
-            sl3_source_to_dc_document(caller_legacy_src, &snapshot_v1, None)?;
-
         let mut doc_legacy_v1_str = DcString::new();
         doc_legacy_v1_str
             .push(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);

@@ -138,6 +138,8 @@ impl WasmLinearMemory {
     }
 
     fn grow_raw(&mut self, delta: u32) -> i32 {
+        const LINEAR_STEP_BYTES: usize = 16 * 1024 * 1024;
+
         let old_pages = self.page_count();
         let Ok(old_pages_u32) = u32::try_from(old_pages) else {
             return -1;
@@ -145,7 +147,8 @@ impl WasmLinearMemory {
         let Some(new_pages) = old_pages_u32.checked_add(delta) else {
             return -1;
         };
-        if u64::from(new_pages) > self.declared_max_pages_u64() {
+        let declared_max_u64 = self.declared_max_pages_u64();
+        if u64::from(new_pages) > declared_max_u64 {
             return -1;
         }
         let Ok(new_pages_usize) = usize::try_from(new_pages) else {
@@ -155,9 +158,45 @@ impl WasmLinearMemory {
         else {
             return -1;
         };
-        let add_bytes = new_byte_len.saturating_sub(self.data.len());
-        if self.data.try_reserve(add_bytes).is_err() {
-            return -1;
+        if new_byte_len > self.data.capacity() {
+            // Double up to 16 MiB for O(1) amortized small growth; step in 16 MiB
+            // chunks above 16 MiB so >128 MiB WASM heaps do not waste 128+ MiB of
+            // 32-bit virtual address space on power-of-two Vec doubling.
+            let desired_cap = if new_byte_len <= LINEAR_STEP_BYTES {
+                // Reason for fallback: new_byte_len <= 16 MiB so next_power_of_two cannot overflow usize.
+                new_byte_len
+                    .checked_next_power_of_two()
+                    .unwrap_or(LINEAR_STEP_BYTES)
+            } else {
+                // Reason for fallback: LINEAR_STEP_BYTES is non-zero; overflow saturates to new_byte_len.
+                new_byte_len
+                    .checked_div(LINEAR_STEP_BYTES)
+                    .and_then(|q| {
+                        let rem = new_byte_len.checked_rem(LINEAR_STEP_BYTES)?;
+                        let blocks = if rem == 0 {
+                            q
+                        } else {
+                            q.checked_add(1)?
+                        };
+                        blocks.checked_mul(LINEAR_STEP_BYTES)
+                    })
+                    .unwrap_or(new_byte_len)
+            };
+            let max_byte_cap = usize::try_from(declared_max_u64)
+                .ok()
+                .and_then(|p| p.checked_mul(WASM_PAGE_BYTES));
+            let target_cap = match max_byte_cap {
+                Some(cap) => desired_cap.min(cap).max(new_byte_len),
+                None => desired_cap.max(new_byte_len),
+            };
+            let cur_len = self.data.len();
+            let target_add = target_cap.saturating_sub(cur_len);
+            let min_add = new_byte_len.saturating_sub(cur_len);
+            if self.data.try_reserve_exact(target_add).is_err()
+                && self.data.try_reserve_exact(min_add).is_err()
+            {
+                return -1;
+            }
         }
         self.data.resize(new_byte_len, 0);
         // Reason for fallback: old_pages <= 65_536 always fits in i32.

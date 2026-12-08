@@ -369,18 +369,62 @@ pub struct SeedGraphIndex {
     /// All active statement triples `(stmt_id, verb, subj, obj)` sorted deterministically.
     pub(crate) all_active_triples:
         Vec<(u128, DcShorthand, DcShorthand, DcShorthand)>,
-    /// Indices into `all_active_triples` grouped by `(verb, subj)`.
-    pub(crate) triple_idx_by_verb_subj:
-        HashMap<(DcShorthand, DcShorthand), Vec<usize>>,
-    /// Indices into `all_active_triples` grouped by `(verb, obj)`.
-    pub(crate) triple_idx_by_verb_obj:
-        HashMap<(DcShorthand, DcShorthand), Vec<usize>>,
-    /// Indices into `all_active_triples` grouped by `verb`.
-    pub(crate) triple_idx_by_verb: HashMap<DcShorthand, Vec<usize>>,
-    /// Indices into `all_active_triples` grouped by `subj`.
-    pub(crate) triple_idx_by_subj: HashMap<DcShorthand, Vec<usize>>,
-    /// Indices into `all_active_triples` grouped by `obj`.
-    pub(crate) triple_idx_by_obj: HashMap<DcShorthand, Vec<usize>>,
+    /// Lazily populated inverted indexes into `all_active_triples` (built on first `query_active_triples` call).
+    pub(crate) active_triple_indexes: std::sync::OnceLock<ActiveTripleIndexes>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ActiveTripleIndexes {
+    pub(crate) by_verb_subj: HashMap<(DcShorthand, DcShorthand), Vec<usize>>,
+    pub(crate) by_verb_obj: HashMap<(DcShorthand, DcShorthand), Vec<usize>>,
+    pub(crate) by_verb: HashMap<DcShorthand, Vec<usize>>,
+    pub(crate) by_subj: HashMap<DcShorthand, Vec<usize>>,
+    pub(crate) by_obj: HashMap<DcShorthand, Vec<usize>>,
+}
+
+impl ActiveTripleIndexes {
+    fn build(
+        all_active_triples: &[(u128, DcShorthand, DcShorthand, DcShorthand)],
+    ) -> Self {
+        let mut by_verb_subj: HashMap<(DcShorthand, DcShorthand), Vec<usize>> =
+            HashMap::new();
+        let mut by_verb_obj: HashMap<(DcShorthand, DcShorthand), Vec<usize>> =
+            HashMap::new();
+        let mut by_verb: HashMap<DcShorthand, Vec<usize>> = HashMap::new();
+        let mut by_subj: HashMap<DcShorthand, Vec<usize>> = HashMap::new();
+        let mut by_obj: HashMap<DcShorthand, Vec<usize>> = HashMap::new();
+        for (idx, &(_, verb, subj, obj)) in
+            all_active_triples.iter().enumerate()
+        {
+            by_verb_subj.entry((verb, subj)).or_default().push(idx);
+            by_verb_obj.entry((verb, obj)).or_default().push(idx);
+            by_verb.entry(verb).or_default().push(idx);
+            by_subj.entry(subj).or_default().push(idx);
+            by_obj.entry(obj).or_default().push(idx);
+        }
+        for v in by_verb_subj.values_mut() {
+            v.shrink_to_fit();
+        }
+        for v in by_verb_obj.values_mut() {
+            v.shrink_to_fit();
+        }
+        for v in by_verb.values_mut() {
+            v.shrink_to_fit();
+        }
+        for v in by_subj.values_mut() {
+            v.shrink_to_fit();
+        }
+        for v in by_obj.values_mut() {
+            v.shrink_to_fit();
+        }
+        Self {
+            by_verb_subj,
+            by_verb_obj,
+            by_verb,
+            by_subj,
+            by_obj,
+        }
+    }
 }
 
 /// Verified resolution of an unpinned 1-Short-Dc System supervisor entry document
@@ -515,11 +559,105 @@ impl SeedGraphIndex {
     /// upgrade to `Arc<SeedGraphIndex>` without cloning.
     pub fn register_arc(arc: &Arc<Self>) {
         Self::with_arc_registry(|guard| {
-            if guard.len() >= 256 {
+            let id = arc.instance_id();
+            if guard
+                .get(&id)
+                .is_some_and(|existing| existing.strong_count() > 0)
+            {
+                return;
+            }
+            if guard.len() >= 64 {
                 guard.retain(|_, w| w.strong_count() > 0);
             }
-            guard.insert(arc.instance_id(), Arc::downgrade(arc));
+            guard.insert(id, Arc::downgrade(arc));
         });
+    }
+
+    /// Returns a shared custom (non-asset-bundle) [`SeedGraphIndex`] snapshot pinned to `pin_id`,
+    /// reusing `self`'s registered `Arc` when `self` is already at `pin_id` and pruning any cached
+    /// snapshots whose parent `SeedGraphIndex` has been dropped.
+    #[must_use]
+    pub fn pinned_custom_snapshot(&self, pin_id: u128) -> Arc<Self> {
+        use std::collections::VecDeque;
+
+        struct CachedCustomPinnedSg {
+            parent_id: u64,
+            pin_id: u128,
+            parent_weak: Option<std::sync::Weak<SeedGraphIndex>>,
+            snapshot: Arc<SeedGraphIndex>,
+        }
+
+        const MAX_CUSTOM_PINNED_SG_CACHE_ENTRIES: usize =
+            if cfg!(target_pointer_width = "32") {
+                1
+            } else {
+                4
+            };
+        static CUSTOM_PINNED_SG_CACHE: OnceLock<
+            std::sync::Mutex<VecDeque<CachedCustomPinnedSg>>,
+        > = OnceLock::new();
+
+        if self.system_block_most_recent_node_id == Some(pin_id)
+            && self.nodes.last().is_none_or(|n| n.id <= pin_id)
+            && let Some(upgraded) = self.try_upgrade_arc()
+        {
+            return upgraded;
+        }
+
+        let parent_id = self.instance_id();
+        let cache = CUSTOM_PINNED_SG_CACHE
+            .get_or_init(|| std::sync::Mutex::new(VecDeque::new()));
+        if let Ok(mut guard) = cache.lock() {
+            guard.retain(|entry| {
+                entry
+                    .parent_weak
+                    .as_ref()
+                    .is_none_or(|w| w.strong_count() > 0)
+            });
+            if let Some(pos) = guard.iter().position(|entry| {
+                entry.parent_id == parent_id && entry.pin_id == pin_id
+            }) && let Some(entry) = guard.remove(pos)
+            {
+                let hit = Arc::clone(&entry.snapshot);
+                guard.push_back(entry);
+                return hit;
+            }
+        }
+
+        let filtered: Vec<LedgerNode> = self
+            .nodes
+            .iter()
+            .filter(|node| node.id <= pin_id)
+            .cloned()
+            .collect();
+        let mut index = Self::from_nodes(filtered);
+        index.system_block_most_recent_node_id = Some(pin_id);
+        let built = Arc::new(index);
+        Self::register_arc(&built);
+        let parent_weak = self.try_upgrade_arc().map(|a| Arc::downgrade(&a));
+        if let Ok(mut guard) = cache.lock() {
+            guard.retain(|entry| {
+                entry
+                    .parent_weak
+                    .as_ref()
+                    .is_none_or(|w| w.strong_count() > 0)
+            });
+            if let Some(pos) = guard.iter().position(|entry| {
+                entry.parent_id == parent_id && entry.pin_id == pin_id
+            }) {
+                let _ = guard.remove(pos);
+            }
+            while guard.len() >= MAX_CUSTOM_PINNED_SG_CACHE_ENTRIES {
+                let _ = guard.pop_front();
+            }
+            guard.push_back(CachedCustomPinnedSg {
+                parent_id,
+                pin_id,
+                parent_weak,
+                snapshot: Arc::clone(&built),
+            });
+        }
+        built
     }
 
     /// Upgrades `self` to an `Arc<SeedGraphIndex>` if registered via [`Self::register_arc`].
@@ -666,6 +804,30 @@ impl SeedGraphIndex {
         }
         let recover_graph =
             ctb_utilities::invocation_settings::get_settings().recover_graph;
+
+        const MAX_HISTORICAL_ASSET_SG_CACHE_ENTRIES: usize = 2;
+        static HISTORICAL_ASSET_SG_CACHE: OnceLock<
+            std::sync::Mutex<
+                std::collections::VecDeque<(u128, Arc<SeedGraphIndex>)>,
+            >,
+        > = OnceLock::new();
+
+        if !recover_graph {
+            let cache = HISTORICAL_ASSET_SG_CACHE.get_or_init(|| {
+                std::sync::Mutex::new(std::collections::VecDeque::new())
+            });
+            if let Ok(mut guard) = cache.lock()
+                && let Some(pos) = guard
+                    .iter()
+                    .position(|(pin, _)| *pin == most_recent_node_id)
+                && let Some(entry) = guard.remove(pos)
+            {
+                let hit = Arc::clone(&entry.1);
+                guard.push_back(entry);
+                return Ok(hit);
+            }
+        }
+
         let (active_most_recent, active_nodes) =
             Self::load_nodes_from_asset_dir(
                 SEED_GRAPH_ASSET_GLOB,
@@ -695,6 +857,23 @@ impl SeedGraphIndex {
         index.validate_or_warn_graph_invariants(recover_graph)?;
         let arc = Arc::new(index);
         Self::register_arc(&arc);
+        if !recover_graph {
+            let cache = HISTORICAL_ASSET_SG_CACHE.get_or_init(|| {
+                std::sync::Mutex::new(std::collections::VecDeque::new())
+            });
+            if let Ok(mut guard) = cache.lock() {
+                if let Some(pos) = guard
+                    .iter()
+                    .position(|(pin, _)| *pin == most_recent_node_id)
+                {
+                    let _ = guard.remove(pos);
+                }
+                while guard.len() >= MAX_HISTORICAL_ASSET_SG_CACHE_ENTRIES {
+                    let _ = guard.pop_front();
+                }
+                guard.push_back((most_recent_node_id, Arc::clone(&arc)));
+            }
+        }
         Ok(arc)
     }
 
@@ -1996,44 +2175,20 @@ impl SeedGraphIndex {
         }
         orphaned_stmt_ids.sort_unstable();
         orphaned_stmt_ids.dedup();
+        orphaned_stmt_ids.shrink_to_fit();
 
         for list in multi_props_by_subj_prop.values_mut() {
             if list.iter().any(|e| e.preferred_id.is_some()) {
                 list.sort_by_key(|e| e.preferred_id.is_none());
             }
+            list.shrink_to_fit();
         }
 
         all_active_triples.sort_unstable();
         all_active_triples.dedup();
-        let mut triple_idx_by_verb_subj: HashMap<
-            (DcShorthand, DcShorthand),
-            Vec<usize>,
-        > = HashMap::new();
-        let mut triple_idx_by_verb_obj: HashMap<
-            (DcShorthand, DcShorthand),
-            Vec<usize>,
-        > = HashMap::new();
-        let mut triple_idx_by_verb: HashMap<DcShorthand, Vec<usize>> =
-            HashMap::new();
-        let mut triple_idx_by_subj: HashMap<DcShorthand, Vec<usize>> =
-            HashMap::new();
-        let mut triple_idx_by_obj: HashMap<DcShorthand, Vec<usize>> =
-            HashMap::new();
-        for (idx, &(_, verb, subj, obj)) in
-            all_active_triples.iter().enumerate()
-        {
-            triple_idx_by_verb_subj
-                .entry((verb, subj))
-                .or_default()
-                .push(idx);
-            triple_idx_by_verb_obj
-                .entry((verb, obj))
-                .or_default()
-                .push(idx);
-            triple_idx_by_verb.entry(verb).or_default().push(idx);
-            triple_idx_by_subj.entry(subj).or_default().push(idx);
-            triple_idx_by_obj.entry(obj).or_default().push(idx);
-        }
+        all_active_triples.shrink_to_fit();
+        let mut nodes = nodes;
+        nodes.shrink_to_fit();
 
         let system_block_most_recent_node_id = nodes.iter().map(|n| n.id).max();
         static NEXT_SEED_GRAPH_INSTANCE_ID: std::sync::atomic::AtomicU64 =
@@ -2077,11 +2232,7 @@ impl SeedGraphIndex {
             entity_class_by_id,
             active_nodes_by_exact_tokens: std::sync::OnceLock::new(),
             all_active_triples,
-            triple_idx_by_verb_subj,
-            triple_idx_by_verb_obj,
-            triple_idx_by_verb,
-            triple_idx_by_subj,
-            triple_idx_by_obj,
+            active_triple_indexes: std::sync::OnceLock::new(),
         }
     }
 
@@ -2425,17 +2576,20 @@ impl SeedGraphIndex {
                 && obj.is_none_or(|want_o| o == want_o)
         };
 
+        let triple_idxs = self
+            .active_triple_indexes
+            .get_or_init(|| ActiveTripleIndexes::build(&self.all_active_triples));
         let indexed_lookup: Option<Option<&Vec<usize>>> =
             match (verb, subj, obj) {
                 (Some(v), Some(s), _) => {
-                    Some(self.triple_idx_by_verb_subj.get(&(v, s)))
+                    Some(triple_idxs.by_verb_subj.get(&(v, s)))
                 }
                 (Some(v), None, Some(o)) => {
-                    Some(self.triple_idx_by_verb_obj.get(&(v, o)))
+                    Some(triple_idxs.by_verb_obj.get(&(v, o)))
                 }
-                (Some(v), None, None) => Some(self.triple_idx_by_verb.get(&v)),
-                (None, Some(s), _) => Some(self.triple_idx_by_subj.get(&s)),
-                (None, None, Some(o)) => Some(self.triple_idx_by_obj.get(&o)),
+                (Some(v), None, None) => Some(triple_idxs.by_verb.get(&v)),
+                (None, Some(s), _) => Some(triple_idxs.by_subj.get(&s)),
+                (None, None, Some(o)) => Some(triple_idxs.by_obj.get(&o)),
                 (None, None, None) => None,
             };
 

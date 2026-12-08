@@ -86,9 +86,15 @@ impl DatasetRuleResolver {
 static DEFAULT_RESOLVER: LazyLock<Arc<DatasetRuleResolver>> =
     LazyLock::new(|| Arc::new(DatasetRuleResolver::load()));
 
-static HISTORICAL_RESOLVER_CACHE: LazyLock<
+const MAX_HISTORICAL_RESOLVER_CACHE_ENTRIES: usize = 2;
+
+static REGISTERED_HISTORICAL_RESOLVERS: LazyLock<
     std::sync::Mutex<std::collections::HashMap<u128, Arc<DatasetRuleResolver>>>,
 > = LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+
+static HISTORICAL_RESOLVER_CACHE: LazyLock<
+    std::sync::Mutex<std::collections::VecDeque<(u128, Arc<DatasetRuleResolver>)>>,
+> = LazyLock::new(|| std::sync::Mutex::new(std::collections::VecDeque::new()));
 
 /// Returns the lazily loaded shared default syntax resolver instance.
 #[must_use]
@@ -102,11 +108,11 @@ pub fn register_historical_syntax_resolver(
     most_recent_node_id: u128,
     resolver: Arc<DatasetRuleResolver>,
 ) {
-    if let Ok(mut cache) = HISTORICAL_RESOLVER_CACHE.lock() {
-        if cache.len() >= 64 {
-            cache.clear();
+    if let Ok(mut reg) = REGISTERED_HISTORICAL_RESOLVERS.lock() {
+        if reg.len() >= 64 {
+            reg.clear();
         }
-        cache.insert(most_recent_node_id, resolver);
+        reg.insert(most_recent_node_id, resolver);
     }
 }
 
@@ -120,10 +126,20 @@ pub fn register_historical_syntax_resolver(
 pub fn syntax_resolver_at_most_recent(
     most_recent_node_id: u128,
 ) -> Result<Arc<DatasetRuleResolver>> {
-    if let Ok(cache) = HISTORICAL_RESOLVER_CACHE.lock()
-        && let Some(existing) = cache.get(&most_recent_node_id)
+    if let Ok(reg) = REGISTERED_HISTORICAL_RESOLVERS.lock()
+        && let Some(existing) = reg.get(&most_recent_node_id)
     {
         return Ok(Arc::clone(existing));
+    }
+    if let Ok(mut cache) = HISTORICAL_RESOLVER_CACHE.lock()
+        && let Some(pos) = cache
+            .iter()
+            .position(|(pin, _)| *pin == most_recent_node_id)
+        && let Some(entry) = cache.remove(pos)
+    {
+        let hit = Arc::clone(&entry.1);
+        cache.push_back(entry);
+        return Ok(hit);
     }
     let shared_graph = crate::seed_graph::SeedGraphIndex::shared()?;
     let head_id = shared_graph.system_block_most_recent_node_id();
@@ -134,10 +150,16 @@ pub fn syntax_resolver_at_most_recent(
         most_recent_node_id,
     )?);
     if let Ok(mut cache) = HISTORICAL_RESOLVER_CACHE.lock() {
-        if cache.len() >= 64 {
-            cache.clear();
+        if let Some(pos) = cache
+            .iter()
+            .position(|(pin, _)| *pin == most_recent_node_id)
+        {
+            let _ = cache.remove(pos);
         }
-        cache.insert(most_recent_node_id, Arc::clone(&built));
+        while cache.len() >= MAX_HISTORICAL_RESOLVER_CACHE_ENTRIES {
+            let _ = cache.pop_front();
+        }
+        cache.push_back((most_recent_node_id, Arc::clone(&built)));
     }
     Ok(built)
 }

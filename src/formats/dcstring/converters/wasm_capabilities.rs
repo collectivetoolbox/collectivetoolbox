@@ -89,6 +89,16 @@ struct CachedPureWasmResult {
     output_len: usize,
 }
 
+const MAX_PURE_WASM_BYTECODE_CACHE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_PURE_WASM_RESULT_INPUT_BYTES: usize = 256 * 1024;
+const MAX_PURE_WASM_RESULT_OUTPUT_BYTES: usize = 1024 * 1024;
+const MAX_PURE_WASM_CAP_CACHE_ENTRIES: usize =
+    if cfg!(target_pointer_width = "32") {
+        64
+    } else {
+        512
+    };
+
 static PURE_WASM_BYTECODE_CACHE: OnceLock<
     Mutex<HashMap<CompiledWasmCacheKey, Arc<Vec<u8>>>>,
 > = OnceLock::new();
@@ -279,10 +289,15 @@ fn compile_cached_wasm_doc(
         wasm_dc_str,
         resolver,
     )?);
-    cache
-        .lock()
-        .map_err(|_| anyhow!("PURE_WASM_BYTECODE_CACHE mutex poisoned"))?
-        .insert(cache_key, Arc::clone(&assembled));
+    if assembled.len() <= MAX_PURE_WASM_BYTECODE_CACHE_BYTES {
+        let mut guard = cache
+            .lock()
+            .map_err(|_| anyhow!("PURE_WASM_BYTECODE_CACHE mutex poisoned"))?;
+        if guard.len() >= MAX_PURE_WASM_CAP_CACHE_ENTRIES {
+            guard.clear();
+        }
+        guard.insert(cache_key, Arc::clone(&assembled));
+    }
     Ok(assembled)
 }
 
@@ -481,7 +496,13 @@ fn eval_execute_pure_wasm(
             } else {
                 0
             };
-            if backend == DcWasmExecutionBackend::Auto && cap_yields == 0 {
+            if backend == DcWasmExecutionBackend::Auto
+                && cap_yields == 0
+                && raw_child_input.as_bytes().len()
+                    <= MAX_PURE_WASM_RESULT_INPUT_BYTES
+                && output_doc.as_bytes().len()
+                    <= MAX_PURE_WASM_RESULT_OUTPUT_BYTES
+            {
                 let output_len =
                     after_out_bytes.saturating_sub(before_out_bytes);
                 let cached = CachedPureWasmResult {
@@ -489,12 +510,13 @@ fn eval_execute_pure_wasm(
                     instructions: child_session.total_instructions_executed(),
                     output_len,
                 };
-                result_cache
-                    .lock()
-                    .map_err(|_| {
-                        anyhow!("PURE_WASM_RESULT_CACHE mutex poisoned")
-                    })?
-                    .insert(result_key, cached);
+                let mut guard = result_cache.lock().map_err(|_| {
+                    anyhow!("PURE_WASM_RESULT_CACHE mutex poisoned")
+                })?;
+                if guard.len() >= MAX_PURE_WASM_CAP_CACHE_ENTRIES {
+                    guard.clear();
+                }
+                guard.insert(result_key, cached);
             }
             let out_chars: Vec<DcChar> =
                 output_doc.to_dc_string()?.chars().collect();

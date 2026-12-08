@@ -1823,10 +1823,14 @@ impl DatasetRuleResolver {
         Ok(resolver)
     }
 
-    /// Builds a resolver directly from the runtime `SeedGraphIndex` (`data/graph/85899_34592.ctbnbdl`).
+    /// Builds a resolver directly from the runtime `SeedGraphIndex` (`data/graph/85899_34592.ctbnbdl`),
+    /// reusing its registered `Arc` when available instead of deep-cloning the graph.
     pub fn from_seed_graph(
         index: &crate::seed_graph::SeedGraphIndex,
     ) -> Result<Self> {
+        if let Some(arc) = index.try_upgrade_arc() {
+            return Self::from_seed_graph_arc(arc);
+        }
         Self::from_seed_graph_arc(std::sync::Arc::new(index.clone()))
     }
 

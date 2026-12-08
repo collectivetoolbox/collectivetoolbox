@@ -570,33 +570,7 @@ pub fn eval_seed_graph_capability_dctf(
                 }
             }
         } else {
-            use std::collections::HashMap;
-            use std::sync::{Mutex, OnceLock};
-
-            static CUSTOM_PINNED_SG_CACHE: OnceLock<
-                Mutex<HashMap<(u64, u128), Arc<SeedGraphIndex>>>,
-            > = OnceLock::new();
-            let key = (sg.instance_id(), pin_id);
-            let cache = CUSTOM_PINNED_SG_CACHE
-                .get_or_init(|| Mutex::new(HashMap::new()));
-            let cached =
-                cache.lock().ok().and_then(|guard| guard.get(&key).cloned());
-            if let Some(hit) = cached {
-                hit
-            } else {
-                let built = Arc::new(SeedGraphIndex::from_nodes_at_most_recent(
-                    sg.nodes().to_vec(),
-                    pin_id,
-                ));
-                SeedGraphIndex::register_arc(&built);
-                if let Ok(mut guard) = cache.lock() {
-                    if guard.len() >= 16 {
-                        guard.clear();
-                    }
-                    guard.insert(key, Arc::clone(&built));
-                }
-                built
-            }
+            sg.pinned_custom_snapshot(pin_id)
         };
         pinned_holder = Some(next_sg);
         // Reason for fallback: empty slice after pin is rejected below.
@@ -648,10 +622,19 @@ pub fn with_seed_graph_capability_handler<R>(
             const { RefCell::new(None) };
     }
 
+    let id = sg.instance_id();
+    LOCAL_SG_CACHE.with(|cell| {
+        if cell
+            .borrow()
+            .as_ref()
+            .is_some_and(|(cid, _)| *cid != id)
+        {
+            *cell.borrow_mut() = None;
+        }
+    });
     let arc_sg = if let Some(upgraded) = sg.try_upgrade_arc() {
         upgraded
     } else {
-        let id = sg.instance_id();
         let cached = LOCAL_SG_CACHE.with(|cell| {
             cell.borrow()
                 .as_ref()
