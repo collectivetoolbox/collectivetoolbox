@@ -929,7 +929,9 @@ v/l/u8/formatHexU32 u32/val
         : Reason for fallback: hex nibble ASCII code is always in `48..=102`.
         const u8/ch unwrapOr /chRes u8:48.
         bufPush /rev /ch.
-        set /remVal shr /remVal u32:4.
+        const result/u32/shRes shr /remVal u32:4.
+        : Reason for fallback: shift count `4 < 32` is always valid for `u32`.
+        set /remVal unwrapOr /shRes u32:0.
     const l/u8/revFrozen bufFreeze /rev.
     let buf/u8/fwd bufNew u8: len /revFrozen.
     let u64/k len /revFrozen.
@@ -969,6 +971,8 @@ pub v/l/u8/step l/u8/input
     const l/u8/joined implode b";" /doneList.
     concat b"batch:" /joined.
 "#;
+    let _ =
+        ctb_formats_dcdata::stagel3::seed_linker::parse_and_validate_sr3_module_with_seed_graph(complex_sr3_src, sg)?;
     let complex_tokens =
         ctb_formats_dcdata::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(complex_sr3_src, sg)?;
     let complex_doc = stamp_tokens_as_doc(&complex_tokens, head_pin)?;
