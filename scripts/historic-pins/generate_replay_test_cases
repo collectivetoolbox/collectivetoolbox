@@ -446,14 +446,21 @@ fn build_p0_8589958851_equiv_397_doc() -> Result<ctb_formats_dcstring::DcMstring
 fn build_p0_8589958851_lexical_scope_doc() -> ctb_formats_dcstring::DcMstring {
     use ctb_formats_dcstring::{DcChar, DcMstring};
     let mut doc = DcMstring::new();
-    doc.push_char(DcChar::from_short(641));
-    doc.push_char(DcChar::from_u128(8_589_958_851));
-    doc.push_char(DcChar::from_short(315));
-    doc.push_char(DcChar::from_short(270));
+    for tok in [
+        DcChar::from_short(641),
+        DcChar::from_u128(8_589_958_851),
+        DcChar::from_short(315),
+        DcChar::from_short(260),
+        DcChar::from_short(262),
+        DcChar::from_short(264),
+        DcChar::from_short(263),
+    ] {
+        doc.push_char(tok);
+    }
     for ch in "scoped-from-2026-11-04".chars() {
         doc.push_char(DcChar::from(ch));
     }
-    doc.push_char(DcChar::from_short(271));
+    doc.push_char(DcChar::from_short(261));
     doc
 }
 RS_COMMON
