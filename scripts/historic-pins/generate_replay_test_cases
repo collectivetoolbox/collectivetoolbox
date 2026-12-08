@@ -424,7 +424,7 @@ fn build_p0_8589958851_equiv_397_doc() -> Result<ctb_formats_dcstring::DcMstring
     doc.push_char(DcChar::from_u128(8_589_958_851));
     doc.push_char(DcChar::from_short(397));
     doc.push_char(DcChar::from_short(310));
-    doc.push_char(DcChar::from_short(304));
+    doc.push_char(DcChar::from_short(275));
     42u32.encode_dc_mixed(&mut doc)?;
     doc.push_char(DcChar::from_short(312));
     for tok in [
@@ -448,32 +448,12 @@ fn build_p0_8589958851_lexical_scope_doc() -> ctb_formats_dcstring::DcMstring {
     let mut doc = DcMstring::new();
     doc.push_char(DcChar::from_short(641));
     doc.push_char(DcChar::from_u128(8_589_958_851));
-    doc.push_char(DcChar::from_short(541));
-    doc.push_char(DcChar::from_short(268));
+    doc.push_char(DcChar::from_short(315));
     doc.push_char(DcChar::from_short(270));
-    for ch in "greeting".chars() {
-        doc.push_char(DcChar::from(ch));
-    }
-    doc.push_char(DcChar::from_short(271));
-    for tok in [
-        DcChar::from_short(260),
-        DcChar::from_short(262),
-        DcChar::from_short(264),
-        DcChar::from_short(263),
-    ] {
-        doc.push_char(tok);
-    }
     for ch in "scoped-from-2026-11-04".chars() {
         doc.push_char(DcChar::from(ch));
     }
-    doc.push_char(DcChar::from_short(261));
-    doc.push_char(DcChar::from_short(540));
-    doc.push_char(DcChar::from_short(270));
-    for ch in "greeting".chars() {
-        doc.push_char(DcChar::from(ch));
-    }
     doc.push_char(DcChar::from_short(271));
-    doc.push_char(DcChar::from_short(542));
     doc
 }
 RS_COMMON
