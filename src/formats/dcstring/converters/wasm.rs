@@ -7601,7 +7601,7 @@ pub fn run_graph_stager_dcs_routine_with_quota(
 /// Historical snapshots predating StageR `Dc 2608` (`< l8589993123`) bootstrap
 /// through this fixed frozen pin rather than unpinned `HEAD`, ensuring future
 /// changes to `dc_to_wasm.sr3` cannot alter historical pin replay.
-pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_592;
+pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_659;
 
 /// Loads the frozen [`DatasetRuleResolver`](ctb_formats_dcdata::syntax::DatasetRuleResolver)
 /// at [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`].
@@ -12509,17 +12509,33 @@ mod tests {
             "Expected valid WASM header for earliest StageR Dc 2608 (l8589993361)"
         );
 
-        let mid_res =
+        // Commits `0c62a50a4`..`8853f856e` (`2026-11-21`, superseded in
+        // `fe9d129bf` at `l8589997484`) left `dc:260` unclosed, authentically
+        // failing `Dc 2608` compilation at `l8589995915`.
+        let broken_res =
             ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
                 8_589_995_915,
             )?;
-        let mid_wasm = compile_system_subject_wasm_bytes(
+        assert!(
+            compile_system_subject_wasm_bytes(
+                DcShorthand::Short(2608),
+                broken_res.as_ref(),
+            )
+            .is_err(),
+            "Expected authentic historic failure for StageR Dc 2608 at l8589995915"
+        );
+
+        let repaired_res =
+            ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                8_589_997_484,
+            )?;
+        let repaired_wasm = compile_system_subject_wasm_bytes(
             DcShorthand::Short(2608),
-            mid_res.as_ref(),
+            repaired_res.as_ref(),
         )?;
         assert!(
-            mid_wasm.starts_with(b"\0asm"),
-            "Expected valid WASM header for StageR Dc 2608 at l8589995915"
+            repaired_wasm.starts_with(b"\0asm"),
+            "Expected valid WASM header for StageR Dc 2608 at l8589997484 (fe9d129bf)"
         );
         Ok(())
     }

@@ -3921,7 +3921,14 @@ pub v/b/verifyAll
                     EvalConfig, RoutineOutcome, StageLWorkspaceVm, Value,
                 };
 
-                for pin_id in [8_589_993_361_u128, 8_589_995_915_u128] {
+                for (pin_id, expect_authentic_trap) in [
+                    (8_589_993_361_u128, false),
+                    // Commits `0c62a50a4`..`8853f856e` (`2026-11-21`, superseded
+                    // in `fe9d129bf` at `l8589997484`) left `dc:260` unclosed,
+                    // genuinely failing `Dc 2608` compilation at `l8589995915`.
+                    (8_589_995_915_u128, true),
+                    (8_589_997_484_u128, false),
+                ] {
                     let pinned_sg =
                         SeedGraphIndex::load_at_most_recent_from_asset_bundle(
                             pin_id,
@@ -3965,11 +3972,19 @@ pub v/b/verifyAll
                     let arg = Value::List(Rc::new(
                         in_bytes.into_iter().map(Value::U8).collect(),
                     ));
-                    let out_bytes: Vec<u8> = match f1681_vm.call_routine(
+                    let outcome = f1681_vm.call_routine(
                         f1681_mod_idx,
                         "step",
                         vec![arg],
-                    )? {
+                    )?;
+                    if expect_authentic_trap {
+                        assert!(
+                            matches!(outcome, RoutineOutcome::Trapped(_)),
+                            "Expected authentic historic f1681 trap at l{pin_id}, got {outcome:?}"
+                        );
+                        continue;
+                    }
+                    let out_bytes: Vec<u8> = match outcome {
                         RoutineOutcome::Returned(Value::List(items)) => items
                             .iter()
                             .map(|v| match v {

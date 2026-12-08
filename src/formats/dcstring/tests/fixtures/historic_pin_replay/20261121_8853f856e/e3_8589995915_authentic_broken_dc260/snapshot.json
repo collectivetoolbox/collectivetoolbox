@@ -6,6 +6,6 @@
   "pin": 8589995915,
   "evaluation_mode": "dc_2608_wasm",
   "path2_in_graph_narrowing": true,
-  "expected_error_substring": "Expected Dc 261",
-  "description": "Authentic negative replay for commits 0c62a50a4..8853f856e (2026-11-21, pin l8589995915), where unclosed dc:260 interning genuinely broke Dc 2608 until superseded in fe9d129bf."
+  "expected_error_substring": "Executing compiled StageL converter f1681",
+  "description": "Authentic negative replay for commits 0c62a50a4..8853f856e (2026-11-21, pin l8589995915), where unclosed dc:260 interning genuinely broke Dc 2608 (historic 8853f856e error: 'Expected Dc 261'; HEAD in-graph f1681 WASM trap: 'Executing compiled StageL converter f1681') until superseded in fe9d129bf."
 }

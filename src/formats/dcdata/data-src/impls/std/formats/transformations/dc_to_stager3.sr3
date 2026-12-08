@@ -2234,7 +2234,7 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
 : (`< l8589993123`).
 : @dc l8590028910
 v/u128/preDc2608BootstrapPinNodeId
-    u128:8590029592.
+    u128:8590029659.
 
 : Delegates `canonCall` (`[Dc 2608 [string]]`) to `pinnedCli`'s own
 : StageR `Dc 2608` when present (`>= l8589993123`), or to
@@ -2274,7 +2274,7 @@ v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
                 false
             }.
     const capOptNodeRes/sl2608
-        resolveStageLOrRDecomp /pinnedCli dc:2608 false.
+        resolveStageLOrRDecomp /pinnedCli dc:2608 true.
     set /pinnedCli field /sl2608 cli:.
     if eq field /sl2608 tag: } u8:2
         const capClient/mCli
@@ -2289,7 +2289,10 @@ v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
                 }
                 true
             }.
-    if eq field /sl2608 tag: } u8:1
+    if
+        or
+            eq field /sl2608 tag: } u8:1
+            ge field /pinnedCli pinOverride: } u128:8589993123
         const tup: capRawBytesRes u8 l/convStep }/p2608
             compileGraphRoutineWasm /pinnedCli
                 dc:2608

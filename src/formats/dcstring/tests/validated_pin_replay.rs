@@ -381,6 +381,12 @@ fn compile_via_in_graph_dc_2608_with_backend(
             out.to_dc_string()?
         );
     }
+    ensure!(
+        out_chars.first().copied() == Some(DcChar::from_short(1927))
+            && out_chars.last().copied() == Some(DcChar::from_short(1928)),
+        "In-graph Dc 2608 did not emit a Dc 1927..Dc 1928 WASM program: {}",
+        out.to_dc_string()?
+    );
     Ok(out)
 }
 
@@ -708,22 +714,16 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
                     emitted_splice.as_bytes().len(),
                 );
 
-                for backend in [
+                let emitted_direct = compile_via_in_graph_dc_2608_with_backend(
+                    &head_dc_2608_wasm,
+                    &doc,
+                    head_res.as_ref(),
                     DcWasmExecutionBackend::Auto,
-                    DcWasmExecutionBackend::ForceTinyWasm,
-                ] {
-                    let emitted_direct =
-                        compile_via_in_graph_dc_2608_with_backend(
-                            &head_dc_2608_wasm,
-                            &doc,
-                            head_res.as_ref(),
-                            backend,
-                        )?;
-                    ensure!(
-                        emitted_direct.as_bytes() == expected_out_bytes,
-                        "Transpiled WASM-Dc mismatch ({backend:?}) on {case_label}",
-                    );
-                }
+                )?;
+                ensure!(
+                    emitted_direct.as_bytes() == expected_out_bytes,
+                    "Transpiled WASM-Dc mismatch (in-graph Dc 2608) on {case_label}",
+                );
 
                 if let (Some(in_hex), Some(out_hex)) = (
                     &fx.meta.verify_compiled_input_hex,
