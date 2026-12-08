@@ -901,9 +901,12 @@ struct recordSpec: batchId/batch l/u8/label u32/weight.
 enum summaryOp: :plain u32/scaled.
 
 v/result/u32/scoreRecord recordSpec/rec summaryOp/op
-    const u32/idVal unwrap field /rec batch:.
-    if not canAdd /idVal field /rec weight: } } return mul u32:0 u32:0.
-    const u32/base add? /idVal field /rec weight:.
+    const batchId/bTag field /rec batch:.
+    const u32/idVal unwrap /bTag.
+    const u32/wVal field /rec weight:.
+    const b/okAdd canAdd /idVal /wVal.
+    if not /okAdd } return mul u32:0 u32:0.
+    const u32/base add? /idVal /wVal.
     match /op
         case plain: result/u32:ok /base.
         case scaled u32/factor: mul /base /factor.
@@ -955,7 +958,8 @@ pub v/l/u8/step l/u8/input
         const u32/sc unwrapOr /scRes u32:0.
         const l/u8/scStr formatHexU32 /sc.
         const l/u8/rhs concat b"=" /scStr.
-        const l/u8/entry concat field /rec label: } /rhs.
+        const l/u8/lbl field /rec label:.
+        const l/u8/entry concat /lbl /rhs.
         bufPush /rendered /entry.
         set /idx wrapAdd /idx u32:1.
     const l/l/u8/doneList bufFreeze /rendered.
