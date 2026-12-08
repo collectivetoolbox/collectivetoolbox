@@ -1703,23 +1703,44 @@ mod tests {
         let mut regressed = BTreeMap::new();
         regressed.insert((12345u128, rev_hex.clone()), RecordedRevStatus::Skipped);
         assert!(
-            enforce_no_substitute_regressions(Some(&baseline), &regressed).is_err(),
+            enforce_no_substitute_regressions(
+                Some(&baseline),
+                &regressed,
+                &[],
+                false,
+            )
+            .is_err(),
             "Compiled -> Skipped downgrade must fail hard"
         );
 
         let missing = BTreeMap::new();
         assert!(
-            enforce_no_substitute_regressions(Some(&baseline), &missing).is_err(),
+            enforce_no_substitute_regressions(
+                Some(&baseline),
+                &missing,
+                &[],
+                false,
+            )
+            .is_err(),
             "Missing previously compiled target must fail hard"
         );
 
         let mut dc_2608_skip = baseline.clone();
         dc_2608_skip.insert(
-            (ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM.0, "b".repeat(64)),
+            (
+                ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM.0,
+                "b".repeat(64),
+            ),
             RecordedRevStatus::Skipped,
         );
         assert!(
-            enforce_no_substitute_regressions(Some(&baseline), &dc_2608_skip).is_err(),
+            enforce_no_substitute_regressions(
+                Some(&baseline),
+                &dc_2608_skip,
+                &[],
+                false,
+            )
+            .is_err(),
             "Any skipped Dc 2608 snapshot must fail hard"
         );
     }
