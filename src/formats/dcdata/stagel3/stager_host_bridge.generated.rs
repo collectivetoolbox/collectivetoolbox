@@ -2075,7 +2075,7 @@ mod transpiled {
                 sl3_rt::SlStep::Done(val) => return val,
                 sl3_rt::SlStep::Tail(call) => match call {
                     SlTailGroup38::Alpha0P(a0, a1) => sl3_rt::SlStep::Done(sl_mod_31_std_formats_dcdata_graph_client::sl_fn_callDc1940RawBytes(a0, a1)),
-                    SlTailGroup38::Bravo1Q(a0, a1, a2) => sl_mod_31_std_formats_dcdata_graph_client::__sl_step_top_48_execPureWasmBytesToRawBytes(a0, a1, a2),
+                    SlTailGroup38::Bravo1Q(a0, a1, a2) => sl_mod_31_std_formats_dcdata_graph_client::__sl_step_top_49_execPureWasmBytesToRawBytes(a0, a1, a2),
                 },
             };
         }
@@ -19855,6 +19855,27 @@ mod transpiled {
             sl3_rt::SlStruct16(sl_v_cli.clone(), 1u8, sl3_rt::clone_ref(&sl_v_un.1), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))
         }
 
+        pub(super) fn sl_fn_tryExpandSwallowedAtomDcCloser(sl_v_cli: sl3_rt::SlStruct9, sl_v_tok: sl3_rt::SlStruct5, sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_i1: u64, sl_v_n: u64, sl_v_visIds: sl3_rt::SlList<sl3_rt::SlStruct224>) -> sl3_rt::SlStruct11 {
+            let sl_v_none: sl3_rt::SlStruct11 = sl3_rt::SlStruct11(sl_v_cli.clone(), 0u8, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()));
+            if ((sl_v_i1) < (sl_v_n)) && ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_29_std_utilities_seq::sl_fn_dcAtOr(sl_v_tokens.clone(), sl_v_i1, sl3_rt::SlStruct5(1114112u64, 0u64)))) == (261u32)) {
+                return sl_v_none.clone()
+            }
+            let sl_v_swU: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_tok.clone());
+            if super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_visIds.clone(), sl_v_swU.clone()) {
+                return sl_v_none.clone()
+            }
+            let sl_v_swNr: sl3_rt::SlStruct11 = sl_fn_queryNodeRaw(sl_v_cli.clone(), sl_v_swU.clone());
+            if (sl_v_swNr.1) != (1u8) {
+                return sl_v_swNr.clone()
+            }
+            let sl_v_swCh: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v_swNr.2);
+            let sl_v_isOpenClose: bool = ((sl3_rt::list_len(&(sl_v_swCh.clone()))) == (2u64)) && (((super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_29_std_utilities_seq::sl_fn_dcAtOr(sl_v_swCh.clone(), 0u64, sl3_rt::SlStruct5(1114112u64, 0u64)))) == (260u32)) && ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_29_std_utilities_seq::sl_fn_dcAtOr(sl_v_swCh.clone(), 1u64, sl3_rt::SlStruct5(1114112u64, 0u64)))) == (261u32)));
+            if !(sl_v_isOpenClose) {
+                return { let __sl_wb_24 = sl_v_none.clone(); let __sl_wv_25 = sl3_rt::clone_ref(&sl_v_swNr.0); sl3_rt::SlStruct11(__sl_wv_25, __sl_wb_24.1, __sl_wb_24.2) }
+            }
+            sl_v_swNr.clone()
+        }
+
         pub fn sl_fn_expandInternedNodesInner(sl_v_cli: sl3_rt::SlStruct9, sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_visIds: sl3_rt::SlList<sl3_rt::SlStruct224>) -> sl3_rt::SlStruct11 {
             if !(super::sl_mod_29_std_utilities_seq::sl_fn_hasAnySysRegionToken(sl_v_tokens.clone())) {
                 return sl3_rt::SlStruct11(sl_v_cli.clone(), 1u8, sl_v_tokens.clone())
@@ -19922,27 +19943,19 @@ mod transpiled {
                     }
                     if ((sl_v_inLit) && (sl_v_litIsAtomDc)) && (((sl_v_sid) == (*super::sl_mod_29_std_utilities_seq::sl_c_noRegionId)) && ((super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionDc(sl_v_tok.clone())) && ((sl_v_prevSid) == (263u32)))) {
                         let sl_v_i1: u64 = (sl_v_i).wrapping_add(1u64);
-                        if ((sl_v_i1) >= (sl_v_n)) || ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_29_std_utilities_seq::sl_fn_dcAtOr(sl_v_tokens.clone(), sl_v_i1, sl3_rt::SlStruct5(1114112u64, 0u64)))) != (261u32)) {
-                            let sl_v_swU: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_tok.clone());
-                            if !(super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_visIds.clone(), sl_v_swU.clone())) {
-                                let sl_v_swNr: sl3_rt::SlStruct11 = sl_fn_queryNodeRaw(sl_v_curCli.clone(), sl_v_swU.clone());
-                                sl_v_curCli = sl3_rt::clone_ref(&sl_v_swNr.0);
-                                if (sl_v_swNr.1) == (2u8) {
-                                    return sl_v_swNr.clone()
-                                }
-                                if (sl_v_swNr.1) == (1u8) {
-                                    let sl_v_swCh: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v_swNr.2);
-                                    if ((sl3_rt::list_len(&(sl_v_swCh.clone()))) == (2u64)) && (((super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_29_std_utilities_seq::sl_fn_dcAtOr(sl_v_swCh.clone(), 0u64, sl3_rt::SlStruct5(1114112u64, 0u64)))) == (260u32)) && ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_29_std_utilities_seq::sl_fn_dcAtOr(sl_v_swCh.clone(), 1u64, sl3_rt::SlStruct5(1114112u64, 0u64)))) == (261u32))) {
-                                        (sl_v_out.clone()).extend_list(&(sl_v_swCh.clone()));
-                                        sl_v_inLit = false;
-                                        sl_v_litIsAtomDc = false;
-                                        sl_v_prevSid = 261u32;
-                                        sl_v_hasPrev = true;
-                                        sl_v_i = sl_v_i1;
-                                        continue
-                                    }
-                                }
-                            }
+                        let sl_v_swRes: sl3_rt::SlStruct11 = sl_fn_tryExpandSwallowedAtomDcCloser(sl_v_curCli.clone(), sl_v_tok.clone(), sl_v_tokens.clone(), sl_v_i1, sl_v_n, sl_v_visIds.clone());
+                        sl_v_curCli = sl3_rt::clone_ref(&sl_v_swRes.0);
+                        if (sl_v_swRes.1) == (2u8) {
+                            return sl_v_swRes.clone()
+                        }
+                        if (sl_v_swRes.1) == (1u8) {
+                            (sl_v_out.clone()).extend_list(&(sl3_rt::clone_ref(&sl_v_swRes.2)));
+                            sl_v_inLit = false;
+                            sl_v_litIsAtomDc = false;
+                            sl_v_prevSid = 261u32;
+                            sl_v_hasPrev = true;
+                            sl_v_i = sl_v_i1;
+                            continue
                         }
                     }
                     let sl_v_allowInFrame: bool = ((sl_v_inComment) || ((sl_v_inIdent) || (!(sl_v_litIsAtomDc)))) && (((sl_v_sid) == (*super::sl_mod_29_std_utilities_seq::sl_c_noRegionId)) && ((super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionDc(sl_v_tok.clone())) && ((!(sl_v_inLit)) || ((!(sl_v_hasPrev)) || (((sl_v_prevSid) != (616u32)) && ((sl_v_prevSid) != (640u32)))))));
@@ -20086,7 +20099,7 @@ mod transpiled {
             sl3_rt::SlStruct11(sl_v_curCli.clone(), 1u8, (sl_v_out.clone()).freeze())
         }
 
-        pub(super) fn __sl_step_top_32_queryNodeExpanded(sl_v_cli: sl3_rt::SlStruct9, sl_v_nodeId: sl3_rt::SlStruct224) -> sl3_rt::SlStep<sl3_rt::SlStruct11, super::SlTailGroup34> {
+        pub(super) fn __sl_step_top_33_queryNodeExpanded(sl_v_cli: sl3_rt::SlStruct9, sl_v_nodeId: sl3_rt::SlStruct224) -> sl3_rt::SlStep<sl3_rt::SlStruct11, super::SlTailGroup34> {
             let sl_v_raw: sl3_rt::SlStruct11 = sl_fn_queryNodeRaw(sl_v_cli.clone(), sl_v_nodeId.clone());
             if (sl_v_raw.1) != (1u8) {
                 return sl3_rt::SlStep::Done(sl_v_raw.clone())
@@ -20095,7 +20108,7 @@ mod transpiled {
         }
 
         pub fn sl_fn_queryNodeExpanded(sl_v_cli: sl3_rt::SlStruct9, sl_v_nodeId: sl3_rt::SlStruct224) -> sl3_rt::SlStruct11 {
-            super::sl_trampoline_34(__sl_step_top_32_queryNodeExpanded(sl_v_cli, sl_v_nodeId))
+            super::sl_trampoline_34(__sl_step_top_33_queryNodeExpanded(sl_v_cli, sl_v_nodeId))
         }
 
         pub fn sl_fn_queryNodesByExactTokens(sl_v_cli: sl3_rt::SlStruct9, sl_v_targetTokens: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStruct15 {
@@ -20229,21 +20242,21 @@ mod transpiled {
                 return sl3_rt::SlStruct12(sl_v_curCli.clone(), false, sl3_rt::list_from_vec::<sl3_rt::SlStruct17>(Vec::new()), sl3_rt::clone_ref(&sl_v_hasA.3))
             }
             let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct17> = sl3_rt::SlBuf::<sl3_rt::SlStruct17>::new_with_cap(sl3_rt::list_len(&(sl3_rt::clone_ref(&sl_v_hasA.2))));
-            { let __sl_fe_25 = sl3_rt::clone_ref(&sl_v_hasA.2); for sl_v_ht in __sl_fe_25.iter() {
+            { let __sl_fe_27 = sl3_rt::clone_ref(&sl_v_hasA.2); for sl_v_ht in __sl_fe_27.iter() {
                 let sl_v_hasAId: sl3_rt::SlStruct224 = sl3_rt::clone_ref(&sl_v_ht.0);
                 let sl_v_valQ: sl3_rt::SlStruct14 = sl_fn_queryTriples(sl_v_curCli.clone(), true, sl3_rt::SlStruct5(1114722u64, 0u64), true, super::sl_mod_8_std_dcs::sl_fn_dcFromU128(sl_v_hasAId.clone()), false, sl3_rt::SlStruct5(1114112u64, 0u64));
                 sl_v_curCli = sl3_rt::clone_ref(&sl_v_valQ.0);
                 if !(sl_v_valQ.1) {
                     return sl3_rt::SlStruct12(sl_v_curCli.clone(), false, sl3_rt::list_from_vec::<sl3_rt::SlStruct17>(Vec::new()), sl3_rt::clone_ref(&sl_v_valQ.3))
                 }
-                { let __sl_fe_24 = sl3_rt::clone_ref(&sl_v_valQ.2); for sl_v_vt in __sl_fe_24.iter() {
+                { let __sl_fe_26 = sl3_rt::clone_ref(&sl_v_valQ.2); for sl_v_vt in __sl_fe_26.iter() {
                     (sl_v_out.clone()).push(sl3_rt::SlStruct17(sl_v_hasAId.clone(), sl3_rt::clone_ref(&sl_v_vt.3)));
                 } }
             } }
             sl3_rt::SlStruct12(sl_v_curCli.clone(), true, (sl_v_out.clone()).freeze(), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))
         }
 
-        pub(super) fn __sl_step_top_38_hasEntityClassDef(sl_v_cli: sl3_rt::SlStruct9, sl_v_nodeId: sl3_rt::SlStruct224, sl_v_optExpectedClass: sl3_rt::SlStruct5, sl_v_checkExpectedClass: bool) -> sl3_rt::SlStep<sl3_rt::SlStruct7, super::SlTailGroup36> {
+        pub(super) fn __sl_step_top_39_hasEntityClassDef(sl_v_cli: sl3_rt::SlStruct9, sl_v_nodeId: sl3_rt::SlStruct224, sl_v_optExpectedClass: sl3_rt::SlStruct5, sl_v_checkExpectedClass: bool) -> sl3_rt::SlStep<sl3_rt::SlStruct7, super::SlTailGroup36> {
             if super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionId(sl_v_nodeId.clone()) {
                 let sl_v_nr: sl3_rt::SlStruct11 = sl_fn_queryNodeRaw(sl_v_cli.clone(), sl_v_nodeId.clone());
                 let mut sl_v_curCli: sl3_rt::SlStruct9 = sl3_rt::clone_ref(&sl_v_nr.0);
@@ -20281,7 +20294,7 @@ mod transpiled {
         }
 
         pub fn sl_fn_hasEntityClassDef(sl_v_cli: sl3_rt::SlStruct9, sl_v_nodeId: sl3_rt::SlStruct224, sl_v_optExpectedClass: sl3_rt::SlStruct5, sl_v_checkExpectedClass: bool) -> sl3_rt::SlStruct7 {
-            super::sl_trampoline_36(__sl_step_top_38_hasEntityClassDef(sl_v_cli, sl_v_nodeId, sl_v_optExpectedClass, sl_v_checkExpectedClass))
+            super::sl_trampoline_36(__sl_step_top_39_hasEntityClassDef(sl_v_cli, sl_v_nodeId, sl_v_optExpectedClass, sl_v_checkExpectedClass))
         }
 
         pub fn sl_fn_dcIsEquiv(sl_v_cli: sl3_rt::SlStruct9, sl_v_a: sl3_rt::SlStruct5, sl_v_b: sl3_rt::SlStruct5) -> sl3_rt::SlStruct7 {
@@ -20319,7 +20332,7 @@ mod transpiled {
                 if (!(sl_v_s1.1)) || (sl_v_s1.2) {
                     return sl_v_s1.clone()
                 }
-                { let __sl_fe_26 = sl3_rt::clone_ref(&sl_v_r1.1); for sl_v_nb in __sl_fe_26.iter() {
+                { let __sl_fe_28 = sl3_rt::clone_ref(&sl_v_r1.1); for sl_v_nb in __sl_fe_28.iter() {
                     if !(super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb))) {
                         sl_v_visited = super::sl_mod_29_std_utilities_seq::sl_fn_appendUniqueU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb));
                         (sl_v_queue.clone()).push(sl3_rt::clone_ref(sl_v_nb));
@@ -20331,7 +20344,7 @@ mod transpiled {
                 if (!(sl_v_s2.1)) || (sl_v_s2.2) {
                     return sl_v_s2.clone()
                 }
-                { let __sl_fe_27 = sl3_rt::clone_ref(&sl_v_r2.1); for sl_v_nb in __sl_fe_27.iter() {
+                { let __sl_fe_29 = sl3_rt::clone_ref(&sl_v_r2.1); for sl_v_nb in __sl_fe_29.iter() {
                     if !(super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb))) {
                         sl_v_visited = super::sl_mod_29_std_utilities_seq::sl_fn_appendUniqueU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb));
                         (sl_v_queue.clone()).push(sl3_rt::clone_ref(sl_v_nb));
@@ -20343,7 +20356,7 @@ mod transpiled {
                 if (!(sl_v_s3.1)) || (sl_v_s3.2) {
                     return sl_v_s3.clone()
                 }
-                { let __sl_fe_28 = sl3_rt::clone_ref(&sl_v_r3.1); for sl_v_nb in __sl_fe_28.iter() {
+                { let __sl_fe_30 = sl3_rt::clone_ref(&sl_v_r3.1); for sl_v_nb in __sl_fe_30.iter() {
                     if !(super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb))) {
                         sl_v_visited = super::sl_mod_29_std_utilities_seq::sl_fn_appendUniqueU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb));
                         (sl_v_queue.clone()).push(sl3_rt::clone_ref(sl_v_nb));
@@ -20385,7 +20398,7 @@ mod transpiled {
                 if !(sl_v_s1.1) {
                     return sl3_rt::SlStruct15(sl_v_curCli.clone(), false, sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::clone_ref(&sl_v_s1.3))
                 }
-                { let __sl_fe_29 = sl3_rt::clone_ref(&sl_v_r1.1); for sl_v_nb in __sl_fe_29.iter() {
+                { let __sl_fe_31 = sl3_rt::clone_ref(&sl_v_r1.1); for sl_v_nb in __sl_fe_31.iter() {
                     if !(super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb))) {
                         sl_v_visited = super::sl_mod_29_std_utilities_seq::sl_fn_appendUniqueU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb));
                         (sl_v_queue.clone()).push(sl3_rt::clone_ref(sl_v_nb));
@@ -20397,7 +20410,7 @@ mod transpiled {
                 if !(sl_v_s2.1) {
                     return sl3_rt::SlStruct15(sl_v_curCli.clone(), false, sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::clone_ref(&sl_v_s2.3))
                 }
-                { let __sl_fe_30 = sl3_rt::clone_ref(&sl_v_r2.1); for sl_v_nb in __sl_fe_30.iter() {
+                { let __sl_fe_32 = sl3_rt::clone_ref(&sl_v_r2.1); for sl_v_nb in __sl_fe_32.iter() {
                     if !(super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb))) {
                         sl_v_visited = super::sl_mod_29_std_utilities_seq::sl_fn_appendUniqueU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb));
                         (sl_v_queue.clone()).push(sl3_rt::clone_ref(sl_v_nb));
@@ -20409,7 +20422,7 @@ mod transpiled {
                 if !(sl_v_s3.1) {
                     return sl3_rt::SlStruct15(sl_v_curCli.clone(), false, sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new()), sl3_rt::clone_ref(&sl_v_s3.3))
                 }
-                { let __sl_fe_31 = sl3_rt::clone_ref(&sl_v_r3.1); for sl_v_nb in __sl_fe_31.iter() {
+                { let __sl_fe_33 = sl3_rt::clone_ref(&sl_v_r3.1); for sl_v_nb in __sl_fe_33.iter() {
                     if !(super::sl_mod_29_std_utilities_seq::sl_fn_listContainsU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb))) {
                         sl_v_visited = super::sl_mod_29_std_utilities_seq::sl_fn_appendUniqueU128(sl_v_visited.clone(), sl3_rt::clone_ref(sl_v_nb));
                         (sl_v_queue.clone()).push(sl3_rt::clone_ref(sl_v_nb));
@@ -20422,13 +20435,13 @@ mod transpiled {
         pub fn sl_fn_resolveStageLOrRDecomp(sl_v_cli: sl3_rt::SlStruct9, sl_v_subj: sl3_rt::SlStruct5, sl_v_allowStager: bool) -> sl3_rt::SlStruct11 {
             let mut sl_v_curCli: sl3_rt::SlStruct9 = sl_v_cli.clone();
             let sl_v_preds: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(1114723u64, 0u64), sl3_rt::SlStruct5(1114683u64, 0u64), sl3_rt::SlStruct5(1114726u64, 0u64)]);
-            { let __sl_fe_33 = sl_v_preds.clone(); for sl_v_pred in __sl_fe_33.iter() {
+            { let __sl_fe_35 = sl_v_preds.clone(); for sl_v_pred in __sl_fe_35.iter() {
                 let sl_v_pr: sl3_rt::SlStruct12 = sl_fn_queryMultiProperty(sl_v_curCli.clone(), sl_v_subj.clone(), sl3_rt::clone_ref(sl_v_pred));
                 sl_v_curCli = sl3_rt::clone_ref(&sl_v_pr.0);
                 if !(sl_v_pr.1) {
                     return sl3_rt::SlStruct11(sl_v_curCli.clone(), 2u8, sl3_rt::clone_ref(&sl_v_pr.3))
                 }
-                { let __sl_fe_32 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_32.iter() {
+                { let __sl_fe_34 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_34.iter() {
                     let sl_v_qc: sl3_rt::SlStruct7 = sl_fn_hasAnyContextQualifier(sl_v_curCli.clone(), sl3_rt::clone_ref(&sl_v_pe.0));
                     sl_v_curCli = sl3_rt::clone_ref(&sl_v_qc.0);
                     if !(sl_v_qc.1) {
@@ -20483,12 +20496,12 @@ mod transpiled {
             sl3_rt::SlStruct11(sl_v_curCli.clone(), 0u8, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))
         }
 
-        pub(super) fn __sl_step_top_42_resolveWasmDecomp(sl_v_cli: sl3_rt::SlStruct9, sl_v_subj: sl3_rt::SlStruct5) -> sl3_rt::SlStep<sl3_rt::SlStruct19, super::SlTailGroup37> {
+        pub(super) fn __sl_step_top_43_resolveWasmDecomp(sl_v_cli: sl3_rt::SlStruct9, sl_v_subj: sl3_rt::SlStruct5) -> sl3_rt::SlStep<sl3_rt::SlStruct19, super::SlTailGroup37> {
             sl3_rt::SlStep::Tail(super::SlTailGroup37::Alpha0P(sl_v_cli.clone(), sl_v_subj.clone(), sl3_rt::list_from_vec::<sl3_rt::SlStruct224>(Vec::new())))
         }
 
         pub fn sl_fn_resolveWasmDecomp(sl_v_cli: sl3_rt::SlStruct9, sl_v_subj: sl3_rt::SlStruct5) -> sl3_rt::SlStruct19 {
-            super::sl_trampoline_37(__sl_step_top_42_resolveWasmDecomp(sl_v_cli, sl_v_subj))
+            super::sl_trampoline_37(__sl_step_top_43_resolveWasmDecomp(sl_v_cli, sl_v_subj))
         }
 
         pub fn sl_fn_decodeWasmDecompTokens(sl_v_wr: sl3_rt::SlStruct19) -> sl3_rt::SlStruct11 {
@@ -20505,7 +20518,7 @@ mod transpiled {
             sl3_rt::SlStruct11(sl3_rt::clone_ref(&sl_v_wr.0), 1u8, sl3_rt::clone_ref(&sl_v_dec.1))
         }
 
-        pub(super) fn __sl_step_top_44_expandWasmTokens(sl_v_cli: sl3_rt::SlStruct9, sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct8, super::SlTailGroup35> {
+        pub(super) fn __sl_step_top_45_expandWasmTokens(sl_v_cli: sl3_rt::SlStruct9, sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct8, super::SlTailGroup35> {
             if !(sl_fn_needsWasmTokenExpansion(sl_v_tokens.clone())) {
                 return sl3_rt::SlStep::Done(sl3_rt::SlStruct8(sl_v_cli.clone(), true, sl_v_tokens.clone()))
             }
@@ -20513,7 +20526,7 @@ mod transpiled {
         }
 
         pub fn sl_fn_expandWasmTokens(sl_v_cli: sl3_rt::SlStruct9, sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStruct8 {
-            super::sl_trampoline_35(__sl_step_top_44_expandWasmTokens(sl_v_cli, sl_v_tokens))
+            super::sl_trampoline_35(__sl_step_top_45_expandWasmTokens(sl_v_cli, sl_v_tokens))
         }
 
         pub fn sl_fn_callDc1940RawBytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_reqBytes: sl3_rt::SlList<u8>) -> sl3_rt::SlStruct13 {
@@ -20566,15 +20579,15 @@ mod transpiled {
             sl3_rt::SlStruct8(sl3_rt::clone_ref(&sl_v_rawRes.0), true, sl3_rt::clone_ref(&sl_v_dec.1))
         }
 
-        pub(super) fn __sl_step_top_47_callDc1940Bytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_reqBytes: sl3_rt::SlList<u8>) -> sl3_rt::SlStep<sl3_rt::SlStruct8, super::SlTailGroup35> {
+        pub(super) fn __sl_step_top_48_callDc1940Bytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_reqBytes: sl3_rt::SlList<u8>) -> sl3_rt::SlStep<sl3_rt::SlStruct8, super::SlTailGroup35> {
             sl3_rt::SlStep::Tail(super::SlTailGroup35::Bravo1Q(sl_fn_callDc1940RawBytes(sl_v_cli.clone(), sl_v_reqBytes.clone())))
         }
 
         pub fn sl_fn_callDc1940Bytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_reqBytes: sl3_rt::SlList<u8>) -> sl3_rt::SlStruct8 {
-            super::sl_trampoline_35(__sl_step_top_47_callDc1940Bytes(sl_v_cli, sl_v_reqBytes))
+            super::sl_trampoline_35(__sl_step_top_48_callDc1940Bytes(sl_v_cli, sl_v_reqBytes))
         }
 
-        pub(super) fn __sl_step_top_48_execPureWasmBytesToRawBytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_rawWasmBytes: sl3_rt::SlList<u8>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct13, super::SlTailGroup38> {
+        pub(super) fn __sl_step_top_49_execPureWasmBytesToRawBytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_rawWasmBytes: sl3_rt::SlList<u8>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct13, super::SlTailGroup38> {
             let sl_v_litBytes: sl3_rt::SlList<u8> = super::sl_mod_7_std_dctf::sl_fn_encodeDcStream(super::sl_mod_7_std_dctf::sl_fn_tokEscapedLiteral(sl3_rt::SlStruct5(1114376u64, 0u64), sl_v_childInput.clone()));
             let mut sl_v_pinPrefixBytes: sl3_rt::SlList<u8> = sl3_rt::bytes_lit(&[]);
             if sl_v_cli.3 {
@@ -20597,10 +20610,10 @@ mod transpiled {
         }
 
         pub fn sl_fn_execPureWasmBytesToRawBytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_rawWasmBytes: sl3_rt::SlList<u8>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStruct13 {
-            super::sl_trampoline_38(__sl_step_top_48_execPureWasmBytesToRawBytes(sl_v_cli, sl_v_rawWasmBytes, sl_v_childInput))
+            super::sl_trampoline_38(__sl_step_top_49_execPureWasmBytesToRawBytes(sl_v_cli, sl_v_rawWasmBytes, sl_v_childInput))
         }
 
-        pub(super) fn __sl_step_top_49_execPureWasmToRawBytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_wasmProg: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct13, super::SlTailGroup38> {
+        pub(super) fn __sl_step_top_50_execPureWasmToRawBytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_wasmProg: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct13, super::SlTailGroup38> {
             let mut sl_v_nextCli: sl3_rt::SlStruct9 = sl_v_cli.clone();
             let mut sl_v_expandedWasm: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_v_wasmProg.clone();
             if !(super::sl_mod_30_std_formats_dcstring_framing::sl_fn_isKvMapWasmProgram(sl_v_wasmProg.clone())) {
@@ -20616,23 +20629,23 @@ mod transpiled {
         }
 
         pub fn sl_fn_execPureWasmToRawBytes(sl_v_cli: sl3_rt::SlStruct9, sl_v_wasmProg: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStruct13 {
-            super::sl_trampoline_38(__sl_step_top_49_execPureWasmToRawBytes(sl_v_cli, sl_v_wasmProg, sl_v_childInput))
+            super::sl_trampoline_38(__sl_step_top_50_execPureWasmToRawBytes(sl_v_cli, sl_v_wasmProg, sl_v_childInput))
         }
 
-        pub(super) fn __sl_step_top_50_execPureWasmBytesStep(sl_v_cli: sl3_rt::SlStruct9, sl_v_rawWasmBytes: sl3_rt::SlList<u8>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct8, super::SlTailGroup35> {
+        pub(super) fn __sl_step_top_51_execPureWasmBytesStep(sl_v_cli: sl3_rt::SlStruct9, sl_v_rawWasmBytes: sl3_rt::SlList<u8>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct8, super::SlTailGroup35> {
             sl3_rt::SlStep::Tail(super::SlTailGroup35::Bravo1Q(sl_fn_execPureWasmBytesToRawBytes(sl_v_cli.clone(), sl_v_rawWasmBytes.clone(), sl_v_childInput.clone())))
         }
 
         pub fn sl_fn_execPureWasmBytesStep(sl_v_cli: sl3_rt::SlStruct9, sl_v_rawWasmBytes: sl3_rt::SlList<u8>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStruct8 {
-            super::sl_trampoline_35(__sl_step_top_50_execPureWasmBytesStep(sl_v_cli, sl_v_rawWasmBytes, sl_v_childInput))
+            super::sl_trampoline_35(__sl_step_top_51_execPureWasmBytesStep(sl_v_cli, sl_v_rawWasmBytes, sl_v_childInput))
         }
 
-        pub(super) fn __sl_step_top_51_execPureWasmStep(sl_v_cli: sl3_rt::SlStruct9, sl_v_wasmProg: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct8, super::SlTailGroup35> {
+        pub(super) fn __sl_step_top_52_execPureWasmStep(sl_v_cli: sl3_rt::SlStruct9, sl_v_wasmProg: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlStruct8, super::SlTailGroup35> {
             sl3_rt::SlStep::Tail(super::SlTailGroup35::Bravo1Q(sl_fn_execPureWasmToRawBytes(sl_v_cli.clone(), sl_v_wasmProg.clone(), sl_v_childInput.clone())))
         }
 
         pub fn sl_fn_execPureWasmStep(sl_v_cli: sl3_rt::SlStruct9, sl_v_wasmProg: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_childInput: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStruct8 {
-            super::sl_trampoline_35(__sl_step_top_51_execPureWasmStep(sl_v_cli, sl_v_wasmProg, sl_v_childInput))
+            super::sl_trampoline_35(__sl_step_top_52_execPureWasmStep(sl_v_cli, sl_v_wasmProg, sl_v_childInput))
         }
 
         pub fn sl_fn_resolveHasAValueAscii(sl_v_cli: sl3_rt::SlStruct9, sl_v_hasAId: sl3_rt::SlStruct224) -> sl3_rt::SlStruct13 {
@@ -20642,7 +20655,7 @@ mod transpiled {
             if !(sl_v_valQ.1) {
                 return sl3_rt::SlStruct13(sl_v_curCli.clone(), false, sl3_rt::bytes_lit(&[]), sl3_rt::clone_ref(&sl_v_valQ.3))
             }
-            { let __sl_fe_34 = sl3_rt::clone_ref(&sl_v_valQ.2); for sl_v_vt in __sl_fe_34.iter() {
+            { let __sl_fe_36 = sl3_rt::clone_ref(&sl_v_valQ.2); for sl_v_vt in __sl_fe_36.iter() {
                 let sl_v_valId: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl3_rt::clone_ref(&sl_v_vt.3));
                 if super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionId(sl_v_valId.clone()) {
                     let sl_v_nr: sl3_rt::SlStruct11 = sl_fn_queryNodeExpanded(sl_v_curCli.clone(), sl_v_valId.clone());
@@ -20668,7 +20681,7 @@ mod transpiled {
             if !(sl_v_pr.1) {
                 return sl3_rt::SlStruct13(sl_v_curCli.clone(), false, sl3_rt::bytes_lit(&[]), sl3_rt::clone_ref(&sl_v_pr.3))
             }
-            { let __sl_fe_35 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_35.iter() {
+            { let __sl_fe_37 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_37.iter() {
                 let sl_v_valId: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl3_rt::clone_ref(&sl_v_pe.1));
                 if super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionId(sl_v_valId.clone()) {
                     let sl_v_nr: sl3_rt::SlStruct11 = sl_fn_queryNodeExpanded(sl_v_curCli.clone(), sl_v_valId.clone());
@@ -20863,7 +20876,7 @@ mod transpiled {
             if !(sl_v_pr.1) {
                 return sl3_rt::SlStruct7(sl_v_curCli.clone(), false, false, sl3_rt::clone_ref(&sl_v_pr.3))
             }
-            { let __sl_fe_36 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_36.iter() {
+            { let __sl_fe_38 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_38.iter() {
                 let sl_v_vn: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl3_rt::clone_ref(&sl_v_pe.1));
                 if super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionId(sl_v_vn.clone()) {
                     let sl_v_nr: sl3_rt::SlStruct11 = sl_fn_queryNodeExpanded(sl_v_curCli.clone(), sl_v_vn.clone());
@@ -20891,7 +20904,7 @@ mod transpiled {
             if !(sl_v_tr.1) {
                 return sl3_rt::SlStruct7(sl_v_curCli.clone(), false, false, sl3_rt::clone_ref(&sl_v_tr.3))
             }
-            { let __sl_fe_37 = sl3_rt::clone_ref(&sl_v_tr.2); for sl_v_t in __sl_fe_37.iter() {
+            { let __sl_fe_39 = sl3_rt::clone_ref(&sl_v_tr.2); for sl_v_t in __sl_fe_39.iter() {
                 let sl_v_objId: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl3_rt::clone_ref(&sl_v_t.3));
                 if super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionId(sl_v_objId.clone()) {
                     let sl_v_nm: sl3_rt::SlStruct7 = sl_fn_entityHasCanonicalName(sl_v_curCli.clone(), sl_v_objId.clone(), sl_v_scriptName.clone());
@@ -20961,7 +20974,7 @@ mod transpiled {
             if !(sl_v_pr.1) {
                 return sl3_rt::SlStruct7(sl_v_curCli.clone(), false, false, sl3_rt::clone_ref(&sl_v_pr.3))
             }
-            { let __sl_fe_38 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_38.iter() {
+            { let __sl_fe_40 = sl3_rt::clone_ref(&sl_v_pr.2); for sl_v_pe in __sl_fe_40.iter() {
                 let sl_v_vn: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl3_rt::clone_ref(&sl_v_pe.1));
                 if super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionId(sl_v_vn.clone()) {
                     let sl_v_nr: sl3_rt::SlStruct11 = sl_fn_queryNodeExpanded(sl_v_curCli.clone(), sl_v_vn.clone());
@@ -20996,7 +21009,7 @@ mod transpiled {
                 return sl3_rt::SlStruct7(sl_v_curCli.clone(), false, false, sl3_rt::clone_ref(&sl_v_tr.3))
             }
             let mut sl_v_sawCat: bool = false;
-            { let __sl_fe_39 = sl3_rt::clone_ref(&sl_v_tr.2); for sl_v_t in __sl_fe_39.iter() {
+            { let __sl_fe_41 = sl3_rt::clone_ref(&sl_v_tr.2); for sl_v_t in __sl_fe_41.iter() {
                 let sl_v_objId: sl3_rt::SlStruct224 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl3_rt::clone_ref(&sl_v_t.3));
                 if super::sl_mod_29_std_utilities_seq::sl_fn_isSysRegionId(sl_v_objId.clone()) {
                     let sl_v_c583: sl3_rt::SlStruct7 = sl_fn_hasEntityClassDef(sl_v_curCli.clone(), sl_v_objId.clone(), sl3_rt::SlStruct5(1114695u64, 0u64), true);

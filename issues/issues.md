@@ -365,3 +365,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Lot of bare Dc-number-as-integer in StageL/R code. Should use same const generator to a module as dc.generated.rs, but to a generated StageL/R module, and then import them.
 
 - `cons`
+- Observed e4_72839d32b_head_stager3_2240 appears to contain padding characters in a Dc number
+- ctoolbox -h is much slower than build from b1ccf7faa30ff4af3467e5fdd31e99ae41ddf114
+- How will EM3 programs interact with the graph storage? Probably EM3 should hold all the logic for migrations and such in some database-independent way, so that it can hold the logic for indexing, etc.
