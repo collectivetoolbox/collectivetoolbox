@@ -215,6 +215,29 @@ prepare_clone_at_commit() {
         submodule update --init vendor
 
     mkdir -p "${CLONE_DIR}/built"
+    local stale_path
+    for stale_path in \
+        "${CLONE_DIR}/built/ctoolbox.rsrc" \
+        "${CLONE_DIR}/built/system_graph_history.rsrc" \
+        "${CLONE_DIR}/built/minimal-assets.lock"
+    do
+        if [ -e "$stale_path" ] || [ -L "$stale_path" ]; then
+            rm "$stale_path"
+        fi
+    done
+    local stale_dir
+    for stale_dir in \
+        "${CLONE_DIR}/built/assets" \
+        "${CLONE_DIR}/built/minimal-assets" \
+        "${CLONE_DIR}/built/system_graph_history_assets" \
+        "${CLONE_DIR}/assets/data/graph-bundles/split"
+    do
+        if [ -d "$stale_dir" ]; then
+            chmod -R u+w "$stale_dir"
+            rm -r "$stale_dir"
+        fi
+    done
+
     local src_guix_dir="${REPO_ROOT}/vendor/v86_images/guix"
     local dst_guix_dir="${CLONE_DIR}/vendor/v86_images/guix"
     if [ -d "$dst_guix_dir" ]; then
