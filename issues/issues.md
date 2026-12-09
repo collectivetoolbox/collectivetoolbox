@@ -371,3 +371,7 @@ Maybe it could print the surrounding area, like Rust does.
 - Make sure there's some nice way to do a deep copy in EM3.
 - Dithering
 - E2e installer test in VM
+- Is there any clsss of bug that Haskell can catch at compile time that em3 can’t
+- Debugging symbols in em3
+- Is host to wasm and vice versa communication format stable and all using semantic dcs or is it unstable and changes to it can break replayability?
+- Require match on enum cases rather than if?
