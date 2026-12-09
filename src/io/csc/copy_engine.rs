@@ -1446,9 +1446,11 @@ fn copy_single_item(
     if let FileEntityKind::Regular { size, sha256, .. } = &entity.kind {
         if *sha256 == [0_u8; 32] {
             if entity.identity.nlink > 1 {
-                if let Err(error) = hardlink_map
-                    .validate_existing_before_read(&entity, dest_rel_path)
-                {
+                if let Err(error) = hardlink_map.validate_existing_before_read(
+                    &entity,
+                    dest_rel_path,
+                    Some(&snapshot),
+                ) {
                     return handle_item_error(
                         src_path,
                         JournalErrorStage::PostCheck,
@@ -1544,7 +1546,11 @@ fn copy_single_item(
 
     // 3. Hardlink detection (nlink > 1)
     if entity.identity.nlink > 1 && entity.is_regular() {
-        let first_target = match hardlink_map.lookup(&entity, dest_rel_path) {
+        let first_target = match hardlink_map.lookup_with_snapshot(
+            &entity,
+            dest_rel_path,
+            Some(&snapshot),
+        ) {
             Ok(target) => target,
             Err(error) => {
                 return handle_item_error(

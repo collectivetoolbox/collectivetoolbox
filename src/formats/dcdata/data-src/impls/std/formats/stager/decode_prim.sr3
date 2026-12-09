@@ -23,6 +23,20 @@
 : comments, file paths, static types, numbers, and binary frames
 : (`std/formats/stager/decode_prim`).
 ns std/formats/stager/decode_prim.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcBase64End dcBase64Padding dcBase64Start dcBeginBlockComment
+    dcBeginBlockCommentNewLine dcBeginIdentifier dcBeginNumber
+    dcBeginSingleLineComment dcBeginSingleLineCommentNewLine
+    dcBeginTypeDef dcBooleanFalse dcBooleanTrue
+    dcEndEncapsulationBinary dcEndIdentifier dcEndList dcEndLiteral
+    dcEndNumber dcEndTypeDef dcEscape dcFilePathDelimiter
+    dcListElementSeparator dcNegative dcOptionalAbsent
+    dcQuoteFollowingDcAsAtom dcStagelBufType dcStagelListType
+    dcTypeAtomDc dcTypeCursor dcTypeError dcTypeIntersection
+    dcTypeNominal dcTypeOption dcTypeResult dcTypeString dcTypeStruct
+    dcTypeTuple dcTypeView
+}.
 use std/dcs: classifyDc dcKind dcShort dcFormat formatId }.
 use std/formats/stager/ast:
     srSpan srComment srSymTarget srTypeRef srTypeKind srType srIntLit
@@ -150,13 +164,13 @@ pub v/result/u64/expectShortSid l/dc/tokens u64/pos u32/expectedSid
 : @dc l8590017767
 pub v/result/boolStep/readBoolTok l/dc/tokens u64/pos
     const u32/sid shortSidAt /tokens /pos.
-    if eq /sid u32:517
+    if eq /sid dcShortId /dcBooleanTrue
         result/boolStep:ok
             structNew boolStep:
                 val: true
                 nextPos: wrapAdd /pos u64:1
             }.
-    elif eq /sid u32:518
+    elif eq /sid dcShortId /dcBooleanFalse
         result/boolStep:ok
             structNew boolStep:
                 val: false
@@ -171,7 +185,7 @@ pub v/result/boolStep/readBoolTok l/dc/tokens u64/pos
 pub v/result/dcStep/readAtomDc l/dc/tokens u64/pos
     const dc/tok okOr? get /tokens /pos } error:parseFailure.
     const u32/sid shortSidAt /tokens /pos.
-    if eq /sid u32:255
+    if eq /sid dcShortId /dcEscape
         const dc/esc
             okOr?
                 get /tokens wrapAdd /pos u64:1
@@ -181,9 +195,9 @@ pub v/result/dcStep/readAtomDc l/dc/tokens u64/pos
                 val: /esc
                 nextPos: wrapAdd /pos u64:2
             }.
-    elif eq /sid u32:2239
+    elif eq /sid dcShortId /dcQuoteFollowingDcAsAtom
         const u64/p1 wrapAdd /pos u64:1.
-        if eq shortSidAt /tokens /p1 } u32:255
+        if eq shortSidAt /tokens /p1 } dcShortId /dcEscape
             const dc/esc2
                 okOr?
                     get /tokens wrapAdd /pos u64:2
@@ -210,7 +224,7 @@ pub v/result/dcStep/readAtomDc l/dc/tokens u64/pos
 : Reads an optional atom `dc` (`Dc 316` -> `none`, else `readAtomDc`).
 : @dc l8590017769
 pub v/result/optDcStep/readOptAtomDc l/dc/tokens u64/pos
-    if eq shortSidAt /tokens /pos } u32:316
+    if eq shortSidAt /tokens /pos } dcShortId /dcOptionalAbsent
         result/optDcStep:ok
             structNew optDcStep:
                 val: option/dc:none
@@ -243,12 +257,12 @@ pub v/result/strStep/readIdentS l/dc/tokens u64/pos
     let b/closed false.
     while and lt /cur /n } not /closed
         const u32/sid shortSidAt /tokens /cur.
-        if eq /sid u32:271
+        if eq /sid dcShortId /dcEndIdentifier
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         else
             const dc/ch
-                if eq /sid u32:255
+                if eq /sid dcShortId /dcEscape
                     const dc/ec
                         okOr?
                             get /tokens wrapAdd /cur u64:1
@@ -276,7 +290,7 @@ pub v/result/strStep/readIdentS l/dc/tokens u64/pos
 : Reads `srSymTarget` (`Dc 270` ident or atom `dc`) at `pos`.
 : @dc l8590017772
 pub v/result/symStep/readSymTarget l/dc/tokens u64/pos
-    if eq shortSidAt /tokens /pos } u32:270
+    if eq shortSidAt /tokens /pos } dcShortId /dcBeginIdentifier
         const strStep/is readIdentS? /tokens /pos.
         result/symStep:ok
             structNew symStep:
@@ -294,7 +308,7 @@ pub v/result/symStep/readSymTarget l/dc/tokens u64/pos
 : Reads `srTypeRef` (`Dc 270` ident or atom `dc`) at `pos`.
 : @dc l8590017773
 pub v/result/typeRefStep/readTypeRef l/dc/tokens u64/pos
-    if eq shortSidAt /tokens /pos } u32:270
+    if eq shortSidAt /tokens /pos } dcShortId /dcBeginIdentifier
         const strStep/is readIdentS? /tokens /pos.
         result/typeRefStep:ok
             structNew typeRefStep:
@@ -320,10 +334,10 @@ pub v/result/dcsListStep/readEscapedLiteralDcs l/dc/tokens
     let b/closed false.
     while and lt /cur /n } not /closed
         const u32/sid shortSidAt /tokens /cur.
-        if eq /sid u32:261
+        if eq /sid dcShortId /dcEndLiteral
             set /cur wrapAdd /cur u64:1.
             set /closed true.
-        elif eq /sid u32:255
+        elif eq /sid dcShortId /dcEscape
             const dc/ec
                 okOr?
                     get /tokens wrapAdd /cur u64:1
@@ -347,11 +361,20 @@ pub v/result/commentsStep/collectComments l/dc/tokens u64/pos u64/line
     let u64/cur /pos.
     while lt /cur /n
         const u32/sid shortSidAt /tokens /cur.
-        const b/isSingle or eq /sid u32:246 } eq /sid u32:247.
-        const b/isBlock or eq /sid u32:249 } eq /sid u32:250.
+        const b/isSingle
+            or
+                eq /sid dcShortId /dcBeginSingleLineComment
+                eq /sid dcShortId /dcBeginSingleLineCommentNewLine.
+        const b/isBlock
+            or
+                eq /sid dcShortId /dcBeginBlockComment
+                eq /sid dcShortId /dcBeginBlockCommentNewLine.
         if not or /isSingle /isBlock } } break.
         const u32/closeSid if /isSingle u32:248 u32:251.
-        const b/inline or eq /sid u32:246 } eq /sid u32:249.
+        const b/inline
+            or
+                eq /sid dcShortId /dcBeginSingleLineComment
+                eq /sid dcShortId /dcBeginBlockComment.
         const srSpan/sp spanAt /line /cur.
         set /cur wrapAdd /cur u64:1.
         let buf/dc/txt bufNew dc: u64:32.
@@ -363,7 +386,7 @@ pub v/result/commentsStep/collectComments l/dc/tokens u64/pos u64/line
                 set /closed true.
             else
                 const dc/ch
-                    if eq /csid u32:255
+                    if eq /csid dcShortId /dcEscape
                         const dc/ec
                             okOr?
                                 get /tokens wrapAdd /cur u64:1
@@ -429,20 +452,20 @@ pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
     set /cur expectShortSid? /tokens wrapAdd /cur u64:1 } u32:310.
     if
         and
-            eq shortSidAt /tokens /cur } u32:516
+            eq shortSidAt /tokens /cur } dcShortId /dcTypeIntersection
             eq formatIdAt /tokens wrapAdd /cur u64:1 } } u32:228
         set /cur wrapAdd /cur u64:2.
-        if eq shortSidAt /tokens /cur } u32:513
+        if eq shortSidAt /tokens /cur } dcShortId /dcFilePathDelimiter
             set /cur wrapAdd /cur u64:1.
     let buf/s/segs bufNew s: u64:4.
     const u64/n len /tokens.
     let b/closed false.
     while and lt /cur /n } not /closed
         const u32/sid shortSidAt /tokens /cur.
-        if eq /sid u32:311
+        if eq /sid dcShortId /dcEndList
             set /cur wrapAdd /cur u64:1.
             set /closed true.
-        elif eq /sid u32:513
+        elif eq /sid dcShortId /dcFilePathDelimiter
             set /cur wrapAdd /cur u64:1.
         else
             const strStep/ss readFileNameSeg? /tokens /cur.
@@ -461,9 +484,12 @@ pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
 : @dc l8590017778
 v/result/u8/base64DigitVal dc/tok
     const u32/sid okOr? dcShort /tok } error:parseFailure.
-    if and ge /sid u32:127 } le /sid u32:190
+    if
+        and
+            ge /sid dcShortId /dcBase64Start
+            le /sid dcShortId /dcBase64End
         result/u8:ok conv? u8: wrapSub /sid u32:127.
-    elif eq /sid u32:195
+    elif eq /sid dcShortId /dcBase64Padding
         result/u8:ok u8:64.
     else
         result/u8:err error:parseFailure.
@@ -474,14 +500,14 @@ pub v/result/u64Step/readDcNumberU64 l/dc/tokens u64/pos
     let u64/cur expectShortSid? /tokens /pos u32:6.
     if eq formatIdAt /tokens /cur } u32:199
         set /cur wrapAdd /cur u64:1.
-    if eq shortSidAt /tokens /cur } u32:11
+    if eq shortSidAt /tokens /cur } dcShortId /dcNegative
         return result/u64Step:err error:parseFailure.
     const u64/n len /tokens.
     let u64/acc u64:0.
     let u64/digits u64:0.
     let b/closed false.
     while and lt /cur /n } not /closed
-        if eq shortSidAt /tokens /cur } u32:7
+        if eq shortSidAt /tokens /cur } dcShortId /dcEndNumber
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         else
@@ -506,14 +532,14 @@ pub v/result/intLitStep/readTypedIntLit l/dc/tokens u64/pos
     if eq /fmt /noRoleId
         return result/intLitStep:err error:parseFailure.
     set /cur wrapAdd /cur u64:1.
-    const b/isNeg eq shortSidAt /tokens /cur } u32:11.
+    const b/isNeg eq shortSidAt /tokens /cur } dcShortId /dcNegative.
     if /isNeg set /cur wrapAdd /cur u64:1.
     const u64/n len /tokens.
     let int/mag int:0.
     let u64/digits u64:0.
     let b/closed false.
     while and lt /cur /n } not /closed
-        if eq shortSidAt /tokens /cur } u32:7
+        if eq shortSidAt /tokens /cur } dcShortId /dcEndNumber
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         else
@@ -560,7 +586,7 @@ pub v/result/intLitStep/readTypedIntLit l/dc/tokens u64/pos
 pub v/result/bytesStep/readBinaryBytes l/dc/tokens u64/pos
     let u64/cur expectShortSid? /tokens /pos u32:203.
     let option/u64/expLen option/u64:none.
-    if eq shortSidAt /tokens /cur } u32:6
+    if eq shortSidAt /tokens /cur } dcShortId /dcBeginNumber
         const u64Step/ls readDcNumberU64? /tokens /cur.
         set /expLen option/u64:some field /ls val:.
         set /cur field /ls nextPos:.
@@ -568,7 +594,10 @@ pub v/result/bytesStep/readBinaryBytes l/dc/tokens u64/pos
     const u64/n len /tokens.
     let b/closed false.
     while and lt /cur /n } not /closed
-        if eq shortSidAt /tokens /cur } u32:204
+        if
+            eq
+                shortSidAt /tokens /cur
+                dcShortId /dcEndEncapsulationBinary
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         else
@@ -630,48 +659,48 @@ pub v/b/peekStartsSrOrGeneralType l/dc/tokens u64/pos
     if ne formatIdAt /tokens /pos } /noRoleId } return true.
     const u32/sid shortSidAt /tokens /pos.
     or
-        eq /sid u32:262
         or
-            eq /sid u32:2576
             or
-                eq /sid u32:2577
+                eq /sid dcShortId /dcBeginTypeDef
+                eq /sid dcShortId /dcStagelListType
+            or
+                eq /sid dcShortId /dcStagelBufType
+                eq /sid dcShortId /dcTypeTuple
+        or
+            or
                 or
-                    eq /sid u32:2672
+                    eq /sid dcShortId /dcTypeStruct
+                    eq /sid dcShortId /dcTypeAtomDc
+                or
+                    eq /sid dcShortId /dcTypeString
+                    eq /sid dcShortId /dcTypeOption
+            or
+                or
+                    eq /sid dcShortId /dcTypeResult
+                    eq /sid dcShortId /dcTypeError
+                or
+                    eq /sid dcShortId /dcTypeView
                     or
-                        eq /sid u32:2673
-                        or
-                            eq /sid u32:640
-                            or
-                                eq /sid u32:264
-                                or
-                                    eq /sid u32:2674
-                                    or
-                                        eq /sid u32:2675
-                                        or
-                                            eq /sid u32:2676
-                                            or
-                                                eq /sid u32:2677
-                                                or
-                                                    eq /sid u32:2678
-                                                    eq /sid u32:2679.
+                        eq /sid dcShortId /dcTypeCursor
+                        eq /sid dcShortId /dcTypeNominal.
 
 : Skips one `Dc 262 .. Dc 263` general type or one `srType` at `pos`.
 : @dc l8590017783
 pub v/result/u64/skipOneTypeOrSrType l/dc/tokens u64/pos
-    if eq shortSidAt /tokens /pos } u32:262
+    if eq shortSidAt /tokens /pos } dcShortId /dcBeginTypeDef
         let u64/depth u64:1.
         let u64/cur wrapAdd /pos u64:1.
         const u64/n len /tokens.
         while and gt /depth u64:0 } lt /cur /n
             const u32/sid shortSidAt /tokens /cur.
-            if eq /sid u32:255
+            if eq /sid dcShortId /dcEscape
                 if ge wrapAdd /cur u64:1 } /n
                     return result/u64:err error:parseFailure.
                 set /cur wrapAdd /cur u64:2.
-            elif eq /sid u32:262
+            elif eq /sid dcShortId /dcBeginTypeDef
                 set /depth wrapAdd /depth u64:1.
                 set /cur wrapAdd /cur u64:1.
-            elif eq /sid u32:263
+            elif eq /sid dcShortId /dcEndTypeDef
                 set /depth wrapSub /depth u64:1.
                 set /cur wrapAdd /cur u64:1.
             else
@@ -686,7 +715,7 @@ pub v/result/u64/skipOneTypeOrSrType l/dc/tokens u64/pos
 pub v/result/typeStep/readSrType l/dc/tokens u64/pos
     const u32/sid shortSidAt /tokens /pos.
     const u64/next wrapAdd /pos u64:1.
-    if eq /sid u32:262
+    if eq /sid dcShortId /dcBeginTypeDef
         const typeStep/inner readSrType? /tokens /next.
         const u64/endPos
             expectShortSid? /tokens field /inner nextPos: } u32:263.
@@ -698,17 +727,19 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
                 }.
     if
         or
-            eq /sid u32:2674
+            eq /sid dcShortId /dcTypeOption
             or
-                eq /sid u32:2675
-                or eq /sid u32:2576 } eq /sid u32:2577
+                eq /sid dcShortId /dcTypeResult
+                or
+                    eq /sid dcShortId /dcStagelListType
+                    eq /sid dcShortId /dcStagelBufType
         const typeStep/inner readSrType? /tokens /next.
         const srTypeKind/k
-            if eq /sid u32:2674
+            if eq /sid dcShortId /dcTypeOption
                 srTypeKind:option.
-            elif eq /sid u32:2675
+            elif eq /sid dcShortId /dcTypeResult
                 srTypeKind:result.
-            elif eq /sid u32:2576
+            elif eq /sid dcShortId /dcStagelListType
                 srTypeKind:list.
             else
                 srTypeKind:buf.
@@ -718,9 +749,9 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
                     val: mkUnaryType /k field /inner val:
                     nextPos: field /inner nextPos:
                 }.
-    if eq /sid u32:2672
+    if eq /sid dcShortId /dcTypeTuple
         let u64/cur expectShortSid? /tokens /next u32:310.
-        if eq shortSidAt /tokens /cur } u32:6
+        if eq shortSidAt /tokens /cur } dcShortId /dcBeginNumber
             const u64Step/ns readDcNumberU64? /tokens /cur.
             set /cur field /ns nextPos:.
         set /cur skipOneTypeOrSrType? /tokens /cur.
@@ -730,10 +761,10 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
         let b/closed false.
         while and lt /cur /n } not /closed
             const u32/lsid shortSidAt /tokens /cur.
-            if eq /lsid u32:311
+            if eq /lsid dcShortId /dcEndList
                 set /cur wrapAdd /cur u64:1.
                 set /closed true.
-            elif eq /lsid u32:312
+            elif eq /lsid dcShortId /dcListElementSeparator
                 if /expectElem
                     return result/typeStep:err error:parseFailure.
                 set /expectElem true.
@@ -757,10 +788,13 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
                         }
                     nextPos: /cur
                 }.
-    if or eq /sid u32:2673 } eq /sid u32:2679
+    if
+        or
+            eq /sid dcShortId /dcTypeStruct
+            eq /sid dcShortId /dcTypeNominal
         const typeRefStep/trs readTypeRef? /tokens /next.
         const srTypeKind/k
-            if eq /sid u32:2673
+            if eq /sid dcShortId /dcTypeStruct
                 srTypeKind:structRef field /trs val:.
             else
                 srTypeKind:nominalRef field /trs val:.
@@ -770,35 +804,35 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
                     val: mkPrimType /k
                     nextPos: field /trs nextPos:
                 }.
-    if eq /sid u32:640
+    if eq /sid dcShortId /dcTypeAtomDc
         return
             result/typeStep:ok
                 structNew typeStep:
                     val: mkPrimType srTypeKind:primDc
                     nextPos: /next
                 }.
-    if eq /sid u32:264
+    if eq /sid dcShortId /dcTypeString
         return
             result/typeStep:ok
                 structNew typeStep:
                     val: mkPrimType srTypeKind:primDcs
                     nextPos: /next
                 }.
-    if eq /sid u32:2676
+    if eq /sid dcShortId /dcTypeError
         return
             result/typeStep:ok
                 structNew typeStep:
                     val: mkPrimType srTypeKind:primError
                     nextPos: /next
                 }.
-    if eq /sid u32:2677
+    if eq /sid dcShortId /dcTypeView
         return
             result/typeStep:ok
                 structNew typeStep:
                     val: mkPrimType srTypeKind:primView
                     nextPos: /next
                 }.
-    if eq /sid u32:2678
+    if eq /sid dcShortId /dcTypeCursor
         return
             result/typeStep:ok
                 structNew typeStep:
@@ -841,7 +875,7 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
 : Reads an optional `srType` (`Dc 316` -> `none`, else `readSrType`).
 : @dc l8590017785
 pub v/result/optTypeStep/readOptSrType l/dc/tokens u64/pos
-    if eq shortSidAt /tokens /pos } u32:316
+    if eq shortSidAt /tokens /pos } dcShortId /dcOptionalAbsent
         result/optTypeStep:ok
             structNew optTypeStep:
                 val: option/srType:none

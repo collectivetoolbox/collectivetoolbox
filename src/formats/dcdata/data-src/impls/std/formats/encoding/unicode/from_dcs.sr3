@@ -21,6 +21,7 @@
 
 : Unicode scalar classification and `dcs` -> UTF-8 byte encoding.
 ns std/formats/encoding/unicode/from_dcs.
+use std/dc: dcLangSay }.
 
 : Maximum Unicode code point (`U+10FFFF`) as `u128`.
 : @dc l8590004235
@@ -82,7 +83,7 @@ pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
                 u8:195 u8:169 u8:226 u8:154 u8:189 u8:240 u8:159
                 u8:152 u8:128
             }
-        in l/dc: dc:ud800 dc:256 }
+        in l/dc: dc:ud800 /dcLangSay }
         out l/u8: u8:239 u8:191 u8:189 u8:239 u8:191 u8:189 }
     let buf/u8/out bufNew u8: wrapMul len /chars } u64:4.
     foreach dc/ch: /chars

@@ -24,6 +24,10 @@
 : decomposition splitter, and Gate 4 lossless Token-Dc verifier
 : (`std/formats/stager/graph`).
 ns std/formats/stager/graph.
+use std/dc:
+    dcCanonicalDecomposition dcEnclosingRoutine
+    dcSemanticDecomposition dcTypeNominal dcTypeRoutine dcTypeStruct
+}.
 use std/dcs: cat formatId dcKind classifyDc formatDcShorthand }.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srCanonTypeKey srTypeRef srTypeKind
@@ -423,13 +427,16 @@ pub v/srType/rewriteTypeToStructDcs srType/ty srValidatedModule/vm
 : @dc l8590017892
 pub v/result/l/dc/classTokensForTopDecl srTopDecl/decl
     match /decl
-        case routine srRoutineDecl/_r: result/l/dc:ok l/dc: dc:280 }.
+        case routine srRoutineDecl/_r:
+            result/l/dc:ok l/dc: /dcTypeRoutine }.
         case posStruct srPosStructDecl/_s:
-            result/l/dc:ok l/dc: dc:2673 }.
+            result/l/dc:ok l/dc: /dcTypeStruct }.
         case namedStruct srNamedStructDecl/_s:
-            result/l/dc:ok l/dc: dc:2673 }.
-        case brandType srBrandDecl/_b: result/l/dc:ok l/dc: dc:2679 }.
-        case enumDecl srEnumDecl/_e: result/l/dc:ok l/dc: dc:2679 }.
+            result/l/dc:ok l/dc: /dcTypeStruct }.
+        case brandType srBrandDecl/_b:
+            result/l/dc:ok l/dc: /dcTypeNominal }.
+        case enumDecl srEnumDecl/_e:
+            result/l/dc:ok l/dc: /dcTypeNominal }.
         case topValue srTopValueDecl/v:
             encodeSrTypeDcTokens field /v ty:.
         case comment srComment/_c: result/l/dc:err error:parseFailure.
@@ -1542,7 +1549,11 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                             dummyArtifact
                             cat "Failed class encoding for " /label
                         }.
-    const dc/decompPred if /pubDcSyntax dc:614 dc:611.
+    const dc/decompPred
+        if /pubDcSyntax
+            /dcSemanticDecomposition.
+        else
+            /dcCanonicalDecomposition.
     match /rewritten
         case routine srRoutineDecl/r:
             const option/s/docDesc
@@ -1729,7 +1740,7 @@ v/srCompiledDeclArtifact/dummyArtifact
         isRoutine: false
         classTokens: l/dc: }
         docDescription: option/s:none
-        decompPredDc: dc:611
+        decompPredDc: /dcCanonicalDecomposition
         decompTokens: l/dc: }
         testSuiteTokens: option/l/dc:none
     }.
@@ -1999,7 +2010,11 @@ v/s/checkGraphCanonicalizerSelfTest
         unwrapOr get /arts u64:2 } dummyArtifact.
     if not isSome field /cdArt testSuiteTokens:
         return "missing testSuiteTokens on countdown".
-    if not dcListContains field /cdArt decompTokens: } dc:2242
+    if
+        not
+            dcListContains
+                field /cdArt decompTokens:
+                /dcEnclosingRoutine
         return "missing Dc 2242 self-recursion on countdown".
     const srCompiledDeclArtifact/mbArt
         : Reason for fallback: len(arts) == 4 checked above.

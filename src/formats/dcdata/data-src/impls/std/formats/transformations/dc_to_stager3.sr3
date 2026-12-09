@@ -29,9 +29,29 @@ use std/dctf:
     tokEscapedLiteral tokBinaryBytes dcShortId dcFormatId
     encodeDcStream
 }.
+use std/dc:
+    dcAssign dcBeginDateDuration dcBeginDateMagnitude dcBeginDocument
+    dcBeginFormatRepresentation dcBeginIdentifier dcBeginKvMap
+    dcBeginList dcBeginLiteral dcBeginModule dcBeginNumber
+    dcBeginParameter dcBeginRoutineDecl dcBeginStagerModule
+    dcBeginTimeMoment dcBeginTuple dcBeginTypeDef dcBeginWasmProgram
+    dcBooleanFalse dcBooleanTrue dcConvertDcStringToWasm
+    dcEnclosingRoutine dcEndDocument dcEndEncapsulationBinary
+    dcEndIdentifier dcEndLiteral dcEndParameter dcEndRoutineDecl
+    dcEndStagerModule dcEndTypeDef dcEndWasmProgram
+    dcEnterIdentifierScope dcEquivalentRepresentations dcEscape
+    dcEvaluateValueAsAtom dcExitIdentifierScope
+    dcGlobalGraphSystemBlockMostRecentNodeId dcIfConditional
+    dcLangAssign dcLangSay dcListElementSeparator dcMakeRatOp
+    dcOptionalAbsent dcPartiallyEquivalentRepresentations
+    dcQuoteFollowingDcAsAtom dcReferenceBoundValue
+    dcReferenceNamedObject dcResolveToPin dcRoutineParam
+    dcStagelBufFreeze dcStagelListType dcStartEncapsulationBinary
+    dcTypeNominal dcTypeString
+}.
 use std/utilities/seq:
-    noRegionId u128ShortBase u128Dc1927 dcAtOr u8sToUnicodeDcs
-    dcListEq listContainsU128 isSysRegionId hasAnySysRegionToken
+    noRegionId u128ShortBase dcAtOr u8sToUnicodeDcs dcListEq
+    listContainsU128 isSysRegionId hasAnySysRegionToken
 }.
 use std/formats/dcstring/framing:
     strStep strStepRes u128Step optU128Step errRecord skipAllComments
@@ -122,7 +142,10 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                 set /pos wrapAdd /pos u64:1.
                 break.
         const u32/sid dcShortId /tok.
-        if or eq /sid u32:255 } eq /sid u32:2239
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             const docStreamRes/esc
                 evalDocEscapeStepAt /curCli /tokens /sid /pos /n /env.
             if not field /esc ok: } } return /esc.
@@ -143,7 +166,7 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                     /pos
                     field /clChk errTokens:.
         const capBoolRes/isDoc235
-            docTokMatchesRole /curCli /tok dc:235.
+            docTokMatchesRole /curCli /tok /dcBeginDocument.
         set /curCli field /isDoc235 cli:.
         if not field /isDoc235 ok:
             return
@@ -157,7 +180,7 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                     /tokens
                     wrapAdd /pos u64:1
                     true
-                    dc:236
+                    /dcEndDocument
                     wrapAdd /scopeDepth u64:1
                     /env.
             set /curCli field /sub cli:.
@@ -167,7 +190,7 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
             set /pos field /sub nextPos:.
             continue.
         const capBoolRes/isScope541
-            docTokMatchesRole /curCli /tok dc:541.
+            docTokMatchesRole /curCli /tok /dcEnterIdentifierScope.
         set /curCli field /isScope541 cli:.
         if not field /isScope541 ok:
             return
@@ -181,7 +204,7 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                     /tokens
                     wrapAdd /pos u64:1
                     true
-                    dc:542
+                    /dcExitIdentifierScope
                     wrapAdd /scopeDepth u64:1
                     /env.
             set /curCli field /sub cli:.
@@ -190,7 +213,7 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
             set /env pruneDocEnv field /sub env: } /scopeDepth.
             set /pos field /sub nextPos:.
             continue.
-        if eq /sid u32:270
+        if eq /sid dcShortId /dcBeginIdentifier
             const docStreamRes/ir
                 evalInfixIdentOrAssignAt /curCli
                     /tokens
@@ -205,7 +228,7 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
             set /pos field /ir nextPos:.
             continue.
         const capBoolRes/isLangAsg
-            docTokMatchesRole /curCli /tok dc:268.
+            docTokMatchesRole /curCli /tok /dcLangAssign.
         set /curCli field /isLangAsg cli:.
         if not field /isLangAsg ok:
             return
@@ -226,7 +249,8 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
             set /env field /ar env:.
             set /pos field /ar nextPos:.
             continue.
-        const capBoolRes/isSay docTokMatchesRole /curCli /tok dc:256.
+        const capBoolRes/isSay
+            docTokMatchesRole /curCli /tok /dcLangSay.
         set /curCli field /isSay cli:.
         if not field /isSay ok:
             return
@@ -272,7 +296,12 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                 case err l/dc/_e: bufExtend /out field /ev valTokens:.
             set /pos field /ev nextPos:.
             continue.
-        if or eq /sid u32:260 } or eq /sid u32:6 } eq /sid u32:203
+        if
+            or
+                eq /sid dcShortId /dcBeginLiteral
+                or
+                    eq /sid dcShortId /dcBeginNumber
+                    eq /sid dcShortId /dcStartEncapsulationBinary
             match scanFramedValueEnd /tokens /pos
                 case some u128Step/fs:
                     match slice /tokens /pos field /fs nextPos:
@@ -311,10 +340,22 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
 v/b/isUncompiledCodeToken dc/c
     const u32/sid dcShortId /c.
     if eq /sid /noRegionId } return false.
-    if and ge /sid u32:2192 } le /sid u32:2242
-        return and ne /sid u32:2215 } ne /sid u32:2239.
-    if and ge /sid u32:2448 } le /sid u32:2585 } } return true.
-    and ge /sid u32:2609 } le /sid u32:2679.
+    if
+        and
+            ge /sid dcShortId /dcBeginModule
+            le /sid dcShortId /dcEnclosingRoutine
+        return
+            and
+                ne /sid dcShortId /dcBeginTuple
+                ne /sid dcShortId /dcQuoteFollowingDcAsAtom.
+    if
+        and
+            ge /sid dcShortId /dcIfConditional
+            le /sid dcShortId /dcStagelBufFreeze
+        return true.
+    and
+        ge /sid dcShortId /dcMakeRatOp
+        le /sid dcShortId /dcTypeNominal.
 
 : Returns true iff `tok` is equivalent to `canonRoleDc`.
 : @dc l8590004227
@@ -373,17 +414,23 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
     if ge /pos /n } return optU128Step:none.
     const dc/head dcAtOr /tokens /pos dc:0.
     const u32/sid dcShortId /head.
-    if or eq /sid u32:517 } eq /sid u32:518
+    if
+        or
+            eq /sid dcShortId /dcBooleanTrue
+            eq /sid dcShortId /dcBooleanFalse
         return
             optU128Step:some
                 structNew u128Step:
                     val: u128:0
                     nextPos: wrapAdd /pos u64:1
                 }.
-    if eq /sid u32:203
+    if eq /sid dcShortId /dcStartEncapsulationBinary
         let u64/i wrapAdd /pos u64:1.
         while lt /i /n
-            if eq dcShortId dcAtOr /tokens /i dc:0 } } u32:204
+            if
+                eq
+                    dcShortId dcAtOr /tokens /i dc:0
+                    dcShortId /dcEndEncapsulationBinary
                 return
                     optU128Step:some
                         structNew u128Step:
@@ -397,31 +444,31 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
                     b"Unclosed Dc 203..Dc 204 binary data frame".
     let u32/openSid u32:0.
     let u32/closeSid u32:0.
-    if eq /sid u32:260
+    if eq /sid dcShortId /dcBeginLiteral
         set /openSid u32:260.
         set /closeSid u32:261.
-    elif eq /sid u32:6
+    elif eq /sid dcShortId /dcBeginNumber
         set /openSid u32:6.
         set /closeSid u32:7.
-    elif eq /sid u32:310
+    elif eq /sid dcShortId /dcBeginList
         set /openSid u32:310.
         set /closeSid u32:311.
-    elif eq /sid u32:559
+    elif eq /sid dcShortId /dcBeginKvMap
         set /openSid u32:559.
         set /closeSid u32:560.
-    elif eq /sid u32:2215
+    elif eq /sid dcShortId /dcBeginTuple
         set /openSid u32:2215.
         set /closeSid u32:2216.
-    elif eq /sid u32:511
+    elif eq /sid dcShortId /dcBeginFormatRepresentation
         set /openSid u32:511.
         set /closeSid u32:512.
-    elif eq /sid u32:390
+    elif eq /sid dcShortId /dcBeginTimeMoment
         set /openSid u32:390.
         set /closeSid u32:391.
-    elif eq /sid u32:393
+    elif eq /sid dcShortId /dcBeginDateMagnitude
         set /openSid u32:393.
         set /closeSid u32:394.
-    elif eq /sid u32:395
+    elif eq /sid dcShortId /dcBeginDateDuration
         set /openSid u32:395.
         set /closeSid u32:396.
     else
@@ -430,16 +477,19 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
     let u64/i wrapAdd /pos u64:1.
     while and lt /i /n } gt /depth u64:0
         const u32/csid dcShortId dcAtOr /tokens /i dc:0.
-        if or eq /csid u32:255 } eq /csid u32:2239
+        if
+            or
+                eq /csid dcShortId /dcEscape
+                eq /csid dcShortId /dcQuoteFollowingDcAsAtom
             const u64/i1 wrapAdd /i u64:1.
             if
                 and
-                    eq /csid u32:2239
+                    eq /csid dcShortId /dcQuoteFollowingDcAsAtom
                     and
                         lt /i1 /n
                         eq
                             dcShortId dcAtOr /tokens /i1 dc:0
-                            u32:255
+                            dcShortId /dcEscape
                 set /i wrapAdd /i u64:3.
             else
                 set /i wrapAdd /i u64:2.
@@ -448,8 +498,8 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
                     optU128Step:err
                         errRecord
                             b"Dangling escape inside framed value".
-        elif eq /csid u32:260
-            if eq /openSid u32:260
+        elif eq /csid dcShortId /dcBeginLiteral
+            if eq /openSid dcShortId /dcBeginLiteral
                 return
                     optU128Step:err
                         errRecord
@@ -460,9 +510,9 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
             let b/lclosed false.
             while lt /li /n
                 const u32/lsid dcShortId dcAtOr /tokens /li dc:0.
-                if eq /lsid u32:255
+                if eq /lsid dcShortId /dcEscape
                     set /li wrapAdd /li u64:2.
-                elif eq /lsid u32:261
+                elif eq /lsid dcShortId /dcEndLiteral
                     set /li wrapAdd /li u64:1.
                     set /lclosed true.
                     break.
@@ -505,7 +555,9 @@ v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
                     errRecord b"lang.say is missing its parameter"
             }.
     const capBoolRes/pOpen
-        docTokMatchesRole /curCli dcAtOr /tokens /p dc:0 } dc:258.
+        docTokMatchesRole /curCli
+            dcAtOr /tokens /p dc:0
+            /dcBeginParameter.
     set /curCli field /pOpen cli:.
     if not field /pOpen ok:
         return
@@ -584,7 +636,9 @@ v/docValStepRes/evalLangSayCallAt capClient/cli l/dc/tokens u64/pos
                             b" lang.say"
             }.
     const capBoolRes/pClose
-        docTokMatchesRole /curCli dcAtOr /tokens /p dc:0 } dc:259.
+        docTokMatchesRole /curCli
+            dcAtOr /tokens /p dc:0
+            /dcEndParameter.
     set /curCli field /pClose cli:.
     if not field /pClose ok:
         return
@@ -645,7 +699,7 @@ v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos
     let u64/ip skipAllComments /tokens wrapAdd /p u64:1.
     if and /allowOuterType lt /ip len /tokens
         const dc/th dcAtOr /tokens /ip dc:0.
-        if eq dcShortId /th } u32:262
+        if eq dcShortId /th } dcShortId /dcBeginTypeDef
             match scanFramedValueEnd /tokens /ip
                 case some u128Step/ts:
                     set /ip
@@ -658,12 +712,12 @@ v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos
                     while and lt /ip len /tokens } } gt /td u64:0
                         const u32/tsid
                             dcShortId dcAtOr /tokens /ip dc:0.
-                        if eq /tsid u32:255
+                        if eq /tsid dcShortId /dcEscape
                             set /ip wrapAdd /ip u64:2.
                         else
-                            if eq /tsid u32:262
+                            if eq /tsid dcShortId /dcBeginTypeDef
                                 set /td wrapAdd /td u64:1.
-                            elif eq /tsid u32:263
+                            elif eq /tsid dcShortId /dcEndTypeDef
                                 set /td wrapSub /td u64:1.
                             set /ip wrapAdd /ip u64:1.
                     set /ip skipAllComments /tokens /ip.
@@ -721,7 +775,9 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
     if
         or
             ge /lp len /tokens
-            ne dcShortId dcAtOr /tokens /lp dc:0 } } u32:310
+            ne
+                dcShortId dcAtOr /tokens /lp dc:0
+                dcShortId /dcBeginList
         return
             structNew docValStepRes:
                 cli: /curCli
@@ -766,7 +822,9 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
     if
         and
             lt /ep /bodyLimit
-            eq dcShortId dcAtOr /tokens /ep dc:0 } } u32:6
+            eq
+                dcShortId dcAtOr /tokens /ep dc:0
+                dcShortId /dcBeginNumber
         match scanFramedValueEnd /tokens /ep
             case some u128Step/ns:
                 set /ep skipAllComments /tokens field /ns nextPos:.
@@ -805,17 +863,20 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
                             b"Missing element [type] in representa"
                             b"tion set list"
             }.
-    if eq dcShortId dcAtOr /tokens /ep dc:0 } } u32:262
+    if
+        eq
+            dcShortId dcAtOr /tokens /ep dc:0
+            dcShortId /dcBeginTypeDef
         let u64/td u64:1.
         set /ep wrapAdd /ep u64:1.
         while and lt /ep /bodyLimit } gt /td u64:0
             const u32/tsid dcShortId dcAtOr /tokens /ep dc:0.
-            if eq /tsid u32:255
+            if eq /tsid dcShortId /dcEscape
                 set /ep wrapAdd /ep u64:2.
             else
-                if eq /tsid u32:262
+                if eq /tsid dcShortId /dcBeginTypeDef
                     set /td wrapAdd /td u64:1.
-                elif eq /tsid u32:263
+                elif eq /tsid dcShortId /dcEndTypeDef
                     set /td wrapSub /td u64:1.
                 set /ep wrapAdd /ep u64:1.
     else
@@ -825,7 +886,10 @@ v/docValStepRes/evalDocRepSetAt capClient/cli l/dc/tokens u64/pos
     while lt /ep /bodyLimit
         set /ep skipAllComments /tokens /ep.
         if ge /ep /bodyLimit } break.
-        if eq dcShortId dcAtOr /tokens /ep dc:0 } } u32:312
+        if
+            eq
+                dcShortId dcAtOr /tokens /ep dc:0
+                dcShortId /dcListElementSeparator
             set /ep wrapAdd /ep u64:1.
             continue.
         const docValStepRes/cand
@@ -931,7 +995,8 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                     errTokens: /e
                 }.
         case none: nop.
-    const capBoolRes/isRef540 docTokMatchesRole /curCli /head dc:540.
+    const capBoolRes/isRef540
+        docTokMatchesRole /curCli /head /dcReferenceBoundValue.
     set /curCli field /isRef540 cli:.
     if not field /isRef540 ok:
         return
@@ -946,7 +1011,7 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
     let b/allowOuterType false.
     if not /isRef
         const capBoolRes/isRef276
-            docTokMatchesRole /curCli /head dc:276.
+            docTokMatchesRole /curCli /head /dcReferenceNamedObject.
         set /curCli field /isRef276 cli:.
         if not field /isRef276 ok:
             return
@@ -967,7 +1032,8 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                 /p
                 /allowOuterType
                 /env.
-    const capBoolRes/isEq397 docTokMatchesRole /curCli /head dc:397.
+    const capBoolRes/isEq397
+        docTokMatchesRole /curCli /head /dcEquivalentRepresentations.
     set /curCli field /isEq397 cli:.
     if not field /isEq397 ok:
         return
@@ -981,7 +1047,9 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
     let b/isRepSet field /isEq397 val:.
     if not /isRepSet
         const capBoolRes/isEq561
-            docTokMatchesRole /curCli /head dc:561.
+            docTokMatchesRole /curCli
+                /head
+                /dcPartiallyEquivalentRepresentations.
         set /curCli field /isEq561 cli:.
         if not field /isEq561 ok:
             return
@@ -996,7 +1064,7 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
     if /isRepSet
         return
             evalDocRepSetAt /curCli /tokens /pos /p /env /wantString.
-    const capBoolRes/isSay docTokMatchesRole /curCli /head dc:256.
+    const capBoolRes/isSay docTokMatchesRole /curCli /head /dcLangSay.
     set /curCli field /isSay cli:.
     if not field /isSay ok:
         return
@@ -1017,12 +1085,13 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                 cli: /curCli
                 ok: true
                 valTokens:
-                    tokEscapedLiteral dc:264 field /sayRes valTokens:
+                    tokEscapedLiteral /dcTypeString
+                        field /sayRes valTokens:
                 nextPos: field /sayRes nextPos:
                 errTokens: l/dc: }
             }.
     const capBoolRes/isPin1938
-        docTokMatchesRole /curCli /head dc:1938.
+        docTokMatchesRole /curCli /head /dcResolveToPin.
     set /curCli field /isPin1938 cli:.
     if not field /isPin1938 ok:
         return
@@ -1042,7 +1111,7 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                 /env
                 /wantString.
     const capBoolRes/isConv2608
-        docTokMatchesRole /curCli /head dc:2608.
+        docTokMatchesRole /curCli /head /dcConvertDcStringToWasm.
     set /curCli field /isConv2608 cli:.
     if not field /isConv2608 ok:
         return
@@ -1060,8 +1129,12 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                 /pos
                 /p
                 /env.
-    if eq dcShortId /head } u32:1927
-        const u64/wEnd skipBalancedFrame /tokens /p dc:1927 dc:1928.
+    if eq dcShortId /head } dcShortId /dcBeginWasmProgram
+        const u64/wEnd
+            skipBalancedFrame /tokens
+                /p
+                /dcBeginWasmProgram
+                /dcEndWasmProgram.
         match slice /tokens /p /wEnd
             case some l/dc/wProg:
                 const capCallRes/wr
@@ -1119,7 +1192,7 @@ v/docStreamRes/evalInfixIdentOrAssignAt capClient/cli l/dc/tokens
         const capBoolRes/isAsg
             docTokMatchesRole /curCli
                 dcAtOr /tokens /afterId dc:0
-                dc:269.
+                /dcAssign.
         set /curCli field /isAsg cli:.
         if not field /isAsg ok:
             return
@@ -1192,7 +1265,9 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
     if
         and
             lt /ap /n
-            eq dcShortId dcAtOr /tokens /ap dc:0 } } u32:258
+            eq
+                dcShortId dcAtOr /tokens /ap dc:0
+                dcShortId /dcBeginParameter
         set /wrap1 true.
         set /ap skipAllComments /tokens wrapAdd /ap u64:1.
     const strStep/idSt
@@ -1213,7 +1288,9 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
         if
             or
                 ge /ap /n
-                ne dcShortId dcAtOr /tokens /ap dc:0 } } u32:259
+                ne
+                    dcShortId dcAtOr /tokens /ap dc:0
+                    dcShortId /dcEndParameter
             return
                 structNew docStreamRes:
                     cli: /curCli
@@ -1234,7 +1311,9 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
     if
         and
             lt /ap /n
-            eq dcShortId dcAtOr /tokens /ap dc:0 } } u32:258
+            eq
+                dcShortId dcAtOr /tokens /ap dc:0
+                dcShortId /dcBeginParameter
         set /wrap2 true.
         set /ap skipAllComments /tokens wrapAdd /ap u64:1.
     const docValStepRes/valSt
@@ -1255,7 +1334,9 @@ v/docStreamRes/evalPrefixLangAssignAt capClient/cli l/dc/tokens
         if
             or
                 ge /ap /n
-                ne dcShortId dcAtOr /tokens /ap dc:0 } } u32:259
+                ne
+                    dcShortId dcAtOr /tokens /ap dc:0
+                    dcShortId /dcEndParameter
             return
                 structNew docStreamRes:
                     cli: /curCli
@@ -1369,7 +1450,12 @@ v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok
 v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
     let capClient/curCli /cli.
     const l/dc/roles
-        l/dc: dc:540 dc:276 dc:397 dc:561 dc:1938 dc:2608 }.
+        l/dc:
+            /dcReferenceBoundValue /dcReferenceNamedObject
+            /dcEquivalentRepresentations
+            /dcPartiallyEquivalentRepresentations /dcResolveToPin
+            /dcConvertDcStringToWasm
+        }.
     foreach dc/role: /roles
         const capBoolRes/mr docTokMatchesRole /curCli /tok /role.
         set /curCli field /mr cli:.
@@ -1407,7 +1493,10 @@ v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens u32/sid
                 /pos
                 errRecord b"Dangling escape token in Dc document".
     const dc/nx dcAtOr /tokens /p1 dc:0.
-    if and eq /sid u32:2239 } eq dcShortId /nx } u32:255
+    if
+        and
+            eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            eq dcShortId /nx } dcShortId /dcEscape
         const u64/p2 wrapAdd /pos u64:2.
         if ge /p2 /n
             return
@@ -1441,7 +1530,8 @@ v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens u32/sid
 : @dc l8590005246
 v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
     let capClient/curCli /cli.
-    const capBoolRes/unexp236 docTokMatchesRole /curCli /tok dc:236.
+    const capBoolRes/unexp236
+        docTokMatchesRole /curCli /tok /dcEndDocument.
     set /curCli field /unexp236 cli:.
     if not field /unexp236 ok: } } return /unexp236.
     if field /unexp236 val:
@@ -1458,7 +1548,8 @@ v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
                                 b" without match"
                             b"ing Dc 235"
             }.
-    const capBoolRes/unexp542 docTokMatchesRole /curCli /tok dc:542.
+    const capBoolRes/unexp542
+        docTokMatchesRole /curCli /tok /dcExitIdentifierScope.
     set /curCli field /unexp542 cli:.
     if not field /unexp542 ok: } } return /unexp542.
     if field /unexp542 val:
@@ -1499,7 +1590,10 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
                         b"_description]"
             }.
     const dc/head dcAtOr /tokens /p dc:0.
-    const capBoolRes/m641 docTokMatchesRole /cli /head dc:641.
+    const capBoolRes/m641
+        docTokMatchesRole /cli
+            /head
+            /dcGlobalGraphSystemBlockMostRecentNodeId.
     set /cli field /m641 cli:.
     if not field /m641 ok:
         return
@@ -1525,7 +1619,7 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
             }.
     let buf/dc/normBuf
         bufNew dc: wrapAdd wrapSub len /tokens } /p1 } u64:1.
-    bufPush /normBuf dc:641.
+    bufPush /normBuf /dcGlobalGraphSystemBlockMostRecentNodeId.
     match slice /tokens /p1 len /tokens
         case some l/dc/rest: bufExtend /normBuf /rest.
         case none: nop.
@@ -1548,7 +1642,7 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
             tupNew: /cli false u128:0 /pos field /ev errTokens: } }.
     let buf/dc/evPin
         bufNew dc: wrapAdd len field /ev valTokens: } } u64:1.
-    bufPush /evPin dc:641.
+    bufPush /evPin /dcGlobalGraphSystemBlockMostRecentNodeId.
     bufExtend /evPin field /ev valTokens:.
     const l/dc/evPinList bufFreeze /evPin.
     match parsePinDescriptionAt /evPinList u64:0
@@ -1586,7 +1680,9 @@ v/docValStepRes/evalDocConvertDcStringToWasmAt capClient/cliIn
     let b/wrapped false.
     if lt /ap len /tokens
         const capBoolRes/po
-            docTokMatchesRole /cli dcAtOr /tokens /ap dc:0 } dc:258.
+            docTokMatchesRole /cli
+                dcAtOr /tokens /ap dc:0
+                /dcBeginParameter.
         set /cli field /po cli:.
         if not field /po ok:
             return
@@ -1623,7 +1719,7 @@ v/docValStepRes/evalDocConvertDcStringToWasmAt capClient/cliIn
         const capBoolRes/pc
             docTokMatchesRole /cli
                 dcAtOr /tokens /endPos dc:0
-                dc:259.
+                /dcEndParameter.
         set /cli field /pc cli:.
         if not field /pc ok:
             return
@@ -1778,7 +1874,10 @@ v/docValStepRes/evalDocResolveToPinAt capClient/cliIn l/dc/tokens
             }.
     const dc/opHead dcAtOr /tokens /opPos dc:0.
     const u32/opSid dcShortId /opHead.
-    if or eq /opSid u32:255 } eq /opSid u32:2239
+    if
+        or
+            eq /opSid dcShortId /dcEscape
+            eq /opSid dcShortId /dcQuoteFollowingDcAsAtom
         const docStreamRes/esc
             evalDocEscapeStepAt /pinnedCli
                 /tokens
@@ -1848,7 +1947,10 @@ v/docValStepRes/evalDocResolveToPinAt capClient/cliIn l/dc/tokens
                 nextPos: len /tokens
                 errTokens: l/dc: }
             }.
-    if or eq /opSid u32:203 } eq /opSid u32:616
+    if
+        or
+            eq /opSid dcShortId /dcStartEncapsulationBinary
+            eq /opSid dcShortId /dcEvaluateValueAsAtom
         return
             structNew docValStepRes:
                 cli: mergePinnedClientCache /outerCli /pinnedCli
@@ -1876,25 +1978,25 @@ pub v/l/dc/buildStaticOutputStageR3Module l/dc/outDcs
     const l/u8/outBytes
         encodeDcStream escapeDcsForMixedOutput /outDcs.
     let buf/dc/out bufNew dc: wrapAdd len /outDcs } u64:32.
-    bufPush /out dc:2221.
-    bufPush /out dc:316.
-    bufPush /out dc:2203.
-    bufPush /out dc:518.
-    bufPush /out dc:316.
-    bufPush /out dc:2576.
+    bufPush /out /dcBeginStagerModule.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcBeginRoutineDecl.
+    bufPush /out /dcBooleanFalse.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcStagelListType.
     bufPush /out dc:f203.
-    bufPush /out dc:270.
+    bufPush /out /dcBeginIdentifier.
     bufExtend /out u8sToUnicodeDcs b"step".
-    bufPush /out dc:271.
-    bufPush /out dc:2205.
-    bufPush /out dc:2576.
+    bufPush /out /dcEndIdentifier.
+    bufPush /out /dcRoutineParam.
+    bufPush /out /dcStagelListType.
     bufPush /out dc:f203.
-    bufPush /out dc:270.
+    bufPush /out /dcBeginIdentifier.
     bufExtend /out u8sToUnicodeDcs b"input".
-    bufPush /out dc:271.
+    bufPush /out /dcEndIdentifier.
     bufExtend /out tokBinaryBytes /outBytes.
-    bufPush /out dc:2204.
-    bufPush /out dc:2222.
+    bufPush /out /dcEndRoutineDecl.
+    bufPush /out /dcEndStagerModule.
     bufFreeze /out.
 
 : Lowers a stripped Dc document `body` into a StageR 3 Token-Dc module
@@ -1905,7 +2007,7 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
         capClient/cliIn l/dc/body l/u128/srcEqIds l/convStep/poolIn
     let capClient/cli /cliIn.
     let l/convStep/pool /poolIn.
-    if listContainsU128 /srcEqIds u128:1116333
+    if listContainsU128 /srcEqIds u128FromDc /dcBeginStagerModule
         return
             tupNew:
                 structNew capCallRes:
@@ -1920,7 +2022,9 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
         if ge /eqId /u128ShortBase } set /canHaveConv true.
     if /canHaveConv
         const convListRes/dirRes
-            findDirectOneHopConverter /cli /srcEqIds dc:2221.
+            findDirectOneHopConverter /cli
+                /srcEqIds
+                /dcBeginStagerModule.
         set /cli field /dirRes cli:.
         if not field /dirRes ok:
             return
@@ -1954,7 +2058,7 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
                 findShortestConverterChain /cli
                     /pool
                     /srcEqIds
-                    dc:2221.
+                    /dcBeginStagerModule.
             set /cli field /chRes cli:.
             if not field /chRes ok:
                 return
@@ -2006,7 +2110,10 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
 v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
     let capClient/cli /cliIn.
     const dc/firstBody dcAtOr /body u64:0 dc:0.
-    if or eq /firstBody dc:1927 } isRoutineNamedConstruct /body
+    if
+        or
+            eq /firstBody /dcBeginWasmProgram
+            isRoutineNamedConstruct /body
         return expandWasmTokens /cli /body.
     if eq len /body } u64:1
         const capOptNodeRes/hd
@@ -2031,7 +2138,7 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
                 payload: field /srcEqRes errTokens:
             }.
     const l/u128/srcEqIds field /srcEqRes ids:.
-    if listContainsU128 /srcEqIds /u128Dc1927
+    if listContainsU128 /srcEqIds u128FromDc /dcBeginWasmProgram
         return expandWasmTokens /cli /body.
     const capU128ListRes/wmChk queryWatermark /cli.
     set /cli field /wmChk cli:.
@@ -2056,17 +2163,19 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
                             b"em graph snapshot"
             }.
     let l/convStep/pool l/convStep: }.
-    if listContainsU128 /srcEqIds u128:1116304
+    if listContainsU128 /srcEqIds u128FromDc /dcBeginModule
         const tup: capCallRes l/convStep }/wRes
             compileStageL3TokensToWasm /cli /body /pool.
         return field /wRes u32:0.
-    if not listContainsU128 /srcEqIds u128:1116333
+    if not listContainsU128 /srcEqIds u128FromDc /dcBeginStagerModule
         let b/canHaveDirect false.
         foreach u128/eqId: /srcEqIds
             if ge /eqId /u128ShortBase } set /canHaveDirect true.
         if /canHaveDirect
             const convListRes/dirWasm
-                findDirectOneHopConverter /cli /srcEqIds dc:1927.
+                findDirectOneHopConverter /cli
+                    /srcEqIds
+                    /dcBeginWasmProgram.
             set /cli field /dirWasm cli:.
             if not field /dirWasm ok:
                 return
@@ -2092,7 +2201,7 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
                     findShortestConverterChain /cli
                         /pool
                         /srcEqIds
-                        dc:1927.
+                        /dcBeginWasmProgram.
                 set /cli field /chRes cli:.
                 if not field /chRes ok:
                     return
@@ -2114,12 +2223,14 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
                         and
                             ge /cn u64:2
                             and
-                                eq dcAtOr /cToks u64:0 dc:0 } dc:1927
+                                eq
+                                    dcAtOr /cToks u64:0 dc:0
+                                    /dcBeginWasmProgram
                                 eq
                                     dcAtOr /cToks
                                         wrapSub /cn u64:1
                                         dc:0
-                                    dc:1928
+                                    /dcEndWasmProgram
                         isRoutineNamedConstruct /cToks.
                 if not /validW
                     return
@@ -2137,7 +2248,7 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
                 findShortestConverterChain /cli
                     /pool
                     /srcEqIds
-                    dc:2221.
+                    /dcBeginStagerModule.
             set /cli field /chSr3 cli:.
             if not field /chSr3 ok:
                 return
@@ -2185,8 +2296,8 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
                 }.
         const convListRes/hasF1681
             findDirectOneHopConverter /cli
-                l/u128: u128:1116333 }
-                dc:2192.
+                l/u128: u128FromDc /dcBeginStagerModule } }
+                /dcBeginModule.
         set /cli field /hasF1681 cli:.
         if not field /hasF1681 ok:
             return
@@ -2276,7 +2387,9 @@ v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
                 false
             }.
     const capOptNodeRes/sl2608
-        resolveStageLOrRDecomp /pinnedCli dc:2608 true.
+        resolveStageLOrRDecomp /pinnedCli
+            /dcConvertDcStringToWasm
+            true.
     set /pinnedCli field /sl2608 cli:.
     if eq field /sl2608 tag: } u8:2
         const capClient/mCli
@@ -2297,7 +2410,7 @@ v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
             ge field /pinnedCli pinOverride: } u128:8589993123
         const tup: capRawBytesRes u8 l/convStep }/p2608
             compileGraphRoutineWasm /pinnedCli
-                dc:2608
+                /dcConvertDcStringToWasm
                 l/convStep: }
                 l/convStep: }.
         const capRawBytesRes/compRaw field /p2608 u32:0.
@@ -2333,7 +2446,7 @@ v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
             let capClient/bootCli field /bpr u32:0.
             const tup: capRawBytesRes u8 l/convStep }/b2608
                 compileGraphRoutineWasm /bootCli
-                    dc:2608
+                    /dcConvertDcStringToWasm
                     l/convStep: }
                     l/convStep: }.
             const capRawBytesRes/bRaw field /b2608 u32:0.
@@ -2386,8 +2499,8 @@ pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
                     field /cliIn pinOverride:.
     if /narrowedBy641
         let buf/dc/cBuf bufNew dc: wrapAdd len /body } u64:4.
-        bufPush /cBuf dc:2608.
-        bufExtend /cBuf tokEscapedLiteral dc:264 /body.
+        bufPush /cBuf /dcConvertDcStringToWasm.
+        bufExtend /cBuf tokEscapedLiteral /dcTypeString /body.
         const tup: capClient capCallRes b }/del641
             delegateCallToPinnedOrBootstrapDc2608 /cliIn
                 /cli
@@ -2395,7 +2508,8 @@ pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
         set /cli field /del641 u32:0.
         if field /del641 u32:2 } return field /del641 u32:1.
     const dc/firstBody dcAtOr /body u64:0 dc:0.
-    const capBoolRes/is1938 docTokMatchesRole /cli /firstBody dc:1938.
+    const capBoolRes/is1938
+        docTokMatchesRole /cli /firstBody /dcResolveToPin.
     set /cli field /is1938 cli:.
     if not field /is1938 ok:
         return
@@ -2443,8 +2557,8 @@ pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
             case some l/dc/s: /s.
             case none: l/dc: }.
     let buf/dc/callBuf bufNew dc: wrapAdd len /target } u64:4.
-    bufPush /callBuf dc:2608.
-    bufExtend /callBuf tokEscapedLiteral dc:264 /target.
+    bufPush /callBuf /dcConvertDcStringToWasm.
+    bufExtend /callBuf tokEscapedLiteral /dcTypeString /target.
     const tup: capClient capCallRes b }/del1938
         delegateCallToPinnedOrBootstrapDc2608 /cli
             /pinnedCli

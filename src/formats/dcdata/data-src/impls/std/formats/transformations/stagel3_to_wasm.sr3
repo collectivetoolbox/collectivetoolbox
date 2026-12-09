@@ -23,6 +23,13 @@
 : graph transformation pipeline drivers.
 ns std/formats/transformations/stagel3_to_wasm.
 use std/dctf: tokIdent tokDcNumberU64 tokBinaryBytes encodeDcStream }.
+use std/dc:
+    dcBeginKvMap dcBeginKvPair dcBeginLiteral dcBeginModule
+    dcBeginStagerModule dcBeginTypeDef dcBeginWasmProgram dcEndKvMap
+    dcEndKvPair dcEndLiteral dcEndTypeDef dcEndWasmProgram
+    dcListElementSeparator dcTypeAny dcTypeRoutine dcTypeString
+    dcWasmI32Const dcWasmI32Store dcWasmNop
+}.
 use std/utilities/seq: dcAtOr }.
 use std/formats/dcstring/framing:
     errRecord isRoutineNamedConstruct escapeDcsForMixedOutput
@@ -41,56 +48,57 @@ use std/formats/dcstring/converter_chain:
 pub v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
     test
         in l/dc: }
-        out l/dc: dc:1927 dc:648 dc:1928 }
+        out l/dc: /dcBeginWasmProgram /dcWasmNop /dcEndWasmProgram }
     const l/u8/outBytes
         encodeDcStream escapeDcsForMixedOutput /outDcs.
     if eq len /outBytes } u64:0
-        return l/dc: dc:1927 dc:648 dc:1928 }.
+        return
+            l/dc: /dcBeginWasmProgram /dcWasmNop /dcEndWasmProgram }.
     let buf/dc/out bufNew dc: u64:96.
-    bufPush /out dc:1927.
-    bufPush /out dc:559.
-    bufPush /out dc:264.
-    bufPush /out dc:275.
+    bufPush /out /dcBeginWasmProgram.
+    bufPush /out /dcBeginKvMap.
+    bufPush /out /dcTypeString.
+    bufPush /out /dcTypeAny.
     : Active static data segment `"__doc_out"` placed at linear-memory
     : offset
     : 32.
-    bufPush /out dc:514.
+    bufPush /out /dcBeginKvPair.
     bufExtend /out tokIdent b"__doc_out".
-    bufPush /out dc:312.
+    bufPush /out /dcListElementSeparator.
     bufExtend /out tokBinaryBytes /outBytes.
-    bufPush /out dc:515.
+    bufPush /out /dcEndKvPair.
     : Exported `"step"` (`() -> i32`): store `output_ptr = 32` at 8,
     : `output_len = len` at 12, return 0.
-    bufPush /out dc:514.
+    bufPush /out /dcBeginKvPair.
     bufExtend /out tokIdent b"step".
-    bufPush /out dc:312.
-    bufPush /out dc:260.
-    bufPush /out dc:262.
-    bufPush /out dc:280.
+    bufPush /out /dcListElementSeparator.
+    bufPush /out /dcBeginLiteral.
+    bufPush /out /dcBeginTypeDef.
+    bufPush /out /dcTypeRoutine.
     bufPush /out dc:f208.
-    bufPush /out dc:263.
-    bufPush /out dc:712.
+    bufPush /out /dcEndTypeDef.
+    bufPush /out /dcWasmI32Const.
     bufExtend /out tokDcNumberU64 u64:8.
-    bufPush /out dc:712.
+    bufPush /out /dcWasmI32Const.
     bufExtend /out tokDcNumberU64 u64:32.
-    bufPush /out dc:701.
+    bufPush /out /dcWasmI32Store.
     bufExtend /out tokDcNumberU64 u64:0.
     bufExtend /out tokDcNumberU64 u64:2.
     bufExtend /out tokDcNumberU64 u64:0.
-    bufPush /out dc:712.
+    bufPush /out /dcWasmI32Const.
     bufExtend /out tokDcNumberU64 u64:12.
-    bufPush /out dc:712.
+    bufPush /out /dcWasmI32Const.
     bufExtend /out tokDcNumberU64 len /outBytes.
-    bufPush /out dc:701.
+    bufPush /out /dcWasmI32Store.
     bufExtend /out tokDcNumberU64 u64:0.
     bufExtend /out tokDcNumberU64 u64:2.
     bufExtend /out tokDcNumberU64 u64:0.
-    bufPush /out dc:712.
+    bufPush /out /dcWasmI32Const.
     bufExtend /out tokDcNumberU64 u64:0.
-    bufPush /out dc:261.
-    bufPush /out dc:515.
-    bufPush /out dc:560.
-    bufPush /out dc:1928.
+    bufPush /out /dcEndLiteral.
+    bufPush /out /dcEndKvPair.
+    bufPush /out /dcEndKvMap.
+    bufPush /out /dcEndWasmProgram.
     bufFreeze /out.
 
 : Lowers a StageR 3 Token-Dc module stream (`Dc 2221 .. Dc 2222`) into
@@ -103,7 +111,9 @@ pub v/tup: capCallRes l/convStep }/lowerStageR3TokensToStageL3
     let capClient/cli /cliIn.
     let l/convStep/pool /poolIn.
     const convListRes/dir
-        findDirectOneHopConverter /cli l/u128: u128:1116333 } dc:2192.
+        findDirectOneHopConverter /cli
+            l/u128: u128FromDc /dcBeginStagerModule } }
+            /dcBeginModule.
     set /cli field /dir cli:.
     if not field /dir ok:
         return
@@ -134,8 +144,8 @@ pub v/tup: capCallRes l/convStep }/lowerStageR3TokensToStageL3
         const convListRes/ch
             findShortestConverterChain /cli
                 /pool
-                l/u128: u128:1116333 }
-                dc:2192.
+                l/u128: u128FromDc /dcBeginStagerModule } }
+                /dcBeginModule.
         set /cli field /ch cli:.
         if not field /ch ok:
             return
@@ -176,7 +186,9 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
     let capClient/cli /cliIn.
     let l/convStep/pool /poolIn.
     const convListRes/dir
-        findDirectOneHopConverter /cli l/u128: u128:1116304 } dc:1927.
+        findDirectOneHopConverter /cli
+            l/u128: u128FromDc /dcBeginModule } }
+            /dcBeginWasmProgram.
     set /cli field /dir cli:.
     if not field /dir ok:
         return
@@ -207,8 +219,8 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
         const convListRes/ch
             findShortestConverterChain /cli
                 /pool
-                l/u128: u128:1116304 }
-                dc:1927.
+                l/u128: u128FromDc /dcBeginModule } }
+                /dcBeginWasmProgram.
         set /cli field /ch cli:.
         if not field /ch ok:
             return
@@ -246,10 +258,12 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
             and
                 ge /cn u64:2
                 and
-                    eq dcAtOr /curTokens u64:0 dc:0 } dc:1927
+                    eq
+                        dcAtOr /curTokens u64:0 dc:0
+                        /dcBeginWasmProgram
                     eq
                         dcAtOr /curTokens wrapSub /cn u64:1 } dc:0
-                        dc:1928
+                        /dcEndWasmProgram
             isRoutineNamedConstruct /curTokens.
     if not /validWasm
         return

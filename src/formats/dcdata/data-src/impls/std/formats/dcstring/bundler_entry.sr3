@@ -27,6 +27,16 @@ use std/dctf:
     tokAtomDc tokIdent readIdentBytes dcShortId dcFormatId
     encodeDcStream decodeDcStream
 }.
+use std/dc:
+    dcBeginIdentifier dcBeginMatch dcBeginModule dcBeginRoutine
+    dcBeginRoutineCall dcBeginRoutineDecl dcBeginStagelList
+    dcBeginStagerModule dcBeginUseImport dcBooleanFalse dcBooleanTrue
+    dcEndMatch dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
+    dcEndStagerModule dcEndUseImport dcHasA dcInContextOf
+    dcMatchCaseArm dcNamespaceDecl dcOptionalAbsent dcParamSlurpy
+    dcProgrammaticIdentifier dcRoutineParam dcStagelListType
+    dcTypeError dcTypeString dcTypedValueRef dcUseImportItem
+}.
 use std/utilities/seq:
     noRegionId dcAtOr u8sToUnicodeDcs u8ListEq emptyU128Set
     u128SetContains u128SetInsert isSysRegionId
@@ -55,26 +65,26 @@ use std/formats/dcstring/bundler:
 : @dc l8590028886
 pub v/l/dc/buildStageRBytesEntryModule dc/routineDc
     let buf/dc/out bufNew dc: u64:28.
-    bufPush /out dc:2221.
-    bufPush /out dc:316.
-    bufPush /out dc:2203.
-    bufPush /out dc:518.
-    bufPush /out dc:316.
-    bufPush /out dc:2576.
+    bufPush /out /dcBeginStagerModule.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcBeginRoutineDecl.
+    bufPush /out /dcBooleanFalse.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcStagelListType.
     bufPush /out dc:f203.
     bufExtend /out tokIdent b"step".
-    bufPush /out dc:2205.
-    bufPush /out dc:2576.
+    bufPush /out /dcRoutineParam.
+    bufPush /out /dcStagelListType.
     bufPush /out dc:f203.
     bufExtend /out tokIdent b"input".
-    bufPush /out dc:2211.
+    bufPush /out /dcBeginRoutineCall.
     bufExtend /out tokAtomDc /routineDc.
-    bufPush /out dc:2202.
-    bufPush /out dc:316.
+    bufPush /out /dcTypedValueRef.
+    bufPush /out /dcOptionalAbsent.
     bufExtend /out tokIdent b"input".
-    bufPush /out dc:2212.
-    bufPush /out dc:2204.
-    bufPush /out dc:2222.
+    bufPush /out /dcEndRoutineCall.
+    bufPush /out /dcEndRoutineDecl.
+    bufPush /out /dcEndStagerModule.
     bufFreeze /out.
 
 : Builds a StageR 3 `step` adapter (`v/l/u8/step l/u8/input`) that
@@ -83,63 +93,63 @@ pub v/l/dc/buildStageRBytesEntryModule dc/routineDc
 : @dc l8590028887
 pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
     let buf/dc/out bufNew dc: u64:96.
-    bufPush /out dc:2221.
-    bufPush /out dc:316.
-    bufPush /out dc:2195.
+    bufPush /out /dcBeginStagerModule.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcBeginUseImport.
     bufExtend /out
         encodeFilePathVariant
             l/l/u8: b"std" b"dcs" }
             l/u128: }
             u8:0
             u8:0.
-    bufPush /out dc:2197.
+    bufPush /out /dcUseImportItem.
     bufExtend /out tokIdent b"decodeDcsDctf".
-    bufPush /out dc:316.
-    bufPush /out dc:2197.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcUseImportItem.
     bufExtend /out tokIdent b"encodeDcsDctf".
-    bufPush /out dc:316.
-    bufPush /out dc:2196.
-    bufPush /out dc:2203.
-    bufPush /out dc:518.
-    bufPush /out dc:316.
-    bufPush /out dc:2576.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcEndUseImport.
+    bufPush /out /dcBeginRoutineDecl.
+    bufPush /out /dcBooleanFalse.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcStagelListType.
     bufPush /out dc:f203.
     bufExtend /out tokIdent b"step".
-    bufPush /out dc:2205.
-    bufPush /out dc:2576.
+    bufPush /out /dcRoutineParam.
+    bufPush /out /dcStagelListType.
     bufPush /out dc:f203.
     bufExtend /out tokIdent b"input".
-    bufPush /out dc:2456.
-    bufPush /out dc:2211.
+    bufPush /out /dcBeginMatch.
+    bufPush /out /dcBeginRoutineCall.
     bufExtend /out tokIdent b"decodeDcsDctf".
-    bufPush /out dc:2202.
-    bufPush /out dc:316.
+    bufPush /out /dcTypedValueRef.
+    bufPush /out /dcOptionalAbsent.
     bufExtend /out tokIdent b"input".
-    bufPush /out dc:2212.
-    bufPush /out dc:2458.
+    bufPush /out /dcEndRoutineCall.
+    bufPush /out /dcMatchCaseArm.
     bufExtend /out tokIdent b"ok".
-    bufPush /out dc:264.
+    bufPush /out /dcTypeString.
     bufExtend /out tokIdent b"d".
-    bufPush /out dc:2211.
+    bufPush /out /dcBeginRoutineCall.
     bufExtend /out tokIdent b"encodeDcsDctf".
-    bufPush /out dc:2211.
+    bufPush /out /dcBeginRoutineCall.
     bufExtend /out tokAtomDc /routineDc.
-    bufPush /out dc:2202.
-    bufPush /out dc:316.
+    bufPush /out /dcTypedValueRef.
+    bufPush /out /dcOptionalAbsent.
     bufExtend /out tokIdent b"d".
-    bufPush /out dc:2212.
-    bufPush /out dc:2212.
-    bufPush /out dc:2458.
+    bufPush /out /dcEndRoutineCall.
+    bufPush /out /dcEndRoutineCall.
+    bufPush /out /dcMatchCaseArm.
     bufExtend /out tokIdent b"err".
-    bufPush /out dc:2676.
+    bufPush /out /dcTypeError.
     bufExtend /out tokIdent b"_e".
-    bufPush /out dc:2578.
+    bufPush /out /dcBeginStagelList.
     bufPush /out dc:f203.
-    bufPush /out dc:2579.
-    bufPush /out dc:316.
-    bufPush /out dc:2457.
-    bufPush /out dc:2204.
-    bufPush /out dc:2222.
+    bufPush /out /dcEndStagelList.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcEndMatch.
+    bufPush /out /dcEndRoutineDecl.
+    bufPush /out /dcEndStagerModule.
     bufFreeze /out.
 
 : Verifies that `std/dcs` in `cli` exports both `decodeDcsDctf` and
@@ -163,7 +173,7 @@ pub v/capBoolRes/verifyStdDcsExports capClient/cliIn
         const capTripleListRes/inCtx
             queryTriples /cli
                 true
-                dc:646
+                /dcInContextOf
                 false
                 dc:0
                 true
@@ -196,8 +206,10 @@ pub v/capBoolRes/verifyStdDcsExports capClient/cliIn
                 or
                     ne len /st } u64:3
                     or
-                        ne dcAtOr /st u64:0 dc:0 } dc:584
-                        ne dcAtOr /st u64:2 dc:0 } dc:574
+                        ne dcAtOr /st u64:0 dc:0 } /dcHasA
+                        ne
+                            dcAtOr /st u64:2 dc:0
+                            /dcProgrammaticIdentifier
                 continue.
             const capRawBytesRes/idr
                 resolveHasAValueAscii /cli /hasAId.
@@ -234,7 +246,10 @@ pub v/capBoolRes/verifyStdDcsExports capClient/cliIn
 v/tup: b u64 }/skipIdentOrAtomAt l/dc/tokens u64/pos
     const u64/p skipAllComments /tokens /pos.
     if ge /p len /tokens } } return tupNew: false /pos }.
-    if eq dcShortId dcAtOr /tokens /p dc:0 } } u32:270
+    if
+        eq
+            dcShortId dcAtOr /tokens /p dc:0
+            dcShortId /dcBeginIdentifier
         const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
         return tupNew: field /idr u32:0 } field /idr u32:2 } }.
     match readTokAtom /tokens /p
@@ -247,7 +262,7 @@ v/b/sliceIsBytesType l/dc/tokens u64/start u64/end
     and
         eq wrapSub /end /start } u64:2
         and
-            eq dcAtOr /tokens /start dc:0 } dc:2576
+            eq dcAtOr /tokens /start dc:0 } /dcStagelListType
             eq dcAtOr /tokens wrapAdd /start u64:1 } dc:0 } dc:f203.
 
 : Returns true iff `tokens[start..end]` equals `dcs` (`264`).
@@ -255,7 +270,7 @@ v/b/sliceIsBytesType l/dc/tokens u64/start u64/end
 v/b/sliceIsDcsType l/dc/tokens u64/start u64/end
     and
         eq wrapSub /end /start } u64:1
-        eq dcAtOr /tokens /start dc:0 } dc:264.
+        eq dcAtOr /tokens /start dc:0 } /dcTypeString.
 
 : Checks whether `tokens` directly or transitively uses StageR-only
 : constructs or declarations in `cli`.
@@ -290,7 +305,9 @@ pub v/tup: capClient b b l/dc }/graphTokensUseStager capClient/cliIn
             if
                 and
                     gt len /st } u64:0
-                    eq dcShortId dcAtOr /st u64:0 dc:0 } } u32:2221
+                    eq
+                        dcShortId dcAtOr /st u64:0 dc:0
+                        dcShortId /dcBeginStagerModule
                 return tupNew: /cli true true l/dc: } }.
             const tup: l/u128 b }/sub
                 collectLocalDcsAndStagerFlag /depToks
@@ -358,7 +375,9 @@ v/capBoolRes/isRoutine2240Public capClient/cliIn dc/routineDc
             if
                 and
                     gt len /srSt } u64:0
-                    eq dcShortId dcAtOr /srSt u64:0 dc:0 } } u32:2240
+                    eq
+                        dcShortId dcAtOr /srSt u64:0 dc:0
+                        dcShortId /dcBeginRoutine
                 set /direct2240 true.
         return
             structNew capBoolRes:
@@ -402,7 +421,7 @@ v/tup: capClient b u8 l/dc }/inspectRoutine2240 capClient/cliIn
     if
         or
             ge /pPos len /stripped
-            ne dcAtOr /stripped /pPos dc:0 } dc:2205
+            ne dcAtOr /stripped /pPos dc:0 } /dcRoutineParam
         return tupNew: /cli true u8:0 l/dc: } }.
     const u64/pTyStart wrapAdd /pPos u64:1.
     const u64/pTyEnd skipTokenDcType /stripped /pTyStart.
@@ -412,7 +431,7 @@ v/tup: capClient b u8 l/dc }/inspectRoutine2240 capClient/cliIn
     const u64/afterP skipAllComments /stripped field /idStep u32:1.
     if lt /afterP len /stripped
         const dc/nx dcAtOr /stripped /afterP dc:0.
-        if or eq /nx dc:2205 } eq /nx dc:274
+        if or eq /nx /dcRoutineParam } eq /nx /dcParamSlurpy
             return tupNew: /cli true u8:0 l/dc: } }.
     const tup: capClient b b l/dc }/srRes
         graphTokensUseStager /cli /stripped.
@@ -445,19 +464,20 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
     if eq len /stripped } u64:0
         return tupNew: /cli true u8:0 l/dc: } }.
     const dc/first dcAtOr /stripped u64:0 dc:0.
-    let b/is2240 eq /first dc:2240.
+    let b/is2240 eq /first /dcBeginRoutine.
     if and not /is2240 } lt u128FromDc /first } u128:8589934592
-        const capBoolRes/eqR dcIsEquiv /cli /first dc:2240.
+        const capBoolRes/eqR dcIsEquiv /cli /first /dcBeginRoutine.
         set /cli field /eqR cli:.
         if not field /eqR ok:
             return tupNew: /cli false u8:0 field /eqR errTokens: } }.
         set /is2240 field /eqR val:.
     if /is2240 return inspectRoutine2240 /cli /routineDc /stripped.
-    let b/isModSr eq /first dc:2221.
-    let b/isModSl eq /first dc:2192.
+    let b/isModSr eq /first /dcBeginStagerModule.
+    let b/isModSl eq /first /dcBeginModule.
     if and not /isModSr } not /isModSl
         if lt u128FromDc /first } u128:8589934592
-            const capBoolRes/eqSr dcIsEquiv /cli /first dc:2221.
+            const capBoolRes/eqSr
+                dcIsEquiv /cli /first /dcBeginStagerModule.
             set /cli field /eqSr cli:.
             if not field /eqSr ok:
                 return
@@ -467,7 +487,8 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
                     }.
             set /isModSr field /eqSr val:.
             if not /isModSr
-                const capBoolRes/eqSl dcIsEquiv /cli /first dc:2192.
+                const capBoolRes/eqSl
+                    dcIsEquiv /cli /first /dcBeginModule.
                 set /cli field /eqSl cli:.
                 if not field /eqSl ok:
                     return
@@ -482,7 +503,7 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
         if
             and
                 lt /pos len /stripped
-                eq dcAtOr /stripped /pos dc:0 } dc:2194
+                eq dcAtOr /stripped /pos dc:0 } /dcNamespaceDecl
             const tup: b l/l/u8 u64 }/fpr
                 readFilePathSegs /stripped wrapAdd /pos u64:1.
             if not field /fpr u32:0
@@ -495,9 +516,13 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
             if
                 or
                     ge /pos len /stripped
-                    ne dcAtOr /stripped /pos dc:0 } dc:2195
+                    ne dcAtOr /stripped /pos dc:0 } /dcBeginUseImport
                 break.
-            set /pos skipBalancedFrame /stripped /pos dc:2195 dc:2196.
+            set /pos
+                skipBalancedFrame /stripped
+                    /pos
+                    /dcBeginUseImport
+                    /dcEndUseImport.
         set /pos skipAllComments /stripped /pos.
         const u64/endPos wrapSub len /stripped } u64:1.
         if ge /pos /endPos } return tupNew: /cli true u8:0 l/dc: } }.
@@ -510,14 +535,15 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
         or
             lt /dn u64:6
             or
-                ne dcAtOr /declSlice u64:0 dc:0 } dc:2203
+                ne dcAtOr /declSlice u64:0 dc:0 } /dcBeginRoutineDecl
                 or
                     ne
                         dcAtOr /declSlice wrapSub /dn u64:1 } dc:0
-                        dc:2204
-                    ne dcAtOr /declSlice u64:1 dc:0 } dc:517
+                        /dcEndRoutineDecl
+                    ne dcAtOr /declSlice u64:1 dc:0 } /dcBooleanTrue
         return tupNew: /cli true u8:0 l/dc: } }.
-    const b/hasOwnDc ne dcAtOr /declSlice u64:2 dc:0 } dc:316.
+    const b/hasOwnDc
+        ne dcAtOr /declSlice u64:2 dc:0 } /dcOptionalAbsent.
     let u64/retStart u64:3.
     match readTokOptAtom /declSlice u64:2
         case some u128Step/st:
@@ -530,7 +556,10 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
     if not field /nameStep u32:0
         return tupNew: /cli true u8:0 l/dc: } }.
     const u64/pStart skipAllComments /declSlice field /nameStep u32:1.
-    if or ge /pStart /dn } ne dcAtOr /declSlice /pStart dc:0 } dc:2205
+    if
+        or
+            ge /pStart /dn
+            ne dcAtOr /declSlice /pStart dc:0 } /dcRoutineParam
         return tupNew: /cli true u8:0 l/dc: } }.
     const u64/pTyStart wrapAdd /pStart u64:1.
     const u64/pTyEnd skipTokenDcType /declSlice /pTyStart.
@@ -540,7 +569,7 @@ pub v/tup: capClient b u8 l/dc }/inspectStandaloneGraphRoutine
     const u64/afterP skipAllComments /declSlice field /pIdStep u32:1.
     if lt /afterP /dn
         const dc/nx dcAtOr /declSlice /afterP dc:0.
-        if or eq /nx dc:2205 } eq /nx dc:274
+        if or eq /nx /dcRoutineParam } eq /nx /dcParamSlurpy
             return tupNew: /cli true u8:0 l/dc: } }.
     let b/usesSr /isModSr.
     if not /usesSr

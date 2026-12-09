@@ -26,6 +26,15 @@
 ns std/runtime/runtime.
 use std/dcs: dcsToList dcsFromList }.
 use std/dctf: dcShortId readBinaryBytes }.
+use std/dc:
+    dcBeginFormatRepresentation dcBeginGraphNodeDefinition
+    dcBeginIdentifier dcBeginList dcBeginLiteral dcCrossReference
+    dcDistributeStatementOverEach dcEndEncapsulationBinary
+    dcEndFormatRepresentation dcEndGraphNodeDefinition dcEndIdentifier
+    dcEndList dcEndLiteral dcEscape dcHasA dcHasValue dcInContextOf
+    dcIsStable dcQuoteFollowingDcAsAtom dcRetracts
+    dcStartEncapsulationBinary dcSupportWorkInProgress
+}.
 use std/utilities/seq: dcAtOr u8sToUnicodeDcs formatDecimalU128 }.
 use std/formats/dcstring/framing:
     u128Step skipAllComments skipBalancedFrame parsePinDescriptionAt
@@ -44,14 +53,18 @@ use std/formats/transformations/semantic_to_text:
 : @dc l8590013767
 v/b/isSemanticStatementVerbSid u32/sid
     or
-        and ge /sid u32:584 } le /sid u32:593
+        and
+            ge /sid dcShortId /dcHasA
+            le /sid dcShortId /dcCrossReference
         or
-            eq /sid u32:610
+            eq /sid dcShortId /dcHasValue
             or
-                eq /sid u32:627
+                eq /sid dcShortId /dcSupportWorkInProgress
                 or
-                    eq /sid u32:638
-                    or eq /sid u32:645 } eq /sid u32:646.
+                    eq /sid dcShortId /dcDistributeStatementOverEach
+                    or
+                        eq /sid dcShortId /dcIsStable
+                        eq /sid dcShortId /dcInContextOf.
 
 : Advances past one escaped/quoted atom or framed construct inside a
 : top-level semantic statement operand.
@@ -62,27 +75,48 @@ v/u64/skipStatementOperandAt l/dc/tokens u64/pos
     if ge /p /n } return /n.
     const dc/tok dcAtOr /tokens /p dc:0.
     const u32/sid dcShortId /tok.
-    if or eq /sid u32:255 } eq /sid u32:2239
+    if
+        or
+            eq /sid dcShortId /dcEscape
+            eq /sid dcShortId /dcQuoteFollowingDcAsAtom
         const u64/p1 wrapAdd /p u64:1.
         if ge /p1 /n } return /n.
         if
             and
-                eq /sid u32:2239
-                eq dcShortId dcAtOr /tokens /p1 dc:0 } } u32:255
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+                eq
+                    dcShortId dcAtOr /tokens /p1 dc:0
+                    dcShortId /dcEscape
             const u64/p2 wrapAdd /p u64:3.
             return if gt /p2 /n } /n /p2.
         const u64/p2 wrapAdd /p u64:2.
         return if gt /p2 /n } /n /p2.
-    if eq /sid u32:260
-        return skipBalancedFrame /tokens /p dc:260 dc:261.
-    if eq /sid u32:270
-        return skipBalancedFrame /tokens /p dc:270 dc:271.
-    if eq /sid u32:310
-        return skipBalancedFrame /tokens /p dc:310 dc:311.
-    if eq /sid u32:511
-        return skipBalancedFrame /tokens /p dc:511 dc:512.
-    if eq /sid u32:617
-        return skipBalancedFrame /tokens /p dc:617 dc:618.
+    if eq /sid dcShortId /dcBeginLiteral
+        return
+            skipBalancedFrame /tokens
+                /p
+                /dcBeginLiteral
+                /dcEndLiteral.
+    if eq /sid dcShortId /dcBeginIdentifier
+        return
+            skipBalancedFrame /tokens
+                /p
+                /dcBeginIdentifier
+                /dcEndIdentifier.
+    if eq /sid dcShortId /dcBeginList
+        return skipBalancedFrame /tokens /p /dcBeginList /dcEndList.
+    if eq /sid dcShortId /dcBeginFormatRepresentation
+        return
+            skipBalancedFrame /tokens
+                /p
+                /dcBeginFormatRepresentation
+                /dcEndFormatRepresentation.
+    if eq /sid dcShortId /dcBeginGraphNodeDefinition
+        return
+            skipBalancedFrame /tokens
+                /p
+                /dcBeginGraphNodeDefinition
+                /dcEndGraphNodeDefinition.
     wrapAdd /p u64:1.
 
 : Filters out semantic statement metadata (`Dc 617..Dc 618` node
@@ -110,20 +144,27 @@ v/l/dc/filterMixedSemanticStatements l/dc/tokens
         if ge /i /n } break.
         const dc/tok dcAtOr /tokens /i dc:0.
         const u32/sid dcShortId /tok.
-        if eq /sid u32:617
+        if eq /sid dcShortId /dcBeginGraphNodeDefinition
             set /sawStatement true.
-            set /i skipBalancedFrame /tokens /i dc:617 dc:618.
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginGraphNodeDefinition
+                    /dcEndGraphNodeDefinition.
             continue.
         if isSemanticStatementVerbSid /sid
             set /sawStatement true.
             let u64/nextP wrapAdd /i u64:1.
             set /nextP skipStatementOperandAt /tokens /nextP.
-            if ne /sid u32:592
+            if ne /sid dcShortId /dcRetracts
                 set /nextP skipStatementOperandAt /tokens /nextP.
             set /i /nextP.
             continue.
         set /sawContent true.
-        if or eq /sid u32:255 } eq /sid u32:2239
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             bufPush /contentOnly /tok.
             const u64/i1 wrapAdd /i u64:1.
             if lt /i1 /n
@@ -150,7 +191,10 @@ v/l/dc/replaceBinaryFramesForDisplay l/dc/tokens
     while lt /i /n
         const dc/tok dcAtOr /tokens /i dc:0.
         const u32/sid dcShortId /tok.
-        if or eq /sid u32:255 } eq /sid u32:2239
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             bufPush /out /tok.
             const u64/i1 wrapAdd /i u64:1.
             if lt /i1 /n
@@ -159,7 +203,7 @@ v/l/dc/replaceBinaryFramesForDisplay l/dc/tokens
             else
                 set /i /i1.
             continue.
-        if eq /sid u32:203
+        if eq /sid dcShortId /dcStartEncapsulationBinary
             const tup: b l/u8 u64 }/br readBinaryBytes /tokens /i.
             if field /br u32:0
                 bufExtend /out u8sToUnicodeDcs b"[binary data: ".
@@ -174,9 +218,9 @@ v/l/dc/replaceBinaryFramesForDisplay l/dc/tokens
             let u64/depth u64:1.
             while and lt /bi /n } gt /depth u64:0
                 const u32/bsid dcShortId dcAtOr /tokens /bi dc:0.
-                if eq /bsid u32:203
+                if eq /bsid dcShortId /dcStartEncapsulationBinary
                     set /depth wrapAdd /depth u64:1.
-                elif eq /bsid u32:204
+                elif eq /bsid dcShortId /dcEndEncapsulationBinary
                     set /depth wrapSub /depth u64:1.
                 set /bi wrapAdd /bi u64:1.
             bufExtend /out u8sToUnicodeDcs b"[binary data]".

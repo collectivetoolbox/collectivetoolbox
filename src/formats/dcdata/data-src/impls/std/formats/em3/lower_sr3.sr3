@@ -22,6 +22,21 @@
 : Stage B module-level EM3 Token-Dc -> StageR 3 Token-Dc lowering pass
 : (`lower_sr3`).
 ns std/formats/em3/lower_sr3.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginEnumDecl
+    dcBeginIdentifier dcBeginLiteral dcBeginNamedStructDecl
+    dcBeginRoutineDecl dcBeginSingleLineComment
+    dcBeginSingleLineCommentNewLine dcBeginStagerModule
+    dcBeginTestBlock dcBeginTestCase dcBeginUseImport dcBooleanFalse
+    dcBooleanTrue dcDeclareBrandType dcDeclareConst dcDeclarePub
+    dcEndEnumDecl dcEndNamedStructDecl dcEndRoutineDecl
+    dcEndStagerModule dcEndTestBlock dcEndTestCase dcEndUseImport
+    dcEnumVariantDecl dcEscape dcFaultTrap dcNamedStructFieldDecl
+    dcNamespaceDecl dcOptionalAbsent dcQuoteFollowingDcAsAtom
+    dcRoutineParam dcStartEncapsulationBinary dcTestExpectedOut
+    dcUseImportItem
+}.
 use std/formats/em3/diag:
     em3Diag em3DiagKind em3DcsRes zeroSpan makeDiag
 }.
@@ -41,11 +56,19 @@ use std/formats/em3/lower_expr:
 v/option/identAtStep/readBoolDc l/dc/toks u64/pos
     const u64/p skipCommentsDc /toks /pos.
     const u32/sid shortAt /toks /p.
-    if or eq /sid u32:517 } eq /sid u32:518
+    if
+        or
+            eq /sid dcShortId /dcBooleanTrue
+            eq /sid dcShortId /dcBooleanFalse
         option/identAtStep:some
             structNew identAtStep:
                 name: b""
-                rawSym: oneDc if eq /sid u32:517 } dc:517 dc:518
+                rawSym:
+                    oneDc
+                        if eq /sid dcShortId /dcBooleanTrue
+                            /dcBooleanTrue.
+                        else
+                            /dcBooleanFalse.
                 nextPos: wrapAdd /p u64:1
             }.
     else
@@ -59,21 +82,30 @@ v/u64/stepRawToken l/dc/toks u64/pos
     const u32/sid shortAt /toks /pos.
     if
         or
-            eq /sid u32:246
-            or eq /sid u32:247 } or eq /sid u32:249 } eq /sid u32:250
+            eq /sid dcShortId /dcBeginSingleLineComment
+            or
+                eq /sid dcShortId /dcBeginSingleLineCommentNewLine
+                or
+                    eq /sid dcShortId /dcBeginBlockComment
+                    eq /sid dcShortId /dcBeginBlockCommentNewLine
         return skipCommentsDc /toks /pos.
-    if eq /sid u32:255 } return wrapAdd /pos u64:2.
-    if eq /sid u32:2239
+    if eq /sid dcShortId /dcEscape } } return wrapAdd /pos u64:2.
+    if eq /sid dcShortId /dcQuoteFollowingDcAsAtom
         return
             if eq shortAt /toks wrapAdd /pos u64:1 } } u32:255
                 wrapAdd /pos u64:3.
             else
                 wrapAdd /pos u64:2.
-    if or eq /sid u32:260 } or eq /sid u32:270 } eq /sid u32:203
+    if
+        or
+            eq /sid dcShortId /dcBeginLiteral
+            or
+                eq /sid dcShortId /dcBeginIdentifier
+                eq /sid dcShortId /dcStartEncapsulationBinary
         const u32/closeSid
-            if eq /sid u32:260
+            if eq /sid dcShortId /dcBeginLiteral
                 u32:261.
-            elif eq /sid u32:270
+            elif eq /sid dcShortId /dcBeginIdentifier
                 u32:271.
             else
                 u32:204.
@@ -82,7 +114,7 @@ v/u64/stepRawToken l/dc/toks u64/pos
             const u32/cs shortAt /toks /i.
             if eq /cs /closeSid
                 return wrapAdd /i u64:1.
-            elif eq /cs u32:255
+            elif eq /cs dcShortId /dcEscape
                 set /i wrapAdd /i u64:2.
             else
                 set /i wrapAdd /i u64:1.
@@ -111,9 +143,9 @@ v/option/structSig/prescanOneStruct l/dc/toks u64/pos
     while and lt /cur len /toks } } not /done
         set /cur skipCommentsDc /toks /cur.
         const u32/sid shortAt /toks /cur.
-        if eq /sid u32:2225
+        if eq /sid dcShortId /dcEndNamedStructDecl
             set /done true.
-        elif eq /sid u32:2226
+        elif eq /sid dcShortId /dcNamedStructFieldDecl
             const typeSpanStep/fts
                 match readTypeSpanDc /toks wrapAdd /cur u64:1
                     case ok typeSpanStep/s: /s.
@@ -181,23 +213,29 @@ v/lowerEnv/prescanModuleEnv l/dc/toks u64/itemsStart
     let u64/i /itemsStart.
     while lt /i /n
         const u32/sid shortAt /toks /i.
-        if eq /sid u32:2203
+        if eq /sid dcShortId /dcBeginRoutineDecl
             if eq /routDepth u64:0
                 match prescanOneFn /toks /i
                     case some fnSig/fs: bufPush /fns /fs.
                     case none: nop.
             set /routDepth wrapAdd /routDepth u64:1.
             set /i wrapAdd /i u64:1.
-        elif eq /sid u32:2204
+        elif eq /sid dcShortId /dcEndRoutineDecl
             if gt /routDepth u64:0
                 set /routDepth wrapSub /routDepth u64:1.
             set /i wrapAdd /i u64:1.
-        elif and eq /routDepth u64:0 } eq /sid u32:2224
+        elif
+            and
+                eq /routDepth u64:0
+                eq /sid dcShortId /dcBeginNamedStructDecl
             match prescanOneStruct /toks /i
                 case some structSig/ss: bufPush /structs /ss.
                 case none: nop.
             set /i wrapAdd /i u64:1.
-        elif and eq /routDepth u64:0 } eq /sid u32:2223
+        elif
+            and
+                eq /routDepth u64:0
+                eq /sid dcShortId /dcDeclareBrandType
             match prescanOneBrand /toks /i
                 case some brandSig/bs: bufPush /brands /bs.
                 case none: nop.
@@ -225,9 +263,9 @@ v/exprOutRes/lowerOneUseItemAt l/dc/toks u64/pos lowerEnv/env
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2197
+                        oneDc /dcUseImportItem
                         field /tS rawSym:
-                        oneDc dc:316
+                        oneDc /dcOptionalAbsent
                     }
                 oneDc dc:f1425
                 /env
@@ -239,7 +277,7 @@ v/exprOutRes/lowerOneUseItemAt l/dc/toks u64/pos lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2197
+                oneDc /dcUseImportItem
                 field /tS rawSym:
                 field /alS rawSym:
             }
@@ -266,10 +304,10 @@ v/exprOutRes/lowerUseAt l/dc/toks u64/usePos lowerEnv/env
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
-        if eq /sid u32:2196
+        if eq /sid dcShortId /dcEndUseImport
             set /cur wrapAdd /cur u64:1.
             set /done true.
-        elif eq /sid u32:2197
+        elif eq /sid dcShortId /dcUseImportItem
             const exprOutStep/uiS
                 match lowerOneUseItemAt /toks /cur /env
                     case err em3Diag/d: return exprOutRes:err /d.
@@ -281,10 +319,10 @@ v/exprOutRes/lowerUseAt l/dc/toks u64/usePos lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2195
+                oneDc /dcBeginUseImport
                 field /fpS rawSym:
                 joinDcsChunks bufFreeze /items
-                oneDc dc:2196
+                oneDc /dcEndUseImport
             }
         oneDc dc:f1425
         /env
@@ -314,12 +352,12 @@ v/exprOutRes/lowerOneTestCase l/dc/toks u64/casePos lowerEnv/env
             bufPush /ins field /inS code:.
             set /cur field /inS nextPos:.
     set /cur skipCommentsDc /toks /cur.
-    let dcs/expCode oneDc dc:316.
+    let dcs/expCode oneDc /dcOptionalAbsent.
     const u32/esid shortAt /toks /cur.
-    if eq /esid u32:316
+    if eq /esid dcShortId /dcOptionalAbsent
         set /cur wrapAdd /cur u64:1.
-    elif eq /esid u32:2454
-        set /expCode oneDc dc:2454.
+    elif eq /esid dcShortId /dcFaultTrap
+        set /expCode oneDc /dcFaultTrap.
         set /cur wrapAdd /cur u64:1.
     else
         const exprOutStep/exS
@@ -339,11 +377,11 @@ v/exprOutRes/lowerOneTestCase l/dc/toks u64/casePos lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2208
+                oneDc /dcBeginTestCase
                 joinDcsChunks bufFreeze /ins
-                oneDc dc:2209
+                oneDc /dcTestExpectedOut
                 /expCode
-                oneDc dc:2210
+                oneDc /dcEndTestCase
             }
         oneDc dc:f1425
         /env
@@ -364,10 +402,10 @@ v/exprOutRes/lowerOptTestBlock l/dc/toks u64/pos lowerEnv/env
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
-        if eq /sid u32:2207
+        if eq /sid dcShortId /dcEndTestBlock
             set /cur wrapAdd /cur u64:1.
             set /done true.
-        elif eq /sid u32:2208
+        elif eq /sid dcShortId /dcBeginTestCase
             const exprOutStep/cs
                 match lowerOneTestCase /toks /cur /env /retTy
                     case err em3Diag/d: return exprOutRes:err /d.
@@ -379,9 +417,9 @@ v/exprOutRes/lowerOptTestBlock l/dc/toks u64/pos lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2206
+                oneDc /dcBeginTestBlock
                 joinDcsChunks bufFreeze /cases
-                oneDc dc:2207
+                oneDc /dcEndTestBlock
             }
         oneDc dc:f1425
         /env
@@ -433,7 +471,7 @@ v/exprOutRes/lowerRoutineAt l/dc/toks u64/rPos lowerEnv/env
             bufPush /params
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2205
+                        oneDc /dcRoutineParam
                         field /pts ty:
                         field /pnm rawSym:
                     }.
@@ -457,7 +495,7 @@ v/exprOutRes/lowerRoutineAt l/dc/toks u64/rPos lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2203
+                oneDc /dcBeginRoutineDecl
                 field /pubS rawSym:
                 field /oaS rawSym:
                 field /rtS ty:
@@ -465,7 +503,7 @@ v/exprOutRes/lowerRoutineAt l/dc/toks u64/rPos lowerEnv/env
                 joinDcsChunks bufFreeze /params
                 field /tbS code:
                 field /bodyS code:
-                oneDc dc:2204
+                oneDc /dcEndRoutineDecl
             }
         oneDc dc:f1425
         /env
@@ -497,10 +535,10 @@ v/exprOutRes/lowerStructDeclAt l/dc/toks u64/sPos lowerEnv/env
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
-        if eq /sid u32:2225
+        if eq /sid dcShortId /dcEndNamedStructDecl
             set /cur wrapAdd /cur u64:1.
             set /done true.
-        elif eq /sid u32:2226
+        elif eq /sid dcShortId /dcNamedStructFieldDecl
             const typeSpanStep/fts
                 match readTypeSpanDc /toks wrapAdd /cur u64:1
                     case err em3Diag/d: return exprOutRes:err /d.
@@ -515,7 +553,7 @@ v/exprOutRes/lowerStructDeclAt l/dc/toks u64/sPos lowerEnv/env
             bufPush /flds
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2226
+                        oneDc /dcNamedStructFieldDecl
                         field /fts ty:
                         field /fnS rawSym:
                     }.
@@ -525,12 +563,12 @@ v/exprOutRes/lowerStructDeclAt l/dc/toks u64/sPos lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2224
+                oneDc /dcBeginNamedStructDecl
                 field /pubS rawSym:
                 field /oaS rawSym:
                 field /nmS rawSym:
                 joinDcsChunks bufFreeze /flds
-                oneDc dc:2225
+                oneDc /dcEndNamedStructDecl
             }
         oneDc dc:f1425
         /env
@@ -562,12 +600,12 @@ v/exprOutRes/lowerEnumDeclAt l/dc/toks u64/ePos lowerEnv/env
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
-        if eq /sid u32:2231
+        if eq /sid dcShortId /dcEndEnumDecl
             set /cur wrapAdd /cur u64:1.
             set /done true.
-        elif eq /sid u32:2232
+        elif eq /sid dcShortId /dcEnumVariantDecl
             const u64/pPay skipCommentsDc /toks wrapAdd /cur u64:1.
-            let dcs/payCode oneDc dc:316.
+            let dcs/payCode oneDc /dcOptionalAbsent.
             let u64/afterPay wrapAdd /pPay u64:1.
             if eq shortAt /toks /pPay } u32:316
                 nop.
@@ -588,7 +626,7 @@ v/exprOutRes/lowerEnumDeclAt l/dc/toks u64/ePos lowerEnv/env
             bufPush /vars
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2232
+                        oneDc /dcEnumVariantDecl
                         /payCode
                         field /vnS rawSym:
                     }.
@@ -598,12 +636,12 @@ v/exprOutRes/lowerEnumDeclAt l/dc/toks u64/ePos lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2230
+                oneDc /dcBeginEnumDecl
                 field /pubS rawSym:
                 field /oaS rawSym:
                 field /nmS rawSym:
                 joinDcsChunks bufFreeze /vars
-                oneDc dc:2231
+                oneDc /dcEndEnumDecl
             }
         oneDc dc:f1425
         /env
@@ -637,7 +675,7 @@ v/exprOutRes/lowerBrandDeclAt l/dc/toks u64/bPos lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2223
+                oneDc /dcDeclareBrandType
                 field /pubS rawSym:
                 field /opS rawSym:
                 field /oaS rawSym:
@@ -685,7 +723,11 @@ v/exprOutRes/lowerTopConstAt l/dc/toks u32/headSid u64/cPos
             field /ts ty:.
     if typeHasWildcard /resolvedTy
         return errExpr em3DiagKind:cannotInferLocalType.
-    const dc/headDc if eq /headSid u32:2200 } dc:2200 dc:2199.
+    const dc/headDc
+        if eq /headSid dcShortId /dcDeclarePub
+            /dcDeclarePub.
+        else
+            /dcDeclareConst.
     okExpr
         joinDcsChunks
             l/dcs:
@@ -704,11 +746,18 @@ v/exprOutRes/lowerTopConstAt l/dc/toks u32/headSid u64/cPos
 : @dc l8590008561
 v/exprOutRes/lowerOneTopDecl l/dc/toks u64/cur lowerEnv/env
     const u32/sid shortAt /toks /cur.
-    if eq /sid u32:2203 } return lowerRoutineAt /toks /cur /env.
-    if eq /sid u32:2224 } return lowerStructDeclAt /toks /cur /env.
-    if eq /sid u32:2230 } return lowerEnumDeclAt /toks /cur /env.
-    if eq /sid u32:2223 } return lowerBrandDeclAt /toks /cur /env.
-    if or eq /sid u32:2199 } eq /sid u32:2200
+    if eq /sid dcShortId /dcBeginRoutineDecl
+        return lowerRoutineAt /toks /cur /env.
+    if eq /sid dcShortId /dcBeginNamedStructDecl
+        return lowerStructDeclAt /toks /cur /env.
+    if eq /sid dcShortId /dcBeginEnumDecl
+        return lowerEnumDeclAt /toks /cur /env.
+    if eq /sid dcShortId /dcDeclareBrandType
+        return lowerBrandDeclAt /toks /cur /env.
+    if
+        or
+            eq /sid dcShortId /dcDeclareConst
+            eq /sid dcShortId /dcDeclarePub
         return lowerTopConstAt /toks /sid /cur /env.
     errExpr em3DiagKind:unsupportedConstruct.
 
@@ -726,13 +775,13 @@ pub v/em3DcsRes/lowerEm3DcsToStageR3 dcs/em3Tokens
             em3DcsRes:err
                 makeDiag em3DiagKind:invalidHeader } zeroSpan.
     let buf/dcs/out bufNew dcs: u64:32.
-    bufPush /out oneDc dc:2221.
+    bufPush /out oneDc /dcBeginStagerModule.
     const identAtStep/leadCm takeCommentsDc /toks u64:1.
     if gt len field /leadCm rawSym: } } u64:0
         bufPush /out field /leadCm rawSym:.
     let u64/cur field /leadCm nextPos:.
     if eq shortAt /toks /cur } u32:316
-        bufPush /out oneDc dc:316.
+        bufPush /out oneDc /dcOptionalAbsent.
         set /cur wrapAdd /cur u64:1.
     elif eq shortAt /toks /cur } u32:2194
         match readFilePathSpanDc /toks wrapAdd /cur u64:1
@@ -742,7 +791,9 @@ pub v/em3DcsRes/lowerEm3DcsToStageR3 dcs/em3Tokens
                         makeDiag em3DiagKind:invalidHeader } zeroSpan.
             case some identAtStep/nsFp:
                 bufPush /out
-                    concat oneDc dc:2194 } field /nsFp rawSym:.
+                    concat
+                        oneDc /dcNamespaceDecl
+                        field /nsFp rawSym:.
                 set /cur field /nsFp nextPos:.
     else
         return
@@ -782,7 +833,7 @@ pub v/em3DcsRes/lowerEm3DcsToStageR3 dcs/em3Tokens
                 em3DcsRes:err
                     makeDiag em3DiagKind:unclosedDelimiter } zeroSpan.
         if eq shortAt /toks /cur } u32:2222
-            bufPush /out oneDc dc:2222.
+            bufPush /out oneDc /dcEndStagerModule.
             set /cur wrapAdd /cur u64:1.
             set /done true.
         else

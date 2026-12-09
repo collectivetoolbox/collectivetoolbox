@@ -23,6 +23,7 @@
 : escape decoding, and Dcts `@shorthand@` helpers for
 : `std/formats/em3`.
 ns std/formats/em3/chars.
+use std/dc: dcLangSay }.
 use std/dcs: dcFromUnicode parseDcShorthand }.
 
 : Decoded escape or shorthand step `(ch, nextPos)` or `none` on syntax
@@ -91,7 +92,7 @@ pub v/option/u8/dcAsciiByte dc/c
     test
         in dc:u41
         out option/u8:some u8:65
-        in dc:256
+        in /dcLangSay
         out option/u8:none
     const u128/gid u128FromDc /c.
     if gt /gid u128:127

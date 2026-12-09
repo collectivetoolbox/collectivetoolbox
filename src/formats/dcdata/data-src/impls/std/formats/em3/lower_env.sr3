@@ -25,7 +25,31 @@
 : lowering.
 ns std/formats/em3/lower_env.
 use std/dcs: dcShort dcFormat encodeDcsDctf }.
-use std/dctf: tokIdent tokEscapedLiteral }.
+use std/dctf: tokIdent tokEscapedLiteral dcShortId }.
+use std/dc:
+    dcBase64End dcBase64Start dcBeginBlockComment
+    dcBeginBlockCommentNewLine dcBeginCodeBlock
+    dcBeginFormatRepresentation dcBeginIdentifier dcBeginList
+    dcBeginLiteral dcBeginSingleLineComment
+    dcBeginSingleLineCommentNewLine dcBeginTypeDef dcBitNotOp
+    dcBitXorOp dcBracedBlockInSource dcByteLenOp dcClzOp
+    dcDcFromU128Op dcDcsFromSOp dcEndBlockComment dcEndCodeBlock
+    dcEndFormatRepresentation dcEndIdentifier dcEndList dcEndLiteral
+    dcEndNumber dcEndSingleLineComment dcEndTypeDef dcEscape dcGeOp
+    dcJoinToNextSourceLine dcListElementSeparator dcLogicalAndOp
+    dcLogicalNotOp dcMakeRatOp dcNoOp dcOptionIsSomeOp dcOptionOkOrOp
+    dcOptionalAbsent dcPopcntOp dcQuoteFollowingDcAsAtom
+    dcRequestHostCapabilityOp dcResultIsErrOp dcRotlOp dcRotrOp
+    dcSFromDcsOp dcSeqConcatOp dcSeqExplodeOp dcSeqImplodeOp
+    dcSeqLenOp dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
+    dcStagelBufPush dcStagelBufType dcStagelListType
+    dcStartEncapsulationBinary dcTotalAddOp dcTotalDivOp dcTotalMulOp
+    dcTotalNegOp dcTotalSeqGetOp dcTotalShlOp dcTotalShrOp
+    dcTotalTruncRemOp dcTypeAny dcTypeAtomDc dcTypeCursor dcTypeError
+    dcTypeIntersection dcTypeNominal dcTypeOption dcTypeResult
+    dcTypeString dcTypeStruct dcTypeTuple dcTypeUnion dcU128FromDcOp
+    dcUnwrapOrOp dcWrapAddOp
+}.
 use std/formats/em3/diag: em3Diag em3DiagKind zeroSpan makeDiag }.
 use std/formats/em3/chars:
     asciiLowerBytes eqIgnoreAsciiCase asciiBytesToDcs isAsciiAlphaDc
@@ -120,12 +144,12 @@ v/identAtStep/copyEscapedFrame l/dc/toks u64/openPos u32/closeSid
         if and gt /i /openPos } eq /sid /closeSid
             set /i wrapAdd /i u64:1.
             set /done true.
-        elif eq /sid u32:255
+        elif eq /sid dcShortId /dcEscape
             match get /toks wrapAdd /i u64:1
                 case some dc/nc: bufPush /out /nc.
                 case none: nop.
             set /i wrapAdd /i u64:2.
-        elif eq /sid u32:2239
+        elif eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             const u64/i1 wrapAdd /i u64:1.
             match get /toks /i1
                 case some dc/nc: bufPush /out /nc.
@@ -155,10 +179,15 @@ v/dcs/buildStageRLineComment dc/openDc l/dc/lineChars
         bufPush /out dc:u20.
     else
         foreach dc/ch: /lineChars
-            if or eq /ch dc:248 } or eq /ch dc:255 } eq /ch dc:2239
-                bufPush /out dc:255.
+            if
+                or
+                    eq /ch /dcEndSingleLineComment
+                    or
+                        eq /ch /dcEscape
+                        eq /ch /dcQuoteFollowingDcAsAtom
+                bufPush /out /dcEscape.
             bufPush /out /ch.
-    bufPush /out dc:248.
+    bufPush /out /dcEndSingleLineComment.
     conv dcs: bufFreeze /out.
 
 : Scans one logical line inside a `Dc 249`/`Dc 250` .. `Dc 251` block
@@ -172,11 +201,11 @@ v/identAtStep/scanBlockCommentLine l/dc/toks u64/startPos dc/openDc
     let b/hitEnd false.
     while and lt /i /n } not /stopLine
         const u32/sid shortAt /toks /i.
-        if eq /sid u32:251
+        if eq /sid dcShortId /dcEndBlockComment
             set /i wrapAdd /i u64:1.
             set /stopLine true.
             set /hitEnd true.
-        elif eq /sid u32:255
+        elif eq /sid dcShortId /dcEscape
             match get /toks wrapAdd /i u64:1
                 case some dc/ec: bufPush /curLine /ec.
                 case none: nop.
@@ -206,13 +235,17 @@ v/identAtStep/lowerBlockCommentAt l/dc/toks u64/openPos u32/openSid
     const u64/n len /toks.
     let u64/i wrapAdd /openPos u64:1.
     let buf/dcs/lines bufNew dcs: u64:4.
-    let dc/lineOpen if eq /openSid u32:249 } dc:246 dc:247.
+    let dc/lineOpen
+        if eq /openSid dcShortId /dcBeginBlockComment
+            /dcBeginSingleLineComment.
+        else
+            /dcBeginSingleLineCommentNewLine.
     let b/done false.
     while and lt /i /n } not /done
         const identAtStep/ls scanBlockCommentLine /toks /i /lineOpen.
         bufPush /lines field /ls rawSym:.
         set /i field /ls nextPos:.
-        set /lineOpen dc:247.
+        set /lineOpen /dcBeginSingleLineCommentNewLine.
         if gt len field /ls name: } } u64:0 } set /done true.
     if eq len /lines } u64:0
         bufPush /lines buildStageRLineComment /lineOpen l/dc: }.
@@ -227,45 +260,71 @@ v/identAtStep/lowerBlockCommentAt l/dc/toks u64/openPos u32/openSid
 : @dc l8590008502
 pub v/dcs/normalizeSurfaceHints dcs/em3Tokens
     test
-        in conv dcs: l/dc: dc:254 dc:2213 dc:2455 dc:2214 }
-        out conv dcs: l/dc: dc:2213 dc:2455 dc:2214 }
-        in conv dcs: l/dc: dc:250 dc:u68 dc:u69 dc:251 }
-        out conv dcs: l/dc: dc:247 dc:u68 dc:u69 dc:248 }
+        in
+            conv dcs:
+                l/dc:
+                    /dcBracedBlockInSource /dcBeginCodeBlock /dcNoOp
+                    /dcEndCodeBlock
+                }
+        out
+            conv dcs:
+                l/dc: /dcBeginCodeBlock /dcNoOp /dcEndCodeBlock }
+        in
+            conv dcs:
+                l/dc:
+                    /dcBeginBlockCommentNewLine dc:u68 dc:u69
+                    /dcEndBlockComment
+                }
+        out
+            conv dcs:
+                l/dc:
+                    /dcBeginSingleLineCommentNewLine dc:u68 dc:u69
+                    /dcEndSingleLineComment
+                }
     const l/dc/toks conv l/dc: /em3Tokens.
     const u64/n len /toks.
     let buf/dc/out bufNew dc: /n.
     let u64/i u64:0.
     while lt /i /n
         const u32/sid shortAt /toks /i.
-        if or eq /sid u32:252 } eq /sid u32:254
+        if
+            or
+                eq /sid dcShortId /dcJoinToNextSourceLine
+                eq /sid dcShortId /dcBracedBlockInSource
             set /i wrapAdd /i u64:1.
-        elif or eq /sid u32:249 } eq /sid u32:250
+        elif
+            or
+                eq /sid dcShortId /dcBeginBlockComment
+                eq /sid dcShortId /dcBeginBlockCommentNewLine
             const identAtStep/bc lowerBlockCommentAt /toks /i /sid.
             bufExtend /out conv l/dc: field /bc rawSym:.
             set /i field /bc nextPos:.
-        elif or eq /sid u32:246 } eq /sid u32:247
+        elif
+            or
+                eq /sid dcShortId /dcBeginSingleLineComment
+                eq /sid dcShortId /dcBeginSingleLineCommentNewLine
             const identAtStep/lc copyEscapedFrame /toks /i u32:248.
             bufExtend /out conv l/dc: field /lc rawSym:.
             set /i field /lc nextPos:.
-        elif eq /sid u32:260
+        elif eq /sid dcShortId /dcBeginLiteral
             const identAtStep/lit copyEscapedFrame /toks /i u32:261.
             bufExtend /out conv l/dc: field /lit rawSym:.
             set /i field /lit nextPos:.
-        elif eq /sid u32:270
+        elif eq /sid dcShortId /dcBeginIdentifier
             const identAtStep/id copyEscapedFrame /toks /i u32:271.
             bufExtend /out conv l/dc: field /id rawSym:.
             set /i field /id nextPos:.
-        elif eq /sid u32:203
+        elif eq /sid dcShortId /dcStartEncapsulationBinary
             const identAtStep/bin copyEscapedFrame /toks /i u32:204.
             bufExtend /out conv l/dc: field /bin rawSym:.
             set /i field /bin nextPos:.
-        elif eq /sid u32:255
-            bufPush /out dc:255.
+        elif eq /sid dcShortId /dcEscape
+            bufPush /out /dcEscape.
             match get /toks wrapAdd /i u64:1
                 case some dc/nc: bufPush /out /nc.
                 case none: nop.
             set /i wrapAdd /i u64:2.
-        elif eq /sid u32:2239
+        elif eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             match get /toks /i
                 case some dc/q0: bufPush /out /q0.
                 case none: nop.
@@ -294,14 +353,17 @@ pub v/u64/skipOneCommentDc l/dc/toks u64/pos
     const u64/n len /toks.
     const u32/openSid shortAt /toks /pos.
     const u32/closeSid
-        if or eq /openSid u32:246 } eq /openSid u32:247
+        if
+            or
+                eq /openSid dcShortId /dcBeginSingleLineComment
+                eq /openSid dcShortId /dcBeginSingleLineCommentNewLine
             u32:248.
         else
             u32:251.
     let u64/i wrapAdd /pos u64:1.
     while lt /i /n
         const u32/sid shortAt /toks /i.
-        if eq /sid u32:255
+        if eq /sid dcShortId /dcEscape
             set /i wrapAdd /i u64:2.
         elif eq /sid /closeSid
             return wrapAdd /i u64:1.
@@ -319,10 +381,12 @@ pub v/u64/skipCommentsDc l/dc/toks u64/pos
         const u32/sid shortAt /toks /cur.
         if
             or
-                eq /sid u32:246
+                eq /sid dcShortId /dcBeginSingleLineComment
                 or
-                    eq /sid u32:247
-                    or eq /sid u32:249 } eq /sid u32:250
+                    eq /sid dcShortId /dcBeginSingleLineCommentNewLine
+                    or
+                        eq /sid dcShortId /dcBeginBlockComment
+                        eq /sid dcShortId /dcBeginBlockCommentNewLine
             set /cur skipOneCommentDc /toks /cur.
         else
             set /go false.
@@ -395,19 +459,19 @@ pub v/option/identAtStep/readIdentDc l/dc/toks u64/pos
     let b/closed false.
     while and lt /i /n } not /closed
         const u32/sid shortAt /toks /i.
-        if eq /sid u32:271
+        if eq /sid dcShortId /dcEndIdentifier
             set /i wrapAdd /i u64:1.
             set /closed true.
         else
             let u64/chIdx /i.
-            if eq /sid u32:2239
+            if eq /sid dcShortId /dcQuoteFollowingDcAsAtom
                 if eq shortAt /toks wrapAdd /i u64:1 } } u32:255
                     set /chIdx wrapAdd /i u64:2.
                     set /i wrapAdd /i u64:3.
                 else
                     set /chIdx wrapAdd /i u64:1.
                     set /i wrapAdd /i u64:2.
-            elif eq /sid u32:255
+            elif eq /sid dcShortId /dcEscape
                 set /chIdx wrapAdd /i u64:1.
                 set /i wrapAdd /i u64:2.
             else
@@ -437,12 +501,12 @@ pub v/option/identAtStep/readSymDc l/dc/toks u64/pos
     if eq shortAt /toks /p } u32:270 } return readIdentDc /toks /p.
     const u32/sid shortAt /toks /p.
     const u64/endP
-        if eq /sid u32:2239
+        if eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             if eq shortAt /toks wrapAdd /p u64:1 } } u32:255
                 wrapAdd /p u64:3.
             else
                 wrapAdd /p u64:2.
-        elif eq /sid u32:255
+        elif eq /sid dcShortId /dcEscape
             wrapAdd /p u64:2.
         else
             wrapAdd /p u64:1.
@@ -468,7 +532,7 @@ pub v/option/identAtStep/readOptAtomDc l/dc/toks u64/pos
             option/identAtStep:some
                 structNew identAtStep:
                     name: b""
-                    rawSym: oneDc dc:316
+                    rawSym: oneDc /dcOptionalAbsent
                     nextPos: wrapAdd /p u64:1
                 }.
     readSymDc /toks /p.
@@ -489,10 +553,13 @@ pub v/option/identAtStep/readNumberSpanDc l/dc/toks u64/pos
     let b/closed false.
     while and lt /i /n } not /closed
         const u32/sid shortAt /toks /i.
-        if eq /sid u32:7
+        if eq /sid dcShortId /dcEndNumber
             set /i wrapAdd /i u64:1.
             set /closed true.
-        elif and ge /sid u32:127 } le /sid u32:190
+        elif
+            and
+                ge /sid dcShortId /dcBase64Start
+                le /sid dcShortId /dcBase64End
             set /i wrapAdd /i u64:1.
         else
             return option/identAtStep:none.
@@ -526,12 +593,12 @@ v/typeSpanRes/readTupleTypeSpan l/dc/toks u64/p
         set /cur wrapAdd /cur u64:1.
         while and lt /cur len /toks } } gt /depth u64:0
             const u32/dsid shortAt /toks /cur.
-            if eq /dsid u32:255
+            if eq /dsid dcShortId /dcEscape
                 set /cur wrapAdd /cur u64:2.
             else
-                if eq /dsid u32:262
+                if eq /dsid dcShortId /dcBeginTypeDef
                     set /depth wrapAdd /depth u64:1.
-                elif eq /dsid u32:263
+                elif eq /dsid dcShortId /dcEndTypeDef
                     set /depth wrapSub /depth u64:1.
                 set /cur wrapAdd /cur u64:1.
     let buf/dcs/slots bufNew dcs: u64:4.
@@ -544,11 +611,11 @@ v/typeSpanRes/readTupleTypeSpan l/dc/toks u64/p
                 typeSpanRes:err
                     makeDiag em3DiagKind:unclosedDelimiter } zeroSpan.
         const u32/csid shortAt /toks /cur.
-        if eq /csid u32:311
+        if eq /csid dcShortId /dcEndList
             set /cur wrapAdd /cur u64:1.
             set /done true.
-        elif eq /csid u32:312
-            bufPush /slots oneDc dc:312.
+        elif eq /csid dcShortId /dcListElementSeparator
+            bufPush /slots oneDc /dcListElementSeparator.
             set /cur wrapAdd /cur u64:1.
         else
             match readTypeSpanDc /toks /cur
@@ -558,7 +625,11 @@ v/typeSpanRes/readTupleTypeSpan l/dc/toks u64/p
                     bufPush /slots field /st ty:.
                     set /cur field /st nextPos:.
     const dcs/hdr
-        conv dcs: l/dc: dc:2672 dc:310 dc:262 dc:275 dc:263 }.
+        conv dcs:
+            l/dc:
+                /dcTypeTuple /dcBeginList /dcBeginTypeDef /dcTypeAny
+                /dcEndTypeDef
+            }.
     typeSpanRes:ok
         structNew typeSpanStep:
             ty:
@@ -566,7 +637,7 @@ v/typeSpanRes/readTupleTypeSpan l/dc/toks u64/p
                     l/dcs:
                         /hdr
                         joinDcsChunks bufFreeze /slots
-                        oneDc dc:311
+                        oneDc /dcEndList
                     }
             hasWildcard: /anyWild
             nextPos: /cur
@@ -596,19 +667,22 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
                     typeSpanRes:err
                         makeDiag em3DiagKind:expectedType } zeroSpan.
     const u32/sid shortAt /toks /p.
-    if eq /sid u32:275
+    if eq /sid dcShortId /dcTypeAny
         return
             typeSpanRes:ok
                 structNew typeSpanStep:
-                    ty: oneDc dc:275
+                    ty: oneDc /dcTypeAny
                     hasWildcard: true
                     nextPos: wrapAdd /p u64:1
                 }.
-    if or eq /sid u32:516 } eq /sid u32:300
+    if
+        or
+            eq /sid dcShortId /dcTypeIntersection
+            eq /sid dcShortId /dcTypeUnion
         return
             typeSpanRes:err
                 makeDiag em3DiagKind:unsupportedConstruct } zeroSpan.
-    if eq /sid u32:262
+    if eq /sid dcShortId /dcBeginTypeDef
         const typeSpanStep/inner
             match readTypeSpanDc /toks wrapAdd /p u64:1
                 case err em3Diag/d: return typeSpanRes:err /d.
@@ -627,10 +701,12 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
                 }.
     if
         or
-            eq /sid u32:640
+            eq /sid dcShortId /dcTypeAtomDc
             or
-                eq /sid u32:264
-                and ge /sid u32:2676 } le /sid u32:2678
+                eq /sid dcShortId /dcTypeString
+                and
+                    ge /sid dcShortId /dcTypeError
+                    le /sid dcShortId /dcTypeCursor
         match get /toks /p
             case some dc/sc:
                 return
@@ -646,10 +722,12 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
                         makeDiag em3DiagKind:expectedType } zeroSpan.
     if
         or
-            eq /sid u32:2576
+            eq /sid dcShortId /dcStagelListType
             or
-                eq /sid u32:2577
-                or eq /sid u32:2674 } eq /sid u32:2675
+                eq /sid dcShortId /dcStagelBufType
+                or
+                    eq /sid dcShortId /dcTypeOption
+                    eq /sid dcShortId /dcTypeResult
         const typeSpanStep/sub
             match readTypeSpanDc /toks wrapAdd /p u64:1
                 case err em3Diag/d: return typeSpanRes:err /d.
@@ -657,7 +735,7 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
         const dc/headDc
             match get /toks /p
                 case some dc/hc: /hc.
-                case none: dc:2576.
+                case none: /dcStagelListType.
         return
             typeSpanRes:ok
                 structNew typeSpanStep:
@@ -665,7 +743,10 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
                     hasWildcard: field /sub hasWildcard:
                     nextPos: field /sub nextPos:
                 }.
-    if or eq /sid u32:2673 } eq /sid u32:2679
+    if
+        or
+            eq /sid dcShortId /dcTypeStruct
+            eq /sid dcShortId /dcTypeNominal
         match readSymDc /toks wrapAdd /p u64:1
             case none:
                 return
@@ -674,7 +755,11 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
                             em3DiagKind:expectedIdentifier
                             zeroSpan.
             case some identAtStep/sr:
-                const dc/headDc if eq /sid u32:2673 } dc:2673 dc:2679.
+                const dc/headDc
+                    if eq /sid dcShortId /dcTypeStruct
+                        /dcTypeStruct.
+                    else
+                        /dcTypeNominal.
                 return
                     typeSpanRes:ok
                         structNew typeSpanStep:
@@ -685,7 +770,8 @@ pub v/typeSpanRes/readTypeSpanDc l/dc/toks u64/pos
                             hasWildcard: false
                             nextPos: field /sr nextPos:
                         }.
-    if eq /sid u32:2672 } return readTupleTypeSpan /toks /p.
+    if eq /sid dcShortId /dcTypeTuple
+        return readTupleTypeSpan /toks /p.
     typeSpanRes:err makeDiag em3DiagKind:expectedType } zeroSpan.
 
 : Returns `true` iff `chars` is a plain StageR 3 `FilePath` segment
@@ -725,10 +811,10 @@ v/option/identAtStep/readOnePathSegLiteral l/dc/toks u64/litPos
     let b/closed false.
     while and lt /i /n } not /closed
         const u32/sid shortAt /toks /i.
-        if eq /sid u32:261
+        if eq /sid dcShortId /dcEndLiteral
             set /i wrapAdd /i u64:1.
             set /closed true.
-        elif eq /sid u32:255
+        elif eq /sid dcShortId /dcEscape
             match get /toks wrapAdd /i u64:1
                 case none: return option/identAtStep:none.
                 case some dc/ec: bufPush /chars /ec.
@@ -754,7 +840,8 @@ v/option/identAtStep/readOnePathSegLiteral l/dc/toks u64/litPos
     option/identAtStep:some
         structNew identAtStep:
             name: b""
-            rawSym: conv dcs: tokEscapedLiteral dc:264 /safeChars
+            rawSym:
+                conv dcs: tokEscapedLiteral /dcTypeString /safeChars
             nextPos: /i
         }.
 
@@ -773,13 +860,13 @@ pub v/option/identAtStep/readFilePathSpanDc l/dc/toks u64/pos
                 not dcEqAt /toks wrapAdd /p u64:1 } dc:f229
         return option/identAtStep:none.
     let buf/dc/rebuilt bufNew dc: u64:32.
-    bufPush /rebuilt dc:511.
+    bufPush /rebuilt /dcBeginFormatRepresentation.
     bufPush /rebuilt dc:f229.
     let u64/i wrapAdd /p u64:2.
     let u64/depth u64:1.
     while and lt /i /n } gt /depth u64:0
         const u32/sid shortAt /toks /i.
-        if eq /sid u32:260
+        if eq /sid dcShortId /dcBeginLiteral
             match readOnePathSegLiteral /toks /i
                 case some identAtStep/lit:
                     bufExtend /rebuilt conv l/dc: field /lit rawSym:.
@@ -789,12 +876,12 @@ pub v/option/identAtStep/readFilePathSpanDc l/dc/toks u64/pos
                         copyEscapedFrame /toks /i u32:261.
                     bufExtend /rebuilt conv l/dc: field /lit rawSym:.
                     set /i field /lit nextPos:.
-        elif eq /sid u32:511
-            bufPush /rebuilt dc:511.
+        elif eq /sid dcShortId /dcBeginFormatRepresentation
+            bufPush /rebuilt /dcBeginFormatRepresentation.
             set /depth wrapAdd /depth u64:1.
             set /i wrapAdd /i u64:1.
-        elif eq /sid u32:512
-            bufPush /rebuilt dc:512.
+        elif eq /sid dcShortId /dcEndFormatRepresentation
+            bufPush /rebuilt /dcEndFormatRepresentation.
             set /depth wrapSub /depth u64:1.
             set /i wrapAdd /i u64:1.
         else
@@ -884,7 +971,7 @@ pub v/option/dcs/lookupBrandInnerType lowerEnv/env dcs/nomTy
 pub v/b/typeHasWildcard dcs/ty
     if eq len /ty } u64:0 } return true.
     foreach dc/c: conv l/dc: /ty
-        if eq /c dc:275 } return true.
+        if eq /c /dcTypeAny } return true.
     false.
 
 : Extracts the inner type `<T>` when `ty` is `<headSid> <T>`.
@@ -902,7 +989,10 @@ pub v/option/dcs/unwrapUnaryType dcs/ty u32/headSid
 pub v/option/dcs/unwrapPropagatedType dcs/ty
     const l/dc/toks conv l/dc: /ty.
     const u32/sid shortAt /toks u64:0.
-    if or eq /sid u32:2674 } eq /sid u32:2675
+    if
+        or
+            eq /sid dcShortId /dcTypeOption
+            eq /sid dcShortId /dcTypeResult
         match slice /toks u64:1 len /toks
             case some l/dc/rest: option/dcs:some conv dcs: /rest.
             case none: option/dcs:none.
@@ -916,13 +1006,19 @@ pub v/option/dcs/unwrapPropagatedType dcs/ty
 pub v/option/dcs/inferSeqElemType dcs/seqTy
     const l/dc/toks conv l/dc: /seqTy.
     const u32/sid shortAt /toks u64:0.
-    if or eq /sid u32:2576 } eq /sid u32:2577
+    if
+        or
+            eq /sid dcShortId /dcStagelListType
+            eq /sid dcShortId /dcStagelBufType
         return
             match slice /toks u64:1 len /toks
                 case some l/dc/rest: option/dcs:some conv dcs: /rest.
                 case none: option/dcs:none.
-    if or eq /sid u32:264 } dcEqAt /toks u64:0 dc:f484
-        return option/dcs:some oneDc dc:640.
+    if
+        or
+            eq /sid dcShortId /dcTypeString
+            dcEqAt /toks u64:0 dc:f484
+        return option/dcs:some oneDc /dcTypeAtomDc.
     option/dcs:none.
 
 : Returns `true` iff `ty` is `never` (`f1426`).
@@ -951,8 +1047,9 @@ v/u8/numericKindRank dcs/ty
 : @dc l8590008525
 pub v/b/isWideningTypeConv dcs/src dcs/dst
     if eq /src /dst } return true.
-    const dcs/dcsTy oneDc dc:264.
-    const dcs/listDcTy conv dcs: l/dc: dc:2576 dc:640 }.
+    const dcs/dcsTy oneDc /dcTypeString.
+    const dcs/listDcTy
+        conv dcs: l/dc: /dcStagelListType /dcTypeAtomDc }.
     if
         or
             and eq /src /dcsTy } eq /dst /listDcTy
@@ -981,30 +1078,44 @@ pub v/b/isWideningTypeConv dcs/src dcs/dst
 : @dc l8590008526
 pub v/dcs/inferUnaryOpTypeDc u32/opSid dcs/xt
     if isNeverType /xt } return oneDc dc:f1426.
-    if eq /opSid u32:2524 } return /xt.
-    if and ge /opSid u32:2529 } le /opSid u32:2531
+    if eq /opSid dcShortId /dcBitNotOp } } return /xt.
+    if
+        and
+            ge /opSid dcShortId /dcClzOp
+            le /opSid dcShortId /dcPopcntOp
         return oneDc dc:f207.
-    if eq /opSid u32:2532 } return oneDc dc:f1424.
-    if or eq /opSid u32:2543 } eq /opSid u32:2572
+    if eq /opSid dcShortId /dcLogicalNotOp } } return oneDc dc:f1424.
+    if
+        or
+            eq /opSid dcShortId /dcSeqLenOp
+            eq /opSid dcShortId /dcByteLenOp
         return oneDc dc:f209.
-    if eq /opSid u32:2559
+    if eq /opSid dcShortId /dcTotalNegOp
         const u8/rk numericKindRank /xt.
         const b/isSignedFixed
             or eq /rk u8:4 } or eq /rk u8:6 } eq /rk u8:8.
-        return if /isSignedFixed concat oneDc dc:2675 } /xt } /xt.
-    if and ge /opSid u32:2566 } le /opSid u32:2569
+        return
+            if /isSignedFixed concat oneDc /dcTypeResult } /xt } /xt.
+    if
+        and
+            ge /opSid dcShortId /dcOptionIsSomeOp
+            le /opSid dcShortId /dcResultIsErrOp
         return oneDc dc:f1424.
-    if eq /opSid u32:2585
+    if eq /opSid dcShortId /dcStagelBufFreeze
         return
             match unwrapUnaryType /xt u32:2577
-                case some dcs/el: concat oneDc dc:2576 } /el.
-                case none: oneDc dc:275.
-    if eq /opSid u32:2610 } return oneDc dc:640.
-    if eq /opSid u32:2611 } return oneDc dc:f211.
-    if eq /opSid u32:2612 } return oneDc dc:264.
-    if eq /opSid u32:2613 } return oneDc dc:f484.
-    if eq /opSid u32:2616 } return concat oneDc dc:2675 } /xt.
-    oneDc dc:275.
+                case some dcs/el:
+                    concat oneDc /dcStagelListType } /el.
+                case none: oneDc /dcTypeAny.
+    if eq /opSid dcShortId /dcDcFromU128Op
+        return oneDc /dcTypeAtomDc.
+    if eq /opSid dcShortId /dcU128FromDcOp } } return oneDc dc:f211.
+    if eq /opSid dcShortId /dcDcsFromSOp
+        return oneDc /dcTypeString.
+    if eq /opSid dcShortId /dcSFromDcsOp } } return oneDc dc:f484.
+    if eq /opSid dcShortId /dcRequestHostCapabilityOp
+        return concat oneDc /dcTypeResult } /xt.
+    oneDc /dcTypeAny.
 
 : Infers the result type of a binary StageR built-in operator
 : (`opSid`).
@@ -1013,27 +1124,47 @@ pub v/dcs/inferBinaryOpTypeDc u32/opSid dcs/lt dcs/rt
     if and isNeverType /lt } isNeverType /rt
         return oneDc dc:f1426.
     const dcs/ut if isNeverType /lt } /rt /lt.
-    if and ge /opSid u32:2518 } le /opSid u32:2523 } } return /ut.
-    if and ge /opSid u32:2527 } le /opSid u32:2528 } } return /lt.
-    if and ge /opSid u32:2533 } le /opSid u32:2540
+    if
+        and
+            ge /opSid dcShortId /dcWrapAddOp
+            le /opSid dcShortId /dcBitXorOp
+        return /ut.
+    if
+        and
+            ge /opSid dcShortId /dcRotlOp
+            le /opSid dcShortId /dcRotrOp
+        return /lt.
+    if
+        and
+            ge /opSid dcShortId /dcLogicalAndOp
+            le /opSid dcShortId /dcGeOp
         return oneDc dc:f1424.
-    if eq /opSid u32:2546 } return /ut.
-    if and ge /opSid u32:2553 } le /opSid u32:2555
+    if eq /opSid dcShortId /dcSeqConcatOp } } return /ut.
+    if
+        and
+            ge /opSid dcShortId /dcTotalAddOp
+            le /opSid dcShortId /dcTotalMulOp
         const u8/rk numericKindRank /ut.
         const b/isFixed and ge /rk u8:3 } le /rk u8:9.
-        return if /isFixed concat oneDc dc:2675 } /ut } /ut.
-    if and ge /opSid u32:2556 } le /opSid u32:2558
-        return concat oneDc dc:2675 } /ut.
-    if and ge /opSid u32:2560 } le /opSid u32:2561
-        return concat oneDc dc:2675 } /lt.
-    if eq /opSid u32:2563
-        if eq /lt oneDc dc:264
-            return conv dcs: l/dc: dc:2674 dc:640 }.
+        return if /isFixed concat oneDc /dcTypeResult } /ut } /ut.
+    if
+        and
+            ge /opSid dcShortId /dcTotalDivOp
+            le /opSid dcShortId /dcTotalTruncRemOp
+        return concat oneDc /dcTypeResult } /ut.
+    if
+        and
+            ge /opSid dcShortId /dcTotalShlOp
+            le /opSid dcShortId /dcTotalShrOp
+        return concat oneDc /dcTypeResult } /lt.
+    if eq /opSid dcShortId /dcTotalSeqGetOp
+        if eq /lt oneDc /dcTypeString
+            return conv dcs: l/dc: /dcTypeOption /dcTypeAtomDc }.
         return
             match unwrapUnaryType /lt u32:2576
-                case some dcs/el: concat oneDc dc:2674 } /el.
-                case none: oneDc dc:275.
-    if eq /opSid u32:2570
+                case some dcs/el: concat oneDc /dcTypeOption } /el.
+                case none: oneDc /dcTypeAny.
+    if eq /opSid dcShortId /dcUnwrapOrOp
         return
             if isNeverType /lt
                 /rt.
@@ -1041,15 +1172,22 @@ pub v/dcs/inferBinaryOpTypeDc u32/opSid dcs/lt dcs/rt
                 match unwrapPropagatedType /lt
                     case some dcs/inTy: /inTy.
                     case none: /rt.
-    if eq /opSid u32:2571
+    if eq /opSid dcShortId /dcOptionOkOrOp
         return
             match unwrapUnaryType /lt u32:2674
-                case some dcs/inTy: concat oneDc dc:2675 } /inTy.
-                case none: oneDc dc:275.
-    if eq /opSid u32:2581 } return concat oneDc dc:2577 } /lt.
-    if or eq /opSid u32:2582 } eq /opSid u32:2583
+                case some dcs/inTy:
+                    concat oneDc /dcTypeResult } /inTy.
+                case none: oneDc /dcTypeAny.
+    if eq /opSid dcShortId /dcStagelBufFill
+        return concat oneDc /dcStagelBufType } /lt.
+    if
+        or
+            eq /opSid dcShortId /dcStagelBufPush
+            eq /opSid dcShortId /dcStagelBufExtend
         return oneDc dc:f1425.
-    if eq /opSid u32:2609 } return conv dcs: l/dc: dc:2675 dc:f345 }.
-    if eq /opSid u32:2614 } return concat oneDc dc:2576 } /ut.
-    if eq /opSid u32:2615 } return /lt.
-    oneDc dc:275.
+    if eq /opSid dcShortId /dcMakeRatOp
+        return conv dcs: l/dc: /dcTypeResult dc:f345 }.
+    if eq /opSid dcShortId /dcSeqExplodeOp
+        return concat oneDc /dcStagelListType } /ut.
+    if eq /opSid dcShortId /dcSeqImplodeOp } } return /lt.
+    oneDc /dcTypeAny.

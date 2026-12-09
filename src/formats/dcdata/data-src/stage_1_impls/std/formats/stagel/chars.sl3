@@ -32,6 +32,11 @@ use std/dctf:
     dcVal dcNew dcShort dcFormat dcUnicode dcFromU128Raw dcShortId
     tokTypedNumberU128
 }.
+use std/dc:
+    dcBeginNumber dcBeginSingleLineComment
+    dcBeginSingleLineCommentNewLine dcEnclosingRoutine dcEndNumber
+    dcEndSingleLineComment dcEscape dcLangSay dcQuoteFollowingDcAsAtom
+}.
 
 : Returns true iff `b` is an ASCII decimal digit `'0'..='9'`.
 : @dc l8590015578
@@ -312,7 +317,11 @@ pub v/tup: b l/dcVal }/decodeUtf8ToDcVals l/u8/bytes
 : .. `Dc 248`) from UTF-8 `text`.
 : @dc l8590015596
 pub v/tup: b l/dcVal }/tokComment b/inline l/u8/text
-    const dcVal/openDc if /inline dcShort u32:246 } dcShort u32:247.
+    const dcVal/openDc
+        if /inline
+            /dcBeginSingleLineComment.
+        else
+            /dcBeginSingleLineCommentNewLine.
     if eq len /text } u64:0
         return
             tupNew:
@@ -320,7 +329,7 @@ pub v/tup: b l/dcVal }/tokComment b/inline l/u8/text
                 l/dcVal:
                     /openDc
                     dcUnicode u32:32
-                    dcShort u32:248
+                    /dcEndSingleLineComment
                 }
             }.
     const tup: b l/dcVal }/dec decodeUtf8ToDcVals /text.
@@ -330,10 +339,15 @@ pub v/tup: b l/dcVal }/tokComment b/inline l/u8/text
     bufPush /out /openDc.
     foreach dcVal/ch: /chars
         const u32/sid dcShortId /ch.
-        if or eq /sid u32:248 } or eq /sid u32:255 } eq /sid u32:2239
-            bufPush /out dcShort u32:255.
+        if
+            or
+                eq /sid dcShortId /dcEndSingleLineComment
+                or
+                    eq /sid dcShortId /dcEscape
+                    eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            bufPush /out /dcEscape.
         bufPush /out /ch.
-    bufPush /out dcShort u32:248.
+    bufPush /out /dcEndSingleLineComment.
     tupNew: true bufFreeze /out } }.
 
 : Built-in type keywords unified across StageL 3 and StageR 3.
@@ -480,7 +494,7 @@ pub v/tup: b u128Val }/parseDecimalU128 l/u8/digits
 pub v/tup: b dcVal l/u8 }/parseDcShorthand l/u8/raw
     test
         in b"256"
-        out tupNew: true structNew dcVal: u64:1114368 u64:0 } b"" }
+        out tupNew: true /dcLangSay b"" }
         in b"f203"
         out tupNew: true structNew dcVal: u64:2228427 u64:0 } b"" }
         in b"u41"
@@ -546,7 +560,7 @@ pub v/tup: b dcVal l/u8 }/parseDcShorthand l/u8/raw
 : Returns true iff `dc` denotes `Dc 2242` (`Enclosing routine`).
 : @dc l8590015607
 pub v/b/isEnclosingRoutineDc dcVal/dc
-    eq dcShortId /dc } u32:2242.
+    eq dcShortId /dc } dcShortId /dcEnclosingRoutine.
 
 : Strips an optional leading `'+'` or `'-'` sign from `valPart`,
 : returning `(ok, isNeg, digits)`.
@@ -574,10 +588,9 @@ pub v/tup: b b l/dcVal l/u8 }/parseFixedTypedIntTokens l/u8/word
             tupNew:
                 true true
                 l/dcVal:
-                    structNew dcVal: u64:1114118 u64:0 }
+                    /dcBeginNumber
                     structNew dcVal: u64:2228431 u64:0 }
-                    structNew dcVal: u64:1114281 u64:0 }
-                    structNew dcVal: u64:1114119 u64:0 }
+                    structNew dcVal: u64:1114281 u64:0 } /dcEndNumber
                 }
                 b""
             }

@@ -80,6 +80,7 @@ const STAGE1_STDLIB_REL_PATHS: &[&str] = &[
     "stage_1_impls/std/rat.sl3",
     "stage_1_impls/std/math.sl3",
     "stage_1_impls/std/dctf.sl3",
+    "stage_1_impls/std/dc.generated.sl3",
     "stage_1_impls/std/dcs.sl3",
     "stage_1_impls/std/dcmst.sl3",
 ];

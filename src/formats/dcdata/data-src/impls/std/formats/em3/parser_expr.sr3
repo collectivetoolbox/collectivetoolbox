@@ -23,6 +23,12 @@
 : Speakable `var`, and VSO statement parser (`parser_expr`) emitting
 : canonical VSO Token Document Characters (`dcs`).
 ns std/formats/em3/parser_expr.
+use std/dc:
+    dcBitNotOp dcBreakLoop dcContinueLoop dcErrorTagValue
+    dcGetNamedFieldOp dcLogicalNotOp dcNoOp dcOptionNoneValue
+    dcOptionSomeValue dcResultErrValue dcResultOkValue dcSeqConcatOp
+    dcStagelListType dcTotalNegOp dcTypeAny dcTypeOption
+}.
 use std/formats/em3/diag: em3Diag em3DiagKind makeDiag }.
 use std/formats/em3/chars: eqIgnoreAsciiCase }.
 use std/formats/em3/token:
@@ -133,7 +139,7 @@ v/parseRes/lowerInterpPieces l/em3Token/toks u64/tokPos
     while lt /k len /built
         match get /built /k
             case some dcs/rhs:
-                set /acc emitBinaryOp dc:2546 /acc /rhs.
+                set /acc emitBinaryOp /dcSeqConcatOp /acc /rhs.
             case none: nop.
         set /k wrapAdd /k u64:1.
     okParse /acc /nextP.
@@ -402,7 +408,7 @@ v/parseRes/parseIfChain l/em3Token/toks u64/ifPos parseEnv/env
                 emitIf
                     field /condS code:
                     field /thenS code:
-                    oneDc dc:2455
+                    oneDc /dcNoOp
                 field /thenS nextPos:.
     const parseStep/fbS
         match parseBranchBody /toks /ePos /env
@@ -450,7 +456,7 @@ v/parseRes/parseCStyleForEach l/em3Token/toks u64/lpPos parseEnv/env
     if not /hasAs
         return parseErrAt /toks /asPos em3DiagKind:unexpectedToken.
     let u64/cur skipTrivia /toks wrapAdd /asPos u64:1.
-    let dcs/elemTy oneDc dc:275.
+    let dcs/elemTy oneDc /dcTypeAny.
     const b/isDirectVar
         match kindAt /toks /cur
             case dollarVar l/u8/v: true.
@@ -540,20 +546,23 @@ v/parseRes/parseTaggedCtorAfterType l/em3Token/toks u64/argPos
     const dcs/innerTy
         match slice /tyCode u64:1 len /tyCode
             case some dcs/s: /s.
-            case none: oneDc dc:275.
-    if and eq /headDc dc:2674 } eqIgnoreAsciiCase /vtag b"none"
-        return okParse concat oneDc dc:2234 } /innerTy } /argPos.
+            case none: oneDc /dcTypeAny.
+    if and eq /headDc /dcTypeOption } eqIgnoreAsciiCase /vtag b"none"
+        return
+            okParse
+                concat oneDc /dcOptionNoneValue } /innerTy
+                /argPos.
     const parseStep/pay
         match parseExprAt /toks /argPos /env
             case err em3Diag/d: return parseRes:err /d.
             case ok parseStep/s: /s.
     const dc/ctorDc
-        if eq /headDc dc:2674
-            dc:2235.
+        if eq /headDc /dcTypeOption
+            /dcOptionSomeValue.
         elif eqIgnoreAsciiCase /vtag b"ok"
-            dc:2236.
+            /dcResultOkValue.
         else
-            dc:2237.
+            /dcResultErrValue.
     okParse
         joinDcsChunks
             l/dcs: oneDc /ctorDc } /innerTy field /pay code: } }
@@ -568,11 +577,11 @@ v/option/parseRes/tryParseTypedListAfterColon l/em3Token/toks
         match get /tyCode u64:0
             case some dc/c: /c.
             case none: dc:0.
-    if ne /c0 dc:2576 } return option/parseRes:none.
+    if ne /c0 /dcStagelListType } return option/parseRes:none.
     const dcs/elTy
         match slice /tyCode u64:1 len /tyCode
             case some dcs/s: /s.
-            case none: oneDc dc:275.
+            case none: oneDc /dcTypeAny.
     const u64/nextTok skipTrivia /toks wrapAdd /colonPos u64:1.
     match kindAt /toks /nextTok
         case lBracket:
@@ -601,7 +610,7 @@ v/option/parseRes/tryParseTypedHeadExpr l/em3Token/toks u64/identPos
                             option/parseRes:some
                                 okParse
                                     concat
-                                        oneDc dc:2238
+                                        oneDc /dcErrorTagValue
                                         emitIdent /tag
                                     wrapAdd /identPos u64:3.
                     else nop.
@@ -691,11 +700,11 @@ v/parseRes/parseIdentPrimary l/em3Token/toks u64/p l/u8/word
     if eqIgnoreAsciiCase /word b"false"
         return okParse emitBoolLit false } /p1.
     if eqIgnoreAsciiCase /word b"nop"
-        return okParse oneDc dc:2455 } /p1.
+        return okParse oneDc /dcNoOp } /p1.
     if eqIgnoreAsciiCase /word b"break"
-        return okParse oneDc dc:2451 } /p1.
+        return okParse oneDc /dcBreakLoop } /p1.
     if eqIgnoreAsciiCase /word b"continue"
-        return okParse oneDc dc:2452 } /p1.
+        return okParse oneDc /dcContinueLoop } /p1.
     if eqIgnoreAsciiCase /word b"do"
         return parseBlockBody /toks /p1 false /env.
     if eqIgnoreAsciiCase /word b"if"
@@ -773,7 +782,8 @@ v/parseRes/parsePrimaryExpr l/em3Token/toks u64/pos parseEnv/env
         case slashVar l/u8/vn:
             okParse emitValueRef option/dcs:none /vn } /p1.
         case lParen: parseCondExpr /toks /p true /env.
-        case lBracket: parseBracketList /toks /p oneDc dc:275 } /env.
+        case lBracket:
+            parseBracketList /toks /p oneDc /dcTypeAny } /env.
         case lBrace: parseBlockBody /toks /p1 true /env.
         case ident l/u8/word: parseIdentPrimary /toks /p /word /env.
         else parseErrAt /toks /p em3DiagKind:expectedExpression.
@@ -837,7 +847,11 @@ v/parseRes/parseDotSuffix l/em3Token/toks u64/dotPos dcs/recv
         else
             okParse
                 joinDcsChunks
-                    l/dcs: oneDc dc:2549 } /recv emitIdent /mname } }
+                    l/dcs:
+                        oneDc /dcGetNamedFieldOp
+                        /recv
+                        emitIdent /mname
+                    }
                 /afterM.
 
 : Parses tight `.` UFCS/field/conversion chains and postfix `?`
@@ -872,9 +886,9 @@ v/parseRes/parseUnaryExpr l/em3Token/toks u64/pos parseEnv/env
     const u64/p skipTrivia /toks /pos.
     const option/dc/uopOpt
         match kindAt /toks /p
-            case bang: option/dc:some dc:2532.
-            case bitNot: option/dc:some dc:2524.
-            case tightMinus: option/dc:some dc:2559.
+            case bang: option/dc:some /dcLogicalNotOp.
+            case bitNot: option/dc:some /dcBitNotOp.
+            case tightMinus: option/dc:some /dcTotalNegOp.
             else option/dc:none.
     match /uopOpt
         case none: parsePostfixExpr /toks /p /env.
@@ -985,7 +999,7 @@ pub v/parseRes/parseLocalBinding l/em3Token/toks u64/kwPos b/isConst
             else false.
     if /isSpeakable
         return parseSpeakableBinding /toks /cur /isConst /isPub /env.
-    let dcs/bindTy oneDc dc:275.
+    let dcs/bindTy oneDc /dcTypeAny.
     const b/needsType
         match kindAt /toks /cur
             case dollarVar l/u8/dv: false.
@@ -1161,7 +1175,7 @@ pub v/parseRes/parseStmtAt l/em3Token/toks u64/pos parseEnv/env
                     return
                         okParse
                             emitConst false
-                                oneDc dc:275
+                                oneDc /dcTypeAny
                                 /kw
                                 field /vs code:
                             consumeOptTerminator /toks

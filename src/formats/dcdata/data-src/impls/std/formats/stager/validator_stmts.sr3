@@ -25,6 +25,12 @@
 : routine body/test validation) for `std/formats/stager`
 : (`std/formats/stager/validator_stmts`).
 ns std/formats/stager/validator_stmts.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
+    dcStagelBufExtend dcStagelBufFreeze dcStagelBufPush
+    dcTotalBufSetOp dcTotalSeqGetOp dcTotalSeqSliceOp
+}.
 use std/dcs: cat formatDcShorthand }.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srCanonTypeKey srTypeRef srTypeKind
@@ -3347,7 +3353,7 @@ v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
         match get field /expr args: } u64:0
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed unary".
-    if eq /sid u32:2543
+    if eq /sid dcShortId /dcSeqLenOp
         const srExprCheckOk/lok
             match
                 checkBufTargetExpr /initVst
@@ -3376,7 +3382,7 @@ v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
                         "'len' requires sequence or buffer at "
                         formatSpan /sp.
         return vExprCheckRes:ok with /lok ty: /u64Ty.
-    if eq /sid u32:2585
+    if eq /sid dcShortId /dcStagelBufFreeze
         const srExprCheckOk/fok
             match
                 checkBufTargetExpr /initVst
@@ -3445,7 +3451,10 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         match get field /expr args: } u64:1
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed binary".
-    if or eq /sid u32:2533 } eq /sid u32:2534
+    if
+        or
+            eq /sid dcShortId /dcLogicalAndOp
+            eq /sid dcShortId /dcLogicalOrOp
         const srExprCheckOk/lok
             match checkSubexpr /initVst /initFlow /initCtx /lhs
                 case ok srExprCheckOk/o: /o.
@@ -3505,8 +3514,15 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                     ctx: /nctx
                     ty: /rt
                 }.
-    if or eq /sid u32:2582 } eq /sid u32:2583
-        const s/opn if eq /sid u32:2582 } "bufPush" "bufExtend".
+    if
+        or
+            eq /sid dcShortId /dcStagelBufPush
+            eq /sid dcShortId /dcStagelBufExtend
+        const s/opn
+            if eq /sid dcShortId /dcStagelBufPush
+                "bufPush".
+            else
+                "bufExtend".
         const srExprCheckOk/bok
             match
                 checkBufTargetExpr /initVst
@@ -3545,7 +3561,7 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                                 "' requires 'buf//T' at "
                                 formatSpan /sp.
         const srType/expR
-            if eq /sid u32:2582
+            if eq /sid dcShortId /dcStagelBufPush
                 /inT.
             else
                 mkUnaryType srTypeKind:list } /inT.
@@ -3558,8 +3574,11 @@ v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                         "' element mismatch at "
                         formatSpan /sp.
         return vExprCheckRes:ok with /vok ty: /voidTy.
-    if or eq /sid u32:2544 } eq /sid u32:2563
-        const b/isTot eq /sid u32:2563.
+    if
+        or
+            eq /sid dcShortId /dcSeqGetOp
+            eq /sid dcShortId /dcTotalSeqGetOp
+        const b/isTot eq /sid dcShortId /dcTotalSeqGetOp.
         const srExprCheckOk/lok
             match
                 checkBufTargetExpr /initVst
@@ -3711,7 +3730,10 @@ v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
         match get field /expr args: } u64:2
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed ternary".
-    if or eq /sid u32:2545 } eq /sid u32:2564
+    if
+        or
+            eq /sid dcShortId /dcSeqSliceOp
+            eq /sid dcShortId /dcTotalSeqSliceOp
         const srExprCheckOk/o0
             match checkSubexpr /initVst /initFlow /initCtx /a0
                 case ok srExprCheckOk/o: /o.
@@ -3744,7 +3766,7 @@ v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
                 field /o1 ty:
                 field /o2 ty:
                 /sp.
-    const b/isTot eq /sid u32:2565.
+    const b/isTot eq /sid dcShortId /dcTotalBufSetOp.
     const srExprCheckOk/o0
         match
             checkBufTargetExpr /initVst

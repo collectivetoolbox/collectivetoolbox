@@ -25,6 +25,11 @@ ns std/formats/stagel/state.
 use std/bytes: implode }.
 use std/u128: u128Val tryToU32 as u128ToU32 }.
 use std/dctf: dcVal dcNew dcShort dcShortId tokDcNumberU64 }.
+use std/dc:
+    dcBeginCodeBlock dcBeginRoutineDecl dcBeginSingleLineComment
+    dcBeginSingleLineCommentNewLine dcDeclareConst dcDeclareLet
+    dcEndCodeBlock dcIfConditional
+}.
 use std/formats/stagel/chars:
     stripPrefixBytes tokComment u64ToAscii fmtSpan parseDecimalU128
 }.
@@ -316,10 +321,10 @@ pub v/l/dcVal/collapseSingleExprBlock l/tup: b l/dcVal }/items
         if field /only u32:0 } return field /only u32:1.
     const buf/dcVal/out
         bufNew dcVal: add mul len /items } u64:4 } u64:2.
-    bufPush /out dcNew u64:1116325 u64:0.
+    bufPush /out /dcBeginCodeBlock.
     foreach tup: b l/dcVal }/it: /items
         bufExtend /out field /it u32:1.
-    bufPush /out dcNew u64:1116326 u64:0.
+    bufPush /out /dcEndCodeBlock.
     bufFreeze /out.
 
 : Returns true iff `exprToks` is collapsible as a standalone block
@@ -332,12 +337,16 @@ pub v/b/isCollapsibleBlockExpr l/dcVal/exprToks
     const u32/sid dcShortId get /exprToks u64:0.
     not
         or
-            eq /sid u32:2198
+            eq /sid dcShortId /dcDeclareLet
             or
-                eq /sid u32:2199
+                eq /sid dcShortId /dcDeclareConst
                 or
-                    eq /sid u32:2203
-                    or eq /sid u32:246 } eq /sid u32:247.
+                    eq /sid dcShortId /dcBeginRoutineDecl
+                    or
+                        eq /sid dcShortId /dcBeginSingleLineComment
+                        eq /sid
+                            dcShortId
+                                /dcBeginSingleLineCommentNewLine.
 
 : Formats an arity mismatch error if `actual != expected`, else `b""`.
 : @dc l8590015677
@@ -362,10 +371,10 @@ pub v/l/u8/checkExactArity l/u8/label u64/line u64/col u64/expected
 pub v/l/dcVal/wrapCodeBlockItems l/tup: b l/dcVal }/items
     const buf/dcVal/out
         bufNew dcVal: add mul len /items } u64:4 } u64:2.
-    bufPush /out dcShort u32:2213.
+    bufPush /out /dcBeginCodeBlock.
     foreach tup: b l/dcVal }/it: /items
         bufExtend /out field /it u32:1.
-    bufPush /out dcShort u32:2214.
+    bufPush /out /dcEndCodeBlock.
     bufFreeze /out.
 
 : Right-folds `(condToks, thenToks)` pairs over `elseToks` into nested
@@ -382,7 +391,7 @@ pub v/l/dcVal/foldIfClauses l/tup: l/dcVal l/dcVal }/clauses
             concat
                 concat
                     concat
-                        l/dcVal: dcShort u32:2448 } }
+                        l/dcVal: /dcIfConditional }
                         field /pair u32:0
                     field /pair u32:1
                 /acc.

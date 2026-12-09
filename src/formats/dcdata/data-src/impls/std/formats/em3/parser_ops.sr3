@@ -24,6 +24,20 @@
 : Polish-prefix
 : calls emit identical Token Document Characters.
 ns std/formats/em3/parser_ops.
+use std/dc:
+    dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcByteLenOp dcClzOp
+    dcCtzOp dcDcFromU128Op dcDcsFromSOp dcEqOp dcGeOp dcGtOp dcLeOp
+    dcLogicalAndOp dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp
+    dcNeOp dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp dcPopcntOp
+    dcRequestHostCapabilityOp dcResultIsErrOp dcResultIsOkOp dcRotlOp
+    dcRotrOp dcSFromDcsOp dcSeqConcatOp dcSeqExplodeOp dcSeqImplodeOp
+    dcSeqLenOp dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
+    dcStagelBufPush dcTotalAddOp dcTotalBufSetOp dcTotalDivOp
+    dcTotalModOp dcTotalMulOp dcTotalNegOp dcTotalSeqGetOp
+    dcTotalSeqSliceOp dcTotalShlOp dcTotalShrOp dcTotalSubOp
+    dcTotalTruncRemOp dcU128FromDcOp dcUnwrapOrOp dcWrapAddOp
+    dcWrapMulOp dcWrapSubOp
+}.
 use std/formats/em3/chars: eqIgnoreAsciiCase }.
 use std/formats/em3/token: tokKind }.
 use std/formats/em3/dc_emit:
@@ -40,42 +54,47 @@ pub struct infixInfo: u8/prec dc/opDc b/propagates b/isPipe.
 pub v/option/dc/unaryBuiltinDc l/u8/name
     test
         in b"len"
-        out option/dc:some dc:2543
+        out option/dc:some /dcSeqLenOp
         in b"byteLen"
-        out option/dc:some dc:2572
+        out option/dc:some /dcByteLenOp
         in b"unknownVerb"
         out option/dc:none
-    if eqIgnoreAsciiCase /name b"neg" } return option/dc:some dc:2559.
+    if eqIgnoreAsciiCase /name b"neg"
+        return option/dc:some /dcTotalNegOp.
     if eqIgnoreAsciiCase /name b"bitNot"
-        return option/dc:some dc:2524.
-    if eqIgnoreAsciiCase /name b"not" } return option/dc:some dc:2532.
-    if eqIgnoreAsciiCase /name b"clz" } return option/dc:some dc:2529.
-    if eqIgnoreAsciiCase /name b"ctz" } return option/dc:some dc:2530.
+        return option/dc:some /dcBitNotOp.
+    if eqIgnoreAsciiCase /name b"not"
+        return option/dc:some /dcLogicalNotOp.
+    if eqIgnoreAsciiCase /name b"clz"
+        return option/dc:some /dcClzOp.
+    if eqIgnoreAsciiCase /name b"ctz"
+        return option/dc:some /dcCtzOp.
     if eqIgnoreAsciiCase /name b"popcnt"
-        return option/dc:some dc:2531.
-    if eqIgnoreAsciiCase /name b"len" } return option/dc:some dc:2543.
+        return option/dc:some /dcPopcntOp.
+    if eqIgnoreAsciiCase /name b"len"
+        return option/dc:some /dcSeqLenOp.
     if eqIgnoreAsciiCase /name b"bufFreeze"
-        return option/dc:some dc:2585.
+        return option/dc:some /dcStagelBufFreeze.
     if eqIgnoreAsciiCase /name b"isSome"
-        return option/dc:some dc:2566.
+        return option/dc:some /dcOptionIsSomeOp.
     if eqIgnoreAsciiCase /name b"isNone"
-        return option/dc:some dc:2567.
+        return option/dc:some /dcOptionIsNoneOp.
     if eqIgnoreAsciiCase /name b"isOk"
-        return option/dc:some dc:2568.
+        return option/dc:some /dcResultIsOkOp.
     if eqIgnoreAsciiCase /name b"isErr"
-        return option/dc:some dc:2569.
+        return option/dc:some /dcResultIsErrOp.
     if eqIgnoreAsciiCase /name b"byteLen"
-        return option/dc:some dc:2572.
+        return option/dc:some /dcByteLenOp.
     if eqIgnoreAsciiCase /name b"dcFromU128"
-        return option/dc:some dc:2610.
+        return option/dc:some /dcDcFromU128Op.
     if eqIgnoreAsciiCase /name b"u128FromDc"
-        return option/dc:some dc:2611.
+        return option/dc:some /dcU128FromDcOp.
     if eqIgnoreAsciiCase /name b"dcsFromS"
-        return option/dc:some dc:2612.
+        return option/dc:some /dcDcsFromSOp.
     if eqIgnoreAsciiCase /name b"sFromDcs"
-        return option/dc:some dc:2613.
+        return option/dc:some /dcSFromDcsOp.
     if eqIgnoreAsciiCase /name b"requestCapability"
-        return option/dc:some dc:2616.
+        return option/dc:some /dcRequestHostCapabilityOp.
     option/dc:none.
 
 : Looks up a 2-argument StageR built-in operator `dc` by name.
@@ -83,72 +102,82 @@ pub v/option/dc/unaryBuiltinDc l/u8/name
 pub v/option/dc/binaryBuiltinDc l/u8/name
     test
         in b"add"
-        out option/dc:some dc:2553
+        out option/dc:some /dcTotalAddOp
         in b"truncRem"
-        out option/dc:some dc:2558
+        out option/dc:some /dcTotalTruncRemOp
         in b"wrapMul"
-        out option/dc:some dc:2520
-    if eqIgnoreAsciiCase /name b"add" } return option/dc:some dc:2553.
-    if eqIgnoreAsciiCase /name b"sub" } return option/dc:some dc:2554.
-    if eqIgnoreAsciiCase /name b"mul" } return option/dc:some dc:2555.
-    if eqIgnoreAsciiCase /name b"div" } return option/dc:some dc:2556.
-    if eqIgnoreAsciiCase /name b"mod" } return option/dc:some dc:2557.
+        out option/dc:some /dcWrapMulOp
+    if eqIgnoreAsciiCase /name b"add"
+        return option/dc:some /dcTotalAddOp.
+    if eqIgnoreAsciiCase /name b"sub"
+        return option/dc:some /dcTotalSubOp.
+    if eqIgnoreAsciiCase /name b"mul"
+        return option/dc:some /dcTotalMulOp.
+    if eqIgnoreAsciiCase /name b"div"
+        return option/dc:some /dcTotalDivOp.
+    if eqIgnoreAsciiCase /name b"mod"
+        return option/dc:some /dcTotalModOp.
     if eqIgnoreAsciiCase /name b"truncRem"
-        return option/dc:some dc:2558.
+        return option/dc:some /dcTotalTruncRemOp.
     if eqIgnoreAsciiCase /name b"wrapAdd"
-        return option/dc:some dc:2518.
+        return option/dc:some /dcWrapAddOp.
     if eqIgnoreAsciiCase /name b"wrapSub"
-        return option/dc:some dc:2519.
+        return option/dc:some /dcWrapSubOp.
     if eqIgnoreAsciiCase /name b"wrapMul"
-        return option/dc:some dc:2520.
+        return option/dc:some /dcWrapMulOp.
     if eqIgnoreAsciiCase /name b"bitAnd"
-        return option/dc:some dc:2521.
+        return option/dc:some /dcBitAndOp.
     if eqIgnoreAsciiCase /name b"bitOr"
-        return option/dc:some dc:2522.
+        return option/dc:some /dcBitOrOp.
     if eqIgnoreAsciiCase /name b"bitXor"
-        return option/dc:some dc:2523.
-    if eqIgnoreAsciiCase /name b"shl" } return option/dc:some dc:2560.
-    if eqIgnoreAsciiCase /name b"shr" } return option/dc:some dc:2561.
+        return option/dc:some /dcBitXorOp.
+    if eqIgnoreAsciiCase /name b"shl"
+        return option/dc:some /dcTotalShlOp.
+    if eqIgnoreAsciiCase /name b"shr"
+        return option/dc:some /dcTotalShrOp.
     if eqIgnoreAsciiCase /name b"rotl"
-        return option/dc:some dc:2527.
+        return option/dc:some /dcRotlOp.
     if eqIgnoreAsciiCase /name b"rotr"
-        return option/dc:some dc:2528.
-    if eqIgnoreAsciiCase /name b"and" } return option/dc:some dc:2533.
-    if eqIgnoreAsciiCase /name b"or" } return option/dc:some dc:2534.
-    if eqIgnoreAsciiCase /name b"eq" } return option/dc:some dc:2535.
-    if eqIgnoreAsciiCase /name b"ne" } return option/dc:some dc:2536.
-    if eqIgnoreAsciiCase /name b"lt" } return option/dc:some dc:2537.
-    if eqIgnoreAsciiCase /name b"le" } return option/dc:some dc:2538.
-    if eqIgnoreAsciiCase /name b"gt" } return option/dc:some dc:2539.
-    if eqIgnoreAsciiCase /name b"ge" } return option/dc:some dc:2540.
-    if eqIgnoreAsciiCase /name b"get" } return option/dc:some dc:2563.
+        return option/dc:some /dcRotrOp.
+    if eqIgnoreAsciiCase /name b"and"
+        return option/dc:some /dcLogicalAndOp.
+    if eqIgnoreAsciiCase /name b"or"
+        return option/dc:some /dcLogicalOrOp.
+    if eqIgnoreAsciiCase /name b"eq" } return option/dc:some /dcEqOp.
+    if eqIgnoreAsciiCase /name b"ne" } return option/dc:some /dcNeOp.
+    if eqIgnoreAsciiCase /name b"lt" } return option/dc:some /dcLtOp.
+    if eqIgnoreAsciiCase /name b"le" } return option/dc:some /dcLeOp.
+    if eqIgnoreAsciiCase /name b"gt" } return option/dc:some /dcGtOp.
+    if eqIgnoreAsciiCase /name b"ge" } return option/dc:some /dcGeOp.
+    if eqIgnoreAsciiCase /name b"get"
+        return option/dc:some /dcTotalSeqGetOp.
     if eqIgnoreAsciiCase /name b"concat"
-        return option/dc:some dc:2546.
+        return option/dc:some /dcSeqConcatOp.
     if eqIgnoreAsciiCase /name b"bufFill"
-        return option/dc:some dc:2581.
+        return option/dc:some /dcStagelBufFill.
     if eqIgnoreAsciiCase /name b"bufPush"
-        return option/dc:some dc:2582.
+        return option/dc:some /dcStagelBufPush.
     if eqIgnoreAsciiCase /name b"bufExtend"
-        return option/dc:some dc:2583.
+        return option/dc:some /dcStagelBufExtend.
     if eqIgnoreAsciiCase /name b"unwrapOr"
-        return option/dc:some dc:2570.
+        return option/dc:some /dcUnwrapOrOp.
     if eqIgnoreAsciiCase /name b"okOr"
-        return option/dc:some dc:2571.
+        return option/dc:some /dcOptionOkOrOp.
     if eqIgnoreAsciiCase /name b"makeRat"
-        return option/dc:some dc:2609.
+        return option/dc:some /dcMakeRatOp.
     if eqIgnoreAsciiCase /name b"explode"
-        return option/dc:some dc:2614.
+        return option/dc:some /dcSeqExplodeOp.
     if eqIgnoreAsciiCase /name b"implode"
-        return option/dc:some dc:2615.
+        return option/dc:some /dcSeqImplodeOp.
     option/dc:none.
 
 : Looks up a 3-argument StageR built-in operator `dc` by name.
 : @dc l8590008621
 pub v/option/dc/ternaryBuiltinDc l/u8/name
     if eqIgnoreAsciiCase /name b"slice"
-        return option/dc:some dc:2564.
+        return option/dc:some /dcTotalSeqSliceOp.
     if eqIgnoreAsciiCase /name b"bufSet"
-        return option/dc:some dc:2565.
+        return option/dc:some /dcTotalBufSetOp.
     option/dc:none.
 
 : Emits a built-in operator Dc when `(fnName, len args)` matches a
@@ -213,28 +242,28 @@ v/infixInfo/mkInfix u8/prec dc/opDc b/prop b/pipe
 pub v/infixInfo/classifyInfix tokKind/tk
     match /tk
         case spacedPipe: mkInfix u8:1 dc:0 false true.
-        case orOr: mkInfix u8:2 dc:2534 false false.
-        case andAnd: mkInfix u8:3 dc:2533 false false.
-        case eqEq: mkInfix u8:4 dc:2535 false false.
-        case notEq: mkInfix u8:4 dc:2536 false false.
-        case lt: mkInfix u8:4 dc:2537 false false.
-        case le: mkInfix u8:4 dc:2538 false false.
-        case gt: mkInfix u8:4 dc:2539 false false.
-        case ge: mkInfix u8:4 dc:2540 false false.
-        case bitOr: mkInfix u8:5 dc:2522 false false.
-        case bitXor: mkInfix u8:6 dc:2523 false false.
-        case bitAnd: mkInfix u8:7 dc:2521 false false.
-        case plus: mkInfix u8:8 dc:2553 false false.
-        case plusProp: mkInfix u8:8 dc:2553 true false.
-        case minus: mkInfix u8:8 dc:2554 false false.
-        case minusProp: mkInfix u8:8 dc:2554 true false.
-        case spacedDot: mkInfix u8:8 dc:2546 false false.
-        case star: mkInfix u8:9 dc:2555 false false.
-        case starProp: mkInfix u8:9 dc:2555 true false.
-        case spacedDiv: mkInfix u8:9 dc:2556 false false.
-        case spacedDivProp: mkInfix u8:9 dc:2556 true false.
-        case percent: mkInfix u8:9 dc:2558 false false.
-        case percentProp: mkInfix u8:9 dc:2558 true false.
+        case orOr: mkInfix u8:2 /dcLogicalOrOp false false.
+        case andAnd: mkInfix u8:3 /dcLogicalAndOp false false.
+        case eqEq: mkInfix u8:4 /dcEqOp false false.
+        case notEq: mkInfix u8:4 /dcNeOp false false.
+        case lt: mkInfix u8:4 /dcLtOp false false.
+        case le: mkInfix u8:4 /dcLeOp false false.
+        case gt: mkInfix u8:4 /dcGtOp false false.
+        case ge: mkInfix u8:4 /dcGeOp false false.
+        case bitOr: mkInfix u8:5 /dcBitOrOp false false.
+        case bitXor: mkInfix u8:6 /dcBitXorOp false false.
+        case bitAnd: mkInfix u8:7 /dcBitAndOp false false.
+        case plus: mkInfix u8:8 /dcTotalAddOp false false.
+        case plusProp: mkInfix u8:8 /dcTotalAddOp true false.
+        case minus: mkInfix u8:8 /dcTotalSubOp false false.
+        case minusProp: mkInfix u8:8 /dcTotalSubOp true false.
+        case spacedDot: mkInfix u8:8 /dcSeqConcatOp false false.
+        case star: mkInfix u8:9 /dcTotalMulOp false false.
+        case starProp: mkInfix u8:9 /dcTotalMulOp true false.
+        case spacedDiv: mkInfix u8:9 /dcTotalDivOp false false.
+        case spacedDivProp: mkInfix u8:9 /dcTotalDivOp true false.
+        case percent: mkInfix u8:9 /dcTotalTruncRemOp false false.
+        case percentProp: mkInfix u8:9 /dcTotalTruncRemOp true false.
         else mkInfix u8:0 dc:0 false false.
 
 : Combines `lhs` and `rhs` using `info` (emitting `Dc 2459` around

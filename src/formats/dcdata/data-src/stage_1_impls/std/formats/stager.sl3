@@ -23,6 +23,7 @@
 : Dcs) public entry points and contract tests.
 ns std/formats/stager.
 use std/dctf: dcVal dcShortId encodeDcStream }.
+use std/dc: dcBeginStagerModule dcEndStagerModule dcParamSlurpy }.
 use std/formats/stager/parser:
     tryParseSr3ToDcVals tryParseSr3WithDeclLines
 }.
@@ -82,14 +83,17 @@ v/b/checkSr3ParserSelfTest
     const l/dcVal/toks field /okMod u32:1.
     if
         or
-            ne dcShortId get /toks u64:0 } } u32:2221
+            ne
+                dcShortId get /toks u64:0
+                dcShortId /dcBeginStagerModule
             ne
                 dcShortId get /toks sub len /toks } u64:1
-                u32:2222
+                dcShortId /dcEndStagerModule
         return false.
     let b/sawSlurpy false.
     foreach dcVal/t: /toks
-        if eq dcShortId /t } u32:274 } set /sawSlurpy true.
+        if eq dcShortId /t } dcShortId /dcParamSlurpy
+            set /sawSlurpy true.
     if not /sawSlurpy } return false.
     const tup: b l/dcVal l/u8 }/badSlurpyScalar
         tryParseSr3ToDcVals b"v//s//bad: s//x } /"x/"./n".

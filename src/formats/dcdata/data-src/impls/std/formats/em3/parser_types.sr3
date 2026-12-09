@@ -22,6 +22,11 @@
 : Token-stream navigation helpers and unified EM3 / StageR type parser
 : (`parser_types`) emitting canonical type Token Dcs.
 ns std/formats/em3/parser_types.
+use std/dc:
+    dcStagelListType dcTypeAtomDc dcTypeCursor dcTypeError
+    dcTypeIntersection dcTypeOption dcTypeResult dcTypeString
+    dcTypeUnion dcTypeView
+}.
 use std/formats/em3/diag:
     em3Span em3Diag em3DiagKind zeroSpan makeDiag
 }.
@@ -135,15 +140,17 @@ pub v/option/dc/primTypeDcByName l/u8/name
         return option/dc:some dc:f212.
     if eqIgnoreAsciiCase /name b"int" } return option/dc:some dc:f199.
     if eqIgnoreAsciiCase /name b"rat" } return option/dc:some dc:f345.
-    if eqIgnoreAsciiCase /name b"dc" } return option/dc:some dc:640.
-    if eqIgnoreAsciiCase /name b"dcs" } return option/dc:some dc:264.
+    if eqIgnoreAsciiCase /name b"dc"
+        return option/dc:some /dcTypeAtomDc.
+    if eqIgnoreAsciiCase /name b"dcs"
+        return option/dc:some /dcTypeString.
     if eqIgnoreAsciiCase /name b"s" } return option/dc:some dc:f484.
     if eqIgnoreAsciiCase /name b"error"
-        return option/dc:some dc:2676.
+        return option/dc:some /dcTypeError.
     if eqIgnoreAsciiCase /name b"view"
-        return option/dc:some dc:2677.
+        return option/dc:some /dcTypeView.
     if eqIgnoreAsciiCase /name b"cursor"
-        return option/dc:some dc:2678.
+        return option/dc:some /dcTypeCursor.
     option/dc:none.
 
 : Parses `tup: T1 T2 ... ::` starting after `tup` (`colonPos` = `:`).
@@ -247,7 +254,7 @@ v/parseRes/applyTypeArraySuffixes l/em3Token/toks u64/startPos
             case lBracket:
                 match kindAt /toks wrapAdd /cur u64:1
                     case rBracket:
-                        set /acc emitUnaryType dc:2576 /acc.
+                        set /acc emitUnaryType /dcStagelListType /acc.
                         set /cur wrapAdd /cur u64:2.
                     else set /moreArr false.
             else set /moreArr false.
@@ -279,16 +286,29 @@ v/parseRes/parseTypeAtom l/em3Token/toks u64/pos parseEnv/env
         case ident l/u8/name:
             if eqIgnoreAsciiCase /name b"l"
                 match
-                    tryParseUnaryTypeHead /toks /p dc:2576 false /env
+                    tryParseUnaryTypeHead /toks
+                        /p
+                        /dcStagelListType
+                        false
+                        /env
                     case some parseRes/r: return /r.
                     case none: nop.
             if eqIgnoreAsciiCase /name b"option"
                 match
-                    tryParseUnaryTypeHead /toks /p dc:2674 false /env
+                    tryParseUnaryTypeHead /toks
+                        /p
+                        /dcTypeOption
+                        false
+                        /env
                     case some parseRes/r: return /r.
                     case none: nop.
             if eqIgnoreAsciiCase /name b"result"
-                match tryParseUnaryTypeHead /toks /p dc:2675 true /env
+                match
+                    tryParseUnaryTypeHead /toks
+                        /p
+                        /dcTypeResult
+                        true
+                        /env
                     case some parseRes/r: return /r.
                     case none: nop.
             const u64/p1 wrapAdd /p u64:1.
@@ -331,7 +351,7 @@ v/parseRes/parseTypeConj l/em3Token/toks u64/pos parseEnv/env
                                 return parseRes:err /d.
                             case ok parseStep/rhs:
                                 set /acc
-                                    emitBinType dc:300
+                                    emitBinType /dcTypeUnion
                                         /acc
                                         field /rhs code:.
                                 set /cur field /rhs nextPos:.
@@ -360,7 +380,7 @@ pub v/parseRes/parseTypeAt l/em3Token/toks u64/pos parseEnv/env
                                 return parseRes:err /d.
                             case ok parseStep/rhs:
                                 set /acc
-                                    emitBinType dc:516
+                                    emitBinType /dcTypeIntersection
                                         /acc
                                         field /rhs code:.
                                 set /cur field /rhs nextPos:.
@@ -383,7 +403,8 @@ pub v/parseRes/parseOptionalThrows l/em3Token/toks u64/pos dcs/retTy
                     case ok parseStep/errTy:
                         parseRes:ok
                             structNew parseStep:
-                                code: emitUnaryType dc:2675 /retTy
+                                code:
+                                    emitUnaryType /dcTypeResult /retTy
                                 nextPos: field /errTy nextPos:
                             }.
             else

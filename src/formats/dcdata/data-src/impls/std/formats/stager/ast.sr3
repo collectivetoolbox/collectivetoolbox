@@ -23,6 +23,23 @@
 : definitions for the in-graph StageR 3 decoder, formatter, validator,
 : and graph canonicalizer (`std/formats/stager/ast`).
 ns std/formats/stager/ast.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcAddOp dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcByteLenOp
+    dcClzOp dcCtzOp dcDcFromU128Op dcDcsFromSOp dcDivOp
+    dcEnclosingRoutine dcEqOp dcGeOp dcGtOp dcLeOp dcLogicalAndOp
+    dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp dcMulOp dcNeOp
+    dcNegOp dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp
+    dcPopcntOp dcRemOp dcRequestHostCapabilityOp dcResultIsErrOp
+    dcResultIsOkOp dcRotlOp dcRotrOp dcSFromDcsOp dcSelfReference
+    dcSeqConcatOp dcSeqExplodeOp dcSeqGetOp dcSeqImplodeOp dcSeqLenOp
+    dcSeqSliceOp dcShlOp dcShrOp dcStagelBufExtend dcStagelBufFill
+    dcStagelBufFreeze dcStagelBufPush dcStagelBufSet dcSubOp
+    dcTotalAddOp dcTotalBufSetOp dcTotalDivOp dcTotalModOp
+    dcTotalMulOp dcTotalNegOp dcTotalSeqGetOp dcTotalSeqSliceOp
+    dcTotalShlOp dcTotalShrOp dcTotalSubOp dcTotalTruncRemOp
+    dcU128FromDcOp dcUnwrapOrOp dcWrapAddOp dcWrapMulOp dcWrapSubOp
+}.
 use std/dcs: cat formatDcShorthand }.
 
 : 1-based `(line, col)` source or Token-Dc span.
@@ -528,7 +545,7 @@ pub v/b/isValidSrErrorKeyword s/kw
 : `Dc 599`.
 : @dc l8590017727
 pub v/b/isEnclosingRoutineTokenDc dc/c
-    or eq /c dc:2242 } eq /c dc:599.
+    or eq /c /dcEnclosingRoutine } eq /c /dcSelfReference.
 
 : Formats a non-negative `int` as decimal `s`.
 : @dc l8590017728
@@ -695,25 +712,42 @@ pub v/s/formatSrType srType/ty
 : or `none` if `sid` is not a unary operator.
 : @dc l8590017735
 pub v/option/s/unaryKeywordFromSid u32/sid
-    if or eq /sid u32:2517 } eq /sid u32:2559
+    if
+        or
+            eq /sid dcShortId /dcNegOp
+            eq /sid dcShortId /dcTotalNegOp
         return option/s:some "neg".
-    if eq /sid u32:2524 } return option/s:some "bitNot".
-    if eq /sid u32:2532 } return option/s:some "not".
-    if eq /sid u32:2529 } return option/s:some "clz".
-    if eq /sid u32:2530 } return option/s:some "ctz".
-    if eq /sid u32:2531 } return option/s:some "popcnt".
-    if eq /sid u32:2543 } return option/s:some "len".
-    if eq /sid u32:2585 } return option/s:some "bufFreeze".
-    if eq /sid u32:2566 } return option/s:some "isSome".
-    if eq /sid u32:2567 } return option/s:some "isNone".
-    if eq /sid u32:2568 } return option/s:some "isOk".
-    if eq /sid u32:2569 } return option/s:some "isErr".
-    if eq /sid u32:2572 } return option/s:some "byteLen".
-    if eq /sid u32:2610 } return option/s:some "dcFromU128".
-    if eq /sid u32:2611 } return option/s:some "u128FromDc".
-    if eq /sid u32:2612 } return option/s:some "dcsFromS".
-    if eq /sid u32:2613 } return option/s:some "sFromDcs".
-    if eq /sid u32:2616 } return option/s:some "requestCapability".
+    if eq /sid dcShortId /dcBitNotOp
+        return option/s:some "bitNot".
+    if eq /sid dcShortId /dcLogicalNotOp
+        return option/s:some "not".
+    if eq /sid dcShortId /dcClzOp } } return option/s:some "clz".
+    if eq /sid dcShortId /dcCtzOp } } return option/s:some "ctz".
+    if eq /sid dcShortId /dcPopcntOp
+        return option/s:some "popcnt".
+    if eq /sid dcShortId /dcSeqLenOp } } return option/s:some "len".
+    if eq /sid dcShortId /dcStagelBufFreeze
+        return option/s:some "bufFreeze".
+    if eq /sid dcShortId /dcOptionIsSomeOp
+        return option/s:some "isSome".
+    if eq /sid dcShortId /dcOptionIsNoneOp
+        return option/s:some "isNone".
+    if eq /sid dcShortId /dcResultIsOkOp
+        return option/s:some "isOk".
+    if eq /sid dcShortId /dcResultIsErrOp
+        return option/s:some "isErr".
+    if eq /sid dcShortId /dcByteLenOp
+        return option/s:some "byteLen".
+    if eq /sid dcShortId /dcDcFromU128Op
+        return option/s:some "dcFromU128".
+    if eq /sid dcShortId /dcU128FromDcOp
+        return option/s:some "u128FromDc".
+    if eq /sid dcShortId /dcDcsFromSOp
+        return option/s:some "dcsFromS".
+    if eq /sid dcShortId /dcSFromDcsOp
+        return option/s:some "sFromDcs".
+    if eq /sid dcShortId /dcRequestHostCapabilityOp
+        return option/s:some "requestCapability".
     option/s:none.
 
 : Maps a binary operator Short Dc ID (`auxU32`) to its surface
@@ -721,48 +755,85 @@ pub v/option/s/unaryKeywordFromSid u32/sid
 : or `none` if `sid` is not a binary operator.
 : @dc l8590017736
 pub v/option/s/binaryKeywordFromSid u32/sid
-    if or eq /sid u32:2512 } eq /sid u32:2553
+    if
+        or
+            eq /sid dcShortId /dcAddOp
+            eq /sid dcShortId /dcTotalAddOp
         return option/s:some "add".
-    if or eq /sid u32:2513 } eq /sid u32:2554
+    if
+        or
+            eq /sid dcShortId /dcSubOp
+            eq /sid dcShortId /dcTotalSubOp
         return option/s:some "sub".
-    if or eq /sid u32:2514 } eq /sid u32:2555
+    if
+        or
+            eq /sid dcShortId /dcMulOp
+            eq /sid dcShortId /dcTotalMulOp
         return option/s:some "mul".
-    if or eq /sid u32:2515 } eq /sid u32:2556
+    if
+        or
+            eq /sid dcShortId /dcDivOp
+            eq /sid dcShortId /dcTotalDivOp
         return option/s:some "div".
-    if eq /sid u32:2516 } return option/s:some "rem".
-    if eq /sid u32:2557 } return option/s:some "mod".
-    if eq /sid u32:2558 } return option/s:some "truncRem".
-    if eq /sid u32:2518 } return option/s:some "wrapAdd".
-    if eq /sid u32:2519 } return option/s:some "wrapSub".
-    if eq /sid u32:2520 } return option/s:some "wrapMul".
-    if eq /sid u32:2521 } return option/s:some "bitAnd".
-    if eq /sid u32:2522 } return option/s:some "bitOr".
-    if eq /sid u32:2523 } return option/s:some "bitXor".
-    if or eq /sid u32:2525 } eq /sid u32:2560
+    if eq /sid dcShortId /dcRemOp } } return option/s:some "rem".
+    if eq /sid dcShortId /dcTotalModOp } } return option/s:some "mod".
+    if eq /sid dcShortId /dcTotalTruncRemOp
+        return option/s:some "truncRem".
+    if eq /sid dcShortId /dcWrapAddOp
+        return option/s:some "wrapAdd".
+    if eq /sid dcShortId /dcWrapSubOp
+        return option/s:some "wrapSub".
+    if eq /sid dcShortId /dcWrapMulOp
+        return option/s:some "wrapMul".
+    if eq /sid dcShortId /dcBitAndOp
+        return option/s:some "bitAnd".
+    if eq /sid dcShortId /dcBitOrOp } } return option/s:some "bitOr".
+    if eq /sid dcShortId /dcBitXorOp
+        return option/s:some "bitXor".
+    if
+        or
+            eq /sid dcShortId /dcShlOp
+            eq /sid dcShortId /dcTotalShlOp
         return option/s:some "shl".
-    if or eq /sid u32:2526 } eq /sid u32:2561
+    if
+        or
+            eq /sid dcShortId /dcShrOp
+            eq /sid dcShortId /dcTotalShrOp
         return option/s:some "shr".
-    if eq /sid u32:2527 } return option/s:some "rotl".
-    if eq /sid u32:2528 } return option/s:some "rotr".
-    if eq /sid u32:2533 } return option/s:some "and".
-    if eq /sid u32:2534 } return option/s:some "or".
-    if eq /sid u32:2535 } return option/s:some "eq".
-    if eq /sid u32:2536 } return option/s:some "ne".
-    if eq /sid u32:2537 } return option/s:some "lt".
-    if eq /sid u32:2538 } return option/s:some "le".
-    if eq /sid u32:2539 } return option/s:some "gt".
-    if eq /sid u32:2540 } return option/s:some "ge".
-    if or eq /sid u32:2544 } eq /sid u32:2563
+    if eq /sid dcShortId /dcRotlOp } } return option/s:some "rotl".
+    if eq /sid dcShortId /dcRotrOp } } return option/s:some "rotr".
+    if eq /sid dcShortId /dcLogicalAndOp
+        return option/s:some "and".
+    if eq /sid dcShortId /dcLogicalOrOp } } return option/s:some "or".
+    if eq /sid dcShortId /dcEqOp } } return option/s:some "eq".
+    if eq /sid dcShortId /dcNeOp } } return option/s:some "ne".
+    if eq /sid dcShortId /dcLtOp } } return option/s:some "lt".
+    if eq /sid dcShortId /dcLeOp } } return option/s:some "le".
+    if eq /sid dcShortId /dcGtOp } } return option/s:some "gt".
+    if eq /sid dcShortId /dcGeOp } } return option/s:some "ge".
+    if
+        or
+            eq /sid dcShortId /dcSeqGetOp
+            eq /sid dcShortId /dcTotalSeqGetOp
         return option/s:some "get".
-    if eq /sid u32:2546 } return option/s:some "concat".
-    if eq /sid u32:2581 } return option/s:some "bufFill".
-    if eq /sid u32:2582 } return option/s:some "bufPush".
-    if eq /sid u32:2583 } return option/s:some "bufExtend".
-    if eq /sid u32:2570 } return option/s:some "unwrapOr".
-    if eq /sid u32:2571 } return option/s:some "okOr".
-    if eq /sid u32:2609 } return option/s:some "makeRat".
-    if eq /sid u32:2614 } return option/s:some "explode".
-    if eq /sid u32:2615 } return option/s:some "implode".
+    if eq /sid dcShortId /dcSeqConcatOp
+        return option/s:some "concat".
+    if eq /sid dcShortId /dcStagelBufFill
+        return option/s:some "bufFill".
+    if eq /sid dcShortId /dcStagelBufPush
+        return option/s:some "bufPush".
+    if eq /sid dcShortId /dcStagelBufExtend
+        return option/s:some "bufExtend".
+    if eq /sid dcShortId /dcUnwrapOrOp
+        return option/s:some "unwrapOr".
+    if eq /sid dcShortId /dcOptionOkOrOp
+        return option/s:some "okOr".
+    if eq /sid dcShortId /dcMakeRatOp
+        return option/s:some "makeRat".
+    if eq /sid dcShortId /dcSeqExplodeOp
+        return option/s:some "explode".
+    if eq /sid dcShortId /dcSeqImplodeOp
+        return option/s:some "implode".
     option/s:none.
 
 : Maps a ternary operator Short Dc ID (`auxU32`) to its surface
@@ -770,9 +841,15 @@ pub v/option/s/binaryKeywordFromSid u32/sid
 : or `none` if `sid` is not a ternary operator.
 : @dc l8590017737
 pub v/option/s/ternaryKeywordFromSid u32/sid
-    if or eq /sid u32:2545 } eq /sid u32:2564
+    if
+        or
+            eq /sid dcShortId /dcSeqSliceOp
+            eq /sid dcShortId /dcTotalSeqSliceOp
         return option/s:some "slice".
-    if or eq /sid u32:2584 } eq /sid u32:2565
+    if
+        or
+            eq /sid dcShortId /dcStagelBufSet
+            eq /sid dcShortId /dcTotalBufSetOp
         return option/s:some "bufSet".
     option/s:none.
 
@@ -780,7 +857,9 @@ pub v/option/s/ternaryKeywordFromSid u32/sid
 : Dc.
 : @dc l8590017738
 pub v/b/isStageRUnaryOpSid u32/sid
-    and ne /sid u32:2517 } isSome unaryKeywordFromSid /sid.
+    and
+        ne /sid dcShortId /dcNegOp
+        isSome unaryKeywordFromSid /sid.
 
 : Returns `true` iff `sid` is a StageR-allowed binary operator Short
 : Dc.
@@ -789,37 +868,45 @@ pub v/b/isStageRBinaryOpSid u32/sid
     and
         not
             or
-                eq /sid u32:2512
+                eq /sid dcShortId /dcAddOp
                 or
-                    eq /sid u32:2513
+                    eq /sid dcShortId /dcSubOp
                     or
-                        eq /sid u32:2514
+                        eq /sid dcShortId /dcMulOp
                         or
-                            eq /sid u32:2515
+                            eq /sid dcShortId /dcDivOp
                             or
-                                eq /sid u32:2516
+                                eq /sid dcShortId /dcRemOp
                                 or
-                                    eq /sid u32:2525
+                                    eq /sid dcShortId /dcShlOp
                                     or
-                                        eq /sid u32:2526
-                                        eq /sid u32:2544
+                                        eq /sid dcShortId /dcShrOp
+                                        eq /sid dcShortId /dcSeqGetOp
         isSome binaryKeywordFromSid /sid.
 
 : Returns `true` iff `sid` is a StageR-allowed ternary operator Short
 : Dc.
 : @dc l8590017740
 pub v/b/isStageRTernaryOpSid u32/sid
-    or eq /sid u32:2564 } eq /sid u32:2565.
+    or
+        eq /sid dcShortId /dcTotalSeqSliceOp
+        eq /sid dcShortId /dcTotalBufSetOp.
 
 : Returns `true` iff `sid` is a StageR 3-only unary operator Short Dc
 : (`UnaryOp::dialect_restriction == Some(StageR3)`).
 : @dc l8590017741
 pub v/b/isStageROnlyUnaryOpSid u32/sid
     or
-        or eq /sid u32:2559 } eq /sid u32:2572
         or
-            and ge /sid u32:2566 } le /sid u32:2569
-            and ge /sid u32:2610 } le /sid u32:2613.
+            eq /sid dcShortId /dcTotalNegOp
+            eq /sid dcShortId /dcByteLenOp
+        or
+            and
+                ge /sid dcShortId /dcOptionIsSomeOp
+                le /sid dcShortId /dcResultIsErrOp
+            and
+                ge /sid dcShortId /dcDcFromU128Op
+                le /sid dcShortId /dcSFromDcsOp.
 
 : Returns `true` iff `sid` is a StageR 3-only binary operator Short Dc
 : (`BinaryOp::dialect_restriction == Some(StageR3)`).
@@ -827,12 +914,20 @@ pub v/b/isStageROnlyUnaryOpSid u32/sid
 pub v/b/isStageROnlyBinaryOpSid u32/sid
     or
         or
-            and ge /sid u32:2553 } le /sid u32:2558
-            or eq /sid u32:2560 } eq /sid u32:2561
+            and
+                ge /sid dcShortId /dcTotalAddOp
+                le /sid dcShortId /dcTotalTruncRemOp
+            or
+                eq /sid dcShortId /dcTotalShlOp
+                eq /sid dcShortId /dcTotalShrOp
         or
             or
-                eq /sid u32:2563
-                or eq /sid u32:2570 } eq /sid u32:2571
+                eq /sid dcShortId /dcTotalSeqGetOp
+                or
+                    eq /sid dcShortId /dcUnwrapOrOp
+                    eq /sid dcShortId /dcOptionOkOrOp
             or
-                eq /sid u32:2609
-                or eq /sid u32:2614 } eq /sid u32:2615.
+                eq /sid dcShortId /dcMakeRatOp
+                or
+                    eq /sid dcShortId /dcSeqExplodeOp
+                    eq /sid dcShortId /dcSeqImplodeOp.

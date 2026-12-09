@@ -26,6 +26,16 @@
 : and Stage 1 `may_fault` propagation for `std/formats/stager`
 : (`std/formats/stager/validator_flow`).
 ns std/formats/stager/validator_flow.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcBitNotOp dcClzOp dcCtzOp dcLogicalNotOp dcMakeRatOp dcNegOp
+    dcOptionOkOrOp dcPopcntOp dcRequestHostCapabilityOp dcSeqExplodeOp
+    dcSeqImplodeOp dcSeqLenOp dcSeqSliceOp dcStagelBufExtend
+    dcStagelBufFill dcStagelBufFreeze dcStagelBufPush dcStagelBufSet
+    dcTotalAddOp dcTotalBufSetOp dcTotalDivOp dcTotalModOp
+    dcTotalMulOp dcTotalSeqGetOp dcTotalShlOp dcTotalShrOp
+    dcTotalSubOp dcTotalTruncRemOp dcUnwrapOrOp
+}.
 use std/dcs: cat }.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srTypeKind srType srIntLit srParam
@@ -417,22 +427,22 @@ pub v/b/unarySidAllowedIn u32/sid b/isStageR
         isStageRUnaryOpSid /sid.
     else
         or
-            eq /sid u32:2517
             or
-                eq /sid u32:2524
                 or
-                    eq /sid u32:2532
+                    eq /sid dcShortId /dcNegOp
+                    eq /sid dcShortId /dcBitNotOp
+                or
+                    eq /sid dcShortId /dcLogicalNotOp
+                    eq /sid dcShortId /dcClzOp
+            or
+                or
+                    eq /sid dcShortId /dcCtzOp
+                    eq /sid dcShortId /dcPopcntOp
+                or
+                    eq /sid dcShortId /dcSeqLenOp
                     or
-                        eq /sid u32:2529
-                        or
-                            eq /sid u32:2530
-                            or
-                                eq /sid u32:2531
-                                or
-                                    eq /sid u32:2543
-                                    or
-                                        eq /sid u32:2585
-                                        eq /sid u32:2616.
+                        eq /sid dcShortId /dcStagelBufFreeze
+                        eq /sid dcShortId /dcRequestHostCapabilityOp.
 
 : Returns `true` iff binary operator `sid` is allowed in `isStageR`.
 : @dc l8590018083
@@ -442,18 +452,32 @@ pub v/b/binarySidAllowedIn u32/sid b/isStageR
     else
         const b/srTotArith
             or
-                or eq /sid u32:2553 } eq /sid u32:2554
                 or
-                    or eq /sid u32:2555 } eq /sid u32:2556
-                    or eq /sid u32:2557 } eq /sid u32:2558.
+                    eq /sid dcShortId /dcTotalAddOp
+                    eq /sid dcShortId /dcTotalSubOp
+                or
+                    or
+                        eq /sid dcShortId /dcTotalMulOp
+                        eq /sid dcShortId /dcTotalDivOp
+                    or
+                        eq /sid dcShortId /dcTotalModOp
+                        eq /sid dcShortId /dcTotalTruncRemOp.
         const b/srTotOther
             or
                 or
-                    or eq /sid u32:2560 } eq /sid u32:2561
-                    or eq /sid u32:2563 } eq /sid u32:2570
+                    or
+                        eq /sid dcShortId /dcTotalShlOp
+                        eq /sid dcShortId /dcTotalShrOp
+                    or
+                        eq /sid dcShortId /dcTotalSeqGetOp
+                        eq /sid dcShortId /dcUnwrapOrOp
                 or
-                    or eq /sid u32:2571 } eq /sid u32:2609
-                    or eq /sid u32:2614 } eq /sid u32:2615.
+                    or
+                        eq /sid dcShortId /dcOptionOkOrOp
+                        eq /sid dcShortId /dcMakeRatOp
+                    or
+                        eq /sid dcShortId /dcSeqExplodeOp
+                        eq /sid dcShortId /dcSeqImplodeOp.
         if or /srTotArith /srTotOther } return false.
         isSome binaryKeywordFromSid /sid.
 
@@ -463,21 +487,25 @@ pub v/b/ternarySidAllowedIn u32/sid b/isStageR
     if /isStageR
         isStageRTernaryOpSid /sid.
     else
-        or eq /sid u32:2545 } eq /sid u32:2584.
+        or
+            eq /sid dcShortId /dcSeqSliceOp
+            eq /sid dcShortId /dcStagelBufSet.
 
 : Returns `true` iff operator `sid` mutates, allocates, or freezes a
 : `buf/T`.
 : @dc l8590018085
 v/b/isImperativeBufOpSid u32/sid
     or
-        eq /sid u32:2581
+        eq /sid dcShortId /dcStagelBufFill
         or
-            eq /sid u32:2582
+            eq /sid dcShortId /dcStagelBufPush
             or
-                eq /sid u32:2583
+                eq /sid dcShortId /dcStagelBufExtend
                 or
-                    eq /sid u32:2584
-                    or eq /sid u32:2585 } eq /sid u32:2565.
+                    eq /sid dcShortId /dcStagelBufSet
+                    or
+                        eq /sid dcShortId /dcStagelBufFreeze
+                        eq /sid dcShortId /dcTotalBufSetOp.
 
 : Collects identifier and `dc` value dependencies referenced by
 : `expr`.

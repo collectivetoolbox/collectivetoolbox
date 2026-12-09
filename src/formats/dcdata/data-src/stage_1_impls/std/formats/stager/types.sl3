@@ -28,6 +28,22 @@ use std/bytes: explode implode }.
 use std/dctf:
     dcVal dcNew dcShort dcFormat dcShortId tokAtomDc tokIdent
 }.
+use std/dc:
+    dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcByteLenOp dcClzOp
+    dcCtzOp dcDcFromU128Op dcDcsFromSOp dcEqOp dcGeOp dcGtOp dcLeOp
+    dcLogicalAndOp dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp
+    dcNeOp dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp
+    dcOptionalAbsent dcPopcntOp dcRequestHostCapabilityOp
+    dcResultIsErrOp dcResultIsOkOp dcRotlOp dcRotrOp dcSFromDcsOp
+    dcSeqConcatOp dcSeqExplodeOp dcSeqImplodeOp dcSeqLenOp
+    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
+    dcStagelBufPush dcTotalAddOp dcTotalBufSetOp dcTotalDivOp
+    dcTotalModOp dcTotalMulOp dcTotalNegOp dcTotalSeqGetOp
+    dcTotalSeqSliceOp dcTotalShlOp dcTotalShrOp dcTotalSubOp
+    dcTotalTruncRemOp dcTypeAtomDc dcTypeCursor dcTypeError
+    dcTypeNominal dcTypeResult dcTypeString dcTypeView dcTypedValueRef
+    dcU128FromDcOp dcUnwrapOrOp dcWrapAddOp dcWrapMulOp dcWrapSubOp
+}.
 use std/formats/stagel/chars:
     findByte stripPrefixBytes stripSuffixBytes fmtSpan isValidIdent
     checkValidIdent checkRoutineDeclIdent parseDcShorthand
@@ -59,8 +75,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
             tupNew:
                 true
                 l/dcVal:
-                    structNew dcVal: u64:1116787 u64:0 }
-                    structNew dcVal: u64:2228708 u64:0 }
+                    /dcTypeResult structNew dcVal: u64:2228708 u64:0 }
                 }
                 b""
             }
@@ -100,17 +115,17 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
         if eq /head b"never"
             return tupNew: true l/dcVal: dcFormat u32:1426 } } b"" }.
         if eq /head b"dc"
-            return tupNew: true l/dcVal: dcShort u32:640 } } b"" }.
+            return tupNew: true l/dcVal: /dcTypeAtomDc } b"" }.
         if eq /head b"dcs"
-            return tupNew: true l/dcVal: dcShort u32:264 } } b"" }.
+            return tupNew: true l/dcVal: /dcTypeString } b"" }.
         if eq /head b"s"
             return tupNew: true l/dcVal: dcFormat u32:484 } } b"" }.
         if eq /head b"error"
-            return tupNew: true l/dcVal: dcShort u32:2676 } } b"" }.
+            return tupNew: true l/dcVal: /dcTypeError } b"" }.
         if eq /head b"view"
-            return tupNew: true l/dcVal: dcShort u32:2677 } } b"" }.
+            return tupNew: true l/dcVal: /dcTypeView } b"" }.
         if eq /head b"cursor"
-            return tupNew: true l/dcVal: dcShort u32:2678 } } b"" }.
+            return tupNew: true l/dcVal: /dcTypeCursor } b"" }.
         if
             or
                 eq /head b"l"
@@ -162,7 +177,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
             tupNew:
                 true
                 concat
-                    l/dcVal: dcShort u32:2679 } }
+                    l/dcVal: /dcTypeNominal }
                     tokAtomDc field /sh u32:1
                 b""
             }.
@@ -835,7 +850,7 @@ pub v/tup: b l/dcVal l/u8 u64 l/u8 }/parseSr3OptTypedName
             return tupNew: false l/dcVal: } b"" /p0 /idErr }.
         return
             tupNew:
-                true l/dcVal: dcShort u32:316 } } /name
+                true l/dcVal: /dcOptionalAbsent } /name
                 add /p0 u64:1
                 b""
             }.
@@ -871,7 +886,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3ValueRefWord l/u8/word
             tupNew:
                 true
                 concat
-                    l/dcVal: dcShort u32:2202 } dcShort u32:316 } }
+                    l/dcVal: /dcTypedValueRef /dcOptionalAbsent }
                     tokAtomDc field /sh u32:1
                 b""
             }.
@@ -900,7 +915,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3ValueRefWord l/u8/word
             tupNew:
                 true
                 concat
-                    l/dcVal: dcShort u32:2202 } dcShort u32:316 } }
+                    l/dcVal: /dcTypedValueRef /dcOptionalAbsent }
                     tokIdent /name
                 b""
             }.
@@ -922,9 +937,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3ValueRefWord l/u8/word
             tupNew:
                 true
                 concat
-                    concat
-                        l/dcVal: dcShort u32:2202 } }
-                        field /ty u32:1
+                    concat l/dcVal: /dcTypedValueRef } field /ty u32:1
                     tokAtomDc field /sh u32:1
                 b""
             }.
@@ -935,7 +948,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3ValueRefWord l/u8/word
     tupNew:
         true
         concat
-            concat l/dcVal: dcShort u32:2202 } } field /tn u32:1
+            concat l/dcVal: /dcTypedValueRef } field /tn u32:1
             tokIdent field /tn u32:2
         b""
     }.
@@ -1280,79 +1293,74 @@ pub v/b/isForbiddenStageLPartialOp l/u8/word
 : @dc l8590017664
 pub v/tup: b dcVal }/matchSr3UnaryOp l/u8/word
     const dcVal/z dcNew u64:0 u64:0.
-    if eq /word b"neg" } return tupNew: true dcShort u32:2559 } }.
-    if eq /word b"bitNot" } return tupNew: true dcShort u32:2524 } }.
-    if eq /word b"not" } return tupNew: true dcShort u32:2532 } }.
-    if eq /word b"clz" } return tupNew: true dcShort u32:2529 } }.
-    if eq /word b"ctz" } return tupNew: true dcShort u32:2530 } }.
-    if eq /word b"popcnt" } return tupNew: true dcShort u32:2531 } }.
-    if eq /word b"len" } return tupNew: true dcShort u32:2543 } }.
+    if eq /word b"neg" } return tupNew: true /dcTotalNegOp }.
+    if eq /word b"bitNot" } return tupNew: true /dcBitNotOp }.
+    if eq /word b"not" } return tupNew: true /dcLogicalNotOp }.
+    if eq /word b"clz" } return tupNew: true /dcClzOp }.
+    if eq /word b"ctz" } return tupNew: true /dcCtzOp }.
+    if eq /word b"popcnt" } return tupNew: true /dcPopcntOp }.
+    if eq /word b"len" } return tupNew: true /dcSeqLenOp }.
     if eq /word b"bufFreeze"
-        return tupNew: true dcShort u32:2585 } }.
-    if eq /word b"isSome" } return tupNew: true dcShort u32:2566 } }.
-    if eq /word b"isNone" } return tupNew: true dcShort u32:2567 } }.
-    if eq /word b"isOk" } return tupNew: true dcShort u32:2568 } }.
-    if eq /word b"isErr" } return tupNew: true dcShort u32:2569 } }.
-    if eq /word b"byteLen" } return tupNew: true dcShort u32:2572 } }.
-    if eq /word b"dcFromU128"
-        return tupNew: true dcShort u32:2610 } }.
-    if eq /word b"u128FromDc"
-        return tupNew: true dcShort u32:2611 } }.
-    if eq /word b"dcsFromS"
-        return tupNew: true dcShort u32:2612 } }.
-    if eq /word b"sFromDcs"
-        return tupNew: true dcShort u32:2613 } }.
+        return tupNew: true /dcStagelBufFreeze }.
+    if eq /word b"isSome" } return tupNew: true /dcOptionIsSomeOp }.
+    if eq /word b"isNone" } return tupNew: true /dcOptionIsNoneOp }.
+    if eq /word b"isOk" } return tupNew: true /dcResultIsOkOp }.
+    if eq /word b"isErr" } return tupNew: true /dcResultIsErrOp }.
+    if eq /word b"byteLen" } return tupNew: true /dcByteLenOp }.
+    if eq /word b"dcFromU128" } return tupNew: true /dcDcFromU128Op }.
+    if eq /word b"u128FromDc" } return tupNew: true /dcU128FromDcOp }.
+    if eq /word b"dcsFromS" } return tupNew: true /dcDcsFromSOp }.
+    if eq /word b"sFromDcs" } return tupNew: true /dcSFromDcsOp }.
     if eq /word b"requestCapability"
-        return tupNew: true dcShort u32:2616 } }.
+        return tupNew: true /dcRequestHostCapabilityOp }.
     tupNew: false /z }.
 
 : Matches StageR 3 binary built-in operators -> `(matched, opDc)`.
 : @dc l8590017665
 pub v/tup: b dcVal }/matchSr3BinaryOp l/u8/word
     const dcVal/z dcNew u64:0 u64:0.
-    if eq /word b"add" } return tupNew: true dcShort u32:2553 } }.
-    if eq /word b"sub" } return tupNew: true dcShort u32:2554 } }.
-    if eq /word b"mul" } return tupNew: true dcShort u32:2555 } }.
-    if eq /word b"div" } return tupNew: true dcShort u32:2556 } }.
-    if eq /word b"mod" } return tupNew: true dcShort u32:2557 } }.
+    if eq /word b"add" } return tupNew: true /dcTotalAddOp }.
+    if eq /word b"sub" } return tupNew: true /dcTotalSubOp }.
+    if eq /word b"mul" } return tupNew: true /dcTotalMulOp }.
+    if eq /word b"div" } return tupNew: true /dcTotalDivOp }.
+    if eq /word b"mod" } return tupNew: true /dcTotalModOp }.
     if eq /word b"truncRem"
-        return tupNew: true dcShort u32:2558 } }.
-    if eq /word b"wrapAdd" } return tupNew: true dcShort u32:2518 } }.
-    if eq /word b"wrapSub" } return tupNew: true dcShort u32:2519 } }.
-    if eq /word b"wrapMul" } return tupNew: true dcShort u32:2520 } }.
-    if eq /word b"bitAnd" } return tupNew: true dcShort u32:2521 } }.
-    if eq /word b"bitOr" } return tupNew: true dcShort u32:2522 } }.
-    if eq /word b"bitXor" } return tupNew: true dcShort u32:2523 } }.
-    if eq /word b"shl" } return tupNew: true dcShort u32:2560 } }.
-    if eq /word b"shr" } return tupNew: true dcShort u32:2561 } }.
-    if eq /word b"rotl" } return tupNew: true dcShort u32:2527 } }.
-    if eq /word b"rotr" } return tupNew: true dcShort u32:2528 } }.
-    if eq /word b"and" } return tupNew: true dcShort u32:2533 } }.
-    if eq /word b"or" } return tupNew: true dcShort u32:2534 } }.
-    if eq /word b"eq" } return tupNew: true dcShort u32:2535 } }.
-    if eq /word b"ne" } return tupNew: true dcShort u32:2536 } }.
-    if eq /word b"lt" } return tupNew: true dcShort u32:2537 } }.
-    if eq /word b"le" } return tupNew: true dcShort u32:2538 } }.
-    if eq /word b"gt" } return tupNew: true dcShort u32:2539 } }.
-    if eq /word b"ge" } return tupNew: true dcShort u32:2540 } }.
-    if eq /word b"get" } return tupNew: true dcShort u32:2563 } }.
-    if eq /word b"concat" } return tupNew: true dcShort u32:2546 } }.
-    if eq /word b"bufFill" } return tupNew: true dcShort u32:2581 } }.
-    if eq /word b"bufPush" } return tupNew: true dcShort u32:2582 } }.
+        return tupNew: true /dcTotalTruncRemOp }.
+    if eq /word b"wrapAdd" } return tupNew: true /dcWrapAddOp }.
+    if eq /word b"wrapSub" } return tupNew: true /dcWrapSubOp }.
+    if eq /word b"wrapMul" } return tupNew: true /dcWrapMulOp }.
+    if eq /word b"bitAnd" } return tupNew: true /dcBitAndOp }.
+    if eq /word b"bitOr" } return tupNew: true /dcBitOrOp }.
+    if eq /word b"bitXor" } return tupNew: true /dcBitXorOp }.
+    if eq /word b"shl" } return tupNew: true /dcTotalShlOp }.
+    if eq /word b"shr" } return tupNew: true /dcTotalShrOp }.
+    if eq /word b"rotl" } return tupNew: true /dcRotlOp }.
+    if eq /word b"rotr" } return tupNew: true /dcRotrOp }.
+    if eq /word b"and" } return tupNew: true /dcLogicalAndOp }.
+    if eq /word b"or" } return tupNew: true /dcLogicalOrOp }.
+    if eq /word b"eq" } return tupNew: true /dcEqOp }.
+    if eq /word b"ne" } return tupNew: true /dcNeOp }.
+    if eq /word b"lt" } return tupNew: true /dcLtOp }.
+    if eq /word b"le" } return tupNew: true /dcLeOp }.
+    if eq /word b"gt" } return tupNew: true /dcGtOp }.
+    if eq /word b"ge" } return tupNew: true /dcGeOp }.
+    if eq /word b"get" } return tupNew: true /dcTotalSeqGetOp }.
+    if eq /word b"concat" } return tupNew: true /dcSeqConcatOp }.
+    if eq /word b"bufFill" } return tupNew: true /dcStagelBufFill }.
+    if eq /word b"bufPush" } return tupNew: true /dcStagelBufPush }.
     if eq /word b"bufExtend"
-        return tupNew: true dcShort u32:2583 } }.
-    if eq /word b"unwrapOr"
-        return tupNew: true dcShort u32:2570 } }.
-    if eq /word b"okOr" } return tupNew: true dcShort u32:2571 } }.
-    if eq /word b"makeRat" } return tupNew: true dcShort u32:2609 } }.
-    if eq /word b"explode" } return tupNew: true dcShort u32:2614 } }.
-    if eq /word b"implode" } return tupNew: true dcShort u32:2615 } }.
+        return tupNew: true /dcStagelBufExtend }.
+    if eq /word b"unwrapOr" } return tupNew: true /dcUnwrapOrOp }.
+    if eq /word b"okOr" } return tupNew: true /dcOptionOkOrOp }.
+    if eq /word b"makeRat" } return tupNew: true /dcMakeRatOp }.
+    if eq /word b"explode" } return tupNew: true /dcSeqExplodeOp }.
+    if eq /word b"implode" } return tupNew: true /dcSeqImplodeOp }.
     tupNew: false /z }.
 
 : Matches StageR 3 ternary built-in operators -> `(matched, opDc)`.
 : @dc l8590017666
 pub v/tup: b dcVal }/matchSr3TernaryOp l/u8/word
     const dcVal/z dcNew u64:0 u64:0.
-    if eq /word b"slice" } return tupNew: true dcShort u32:2564 } }.
-    if eq /word b"bufSet" } return tupNew: true dcShort u32:2565 } }.
+    if eq /word b"slice" } return tupNew: true /dcTotalSeqSliceOp }.
+    if eq /word b"bufSet" } return tupNew: true /dcTotalBufSetOp }.
     tupNew: false /z }.

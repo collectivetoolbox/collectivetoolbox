@@ -24,6 +24,12 @@
 : line-style verification for `std/formats/stager/format`
 : (`std/formats/stager/format_lit`).
 ns std/formats/stager/format_lit.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcBase64End dcBase64Start dcBeginNumber dcEndEncapsulationBinary
+    dcEndNumber dcEscape dcLangSay dcLocalNode dcNegative
+    dcStartEncapsulationBinary
+}.
 use std/dcs: cat formatDcShorthand dcShort }.
 use std/formats/stager/ast:
     srComment srSymTarget srUseItem srUseDecl formatSymTarget
@@ -165,19 +171,19 @@ v/l/dc/u8ToHex2Dcs u8/b
 : starting at `pos` in `dclist` (for `@L<id>@` local references).
 : @dc l8590017859
 v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
-    if ne shortSidAt /dclist /pos } u32:6
+    if ne shortSidAt /dclist /pos } dcShortId /dcBeginNumber
         return option/u128Step:none.
     let u64/cur wrapAdd /pos u64:1.
     if eq formatIdAt /dclist /cur } u32:199
         set /cur wrapAdd /cur u64:1.
-    if eq shortSidAt /dclist /cur } u32:11
+    if eq shortSidAt /dclist /cur } dcShortId /dcNegative
         return option/u128Step:none.
     const u64/n len /dclist.
     let u128/acc u128:0.
     let u64/digits u64:0.
     while lt /cur /n
         const u32/sid shortSidAt /dclist /cur.
-        if eq /sid u32:7
+        if eq /sid dcShortId /dcEndNumber
             if eq /digits u64:0 } return option/u128Step:none.
             return
                 option/u128Step:some
@@ -185,7 +191,10 @@ v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
                         val: /acc
                         nextPos: wrapAdd /cur u64:1
                     }.
-        if or lt /sid u32:127 } gt /sid u32:190
+        if
+            or
+                lt /sid dcShortId /dcBase64Start
+                gt /sid dcShortId /dcBase64End
             return option/u128Step:none.
         const u128/dig conv u128: wrapSub /sid u32:127.
         match mul /acc u128:64
@@ -224,7 +233,7 @@ pub v/l/dc/dcsToDctsChars l/dc/dclist
             else
                 bufPush /out /c.
             set /i wrapAdd /i u64:1.
-        elif eq /dcid u128:1114408
+        elif eq /dcid u128FromDc /dcLocalNode
             match tryReadDcNumberU128 /dclist wrapAdd /i u64:1
                 case some u128Step/ns:
                     bufPush /out dc:u40.
@@ -326,7 +335,7 @@ pub v/s/renderByteLiteral l/u8/bytes
 : @dc l8590017863
 pub v/s/renderDctsLiteral l/dc/value
     test
-        in l/dc: dc:u48 dc:u69 dc:u20 dc:u40 dc:256 }
+        in l/dc: dc:u48 dc:u69 dc:u20 dc:u40 /dcLangSay }
         out "/"Hi @@@@@@256@@/""
     const l/dc/dcts dcsToDctsChars /value.
     const l/dc/esc slashEscapeChars /dcts false.
@@ -347,14 +356,14 @@ pub v/result/l/l/dc/sAtomicUnits l/dc/chars
     while lt /idx /n
         const dc/ch okOr? get /chars /idx } error:invalidEncoding.
         const u32/sid shortSidAt /chars /idx.
-        if eq /sid u32:255
+        if eq /sid dcShortId /dcEscape
             const dc/esc
                 okOr?
                     get /chars wrapAdd /idx u64:1
                     error:invalidEncoding.
-            bufPush /units l/dc: dc:255 /esc }.
+            bufPush /units l/dc: /dcEscape /esc }.
             set /idx wrapAdd /idx u64:2.
-        elif eq /sid u32:203
+        elif eq /sid dcShortId /dcStartEncapsulationBinary
             const bytesStep/bs readBinaryBytes? /chars /idx.
             const u64/nextIdx field /bs nextPos:.
             const l/dc/frame
@@ -363,7 +372,7 @@ pub v/result/l/l/dc/sAtomicUnits l/dc/chars
                     error:invalidEncoding.
             bufPush /units /frame.
             set /idx /nextIdx.
-        elif eq /sid u32:204
+        elif eq /sid dcShortId /dcEndEncapsulationBinary
             return result/l/l/dc:err error:invalidEncoding.
         else
             bufPush /units l/dc: /ch }.

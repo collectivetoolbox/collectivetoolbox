@@ -22,6 +22,32 @@
 : Recursive Token-Dc expression rewriter and local placeholder type
 : inferrer (`lower_expr`) for Stage B EM3 -> StageR 3 lowering.
 ns std/formats/em3/lower_expr.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcAssignSet dcBeginCodeBlock dcBeginLiteral dcBeginMatch
+    dcBeginNamedStructValue dcBeginNumber dcBeginRoutineCall
+    dcBeginRoutineDecl dcBeginStagelList dcBitNotOp dcBitXorOp
+    dcBooleanFalse dcBooleanTrue dcBreakLoop dcByteLenOp dcClzOp
+    dcContinueLoop dcDcFromU128Op dcDeclareConst dcDeclareLet
+    dcEndCodeBlock dcEndMatch dcEndNamedStructValue dcEndRoutineCall
+    dcEndStagelList dcEnumVariantValue dcErrorTagValue dcEscape
+    dcForEach dcGeOp dcGetNamedFieldOp dcGetPositionalFieldOp
+    dcIfConditional dcLogicalAndOp dcLogicalNotOp dcMakeRatOp
+    dcMatchCaseArm dcNamedStructFieldInit dcNoOp dcOptionIsSomeOp
+    dcOptionNoneValue dcOptionOkOrOp dcOptionSomeValue
+    dcOptionalAbsent dcPropagateOp dcQuoteFollowingDcAsAtom
+    dcRequestHostCapabilityOp dcResultErrValue dcResultIsErrOp
+    dcResultOkValue dcReturnRoutine dcRotlOp dcRotrOp dcSFromDcsOp
+    dcSeqConcatOp dcSeqExplodeOp dcSeqImplodeOp dcSeqLenOp
+    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze dcStagelBufNew
+    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
+    dcTotalAddOp dcTotalBufSetOp dcTotalConvertOp dcTotalNegOp
+    dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalShlOp dcTotalShrOp
+    dcTotalTruncRemOp dcTypeAny dcTypeAtomDc dcTypeError dcTypeNominal
+    dcTypeOption dcTypeResult dcTypeStruct dcTypedValueRef
+    dcUnwrapNominalOp dcUnwrapOrOp dcWhileLoop dcWithNamedFieldOp
+    dcWithPositionalFieldOp dcWrapAddOp dcWrapNominalOp
+}.
 use std/formats/em3/diag: em3Diag em3DiagKind zeroSpan makeDiag }.
 use std/formats/em3/dc_emit: joinDcsChunks oneDc }.
 use std/formats/em3/lower_env:
@@ -66,56 +92,75 @@ pub v/exprOutRes/errExpr em3DiagKind/kind
 : Returns `true` iff `sid` is a 1-argument StageR built-in operator.
 : @dc l8590008530
 v/b/isUnaryOpSid u32/sid
-    or
-        eq /sid u32:2524
+    if eq /sid dcShortId /dcBitNotOp } } return true.
+    if
+        and
+            ge /sid dcShortId /dcClzOp
+            le /sid dcShortId /dcLogicalNotOp
+        return true.
+    if
         or
-            and ge /sid u32:2529 } le /sid u32:2532
-            or
-                eq /sid u32:2543
-                or
-                    eq /sid u32:2559
-                    or
-                        and ge /sid u32:2566 } le /sid u32:2569
-                        or
-                            eq /sid u32:2572
-                            or
-                                eq /sid u32:2585
-                                or
-                                    and
-                                        ge /sid u32:2610
-                                        le /sid u32:2613
-                                    eq /sid u32:2616.
+            eq /sid dcShortId /dcSeqLenOp
+            eq /sid dcShortId /dcTotalNegOp
+        return true.
+    if
+        and
+            ge /sid dcShortId /dcOptionIsSomeOp
+            le /sid dcShortId /dcResultIsErrOp
+        return true.
+    if
+        or
+            eq /sid dcShortId /dcByteLenOp
+            eq /sid dcShortId /dcStagelBufFreeze
+        return true.
+    or
+        and
+            ge /sid dcShortId /dcDcFromU128Op
+            le /sid dcShortId /dcSFromDcsOp
+        eq /sid dcShortId /dcRequestHostCapabilityOp.
 
 : Returns `true` iff `sid` is a 2-argument StageR built-in operator.
 : @dc l8590008531
 v/b/isBinaryOpSid u32/sid
+    if
+        and
+            ge /sid dcShortId /dcWrapAddOp
+            le /sid dcShortId /dcBitXorOp
+        return true.
+    if and ge /sid dcShortId /dcRotlOp } } le /sid dcShortId /dcRotrOp
+        return true.
+    if
+        and
+            ge /sid dcShortId /dcLogicalAndOp
+            le /sid dcShortId /dcGeOp
+        return true.
+    if eq /sid dcShortId /dcSeqConcatOp } } return true.
+    if
+        and
+            ge /sid dcShortId /dcTotalAddOp
+            le /sid dcShortId /dcTotalTruncRemOp
+        return true.
+    if
+        and
+            ge /sid dcShortId /dcTotalShlOp
+            le /sid dcShortId /dcTotalShrOp
+        return true.
+    if eq /sid dcShortId /dcTotalSeqGetOp } } return true.
+    if
+        and
+            ge /sid dcShortId /dcUnwrapOrOp
+            le /sid dcShortId /dcOptionOkOrOp
+        return true.
+    if
+        and
+            ge /sid dcShortId /dcStagelBufFill
+            le /sid dcShortId /dcStagelBufExtend
+        return true.
     or
-        and ge /sid u32:2518 } le /sid u32:2523
-        or
-            and ge /sid u32:2527 } le /sid u32:2528
-            or
-                and ge /sid u32:2533 } le /sid u32:2540
-                or
-                    eq /sid u32:2546
-                    or
-                        and ge /sid u32:2553 } le /sid u32:2558
-                        or
-                            and ge /sid u32:2560 } le /sid u32:2561
-                            or
-                                eq /sid u32:2563
-                                or
-                                    and
-                                        ge /sid u32:2570
-                                        le /sid u32:2571
-                                    or
-                                        and
-                                            ge /sid u32:2581
-                                            le /sid u32:2583
-                                        or
-                                            eq /sid u32:2609
-                                            and
-                                                ge /sid u32:2614
-                                                le /sid u32:2615.
+        eq /sid dcShortId /dcMakeRatOp
+        and
+            ge /sid dcShortId /dcSeqExplodeOp
+            le /sid dcShortId /dcSeqImplodeOp.
 
 : Copies a raw escaped or binary frame starting at `p` through
 : unescaped `closeSid`.
@@ -138,9 +183,9 @@ v/option/identAtStep/sliceEscapedFrame l/dc/toks u64/p u32/closeSid
                         rawSym: /raw
                         nextPos: /endP
                     }.
-        elif eq /sid u32:255
+        elif eq /sid dcShortId /dcEscape
             set /i wrapAdd /i u64:2.
-        elif eq /sid u32:2239
+        elif eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             if eq shortAt /toks wrapAdd /i u64:1 } } u32:255
                 set /i wrapAdd /i u64:3.
             else
@@ -205,12 +250,12 @@ v/exprOutRes/lowerListExpr l/dc/toks u64/next lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2578
+                oneDc /dcBeginStagelList
                 /elemTy
                 joinDcsChunks bufFreeze /elCodes
-                oneDc dc:2579
+                oneDc /dcEndStagelList
             }
-        concat oneDc dc:2576 } /elemTy
+        concat oneDc /dcStagelListType } /elemTy
         /env
         /cur.
 
@@ -219,7 +264,7 @@ v/exprOutRes/lowerListExpr l/dc/toks u64/next lowerEnv/env
 : @dc l8590008534
 v/exprOutRes/lowerBindingExpr l/dc/toks u32/headSid u64/next
         lowerEnv/env dcs/fnRetTy
-    const b/isConst eq /headSid u32:2199.
+    const b/isConst eq /headSid dcShortId /dcDeclareConst.
     let u64/cur /next.
     let dcs/optAtomDcs conv dcs: l/dc: }.
     if /isConst
@@ -246,10 +291,10 @@ v/exprOutRes/lowerBindingExpr l/dc/toks u32/headSid u64/next
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2198
+                        oneDc /dcDeclareLet
                         field /ts ty:
                         field /nmS rawSym:
-                        oneDc dc:316
+                        oneDc /dcOptionalAbsent
                     }
                 oneDc dc:f1425
                 /env2
@@ -272,7 +317,7 @@ v/exprOutRes/lowerBindingExpr l/dc/toks u32/headSid u64/next
         return errExpr em3DiagKind:cannotInferLocalType.
     const lowerEnv/env2
         envWithVar /env field /nmS name: } /resolvedTy.
-    const dc/headDc if /isConst dc:2199 dc:2198.
+    const dc/headDc if /isConst /dcDeclareConst /dcDeclareLet.
     okExpr
         joinDcsChunks
             l/dcs:
@@ -289,7 +334,7 @@ v/exprOutRes/lowerBindingExpr l/dc/toks u32/headSid u64/next
 : @dc l8590008535
 v/exprOutRes/lowerSetExpr l/dc/toks u64/next lowerEnv/env dcs/fnRetTy
     let u64/cur skipCommentsDc /toks /next.
-    let dcs/optTyCode oneDc dc:316.
+    let dcs/optTyCode oneDc /dcOptionalAbsent.
     let option/dcs/expOpt option/dcs:none.
     if eq shortAt /toks /cur } u32:316
         set /cur wrapAdd /cur u64:1.
@@ -321,7 +366,7 @@ v/exprOutRes/lowerSetExpr l/dc/toks u64/next lowerEnv/env dcs/fnRetTy
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2201
+                oneDc /dcAssignSet
                 /optTyCode
                 field /nmS rawSym:
                 field /vs code:
@@ -367,14 +412,14 @@ v/exprOutRes/lowerCallExpr l/dc/toks u64/next lowerEnv/env dcs/fnRetTy
     const dcs/retTy
         match lookupFnRetType /env field /symS name:
             case some dcs/rt: /rt.
-            case none: oneDc dc:275.
+            case none: oneDc /dcTypeAny.
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2211
+                oneDc /dcBeginRoutineCall
                 field /symS rawSym:
                 joinDcsChunks bufFreeze /args
-                oneDc dc:2212
+                oneDc /dcEndRoutineCall
             }
         /retTy
         /env
@@ -393,7 +438,7 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
     let u64/stmtCount u64:0.
     let b/hasComments false.
     let b/firstIsBinding false.
-    let dcs/lastCode oneDc dc:2455.
+    let dcs/lastCode oneDc /dcNoOp.
     let dcs/lastTy oneDc dc:f1425.
     let b/terminated false.
     let b/done false.
@@ -406,7 +451,7 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
-        if eq /sid u32:2214
+        if eq /sid dcShortId /dcEndCodeBlock
             set /cur wrapAdd /cur u64:1.
             set /done true.
         else
@@ -414,8 +459,10 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
                 and
                     eq /stmtCount u64:0
                     or
-                        eq /sid u32:2198
-                        or eq /sid u32:2199 } eq /sid u32:2203
+                        eq /sid dcShortId /dcDeclareLet
+                        or
+                            eq /sid dcShortId /dcDeclareConst
+                            eq /sid dcShortId /dcBeginRoutineDecl
                 set /firstIsBinding true.
             const u64/afterPeek skipCommentsDc /toks /cur.
             const exprOutStep/st
@@ -437,7 +484,7 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
     const l/dcs/partList bufFreeze /parts.
     const dcs/blockTy if /terminated oneDc dc:f1426 } /lastTy.
     if and eq /stmtCount u64:0 } not /hasComments
-        return okExpr oneDc dc:2455 } oneDc dc:f1425 } /outerEnv /cur.
+        return okExpr oneDc /dcNoOp } oneDc dc:f1425 } /outerEnv /cur.
     if
         and
             eq /stmtCount u64:1
@@ -446,9 +493,9 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2213
+                oneDc /dcBeginCodeBlock
                 joinDcsChunks /partList
-                oneDc dc:2214
+                oneDc /dcEndCodeBlock
             }
         /blockTy
         /outerEnv
@@ -481,7 +528,7 @@ v/exprOutRes/lowerForEachExpr l/dc/toks u64/next lowerEnv/env
         if field /ts hasWildcard:
             match inferSeqElemType field /seqS inferredTy:
                 case some dcs/et: /et.
-                case none: oneDc dc:275.
+                case none: oneDc /dcTypeAny.
         else
             field /ts ty:.
     if typeHasWildcard /elemTy
@@ -499,7 +546,7 @@ v/exprOutRes/lowerForEachExpr l/dc/toks u64/next lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2450
+                oneDc /dcForEach
                 /elemTy
                 field /nmS rawSym:
                 field /seqS code:
@@ -518,7 +565,7 @@ v/exprOutRes/lowerNamedStructNew l/dc/toks u64/next lowerEnv/env
         match readSymDc /toks /next
             case none: return errExpr em3DiagKind:expectedIdentifier.
             case some identAtStep/s: /s.
-    const dcs/stTy concat oneDc dc:2673 } field /symS rawSym:.
+    const dcs/stTy concat oneDc /dcTypeStruct } field /symS rawSym:.
     let u64/cur field /symS nextPos:.
     let buf/dcs/inits bufNew dcs: u64:4.
     let b/done false.
@@ -527,10 +574,10 @@ v/exprOutRes/lowerNamedStructNew l/dc/toks u64/next lowerEnv/env
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
         const u32/sid shortAt /toks /cur.
-        if eq /sid u32:2228
+        if eq /sid dcShortId /dcEndNamedStructValue
             set /cur wrapAdd /cur u64:1.
             set /done true.
-        elif eq /sid u32:2229
+        elif eq /sid dcShortId /dcNamedStructFieldInit
             const identAtStep/fnS
                 match readIdentDc /toks wrapAdd /cur u64:1
                     case none:
@@ -550,7 +597,7 @@ v/exprOutRes/lowerNamedStructNew l/dc/toks u64/next lowerEnv/env
             bufPush /inits
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2229
+                        oneDc /dcNamedStructFieldInit
                         field /fnS rawSym:
                         field /fvS code:
                     }.
@@ -560,10 +607,10 @@ v/exprOutRes/lowerNamedStructNew l/dc/toks u64/next lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2227
+                oneDc /dcBeginNamedStructValue
                 field /symS rawSym:
                 joinDcsChunks bufFreeze /inits
-                oneDc dc:2228
+                oneDc /dcEndNamedStructValue
             }
         /stTy
         /env
@@ -580,7 +627,8 @@ v/exprOutRes/lowerOneMatchArm l/dc/toks u64/armPos lowerEnv/env
             case some identAtStep/id: /id.
     let u64/cur skipCommentsDc /toks field /vnS nextPos:.
     let lowerEnv/armEnv /env.
-    let dcs/bindHeader conv dcs: l/dc: dc:316 dc:316 }.
+    let dcs/bindHeader
+        conv dcs: l/dc: /dcOptionalAbsent /dcOptionalAbsent }.
     if eq shortAt /toks /cur } u32:316
         set /cur
             wrapAdd skipCommentsDc /toks wrapAdd /cur u64:1 } } u64:1.
@@ -606,7 +654,7 @@ v/exprOutRes/lowerOneMatchArm l/dc/toks u64/armPos lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2458
+                oneDc /dcMatchCaseArm
                 field /vnS rawSym:
                 /bindHeader
                 field /brS code:
@@ -646,7 +694,7 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
             bufPush /arms field /armS code:.
             set /cur field /armS nextPos:.
     set /cur skipCommentsDc /toks /cur.
-    let dcs/fbCode oneDc dc:316.
+    let dcs/fbCode oneDc /dcOptionalAbsent.
     if eq shortAt /toks /cur } u32:316
         set /cur wrapAdd /cur u64:1.
     else
@@ -663,11 +711,11 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
     okExpr
         joinDcsChunks
             l/dcs:
-                oneDc dc:2456
+                oneDc /dcBeginMatch
                 field /scrS code:
                 joinDcsChunks bufFreeze /arms
                 /fbCode
-                oneDc dc:2457
+                oneDc /dcEndMatch
             }
         /accTy
         /env
@@ -678,9 +726,9 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
 : @dc l8590008542
 v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
         lowerEnv/env option/dcs/expectedTyOpt dcs/fnRetTy
-    if eq /sid u32:2227
+    if eq /sid dcShortId /dcBeginNamedStructValue
         return lowerNamedStructNew /toks /next /env /fnRetTy.
-    if eq /sid u32:2549
+    if eq /sid dcShortId /dcGetNamedFieldOp
         const exprOutStep/bs
             match
                 lowerExprAt /toks /next /env option/dcs:none /fnRetTy
@@ -697,19 +745,19 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                     field /bs inferredTy:
                     field /fs name:
                 case some dcs/t: /t.
-                case none: oneDc dc:275.
+                case none: oneDc /dcTypeAny.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2549
+                        oneDc /dcGetNamedFieldOp
                         field /bs code:
                         field /fs rawSym:
                     }
                 /fty
                 /env
                 field /fs nextPos:.
-    if eq /sid u32:2550
+    if eq /sid dcShortId /dcWithNamedFieldOp
         const exprOutStep/bs
             match
                 lowerExprAt /toks /next /env option/dcs:none /fnRetTy
@@ -737,7 +785,7 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2550
+                        oneDc /dcWithNamedFieldOp
                         field /bs code:
                         field /fs rawSym:
                         field /vs code:
@@ -745,7 +793,7 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                 field /bs inferredTy:
                 /env
                 field /vs nextPos:.
-    if eq /sid u32:2233
+    if eq /sid dcShortId /dcEnumVariantValue
         const identAtStep/es
             match readSymDc /toks /next
                 case none:
@@ -757,16 +805,17 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                     return errExpr em3DiagKind:expectedIdentifier.
                 case some identAtStep/id: /id.
         const u64/pPay skipCommentsDc /toks field /vs nextPos:.
-        const dcs/enumTy concat oneDc dc:2679 } field /es rawSym:.
+        const dcs/enumTy
+            concat oneDc /dcTypeNominal } field /es rawSym:.
         if eq shortAt /toks /pPay } u32:316
             return
                 okExpr
                     joinDcsChunks
                         l/dcs:
-                            oneDc dc:2233
+                            oneDc /dcEnumVariantValue
                             field /es rawSym:
                             field /vs rawSym:
-                            oneDc dc:316
+                            oneDc /dcOptionalAbsent
                         }
                     /enumTy
                     /env
@@ -780,7 +829,7 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2233
+                        oneDc /dcEnumVariantValue
                         field /es rawSym:
                         field /vs rawSym:
                         field /ps code:
@@ -788,7 +837,7 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                 /enumTy
                 /env
                 field /ps nextPos:.
-    if eq /sid u32:2234
+    if eq /sid dcShortId /dcOptionNoneValue
         const typeSpanStep/ts
             match readTypeSpanDc /toks /next
                 case err em3Diag/d: return exprOutRes:err /d.
@@ -797,11 +846,16 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
             return errExpr em3DiagKind:cannotInferLocalType.
         return
             okExpr
-                concat oneDc dc:2234 } field /ts ty:
-                concat oneDc dc:2674 } field /ts ty:
+                concat oneDc /dcOptionNoneValue } field /ts ty:
+                concat oneDc /dcTypeOption } field /ts ty:
                 /env
                 field /ts nextPos:.
-    if or eq /sid u32:2235 } or eq /sid u32:2236 } eq /sid u32:2237
+    if
+        or
+            eq /sid dcShortId /dcOptionSomeValue
+            or
+                eq /sid dcShortId /dcResultOkValue
+                eq /sid dcShortId /dcResultErrValue
         const typeSpanStep/ts
             match readTypeSpanDc /toks /next
                 case err em3Diag/d: return exprOutRes:err /d.
@@ -809,8 +863,8 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
         if field /ts hasWildcard:
             return errExpr em3DiagKind:cannotInferLocalType.
         const option/dcs/payExp
-            if eq /sid u32:2237
-                option/dcs:some oneDc dc:2676.
+            if eq /sid dcShortId /dcResultErrValue
+                option/dcs:some oneDc /dcTypeError.
             else
                 option/dcs:some field /ts ty:.
         const exprOutStep/ps
@@ -823,13 +877,17 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                 case err em3Diag/d: return exprOutRes:err /d.
                 case ok exprOutStep/s: /s.
         const dc/headDc
-            if eq /sid u32:2235
-                dc:2235.
-            elif eq /sid u32:2236
-                dc:2236.
+            if eq /sid dcShortId /dcOptionSomeValue
+                /dcOptionSomeValue.
+            elif eq /sid dcShortId /dcResultOkValue
+                /dcResultOkValue.
             else
-                dc:2237.
-        const dc/wrapTyDc if eq /sid u32:2235 } dc:2674 dc:2675.
+                /dcResultErrValue.
+        const dc/wrapTyDc
+            if eq /sid dcShortId /dcOptionSomeValue
+                /dcTypeOption.
+            else
+                /dcTypeResult.
         return
             okExpr
                 joinDcsChunks
@@ -841,7 +899,7 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                 concat oneDc /wrapTyDc } field /ts ty:
                 /env
                 field /ps nextPos:.
-    if eq /sid u32:2551
+    if eq /sid dcShortId /dcWrapNominalOp
         const exprOutStep/es
             match
                 lowerExprAt /toks /next /env option/dcs:none /fnRetTy
@@ -855,14 +913,14 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2551
+                        oneDc /dcWrapNominalOp
                         field /es code:
                         field /ts ty:
                     }
                 field /ts ty:
                 /env
                 field /ts nextPos:.
-    if eq /sid u32:2552
+    if eq /sid dcShortId /dcUnwrapNominalOp
         const exprOutStep/es
             match
                 lowerExprAt /toks /next /env option/dcs:none /fnRetTy
@@ -871,17 +929,17 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
         const dcs/inTy
             match lookupBrandInnerType /env field /es inferredTy:
                 case some dcs/t: /t.
-                case none: oneDc dc:275.
+                case none: oneDc /dcTypeAny.
         return
             okExpr
-                concat oneDc dc:2552 } field /es code:
+                concat oneDc /dcUnwrapNominalOp } field /es code:
                 /inTy
                 /env
                 field /es nextPos:.
-    if eq /sid u32:2456
+    if eq /sid dcShortId /dcBeginMatch
         return
             lowerMatchExpr /toks /next /env /expectedTyOpt /fnRetTy.
-    if eq /sid u32:2459
+    if eq /sid dcShortId /dcPropagateOp
         const exprOutStep/is
             match
                 lowerExprAt /toks /next /env option/dcs:none /fnRetTy
@@ -893,10 +951,10 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
             else
                 match unwrapPropagatedType field /is inferredTy:
                     case some dcs/u: /u.
-                    case none: oneDc dc:275.
+                    case none: oneDc /dcTypeAny.
         return
             okExpr
-                concat oneDc dc:2459 } field /is code:
+                concat oneDc /dcPropagateOp } field /is code:
                 /unTy
                 /env
                 field /is nextPos:.
@@ -912,14 +970,21 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
         return errExpr em3DiagKind:expectedExpression.
     const u32/sid shortAt /toks /p.
     const u64/next wrapAdd /p u64:1.
-    if or eq /sid u32:517 } eq /sid u32:518
+    if
+        or
+            eq /sid dcShortId /dcBooleanTrue
+            eq /sid dcShortId /dcBooleanFalse
         return
             okExpr
-                oneDc if eq /sid u32:517 } dc:517 dc:518
+                oneDc
+                    if eq /sid dcShortId /dcBooleanTrue
+                        /dcBooleanTrue.
+                    else
+                        /dcBooleanFalse.
                 oneDc dc:f1424
                 /env
                 /next.
-    if eq /sid u32:6
+    if eq /sid dcShortId /dcBeginNumber
         match readNumberSpanDc /toks /p
             case none:
                 return errExpr em3DiagKind:invalidNumberLiteral.
@@ -934,24 +999,24 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
                         oneDc /fmtDc
                         /env
                         field /ns nextPos:.
-    if eq /sid u32:203
+    if eq /sid dcShortId /dcStartEncapsulationBinary
         match sliceEscapedFrame /toks /p u32:204
             case none: return errExpr em3DiagKind:unexpectedToken.
             case some identAtStep/bs:
                 return
                     okExpr
                         field /bs rawSym:
-                        conv dcs: l/dc: dc:2576 dc:f203 }
+                        conv dcs: l/dc: /dcStagelListType dc:f203 }
                         /env
                         field /bs nextPos:.
-    if eq /sid u32:260
+    if eq /sid dcShortId /dcBeginLiteral
         match sliceEscapedFrame /toks /p u32:261
             case none: return errExpr em3DiagKind:unterminatedString.
             case some identAtStep/ls:
                 const u32/tsid shortAt /toks wrapAdd /p u64:2.
                 const dcs/lty
-                    if eq /tsid u32:640
-                        oneDc dc:640.
+                    if eq /tsid dcShortId /dcTypeAtomDc
+                        oneDc /dcTypeAtomDc.
                     else
                         oneDc dc:f484.
                 return
@@ -960,19 +1025,21 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
                         /lty
                         /env
                         field /ls nextPos:.
-    if eq /sid u32:2238
+    if eq /sid dcShortId /dcErrorTagValue
         match readIdentDc /toks /next
             case none: return errExpr em3DiagKind:expectedIdentifier.
             case some identAtStep/id:
                 return
                     okExpr
-                        concat oneDc dc:2238 } field /id rawSym:
-                        oneDc dc:2676
+                        concat
+                            oneDc /dcErrorTagValue
+                            field /id rawSym:
+                        oneDc /dcTypeError
                         /env
                         field /id nextPos:.
-    if eq /sid u32:2578
+    if eq /sid dcShortId /dcBeginStagelList
         return lowerListExpr /toks /next /env /expectedTyOpt /fnRetTy.
-    if eq /sid u32:2580
+    if eq /sid dcShortId /dcStagelBufNew
         const typeSpanStep/ts
             match readTypeSpanDc /toks /next
                 case err em3Diag/d: return exprOutRes:err /d.
@@ -992,16 +1059,16 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2580
+                        oneDc /dcStagelBufNew
                         field /ts ty:
                         field /cs code:
                     }
-                concat oneDc dc:2577 } field /ts ty:
+                concat oneDc /dcStagelBufType } field /ts ty:
                 /env
                 field /cs nextPos:.
-    if eq /sid u32:2202
+    if eq /sid dcShortId /dcTypedValueRef
         let u64/cur skipCommentsDc /toks /next.
-        let dcs/optTyCode oneDc dc:316.
+        let dcs/optTyCode oneDc /dcOptionalAbsent.
         let dcs/explicitTy conv dcs: l/dc: }.
         if eq shortAt /toks /cur } u32:316
             set /cur wrapAdd /cur u64:1.
@@ -1026,25 +1093,28 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
             else
                 match lookupVarType /env field /sr name:
                     case some dcs/vt: /vt.
-                    case none: oneDc dc:275.
+                    case none: oneDc /dcTypeAny.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2202
+                        oneDc /dcTypedValueRef
                         /optTyCode
                         field /sr rawSym:
                     }
                 /refTy
                 /env
                 field /sr nextPos:.
-    if or eq /sid u32:2198 } eq /sid u32:2199
+    if
+        or
+            eq /sid dcShortId /dcDeclareLet
+            eq /sid dcShortId /dcDeclareConst
         return lowerBindingExpr /toks /sid /next /env /fnRetTy.
-    if eq /sid u32:2201
+    if eq /sid dcShortId /dcAssignSet
         return lowerSetExpr /toks /next /env /fnRetTy.
-    if eq /sid u32:2211
+    if eq /sid dcShortId /dcBeginRoutineCall
         return lowerCallExpr /toks /next /env /fnRetTy.
-    if eq /sid u32:2213
+    if eq /sid dcShortId /dcBeginCodeBlock
         return
             lowerBlockExpr /toks /next /env /expectedTyOpt /fnRetTy.
     lowerControlOrOpExpr /toks
@@ -1060,7 +1130,7 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
 : @dc l8590008544
 v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
         lowerEnv/env option/dcs/expectedTyOpt dcs/fnRetTy
-    if eq /sid u32:2448
+    if eq /sid dcShortId /dcIfConditional
         const exprOutStep/cs
             match
                 lowerExprAt /toks
@@ -1099,7 +1169,7 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2448
+                        oneDc /dcIfConditional
                         field /cs code:
                         field /ts code:
                         field /es code:
@@ -1107,7 +1177,7 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                 /ifTy
                 /env
                 field /es nextPos:.
-    if eq /sid u32:2449
+    if eq /sid dcShortId /dcWhileLoop
         const exprOutStep/cs
             match
                 lowerExprAt /toks
@@ -1130,28 +1200,36 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2449
+                        oneDc /dcWhileLoop
                         field /cs code:
                         field /bs code:
                     }
                 oneDc dc:f1425
                 /env
                 field /bs nextPos:.
-    if eq /sid u32:2450
+    if eq /sid dcShortId /dcForEach
         return lowerForEachExpr /toks /next /env /fnRetTy.
-    if or eq /sid u32:2451 } eq /sid u32:2452
+    if
+        or
+            eq /sid dcShortId /dcBreakLoop
+            eq /sid dcShortId /dcContinueLoop
         return
             okExpr
-                oneDc if eq /sid u32:2451 } dc:2451 dc:2452
+                oneDc
+                    if eq /sid dcShortId /dcBreakLoop
+                        /dcBreakLoop.
+                    else
+                        /dcContinueLoop.
                 oneDc dc:f1426
                 /env
                 /next.
-    if eq /sid u32:2453
+    if eq /sid dcShortId /dcReturnRoutine
         const u64/cur skipCommentsDc /toks /next.
         if eq shortAt /toks /cur } u32:316
             return
                 okExpr
-                    conv dcs: l/dc: dc:2453 dc:316 }
+                    conv dcs:
+                        l/dc: /dcReturnRoutine /dcOptionalAbsent }
                     oneDc dc:f1426
                     /env
                     wrapAdd /cur u64:1.
@@ -1166,12 +1244,12 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                 case ok exprOutStep/s: /s.
         return
             okExpr
-                concat oneDc dc:2453 } field /vs code:
+                concat oneDc /dcReturnRoutine } field /vs code:
                 oneDc dc:f1426
                 /env
                 field /vs nextPos:.
-    if eq /sid u32:2455
-        return okExpr oneDc dc:2455 } oneDc dc:f1425 } /env /next.
+    if eq /sid dcShortId /dcNoOp
+        return okExpr oneDc /dcNoOp } oneDc dc:f1425 } /env /next.
     lowerOpOrNominalExpr /toks
         /p
         /sid
@@ -1194,7 +1272,7 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
         const dc/opDc
             match get /toks /p
                 case some dc/c: /c.
-                case none: dc:2532.
+                case none: /dcLogicalNotOp.
         return
             okExpr
                 concat oneDc /opDc } field /xs code:
@@ -1219,7 +1297,7 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
         const dc/opDc
             match get /toks /p
                 case some dc/c: /c.
-                case none: dc:2553.
+                case none: /dcTotalAddOp.
         return
             okExpr
                 joinDcsChunks
@@ -1233,7 +1311,10 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                     field /rs inferredTy:
                 /env
                 field /rs nextPos:.
-    if or eq /sid u32:2564 } eq /sid u32:2565
+    if
+        or
+            eq /sid dcShortId /dcTotalSeqSliceOp
+            eq /sid dcShortId /dcTotalBufSetOp
         const exprOutStep/r1
             match
                 lowerExprAt /toks /next /env option/dcs:none /fnRetTy
@@ -1257,12 +1338,16 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                     /fnRetTy
                 case err em3Diag/d: return exprOutRes:err /d.
                 case ok exprOutStep/s: /s.
-        const dc/opDc if eq /sid u32:2564 } dc:2564 dc:2565.
-        const dcs/terTy
-            if eq /sid u32:2564
-                concat oneDc dc:2674 } field /r1 inferredTy:.
+        const dc/opDc
+            if eq /sid dcShortId /dcTotalSeqSliceOp
+                /dcTotalSeqSliceOp.
             else
-                conv dcs: l/dc: dc:2675 dc:f1425 }.
+                /dcTotalBufSetOp.
+        const dcs/terTy
+            if eq /sid dcShortId /dcTotalSeqSliceOp
+                concat oneDc /dcTypeOption } field /r1 inferredTy:.
+            else
+                conv dcs: l/dc: /dcTypeResult dc:f1425 }.
         return
             okExpr
                 joinDcsChunks
@@ -1275,7 +1360,7 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                 /terTy
                 /env
                 field /r3 nextPos:.
-    if eq /sid u32:2562
+    if eq /sid dcShortId /dcTotalConvertOp
         const exprOutStep/xs
             match
                 lowerExprAt /toks /next /env option/dcs:none /fnRetTy
@@ -1296,19 +1381,22 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                     field /ts ty:
                 field /ts ty:.
             else
-                concat oneDc dc:2675 } field /ts ty:.
+                concat oneDc /dcTypeResult } field /ts ty:.
         return
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2562
+                        oneDc /dcTotalConvertOp
                         field /xs code:
                         field /ts ty:
                     }
                 /convTy
                 /env
                 field /ts nextPos:.
-    if or eq /sid u32:2547 } eq /sid u32:2548
+    if
+        or
+            eq /sid dcShortId /dcGetPositionalFieldOp
+            eq /sid dcShortId /dcWithPositionalFieldOp
         const exprOutStep/bs
             match
                 lowerExprAt /toks /next /env option/dcs:none /fnRetTy
@@ -1319,16 +1407,16 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
                 case none:
                     return errExpr em3DiagKind:invalidNumberLiteral.
                 case some identAtStep/ns: /ns.
-        if eq /sid u32:2547
+        if eq /sid dcShortId /dcGetPositionalFieldOp
             return
                 okExpr
                     joinDcsChunks
                         l/dcs:
-                            oneDc dc:2547
+                            oneDc /dcGetPositionalFieldOp
                             field /bs code:
                             field /idxS rawSym:
                         }
-                    oneDc dc:275
+                    oneDc /dcTypeAny
                     /env
                     field /idxS nextPos:.
         const exprOutStep/vs
@@ -1344,7 +1432,7 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
             okExpr
                 joinDcsChunks
                     l/dcs:
-                        oneDc dc:2548
+                        oneDc /dcWithPositionalFieldOp
                         field /bs code:
                         field /idxS rawSym:
                         field /vs code:

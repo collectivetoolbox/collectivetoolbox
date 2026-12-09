@@ -23,6 +23,30 @@
 : `srTopDecl`, `srAnonRoutine`, `srTestBlock`, and `srExpr` decoder
 : (`std/formats/stager/decode`), matching `dc_tokens/decode.rs`.
 ns std/formats/stager/decode.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcAssignSet dcBeginCodeBlock dcBeginEnumDecl dcBeginLiteral
+    dcBeginMatch dcBeginModule dcBeginNamedStructDecl
+    dcBeginNamedStructValue dcBeginNumber dcBeginPositionalStructDecl
+    dcBeginPositionalStructValue dcBeginRoutine dcBeginRoutineCall
+    dcBeginRoutineDecl dcBeginStagelList dcBeginStagerModule
+    dcBeginTestBlock dcBeginTestCase dcBeginTuple dcBeginUseImport
+    dcBitcastOp dcBooleanFalse dcBooleanTrue dcBreakLoop
+    dcContinueLoop dcConvertOp dcDeclareBrandType dcDeclareConst
+    dcDeclareLet dcDeclarePub dcEndCodeBlock dcEndEnumDecl
+    dcEndNamedStructDecl dcEndNamedStructValue
+    dcEndPositionalStructDecl dcEndPositionalStructValue
+    dcEndRoutineCall dcEndStagelList dcEndTestBlock dcEndUseImport
+    dcEnumVariantValue dcErrorTagValue dcFaultTrap dcForEach
+    dcGetNamedFieldOp dcGetPositionalFieldOp dcIfConditional
+    dcMatchCaseArm dcNamespaceDecl dcNoOp dcOptionNoneValue
+    dcOptionSomeValue dcOptionalAbsent dcParamSlurpy dcPropagateOp
+    dcResultErrValue dcResultOkValue dcReturnRoutine dcRoutineParam
+    dcStagelBufNew dcStartEncapsulationBinary dcTestExpectedOut
+    dcTotalConvertOp dcTypeAtomDc dcTypeString dcTypedValueRef
+    dcUnwrapNominalOp dcUseImportItem dcWhileLoop dcWithNamedFieldOp
+    dcWithPositionalFieldOp dcWrapNominalOp
+}.
 use std/formats/stager/ast:
     srSpan srComment srSymTarget srTypeRef srTypeKind srType srParam
     srFieldDecl srEnumVarDecl srUseItem srUseDecl srFieldInit
@@ -87,7 +111,7 @@ v/result/exprStep/readLiteralExpr l/dc/tokens u64/pos u64/line
     set /cur expectShortSid? /tokens /cur u32:262.
     const u32/tySid shortSidAt /tokens /cur.
     set /cur expectShortSid? /tokens wrapAdd /cur u64:1 } u32:263.
-    if eq /tySid u32:264
+    if eq /tySid dcShortId /dcTypeString
         const dcsListStep/ds readEscapedLiteralDcs? /tokens /cur.
         const srExpr/base mkBaseExpr /ekDctsString /sp.
         return
@@ -96,7 +120,7 @@ v/result/exprStep/readLiteralExpr l/dc/tokens u64/pos u64/line
                     val: with /base dcsVal: field /ds val:
                     nextPos: field /ds nextPos:
                 }.
-    if eq /tySid u32:640
+    if eq /tySid dcShortId /dcTypeAtomDc
         const dcStep/ds readAtomDc? /tokens /cur.
         const u64/endPos
             expectShortSid? /tokens field /ds nextPos: } u32:261.
@@ -115,7 +139,7 @@ v/result/exprStep/readLiteralExpr l/dc/tokens u64/pos u64/line
 v/result/paramsStep/readRoutineParams l/dc/tokens u64/pos u64/line
     let buf/srParam/params bufNew srParam: u64:4.
     let u64/cur /pos.
-    while eq shortSidAt /tokens /cur } u32:2205
+    while eq shortSidAt /tokens /cur } dcShortId /dcRoutineParam
         const srSpan/psp spanAt /line /cur.
         const typeStep/ts readSrType? /tokens wrapAdd /cur u64:1.
         const strStep/ns readIdentS? /tokens field /ts nextPos:.
@@ -127,7 +151,7 @@ v/result/paramsStep/readRoutineParams l/dc/tokens u64/pos u64/line
             }.
         set /cur field /ns nextPos:.
     let b/isSlurpy false.
-    if eq shortSidAt /tokens /cur } u32:274
+    if eq shortSidAt /tokens /cur } dcShortId /dcParamSlurpy
         set /cur wrapAdd /cur u64:1.
         const srSpan/spsp spanAt /line /cur.
         set /cur expectShortSid? /tokens /cur u32:2205.
@@ -148,7 +172,10 @@ v/result/paramsStep/readRoutineParams l/dc/tokens u64/pos u64/line
             }.
         set /cur field /sns nextPos:.
         const u32/afterSid shortSidAt /tokens /cur.
-        if or eq /afterSid u32:2205 } eq /afterSid u32:274
+        if
+            or
+                eq /afterSid dcShortId /dcRoutineParam
+                eq /afterSid dcShortId /dcParamSlurpy
             return result/paramsStep:err error:parseFailure.
         set /isSlurpy true.
     result/paramsStep:ok
@@ -169,17 +196,21 @@ pub v/result/testBlockStep/readSrTestBlock l/dc/tokens u64/pos
     let b/closed false.
     while and lt /cur /n } not /closed
         const u32/tsid shortSidAt /tokens /cur.
-        if eq /tsid u32:2207
+        if eq /tsid dcShortId /dcEndTestBlock
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         else
-            if ne /tsid u32:2208
+            if ne /tsid dcShortId /dcBeginTestCase
                 return result/testBlockStep:err error:parseFailure.
             set /cur wrapAdd /cur u64:1.
             const srSpan/tcSp spanAt /line /cur.
             let buf/srExpr/ins bufNew srExpr: u64:4.
             while
-                and lt /cur /n } ne shortSidAt /tokens /cur } u32:2209
+                and
+                    lt /cur /n
+                    ne
+                        shortSidAt /tokens /cur
+                        dcShortId /dcTestExpectedOut
                 const exprStep/ir readSrExpr? /tokens /cur /line.
                 bufPush /ins field /ir val:.
                 set /cur field /ir nextPos:.
@@ -187,10 +218,10 @@ pub v/result/testBlockStep/readSrTestBlock l/dc/tokens u64/pos
             const u32/esid shortSidAt /tokens /cur.
             let u8/expKind u8:0.
             let l/srExpr/expBox l/srExpr: }.
-            if eq /esid u32:316
+            if eq /esid dcShortId /dcOptionalAbsent
                 set /expKind u8:0.
                 set /cur wrapAdd /cur u64:1.
-            elif eq /esid u32:2454
+            elif eq /esid dcShortId /dcFaultTrap
                 set /expKind u8:1.
                 set /cur wrapAdd /cur u64:1.
             else
@@ -258,7 +289,7 @@ pub v/result/routineStep/readSrRoutine l/dc/tokens u64/pos u64/line
         readRoutineParams? /tokens field /ns nextPos: } /line.
     set /cur field /ps nextPos:.
     let buf/srTestBlock/tests bufNew srTestBlock: u64:1.
-    if eq shortSidAt /tokens /cur } u32:2206
+    if eq shortSidAt /tokens /cur } dcShortId /dcBeginTestBlock
         const testBlockStep/tbs readSrTestBlock? /tokens /cur /line.
         bufPush /tests field /tbs val:.
         set /cur field /tbs nextPos:.
@@ -303,7 +334,7 @@ v/result/exprStep/readSrMatchExpr l/dc/tokens u64/pos u64/line
     while lt /cur /n
         const commentsStep/cs collectComments? /tokens /cur /line.
         set /cur field /cs nextPos:.
-        if ne shortSidAt /tokens /cur } u32:2458
+        if ne shortSidAt /tokens /cur } dcShortId /dcMatchCaseArm
             if gt len field /cs val: } } u64:0
                 return result/exprStep:err error:parseFailure.
             break.
@@ -313,7 +344,7 @@ v/result/exprStep/readSrMatchExpr l/dc/tokens u64/pos u64/line
             readOptSrType? /tokens field /vs nextPos:.
         let option/s/bname option/s:none.
         set /cur field /bts nextPos:.
-        if eq shortSidAt /tokens /cur } u32:316
+        if eq shortSidAt /tokens /cur } dcShortId /dcOptionalAbsent
             set /cur wrapAdd /cur u64:1.
         else
             const strStep/bns readIdentS? /tokens /cur.
@@ -353,7 +384,7 @@ v/result/exprStep/readSrMatchExpr l/dc/tokens u64/pos u64/line
         set /cur field /bs nextPos:.
     let buf/srExpr/margs bufNew srExpr: u64:2.
     bufPush /margs field /sc val:.
-    if eq shortSidAt /tokens /cur } u32:316
+    if eq shortSidAt /tokens /cur } dcShortId /dcOptionalAbsent
         set /cur wrapAdd /cur u64:1.
     else
         const exprStep/fbs readSrExpr? /tokens /cur /line.
@@ -379,19 +410,22 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
         u64/line
     const srSpan/sp spanAt /line /pos.
     const u64/next wrapAdd /pos u64:1.
-    if eq /sid u32:260
+    if eq /sid dcShortId /dcBeginLiteral
         return
             result/option/exprStep:ok
                 option/exprStep:some
                     readLiteralExpr? /tokens /pos /line.
-    if eq /sid u32:2227
+    if eq /sid dcShortId /dcBeginNamedStructValue
         const symStep/ss readSymTarget? /tokens /next.
         let u64/cur field /ss nextPos:.
         let buf/srFieldInit/inits bufNew srFieldInit: u64:4.
         const u64/n len /tokens.
         let b/closed false.
         while and lt /cur /n } not /closed
-            if eq shortSidAt /tokens /cur } u32:2228
+            if
+                eq
+                    shortSidAt /tokens /cur
+                    dcShortId /dcEndNamedStructValue
                 set /cur wrapAdd /cur u64:1.
                 set /closed true.
             else
@@ -422,12 +456,12 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                                 /flist
                         nextPos: /cur
                     }.
-    if eq /sid u32:2233
+    if eq /sid dcShortId /dcEnumVariantValue
         const symStep/ss readSymTarget? /tokens /next.
         const strStep/vs readIdentS? /tokens field /ss nextPos:.
         let u64/cur field /vs nextPos:.
         let l/srExpr/pay l/srExpr: }.
-        if eq shortSidAt /tokens /cur } u32:316
+        if eq shortSidAt /tokens /cur } dcShortId /dcOptionalAbsent
             set /cur wrapAdd /cur u64:1.
         else
             const exprStep/ps readSrExpr? /tokens /cur /line.
@@ -449,7 +483,7 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                                 /pay
                         nextPos: /cur
                     }.
-    if eq /sid u32:2234
+    if eq /sid dcShortId /dcOptionNoneValue
         const typeStep/ts readSrType? /tokens /next.
         const srExpr/base mkBaseExpr /ekOptionNone /sp.
         return
@@ -461,14 +495,19 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                                 l/srType: field /ts val: } }
                         nextPos: field /ts nextPos:
                     }.
-    if or eq /sid u32:2235 } or eq /sid u32:2236 } eq /sid u32:2237
+    if
+        or
+            eq /sid dcShortId /dcOptionSomeValue
+            or
+                eq /sid dcShortId /dcResultOkValue
+                eq /sid dcShortId /dcResultErrValue
         const typeStep/ts readSrType? /tokens /next.
         const exprStep/es
             readSrExpr? /tokens field /ts nextPos: } /line.
         const u8/ek
-            if eq /sid u32:2235
+            if eq /sid dcShortId /dcOptionSomeValue
                 /ekOptionSome.
-            elif eq /sid u32:2236
+            elif eq /sid dcShortId /dcResultOkValue
                 /ekResultOk.
             else
                 /ekResultErr.
@@ -485,7 +524,7 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                                 l/srExpr: field /es val: } }
                         nextPos: field /es nextPos:
                     }.
-    if eq /sid u32:2238
+    if eq /sid dcShortId /dcErrorTagValue
         const strStep/ks readIdentS? /tokens /next.
         if not isValidSrErrorKeyword field /ks val:
             return result/option/exprStep:err error:parseFailure.
@@ -497,7 +536,7 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                         val: with /base strVal: field /ks val:
                         nextPos: field /ks nextPos:
                     }.
-    if eq /sid u32:2549
+    if eq /sid dcShortId /dcGetNamedFieldOp
         const exprStep/bs readSrExpr? /tokens /next /line.
         const strStep/fs readIdentS? /tokens field /bs nextPos:.
         const srExpr/base mkBaseExpr /ekNamedField /sp.
@@ -515,7 +554,7 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                                 field /fs val:
                         nextPos: field /fs nextPos:
                     }.
-    if eq /sid u32:2550
+    if eq /sid dcShortId /dcWithNamedFieldOp
         const exprStep/bs readSrExpr? /tokens /next /line.
         const strStep/fs readIdentS? /tokens field /bs nextPos:.
         const exprStep/vs
@@ -536,10 +575,17 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                                 field /fs val:
                         nextPos: field /vs nextPos:
                     }.
-    if or eq /sid u32:2551 } eq /sid u32:2562
+    if
+        or
+            eq /sid dcShortId /dcWrapNominalOp
+            eq /sid dcShortId /dcTotalConvertOp
         const exprStep/es readSrExpr? /tokens /next /line.
         const typeStep/ts readSrType? /tokens field /es nextPos:.
-        const u8/ek if eq /sid u32:2551 } /ekWrapNominal /ekConv.
+        const u8/ek
+            if eq /sid dcShortId /dcWrapNominalOp
+                /ekWrapNominal.
+            else
+                /ekConv.
         const srExpr/base mkBaseExpr /ek /sp.
         return
             result/option/exprStep:ok
@@ -560,10 +606,16 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                                 u32:1
                         nextPos: field /ts nextPos:
                     }.
-    if or eq /sid u32:2552 } eq /sid u32:2459
+    if
+        or
+            eq /sid dcShortId /dcUnwrapNominalOp
+            eq /sid dcShortId /dcPropagateOp
         const exprStep/es readSrExpr? /tokens /next /line.
         const u8/ek
-            if eq /sid u32:2552 } /ekUnwrapNominal /ekPropagate.
+            if eq /sid dcShortId /dcUnwrapNominalOp
+                /ekUnwrapNominal.
+            else
+                /ekPropagate.
         const srExpr/base mkBaseExpr /ek /sp.
         return
             result/option/exprStep:ok
@@ -574,7 +626,7 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                                 l/srExpr: field /es val: } }
                         nextPos: field /es nextPos:
                     }.
-    if eq /sid u32:2456
+    if eq /sid dcShortId /dcBeginMatch
         return
             result/option/exprStep:ok
                 option/exprStep:some
@@ -587,7 +639,7 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
         u32/sid u64/line
     const srSpan/sp spanAt /line /pos.
     const u64/next wrapAdd /pos u64:1.
-    if eq /sid u32:2202
+    if eq /sid dcShortId /dcTypedValueRef
         const optTypeStep/ots readOptSrType? /tokens /next.
         const symStep/ss readSymTarget? /tokens field /ots nextPos:.
         const l/srType/tlist
@@ -606,12 +658,12 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
                                 field /ss val:
                         nextPos: field /ss nextPos:
                     }.
-    if eq /sid u32:2198
+    if eq /sid dcShortId /dcDeclareLet
         const typeStep/ts readSrType? /tokens /next.
         const strStep/ns readIdentS? /tokens field /ts nextPos:.
         let u64/cur field /ns nextPos:.
         let l/srExpr/initArgs l/srExpr: }.
-        if eq shortSidAt /tokens /cur } u32:316
+        if eq shortSidAt /tokens /cur } dcShortId /dcOptionalAbsent
             set /cur wrapAdd /cur u64:1.
         else
             const exprStep/is readSrExpr? /tokens /cur /line.
@@ -635,7 +687,7 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
                                 /initArgs
                         nextPos: /cur
                     }.
-    if eq /sid u32:2199
+    if eq /sid dcShortId /dcDeclareConst
         const optDcStep/ods readOptAtomDc? /tokens /next.
         const typeStep/ts readSrType? /tokens field /ods nextPos:.
         const strStep/ns readIdentS? /tokens field /ts nextPos:.
@@ -662,7 +714,7 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
                                 l/srExpr: field /vs val: } }
                         nextPos: field /vs nextPos:
                     }.
-    if eq /sid u32:2201
+    if eq /sid dcShortId /dcAssignSet
         const optTypeStep/ots readOptSrType? /tokens /next.
         const strStep/ns readIdentS? /tokens field /ots nextPos:.
         const exprStep/vs
@@ -686,7 +738,7 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
                                 l/srExpr: field /vs val: } }
                         nextPos: field /vs nextPos:
                     }.
-    if eq /sid u32:2203
+    if eq /sid dcShortId /dcBeginRoutineDecl
         const routineStep/rs
             readSrRoutine? /tokens /pos /line l/srComment: }.
         const srExpr/base mkBaseExpr /ekRoutineDecl /sp.
@@ -699,7 +751,7 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
                                 l/srRoutineDecl: field /rs val: } }
                         nextPos: field /rs nextPos:
                     }.
-    if eq /sid u32:2240
+    if eq /sid dcShortId /dcBeginRoutine
         const anonRoutineStep/ars
             readSrAnonRoutine? /tokens /pos /line.
         const srExpr/base mkBaseExpr /ekAnonRoutine /sp.
@@ -712,15 +764,19 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
                                 l/srAnonRoutine: field /ars val: } }
                         nextPos: field /ars nextPos:
                     }.
-    if eq /sid u32:2211
-        if eq shortSidAt /tokens /next } u32:2240
+    if eq /sid dcShortId /dcBeginRoutineCall
+        if eq shortSidAt /tokens /next } dcShortId /dcBeginRoutine
             const anonRoutineStep/ars
                 readSrAnonRoutine? /tokens /next /line.
             let u64/cur field /ars nextPos:.
             let buf/srExpr/args bufNew srExpr: u64:4.
             const u64/n len /tokens.
             while
-                and lt /cur /n } ne shortSidAt /tokens /cur } u32:2212
+                and
+                    lt /cur /n
+                    ne
+                        shortSidAt /tokens /cur
+                        dcShortId /dcEndRoutineCall
                 const exprStep/as readSrExpr? /tokens /cur /line.
                 bufPush /args field /as val:.
                 set /cur field /as nextPos:.
@@ -744,7 +800,12 @@ v/result/option/exprStep/tryReadControlOrCallExpr l/dc/tokens u64/pos
         let u64/cur field /ss nextPos:.
         let buf/srExpr/args bufNew srExpr: u64:4.
         const u64/n len /tokens.
-        while and lt /cur /n } ne shortSidAt /tokens /cur } u32:2212
+        while
+            and
+                lt /cur /n
+                ne
+                    shortSidAt /tokens /cur
+                    dcShortId /dcEndRoutineCall
             const exprStep/as readSrExpr? /tokens /cur /line.
             bufPush /args field /as val:.
             set /cur field /as nextPos:.
@@ -770,7 +831,7 @@ v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
         u32/sid u64/line
     const srSpan/sp spanAt /line /pos.
     const u64/next wrapAdd /pos u64:1.
-    if eq /sid u32:2213
+    if eq /sid dcShortId /dcBeginCodeBlock
         let u64/cur /next.
         let buf/srBlockItem/stmts bufNew srBlockItem: u64:8.
         const u64/n len /tokens.
@@ -780,7 +841,7 @@ v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
             foreach srComment/c: field /cs val:
                 bufPush /stmts srBlockItem:comment /c.
             set /cur field /cs nextPos:.
-            if eq shortSidAt /tokens /cur } u32:2214
+            if eq shortSidAt /tokens /cur } dcShortId /dcEndCodeBlock
                 set /cur wrapAdd /cur u64:1.
                 set /closed true.
             else
@@ -806,7 +867,7 @@ v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
                         val: with /base stmts: /slist
                         nextPos: /cur
                     }.
-    if eq /sid u32:2448
+    if eq /sid dcShortId /dcIfConditional
         const exprStep/cs readSrExpr? /tokens /next /line.
         const exprStep/ts
             readSrExpr? /tokens field /cs nextPos: } /line.
@@ -826,7 +887,7 @@ v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
                                 }
                         nextPos: field /es nextPos:
                     }.
-    if eq /sid u32:2449
+    if eq /sid dcShortId /dcWhileLoop
         const exprStep/cs readSrExpr? /tokens /next /line.
         const exprStep/bs
             readSrExpr? /tokens field /cs nextPos: } /line.
@@ -843,7 +904,7 @@ v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
                                 }
                         nextPos: field /bs nextPos:
                     }.
-    if eq /sid u32:2450
+    if eq /sid dcShortId /dcForEach
         const typeStep/ts readSrType? /tokens /next.
         const strStep/ns readIdentS? /tokens field /ts nextPos:.
         const exprStep/ls
@@ -873,16 +934,18 @@ v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
                     }.
     if
         or
-            eq /sid u32:2451
+            eq /sid dcShortId /dcBreakLoop
             or
-                eq /sid u32:2452
-                or eq /sid u32:2454 } eq /sid u32:2455
+                eq /sid dcShortId /dcContinueLoop
+                or
+                    eq /sid dcShortId /dcFaultTrap
+                    eq /sid dcShortId /dcNoOp
         const u8/ek
-            if eq /sid u32:2451
+            if eq /sid dcShortId /dcBreakLoop
                 /ekBreak.
-            elif eq /sid u32:2452
+            elif eq /sid dcShortId /dcContinueLoop
                 /ekContinue.
-            elif eq /sid u32:2454
+            elif eq /sid dcShortId /dcFaultTrap
                 /ekFault.
             else
                 /ekNop.
@@ -893,10 +956,10 @@ v/result/option/exprStep/tryReadBlockOrFlowExpr l/dc/tokens u64/pos
                         val: mkBaseExpr /ek /sp
                         nextPos: /next
                     }.
-    if eq /sid u32:2453
+    if eq /sid dcShortId /dcReturnRoutine
         let u64/cur /next.
         let l/srExpr/rarg l/srExpr: }.
-        if eq shortSidAt /tokens /cur } u32:316
+        if eq shortSidAt /tokens /cur } dcShortId /dcOptionalAbsent
             set /cur wrapAdd /cur u64:1.
         else
             const exprStep/vs readSrExpr? /tokens /cur /line.
@@ -920,15 +983,20 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
     const srSpan/sp spanAt /line /pos.
     const u32/sid shortSidAt /tokens /pos.
     const u64/next wrapAdd /pos u64:1.
-    if or eq /sid u32:517 } eq /sid u32:518
+    if
+        or
+            eq /sid dcShortId /dcBooleanTrue
+            eq /sid dcShortId /dcBooleanFalse
         const srExpr/base mkBaseExpr /ekBool /sp.
         return
             result/exprStep:ok
                 structNew exprStep:
-                    val: with /base boolVal: eq /sid u32:517
+                    val:
+                        with /base boolVal:
+                            eq /sid dcShortId /dcBooleanTrue
                     nextPos: /next
                 }.
-    if eq /sid u32:6
+    if eq /sid dcShortId /dcBeginNumber
         const intLitStep/is readTypedIntLit? /tokens /pos.
         const srExpr/base mkBaseExpr /ekInt /sp.
         return
@@ -937,7 +1005,7 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
                     val: with /base intVal: field /is val:
                     nextPos: field /is nextPos:
                 }.
-    if eq /sid u32:203
+    if eq /sid dcShortId /dcStartEncapsulationBinary
         const bytesStep/bs readBinaryBytes? /tokens /pos.
         const srExpr/base mkBaseExpr /ekBytes /sp.
         return
@@ -946,12 +1014,17 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
                     val: with /base bytesVal: field /bs val:
                     nextPos: field /bs nextPos:
                 }.
-    if eq /sid u32:2578
+    if eq /sid dcShortId /dcBeginStagelList
         const typeStep/ts readSrType? /tokens /next.
         let u64/cur field /ts nextPos:.
         let buf/srExpr/elems bufNew srExpr: u64:4.
         const u64/n len /tokens.
-        while and lt /cur /n } ne shortSidAt /tokens /cur } u32:2579
+        while
+            and
+                lt /cur /n
+                ne
+                    shortSidAt /tokens /cur
+                    dcShortId /dcEndStagelList
             const exprStep/es readSrExpr? /tokens /cur /line.
             bufPush /elems field /es val:.
             set /cur field /es nextPos:.
@@ -968,7 +1041,7 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
                             bufFreeze /elems
                     nextPos: /cur
                 }.
-    if eq /sid u32:2215
+    if eq /sid dcShortId /dcBeginTuple
         const u64Step/ls readDcNumberU64? /tokens /next.
         const u64/arity field /ls val:.
         let u64/cur field /ls nextPos:.
@@ -996,14 +1069,17 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
                     val: with /base args: bufFreeze /elems
                     nextPos: /cur
                 }.
-    if eq /sid u32:2219
+    if eq /sid dcShortId /dcBeginPositionalStructValue
         const symStep/ss readSymTarget? /tokens /next.
         let u64/cur field /ss nextPos:.
         let buf/srExpr/fields bufNew srExpr: u64:4.
         const u64/n len /tokens.
         let b/closed false.
         while and lt /cur /n } not /closed
-            if eq shortSidAt /tokens /cur } u32:2220
+            if
+                eq
+                    shortSidAt /tokens /cur
+                    dcShortId /dcEndPositionalStructValue
                 set /cur wrapAdd /cur u64:1.
                 set /closed true.
             else
@@ -1024,7 +1100,7 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
                             /flist
                     nextPos: /cur
                 }.
-    if eq /sid u32:2547
+    if eq /sid dcShortId /dcGetPositionalFieldOp
         const exprStep/bs readSrExpr? /tokens /next /line.
         const u64Step/is readDcNumberU64? /tokens field /bs nextPos:.
         const u32/idx conv? u32: field /is val:.
@@ -1040,7 +1116,7 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
                             /idx
                     nextPos: field /is nextPos:
                 }.
-    if eq /sid u32:2548
+    if eq /sid dcShortId /dcWithPositionalFieldOp
         const exprStep/bs readSrExpr? /tokens /next /line.
         const u64Step/is readDcNumberU64? /tokens field /bs nextPos:.
         const exprStep/vs
@@ -1061,7 +1137,7 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
                             /idx
                     nextPos: field /vs nextPos:
                 }.
-    if eq /sid u32:2580
+    if eq /sid dcShortId /dcStagelBufNew
         const typeStep/ts readSrType? /tokens /next.
         const exprStep/cs
             readSrExpr? /tokens field /ts nextPos: } /line.
@@ -1077,10 +1153,14 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
                             l/srExpr: field /cs val: } }
                     nextPos: field /cs nextPos:
                 }.
-    if or eq /sid u32:2541 } eq /sid u32:2542
+    if
+        or
+            eq /sid dcShortId /dcConvertOp
+            eq /sid dcShortId /dcBitcastOp
         const exprStep/es readSrExpr? /tokens /next /line.
         const typeStep/ts readSrType? /tokens field /es nextPos:.
-        const u8/ek if eq /sid u32:2541 } /ekConv /ekBitcast.
+        const u8/ek
+            if eq /sid dcShortId /dcConvertOp } } /ekConv /ekBitcast.
         const srExpr/base mkBaseExpr /ek /sp.
         return
             result/exprStep:ok
@@ -1160,8 +1240,11 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
     const srSpan/sp spanAt /line /pos.
     const u32/sid shortSidAt /tokens /pos.
     const u64/next wrapAdd /pos u64:1.
-    if or eq /sid u32:2200 } eq /sid u32:2199
-        const b/isPub eq /sid u32:2200.
+    if
+        or
+            eq /sid dcShortId /dcDeclarePub
+            eq /sid dcShortId /dcDeclareConst
+        const b/isPub eq /sid dcShortId /dcDeclarePub.
         const optDcStep/ods readOptAtomDc? /tokens /next.
         const typeStep/ts readSrType? /tokens field /ods nextPos:.
         const strStep/ns readIdentS? /tokens field /ts nextPos:.
@@ -1186,7 +1269,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                             }
                     nextPos: field /vs nextPos:
                 }.
-    if eq /sid u32:2217
+    if eq /sid dcShortId /dcBeginPositionalStructDecl
         const boolStep/pbs readBoolTok? /tokens /next.
         const optDcStep/ods
             readOptAtomDc? /tokens field /pbs nextPos:.
@@ -1196,7 +1279,10 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
         const u64/n len /tokens.
         let b/closed false.
         while and lt /cur /n } not /closed
-            if eq shortSidAt /tokens /cur } u32:2218
+            if
+                eq
+                    shortSidAt /tokens /cur
+                    dcShortId /dcEndPositionalStructDecl
                 set /cur wrapAdd /cur u64:1.
                 set /closed true.
             else
@@ -1226,7 +1312,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                             }
                     nextPos: /cur
                 }.
-    if eq /sid u32:2203
+    if eq /sid dcShortId /dcBeginRoutineDecl
         const routineStep/rs
             readSrRoutine? /tokens /pos /line /commentsBefore.
         return
@@ -1235,7 +1321,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                     val: srTopDecl:routine field /rs val:
                     nextPos: field /rs nextPos:
                 }.
-    if eq /sid u32:2223
+    if eq /sid dcShortId /dcDeclareBrandType
         const boolStep/pbs readBoolTok? /tokens /next.
         const boolStep/obs readBoolTok? /tokens field /pbs nextPos:.
         const optDcStep/ods
@@ -1262,7 +1348,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                             }
                     nextPos: field /ns nextPos:
                 }.
-    if eq /sid u32:2224
+    if eq /sid dcShortId /dcBeginNamedStructDecl
         const boolStep/pbs readBoolTok? /tokens /next.
         const optDcStep/ods
             readOptAtomDc? /tokens field /pbs nextPos:.
@@ -1275,7 +1361,10 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
             const commentsStep/fcs
                 collectComments? /tokens /cur /line.
             set /cur field /fcs nextPos:.
-            if eq shortSidAt /tokens /cur } u32:2225
+            if
+                eq
+                    shortSidAt /tokens /cur
+                    dcShortId /dcEndNamedStructDecl
                 set /cur wrapAdd /cur u64:1.
                 set /closed true.
             else
@@ -1315,7 +1404,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                             }
                     nextPos: /cur
                 }.
-    if eq /sid u32:2230
+    if eq /sid dcShortId /dcBeginEnumDecl
         const boolStep/pbs readBoolTok? /tokens /next.
         const optDcStep/ods
             readOptAtomDc? /tokens field /pbs nextPos:.
@@ -1328,7 +1417,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
             const commentsStep/vcs
                 collectComments? /tokens /cur /line.
             set /cur field /vcs nextPos:.
-            if eq shortSidAt /tokens /cur } u32:2231
+            if eq shortSidAt /tokens /cur } dcShortId /dcEndEnumDecl
                 set /cur wrapAdd /cur u64:1.
                 set /closed true.
             else
@@ -1376,10 +1465,10 @@ pub v/result/moduleStep/readSrModule l/dc/tokens u64/pos u64/line
     const u32/openSid shortSidAt /tokens /pos.
     let b/isStageR false.
     let u32/closeSid u32:2193.
-    if eq /openSid u32:2192
+    if eq /openSid dcShortId /dcBeginModule
         set /isStageR false.
         set /closeSid u32:2193.
-    elif eq /openSid u32:2221
+    elif eq /openSid dcShortId /dcBeginStagerModule
         set /isStageR true.
         set /closeSid u32:2222.
     else
@@ -1388,9 +1477,9 @@ pub v/result/moduleStep/readSrModule l/dc/tokens u64/pos u64/line
         collectComments? /tokens wrapAdd /pos u64:1 } /line.
     let u64/cur field /lcs nextPos:.
     let option/l/s/nsOpt option/l/s:none.
-    if eq shortSidAt /tokens /cur } u32:316
+    if eq shortSidAt /tokens /cur } dcShortId /dcOptionalAbsent
         set /cur wrapAdd /cur u64:1.
-    elif eq shortSidAt /tokens /cur } u32:2194
+    elif eq shortSidAt /tokens /cur } dcShortId /dcNamespaceDecl
         const strListStep/ps
             readFilePathSegs? /tokens wrapAdd /cur u64:1.
         set /nsOpt option/l/s:some field /ps val:.
@@ -1406,7 +1495,8 @@ pub v/result/moduleStep/readSrModule l/dc/tokens u64/pos u64/line
         set /cur field /ucs nextPos:.
         if ge /cur /n
             return result/moduleStep:err error:parseFailure.
-        if ne shortSidAt /tokens /cur } u32:2195 } break.
+        if ne shortSidAt /tokens /cur } dcShortId /dcBeginUseImport
+            break.
         const srSpan/usp spanAt /line /cur.
         const strListStep/ups
             readFilePathSegs? /tokens wrapAdd /cur u64:1.
@@ -1415,18 +1505,21 @@ pub v/result/moduleStep/readSrModule l/dc/tokens u64/pos u64/line
         let b/uclosed false.
         while and lt /cur /n } not /uclosed
             const u32/usid shortSidAt /tokens /cur.
-            if eq /usid u32:2196
+            if eq /usid dcShortId /dcEndUseImport
                 set /cur wrapAdd /cur u64:1.
                 set /uclosed true.
             else
-                if ne /usid u32:2197
+                if ne /usid dcShortId /dcUseImportItem
                     return result/moduleStep:err error:parseFailure.
                 const srSpan/isp spanAt /line wrapAdd /cur u64:1.
                 const symStep/ts
                     readSymTarget? /tokens wrapAdd /cur u64:1.
                 set /cur field /ts nextPos:.
                 let option/s/aliasOpt option/s:none.
-                if eq shortSidAt /tokens /cur } u32:316
+                if
+                    eq
+                        shortSidAt /tokens /cur
+                        dcShortId /dcOptionalAbsent
                     set /cur wrapAdd /cur u64:1.
                 else
                     const strStep/as readIdentS? /tokens /cur.

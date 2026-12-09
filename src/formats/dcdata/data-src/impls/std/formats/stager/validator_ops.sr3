@@ -26,6 +26,20 @@
 : operators for `std/formats/stager`
 : (`std/formats/stager/validator_ops`).
 ns std/formats/stager/validator_ops.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcAddOp dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcByteLenOp
+    dcClzOp dcCtzOp dcDcFromU128Op dcDcsFromSOp dcDivOp dcEqOp dcGeOp
+    dcGtOp dcLeOp dcLogicalNotOp dcLtOp dcMakeRatOp dcMulOp dcNeOp
+    dcNegOp dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp
+    dcPopcntOp dcRemOp dcRequestHostCapabilityOp dcResultIsErrOp
+    dcResultIsOkOp dcRotlOp dcRotrOp dcSFromDcsOp dcSeqConcatOp
+    dcSeqExplodeOp dcSeqImplodeOp dcShlOp dcShrOp dcStagelBufFill
+    dcSubOp dcTotalAddOp dcTotalDivOp dcTotalModOp dcTotalMulOp
+    dcTotalNegOp dcTotalSeqSliceOp dcTotalShlOp dcTotalShrOp
+    dcTotalSubOp dcTotalTruncRemOp dcU128FromDcOp dcUnwrapOrOp
+    dcWrapAddOp dcWrapMulOp dcWrapSubOp
+}.
 use std/dcs: cat }.
 use std/formats/stager/ast:
     srSpan srSymTarget srCanonTypeKey srTypeRef srTypeKind srType
@@ -903,7 +917,10 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                     "' is forbidden in this dialect at "
                     formatSpan /span.
     const srType/neverTy mkPrimType srTypeKind:primNever.
-    if or eq /sid u32:2517 } eq /sid u32:2559
+    if
+        or
+            eq /sid dcShortId /dcNegOp
+            eq /sid dcShortId /dcTotalNegOp
         if eq /opndTy /neverTy
             return
                 vExprCheckRes:ok
@@ -913,7 +930,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                         ctx: /ctx
                         ty: /neverTy
                     }.
-        if eq /sid u32:2517
+        if eq /sid dcShortId /dcNegOp
             if isStageLSignedInt /opndTy
                 return
                     vExprCheckRes:ok
@@ -1007,7 +1024,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                                 "StageR 'neg' requires si"
                                 "gned numeric operand at "
                             formatSpan /span.
-    if eq /sid u32:2524
+    if eq /sid dcShortId /dcBitNotOp
         const b/ok
             if /isSr isStagerFixedInt /opndTy } isStageLInt /opndTy.
         if or eq /opndTy /neverTy } /ok
@@ -1038,7 +1055,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                 cat
                     "'bitNot' requires fixed-width int at "
                     formatSpan /span.
-    if eq /sid u32:2532
+    if eq /sid dcShortId /dcLogicalNotOp
         if
             or
                 eq /opndTy mkPrimType srTypeKind:primB
@@ -1054,7 +1071,12 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
         return
             vExprCheckRes:err
                 cat "'not' requires 'b' operand at " formatSpan /span.
-    if or eq /sid u32:2529 } or eq /sid u32:2530 } eq /sid u32:2531
+    if
+        or
+            eq /sid dcShortId /dcClzOp
+            or
+                eq /sid dcShortId /dcCtzOp
+                eq /sid dcShortId /dcPopcntOp
         if eq /opndTy /neverTy
             const srType/nt
                 if /isSr /neverTy mkPrimType srTypeKind:primU32.
@@ -1117,7 +1139,10 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
         srFlowState/flow srBodyCtx/ctx u32/sid s/kw srType/opndTy
         srSpan/span
     const b/isSr field field /vst reg: } isStageR:.
-    if or eq /sid u32:2566 } eq /sid u32:2567
+    if
+        or
+            eq /sid dcShortId /dcOptionIsSomeOp
+            eq /sid dcShortId /dcOptionIsNoneOp
         const b/isOpt
             match field /opndTy kind:
                 case option: true.
@@ -1138,7 +1163,10 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
                     ctx: /ctx
                     ty: mkPrimType srTypeKind:primB
                 }.
-    if or eq /sid u32:2568 } eq /sid u32:2569
+    if
+        or
+            eq /sid dcShortId /dcResultIsOkOp
+            eq /sid dcShortId /dcResultIsErrOp
         const b/isRes
             match field /opndTy kind:
                 case result: true.
@@ -1159,7 +1187,7 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
                     ctx: /ctx
                     ty: mkPrimType srTypeKind:primB
                 }.
-    if eq /sid u32:2572
+    if eq /sid dcShortId /dcByteLenOp
         if ne /opndTy mkPrimType srTypeKind:primS
             return
                 vExprCheckRes:err
@@ -1172,7 +1200,7 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
                     ctx: /ctx
                     ty: mkPrimType srTypeKind:primU64
                 }.
-    if eq /sid u32:2610
+    if eq /sid dcShortId /dcDcFromU128Op
         if ne /opndTy mkPrimType srTypeKind:primU128
             return
                 vExprCheckRes:err
@@ -1187,7 +1215,7 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
                     ctx: /ctx
                     ty: mkPrimType srTypeKind:primDc
                 }.
-    if eq /sid u32:2611
+    if eq /sid dcShortId /dcU128FromDcOp
         if ne /opndTy mkPrimType srTypeKind:primDc
             return
                 vExprCheckRes:err
@@ -1202,7 +1230,7 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
                     ctx: /ctx
                     ty: mkPrimType srTypeKind:primU128
                 }.
-    if eq /sid u32:2612
+    if eq /sid dcShortId /dcDcsFromSOp
         if ne /opndTy mkPrimType srTypeKind:primS
             return
                 vExprCheckRes:err
@@ -1217,7 +1245,7 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
                     ctx: /ctx
                     ty: mkPrimType srTypeKind:primDcs
                 }.
-    if eq /sid u32:2613
+    if eq /sid dcShortId /dcSFromDcsOp
         if ne /opndTy mkPrimType srTypeKind:primDcs
             return
                 vExprCheckRes:err
@@ -1232,7 +1260,7 @@ v/vExprCheckRes/checkStageRUnaryOpType srModValState/vst
                     ctx: /ctx
                     ty: mkPrimType srTypeKind:primS
                 }.
-    if eq /sid u32:2616
+    if eq /sid dcShortId /dcRequestHostCapabilityOp
         if /isSr
             if
                 or
@@ -1337,7 +1365,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
     const b/isSr field /reg isStageR:.
     const srType/neverTy mkPrimType srTypeKind:primNever.
     const srTypeDefs/defs regTypeDefs /reg.
-    if eq /sid u32:2546
+    if eq /sid dcShortId /dcSeqConcatOp
         const b/okL
             match field /lty kind:
                 case list: true.
@@ -1352,7 +1380,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                 else false.
         return
             unifyPair "concat" /lty /rty /okL /okR "sequence" /span.
-    if eq /sid u32:2581
+    if eq /sid dcShortId /dcStagelBufFill
         if
             not
                 or
@@ -1377,7 +1405,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                 case err s/e: return vTypeRes:err /e.
                 case ok: nop.
         return vTypeRes:ok mkUnaryType srTypeKind:buf } /lty.
-    if eq /sid u32:2570
+    if eq /sid dcShortId /dcUnwrapOrOp
         if eq /lty /neverTy } return vTypeRes:ok /rty.
         const srType/okTy
             match field /lty kind:
@@ -1408,7 +1436,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                         "'unwrapOr' fallback mismatch at "
                         formatSpan /span.
         return vTypeRes:ok /okTy.
-    if eq /sid u32:2571
+    if eq /sid dcShortId /dcOptionOkOrOp
         if
             not
                 or
@@ -1434,7 +1462,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                         cat
                             "'okOr' requires 'option//T' at "
                             formatSpan /span.
-    if eq /sid u32:2609
+    if eq /sid dcShortId /dcMakeRatOp
         const srType/intTy mkPrimType srTypeKind:primInt.
         if not or eq /lty /intTy } eq /lty /neverTy
             return
@@ -1455,7 +1483,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                 mkUnaryType
                     srTypeKind:result
                     mkPrimType srTypeKind:primRat.
-    if eq /sid u32:2614
+    if eq /sid dcShortId /dcSeqExplodeOp
         if or eq /lty /neverTy } eq /rty /neverTy
             return vTypeRes:ok /neverTy.
         if
@@ -1498,7 +1526,7 @@ v/vTypeRes/checkSeqOrWrapBinaryOp srModuleSymReg/reg u32/sid s/kw
                                 "'explode' requires 's', "
                                 "'dcs', or 'l//T' at "
                             formatSpan /span.
-    if eq /sid u32:2615
+    if eq /sid dcShortId /dcSeqImplodeOp
         if or eq /lty /neverTy } eq /rty /neverTy
             return vTypeRes:ok /neverTy.
         match field /rty kind:
@@ -1575,12 +1603,14 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
     const srType/neverTy mkPrimType srTypeKind:primNever.
     if
         or
-            eq /sid u32:2512
+            eq /sid dcShortId /dcAddOp
             or
-                eq /sid u32:2513
+                eq /sid dcShortId /dcSubOp
                 or
-                    eq /sid u32:2514
-                    or eq /sid u32:2515 } eq /sid u32:2516
+                    eq /sid dcShortId /dcMulOp
+                    or
+                        eq /sid dcShortId /dcDivOp
+                        eq /sid dcShortId /dcRemOp
         match
             unifyPair /kw
                 /lty
@@ -1619,7 +1649,12 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                             l/srType: /lty /rty }
                             /span.
                 return vExprCheckRes:err /e.
-    if or eq /sid u32:2553 } or eq /sid u32:2554 } eq /sid u32:2555
+    if
+        or
+            eq /sid dcShortId /dcTotalAddOp
+            or
+                eq /sid dcShortId /dcTotalSubOp
+                eq /sid dcShortId /dcTotalMulOp
         match
             unifyPair /kw
                 /lty
@@ -1645,7 +1680,7 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                             ctx: /ctx
                             ty: /rt
                         }.
-    if eq /sid u32:2556
+    if eq /sid dcShortId /dcTotalDivOp
         match
             unifyPair
                 "div"
@@ -1670,7 +1705,10 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                             ctx: /ctx
                             ty: /rt
                         }.
-    if or eq /sid u32:2557 } eq /sid u32:2558
+    if
+        or
+            eq /sid dcShortId /dcTotalModOp
+            eq /sid dcShortId /dcTotalTruncRemOp
         match
             unifyPair /kw
                 /lty
@@ -1696,14 +1734,16 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                         }.
     if
         or
-            eq /sid u32:2518
+            eq /sid dcShortId /dcWrapAddOp
             or
-                eq /sid u32:2519
+                eq /sid dcShortId /dcWrapSubOp
                 or
-                    eq /sid u32:2520
+                    eq /sid dcShortId /dcWrapMulOp
                     or
-                        eq /sid u32:2521
-                        or eq /sid u32:2522 } eq /sid u32:2523
+                        eq /sid dcShortId /dcBitAndOp
+                        or
+                            eq /sid dcShortId /dcBitOrOp
+                            eq /sid dcShortId /dcBitXorOp
         const b/okL if /isSr isStagerFixedInt /lty } isStageLInt /lty.
         const b/okR if /isSr isStagerFixedInt /rty } isStageLInt /rty.
         match
@@ -1764,11 +1804,16 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
     const srType/neverTy mkPrimType srTypeKind:primNever.
     if
         or
-            eq /sid u32:2525
+            eq /sid dcShortId /dcShlOp
             or
-                eq /sid u32:2526
-                or eq /sid u32:2560 } eq /sid u32:2561
-        const b/isTot or eq /sid u32:2560 } eq /sid u32:2561.
+                eq /sid dcShortId /dcShrOp
+                or
+                    eq /sid dcShortId /dcTotalShlOp
+                    eq /sid dcShortId /dcTotalShrOp
+        const b/isTot
+            or
+                eq /sid dcShortId /dcTotalShlOp
+                eq /sid dcShortId /dcTotalShrOp.
         const b/lValid
             if eq /lty /neverTy
                 true.
@@ -1819,7 +1864,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                     /kw
                     "' operand types at "
                     formatSpan /span.
-    if or eq /sid u32:2527 } eq /sid u32:2528
+    if or eq /sid dcShortId /dcRotlOp } } eq /sid dcShortId /dcRotrOp
         const b/lValid
             if eq /lty /neverTy
                 true.
@@ -1868,7 +1913,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                     /kw
                     "' operand types at "
                     formatSpan /span.
-    if or eq /sid u32:2535 } eq /sid u32:2536
+    if or eq /sid dcShortId /dcEqOp } } eq /sid dcShortId /dcNeOp
         const srTypeDefs/defs regTypeDefs /reg.
         const b/ln eq /lty /neverTy.
         const b/rn eq /rty /neverTy.
@@ -1922,10 +1967,12 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                     formatSpan /span.
     if
         or
-            eq /sid u32:2537
+            eq /sid dcShortId /dcLtOp
             or
-                eq /sid u32:2538
-                or eq /sid u32:2539 } eq /sid u32:2540
+                eq /sid dcShortId /dcLeOp
+                or
+                    eq /sid dcShortId /dcGtOp
+                    eq /sid dcShortId /dcGeOp
         const b/okL if /isSr isStagerNumeric /lty } isStageLInt /lty.
         const b/okR if /isSr isStagerNumeric /rty } isStageLInt /rty.
         match unifyPair /kw /lty /rty /okL /okR "numeric" /span
@@ -1988,7 +2035,7 @@ pub v/vExprCheckRes/checkSliceOpType srModValState/vst
                 cat
                     "Unsupported 'slice' operator in dialect at "
                     formatSpan /span.
-    const b/isTot eq /sid u32:2564.
+    const b/isTot eq /sid dcShortId /dcTotalSeqSliceOp.
     const srType/neverTy mkPrimType srTypeKind:primNever.
     if
         and

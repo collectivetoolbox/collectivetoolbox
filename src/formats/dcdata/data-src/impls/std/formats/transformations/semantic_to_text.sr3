@@ -25,6 +25,17 @@
 ns std/formats/transformations/semantic_to_text.
 use std/dcs: dcsToList dcsFromList }.
 use std/dctf: dcShortId }.
+use std/dc:
+    dcApproximateDecomposition dcBeginDocument dcBeginErrorRecord
+    dcBeginLiteral dcBeginModule dcBeginRoutine dcBeginRoutineDecl
+    dcBeginSetTextColor dcBeginStagerModule dcBeginTestBlock
+    dcBeginUnboundedContent dcBeginWasmProgram
+    dcCanonicalDecomposition dcCompatibilityDecomposition
+    dcCrossReference dcDistributeStatementOverEach dcEndDocument
+    dcEndErrorRecord dcEndUnboundedContent dcEscape
+    dcGlobalGraphSystemBlockMostRecentNodeId dcHasA dcHasValue
+    dcInContextOf dcQuoteFollowingDcAsAtom dcReplacement dcTypeRoutine
+}.
 use std/u128: u128Lo }.
 use std/utilities/seq:
     dcAtOr u8sToUnicodeDcs listContainsU128 isSysRegionId
@@ -118,25 +129,35 @@ v/b/isNonTextDecompPayload l/dc/tokens
     const u32/s0 dcShortId dcAtOr /tokens u64:0 dc:0.
     if
         or
-            eq /s0 u32:1927
+            eq /s0 dcShortId /dcBeginWasmProgram
             or
-                eq /s0 u32:2192
+                eq /s0 dcShortId /dcBeginModule
                 or
-                    eq /s0 u32:2221
+                    eq /s0 dcShortId /dcBeginStagerModule
                     or
-                        eq /s0 u32:2203
-                        or eq /s0 u32:2240 } eq /s0 u32:2206
+                        eq /s0 dcShortId /dcBeginRoutineDecl
+                        or
+                            eq /s0 dcShortId /dcBeginRoutine
+                            eq /s0 dcShortId /dcBeginTestBlock
         return true.
     if
         or
-            and ge /s0 u32:584 } le /s0 u32:593
-            or eq /s0 u32:610 } or eq /s0 u32:638 } eq /s0 u32:646
+            and
+                ge /s0 dcShortId /dcHasA
+                le /s0 dcShortId /dcCrossReference
+            or
+                eq /s0 dcShortId /dcHasValue
+                or
+                    eq /s0 dcShortId /dcDistributeStatementOverEach
+                    eq /s0 dcShortId /dcInContextOf
         return true.
     and
-        eq /s0 u32:260
+        eq /s0 dcShortId /dcBeginLiteral
         and
             ge len /tokens } u64:3
-            eq dcShortId dcAtOr /tokens u64:2 dc:0 } } u32:280.
+            eq
+                dcShortId dcAtOr /tokens u64:2 dc:0
+                dcShortId /dcTypeRoutine.
 
 : Returns `true` when `ch` is a non-printing control or styling
 : character in
@@ -144,7 +165,11 @@ v/b/isNonTextDecompPayload l/dc/tokens
 : @dc l8590004246
 v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
     let capClient/curCli /cli.
-    foreach dc/ctrl: l/dc: dc:114 dc:115 dc:235 dc:236 }
+    foreach dc/ctrl:
+        l/dc:
+            /dcBeginUnboundedContent /dcEndUnboundedContent
+            /dcBeginDocument /dcEndDocument
+        }
         const capBoolRes/eqCtrl dcIsEquiv /curCli /ch /ctrl.
         set /curCli field /eqCtrl cli:.
         if not field /eqCtrl ok: } } return /eqCtrl.
@@ -355,7 +380,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
         const ttLookupRes/r611
             resolveDecompPropToUnicode /curSt
                 field /eqRes ids:
-                dc:611
+                /dcCanonicalDecomposition
                 false
                 /depth.
         set /curSt field /r611 st:.
@@ -372,7 +397,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
         const ttLookupRes/r569
             resolveDecompPropToUnicode /curSt
                 field /eqRes ids:
-                dc:569
+                /dcReplacement
                 true
                 /depth.
         set /curSt field /r569 st:.
@@ -389,7 +414,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
         const ttLookupRes/r612
             resolveDecompPropToUnicode /curSt
                 field /eqRes ids:
-                dc:612
+                /dcCompatibilityDecomposition
                 false
                 /depth.
         set /curSt field /r612 st:.
@@ -406,7 +431,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
         const ttLookupRes/r613
             resolveDecompPropToUnicode /curSt
                 field /eqRes ids:
-                dc:613
+                /dcApproximateDecomposition
                 false
                 /depth.
         set /curSt field /r613 st:.
@@ -423,7 +448,10 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
         : 3. Non-printing styling / document-envelope / DCE
         : transport
         : control tokens in Teletype mode.
-        if listContainsU128 field /eqRes ids: } u128FromDc dc:304
+        if
+            listContainsU128
+                field /eqRes ids:
+                u128FromDc /dcBeginSetTextColor
             set /curSt insertTtCache /curSt /gid u8:3 l/dc: }.
             return
                 structNew ttLookupRes:
@@ -463,15 +491,19 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
     let u64/pos skipAllComments /tokens u64:0.
     if lt /pos /n
         const dc/first dcAtOr /tokens /pos dc:0.
-        let b/startsPin eq /first dc:641.
+        let b/startsPin
+            eq /first /dcGlobalGraphSystemBlockMostRecentNodeId.
         if and not /startsPin } gt u128FromDc /first } /maxUnicodeU128
             const capBoolRes/pe
-                dcIsEquiv field /st cli: } /first dc:641.
+                dcIsEquiv
+                    field /st cli:
+                    /first
+                    /dcGlobalGraphSystemBlockMostRecentNodeId.
             set /st with /st cli: field /pe cli:.
             if field /pe ok: } set /startsPin field /pe val:.
         if /startsPin
             let buf/dc/pinBuf bufNew dc: wrapSub /n /pos.
-            bufPush /pinBuf dc:641.
+            bufPush /pinBuf /dcGlobalGraphSystemBlockMostRecentNodeId.
             match slice /tokens wrapAdd /pos u64:1 } /n
                 case some l/dc/rest: bufExtend /pinBuf /rest.
                 case none: nop.
@@ -488,7 +520,10 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
         const u32/sid dcShortId /tok.
         : Unescape `Dc 255` / `Dc 2239` before lowering target
         : character.
-        if or eq /sid u32:255 } eq /sid u32:2239
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             const u64/p1 wrapAdd /pos u64:1.
             if ge /p1 /n
                 bufPush /out dc:ufffd.
@@ -497,7 +532,10 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
             const dc/nx dcAtOr /tokens /p1 dc:0.
             let dc/escapedCh /nx.
             let u64/afterEsc wrapAdd /p1 u64:1.
-            if and eq /sid u32:2239 } eq dcShortId /nx } u32:255
+            if
+                and
+                    eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+                    eq dcShortId /nx } dcShortId /dcEscape
                 const u64/p2 wrapAdd /pos u64:2.
                 if lt /p2 /n
                     set /escapedCh dcAtOr /tokens /p2 dc:0.
@@ -511,17 +549,17 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
         : Format `Dc 552..Dc 553` error records into readable `[error:
         : ...]`
         : lines.
-        if eq /sid u32:552
+        if eq /sid dcShortId /dcBeginErrorRecord
             bufExtend /out u8sToUnicodeDcs b"[error: ".
             let u64/ei wrapAdd /pos u64:1.
             while lt /ei /n
                 const dc/ech dcAtOr /tokens /ei dc:0.
                 const u32/esid dcShortId /ech.
-                if eq /esid u32:553
+                if eq /esid dcShortId /dcEndErrorRecord
                     set /ei wrapAdd /ei u64:1.
                     break.
                 let dc/actual /ech.
-                if eq /esid u32:255
+                if eq /esid dcShortId /dcEscape
                     const u64/eni wrapAdd /ei u64:1.
                     if lt /eni /n
                         set /actual dcAtOr /tokens /eni dc:0.

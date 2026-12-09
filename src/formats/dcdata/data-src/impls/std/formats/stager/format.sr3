@@ -23,6 +23,15 @@
 : top-level declaration and module formatter
 : (`std/formats/stager/format`), matching `dc_tokens/format.rs`.
 ns std/formats/stager/format.
+use std/dc:
+    dcBeginFormatRepresentation dcBeginIdentifier dcBeginList
+    dcBeginLiteral dcBeginModule dcBeginRoutineDecl
+    dcBeginSingleLineCommentNewLine dcBeginStagerModule dcBeginTypeDef
+    dcBooleanTrue dcEndFormatRepresentation dcEndIdentifier dcEndList
+    dcEndLiteral dcEndModule dcEndRoutineDecl dcEndSingleLineComment
+    dcEndStagerModule dcEndTypeDef dcFilePathDelimiter dcNamespaceDecl
+    dcOptionalAbsent dcTypeIntersection dcTypeString
+}.
 use std/dcs: cat }.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srType srFieldDecl srEnumVarDecl
@@ -594,19 +603,34 @@ v/b/checkFormatSampleModule
         out true
     const l/dc/srSample
         l/dc:
-            dc:2221 dc:2194 dc:511 dc:f229 dc:310 dc:516 dc:f228
-            dc:513 dc:511 dc:f228 dc:260 dc:262 dc:264 dc:263 dc:u64
-            dc:261 dc:512 dc:311 dc:512 dc:247 dc:u48 dc:u69 dc:248
-            dc:2203 dc:517 dc:316 dc:f484 dc:270 dc:u67 dc:271 dc:260
-            dc:262 dc:264 dc:263 dc:u6f dc:u6b dc:261 dc:2204 dc:2222
+            /dcBeginStagerModule /dcNamespaceDecl
+            /dcBeginFormatRepresentation dc:f229 /dcBeginList
+            /dcTypeIntersection dc:f228 /dcFilePathDelimiter
+            /dcBeginFormatRepresentation dc:f228 /dcBeginLiteral
+            /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u64
+            /dcEndLiteral /dcEndFormatRepresentation /dcEndList
+            /dcEndFormatRepresentation
+            /dcBeginSingleLineCommentNewLine dc:u48 dc:u69
+            /dcEndSingleLineComment /dcBeginRoutineDecl /dcBooleanTrue
+            /dcOptionalAbsent dc:f484 /dcBeginIdentifier dc:u67
+            /dcEndIdentifier /dcBeginLiteral /dcBeginTypeDef
+            /dcTypeString /dcEndTypeDef dc:u6f dc:u6b /dcEndLiteral
+            /dcEndRoutineDecl /dcEndStagerModule
         }.
     const l/dc/slSample
         l/dc:
-            dc:2192 dc:2194 dc:511 dc:f229 dc:310 dc:516 dc:f228
-            dc:513 dc:511 dc:f228 dc:260 dc:262 dc:264 dc:263 dc:u64
-            dc:261 dc:512 dc:311 dc:512 dc:247 dc:u48 dc:u69 dc:248
-            dc:2203 dc:517 dc:316 dc:f1424 dc:270 dc:u67 dc:271 dc:517
-            dc:2204 dc:2193
+            /dcBeginModule /dcNamespaceDecl
+            /dcBeginFormatRepresentation dc:f229 /dcBeginList
+            /dcTypeIntersection dc:f228 /dcFilePathDelimiter
+            /dcBeginFormatRepresentation dc:f228 /dcBeginLiteral
+            /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u64
+            /dcEndLiteral /dcEndFormatRepresentation /dcEndList
+            /dcEndFormatRepresentation
+            /dcBeginSingleLineCommentNewLine dc:u48 dc:u69
+            /dcEndSingleLineComment /dcBeginRoutineDecl /dcBooleanTrue
+            /dcOptionalAbsent dc:f1424 /dcBeginIdentifier dc:u67
+            /dcEndIdentifier /dcBooleanTrue /dcEndRoutineDecl
+            /dcEndModule
         }.
     const b/srOk
         match decodeModuleFromDcTokens /srSample

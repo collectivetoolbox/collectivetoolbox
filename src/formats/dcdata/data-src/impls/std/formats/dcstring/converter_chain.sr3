@@ -23,6 +23,13 @@
 : and Option B `Dc 1940` multi-step converter chain execution.
 ns std/formats/dcstring/converter_chain.
 use std/dctf: dcShortId encodeDcStream }.
+use std/dc:
+    dcBeginLiteral dcBeginModule dcBeginStagerModule
+    dcBeginWasmProgram dcCanonicalDecomposition dcCanonicalName
+    dcDataFormatDescription dcDecomposition dcHasA dcHasValue
+    dcIsInstanceOf dcPreferred dcSemanticDecomposition
+    dcTypeConversion dcTypeRoutine
+}.
 use std/utilities/seq:
     dcAtOr listContainsU128 emptyU128Set u128SetContains u128SetInsert
     isSysRegionId
@@ -97,7 +104,7 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                 errTokens: l/dc: }
             }.
     const capTripleListRes/inst
-        queryTriples /cli true dc:586 true /subj false dc:0.
+        queryTriples /cli true /dcIsInstanceOf true /subj false dc:0.
     let capClient/curCli field /inst cli:.
     if not field /inst ok:
         return
@@ -132,7 +139,9 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                         errTokens: l/dc: }
                     }.
             const capPropListRes/cn
-                queryMultiProperty /curCli field /t obj: } dc:572.
+                queryMultiProperty /curCli
+                    field /t obj:
+                    /dcCanonicalName.
             set /curCli field /cn cli:.
             if not field /cn ok:
                 return
@@ -163,7 +172,7 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                                 gt len /candChars } u64:0
                                 eq
                                     dcAtOr /candChars u64:0 dc:0
-                                    dc:260
+                                    /dcBeginLiteral
                             match readStringLiteralAt /candChars u64:0
                                 case ok strStep/st:
                                     set /candChars field /st payload:.
@@ -187,11 +196,15 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
 : @dc l8589992846
 v/capBoolRes/isConverterPreferred capClient/cli dc/subj
     const capBoolRes/ep
-        isDirectStatementPresent /cli dc:584 /subj dc:570.
+        isDirectStatementPresent /cli /dcHasA /subj /dcPreferred.
     let capClient/curCli field /ep cli:.
     if not field /ep ok: } } return /ep.
     if field /ep val: } return /ep.
-    const l/dc/preds l/dc: dc:611 dc:571 dc:614 }.
+    const l/dc/preds
+        l/dc:
+            /dcCanonicalDecomposition /dcDecomposition
+            /dcSemanticDecomposition
+        }.
     foreach dc/pred: /preds
         const capPropListRes/pr
             queryMultiProperty /curCli /subj /pred.
@@ -220,7 +233,10 @@ v/capBoolRes/isConverterPreferred capClient/cli dc/subj
 : Returns true iff statement `stmtId` carries preference metadata.
 : @dc l8589992847
 v/capBoolRes/hasAnyPreferenceOrPrefCheck capClient/cli u128/stmtId
-    isDirectStatementPresent /cli dc:584 dcFromU128 /stmtId } dc:570.
+    isDirectStatementPresent /cli
+        /dcHasA
+        dcFromU128 /stmtId
+        /dcPreferred.
 
 : Deterministically sorts converter steps by priority and ID.
 : @dc l8589992848
@@ -265,7 +281,13 @@ v/l/convStep/sortConverterSteps l/convStep/steps
 : @dc l8589992849
 pub v/convListRes/listAllActiveConverterSteps capClient/cli
     const capTripleListRes/fmtHasA
-        queryTriples /cli true dc:584 false dc:0 true dc:595.
+        queryTriples /cli
+            true
+            /dcHasA
+            false
+            dc:0
+            true
+            /dcDataFormatDescription.
     let capClient/curCli field /fmtHasA cli:.
     if not field /fmtHasA ok:
         return
@@ -298,7 +320,7 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
         const capTripleListRes/valQ
             queryTriples /curCli
                 true
-                dc:610
+                /dcHasValue
                 true
                 dcFromU128 field /t stmtId:
                 false
@@ -334,7 +356,7 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
         if
             or
                 ne len /fmtToks } u64:3
-                ne dcAtOr /fmtToks u64:0 dc:0 } dc:302
+                ne dcAtOr /fmtToks u64:0 dc:0 } /dcTypeConversion
             continue.
         const dc/src dcAtOr /fmtToks u64:1 dc:0.
         const dc/dst dcAtOr /fmtToks u64:2 dc:0.
@@ -498,7 +520,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                 const capBoolRes/isRout
                     hasEntityClassDef /curCli
                         field /cst subjId:
-                        dc:280
+                        /dcTypeRoutine
                         true.
                 set /curCli field /isRout cli:.
                 if not field /isRout ok:
@@ -655,7 +677,7 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
             const dc/dstDc dcFromU128 /du.
             const capU128ListRes/fRes
                 queryNodesByExactTokens /curCli
-                    l/dc: dc:302 /srcDc /dstDc }.
+                    l/dc: /dcTypeConversion /srcDc /dstDc }.
             set /curCli field /fRes cli:.
             if not field /fRes ok:
                 return
@@ -671,7 +693,7 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                 const capTripleListRes/valQ
                     queryTriples /curCli
                         true
-                        dc:610
+                        /dcHasValue
                         false
                         dc:0
                         true
@@ -706,17 +728,20 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                         or
                             ne
                                 dcShortId dcAtOr /stToks u64:0 dc:0
-                                u32:584
+                                dcShortId /dcHasA
                             ne
                                 dcShortId dcAtOr /stToks u64:2 dc:0
-                                u32:595
+                                dcShortId /dcDataFormatDescription
                         continue.
                     const dc/subj dcAtOr /stToks u64:1 dc:0.
                     const u128/sid u128FromDc /subj.
                     if u128SetContains /seenSubjs /sid } continue.
                     set /seenSubjs u128SetInsert /seenSubjs /sid.
                     const capBoolRes/isRout
-                        hasEntityClassDef /curCli /sid dc:280 true.
+                        hasEntityClassDef /curCli
+                            /sid
+                            /dcTypeRoutine
+                            true.
                     set /curCli field /isRout cli:.
                     if not field /isRout ok:
                         return
@@ -820,8 +845,12 @@ v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findS2WStep
                 and
                     field /cs bodyLoaded:
                     and
-                        eq dcShortId field /cs src: } } u32:2192
-                        eq dcShortId field /cs dst: } } u32:1927
+                        eq
+                            dcShortId field /cs src:
+                            dcShortId /dcBeginModule
+                        eq
+                            dcShortId field /cs dst:
+                            dcShortId /dcBeginWasmProgram
             return
                 tupNew:
                     /cli true true
@@ -844,8 +873,12 @@ v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findS2WStep
     foreach convStep/cs: /pool
         if
             and
-                eq dcShortId field /cs src: } } u32:2192
-                eq dcShortId field /cs dst: } } u32:1927
+                eq
+                    dcShortId field /cs src:
+                    dcShortId /dcBeginModule
+                eq
+                    dcShortId field /cs dst:
+                    dcShortId /dcBeginWasmProgram
             const wasmDecompRes/wb
                 resolveWasmDecomp /cli field /cs subj:.
             set /cli field /wb cli:.
@@ -989,8 +1022,8 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
             set /srEntry buildStageRDcsEntryModule /routineDc.
         const convListRes/dirSr
             findDirectOneHopConverter /cli
-                l/u128: u128:1116333 }
-                dc:2192.
+                l/u128: u128FromDc /dcBeginStagerModule } }
+                /dcBeginModule.
         set /cli field /dirSr cli:.
         if not field /dirSr ok:
             return
@@ -1024,8 +1057,8 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
             const convListRes/chSr
                 findShortestConverterChain /cli
                     /pool
-                    l/u128: u128:1116333 }
-                    dc:2192.
+                    l/u128: u128FromDc /dcBeginStagerModule } }
+                    /dcBeginModule.
             set /cli field /chSr cli:.
             if not field /chSr ok:
                 return
@@ -1188,12 +1221,19 @@ pub v/capCallRes/execConverterChain capClient/cliIn l/dc/body
     foreach convStep/step: /chain
         const l/dc/stripped stripLeadingComments /curTokens.
         const u32/curHeadSid dcShortId dcAtOr /stripped u64:0 dc:0.
-        const b/isWasmDst eq dcShortId field /step dst: } } u32:1927.
-        const b/isStagelInput eq /curHeadSid u32:2192.
+        const b/isWasmDst
+            eq
+                dcShortId field /step dst:
+                dcShortId /dcBeginWasmProgram.
+        const b/isStagelInput eq /curHeadSid dcShortId /dcBeginModule.
         const b/isStagerSrc
-            eq dcShortId field /step src: } } u32:2221.
+            eq
+                dcShortId field /step src:
+                dcShortId /dcBeginStagerModule.
         const b/isStagerInput
-            or eq /curHeadSid u32:2221 } eq /curHeadSid u32:2192.
+            or
+                eq /curHeadSid dcShortId /dcBeginStagerModule
+                eq /curHeadSid dcShortId /dcBeginModule.
         let l/dc/hopInput /curTokens.
         if and /isWasmDst /isStagelInput
             const capCallRes/bun

@@ -24,6 +24,7 @@
 : and `opaque` declaration parser (`parser_decl`) emitting normalized
 : VSO Token Document Characters (`dcs`).
 ns std/formats/em3/parser_decl.
+use std/dc: dcNoOp }.
 use std/formats/em3/diag: em3Diag em3DiagKind em3DcsRes makeDiag }.
 use std/formats/em3/chars: eqIgnoreAsciiCase }.
 use std/formats/em3/token:
@@ -536,7 +537,7 @@ v/parseRes/parseStageRRoutineDecl l/em3Token/toks u64/vPos l/dcs/docs
         if eq len /bodyStmts } u64:1
             match get /bodyStmts u64:0
                 case some dcs/only: /only.
-                case none: oneDc dc:2455.
+                case none: oneDc /dcNoOp.
         else
             emitBlock false /bodyStmts.
     const l/dcs/tList

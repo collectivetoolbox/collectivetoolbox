@@ -27,6 +27,10 @@
 ns std/formats/em3.
 use std/dcs: decodeDcsDctf }.
 use std/dctf: encodeDcStream }.
+use std/dc:
+    dcBeginBlockCommentNewLine dcBracedBlockInSource dcEndBlockComment
+    dcLangSay dcTypeIntersection dcTypeUnion
+}.
 use std/formats/dcstring/framing: errRecord }.
 use std/formats/em3/diag:
     em3Diag em3DiagKind em3DcsRes zeroSpan makeDiag
@@ -258,7 +262,7 @@ v/b/checkTypeInferenceAndHints
             case ok dcs/raw:
                 let b/found false.
                 foreach dc/c: conv l/dc: /raw
-                    if eq /c dc:254 } set /found true.
+                    if eq /c /dcBracedBlockInSource } set /found true.
                 /found.
     const b/stageBStripsBracedHint
         match
@@ -270,8 +274,10 @@ v/b/checkTypeInferenceAndHints
                 foreach dc/c: conv l/dc: /low
                     if
                         or
-                            eq /c dc:254
-                            or eq /c dc:250 } eq /c dc:251
+                            eq /c /dcBracedBlockInSource
+                            or
+                                eq /c /dcBeginBlockCommentNewLine
+                                eq /c /dcEndBlockComment
                         set /hasHintOrBlk true.
                 not /hasHintOrBlk.
     and
@@ -315,10 +321,12 @@ v/b/checkDiagnostics
                 while lt wrapAdd /i u64:1 } len /cs
                     if
                         and
-                            eq get /cs /i } option/dc:some dc:300
+                            eq
+                                get /cs /i
+                                option/dc:some /dcTypeUnion
                             eq
                                 get /cs wrapAdd /i u64:1
-                                option/dc:some dc:516
+                                option/dc:some /dcTypeIntersection
                         set /saw300Then516 true.
                     set /i wrapAdd /i u64:1.
                 /saw300Then516.
@@ -479,7 +487,7 @@ v/b/checkDctfAndShorthandIdents
                 let b/sawSlash false.
                 let b/sawSpace false.
                 foreach dc/c: conv l/dc: /vso
-                    if eq /c dc:256 } set /saw256 true.
+                    if eq /c /dcLangSay } set /saw256 true.
                     if eq /c dc:u2f } set /sawSlash true.
                     if eq /c dc:u20 } set /sawSpace true.
                 and /saw256 and /sawSlash /sawSpace.

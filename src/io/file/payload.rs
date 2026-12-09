@@ -610,11 +610,17 @@ fn physical_change_time(
 }
 
 /// Returns true when `symlink` permission bits and `mtime`/`ctime` match the
-/// enclosing parent directory's permission bits and `mtime`/`ctime` (used to
-/// validate NeXTSTEP / Rhapsody 5.3 UFS directory-synthesized symlink entries).
+/// enclosing parent directory's synthesized attributes on legacy NeXTSTEP /
+/// Rhapsody 5.3 and Darwin 1.x (`xnu-103`) UFS and HFS+ kernels:
+/// - On UFS (`"ufs"`), `VLNK` synthesizes `st_mode`, `st_mtime`, and
+///   `st_ctime` directly from the enclosing parent directory vnode.
+/// - On Darwin 1.x HFS+ (`"hfsplus"` / `"hfs"`), `VLNK` synthesizes fixed
+///   `0o755` permission bits (or parent mode) while synthesizing `st_mtime`
+///   and `st_ctime` from the enclosing parent folder catalog record.
 #[cfg(any(unix, test))]
 #[must_use]
-const fn symlink_attrs_match_enclosing_parent(
+fn symlink_attrs_match_enclosing_parent(
+    fstype: &str,
     symlink_mode: u32,
     symlink_mtime: (i64, i64),
     symlink_ctime: (i64, i64),
@@ -622,7 +628,15 @@ const fn symlink_attrs_match_enclosing_parent(
     parent_mtime: (i64, i64),
     parent_ctime: (i64, i64),
 ) -> bool {
-    (symlink_mode & 0o7777) == (parent_mode & 0o7777)
+    let mode_matches = match fstype {
+        "ufs" => (symlink_mode & 0o7777) == (parent_mode & 0o7777),
+        "hfsplus" | "hfs" => {
+            let perm = symlink_mode & 0o7777;
+            perm == 0o755 || perm == (parent_mode & 0o7777)
+        }
+        _ => false,
+    };
+    mode_matches
         && symlink_mtime.0 == parent_mtime.0
         && symlink_mtime.1 == parent_mtime.1
         && symlink_ctime.0 == parent_ctime.0
@@ -672,7 +686,7 @@ fn legacy_apple_symlink_inherits_parent_attrs(
         return false;
     }
     let fstype = crate::filesystem::query_filesystem_type(path, current);
-    if fstype != "ufs" && fstype != "hfs" {
+    if !matches!(fstype.as_str(), "ufs" | "hfsplus" | "hfs") {
         return false;
     }
     let parent = match path.parent() {
@@ -683,6 +697,7 @@ fn legacy_apple_symlink_inherits_parent_attrs(
         return false;
     };
     symlink_attrs_match_enclosing_parent(
+        &fstype,
         current.mode(),
         (current.mtime(), current.mtime_nsec()),
         (current.ctime(), current.ctime_nsec()),
@@ -2055,6 +2070,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_rhapsody_ufs_parent_synthesized_symlink_attr_matching() {
         assert!(symlink_attrs_match_enclosing_parent(
+            "ufs",
             0o120_750,
             (925_519_584, 0),
             (925_519_586, 0),
@@ -2063,6 +2079,7 @@ mod tests {
             (925_519_586, 0),
         ));
         assert!(symlink_attrs_match_enclosing_parent(
+            "ufs",
             0o121_777,
             (925_519_584, 0),
             (925_519_584, 0),
@@ -2071,6 +2088,7 @@ mod tests {
             (925_519_584, 0),
         ));
         assert!(!symlink_attrs_match_enclosing_parent(
+            "ufs",
             0o120_755,
             (925_519_584, 0),
             (925_519_586, 0),
@@ -2078,7 +2096,38 @@ mod tests {
             (925_519_584, 0),
             (925_519_586, 0),
         ));
+        // Darwin 1.x (`xnu-103`) HFS+ (`map_bsd_fstype("hfs") == "hfsplus"`)
+        // synthesizes fixed `0o755` symlink permissions even inside `0o700`
+        // `tempdir` parents while inheriting parent `mtime`/`ctime`.
+        assert!(symlink_attrs_match_enclosing_parent(
+            "hfsplus",
+            0o120_755,
+            (969_413_411, 0),
+            (969_413_411, 0),
+            0o040_700,
+            (969_413_411, 0),
+            (969_413_411, 0),
+        ));
         assert!(!symlink_attrs_match_enclosing_parent(
+            "hfsplus",
+            0o120_777,
+            (969_413_411, 0),
+            (969_413_411, 0),
+            0o040_700,
+            (969_413_411, 0),
+            (969_413_411, 0),
+        ));
+        assert!(!symlink_attrs_match_enclosing_parent(
+            "apfs",
+            0o120_755,
+            (969_413_411, 0),
+            (969_413_411, 0),
+            0o040_755,
+            (969_413_411, 0),
+            (969_413_411, 0),
+        ));
+        assert!(!symlink_attrs_match_enclosing_parent(
+            "ufs",
             0o120_700,
             (925_519_580, 0),
             (925_519_586, 0),

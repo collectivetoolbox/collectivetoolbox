@@ -25,12 +25,13 @@
 ns std/dcs.
 use std/u128: u128Val }.
 use std/dctf: dcVal dcNew dcFromU128Raw dcToU128Raw }.
+use std/dc: dcLangSay }.
 
 : Infallible `u128FromDc` projection (`dcVal -> u128Val`).
 : @dc l8589982142
 pub v/u128Val/u128FromDc dcVal/c
     test
-        in structNew dcVal: u64:1114368 u64:0 }
+        in /dcLangSay
         out structNew u128Val: u64:1114368 u64:0 }
     dcToU128Raw /c.
 

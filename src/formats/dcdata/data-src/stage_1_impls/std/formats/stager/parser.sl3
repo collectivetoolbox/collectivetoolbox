@@ -26,6 +26,12 @@
 ns std/formats/stager/parser.
 use std/bytes: implode }.
 use std/dctf: dcVal dcNew dcShort dcBool tokOptAtomDc tokIdent }.
+use std/dc:
+    dcBeginEnumDecl dcBeginNamedStructDecl dcBeginStagerModule
+    dcDeclareBrandType dcDeclareConst dcDeclarePub dcEndEnumDecl
+    dcEndNamedStructDecl dcEndStagerModule dcEnumVariantDecl
+    dcNamedStructFieldDecl dcNamespaceDecl dcOptionalAbsent
+}.
 use std/formats/stagel/chars:
     startsWithBytes endsWithBytes stripPrefixBytes stripSuffixBytes
     findByte fmtSpan checkValidIdent checkTypeDeclIdent
@@ -157,7 +163,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3BrandTypeDecl l/lexTok/tokens
         bufNew dcVal:
             add len /commentsBefore } add len /innerToks } u64:10.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2223.
+    bufPush /out /dcDeclareBrandType.
     bufPush /out dcBool /isPub.
     bufPush /out dcBool /isOpaque.
     bufExtend /out tokOptAtomDc /hasDc /dcId.
@@ -256,7 +262,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineStructFields l/lexTok/tokens
                 }.
         bufExtend /fields /carry.
         set /carry l/dcVal: }.
-        bufPush /fields dcShort u32:2226.
+        bufPush /fields /dcNamedStructFieldDecl.
         bufExtend /fields field /fn u32:1.
         bufExtend /fields tokIdent field /fn u32:2.
         set /count add /count u64:1.
@@ -384,7 +390,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedStructFields
                     }.
             bufExtend /fields /pending.
             set /pending l/dcVal: }.
-            bufPush /fields dcShort u32:2226.
+            bufPush /fields /dcNamedStructFieldDecl.
             bufExtend /fields field /fn u32:1.
             bufExtend /fields tokIdent field /fn u32:2.
             set /count add /count u64:1.
@@ -468,12 +474,12 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3NamedStructDecl l/lexTok/tokens
         bufNew dcVal:
             add len /commentsBefore } add len /fToks } u64:10.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2224.
+    bufPush /out /dcBeginNamedStructDecl.
     bufPush /out dcBool /isPub.
     bufExtend /out tokOptAtomDc /hasDc /dcId.
     bufExtend /out tokIdent /sname.
     bufExtend /out /fToks.
-    bufPush /out dcShort u32:2225.
+    bufPush /out /dcEndNamedStructDecl.
     tupNew: true bufFreeze /out } field /body u32:2 } b"" }.
 
 : Parses one StageR 3 enum variant declaration (`:unitVar` or
@@ -513,8 +519,8 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumVariantItem l/lexTok/tokens
         const buf/dcVal/out
             bufNew dcVal: add len /itemComments } u64:8.
         bufExtend /out /itemComments.
-        bufPush /out dcShort u32:2232.
-        bufPush /out dcShort u32:316.
+        bufPush /out /dcEnumVariantDecl.
+        bufPush /out /dcOptionalAbsent.
         bufExtend /out tokIdent /vname.
         return tupNew: true bufFreeze /out } add /pos u64:1 } b"" }.
     const tup: b u64 }/sl findByte /w u8:47.
@@ -555,7 +561,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumVariantItem l/lexTok/tokens
         bufNew dcVal:
             add len /itemComments } add len field /tn u32:1 } } u64:8.
     bufExtend /out /itemComments.
-    bufPush /out dcShort u32:2232.
+    bufPush /out /dcEnumVariantDecl.
     bufExtend /out field /tn u32:1.
     bufExtend /out tokIdent /pvname.
     tupNew: true bufFreeze /out } field /tn u32:5 } b"" }.
@@ -838,12 +844,12 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumDecl l/lexTok/tokens u64/pos
         bufNew dcVal:
             add len /commentsBefore } add len /vToks } u64:10.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2230.
+    bufPush /out /dcBeginEnumDecl.
     bufPush /out dcBool /isPub.
     bufExtend /out tokOptAtomDc /hasDc /dcId.
     bufExtend /out tokIdent /ename.
     bufExtend /out /vToks.
-    bufPush /out dcShort u32:2231.
+    bufPush /out /dcEndEnumDecl.
     tupNew: true bufFreeze /out } field /body u32:2 } b"" }.
 
 : Parses a top-level `const TYPE/name VALUE.` declaration in StageR 3.
@@ -922,7 +928,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TopConstDecl l/lexTok/tokens
                 len /commentsBefore
                 add len field /ve u32:1 } } u64:12.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2199.
+    bufPush /out /dcDeclareConst.
     bufExtend /out tokOptAtomDc /hasDirDc /dirDc.
     bufExtend /out field /tn u32:1.
     bufExtend /out tokIdent field /tn u32:2.
@@ -1125,7 +1131,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3PubTopDecl l/lexTok/tokens
                 len /commentsBefore
                 add len field /ve u32:1 } } u64:12.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2200.
+    bufPush /out /dcDeclarePub.
     bufExtend /out tokOptAtomDc /effHasDc /effDc.
     bufExtend /out field /tn u32:1.
     bufExtend /out tokIdent field /tn u32:2.
@@ -1313,7 +1319,7 @@ v/srPreamble/parseSr3ModulePreamble l/lexTok/tokens
     let dcVal/pendingDc field /pc0 u32:3.
     let u64/pos field /pc0 u32:4.
     let b/hasNs false.
-    let l/dcVal/nsToks l/dcVal: dcShort u32:316 } }.
+    let l/dcVal/nsToks l/dcVal: /dcOptionalAbsent }.
     if
         and
             lt /pos len /tokens
@@ -1373,7 +1379,7 @@ v/srPreamble/parseSr3ModulePreamble l/lexTok/tokens
         set /hasNs true.
         set /nsToks
             concat
-                l/dcVal: dcShort u32:2194 } }
+                l/dcVal: /dcNamespaceDecl }
                 tokFilePath field /nsRes u32:1.
     const buf/dcVal/useToks bufNew dcVal: u64:32.
     const buf/l/u8/importedNames bufNew l/u8: u64:16.
@@ -1550,12 +1556,12 @@ pub v/tup: b l/dcVal l/u64 l/u8 }/parseSr3FromLexTokensWithLines
             add
                 add len /lcToks } len /nsToks
                 add len /uToks } add len /itFrozen } u64:4.
-    bufPush /modOut dcShort u32:2221.
+    bufPush /modOut /dcBeginStagerModule.
     bufExtend /modOut /lcToks.
     bufExtend /modOut /nsToks.
     bufExtend /modOut /uToks.
     bufExtend /modOut /itFrozen.
-    bufPush /modOut dcShort u32:2222.
+    bufPush /modOut /dcEndStagerModule.
     tupNew: true bufFreeze /modOut } bufFreeze /declLines } b"" }.
 
 : Parses a tokenized StageR 3 `.sr3` module into `Dc 2221 .. Dc 2222`

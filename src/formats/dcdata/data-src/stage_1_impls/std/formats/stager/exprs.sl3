@@ -29,6 +29,20 @@ use std/dctf:
     dcVal dcNew dcShort dcShortId dcBool tokAtomDc tokOptAtomDc
     tokIdent tokEscapedLiteral tokDcNumberU64 tokBinaryBytes
 }.
+use std/dc:
+    dcAssignSet dcBeginMatch dcBeginNamedStructValue dcBeginRoutine
+    dcBeginRoutineCall dcBeginRoutineDecl dcBeginStagelList
+    dcBeginTestBlock dcBeginTestCase dcBeginTuple dcBreakLoop
+    dcContinueLoop dcDeclareConst dcDeclareLet dcEnclosingRoutine
+    dcEndMatch dcEndNamedStructValue dcEndRoutine dcEndRoutineCall
+    dcEndRoutineDecl dcEndStagelList dcEndTestBlock dcEndTestCase
+    dcEndTuple dcEnumVariantValue dcErrorTagValue dcForEach
+    dcListElementSeparator dcMatchCaseArm dcNamedStructFieldInit
+    dcNoOp dcOptionNoneValue dcOptionSomeValue dcOptionalAbsent
+    dcParamSlurpy dcReturnRoutine dcRoutineParam dcStagelBufNew
+    dcTestExpectedOut dcTypeAtomDc dcTypeOption dcTypeResult
+    dcTypeString dcTypedValueRef dcUnwrapNominalOp dcWhileLoop
+}.
 use std/formats/stagel/chars:
     startsWithBytes stripPrefixBytes stripSuffixBytes findByte
     u64ToAscii fmtSpan checkValidIdent parseDcShorthand
@@ -493,7 +507,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3IndentedIfBranches
         peekSrElifOrElse /tokens field /cur u32:0 } /lineIndent.
     if not field /nxElse u32:0
         return tupNew: false l/dcVal: } /cur field /nxElse u32:4 } }.
-    let l/dcVal/elseToks l/dcVal: dcShort u32:2455 } }.
+    let l/dcVal/elseToks l/dcVal: /dcNoOp }.
     if eq field /nxElse u32:1 } u8:2
         const tup: b l/dcVal b dcVal u64 l/u8 }/pc2
             consumeCommentsIndentedPast /tokens
@@ -717,7 +731,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3InlineIfBranches
                 }.
         break.
     set /cur with /cur u32:5 /savedStops.
-    let l/dcVal/elseToks l/dcVal: dcShort u32:2455 } }.
+    let l/dcVal/elseToks l/dcVal: /dcNoOp }.
     if /hasElse
         const tup: b l/dcVal srState l/u8 }/elRes
             parseSr3Expr /tokens /cur /enclosingIsVoid.
@@ -880,9 +894,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3WhileExpr l/lexTok/tokens
             tupNew:
                 true
                 concat
-                    concat
-                        l/dcVal: dcShort u32:2449 } }
-                        field /cond u32:1
+                    concat l/dcVal: /dcWhileLoop } field /cond u32:1
                     wrapCodeBlockItems field /it u32:1
                 with field /it u32:2 } u32:6 true
                 b""
@@ -905,7 +917,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3WhileExpr l/lexTok/tokens
     tupNew:
         true
         concat
-            concat l/dcVal: dcShort u32:2449 } } field /cond u32:1
+            concat l/dcVal: /dcWhileLoop } field /cond u32:1
             get /args u64:0
         /done b""
     }.
@@ -967,7 +979,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3ForEachExpr l/lexTok/tokens
     const l/dcVal/headToks
         concat
             concat
-                concat l/dcVal: dcShort u32:2450 } } field /bn u32:1
+                concat l/dcVal: /dcForEach } field /bn u32:1
                 tokIdent field /bn u32:2
             field /lst u32:1.
     if
@@ -1070,7 +1082,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3MatchCaseArm l/lexTok/tokens
     const l/u8/rawVar field /vtok u32:1.
     let l/u8/varName b"".
     let l/dcVal/bindToks
-        l/dcVal: dcShort u32:316 } dcShort u32:316 } }.
+        l/dcVal: /dcOptionalAbsent /dcOptionalAbsent }.
     let u64/afterHead add /vp u64:1.
     const tup: b l/u8 }/unit stripSuffixBytes /rawVar b":".
     if field /unit u32:0
@@ -1188,7 +1200,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3MatchCaseArm l/lexTok/tokens
                 len /commentsBefore
                 add len /bindToks } add len /bodyToks } u64:8.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2458.
+    bufPush /out /dcMatchCaseArm.
     bufExtend /out tokIdent /varName.
     bufExtend /out /bindToks.
     bufExtend /out /bodyToks.
@@ -1289,10 +1301,8 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3MatchExpr l/lexTok/tokens
             tupNew:
                 true
                 concat
-                    concat
-                        l/dcVal: dcShort u32:2456 } }
-                        field /scr u32:1
-                    l/dcVal: dcShort u32:316 } dcShort u32:2457 } }
+                    concat l/dcVal: /dcBeginMatch } field /scr u32:1
+                    l/dcVal: /dcOptionalAbsent /dcEndMatch }
                 setSrPosAndBlock /cur
                     add field /pc0 u32:4 } u64:1
                     false
@@ -1304,7 +1314,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3MatchExpr l/lexTok/tokens
     const buf/dcVal/armToks bufNew dcVal: u64:32.
     let u64/armCount u64:0.
     let b/hasFallback false.
-    let l/dcVal/fbToks l/dcVal: dcShort u32:316 } }.
+    let l/dcVal/fbToks l/dcVal: /dcOptionalAbsent }.
     while true
         const tup: b u64 }/pk
             peekSkipCommentsIdx /tokens field /cur u32:0.
@@ -1465,11 +1475,11 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3MatchExpr l/lexTok/tokens
             add
                 len field /scr u32:1
                 add len /armsFrozen } add len /fbToks } u64:4.
-    bufPush /out dcShort u32:2456.
+    bufPush /out /dcBeginMatch.
     bufExtend /out field /scr u32:1.
     bufExtend /out /armsFrozen.
     bufExtend /out /fbToks.
-    bufPush /out dcShort u32:2457.
+    bufPush /out /dcEndMatch.
     tupNew: true bufFreeze /out } with /cur u32:6 true } b"" }.
 
 : Parses `return` or `rec` keyword forms in StageR 3 ->
@@ -1512,7 +1522,7 @@ v/tup: b b l/dcVal srState l/u8 }/parseSr3ReturnOrRecExpr
             return
                 tupNew:
                     true true
-                    l/dcVal: dcShort u32:2453 } dcShort u32:316 } }
+                    l/dcVal: /dcReturnRoutine /dcOptionalAbsent }
                     /done b""
                 }.
         const u64/bodyCol add field /ct u32:0 } u64:4.
@@ -1542,9 +1552,7 @@ v/tup: b b l/dcVal srState l/u8 }/parseSr3ReturnOrRecExpr
             return
                 tupNew:
                     true true
-                    concat
-                        l/dcVal: dcShort u32:2453 } }
-                        field /vb u32:1
+                    concat l/dcVal: /dcReturnRoutine } field /vb u32:1
                     with field /vb u32:2 } u32:6 true
                     b""
                 }.
@@ -1570,7 +1578,7 @@ v/tup: b b l/dcVal srState l/u8 }/parseSr3ReturnOrRecExpr
         return
             tupNew:
                 true true
-                concat l/dcVal: dcShort u32:2453 } } get /args u64:0
+                concat l/dcVal: /dcReturnRoutine } get /args u64:0
                 /done b""
             }.
     if eq /word b"rec"
@@ -1622,11 +1630,11 @@ v/tup: b b l/dcVal srState l/u8 }/parseSr3ReturnOrRecExpr
                 }.
         const buf/dcVal/out
             bufNew dcVal: add mul len /args } u64:4 } u64:3.
-        bufPush /out dcShort u32:2211.
-        bufPush /out dcShort u32:2242.
+        bufPush /out /dcBeginRoutineCall.
+        bufPush /out /dcEnclosingRoutine.
         foreach l/dcVal/a: /args
             bufExtend /out /a.
-        bufPush /out dcShort u32:2212.
+        bufPush /out /dcEndRoutineCall.
         return
             tupNew:
                 true true
@@ -1687,7 +1695,7 @@ v/tup: b b l/dcVal srState l/u8 }/parseSr3LetOrConstExpr
         const u64/bodyCol add field /ct u32:0 } u64:4.
         const l/dcVal/headToks
             concat
-                concat l/dcVal: dcShort u32:2198 } } field /tn u32:1
+                concat l/dcVal: /dcDeclareLet } field /tn u32:1
                 tokIdent field /tn u32:2.
         const srState/stAfter with /st u32:0 field /tn u32:5.
         if
@@ -1753,7 +1761,7 @@ v/tup: b b l/dcVal srState l/u8 }/parseSr3LetOrConstExpr
             if eq len /args } u64:1
                 get /args u64:0.
             else
-                l/dcVal: dcShort u32:316 } }.
+                l/dcVal: /dcOptionalAbsent }.
         return
             tupNew:
                 true true
@@ -1810,7 +1818,7 @@ v/tup: b b l/dcVal srState l/u8 }/parseSr3LetOrConstExpr
         const l/dcVal/headToks
             concat
                 concat
-                    l/dcVal: dcShort u32:2199 } dcShort u32:316 } }
+                    l/dcVal: /dcDeclareConst /dcOptionalAbsent }
                     field /tn u32:1
                 tokIdent field /tn u32:2.
         const srState/stAfter with /st u32:0 field /tn u32:5.
@@ -1922,7 +1930,7 @@ v/tup: b b l/dcVal srState l/u8 }/parseSr3SetOnlyExpr l/lexTok/tokens
         const u64/bodyCol add field /ct u32:0 } u64:4.
         const l/dcVal/headToks
             concat
-                concat l/dcVal: dcShort u32:2201 } } field /on u32:1
+                concat l/dcVal: /dcAssignSet } field /on u32:1
                 tokIdent field /on u32:2.
         const srState/stAfter with /st u32:0 field /on u32:3.
         if
@@ -2042,7 +2050,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TypeArgOrWrapExpr
         return
             tupNew:
                 true
-                concat l/dcVal: dcShort u32:2552 } } get /args u64:0
+                concat l/dcVal: /dcUnwrapNominalOp } get /args u64:0
                 field /ca u32:2
                 b""
             }.
@@ -2119,9 +2127,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TypeArgOrWrapExpr
             tupNew:
                 true
                 concat
-                    concat
-                        l/dcVal: dcShort u32:2580 } }
-                        field /ty u32:1
+                    concat l/dcVal: /dcStagelBufNew } field /ty u32:1
                     field /ex u32:1
                 /done b""
             }.
@@ -2299,7 +2305,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3StructNewExpr l/lexTok/tokens
                     with field /val u32:2 } u32:5 /savedStops
                     field /val u32:3
                 }.
-        bufPush /fBuf dcShort u32:2229.
+        bufPush /fBuf /dcNamedStructFieldInit.
         bufExtend /fBuf tokIdent /fname.
         bufExtend /fBuf field /val u32:1.
         set /fCount add /fCount u64:1.
@@ -2321,10 +2327,10 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3StructNewExpr l/lexTok/tokens
     const l/dcVal/fFrozen bufFreeze /fBuf.
     const buf/dcVal/out
         bufNew dcVal: add len /targetToks } add len /fFrozen } u64:4.
-    bufPush /out dcShort u32:2227.
+    bufPush /out /dcBeginNamedStructValue.
     bufExtend /out /targetToks.
     bufExtend /out /fFrozen.
-    bufPush /out dcShort u32:2228.
+    bufPush /out /dcEndNamedStructValue.
     tupNew: true bufFreeze /out } /cur b"" }.
 
 : Parses `tupNew:`, `tupNew`, or `structNew` in StageR 3 ->
@@ -2367,14 +2373,14 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TupOrStructNewExpr
         const l/l/dcVal/items field /els u32:1.
         const u64/cnt len /items.
         const buf/dcVal/out bufNew dcVal: add mul /cnt u64:4 } u64:6.
-        bufPush /out dcShort u32:2215.
+        bufPush /out /dcBeginTuple.
         bufExtend /out tokDcNumberU64 /cnt.
         let u64/i u64:0.
         while lt /i /cnt
-            if gt /i u64:0 } bufPush /out dcShort u32:312.
+            if gt /i u64:0 } bufPush /out /dcListElementSeparator.
             bufExtend /out get /items /i.
             set /i add /i u64:1.
-        bufPush /out dcShort u32:2216.
+        bufPush /out /dcEndTuple.
         return tupNew: true bufFreeze /out } field /els u32:2 } b"" }.
     parseSr3StructNewExpr /tokens /st /line /col /enclosingIsVoid.
 
@@ -2536,12 +2542,12 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3CompoundCtor l/lexTok/tokens
             }.
     const u32/headSid dcShortId get /tyToks u64:0.
     const l/dcVal/innerTy slice /tyToks u64:1 /tn.
-    if eq /headSid u32:2674
+    if eq /headSid dcShortId /dcTypeOption
         if eq /ctorKind b"none"
             return
                 tupNew:
                     true
-                    concat l/dcVal: dcShort u32:2234 } } /innerTy
+                    concat l/dcVal: /dcOptionNoneValue } /innerTy
                     /st b""
                 }.
         if eq /ctorKind b"some"
@@ -2577,7 +2583,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3CompoundCtor l/lexTok/tokens
                 tupNew:
                     true
                     concat
-                        concat l/dcVal: dcShort u32:2235 } } /innerTy
+                        concat l/dcVal: /dcOptionSomeValue } /innerTy
                         get /args u64:0
                     field /ca u32:2
                     b""
@@ -2594,7 +2600,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3CompoundCtor l/lexTok/tokens
                         b" (expected ':none' or ':some')"
                     }
             }.
-    if eq /headSid u32:2675
+    if eq /headSid dcShortId /dcTypeResult
         if or eq /ctorKind b"ok" } eq /ctorKind b"err"
             const tup: b l/l/dcVal srState l/u8 }/ca
                 collectSrOpenCallArgs /tokens
@@ -2689,8 +2695,7 @@ v/tup: b b l/dcVal srState l/u8 }/tryParseSr3ColonWordExpr
         return
             tupNew:
                 true true
-                tokEscapedLiteral
-                    dcShort u32:640
+                tokEscapedLiteral /dcTypeAtomDc
                     l/dcVal: field /sh u32:1 } }
                 /st b""
             }.
@@ -2710,7 +2715,7 @@ v/tup: b b l/dcVal srState l/u8 }/tryParseSr3ColonWordExpr
         return
             tupNew:
                 true true
-                concat l/dcVal: dcShort u32:2238 } } tokIdent /suffix
+                concat l/dcVal: /dcErrorTagValue } tokIdent /suffix
                 /st b""
             }.
     if
@@ -2877,12 +2882,12 @@ v/tup: b b l/dcVal srState l/u8 }/tryParseSr3ColonWordExpr
         if eq len /args } u64:1
             get /args u64:0.
         else
-            l/dcVal: dcShort u32:316 } }.
+            l/dcVal: /dcOptionalAbsent }.
     tupNew:
         true true
         concat
             concat
-                concat l/dcVal: dcShort u32:2233 } } /enumTargetToks
+                concat l/dcVal: /dcEnumVariantValue } /enumTargetToks
                 tokIdent /suffix
             /payToks
         field /ca u32:2
@@ -2989,11 +2994,11 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TupPrefixedExpr
         const l/l/dcVal/items field /els u32:1.
         const buf/dcVal/out
             bufNew dcVal: add mul len /items } u64:4 } u64:6.
-        bufPush /out dcShort u32:2578.
+        bufPush /out /dcBeginStagelList.
         bufExtend /out field /ul u32:1.
         foreach l/dcVal/el: /items
             bufExtend /out /el.
-        bufPush /out dcShort u32:2579.
+        bufPush /out /dcEndStagelList.
         return tupNew: true bufFreeze /out } field /els u32:2 } b"" }.
     const tup: b l/u8 }/ctorPref stripPrefixBytes /sw b":".
     if field /ctorPref u32:0
@@ -3036,7 +3041,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TupPrefixedExpr
                 wrapPropagateTokens
                     concat
                         concat
-                            l/dcVal: dcShort u32:2202 } }
+                            l/dcVal: /dcTypedValueRef }
                             field /tp u32:1
                         tokAtomDc field /sh u32:1
                     /sfxProps
@@ -3088,7 +3093,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TupPrefixedExpr
         true
         wrapPropagateTokens
             concat
-                concat l/dcVal: dcShort u32:2202 } } field /tp u32:1
+                concat l/dcVal: /dcTypedValueRef } field /tp u32:1
                 tokIdent /bname
             /sfxProps
         with /st u32:0 add /pAfter u64:1
@@ -3154,7 +3159,7 @@ v/tup: b l/dcVal u64 srState l/u8 }/parseSr3SingleLineAnonBody
             const l/tup: b l/dcVal }/frozen bufFreeze /items.
             const l/dcVal/body
                 if eq len /frozen } u64:0
-                    l/dcVal: dcShort u32:2455 } }.
+                    l/dcVal: /dcNoOp }.
                 else
                     collapseSingleExprBlock /frozen.
             return tupNew: true /body field /nt u32:5 } /cur b"" }.
@@ -3318,7 +3323,7 @@ v/tup: b l/dcVal u64 srState l/u8 }/parseSr3MultiLineAnonBody
             const l/tup: b l/dcVal }/frozen bufFreeze /items.
             const l/dcVal/body
                 if eq len /frozen } u64:0
-                    l/dcVal: dcShort u32:2455 } }.
+                    l/dcVal: /dcNoOp }.
                 else
                     collapseSingleExprBlock /frozen.
             return tupNew: true /body field /nt u32:5 } /cur b"" }.
@@ -3497,7 +3502,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3InlineAnonCall l/lexTok/tokens
                     with /st u32:0 field /pm u32:5
                     field /pm u32:6
                 }.
-        bufPush /paramToks dcShort u32:2205.
+        bufPush /paramToks /dcRoutineParam.
         bufExtend /paramToks field /pm u32:1.
         bufExtend /paramToks tokIdent field /pm u32:2.
         set /arity add /arity u64:1.
@@ -3598,15 +3603,15 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3InlineAnonCall l/lexTok/tokens
                     add
                         len /bToks
                         add mul len /args } u64:4 } u64:6.
-    bufPush /out dcShort u32:2211.
-    bufPush /out dcShort u32:2240.
+    bufPush /out /dcBeginRoutineCall.
+    bufPush /out /dcBeginRoutine.
     bufExtend /out /retTyToks.
     bufExtend /out /pFrozen.
     bufExtend /out /bToks.
-    bufPush /out dcShort u32:2241.
+    bufPush /out /dcEndRoutine.
     foreach l/dcVal/a: /args
         bufExtend /out /a.
-    bufPush /out dcShort u32:2212.
+    bufPush /out /dcEndRoutineCall.
     tupNew:
         true
         wrapPropagateTokens bufFreeze /out } /extraProps
@@ -3671,11 +3676,11 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3DcCallExpr l/lexTok/tokens
             return tupNew: false l/dcVal: } field /ca u32:2 } /aerr }.
     const buf/dcVal/out
         bufNew dcVal: add mul len /args } u64:4 } u64:4.
-    bufPush /out dcShort u32:2211.
+    bufPush /out /dcBeginRoutineCall.
     bufExtend /out tokAtomDc /dc.
     foreach l/dcVal/a: /args
         bufExtend /out /a.
-    bufPush /out dcShort u32:2212.
+    bufPush /out /dcEndRoutineCall.
     tupNew: true bufFreeze /out } field /ca u32:2 } b"" }.
 
 : Parses literals, list openers, tuple-prefixed forms, inline
@@ -3724,11 +3729,11 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TailWordExpr l/lexTok/tokens
         const l/l/dcVal/items field /els u32:1.
         const buf/dcVal/out
             bufNew dcVal: add mul len /items } u64:4 } u64:6.
-        bufPush /out dcShort u32:2578.
+        bufPush /out /dcBeginStagelList.
         bufExtend /out field /lo u32:2.
         foreach l/dcVal/el: /items
             bufExtend /out /el.
-        bufPush /out dcShort u32:2579.
+        bufPush /out /dcEndStagelList.
         return tupNew: true bufFreeze /out } field /els u32:2 } b"" }.
     const tup: b l/l/u8 }/tupCtor parseTupOuterCtors /word true.
     if field /tupCtor u32:0
@@ -3813,11 +3818,11 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TailWordExpr l/lexTok/tokens
             return tupNew: false l/dcVal: } field /ca u32:2 } /aerr }.
     const buf/dcVal/out
         bufNew dcVal: add mul len /args } u64:4 } u64:4.
-    bufPush /out dcShort u32:2211.
+    bufPush /out /dcBeginRoutineCall.
     bufExtend /out tokIdent /word.
     foreach l/dcVal/a: /args
         bufExtend /out /a.
-    bufPush /out dcShort u32:2212.
+    bufPush /out /dcEndRoutineCall.
     tupNew: true bufFreeze /out } field /ca u32:2 } b"" }.
 
 : Parses a stripped StageR 3 word expression `word` starting after
@@ -3845,11 +3850,11 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3WordExprBase l/lexTok/tokens
     if eq /word b"false"
         return tupNew: true l/dcVal: dcBool false } } /st1 b"" }.
     if eq /word b"break"
-        return tupNew: true l/dcVal: dcShort u32:2451 } } /st1 b"" }.
+        return tupNew: true l/dcVal: /dcBreakLoop } /st1 b"" }.
     if eq /word b"continue"
-        return tupNew: true l/dcVal: dcShort u32:2452 } } /st1 b"" }.
+        return tupNew: true l/dcVal: /dcContinueLoop } /st1 b"" }.
     if eq /word b"nop"
-        return tupNew: true l/dcVal: dcShort u32:2455 } } /st1 b"" }.
+        return tupNew: true l/dcVal: /dcNoOp } /st1 b"" }.
     if
         or
             eq /word b"pub"
@@ -4145,7 +4150,7 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3Expr l/lexTok/tokens
         return
             tupNew:
                 true
-                tokEscapedLiteral dcShort u32:264 } field /tok u32:2
+                tokEscapedLiteral /dcTypeString field /tok u32:2
                 /st1 b""
             }.
     if or eq /kind /tokDot } eq /kind /tokDoubleColon
@@ -4269,7 +4274,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
         const u64/inCol field /tok u32:6.
         const u64/inLine field /tok u32:5.
         set /cur with /cur u32:0 add field /cur u32:0 } u64:1.
-        bufPush /cases dcShort u32:2208.
+        bufPush /cases /dcBeginTestCase.
         while lt field /cur u32:0 } len /tokens
             const lexTok/nt get /tokens field /cur u32:0.
             if le field /nt u32:6 } /testCol } break.
@@ -4314,7 +4319,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                     field /pcO u32:5
                 }.
         set /cur with /cur u32:0 field /pcO u32:4.
-        bufPush /cases dcShort u32:2209.
+        bufPush /cases /dcTestExpectedOut.
         if
             and
                 lt field /cur u32:0 } len /tokens
@@ -4354,7 +4359,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                 if eq field /etok u32:0 } /tokDot
                     set /cur
                         with /cur u32:0 add field /cur u32:0 } u64:1.
-                    bufPush /cases dcShort u32:316.
+                    bufPush /cases /dcOptionalAbsent.
                 elif
                     and
                         eq field /etok u32:0 } /tokWord
@@ -4389,7 +4394,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                         set /afterE add /afterE u64:1.
                     set /cur with field /oe u32:2 } u32:0 /afterE.
             elif /routineIsVoid
-                bufPush /cases dcShort u32:316.
+                bufPush /cases /dcOptionalAbsent.
             else
                 return
                     tupNew:
@@ -4406,7 +4411,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                             }
                     }.
         elif /routineIsVoid
-            bufPush /cases dcShort u32:316.
+            bufPush /cases /dcOptionalAbsent.
         else
             return
                 tupNew:
@@ -4420,7 +4425,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                                 field /tok u32:6
                         }
                 }.
-        bufPush /cases dcShort u32:2210.
+        bufPush /cases /dcEndTestCase.
         set /caseCount add /caseCount u64:1.
     if eq /caseCount u64:0
         return
@@ -4817,9 +4822,9 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
     let u64/pi u64:0.
     while lt /pi /arity
         if and /isSlurpy eq add /pi u64:1 } /arity
-            bufPush /paramToks dcShort u32:274.
+            bufPush /paramToks /dcParamSlurpy.
         const tup: l/dcVal l/u8 }/pp get /pList /pi.
-        bufPush /paramToks dcShort u32:2205.
+        bufPush /paramToks /dcRoutineParam.
         bufExtend /paramToks field /pp u32:0.
         bufExtend /paramToks tokIdent field /pp u32:1.
         set /pi add /pi u64:1.
@@ -4911,16 +4916,16 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
                             len /testCases
                             add len /bodyToks } u64:12.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2203.
+    bufPush /out /dcBeginRoutineDecl.
     bufPush /out dcBool /isPub.
     bufExtend /out tokOptAtomDc /hasDc /dcId.
     bufExtend /out /retTyToks.
     bufExtend /out tokIdent /name.
     bufExtend /out /pFrozen.
     if gt len /testCases } u64:0
-        bufPush /out dcShort u32:2206.
+        bufPush /out /dcBeginTestBlock.
         bufExtend /out /testCases.
-        bufPush /out dcShort u32:2207.
+        bufPush /out /dcEndTestBlock.
     bufExtend /out /bodyToks.
-    bufPush /out dcShort u32:2204.
+    bufPush /out /dcEndRoutineDecl.
     tupNew: true bufFreeze /out } /cur b"" }.

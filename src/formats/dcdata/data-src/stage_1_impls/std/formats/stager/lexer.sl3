@@ -24,6 +24,7 @@
 ns std/formats/stager/lexer.
 use std/bytes: implode }.
 use std/dctf: dcVal dcNew }.
+use std/dc: dcLangSay }.
 use std/formats/stagel/chars: u64ToAscii fmtSpan }.
 use std/formats/stagel/lexer:
     lexTok tokWord tokBytes tokDcts tokDot tokDoubleColon
@@ -106,8 +107,7 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSr3 l/u8/input
                         l/dcVal:
                             structNew dcVal: u64:104 u64:0 }
                             structNew dcVal: u64:105 u64:0 }
-                            structNew dcVal: u64:32 u64:0 }
-                            structNew dcVal: u64:1114368 u64:0 }
+                            structNew dcVal: u64:32 u64:0 } /dcLangSay
                         }
                         false structNew dcVal: u64:0 u64:0 } u64:1
                         u64:1 u64:11

@@ -421,7 +421,7 @@ mod transpiled {
                     SlTailGroup0::Alpha40P(a0, a1) => sl3_rt::SlStep::Done(sl_mod_5_std_rat::sl_fn_le(a0, a1)),
                     SlTailGroup0::Bravo41Q(a0, a1) => sl3_rt::SlStep::Done(sl_mod_5_std_rat::sl_fn_gt(a0, a1)),
                     SlTailGroup0::Charlie42R(a0, a1) => sl3_rt::SlStep::Done(sl_mod_5_std_rat::sl_fn_ge(a0, a1)),
-                    SlTailGroup0::Delta43S(a0) => sl3_rt::SlStep::Done(sl_mod_13_std_formats_stager_lint::sl_fn_isEm3TopDeclPrefix(a0)),
+                    SlTailGroup0::Delta43S(a0) => sl3_rt::SlStep::Done(sl_mod_14_std_formats_stager_lint::sl_fn_isEm3TopDeclPrefix(a0)),
                 },
             };
         }
@@ -785,7 +785,7 @@ mod transpiled {
                 sl3_rt::SlStep::Tail(call) => match call {
                     SlTailGroup19::Alpha0P(a0) => sl3_rt::SlStep::Done(sl_mod_7_std_dctf::sl_fn_dcShort(a0)),
                     SlTailGroup19::Bravo1Q(a0) => sl3_rt::SlStep::Done(sl_mod_7_std_dctf::sl_fn_dcFromU128Raw(a0)),
-                    SlTailGroup19::Charlie2R(a0) => sl_mod_8_std_dcs::__sl_step_top_5_dcFromU128(a0),
+                    SlTailGroup19::Charlie2R(a0) => sl_mod_9_std_dcs::__sl_step_top_5_dcFromU128(a0),
                 },
             };
         }
@@ -809,13 +809,13 @@ mod transpiled {
                 sl3_rt::SlStep::Tail(call) => match call {
                     SlTailGroup20::Alpha0P(a0) => sl3_rt::SlStep::Done(sl_mod_7_std_dctf::sl_fn_tokAtomDc(a0)),
                     SlTailGroup20::Bravo1Q(a0, a1, a2) => sl3_rt::SlStep::Done(sl_mod_7_std_dctf::sl_fn_tokTypedNumberU128(a0, a1, a2)),
-                    SlTailGroup20::Charlie2R(a0, a1) => sl3_rt::SlStep::Done(sl_mod_8_std_dcs::sl_fn_implode(a0, a1)),
-                    SlTailGroup20::Delta3S(a0) => sl3_rt::SlStep::Done(sl_mod_11_std_dcs::sl_fn_reverseDcList(a0)),
-                    SlTailGroup20::Echo4T(a0) => sl3_rt::SlStep::Done(sl_mod_9_std_dcmst::sl_fn_sFromDcs(a0)),
-                    SlTailGroup20::Foxtrot5U(a0, a1) => sl_mod_9_std_dcmst::__sl_step_top_9_implode(a0, a1),
-                    SlTailGroup20::Golf6V(a0, a1, a2) => sl3_rt::SlStep::Done(sl_mod_13_std_formats_stager_lint::sl_fn_subsliceDcs(a0, a1, a2)),
-                    SlTailGroup20::Hotel7W(a0) => sl_mod_13_std_formats_stager_lint::__sl_step_top_5_trimWsDcs(a0),
-                    SlTailGroup20::Alpha8P(a0) => sl3_rt::SlStep::Done(sl_mod_9_std_dcmst::sl_fn_dcsFromS(a0)),
+                    SlTailGroup20::Charlie2R(a0, a1) => sl3_rt::SlStep::Done(sl_mod_9_std_dcs::sl_fn_implode(a0, a1)),
+                    SlTailGroup20::Delta3S(a0) => sl3_rt::SlStep::Done(sl_mod_12_std_dcs::sl_fn_reverseDcList(a0)),
+                    SlTailGroup20::Echo4T(a0) => sl3_rt::SlStep::Done(sl_mod_10_std_dcmst::sl_fn_sFromDcs(a0)),
+                    SlTailGroup20::Foxtrot5U(a0, a1) => sl_mod_10_std_dcmst::__sl_step_top_9_implode(a0, a1),
+                    SlTailGroup20::Golf6V(a0, a1, a2) => sl3_rt::SlStep::Done(sl_mod_14_std_formats_stager_lint::sl_fn_subsliceDcs(a0, a1, a2)),
+                    SlTailGroup20::Hotel7W(a0) => sl_mod_14_std_formats_stager_lint::__sl_step_top_5_trimWsDcs(a0),
+                    SlTailGroup20::Alpha8P(a0) => sl3_rt::SlStep::Done(sl_mod_10_std_dcmst::sl_fn_dcsFromS(a0)),
                 },
             };
         }
@@ -829,7 +829,7 @@ mod transpiled {
             step = match step {
                 sl3_rt::SlStep::Done(val) => return val,
                 sl3_rt::SlStep::Tail(call) => match call {
-                    SlTailGroup21::Alpha0P(a0) => sl3_rt::SlStep::Done(sl_mod_9_std_dcmst::sl_fn_tryDcsFromS(a0)),
+                    SlTailGroup21::Alpha0P(a0) => sl3_rt::SlStep::Done(sl_mod_10_std_dcmst::sl_fn_tryDcsFromS(a0)),
                 },
             };
         }
@@ -843,7 +843,7 @@ mod transpiled {
             step = match step {
                 sl3_rt::SlStep::Done(val) => return val,
                 sl3_rt::SlStep::Tail(call) => match call {
-                    SlTailGroup22::Alpha0P(a0) => sl3_rt::SlStep::Done(sl_mod_11_std_dcs::sl_fn_parseFormatIdDcs(a0)),
+                    SlTailGroup22::Alpha0P(a0) => sl3_rt::SlStep::Done(sl_mod_12_std_dcs::sl_fn_parseFormatIdDcs(a0)),
                 },
             };
         }
@@ -857,7 +857,7 @@ mod transpiled {
             step = match step {
                 sl3_rt::SlStep::Done(val) => return val,
                 sl3_rt::SlStep::Tail(call) => match call {
-                    SlTailGroup23::Alpha0P(a0) => sl3_rt::SlStep::Done(sl_mod_11_std_dcs::sl_fn_parseDcDcs(a0)),
+                    SlTailGroup23::Alpha0P(a0) => sl3_rt::SlStep::Done(sl_mod_12_std_dcs::sl_fn_parseDcDcs(a0)),
                 },
             };
         }
@@ -873,7 +873,7 @@ mod transpiled {
                 sl3_rt::SlStep::Done(val) => return val,
                 sl3_rt::SlStep::Tail(call) => match call {
                     SlTailGroup24::Alpha0P(a0) => sl3_rt::SlStep::Done(sl_mod_7_std_dctf::sl_fn_encodeDcStream(a0)),
-                    SlTailGroup24::Bravo1Q(a0) => sl_mod_11_std_dcs::__sl_step_top_24_encodeDcsDctf(a0),
+                    SlTailGroup24::Bravo1Q(a0) => sl_mod_12_std_dcs::__sl_step_top_24_encodeDcsDctf(a0),
                 },
             };
         }
@@ -887,7 +887,7 @@ mod transpiled {
             step = match step {
                 sl3_rt::SlStep::Done(val) => return val,
                 sl3_rt::SlStep::Tail(call) => match call {
-                    SlTailGroup25::Alpha0P(a0, a1) => sl3_rt::SlStep::Done(sl_mod_12_std_formats_em3_chars::sl_fn_decodeBraceUnicodeEsc(a0, a1)),
+                    SlTailGroup25::Alpha0P(a0, a1) => sl3_rt::SlStep::Done(sl_mod_13_std_formats_em3_chars::sl_fn_decodeBraceUnicodeEsc(a0, a1)),
                 },
             };
         }
@@ -901,7 +901,7 @@ mod transpiled {
             step = match step {
                 sl3_rt::SlStep::Done(val) => return val,
                 sl3_rt::SlStep::Tail(call) => match call {
-                    SlTailGroup26::Alpha0P(a0, a1, a2) => sl3_rt::SlStep::Done(sl_mod_13_std_formats_stager_lint::sl_fn_lintLangSource(a0, a1, a2)),
+                    SlTailGroup26::Alpha0P(a0, a1, a2) => sl3_rt::SlStep::Done(sl_mod_14_std_formats_stager_lint::sl_fn_lintLangSource(a0, a1, a2)),
                 },
             };
         }
@@ -5604,8 +5604,369 @@ mod transpiled {
         }
 
     }
+    // Module namespace: std/dc
+    pub mod sl_mod_8_std_dc {
+        use super::sl3_rt;
+
+        pub static sl_c_dcRange: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114116u64, 0u64));
+        pub static sl_c_dcBeginNumber: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114118u64, 0u64));
+        pub static sl_c_dcEndNumber: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114119u64, 0u64));
+        pub static sl_c_dcPositive: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114122u64, 0u64));
+        pub static sl_c_dcNegative: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114123u64, 0u64));
+        pub static sl_c_dcBeginUnboundedContent: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114226u64, 0u64));
+        pub static sl_c_dcEndUnboundedContent: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114227u64, 0u64));
+        pub static sl_c_dcBase64Start: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114239u64, 0u64));
+        pub static sl_c_dcBase64End: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114302u64, 0u64));
+        pub static sl_c_dcStartEncapsulationUtf8: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114303u64, 0u64));
+        pub static sl_c_dcEndEncapsulationUtf8: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114304u64, 0u64));
+        pub static sl_c_dcBase64Padding: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114307u64, 0u64));
+        pub static sl_c_dcStartEncapsulationBinary: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114315u64, 0u64));
+        pub static sl_c_dcEndEncapsulationBinary: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114316u64, 0u64));
+        pub static sl_c_dcReplacementUnavailUnicode: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114318u64, 0u64));
+        pub static sl_c_dcReplacementUnavailDc: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114319u64, 0u64));
+        pub static sl_c_dcBeginDocument: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114347u64, 0u64));
+        pub static sl_c_dcEndDocument: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114348u64, 0u64));
+        pub static sl_c_dcBeginSingleLineComment: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114358u64, 0u64));
+        pub static sl_c_dcBeginSingleLineCommentNewLine: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114359u64, 0u64));
+        pub static sl_c_dcEndSingleLineComment: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114360u64, 0u64));
+        pub static sl_c_dcBeginBlockComment: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114361u64, 0u64));
+        pub static sl_c_dcBeginBlockCommentNewLine: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114362u64, 0u64));
+        pub static sl_c_dcEndBlockComment: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114363u64, 0u64));
+        pub static sl_c_dcJoinToNextSourceLine: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114364u64, 0u64));
+        pub static sl_c_dcBracedBlockInSource: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114366u64, 0u64));
+        pub static sl_c_dcEscape: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114367u64, 0u64));
+        pub static sl_c_dcLangSay: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114368u64, 0u64));
+        pub static sl_c_dcBeginParameter: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114370u64, 0u64));
+        pub static sl_c_dcEndParameter: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114371u64, 0u64));
+        pub static sl_c_dcBeginLiteral: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114372u64, 0u64));
+        pub static sl_c_dcEndLiteral: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114373u64, 0u64));
+        pub static sl_c_dcBeginTypeDef: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114374u64, 0u64));
+        pub static sl_c_dcEndTypeDef: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114375u64, 0u64));
+        pub static sl_c_dcTypeString: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114376u64, 0u64));
+        pub static sl_c_dcLangAssign: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114380u64, 0u64));
+        pub static sl_c_dcAssign: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114381u64, 0u64));
+        pub static sl_c_dcBeginIdentifier: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114382u64, 0u64));
+        pub static sl_c_dcEndIdentifier: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114383u64, 0u64));
+        pub static sl_c_dcParamSlurpy: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114386u64, 0u64));
+        pub static sl_c_dcTypeAny: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114387u64, 0u64));
+        pub static sl_c_dcReferenceNamedObject: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114388u64, 0u64));
+        pub static sl_c_dcTypeNumber: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114390u64, 0u64));
+        pub static sl_c_dcRoutineInvocation: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114391u64, 0u64));
+        pub static sl_c_dcTypeRoutine: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114392u64, 0u64));
+        pub static sl_c_dcLocalNode: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114408u64, 0u64));
+        pub static sl_c_dcBeginAssociativityGroup: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114410u64, 0u64));
+        pub static sl_c_dcEndAssociativityGroup: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114411u64, 0u64));
+        pub static sl_c_dcTypeUnion: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114412u64, 0u64));
+        pub static sl_c_dcTypeTransformation: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114413u64, 0u64));
+        pub static sl_c_dcTypeConversion: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114414u64, 0u64));
+        pub static sl_c_dcTypeTransmutation: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114415u64, 0u64));
+        pub static sl_c_dcBeginSetTextColor: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114416u64, 0u64));
+        pub static sl_c_dcTypeRoutineName: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114418u64, 0u64));
+        pub static sl_c_dcLangInvoke: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114419u64, 0u64));
+        pub static sl_c_dcLongDc: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114420u64, 0u64));
+        pub static sl_c_dcBeginList: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114422u64, 0u64));
+        pub static sl_c_dcEndList: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114423u64, 0u64));
+        pub static sl_c_dcListElementSeparator: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114424u64, 0u64));
+        pub static sl_c_dcBeginLegacyKvMap: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114425u64, 0u64));
+        pub static sl_c_dcEndLegacyKvMap: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114426u64, 0u64));
+        pub static sl_c_dcOptionalPresent: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114427u64, 0u64));
+        pub static sl_c_dcOptionalAbsent: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114428u64, 0u64));
+        pub static sl_c_dcBeginEnvironmentDescription: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114452u64, 0u64));
+        pub static sl_c_dcEndEnvironmentDescription: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114453u64, 0u64));
+        pub static sl_c_dcBeginFileFlagsDescription: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114500u64, 0u64));
+        pub static sl_c_dcEndFileFlagsDescription: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114501u64, 0u64));
+        pub static sl_c_dcBeginTimeMoment: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114502u64, 0u64));
+        pub static sl_c_dcEndTimeMoment: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114503u64, 0u64));
+        pub static sl_c_dcBeginDateMagnitude: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114505u64, 0u64));
+        pub static sl_c_dcEndDateMagnitude: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114506u64, 0u64));
+        pub static sl_c_dcBeginDateDuration: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114507u64, 0u64));
+        pub static sl_c_dcEndDateDuration: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114508u64, 0u64));
+        pub static sl_c_dcEquivalentRepresentations: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114509u64, 0u64));
+        pub static sl_c_dcBeginFormatRepresentation: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114623u64, 0u64));
+        pub static sl_c_dcEndFormatRepresentation: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114624u64, 0u64));
+        pub static sl_c_dcFilePathDelimiter: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114625u64, 0u64));
+        pub static sl_c_dcBeginKvPair: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114626u64, 0u64));
+        pub static sl_c_dcEndKvPair: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114627u64, 0u64));
+        pub static sl_c_dcTypeIntersection: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114628u64, 0u64));
+        pub static sl_c_dcBooleanTrue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114629u64, 0u64));
+        pub static sl_c_dcBooleanFalse: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114630u64, 0u64));
+        pub static sl_c_dcFormatParamApplication: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114647u64, 0u64));
+        pub static sl_c_dcRawFileFlags: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114651u64, 0u64));
+        pub static sl_c_dcReferenceBoundValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114652u64, 0u64));
+        pub static sl_c_dcEnterIdentifierScope: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114653u64, 0u64));
+        pub static sl_c_dcExitIdentifierScope: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114654u64, 0u64));
+        pub static sl_c_dcBeginChecksummedSection: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114655u64, 0u64));
+        pub static sl_c_dcEndChecksummedSection: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114656u64, 0u64));
+        pub static sl_c_dcSectionDigest: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114657u64, 0u64));
+        pub static sl_c_dcSequenceIdentifier: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114658u64, 0u64));
+        pub static sl_c_dcBeginOperationSession: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114659u64, 0u64));
+        pub static sl_c_dcEndOperationSession: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114660u64, 0u64));
+        pub static sl_c_dcSourcePath: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114661u64, 0u64));
+        pub static sl_c_dcDestinationPath: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114662u64, 0u64));
+        pub static sl_c_dcOperationCompleted: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114663u64, 0u64));
+        pub static sl_c_dcBeginErrorRecord: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114664u64, 0u64));
+        pub static sl_c_dcEndErrorRecord: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114665u64, 0u64));
+        pub static sl_c_dcBeginWarningRecord: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114666u64, 0u64));
+        pub static sl_c_dcEndWarningRecord: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114667u64, 0u64));
+        pub static sl_c_dcLogMessage: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114668u64, 0u64));
+        pub static sl_c_dcTraceIdentifier: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114669u64, 0u64));
+        pub static sl_c_dcOperationStatusCode: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114670u64, 0u64));
+        pub static sl_c_dcBeginKvMap: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114671u64, 0u64));
+        pub static sl_c_dcEndKvMap: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114672u64, 0u64));
+        pub static sl_c_dcPartiallyEquivalentRepresentations: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114673u64, 0u64));
+        pub static sl_c_dcEntityType: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114677u64, 0u64));
+        pub static sl_c_dcRelationshipType: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114678u64, 0u64));
+        pub static sl_c_dcRelationship: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114679u64, 0u64));
+        pub static sl_c_dcEntity: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114680u64, 0u64));
+        pub static sl_c_dcReplacement: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114681u64, 0u64));
+        pub static sl_c_dcPreferred: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114682u64, 0u64));
+        pub static sl_c_dcDecomposition: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114683u64, 0u64));
+        pub static sl_c_dcCanonicalName: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114684u64, 0u64));
+        pub static sl_c_dcDescription: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114685u64, 0u64));
+        pub static sl_c_dcProgrammaticIdentifier: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114686u64, 0u64));
+        pub static sl_c_dcNickname: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114687u64, 0u64));
+        pub static sl_c_dcInformalAlias: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114688u64, 0u64));
+        pub static sl_c_dcFormalAlias: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114689u64, 0u64));
+        pub static sl_c_dcAnnotation: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114690u64, 0u64));
+        pub static sl_c_dcMagicSignature: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114691u64, 0u64));
+        pub static sl_c_dcCanonicalCombiningClass: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114692u64, 0u64));
+        pub static sl_c_dcBidirectionalClass: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114693u64, 0u64));
+        pub static sl_c_dcCaseMappingPartner: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114694u64, 0u64));
+        pub static sl_c_dcCharacterGeneralCategory: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114695u64, 0u64));
+        pub static sl_c_dcHasA: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114696u64, 0u64));
+        pub static sl_c_dcIsEqualTo: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114697u64, 0u64));
+        pub static sl_c_dcIsInstanceOf: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114698u64, 0u64));
+        pub static sl_c_dcIsSubtypeOf: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114699u64, 0u64));
+        pub static sl_c_dcIsBasedOn: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114700u64, 0u64));
+        pub static sl_c_dcIsDeprecated: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114701u64, 0u64));
+        pub static sl_c_dcIsClosingDelimiterFor: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114702u64, 0u64));
+        pub static sl_c_dcSupersedes: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114703u64, 0u64));
+        pub static sl_c_dcRetracts: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114704u64, 0u64));
+        pub static sl_c_dcCrossReference: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114705u64, 0u64));
+        pub static sl_c_dcSyntaxRule: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114706u64, 0u64));
+        pub static sl_c_dcDataFormatDescription: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114707u64, 0u64));
+        pub static sl_c_dcCharacterScript: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114708u64, 0u64));
+        pub static sl_c_dcOperatingSystem: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114709u64, 0u64));
+        pub static sl_c_dcIsAssociatedWith: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114710u64, 0u64));
+        pub static sl_c_dcSelfReference: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114711u64, 0u64));
+        pub static sl_c_dcWildcardPattern: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114712u64, 0u64));
+        pub static sl_c_dcPatternConjunction: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114713u64, 0u64));
+        pub static sl_c_dcPatternAlternation: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114714u64, 0u64));
+        pub static sl_c_dcPatternRepetition: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114715u64, 0u64));
+        pub static sl_c_dcNegatedPattern: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114716u64, 0u64));
+        pub static sl_c_dcSubpatternMatch: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114717u64, 0u64));
+        pub static sl_c_dcPatternCapture: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114718u64, 0u64));
+        pub static sl_c_dcPatternReplacement: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114719u64, 0u64));
+        pub static sl_c_dcDcGeneralCategory: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114720u64, 0u64));
+        pub static sl_c_dcUnicodeScript: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114721u64, 0u64));
+        pub static sl_c_dcHasValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114722u64, 0u64));
+        pub static sl_c_dcCanonicalDecomposition: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114723u64, 0u64));
+        pub static sl_c_dcCompatibilityDecomposition: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114724u64, 0u64));
+        pub static sl_c_dcApproximateDecomposition: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114725u64, 0u64));
+        pub static sl_c_dcSemanticDecomposition: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114726u64, 0u64));
+        pub static sl_c_dcEnclosingDocument: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114727u64, 0u64));
+        pub static sl_c_dcEvaluateValueAsAtom: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114728u64, 0u64));
+        pub static sl_c_dcBeginGraphNodeDefinition: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114729u64, 0u64));
+        pub static sl_c_dcEndGraphNodeDefinition: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114730u64, 0u64));
+        pub static sl_c_dcGeneralFormatImportSupport: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114731u64, 0u64));
+        pub static sl_c_dcDcFormatImportSupport: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114732u64, 0u64));
+        pub static sl_c_dcGeneralFormatExportSupport: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114733u64, 0u64));
+        pub static sl_c_dcDcFormatExportSupport: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114734u64, 0u64));
+        pub static sl_c_dcGeneralFormatTestCoverage: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114735u64, 0u64));
+        pub static sl_c_dcDcFormatTestCoverage: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114736u64, 0u64));
+        pub static sl_c_dcImplementationSupportLevel: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114737u64, 0u64));
+        pub static sl_c_dcSupportNotApplicable: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114738u64, 0u64));
+        pub static sl_c_dcSupportWorkInProgress: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114739u64, 0u64));
+        pub static sl_c_dcSupportPartial: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114740u64, 0u64));
+        pub static sl_c_dcSupportComplete: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114741u64, 0u64));
+        pub static sl_c_dcSupportLosslessRoundtrip: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114742u64, 0u64));
+        pub static sl_c_dcSupportLosslessStrictValidation: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114743u64, 0u64));
+        pub static sl_c_dcFormatVariationAspect: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114744u64, 0u64));
+        pub static sl_c_dcDefaultFormatVariant: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114745u64, 0u64));
+        pub static sl_c_dcDcFormatVariationNickname: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114746u64, 0u64));
+        pub static sl_c_dcCollectiveToolboxSeedGraphDataSource: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114747u64, 0u64));
+        pub static sl_c_dcCollectiveToolboxDcCsvSeedDatabase: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114748u64, 0u64));
+        pub static sl_c_dcManualEntry: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114749u64, 0u64));
+        pub static sl_c_dcDistributeStatementOverEach: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114750u64, 0u64));
+        pub static sl_c_dcThisElement: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114751u64, 0u64));
+        pub static sl_c_dcTypeAtomDc: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114752u64, 0u64));
+        pub static sl_c_dcGlobalGraphSystemBlockMostRecentNodeId: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114753u64, 0u64));
+        pub static sl_c_dcDataByteLength: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114754u64, 0u64));
+        pub static sl_c_dcValueRange: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114755u64, 0u64));
+        pub static sl_c_dcExclusiveRangeEndpoint: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114756u64, 0u64));
+        pub static sl_c_dcIsStable: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114757u64, 0u64));
+        pub static sl_c_dcInContextOf: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114758u64, 0u64));
+        pub static sl_c_dcWasmStart: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114759u64, 0u64));
+        pub static sl_c_dcWasmNop: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114760u64, 0u64));
+        pub static sl_c_dcWasmI32Store: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114813u64, 0u64));
+        pub static sl_c_dcWasmI32Const: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1114824u64, 0u64));
+        pub static sl_c_dcWasmFbStart: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1115015u64, 0u64));
+        pub static sl_c_dcWasmFcStart: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1115271u64, 0u64));
+        pub static sl_c_dcWasmFdPage0Start: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1115527u64, 0u64));
+        pub static sl_c_dcWasmFdPage1Start: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1115783u64, 0u64));
+        pub static sl_c_dcBeginWasmProgram: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116039u64, 0u64));
+        pub static sl_c_dcEndWasmProgram: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116040u64, 0u64));
+        pub static sl_c_dcDcDocumentExecutionKernel: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116048u64, 0u64));
+        pub static sl_c_dcCollectiveToolboxWorkspace: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116049u64, 0u64));
+        pub static sl_c_dcResolveToPin: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116050u64, 0u64));
+        pub static sl_c_dcMinimalSystemGraphQuery: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116051u64, 0u64));
+        pub static sl_c_dcExecutePureWasmProgram: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116052u64, 0u64));
+        pub static sl_c_dcSectionTimestampNodeCreationTime: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116053u64, 0u64));
+        pub static sl_c_dcRoutineTestSuite: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116054u64, 0u64));
+        pub static sl_c_dcBeginModule: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116304u64, 0u64));
+        pub static sl_c_dcEndModule: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116305u64, 0u64));
+        pub static sl_c_dcNamespaceDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116306u64, 0u64));
+        pub static sl_c_dcBeginUseImport: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116307u64, 0u64));
+        pub static sl_c_dcEndUseImport: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116308u64, 0u64));
+        pub static sl_c_dcUseImportItem: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116309u64, 0u64));
+        pub static sl_c_dcDeclareLet: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116310u64, 0u64));
+        pub static sl_c_dcDeclareConst: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116311u64, 0u64));
+        pub static sl_c_dcDeclarePub: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116312u64, 0u64));
+        pub static sl_c_dcAssignSet: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116313u64, 0u64));
+        pub static sl_c_dcTypedValueRef: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116314u64, 0u64));
+        pub static sl_c_dcBeginRoutineDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116315u64, 0u64));
+        pub static sl_c_dcEndRoutineDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116316u64, 0u64));
+        pub static sl_c_dcRoutineParam: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116317u64, 0u64));
+        pub static sl_c_dcBeginTestBlock: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116318u64, 0u64));
+        pub static sl_c_dcEndTestBlock: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116319u64, 0u64));
+        pub static sl_c_dcBeginTestCase: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116320u64, 0u64));
+        pub static sl_c_dcTestExpectedOut: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116321u64, 0u64));
+        pub static sl_c_dcEndTestCase: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116322u64, 0u64));
+        pub static sl_c_dcBeginRoutineCall: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116323u64, 0u64));
+        pub static sl_c_dcEndRoutineCall: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116324u64, 0u64));
+        pub static sl_c_dcBeginCodeBlock: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116325u64, 0u64));
+        pub static sl_c_dcEndCodeBlock: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116326u64, 0u64));
+        pub static sl_c_dcBeginTuple: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116327u64, 0u64));
+        pub static sl_c_dcEndTuple: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116328u64, 0u64));
+        pub static sl_c_dcBeginPositionalStructDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116329u64, 0u64));
+        pub static sl_c_dcEndPositionalStructDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116330u64, 0u64));
+        pub static sl_c_dcBeginPositionalStructValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116331u64, 0u64));
+        pub static sl_c_dcEndPositionalStructValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116332u64, 0u64));
+        pub static sl_c_dcBeginStagerModule: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116333u64, 0u64));
+        pub static sl_c_dcEndStagerModule: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116334u64, 0u64));
+        pub static sl_c_dcDeclareBrandType: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116335u64, 0u64));
+        pub static sl_c_dcBeginNamedStructDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116336u64, 0u64));
+        pub static sl_c_dcEndNamedStructDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116337u64, 0u64));
+        pub static sl_c_dcNamedStructFieldDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116338u64, 0u64));
+        pub static sl_c_dcBeginNamedStructValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116339u64, 0u64));
+        pub static sl_c_dcEndNamedStructValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116340u64, 0u64));
+        pub static sl_c_dcNamedStructFieldInit: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116341u64, 0u64));
+        pub static sl_c_dcBeginEnumDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116342u64, 0u64));
+        pub static sl_c_dcEndEnumDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116343u64, 0u64));
+        pub static sl_c_dcEnumVariantDecl: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116344u64, 0u64));
+        pub static sl_c_dcEnumVariantValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116345u64, 0u64));
+        pub static sl_c_dcOptionNoneValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116346u64, 0u64));
+        pub static sl_c_dcOptionSomeValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116347u64, 0u64));
+        pub static sl_c_dcResultOkValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116348u64, 0u64));
+        pub static sl_c_dcResultErrValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116349u64, 0u64));
+        pub static sl_c_dcErrorTagValue: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116350u64, 0u64));
+        pub static sl_c_dcQuoteFollowingDcAsAtom: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116351u64, 0u64));
+        pub static sl_c_dcBeginRoutine: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116352u64, 0u64));
+        pub static sl_c_dcEndRoutine: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116353u64, 0u64));
+        pub static sl_c_dcEnclosingRoutine: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116354u64, 0u64));
+        pub static sl_c_dcIfConditional: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116560u64, 0u64));
+        pub static sl_c_dcWhileLoop: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116561u64, 0u64));
+        pub static sl_c_dcForEach: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116562u64, 0u64));
+        pub static sl_c_dcBreakLoop: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116563u64, 0u64));
+        pub static sl_c_dcContinueLoop: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116564u64, 0u64));
+        pub static sl_c_dcReturnRoutine: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116565u64, 0u64));
+        pub static sl_c_dcFaultTrap: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116566u64, 0u64));
+        pub static sl_c_dcNoOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116567u64, 0u64));
+        pub static sl_c_dcBeginMatch: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116568u64, 0u64));
+        pub static sl_c_dcEndMatch: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116569u64, 0u64));
+        pub static sl_c_dcMatchCaseArm: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116570u64, 0u64));
+        pub static sl_c_dcPropagateOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116571u64, 0u64));
+        pub static sl_c_dcAddOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116624u64, 0u64));
+        pub static sl_c_dcSubOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116625u64, 0u64));
+        pub static sl_c_dcMulOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116626u64, 0u64));
+        pub static sl_c_dcDivOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116627u64, 0u64));
+        pub static sl_c_dcRemOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116628u64, 0u64));
+        pub static sl_c_dcNegOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116629u64, 0u64));
+        pub static sl_c_dcWrapAddOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116630u64, 0u64));
+        pub static sl_c_dcWrapSubOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116631u64, 0u64));
+        pub static sl_c_dcWrapMulOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116632u64, 0u64));
+        pub static sl_c_dcBitAndOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116633u64, 0u64));
+        pub static sl_c_dcBitOrOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116634u64, 0u64));
+        pub static sl_c_dcBitXorOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116635u64, 0u64));
+        pub static sl_c_dcBitNotOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116636u64, 0u64));
+        pub static sl_c_dcShlOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116637u64, 0u64));
+        pub static sl_c_dcShrOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116638u64, 0u64));
+        pub static sl_c_dcRotlOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116639u64, 0u64));
+        pub static sl_c_dcRotrOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116640u64, 0u64));
+        pub static sl_c_dcClzOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116641u64, 0u64));
+        pub static sl_c_dcCtzOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116642u64, 0u64));
+        pub static sl_c_dcPopcntOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116643u64, 0u64));
+        pub static sl_c_dcLogicalNotOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116644u64, 0u64));
+        pub static sl_c_dcLogicalAndOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116645u64, 0u64));
+        pub static sl_c_dcLogicalOrOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116646u64, 0u64));
+        pub static sl_c_dcEqOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116647u64, 0u64));
+        pub static sl_c_dcNeOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116648u64, 0u64));
+        pub static sl_c_dcLtOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116649u64, 0u64));
+        pub static sl_c_dcLeOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116650u64, 0u64));
+        pub static sl_c_dcGtOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116651u64, 0u64));
+        pub static sl_c_dcGeOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116652u64, 0u64));
+        pub static sl_c_dcConvertOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116653u64, 0u64));
+        pub static sl_c_dcBitcastOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116654u64, 0u64));
+        pub static sl_c_dcSeqLenOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116655u64, 0u64));
+        pub static sl_c_dcSeqGetOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116656u64, 0u64));
+        pub static sl_c_dcSeqSliceOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116657u64, 0u64));
+        pub static sl_c_dcSeqConcatOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116658u64, 0u64));
+        pub static sl_c_dcGetPositionalFieldOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116659u64, 0u64));
+        pub static sl_c_dcWithPositionalFieldOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116660u64, 0u64));
+        pub static sl_c_dcGetNamedFieldOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116661u64, 0u64));
+        pub static sl_c_dcWithNamedFieldOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116662u64, 0u64));
+        pub static sl_c_dcWrapNominalOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116663u64, 0u64));
+        pub static sl_c_dcUnwrapNominalOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116664u64, 0u64));
+        pub static sl_c_dcTotalAddOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116665u64, 0u64));
+        pub static sl_c_dcTotalSubOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116666u64, 0u64));
+        pub static sl_c_dcTotalMulOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116667u64, 0u64));
+        pub static sl_c_dcTotalDivOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116668u64, 0u64));
+        pub static sl_c_dcTotalModOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116669u64, 0u64));
+        pub static sl_c_dcTotalTruncRemOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116670u64, 0u64));
+        pub static sl_c_dcTotalNegOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116671u64, 0u64));
+        pub static sl_c_dcTotalShlOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116672u64, 0u64));
+        pub static sl_c_dcTotalShrOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116673u64, 0u64));
+        pub static sl_c_dcTotalConvertOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116674u64, 0u64));
+        pub static sl_c_dcTotalSeqGetOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116675u64, 0u64));
+        pub static sl_c_dcTotalSeqSliceOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116676u64, 0u64));
+        pub static sl_c_dcTotalBufSetOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116677u64, 0u64));
+        pub static sl_c_dcOptionIsSomeOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116678u64, 0u64));
+        pub static sl_c_dcOptionIsNoneOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116679u64, 0u64));
+        pub static sl_c_dcResultIsOkOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116680u64, 0u64));
+        pub static sl_c_dcResultIsErrOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116681u64, 0u64));
+        pub static sl_c_dcUnwrapOrOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116682u64, 0u64));
+        pub static sl_c_dcOptionOkOrOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116683u64, 0u64));
+        pub static sl_c_dcByteLenOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116684u64, 0u64));
+        pub static sl_c_dcStagelListType: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116688u64, 0u64));
+        pub static sl_c_dcStagelBufType: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116689u64, 0u64));
+        pub static sl_c_dcBeginStagelList: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116690u64, 0u64));
+        pub static sl_c_dcEndStagelList: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116691u64, 0u64));
+        pub static sl_c_dcStagelBufNew: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116692u64, 0u64));
+        pub static sl_c_dcStagelBufFill: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116693u64, 0u64));
+        pub static sl_c_dcStagelBufPush: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116694u64, 0u64));
+        pub static sl_c_dcStagelBufExtend: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116695u64, 0u64));
+        pub static sl_c_dcStagelBufSet: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116696u64, 0u64));
+        pub static sl_c_dcStagelBufFreeze: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116697u64, 0u64));
+        pub static sl_c_dcConvertDcStringToWasm: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116720u64, 0u64));
+        pub static sl_c_dcMakeRatOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116721u64, 0u64));
+        pub static sl_c_dcDcFromU128Op: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116722u64, 0u64));
+        pub static sl_c_dcU128FromDcOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116723u64, 0u64));
+        pub static sl_c_dcDcsFromSOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116724u64, 0u64));
+        pub static sl_c_dcSFromDcsOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116725u64, 0u64));
+        pub static sl_c_dcSeqExplodeOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116726u64, 0u64));
+        pub static sl_c_dcSeqImplodeOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116727u64, 0u64));
+        pub static sl_c_dcRequestHostCapabilityOp: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116728u64, 0u64));
+        pub static sl_c_dcTypeTuple: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116784u64, 0u64));
+        pub static sl_c_dcTypeStruct: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116785u64, 0u64));
+        pub static sl_c_dcTypeOption: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116786u64, 0u64));
+        pub static sl_c_dcTypeResult: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116787u64, 0u64));
+        pub static sl_c_dcTypeError: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116788u64, 0u64));
+        pub static sl_c_dcTypeView: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116789u64, 0u64));
+        pub static sl_c_dcTypeCursor: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116790u64, 0u64));
+        pub static sl_c_dcTypeNominal: std::sync::LazyLock<sl3_rt::SlStruct5> = std::sync::LazyLock::new(|| sl3_rt::SlStruct5(1116791u64, 0u64));
+    }
     // Module namespace: std/dcs
-    pub mod sl_mod_8_std_dcs {
+    pub mod sl_mod_9_std_dcs {
         use super::sl3_rt;
 
         pub(super) fn __sl_step_top_0_u128FromDc(sl_v_c: sl3_rt::SlStruct5) -> sl3_rt::SlStep<sl3_rt::SlStruct15, super::SlTailGroup1> {
@@ -5712,12 +6073,12 @@ mod transpiled {
 
     }
     // Module namespace: std/dcmst
-    pub mod sl_mod_9_std_dcmst {
+    pub mod sl_mod_10_std_dcmst {
         use super::sl3_rt;
 
         pub(super) fn sl_fn_isB64DigitOrPad(sl_v_c: sl3_rt::SlStruct5) -> bool {
             let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl_v_c.clone());
-            ((sl_v_sid) == (195u32)) || ((127u32..=190u32).contains(&sl_v_sid))
+            ((sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBase64Padding.clone()))) || (((sl_v_sid) >= (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBase64Start.clone()))) && ((sl_v_sid) <= (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBase64End.clone()))))
         }
 
         pub(super) fn sl_fn_tryMeasureBinaryFrameDepth(sl_v_chars: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_start: u64, sl_v_depth: u64) -> (bool, u64, u64) {
@@ -5735,10 +6096,10 @@ mod transpiled {
             while (!(sl_v_foundEnd)) && ((sl_v_idx) < (sl_v_clen)) {
                 let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_idx);
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl_v_ch.clone());
-                if (sl_v_sid) == (204u32) {
+                if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndEncapsulationBinary.clone())) {
                     sl_v_idx = { let Some(__sl_v_1) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_1 };
                     sl_v_foundEnd = true;
-                } else if (!(sl_v_inB64)) && ((sl_v_sid) == (255u32)) {
+                } else if (!(sl_v_inB64)) && ((sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone()))) {
                     let sl_v_nextIdx: u64 = { let Some(__sl_v_2) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_2 };
                     if (sl_v_nextIdx) >= (sl_v_clen) {
                         return (false, 0u64, 0u64)
@@ -5746,7 +6107,7 @@ mod transpiled {
                     sl_v_metaBytes = { let Some(__sl_v_4) = (sl_v_metaBytes).checked_add({ let Some(__sl_v_3) = (super::sl_mod_7_std_dctf::sl_fn_lenDctf(sl_v_ch.clone())).checked_add(super::sl_mod_7_std_dctf::sl_fn_lenDctf(sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_nextIdx))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_3 }) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_4 };
                     sl_v_hasMeta = true;
                     sl_v_idx = { let Some(__sl_v_5) = (sl_v_idx).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_5 };
-                } else if (!(sl_v_inB64)) && ((sl_v_sid) == (203u32)) {
+                } else if (!(sl_v_inB64)) && ((sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcStartEncapsulationBinary.clone()))) {
                     let sl_v_sub: (bool, u64, u64) = sl_fn_tryMeasureBinaryFrameDepth(sl_v_chars.clone(), sl_v_idx, { let Some(__sl_v_6) = (sl_v_depth).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_6 });
                     if !(sl_v_sub.0) {
                         return (false, 0u64, 0u64)
@@ -5761,7 +6122,7 @@ mod transpiled {
                     sl_v_idx = sl_v_subEnd;
                 } else if sl_fn_isB64DigitOrPad(sl_v_ch.clone()) {
                     sl_v_inB64 = true;
-                    if (sl_v_sid) == (195u32) {
+                    if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBase64Padding.clone())) {
                         sl_v_padding = { let Some(__sl_v_9) = (sl_v_padding).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_9 };
                     } else if (sl_v_padding) > (0u64) {
                         return (false, 0u64, 0u64)
@@ -5801,7 +6162,7 @@ mod transpiled {
             }
             let sl_v_clen: u64 = sl3_rt::list_len(&(sl_v_chars.clone()));
             let mut sl_v_endIdx: u64 = { let Some(__sl_v_20) = (sl_v_start).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_20 };
-            while ((sl_v_endIdx) < (sl_v_clen)) && ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_endIdx))) != (204u32)) {
+            while ((sl_v_endIdx) < (sl_v_clen)) && ((super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_endIdx))) != (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndEncapsulationBinary.clone()))) {
                 sl_v_endIdx = { let Some(__sl_v_21) = (sl_v_endIdx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_21 };
             }
             let sl_v_nextIdx: u64 = if (sl_v_endIdx) < (sl_v_clen) {
@@ -5819,7 +6180,7 @@ mod transpiled {
             while (sl_v_idx) < (sl_v_clen) {
                 let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_idx);
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl_v_ch.clone());
-                if (sl_v_sid) == (255u32) {
+                if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone())) {
                     let sl_v_nextIdx: u64 = { let Some(__sl_v_23) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_23 };
                     if (sl_v_nextIdx) < (sl_v_clen) {
                         sl_v_total = { let Some(__sl_v_25) = (sl_v_total).checked_add({ let Some(__sl_v_24) = (super::sl_mod_7_std_dctf::sl_fn_lenDctf(sl_v_ch.clone())).checked_add(super::sl_mod_7_std_dctf::sl_fn_lenDctf(sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_nextIdx))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_24 }) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_25 };
@@ -5828,7 +6189,7 @@ mod transpiled {
                         sl_v_total = { let Some(__sl_v_27) = (sl_v_total).checked_add(super::sl_mod_7_std_dctf::sl_fn_lenDctf(sl_v_ch.clone())) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_27 };
                         sl_v_idx = sl_v_clen;
                     }
-                } else if (sl_v_sid) == (203u32) {
+                } else if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcStartEncapsulationBinary.clone())) {
                     let sl_v_fb: (u64, u64) = sl_fn_measureBinaryFrame(sl_v_chars.clone(), sl_v_idx);
                     sl_v_idx = sl_v_fb.0;
                     sl_v_total = { let Some(__sl_v_28) = (sl_v_total).checked_add(sl_v_fb.1) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_28 };
@@ -5847,7 +6208,7 @@ mod transpiled {
             while (sl_v_idx) < (sl_v_clen) {
                 let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_idx);
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl_v_ch.clone());
-                if (sl_v_sid) == (255u32) {
+                if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone())) {
                     let sl_v_nextIdx: u64 = { let Some(__sl_v_31) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_31 };
                     if (sl_v_nextIdx) >= (sl_v_clen) {
                         return (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), *super::sl_mod_2_std_u128::sl_c_errInvalidEncoding)
@@ -5855,7 +6216,7 @@ mod transpiled {
                     (sl_v_out.clone()).push(sl_v_ch.clone());
                     (sl_v_out.clone()).push(sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_nextIdx));
                     sl_v_idx = { let Some(__sl_v_32) = (sl_v_idx).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_32 };
-                } else if (sl_v_sid) == (203u32) {
+                } else if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcStartEncapsulationBinary.clone())) {
                     let sl_v_fb: (bool, u64, u64) = sl_fn_tryMeasureBinaryFrameDepth(sl_v_chars.clone(), sl_v_idx, 0u64);
                     if !(sl_v_fb.0) {
                         return (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), *super::sl_mod_2_std_u128::sl_c_errInvalidEncoding)
@@ -5863,7 +6224,7 @@ mod transpiled {
                     let sl_v_nextIdx: u64 = sl_v_fb.1;
                     (sl_v_out.clone()).extend_list(&(sl3_rt::list_slice(&(sl_v_chars.clone()), sl_v_idx, sl_v_nextIdx)));
                     sl_v_idx = sl_v_nextIdx;
-                } else if (sl_v_sid) == (204u32) {
+                } else if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndEncapsulationBinary.clone())) {
                     return (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), *super::sl_mod_2_std_u128::sl_c_errInvalidEncoding)
                 } else {
                     (sl_v_out.clone()).push(sl_v_ch.clone());
@@ -5880,30 +6241,30 @@ mod transpiled {
             while (sl_v_idx) < (sl_v_clen) {
                 let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_idx);
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl_v_ch.clone());
-                if (sl_v_sid) == (255u32) {
+                if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone())) {
                     let sl_v_nextIdx: u64 = { let Some(__sl_v_34) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_34 };
                     if (sl_v_nextIdx) < (sl_v_clen) {
                         (sl_v_out.clone()).push(sl_v_ch.clone());
                         (sl_v_out.clone()).push(sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_nextIdx));
                         sl_v_idx = { let Some(__sl_v_35) = (sl_v_idx).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_35 };
                     } else {
-                        (sl_v_out.clone()).push(super::sl_mod_7_std_dctf::sl_fn_dcShort(255u32));
+                        (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcEscape.clone());
                         (sl_v_out.clone()).push(sl_v_ch.clone());
                         sl_v_idx = { let Some(__sl_v_36) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_36 };
                     }
-                } else if (sl_v_sid) == (203u32) {
+                } else if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcStartEncapsulationBinary.clone())) {
                     let sl_v_fb: (bool, u64, u64) = sl_fn_tryMeasureBinaryFrameDepth(sl_v_chars.clone(), sl_v_idx, 0u64);
                     if sl_v_fb.0 {
                         let sl_v_nextIdx: u64 = sl_v_fb.1;
                         (sl_v_out.clone()).extend_list(&(sl3_rt::list_slice(&(sl_v_chars.clone()), sl_v_idx, sl_v_nextIdx)));
                         sl_v_idx = sl_v_nextIdx;
                     } else {
-                        (sl_v_out.clone()).push(super::sl_mod_7_std_dctf::sl_fn_dcShort(255u32));
+                        (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcEscape.clone());
                         (sl_v_out.clone()).push(sl_v_ch.clone());
                         sl_v_idx = { let Some(__sl_v_37) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_37 };
                     }
-                } else if (sl_v_sid) == (204u32) {
-                    (sl_v_out.clone()).push(super::sl_mod_7_std_dctf::sl_fn_dcShort(255u32));
+                } else if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndEncapsulationBinary.clone())) {
+                    (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcEscape.clone());
                     (sl_v_out.clone()).push(sl_v_ch.clone());
                     sl_v_idx = { let Some(__sl_v_38) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_38 };
                 } else {
@@ -5921,7 +6282,7 @@ mod transpiled {
             while (sl_v_idx) < (sl_v_clen) {
                 let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::list_get(&(sl_v_chars.clone()), sl_v_idx);
                 let sl_v_sid: u32 = super::sl_mod_7_std_dctf::sl_fn_dcShortId(sl_v_ch.clone());
-                if (sl_v_sid) == (255u32) {
+                if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone())) {
                     let sl_v_endIdx: u64 = if ({ let Some(__sl_v_40) = (sl_v_idx).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_40 }) < (sl_v_clen) {
                         { let Some(__sl_v_41) = (sl_v_idx).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_41 }
                     } else {
@@ -5929,7 +6290,7 @@ mod transpiled {
                     };
                     (sl_v_units.clone()).push(sl3_rt::list_slice(&(sl_v_chars.clone()), sl_v_idx, sl_v_endIdx));
                     sl_v_idx = sl_v_endIdx;
-                } else if (sl_v_sid) == (203u32) {
+                } else if (sl_v_sid) == (super::sl_mod_7_std_dctf::sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcStartEncapsulationBinary.clone())) {
                     let sl_v_fb: (u64, u64) = sl_fn_measureBinaryFrame(sl_v_chars.clone(), sl_v_idx);
                     let sl_v_nextIdx: u64 = sl_v_fb.0;
                     (sl_v_units.clone()).push(sl3_rt::list_slice(&(sl_v_chars.clone()), sl_v_idx, sl_v_nextIdx));
@@ -6031,7 +6392,7 @@ mod transpiled {
 
     }
     // Module namespace: std/math
-    pub mod sl_mod_10_std_math {
+    pub mod sl_mod_11_std_math {
         use super::sl3_rt;
 
         pub fn sl_fn_min__u8__u8(sl_v_a: u8, sl_v_b: u8) -> u8 {
@@ -6490,11 +6851,11 @@ mod transpiled {
 
     }
     // Module namespace: std/dcs
-    pub mod sl_mod_11_std_dcs {
+    pub mod sl_mod_12_std_dcs {
         use super::sl3_rt;
 
         pub fn sl_fn_classifyDc(sl_v_ch: sl3_rt::SlStruct5) -> sl3_rt::SlStruct1 {
-            let sl_v_gid: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
+            let sl_v_gid: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
             if super::sl_mod_2_std_u128::sl_fn_le(sl_v_gid.clone(), sl3_rt::SlStruct15(1114111u64, 0u64)) {
                 sl3_rt::SlStruct1(0u32, {
                     let sl_v___sr_g0: (bool, u32, u8) = super::sl_mod_2_std_u128::sl_fn_tryToU32(sl_v_gid.clone());
@@ -6533,7 +6894,7 @@ mod transpiled {
         }
 
         pub(super) fn __sl_step_top_1_dcIsUnicode(sl_v_ch: sl3_rt::SlStruct5) -> sl3_rt::SlStep<bool, super::SlTailGroup0> {
-            sl3_rt::SlStep::Tail(super::SlTailGroup0::Delta3S(super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone()), sl3_rt::SlStruct15(1114111u64, 0u64)))
+            sl3_rt::SlStep::Tail(super::SlTailGroup0::Delta3S(super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone()), sl3_rt::SlStruct15(1114111u64, 0u64)))
         }
 
         pub fn sl_fn_dcIsUnicode(sl_v_ch: sl3_rt::SlStruct5) -> bool {
@@ -6593,7 +6954,7 @@ mod transpiled {
                 let sl_v___sr_g10: (bool, sl3_rt::SlStruct15, u8) = super::sl_mod_4_std_bigint::sl_fn_tryToU128(sl_v_num.clone());
                 if sl_v___sr_g10.0 {
                     let sl_v_raw: sl3_rt::SlStruct15 = sl3_rt::clone_ref(&sl_v___sr_g10.1);
-                    (true, super::sl_mod_8_std_dcs::sl_fn_dcFromU128(sl_v_raw.clone()), 0u8)
+                    (true, super::sl_mod_9_std_dcs::sl_fn_dcFromU128(sl_v_raw.clone()), 0u8)
                 } else {
                     let sl_v_ignoredErr: u8 = sl_v___sr_g10.2;
                     (false, sl3_rt::SlStruct5(0u64, 0u64), 5u8)
@@ -6605,7 +6966,7 @@ mod transpiled {
             if (sl_v_cp) > (1114111u32) {
                 (false, sl3_rt::SlStruct5(0u64, 0u64), 10u8)
             } else {
-                (true, super::sl_mod_8_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u32(sl_v_cp)), 0u8)
+                (true, super::sl_mod_9_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u32(sl_v_cp)), 0u8)
             }
         }
 
@@ -6613,7 +6974,7 @@ mod transpiled {
             if (sl_v_id) > (1114111u32) {
                 (false, sl3_rt::SlStruct5(0u64, 0u64), 8u8)
             } else {
-                (true, super::sl_mod_8_std_dcs::sl_fn_dcFromU128({
+                (true, super::sl_mod_9_std_dcs::sl_fn_dcFromU128({
                     let sl_v___sr_g11: (bool, sl3_rt::SlStruct15, u8) = super::sl_mod_2_std_u128::sl_fn_tryAdd(sl3_rt::SlStruct15(1114112u64, 0u64), super::sl_mod_2_std_u128::sl_fn_from__u32(sl_v_id));
                     if !(sl_v___sr_g11.0) {
                         return (false, sl3_rt::SlStruct5(0u64, 0u64), sl_v___sr_g11.2)
@@ -6639,13 +7000,13 @@ mod transpiled {
             let mut sl_v_checkIdx: u64 = sl_v_start;
             while (sl_v_checkIdx) < (sl_v_total) {
                 {
-                    let sl_v___sr_g12: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_checkIdx);
+                    let sl_v___sr_g12: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_checkIdx);
                     if !(sl_v___sr_g12.0) {
                         return sl3_rt::SlStruct2(0u32, sl3_rt::SlStruct15(0u64, 0u64))
                     } else {
                         let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g12.1);
                         {
-                            let sl_v_code: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
+                            let sl_v_code: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
                             if (super::sl_mod_2_std_u128::sl_fn_lt(sl_v_code.clone(), sl3_rt::SlStruct15(48u64, 0u64))) || (super::sl_mod_2_std_u128::sl_fn_gt(sl_v_code.clone(), sl3_rt::SlStruct15(57u64, 0u64))) {
                                 return sl3_rt::SlStruct2(0u32, sl3_rt::SlStruct15(0u64, 0u64))
                             }
@@ -6658,13 +7019,13 @@ mod transpiled {
             let mut sl_v_idx: u64 = sl_v_start;
             while (sl_v_idx) < (sl_v_total) {
                 {
-                    let sl_v___sr_g13: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_idx);
+                    let sl_v___sr_g13: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_idx);
                     if !(sl_v___sr_g13.0) {
                         return sl3_rt::SlStruct2(0u32, sl3_rt::SlStruct15(0u64, 0u64))
                     } else {
                         let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g13.1);
                         {
-                            let sl_v_dig: sl3_rt::SlStruct15 = super::sl_mod_2_std_u128::sl_fn_wrapSub(super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone()), sl3_rt::SlStruct15(48u64, 0u64));
+                            let sl_v_dig: sl3_rt::SlStruct15 = super::sl_mod_2_std_u128::sl_fn_wrapSub(super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone()), sl3_rt::SlStruct15(48u64, 0u64));
                             let sl_v_scaled: (bool, sl3_rt::SlStruct15, u8) = super::sl_mod_2_std_u128::sl_fn_tryMul(sl_v_acc.clone(), sl3_rt::SlStruct15(10u64, 0u64));
                             {
                                 let sl_v___sr_g14: (bool, sl3_rt::SlStruct15, u8) = sl_v_scaled.clone();
@@ -6701,13 +7062,13 @@ mod transpiled {
             let mut sl_v_checkIdx: u64 = sl_v_start;
             while (sl_v_checkIdx) < (sl_v_total) {
                 {
-                    let sl_v___sr_g16: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_checkIdx);
+                    let sl_v___sr_g16: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_checkIdx);
                     if !(sl_v___sr_g16.0) {
                         return sl3_rt::SlStruct4(0u32, 0u32)
                     } else {
                         let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g16.1);
                         {
-                            let sl_v_code: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
+                            let sl_v_code: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
                             let sl_v_isDec: bool = (super::sl_mod_2_std_u128::sl_fn_ge(sl_v_code.clone(), sl3_rt::SlStruct15(48u64, 0u64))) && (super::sl_mod_2_std_u128::sl_fn_le(sl_v_code.clone(), sl3_rt::SlStruct15(57u64, 0u64)));
                             let sl_v_isLowHex: bool = (super::sl_mod_2_std_u128::sl_fn_ge(sl_v_code.clone(), sl3_rt::SlStruct15(97u64, 0u64))) && (super::sl_mod_2_std_u128::sl_fn_le(sl_v_code.clone(), sl3_rt::SlStruct15(102u64, 0u64)));
                             if !((sl_v_isDec) || (sl_v_isLowHex)) {
@@ -6722,13 +7083,13 @@ mod transpiled {
             let mut sl_v_idx: u64 = sl_v_start;
             while (sl_v_idx) < (sl_v_total) {
                 {
-                    let sl_v___sr_g17: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_idx);
+                    let sl_v___sr_g17: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_idx);
                     if !(sl_v___sr_g17.0) {
                         return sl3_rt::SlStruct4(0u32, 0u32)
                     } else {
                         let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g17.1);
                         {
-                            let sl_v_code: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
+                            let sl_v_code: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
                             let sl_v_digU128: sl3_rt::SlStruct15 = if super::sl_mod_2_std_u128::sl_fn_le(sl_v_code.clone(), sl3_rt::SlStruct15(57u64, 0u64)) {
                                 super::sl_mod_2_std_u128::sl_fn_wrapSub(sl_v_code.clone(), sl3_rt::SlStruct15(48u64, 0u64))
                             } else {
@@ -6815,7 +7176,7 @@ mod transpiled {
 
         pub(super) fn __sl_step_top_13_u128ToDecDcs(sl_v_val: sl3_rt::SlStruct15) -> sl3_rt::SlStep<sl3_rt::SlList<sl3_rt::SlStruct5>, super::SlTailGroup20> {
             if (sl_v_val.clone()) == (sl3_rt::SlStruct15(0u64, 0u64)) {
-                return sl3_rt::SlStep::Done(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![super::sl_mod_8_std_dcs::sl_fn_dcFromU128(sl3_rt::SlStruct15(48u64, 0u64))]))
+                return sl3_rt::SlStep::Done(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![super::sl_mod_9_std_dcs::sl_fn_dcFromU128(sl3_rt::SlStruct15(48u64, 0u64))]))
             }
             let sl_v_rev: sl3_rt::SlBuf<sl3_rt::SlStruct5> = sl3_rt::SlBuf::<sl3_rt::SlStruct5>::new_with_cap(40u64);
             let mut sl_v_cur: sl3_rt::SlStruct15 = sl_v_val.clone();
@@ -6829,7 +7190,7 @@ mod transpiled {
                         sl_v___sr_g32.clone()
                     }
                 };
-                (sl_v_rev.clone()).push(super::sl_mod_8_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_wrapAdd(sl3_rt::SlStruct15(48u64, 0u64), sl_v_remVal.clone())));
+                (sl_v_rev.clone()).push(super::sl_mod_9_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_wrapAdd(sl3_rt::SlStruct15(48u64, 0u64), sl_v_remVal.clone())));
                 sl_v_cur = {
                     let sl_v___sr_g33: (bool, sl3_rt::SlStruct15, u8) = super::sl_mod_2_std_u128::sl_fn_tryDiv(sl_v_cur.clone(), sl3_rt::SlStruct15(10u64, 0u64));
                     let sl_v___sr_g34: sl3_rt::SlStruct15 = sl3_rt::SlStruct15(0u64, 0u64);
@@ -6849,7 +7210,7 @@ mod transpiled {
 
         pub(super) fn __sl_step_top_14_u32ToLowerHexDcs(sl_v_val: u32) -> sl3_rt::SlStep<sl3_rt::SlList<sl3_rt::SlStruct5>, super::SlTailGroup20> {
             if (sl_v_val) == (0u32) {
-                return sl3_rt::SlStep::Done(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![super::sl_mod_8_std_dcs::sl_fn_dcFromU128(sl3_rt::SlStruct15(48u64, 0u64))]))
+                return sl3_rt::SlStep::Done(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![super::sl_mod_9_std_dcs::sl_fn_dcFromU128(sl3_rt::SlStruct15(48u64, 0u64))]))
             }
             let sl_v_rev: sl3_rt::SlBuf<sl3_rt::SlStruct5> = sl3_rt::SlBuf::<sl3_rt::SlStruct5>::new_with_cap(8u64);
             let mut sl_v_cur: u32 = sl_v_val;
@@ -6860,7 +7221,7 @@ mod transpiled {
                 } else {
                     (87u32).wrapping_add(sl_v_nib)
                 };
-                (sl_v_rev.clone()).push(super::sl_mod_8_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u32(sl_v_cp)));
+                (sl_v_rev.clone()).push(super::sl_mod_9_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u32(sl_v_cp)));
                 sl_v_cur = {
                     let sl_v___sr_g35: (bool, u32, u8) = {
                         let sl_v___sr_g37: u32 = sl_v_cur;
@@ -6887,14 +7248,14 @@ mod transpiled {
         }
 
         pub(super) fn sl_fn_parseFormatIdDcs(sl_v_chars: sl3_rt::SlList<sl3_rt::SlStruct5>) -> (bool, sl3_rt::SlStruct3, u8) {
-            let sl_v_first: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), 0u64);
+            let sl_v_first: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), 0u64);
             {
                 let sl_v___sr_g39: (bool, sl3_rt::SlStruct5) = sl_v_first.clone();
                 if !(sl_v___sr_g39.0) {
                     (false, sl3_rt::SlStruct3(0u32), 6u8)
                 } else {
                     let sl_v_fc: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g39.1);
-                    if (super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_fc.clone())) != (sl3_rt::SlStruct15(102u64, 0u64)) {
+                    if (super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_fc.clone())) != (sl3_rt::SlStruct15(102u64, 0u64)) {
                         (false, sl3_rt::SlStruct3(0u32), 6u8)
                     } else {
                         let sl_v___sr_g40: sl3_rt::SlStruct2 = sl_fn_parseAsciiDecDcs(sl_v_chars.clone(), 1u64);
@@ -6922,7 +7283,7 @@ mod transpiled {
         }
 
         pub(super) fn __sl_step_top_16_formatIdFromShorthand(sl_v_txt: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<(bool, sl3_rt::SlStruct3, u8), super::SlTailGroup22> {
-            sl3_rt::SlStep::Tail(super::SlTailGroup22::Alpha0P(super::sl_mod_9_std_dcmst::sl_fn_dcsFromS(sl_v_txt.clone())))
+            sl3_rt::SlStep::Tail(super::SlTailGroup22::Alpha0P(super::sl_mod_10_std_dcmst::sl_fn_dcsFromS(sl_v_txt.clone())))
         }
 
         pub fn sl_fn_formatIdFromShorthand(sl_v_txt: sl3_rt::SlList<sl3_rt::SlStruct5>) -> (bool, sl3_rt::SlStruct3, u8) {
@@ -6941,13 +7302,13 @@ mod transpiled {
 
         pub(super) fn sl_fn_parseDcDcs(sl_v_chars: sl3_rt::SlList<sl3_rt::SlStruct5>) -> (bool, sl3_rt::SlStruct5, u8) {
             {
-                let sl_v___sr_g42: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), 0u64);
+                let sl_v___sr_g42: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), 0u64);
                 if !(sl_v___sr_g42.0) {
                     (false, sl3_rt::SlStruct5(0u64, 0u64), 6u8)
                 } else {
                     let sl_v_fc: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g42.1);
                     {
-                        let sl_v_headCode: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_fc.clone());
+                        let sl_v_headCode: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_fc.clone());
                         if (sl_v_headCode.clone()) == (sl3_rt::SlStruct15(102u64, 0u64)) {
                             let sl_v___sr_g43: sl3_rt::SlStruct2 = sl_fn_parseAsciiDecDcs(sl_v_chars.clone(), 1u64);
                             if (sl_v___sr_g43.0) == (0u32) {
@@ -6959,7 +7320,7 @@ mod transpiled {
                                 if super::sl_mod_2_std_u128::sl_fn_gt(sl_v_rawFmt.clone(), sl3_rt::SlStruct15(1114111u64, 0u64)) {
                                     (false, sl3_rt::SlStruct5(0u64, 0u64), 9u8)
                                 } else {
-                                    (true, super::sl_mod_8_std_dcs::sl_fn_dcFromU128({
+                                    (true, super::sl_mod_9_std_dcs::sl_fn_dcFromU128({
                                         let sl_v___sr_g44: (bool, sl3_rt::SlStruct15, u8) = super::sl_mod_2_std_u128::sl_fn_tryAdd(sl3_rt::SlStruct15(2228224u64, 0u64), sl_v_rawFmt.clone());
                                         if !(sl_v___sr_g44.0) {
                                             return (false, sl3_rt::SlStruct5(0u64, 0u64), sl_v___sr_g44.2)
@@ -6979,7 +7340,7 @@ mod transpiled {
                                 if (sl_v_cp) > (1114111u32) {
                                     (false, sl3_rt::SlStruct5(0u64, 0u64), 10u8)
                                 } else {
-                                    (true, super::sl_mod_8_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u32(sl_v_cp)), 0u8)
+                                    (true, super::sl_mod_9_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u32(sl_v_cp)), 0u8)
                                 }
                             }
                         } else if (sl_v_headCode.clone()) == (sl3_rt::SlStruct15(108u64, 0u64)) {
@@ -6990,7 +7351,7 @@ mod transpiled {
                                 (false, sl3_rt::SlStruct5(0u64, 0u64), 5u8)
                             } else {
                                 let sl_v_rawLong: sl3_rt::SlStruct15 = sl3_rt::clone_ref(&sl_v___sr_g46.1);
-                                (true, super::sl_mod_8_std_dcs::sl_fn_dcFromU128(sl_v_rawLong.clone()), 0u8)
+                                (true, super::sl_mod_9_std_dcs::sl_fn_dcFromU128(sl_v_rawLong.clone()), 0u8)
                             }
                         } else {
                             let sl_v___sr_g47: sl3_rt::SlStruct2 = sl_fn_parseAsciiDecDcs(sl_v_chars.clone(), 0u64);
@@ -7003,7 +7364,7 @@ mod transpiled {
                                 if super::sl_mod_2_std_u128::sl_fn_gt(sl_v_rawShort.clone(), sl3_rt::SlStruct15(1114111u64, 0u64)) {
                                     (false, sl3_rt::SlStruct5(0u64, 0u64), 8u8)
                                 } else {
-                                    (true, super::sl_mod_8_std_dcs::sl_fn_dcFromU128({
+                                    (true, super::sl_mod_9_std_dcs::sl_fn_dcFromU128({
                                         let sl_v___sr_g48: (bool, sl3_rt::SlStruct15, u8) = super::sl_mod_2_std_u128::sl_fn_tryAdd(sl3_rt::SlStruct15(1114112u64, 0u64), sl_v_rawShort.clone());
                                         if !(sl_v___sr_g48.0) {
                                             return (false, sl3_rt::SlStruct5(0u64, 0u64), sl_v___sr_g48.2)
@@ -7019,7 +7380,7 @@ mod transpiled {
         }
 
         pub(super) fn __sl_step_top_19_parseDcShorthand(sl_v_txt: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<(bool, sl3_rt::SlStruct5, u8), super::SlTailGroup23> {
-            sl3_rt::SlStep::Tail(super::SlTailGroup23::Alpha0P(super::sl_mod_9_std_dcmst::sl_fn_dcsFromS(sl_v_txt.clone())))
+            sl3_rt::SlStep::Tail(super::SlTailGroup23::Alpha0P(super::sl_mod_10_std_dcmst::sl_fn_dcsFromS(sl_v_txt.clone())))
         }
 
         pub fn sl_fn_parseDcShorthand(sl_v_txt: sl3_rt::SlList<sl3_rt::SlStruct5>) -> (bool, sl3_rt::SlStruct5, u8) {
@@ -7087,12 +7448,12 @@ mod transpiled {
             super::sl_trampoline_20(__sl_step_top_26_cat__l0_l0_st_ns_std_dctf_dcVal(sl_v_parts))
         }
 
-        pub(super) fn __sl_step_top_27___sr_ovl_11_27_cat(sl_v_parts: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>) -> sl3_rt::SlStep<sl3_rt::SlList<sl3_rt::SlStruct5>, super::SlTailGroup20> {
+        pub(super) fn __sl_step_top_27___sr_ovl_12_27_cat(sl_v_parts: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>) -> sl3_rt::SlStep<sl3_rt::SlList<sl3_rt::SlStruct5>, super::SlTailGroup20> {
             sl3_rt::SlStep::Tail(super::SlTailGroup20::Charlie2R(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), sl_v_parts.clone()))
         }
 
-        pub fn sl_fn___sr_ovl_11_27_cat(sl_v_parts: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>) -> sl3_rt::SlList<sl3_rt::SlStruct5> {
-            super::sl_trampoline_20(__sl_step_top_27___sr_ovl_11_27_cat(sl_v_parts))
+        pub fn sl_fn___sr_ovl_12_27_cat(sl_v_parts: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>>) -> sl3_rt::SlList<sl3_rt::SlStruct5> {
+            super::sl_trampoline_20(__sl_step_top_27___sr_ovl_12_27_cat(sl_v_parts))
         }
 
         pub fn sl_fn_cat__l0_l0_u8(sl_v_parts: sl3_rt::SlList<sl3_rt::SlList<u8>>) -> sl3_rt::SlList<u8> {
@@ -7114,7 +7475,7 @@ mod transpiled {
 
     }
     // Module namespace: std/formats/em3/chars
-    pub mod sl_mod_12_std_formats_em3_chars {
+    pub mod sl_mod_13_std_formats_em3_chars {
         use super::sl3_rt;
 
         pub fn sl_fn_asciiLowerByte(sl_v_b: u8) -> u8 {
@@ -7181,7 +7542,7 @@ mod transpiled {
         }
 
         pub fn sl_fn_dcAsciiByte(sl_v_c: sl3_rt::SlStruct5) -> (bool, u8) {
-            let sl_v_gid: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+            let sl_v_gid: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
             if super::sl_mod_2_std_u128::sl_fn_gt(sl_v_gid.clone(), sl3_rt::SlStruct15(127u64, 0u64)) {
                 (false, 0u8)
             } else {
@@ -7202,7 +7563,7 @@ mod transpiled {
             let mut sl_v_i: u64 = 0u64;
             while (sl_v_i) < (sl_v_n) {
                 {
-                    let sl_v___sr_g7: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_i);
+                    let sl_v___sr_g7: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_chars.clone(), sl_v_i);
                     if !(sl_v___sr_g7.0) {
                         return (false, sl3_rt::list_from_vec::<u8>(Vec::new()))
                     } else {
@@ -7226,18 +7587,18 @@ mod transpiled {
         pub fn sl_fn_asciiBytesToDcs(sl_v_bytes: sl3_rt::SlList<u8>) -> sl3_rt::SlList<sl3_rt::SlStruct5> {
             let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct5> = sl3_rt::SlBuf::<sl3_rt::SlStruct5>::new_with_cap(sl3_rt::list_len(&(sl_v_bytes.clone())));
             { let __sl_fe_1 = sl_v_bytes.clone(); for &sl_v_b in __sl_fe_1.iter() {
-                (sl_v_out.clone()).push(super::sl_mod_8_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u8(sl_v_b)));
+                (sl_v_out.clone()).push(super::sl_mod_9_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u8(sl_v_b)));
             } }
             (sl_v_out.clone()).freeze()
         }
 
         pub fn sl_fn_isHorizSpaceDc(sl_v_c: sl3_rt::SlStruct5) -> bool {
-            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
             ((sl_v_u.clone()) == (sl3_rt::SlStruct15(32u64, 0u64))) || ((sl_v_u.clone()) == (sl3_rt::SlStruct15(9u64, 0u64)))
         }
 
         pub fn sl_fn_isNewlineDc(sl_v_c: sl3_rt::SlStruct5) -> bool {
-            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
             ((sl_v_u.clone()) == (sl3_rt::SlStruct15(10u64, 0u64))) || (((sl_v_u.clone()) == (sl3_rt::SlStruct15(13u64, 0u64))) || ((sl_v_u.clone()) == (sl3_rt::SlStruct15(133u64, 0u64))))
         }
 
@@ -7246,17 +7607,17 @@ mod transpiled {
         }
 
         pub fn sl_fn_isAsciiAlphaDc(sl_v_c: sl3_rt::SlStruct5) -> bool {
-            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
             ((super::sl_mod_2_std_u128::sl_fn_ge(sl_v_u.clone(), sl3_rt::SlStruct15(65u64, 0u64))) && (super::sl_mod_2_std_u128::sl_fn_le(sl_v_u.clone(), sl3_rt::SlStruct15(90u64, 0u64)))) || ((super::sl_mod_2_std_u128::sl_fn_ge(sl_v_u.clone(), sl3_rt::SlStruct15(97u64, 0u64))) && (super::sl_mod_2_std_u128::sl_fn_le(sl_v_u.clone(), sl3_rt::SlStruct15(122u64, 0u64))))
         }
 
         pub fn sl_fn_isAsciiDigitDc(sl_v_c: sl3_rt::SlStruct5) -> bool {
-            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
             (super::sl_mod_2_std_u128::sl_fn_ge(sl_v_u.clone(), sl3_rt::SlStruct15(48u64, 0u64))) && (super::sl_mod_2_std_u128::sl_fn_le(sl_v_u.clone(), sl3_rt::SlStruct15(57u64, 0u64)))
         }
 
         pub fn sl_fn_isIdentStartDc(sl_v_c: sl3_rt::SlStruct5) -> bool {
-            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
             (sl_fn_isAsciiAlphaDc(sl_v_c.clone())) || (((sl_v_u.clone()) == (sl3_rt::SlStruct15(95u64, 0u64))) || ((super::sl_mod_2_std_u128::sl_fn_gt(sl_v_u.clone(), sl3_rt::SlStruct15(127u64, 0u64))) && ((sl_v_u.clone()) != (sl3_rt::SlStruct15(133u64, 0u64)))))
         }
 
@@ -7266,20 +7627,20 @@ mod transpiled {
 
         pub fn sl_fn_canStartEm3IdentAt(sl_v_src: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_pos: u64) -> bool {
             {
-                let sl_v___sr_g9: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_pos);
+                let sl_v___sr_g9: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_pos);
                 if !(sl_v___sr_g9.0) {
                     false
                 } else {
                     let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g9.1);
                     if sl_fn_isIdentStartDc(sl_v_ch.clone()) {
                         true
-                    } else if (super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone())) == (sl3_rt::SlStruct15(64u64, 0u64)) {
-                        let sl_v___sr_g10: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), (sl_v_pos).wrapping_add(1u64));
+                    } else if (super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone())) == (sl3_rt::SlStruct15(64u64, 0u64)) {
+                        let sl_v___sr_g10: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), (sl_v_pos).wrapping_add(1u64));
                         if !(sl_v___sr_g10.0) {
                             false
                         } else {
                             let sl_v_nx: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g10.1);
-                            (super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_nx.clone())) != (sl3_rt::SlStruct15(62u64, 0u64))
+                            (super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_nx.clone())) != (sl3_rt::SlStruct15(62u64, 0u64))
                         }
                     } else {
                         false
@@ -7289,7 +7650,7 @@ mod transpiled {
         }
 
         pub fn sl_fn_hexDigitVal(sl_v_c: sl3_rt::SlStruct5) -> (bool, u32) {
-            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
             if (super::sl_mod_2_std_u128::sl_fn_ge(sl_v_u.clone(), sl3_rt::SlStruct15(48u64, 0u64))) && (super::sl_mod_2_std_u128::sl_fn_le(sl_v_u.clone(), sl3_rt::SlStruct15(57u64, 0u64))) {
                 let sl_v___sr_g11: (bool, u32, u8) = super::sl_mod_2_std_u128::sl_fn_tryToU32(super::sl_mod_2_std_u128::sl_fn_wrapSub(sl_v_u.clone(), sl3_rt::SlStruct15(48u64, 0u64)));
                 if sl_v___sr_g11.0 {
@@ -7325,7 +7686,7 @@ mod transpiled {
         pub fn sl_fn_decodeHexByteAt(sl_v_src: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_pos: u64) -> (bool, u32) {
             let sl_v_v1: u32 = {
                 let sl_v___sr_g14: (bool, u32) = sl_fn_hexDigitVal({
-                    let sl_v___sr_g15: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_pos);
+                    let sl_v___sr_g15: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_pos);
                     if !(sl_v___sr_g15.0) {
                         return (false, 0u32)
                     }
@@ -7338,7 +7699,7 @@ mod transpiled {
             };
             let sl_v_v2: u32 = {
                 let sl_v___sr_g16: (bool, u32) = sl_fn_hexDigitVal({
-                    let sl_v___sr_g17: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), (sl_v_pos).wrapping_add(1u64));
+                    let sl_v___sr_g17: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), (sl_v_pos).wrapping_add(1u64));
                     if !(sl_v___sr_g17.0) {
                         return (false, 0u32)
                     }
@@ -7353,8 +7714,8 @@ mod transpiled {
         }
 
         pub(super) fn sl_fn_decodeBraceUnicodeEsc(sl_v_src: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_bracePos: u64) -> (bool, sl3_rt::SlStruct7) {
-            if (super::sl_mod_8_std_dcs::sl_fn_u128FromDc({
-                let sl_v___sr_g18: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_bracePos);
+            if (super::sl_mod_9_std_dcs::sl_fn_u128FromDc({
+                let sl_v___sr_g18: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_bracePos);
                 if !(sl_v___sr_g18.0) {
                     return (false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64))
                 }
@@ -7368,17 +7729,17 @@ mod transpiled {
             let mut sl_v_digits: u32 = 0u32;
             while (sl_v_i) < (sl_v_n) {
                 let sl_v_ch: sl3_rt::SlStruct5 = {
-                    let sl_v___sr_g19: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_i);
+                    let sl_v___sr_g19: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_i);
                     if !(sl_v___sr_g19.0) {
                         return (false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64))
                     }
                     sl3_rt::clone_ref(&sl_v___sr_g19.1)
                 };
-                if (super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone())) == (sl3_rt::SlStruct15(125u64, 0u64)) {
+                if (super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone())) == (sl3_rt::SlStruct15(125u64, 0u64)) {
                     if (sl_v_digits) == (0u32) {
                         return (false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64))
                     } else {
-                        let sl_v___sr_g20: (bool, sl3_rt::SlStruct5, u8) = super::sl_mod_11_std_dcs::sl_fn_dcFromUnicode(sl_v_acc);
+                        let sl_v___sr_g20: (bool, sl3_rt::SlStruct5, u8) = super::sl_mod_12_std_dcs::sl_fn_dcFromUnicode(sl_v_acc);
                         if !(sl_v___sr_g20.0) {
                             let sl_v_e: u8 = sl_v___sr_g20.2;
                             return (false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64))
@@ -7444,13 +7805,13 @@ mod transpiled {
 
         pub(super) fn __sl_step_top_17_decodeEm3CharEscape(sl_v_src: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_slashPos: u64) -> sl3_rt::SlStep<(bool, sl3_rt::SlStruct7), super::SlTailGroup25> {
             let sl_v_esc: sl3_rt::SlStruct5 = {
-                let sl_v___sr_g30: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), (sl_v_slashPos).wrapping_add(1u64));
+                let sl_v___sr_g30: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), (sl_v_slashPos).wrapping_add(1u64));
                 if !(sl_v___sr_g30.0) {
                     return sl3_rt::SlStep::Done((false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64)))
                 }
                 sl3_rt::clone_ref(&sl_v___sr_g30.1)
             };
-            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_esc.clone());
+            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_esc.clone());
             let sl_v_p2: u64 = (sl_v_slashPos).wrapping_add(2u64);
             if (sl_v_u.clone()) == (sl3_rt::SlStruct15(110u64, 0u64)) {
                 sl3_rt::SlStep::Done((true, sl3_rt::SlStruct7(sl3_rt::SlStruct5(10u64, 0u64), sl_v_p2)))
@@ -7481,7 +7842,7 @@ mod transpiled {
                 if (sl_v_bv) > (127u32) {
                     sl3_rt::SlStep::Done((false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64)))
                 } else {
-                    sl3_rt::SlStep::Done((true, sl3_rt::SlStruct7(super::sl_mod_8_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u32(sl_v_bv)), (sl_v_slashPos).wrapping_add(4u64))))
+                    sl3_rt::SlStep::Done((true, sl3_rt::SlStruct7(super::sl_mod_9_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u32(sl_v_bv)), (sl_v_slashPos).wrapping_add(4u64))))
                 }
             } else {
                 sl3_rt::SlStep::Done((false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64)))
@@ -7494,13 +7855,13 @@ mod transpiled {
 
         pub fn sl_fn_decodeEm3ByteEscape(sl_v_src: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_slashPos: u64) -> (bool, sl3_rt::SlStruct6) {
             let sl_v_esc: sl3_rt::SlStruct5 = {
-                let sl_v___sr_g32: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), (sl_v_slashPos).wrapping_add(1u64));
+                let sl_v___sr_g32: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), (sl_v_slashPos).wrapping_add(1u64));
                 if !(sl_v___sr_g32.0) {
                     return (false, sl3_rt::SlStruct6(0u8, 0u64))
                 }
                 sl3_rt::clone_ref(&sl_v___sr_g32.1)
             };
-            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_esc.clone());
+            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_esc.clone());
             let sl_v_p2: u64 = (sl_v_slashPos).wrapping_add(2u64);
             if (sl_v_u.clone()) == (sl3_rt::SlStruct15(110u64, 0u64)) {
                 (true, sl3_rt::SlStruct6(10u8, sl_v_p2))
@@ -7547,12 +7908,12 @@ mod transpiled {
         pub fn sl_fn_decodeAtShorthand(sl_v_src: sl3_rt::SlList<sl3_rt::SlStruct5>, sl_v_atPos: u64) -> (bool, sl3_rt::SlStruct7) {
             let sl_v_p1: u64 = (sl_v_atPos).wrapping_add(1u64);
             {
-                let sl_v___sr_g36: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_p1);
+                let sl_v___sr_g36: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_p1);
                 if !(sl_v___sr_g36.0) {
                     return (false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64))
                 } else {
                     let sl_v_second: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g36.1);
-                    if (super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_second.clone())) == (sl3_rt::SlStruct15(64u64, 0u64)) {
+                    if (super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_second.clone())) == (sl3_rt::SlStruct15(64u64, 0u64)) {
                         return (true, sl3_rt::SlStruct7(sl3_rt::SlStruct5(64u64, 0u64), (sl_v_atPos).wrapping_add(2u64)))
                     }
                 }
@@ -7561,21 +7922,21 @@ mod transpiled {
             let mut sl_v_end: u64 = sl_v_p1;
             while (sl_v_end) < (sl_v_n) {
                 {
-                    let sl_v___sr_g37: (bool, sl3_rt::SlStruct5) = super::sl_mod_8_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_end);
+                    let sl_v___sr_g37: (bool, sl3_rt::SlStruct5) = super::sl_mod_9_std_dcs::sl_fn_tryGet(sl_v_src.clone(), sl_v_end);
                     if !(sl_v___sr_g37.0) {
                         return (false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64))
                     } else {
                         let sl_v_ch: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g37.1);
                         {
-                            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
+                            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_ch.clone());
                             if (sl_v_u.clone()) == (sl3_rt::SlStruct15(64u64, 0u64)) {
-                                let sl_v___sr_g38: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>) = super::sl_mod_8_std_dcs::sl_fn_trySlice(sl_v_src.clone(), sl_v_p1, sl_v_end);
+                                let sl_v___sr_g38: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>) = super::sl_mod_9_std_dcs::sl_fn_trySlice(sl_v_src.clone(), sl_v_p1, sl_v_end);
                                 if !(sl_v___sr_g38.0) {
                                     return (false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64))
                                 } else {
                                     let sl_v_inner: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v___sr_g38.1);
                                     {
-                                        let sl_v___sr_g39: (bool, sl3_rt::SlStruct5, u8) = super::sl_mod_11_std_dcs::sl_fn_parseDcShorthand(super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_v_inner.clone()));
+                                        let sl_v___sr_g39: (bool, sl3_rt::SlStruct5, u8) = super::sl_mod_12_std_dcs::sl_fn_parseDcShorthand(super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_v_inner.clone()));
                                         if !(sl_v___sr_g39.0) {
                                             let sl_v_e: u8 = sl_v___sr_g39.2;
                                             return (false, sl3_rt::SlStruct7(sl3_rt::SlStruct5(0u64, 0u64), 0u64))
@@ -7598,7 +7959,7 @@ mod transpiled {
 
     }
     // Module namespace: std/formats/stager/lint
-    pub mod sl_mod_13_std_formats_stager_lint {
+    pub mod sl_mod_14_std_formats_stager_lint {
         use super::sl3_rt;
 
         pub static sl_c_langKindSl3: std::sync::LazyLock<u8> = std::sync::LazyLock::new(|| 0u8);
@@ -7639,7 +8000,7 @@ mod transpiled {
                         sl_v___sr_g1
                     }
                 };
-                (sl_v_rev.clone()).push(super::sl_mod_8_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u64((48u64).wrapping_add(sl_v_rem))));
+                (sl_v_rev.clone()).push(super::sl_mod_9_std_dcs::sl_fn_dcFromU128(super::sl_mod_2_std_u128::sl_fn_from__u64((48u64).wrapping_add(sl_v_rem))));
                 sl_v_cur = {
                     let sl_v___sr_g4: (bool, u64, u8) = {
                         let sl_v___sr_g6: u64 = sl_v_cur;
@@ -7687,7 +8048,7 @@ mod transpiled {
         }
 
         pub(super) fn sl_fn_isWsDc(sl_v_c: sl3_rt::SlStruct5) -> bool {
-            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
             ((sl_v_u.clone()) == (sl3_rt::SlStruct15(32u64, 0u64))) || (((sl_v_u.clone()) == (sl3_rt::SlStruct15(9u64, 0u64))) || (((sl_v_u.clone()) == (sl3_rt::SlStruct15(13u64, 0u64))) || ((sl_v_u.clone()) == (sl3_rt::SlStruct15(10u64, 0u64)))))
         }
 
@@ -7788,7 +8149,7 @@ mod transpiled {
                     } else {
                         let sl_v_c: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g21.1);
                         {
-                            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+                            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
                             if ((sl_v_u.clone()) == (sl3_rt::SlStruct15(32u64, 0u64))) || ((sl_v_u.clone()) == (sl3_rt::SlStruct15(9u64, 0u64))) {
                                 sl_v_start = (sl_v_start).wrapping_add(1u64);
                             } else {
@@ -7806,7 +8167,7 @@ mod transpiled {
         }
 
         pub fn sl_fn_splitSourceLines(sl_v_src: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>> {
-            let sl_v_raw: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_9_std_dcmst::sl_fn_dcsFromS(sl_v_src.clone());
+            let sl_v_raw: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_10_std_dcmst::sl_fn_dcsFromS(sl_v_src.clone());
             let sl_v_rawLen: u64 = sl3_rt::list_len(&(sl_v_raw.clone()));
             if (sl_v_rawLen) == (0u64) {
                 return sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(Vec::new())
@@ -7909,7 +8270,7 @@ mod transpiled {
             };
             let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlList<sl3_rt::SlStruct5>> = sl3_rt::SlBuf::<sl3_rt::SlList<sl3_rt::SlStruct5>>::new_with_cap(sl3_rt::list_len(&(sl_v_parts.clone())));
             { let __sl_fe_8 = sl_v_parts.clone(); for sl_v_p in __sl_fe_8.iter() {
-                (sl_v_out.clone()).push(super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl3_rt::clone_ref(sl_v_p)));
+                (sl_v_out.clone()).push(super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl3_rt::clone_ref(sl_v_p)));
             } }
             (sl_v_out.clone()).freeze()
         }
@@ -7949,7 +8310,7 @@ mod transpiled {
                                 false
                             } else {
                                 let sl_v_b: u8 = sl_v___sr_g46.1;
-                                (super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone())) == (super::sl_mod_2_std_u128::sl_fn_from__u8(sl_v_b))
+                                (super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone())) == (super::sl_mod_2_std_u128::sl_fn_from__u8(sl_v_b))
                             }
                         }
                     }
@@ -8006,7 +8367,7 @@ mod transpiled {
                                 } else {
                                     let sl_v_nb: u8 = sl_v___sr_g52.1;
                                     {
-                                        let sl_v_cu: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+                                        let sl_v_cu: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
                                         if super::sl_mod_2_std_u128::sl_fn_gt(sl_v_cu.clone(), sl3_rt::SlStruct15(127u64, 0u64)) {
                                             false
                                         } else {
@@ -8020,7 +8381,7 @@ mod transpiled {
                                                 }
                                             };
                                             if sl_v_lowerFold {
-                                                (super::sl_mod_12_std_formats_em3_chars::sl_fn_asciiLowerByte(sl_v_cb)) == (super::sl_mod_12_std_formats_em3_chars::sl_fn_asciiLowerByte(sl_v_nb))
+                                                (super::sl_mod_13_std_formats_em3_chars::sl_fn_asciiLowerByte(sl_v_cb)) == (super::sl_mod_13_std_formats_em3_chars::sl_fn_asciiLowerByte(sl_v_nb))
                                             } else {
                                                 (sl_v_cb) == (sl_v_nb)
                                             }
@@ -8079,7 +8440,7 @@ mod transpiled {
                             } else {
                                 let sl_v_nb: u8 = sl_v___sr_g60.1;
                                 {
-                                    let sl_v_cu: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
+                                    let sl_v_cu: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c.clone());
                                     if super::sl_mod_2_std_u128::sl_fn_gt(sl_v_cu.clone(), sl3_rt::SlStruct15(127u64, 0u64)) {
                                         false
                                     } else {
@@ -8093,7 +8454,7 @@ mod transpiled {
                                             }
                                         };
                                         if sl_v_lowerFold {
-                                            (super::sl_mod_12_std_formats_em3_chars::sl_fn_asciiLowerByte(sl_v_cb)) == (super::sl_mod_12_std_formats_em3_chars::sl_fn_asciiLowerByte(sl_v_nb))
+                                            (super::sl_mod_13_std_formats_em3_chars::sl_fn_asciiLowerByte(sl_v_cb)) == (super::sl_mod_13_std_formats_em3_chars::sl_fn_asciiLowerByte(sl_v_nb))
                                         } else {
                                             (sl_v_cb) == (sl_v_nb)
                                         }
@@ -8264,7 +8625,7 @@ mod transpiled {
                     } else {
                         let sl_v_c0: sl3_rt::SlStruct5 = sl3_rt::clone_ref(&sl_v___sr_g80.1);
                         {
-                            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_8_std_dcs::sl_fn_u128FromDc(sl_v_c0.clone());
+                            let sl_v_u: sl3_rt::SlStruct15 = super::sl_mod_9_std_dcs::sl_fn_u128FromDc(sl_v_c0.clone());
                             ((sl_v_u.clone()) != (sl3_rt::SlStruct15(32u64, 0u64))) && ((sl_v_u.clone()) != (sl3_rt::SlStruct15(9u64, 0u64)))
                         }
                     }
@@ -8276,13 +8637,13 @@ mod transpiled {
                     {
                         let sl_v___sr_g83: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>) = sl3_rt::clone_ref(&sl_v_adv.2);
                         if !(sl_v___sr_g83.0) {
-                            (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_blockCol0, super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_fn_trimLeadingStarsAndWs(sl_v_trimmed.clone())))));
+                            (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_blockCol0, super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_fn_trimLeadingStarsAndWs(sl_v_trimmed.clone())))));
                         } else {
                             let sl_v_afterClose: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v___sr_g83.1);
                             {
                                 let sl_v_tr: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_trimWsDcs(sl_v_afterClose.clone());
                                 if ((sl3_rt::list_len(&(sl_v_tr.clone()))) == (0u64)) || (((sl_v_tr.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(46u64, 0u64)]))) || (((sl_v_tr.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(59u64, 0u64)]))) || (sl_fn_isSingleLineNormalComment(sl_v_tr.clone(), sl_v_kind)))) {
-                                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_blockCol0, super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_fn_trimLeadingStarsAndWs(sl3_rt::clone_ref(&sl_v_adv.1))))));
+                                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_blockCol0, super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_fn_trimLeadingStarsAndWs(sl3_rt::clone_ref(&sl_v_adv.1))))));
                                 } else {
                                     (sl_v_out.clone()).push(sl3_rt::SlStruct8(0u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))));
                                 }
@@ -8293,18 +8654,18 @@ mod transpiled {
                     (sl_v_out.clone()).push(sl3_rt::SlStruct8(1u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))));
                 } else if sl_fn_dcsStartsWithAscii(sl_v_trimmed.clone(), sl3_rt::bytes_lit(&[47u8, 47u8, 33u8])) {
                     let sl_v_rest: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_subsliceDcs(sl_v_trimmed.clone(), 3u64, sl3_rt::list_len(&(sl_v_trimmed.clone())));
-                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(2u32, super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_fn_trimWsDcs(sl_v_rest.clone())), (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))));
+                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(2u32, super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_fn_trimWsDcs(sl_v_rest.clone())), (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))));
                 } else if (sl_v_trimmed.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(58u64, 0u64)])) {
                     (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))));
                 } else if sl_fn_dcsStartsWithAscii(sl_v_trimmed.clone(), sl3_rt::bytes_lit(&[58u8, 32u8])) {
                     let sl_v_rest: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_subsliceDcs(sl_v_trimmed.clone(), 2u64, sl3_rt::list_len(&(sl_v_trimmed.clone())));
-                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_fn_trimWsDcs(sl_v_rest.clone())))));
+                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_fn_trimWsDcs(sl_v_rest.clone())))));
                 } else if sl_fn_dcsStartsWithAscii(sl_v_trimmed.clone(), sl3_rt::bytes_lit(&[47u8, 47u8])) {
                     let sl_v_rest: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_subsliceDcs(sl_v_trimmed.clone(), 2u64, sl3_rt::list_len(&(sl_v_trimmed.clone())));
-                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_fn_trimWsDcs(sl_v_rest.clone())))));
+                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_fn_trimWsDcs(sl_v_rest.clone())))));
                 } else if ((sl_v_kind) == (*sl_c_langKindEm3)) && (sl_fn_dcsStartsWithAscii(sl_v_trimmed.clone(), sl3_rt::bytes_lit(&[35u8]))) {
                     let sl_v_rest: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_subsliceDcs(sl_v_trimmed.clone(), 1u64, sl3_rt::list_len(&(sl_v_trimmed.clone())));
-                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_fn_trimWsDcs(sl_v_rest.clone())))));
+                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_fn_trimWsDcs(sl_v_rest.clone())))));
                 } else if ((sl_v_kind) == (*sl_c_langKindEm3)) && (sl_fn_dcsStartsWithAscii(sl_v_trimmed.clone(), sl3_rt::bytes_lit(&[47u8, 42u8]))) {
                     let sl_v_afterOpen: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_subsliceDcs(sl_v_trimmed.clone(), 2u64, sl3_rt::list_len(&(sl_v_trimmed.clone())));
                     let sl_v_adv: (u64, sl3_rt::SlList<sl3_rt::SlStruct5>, (bool, sl3_rt::SlList<sl3_rt::SlStruct5>)) = sl_fn_advanceNestedBlockComment(sl_v_afterOpen.clone(), 1u64);
@@ -8313,13 +8674,13 @@ mod transpiled {
                     {
                         let sl_v___sr_g84: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>) = sl3_rt::clone_ref(&sl_v_adv.2);
                         if !(sl_v___sr_g84.0) {
-                            (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_fn_trimLeadingStarsAndWs(sl_v_afterOpen.clone())))));
+                            (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_fn_trimLeadingStarsAndWs(sl_v_afterOpen.clone())))));
                         } else {
                             let sl_v_afterClose: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v___sr_g84.1);
                             {
                                 let sl_v_tr: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_trimWsDcs(sl_v_afterClose.clone());
                                 if ((sl3_rt::list_len(&(sl_v_tr.clone()))) == (0u64)) || (((sl_v_tr.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(46u64, 0u64)]))) || (((sl_v_tr.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(59u64, 0u64)]))) || (sl_fn_isSingleLineNormalComment(sl_v_tr.clone(), sl_v_kind)))) {
-                                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_fn_trimOuterStarsAndWs(sl3_rt::clone_ref(&sl_v_adv.1))))));
+                                    (sl_v_out.clone()).push(sl3_rt::SlStruct8(3u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (sl_v_col0, super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_fn_trimOuterStarsAndWs(sl3_rt::clone_ref(&sl_v_adv.1))))));
                                 } else {
                                     (sl_v_out.clone()).push(sl3_rt::SlStruct8(0u32, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()), (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))));
                                 }
@@ -8713,7 +9074,7 @@ mod transpiled {
                                     if !(sl_v_pair.0) {
                                         return false
                                     }
-                                    let sl_v_body: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_9_std_dcmst::sl_fn_dcsFromS(sl3_rt::clone_ref(&sl_v_pair.1));
+                                    let sl_v_body: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_10_std_dcmst::sl_fn_dcsFromS(sl3_rt::clone_ref(&sl_v_pair.1));
                                     if ((sl3_rt::list_len(&(sl_v_body.clone()))) > (0u64)) && (!(sl_fn_dcsStartsWithAscii(sl_v_body.clone(), sl3_rt::bytes_lit(&[64u8, 100u8, 99u8])))) {
                                         return true
                                     }
@@ -9208,7 +9569,7 @@ mod transpiled {
                     sl_v___sr_g191.clone()
                 }
             };
-            let sl_v_bs: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_v_base.clone());
+            let sl_v_bs: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_v_base.clone());
             ((sl_v_bs.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(79u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)]))) || (((sl_v_bs.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(95u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)]))) || (((sl_v_bs.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(79u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(68u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64)]))) || (((sl_v_bs.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(95u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(95u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64)]))) || (((sl_v_bs.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(79u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(69u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64)]))) || ((sl_v_bs.clone()) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(95u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(95u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64)])))))))
         }
 
@@ -9325,7 +9686,7 @@ mod transpiled {
                     }
                 }
             }
-            sl3_rt::SlStep::Tail(super::SlTailGroup20::Alpha8P(super::sl_mod_9_std_dcmst::sl_fn_implode(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64)]), (sl_v_fwd.clone()).freeze())))
+            sl3_rt::SlStep::Tail(super::SlTailGroup20::Alpha8P(super::sl_mod_10_std_dcmst::sl_fn_implode(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64)]), (sl_v_fwd.clone()).freeze())))
         }
 
         pub(super) fn sl_fn_collectCommentsAbove(sl_v_classified: sl3_rt::SlList<sl3_rt::SlStruct8>, sl_v_anchorIdx: u64) -> sl3_rt::SlList<sl3_rt::SlStruct5> {
@@ -9426,7 +9787,7 @@ mod transpiled {
                             if (sl_v___sr_g221.0) == (3u32) {
                                 let sl_v_p: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>) = sl3_rt::clone_ref(&sl_v___sr_g221.2);
                                 {
-                                    let sl_v_bChars: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_9_std_dcmst::sl_fn_dcsFromS(sl3_rt::clone_ref(&sl_v_p.1));
+                                    let sl_v_bChars: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_10_std_dcmst::sl_fn_dcsFromS(sl3_rt::clone_ref(&sl_v_p.1));
                                     if sl_fn_dcsContainsAscii(sl_v_bChars.clone(), sl3_rt::bytes_lit(&[114u8, 101u8, 97u8, 115u8, 111u8, 110u8, 32u8, 102u8, 111u8, 114u8, 32u8, 102u8, 97u8, 108u8, 108u8, 98u8, 97u8, 99u8, 107u8]), true) {
                                         let sl_v_parts: sl3_rt::SlBuf<sl3_rt::SlList<sl3_rt::SlStruct5>> = sl3_rt::SlBuf::<sl3_rt::SlList<sl3_rt::SlStruct5>>::new_with_cap(4u64);
                                         (sl_v_parts.clone()).push(sl3_rt::clone_ref(&sl_v_p.1));
@@ -9466,7 +9827,7 @@ mod transpiled {
                                                 break
                                             }
                                         }
-                                        let sl_v_joined: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_9_std_dcmst::sl_fn_dcsFromS(super::sl_mod_9_std_dcmst::sl_fn_implode(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64)]), (sl_v_parts.clone()).freeze()));
+                                        let sl_v_joined: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_10_std_dcmst::sl_fn_dcsFromS(super::sl_mod_10_std_dcmst::sl_fn_implode(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64)]), (sl_v_parts.clone()).freeze()));
                                         let sl_v_warn: bool = (sl_fn_dcsContainsAscii(sl_v_joined.clone(), sl3_rt::bytes_lit(&[119u8, 105u8, 116u8, 104u8, 105u8, 110u8, 32u8, 98u8, 111u8, 117u8, 110u8, 100u8, 115u8]), true)) || ((sl_fn_dcsContainsAscii(sl_v_joined.clone(), sl3_rt::bytes_lit(&[119u8, 105u8, 116u8, 104u8, 105u8, 110u8, 32u8, 116u8, 104u8, 101u8, 32u8, 98u8, 111u8, 117u8, 110u8, 100u8, 115u8]), true)) || (sl_fn_dcsContainsAscii(sl_v_joined.clone(), sl3_rt::bytes_lit(&[118u8, 101u8, 114u8, 105u8, 102u8, 105u8, 101u8, 100u8]), true)));
                                         if sl_v_warn {
                                             (sl_v_out.clone()).push(sl3_rt::SlStruct11(sl_v_relPath.clone(), (sl_v_i).wrapping_add(1u64), sl_c_withinBoundsWarning.clone()));
@@ -9512,9 +9873,9 @@ mod transpiled {
                             if (sl_v___sr_g229.0) == (2u32) {
                                 let sl_v__txt: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v___sr_g229.1);
                                 if (sl_v_kind) != (*sl_c_langKindEm3) {
-                                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)])), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64)]))), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(64u64, 0u64), sl3_rt::SlStruct5(69u64, 0u64), sl3_rt::SlStruct5(77u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)])]))));
+                                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)])), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64)]))), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(64u64, 0u64), sl3_rt::SlStruct5(69u64, 0u64), sl3_rt::SlStruct5(77u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)])]))));
                                 } else if (!(sl_v_sawEm3Syntax)) || ((sl_v_sawBefore) || (sl_v_sawAfter)) {
-                                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)])), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64)]))), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(64u64, 0u64), sl3_rt::SlStruct5(69u64, 0u64), sl3_rt::SlStruct5(77u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64)]), sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64)])), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64)]))), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
+                                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)])), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64)]))), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(64u64, 0u64), sl3_rt::SlStruct5(69u64, 0u64), sl3_rt::SlStruct5(77u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64)]), sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64)])), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64)]))), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
                                 }
                             } else if (sl_v___sr_g229.0) == (0u32) {
                                 let sl_v___sr_g230: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>) = {
@@ -9578,7 +9939,7 @@ mod transpiled {
                     };
                     let sl_v_cols: u64 = sl3_rt::list_len(&(sl_v_line.clone()));
                     if (sl_v_cols) > (*sl_c_maxSr3LineCols) {
-                        (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(sl_v_cols), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(*sl_c_maxSr3LineCols), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(76u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(82u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
+                        (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(sl_v_cols), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(*sl_c_maxSr3LineCols), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(104u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(76u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(82u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
                     }
                     if (sl_v_cols) > (0u64) {
                         let sl_v_last: (bool, sl3_rt::SlStruct5) = {
@@ -9622,7 +9983,7 @@ mod transpiled {
                             }
                         }
                         if sl_v_hasTabIndent {
-                            (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(52u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
+                            (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(52u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
                         } else {
                             let sl_v_lead: u64 = sl_fn_countLeadingSpaces(sl_v_line.clone());
                             let sl_v_rem4: u64 = {
@@ -9643,7 +10004,7 @@ mod transpiled {
                                 }
                             };
                             if (sl_v_rem4) != (0u64) {
-                                (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(sl_v_lead), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(52u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
+                                (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(sl_v_lead), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(52u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
                             }
                         }
                     }
@@ -9697,7 +10058,7 @@ mod transpiled {
                                 if !(sl_v___sr_g249.0) {} else {
                                     let sl_v_prevLine: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v___sr_g249.1);
                                     if (sl3_rt::list_len(&(sl_fn_trimWsDcs(sl_v_prevLine.clone())))) > (0u64) {
-                                        (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64)])]))));
+                                        (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), sl_v_lineNo, super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64)])]))));
                                     }
                                 }
                             }
@@ -9744,7 +10105,7 @@ mod transpiled {
                     }
                 }
                 if (!(sl_v_skipDocCheck)) && ((sl_fn_isTopLevelDeclLine(sl_v_lines.clone(), sl_v_classified.clone(), sl_v_di, sl_v_kind, sl_v_inEm3FileSig)) && (!(sl_fn_hasPrecedingDocblock(sl_v_classified.clone(), sl_v_di)))) {
-                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), (sl_v_di).wrapping_add(1u64), super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(64u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
+                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), (sl_v_di).wrapping_add(1u64), super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(64u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
                 }
                 sl_v_di = (sl_v_di).wrapping_add(1u64);
             }
@@ -9785,7 +10146,7 @@ mod transpiled {
                                 let sl_v_fnLines: u64 = ((sl_v_endIdx).wrapping_sub(sl_v_idx)).wrapping_add(1u64);
                                 if (sl_v_fnLines) > (*sl_c_maxSr3RoutineLines) {
                                     let sl_v_fnName: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_extractVerbName(sl_v_vSig.clone());
-                                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), (sl_v_idx).wrapping_add(1u64), super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)]), sl_v_fnName.clone(), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(sl_v_fnLines), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS((sl_v_idx).wrapping_add(1u64)), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(61u64, 0u64)]), sl_fn_u64ToDecS((sl_v_endIdx).wrapping_add(1u64)), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(59u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(*sl_c_maxSr3RoutineLines), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
+                                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), (sl_v_idx).wrapping_add(1u64), super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)]), sl_v_fnName.clone(), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(sl_v_fnLines), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS((sl_v_idx).wrapping_add(1u64)), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(61u64, 0u64)]), sl_fn_u64ToDecS((sl_v_endIdx).wrapping_add(1u64)), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(59u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(*sl_c_maxSr3RoutineLines), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
                                 }
                             }
                         }
@@ -9798,7 +10159,7 @@ mod transpiled {
                                 let sl_v_fnLines: u64 = ((sl_v_endIdx).wrapping_sub(sl_v_idx)).wrapping_add(1u64);
                                 if (sl_v_fnLines) > (*sl_c_maxSr3RoutineLines) {
                                     let sl_v_fnName: sl3_rt::SlList<sl3_rt::SlStruct5> = sl_fn_extractVerbName(sl_v_vSig.clone());
-                                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), (sl_v_idx).wrapping_add(1u64), super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)]), sl_v_fnName.clone(), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(sl_v_fnLines), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS((sl_v_idx).wrapping_add(1u64)), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(61u64, 0u64)]), sl_fn_u64ToDecS((sl_v_endIdx).wrapping_add(1u64)), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(59u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(*sl_c_maxSr3RoutineLines), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
+                                    (sl_v_violations.clone()).push(sl3_rt::SlStruct10(sl_v_relPath.clone(), (sl_v_idx).wrapping_add(1u64), super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(96u64, 0u64)]), sl_v_fnName.clone(), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(96u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(sl_v_fnLines), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS((sl_v_idx).wrapping_add(1u64)), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(61u64, 0u64)]), sl_fn_u64ToDecS((sl_v_endIdx).wrapping_add(1u64)), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(59u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64)]), sl_fn_u64ToDecS(*sl_c_maxSr3RoutineLines), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64)])]))));
                                 }
                             }
                         }
@@ -9810,7 +10171,7 @@ mod transpiled {
         }
 
         pub fn sl_fn_langKindFromPath(sl_v_path: sl3_rt::SlList<sl3_rt::SlStruct5>) -> (bool, u8) {
-            let sl_v_chars: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_9_std_dcmst::sl_fn_dcsFromS(sl_v_path.clone());
+            let sl_v_chars: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_10_std_dcmst::sl_fn_dcsFromS(sl_v_path.clone());
             let sl_v_n: u64 = sl3_rt::list_len(&(sl_v_chars.clone()));
             if (sl_v_n) < (4u64) {
                 return (false, 0u8)
@@ -9831,7 +10192,7 @@ mod transpiled {
             let sl_v_strLines: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>> = sl_fn_splitSourceLines(sl_v_content.clone());
             let sl_v_dcLinesBuf: sl3_rt::SlBuf<sl3_rt::SlList<sl3_rt::SlStruct5>> = sl3_rt::SlBuf::<sl3_rt::SlList<sl3_rt::SlStruct5>>::new_with_cap(sl3_rt::list_len(&(sl_v_strLines.clone())));
             { let __sl_fe_14 = sl_v_strLines.clone(); for sl_v_sl in __sl_fe_14.iter() {
-                (sl_v_dcLinesBuf.clone()).push(super::sl_mod_9_std_dcmst::sl_fn_dcsFromS(sl3_rt::clone_ref(sl_v_sl)));
+                (sl_v_dcLinesBuf.clone()).push(super::sl_mod_10_std_dcmst::sl_fn_dcsFromS(sl3_rt::clone_ref(sl_v_sl)));
             } }
             let sl_v_lines: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>> = (sl_v_dcLinesBuf.clone()).freeze();
             let sl_v_classified: sl3_rt::SlList<sl3_rt::SlStruct8> = sl_fn_classifySourceLines(sl_v_lines.clone(), sl_v_kind);
@@ -9877,7 +10238,7 @@ mod transpiled {
                         }
                     }
                     if !(sl_v_skipLine) {
-                        if ((super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_v_trimmed.clone())) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64)]))) || (sl_fn_dcsStartsWithAscii(sl_v_trimmed.clone(), sl3_rt::bytes_lit(&[116u8, 101u8, 115u8, 116u8, 32u8]))) {
+                        if ((super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_v_trimmed.clone())) == (sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64)]))) || (sl_fn_dcsStartsWithAscii(sl_v_trimmed.clone(), sl3_rt::bytes_lit(&[116u8, 101u8, 115u8, 116u8, 32u8]))) {
                             sl_v_activeTestIndent = (true, sl_v_indent);
                         } else {
                             let sl_v_words: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct5>> = sl_fn_scanCodeWordsAndDelims(sl_v_line.clone(), false);
@@ -9895,7 +10256,7 @@ mod transpiled {
                                     if sl_v_ver {
                                         sl_v_unwrapVerified = (sl_v_unwrapVerified).wrapping_add(1u64);
                                     } else {
-                                        (sl_v_unverified.clone()).push(sl3_rt::SlStruct12(sl_v_relPath.clone(), (sl_v_idx).wrapping_add(1u64), super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_v_trimmed.clone())));
+                                        (sl_v_unverified.clone()).push(sl3_rt::SlStruct12(sl_v_relPath.clone(), (sl_v_idx).wrapping_add(1u64), super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_v_trimmed.clone())));
                                     }
                                     sl_v_k = (sl_v_k).wrapping_add(1u64);
                                 }
@@ -9933,7 +10294,7 @@ mod transpiled {
         }
 
         pub(super) fn sl_fn_checkSr3LinterSelfTest() -> bool {
-            let sl_v_goodSrc: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(86u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(79u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(82u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)])), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]))), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(79u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)])]));
+            let sl_v_goodSrc: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(86u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(79u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_concat(&(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(82u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64)])), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]))), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(79u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)])]));
             let sl_v_goodRep: sl3_rt::SlStruct9 = sl_fn_lintSr3Source(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64)]), sl_v_goodSrc.clone());
             if sl_fn_lintReportHasFailures(sl_v_goodRep.clone()) {
                 return false
@@ -9944,26 +10305,26 @@ mod transpiled {
             if (sl_v_goodRep.3) != (1u64) {
                 return false
             }
-            let sl_v_slGood: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(76u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(125u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)])]));
+            let sl_v_slGood: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(103u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(76u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(125u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)])]));
             if sl_fn_lintReportHasFailures(sl_fn_lintSl3Source(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(108u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64)]), sl_v_slGood.clone())) {
                 return false
             }
-            let sl_v_emGood: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(35u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(64u64, 0u64), sl3_rt::SlStruct5(69u64, 0u64), sl3_rt::SlStruct5(77u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(54u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(73u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(42u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(68u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(42u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(62u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(123u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(49u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(125u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)])]));
+            let sl_v_emGood: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(35u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(64u64, 0u64), sl3_rt::SlStruct5(69u64, 0u64), sl3_rt::SlStruct5(77u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(83u64, 0u64), sl3_rt::SlStruct5(121u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(54u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(73u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(42u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(68u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(42u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(102u64, 0u64), sl3_rt::SlStruct5(40u64, 0u64), sl3_rt::SlStruct5(41u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(45u64, 0u64), sl3_rt::SlStruct5(62u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(123u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(49u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(125u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)])]));
             if sl_fn_lintReportHasFailures(sl_fn_lintEm3Source(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(107u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(109u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64)]), sl_v_emGood.clone())) {
                 return false
             }
-            let sl_v_badSrc: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_11_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(70u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(68u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(79u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)])]));
+            let sl_v_badSrc: sl3_rt::SlList<sl3_rt::SlStruct5> = super::sl_mod_12_std_dcs::sl_fn_cat__l0_l0_st_ns_std_dctf_dcVal(sl3_rt::list_from_vec::<sl3_rt::SlList<sl3_rt::SlStruct5>>(vec![sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(33u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(70u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(101u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(118u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(68u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(99u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(116u64, 0u64), sl3_rt::SlStruct5(105u64, 0u64), sl3_rt::SlStruct5(111u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(110u64, 0u64), sl3_rt::SlStruct5(119u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(112u64, 0u64), sl3_rt::SlStruct5(79u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(47u64, 0u64), sl3_rt::SlStruct5(120u64, 0u64), sl3_rt::SlStruct5(32u64, 0u64), sl3_rt::SlStruct5(117u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64), sl3_rt::SlStruct5(50u64, 0u64), sl3_rt::SlStruct5(58u64, 0u64), sl3_rt::SlStruct5(48u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(10u64, 0u64)])]));
             let sl_v_badRep: sl3_rt::SlStruct9 = sl_fn_lintSr3Source(sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(vec![sl3_rt::SlStruct5(98u64, 0u64), sl3_rt::SlStruct5(97u64, 0u64), sl3_rt::SlStruct5(100u64, 0u64), sl3_rt::SlStruct5(46u64, 0u64), sl3_rt::SlStruct5(115u64, 0u64), sl3_rt::SlStruct5(114u64, 0u64), sl3_rt::SlStruct5(51u64, 0u64)]), sl_v_badSrc.clone());
             (sl_fn_lintReportHasFailures(sl_v_badRep.clone())) && (((sl3_rt::list_len(&(sl3_rt::clone_ref(&sl_v_badRep.1)))) >= (2u64)) && ((sl3_rt::list_len(&(sl3_rt::clone_ref(&sl_v_badRep.4)))) == (1u64)))
         }
 
     }
     // Module namespace: std/formats/stager/lint_bridge
-    pub mod sl_mod_14_std_formats_stager_lint_bridge {
+    pub mod sl_mod_15_std_formats_stager_lint_bridge {
         use super::sl3_rt;
 
         pub(super) fn __sl_step_top_0_sToBytes(sl_v_text: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlStep<sl3_rt::SlList<u8>, super::SlTailGroup24> {
-            sl3_rt::SlStep::Tail(super::SlTailGroup24::Bravo1Q(super::sl_mod_9_std_dcmst::sl_fn_dcsFromS(sl_v_text.clone())))
+            sl3_rt::SlStep::Tail(super::SlTailGroup24::Bravo1Q(super::sl_mod_10_std_dcmst::sl_fn_dcsFromS(sl_v_text.clone())))
         }
 
         pub(super) fn sl_fn_sToBytes(sl_v_text: sl3_rt::SlList<sl3_rt::SlStruct5>) -> sl3_rt::SlList<u8> {
@@ -9972,10 +10333,10 @@ mod transpiled {
 
         pub(super) fn sl_fn_bytesToS(sl_v_bytes: sl3_rt::SlList<u8>) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct5>) {
             {
-                let sl_v___sr_g0: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, u8) = super::sl_mod_11_std_dcs::sl_fn_decodeDcsDctf(sl_v_bytes.clone());
+                let sl_v___sr_g0: (bool, sl3_rt::SlList<sl3_rt::SlStruct5>, u8) = super::sl_mod_12_std_dcs::sl_fn_decodeDcsDctf(sl_v_bytes.clone());
                 if sl_v___sr_g0.0 {
                     let sl_v_d: sl3_rt::SlList<sl3_rt::SlStruct5> = sl3_rt::clone_ref(&sl_v___sr_g0.1);
-                    (true, super::sl_mod_9_std_dcmst::sl_fn_sFromDcs(sl_v_d.clone()))
+                    (true, super::sl_mod_10_std_dcmst::sl_fn_sFromDcs(sl_v_d.clone()))
                 } else {
                     let sl_v__e: u8 = sl_v___sr_g0.2;
                     (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct5>(Vec::new()))
@@ -10004,8 +10365,8 @@ mod transpiled {
             };
             let sl_v_effKind: u8 = if (sl_v_langKind) == (255u8) {
                 {
-                    let sl_v___sr_g3: (bool, u8) = super::sl_mod_13_std_formats_stager_lint::sl_fn_langKindFromPath(sl_v_relPath.clone());
-                    let sl_v___sr_g4: u8 = *super::sl_mod_13_std_formats_stager_lint::sl_c_langKindSr3;
+                    let sl_v___sr_g3: (bool, u8) = super::sl_mod_14_std_formats_stager_lint::sl_fn_langKindFromPath(sl_v_relPath.clone());
+                    let sl_v___sr_g4: u8 = *super::sl_mod_14_std_formats_stager_lint::sl_c_langKindSr3;
                     if sl_v___sr_g3.0 {
                         sl_v___sr_g3.1
                     } else {
@@ -10015,7 +10376,7 @@ mod transpiled {
             } else {
                 sl_v_langKind
             };
-            let sl_v_rep: sl3_rt::SlStruct9 = super::sl_mod_13_std_formats_stager_lint::sl_fn_lintLangSource(sl_v_relPath.clone(), sl_v_effKind, sl_v_source.clone());
+            let sl_v_rep: sl3_rt::SlStruct9 = super::sl_mod_14_std_formats_stager_lint::sl_fn_lintLangSource(sl_v_relPath.clone(), sl_v_effKind, sl_v_source.clone());
             let sl_v_vbuf: sl3_rt::SlBuf<(sl3_rt::SlList<u8>, u64, sl3_rt::SlList<u8>)> = sl3_rt::SlBuf::<(sl3_rt::SlList<u8>, u64, sl3_rt::SlList<u8>)>::new_with_cap(sl3_rt::list_len(&(sl3_rt::clone_ref(&sl_v_rep.1))));
             { let __sl_fe_0 = sl3_rt::clone_ref(&sl_v_rep.1); for sl_v_v in __sl_fe_0.iter() {
                 (sl_v_vbuf.clone()).push((sl_fn_sToBytes(sl3_rt::clone_ref(&sl_v_v.0)), sl_v_v.1, sl_fn_sToBytes(sl3_rt::clone_ref(&sl_v_v.2))));
@@ -10066,5 +10427,5 @@ pub fn bridge_lint_source(
 ) -> (std::sync::Arc<[u64]>, RawLintLists) {
     let rp: std::sync::Arc<[u8]> = std::sync::Arc::from(rel_path_utf8);
     let src: std::sync::Arc<[u8]> = std::sync::Arc::from(source_utf8);
-    transpiled::sl_mod_14_std_formats_stager_lint_bridge::sl_fn_bridgeLintSource(lang_kind, rp, src)
+    transpiled::sl_mod_15_std_formats_stager_lint_bridge::sl_fn_bridgeLintSource(lang_kind, rp, src)
 }

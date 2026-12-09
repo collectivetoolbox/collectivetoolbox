@@ -24,6 +24,7 @@
 ns std/formats/stager/state.
 use std/bytes: implode }.
 use std/dctf: dcVal dcShort tokIdent }.
+use std/dc: dcPropagateOp }.
 use std/formats/stagel/chars:
     stripSuffixBytes fmtSpan checkValidIdent
 }.
@@ -76,7 +77,7 @@ pub v/l/dcVal/wrapPropagateTokens l/dcVal/exprToks u64/propCount
     const buf/dcVal/out bufNew dcVal: add len /exprToks } /propCount.
     let u64/i u64:0.
     while lt /i /propCount
-        bufPush /out dcShort u32:2459.
+        bufPush /out /dcPropagateOp.
         set /i add /i u64:1.
     bufExtend /out /exprToks.
     bufFreeze /out.

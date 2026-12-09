@@ -26,6 +26,11 @@ use std/bytes: implode }.
 use std/dctf:
     dcVal dcNew dcShort dcBool tokAtomDc tokOptAtomDc tokIdent
 }.
+use std/dc:
+    dcBeginModule dcBeginPositionalStructDecl dcBeginUseImport
+    dcDeclareConst dcDeclarePub dcEndModule dcEndPositionalStructDecl
+    dcEndUseImport dcNamespaceDecl dcOptionalAbsent dcUseImportItem
+}.
 use std/formats/stagel/chars:
     eqAsciiCi startsWithBytes endsWithBytes stripPrefixBytes
     stripSuffixBytes findByte u64ToAscii fmtSpan checkValidIdent
@@ -105,7 +110,7 @@ pub v/tup: b l/dcVal l/l/u8 u64 l/u8 }/parseUseImport l/lexTok/tokens
             }.
     const buf/dcVal/out bufNew dcVal: u64:32.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2195.
+    bufPush /out /dcBeginUseImport.
     bufExtend /out tokFilePath field /nsSegs u32:1.
     const buf/l/u8/localNames bufNew l/u8: u64:8.
     let u64/cur add /p1 u64:1.
@@ -166,7 +171,7 @@ pub v/tup: b l/dcVal l/l/u8 u64 l/u8 }/parseUseImport l/lexTok/tokens
                         }
                 }.
         set /cur add /cur u64:1.
-        bufPush /out dcShort u32:2197.
+        bufPush /out /dcUseImportItem.
         let b/hasOrigName false.
         let l/u8/origName b"".
         const tup: b l/u8 }/dcp stripPrefixBytes /iw b"dc//".
@@ -263,7 +268,7 @@ pub v/tup: b l/dcVal l/l/u8 u64 l/u8 }/parseUseImport l/lexTok/tokens
             bufPush /localNames /aw.
             set /cur add /alIdx u64:1.
         else
-            bufPush /out dcShort u32:316.
+            bufPush /out /dcOptionalAbsent.
             if /hasOrigName bufPush /localNames /origName.
         set /itemCount add /itemCount u64:1.
     if eq /itemCount u64:0
@@ -286,7 +291,7 @@ pub v/tup: b l/dcVal l/l/u8 u64 l/u8 }/parseUseImport l/lexTok/tokens
                 field /dt u32:3
                 field /dt u32:4
             }.
-    bufPush /out dcShort u32:2196.
+    bufPush /out /dcEndUseImport.
     tupNew:
         true
         bufFreeze /out
@@ -580,12 +585,12 @@ v/tup: b l/dcVal u64 l/u8 }/parseSl3StructDecl l/lexTok/tokens u64/pos
         bufNew dcVal:
             add len /commentsBefore } add len /fFrozen } u64:10.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2217.
+    bufPush /out /dcBeginPositionalStructDecl.
     bufPush /out dcBool /isPub.
     bufExtend /out tokOptAtomDc /hasDc /dcId.
     bufExtend /out tokIdent /sname.
     bufExtend /out /fFrozen.
-    bufPush /out dcShort u32:2218.
+    bufPush /out /dcEndPositionalStructDecl.
     tupNew: true bufFreeze /out } /cur b"" }.
 
 : Parses a top-level `const TYPE/name VALUE.` declaration in StageL 3.
@@ -661,7 +666,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopConstDecl l/lexTok/tokens
                 len /commentsBefore
                 add len field /ve u32:1 } } u64:12.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2199.
+    bufPush /out /dcDeclareConst.
     bufExtend /out tokOptAtomDc /hasDirDc /dirDc.
     bufExtend /out field /tn u32:1.
     bufExtend /out tokIdent field /tn u32:2.
@@ -838,7 +843,7 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3PubTopDecl l/lexTok/tokens
                 len /commentsBefore
                 add len field /ve u32:1 } } u64:12.
     bufExtend /out /commentsBefore.
-    bufPush /out dcShort u32:2200.
+    bufPush /out /dcDeclarePub.
     bufExtend /out tokOptAtomDc /effHasDc /effDc.
     bufExtend /out field /tn u32:1.
     bufExtend /out tokIdent field /tn u32:2.
@@ -974,7 +979,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
     let dcVal/pendingDc field /pc0 u32:3.
     let u64/pos field /pc0 u32:4.
     let b/hasNs false.
-    let l/dcVal/nsToks l/dcVal: dcShort u32:316 } }.
+    let l/dcVal/nsToks l/dcVal: /dcOptionalAbsent }.
     let b/allowStdOverloads false.
     if
         and
@@ -1044,7 +1049,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
         set /pos field /dt u32:3.
         set /hasNs true.
         set /nsToks
-            concat l/dcVal: dcShort u32:2194 } } tokFilePath /segs.
+            concat l/dcVal: /dcNamespaceDecl } tokFilePath /segs.
     const buf/dcVal/useToks bufNew dcVal: u64:32.
     const buf/l/u8/importedNames bufNew l/u8: u64:16.
     let u64/useCount u64:0.
@@ -1190,12 +1195,12 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
             add
                 add len /lcFrozen } len /nsToks
                 add len /uFrozen } add len /itFrozen } u64:4.
-    bufPush /modOut dcShort u32:2192.
+    bufPush /modOut /dcBeginModule.
     bufExtend /modOut /lcFrozen.
     bufExtend /modOut /nsToks.
     bufExtend /modOut /uFrozen.
     bufExtend /modOut /itFrozen.
-    bufPush /modOut dcShort u32:2193.
+    bufPush /modOut /dcEndModule.
     tupNew: true bufFreeze /modOut } b"" }.
 
 : Parses raw StageL 3 `.sl3` UTF-8 bytes into `Dc 2192 .. Dc 2193`

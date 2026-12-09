@@ -313,6 +313,7 @@ impl CommittedHardlinks {
         &self,
         entity: &FileEntity,
         relative: &Path,
+        current_snapshot: Option<&SourceSnapshot>,
     ) -> Result<()> {
         let FileOrigin::Filesystem { key, .. } = &entity.identity.origin else {
             return Ok(());
@@ -324,6 +325,9 @@ impl CommittedHardlinks {
             return Ok(());
         }
         if let Some(snapshot) = &definition.snapshot {
+            if let Some(current) = current_snapshot {
+                snapshot.sync_shared_inode_restored_ctime(current)?;
+            }
             ensure!(
                 snapshot.validate()?.is_empty(),
                 "Hardlink defining source version changed: {}",
@@ -346,6 +350,10 @@ impl CommittedHardlinks {
         };
         if let Some(definition) = self.entries.get_mut(key) {
             if entity.kind == definition.kind && definition.snapshot.is_some() {
+                if let Some(existing) = &definition.snapshot {
+                    let _ = snapshot.sync_shared_inode_restored_ctime(existing);
+                    let _ = existing.sync_shared_inode_restored_ctime(snapshot);
+                }
                 definition.snapshot = Some(snapshot.clone());
             }
         }

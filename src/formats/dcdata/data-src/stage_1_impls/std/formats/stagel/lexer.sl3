@@ -24,6 +24,7 @@
 ns std/formats/stagel/lexer.
 use std/bytes: implode }.
 use std/dctf: dcVal dcNew }.
+use std/dc: dcLangSay }.
 use std/formats/stagel/chars:
     hexNibble trimAscii stripPrefixBytes hasAsciiWhitespace u64ToAscii
     fmtSpan parseDcShorthand
@@ -73,10 +74,7 @@ pub v/lexTok/makeTok u8/kind l/u8/payload u64/line u64/col u64/endCol
 pub v/tup: b b dcVal l/u8 }/parseDcDirectiveComment l/u8/text
     test
         in b"@dc 256"
-        out
-            tupNew:
-                true true structNew dcVal: u64:1114368 u64:0 } b""
-            }
+        out tupNew: true true /dcLangSay b"" }
         in b"ordinary comment"
         out tupNew: true false structNew dcVal: u64:0 u64:0 } b"" }
     const dcVal/zeroDc dcNew u64:0 u64:0.
