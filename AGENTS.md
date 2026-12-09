@@ -107,12 +107,7 @@
 - **No Node.js dependencies**: Never install Node.js packages in the application; a `node_modules` directory must never exist. External dev-only tools (`tsc` for fast linter runs, Playwright for browser testing) are permitted outside the repository, but must never be application dependencies or required for correct linting.
 
 ### Front-End, HTML, and CSS
-- **Design system**: Follow and update [docs/design-system.md](docs/design-system.md) when adding UI components.
-- **Semantic HTML**: Use proper semantic tags (`<h2>`, `<h3>`, `<button>`) and ensure high-contrast, accessible text styling. Never use faux-headers (e.g., `<span>` with utility classes) or redundant classes (use `<button>`, not `<button class="button">`).
-- **Stylesheets over utility classes**: Never add non-layout Tailwind/EncreCSS utility styles (font size, weight, letter spacing, or colors like `text-xs`, `font-bold`, `text-gray-500`, `tracking-wider`) to templates; rely on the project-wide stylesheet. Most templates should only need widget positioning CSS unless introducing a new themeable widget component.
-- **Component styles**: Do not create ad-hoc component styling; add missing shared concepts (e.g., `.btn-secondary`, `.btn-secondary.selected`) to the appropriate component CSS file.
-- **Assets & units**: Use icon assets instead of inline SVG where available. Avoid inline JavaScript or CSS in templates. Prefer `rem` units over `px` or `em`. Avoid `!important` in CSS; fix selector precedence instead.
-
+- When working on front-end TypeScript/JavaScript, HTML templates, or CSS, follow [notes/skills/front-end.md](notes/skills/front-end.md).
 ### Document Characters (Dc), `FormatId`, and Codegen
 - **Generated files**: Must have `.generated` in the filename so CI recreates them. Any hardcoded list of file formats or similar metadata not generated from the CSV database in `src/formats/dcdata/data/` is likely a mistake.
 - **Dc constants**: Must only be defined in `ctb_formats_dcdata::dc` (`src/formats/dcdata/dc.generated.rs`, generated from `@ident(...)` annotations in the category CSVs)—never defined, aliased, or copied in other files. They must be `DcChar`, never bare integers. Do not add named Dc constants merely for struct/enum annotations; use inline shorthand in attributes (`123` = short Dc 123; `l123` = long Dc 123; `u1a3` = U+01A3; `f123` = format Dc 123) and only add named constants when referenced in procedural code.
