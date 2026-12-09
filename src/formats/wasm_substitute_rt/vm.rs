@@ -20,13 +20,6 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Virtual machine memory, table, passive segment, call-depth, and V2
 //! structural-checkpoint quota state for native WebAssembly substitutes.
 
-#[allow(
-    unused_imports,
-    clippy::wildcard_imports,
-    reason = "Standard workspace module prelude"
-)]
-use crate::utilities::*;
-
 use crate::{WasmSubstituteHost, WasmTrap};
 
 /// Standard WebAssembly 64 KiB linear memory page size in bytes.
@@ -592,6 +585,121 @@ impl SubstituteVm {
             .ok_or(WasmTrap::Unreachable)?;
         *entry = val;
         Ok(())
+    }
+
+    /// Reads an `i32` global via a normalized function's `g_map[pos]` indirection slice.
+    #[inline(never)]
+    pub fn get_mapped_i32(
+        &self,
+        g_map: &[usize],
+        pos: usize,
+    ) -> std::result::Result<i32, WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.get_i32(slot)
+    }
+
+    /// Writes `val` to an `i32` global via `g_map[pos]`.
+    #[inline(never)]
+    pub fn set_mapped_i32(
+        &mut self,
+        g_map: &[usize],
+        pos: usize,
+        val: i32,
+    ) -> std::result::Result<(), WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.set_i32(slot, val)
+    }
+
+    /// Reads an `i64` global via `g_map[pos]`.
+    #[inline(never)]
+    pub fn get_mapped_i64(
+        &self,
+        g_map: &[usize],
+        pos: usize,
+    ) -> std::result::Result<i64, WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.get_i64(slot)
+    }
+
+    /// Writes `val` to an `i64` global via `g_map[pos]`.
+    #[inline(never)]
+    pub fn set_mapped_i64(
+        &mut self,
+        g_map: &[usize],
+        pos: usize,
+        val: i64,
+    ) -> std::result::Result<(), WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.set_i64(slot, val)
+    }
+
+    /// Reads an `f32` global via `g_map[pos]`.
+    #[inline(never)]
+    pub fn get_mapped_f32(
+        &self,
+        g_map: &[usize],
+        pos: usize,
+    ) -> std::result::Result<f32, WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.get_f32(slot)
+    }
+
+    /// Writes `val` to an `f32` global via `g_map[pos]`.
+    #[inline(never)]
+    pub fn set_mapped_f32(
+        &mut self,
+        g_map: &[usize],
+        pos: usize,
+        val: f32,
+    ) -> std::result::Result<(), WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.set_f32(slot, val)
+    }
+
+    /// Reads an `f64` global via `g_map[pos]`.
+    #[inline(never)]
+    pub fn get_mapped_f64(
+        &self,
+        g_map: &[usize],
+        pos: usize,
+    ) -> std::result::Result<f64, WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.get_f64(slot)
+    }
+
+    /// Writes `val` to an `f64` global via `g_map[pos]`.
+    #[inline(never)]
+    pub fn set_mapped_f64(
+        &mut self,
+        g_map: &[usize],
+        pos: usize,
+        val: f64,
+    ) -> std::result::Result<(), WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.set_f64(slot, val)
+    }
+
+    /// Reads a reference global via `g_map[pos]`.
+    #[inline(never)]
+    pub fn get_mapped_ref(
+        &self,
+        g_map: &[usize],
+        pos: usize,
+    ) -> std::result::Result<Option<u32>, WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.get_ref(slot)
+    }
+
+    /// Writes `val` to a reference global via `g_map[pos]`.
+    #[inline(never)]
+    pub fn set_mapped_ref(
+        &mut self,
+        g_map: &[usize],
+        pos: usize,
+        val: Option<u32>,
+    ) -> std::result::Result<(), WasmTrap> {
+        let slot = *g_map.get(pos).ok_or(WasmTrap::Unreachable)?;
+        self.set_ref(slot, val)
     }
 
     /// Invokes the module's registered shared initializer hook, if present.
@@ -1327,6 +1435,7 @@ impl SubstituteVm {
 )]
 mod tests {
     use super::*;
+    use crate::utilities::*;
 
     struct MockHost {
         suspend_refill: Option<u64>,
@@ -1596,7 +1705,23 @@ mod tests {
         assert_eq!(vm.get_i64(1), Err(WasmTrap::Unreachable));
         assert_eq!(vm.set_f32(1, 0.0), Err(WasmTrap::Unreachable));
         assert_eq!(vm.get_f64(1), Err(WasmTrap::Unreachable));
+        assert_eq!(vm.get_ref(1), Err(WasmTrap::Unreachable));
         assert_eq!(vm.set_ref(1, None), Err(WasmTrap::Unreachable));
+
+        let g_map = [0usize];
+        assert_eq!(vm.get_mapped_i32(&g_map, 0), Ok(52));
+        vm.set_mapped_i32(&g_map, 0, 77).unwrap();
+        assert_eq!(vm.get_mapped_i32(&g_map, 0), Ok(77));
+        assert_eq!(vm.get_mapped_i32(&g_map, 1), Err(WasmTrap::Unreachable));
+        assert_eq!(vm.get_mapped_i64(&g_map, 0), Ok(-99));
+        vm.set_mapped_i64(&g_map, 0, 1234).unwrap();
+        assert_eq!(vm.get_mapped_i64(&g_map, 0), Ok(1234));
+        vm.set_mapped_f32(&g_map, 0, 4.5).unwrap();
+        assert_eq!(vm.get_mapped_f32(&g_map, 0), Ok(4.5));
+        vm.set_mapped_f64(&g_map, 0, 8.25).unwrap();
+        assert_eq!(vm.get_mapped_f64(&g_map, 0), Ok(8.25));
+        vm.set_mapped_ref(&g_map, 0, Some(3)).unwrap();
+        assert_eq!(vm.get_mapped_ref(&g_map, 0), Ok(Some(3)));
 
         host.request_capability(&mut vm).unwrap();
         assert_eq!(host.capability_calls, 1);

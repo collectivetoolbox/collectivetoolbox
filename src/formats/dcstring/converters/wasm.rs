@@ -4818,7 +4818,6 @@ impl DcWasmSession {
 
         let matched_desc = match backend {
             DcWasmExecutionBackend::Auto => {
-                #[cfg(test)]
                 ctb_wasm_substitutes::ensure_registered();
                 let wasm_sha256: [u8; 32] = Sha256::digest(wasm_bytes).into();
                 lookup_substitute(
@@ -6605,7 +6604,6 @@ fn lookup_cached_graph_target_substitute(
         >,
     > = std::sync::OnceLock::new();
 
-    #[cfg(test)]
     ctb_wasm_substitutes::ensure_registered();
 
     let kind_tag = match target.kind {

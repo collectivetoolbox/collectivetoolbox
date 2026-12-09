@@ -21,13 +21,6 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! `(accounting_version, target_global_id, revision_sha256)` keys to compiled
 //! native WebAssembly substitute constructors.
 
-#[allow(
-    unused_imports,
-    clippy::wildcard_imports,
-    reason = "Standard workspace module prelude"
-)]
-use crate::utilities::*;
-
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 

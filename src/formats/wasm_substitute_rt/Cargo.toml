@@ -7,6 +7,8 @@ path = "wasm_substitute_rt.rs"
 crate-type = ["lib"]
 
 [dependencies]
+
+[dev-dependencies]
 ctb-utilities = { path = "../../utilities" }
 
 [lints]

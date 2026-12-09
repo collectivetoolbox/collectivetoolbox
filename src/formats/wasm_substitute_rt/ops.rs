@@ -20,13 +20,6 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Safe WebAssembly numeric, bit-manipulation, conversion, and typed memory
 //! operations for generated native substitutes (zero `as` casts, zero panics).
 
-#[allow(
-    unused_imports,
-    clippy::wildcard_imports,
-    reason = "Standard workspace module prelude"
-)]
-use crate::utilities::*;
-
 use crate::SubstituteVm;
 use crate::WasmTrap;
 
@@ -1321,7 +1314,7 @@ pub fn f64_reinterpret_i64(a: i64) -> f64 {
 // ============================================================================
 
 /// Executes `i32.load`.
-#[inline(always)]
+#[inline(never)]
 pub fn i32_load(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1333,7 +1326,7 @@ pub fn i32_load(
 }
 
 /// Executes `i64.load`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_load(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1345,7 +1338,7 @@ pub fn i64_load(
 }
 
 /// Executes `f32.load`.
-#[inline(always)]
+#[inline(never)]
 pub fn f32_load(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1357,7 +1350,7 @@ pub fn f32_load(
 }
 
 /// Executes `f64.load`.
-#[inline(always)]
+#[inline(never)]
 pub fn f64_load(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1369,7 +1362,7 @@ pub fn f64_load(
 }
 
 /// Executes `i32.load8_s`.
-#[inline(always)]
+#[inline(never)]
 pub fn i32_load8_s(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1381,7 +1374,7 @@ pub fn i32_load8_s(
 }
 
 /// Executes `i32.load8_u`.
-#[inline(always)]
+#[inline(never)]
 pub fn i32_load8_u(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1392,7 +1385,7 @@ pub fn i32_load8_u(
 }
 
 /// Executes `i32.load16_s`.
-#[inline(always)]
+#[inline(never)]
 pub fn i32_load16_s(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1404,7 +1397,7 @@ pub fn i32_load16_s(
 }
 
 /// Executes `i32.load16_u`.
-#[inline(always)]
+#[inline(never)]
 pub fn i32_load16_u(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1416,7 +1409,7 @@ pub fn i32_load16_u(
 }
 
 /// Executes `i64.load8_s`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_load8_s(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1428,7 +1421,7 @@ pub fn i64_load8_s(
 }
 
 /// Executes `i64.load8_u`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_load8_u(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1439,7 +1432,7 @@ pub fn i64_load8_u(
 }
 
 /// Executes `i64.load16_s`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_load16_s(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1451,7 +1444,7 @@ pub fn i64_load16_s(
 }
 
 /// Executes `i64.load16_u`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_load16_u(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1463,7 +1456,7 @@ pub fn i64_load16_u(
 }
 
 /// Executes `i64.load32_s`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_load32_s(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1475,7 +1468,7 @@ pub fn i64_load32_s(
 }
 
 /// Executes `i64.load32_u`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_load32_u(
     vm: &SubstituteVm,
     mem_idx: usize,
@@ -1487,7 +1480,7 @@ pub fn i64_load32_u(
 }
 
 /// Executes `i32.store`.
-#[inline(always)]
+#[inline(never)]
 pub fn i32_store(
     vm: &mut SubstituteVm,
     mem_idx: usize,
@@ -1499,7 +1492,7 @@ pub fn i32_store(
 }
 
 /// Executes `i64.store`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_store(
     vm: &mut SubstituteVm,
     mem_idx: usize,
@@ -1511,7 +1504,7 @@ pub fn i64_store(
 }
 
 /// Executes `f32.store`.
-#[inline(always)]
+#[inline(never)]
 pub fn f32_store(
     vm: &mut SubstituteVm,
     mem_idx: usize,
@@ -1523,7 +1516,7 @@ pub fn f32_store(
 }
 
 /// Executes `f64.store`.
-#[inline(always)]
+#[inline(never)]
 pub fn f64_store(
     vm: &mut SubstituteVm,
     mem_idx: usize,
@@ -1535,7 +1528,7 @@ pub fn f64_store(
 }
 
 /// Executes `i32.store8`.
-#[inline(always)]
+#[inline(never)]
 pub fn i32_store8(
     vm: &mut SubstituteVm,
     mem_idx: usize,
@@ -1548,7 +1541,7 @@ pub fn i32_store8(
 }
 
 /// Executes `i32.store16`.
-#[inline(always)]
+#[inline(never)]
 pub fn i32_store16(
     vm: &mut SubstituteVm,
     mem_idx: usize,
@@ -1561,7 +1554,7 @@ pub fn i32_store16(
 }
 
 /// Executes `i64.store8`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_store8(
     vm: &mut SubstituteVm,
     mem_idx: usize,
@@ -1574,7 +1567,7 @@ pub fn i64_store8(
 }
 
 /// Executes `i64.store16`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_store16(
     vm: &mut SubstituteVm,
     mem_idx: usize,
@@ -1587,7 +1580,7 @@ pub fn i64_store16(
 }
 
 /// Executes `i64.store32`.
-#[inline(always)]
+#[inline(never)]
 pub fn i64_store32(
     vm: &mut SubstituteVm,
     mem_idx: usize,
@@ -1612,6 +1605,7 @@ pub fn i64_store32(
 )]
 mod tests {
     use super::*;
+    use crate::utilities::*;
     use crate::vm::WasmLinearMemory;
 
     #[crate::ctb_test]
