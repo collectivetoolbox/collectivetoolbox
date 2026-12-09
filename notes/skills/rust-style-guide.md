@@ -1,6 +1,6 @@
 # Rust Style Guide
 
-### Rust Idioms, Lints, and Testing
+## Rust Idioms, Lints, and Testing
 - **Clippy errors** are important to resolve. **Clippy warnings** have proven impossible to turn off for CLI compilation without breaking their display in rust-analyzer; their output is mostly noise and may be disregarded. Nightly-only options in rustfmt.toml are in anticipation of stabilization; don't use nightly.
 - **No `as` casts**: `as` is strictly disallowed by the linter. Use `try_from` / `from`, or `utilities::math` for fallible exact and approximate float/int conversions.
 - **Checked arithmetic & safe indexing**: Clippy denies infix math operators (`+`, `-`, `*`, `/`, `%`) and panicking slice/index operations. Use checked or saturating arithmetic methods and safe indexing (`.get(...)`).
