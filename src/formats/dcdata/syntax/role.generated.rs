@@ -748,6 +748,8 @@ pub enum DcRole {
     TypeCursor,
     /// References a declared StageR brand, module-opaque type, or enum type by identifier or resolved graph Dc. (`2679`).
     TypeNominal,
+    /// Asserts whether the subject character, instruction, format, or operation is deterministic across all supported execution platforms. (`2736`).
+    IsDeterministic,
     /// Base64 encapsulation digit character (0..=63).
 Base64Digit,
 /// Built-in type token, format token, or type operator.
@@ -1117,6 +1119,7 @@ match self {
             Self::TypeView => Some(2677),
             Self::TypeCursor => Some(2678),
             Self::TypeNominal => Some(2679),
+            Self::IsDeterministic => Some(2736),
             _ => None,
 }
 }
@@ -1489,6 +1492,7 @@ match self {
             Self::TypeView => short == Some(2677),
             Self::TypeCursor => short == Some(2678),
             Self::TypeNominal => short == Some(2679),
+            Self::IsDeterministic => short == Some(2736),
             Self::Base64Digit => matches!(short, Some(127..=190)),
 Self::TypeToken => {
 (FORMAT_REGION_START..=FORMAT_REGION_END).contains(&token)

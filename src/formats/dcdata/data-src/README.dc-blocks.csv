@@ -6,3 +6,4 @@ Script,First long ID,Last long ID,Last allocated long ID
 .EM StageL,0x110A10,0x110A2F,0x110A19
 .EM Builtins,0x110A30,0x110A6F,0x110A38
 .EM Types,0x110A70,0x110AAF,0x110A77
+.Semantic:Relationship,0x110AB0,0x110BAF,0x110AB0

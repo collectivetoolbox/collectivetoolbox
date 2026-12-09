@@ -1921,3 +1921,9 @@ pub dcVal/dcTypeCursor structNew dcVal: u64:1116790 u64:0 }.
 : by identifier or resolved graph Dc. (Dc 2679).
 : @dc l8590030022
 pub dcVal/dcTypeNominal structNew dcVal: u64:1116791 u64:0 }.
+
+: Asserts whether the subject character, instruction, format, or
+: operation is deterministic across all supported execution platforms.
+: (Dc 2736).
+: @dc l8590034875
+pub dcVal/dcIsDeterministic structNew dcVal: u64:1116848 u64:0 }.
