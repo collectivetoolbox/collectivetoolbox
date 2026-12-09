@@ -44,6 +44,10 @@ pub const DC_END_NUMBER: DcChar = DcChar::from_short(7);
 pub const DC_POSITIVE: DcChar = DcChar::from_short(10);
 /// Negative (syntactical representation — This is not the − character) (Dc 11).
 pub const DC_NEGATIVE: DcChar = DcChar::from_short(11);
+/// This denotes content that is not "bound" (given a context of a page, etc. to be within) — in other words it is what a plain text file is to a word processing file with page formatting — content with no context given for presenting it (Dc 114).
+pub const DC_BEGIN_UNBOUNDED_CONTENT: DcChar = DcChar::from_short(114);
+/// End unbounded content (Dc 115).
+pub const DC_END_UNBOUNDED_CONTENT: DcChar = DcChar::from_short(115);
 /// Base 64 encapsulation digit 0 (Dc 127).
 pub const DC_BASE64_START: DcChar = DcChar::from_short(127);
 /// Base 64 encapsulation digit 63 (Dc 190).
@@ -78,6 +82,10 @@ pub const DC_BEGIN_BLOCK_COMMENT: DcChar = DcChar::from_short(249);
 pub const DC_BEGIN_BLOCK_COMMENT_NEW_LINE: DcChar = DcChar::from_short(250);
 /// Terminates a comment region begun by 249 or 250. (Dc 251).
 pub const DC_END_BLOCK_COMMENT: DcChar = DcChar::from_short(251);
+/// Indicates that a line break that would normally be present at this point in source form should be instead represented by a ;. (Dc 252).
+pub const DC_JOIN_TO_NEXT_SOURCE_LINE: DcChar = DcChar::from_short(252);
+/// Indicates that the following logical block of statements should be bundled onto a single line of the source, joined using ; and bundled using { and }. (Dc 254).
+pub const DC_BRACED_BLOCK_IN_SOURCE: DcChar = DcChar::from_short(254);
 /// Indicates that the next character should be ignored. (Dc 255).
 pub const DC_ESCAPE: DcChar = DcChar::from_short(255);
 /// Send the specified string to the current output context, adding a final line feed if one is not present (Dc 256).
@@ -130,8 +138,12 @@ pub const DC_TYPE_TRANSFORMATION: DcChar = DcChar::from_short(301);
 pub const DC_TYPE_CONVERSION: DcChar = DcChar::from_short(302);
 /// Describes reinterpreting a representation of the first operand's type as the second operand's type without converting the representation. Describing an operation does not itself execute it. (Dc 303).
 pub const DC_TYPE_TRANSMUTATION: DcChar = DcChar::from_short(303);
+/// Begin set text color (Dc 304).
+pub const DC_BEGIN_SET_TEXT_COLOR: DcChar = DcChar::from_short(304);
 /// Subtype of string (Dc 306).
 pub const DC_TYPE_ROUTINE_NAME: DcChar = DcChar::from_short(306);
+/// void lang.invoke([Routine] routine | [Routine name] routineName) (Dc 307).
+pub const DC_LANG_INVOKE: DcChar = DcChar::from_short(307);
 /// Used to embed Dcs with short numbers greater than 1,114,111 (the largest, in practice, that EITE would be able to support without needing changes to pack32, I think) into short Dc range. If encountered as a long Dc, it must be escaped with 255 before converting to short Dc, or else it would be lost (if followed by a Dc number) when converting back. (Dc 308).
 pub const DC_LONG_DC: DcChar = DcChar::from_short(308);
 /// Begins an ordered, contiguous, typed homogenous or heterogenous list. (Dc 310).
@@ -400,6 +412,12 @@ pub const DC_IS_STABLE: DcChar = DcChar::from_short(645);
 pub const DC_IN_CONTEXT_OF: DcChar = DcChar::from_short(646);
 /// WebAssembly instruction `unreachable` (opcode 0x00, stack type `[t* 1]->[t* 2]`). (Dc 647).
 pub const DC_WASM_START: DcChar = DcChar::from_short(647);
+/// WebAssembly instruction `nop` (opcode 0x01, stack type `[]->[]`). (Dc 648).
+pub const DC_WASM_NOP: DcChar = DcChar::from_short(648);
+/// WebAssembly instruction `i32.store x memarg` (opcode 0x36, stack type `[at i32]->[]`). (Dc 701).
+pub const DC_WASM_I32_STORE: DcChar = DcChar::from_short(701);
+/// WebAssembly instruction `i32.const i32` (opcode 0x41, stack type `[]->[i32]`). (Dc 712).
+pub const DC_WASM_I32_CONST: DcChar = DcChar::from_short(712);
 /// WebAssembly instruction `struct.new x` (opcode 0xFB 0x00, stack type `[t*]->[(ref x)]`). (Dc 903).
 pub const DC_WASM_FB_START: DcChar = DcChar::from_short(903);
 /// WebAssembly instruction `i32.trunc_sat_f32_s` (opcode 0xFC 0x00, stack type `[f32]->[i32]`). (Dc 1159).

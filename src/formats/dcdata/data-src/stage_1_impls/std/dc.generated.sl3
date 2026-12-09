@@ -48,6 +48,18 @@ pub dcVal/dcPositive structNew dcVal: u64:1114122 u64:0 }.
 : @dc l8590029680
 pub dcVal/dcNegative structNew dcVal: u64:1114123 u64:0 }.
 
+: This denotes content that is not "bound" (given a context of a page,
+: etc. to be within) — in other words it is what a plain text file is
+: to a word processing file with page formatting — content with no
+: context given for presenting it (Dc 114).
+: @dc l8590033197
+pub dcVal/dcBeginUnboundedContent
+    structNew dcVal: u64:1114226 u64:0 }.
+
+: End unbounded content (Dc 115).
+: @dc l8590033198
+pub dcVal/dcEndUnboundedContent structNew dcVal: u64:1114227 u64:0 }.
+
 : Base 64 encapsulation digit 0 (Dc 127).
 : @dc l8590029681
 pub dcVal/dcBase64Start structNew dcVal: u64:1114239 u64:0 }.
@@ -133,6 +145,17 @@ pub dcVal/dcBeginBlockCommentNewLine
 : Terminates a comment region begun by 249 or 250. (Dc 251).
 : @dc l8590029697
 pub dcVal/dcEndBlockComment structNew dcVal: u64:1114363 u64:0 }.
+
+: Indicates that a line break that would normally be present at this
+: point in source form should be instead represented by a ;. (Dc 252).
+: @dc l8590033199
+pub dcVal/dcJoinToNextSourceLine structNew dcVal: u64:1114364 u64:0 }.
+
+: Indicates that the following logical block of statements should be
+: bundled onto a single line of the source, joined using ; and bundled
+: using { and }. (Dc 254).
+: @dc l8590033200
+pub dcVal/dcBracedBlockInSource structNew dcVal: u64:1114366 u64:0 }.
 
 : Indicates that the next character should be ignored. (Dc 255).
 : @dc l8590029698
@@ -277,9 +300,18 @@ pub dcVal/dcTypeConversion structNew dcVal: u64:1114414 u64:0 }.
 : @dc l8590029723
 pub dcVal/dcTypeTransmutation structNew dcVal: u64:1114415 u64:0 }.
 
+: Begin set text color (Dc 304).
+: @dc l8590033201
+pub dcVal/dcBeginSetTextColor structNew dcVal: u64:1114416 u64:0 }.
+
 : Subtype of string (Dc 306).
 : @dc l8590029724
 pub dcVal/dcTypeRoutineName structNew dcVal: u64:1114418 u64:0 }.
+
+: void lang.invoke([Routine] routine | [Routine name] routineName) (Dc
+: 307).
+: @dc l8590033202
+pub dcVal/dcLangInvoke structNew dcVal: u64:1114419 u64:0 }.
 
 : Used to embed Dcs with short numbers greater than 1,114,111 (the
 : largest, in practice, that EITE would be able to support without
@@ -983,6 +1015,21 @@ pub dcVal/dcInContextOf structNew dcVal: u64:1114758 u64:0 }.
 : 1]->[t* 2]`). (Dc 647).
 : @dc l8590029858
 pub dcVal/dcWasmStart structNew dcVal: u64:1114759 u64:0 }.
+
+: WebAssembly instruction `nop` (opcode 0x01, stack type `[]->[]`).
+: (Dc 648).
+: @dc l8590033203
+pub dcVal/dcWasmNop structNew dcVal: u64:1114760 u64:0 }.
+
+: WebAssembly instruction `i32.store x memarg` (opcode 0x36, stack
+: type `[at i32]->[]`). (Dc 701).
+: @dc l8590033204
+pub dcVal/dcWasmI32Store structNew dcVal: u64:1114813 u64:0 }.
+
+: WebAssembly instruction `i32.const i32` (opcode 0x41, stack type
+: `[]->[i32]`). (Dc 712).
+: @dc l8590033205
+pub dcVal/dcWasmI32Const structNew dcVal: u64:1114824 u64:0 }.
 
 : WebAssembly instruction `struct.new x` (opcode 0xFB 0x00, stack type
 : `[t*]->[(ref x)]`). (Dc 903).

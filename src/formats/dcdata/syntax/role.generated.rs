@@ -46,6 +46,10 @@ pub enum DcRole {
     Positive,
     /// Negative (syntactical representation — This is not the − character) (`11`).
     Negative,
+    /// This denotes content that is not "bound" (given a context of a page, etc. to be within) — in other words it is what a plain text file is to a word processing file with page formatting — content with no context given for presenting it (`114`).
+    BeginUnboundedContent,
+    /// End unbounded content (`115`).
+    EndUnboundedContent,
     /// Base 64 encapsulation digit 0 (`127`).
     Base64Start,
     /// Base 64 encapsulation digit 63 (`190`).
@@ -80,6 +84,10 @@ pub enum DcRole {
     BeginBlockCommentNewLine,
     /// Terminates a comment region begun by 249 or 250. (`251`).
     EndBlockComment,
+    /// Indicates that a line break that would normally be present at this point in source form should be instead represented by a ;. (`252`).
+    JoinToNextSourceLine,
+    /// Indicates that the following logical block of statements should be bundled onto a single line of the source, joined using ; and bundled using { and }. (`254`).
+    BracedBlockInSource,
     /// Indicates that the next character should be ignored. (`255`).
     Escape,
     /// Send the specified string to the current output context, adding a final line feed if one is not present (`256`).
@@ -132,8 +140,12 @@ pub enum DcRole {
     TypeConversion,
     /// Describes reinterpreting a representation of the first operand's type as the second operand's type without converting the representation. Describing an operation does not itself execute it. (`303`).
     TypeTransmutation,
+    /// Begin set text color (`304`).
+    BeginSetTextColor,
     /// Subtype of string (`306`).
     TypeRoutineName,
+    /// void lang.invoke([Routine] routine | [Routine name] routineName) (`307`).
+    LangInvoke,
     /// Used to embed Dcs with short numbers greater than 1,114,111 (the largest, in practice, that EITE would be able to support without needing changes to pack32, I think) into short Dc range. If encountered as a long Dc, it must be escaped with 255 before converting to short Dc, or else it would be lost (if followed by a Dc number) when converting back. (`308`).
     LongDc,
     /// Begins an ordered, contiguous, typed homogenous or heterogenous list. (`310`).
@@ -402,6 +414,12 @@ pub enum DcRole {
     InContextOf,
     /// WebAssembly instruction `unreachable` (opcode 0x00, stack type `[t* 1]->[t* 2]`). (`647`).
     WasmStart,
+    /// WebAssembly instruction `nop` (opcode 0x01, stack type `[]->[]`). (`648`).
+    WasmNop,
+    /// WebAssembly instruction `i32.store x memarg` (opcode 0x36, stack type `[at i32]->[]`). (`701`).
+    WasmI32Store,
+    /// WebAssembly instruction `i32.const i32` (opcode 0x41, stack type `[]->[i32]`). (`712`).
+    WasmI32Const,
     /// WebAssembly instruction `struct.new x` (opcode 0xFB 0x00, stack type `[t*]->[(ref x)]`). (`903`).
     WasmFbStart,
     /// WebAssembly instruction `i32.trunc_sat_f32_s` (opcode 0xFC 0x00, stack type `[f32]->[i32]`). (`1159`).
@@ -748,6 +766,8 @@ match self {
             Self::EndNumber => Some(7),
             Self::Positive => Some(10),
             Self::Negative => Some(11),
+            Self::BeginUnboundedContent => Some(114),
+            Self::EndUnboundedContent => Some(115),
             Self::Base64Start => Some(127),
             Self::Base64End => Some(190),
             Self::StartEncapsulationUtf8 => Some(191),
@@ -765,6 +785,8 @@ match self {
             Self::BeginBlockComment => Some(249),
             Self::BeginBlockCommentNewLine => Some(250),
             Self::EndBlockComment => Some(251),
+            Self::JoinToNextSourceLine => Some(252),
+            Self::BracedBlockInSource => Some(254),
             Self::Escape => Some(255),
             Self::LangSay => Some(256),
             Self::BeginParameter => Some(258),
@@ -791,7 +813,9 @@ match self {
             Self::TypeTransformation => Some(301),
             Self::TypeConversion => Some(302),
             Self::TypeTransmutation => Some(303),
+            Self::BeginSetTextColor => Some(304),
             Self::TypeRoutineName => Some(306),
+            Self::LangInvoke => Some(307),
             Self::LongDc => Some(308),
             Self::BeginList => Some(310),
             Self::EndList => Some(311),
@@ -926,6 +950,9 @@ match self {
             Self::IsStable => Some(645),
             Self::InContextOf => Some(646),
             Self::WasmStart => Some(647),
+            Self::WasmNop => Some(648),
+            Self::WasmI32Store => Some(701),
+            Self::WasmI32Const => Some(712),
             Self::WasmFbStart => Some(903),
             Self::WasmFcStart => Some(1159),
             Self::WasmFdPage0Start => Some(1415),
@@ -1111,6 +1138,8 @@ match self {
             Self::EndNumber => short == Some(7),
             Self::Positive => short == Some(10),
             Self::Negative => short == Some(11),
+            Self::BeginUnboundedContent => short == Some(114),
+            Self::EndUnboundedContent => short == Some(115),
             Self::Base64Start => short == Some(127),
             Self::Base64End => short == Some(190),
             Self::StartEncapsulationUtf8 => short == Some(191),
@@ -1128,6 +1157,8 @@ match self {
             Self::BeginBlockComment => short == Some(249),
             Self::BeginBlockCommentNewLine => short == Some(250),
             Self::EndBlockComment => short == Some(251),
+            Self::JoinToNextSourceLine => short == Some(252),
+            Self::BracedBlockInSource => short == Some(254),
             Self::Escape => short == Some(255),
             Self::LangSay => short == Some(256),
             Self::BeginParameter => short == Some(258),
@@ -1154,7 +1185,9 @@ match self {
             Self::TypeTransformation => short == Some(301),
             Self::TypeConversion => short == Some(302),
             Self::TypeTransmutation => short == Some(303),
+            Self::BeginSetTextColor => short == Some(304),
             Self::TypeRoutineName => short == Some(306),
+            Self::LangInvoke => short == Some(307),
             Self::LongDc => short == Some(308),
             Self::BeginList => short == Some(310),
             Self::EndList => short == Some(311),
@@ -1289,6 +1322,9 @@ match self {
             Self::IsStable => short == Some(645),
             Self::InContextOf => short == Some(646),
             Self::WasmStart => short == Some(647),
+            Self::WasmNop => short == Some(648),
+            Self::WasmI32Store => short == Some(701),
+            Self::WasmI32Const => short == Some(712),
             Self::WasmFbStart => short == Some(903),
             Self::WasmFcStart => short == Some(1159),
             Self::WasmFdPage0Start => short == Some(1415),

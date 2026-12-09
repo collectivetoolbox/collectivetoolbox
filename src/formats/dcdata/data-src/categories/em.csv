@@ -10,9 +10,9 @@ Dc,Short,Name (!=deprecated),◌,⇆,Aa,Type,Script,"Aliases; >=xref, <=decompos
 1114361,249,Begin block source comment on current line,0,BN,,!Cx,.EM Miscellaneous,"@ident(""BeginBlockComment""), :~ [^251 255]+ 251","As with 248, but creating a “/*  */”-style block comment."
 1114362,250,Begin block source comment on new line,0,BN,,!Cx,.EM Miscellaneous,"@ident(""BeginBlockCommentNewLine""), :~ [^251 255]+ 251","As with 250, but starting on a new line in the source form."
 1114363,251,End block source comment,0,BN,,!Cx,.EM Miscellaneous,"@ident(""EndBlockComment""), :[249 250] [^251 255]+ ~",Terminates a comment region begun by 249 or 250.
-1114364,252,Join to next source line,0,BN,,!Cx,.EM Miscellaneous,,Indicates that a line break that would normally be present at this point in source form should be instead represented by a ;.
+1114364,252,Join to next source line,0,BN,,!Cx,.EM Miscellaneous,"@ident(""JoinToNextSourceLine"")",Indicates that a line break that would normally be present at this point in source form should be instead represented by a ;.
 1114365,253,Split source line here,0,BN,,!Cx,.EM Miscellaneous,,"Indicates that the current logical line should be split into two physical lines in source form, joined using \."
-1114366,254,Braced block in source,0,BN,,!Cx,.EM Miscellaneous,,"Indicates that the following logical block of statements should be bundled onto a single line of the source, joined using ; and bundled using { and }."
+1114366,254,Braced block in source,0,BN,,!Cx,.EM Miscellaneous,"@ident(""BracedBlockInSource"")","Indicates that the following logical block of statements should be bundled onto a single line of the source, joined using ; and bundled using { and }."
 1114368,256,void lang.say([string] text),0,BN,,!Cx,.EM Routines,"@ident(""LangSay"")","Send the specified string to the current output context, adding a final line feed if one is not present"
 1114370,258,Begin parameter,0,BN,,!Cx,.EM Syntax,"@ident(""BeginParameter""), :~ [^259]+ 259",Frames one value expression as a parameter. A literal parameter remains quoted data.
 1114371,259,End parameter,0,BN,,!Cx,.EM Syntax,"@ident(""EndParameter""), :258 [^259]+ ~, @closes(258)",Terminates the parameter begun by 258 after its complete value expression.
@@ -38,7 +38,7 @@ Dc,Short,Name (!=deprecated),◌,⇆,Aa,Type,Script,"Aliases; >=xref, <=decompos
 1114391,279,Routine invocation,0,BN,,!Cx,.EM Miscellaneous,"@ident(""RoutineInvocation""), :~ [identifier]","Invoke the specified routine (unlike lang.invoke, this form of invocation is not shown in the EM source form of the document FIXME: clarify this??)"
 1114392,280,Built-in type identifier: Routine,0,BN,,!Cx,.EM Types,"@ident(""TypeRoutine""), :~ (([type $returnType] | 316) [list:identifier $params]?)?",
 1114418,306,Built-in type identifier: Routine name,0,BN,,!Cx,.EM Types,"@ident(""TypeRoutineName""), @implies([identifier:Routine])",Subtype of string
-1114419,307,void lang.invoke([Routine] routine | [Routine name] routineName),0,BN,,!Cx,.EM Routines,,
+1114419,307,void lang.invoke([Routine] routine | [Routine name] routineName),0,BN,,!Cx,.EM Routines,"@ident(""LangInvoke"")",
 1114422,310,"Begin list (ordered, contiguous, typed)",0,BN,,!Cx,.EM Syntax,"@ident(""BeginList""), :~ [number $length]? [type] ([^(311 | 312)]+ (312 [^(311 | 312)]+)*)? 311","Begins an ordered, contiguous, typed homogenous or heterogenous list."
 1114423,311,End list,0,BN,,!Cx,.EM Syntax,"@ident(""EndList""), @closes(310)","Terminates a typed list begun by 310. Optionally, a length can be specified, in which case it must have that many elements declared."
 1114424,312,List element separator,0,BN,,!Cx,.EM Syntax,"@ident(""ListElementSeparator"")",Separates elements within a list or sequence.
