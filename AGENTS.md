@@ -1,35 +1,6 @@
 # AGENTS.md
 
-## Dev Environment & Workflow
-
-### Setup, Builds, and Testing
-- **Fresh dev container setup**: `scripts/apt-install-build-deps; scripts/apt-install-dev-tools`
-- **Build & test scope**: Prefer building or testing individual workspace crates (e.g., `cargo test -p ctb-renderer`); a full build takes 5–10 minutes.
-- **Linux target**: Always use the `musl` build in the dev container. Do not install extra host packages for a `glibc` build.
-- **Disk space**: Keep at least 25 GB of disk space free (the filesystem slows down sharply below that and can lock up the computer). A full single-target build consumes 40+GB, so you may need to run `cargo clean` when switching targets.
-- **Asset bundle test failures**: If `get_test_help_bytes` or other asset-loading tests fail, inspect the failure first. When stale or missing build assets are confirmed, run `cargo clean` and re-test, but never clean while other builds or tests are running.
-- **No network ports in tests**: Tests must never listen on ports; use mocks or in-memory/socketpair transports instead.
-- **Lingering server processes**: Run `killall ctoolbox` (or similar) if needed to stop background server processes.
-- **Antigravity chat folders**: Never run temporary Cargo builds in Antigravity chat folders; all new files there are indexed as "Artifacts" and lock up the IDE.
-- **Tests** are usually run using cargo. For testing that can't be done on the host, you can use the ci-logs/vm script. Helpful options include "screenshot", "screentext" (screenshot + OCR), and "serve" if you can't read one directly.
-- **CI failures & lint/test checks**: Don't run lints or tests when only Markdown files are changed. For CI failures or requests to fix/check lints and tests, follow [notes/skills/ci-failures.md](notes/skills/ci-failures.md).
-- **Performance** - if asked to work on performance improvements, see notes/skills/perf.md for performance tools.
-- **Save outcomes of expensive operations** - e.g. if interacting with network services like installing packages in a VM, keep a copy on the host so they won't get downloaded twice.
-
-### Dependencies, `vendor/`, and Licensing
-- Never edit `vendor/ctb-vendored/` or `vendor/upstream-for-reference/`, never add new dependencies without prior operator approval (version bumps of existing dependencies are fine), never delete license/copyright headers, and require AGPL-3+-compatible licenses with no pre-compiled binaries or runtime dependencies other than kernel and optional display server. Before adding/updating dependencies, patching `vendor/`, or reusing external code, follow [notes/skills/dependencies-and-licensing.md](notes/skills/dependencies-and-licensing.md).
-
-### Collaboration, Git, and Sub-Agents
-- **Inspecting recent changes**: Record the starting commit with `git rev-parse HEAD`. Review committed changes with `git diff <start>..HEAD`, staged/unstaged changes with `git diff HEAD`, and new files with `git status --short`. The operator commits and pushes during work, so neither a working-tree diff nor `origin..HEAD` alone is sufficient.
-- **Live operator edits**: If edits from the operator appear while you are working on files, do not revert them—re-read the files and align with the direction of those changes.
-- **Scope confirmation**: If a seemingly small request would require large-scale changes or significant refactoring, ask to confirm before editing, or use `/plan` mode.
-- **Clear communication**: When communicating to the operator, every numeric Dc reference must be immediately followed inline by its quoted name (e.g., `Dc 262 "Begin type definition"..Dc 263 "End type definition" / Dc 300 "Type union"`). Look up Dc names and verify that what you're asking or proposing actually makes sense using `./scripts/run-dev-ctb character_description --from dcsh "262 263 300"`, but never paste that command's raw output or include a separate table or glossary of Dc definitions anywhere in your message.
-- **Moving a module into a subcrate**: Keep this mechanical: move the files using a tool/script (do not regenerate them), copy and trim `Cargo.toml`, update the package name, replace `mod` with `use`, and register the crate in the root `Cargo.toml`. Ask before doing anything beyond this.
-- **Repository memory**: Write important long-term architectural or debugging notes to the `notes/memories/` folder in the repository; these are reviewed and versioned as part of the codebase.
-- **Sub-agents**: When spawning or coordinating sub-agents, follow [notes/skills/subagents.md](notes/skills/subagents.md) (never use Anthropic models).
-- **Commits**: Use conventional commits ("refactor:", "fix:", etc). Keep commits small and atomic. Commit your work periodically, and when you complete a task.
-  - **Commit more often**: Commit with an explanatory commit message before you start if the tree has uncommitted changes. If you've written 300+ lines or edited 3+ files (or a larger but cohesive batch edit of data files, or similar), commit all changes with an explanatory commit message, even if it doesn't necessarily build yet. It needs a record of *how* the feature evolved, not just the final product. If you've finished your turn, commit all changes with an explanatory commit message. Commit operator edits while working.
-  - **No `git` operations that discard uncommitted history**: Never use `git` in a way that can lose changes or history. For ordinary source files, you should just commit any problem edits and then `git revert`, or `git checkout` with a file path, etc. to undo them, so that alternate ideas and dead ends can be considered in review — **except** for the append-only graph and ledger files below, which must **never** be rolled back, reverted, or checked out under any circumstances. Make sure all edits are committed and retained in a linear history on the main branch.
+## Critical Invariants (No Exceptions)
 - **Graph is strictly append-only (NO EXCEPTIONS EVER)**:
   - The graph is **unconditionally append-only**, including uncommitted working-tree changes. Once a node ID is written to `.ctbnodes` on disk (committed or uncommitted), **never** attempt to undo, roll back, `git checkout`, `git restore`, `git reset`, `git revert`, `rm`, or `truncate` **any** `.ctbnodes` file or ledger file in `assets/data/graph/`, `built/graph-ledger/`, or `src/formats/dcdata/data-src/nodes/` (including `ledger-journal.jsonl`).
   - Absolutely **never** edit the generated `.ctbnodes` files or `.ctbnbdl` files (unsplit in `assets/data/graph-bundles/` and gitignored live/history splits in `assets/data/graph-bundles/split/`) directly; all edits to them **must** go through the generator, and **must never** alter already-assigned graph IDs or the Dc statements associated with them.
@@ -37,9 +8,38 @@
 - **Never allocate new Short Dcs without explicit prior operator approval (NO EXCEPTIONS EVER)**:
   - The Short Dc range (`src/formats/dcdata/data-src/categories/*.csv` and `README.dc-blocks.csv`, excluding `categories/formats/*.csv` Format IDs and Unicode clarifications) is a small, high-importance, space-constrained address space. Every Short Dc assignment is permanent and irrevocable, and allocating into a script carves out a 32–256-ID block via `assign_and_update_dc_categories`. Unlike the 64-bit System block (`l<id>`), where routine, entity, and statement nodes have ample room and are cheap to supersede, Short Dc IDs must **never** be automatically or speculatively assigned.
   - Before adding **any** new Short Dc row to `src/formats/dcdata/data-src/categories/*.csv` (with blank or explicit IDs) or running `validate-data-tables --write` when unassigned Short Dc rows exist, you **must** stop, propose the exact Short Dc(s) to the operator (name, script, syntax, semantic role, and why an existing Dc or System-block `l<id>` entity cannot be used instead), and wait for explicit approval of those specific Short Dcs—even when a high-level prompt suggests adding a DcData tag or Dc construct in general.
+
+## Collaboration, Git, and Reporting
+
+### Workflow, Git, and Commits
+- **Inspecting recent changes**: Record the starting commit with `git rev-parse HEAD`. Review committed changes with `git diff <start>..HEAD`, staged/unstaged changes with `git diff HEAD`, and new files with `git status --short`. The operator commits and pushes during work, so neither a working-tree diff nor `origin..HEAD` alone is sufficient.
+- **Live operator edits**: If edits from the operator appear while you are working on files, do not revert them—re-read the files and align with the direction of those changes.
+- **Commits**: Use conventional commits ("refactor:", "fix:", etc). Keep commits small and atomic. Commit your work periodically, and when you complete a task.
+  - **Commit more often**: Commit with an explanatory commit message before you start if the tree has uncommitted changes. If you've written 300+ lines or edited 3+ files (or a larger but cohesive batch edit of data files, or similar), commit all changes with an explanatory commit message, even if it doesn't necessarily build yet. It needs a record of *how* the feature evolved, not just the final product. If you've finished your turn, commit all changes with an explanatory commit message. Commit operator edits while working.
+  - **No `git` operations that discard uncommitted history**: Never use `git` in a way that can lose changes or history. For ordinary source files, you should just commit any problem edits and then `git revert`, or `git checkout` with a file path, etc. to undo them, so that alternate ideas and dead ends can be considered in review — **except** for the append-only graph and ledger files above, which must **never** be rolled back, reverted, or checked out under any circumstances. Make sure all edits are committed and retained in a linear history on the main branch.
+- **Scope confirmation**: If a seemingly small request would require large-scale changes or significant refactoring, ask to confirm before editing, or use `/plan` mode.
+- **Task continuity**:
+  When working on a task, treat new user messages as additional instructions or feedback
+  on the current task—not as a request to end the task—unless the user explicitly says
+  “stop,” “cancel,” “pause,” or replaces the task.
+
+  If the user asks a question during execution:
+
+  1. Answer it briefly.
+  2. Apply its implications to the current work.
+  3. Continue working toward completing the original task.
+  4. Do not end your turn merely because you answered the question.
+
+  If feedback reveals the current approach is wrong, revise the approach and continue
+  implementation. Do not wait for the user to explicitly say “resume.”
+
+  Before concluding, verify that the original requested deliverable is complete.
+- **Repository memory**: Write important long-term architectural or debugging notes to the `notes/memories/` folder in the repository; these are reviewed and versioned as part of the codebase.
+- **Sub-agents**: When spawning or coordinating sub-agents, follow [notes/skills/subagents.md](notes/skills/subagents.md) (never use Anthropic models).
 - **Context window & compaction survival** (Antigravity only, not Copilot): If `<truncated ... bytes>` appears at the bottom of `AGENTS.md` in `<user_rules>`, read the remainder of `AGENTS.md` up front. For any multi-file task spanning >3,000 lines or 6 files—or **immediately before resuming after any context reset/compaction** (read `handoff-notes.md` first and run `./notes/skills/conversation-prompts <conversation-id>`)—follow [notes/skills/antigravity-compaction.md](notes/skills/antigravity-compaction.md).
 
-## Reporting, Status Tracking, and Scope Honesty
+### Reporting, Status Tracking, and Communication
+- **Progress updates**: Use concise progress updates only when useful. A progress update is not a completion message. Do not say or imply that work is finished until the requested changes have been implemented and verified.
 - **Lead responses with what is left, broken, or deferred**:
   - Do NOT write cheerful "all done!" recaps. Prefer reporting failures over successes (twenty passing tests matter far less than the one failing test that still needs work). Start every summary (that is not *only* a response to a specific direct question) with:
     1. **Failing / Skipped Tests or Lints** (if any). Pausing on a difficult test and reporting it is normal; leaving tests skipped, ignored, or failing without highlighting them in the headline summary is unacceptable.
@@ -55,8 +55,28 @@
 - **Treat optimistic misrepresentation as a bug**:
   - Calling something "complete" or "working" when known edge cases or formats were skipped is a critical accuracy failure. When in doubt, err on the side of skepticism about your own implementation.
   - *Rationale*: Completed work can be seen directly in the code and tests and crossed off the list. An honest accounting of *what remains* is critical so context is not lost when moving to subsequent stages of implementation.
+- **Clear communication**: When communicating to the operator, every numeric Dc reference must be immediately followed inline by its quoted name (e.g., `Dc 262 "Begin type definition"..Dc 263 "End type definition" / Dc 300 "Type union"`). Look up Dc names and verify that what you're asking or proposing actually makes sense using `./scripts/run-dev-ctb character_description --from dcsh "262 263 300"`, but never paste that command's raw output or include a separate table or glossary of Dc definitions anywhere in your message.
+- **Terminology notes**:
+  - When talking about a compute quota, call it a compute quota, never "fuel" or other confusing metaphors.
+  - Only use the word "projection" (of a Dc document) to refer to the operation of deserializing a Dc document onto Rust structs, or if discussing a slideshow. Do not introduce it as more general terminology for other operations.
+  - Talking about "executable" Dc documents as if they're different from some other sort of Dc documents is an error. Display and execution are the same operation.
 
-## Standards and Style Guide
+## Dev Environment, Builds, and Testing
+- **Fresh dev container setup**: `scripts/apt-install-build-deps; scripts/apt-install-dev-tools`
+- **Linux target**: Always use the `musl` build in the dev container. Do not install extra host packages for a `glibc` build.
+- **Build & test scope**: Prefer building or testing individual workspace crates (e.g., `cargo test -p ctb-renderer`); a full build takes 5–10 minutes.
+- **Tests** are usually run using cargo. For testing that can't be done on the host, you can use the ci-logs/vm script. Helpful options include "screenshot", "screentext" (screenshot + OCR), and "serve" if you can't read one directly.
+- **No network ports in tests**: Tests must never listen on ports; use mocks or in-memory/socketpair transports instead.
+- **Asset bundle test failures**: If `get_test_help_bytes` or other asset-loading tests fail, inspect the failure first. When stale or missing build assets are confirmed, run `cargo clean` and re-test, but never clean while other builds or tests are running.
+- **CI failures & lint/test checks**: Don't run lints or tests when only Markdown files are changed. For CI failures or requests to fix/check lints and tests, follow [notes/skills/ci-failures.md](notes/skills/ci-failures.md).
+- **Disk space**: Keep at least 25 GB of disk space free (the filesystem slows down sharply below that and can lock up the computer). A full single-target build consumes 40+GB, so you may need to run `cargo clean` when switching targets.
+- **Lingering server processes**: Run `killall ctoolbox` (or similar) if needed to stop background server processes.
+- **Antigravity chat folders**: Never run temporary Cargo builds in Antigravity chat folders; all new files there are indexed as "Artifacts" and lock up the IDE.
+- **Save outcomes of expensive operations** - e.g. if interacting with network services like installing packages in a VM, keep a copy on the host so they won't get downloaded twice.
+- **Performance**: If asked to work on performance improvements, see [notes/skills/perf.md](notes/skills/perf.md) for performance tools.
+- **Dependencies, `vendor/`, and licensing**: Never edit `vendor/ctb-vendored/` or `vendor/upstream-for-reference/`, never add new dependencies without prior operator approval (version bumps of existing dependencies are fine), never delete license/copyright headers, and require AGPL-3+-compatible licenses with no pre-compiled binaries or runtime dependencies other than kernel and optional display server. Before adding/updating dependencies, patching `vendor/`, or reusing external code, follow [notes/skills/dependencies-and-licensing.md](notes/skills/dependencies-and-licensing.md).
+
+## Standards, Code Design, and Topic Guides
 
 ### Error Handling & Invariants
 - **Judge edge-case error handling carefully (the #1 agent mistake)**: Every case needs judgment, not a mechanical fix; passing tests on ordinary inputs can miss rare failures.
@@ -71,10 +91,7 @@
   - `unwrap_or` (and similar fallbacks) is acceptable only when the fallback behavior is genuine domain logic clearly documented in the function contract, and **requires a comment** explaining *why* it is an acceptable fallback that will not mask a true error. Never "cheat" the `unwrap_or` linter by rewriting an undocumented `.unwrap_or(...)` into an `if let Some` / `else` block.
 - **Control flow**: Prefer `if let Some(...) = ...` over callback chains like `.map(...).unwrap_or_else(...)`, unless callbacks are substantially less verbose.
 
-### Rust Idioms, Lints, and Testing
-- When writing, editing, linting, or testing Rust code, follow [notes/skills/rust-style-guide.md](notes/skills/rust-style-guide.md).
-
-### Code Design, Security, and Licensing
+### Code Design & Security
 - **General design**: Avoid statefulness where possible. Prefer sync code; use async only when needed. Use the newtype pattern whenever it reduces confusion.
 - **Reuse & refactoring**: Reuse existing utilities (especially `ctb_utilities`, such as `utilities::https` for HTTP requests). Refactor or extend existing APIs rather than adding duplicate helpers. When refactoring, do not leave messy or outdated APIs out of concern for callers—clean up the API and update all callers.
 - **Canonical constants**: Keep all constants DRY; do not add aliases or copy them into other modules.
@@ -89,15 +106,14 @@
 - **Security & HTTP**: Never pass secrets as CLI arguments; zeroize secrets and minimize their lifetime and cloning in memory. Avoid returning HTTP 5xx errors if possible, as CDNs may discard their response bodies.
 - **Shell scripts**: Never use `rm -f`, `cp -f`, or similar force flags; check and handle failure cases explicitly.
 
-### Front-End, HTML, and CSS
-- When working on front-end TypeScript/JavaScript, HTML templates, or CSS, skip Cargo builds/tests, use `./lint --quick` to check JS/TS types, never install Node.js packages (`node_modules` must never exist), and follow [notes/skills/front-end.md](notes/skills/front-end.md).
-
-### Document Characters (Dc), `FormatId`, and Codegen
-- When working with Document Characters (Dc), `dcdata` CSVs or codegen, `FormatId`, Dc serialization/projection, `DcMstr`/`DcMstring`, or StageL/StageR routines, follow [notes/skills/dc-and-codegen.md](notes/skills/dc-and-codegen.md) (and strictly obey the append-only graph and Short Dc prior-approval rules).
-- **In-graph first**: Most new logic should go into the graph using EM3 language. The Rust workspace should be responsible for the WASM runtime, native-code substitutes, and platform abstractions to allow I/O; other pieces (renderer, format converters, etc.) are eventually intended to be entirely in EM3 documents in the system graph, and/or to be entered into the graph as Rust source if/when Rust can be transpiled to EM3.
-- **Pinning** is a system by which a document can declare the exact graph state it expects to run at. It is critical that running a document at a given pin with given input always works identically and produces bit-for-bit identical output. The purpose of this is to guarantee that there are never unexpected changes to document execution, and documents remain fully replayable, ensuring full backward compatibility.
+### Language & Domain Guides
+- **Rust idioms, lints, and testing**: When writing, editing, linting, or testing Rust code, follow [notes/skills/rust-style-guide.md](notes/skills/rust-style-guide.md).
+- **Front-end, HTML, and CSS**: When working on front-end TypeScript/JavaScript, HTML templates, or CSS, skip Cargo builds/tests, use `./lint --quick` to check JS/TS types, never install Node.js packages (`node_modules` must never exist), and follow [notes/skills/front-end.md](notes/skills/front-end.md).
+- **Document Characters (Dc), `FormatId`, and codegen**: When working with Document Characters (Dc), `dcdata` CSVs or codegen, `FormatId`, Dc serialization/projection, `DcMstr`/`DcMstring`, or StageL/StageR routines, follow [notes/skills/dc-and-codegen.md](notes/skills/dc-and-codegen.md) (and strictly obey the append-only graph and Short Dc prior-approval rules).
 
 ## Architecture & Workspace Layout
+- **In-graph first**: Most new logic should go into the graph using EM3 language. The Rust workspace should be responsible for the WASM runtime, native-code substitutes, and platform abstractions to allow I/O; other pieces (renderer, format converters, etc.) are eventually intended to be entirely in EM3 documents in the system graph, and/or to be entered into the graph as Rust source if/when Rust can be transpiled to EM3.
+- **Pinning** is a system by which a document can declare the exact graph state it expects to run at. It is critical that running a document at a given pin with given input always works identically and produces bit-for-bit identical output. The purpose of this is to guarantee that there are never unexpected changes to document execution, and documents remain fully replayable, ensuring full backward compatibility.
 - **Multi-process architecture**: The main `ctb-workspace` (`src/workspace/`) process manages application state and spawns subprocesses (`ctb-renderer` in `src/renderer/`, `ctb-io-webui` in `src/io/webui/`, `ctb-storage` in `src/storage/`, etc.) over socket-based IPC (`ctb_utilities`).
 - **Core stack**:
   - Async runtime: `tokio`
@@ -110,35 +126,9 @@
   - All workspace sub-crates live under `src/` (nested multiple levels deep) and must be listed in the root `Cargo.toml`.
   - Cargo package names use `ctb-*` (kebab-case) and Rust crate identifiers use `ctb_*` (snake_case). Each sub-crate's entry `.rs` file uses the crate name minus the `ctb_` prefix (e.g., `ctb_renderer` is in `src/renderer/renderer.rs`, `ctb_storage` is in `src/storage/storage.rs`).
   - Modules use `<module>.rs` alongside a `<module>/` directory for submodules (e.g., `src/storage/user.rs` and `src/storage/user/*.rs`).
+- **Moving a module into a subcrate**: Keep this mechanical: move the files using a tool/script (do not regenerate them), copy and trim `Cargo.toml`, update the package name, replace `mod` with `use`, and register the crate in the root `Cargo.toml`. Ask before doing anything beyond this.
 - **Linux static binary & display invariants**:
   - On Linux `x86` and `x86_64`, the application and installer compile to a single statically linked `musl` binary. Minimize host environment assumptions—bundle assets and link statically rather than expecting system libraries or services.
   - Dynamic linking, `dlopen`, and system libraries on Linux are non-options.
   - Using X11/XWayland when Wayland is available is a non-option: a single statically linked `musl` binary that runs natively on Wayland (on Wayland or Wayland+X11 systems) and X11 (on X11-only systems) is the required target.
-- **Terminology notes**
-  - When talking about a compute quota, call it a compute quota, never "fuel" or other confusing metaphors.
-  - Only use the word "projection" (of a Dc document) to refer to the operation of deserializing a Dc document onto Rust structs, or if discussing a slideshow. Do not introduce it as more general terminology for other operations.
-  - Talking about "executable" Dc documents as if they're different from some other sort of Dc documents is an error. Display and execution are the same operation.
-
-## Task continuity
-
-When working on a task, treat new user messages as additional instructions or feedback
-on the current task—not as a request to end the task—unless the user explicitly says
-“stop,” “cancel,” “pause,” or replaces the task.
-
-If the user asks a question during execution:
-
-1. Answer it briefly.
-2. Apply its implications to the current work.
-3. Continue working toward completing the original task.
-4. Do not end your turn merely because you answered the question.
-
-If feedback reveals the current approach is wrong, revise the approach and continue
-implementation. Do not wait for the user to explicitly say “resume.”
-
-Before concluding, verify that the original requested deliverable is complete.
-
-## Progress updates
-
-Use concise progress updates only when useful. A progress update is not a completion
-message. Do not say or imply that work is finished until the requested changes have
-been implemented and verified.
+  - Runtime dependencies other than kernel and optional display server are not permitted.
