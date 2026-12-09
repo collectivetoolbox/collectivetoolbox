@@ -510,7 +510,11 @@ pub v/b/isStage2OrSr3Path s/sourcePath
 : @dc l8590018225
 pub v/vVoidRes/verifyPsr4Path s/sourcePath s/nsKey
     const s/norm normalizeSlashes /sourcePath.
-    const l/s/exts l/s: ".sl3" ".sli3" ".sr3" ".sri3" }.
+    const l/s/exts
+        l/s:
+            ".generated.sl3" ".generated.sli3" ".generated.sr3"
+            ".generated.sri3" ".sl3" ".sli3" ".sr3" ".sri3"
+        }.
     foreach s/ext: /exts
         const s/suf cat /nsKey /ext.
         if or eq /norm /suf } sHasSuffix /norm cat "//" /suf

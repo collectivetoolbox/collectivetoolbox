@@ -271,6 +271,24 @@ fn main() -> ExitCode {
             }
         }
 
+        match ctb_build_support::dc_codegen::generate_stagel_dc_file_with_pending_csv(
+            &repo_root,
+        ) {
+            Ok(updated) => {
+                if updated {
+                    println!(
+                        "Refreshed stage_1_impls/std/dc.generated.sl3 before @dc ID assignment."
+                    );
+                }
+            }
+            Err(e) => {
+                eprintln!(
+                    "Error refreshing stage_1_impls/std/dc.generated.sl3: {e}"
+                );
+                return ExitCode::FAILURE;
+            }
+        }
+
         match assign_and_update_stagel_dc_ids(&repo_root) {
             Ok(stats) => {
                 if stats.entities_allocated > 0 || stats.files_updated > 0 {
@@ -378,6 +396,22 @@ fn main() -> ExitCode {
         }
         Err(e) => {
             eprintln!("Error generating dcdata/dc.generated.rs: {e}");
+            return ExitCode::FAILURE;
+        }
+    }
+
+    match ctb_build_support::dc_codegen::generate_stagel_dc_file(&repo_root) {
+        Ok(updated) => {
+            if updated {
+                println!(
+                    "Successfully updated stage_1_impls/std/dc.generated.sl3 from system graph."
+                );
+            }
+        }
+        Err(e) => {
+            eprintln!(
+                "Error generating stage_1_impls/std/dc.generated.sl3: {e}"
+            );
             return ExitCode::FAILURE;
         }
     }

@@ -686,4 +686,210 @@ impl BuildGraphIndex {
 
         Ok((import_support, export_support))
     }
+
+    fn decode_string_payload_tokens(
+        &self,
+        payload: &[DcShorthand],
+        sh_begin_lit: DcShorthand,
+        sh_end_lit: DcShorthand,
+        sh_begin_type_def: DcShorthand,
+        sh_end_type_def: DcShorthand,
+        sh_type_string: DcShorthand,
+    ) -> Option<String> {
+        let inner = if payload.len() >= 5
+            && payload.first().copied() == Some(sh_begin_lit)
+            && payload.get(1).copied() == Some(sh_begin_type_def)
+            && payload.get(2).copied() == Some(sh_type_string)
+            && payload.get(3).copied() == Some(sh_end_type_def)
+            && payload.last().copied() == Some(sh_end_lit)
+        {
+            payload.get(4..payload.len().saturating_sub(1))?
+        } else {
+            payload
+        };
+        let mut out = String::new();
+        for &tok in inner {
+            if let Some(s) = self.get_shorthand_string(tok) {
+                out.push_str(s);
+            } else if let DcShorthand::Unicode(cp) = tok
+                && let Some(ch) = char::from_u32(cp)
+            {
+                out.push(ch);
+            } else {
+                return None;
+            }
+        }
+        Some(out)
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Ontology framing tokens are resolved once per query and passed in without allocating a struct"
+    )]
+    fn decode_filepath_node_segments(
+        &self,
+        tokens: &[DcShorthand],
+        sh_begin_fmt_rep: DcShorthand,
+        sh_end_fmt_rep: DcShorthand,
+        sh_filepath_fmt: DcShorthand,
+        sh_filename_fmt: DcShorthand,
+        sh_begin_list: DcShorthand,
+        sh_end_list: DcShorthand,
+        sh_type_inter: DcShorthand,
+        sh_fp_delim: DcShorthand,
+        sh_begin_lit: DcShorthand,
+        sh_end_lit: DcShorthand,
+        sh_begin_type_def: DcShorthand,
+        sh_end_type_def: DcShorthand,
+        sh_type_string: DcShorthand,
+    ) -> Option<Vec<String>> {
+        if tokens.len() < 5
+            || tokens.first().copied() != Some(sh_begin_fmt_rep)
+            || tokens.get(1).copied() != Some(sh_filepath_fmt)
+            || tokens.get(2).copied() != Some(sh_begin_list)
+            || tokens
+                .get(tokens.len().saturating_sub(2))
+                .copied()
+                != Some(sh_end_list)
+            || tokens.last().copied() != Some(sh_end_fmt_rep)
+        {
+            return None;
+        }
+        let inner = tokens.get(3..tokens.len().saturating_sub(2))?;
+        let mut pos = 0usize;
+        if inner.first().copied() == Some(sh_type_inter) {
+            if inner.get(1).copied() != Some(sh_filename_fmt) {
+                return None;
+            }
+            pos = 2;
+            if inner.get(pos).copied() == Some(sh_fp_delim) {
+                pos = pos.saturating_add(1);
+            }
+        }
+        let mut segments = Vec::new();
+        while pos < inner.len() {
+            if inner.get(pos).copied() != Some(sh_begin_fmt_rep)
+                || inner.get(pos.saturating_add(1)).copied()
+                    != Some(sh_filename_fmt)
+            {
+                return None;
+            }
+            let payload_start = pos.saturating_add(2);
+            let mut cursor = payload_start;
+            let mut found_end = None;
+            while let Some(&tok) = inner.get(cursor) {
+                if tok == sh_end_fmt_rep {
+                    found_end = Some(cursor);
+                    break;
+                }
+                cursor = cursor.saturating_add(1);
+            }
+            let payload_end = found_end?;
+            let payload = inner.get(payload_start..payload_end)?;
+            let seg = self.decode_string_payload_tokens(
+                payload,
+                sh_begin_lit,
+                sh_end_lit,
+                sh_begin_type_def,
+                sh_end_type_def,
+                sh_type_string,
+            )?;
+            segments.push(seg);
+            pos = payload_end.saturating_add(1);
+            if inner.get(pos).copied() == Some(sh_fp_delim) {
+                pos = pos.saturating_add(1);
+            }
+        }
+        if segments.is_empty() {
+            None
+        } else {
+            Some(segments)
+        }
+    }
+
+    /// Returns a sorted map of `export_name -> entity_node_id` for all active StageL/StageR
+    /// `pub` entities whose `ProgrammaticIdentifier` is qualified `InContextOf` the `FilePath`
+    /// `ns_segments` (e.g. `&["std", "dc"]`).
+    ///
+    /// # Errors
+    /// Returns an error if required ontology Document Characters are missing from the graph.
+    pub fn stagel_namespace_export_ids(
+        &self,
+        ns_segments: &[&str],
+    ) -> Result<BTreeMap<String, u128>> {
+        let sh_prog_ident = self.require_ident("ProgrammaticIdentifier")?;
+        let sh_in_ctx = self.require_ident("InContextOf")?;
+        let sh_begin_fmt_rep =
+            self.require_ident("BeginFormatRepresentation")?;
+        let sh_end_fmt_rep = self.require_ident("EndFormatRepresentation")?;
+        let sh_filepath_fmt = self.require_ident("FilePath")?;
+        let sh_filename_fmt = self.require_ident("FileName")?;
+        let sh_begin_list = self.require_ident("BeginList")?;
+        let sh_end_list = self.require_ident("EndList")?;
+        let sh_type_inter = self.require_ident("TypeIntersection")?;
+        let sh_fp_delim = self.require_ident("FilePathDelimiter")?;
+        let sh_begin_lit = self.require_ident("BeginLiteral")?;
+        let sh_end_lit = self.require_ident("EndLiteral")?;
+        let sh_begin_type_def = self.require_ident("BeginTypeDef")?;
+        let sh_end_type_def = self.require_ident("EndTypeDef")?;
+        let sh_type_string = self.require_ident("TypeString")?;
+
+        let mut matching_ctx_ids: HashSet<u128> = HashSet::new();
+        for node in &self.active_nodes {
+            if let Some(segs) = self.decode_filepath_node_segments(
+                &node.tokens,
+                sh_begin_fmt_rep,
+                sh_end_fmt_rep,
+                sh_filepath_fmt,
+                sh_filename_fmt,
+                sh_begin_list,
+                sh_end_list,
+                sh_type_inter,
+                sh_fp_delim,
+                sh_begin_lit,
+                sh_end_lit,
+                sh_begin_type_def,
+                sh_end_type_def,
+                sh_type_string,
+            ) && segs.len() == ns_segments.len()
+                && segs.iter().zip(ns_segments.iter()).all(|(a, b)| a == b)
+            {
+                matching_ctx_ids.insert(node.id);
+            }
+        }
+
+        let mut exports: BTreeMap<String, u128> = BTreeMap::new();
+        if matching_ctx_ids.is_empty() {
+            return Ok(exports);
+        }
+
+        for (&(subj, prop), entries) in &self.properties_by_subj_prop {
+            if prop != sh_prog_ident {
+                continue;
+            }
+            let DcShorthand::Long(entity_id) = subj else {
+                continue;
+            };
+            let Some(last) = entries.last() else {
+                continue;
+            };
+            let Some(export_name) = self.get_shorthand_string(last.value)
+            else {
+                continue;
+            };
+            let in_ns = self
+                .direct_objects(sh_in_ctx, DcShorthand::Long(last.has_a_id))
+                .iter()
+                .any(|&obj| {
+                    matches!(obj, DcShorthand::Long(cid) if matching_ctx_ids.contains(&cid))
+                });
+            if in_ns {
+                exports
+                    .entry(export_name.to_owned())
+                    .and_modify(|prev| *prev = (*prev).min(entity_id))
+                    .or_insert(entity_id);
+            }
+        }
+        Ok(exports)
+    }
 }

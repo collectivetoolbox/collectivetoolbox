@@ -17,7 +17,8 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Build-time code generator for `src/formats/dcdata/dc.generated.rs` and
+//! Build-time code generator for `src/formats/dcdata/dc.generated.rs`,
+//! `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3`, and
 //! `src/formats/dcdata/syntax/role.generated.rs` from the system graph in
 //! `assets/data/graph/`.
 
@@ -26,10 +27,10 @@ use crate::graph_index::{
     BuildGraphIndex, BuildSeedEntity,
     resolve_ctbnbdl_framing_dcs_from_graph_dir,
 };
-use crate::license_consts::DEFAULT_AGPL_HEADER;
+use crate::license_consts::{DEFAULT_AGPL_HEADER, STAGEL_AGPL_HEADER};
 use crate::shorthand::DcShorthand;
 use anyhow::{Context, Result, bail, ensure};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -93,6 +94,29 @@ pub fn to_screaming_snake_case(ident: &str) -> String {
     out
 }
 
+/// Converts a `PascalCase`, `camelCase`, or `SCREAMING_SNAKE_CASE` `@ident(...)`
+/// into its underscore-free `camelCase` StageL 3 / StageR 3 `std/dc` constant
+/// identifier (`dcRange`, `dcBeginLiteral`, `dcStartEncapsulationUtf8`).
+#[must_use]
+pub fn to_stagel_dc_const_name(ident: &str) -> String {
+    let screaming = to_screaming_snake_case(ident);
+    let mut out = String::with_capacity(screaming.len().saturating_add(2));
+    out.push_str("dc");
+    for part in screaming.split('_') {
+        if part.is_empty() {
+            continue;
+        }
+        let mut chars = part.chars();
+        if let Some(first) = chars.next() {
+            out.push(first.to_ascii_uppercase());
+            for ch in chars {
+                out.push(ch.to_ascii_lowercase());
+            }
+        }
+    }
+    out
+}
+
 /// Collects all Short Dc records that declare a `ProgrammaticIdentifier` in `index`.
 fn collect_dc_const_records(
     index: &BuildGraphIndex,
@@ -102,6 +126,7 @@ fn collect_dc_const_records(
 
     let mut records = Vec::new();
     let mut seen_idents = HashSet::new();
+    let mut seen_stagel_ci = HashSet::new();
     let mut seen_shorts = HashSet::new();
 
     for short_id in index.all_short_dc_ids()? {
@@ -118,6 +143,12 @@ fn collect_dc_const_records(
         if !seen_idents.insert(const_name.clone()) {
             bail!(
                 "Duplicate @ident(\"{ident}\") (constant {const_name}) on Dc {short_id}"
+            );
+        }
+        let stagel_name = to_stagel_dc_const_name(&ident);
+        if !seen_stagel_ci.insert(stagel_name.to_ascii_lowercase()) {
+            bail!(
+                "Case-insensitive StageL std/dc constant collision '{stagel_name}' on Dc {short_id}"
             );
         }
         if !seen_shorts.insert(short_id) {
@@ -346,6 +377,240 @@ pub fn generate_dc_file(base_dir: &Path) -> Result<bool> {
     fs::write(&out_file, code)
         .with_context(|| format!("Failed to write {}", out_file.display()))?;
     Ok(true)
+}
+
+const MAX_STAGEL_LINE_COLS: usize = 70;
+const MAX_STAGEL_COMMENT_BODY_COLS: usize = 68;
+
+fn push_wrapped_stagel_comment(text: &str, out: &mut String) {
+    let normalized = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if normalized.is_empty() {
+        return;
+    }
+    let mut current_line = String::new();
+    let mut current_cols = 0usize;
+    for word in normalized.split(' ') {
+        let word_cols = word.chars().count();
+        if current_cols == 0 {
+            if word_cols <= MAX_STAGEL_COMMENT_BODY_COLS {
+                current_line.push_str(word);
+                current_cols = word_cols;
+            } else {
+                for ch in word.chars() {
+                    if current_cols >= MAX_STAGEL_COMMENT_BODY_COLS {
+                        out.push_str(": ");
+                        out.push_str(&current_line);
+                        out.push('\n');
+                        current_line.clear();
+                        current_cols = 0;
+                    }
+                    current_line.push(ch);
+                    current_cols = current_cols.saturating_add(1);
+                }
+            }
+        } else if current_cols.saturating_add(1).saturating_add(word_cols)
+            <= MAX_STAGEL_COMMENT_BODY_COLS
+        {
+            current_line.push(' ');
+            current_line.push_str(word);
+            current_cols =
+                current_cols.saturating_add(1).saturating_add(word_cols);
+        } else {
+            out.push_str(": ");
+            out.push_str(&current_line);
+            out.push('\n');
+            current_line.clear();
+            current_cols = 0;
+            if word_cols <= MAX_STAGEL_COMMENT_BODY_COLS {
+                current_line.push_str(word);
+                current_cols = word_cols;
+            } else {
+                for ch in word.chars() {
+                    if current_cols >= MAX_STAGEL_COMMENT_BODY_COLS {
+                        out.push_str(": ");
+                        out.push_str(&current_line);
+                        out.push('\n');
+                        current_line.clear();
+                        current_cols = 0;
+                    }
+                    current_line.push(ch);
+                    current_cols = current_cols.saturating_add(1);
+                }
+            }
+        }
+    }
+    if !current_line.is_empty() {
+        out.push_str(": ");
+        out.push_str(&current_line);
+        out.push('\n');
+    }
+}
+
+fn format_stagel_dc_code_from_records(
+    records: &[DcConstRecord],
+    export_ids: &BTreeMap<String, u128>,
+) -> Result<String> {
+    let mut out = String::new();
+    out.push_str(STAGEL_AGPL_HEADER);
+    out.push_str("\n\n");
+    out.push_str(": Generated Document Character (`dcVal` / `dc`) constants.\n");
+    out.push_str(
+        ": @generated by ctb-build-support::dc_codegen from the system graph.\n",
+    );
+    out.push_str(": Do not edit by hand.\n");
+    out.push_str("ns std/dc.\n");
+    out.push_str("use std/dctf: dcVal }.\n");
+
+    for rec in records {
+        out.push('\n');
+        let const_name = to_stagel_dc_const_name(&rec.ident);
+        let doc_base = if rec.description.is_empty() {
+            &rec.name
+        } else {
+            &rec.description
+        };
+        let comment = format!("{doc_base} (Dc {}).", rec.short_id);
+        push_wrapped_stagel_comment(&comment, &mut out);
+
+        if let Some(&entity_id) = export_ids.get(&const_name) {
+            out.push_str(&format!(": @dc l{entity_id}\n"));
+        }
+
+        let gid = DcShorthand::Short(rec.short_id).to_global_id()?;
+        let head = format!("pub dcVal/{const_name}");
+        ensure!(
+            head.chars().count() <= MAX_STAGEL_LINE_COLS,
+            "StageL std/dc constant header '{head}' exceeds {MAX_STAGEL_LINE_COLS} columns"
+        );
+        let val = format!("structNew dcVal: u64:{gid} u64:0 }}");
+        let single_cols = head
+            .chars()
+            .count()
+            .saturating_add(1)
+            .saturating_add(val.chars().count())
+            .saturating_add(1);
+        if single_cols <= MAX_STAGEL_LINE_COLS {
+            out.push_str(&head);
+            out.push(' ');
+            out.push_str(&val);
+            out.push_str(".\n");
+        } else {
+            out.push_str(&head);
+            out.push_str("\n    ");
+            out.push_str(&val);
+            out.push_str(".\n");
+        }
+    }
+
+    Ok(out)
+}
+
+/// Generates the contents of `stage_1_impls/std/dc.generated.sl3` from a pre-built
+/// [`BuildGraphIndex`].
+///
+/// # Errors
+/// Returns an error if the graph is missing required ontology Dcs or contains invalid identifiers.
+pub fn generate_stagel_dc_code_from_index(
+    index: &BuildGraphIndex,
+) -> Result<String> {
+    let records = collect_dc_const_records(index)?;
+    let export_ids = index.stagel_namespace_export_ids(&["std", "dc"])?;
+    format_stagel_dc_code_from_records(&records, &export_ids)
+}
+
+/// Generates the contents of `stage_1_impls/std/dc.generated.sl3` strictly from the
+/// active system graph in `graph_dir` (preserving all `: @dc l<id>` entity anchors).
+///
+/// # Errors
+/// Returns an error if `graph_dir` cannot be read or contains invalid data.
+pub fn generate_stagel_dc_code(graph_dir: &Path) -> Result<String> {
+    let index = BuildGraphIndex::from_graph_dir(graph_dir)?;
+    generate_stagel_dc_code_from_index(&index)
+}
+
+/// Generates the contents of `stage_1_impls/std/dc.generated.sl3` from `graph_dir`
+/// plus any newly assigned `@ident(...)` entries in `categories/*.csv` so
+/// `validate-data-tables --write` allocates their `: @dc l<id>` entities in one pass.
+///
+/// # Errors
+/// Returns an error if reading `graph_dir` or `categories/*.csv` fails.
+pub fn generate_stagel_dc_code_with_pending_csv(
+    graph_dir: &Path,
+) -> Result<String> {
+    let index = BuildGraphIndex::from_graph_dir(graph_dir)?;
+    let mut records = collect_dc_const_records(&index)?;
+    if let Ok(repo_root) = crate::find_repository_root_from(graph_dir) {
+        let categories_dir = repo_root
+            .join("src")
+            .join("formats")
+            .join("dcdata")
+            .join("data-src")
+            .join("categories");
+        collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
+    }
+    let export_ids = index.stagel_namespace_export_ids(&["std", "dc"])?;
+    format_stagel_dc_code_from_records(&records, &export_ids)
+}
+
+fn write_stagel_dc_file_inner(
+    base_dir: &Path,
+    include_pending_csv: bool,
+) -> Result<bool> {
+    let repo_root = crate::find_repository_root_from(base_dir)?;
+    let graph_dir = repo_root.join("assets").join("data").join("graph");
+    let out_file = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("stage_1_impls")
+        .join("std")
+        .join("dc.generated.sl3");
+
+    ensure!(
+        graph_dir.is_dir(),
+        "Could not locate system graph directory at {}",
+        graph_dir.display()
+    );
+
+    let code = if include_pending_csv {
+        generate_stagel_dc_code_with_pending_csv(&graph_dir)?
+    } else {
+        generate_stagel_dc_code(&graph_dir)?
+    };
+
+    if let Ok(existing) = fs::read_to_string(&out_file)
+        && existing == code
+    {
+        return Ok(false);
+    }
+
+    fs::write(&out_file, code)
+        .with_context(|| format!("Failed to write {}", out_file.display()))?;
+    Ok(true)
+}
+
+/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` from
+/// `assets/data/graph/` if its contents have changed.
+///
+/// # Errors
+/// Returns an error if reading the system graph or writing the generated file fails.
+pub fn generate_stagel_dc_file(base_dir: &Path) -> Result<bool> {
+    write_stagel_dc_file_inner(base_dir, false)
+}
+
+/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` from
+/// `assets/data/graph/` plus pending `categories/*.csv` `@ident(...)` declarations.
+///
+/// # Errors
+/// Returns an error if reading the system graph, reading CSVs, or writing fails.
+pub fn generate_stagel_dc_file_with_pending_csv(
+    base_dir: &Path,
+) -> Result<bool> {
+    write_stagel_dc_file_inner(base_dir, true)
 }
 
 /// Formats a sorted set of `u32` short IDs into a compact Rust pattern (e.g. `127..=190 | 195`).
@@ -669,6 +934,12 @@ mod tests {
         assert_eq!(to_screaming_snake_case("LangSay"), "LANG_SAY");
         assert_eq!(to_screaming_snake_case("LongDc"), "LONG_DC");
         assert_eq!(to_screaming_snake_case("ALREADY_UPPER"), "ALREADY_UPPER");
+        assert_eq!(to_stagel_dc_const_name("BeginNumber"), "dcBeginNumber");
+        assert_eq!(
+            to_stagel_dc_const_name("StartEncapsulationUtf8"),
+            "dcStartEncapsulationUtf8"
+        );
+        assert_eq!(to_stagel_dc_const_name("ALREADY_UPPER"), "dcAlreadyUpper");
     }
 
     fn shared_test_graph_index() -> &'static BuildGraphIndex {
@@ -696,6 +967,47 @@ mod tests {
         ));
         assert!(code.contains("pub fn short_to_long_dc("));
         assert!(code.contains("pub fn long_to_short_dc("));
+    }
+
+    #[test]
+    fn test_generate_stagel_dc_code_succeeds_and_wraps_70_cols() {
+        let index = shared_test_graph_index();
+        let export_ids = index.stagel_namespace_export_ids(&["std", "dc"]).unwrap();
+        let records = collect_dc_const_records(index).unwrap();
+        assert_eq!(
+            export_ids.len(),
+            records.len(),
+            "All std/dc @ident constants must resolve their allocated : @dc l<id> entity IDs from BuildGraphIndex"
+        );
+        assert_eq!(export_ids.get("dcRange").copied(), Some(8_590_029_676));
+        let code = generate_stagel_dc_code_from_index(index).unwrap();
+        assert!(code.contains("ns std/dc.\n"));
+        assert!(code.contains(": @dc l8590029676\n"));
+        assert!(
+            code.contains(
+                "pub dcVal/dcRange structNew dcVal: u64:1114116 u64:0 }.\n"
+            )
+        );
+        assert!(
+            code.contains(
+                "pub dcVal/dcBeginLiteral structNew dcVal: u64:1114372 u64:0 }.\n"
+            )
+        );
+        for (line_idx, line) in code.lines().enumerate() {
+            assert!(
+                line.chars().count() <= 70,
+                "Generated dc.generated.sl3 line {} exceeds 70 cols ({}): {line}",
+                line_idx + 1,
+                line.chars().count()
+            );
+            if !line.starts_with(':') {
+                assert!(
+                    !line.contains('_'),
+                    "Non-comment line {} contains underscore: {line}",
+                    line_idx + 1
+                );
+            }
+        }
     }
 
     #[test]

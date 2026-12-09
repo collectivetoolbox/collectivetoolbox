@@ -30,10 +30,25 @@ pub(crate) use ctb_utilities::*;
 fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=../../../assets/data/graph");
     println!("cargo:rerun-if-changed=dc.generated.rs");
+    println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/dc.generated.sl3");
     println!("cargo:rerun-if-changed=syntax/role.generated.rs");
 
     let repo_root = ctb_build_support::find_repository_root()?;
     ctb_build_support::dc_codegen::generate_dc_file(&repo_root)?;
+    if repo_root
+        .join("assets/data/graph")
+        .is_dir()
+    {
+        let index = ctb_build_support::graph_index::BuildGraphIndex::from_repo_root(
+            &repo_root,
+        )?;
+        if !index
+            .stagel_namespace_export_ids(&["std", "dc"])?
+            .is_empty()
+        {
+            ctb_build_support::dc_codegen::generate_stagel_dc_file(&repo_root)?;
+        }
+    }
     ctb_build_support::dc_codegen::generate_role_file(&repo_root)?;
     Ok(())
 }

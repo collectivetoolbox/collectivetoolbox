@@ -364,7 +364,9 @@ fn parse_validate_and_test_stagel_files(
         }
         let expected_ns = f
             .psr4_rel_path
-            .strip_suffix(".sl3")
+            .strip_suffix(".generated.sl3")
+            .or_else(|| f.psr4_rel_path.strip_suffix(".generated.sr3"))
+            .or_else(|| f.psr4_rel_path.strip_suffix(".sl3"))
             .or_else(|| f.psr4_rel_path.strip_suffix(".sr3"))
             .with_context(|| {
                 format!("Expected .sl3 or .sr3 suffix on '{}'", f.repo_rel_path)

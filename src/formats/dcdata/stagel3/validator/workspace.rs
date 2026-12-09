@@ -325,7 +325,18 @@ pub(crate) fn is_stagel_internal_name(name: &str) -> bool {
 /// Verifies that `source_path` matches the PSR-4 `ns_key` suffix.
 pub(crate) fn verify_psr4_path(source_path: &str, ns_key: &str) -> Result<()> {
     let norm = source_path.replace('\\', "/");
-    let matched = [".sl3", ".sli3", ".sr3", ".sri3"].iter().any(|ext| {
+    let matched = [
+        ".generated.sl3",
+        ".generated.sli3",
+        ".generated.sr3",
+        ".generated.sri3",
+        ".sl3",
+        ".sli3",
+        ".sr3",
+        ".sri3",
+    ]
+    .iter()
+    .any(|ext| {
         let expected_suffix = format!("{ns_key}{ext}");
         norm == expected_suffix
             || norm.ends_with(&format!("/{expected_suffix}"))
