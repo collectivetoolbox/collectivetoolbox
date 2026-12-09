@@ -110,32 +110,136 @@ impl BootstrapKernelVersion {
     }
 
     /// Verifies that the decoded WebAssembly `(prefix_opt, subopcode)` is permitted
-    /// under this bootstrap kernel version.
+    /// under this bootstrap kernel version using the fail-closed `@deterministic()`
+    /// allowlist generated from DcData (`DcRole::DeterministicWasmToken`).
     ///
-    /// In [`BootstrapKernelVersion::V1`], the `0xFB` GC opcode page (`Dc 903`..`Dc 1158`),
-    /// exception-handling instructions (`0x08` `throw`, `0x0A` `throw_ref`, `0x1F` `try_table`),
-    /// and `0xFD` Relaxed SIMD (`subopcode >= 256`, `Dc 1671`..`Dc 1926`) are explicitly gated.
+    /// In [`BootstrapKernelVersion::V1`], only `.WASM*` opcodes explicitly tagged
+    /// `@deterministic()` in `categories/wasm.csv` are permitted; all floating-point
+    /// instructions (`f32.*`, `f64.*`, `trunc_f*`, `trunc_sat_f*`, `convert_*`,
+    /// `demote/promote/reinterpret`, `f32x4.*`, `f64x2.*`), `0xFD` Relaxed SIMD
+    /// (`Dc 1671`..`Dc 1926`, including `relaxed_swizzle`), `0xFB` GC (`Dc 903`..`Dc 1158`),
+    /// exception-handling (`0x08`, `0x0A`, `0x1F`), reserved slots, and any future
+    /// untagged opcodes are rejected by default.
     ///
     /// # Errors
-    /// Returns an error if the opcode belongs to a gated proposal page in `self`.
+    /// Returns an error if the opcode is not in the deterministic WASM allowlist for `self`.
     pub fn ensure_wasm_opcode_supported(
         self,
         prefix_opt: Option<u8>,
         subopcode: u32,
     ) -> Result<()> {
+        self.ensure_wasm_opcode_supported_with_resolver(
+            prefix_opt, subopcode, None,
+        )
+    }
+
+    /// Verifies that the decoded WebAssembly `(prefix_opt, subopcode)` is permitted
+    /// under this bootstrap kernel version against `resolver` (when provided) or the
+    /// compiled `DcRole::DeterministicWasmToken` table.
+    ///
+    /// # Errors
+    /// Returns an error if the opcode is not in the deterministic WASM allowlist.
+    pub fn ensure_wasm_opcode_supported_with_resolver(
+        self,
+        prefix_opt: Option<u8>,
+        subopcode: u32,
+        resolver: Option<&dyn SyntaxRuleResolver>,
+    ) -> Result<()> {
+        use ctb_formats_dcdata::dc::{
+            DC_WASM_FB_START, DC_WASM_FC_START, DC_WASM_FD_PAGE0_START,
+            DC_WASM_START, DcChar,
+        };
+        use ctb_formats_dcdata::syntax::DcRole;
+
         match self {
-            Self::V1 => match (prefix_opt, subopcode) {
-                (Some(0xFB), _) => bail!(
-                    "WASM 0xFB GC opcode page (subopcode {subopcode:#x}) is gated and unsupported in BootstrapKernelVersion::V1"
-                ),
-                (Some(0xFD), sub) if sub >= 256 => bail!(
-                    "WASM 0xFD Relaxed SIMD opcode page (subopcode {sub:#x}) is gated and unsupported in BootstrapKernelVersion::V1"
-                ),
-                (None, 0x08 | 0x0A | 0x1F) => bail!(
-                    "WASM exception-handling opcode {subopcode:#04x} is gated and unsupported in BootstrapKernelVersion::V1"
-                ),
-                _ => Ok(()),
-            },
+            Self::V1 => {
+                match (prefix_opt, subopcode) {
+                    (Some(0xFB), _) => bail!(
+                        "WASM 0xFB GC opcode page (subopcode {subopcode:#x}) is gated and unsupported in BootstrapKernelVersion::V1"
+                    ),
+                    (Some(0xFD), sub) if sub >= 256 => bail!(
+                        "WASM 0xFD Relaxed SIMD opcode page (subopcode {sub:#x}) is gated and unsupported in BootstrapKernelVersion::V1"
+                    ),
+                    (None, 0x08 | 0x0A | 0x1F) => bail!(
+                        "WASM exception-handling opcode {subopcode:#04x} is gated and unsupported in BootstrapKernelVersion::V1"
+                    ),
+                    _ => {}
+                }
+                let dc_u128 = match (prefix_opt, subopcode) {
+                    (None, sub) if sub < 256 => {
+                        DC_WASM_START.to_u128().saturating_add(u128::from(sub))
+                    }
+                    (Some(0xFB), sub) if sub < 256 => DC_WASM_FB_START
+                        .to_u128()
+                        .saturating_add(u128::from(sub)),
+                    (Some(0xFC), sub) if sub < 256 => DC_WASM_FC_START
+                        .to_u128()
+                        .saturating_add(u128::from(sub)),
+                    (Some(0xFD), sub) if sub < 512 => DC_WASM_FD_PAGE0_START
+                        .to_u128()
+                        .saturating_add(u128::from(sub)),
+                    (Some(pref), sub) => bail!(
+                        "Unsupported WebAssembly opcode prefix {pref:#04x} subopcode {sub:#x} in BootstrapKernelVersion::V1"
+                    ),
+                    (None, sub) => bail!(
+                        "Out-of-range WebAssembly single-byte opcode {sub:#x} in BootstrapKernelVersion::V1"
+                    ),
+                };
+                let is_det = if let Some(res) = resolver {
+                    res.token_fills_role(dc_u128, DcRole::DeterministicWasmToken)
+                } else {
+                    DcRole::DeterministicWasmToken.matches_canonical(dc_u128)
+                };
+                ensure!(
+                    is_det,
+                    "Non-deterministic or untagged WebAssembly opcode ({}) is prohibited in BootstrapKernelVersion::V1",
+                    DcChar::from_u128(dc_u128)
+                );
+                Ok(())
+            }
+        }
+    }
+
+    /// Verifies that a raw WebAssembly binary `valtype` byte (`0x7F` `i32`, `0x7E` `i64`,
+    /// `0x7B` `v128`, `0x70` `funcref`, `0x6F` `externref`) is permitted under `self`,
+    /// rejecting non-deterministic floating-point value types (`0x7D` `f32`, `0x7C` `f64`)
+    /// via the DcData `@deterministic()` format allowlist (`DcRole::DeterministicWasmToken`).
+    ///
+    /// # Errors
+    /// Returns an error if `valtype_byte` is a floating-point or unrecognized WebAssembly value type.
+    pub fn ensure_wasm_valtype_byte_supported(
+        self,
+        valtype_byte: u8,
+    ) -> Result<()> {
+        use ctb_formats_dcdata::syntax::DcRole;
+        use ctb_formats_utilities::FormatId;
+
+        match self {
+            Self::V1 => {
+                let fmt_opt = match valtype_byte {
+                    0x7F => Some(FormatId::I32),
+                    0x7E => Some(FormatId::I64),
+                    0x7D => Some(FormatId::Float),
+                    0x7C => Some(FormatId::FloatIeee754),
+                    0x7B => Some(FormatId::I128),
+                    0x70 | 0x6F => None,
+                    other => bail!(
+                        "Unsupported WebAssembly value type byte {other:#04x} in BootstrapKernelVersion::V1"
+                    ),
+                };
+                if let Some(fid) = fmt_opt {
+                    let dc_id = fid.dc_id().context(
+                        "WebAssembly value-type FormatId missing global Dc ID",
+                    )?;
+                    ensure!(
+                        DcRole::DeterministicWasmToken.matches_canonical(dc_id),
+                        "Non-deterministic WebAssembly value type {} ({}, byte {valtype_byte:#04x}) is prohibited in BootstrapKernelVersion::V1",
+                        fid.shorthand(),
+                        fid.ident()
+                    );
+                }
+                Ok(())
+            }
         }
     }
 }

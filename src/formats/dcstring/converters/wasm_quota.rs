@@ -38,7 +38,7 @@ use std::sync::{Arc, Mutex};
 use anyhow::anyhow;
 use ctb_formats_dcdata::tinywasm::types::{
     ConstInstruction, DataKind, ElementItem, ExternalKind, FuncType, Global,
-    Import, ImportKind, Instruction, MemoryArch, TinyWasmModule,
+    Import, ImportKind, Instruction, MemoryArch, TinyWasmModule, ValType,
 };
 
 use crate::BootstrapKernelVersion;
@@ -576,15 +576,25 @@ pub(crate) fn read_memarg(bytes: &[u8], pos: &mut usize) -> Result<(u32, u32)> {
 }
 
 fn skip_blocktype(bytes: &[u8], pos: &mut usize) -> Result<()> {
-    let b = read_byte(bytes, pos)?;
-    if (b & 0x80) != 0 {
-        // Multi-byte signed s33 type index
-        skip_leb(bytes, pos, 4)?;
-    } else if b == 0x63 || b == 0x64 {
-        // Typed nullable/non-nullable reference `(ref null ht)` / `(ref ht)`
-        skip_leb(bytes, pos, 5)?;
+    match read_blocktype(bytes, pos)? {
+        WasmBlockType::Empty | WasmBlockType::TypeIdx(_) => Ok(()),
+        WasmBlockType::ValType(vt) => {
+            BootstrapKernelVersion::V1.ensure_wasm_valtype_byte_supported(vt)
+        }
     }
-    Ok(())
+}
+
+fn ensure_tinywasm_valtype_deterministic(vt: ValType) -> Result<()> {
+    let byte = match vt {
+        ValType::I32 => 0x7F,
+        ValType::I64 => 0x7E,
+        ValType::F32 => 0x7D,
+        ValType::F64 => 0x7C,
+        ValType::V128 => 0x7B,
+        ValType::RefFunc => 0x70,
+        ValType::RefExtern => 0x6F,
+    };
+    BootstrapKernelVersion::V1.ensure_wasm_valtype_byte_supported(byte)
 }
 
 fn skip_memarg(bytes: &[u8], pos: &mut usize) -> Result<()> {
@@ -1090,6 +1100,7 @@ fn instrument_function_body(
     for _ in 0..num_local_runs {
         let count = read_uleb_u32(body_bytes, &mut pos)?;
         let vt = read_byte(body_bytes, &mut pos)?;
+        BootstrapKernelVersion::V1.ensure_wasm_valtype_byte_supported(vt)?;
         total_locals = total_locals
             .checked_add(count)
             .context("WASM function local count overflow")?;
@@ -1181,6 +1192,8 @@ fn instrument_function_body(
         // `0xFC` prefix instructions
         if opcode == 0xFC {
             let subop = read_uleb_u32(body_bytes, &mut pos)?;
+            BootstrapKernelVersion::V1
+                .ensure_wasm_opcode_supported(Some(0xFC), subop)?;
             match subop {
                 0..=7 => {
                     if planner.before_ordinary_op() {
@@ -1764,6 +1777,26 @@ pub fn instrument_wasm_module_bytes(
         parsed_uninstrumented.imports.is_empty(),
         "WebAssembly host imports are not supported"
     );
+    for ft in &parsed_uninstrumented.func_types {
+        for &vt in ft.params.iter().chain(ft.results.iter()) {
+            ensure_tinywasm_valtype_deterministic(vt)?;
+        }
+    }
+    for glob in &parsed_uninstrumented.globals {
+        ensure_tinywasm_valtype_deterministic(glob.ty.ty)?;
+        ensure!(
+            !matches!(
+                glob.init,
+                ConstInstruction::F32Const(_) | ConstInstruction::F64Const(_)
+            ),
+            "Non-deterministic floating-point global initializer is prohibited in BootstrapKernelVersion::V1"
+        );
+    }
+    for func in &parsed_uninstrumented.funcs {
+        for &vt in func.ty.params.iter().chain(func.ty.results.iter()) {
+            ensure_tinywasm_valtype_deterministic(vt)?;
+        }
+    }
     ensure!(
         parsed_uninstrumented
             .memory_types

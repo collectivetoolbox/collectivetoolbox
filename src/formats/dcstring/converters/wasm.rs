@@ -598,6 +598,12 @@ fn map_format_token_to_valtype(
     let Some(fid) = FormatId::from_dc_id(canonical) else {
         bail!("Token {tok} is not a recognized WebAssembly value type format");
     };
+    ensure!(
+        resolver.token_fills_role(tok.to_u128(), DcRole::DeterministicWasmToken),
+        "Format {} ({}) is not permitted as a deterministic WebAssembly value type (missing @deterministic() in DcData)",
+        fid.shorthand(),
+        fid.ident()
+    );
     match fid {
         FormatId::I32
         | FormatId::U32
@@ -612,11 +618,9 @@ fn map_format_token_to_valtype(
         | FormatId::Positive
         | FormatId::Negative => Ok(WASM_VALTYPE_I32),
         FormatId::I64 | FormatId::U64 => Ok(WASM_VALTYPE_I64),
-        FormatId::Float => Ok(WASM_VALTYPE_F32),
-        FormatId::FloatIeee754 => Ok(WASM_VALTYPE_F64),
         FormatId::I128 | FormatId::U128 => Ok(WASM_VALTYPE_V128),
         other => bail!(
-            "Format {} ({}) does not map to a WebAssembly value type",
+            "Format {} ({}) does not map to a deterministic WebAssembly value type",
             other.shorthand(),
             other.ident()
         ),
@@ -846,7 +850,11 @@ fn assemble_instruction_sequence(
         );
         if enforce_kernel_v1_gate {
             BootstrapKernelVersion::V1
-                .ensure_wasm_opcode_supported(prefix_opt, subopcode)?;
+                .ensure_wasm_opcode_supported_with_resolver(
+                    prefix_opt,
+                    subopcode,
+                    Some(cursor.resolver),
+                )?;
         }
 
         // Emit opcode byte(s)
@@ -1803,6 +1811,148 @@ pub fn dcmstring_to_wasm_with_resolver(
     dcstring_to_wasm_with_resolver(&dc_str, resolver)
 }
 
+fn validate_lowered_wasm_document_tokens(
+    tokens: &[DcChar],
+    routine_layout: &RoutineHeaderLayout,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<()> {
+    use ctb_storage_minimal::global_graph_layout::{
+        SYSTEM_REGION_END, SYSTEM_REGION_START,
+        unsupported_graph_block_description,
+    };
+
+    let mut idx = 0usize;
+    while let Some(&tok) = tokens.get(idx) {
+        let gid = tok.to_u128();
+        if let Some(block_desc) = unsupported_graph_block_description(gid) {
+            bail!(
+                "Unsupported graph block reference {tok} ({block_desc}) in WASM-lowered document"
+            );
+        }
+        if resolver.token_fills_role(gid, DcRole::BeginSingleLineComment)
+            || resolver
+                .token_fills_role(gid, DcRole::BeginSingleLineCommentNewLine)
+        {
+            idx = idx.saturating_add(1);
+            while let Some(&inner) = tokens.get(idx) {
+                let inner_gid = inner.to_u128();
+                if let Some(block_desc) =
+                    unsupported_graph_block_description(inner_gid)
+                {
+                    bail!(
+                        "Unsupported graph block reference {inner} ({block_desc}) inside comment in WASM-lowered document"
+                    );
+                }
+                if resolver.token_fills_role(inner_gid, DcRole::Escape) {
+                    idx = idx.saturating_add(2);
+                    continue;
+                }
+                idx = idx.saturating_add(1);
+                if resolver
+                    .token_fills_role(inner_gid, DcRole::EndSingleLineComment)
+                {
+                    break;
+                }
+            }
+            continue;
+        }
+        if resolver.token_fills_role(gid, DcRole::BeginBlockComment)
+            || resolver.token_fills_role(gid, DcRole::BeginBlockCommentNewLine)
+        {
+            let mut depth = 1usize;
+            idx = idx.saturating_add(1);
+            while depth > 0 {
+                let Some(&inner) = tokens.get(idx) else {
+                    break;
+                };
+                let inner_gid = inner.to_u128();
+                if let Some(block_desc) =
+                    unsupported_graph_block_description(inner_gid)
+                {
+                    bail!(
+                        "Unsupported graph block reference {inner} ({block_desc}) inside comment in WASM-lowered document"
+                    );
+                }
+                if resolver.token_fills_role(inner_gid, DcRole::Escape) {
+                    idx = idx.saturating_add(2);
+                    continue;
+                }
+                idx = idx.saturating_add(1);
+                if resolver
+                    .token_fills_role(inner_gid, DcRole::BeginBlockComment)
+                    || resolver.token_fills_role(
+                        inner_gid,
+                        DcRole::BeginBlockCommentNewLine,
+                    )
+                {
+                    depth = depth.saturating_add(1);
+                } else if resolver
+                    .token_fills_role(inner_gid, DcRole::EndBlockComment)
+                {
+                    depth = depth.saturating_sub(1);
+                }
+            }
+            continue;
+        }
+        if resolver.token_fills_role(gid, DcRole::StartEncapsulationBinary) {
+            let mut depth = 1usize;
+            idx = idx.saturating_add(1);
+            while depth > 0 {
+                let Some(&inner) = tokens.get(idx) else {
+                    break;
+                };
+                let inner_gid = inner.to_u128();
+                if let Some(block_desc) =
+                    unsupported_graph_block_description(inner_gid)
+                {
+                    bail!(
+                        "Unsupported graph block reference {inner} ({block_desc}) inside binary encapsulation in WASM-lowered document"
+                    );
+                }
+                if resolver.token_fills_role(inner_gid, DcRole::Escape) {
+                    idx = idx.saturating_add(2);
+                    continue;
+                }
+                idx = idx.saturating_add(1);
+                if resolver.token_fills_role(
+                    inner_gid,
+                    DcRole::StartEncapsulationBinary,
+                ) {
+                    depth = depth.saturating_add(1);
+                } else if resolver
+                    .token_fills_role(inner_gid, DcRole::EndEncapsulationBinary)
+                {
+                    depth = depth.saturating_sub(1);
+                }
+            }
+            continue;
+        }
+
+        let is_unicode = gid <= 0x10_FFFF;
+        let is_system_node =
+            (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&gid);
+        let is_allowed_role =
+            resolver.token_fills_role(gid, DcRole::AllowedWasmDocumentToken);
+        let is_routine_grammar_hdr = routine_layout
+            .prefix_tokens
+            .iter()
+            .chain(routine_layout.post_sig_tokens.iter())
+            .any(|hdr| {
+                hdr.token == tok
+                    || resolver.is_equivalent_to(gid, hdr.token.to_u128())
+            });
+        ensure!(
+            is_unicode
+                || is_system_node
+                || is_allowed_role
+                || is_routine_grammar_hdr,
+            "Disallowed or non-deterministic Document Character {tok} in WASM-lowered document (only @deterministic() WASM/format Dcs and allow-listed WASM structural/capability Dcs are permitted)"
+        );
+        idx = idx.saturating_add(1);
+    }
+    Ok(())
+}
+
 /// Converts a [`DcStr`] containing a Dc-WASM program or `wasm_routine` into a standard
 /// binary `.wasm` module using the default system graph syntax resolver.
 ///
@@ -1889,6 +2039,11 @@ pub fn dcstring_to_wasm_with_resolver(
 
     let routine_layout = extract_routine_header_layout(active_resolver)?;
     let tokens: Vec<DcChar> = expanded_doc.chars().collect();
+    validate_lowered_wasm_document_tokens(
+        &tokens,
+        &routine_layout,
+        active_resolver,
+    )?;
     let unwrapped_tokens =
         if let (Some(&first_tok), Some(&second_tok), Some(&last_tok)) =
             (tokens.first(), tokens.get(1), tokens.last())
@@ -6151,6 +6306,39 @@ fn strip_nested_wasm_program_delimiters<'a>(
     tokens
 }
 
+fn is_non_helper_wasm_stream_token(
+    gid: u128,
+    resolver: &dyn SyntaxRuleResolver,
+) -> bool {
+    if resolver.token_fills_role(gid, DcRole::RequestHostCapabilityOp) {
+        return false;
+    }
+    if resolver.token_fills_role(gid, DcRole::DeterministicWasmToken)
+        || resolver.matches_script(".WASM", gid)
+    {
+        return true;
+    }
+    [
+        DcRole::LangSay,
+        DcRole::BeginLiteral,
+        DcRole::LangAssign,
+        DcRole::ReferenceNamedObject,
+        DcRole::RoutineInvocation,
+        DcRole::LangInvoke,
+        DcRole::ReferenceBoundValue,
+        DcRole::EnterIdentifierScope,
+        DcRole::HasA,
+        DcRole::IsEqualTo,
+        DcRole::HasValue,
+        DcRole::EvaluateValueAsAtom,
+        DcRole::DistributeStatementOverEach,
+        DcRole::DcDocumentExecutionKernel,
+        DcRole::CollectiveToolboxWorkspace,
+    ]
+    .into_iter()
+    .any(|role| resolver.token_fills_role(gid, role))
+}
+
 fn expand_graph_wasm_shorthands(
     shorthands: &[ctb_storage_minimal::shorthand::DcShorthand],
     resolver: &dyn SyntaxRuleResolver,
@@ -6288,24 +6476,7 @@ fn expand_graph_wasm_shorthands(
             continue;
         }
         if matches!(sh, DcShorthand::Short(_) | DcShorthand::Format(_))
-            && !matches!(
-                sh,
-                DcShorthand::Short(
-                    256 | 260
-                        | 268
-                        | 276
-                        | 279
-                        | 307
-                        | 540
-                        | 541
-                        | 584
-                        | 585
-                        | 610
-                        | 616
-                        | 638
-                        | 647..=1937
-                )
-            )
+            && !is_non_helper_wasm_stream_token(gid, resolver)
         {
             if let Some(sg) = resolver.seed_graph() {
                 if let Some((opt_node_id, helper_tokens)) =
@@ -10317,19 +10488,19 @@ mod tests {
             }));
         }
 
-        // 4. Numeric edge cases (`i64.rotl`, `i32.trunc_sat_f64_s` on NaN / +Inf / -Inf):
+        // 4. Deterministic integer numeric edge cases (`i64.rotl`, `i64.rotr`, `i32.clz`, `i32.popcnt`):
         //    Stores:
         //      mem[32] = i32.wrap_i64(i64.rotl(0x8000_0000_0000_0001, 1)) == 3
-        //      mem[36] = i32.trunc_sat_f64_s(NaN) == 0
-        //      mem[40] = i32.trunc_sat_f64_s(1e20) == i32::MAX
-        //      mem[44] = i32.trunc_sat_f64_s(-1e20) == i32::MIN
+        //      mem[36] = i32.wrap_i64(i64.rotr(0x8000_0000_0000_0002, 1)) == 1
+        //      mem[40] = i32.clz(0) == 32
+        //      mem[44] = i32.popcnt(-1) == 32
         let mut num_doc = DcMstring::new();
         num_doc.push_char(DcChar::from_short(260));
         num_doc.push_char(DcChar::from_short(262));
         num_doc.push_char(DcChar::from_short(280));
         num_doc.push_char(i32_type_dc());
         num_doc.push_char(DcChar::from_short(263));
-        // mem[32] = i32.wrap_i64(i64.rotl(0x8000_0000_0000_0001_u64 as i64, 1))
+        // mem[32] = i32.wrap_i64(i64.rotl(0x8000_0000_0000_0001_u64, 1)) == 3
         num_doc.push_char(DcChar::from_short(712));
         i32::encode_dc_mixed(&32, &mut num_doc)?;
         num_doc.push_char(DcChar::from_short(713)); // i64.const
@@ -10345,32 +10516,38 @@ mod tests {
         u32::encode_dc_mixed(&0, &mut num_doc)?;
         u32::encode_dc_mixed(&2, &mut num_doc)?;
         u32::encode_dc_mixed(&0, &mut num_doc)?;
-        // mem[36] = i32.trunc_sat_f64_s(f64::NAN) -> 0 (Dc 1161 = 0xFC 0x02)
+        // mem[36] = i32.wrap_i64(i64.rotr(0x8000_0000_0000_0002_u64, 1)) == 1
         num_doc.push_char(DcChar::from_short(712));
         i32::encode_dc_mixed(&36, &mut num_doc)?;
-        num_doc.push_char(DcChar::from_short(715)); // f64.const
-        u64::encode_dc_mixed(&0x7ff8_0000_0000_0000_u64, &mut num_doc)?;
-        num_doc.push_char(DcChar::from_short(1161)); // i32.trunc_sat_f64_s
+        num_doc.push_char(DcChar::from_short(713)); // i64.const
+        i64::encode_dc_mixed(
+            &i64::from_le_bytes(0x8000_0000_0000_0002_u64.to_le_bytes()),
+            &mut num_doc,
+        )?;
+        num_doc.push_char(DcChar::from_short(713)); // i64.const 1
+        i64::encode_dc_mixed(&1, &mut num_doc)?;
+        num_doc.push_char(DcChar::from_short(785)); // i64.rotr (647 + 0x8A = 785)
+        num_doc.push_char(DcChar::from_short(814)); // i32.wrap_i64
         num_doc.push_char(DcChar::from_short(701));
         u32::encode_dc_mixed(&0, &mut num_doc)?;
         u32::encode_dc_mixed(&2, &mut num_doc)?;
         u32::encode_dc_mixed(&0, &mut num_doc)?;
-        // mem[40] = i32.trunc_sat_f64_s(1e20) -> i32::MAX
+        // mem[40] = i32.clz(0) -> 32 (Dc 750 = 647 + 0x67)
         num_doc.push_char(DcChar::from_short(712));
         i32::encode_dc_mixed(&40, &mut num_doc)?;
-        num_doc.push_char(DcChar::from_short(715));
-        u64::encode_dc_mixed(&(1e20_f64.to_bits()), &mut num_doc)?;
-        num_doc.push_char(DcChar::from_short(1161));
+        num_doc.push_char(DcChar::from_short(712));
+        i32::encode_dc_mixed(&0, &mut num_doc)?;
+        num_doc.push_char(DcChar::from_short(750)); // i32.clz
         num_doc.push_char(DcChar::from_short(701));
         u32::encode_dc_mixed(&0, &mut num_doc)?;
         u32::encode_dc_mixed(&2, &mut num_doc)?;
         u32::encode_dc_mixed(&0, &mut num_doc)?;
-        // mem[44] = i32.trunc_sat_f64_s(-1e20) -> i32::MIN
+        // mem[44] = i32.popcnt(-1) -> 32 (Dc 752 = 647 + 0x69)
         num_doc.push_char(DcChar::from_short(712));
         i32::encode_dc_mixed(&44, &mut num_doc)?;
-        num_doc.push_char(DcChar::from_short(715));
-        u64::encode_dc_mixed(&((-1e20_f64).to_bits()), &mut num_doc)?;
-        num_doc.push_char(DcChar::from_short(1161));
+        num_doc.push_char(DcChar::from_short(712));
+        i32::encode_dc_mixed(&-1, &mut num_doc)?;
+        num_doc.push_char(DcChar::from_short(752)); // i32.popcnt
         num_doc.push_char(DcChar::from_short(701));
         u32::encode_dc_mixed(&0, &mut num_doc)?;
         u32::encode_dc_mixed(&2, &mut num_doc)?;
@@ -10389,9 +10566,9 @@ mod tests {
         let num_instrumented = num_session.instrumented_wasm_bytes().to_vec();
         assert!(matches!(num_session.step()?, WasmStepOutcome::Complete(_)));
         assert_eq!(num_session.read_memory(32, 4)?, 3_i32.to_le_bytes());
-        assert_eq!(num_session.read_memory(36, 4)?, 0_i32.to_le_bytes());
-        assert_eq!(num_session.read_memory(40, 4)?, i32::MAX.to_le_bytes());
-        assert_eq!(num_session.read_memory(44, 4)?, i32::MIN.to_le_bytes());
+        assert_eq!(num_session.read_memory(36, 4)?, 1_i32.to_le_bytes());
+        assert_eq!(num_session.read_memory(40, 4)?, 32_i32.to_le_bytes());
+        assert_eq!(num_session.read_memory(44, 4)?, 32_i32.to_le_bytes());
         compatibility_cases.push(serde_json::json!({
             "kind": "numeric_edge",
             "quota": 50_u64,
@@ -12569,6 +12746,187 @@ mod tests {
             repaired_wasm.starts_with(b"\0asm"),
             "Expected valid WASM header for StageR Dc 2608 at l8589997484 (fe9d129bf)"
         );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_deterministic_wasm_allowlist_and_lowered_document_repertoire_filter()
+    -> Result<()> {
+        use ctb_formats_dcdata::dc::{
+            DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF, DC_BEGIN_WASM_PROGRAM,
+            DC_END_LITERAL, DC_END_TYPE_DEF, DC_END_WASM_PROGRAM, DC_LANG_SAY,
+            DC_REQUEST_HOST_CAPABILITY_OP, DC_TYPE_ROUTINE, DC_WASM_I32_CONST,
+            DC_WASM_NOP,
+        };
+
+        let resolver = default_syntax_resolver();
+        let i32_dc = i32_type_dc();
+
+        // 1. Deterministic `.WASM*` ops + `Dc 2616` (`RequestHostCapabilityOp` shorthand expansion) succeed:
+        let mut ok_doc = DcMstring::new();
+        ok_doc.push_char(DC_BEGIN_LITERAL);
+        ok_doc.push_char(DC_BEGIN_TYPE_DEF);
+        ok_doc.push_char(DC_TYPE_ROUTINE);
+        ok_doc.push_char(i32_dc);
+        ok_doc.push_char(DC_END_TYPE_DEF);
+        ok_doc.push_char(DC_WASM_NOP);
+        ok_doc.push_char(DC_WASM_I32_CONST);
+        i32::encode_dc_mixed(&7, &mut ok_doc)?;
+        ok_doc.push_char(DC_END_LITERAL);
+        assert!(
+            dcmstring_to_wasm_with_resolver(&ok_doc, resolver.as_ref())?
+                .starts_with(b"\0asm")
+        );
+
+        for allowed_cap_dc in [
+            ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY,
+            ctb_formats_dcdata::dc::DC_EXECUTE_PURE_WASM_PROGRAM,
+            DC_REQUEST_HOST_CAPABILITY_OP,
+        ] {
+            assert!(
+                resolver.token_fills_role(
+                    allowed_cap_dc.to_u128(),
+                    DcRole::AllowedWasmDocumentToken
+                ),
+                "Host capability Dc {allowed_cap_dc} must be permitted in AllowedWasmDocumentToken"
+            );
+        }
+        let cap_tokens = resolver
+            .resolve_wasm_definition_tokens_in_context(
+                DC_REQUEST_HOST_CAPABILITY_OP.to_u128(),
+                &[
+                    ctb_storage_minimal::shorthand::DcShorthand::Short(2576),
+                    ctb_storage_minimal::shorthand::DcShorthand::Format(203),
+                ],
+            )
+            .context(
+                "Missing System graph .WASM definition for Dc 2616 in context (2576, f203)",
+            )?;
+        let mut cap_doc = DcMstring::new();
+        for tok in cap_tokens {
+            cap_doc.push_char(DcChar::from_u128(tok.to_global_id()?));
+        }
+        assert!(
+            dcmstring_to_wasm_with_resolver(&cap_doc, resolver.as_ref())?
+                .starts_with(b"\0asm"),
+            "Dc 2616 (RequestHostCapabilityOp) in-graph .WASM target must pass the lowered WASM document repertoire filter"
+        );
+
+        // 2. Non-deterministic `.WASM*` instructions (float ops, trunc_sat_f*, float SIMD, relaxed SIMD)
+        //    and reserved/untagged WASM Dcs are rejected fail-closed:
+        for nondet_short in [
+            689_u32, // f32.load
+            690,     // f64.load
+            703,     // f32.store
+            704,     // f64.store
+            714,     // f32.const
+            715,     // f64.const
+            738,     // f32.eq
+            786,     // f32.abs
+            805,     // f64.sqrt
+            815,     // i32.trunc_f32_s
+            825,     // f32.convert_i32_s
+            835,     // i32.reinterpret_f32
+            1159,    // i32.trunc_sat_f32_s (0xFC 0x00)
+            1161,    // i32.trunc_sat_f64_s (0xFC 0x02)
+            1434,    // f32x4.splat (0xFD)
+            1480,    // f32x4.eq (0xFD)
+            1644,    // f32x4.add (0xFD)
+            1654,    // f64x2.sqrt (0xFD)
+            1671,    // i8x16.relaxed_swizzle (0xFD 0x100)
+            653,     // WASM Reserved 0x06
+        ] {
+            let mut bad = DcMstring::new();
+            bad.push_char(DC_BEGIN_WASM_PROGRAM);
+            bad.push_char(DcChar::from_short(nondet_short));
+            bad.push_char(DC_END_WASM_PROGRAM);
+            assert!(
+                dcmstring_to_wasm_with_resolver(&bad, resolver.as_ref())
+                    .is_err(),
+                "Non-deterministic/untagged WASM Dc {nondet_short} must be rejected"
+            );
+        }
+
+        // 3. Non-deterministic float Format Dcs (`Float` `f213`, `FloatIeee754` `f348`) are rejected as valtypes:
+        for float_fmt in [FormatId::Float, FormatId::FloatIeee754] {
+            let fmt_dc = DcChar::from_u128(float_fmt.dc_id().unwrap());
+            let mut bad_sig = DcMstring::new();
+            bad_sig.push_char(DC_BEGIN_LITERAL);
+            bad_sig.push_char(DC_BEGIN_TYPE_DEF);
+            bad_sig.push_char(DC_TYPE_ROUTINE);
+            bad_sig.push_char(fmt_dc);
+            bad_sig.push_char(DC_END_TYPE_DEF);
+            bad_sig.push_char(DC_WASM_NOP);
+            bad_sig.push_char(DC_END_LITERAL);
+            assert!(
+                dcmstring_to_wasm_with_resolver(&bad_sig, resolver.as_ref())
+                    .is_err(),
+                "Float format {:?} must be rejected in WASM signature",
+                float_fmt
+            );
+        }
+
+        // 4. Disallowed non-WASM Dcs (e.g. `Dc 256` `LangSay`) in a lowered WASM document are rejected:
+        let mut non_wasm_doc = DcMstring::new();
+        non_wasm_doc.push_char(DC_BEGIN_WASM_PROGRAM);
+        non_wasm_doc.push_char(DC_LANG_SAY);
+        non_wasm_doc.push_char(DC_END_WASM_PROGRAM);
+        let non_wasm_err =
+            dcmstring_to_wasm_with_resolver(&non_wasm_doc, resolver.as_ref())
+                .unwrap_err();
+        assert!(
+            non_wasm_err.to_string().contains("WASM-lowered document"),
+            "Unexpected error for disallowed non-WASM Dc: {non_wasm_err}"
+        );
+
+        // 5. Both WAT -> Dc-WASM lowering and raw `.wasm` binaries using `f32`/`f64` opcodes,
+        //    `trunc_sat_f*`, or `f32`/`f64` types/locals/globals/blocktypes are rejected:
+        for bad_wat in [
+            r#"(module (func (export "main") (result i32) (f32.const 1.0) (drop) (i32.const 0)))"#,
+            r#"(module (func (export "main") (result i32) (i32.trunc_sat_f64_s (f64.const 0.0))))"#,
+            r#"(module (func (export "main") (result i32) (local f32) (i32.const 0)))"#,
+            r#"(module (global f64 (f64.const 0.0)) (func (export "main") (result i32) (i32.const 0)))"#,
+            r#"(module (func $h (param f32)) (func (export "main") (result i32) (i32.const 0)))"#,
+        ] {
+            assert!(
+                crate::converters::wat::wat_to_wasm(bad_wat).is_err(),
+                "WAT module with floating-point type/op must be rejected during Dc-WASM lowering: {bad_wat}"
+            );
+        }
+
+        // Raw `\0asm` binary cases exercising `instrument_wasm_module_bytes` directly:
+        // (a) `f32.const 0.0; drop; i32.const 0` (`0x43 00 00 00 00 1A 41 00 0B`)
+        let raw_f32_const_wasm: &[u8] = &[
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01,
+            0x60, 0x00, 0x01, 0x7f, 0x03, 0x02, 0x01, 0x00, 0x07, 0x08, 0x01,
+            0x04, b'm', b'a', b'i', b'n', 0x00, 0x00, 0x0a, 0x0c, 0x01, 0x0a,
+            0x00, 0x43, 0x00, 0x00, 0x00, 0x00, 0x1a, 0x41, 0x00, 0x0b,
+        ];
+        // (b) `(local f32); i32.const 0` (`0x01 0x01 0x7D 0x41 0x00 0x0B`)
+        let raw_f32_local_wasm: &[u8] = &[
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01,
+            0x60, 0x00, 0x01, 0x7f, 0x03, 0x02, 0x01, 0x00, 0x07, 0x08, 0x01,
+            0x04, b'm', b'a', b'i', b'n', 0x00, 0x00, 0x0a, 0x08, 0x01, 0x06,
+            0x01, 0x01, 0x7d, 0x41, 0x00, 0x0b,
+        ];
+        // (c) `(func (result f64) ...)` (`0x60 0x00 0x01 0x7C` in Type section)
+        let raw_f64_sig_wasm: &[u8] = &[
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01,
+            0x60, 0x00, 0x01, 0x7c, 0x03, 0x02, 0x01, 0x00, 0x0a, 0x0d, 0x01,
+            0x0b, 0x00, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x0b,
+        ];
+        for (label, raw_wasm) in [
+            ("f32.const", raw_f32_const_wasm),
+            ("f32 local", raw_f32_local_wasm),
+            ("f64 signature", raw_f64_sig_wasm),
+        ] {
+            assert!(
+                super::super::wasm_quota::instrument_wasm_module_bytes(raw_wasm)
+                    .is_err(),
+                "Raw WASM module ({label}) must be rejected by instrument_wasm_module_bytes"
+            );
+        }
         Ok(())
     }
 }
