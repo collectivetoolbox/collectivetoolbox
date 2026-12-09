@@ -50,7 +50,8 @@ use crate::dc::{
     DC_GENERAL_FORMAT_EXPORT_SUPPORT, DC_GENERAL_FORMAT_IMPORT_SUPPORT,
     DC_GENERAL_FORMAT_TEST_COVERAGE, DC_HAS_A, DC_IMPLEMENTATION_SUPPORT_LEVEL,
     DC_IN_CONTEXT_OF, DC_INFORMAL_ALIAS, DC_IS_ASSOCIATED_WITH, DC_IS_BASED_ON,
-    DC_IS_CLOSING_DELIMITER_FOR, DC_IS_DEPRECATED, DC_IS_INSTANCE_OF,
+    DC_IS_CLOSING_DELIMITER_FOR, DC_IS_DEPRECATED, DC_IS_DETERMINISTIC,
+    DC_IS_INSTANCE_OF,
     DC_IS_SUBTYPE_OF, DC_MAGIC_SIGNATURE, DC_NEGATED_PATTERN, DC_NICKNAME,
     DC_OPTIONAL_ABSENT, DC_PATTERN_ALTERNATION, DC_PATTERN_CAPTURE,
     DC_PATTERN_REPETITION, DC_PATTERN_REPLACEMENT, DC_PROGRAMMATIC_IDENTIFIER,
@@ -110,6 +111,7 @@ struct CommonSubjectDefn {
     script: String,
     category: String,
     is_deprecated: bool,
+    is_deterministic: bool,
     closes: Option<DcShorthand>,
     syntax: Option<DcSyntaxRule>,
     annotations: Vec<String>,
@@ -182,6 +184,11 @@ impl SeedGraphIndex {
         let category = category_for_dc_subject(subj, &script);
         let is_deprecated = self.has_direct_statement(
             sh(DC_IS_DEPRECATED),
+            subj,
+            sh(DC_BOOLEAN_TRUE),
+        );
+        let is_deterministic = self.has_direct_statement(
+            sh(DC_IS_DETERMINISTIC),
             subj,
             sh(DC_BOOLEAN_TRUE),
         );
@@ -279,6 +286,7 @@ impl SeedGraphIndex {
             script,
             category,
             is_deprecated,
+            is_deterministic,
             closes,
             syntax,
             annotations,
@@ -398,6 +406,7 @@ impl SeedGraphIndex {
                 general_category: common.general_category,
                 script: common.script,
                 is_deprecated: common.is_deprecated,
+                is_deterministic: common.is_deterministic,
                 decompositions: common.decompositions,
                 aliases,
                 formal_aliases,
@@ -665,6 +674,7 @@ impl SeedGraphIndex {
                 general_category: GeneralCategory::NonUnicodeControl,
                 script: common.script,
                 is_deprecated: common.is_deprecated,
+                is_deterministic: common.is_deterministic,
                 decompositions: common.decompositions,
                 aliases,
                 formal_aliases: Vec::new(),

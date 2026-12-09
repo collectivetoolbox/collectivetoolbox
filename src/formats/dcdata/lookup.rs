@@ -310,6 +310,11 @@ mod tests {
                 "is_deprecated mismatch on {}",
                 c.dc_id
             );
+            assert_eq!(
+                g.is_deterministic, c.is_deterministic,
+                "is_deterministic mismatch on {}",
+                c.dc_id
+            );
             assert_eq!(g.closes, c.closes, "closes mismatch on {}", c.dc_id);
             assert_eq!(
                 g.description, c.description,
@@ -391,6 +396,11 @@ mod tests {
             assert_eq!(
                 g.is_deprecated, c.is_deprecated,
                 "is_deprecated mismatch on f{:?}",
+                c.short_id
+            );
+            assert_eq!(
+                g.is_deterministic, c.is_deterministic,
+                "is_deterministic mismatch on f{:?}",
                 c.short_id
             );
             assert_eq!(

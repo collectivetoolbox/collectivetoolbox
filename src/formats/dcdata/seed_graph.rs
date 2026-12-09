@@ -61,8 +61,8 @@ use crate::dc::{
     DC_END_SINGLE_LINE_COMMENT, DC_END_TYPE_DEF, DC_END_WASM_PROGRAM,
     DC_ENTITY_TYPE, DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM,
     DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DC_HAS_A, DC_HAS_VALUE,
-    DC_IN_CONTEXT_OF, DC_IS_ASSOCIATED_WITH, DC_IS_BASED_ON, DC_IS_INSTANCE_OF,
-    DC_IS_STABLE, DC_MANUAL_ENTRY, DC_PATTERN_REPLACEMENT, DC_PREFERRED,
+    DC_IN_CONTEXT_OF, DC_IS_ASSOCIATED_WITH, DC_IS_BASED_ON,
+    DC_IS_DETERMINISTIC, DC_IS_INSTANCE_OF, DC_IS_STABLE, DC_MANUAL_ENTRY, DC_PATTERN_REPLACEMENT, DC_PREFERRED,
     DC_PROGRAMMATIC_IDENTIFIER, DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_REPLACEMENT,
     DC_RETRACTS, DC_ROUTINE_TEST_SUITE, DC_SEMANTIC_DECOMPOSITION,
     DC_SUPERSEDES, DC_SYNTAX_RULE, DC_THIS_ELEMENT, DC_TYPE_ANY,
@@ -2768,6 +2768,49 @@ impl SeedGraphIndex {
         obj: DcShorthand,
     ) -> bool {
         self.active_direct_stmts.contains_key(&(verb, subj, obj))
+    }
+
+    /// Returns `true` if this graph snapshot contains at least one active `Dc 2736` (`Is deterministic`)
+    /// statement (distinguishing post-`Dc 2736` snapshots from historical pins predating `Dc 2736`).
+    #[must_use]
+    pub fn has_any_is_deterministic_statements(&self) -> bool {
+        self.direct_subjects_by_verb_obj
+            .get(&(sh(DC_IS_DETERMINISTIC), sh(DC_BOOLEAN_TRUE)))
+            .is_some_and(|subjs| !subjs.is_empty())
+    }
+
+    /// Returns `true` if `subj` has an active `Dc 2736` (`Is deterministic`) == `Dc 517` (`Boolean true`)
+    /// statement and is either a Format Dc or a `.WASM*` Short Dc.
+    #[must_use]
+    pub fn is_deterministic_wasm_subject(&self, subj: DcShorthand) -> bool {
+        if !self.has_direct_statement(
+            sh(DC_IS_DETERMINISTIC),
+            subj,
+            sh(DC_BOOLEAN_TRUE),
+        ) {
+            return false;
+        }
+        match subj {
+            DcShorthand::Format(_) => true,
+            DcShorthand::Short(_) => {
+                let sh_inst = sh(DC_IS_INSTANCE_OF);
+                self.direct_objects_by_verb_subj
+                    .get(&(sh_inst, subj))
+                    .is_some_and(|objs| {
+                        objs.iter().any(|&obj| {
+                            if let DcShorthand::Long(seed_id) = obj
+                                && let Some(SeedEntityKey::Script(s)) =
+                                    self.get_seed_entity(seed_id)
+                            {
+                                s == ".WASM" || s.starts_with(".WASM ")
+                            } else {
+                                false
+                            }
+                        })
+                    })
+            }
+            _ => false,
+        }
     }
 
     /// Returns `true` if `subj`'s active `Dc 574 "Programmatic identifier"` (`Has a` statement node)
@@ -6234,6 +6277,7 @@ mod tests {
             general_category: GeneralCategory::NonUnicodeControl,
             script: ".Semantic".to_string(),
             is_deprecated: false,
+            is_deterministic: false,
             decompositions: Vec::new(),
             aliases: vec!["alias-one".to_string()],
             formal_aliases: Vec::new(),

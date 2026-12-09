@@ -705,6 +705,7 @@ mod tests {
             general_category: GeneralCategory::NonUnicodeControl,
             script: ".Semantic".to_string(),
             is_deprecated: false,
+            is_deterministic: false,
             decompositions: Vec::new(),
             aliases: vec!["test-alias".to_string()],
             formal_aliases: Vec::new(),

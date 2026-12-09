@@ -108,7 +108,8 @@ use crate::dc::{
     DC_GENERAL_FORMAT_TEST_COVERAGE, DC_HAS_A, DC_HAS_VALUE,
     DC_IMPLEMENTATION_SUPPORT_LEVEL, DC_IN_CONTEXT_OF, DC_INFORMAL_ALIAS,
     DC_IS_ASSOCIATED_WITH, DC_IS_BASED_ON, DC_IS_CLOSING_DELIMITER_FOR,
-    DC_IS_DEPRECATED, DC_IS_INSTANCE_OF, DC_IS_STABLE, DC_IS_SUBTYPE_OF,
+    DC_IS_DEPRECATED, DC_IS_DETERMINISTIC, DC_IS_INSTANCE_OF, DC_IS_STABLE,
+    DC_IS_SUBTYPE_OF,
     DC_LIST_ELEMENT_SEPARATOR, DC_MAGIC_SIGNATURE, DC_MANUAL_ENTRY,
     DC_NEGATED_PATTERN, DC_NEGATIVE, DC_NICKNAME, DC_OPTIONAL_ABSENT,
     DC_PATTERN_ALTERNATION, DC_PATTERN_CAPTURE, DC_PATTERN_REPETITION,
@@ -176,6 +177,7 @@ pub fn default_ctbnbdl_framing_dcs() -> CtbnbdlFramingDcs {
             is_deprecated: sh(DC_IS_DEPRECATED),
             is_closing_delimiter_for: sh(DC_IS_CLOSING_DELIMITER_FOR),
             is_associated_with: sh(DC_IS_ASSOCIATED_WITH),
+            is_deterministic: Some(sh(DC_IS_DETERMINISTIC)),
         });
     *DEFAULT_FRAMING
 }
@@ -3770,6 +3772,18 @@ fn compile_defn_statements(
         );
     }
 
+    // Determinism (`2736 <subj> 517`)
+    if defn.is_deterministic {
+        state.direct_statements.insert(
+            (
+                sh(DC_IS_DETERMINISTIC),
+                subj,
+                ValueSpec::Direct(sh(DC_BOOLEAN_TRUE)),
+            ),
+            format!("Is deterministic ({subj})"),
+        );
+    }
+
     // Closing delimiter (`590 <subj> <opener>`)
     if let Some(opener) = defn.closes {
         state.direct_statements.insert(
@@ -5159,6 +5173,7 @@ mod tests {
             general_category: GeneralCategory::NonUnicodeControl,
             script: ".Semantic".to_string(),
             is_deprecated: false,
+            is_deterministic: false,
             decompositions: Vec::new(),
             aliases: vec!["test-alias".to_string()],
             formal_aliases: Vec::new(),

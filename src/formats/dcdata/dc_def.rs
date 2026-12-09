@@ -442,6 +442,8 @@ pub struct DcDefn {
     pub general_category: GeneralCategory,
     pub script: String,
     pub is_deprecated: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_deterministic: bool,
     pub decompositions: Vec<String>,
 
     // Cross-references & Aliases

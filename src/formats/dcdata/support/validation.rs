@@ -1381,6 +1381,7 @@ pub fn validate_dc_category_file(
             general_category,
             script,
             is_deprecated,
+            is_deterministic: parsed_col.is_deterministic,
             decompositions,
             aliases,
             formal_aliases,

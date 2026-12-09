@@ -1515,6 +1515,9 @@ fn format_canonical_aliases_cell(raw: &str) -> String {
     if parsed.stable_ident {
         parts.push("@stable_ident()".to_string());
     }
+    if parsed.is_deterministic {
+        parts.push("@deterministic()".to_string());
+    }
     if let Some(title) = parsed.title {
         parts.push(format!("@title(\"{}\")", escape_directive_string(&title)));
     }

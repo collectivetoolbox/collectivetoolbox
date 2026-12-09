@@ -738,9 +738,115 @@ pub fn generate_role_code_from_index(
         evaluable_starters.insert(require_short(ident)?);
     }
 
+    // 3. DeterministicWasmToken: fail-closed allowlist of `.WASM*` Short Dcs and
+    // WebAssembly value-type Format Dcs explicitly marked `IsDeterministic == BooleanTrue`
+    // in the System graph. Any untagged or newly added WASM Dc/format is denied by default.
+    let sh_boolean_true = index.require_ident("BooleanTrue")?;
+    let mut deterministic_wasm_shorts: BTreeSet<u32> = BTreeSet::new();
+    let mut deterministic_wasm_formats: BTreeSet<u32> = BTreeSet::new();
+    if let Some(sh_is_det) = index.shorthand_by_ident("IsDeterministic") {
+        for short_id in index.all_short_dc_ids()? {
+            let subj = DcShorthand::Short(short_id);
+            let is_wasm_script = index
+                .subject_script(subj)
+                .is_some_and(|s| s == ".WASM" || s.starts_with(".WASM "));
+            if is_wasm_script
+                && index
+                    .direct_objects(sh_is_det, subj)
+                    .contains(&sh_boolean_true)
+            {
+                deterministic_wasm_shorts.insert(short_id);
+            }
+        }
+        for fmt_short in index.all_format_short_ids()? {
+            let subj = DcShorthand::Format(
+                usize::try_from(fmt_short)
+                    .context("Format short ID exceeds usize")?,
+            );
+            if index
+                .direct_objects(sh_is_det, subj)
+                .contains(&sh_boolean_true)
+            {
+                deterministic_wasm_formats.insert(fmt_short);
+            }
+        }
+    }
+
+    // 4. AllowedWasmDocumentToken: `DeterministicWasmToken` unioned with the explicit
+    // structural, literal, number, binary-encapsulation, comment, pin, and host-capability
+    // Short Dcs permitted in a WASM-lowered document.
+    let mut wasm_doc_structural_shorts: BTreeSet<u32> = base64_digits.clone();
+    for ident in [
+        "BeginNumber",
+        "EndNumber",
+        "Positive",
+        "Negative",
+        "Base64Padding",
+        "StartEncapsulationBinary",
+        "EndEncapsulationBinary",
+        "BeginSingleLineComment",
+        "BeginSingleLineCommentNewLine",
+        "EndSingleLineComment",
+        "BeginBlockComment",
+        "BeginBlockCommentNewLine",
+        "EndBlockComment",
+        "Escape",
+        "QuoteFollowingDcAsAtom",
+        "BeginLiteral",
+        "EndLiteral",
+        "BeginTypeDef",
+        "EndTypeDef",
+        "TypeString",
+        "TypeAny",
+        "TypeRoutine",
+        "EntityType",
+        "BeginIdentifier",
+        "EndIdentifier",
+        "BeginList",
+        "EndList",
+        "ListElementSeparator",
+        "OptionalPresent",
+        "OptionalAbsent",
+        "BeginFormatRepresentation",
+        "EndFormatRepresentation",
+        "BeginKvPair",
+        "EndKvPair",
+        "BeginKvMap",
+        "EndKvMap",
+        "BeginLegacyKvMap",
+        "EndLegacyKvMap",
+        "GlobalGraphSystemBlockMostRecentNodeId",
+        "ResolveToPin",
+        "MinimalSystemGraphQuery",
+        "ExecutePureWasmProgram",
+        "RequestHostCapabilityOp",
+        "DcDocumentExecutionKernel",
+        "CollectiveToolboxWorkspace",
+    ] {
+        wasm_doc_structural_shorts.insert(require_short(ident)?);
+    }
+
     let base64_digits_pat = format_short_id_pattern(&base64_digits);
     let type_tokens_pat = format_short_id_pattern(&type_tokens);
     let evaluable_starters_pat = format_short_id_pattern(&evaluable_starters);
+    let det_wasm_shorts_expr = if deterministic_wasm_shorts.is_empty() {
+        "false".to_string()
+    } else {
+        format!(
+            "matches!(short, Some({}))",
+            format_short_id_pattern(&deterministic_wasm_shorts)
+        )
+    };
+    let det_wasm_formats_expr = if deterministic_wasm_formats.is_empty() {
+        "false".to_string()
+    } else {
+        format!(
+            "matches!(format_short, Some({}))",
+            format_short_id_pattern(&deterministic_wasm_formats)
+        )
+    };
+    let wasm_doc_structural_pat =
+        format_short_id_pattern(&wasm_doc_structural_shorts);
 
     let mut out = String::new();
     out.push_str(DEFAULT_AGPL_HEADER);
@@ -790,6 +896,10 @@ pub fn generate_role_code_from_index(
     TypeToken,\n\
     /// Expression starter token that can be evaluated (`.EM Routines`, references, invocations, representation sets).\n\
     EvaluableExpressionStarter,\n\
+    /// Fail-closed allowlist of deterministic `.WASM*` instructions/framing and deterministic WASM value-type formats.\n\
+    DeterministicWasmToken,\n\
+    /// Fail-closed repertoire of Document Characters permitted in a WASM-lowered document (`DeterministicWasmToken` or allow-listed structural/capability Dcs).\n\
+    AllowedWasmDocumentToken,\n\
 }\n\n"
     );
 
@@ -820,6 +930,10 @@ self.defining_short().map(DcChar::from_short)\n\
 #[must_use]\n\
 pub fn matches_canonical(self, token: u128) -> bool {\n\
 let short = DcChar::from_u128(token).to_short_dc();\n\
+let format_short = (FORMAT_REGION_START..=FORMAT_REGION_END)\n\
+    .contains(&token)\n\
+    .then(|| u32::try_from(token.saturating_sub(FORMAT_REGION_START)).ok())\n\
+    .flatten();\n\
 match self {\n"
     );
     for rec in &records {
@@ -836,6 +950,13 @@ Self::TypeToken => {{\n\
 }}\n\
 Self::EvaluableExpressionStarter => {{\n\
 matches!(short, Some({evaluable_starters_pat}))\n\
+}}\n\
+Self::DeterministicWasmToken => {{\n\
+{det_wasm_shorts_expr} || {det_wasm_formats_expr}\n\
+}}\n\
+Self::AllowedWasmDocumentToken => {{\n\
+Self::DeterministicWasmToken.matches_canonical(token)\n\
+|| matches!(short, Some({wasm_doc_structural_pat}))\n\
 }}\n\
 }}\n\
 }}\n\n\
@@ -1019,6 +1140,8 @@ mod tests {
         assert!(code.contains("BeginLiteral,"));
         assert!(code.contains("TypeToken,"));
         assert!(code.contains("EvaluableExpressionStarter,"));
+        assert!(code.contains("DeterministicWasmToken,"));
+        assert!(code.contains("AllowedWasmDocumentToken,"));
         assert!(
             code.contains(
                 "pub fn matches_canonical(self, token: u128) -> bool"
@@ -1050,5 +1173,9 @@ mod tests {
         assert_eq!(framing.is_deprecated, DcShorthand::Short(589));
         assert_eq!(framing.is_closing_delimiter_for, DcShorthand::Short(590));
         assert_eq!(framing.is_associated_with, DcShorthand::Short(598));
+        assert_eq!(
+            framing.is_deterministic,
+            Some(DcShorthand::Short(2736))
+        );
     }
 }

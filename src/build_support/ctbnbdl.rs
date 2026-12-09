@@ -151,6 +151,8 @@ pub struct CtbnbdlFramingDcs {
     pub is_closing_delimiter_for: DcShorthand,
     /// `IsAssociatedWith` (`Dc 598`).
     pub is_associated_with: DcShorthand,
+    /// `IsDeterministic` (`Dc 2736`), if present in the active graph snapshot.
+    pub is_deterministic: Option<DcShorthand>,
 }
 
 /// Sanitizes a `.ctbnodes` comment string by escaping carriage returns and newlines.
@@ -2219,6 +2221,7 @@ pub fn is_relationship_verb_with(
         || tok == framing.retracts
         || tok == framing.is_associated_with
         || tok == framing.has_value
+        || framing.is_deterministic == Some(tok)
         || tok == DcShorthand::Short(645)
         || tok == DcShorthand::Short(646)
 }
@@ -2950,6 +2953,7 @@ mod tests {
             is_deprecated: DcShorthand::Short(589),
             is_closing_delimiter_for: DcShorthand::Short(590),
             is_associated_with: DcShorthand::Short(605),
+            is_deterministic: Some(DcShorthand::Short(2736)),
         }
     }
 

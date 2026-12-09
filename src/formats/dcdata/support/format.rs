@@ -540,6 +540,7 @@ pub fn validate_formats_category_file(
             general_category: GeneralCategory::NonUnicodeControl,
             script: format!(".Formats:{category}"),
             is_deprecated,
+            is_deterministic: parsed.is_deterministic,
             decompositions,
             aliases,
             formal_aliases: Vec::new(),

@@ -756,6 +756,10 @@ Base64Digit,
 TypeToken,
 /// Expression starter token that can be evaluated (`.EM Routines`, references, invocations, representation sets).
 EvaluableExpressionStarter,
+/// Fail-closed allowlist of deterministic `.WASM*` instructions/framing and deterministic WASM value-type formats.
+DeterministicWasmToken,
+/// Fail-closed repertoire of Document Characters permitted in a WASM-lowered document (`DeterministicWasmToken` or allow-listed structural/capability Dcs).
+AllowedWasmDocumentToken,
 }
 
 impl DcRole {
@@ -1135,6 +1139,10 @@ self.defining_short().map(DcChar::from_short)
 #[must_use]
 pub fn matches_canonical(self, token: u128) -> bool {
 let short = DcChar::from_u128(token).to_short_dc();
+let format_short = (FORMAT_REGION_START..=FORMAT_REGION_END)
+.contains(&token)
+.then(|| u32::try_from(token.saturating_sub(FORMAT_REGION_START)).ok())
+.flatten();
 match self {
             Self::Range => short == Some(4),
             Self::BeginNumber => short == Some(6),
@@ -1500,6 +1508,13 @@ Self::TypeToken => {
 }
 Self::EvaluableExpressionStarter => {
 matches!(short, Some(256 | 265 | 266 | 268 | 276 | 279 | 307 | 397 | 511 | 540 | 561 | 1938..=1940 | 2215 | 2512..=2572 | 2608..=2616))
+}
+Self::DeterministicWasmToken => {
+matches!(short, Some(647..=652 | 658..=668 | 673..=675 | 679..=685 | 687 | 688 | 691..=702 | 705..=713 | 716..=737 | 750..=785 | 814 | 819 | 820 | 839..=843 | 855..=861 | 1167..=1176 | 1415..=1433 | 1436..=1445 | 1450..=1479 | 1492..=1508 | 1511..=1517 | 1522..=1530 | 1533..=1536 | 1538..=1562 | 1564..=1568 | 1570..=1576 | 1578 | 1579 | 1582..=1589 | 1592 | 1596..=1601 | 1603..=1608 | 1610 | 1611 | 1614..=1621 | 1624 | 1628..=1638 | 1927 | 1928)) || matches!(format_short, Some(199..=212 | 351 | 1424))
+}
+Self::AllowedWasmDocumentToken => {
+Self::DeterministicWasmToken.matches_canonical(token)
+|| matches!(short, Some(6 | 7 | 10 | 11 | 127..=190 | 195 | 203 | 204 | 246..=251 | 255 | 260..=264 | 270 | 271 | 275 | 280 | 310..=316 | 511 | 512 | 514 | 515 | 559 | 560 | 565 | 641 | 1936..=1940 | 2239 | 2616))
 }
 }
 }

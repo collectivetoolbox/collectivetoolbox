@@ -90,6 +90,8 @@ pub struct ParsedAliasesOrBaseColumn {
     pub closes: Option<ctb_storage_minimal::shorthand::DcShorthand>,
     /// Indicates whether this character or format's programmatic identifier (`@ident` / `Ident`) is marked stable via `@stable_ident()`.
     pub stable_ident: bool,
+    /// Indicates whether this character, instruction, or format is explicitly marked deterministic via `@deterministic()`.
+    pub is_deterministic: bool,
 }
 
 /// Parses and validates the contents of an Aliases / Base / Chain / Syntax column cell.
@@ -933,13 +935,50 @@ fn process_column_item(
                 Some("Use '@stable_ident()' with empty parentheses"),
             );
             parsed.stable_ident = true;
+        } else if item_trimmed == "@deterministic()" {
+            parsed.is_deterministic = true;
+        } else if let Some(inner) =
+            item_trimmed.strip_prefix("@deterministic(")
+        {
+            if let Some(body) = inner.strip_suffix(')') {
+                if body.trim().is_empty() {
+                    parsed.is_deterministic = true;
+                } else {
+                    report.add_error(
+                        file_path,
+                        Some(line_no),
+                        Some(col_name),
+                        format!("Malformed '@deterministic()': expected empty parentheses in '{item_trimmed}'"),
+                        Some("Use '@deterministic()' without arguments"),
+                    );
+                    parsed.is_deterministic = true;
+                }
+            } else {
+                report.add_error(
+                    file_path,
+                    Some(line_no),
+                    Some(col_name),
+                    format!("Malformed '@deterministic(...)': missing closing parenthesis in '{item_trimmed}'"),
+                    Some("Ensure '@deterministic()' closes with a parenthesis"),
+                );
+                parsed.is_deterministic = true;
+            }
+        } else if item_trimmed == "@deterministic" {
+            report.add_error(
+                file_path,
+                Some(line_no),
+                Some(col_name),
+                format!("Malformed '@deterministic': missing parentheses in '{item_trimmed}'"),
+                Some("Use '@deterministic()' with empty parentheses"),
+            );
+            parsed.is_deterministic = true;
         } else {
             report.add_error(
                 file_path,
                 Some(line_no),
                 Some(col_name),
                 format!("Unknown directive '{item_trimmed}' in {col_name} column"),
-                Some("Supported '@' directives are '@implies(...)', '@based_on(...)', '@chain(...)', '@xref(...)', '@formalAlias<Type>(...)', '@annotation(...)', '@ident(...)', '@stable_ident()', '@nick(...)', '@os(...)', '@title(...)', '@default_line_ending(...)', '@magic_name(...)', '@vary_as(...)', '@varies(...)', and '@closes(...)'"),
+                Some("Supported '@' directives are '@implies(...)', '@based_on(...)', '@chain(...)', '@xref(...)', '@formalAlias<Type>(...)', '@annotation(...)', '@ident(...)', '@stable_ident()', '@deterministic()', '@nick(...)', '@os(...)', '@title(...)', '@default_line_ending(...)', '@magic_name(...)', '@vary_as(...)', '@varies(...)', and '@closes(...)'"),
             );
         }
     } else if item_trimmed.starts_with('=') {
@@ -1468,5 +1507,39 @@ mod tests {
                 .contains("Malformed '@stable_ident()'")
         );
         assert!(parsed_err.stable_ident);
+    }
+
+    #[crate::ctb_test]
+    fn test_parse_deterministic_directive() {
+        let mut report = ValidationReport::new();
+        let parsed = parse_aliases_or_base_column(
+            r#"@ident("WasmNop"), @deterministic(), : ~"#,
+            "wasm.csv",
+            1,
+            &mut report,
+            false,
+        );
+        assert!(
+            !report.has_errors(),
+            "Report errors: {}",
+            report.format_report()
+        );
+        assert!(parsed.is_deterministic);
+
+        let mut err_report = ValidationReport::new();
+        let parsed_err = parse_aliases_or_base_column(
+            r#"@deterministic(arg)"#,
+            "wasm.csv",
+            1,
+            &mut err_report,
+            false,
+        );
+        assert!(err_report.has_errors());
+        assert!(
+            err_report
+                .format_report()
+                .contains("Malformed '@deterministic()'")
+        );
+        assert!(parsed_err.is_deterministic);
     }
 }

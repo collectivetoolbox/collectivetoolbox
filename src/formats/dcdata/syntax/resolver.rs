@@ -271,6 +271,27 @@ pub trait SyntaxRuleResolver {
     }
     /// Checks whether `token` fills the designated syntactic or semantic role.
     fn token_fills_role(&self, token: u128, role: DcRole) -> bool {
+        if matches!(
+            role,
+            DcRole::DeterministicWasmToken | DcRole::AllowedWasmDocumentToken
+        ) && let Some(sg) = self.seed_graph()
+            && sg.has_any_is_deterministic_statements()
+        {
+            let canonical = self.canonical_token(token);
+            let is_det_wasm = sg.is_deterministic_wasm_subject(
+                ctb_storage_minimal::shorthand::DcShorthand::from_global_id(
+                    canonical,
+                ),
+            );
+            if role == DcRole::DeterministicWasmToken {
+                return is_det_wasm;
+            }
+            return is_det_wasm
+                || (DcRole::AllowedWasmDocumentToken
+                    .matches_canonical(canonical)
+                    && !DcRole::DeterministicWasmToken
+                        .matches_canonical(canonical));
+        }
         if role.matches_canonical(token) {
             return true;
         }
@@ -2483,6 +2504,27 @@ impl SyntaxRuleResolver for DatasetRuleResolver {
                 || self.matches_script(".EL Builtins", token)
                 || self.is_splice_trigger_token(token)
                 || role.matches_canonical(self.canonical_token(token));
+        }
+        if matches!(
+            role,
+            DcRole::DeterministicWasmToken | DcRole::AllowedWasmDocumentToken
+        ) && let Some(sg) = self.seed_graph()
+            && sg.has_any_is_deterministic_statements()
+        {
+            let canonical = self.canonical_token(token);
+            let is_det_wasm = sg.is_deterministic_wasm_subject(
+                ctb_storage_minimal::shorthand::DcShorthand::from_global_id(
+                    canonical,
+                ),
+            );
+            if role == DcRole::DeterministicWasmToken {
+                return is_det_wasm;
+            }
+            return is_det_wasm
+                || (DcRole::AllowedWasmDocumentToken
+                    .matches_canonical(canonical)
+                    && !DcRole::DeterministicWasmToken
+                        .matches_canonical(canonical));
         }
         if role.matches_canonical(token) {
             return true;
