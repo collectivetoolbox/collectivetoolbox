@@ -144,7 +144,7 @@
 - **No "short format ID"**: Format IDs must never be exposed or processed as bare integers (which are indistinguishable from short Dc IDs). Always use the strongly typed `FormatId` enum or `"f<N>"` shorthand (`FormatId::shorthand()`, `FormatId::from_shorthand("f34")`). Never add integer conversion APIs like `short_id()` or `from_short_id()` to `FormatId`.
 - **Generalized Dc serialization**: Dc serialization/deserialization must be implemented generically via derive attributes, never special-cased or ad-hoc for individual structs. If the attributes are insufficient, extend them in generally applicable, non-struct-specific ways.
 - **Ontology & approval**:
-  - Proposals for new Dcs require operator approval.
+  - Proposals for new Dcs in the short Dc range require operator approval.
   - Dcs represent semantic/ontological entities, never Rust fields or serialization structures. Multiple encodings of the same value belong under its existing semantic identifier using Dc 397. Equivalent representations must denote the same value; distinct values or provenance roles must not be presented as equivalent.
   - Path values must follow the declared typed filepath syntax rather than substituting an undelimited string or opaque byte buffer.
   - Dc IDs and semantic meaning are stable and cannot be changed or reassigned. Dc names and syntax are not stable at this time.

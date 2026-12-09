@@ -34,6 +34,8 @@ pub(crate) use ctb_utilities::*;
 pub use ctb_utilities::ipc::service_prelude::*;
 
 pub mod cli;
+pub mod trace_dc_schema;
+pub use trace_dc_schema::WASM_EXECUTION_TRACE_DC_SCHEMA_VERSION;
 
 use ctb_utilities::ipc::service_traits::{
     ChildIpcContext, renderer::RenderSettings,
