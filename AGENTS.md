@@ -9,10 +9,8 @@
 - **Disk space**: Keep at least 25 GB of disk space free (the filesystem slows down sharply below that and can lock up the computer). A full single-target build consumes 40+GB, so you may need to run `cargo clean` when switching targets.
 - **Asset bundle test failures**: If `get_test_help_bytes` or other asset-loading tests fail, inspect the failure first. When stale or missing build assets are confirmed, run `cargo clean` and re-test, but never clean while other builds or tests are running.
 - **No network ports in tests**: Tests must never listen on ports; use mocks or in-memory/socketpair transports instead.
-- **Front-end workflow**: Skip `cargo check`, `cargo test`, and `./test` for front-end-only changes. Use `./lint --quick` to check JS/TS types.
 - **Lingering server processes**: Run `killall ctoolbox` (or similar) if needed to stop background server processes.
 - **Antigravity chat folders**: Never run temporary Cargo builds in Antigravity chat folders; all new files there are indexed as "Artifacts" and lock up the IDE.
-- **Clippy errors** are important to resolve. **Clippy warnings** have proven impossible to turn off for CLI compilation without breaking their display in rust-analyzer; their output is mostly noise and may be disregarded. Nightly-only options in rustfmt.toml are in anticipation of stabilization; don't use nightly.
 - **Tests** are usually run using cargo. For testing that can't be done on the host, you can use the ci-logs/vm script. Helpful options include "screenshot", "screentext" (screenshot + OCR), and "serve" if you can't read one directly.
 - **CI failures & lint/test checks**: Don't run lints or tests when only Markdown files are changed. For CI failures or requests to fix/check lints and tests, follow [notes/skills/ci-failures.md](notes/skills/ci-failures.md).
 - **Performance** - if asked to work on performance improvements, see notes/skills/perf.md for performance tools.
@@ -86,6 +84,7 @@
 
 ### Rust Idioms, Lints, and Testing
 - When writing, editing, linting, or testing Rust code, follow [notes/skills/rust-style-guide.md](notes/skills/rust-style-guide.md).
+
 ### Code Design, Security, and Licensing
 - **General design**: Avoid statefulness where possible. Prefer sync code; use async only when needed. Use the newtype pattern whenever it reduces confusion.
 - **Reuse & refactoring**: Reuse existing utilities (especially `ctb_utilities`, such as `utilities::https` for HTTP requests). Refactor or extend existing APIs rather than adding duplicate helpers. When refactoring, do not leave messy or outdated APIs out of concern for callers—clean up the API and update all callers.
@@ -104,10 +103,10 @@
   - Never delete license blocks or copyright headers. If you reuse algorithms or code from another file, include a comment noting the source.
   - All dependencies (including build-time dependencies, linked libraries, and sysroots) MUST be under AGPL-3+-compatible licenses.
   - Pre-compiled binaries are prohibited, with rare exceptions: the `v86` VM and `tsc` compiler precompiled in the CI Docker image, and blobs not yet filtered out from `vendor/ctb-vendored`.
-- **No Node.js dependencies**: Never install Node.js packages in the application; a `node_modules` directory must never exist. External dev-only tools (`tsc` for fast linter runs, Playwright for browser testing) are permitted outside the repository, but must never be application dependencies or required for correct linting.
 
 ### Front-End, HTML, and CSS
-- When working on front-end TypeScript/JavaScript, HTML templates, or CSS, follow [notes/skills/front-end.md](notes/skills/front-end.md).
+- When working on front-end TypeScript/JavaScript, HTML templates, or CSS, skip Cargo builds/tests, use `./lint --quick` to check JS/TS types, never install Node.js packages (`node_modules` must never exist), and follow [notes/skills/front-end.md](notes/skills/front-end.md).
+
 ### Document Characters (Dc), `FormatId`, and Codegen
 - **Generated files**: Must have `.generated` in the filename so CI recreates them. Any hardcoded list of file formats or similar metadata not generated from the CSV database in `src/formats/dcdata/data/` is likely a mistake.
 - **Dc constants**: Must only be defined in `ctb_formats_dcdata::dc` (`src/formats/dcdata/dc.generated.rs`, generated from `@ident(...)` annotations in the category CSVs)—never defined, aliased, or copied in other files. They must be `DcChar`, never bare integers. Do not add named Dc constants merely for struct/enum annotations; use inline shorthand in attributes (`123` = short Dc 123; `l123` = long Dc 123; `u1a3` = U+01A3; `f123` = format Dc 123) and only add named constants when referenced in procedural code.
