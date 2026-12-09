@@ -19,13 +19,13 @@ This guide outlines the performance toolchain available in the Collective Toolbo
 
 | Category | Tool | Location / Install | Key Strengths |
 | :--- | :--- | :--- | :--- |
-| **CLI Benchmarking** | **`hyperfine`** | [scripts/apt-install-dev-tools](file:///workspaces/ctoolbox/scripts/apt-install-dev-tools) | Multi-run warmup, statistical percentiles, parameter scanning, JSON/CSV/Markdown output. |
-| **Deterministic CPU & Cache** | **`valgrind` (`callgrind`)** | [scripts/apt-install-dev-tools](file:///workspaces/ctoolbox/scripts/apt-install-dev-tools) | Zero kernel capabilities required; exact instruction counts and cache simulation; line-by-line annotation via `callgrind_annotate`. |
-| **Hardware Counters & Sampling** | **`linux-perf` (`perf`)** | [scripts/apt-install-dev-tools](file:///workspaces/ctoolbox/scripts/apt-install-dev-tools) | PMU hardware counters (cycles, instructions, branch & cache misses); statistical sampling (`perf record`/`report`/`annotate`). |
-| **Call-Stack Visualization** | **`flamegraph`** | [scripts/rustup](file:///workspaces/ctoolbox/scripts/rustup) (`cargo flamegraph`) | Generates interactive SVG flame graphs of CPU hot spots. |
-| **Codegen & Assembly** | **`cargo-show-asm`** | [scripts/rustup](file:///workspaces/ctoolbox/scripts/rustup) (`cargo asm`) | Inspects generated assembly, LLVM-IR, MIR, or WASM side-by-side with Rust source. |
+| **CLI Benchmarking** | **`hyperfine`** | `scripts/apt-install-dev-tools` | Multi-run warmup, statistical percentiles, parameter scanning, JSON/CSV/Markdown output. |
+| **Deterministic CPU & Cache** | **`valgrind` (`callgrind`)** | `scripts/apt-install-dev-tools` | Zero kernel capabilities required; exact instruction counts and cache simulation; line-by-line annotation via `callgrind_annotate`. |
+| **Hardware Counters & Sampling** | **`linux-perf` (`perf`)** | `scripts/apt-install-dev-tools` | PMU hardware counters (cycles, instructions, branch & cache misses); statistical sampling (`perf record`/`report`/`annotate`). |
+| **Call-Stack Visualization** | **`flamegraph`** | `scripts/rustup` (`cargo flamegraph`) | Generates interactive SVG flame graphs of CPU hot spots. |
+| **Codegen & Assembly** | **`cargo-show-asm`** | `scripts/rustup` (`cargo asm`) | Inspects generated assembly, LLVM-IR, MIR, or WASM side-by-side with Rust source. |
 | **Heap & Allocation Profiling** | **`dhat`** | APT (`valgrind --tool=dhat`) or Rust crate `dhat` | Lifetime allocations, peak heap usage, short-lived churn, and zero-allocation assertions. |
-| **In-Process Microbenchmarks** | **`iai-callgrind`** | Runner in [scripts/rustup](file:///workspaces/ctoolbox/scripts/rustup); crate `0.16.1` in `Cargo.toml` | Deterministic instruction-count benchmarks immune to CPU throttling and CI jitter. |
+| **In-Process Microbenchmarks** | **`iai-callgrind`** | Runner in `scripts/rustup`; crate `0.16.1` in `Cargo.toml` | Deterministic instruction-count benchmarks immune to CPU throttling and CI jitter. |
 | **In-Process Microbenchmarks** | **`divan`** | Rust crate in `Cargo.toml` | Fast, ergonomic wall-clock microbenchmarks with throughput tracking (`#[divan::bench]`). |
 
 ---
@@ -206,13 +206,13 @@ fn bench_throughput(bencher: divan::Bencher, size: usize) {
 
 1. **Decoupled `rustc` Parallelism vs. Linker Concurrency (`CTB_MAX_LINK_JOBS`)**:
    * `rustc` crate compilation is CPU-bound and scales across all cores (`CARGO_BUILD_JOBS=<n>` or `cargo ... -j <n>`; defaults to logical CPU count), whereas linking large workspace binaries/test harnesses is memory-bound (>4 concurrent linkers can exhaust RAM and trigger swap lockups).
-   * All target linkers configured in [`.cargo/config.default.toml`](file:///workspaces/ctoolbox/.cargo/config.default.toml) delegate link steps through [`scripts/with-link-slot`](file:///workspaces/ctoolbox/scripts/with-link-slot), which uses kernel `flock(2)` slot locks in `/tmp/ctb-link-slots` to cap concurrent linkers globally to `CTB_MAX_LINK_JOBS` (default: `4`) while passing compile/probe invocations (`-c`, `-E`, `--version`, `-print-*`) straight through without locking.
+   * All target linkers configured in `.cargo/config.default.toml` delegate link steps through `scripts/with-link-slot`, which uses kernel `flock(2)` slot locks in `/tmp/ctb-link-slots` to cap concurrent linkers globally to `CTB_MAX_LINK_JOBS` (default: `4`) while passing compile/probe invocations (`-c`, `-E`, `--version`, `-print-*`) straight through without locking.
    * Example high-parallelism `rustc` build with safe 4-linker cap:
      ```bash
      CARGO_BUILD_JOBS=16 CTB_MAX_LINK_JOBS=4 cargo test --offline -p ctb-formats-dcstring --target x86_64-unknown-linux-musl
      ```
 2. **Cargo `.fingerprint` Coherency (`RUSTFLAGS` & `build.rs`)**:
-   * Never export ad-hoc `RUSTFLAGS` variations in wrapper scripts (for example `-Awarnings` vs `-A warnings`, or omitting `-C target-feature=+crt-static` on `*-linux-musl`): any `RUSTFLAGS` token mismatch invalidates `.fingerprint` hashes across all 800+ crates. Rely on [`.cargo/config.default.toml`](file:///workspaces/ctoolbox/.cargo/config.default.toml) instead.
+   * Never export ad-hoc `RUSTFLAGS` variations in wrapper scripts (for example `-Awarnings` vs `-A warnings`, or omitting `-C target-feature=+crt-static` on `*-linux-musl`): any `RUSTFLAGS` token mismatch invalidates `.fingerprint` hashes across all 800+ crates. Rely on `.cargo/config.default.toml` instead.
    * Inspect why Cargo rebuilt a crate by passing `-v` or diffing two JSON files under `target/*/debug/.fingerprint/<crate>-*/`:
      ```bash
      cargo check --offline -p <crate> --target x86_64-unknown-linux-musl -v

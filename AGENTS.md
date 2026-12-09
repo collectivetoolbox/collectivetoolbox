@@ -35,8 +35,8 @@
 
   Before concluding, verify that the original requested deliverable is complete.
 - **Repository memory**: Write important long-term architectural or debugging notes to the `notes/memories/` folder in the repository; these are reviewed and versioned as part of the codebase.
-- **Sub-agents**: When spawning or coordinating sub-agents, follow [notes/skills/subagents.md](notes/skills/subagents.md) (never use Anthropic models).
-- **Context window & compaction survival** (Antigravity only, not Copilot): If `<truncated ... bytes>` appears at the bottom of `AGENTS.md` in `<user_rules>`, read the remainder of `AGENTS.md` up front. For any multi-file task spanning >3,000 lines or 6 files—or **immediately before resuming after any context reset/compaction** (read `handoff-notes.md` first and run `./notes/skills/conversation-prompts <conversation-id>`)—follow [notes/skills/antigravity-compaction.md](notes/skills/antigravity-compaction.md).
+- **Sub-agents**: When spawning or coordinating sub-agents, follow `notes/skills/subagents.md` (never use Anthropic models).
+- **Context window & compaction survival** (Antigravity only, not Copilot): If `<truncated ... bytes>` appears at the bottom of `AGENTS.md` in `<user_rules>`, read the remainder of `AGENTS.md` up front. For any multi-file task spanning >3,000 lines or 6 files—or **immediately before resuming after any context reset/compaction** (read `handoff-notes.md` first and run `./notes/skills/conversation-prompts <conversation-id>`)—follow `notes/skills/antigravity-compaction.md`.
 
 ### Reporting, Status Tracking, and Communication
 - **Progress updates**: Use concise progress updates only when useful. A progress update is not a completion message. Do not say or imply that work is finished until the requested changes have been implemented and verified.
@@ -55,7 +55,7 @@
 - **Treat optimistic misrepresentation as a bug**:
   - Calling something "complete" or "working" when known edge cases or formats were skipped is a critical accuracy failure. When in doubt, err on the side of skepticism about your own implementation.
   - *Rationale*: Completed work can be seen directly in the code and tests and crossed off the list. An honest accounting of *what remains* is critical so context is not lost when moving to subsequent stages of implementation.
-- **Clear communication**: When communicating to the operator, every numeric Dc reference must be immediately followed inline by its quoted name (e.g., `Dc 262 "Begin type definition"..Dc 263 "End type definition" / Dc 300 "Type union"`). Look up Dc names and verify that what you're asking or proposing actually makes sense using `./scripts/run-dev-ctb character_description --from dcsh "262 263 300"`, but never paste that command's raw output or include a separate table or glossary of Dc definitions anywhere in your message.
+- **Clear communication**: When communicating to the operator, every numeric Dc reference must be immediately followed inline by its quoted name (e.g., `Dc 262 "Begin type definition"..Dc 263 "End type definition" / Dc 300 "Type union"`). Look up Dc names and verify that what you're asking or proposing actually makes sense using `./scripts/run-dev-ctb character_description --from dcsh "262 263 300"`, but never paste that command's raw output or include a separate table or glossary of Dc definitions anywhere in your message. Reference local repository paths as inline code (`path/to/file.md`) rather than `[...](...)` Markdown links (which are only for external URIs).
 - **Terminology notes**:
   - When talking about a compute quota, call it a compute quota, never "fuel" or other confusing metaphors.
   - Only use the word "projection" (of a Dc document) to refer to the operation of deserializing a Dc document onto Rust structs, or if discussing a slideshow. Do not introduce it as more general terminology for other operations.
@@ -68,13 +68,13 @@
 - **Tests** are usually run using cargo. For testing that can't be done on the host, you can use the ci-logs/vm script. Helpful options include "screenshot", "screentext" (screenshot + OCR), and "serve" if you can't read one directly.
 - **No network ports in tests**: Tests must never listen on ports; use mocks or in-memory/socketpair transports instead.
 - **Asset bundle test failures**: If `get_test_help_bytes` or other asset-loading tests fail, inspect the failure first. When stale or missing build assets are confirmed, run `cargo clean` and re-test, but never clean while other builds or tests are running.
-- **CI failures & lint/test checks**: Don't run lints or tests when only Markdown files are changed. For CI failures or requests to fix/check lints and tests, follow [notes/skills/ci-failures.md](notes/skills/ci-failures.md).
+- **CI failures & lint/test checks**: Don't run lints or tests when only Markdown files are changed. For CI failures or requests to fix/check lints and tests, follow `notes/skills/ci-failures.md`.
 - **Disk space**: Keep at least 25 GB of disk space free (the filesystem slows down sharply below that and can lock up the computer). A full single-target build consumes 40+GB, so you may need to run `cargo clean` when switching targets.
 - **Lingering server processes**: Run `killall ctoolbox` (or similar) if needed to stop background server processes.
 - **Antigravity chat folders**: Never run temporary Cargo builds in Antigravity chat folders; all new files there are indexed as "Artifacts" and lock up the IDE.
 - **Save outcomes of expensive operations** - e.g. if interacting with network services like installing packages in a VM, keep a copy on the host so they won't get downloaded twice.
-- **Performance**: If asked to work on performance improvements, see [notes/skills/perf.md](notes/skills/perf.md) for performance tools.
-- **Dependencies, `vendor/`, and licensing**: Never edit `vendor/ctb-vendored/` or `vendor/upstream-for-reference/`, never add new dependencies without prior operator approval (version bumps of existing dependencies are fine), never delete license/copyright headers, and require AGPL-3+-compatible licenses with no pre-compiled binaries or runtime dependencies other than kernel and optional display server. Before adding/updating dependencies, patching `vendor/`, or reusing external code, follow [notes/skills/dependencies-and-licensing.md](notes/skills/dependencies-and-licensing.md).
+- **Performance**: If asked to work on performance improvements, see `notes/skills/perf.md` for performance tools.
+- **Dependencies, `vendor/`, and licensing**: Never edit `vendor/ctb-vendored/` or `vendor/upstream-for-reference/`, never add new dependencies without prior operator approval (version bumps of existing dependencies are fine), never delete license/copyright headers, and require AGPL-3+-compatible licenses with no pre-compiled binaries or runtime dependencies other than kernel and optional display server. Before adding/updating dependencies, patching `vendor/`, or reusing external code, follow `notes/skills/dependencies-and-licensing.md`.
 
 ## Standards, Code Design, and Topic Guides
 
@@ -107,9 +107,9 @@
 - **Shell scripts**: Never use `rm -f`, `cp -f`, or similar force flags; check and handle failure cases explicitly.
 
 ### Language & Domain Guides
-- **Rust idioms, lints, and testing**: When writing, editing, linting, or testing Rust code, follow [notes/skills/rust-style-guide.md](notes/skills/rust-style-guide.md).
-- **Front-end, HTML, and CSS**: When working on front-end TypeScript/JavaScript, HTML templates, or CSS, skip Cargo builds/tests, use `./lint --quick` to check JS/TS types, never install Node.js packages (`node_modules` must never exist), and follow [notes/skills/front-end.md](notes/skills/front-end.md).
-- **Document Characters (Dc), `FormatId`, and codegen**: When working with Document Characters (Dc), `dcdata` CSVs or codegen, `FormatId`, Dc serialization/projection, `DcMstr`/`DcMstring`, or StageL/StageR routines, follow [notes/skills/dc-and-codegen.md](notes/skills/dc-and-codegen.md) (and strictly obey the append-only graph and Short Dc prior-approval rules).
+- **Rust idioms, lints, and testing**: When writing, editing, linting, or testing Rust code, follow `notes/skills/rust-style-guide.md`.
+- **Front-end, HTML, and CSS**: When working on front-end TypeScript/JavaScript, HTML templates, or CSS, skip Cargo builds/tests, use `./lint --quick` to check JS/TS types, never install Node.js packages (`node_modules` must never exist), and follow `notes/skills/front-end.md`.
+- **Document Characters (Dc), `FormatId`, and codegen**: When working with Document Characters (Dc), `dcdata` CSVs or codegen, `FormatId`, Dc serialization/projection, `DcMstr`/`DcMstring`, or StageL/StageR routines, follow `notes/skills/dc-and-codegen.md` (and strictly obey the append-only graph and Short Dc prior-approval rules).
 
 ## Architecture & Workspace Layout
 - **In-graph first**: Most new logic should go into the graph using EM3 language. The Rust workspace should be responsible for the WASM runtime, native-code substitutes, and platform abstractions to allow I/O; other pieces (renderer, format converters, etc.) are eventually intended to be entirely in EM3 documents in the system graph, and/or to be entered into the graph as Rust source if/when Rust can be transpiled to EM3.
