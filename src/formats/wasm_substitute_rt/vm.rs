@@ -1435,7 +1435,6 @@ impl SubstituteVm {
 )]
 mod tests {
     use super::*;
-    use crate::utilities::*;
 
     struct MockHost {
         suspend_refill: Option<u64>,
@@ -1476,7 +1475,7 @@ mod tests {
         }
     }
 
-    #[crate::ctb_test]
+    #[test]
     fn test_deduct_resume_target_and_suspension() {
         let mut vm =
             SubstituteVm::new(Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -1507,7 +1506,7 @@ mod tests {
         assert_eq!(vm.quota_consumed, 8);
     }
 
-    #[crate::ctb_test]
+    #[test]
     fn test_memory_and_table_grow_metering_and_caps() {
         let mut vm = SubstituteVm::new(
             vec![WasmLinearMemory::new(1, Some(4))],
@@ -1555,7 +1554,7 @@ mod tests {
         assert_eq!(vm.interrupted_op, 4);
     }
 
-    #[crate::ctb_test]
+    #[test]
     fn test_bulk_ops_and_call_depth() {
         let mut vm = SubstituteVm::new(
             vec![WasmLinearMemory::new(1, None)],
@@ -1620,7 +1619,7 @@ mod tests {
         assert_eq!(vm.memory_mut(0).unwrap().grow_host(1), Some(1));
     }
 
-    #[crate::ctb_test]
+    #[test]
     fn test_mem0_fast_path_extra_memories_and_typed_globals() {
         fn sample_init(
             vm: &mut SubstituteVm,
@@ -1728,7 +1727,7 @@ mod tests {
         assert_eq!(vm.heap_ptr, 264);
     }
 
-    #[crate::ctb_test]
+    #[test]
     fn test_deduct_1_fast_epoch_resume_refill_and_bulk_sync() {
         let mut vm = SubstituteVm::new(
             vec![WasmLinearMemory::new(1, Some(2))],

@@ -20,14 +20,6 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Safe WebAssembly runtime primitives, V2 structural-checkpoint metering,
 //! and Guix-style native substitute registry.
 
-#[cfg(test)]
-#[allow(
-    unused_imports,
-    clippy::wildcard_imports,
-    reason = "Standard workspace crate prelude"
-)]
-pub(crate) use ctb_utilities::*;
-
 pub mod ops;
 pub mod registry;
 pub mod vm;

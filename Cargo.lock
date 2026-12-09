@@ -4570,9 +4570,6 @@ dependencies = [
 [[package]]
 name = "ctb-wasm-substitute-rt"
 version = "0.0.0"
-dependencies = [
- "ctb-utilities",
-]
 
 [[package]]
 name = "ctb-wasm-substitutes"

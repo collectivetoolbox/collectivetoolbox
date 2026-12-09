@@ -1605,10 +1605,9 @@ pub fn i64_store32(
 )]
 mod tests {
     use super::*;
-    use crate::utilities::*;
     use crate::vm::WasmLinearMemory;
 
-    #[crate::ctb_test]
+    #[test]
     fn test_integer_div_and_rem_edge_cases() {
         assert_eq!(i32_div_s(i32::MIN, -1), Err(WasmTrap::IntegerOverflow));
         assert_eq!(i32_div_s(7, 0), Err(WasmTrap::IntegerDivideByZero));
@@ -1623,7 +1622,7 @@ mod tests {
         assert_eq!(i64_rem_u(1, 0), Err(WasmTrap::IntegerDivideByZero));
     }
 
-    #[crate::ctb_test]
+    #[test]
     fn test_shifts_rotates_and_sign_extensions() {
         assert_eq!(i32_shl(1, 33), 2);
         assert_eq!(i32_shr_s(i32::MIN, 1), i32::MIN >> 1);
@@ -1638,7 +1637,7 @@ mod tests {
         assert_eq!(i64_shr_u(-1, 63), 1);
     }
 
-    #[crate::ctb_test]
+    #[test]
     fn test_float_min_max_nearest_and_conversions() {
         assert!(f32_min(f32::NAN, 1.0).is_nan());
         assert!(f32_max(1.0, f32::NAN).is_nan());
@@ -1696,7 +1695,7 @@ mod tests {
         assert_eq!(f32_demote_f64(f64::from(subnorm)).to_bits(), 1);
     }
 
-    #[crate::ctb_test]
+    #[test]
     fn test_typed_memory_loads_and_stores() {
         let mut vm = SubstituteVm::new(
             vec![WasmLinearMemory::new(1, Some(1))],

@@ -73,6 +73,14 @@ opt-level = 3
 [profile.dev.package.ctb-wasm-substitute-rt]
 opt-level = 3
 
+[profile.dev.package.ctb-wasm-substitutes-dispatch]
+debug = 0
+overflow-checks = false
+
+[profile.dev.package.ctb-wasm-substitutes]
+debug = 0
+overflow-checks = false
+
 [profile.test]
 inherits = "dev"
 

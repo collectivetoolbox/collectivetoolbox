@@ -44,7 +44,11 @@ use super::wasm_quota::{
     read_byte, read_memarg, read_sleb_i32, read_sleb_i64, read_uleb_u32,
 };
 
-const MAX_ITEMS_PER_CHUNK_FILE: usize = 120;
+const MAX_FUNCS_PER_CHUNK_FILE: usize = 120;
+const MAX_BYTES_PER_CHUNK_FILE: usize = 750_000;
+const MAX_DESCS_PER_DESC_FILE: usize = 16;
+const MAX_BYTES_PER_DESC_FILE: usize = 750_000;
+const MAX_FOLDED_EXPR_LEN: usize = 240;
 const INLINE_NEVER_BYTECODE_THRESHOLD: usize = 512;
 
 /// Options controlling generated Rust module metadata and source hashing.
@@ -84,6 +88,21 @@ pub struct PersistedShardEntry {
     pub content_sha256: [u8; 32],
     /// Earlier shard `file_stem`s referenced by descriptors in this shard crate.
     pub dep_file_stems: BTreeSet<String>,
+}
+
+/// Metadata for an already-emitted `descriptors/<file_stem>.generated.rs` descriptor file on disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PersistedDescShardEntry {
+    /// Owning `.ctbnodes` chunk stem (e.g. `"85899_75792"`).
+    pub chunk_prefix: String,
+    /// Zero-based sub-shard index within `chunk_prefix`.
+    pub sub_idx: usize,
+    /// File stem (`"<chunk_prefix>"` when `sub_idx == 0`, else `"<chunk_prefix>_<sub_idx>"`).
+    pub file_stem: String,
+    /// Rust submodule identifier (`"d_<file_stem>"`).
+    pub rust_mod_ident: String,
+    /// SHA-256 digest of `descriptors/<file_stem>.generated.rs` UTF-8 contents on disk.
+    pub content_sha256: [u8; 32],
 }
 
 /// Returns the Cargo package name for a generated WASM substitute chunk crate.
@@ -233,7 +252,6 @@ crate-type = [\"lib\"]\n\
 doc = false\n\
 \n\
 [dependencies]\n\
-ctb-utilities = { path = \"../../utilities\" }\n\
 ctb-wasm-substitute-rt = { path = \"../wasm_substitute_rt\" }\n\
 ctb-wasm-substitutes-dispatch = { path = \"dispatch\" }\n",
     );
@@ -253,12 +271,14 @@ ctb-wasm-substitutes-dispatch = { path = \"dispatch\" }\n",
 /// Metadata for a signature-normalized deduplicated function emitted in a shard.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PersistedNormFnEntry {
-    /// Signature-normalized SHA-256 function digest (`ctb-wasm-norm-v3`).
+    /// Signature-normalized SHA-256 function digest (`ctb-wasm-norm-v4`).
     pub hash: [u8; 32],
     /// Rust submodule identifier owning `ChunkFns::<symbol_name>`.
     pub rust_mod_ident: String,
     /// Generated Rust function identifier (`f_<hex>`).
     pub symbol_name: String,
+    /// Whether `ChunkFns::<symbol_name>_step` is also emitted for cross-function `return_call`.
+    pub has_step: bool,
 }
 
 /// Metadata for a module descriptor `desc_<local_desc_idx>` emitted in a shard.
@@ -289,8 +309,10 @@ pub struct PersistedGraphAliasEntry {
 /// re-converting already-emitted shards.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct IncrementalBundleState {
-    /// Ordered list of emitted shards.
+    /// Ordered list of emitted function shards (`chunks/<file_stem>/`).
     pub shards: Vec<PersistedShardEntry>,
+    /// Ordered list of emitted descriptor module files (`descriptors/<file_stem>.generated.rs`).
+    pub desc_shards: Vec<PersistedDescShardEntry>,
     /// Union of canonical `p_<params>_ret_<results>` signature slugs across all shards.
     pub sig_slugs: BTreeSet<String>,
     /// Deduplicated `ChunkFns` functions emitted across all shards.
@@ -329,7 +351,7 @@ pub struct RegistryManifestOptions<'a> {
 #[must_use]
 pub fn transpiler_fingerprint_sha256() -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-to-rust-v4");
+    hasher.update(b"ctb-wasm-to-rust-v5");
     hasher.update(WASM_RESOURCE_ACCOUNTING_VERSION.to_le_bytes());
     hasher.update(include_bytes!("wasm_to_rust.rs"));
     hasher.update(include_bytes!("wasm_quota.rs"));
@@ -587,6 +609,20 @@ fn emit_chunk_file_header(out: &mut String, file_stem: &str) {
     out.push_str(
         "//! Do not edit by hand; regenerate via `./scripts/generate-wasm-substitutes`.\n\n\
          use ctb_wasm_substitute_rt::{\n\
+         \x20   SubstituteVm, WasmSubstituteHost, WasmTrap, ops,\n\
+         };\n\n",
+    );
+}
+
+fn emit_descriptor_file_header(out: &mut String, file_stem: &str) {
+    emit_agpl_banner(out);
+    let _ = writeln!(
+        out,
+        "//! Generated native Rust WebAssembly substitute descriptors `{file_stem}`."
+    );
+    out.push_str(
+        "//! Do not edit by hand; regenerate via `./scripts/generate-wasm-substitutes`.\n\n\
+         use ctb_wasm_substitute_rt::{\n\
          \x20   SubstituteModuleMeta, SubstituteVm, WasmLinearMemory,\n\
          \x20   WasmSubstituteDescriptor, WasmSubstituteHost, WasmSubstituteInstance,\n\
          \x20   WasmTable, WasmTrap, ops,\n\
@@ -801,11 +837,13 @@ struct FuncNormalizedInfo {
     hash: [u8; 32],
     own_globals: Vec<(RustValTy, usize)>,
     own_callees: Vec<usize>,
+    has_cross_return_call: bool,
 }
 
 struct NormalizedFnTarget {
     symbol_name: String,
     rust_mod_ident: String,
+    has_step: bool,
     repr: Option<(usize, usize)>,
 }
 
@@ -831,6 +869,7 @@ struct AnalyzedModule<'a> {
     scc_id: Vec<usize>,
     tail_target_fns: BTreeSet<usize>,
     has_self_tail: Vec<bool>,
+    has_local_tail_step: Vec<bool>,
     norm_info: Vec<Option<FuncNormalizedInfo>>,
     bound_idx_by_fn: Vec<Option<(String, usize)>>,
 }
@@ -839,6 +878,7 @@ struct CallGraphSummary {
     scc_id: Vec<usize>,
     tail_target_fns: BTreeSet<usize>,
     has_self_tail: Vec<bool>,
+    has_local_tail_step: Vec<bool>,
 }
 
 fn tarjan_scc_bottom_up(
@@ -970,6 +1010,7 @@ fn compute_call_graph_and_sccs(
     let mut adj_sets: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
     let mut distinct_callers: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
     let mut has_self_tail: Vec<bool> = vec![false; n];
+    let mut has_local_tail_step: Vec<bool> = vec![false; n];
     let mut indirect_tail_targets: BTreeSet<usize> = BTreeSet::new();
     let mut cross_return_edges: Vec<(usize, usize)> = Vec::new();
 
@@ -1021,6 +1062,9 @@ fn compute_call_graph_and_sccs(
                             *slot = true;
                         }
                     } else {
+                        if let Some(slot) = has_local_tail_step.get_mut(fn_idx) {
+                            *slot = true;
+                        }
                         cross_return_edges.push((fn_idx, target));
                         if let Some(callers) = distinct_callers.get_mut(target)
                         {
@@ -1029,6 +1073,9 @@ fn compute_call_graph_and_sccs(
                     }
                 }
                 0x13 => {
+                    if let Some(slot) = has_local_tail_step.get_mut(fn_idx) {
+                        *slot = true;
+                    }
                     let type_idx =
                         usize::try_from(read_uleb_u32(bytes, &mut pos)?)?;
                     let _table_idx = read_uleb_u32(bytes, &mut pos)?;
@@ -1075,6 +1122,7 @@ fn compute_call_graph_and_sccs(
         scc_id,
         tail_target_fns,
         has_self_tail,
+        has_local_tail_step,
     })
 }
 
@@ -1090,10 +1138,9 @@ fn canonicalize_and_hash_function(
     block_types: &[FnSigInfo],
     global_slots: &[GlobalSlot],
     cap_yield_func_idx: Option<usize>,
-    scc_id: &[usize],
 ) -> Result<Option<FuncNormalizedInfo>> {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-norm-v3");
+    hasher.update(b"ctb-wasm-norm-v4");
     hasher.update(u64::try_from(sig.params.len())?.to_le_bytes());
     for p in &sig.params {
         hasher.update([p.wire_tag()]);
@@ -1112,6 +1159,7 @@ fn canonicalize_and_hash_function(
         BTreeMap::new();
     let mut own_callees: Vec<usize> = Vec::new();
     let mut callee_pos_map: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut has_cross_return_call = false;
     let bytes = body.code_bytes;
     let mut pos = 0usize;
 
@@ -1182,11 +1230,10 @@ fn canonicalize_and_hash_function(
                     hasher.update([0x01]);
                 } else if Some(target_idx) == cap_yield_func_idx {
                     hasher.update([0x02]);
-                } else if opcode == 0x12
-                    && scc_id.get(fn_idx) == scc_id.get(target_idx)
-                {
-                    return Ok(None);
                 } else {
+                    if opcode == 0x12 {
+                        has_cross_return_call = true;
+                    }
                     let callee_sig =
                         fn_sigs.get(target_idx).with_context(|| {
                             format!(
@@ -1322,28 +1369,21 @@ fn canonicalize_and_hash_function(
         hash: hasher.finalize().into(),
         own_globals,
         own_callees,
+        has_cross_return_call,
     }))
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "Computes signature-normalized per-function hashes across module functions"
-)]
 fn compute_module_normalized_info(
     code_bodies: &[CodeBodyRaw<'_>],
     fn_sigs: &[FnSigInfo],
     block_types: &[FnSigInfo],
     global_slots: &[GlobalSlot],
     cap_yield_func_idx: Option<usize>,
-    tail_target_fns: &BTreeSet<usize>,
-    scc_id: &[usize],
 ) -> Result<Vec<Option<FuncNormalizedInfo>>> {
     let mut info: Vec<Option<FuncNormalizedInfo>> =
         Vec::with_capacity(code_bodies.len());
     for (fn_idx, body) in code_bodies.iter().enumerate() {
-        if Some(fn_idx) == cap_yield_func_idx
-            || tail_target_fns.contains(&fn_idx)
-        {
+        if Some(fn_idx) == cap_yield_func_idx {
             info.push(None);
             continue;
         }
@@ -1358,7 +1398,6 @@ fn compute_module_normalized_info(
             block_types,
             global_slots,
             cap_yield_func_idx,
-            scc_id,
         )?);
     }
     Ok(info)
@@ -1431,8 +1470,6 @@ fn analyze_module<'a>(
         &block_types,
         &global_slots,
         cap_yield_func_idx,
-        &cg.tail_target_fns,
-        &cg.scc_id,
     )?;
 
     let mut per_sig_counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -1475,6 +1512,7 @@ fn analyze_module<'a>(
         scc_id: cg.scc_id,
         tail_target_fns: cg.tail_target_fns,
         has_self_tail: cg.has_self_tail,
+        has_local_tail_step: cg.has_local_tail_step,
         norm_info,
         bound_idx_by_fn,
     })

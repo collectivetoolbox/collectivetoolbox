@@ -416,6 +416,7 @@ struct SaleRow {
 }
 
 # `.d.ts`-style structural `alias` with singleton literal discriminated union, `Pick`, and indexed `SaleRow["dept"]` field lookup.
+// FIXME: `|` = "or", but nothing precedes the first
 alias SaleEvent =
     | r/{kind: "paid", summary: Pick/<SaleRow, "region"|"amount">}
     | r/{kind: "void", dept: SaleRow["dept"]};

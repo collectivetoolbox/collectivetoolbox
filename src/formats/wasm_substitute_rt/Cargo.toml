@@ -8,8 +8,5 @@ crate-type = ["lib"]
 
 [dependencies]
 
-[dev-dependencies]
-ctb-utilities = { path = "../../utilities" }
-
 [lints]
 workspace = true
