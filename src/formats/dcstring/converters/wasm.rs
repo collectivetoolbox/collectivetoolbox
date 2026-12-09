@@ -7797,14 +7797,7 @@ pub fn run_graph_stager_dcs_routine_with_quota(
     Ok(Some(output))
 }
 
-/// First immutable System-graph node ID whose `Dc 2608` (`Convert Dc string to
-/// WASM`) supports pre-StageR-`Dc 2608` snapshots (`< l8589993123`) and
-/// in-graph `Dc 1938` (`Resolve to pin`).
-///
-/// Historical snapshots predating StageR `Dc 2608` (`< l8589993123`) bootstrap
-/// through this fixed frozen pin rather than unpinned `HEAD`, ensuring future
-/// changes to `dc_to_wasm.sr3` cannot alter historical pin replay.
-pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_659;
+pub use ctb_formats_dcdata::minimal_query::PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID;
 
 /// Loads the frozen [`DatasetRuleResolver`](ctb_formats_dcdata::syntax::DatasetRuleResolver)
 /// at [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`].

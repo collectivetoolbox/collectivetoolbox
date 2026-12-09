@@ -47,7 +47,33 @@ use crate::seed_graph::SeedGraphIndex;
 use crate::shorthand::DcShorthand;
 use crate::stagel3::stager_host_bridge;
 use crate::support::graph_ledger::SeedEntityKey;
-use crate::syntax::{DcRole, SyntaxRuleResolver, default_syntax_resolver};
+use crate::syntax::{
+    DatasetRuleResolver, DcRole, SyntaxRuleResolver,
+    syntax_resolver_at_most_recent,
+};
+
+/// First immutable System-graph node ID whose `Dc 2608` (`Convert Dc string to
+/// WASM`) supports pre-StageR-`Dc 2608` snapshots (`< l8589993123`) and
+/// in-graph `Dc 1938` (`Resolve to pin`).
+///
+/// Historical snapshots predating StageR `Dc 2608` (`< l8589993123`) bootstrap
+/// through this fixed frozen pin rather than unpinned `HEAD`, ensuring future
+/// changes to `dc_to_wasm.sr3` or newly added `.Semantic:Relationship` verbs
+/// cannot alter historical pin replay.
+pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_659;
+
+fn frozen_pre_dc_2608_bootstrap_resolver()
+-> Option<&'static DatasetRuleResolver> {
+    static FROZEN_BOOT_RESOLVER: std::sync::OnceLock<
+        Option<Arc<DatasetRuleResolver>>,
+    > = std::sync::OnceLock::new();
+    FROZEN_BOOT_RESOLVER
+        .get_or_init(|| {
+            syntax_resolver_at_most_recent(PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID)
+                .ok()
+        })
+        .as_deref()
+}
 
 /// Encodes `msg` inside a structured `Dc 552 .. Dc 553` error record.
 #[must_use]
@@ -155,14 +181,24 @@ fn resolve_relationship_verb(
             return Some(DcShorthand::from_global_id(canon_id));
         }
     }
-    // Early historical snapshots (e.g. `l8589958834`) predate relationship Dcs
-    // added in later System-graph epochs (such as `Dc 646` context qualifiers);
-    // allow those canonical relationship verbs in `Dc 1939` triple queries so
-    // querying `sg` cleanly returns zero matching triples instead of failing.
-    let def_res = default_syntax_resolver();
-    def_res
-        .matches_script(".Semantic:Relationship", verb_gid)
-        .then(|| DcShorthand::from_global_id(def_res.canonical_token(verb_gid)))
+    // Early historical snapshots (`< PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`, e.g.
+    // `l8589958834`) predate relationship Dcs queried by the frozen bootstrap
+    // compiler (such as `Dc 646` context qualifiers). Fall back strictly to the
+    // resolver frozen at `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`—never unpinned
+    // `HEAD`—and only when `sg`'s watermark precedes that bootstrap pin, so
+    // relationship verbs added in later epochs cannot leak into pinned queries.
+    if sg
+        .system_block_most_recent_node_id()
+        .is_some_and(|wm| wm < PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID)
+        && let Some(boot_res) = frozen_pre_dc_2608_bootstrap_resolver()
+    {
+        return boot_res
+            .matches_script(".Semantic:Relationship", verb_gid)
+            .then(|| {
+                DcShorthand::from_global_id(boot_res.canonical_token(verb_gid))
+            });
+    }
+    None
 }
 
 fn push_atom_dc(
@@ -697,5 +733,114 @@ pub fn format_bridge_error_dctf(err_dctf: &[u8]) -> String {
         String::from("StageR bundler bridge failed")
     } else {
         msg
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard test module relaxation"
+)]
+mod tests {
+    use super::*;
+    use crate::dc::{
+        DC_BOOLEAN_TRUE, DC_IN_CONTEXT_OF, DC_IS_DETERMINISTIC, DC_WASM_NOP,
+        DC_WILDCARD_PATTERN,
+    };
+
+    #[crate::ctb_test]
+    fn test_pre_bootstrap_verb_fallback_is_frozen_and_blocks_post_bootstrap_verbs()
+    -> Result<()> {
+        let head_sg = SeedGraphIndex::shared()?;
+
+        // 1. At HEAD, post-bootstrap `Dc 2736` (`IsDeterministic`) resolves and returns
+        //    the active statement `2736 648 517` (`IsDeterministic WasmNop BooleanTrue`).
+        let head_resp = eval_minimal_system_graph_query_tokens(
+            head_sg,
+            None,
+            &[
+                DC_IS_DETERMINISTIC.0,
+                DC_WASM_NOP.0,
+                DC_BOOLEAN_TRUE.0,
+            ],
+        )?;
+        assert_eq!(head_resp.first(), Some(&DC_BEGIN_LIST));
+        assert_eq!(head_resp.last(), Some(&DC_END_LIST));
+        assert!(
+            head_resp.len() >= 3,
+            "Expected at least one matching IsDeterministic triple at HEAD, got {head_resp:?}"
+        );
+
+        // 2. At `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` (`8_590_029_659`), pre-bootstrap `Dc 646`
+        //    (`InContextOf`) succeeds, while post-bootstrap `Dc 2736` (`IsDeterministic`)
+        //    returns a `Dc 552..Dc 553` error record instead of leaking from HEAD!
+        let boot_sg = SeedGraphIndex::load_at_most_recent_from_asset_bundle(
+            PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID,
+        )?;
+        let boot_ctx_resp = eval_minimal_system_graph_query_tokens(
+            &boot_sg,
+            None,
+            &[
+                DC_IN_CONTEXT_OF.0,
+                DC_WILDCARD_PATTERN.0,
+                DC_WILDCARD_PATTERN.0,
+            ],
+        )?;
+        assert_eq!(boot_ctx_resp.first(), Some(&DC_BEGIN_LIST));
+        let boot_post_resp = eval_minimal_system_graph_query_tokens(
+            &boot_sg,
+            None,
+            &[
+                DC_IS_DETERMINISTIC.0,
+                DC_WASM_NOP.0,
+                DC_BOOLEAN_TRUE.0,
+            ],
+        )?;
+        assert_eq!(
+            boot_post_resp.first(),
+            Some(&DC_BEGIN_ERROR_RECORD),
+            "Post-bootstrap relationship verb Dc 2736 must NOT leak into PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID queries"
+        );
+
+        // 3. At an ancient pre-`Dc 646` snapshot (`l8589958834 < PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`),
+        //    pre-bootstrap `Dc 646` (`InContextOf`) still resolves via the frozen bootstrap
+        //    fallback (returning an empty list `[310, 311]`), while post-bootstrap `Dc 2736`
+        //    (`IsDeterministic`) is rejected!
+        let ancient_sg =
+            SeedGraphIndex::load_at_most_recent_from_asset_bundle(
+                8_589_958_834,
+            )?;
+        let ancient_ctx_resp = eval_minimal_system_graph_query_tokens(
+            &ancient_sg,
+            None,
+            &[
+                DC_IN_CONTEXT_OF.0,
+                DC_WILDCARD_PATTERN.0,
+                DC_WILDCARD_PATTERN.0,
+            ],
+        )?;
+        assert_eq!(ancient_ctx_resp, vec![DC_BEGIN_LIST, DC_END_LIST]);
+
+        let ancient_post_resp = eval_minimal_system_graph_query_tokens(
+            &ancient_sg,
+            None,
+            &[
+                DC_IS_DETERMINISTIC.0,
+                DC_WASM_NOP.0,
+                DC_BOOLEAN_TRUE.0,
+            ],
+        )?;
+        assert_eq!(
+            ancient_post_resp.first(),
+            Some(&DC_BEGIN_ERROR_RECORD),
+            "Post-bootstrap relationship verb Dc 2736 must NOT leak into ancient pinned queries"
+        );
+        Ok(())
     }
 }
