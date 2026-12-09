@@ -37,6 +37,7 @@
 - **Repository memory**: Write important long-term architectural or debugging notes to the `notes/memories/` folder in the repository; these are reviewed and versioned as part of the codebase.
 - **Sub-agents**: When spawning or coordinating sub-agents, follow `notes/skills/subagents.md` (never use Anthropic models).
 - **Context window & compaction survival** (Antigravity only, not Copilot): If `<truncated ... bytes>` appears at the bottom of `AGENTS.md` in `<user_rules>`, read the remainder of `AGENTS.md` up front. For any multi-file task spanning >3,000 lines or 6 files—or **immediately before resuming after any context reset/compaction** (read `handoff-notes.md` first and run `./notes/skills/conversation-prompts <conversation-id>`)—follow `notes/skills/antigravity-compaction.md`.
+- **Ask when designing protocols or file formats** Use question tool to confirm proposed design with operator before implementing protocols or file formats, because when a revision is required, it introduces a legacy support burden, so it is important to review first.
 
 ### Reporting, Status Tracking, and Communication
 - **Progress updates**: Use concise progress updates only when useful. A progress update is not a completion message. Do not say or imply that work is finished until the requested changes have been implemented and verified.
