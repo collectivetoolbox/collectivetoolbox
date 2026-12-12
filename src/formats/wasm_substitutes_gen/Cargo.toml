@@ -14,7 +14,7 @@ test = false
 [dependencies]
 ctb-utilities = { path = "../../utilities" }
 ctb-formats-dcdata = { path = "../dcdata" }
-ctb-formats-dcstring = { path = "../dcstring" }
+ctb-formats-dcstring = { path = "../dcstring", default-features = false }
 ctb-wasm-substitute-rt = { path = "../wasm_substitute_rt" }
 sha2 = "0.10.9"
 

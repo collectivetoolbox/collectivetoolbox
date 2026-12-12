@@ -44,18 +44,18 @@ use ctb_formats_dcdata::seed_graph::{
     discover_graph_wasm_substitute_snapshots_since,
 };
 use ctb_formats_dcstring::converters::wasm_to_rust::{
-    IncrementalBundleState, PersistedDescriptorEntry, PersistedGraphAliasEntry,
-    PersistedNormFnEntry, PersistedShardEntry, RegistryManifestOptions,
-    SubstituteBundleInput, emit_chunk_cargo_toml, emit_dispatch_cargo_toml,
-    emit_dispatch_generated_source, emit_registry_generated_source,
-    emit_umbrella_cargo_toml, transpile_wasm_bundle_incremental,
-    transpile_wasm_bundle_to_safe_rust, transpiler_fingerprint_sha256,
-    validate_wasm_for_substitute,
+    IncrementalBundleState, PersistedDescShardEntry, PersistedDescriptorEntry,
+    PersistedGraphAliasEntry, PersistedNormFnEntry, PersistedShardEntry,
+    RegistryManifestOptions, SubstituteBundleInput, emit_chunk_cargo_toml,
+    emit_dispatch_cargo_toml, emit_dispatch_generated_source,
+    emit_registry_generated_source, emit_umbrella_cargo_toml,
+    transpile_wasm_bundle_incremental, transpile_wasm_bundle_to_safe_rust,
+    transpiler_fingerprint_sha256, validate_wasm_for_substitute,
 };
 use sha2::{Digest, Sha256};
 
-const MANIFEST_BEGIN_MARKER: &str = "// @manifest-v1-begin";
-const MANIFEST_END_MARKER: &str = "// @manifest-v1-end";
+const MANIFEST_BEGIN_MARKER: &str = "// @manifest-v2-begin";
+const MANIFEST_END_MARKER: &str = "// @manifest-v2-end";
 
 /// Configuration parsed from CLI flags for [`run_generator`].
 #[derive(Debug, Clone, Default)]
@@ -134,16 +134,28 @@ fn format_manifest_block(
             deps_str,
         );
     }
+    for dshard in &bundle.desc_shards {
+        let _ = writeln!(
+            out,
+            "// @dshard {} {} {} {} {}",
+            dshard.chunk_prefix,
+            dshard.sub_idx,
+            dshard.file_stem,
+            dshard.rust_mod_ident,
+            encode_hex_lower(&dshard.content_sha256),
+        );
+    }
     for sig_slug in &bundle.sig_slugs {
         let _ = writeln!(out, "// @sig {sig_slug}");
     }
     for nf in &bundle.norm_fns {
         let _ = writeln!(
             out,
-            "// @fn {} {} {}",
+            "// @fn {} {} {} {}",
             encode_hex_lower(&nf.hash),
             nf.rust_mod_ident,
             nf.symbol_name,
+            u8::from(nf.has_step),
         );
     }
     for desc in &bundle.descriptors {
@@ -255,6 +267,25 @@ fn parse_manifest_from_registry_str(
                 content_sha256: decode_sha256_hex(sha_hex)?,
                 dep_file_stems,
             });
+        } else if let Some(rest) = trimmed.strip_prefix("// @dshard ") {
+            let parts: Vec<&str> = rest.split_whitespace().collect();
+            let [
+                chunk_prefix,
+                sub_idx_s,
+                file_stem,
+                rust_mod_ident,
+                sha_hex,
+            ] = parts.as_slice()
+            else {
+                return Ok(None);
+            };
+            bundle.desc_shards.push(PersistedDescShardEntry {
+                chunk_prefix: (*chunk_prefix).to_owned(),
+                sub_idx: sub_idx_s.parse::<usize>()?,
+                file_stem: (*file_stem).to_owned(),
+                rust_mod_ident: (*rust_mod_ident).to_owned(),
+                content_sha256: decode_sha256_hex(sha_hex)?,
+            });
         } else if let Some(rest) = trimmed.strip_prefix("// @sig ") {
             let slug = rest.trim();
             ensure!(
@@ -264,14 +295,23 @@ fn parse_manifest_from_registry_str(
             bundle.sig_slugs.insert(slug.to_owned());
         } else if let Some(rest) = trimmed.strip_prefix("// @fn ") {
             let parts: Vec<&str> = rest.split_whitespace().collect();
-            let [hash_hex, rust_mod_ident, symbol_name] = parts.as_slice()
+            let [hash_hex, rust_mod_ident, symbol_name, has_step_s] =
+                parts.as_slice()
             else {
                 bail!("Malformed @fn line in registry.generated.rs");
+            };
+            let has_step = match *has_step_s {
+                "0" => false,
+                "1" => true,
+                other => bail!(
+                    "Invalid @fn step flag '{other}' in registry.generated.rs"
+                ),
             };
             bundle.norm_fns.push(PersistedNormFnEntry {
                 hash: decode_sha256_hex(hash_hex)?,
                 rust_mod_ident: (*rust_mod_ident).to_owned(),
                 symbol_name: (*symbol_name).to_owned(),
+                has_step,
             });
         } else if let Some(rest) = trimmed.strip_prefix("// @desc ") {
             let parts: Vec<&str> = rest.split_whitespace().collect();
@@ -318,7 +358,9 @@ fn parse_manifest_from_registry_str(
         }
     }
 
-    if !found_end || bundle.shards.is_empty() {
+    if !found_end
+        || (bundle.shards.is_empty() && bundle.desc_shards.is_empty())
+    {
         return Ok(None);
     }
 
@@ -331,6 +373,43 @@ fn parse_manifest_from_registry_str(
     }))
 }
 
+fn parse_revisions_from_any_manifest_str(
+    content: &str,
+) -> Option<BTreeMap<(u128, String), RecordedRevStatus>> {
+    let mut revisions: BTreeMap<(u128, String), RecordedRevStatus> =
+        BTreeMap::new();
+    for line in content.lines() {
+        let Some(rest) = line.trim().strip_prefix("// @rev ") else {
+            continue;
+        };
+        let parts: Vec<&str> = rest.split_whitespace().collect();
+        let [tid_s, rev_hex, status_s] = parts.as_slice() else {
+            continue;
+        };
+        let Ok(tid) = tid_s.parse::<u128>() else {
+            continue;
+        };
+        if decode_sha256_hex(rev_hex).is_err() {
+            continue;
+        }
+        let status = if *status_s == "skip" {
+            RecordedRevStatus::Skipped
+        } else if let Some(wasm_hex) = status_s.strip_prefix("ok:")
+            && let Ok(sha) = decode_sha256_hex(wasm_hex)
+        {
+            RecordedRevStatus::Compiled(sha)
+        } else {
+            continue;
+        };
+        revisions.insert((tid, (*rev_hex).to_owned()), status);
+    }
+    if revisions.is_empty() {
+        None
+    } else {
+        Some(revisions)
+    }
+}
+
 fn expected_files_for_bundle(bundle: &IncrementalBundleState) -> BTreeSet<String> {
     let mut files = BTreeSet::new();
     files.insert("Cargo.toml".to_owned());
@@ -340,6 +419,9 @@ fn expected_files_for_bundle(bundle: &IncrementalBundleState) -> BTreeSet<String
     for shard in &bundle.shards {
         files.insert(format!("chunks/{}/Cargo.toml", shard.file_stem));
         files.insert(format!("chunks/{}/chunk.generated.rs", shard.file_stem));
+    }
+    for dshard in &bundle.desc_shards {
+        files.insert(format!("descriptors/{}.generated.rs", dshard.file_stem));
     }
     files
 }
@@ -371,6 +453,22 @@ fn verify_disk_shards_intact(
             actual_toml == expected_toml,
             "Generated shard manifest {} is out of date",
             toml_path.display()
+        );
+    }
+    for dshard in &bundle.desc_shards {
+        let desc_rel = format!("descriptors/{}.generated.rs", dshard.file_stem);
+        let desc_path = out_dir.join(&desc_rel);
+        let bytes = fs::read(&desc_path).with_context(|| {
+            format!(
+                "Missing generated substitute descriptor file {}",
+                desc_path.display()
+            )
+        })?;
+        let actual_sha: [u8; 32] = Sha256::digest(&bytes).into();
+        ensure!(
+            actual_sha == dshard.content_sha256,
+            "Generated substitute descriptor file {} content hash mismatch on disk",
+            desc_path.display()
         );
     }
     Ok(())
@@ -517,7 +615,7 @@ fn wasm_compiler_fingerprint_sha256() -> [u8; 32] {
 
 fn codegen_fingerprint_sha256(transpiler_digest: &[u8; 32]) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-substitute-codegen-v8");
+    hasher.update(b"ctb-wasm-substitute-codegen-v9");
     hasher.update(SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION.to_le_bytes());
     hasher.update(include_bytes!("wasm_substitutes_gen.rs"));
     hasher.update(transpiler_digest);
@@ -632,7 +730,7 @@ fn compute_bundle_state_hash(
     head_watermark_id: u128,
 ) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-substitute-state-v8");
+    hasher.update(b"ctb-wasm-substitute-state-v9");
     hasher.update(codegen_digest);
     hasher.update(head_watermark_id.to_le_bytes());
     hasher.finalize().into()
@@ -1062,8 +1160,13 @@ fn sync_substitutes_dir_with_nodes(
     let disk_files = list_disk_generated_rs_files(out_dir)?;
     let baseline_revisions = fs::read_to_string(&registry_path)
         .ok()
-        .and_then(|s| parse_manifest_from_registry_str(&s).ok().flatten())
-        .map(|m| m.revisions);
+        .and_then(|s| {
+            parse_manifest_from_registry_str(&s)
+                .ok()
+                .flatten()
+                .map(|m| m.revisions)
+                .or_else(|| parse_revisions_from_any_manifest_str(&s))
+        });
 
     if opts.check {
         let reg_content =
@@ -1076,7 +1179,7 @@ fn sync_substitutes_dir_with_nodes(
         let manifest = parse_manifest_from_registry_str(&reg_content)?
             .with_context(|| {
                 format!(
-                    "Substitute registry {} lacks @manifest-v1 metadata; run ./scripts/generate-wasm-substitutes",
+                    "Substitute registry {} lacks @manifest-v2 metadata; run ./scripts/generate-wasm-substitutes",
                     registry_path.display()
                 )
             })?;
@@ -1536,12 +1639,15 @@ mod tests {
         assert_eq!(out1.mode, SyncMode::Full);
         assert_eq!(out1.newly_compiled_snapshots, 1);
         let chunk_a_path = out_dir.join("chunks/85899_34592/chunk.generated.rs");
+        let desc_a_path = out_dir.join("descriptors/85899_34592.generated.rs");
         assert!(chunk_a_path.is_file());
+        assert!(desc_a_path.is_file());
         assert!(out_dir.join("chunks/85899_34592/Cargo.toml").is_file());
         assert!(out_dir.join("dispatch/dispatch.generated.rs").is_file());
         assert!(out_dir.join("dispatch/Cargo.toml").is_file());
         assert!(out_dir.join("Cargo.toml").is_file());
         let chunk_a_src_initial = fs::read_to_string(&chunk_a_path)?;
+        let desc_a_src_initial = fs::read_to_string(&desc_a_path)?;
 
         // 2. Up-to-date normal run AND `--check` do not even invoke `load_nodes`!
         let loads_noop = Cell::new(0usize);
@@ -1610,10 +1716,13 @@ mod tests {
         )?;
         assert_eq!(out_inc.mode, SyncMode::Incremental);
         assert_eq!(out_inc.newly_compiled_snapshots, 1);
-        assert_eq!(out_inc.updated_files, 4);
+        assert_eq!(out_inc.updated_files, 5);
         let chunk_b_path = out_dir.join("chunks/85899_34692/chunk.generated.rs");
+        let desc_b_path = out_dir.join("descriptors/85899_34692.generated.rs");
         assert!(chunk_b_path.is_file());
+        assert!(desc_b_path.is_file());
         assert_eq!(fs::read_to_string(&chunk_a_path)?, chunk_a_src_initial);
+        assert_eq!(fs::read_to_string(&desc_a_path)?, desc_a_src_initial);
 
         // Appending a non-code node converts 0 snapshots and updates only `registry.generated.rs`!
         let node_c = LedgerNode {

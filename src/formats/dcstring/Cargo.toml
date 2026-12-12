@@ -6,12 +6,17 @@ edition = "2024"
 path="dcstring.rs"
 crate-type = ["lib"]
 
+[features]
+default = ["wasm-substitutes"]
+wasm-substitutes = ["dep:ctb-wasm-substitutes"]
+
 [dependencies]
 ctb-utilities = { path = "../../utilities" }
 ctb-formats-dctf = { path = "../dctf" }
 ctb-formats-utilities = { path = "../utilities" }
 ctb-formats-dcdata = { path = "../dcdata" }
 ctb-wasm-substitute-rt = { path = "../wasm_substitute_rt" }
+ctb-wasm-substitutes = { path = "../wasm_substitutes", optional = true }
 ctb-formats-eite = { path = "../eite" }
 ctb-formats-html = { path = "../html" }
 ctb-formats-checksum = { path = "../checksum" }

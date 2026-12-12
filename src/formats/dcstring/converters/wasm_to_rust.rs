@@ -135,6 +135,7 @@ unused_variables = \"allow\"\n\
 unused_assignments = \"allow\"\n\
 unreachable_code = \"allow\"\n\
 unused_imports = \"allow\"\n\
+unused_parens = \"allow\"\n\
 \n\
 [lints.clippy]\n\
 as_conversions = \"deny\"\n\
@@ -181,7 +182,8 @@ type_complexity = \"allow\"\n\
 almost_swapped = \"allow\"\n\
 needless_update = \"allow\"\n\
 wildcard_imports = \"allow\"\n\
-must_use_candidate = \"allow\"\n"
+must_use_candidate = \"allow\"\n\
+large_enum_variant = \"allow\"\n"
 }
 
 /// Renders `dispatch/Cargo.toml` for the shared `ctb-wasm-substitutes-dispatch` crate.
@@ -1005,6 +1007,7 @@ fn compute_call_graph_and_sccs(
     bodies: &[CodeBodyRaw<'_>],
     fn_sigs: &[FnSigInfo],
     block_types: &[FnSigInfo],
+    cap_yield_func_idx: Option<usize>,
 ) -> Result<CallGraphSummary> {
     let n = bodies.len();
     let mut adj_sets: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
@@ -1062,7 +1065,10 @@ fn compute_call_graph_and_sccs(
                             *slot = true;
                         }
                     } else {
-                        if let Some(slot) = has_local_tail_step.get_mut(fn_idx) {
+                        if Some(target) != cap_yield_func_idx
+                            && let Some(slot) =
+                                has_local_tail_step.get_mut(fn_idx)
+                        {
                             *slot = true;
                         }
                         cross_return_edges.push((fn_idx, target));
@@ -1463,7 +1469,12 @@ fn analyze_module<'a>(
 
     let global_slots =
         build_global_slots(&parsed.globals, heap_ptr_global_idx)?;
-    let cg = compute_call_graph_and_sccs(&code_bodies, &fn_sigs, &block_types)?;
+    let cg = compute_call_graph_and_sccs(
+        &code_bodies,
+        &fn_sigs,
+        &block_types,
+        cap_yield_func_idx,
+    )?;
     let norm_info = compute_module_normalized_info(
         &code_bodies,
         &fn_sigs,
@@ -1631,9 +1642,13 @@ fn format_call_invocation(
     module: &AnalyzedModule<'_>,
     call_mode: &BundleCallMode<'_>,
     caller_fn_idx: Option<usize>,
-) -> Result<String> {
+    manage_call_depth: bool,
+) -> Result<(String, bool)> {
     if Some(target_idx) == module.cap_yield_func_idx {
-        return Ok("{ vm.sync_fast_budget(); let __cap_res = host.request_capability(vm); vm.rearm_fast_budget(); __cap_res }".to_owned());
+        return Ok((
+            "{ vm.sync_fast_budget(); let __cap_res = host.request_capability(vm); vm.rearm_fast_budget(); __cap_res }".to_owned(),
+            false,
+        ));
     }
 
     match call_mode {
@@ -1643,9 +1658,12 @@ fn format_call_invocation(
             call_args.push("vm".to_owned());
             call_args.extend(arg_exprs.iter().cloned());
             call_args.push("host".to_owned());
-            Ok(format!(
-                "SubstituteInstance::fn_{target_idx}({})",
-                call_args.join(", ")
+            Ok((
+                format!(
+                    "SubstituteInstance::fn_{target_idx}({})",
+                    call_args.join(", ")
+                ),
+                false,
             ))
         }
         BundleCallMode::BundleDescriptorLocal => {
@@ -1664,9 +1682,17 @@ fn format_call_invocation(
             call_args.push(format!("{bound_idx}usize"));
             call_args.extend(arg_exprs.iter().cloned());
             call_args.push("host".to_owned());
-            Ok(format!(
-                "DISPATCH.call_direct_{sig_slug}({})",
-                call_args.join(", ")
+            let method_prefix = if manage_call_depth {
+                "call_direct"
+            } else {
+                "call_unentered_direct"
+            };
+            Ok((
+                format!(
+                    "DISPATCH.{method_prefix}_{sig_slug}({})",
+                    call_args.join(", ")
+                ),
+                manage_call_depth,
             ))
         }
         BundleCallMode::NormalizedChunkFn {
@@ -1683,9 +1709,12 @@ fn format_call_invocation(
                 call_args.push("c_map".to_owned());
                 call_args.extend(arg_exprs.iter().cloned());
                 call_args.push("host".to_owned());
-                return Ok(format!(
-                    "Self::{self_symbol_name}({})",
-                    call_args.join(", ")
+                return Ok((
+                    format!(
+                        "Self::{self_symbol_name}({})",
+                        call_args.join(", ")
+                    ),
+                    false,
                 ));
             }
             let local_c_pos = callee_pos_map
@@ -1708,12 +1737,26 @@ fn format_call_invocation(
             call_args.push(format!("{local_c_pos}usize"));
             call_args.extend(arg_exprs.iter().cloned());
             call_args.push("host".to_owned());
-            Ok(format!(
-                "dispatch.call_{sig_slug}({})",
-                call_args.join(", ")
+            Ok((
+                format!(
+                    "dispatch.call_{sig_slug}({})",
+                    call_args.join(", ")
+                ),
+                true,
             ))
         }
     }
+}
+
+#[derive(Debug, Clone)]
+enum StackVal {
+    Slot(RustValTy),
+    Pure {
+        ty: RustValTy,
+        expr: String,
+        locals_read: BTreeSet<usize>,
+        slots_read: BTreeSet<(usize, RustValTy)>,
+    },
 }
 
 struct FuncLowerer<'a> {
@@ -1723,7 +1766,7 @@ struct FuncLowerer<'a> {
     call_mode: &'a BundleCallMode<'a>,
     locals: Vec<RustValTy>,
     num_params: usize,
-    val_stack: Vec<RustValTy>,
+    val_stack: Vec<StackVal>,
     ctrl_stack: Vec<CtrlFrame>,
     used_slots: BTreeSet<(usize, RustValTy)>,
     planner: V2CheckpointPlanner,
@@ -1840,53 +1883,177 @@ impl<'a> FuncLowerer<'a> {
         slot_ident(depth, ty)
     }
 
-    fn push_val(&mut self, ty: RustValTy, expr: &str) {
+    fn materialize_at(&mut self, depth: usize) {
+        let taken = match self.val_stack.get_mut(depth) {
+            Some(entry @ StackVal::Pure { .. }) => {
+                let ty = match entry {
+                    StackVal::Slot(t) | StackVal::Pure { ty: t, .. } => *t,
+                };
+                Some(std::mem::replace(entry, StackVal::Slot(ty)))
+            }
+            _ => None,
+        };
+        if let Some(StackVal::Pure { ty, expr, .. }) = taken {
+            self.spill_reading_slot(depth, ty);
+            let slot = self.use_slot(depth, ty);
+            self.emit_line(&format!("{slot} = {expr};"));
+        }
+    }
+
+    fn spill_reading_slot(&mut self, target_depth: usize, target_ty: RustValTy) {
+        let limit = self.val_stack.len().min(target_depth);
+        for i in 0..limit {
+            let reads_target = matches!(
+                self.val_stack.get(i),
+                Some(StackVal::Pure { slots_read, .. })
+                    if slots_read.contains(&(target_depth, target_ty))
+            );
+            if reads_target {
+                self.materialize_at(i);
+            }
+        }
+    }
+
+    fn spill_reading_local(&mut self, local_idx: usize) {
+        let len = self.val_stack.len();
+        for i in 0..len {
+            let reads_local = matches!(
+                self.val_stack.get(i),
+                Some(StackVal::Pure { locals_read, .. })
+                    if locals_read.contains(&local_idx)
+            );
+            if reads_local {
+                self.materialize_at(i);
+            }
+        }
+    }
+
+    fn flush_all_pure(&mut self) {
+        let len = self.val_stack.len();
+        for i in 0..len {
+            if matches!(self.val_stack.get(i), Some(StackVal::Pure { .. })) {
+                self.materialize_at(i);
+            }
+        }
+    }
+
+    fn push_impure(&mut self, ty: RustValTy, expr: &str) {
         let depth = self.val_stack.len();
+        self.spill_reading_slot(depth, ty);
         let slot = self.use_slot(depth, ty);
-        self.val_stack.push(ty);
+        self.val_stack.push(StackVal::Slot(ty));
         self.emit_line(&format!("{slot} = {expr};"));
     }
 
-    fn pop_val(
+    fn push_pure(
+        &mut self,
+        ty: RustValTy,
+        expr: String,
+        locals_read: BTreeSet<usize>,
+        slots_read: BTreeSet<(usize, RustValTy)>,
+    ) {
+        if expr.len() > MAX_FOLDED_EXPR_LEN {
+            self.push_impure(ty, &expr);
+        } else {
+            self.val_stack.push(StackVal::Pure {
+                ty,
+                expr,
+                locals_read,
+                slots_read,
+            });
+        }
+    }
+
+    fn push_const(&mut self, ty: RustValTy, expr: String) {
+        self.push_pure(ty, expr, BTreeSet::new(), BTreeSet::new());
+    }
+
+    #[allow(
+        clippy::type_complexity,
+        reason = "Returns popped expression with its ValueType, local read-set, and stack-slot read-set"
+    )]
+    fn pop_expr(
         &mut self,
         expected: Option<RustValTy>,
-    ) -> Result<(String, RustValTy)> {
-        let ty = self
+    ) -> Result<(
+        String,
+        RustValTy,
+        BTreeSet<usize>,
+        BTreeSet<(usize, RustValTy)>,
+    )> {
+        let item = self
             .val_stack
             .pop()
             .context("WebAssembly value stack underflow during lowering")?;
-        if let Some(exp) = expected {
-            ensure!(
-                ty == exp,
-                "WebAssembly stack type mismatch: expected {exp:?}, found {ty:?}"
-            );
-        }
         let depth = self.val_stack.len();
-        let slot = self.use_slot(depth, ty);
-        Ok((slot, ty))
+        match item {
+            StackVal::Slot(ty) => {
+                if let Some(exp) = expected {
+                    ensure!(
+                        ty == exp,
+                        "WebAssembly stack type mismatch: expected {exp:?}, found {ty:?}"
+                    );
+                }
+                let slot = self.use_slot(depth, ty);
+                Ok((
+                    slot,
+                    ty,
+                    BTreeSet::new(),
+                    BTreeSet::from([(depth, ty)]),
+                ))
+            }
+            StackVal::Pure {
+                ty,
+                expr,
+                locals_read,
+                slots_read,
+            } => {
+                if let Some(exp) = expected {
+                    ensure!(
+                        ty == exp,
+                        "WebAssembly stack type mismatch: expected {exp:?}, found {ty:?}"
+                    );
+                }
+                Ok((expr, ty, locals_read, slots_read))
+            }
+        }
     }
 
-    fn peek_top_n(&mut self, types: &[RustValTy]) -> Result<Vec<String>> {
+    fn peek_top_n_exprs(&mut self, types: &[RustValTy]) -> Result<Vec<String>> {
         let n = types.len();
         ensure!(
             self.val_stack.len() >= n,
             "WebAssembly stack underflow reading {n} branch operands"
         );
         let start = self.val_stack.len().saturating_sub(n);
-        let mut slots = Vec::with_capacity(n);
+        let mut exprs = Vec::with_capacity(n);
         for (i, &ty) in types.iter().enumerate() {
             let depth = start.saturating_add(i);
-            let actual = *self
+            let entry = self
                 .val_stack
                 .get(depth)
-                .context("Stack slot index out of range")?;
-            ensure!(
-                actual == ty,
-                "Branch operand type mismatch: expected {ty:?}, found {actual:?}"
-            );
-            slots.push(self.use_slot(depth, ty));
+                .context("Stack slot index out of range")?
+                .clone();
+            match entry {
+                StackVal::Slot(actual) => {
+                    ensure!(
+                        actual == ty,
+                        "Branch operand type mismatch: expected {ty:?}, found {actual:?}"
+                    );
+                    exprs.push(self.use_slot(depth, ty));
+                }
+                StackVal::Pure {
+                    ty: actual, expr, ..
+                } => {
+                    ensure!(
+                        actual == ty,
+                        "Branch operand type mismatch: expected {ty:?}, found {actual:?}"
+                    );
+                    exprs.push(expr);
+                }
+            }
         }
-        Ok(slots)
+        Ok(exprs)
     }
 
     fn maybe_emit_ordinary_deduct(&mut self) -> Result<()> {
@@ -1927,7 +2094,17 @@ impl<'a> FuncLowerer<'a> {
         };
         if self.is_cross_tail_step {
             let ret_slug = ret_sig_slug(&self.fn_results);
-            format!("TailStep_{ret_slug}::Done({inner})")
+            match self.call_mode {
+                BundleCallMode::StandaloneSingleModule => {
+                    format!("TailStep_{ret_slug}::Done({inner})")
+                }
+                BundleCallMode::BundleDescriptorLocal
+                | BundleCallMode::NormalizedChunkFn { .. } => {
+                    format!(
+                        "ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}::Done({inner})"
+                    )
+                }
+            }
         } else {
             inner
         }
@@ -1935,8 +2112,8 @@ impl<'a> FuncLowerer<'a> {
 
     fn return_expr_from_top(&mut self) -> Result<String> {
         let ret_types = self.fn_results.clone();
-        let slots = self.peek_top_n(&ret_types)?;
-        Ok(self.return_expr_from_slots(&slots))
+        let exprs = self.peek_top_n_exprs(&ret_types)?;
+        Ok(self.return_expr_from_slots(&exprs))
     }
 
     fn emit_branch_to_depth(
@@ -1962,24 +2139,16 @@ impl<'a> FuncLowerer<'a> {
         } else {
             target.results
         };
-        let src_slots = self.peek_top_n(&arity_types)?;
+        let src_exprs = self.peek_top_n_exprs(&arity_types)?;
 
         if target.kind == CtrlKind::Function {
-            let temps: Vec<String> = src_slots
-                .iter()
-                .map(|src| {
-                    let t = self.alloc_temp();
-                    self.emit_line_at(indent, &format!("let {t} = {src};"));
-                    t
-                })
-                .collect();
-            let ret_expr = self.return_expr_from_slots(&temps);
+            let ret_expr = self.return_expr_from_slots(&src_exprs);
             self.emit_line_at(indent, &format!("return Ok({ret_expr});"));
             return Ok(());
         }
 
         let mut temps = Vec::with_capacity(arity_types.len());
-        for src in &src_slots {
+        for src in &src_exprs {
             let t = self.alloc_temp();
             self.emit_line_at(indent, &format!("let {t} = {src};"));
             temps.push(t);
@@ -2043,7 +2212,7 @@ impl<'a> FuncLowerer<'a> {
             // 1. Structural `else` (0x05)
             if opcode == 0x05 {
                 self.planner.on_else();
-                let (frame_indent, parent_unreach, stack_base, params) = {
+                let (frame_indent, parent_unreach, then_unreach, stack_base, params) = {
                     let top = self.current_frame()?;
                     ensure!(
                         matches!(top.kind, CtrlKind::If { has_else: false }),
@@ -2052,15 +2221,23 @@ impl<'a> FuncLowerer<'a> {
                     (
                         top.indent,
                         top.parent_unreachable,
+                        top.unreachable,
                         top.stack_base,
                         top.params.clone(),
                     )
                 };
                 if !parent_unreach {
+                    if !then_unreach {
+                        self.flush_all_pure();
+                    }
                     let outer_indent = frame_indent.saturating_sub(1);
                     self.emit_line_at(outer_indent, "} else {");
                     self.val_stack.truncate(stack_base);
-                    self.val_stack.extend(params);
+                    for &ty in &params {
+                        let d = self.val_stack.len();
+                        let _ = self.use_slot(d, ty);
+                        self.val_stack.push(StackVal::Slot(ty));
+                    }
                 }
                 let top_mut = self.current_frame_mut()?;
                 top_mut.kind = CtrlKind::If { has_else: true };
@@ -2071,6 +2248,15 @@ impl<'a> FuncLowerer<'a> {
             // 2. Structural `end` (0x0B)
             if opcode == 0x0B {
                 self.planner.on_end();
+                let should_flush_block_results = {
+                    let top = self.current_frame()?;
+                    top.kind != CtrlKind::Function
+                        && !top.parent_unreachable
+                        && !top.unreachable
+                };
+                if should_flush_block_results {
+                    self.flush_all_pure();
+                }
                 let popped = self.ctrl_stack.pop().context(
                     "Unexpected `end` (0x0B) with empty control stack",
                 )?;
@@ -2118,7 +2304,7 @@ impl<'a> FuncLowerer<'a> {
                     for &ty in &popped.results {
                         let d = self.val_stack.len();
                         let _ = self.use_slot(d, ty);
-                        self.val_stack.push(ty);
+                        self.val_stack.push(StackVal::Slot(ty));
                     }
                 }
                 continue;
@@ -2140,6 +2326,7 @@ impl<'a> FuncLowerer<'a> {
                         self.val_stack.len() >= params.len(),
                         "Stack underflow entering `loop` block parameters"
                     );
+                    self.flush_all_pure();
                     self.val_stack.len().saturating_sub(params.len())
                 };
                 if !parent_unreach {
@@ -2190,6 +2377,7 @@ impl<'a> FuncLowerer<'a> {
                             self.val_stack.len() >= params.len(),
                             "Stack underflow entering `block` parameters"
                         );
+                        self.flush_all_pure();
                         self.val_stack.len().saturating_sub(params.len())
                     };
                     if !parent_unreach {
@@ -2213,8 +2401,8 @@ impl<'a> FuncLowerer<'a> {
                         unreachable: parent_unreach,
                     });
                 } else {
-                    let cond_slot = if !parent_unreach {
-                        Some(self.pop_val(Some(RustValTy::I32))?.0)
+                    let cond_expr = if !parent_unreach {
+                        Some(self.pop_expr(Some(RustValTy::I32))?.0)
                     } else {
                         None
                     };
@@ -2225,9 +2413,10 @@ impl<'a> FuncLowerer<'a> {
                             self.val_stack.len() >= params.len(),
                             "Stack underflow entering `if` parameters"
                         );
+                        self.flush_all_pure();
                         self.val_stack.len().saturating_sub(params.len())
                     };
-                    if let Some(cond) = cond_slot {
+                    if let Some(cond) = cond_expr {
                         self.emit_line_at(
                             base_indent,
                             &format!("'blk_{label_id}: {{"),
@@ -2260,11 +2449,12 @@ impl<'a> FuncLowerer<'a> {
                 self.planner.before_bulk_or_grow_op();
                 let mem_idx = usize::try_from(read_uleb_u32(bytes, &mut pos)?)?;
                 if !self.is_unreachable()? {
-                    let (delta_slot, _) = self.pop_val(Some(RustValTy::I32))?;
+                    let (delta_expr, _, _, _) =
+                        self.pop_expr(Some(RustValTy::I32))?;
                     let res = format!(
-                        "vm.memory_grow({mem_idx}, {delta_slot}, host)?"
+                        "vm.memory_grow({mem_idx}, {delta_expr}, host)?"
                     );
-                    self.push_val(RustValTy::I32, &res);
+                    self.push_impure(RustValTy::I32, &res);
                 }
                 continue;
             }
@@ -2301,9 +2491,9 @@ impl<'a> FuncLowerer<'a> {
                 let seg_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 let mem_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 if !self.is_unreachable()? {
-                    let (len, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (src, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (dst, _) = self.pop_val(Some(RustValTy::I32))?;
+                    let (len, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (src, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (dst, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
                     self.emit_line(&format!(
                         "vm.memory_init({mem_idx}, {seg_idx}, {dst}, {src}, {len}, host)?;"
                     ));
@@ -2315,9 +2505,9 @@ impl<'a> FuncLowerer<'a> {
                 let dst_mem = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 let src_mem = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 if !self.is_unreachable()? {
-                    let (len, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (src, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (dst, _) = self.pop_val(Some(RustValTy::I32))?;
+                    let (len, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (src, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (dst, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
                     self.emit_line(&format!(
                         "vm.memory_copy({dst_mem}, {src_mem}, {dst}, {src}, {len}, host)?;"
                     ));
@@ -2328,9 +2518,9 @@ impl<'a> FuncLowerer<'a> {
                 self.planner.before_bulk_or_grow_op();
                 let mem_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 if !self.is_unreachable()? {
-                    let (len, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (val, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (dst, _) = self.pop_val(Some(RustValTy::I32))?;
+                    let (len, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (val, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (dst, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
                     self.emit_line(&format!(
                         "vm.memory_fill({mem_idx}, {dst}, {val}, {len}, host)?;"
                     ));
@@ -2342,9 +2532,9 @@ impl<'a> FuncLowerer<'a> {
                 let seg_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 let tbl_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 if !self.is_unreachable()? {
-                    let (len, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (src, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (dst, _) = self.pop_val(Some(RustValTy::I32))?;
+                    let (len, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (src, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (dst, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
                     self.emit_line(&format!(
                         "vm.table_init({tbl_idx}, {seg_idx}, {dst}, {src}, {len}, host)?;"
                     ));
@@ -2356,9 +2546,9 @@ impl<'a> FuncLowerer<'a> {
                 let dst_tbl = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 let src_tbl = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 if !self.is_unreachable()? {
-                    let (len, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (src, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (dst, _) = self.pop_val(Some(RustValTy::I32))?;
+                    let (len, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (src, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (dst, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
                     self.emit_line(&format!(
                         "vm.table_copy({dst_tbl}, {src_tbl}, {dst}, {src}, {len}, host)?;"
                     ));
@@ -2369,12 +2559,14 @@ impl<'a> FuncLowerer<'a> {
                 self.planner.before_bulk_or_grow_op();
                 let tbl_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 if !self.is_unreachable()? {
-                    let (delta, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (init_val, _) = self.pop_val(Some(RustValTy::Ref))?;
+                    let (delta, _, _, _) =
+                        self.pop_expr(Some(RustValTy::I32))?;
+                    let (init_val, _, _, _) =
+                        self.pop_expr(Some(RustValTy::Ref))?;
                     let res = format!(
                         "vm.table_grow({tbl_idx}, {init_val}, {delta}, host)?"
                     );
-                    self.push_val(RustValTy::I32, &res);
+                    self.push_impure(RustValTy::I32, &res);
                 }
             }
             17 => {
@@ -2382,9 +2574,9 @@ impl<'a> FuncLowerer<'a> {
                 self.planner.before_bulk_or_grow_op();
                 let tbl_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 if !self.is_unreachable()? {
-                    let (len, _) = self.pop_val(Some(RustValTy::I32))?;
-                    let (val, _) = self.pop_val(Some(RustValTy::Ref))?;
-                    let (dst, _) = self.pop_val(Some(RustValTy::I32))?;
+                    let (len, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                    let (val, _, _, _) = self.pop_expr(Some(RustValTy::Ref))?;
+                    let (dst, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
                     self.emit_line(&format!(
                         "vm.table_fill({tbl_idx}, {dst}, {val}, {len}, host)?;"
                     ));
@@ -2435,8 +2627,13 @@ impl<'a> FuncLowerer<'a> {
                             RustValTy::I64,
                         ),
                     };
-                    let (a, _) = self.pop_val(Some(src_ty))?;
-                    self.push_val(dst_ty, &format!("ops::{helper}({a})"));
+                    let (a, _, lr, sr) = self.pop_expr(Some(src_ty))?;
+                    self.push_pure(
+                        dst_ty,
+                        format!("ops::{helper}({a})"),
+                        lr,
+                        sr,
+                    );
                 }
             }
             9 => {
@@ -2457,7 +2654,7 @@ impl<'a> FuncLowerer<'a> {
                 let tbl_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 self.maybe_emit_ordinary_deduct()?;
                 if !self.is_unreachable()? {
-                    self.push_val(
+                    self.push_impure(
                         RustValTy::I32,
                         &format!("vm.table_size({tbl_idx})?"),
                     );
@@ -2476,7 +2673,30 @@ impl<'a> FuncLowerer<'a> {
         &mut self,
         call_expr: &str,
         results: &[RustValTy],
+        depth_managed: bool,
     ) {
+        if depth_managed {
+            match results {
+                [] => {
+                    self.emit_line(&format!("{call_expr}?;"));
+                }
+                [single] => {
+                    self.push_impure(*single, &format!("{call_expr}?"));
+                }
+                many => {
+                    let temps: Vec<String> =
+                        (0..many.len()).map(|_| self.alloc_temp()).collect();
+                    self.emit_line(&format!(
+                        "let ({}) = {call_expr}?;",
+                        temps.join(", ")
+                    ));
+                    for (t, &ty) in temps.iter().zip(many.iter()) {
+                        self.push_impure(ty, t);
+                    }
+                }
+            }
+            return;
+        }
         self.emit_line("vm.enter_call()?;");
         self.emit_line(&format!("let __call_res = {call_expr};"));
         self.emit_line("vm.exit_call();");
@@ -2485,9 +2705,7 @@ impl<'a> FuncLowerer<'a> {
                 self.emit_line("__call_res?;");
             }
             [single] => {
-                let r = self.alloc_temp();
-                self.emit_line(&format!("let {r} = __call_res?;"));
-                self.push_val(*single, &r);
+                self.push_impure(*single, "__call_res?");
             }
             many => {
                 let temps: Vec<String> =
@@ -2497,12 +2715,16 @@ impl<'a> FuncLowerer<'a> {
                     temps.join(", ")
                 ));
                 for (t, &ty) in temps.iter().zip(many.iter()) {
-                    self.push_val(ty, t);
+                    self.push_impure(ty, t);
                 }
             }
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "Lowers core WebAssembly ordinary opcodes in a single linear match"
+    )]
     fn lower_ordinary_op(
         &mut self,
         opcode: u8,
@@ -2523,7 +2745,8 @@ impl<'a> FuncLowerer<'a> {
             }
             0x0D => {
                 let depth = read_uleb_u32(bytes, pos)?;
-                let (cond, _) = self.pop_val(Some(RustValTy::I32))?;
+                let (cond, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                self.flush_all_pure();
                 let indent = self.current_indent();
                 self.emit_line(&format!("if {cond} != 0 {{"));
                 self.emit_branch_to_depth(depth, indent.saturating_add(1))?;
@@ -2536,7 +2759,8 @@ impl<'a> FuncLowerer<'a> {
                     targets.push(read_uleb_u32(bytes, pos)?);
                 }
                 let default_depth = read_uleb_u32(bytes, pos)?;
-                let (idx, _) = self.pop_val(Some(RustValTy::I32))?;
+                let (idx, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                self.flush_all_pure();
                 let base_indent = self.current_indent();
                 self.emit_line(&format!("match {idx} {{"));
                 for (arm_idx, &depth) in targets.iter().enumerate() {
@@ -2574,19 +2798,24 @@ impl<'a> FuncLowerer<'a> {
                     .get(fn_idx)
                     .with_context(|| format!("call fn_{fn_idx} out of bounds"))?
                     .clone();
-                let mut arg_slots = Vec::with_capacity(callee_sig.params.len());
+                let mut arg_exprs = Vec::with_capacity(callee_sig.params.len());
                 for &pt in callee_sig.params.iter().rev() {
-                    arg_slots.push(self.pop_val(Some(pt))?.0);
+                    arg_exprs.push(self.pop_expr(Some(pt))?.0);
                 }
-                arg_slots.reverse();
-                let expr = format_call_invocation(
+                arg_exprs.reverse();
+                let (expr, managed) = format_call_invocation(
                     fn_idx,
-                    &arg_slots,
+                    &arg_exprs,
                     self.module,
                     self.call_mode,
                     Some(self.fn_idx),
+                    true,
                 )?;
-                self.emit_call_and_push_results(&expr, &callee_sig.results);
+                self.emit_call_and_push_results(
+                    &expr,
+                    &callee_sig.results,
+                    managed,
+                );
             }
             0x11 => {
                 let type_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
@@ -2599,25 +2828,26 @@ impl<'a> FuncLowerer<'a> {
                         format!("call_indirect type {type_idx} out of bounds")
                     })?
                     .clone();
-                let (elem_slot, _) = self.pop_val(Some(RustValTy::I32))?;
-                let mut arg_slots =
+                let (elem_expr, _, _, _) =
+                    self.pop_expr(Some(RustValTy::I32))?;
+                let mut arg_exprs =
                     Vec::with_capacity(expected_sig.params.len());
                 for &pt in expected_sig.params.iter().rev() {
-                    arg_slots.push(self.pop_val(Some(pt))?.0);
+                    arg_exprs.push(self.pop_expr(Some(pt))?.0);
                 }
-                arg_slots.reverse();
+                arg_exprs.reverse();
 
-                let temps: Vec<String> = arg_slots
+                let temps: Vec<String> = arg_exprs
                     .iter()
-                    .map(|slot| {
+                    .map(|expr| {
                         let t = self.alloc_temp();
-                        self.emit_line(&format!("let {t} = {slot};"));
+                        self.emit_line(&format!("let {t} = {expr};"));
                         t
                     })
                     .collect();
                 let target_var = self.alloc_temp();
                 self.emit_line(&format!(
-                    "let {target_var} = vm.call_indirect_target({table_idx}, {elem_slot})?;"
+                    "let {target_var} = vm.call_indirect_target({table_idx}, {elem_expr})?;"
                 ));
 
                 self.emit_line("vm.enter_call()?;");
@@ -2632,12 +2862,13 @@ impl<'a> FuncLowerer<'a> {
                     if cand_sig.params == expected_sig.params
                         && cand_sig.results == expected_sig.results
                     {
-                        let cand_call = format_call_invocation(
+                        let (cand_call, _) = format_call_invocation(
                             cand_idx,
                             &temps,
                             self.module,
                             self.call_mode,
                             None,
+                            false,
                         )?;
                         self.emit_line_at(
                             indent.saturating_add(1),
@@ -2656,9 +2887,7 @@ impl<'a> FuncLowerer<'a> {
                         self.emit_line(&format!("{res_var}?;"));
                     }
                     [single] => {
-                        let out_t = self.alloc_temp();
-                        self.emit_line(&format!("let {out_t} = {res_var}?;"));
-                        self.push_val(*single, &out_t);
+                        self.push_impure(*single, &format!("{res_var}?"));
                     }
                     many => {
                         let out_ts: Vec<String> = (0..many.len())
@@ -2669,7 +2898,7 @@ impl<'a> FuncLowerer<'a> {
                             out_ts.join(", ")
                         ));
                         for (t, &ty) in out_ts.iter().zip(many.iter()) {
-                            self.push_val(ty, t);
+                            self.push_impure(ty, t);
                         }
                     }
                 }
@@ -2685,12 +2914,12 @@ impl<'a> FuncLowerer<'a> {
                         format!("return_call fn_{target_idx} out of bounds")
                     })?
                     .clone();
-                let mut arg_slots = Vec::with_capacity(callee_sig.params.len());
+                let mut arg_exprs = Vec::with_capacity(callee_sig.params.len());
                 for &pt in callee_sig.params.iter().rev() {
-                    arg_slots.push(self.pop_val(Some(pt))?.0);
+                    arg_exprs.push(self.pop_expr(Some(pt))?.0);
                 }
-                arg_slots.reverse();
-                let temps: Vec<String> = arg_slots
+                arg_exprs.reverse();
+                let temps: Vec<String> = arg_exprs
                     .iter()
                     .map(|s| {
                         let t = self.alloc_temp();
@@ -2713,38 +2942,89 @@ impl<'a> FuncLowerer<'a> {
                     let done_expr = self.return_expr_from_slots(&[]);
                     self.emit_line(&format!("return Ok({done_expr});"));
                 } else {
-                    let caller_scc = self.module.scc_id.get(self.fn_idx);
-                    let target_scc = self.module.scc_id.get(target_idx);
-                    if caller_scc == target_scc {
-                        let ret_slug = ret_sig_slug(&callee_sig.results);
-                        let arg_str = temps.join(", ");
-                        if self.is_cross_tail_step {
+                    match self.call_mode {
+                        BundleCallMode::StandaloneSingleModule => {
+                            let caller_scc =
+                                self.module.scc_id.get(self.fn_idx);
+                            let target_scc = self.module.scc_id.get(target_idx);
+                            if caller_scc == target_scc {
+                                let ret_slug =
+                                    ret_sig_slug(&callee_sig.results);
+                                let arg_str = temps.join(", ");
+                                if self.is_cross_tail_step {
+                                    self.emit_line(&format!(
+                                        "return Ok(TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{target_idx}({arg_str})));"
+                                    ));
+                                } else {
+                                    self.emit_line(&format!(
+                                        "return SubstituteInstance::tail_dispatch_{ret_slug}(vm, TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{target_idx}({arg_str})), host);"
+                                    ));
+                                }
+                            } else {
+                                let (call_expr, _) = format_call_invocation(
+                                    target_idx,
+                                    &temps,
+                                    self.module,
+                                    self.call_mode,
+                                    Some(self.fn_idx),
+                                    false,
+                                )?;
+                                if self.is_cross_tail_step {
+                                    let ret_slug =
+                                        ret_sig_slug(&callee_sig.results);
+                                    self.emit_line(&format!(
+                                        "return {call_expr}.map(TailStep_{ret_slug}::Done);"
+                                    ));
+                                } else {
+                                    self.emit_line(&format!(
+                                        "return {call_expr};"
+                                    ));
+                                }
+                            }
+                        }
+                        BundleCallMode::NormalizedChunkFn {
+                            callee_pos_map,
+                            ..
+                        } => {
+                            let local_c_pos = callee_pos_map
+                                .get(&target_idx)
+                                .copied()
+                                .with_context(|| {
+                                    format!(
+                                        "Normalized function missing local callee slot for tail fn_{target_idx}"
+                                    )
+                                })?;
+                            let callee_sig_slug = full_fn_sig_slug(&callee_sig);
+                            let mut tail_args =
+                                Vec::with_capacity(temps.len().saturating_add(2));
+                            tail_args.push("c_map".to_owned());
+                            tail_args.push(format!("{local_c_pos}usize"));
+                            tail_args.extend(temps);
                             self.emit_line(&format!(
-                                "return Ok(TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{target_idx}({arg_str})));"
-                            ));
-                        } else {
-                            self.emit_line(&format!(
-                                "return SubstituteInstance::tail_dispatch_{ret_slug}(vm, TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{target_idx}({arg_str})), host);"
+                                "return dispatch.tail_step_{callee_sig_slug}({});",
+                                tail_args.join(", ")
                             ));
                         }
-                    } else {
-                        // Condensation DAG `return_call`: target cannot cycle back
-                        // to caller, so call directly in tail position without
-                        // pushing a `vm.enter_call()` frame or trampoline enum.
-                        let call_expr = format_call_invocation(
-                            target_idx,
-                            &temps,
-                            self.module,
-                            self.call_mode,
-                            Some(self.fn_idx),
-                        )?;
-                        if self.is_cross_tail_step {
+                        BundleCallMode::BundleDescriptorLocal => {
+                            let (callee_sig_slug, bound_idx) = self
+                                .module
+                                .bound_idx_by_fn
+                                .get(target_idx)
+                                .and_then(Option::as_ref)
+                                .with_context(|| {
+                                    format!(
+                                        "Tail callee fn_{target_idx} missing from module dispatch table"
+                                    )
+                                })?;
                             let ret_slug = ret_sig_slug(&callee_sig.results);
+                            let mut variant_args =
+                                Vec::with_capacity(temps.len().saturating_add(1));
+                            variant_args.push(format!("{bound_idx}usize"));
+                            variant_args.extend(temps);
                             self.emit_line(&format!(
-                                "return {call_expr}.map(TailStep_{ret_slug}::Done);"
+                                "return Ok(ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}::Call_{callee_sig_slug}({}));",
+                                variant_args.join(", ")
                             ));
-                        } else {
-                            self.emit_line(&format!("return {call_expr};"));
                         }
                     }
                 }
@@ -2764,14 +3044,15 @@ impl<'a> FuncLowerer<'a> {
                         )
                     })?
                     .clone();
-                let (elem_slot, _) = self.pop_val(Some(RustValTy::I32))?;
-                let mut arg_slots =
+                let (elem_expr, _, _, _) =
+                    self.pop_expr(Some(RustValTy::I32))?;
+                let mut arg_exprs =
                     Vec::with_capacity(expected_sig.params.len());
                 for &pt in expected_sig.params.iter().rev() {
-                    arg_slots.push(self.pop_val(Some(pt))?.0);
+                    arg_exprs.push(self.pop_expr(Some(pt))?.0);
                 }
-                arg_slots.reverse();
-                let temps: Vec<String> = arg_slots
+                arg_exprs.reverse();
+                let temps: Vec<String> = arg_exprs
                     .iter()
                     .map(|s| {
                         let t = self.alloc_temp();
@@ -2781,84 +3062,163 @@ impl<'a> FuncLowerer<'a> {
                     .collect();
                 let target_var = self.alloc_temp();
                 self.emit_line(&format!(
-                    "let {target_var} = vm.call_indirect_target({table_idx}, {elem_slot})?;"
+                    "let {target_var} = vm.call_indirect_target({table_idx}, {elem_expr})?;"
                 ));
                 let ret_slug = ret_sig_slug(&expected_sig.results);
                 let arg_str = temps.join(", ");
                 let indent = self.current_indent();
-                if self.is_cross_tail_step {
-                    self.emit_line(&format!("return match {target_var} {{"));
-                    for (cand_idx, cand_sig) in
-                        self.module.fn_sigs.iter().enumerate()
-                    {
-                        if cand_sig.params == expected_sig.params
-                            && cand_sig.results == expected_sig.results
-                        {
+                match self.call_mode {
+                    BundleCallMode::StandaloneSingleModule => {
+                        if self.is_cross_tail_step {
+                            self.emit_line(&format!(
+                                "return match {target_var} {{"
+                            ));
+                            for (cand_idx, cand_sig) in
+                                self.module.fn_sigs.iter().enumerate()
+                            {
+                                if cand_sig.params == expected_sig.params
+                                    && cand_sig.results == expected_sig.results
+                                {
+                                    self.emit_line_at(
+                                        indent.saturating_add(1),
+                                        &format!(
+                                            "{cand_idx}u32 => Ok(TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{cand_idx}({arg_str}))),"
+                                        ),
+                                    );
+                                }
+                            }
                             self.emit_line_at(
                                 indent.saturating_add(1),
-                                &format!(
-                                    "{cand_idx}u32 => Ok(TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{cand_idx}({arg_str}))),"
-                                ),
+                                "_ => Err(WasmTrap::IndirectCallTypeMismatch),",
                             );
-                        }
-                    }
-                    self.emit_line_at(
-                        indent.saturating_add(1),
-                        "_ => Err(WasmTrap::IndirectCallTypeMismatch),",
-                    );
-                    self.emit_line("};");
-                } else {
-                    let step_var = self.alloc_temp();
-                    self.emit_line(&format!(
-                        "let {step_var} = match {target_var} {{"
-                    ));
-                    for (cand_idx, cand_sig) in
-                        self.module.fn_sigs.iter().enumerate()
-                    {
-                        if cand_sig.params == expected_sig.params
-                            && cand_sig.results == expected_sig.results
-                        {
+                            self.emit_line("};");
+                        } else {
+                            let step_var = self.alloc_temp();
+                            self.emit_line(&format!(
+                                "let {step_var} = match {target_var} {{"
+                            ));
+                            for (cand_idx, cand_sig) in
+                                self.module.fn_sigs.iter().enumerate()
+                            {
+                                if cand_sig.params == expected_sig.params
+                                    && cand_sig.results == expected_sig.results
+                                {
+                                    self.emit_line_at(
+                                        indent.saturating_add(1),
+                                        &format!(
+                                            "{cand_idx}u32 => TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{cand_idx}({arg_str})),"
+                                        ),
+                                    );
+                                }
+                            }
                             self.emit_line_at(
                                 indent.saturating_add(1),
-                                &format!(
-                                    "{cand_idx}u32 => TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{cand_idx}({arg_str})),"
-                                ),
+                                "_ => return Err(WasmTrap::IndirectCallTypeMismatch),",
                             );
+                            self.emit_line("};");
+                            self.emit_line(&format!(
+                                "return SubstituteInstance::tail_dispatch_{ret_slug}(vm, {step_var}, host);"
+                            ));
                         }
                     }
-                    self.emit_line_at(
-                        indent.saturating_add(1),
-                        "_ => return Err(WasmTrap::IndirectCallTypeMismatch),",
-                    );
-                    self.emit_line("};");
-                    self.emit_line(&format!(
-                        "return SubstituteInstance::tail_dispatch_{ret_slug}(vm, {step_var}, host);"
-                    ));
+                    BundleCallMode::BundleDescriptorLocal => {
+                        self.emit_line(&format!(
+                            "return match {target_var} {{"
+                        ));
+                        for (cand_idx, cand_sig) in
+                            self.module.fn_sigs.iter().enumerate()
+                        {
+                            if cand_sig.params == expected_sig.params
+                                && cand_sig.results == expected_sig.results
+                            {
+                                if Some(cand_idx)
+                                    == self.module.cap_yield_func_idx
+                                {
+                                    let done_expr =
+                                        self.return_expr_from_slots(&[]);
+                                    self.emit_line_at(
+                                        indent.saturating_add(1),
+                                        &format!(
+                                            "{cand_idx}u32 => {{ vm.sync_fast_budget(); let __cap_res = host.request_capability(vm); vm.rearm_fast_budget(); __cap_res?; Ok({done_expr}) }},"
+                                        ),
+                                    );
+                                } else {
+                                    let (cand_sig_slug, bound_idx) = self
+                                        .module
+                                        .bound_idx_by_fn
+                                        .get(cand_idx)
+                                        .and_then(Option::as_ref)
+                                        .with_context(|| {
+                                            format!(
+                                                "Indirect tail callee fn_{cand_idx} missing from module dispatch table"
+                                            )
+                                        })?;
+                                    let mut variant_args = Vec::with_capacity(
+                                        temps.len().saturating_add(1),
+                                    );
+                                    variant_args
+                                        .push(format!("{bound_idx}usize"));
+                                    variant_args.extend(temps.iter().cloned());
+                                    self.emit_line_at(
+                                        indent.saturating_add(1),
+                                        &format!(
+                                            "{cand_idx}u32 => Ok(ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}::Call_{cand_sig_slug}({})),",
+                                            variant_args.join(", ")
+                                        ),
+                                    );
+                                }
+                            }
+                        }
+                        self.emit_line_at(
+                            indent.saturating_add(1),
+                            "_ => Err(WasmTrap::IndirectCallTypeMismatch),",
+                        );
+                        self.emit_line("};");
+                    }
+                    BundleCallMode::NormalizedChunkFn { .. } => {
+                        bail!(
+                            "NormalizedChunkFn cannot contain return_call_indirect (0x13)"
+                        );
+                    }
                 }
                 self.set_unreachable()?;
             }
             0x1A => {
-                let _ = self.pop_val(None)?;
+                let _ = self.pop_expr(None)?;
             }
             0x1B => {
-                let (cond, _) = self.pop_val(Some(RustValTy::I32))?;
-                let (v2, t2) = self.pop_val(None)?;
-                let (v1, t1) = self.pop_val(Some(t2))?;
-                self.push_val(
+                let (cond, _, mut lr, mut sr) =
+                    self.pop_expr(Some(RustValTy::I32))?;
+                let (v2, t2, lr2, sr2) = self.pop_expr(None)?;
+                let (v1, t1, lr1, sr1) = self.pop_expr(Some(t2))?;
+                lr.extend(lr2);
+                lr.extend(lr1);
+                sr.extend(sr2);
+                sr.extend(sr1);
+                self.push_pure(
                     t1,
-                    &format!("if {cond} != 0 {{ {v1} }} else {{ {v2} }}"),
+                    format!("if {cond} != 0 {{ {v1} }} else {{ {v2} }}"),
+                    lr,
+                    sr,
                 );
             }
             0x1C => {
                 let cnt = read_uleb_u32(bytes, pos)?;
                 ensure!(cnt == 1, "Typed select must specify exactly 1 type");
                 let ty = RustValTy::from_wire_byte(read_byte(bytes, pos)?)?;
-                let (cond, _) = self.pop_val(Some(RustValTy::I32))?;
-                let (v2, _) = self.pop_val(Some(ty))?;
-                let (v1, _) = self.pop_val(Some(ty))?;
-                self.push_val(
+                let (cond, _, mut lr, mut sr) =
+                    self.pop_expr(Some(RustValTy::I32))?;
+                let (v2, _, lr2, sr2) = self.pop_expr(Some(ty))?;
+                let (v1, _, lr1, sr1) = self.pop_expr(Some(ty))?;
+                lr.extend(lr2);
+                lr.extend(lr1);
+                sr.extend(sr2);
+                sr.extend(sr1);
+                self.push_pure(
                     ty,
-                    &format!("if {cond} != 0 {{ {v1} }} else {{ {v2} }}"),
+                    format!("if {cond} != 0 {{ {v1} }} else {{ {v2} }}"),
+                    lr,
+                    sr,
                 );
             }
             0x20 => {
@@ -2866,14 +3226,20 @@ impl<'a> FuncLowerer<'a> {
                 let ty = *self.locals.get(idx).with_context(|| {
                     format!("local.get {idx} out of bounds")
                 })?;
-                self.push_val(ty, &format!("l{idx}"));
+                self.push_pure(
+                    ty,
+                    format!("l{idx}"),
+                    BTreeSet::from([idx]),
+                    BTreeSet::new(),
+                );
             }
             0x21 => {
                 let idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
                 let ty = *self.locals.get(idx).with_context(|| {
                     format!("local.set {idx} out of bounds")
                 })?;
-                let (val, _) = self.pop_val(Some(ty))?;
+                let (val, _, _, _) = self.pop_expr(Some(ty))?;
+                self.spill_reading_local(idx);
                 self.emit_line(&format!("l{idx} = {val};"));
             }
             0x22 => {
@@ -2881,9 +3247,15 @@ impl<'a> FuncLowerer<'a> {
                 let ty = *self.locals.get(idx).with_context(|| {
                     format!("local.tee {idx} out of bounds")
                 })?;
-                let (val, _) = self.pop_val(Some(ty))?;
+                let (val, _, _, _) = self.pop_expr(Some(ty))?;
+                self.spill_reading_local(idx);
                 self.emit_line(&format!("l{idx} = {val};"));
-                self.push_val(ty, &format!("l{idx}"));
+                self.push_pure(
+                    ty,
+                    format!("l{idx}"),
+                    BTreeSet::from([idx]),
+                    BTreeSet::new(),
+                );
             }
             0x23 => {
                 let idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
@@ -2893,7 +3265,7 @@ impl<'a> FuncLowerer<'a> {
                     })?;
                 match slot {
                     GlobalSlot::HeapPtr => {
-                        self.push_val(RustValTy::I32, "vm.heap_ptr");
+                        self.push_impure(RustValTy::I32, "vm.heap_ptr");
                     }
                     GlobalSlot::Typed(ty, per_type_slot) => {
                         let expr = if let BundleCallMode::NormalizedChunkFn {
@@ -2908,7 +3280,7 @@ impl<'a> FuncLowerer<'a> {
                                     "Normalized global.get slot missing",
                                 )?;
                             format!(
-                                "vm.get_{}(*g_map.get({param_pos}usize).ok_or(WasmTrap::Unreachable)?)?",
+                                "vm.get_mapped_{}(g_map, {param_pos}usize)?",
                                 ty.slug()
                             )
                         } else {
@@ -2917,7 +3289,7 @@ impl<'a> FuncLowerer<'a> {
                                 ty.slug()
                             )
                         };
-                        self.push_val(*ty, &expr);
+                        self.push_impure(*ty, &expr);
                     }
                 }
             }
@@ -2929,11 +3301,12 @@ impl<'a> FuncLowerer<'a> {
                     })?;
                 match slot {
                     GlobalSlot::HeapPtr => {
-                        let (val, _) = self.pop_val(Some(RustValTy::I32))?;
+                        let (val, _, _, _) =
+                            self.pop_expr(Some(RustValTy::I32))?;
                         self.emit_line(&format!("vm.heap_ptr = {val};"));
                     }
                     GlobalSlot::Typed(ty, per_type_slot) => {
-                        let (val, _) = self.pop_val(Some(*ty))?;
+                        let (val, _, _, _) = self.pop_expr(Some(*ty))?;
                         if let BundleCallMode::NormalizedChunkFn {
                             global_pos_map,
                             ..
@@ -2946,7 +3319,7 @@ impl<'a> FuncLowerer<'a> {
                                     "Normalized global.set slot missing",
                                 )?;
                             self.emit_line(&format!(
-                                "vm.set_{}(*g_map.get({param_pos}usize).ok_or(WasmTrap::Unreachable)?, {val})?;",
+                                "vm.set_mapped_{}(g_map, {param_pos}usize, {val})?;",
                                 ty.slug()
                             ));
                         } else {
@@ -2960,16 +3333,16 @@ impl<'a> FuncLowerer<'a> {
             }
             0x25 => {
                 let tbl_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
-                let (idx, _) = self.pop_val(Some(RustValTy::I32))?;
-                self.push_val(
+                let (idx, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
+                self.push_impure(
                     RustValTy::Ref,
                     &format!("vm.table_get({tbl_idx}, {idx})?"),
                 );
             }
             0x26 => {
                 let tbl_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
-                let (val, _) = self.pop_val(Some(RustValTy::Ref))?;
-                let (idx, _) = self.pop_val(Some(RustValTy::I32))?;
+                let (val, _, _, _) = self.pop_expr(Some(RustValTy::Ref))?;
+                let (idx, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
                 self.emit_line(&format!(
                     "vm.table_set({tbl_idx}, {idx}, {val})?;"
                 ));
@@ -2978,18 +3351,18 @@ impl<'a> FuncLowerer<'a> {
             0x36..=0x3E => self.lower_mem_store(opcode, bytes, pos)?,
             0x3F => {
                 let mem_idx = usize::try_from(read_uleb_u32(bytes, pos)?)?;
-                self.push_val(
+                self.push_impure(
                     RustValTy::I32,
                     &format!("vm.memory_size({mem_idx})?"),
                 );
             }
             0x41 => {
                 let v = read_sleb_i32(bytes, pos)?;
-                self.push_val(RustValTy::I32, &rust_i32_literal(v));
+                self.push_const(RustValTy::I32, rust_i32_literal(v));
             }
             0x42 => {
                 let v = read_sleb_i64(bytes, pos)?;
-                self.push_val(RustValTy::I64, &rust_i64_literal(v));
+                self.push_const(RustValTy::I64, rust_i64_literal(v));
             }
             0x43 => {
                 let end = pos
@@ -3000,9 +3373,9 @@ impl<'a> FuncLowerer<'a> {
                     .context("Unexpected EOF reading f32.const")?;
                 *pos = end;
                 let arr: [u8; 4] = slice.try_into()?;
-                self.push_val(
+                self.push_const(
                     RustValTy::F32,
-                    &rust_f32_literal(f32::from_le_bytes(arr)),
+                    rust_f32_literal(f32::from_le_bytes(arr)),
                 );
             }
             0x44 => {
@@ -3014,25 +3387,27 @@ impl<'a> FuncLowerer<'a> {
                     .context("Unexpected EOF reading f64.const")?;
                 *pos = end;
                 let arr: [u8; 8] = slice.try_into()?;
-                self.push_val(
+                self.push_const(
                     RustValTy::F64,
-                    &rust_f64_literal(f64::from_le_bytes(arr)),
+                    rust_f64_literal(f64::from_le_bytes(arr)),
                 );
             }
             0xD0 => {
                 let _heap_ty = read_sleb_i64(bytes, pos)?;
-                self.push_val(RustValTy::Ref, "None");
+                self.push_const(RustValTy::Ref, "None".to_owned());
             }
             0xD1 => {
-                let (r, _) = self.pop_val(Some(RustValTy::Ref))?;
-                self.push_val(
+                let (r, _, lr, sr) = self.pop_expr(Some(RustValTy::Ref))?;
+                self.push_pure(
                     RustValTy::I32,
-                    &format!("i32::from({r}.is_none())"),
+                    format!("i32::from(Option::is_none(&{r}))"),
+                    lr,
+                    sr,
                 );
             }
             0xD2 => {
                 let fn_idx = read_uleb_u32(bytes, pos)?;
-                self.push_val(RustValTy::Ref, &format!("Some({fn_idx}u32)"));
+                self.push_const(RustValTy::Ref, format!("Some({fn_idx}u32)"));
             }
             0x45..=0xC4 => self.lower_numeric_op(opcode)?,
             other => {
@@ -3051,7 +3426,7 @@ impl<'a> FuncLowerer<'a> {
         pos: &mut usize,
     ) -> Result<()> {
         let (mem_idx, offset) = read_memarg(bytes, pos)?;
-        let (addr, _) = self.pop_val(Some(RustValTy::I32))?;
+        let (addr, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
         let (helper, dst_ty) = match opcode {
             0x28 => ("i32_load", RustValTy::I32),
             0x29 => ("i64_load", RustValTy::I64),
@@ -3069,7 +3444,7 @@ impl<'a> FuncLowerer<'a> {
             0x35 => ("i64_load32_u", RustValTy::I64),
             other => bail!("Unexpected load opcode {other:#04x}"),
         };
-        self.push_val(
+        self.push_impure(
             dst_ty,
             &format!("ops::{helper}(vm, {mem_idx}, {addr}, {offset}u32)?"),
         );
@@ -3095,8 +3470,8 @@ impl<'a> FuncLowerer<'a> {
             0x3E => ("i64_store32", RustValTy::I64),
             other => bail!("Unexpected store opcode {other:#04x}"),
         };
-        let (val, _) = self.pop_val(Some(val_ty))?;
-        let (addr, _) = self.pop_val(Some(RustValTy::I32))?;
+        let (val, _, _, _) = self.pop_expr(Some(val_ty))?;
+        let (addr, _, _, _) = self.pop_expr(Some(RustValTy::I32))?;
         self.emit_line(&format!(
             "ops::{helper}(vm, {mem_idx}, {addr}, {offset}u32, {val})?;"
         ));
@@ -3630,9 +4005,12 @@ impl<'a> FuncLowerer<'a> {
         helper: &str,
         fallible: bool,
     ) -> Result<()> {
-        let (a, _) = self.pop_val(Some(src))?;
-        let suffix = if fallible { "?" } else { "" };
-        self.push_val(dst, &format!("ops::{helper}({a}){suffix}"));
+        let (a, _, lr, sr) = self.pop_expr(Some(src))?;
+        if fallible {
+            self.push_impure(dst, &format!("ops::{helper}({a})?"));
+        } else {
+            self.push_pure(dst, format!("ops::{helper}({a})"), lr, sr);
+        }
         Ok(())
     }
 
@@ -3643,10 +4021,15 @@ impl<'a> FuncLowerer<'a> {
         helper: &str,
         fallible: bool,
     ) -> Result<()> {
-        let (b, _) = self.pop_val(Some(op_ty))?;
-        let (a, _) = self.pop_val(Some(op_ty))?;
-        let suffix = if fallible { "?" } else { "" };
-        self.push_val(dst, &format!("ops::{helper}({a}, {b}){suffix}"));
+        let (b, _, lrb, srb) = self.pop_expr(Some(op_ty))?;
+        let (a, _, mut lra, mut sra) = self.pop_expr(Some(op_ty))?;
+        if fallible {
+            self.push_impure(dst, &format!("ops::{helper}({a}, {b})?"));
+        } else {
+            lra.extend(lrb);
+            sra.extend(srb);
+            self.push_pure(dst, format!("ops::{helper}({a}, {b})"), lra, sra);
+        }
         Ok(())
     }
 
@@ -4231,12 +4614,13 @@ fn emit_trait_impl(
     match module.parsed.start_func {
         Some(start_u32) => {
             let start_idx = usize::try_from(start_u32)?;
-            let start_call = format_call_invocation(
+            let (start_call, _) = format_call_invocation(
                 start_idx,
                 &[],
                 module,
                 call_mode,
                 None,
+                false,
             )?;
             let _ = writeln!(
                 out,
@@ -4267,12 +4651,13 @@ fn emit_trait_impl(
             vec!["in_ptr".to_owned(), "in_len".to_owned()]
         }
     };
-    let entry_call = format_call_invocation(
+    let (entry_call, _) = format_call_invocation(
         module.entry_idx,
         &raw_entry_args,
         module,
         call_mode,
         None,
+        false,
     )?;
     let entry_body = match module.entry_sig {
         EntrySignatureKind::UnitToI32 | EntrySignatureKind::I32PairToI32 => {
@@ -4323,7 +4708,18 @@ fn emit_local_functions_impl(
             .get(fn_idx)
             .context("Function signature out of bounds during emission")?;
         let ret_slug = ret_sig_slug(&sig.results);
-        let is_cross_tail_step = module.tail_target_fns.contains(&fn_idx);
+        let is_cross_tail_step = match call_mode {
+            BundleCallMode::StandaloneSingleModule => {
+                module.tail_target_fns.contains(&fn_idx)
+            }
+            BundleCallMode::BundleDescriptorLocal
+            | BundleCallMode::NormalizedChunkFn { .. } => *module
+                .has_local_tail_step
+                .get(fn_idx)
+                .context(
+                    "Function index out of bounds in has_local_tail_step",
+                )?,
+        };
         let use_self_tail = *module
             .has_self_tail
             .get(fn_idx)
@@ -4351,15 +4747,29 @@ fn emit_local_functions_impl(
         let lowered_body = lowerer.lower_body(body.code_bytes)?;
 
         if is_cross_tail_step {
+            let step_ret_ty = match call_mode {
+                BundleCallMode::StandaloneSingleModule => {
+                    format!("TailStep_{ret_slug}")
+                }
+                BundleCallMode::BundleDescriptorLocal
+                | BundleCallMode::NormalizedChunkFn { .. } => {
+                    format!(
+                        "ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}"
+                    )
+                }
+            };
             out.push_str("    #[inline(never)]\n");
             let _ = writeln!(
                 out,
-                "    fn fn_{fn_idx}_step({}) -> std::result::Result<TailStep_{ret_slug}, WasmTrap> {{",
+                "    fn fn_{fn_idx}_step({}) -> std::result::Result<{step_ret_ty}, WasmTrap> {{",
                 params_decl.join(", ")
             );
             out.push_str(&lowered_body);
             out.push_str("    }\n\n");
 
+            if !matches!(call_mode, BundleCallMode::StandaloneSingleModule) {
+                out.push_str("    #[inline(never)]\n");
+            }
             let _ = writeln!(
                 out,
                 "    fn fn_{fn_idx}({}) -> std::result::Result<{ret_ty}, WasmTrap> {{",
@@ -4367,16 +4777,29 @@ fn emit_local_functions_impl(
             );
             let _ = writeln!(
                 out,
-                "        let step = SubstituteInstance::fn_{fn_idx}_step({})?;",
+                "        let step = SubstituteInstance::fn_{fn_idx}_step({});",
                 forward_args.join(", ")
             );
-            let _ = writeln!(
-                out,
-                "        SubstituteInstance::tail_dispatch_{ret_slug}(vm, step, host)"
-            );
+            match call_mode {
+                BundleCallMode::StandaloneSingleModule => {
+                    let _ = writeln!(
+                        out,
+                        "        SubstituteInstance::tail_dispatch_{ret_slug}(vm, step?, host)"
+                    );
+                }
+                BundleCallMode::BundleDescriptorLocal
+                | BundleCallMode::NormalizedChunkFn { .. } => {
+                    let _ = writeln!(
+                        out,
+                        "        DISPATCH.trampoline_{ret_slug}(vm, step?, host)"
+                    );
+                }
+            }
             out.push_str("    }\n\n");
         } else {
-            if body.code_bytes.len() > INLINE_NEVER_BYTECODE_THRESHOLD {
+            if !matches!(call_mode, BundleCallMode::StandaloneSingleModule)
+                || body.code_bytes.len() > INLINE_NEVER_BYTECODE_THRESHOLD
+            {
                 out.push_str("    #[inline(never)]\n");
             }
             let _ = writeln!(
@@ -4468,18 +4891,10 @@ fn validate_bundle_chunk_prefix(prefix: &str) -> Result<()> {
     Ok(())
 }
 
-fn emit_bundle_descriptor_submodule(
-    out: &mut String,
-    self_file_stem: &str,
-    local_desc_idx: usize,
+fn emit_bundle_descriptor_body(
     module: &AnalyzedModule<'_>,
     norm_by_hash: &BTreeMap<[u8; 32], NormalizedFnTarget>,
-    dep_file_stems: &mut BTreeSet<String>,
-) -> Result<()> {
-    let self_mod_ident = format!("c_{self_file_stem}");
-    let _ = writeln!(out, "pub mod desc_{local_desc_idx} {{");
-    out.push_str("use super::*;\n\n");
-
+) -> Result<String> {
     let mut inner =
         String::with_capacity(module.code_bodies.len().saturating_mul(128));
     emit_data_and_elem_consts(&mut inner, &module.parsed);
@@ -4529,6 +4944,12 @@ fn emit_bundle_descriptor_submodule(
                 .fn_sigs
                 .get(fn_idx)
                 .context("Local function signature out of bounds")?;
+            let has_local_step = *module
+                .has_local_tail_step
+                .get(fn_idx)
+                .context(
+                    "Function index out of bounds in has_local_tail_step",
+                )?;
             let mut adapter_params = vec![
                 "vm: &mut SubstituteVm".to_owned(),
                 "_dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch".to_owned(),
@@ -4545,12 +4966,19 @@ fn emit_bundle_descriptor_submodule(
             adapter_params.push("host: &mut dyn WasmSubstituteHost".to_owned());
             fwd_args.push("host".to_owned());
             let ret_ty = ret_type_expr(&sig.results);
+            let params_joined = adapter_params.join(", ");
+            let args_joined = fwd_args.join(", ");
             let _ = writeln!(
                 inner,
-                "fn bound_adapter_{fn_idx}({}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n    SubstituteInstance::fn_{fn_idx}({})\n}}\n",
-                adapter_params.join(", "),
-                fwd_args.join(", ")
+                "fn bound_adapter_{fn_idx}({params_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n    SubstituteInstance::fn_{fn_idx}({args_joined})\n}}\n",
             );
+            if has_local_step {
+                let ret_slug = ret_sig_slug(&sig.results);
+                let _ = writeln!(
+                    inner,
+                    "fn bound_step_adapter_{fn_idx}({params_joined}) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}, WasmTrap> {{\n    SubstituteInstance::fn_{fn_idx}_step({args_joined})\n}}\n",
+                );
+            }
         }
     }
 
@@ -4590,31 +5018,42 @@ fn emit_bundle_descriptor_submodule(
                 } else {
                     format!("FN_{fn_idx}_CALLEES")
                 };
-                let fn_path = if target.rust_mod_ident == self_mod_ident {
-                    format!("crate::ChunkFns::{}", target.symbol_name)
+                let dep_stem = target
+                    .rust_mod_ident
+                    .strip_prefix("c_")
+                    .with_context(|| {
+                        format!(
+                            "Unexpected shard mod ident '{}'",
+                            target.rust_mod_ident
+                        )
+                    })?;
+                let fn_path = format!(
+                    "{}::ChunkFns::{}",
+                    shard_crate_ident(dep_stem),
+                    target.symbol_name
+                );
+                let step_ref = if target.has_step {
+                    format!("Some({fn_path}_step)")
                 } else {
-                    let dep_stem = target
-                        .rust_mod_ident
-                        .strip_prefix("c_")
-                        .with_context(|| {
-                            format!(
-                                "Unexpected shard mod ident '{}'",
-                                target.rust_mod_ident
-                            )
-                        })?;
-                    dep_file_stems.insert(dep_stem.to_owned());
-                    format!(
-                        "{}::ChunkFns::{}",
-                        shard_crate_ident(dep_stem),
-                        target.symbol_name
-                    )
+                    "None".to_owned()
                 };
                 entries.push(format!(
-                    "    ctb_wasm_substitutes_dispatch::Bound_{sig_slug} {{ func: {fn_path}, globals: {g_ref}, callees: {c_ref} }},",
+                    "    ctb_wasm_substitutes_dispatch::Bound_{sig_slug} {{ func: {fn_path}, step: {step_ref}, globals: {g_ref}, callees: {c_ref} }},",
                 ));
             } else {
+                let has_local_step = *module
+                    .has_local_tail_step
+                    .get(fn_idx)
+                    .context(
+                        "Function index out of bounds in has_local_tail_step",
+                    )?;
+                let step_ref = if has_local_step {
+                    format!("Some(bound_step_adapter_{fn_idx})")
+                } else {
+                    "None".to_owned()
+                };
                 entries.push(format!(
-                    "    ctb_wasm_substitutes_dispatch::Bound_{sig_slug} {{ func: bound_adapter_{fn_idx}, globals: &[], callees: &[] }},"
+                    "    ctb_wasm_substitutes_dispatch::Bound_{sig_slug} {{ func: bound_adapter_{fn_idx}, step: {step_ref}, globals: &[], callees: &[] }},"
                 ));
             }
         }
@@ -4647,12 +5086,6 @@ fn emit_bundle_descriptor_submodule(
     }
 
     emit_struct_and_instantiate(&mut inner, module, false)?;
-    emit_tail_call_types_and_dispatch(
-        &mut inner,
-        &module.tail_target_fns,
-        &module.fn_sigs,
-        false,
-    );
     let call_mode = BundleCallMode::BundleDescriptorLocal;
     emit_local_functions_impl(
         &mut inner,
@@ -4674,130 +5107,193 @@ fn emit_bundle_descriptor_submodule(
          }}"
     );
 
-    out.push_str(&inner);
-    out.push_str("}\n\n");
-    Ok(())
+    Ok(inner)
+}
+
+fn lower_normalized_chunk_fn(
+    symbol_name: &str,
+    module: &AnalyzedModule<'_>,
+    fn_idx: usize,
+) -> Result<(String, bool)> {
+    let body = module
+        .code_bodies
+        .get(fn_idx)
+        .context("Representative code body out of bounds")?;
+    let sig = module
+        .fn_sigs
+        .get(fn_idx)
+        .context("Representative signature out of bounds")?;
+    let norm = module
+        .norm_info
+        .get(fn_idx)
+        .and_then(Option::as_ref)
+        .context("Normalized function missing metadata")?;
+
+    let mut global_pos_map: BTreeMap<(RustValTy, usize), usize> =
+        BTreeMap::new();
+    for (pos, &g_key) in norm.own_globals.iter().enumerate() {
+        global_pos_map.insert(g_key, pos);
+    }
+    let mut callee_pos_map: BTreeMap<usize, usize> = BTreeMap::new();
+    for (pos, &c_idx) in norm.own_callees.iter().enumerate() {
+        callee_pos_map.insert(c_idx, pos);
+    }
+    let call_mode = BundleCallMode::NormalizedChunkFn {
+        self_symbol_name: symbol_name,
+        global_pos_map,
+        callee_pos_map,
+    };
+
+    let use_self_tail = *module
+        .has_self_tail
+        .get(fn_idx)
+        .context("Function index out of bounds in has_self_tail")?;
+    let has_step = norm.has_cross_return_call;
+    let mut lowerer = FuncLowerer::new(
+        fn_idx,
+        module,
+        &call_mode,
+        has_step,
+        use_self_tail,
+    )?;
+    let lowered_body = lowerer.lower_body(body.code_bytes)?;
+
+    let mut params_decl = vec![
+        "vm: &mut SubstituteVm".to_owned(),
+        "dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch"
+            .to_owned(),
+        "g_map: &'static [usize]".to_owned(),
+        "c_map: &'static [usize]".to_owned(),
+    ];
+    let mut fwd_args = vec![
+        "vm".to_owned(),
+        "dispatch".to_owned(),
+        "g_map".to_owned(),
+        "c_map".to_owned(),
+    ];
+    for (i, pt) in sig.params.iter().enumerate() {
+        params_decl.push(format!("p{i}: {}", pt.rust_ty()));
+        fwd_args.push(format!("p{i}"));
+    }
+    params_decl.push("host: &mut dyn WasmSubstituteHost".to_owned());
+    fwd_args.push("host".to_owned());
+
+    let ret_ty = ret_type_expr(&sig.results);
+    let params_joined = params_decl.join(", ");
+    let mut out = String::with_capacity(lowered_body.len().saturating_add(256));
+    if has_step {
+        let ret_slug = ret_sig_slug(&sig.results);
+        out.push_str("    #[inline(never)]\n");
+        let _ = writeln!(
+            out,
+            "    pub fn {symbol_name}_step({params_joined}) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}, WasmTrap> {{",
+        );
+        out.push_str(&lowered_body);
+        out.push_str("    }\n\n");
+
+        out.push_str("    #[inline(never)]\n");
+        let _ = writeln!(
+            out,
+            "    pub fn {symbol_name}({params_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{",
+        );
+        let _ = writeln!(
+            out,
+            "        let step = Self::{symbol_name}_step({})?;",
+            fwd_args.join(", ")
+        );
+        let _ = writeln!(
+            out,
+            "        dispatch.trampoline_{ret_slug}(vm, step, host)"
+        );
+        out.push_str("    }\n\n");
+    } else {
+        out.push_str("    #[inline(never)]\n");
+        let _ = writeln!(
+            out,
+            "    pub fn {symbol_name}({params_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{",
+        );
+        out.push_str(&lowered_body);
+        out.push_str("    }\n\n");
+    }
+    Ok((out, has_step))
 }
 
 fn emit_chunk_shard_source(
     file_stem: &str,
-    fn_targets: &[&NormalizedFnTarget],
-    desc_mod_indices: &[usize],
-    analyzed_modules: &[AnalyzedModule<'_>],
-    norm_by_hash: &BTreeMap<[u8; 32], NormalizedFnTarget>,
-) -> Result<(String, BTreeSet<String>)> {
-    let mut out = String::with_capacity(
-        fn_targets
-            .len()
-            .saturating_add(desc_mod_indices.len())
-            .saturating_mul(256),
-    );
-    let mut dep_file_stems: BTreeSet<String> = BTreeSet::new();
+    rendered_fns: &[&str],
+) -> String {
+    let body_bytes: usize = rendered_fns.iter().map(|s| s.len()).sum();
+    let mut out = String::with_capacity(body_bytes.saturating_add(1024));
     emit_chunk_file_header(&mut out, file_stem);
-
-    if !fn_targets.is_empty() {
+    if !rendered_fns.is_empty() {
         out.push_str(
             "/// Signature-normalized deduplicated WebAssembly functions first defined in this `.ctbnodes` chunk.\npub struct ChunkFns;\n\n",
         );
         out.push_str("impl ChunkFns {\n");
-        for target in fn_targets {
-            let (repr_mod_idx, repr_fn_idx) = target
-                .repr
-                .context("Newly emitted NormalizedFnTarget missing representative indices")?;
-            let module = analyzed_modules
-                .get(repr_mod_idx)
-                .context("Representative module index out of bounds")?;
-            let fn_idx = repr_fn_idx;
-            let body = module
-                .code_bodies
-                .get(fn_idx)
-                .context("Representative code body out of bounds")?;
-            let sig = module
-                .fn_sigs
-                .get(fn_idx)
-                .context("Representative signature out of bounds")?;
-            let norm = module
-                .norm_info
-                .get(fn_idx)
-                .and_then(Option::as_ref)
-                .context("Normalized function missing metadata")?;
-
-            let mut global_pos_map: BTreeMap<(RustValTy, usize), usize> =
-                BTreeMap::new();
-            for (pos, &g_key) in norm.own_globals.iter().enumerate() {
-                global_pos_map.insert(g_key, pos);
-            }
-            let mut callee_pos_map: BTreeMap<usize, usize> = BTreeMap::new();
-            for (pos, &c_idx) in norm.own_callees.iter().enumerate() {
-                callee_pos_map.insert(c_idx, pos);
-            }
-            let call_mode = BundleCallMode::NormalizedChunkFn {
-                self_symbol_name: &target.symbol_name,
-                global_pos_map,
-                callee_pos_map,
-            };
-
-            let use_self_tail = *module
-                .has_self_tail
-                .get(fn_idx)
-                .context("Function index out of bounds in has_self_tail")?;
-            let mut lowerer = FuncLowerer::new(
-                fn_idx,
-                module,
-                &call_mode,
-                false,
-                use_self_tail,
-            )?;
-            let lowered_body = lowerer.lower_body(body.code_bytes)?;
-
-            let mut params_decl = vec![
-                "vm: &mut SubstituteVm".to_owned(),
-                "dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch".to_owned(),
-                "g_map: &'static [usize]".to_owned(),
-                "c_map: &'static [usize]".to_owned(),
-            ];
-            for (i, pt) in sig.params.iter().enumerate() {
-                params_decl.push(format!("p{i}: {}", pt.rust_ty()));
-            }
-            params_decl.push("host: &mut dyn WasmSubstituteHost".to_owned());
-
-            let ret_ty = ret_type_expr(&sig.results);
-            if body.code_bytes.len() > INLINE_NEVER_BYTECODE_THRESHOLD {
-                out.push_str("    #[inline(never)]\n");
-            }
-            let _ = writeln!(
-                out,
-                "    pub fn {}({}) -> std::result::Result<{ret_ty}, WasmTrap> {{",
-                target.symbol_name,
-                params_decl.join(", ")
-            );
-            out.push_str(&lowered_body);
-            out.push_str("    }\n\n");
+        for fn_src in rendered_fns {
+            out.push_str(fn_src);
         }
-        out.push_str("}\n\n");
+        out.push_str("}\n");
     }
-
-    for (local_desc_idx, &mod_idx) in desc_mod_indices.iter().enumerate() {
-        let module = analyzed_modules
-            .get(mod_idx)
-            .context("Descriptor module index out of bounds")?;
-        emit_bundle_descriptor_submodule(
-            &mut out,
-            file_stem,
-            local_desc_idx,
-            module,
-            norm_by_hash,
-            &mut dep_file_stems,
-        )?;
-    }
-
-    Ok((out, dep_file_stems))
+    out
 }
 
+fn emit_desc_shard_source(
+    file_stem: &str,
+    rendered_descs: &[&str],
+) -> String {
+    let body_bytes: usize = rendered_descs.iter().map(|s| s.len()).sum();
+    let mut out = String::with_capacity(body_bytes.saturating_add(1024));
+    emit_descriptor_file_header(&mut out, file_stem);
+    for (local_desc_idx, body) in rendered_descs.iter().enumerate() {
+        let _ = writeln!(out, "pub mod desc_{local_desc_idx} {{");
+        out.push_str("use super::*;\n\n");
+        out.push_str(body);
+        out.push_str("}\n\n");
+    }
+    out
+}
+
+#[allow(
+    clippy::type_complexity,
+    reason = "Groups return signatures with their ordered `(sig_slug, params)` call variants"
+)]
 fn emit_registry_dispatch_types(
     reg_out: &mut String,
     bundle_sigs: &BTreeMap<String, FnSigInfo>,
 ) {
+    let mut ret_groups: BTreeMap<
+        String,
+        (Vec<RustValTy>, Vec<(String, Vec<RustValTy>)>),
+    > = BTreeMap::new();
+    for (sig_slug, sig) in bundle_sigs {
+        let ret_slug = ret_sig_slug(&sig.results);
+        ret_groups
+            .entry(ret_slug)
+            .or_insert_with(|| (sig.results.clone(), Vec::new()))
+            .1
+            .push((sig_slug.clone(), sig.params.clone()));
+    }
+
+    for (ret_slug, (results, variants)) in &ret_groups {
+        let ret_ty = ret_type_expr(results);
+        let _ = writeln!(reg_out, "pub enum TailStep_{ret_slug} {{");
+        let _ = writeln!(reg_out, "    Done({ret_ty}),");
+        for (sig_slug, params) in variants {
+            let mut fields = Vec::with_capacity(params.len().saturating_add(1));
+            fields.push("usize".to_owned());
+            for pt in params {
+                fields.push(pt.rust_ty().to_owned());
+            }
+            let _ = writeln!(
+                reg_out,
+                "    Call_{sig_slug}({}),",
+                fields.join(", ")
+            );
+        }
+        reg_out.push_str("}\n\n");
+    }
+
     for (sig_slug, sig) in bundle_sigs {
         let mut fn_ptr_params = vec![
             "&mut SubstituteVm".to_owned(),
@@ -4810,14 +5306,19 @@ fn emit_registry_dispatch_types(
         }
         fn_ptr_params.push("&mut dyn WasmSubstituteHost".to_owned());
         let ret_ty = ret_type_expr(&sig.results);
+        let ret_slug = ret_sig_slug(&sig.results);
+        let ptr_params_joined = fn_ptr_params.join(", ");
         let _ = writeln!(
             reg_out,
-            "pub type Callee_{sig_slug} = fn({}) -> std::result::Result<{ret_ty}, WasmTrap>;\n",
-            fn_ptr_params.join(", ")
+            "pub type Callee_{sig_slug} = fn({ptr_params_joined}) -> std::result::Result<{ret_ty}, WasmTrap>;\n",
         );
         let _ = writeln!(
             reg_out,
-            "#[derive(Clone, Copy)]\npub struct Bound_{sig_slug} {{\n    pub func: Callee_{sig_slug},\n    pub globals: &'static [usize],\n    pub callees: &'static [usize],\n}}\n"
+            "pub type StepCallee_{sig_slug} = fn({ptr_params_joined}) -> std::result::Result<TailStep_{ret_slug}, WasmTrap>;\n",
+        );
+        let _ = writeln!(
+            reg_out,
+            "#[derive(Clone, Copy)]\npub struct Bound_{sig_slug} {{\n    pub func: Callee_{sig_slug},\n    pub step: Option<StepCallee_{sig_slug}>,\n    pub globals: &'static [usize],\n    pub callees: &'static [usize],\n}}\n"
         );
     }
 
@@ -4840,8 +5341,42 @@ fn emit_registry_dispatch_types(
         }
         reg_out.push_str("    };\n\n");
     }
+
+    for (ret_slug, (results, variants)) in &ret_groups {
+        let ret_ty = ret_type_expr(results);
+        let _ = writeln!(
+            reg_out,
+            "    #[inline(never)]\n    pub fn trampoline_{ret_slug}(&'static self, vm: &mut SubstituteVm, mut step: TailStep_{ret_slug}, host: &mut dyn WasmSubstituteHost) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        loop {{\n            match step {{\n                TailStep_{ret_slug}::Done(val) => return Ok(val),"
+        );
+        for (sig_slug, params) in variants {
+            let mut pat_vars =
+                Vec::with_capacity(params.len().saturating_add(1));
+            pat_vars.push("bound_idx".to_owned());
+            let mut invoke_args = vec![
+                "vm".to_owned(),
+                "self".to_owned(),
+                "bound.globals".to_owned(),
+                "bound.callees".to_owned(),
+            ];
+            for i in 0..params.len() {
+                let p = format!("p{i}");
+                pat_vars.push(p.clone());
+                invoke_args.push(p);
+            }
+            invoke_args.push("host".to_owned());
+            let pat_joined = pat_vars.join(", ");
+            let invoke_joined = invoke_args.join(", ");
+            let _ = writeln!(
+                reg_out,
+                "                TailStep_{ret_slug}::Call_{sig_slug}({pat_joined}) => {{\n                    let bound = self.sig_{sig_slug}.get(bound_idx).ok_or(WasmTrap::Unreachable)?;\n                    if let Some(step_fn) = bound.step {{\n                        step = step_fn({invoke_joined})?;\n                    }} else {{\n                        return (bound.func)({invoke_joined});\n                    }}\n                }}"
+            );
+        }
+        reg_out.push_str("            }\n        }\n    }\n\n");
+    }
+
     for (sig_slug, sig) in bundle_sigs {
         let ret_ty = ret_type_expr(&sig.results);
+        let ret_slug = ret_sig_slug(&sig.results);
         let mut call_params = vec![
             "&'static self".to_owned(),
             "vm: &mut SubstituteVm".to_owned(),
@@ -4853,32 +5388,50 @@ fn emit_registry_dispatch_types(
             "vm: &mut SubstituteVm".to_owned(),
             "bound_idx: usize".to_owned(),
         ];
+        let mut tail_step_params = vec![
+            "&'static self".to_owned(),
+            "c_map: &'static [usize]".to_owned(),
+            "local_slot: usize".to_owned(),
+        ];
         let mut invoke_args = vec![
             "vm".to_owned(),
             "self".to_owned(),
             "bound.globals".to_owned(),
             "bound.callees".to_owned(),
         ];
+        let mut variant_args = vec!["idx".to_owned()];
         for (i, pt) in sig.params.iter().enumerate() {
             let p_decl = format!("p{i}: {}", pt.rust_ty());
             call_params.push(p_decl.clone());
-            direct_params.push(p_decl);
+            direct_params.push(p_decl.clone());
+            tail_step_params.push(p_decl);
             invoke_args.push(format!("p{i}"));
+            variant_args.push(format!("p{i}"));
         }
         call_params.push("host: &mut dyn WasmSubstituteHost".to_owned());
         direct_params.push("host: &mut dyn WasmSubstituteHost".to_owned());
         invoke_args.push("host".to_owned());
         let invoke_str = invoke_args.join(", ");
+        let direct_joined = direct_params.join(", ");
+        let variant_joined = variant_args.join(", ");
 
         let _ = writeln!(
             reg_out,
-            "    #[inline(always)]\n    pub fn call_{sig_slug}({}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        let idx = *c_map.get(local_slot).ok_or(WasmTrap::Unreachable)?;\n        let bound = self.sig_{sig_slug}.get(idx).ok_or(WasmTrap::Unreachable)?;\n        (bound.func)({invoke_str})\n    }}\n",
+            "    #[inline(never)]\n    pub fn call_{sig_slug}({}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        let idx = *c_map.get(local_slot).ok_or(WasmTrap::Unreachable)?;\n        let bound = self.sig_{sig_slug}.get(idx).ok_or(WasmTrap::Unreachable)?;\n        vm.enter_call()?;\n        let res = (bound.func)({invoke_str});\n        vm.exit_call();\n        res\n    }}\n",
             call_params.join(", ")
         );
         let _ = writeln!(
             reg_out,
-            "    #[inline(always)]\n    pub fn call_direct_{sig_slug}({}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        let bound = self.sig_{sig_slug}.get(bound_idx).ok_or(WasmTrap::Unreachable)?;\n        (bound.func)({invoke_str})\n    }}\n",
-            direct_params.join(", ")
+            "    #[inline(never)]\n    pub fn call_direct_{sig_slug}({direct_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        let bound = self.sig_{sig_slug}.get(bound_idx).ok_or(WasmTrap::Unreachable)?;\n        vm.enter_call()?;\n        let res = (bound.func)({invoke_str});\n        vm.exit_call();\n        res\n    }}\n",
+        );
+        let _ = writeln!(
+            reg_out,
+            "    #[inline(never)]\n    pub fn call_unentered_direct_{sig_slug}({direct_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        let bound = self.sig_{sig_slug}.get(bound_idx).ok_or(WasmTrap::Unreachable)?;\n        (bound.func)({invoke_str})\n    }}\n",
+        );
+        let _ = writeln!(
+            reg_out,
+            "    #[inline(always)]\n    pub fn tail_step_{sig_slug}({}) -> std::result::Result<TailStep_{ret_slug}, WasmTrap> {{\n        let idx = *c_map.get(local_slot).ok_or(WasmTrap::Unreachable)?;\n        Ok(TailStep_{ret_slug}::Call_{sig_slug}({variant_joined}))\n    }}\n",
+            tail_step_params.join(", ")
         );
     }
     reg_out.push_str("}\n");
@@ -4915,6 +5468,16 @@ fn format_byte_array_literal(bytes: &[u8; 32]) -> String {
     out
 }
 
+fn resolve_descriptor_module_path(rust_mod_ident: &str) -> Result<String> {
+    if rust_mod_ident.starts_with("d_") {
+        return Ok(format!("self::{rust_mod_ident}"));
+    }
+    if let Some(file_stem) = rust_mod_ident.strip_prefix("c_") {
+        return Ok(shard_crate_ident(file_stem));
+    }
+    bail!("Unexpected descriptor module ident '{rust_mod_ident}'")
+}
+
 /// Renders `registry.generated.rs` from a merged [`IncrementalBundleState`] and
 /// optional [`RegistryManifestOptions`].
 ///
@@ -4930,28 +5493,30 @@ pub fn emit_registry_generated_source(
 
     let mut reg_out = String::new();
     emit_registry_header(&mut reg_out, manifest_opts);
+    if !state.desc_shards.is_empty() {
+        reg_out.push('\n');
+        for dshard in &state.desc_shards {
+            let _ = writeln!(
+                reg_out,
+                "#[path = \"descriptors/{}.generated.rs\"]\nmod {};",
+                dshard.file_stem, dshard.rust_mod_ident
+            );
+        }
+    }
     reg_out.push_str("\nfn register_all_substitutes() {\n");
     for desc in &state.descriptors {
-        let file_stem =
-            desc.rust_mod_ident.strip_prefix("c_").with_context(|| {
-                format!("Unexpected shard mod ident '{}'", desc.rust_mod_ident)
-            })?;
-        let crate_ident = shard_crate_ident(file_stem);
+        let mod_path = resolve_descriptor_module_path(&desc.rust_mod_ident)?;
         let _ = writeln!(
             reg_out,
-            "    ctb_wasm_substitute_rt::register_substitute({crate_ident}::desc_{}::descriptor());",
+            "    ctb_wasm_substitute_rt::register_substitute({mod_path}::desc_{}::descriptor());",
             desc.local_desc_idx
         );
     }
     for alias in &state.aliases {
-        let file_stem =
-            alias.rust_mod_ident.strip_prefix("c_").with_context(|| {
-                format!("Unexpected shard mod ident '{}'", alias.rust_mod_ident)
-            })?;
-        let crate_ident = shard_crate_ident(file_stem);
+        let mod_path = resolve_descriptor_module_path(&alias.rust_mod_ident)?;
         let _ = writeln!(
             reg_out,
-            "    ctb_wasm_substitute_rt::register_substitute_graph_target_alias({crate_ident}::desc_{}::descriptor(), {}u128, {});",
+            "    ctb_wasm_substitute_rt::register_substitute_graph_target_alias({mod_path}::desc_{}::descriptor(), {}u128, {});",
             alias.local_desc_idx,
             alias.target_global_id,
             format_byte_array_literal(&alias.revision_sha256),
@@ -4972,21 +5537,20 @@ pub fn emit_registry_generated_source(
 
 /// Incrementally transpiles newly discovered WebAssembly snapshots (`new_inputs`)
 /// on top of an already-emitted [`IncrementalBundleState`], emitting **only** new
-/// `<file_stem>.generated.rs` shards without modifying or re-converting prior shards.
+/// `chunks/<file_stem>/chunk.generated.rs` and `descriptors/<file_stem>.generated.rs`
+/// files without modifying or re-converting prior shards.
 ///
 /// # Errors
 /// Returns an error if any chunk prefix or persisted signature slug is invalid,
 /// if any new module fails parsing/validation, or if codegen encounters unsupported opcodes.
+#[allow(
+    clippy::too_many_lines,
+    reason = "Coordinates incremental Merkle function deduplication, byte-budgeted shard packing, and descriptor separation"
+)]
 pub fn transpile_wasm_bundle_incremental(
     prior: &IncrementalBundleState,
     new_inputs: &[SubstituteBundleInput<'_>],
 ) -> Result<IncrementalTranspileOutput> {
-    #[derive(Clone, Copy)]
-    enum ChunkItem {
-        NormFn([u8; 32]),
-        Descriptor(usize),
-    }
-
     let mut sig_slugs: BTreeSet<String> = prior.sig_slugs.clone();
     for slug in &sig_slugs {
         let _ = parse_fn_sig_slug(slug)?;
@@ -5002,6 +5566,7 @@ pub fn transpile_wasm_bundle_incremental(
             NormalizedFnTarget {
                 symbol_name: entry.symbol_name.clone(),
                 rust_mod_ident: entry.rust_mod_ident.clone(),
+                has_step: entry.has_step,
                 repr: None,
             },
         );
@@ -5016,11 +5581,24 @@ pub fn transpile_wasm_bundle_incremental(
         );
     }
 
-    let mut next_sub_idx_by_prefix: BTreeMap<String, usize> = BTreeMap::new();
+    let mut next_fn_sub_idx_by_prefix: BTreeMap<String, usize> =
+        BTreeMap::new();
     for shard in &prior.shards {
         let candidate_next = shard.sub_idx.saturating_add(1);
-        let slot = next_sub_idx_by_prefix
+        let slot = next_fn_sub_idx_by_prefix
             .entry(shard.chunk_prefix.clone())
+            .or_insert(0);
+        if candidate_next > *slot {
+            *slot = candidate_next;
+        }
+    }
+
+    let mut next_desc_sub_idx_by_prefix: BTreeMap<String, usize> =
+        BTreeMap::new();
+    for dshard in &prior.desc_shards {
+        let candidate_next = dshard.sub_idx.saturating_add(1);
+        let slot = next_desc_sub_idx_by_prefix
+            .entry(dshard.chunk_prefix.clone())
             .or_insert(0);
         if candidate_next > *slot {
             *slot = candidate_next;
@@ -5076,8 +5654,9 @@ pub fn transpile_wasm_bundle_incremental(
     }
 
     let mut first_repr: BTreeMap<[u8; 32], (usize, usize)> = BTreeMap::new();
-    let mut chunk_items_by_prefix: BTreeMap<String, Vec<ChunkItem>> =
+    let mut fn_hashes_by_prefix: BTreeMap<String, Vec<[u8; 32]>> =
         BTreeMap::new();
+    let mut desc_mods_by_prefix: BTreeMap<String, Vec<usize>> = BTreeMap::new();
 
     for (mod_idx, m) in analyzed_modules.iter().enumerate() {
         for (fn_idx, sig) in m.fn_sigs.iter().enumerate() {
@@ -5091,16 +5670,16 @@ pub fn transpile_wasm_bundle_incremental(
                 && !first_repr.contains_key(&info.hash)
             {
                 first_repr.insert(info.hash, (mod_idx, fn_idx));
-                chunk_items_by_prefix
+                fn_hashes_by_prefix
                     .entry(m.chunk_prefix.to_owned())
                     .or_default()
-                    .push(ChunkItem::NormFn(info.hash));
+                    .push(info.hash);
             }
         }
-        chunk_items_by_prefix
+        desc_mods_by_prefix
             .entry(m.chunk_prefix.to_owned())
             .or_default()
-            .push(ChunkItem::Descriptor(mod_idx));
+            .push(mod_idx);
     }
 
     let new_norm_hashes: Vec<[u8; 32]> = first_repr.keys().copied().collect();
@@ -5117,133 +5696,207 @@ pub fn transpile_wasm_bundle_incremental(
         }
     }
 
-    struct PlannedShard {
-        chunk_prefix: String,
-        sub_idx: usize,
-        file_stem: String,
-        rust_mod_ident: String,
-        fn_hashes: Vec<[u8; 32]>,
-        desc_mod_indices: Vec<usize>,
+    struct LoweredNormFn {
+        hash: [u8; 32],
+        symbol_name: String,
+        has_step: bool,
+        repr: (usize, usize),
+        rendered_src: String,
     }
 
-    let mut planned_shards: Vec<PlannedShard> = Vec::new();
+    let mut new_shard_files: BTreeMap<String, String> = BTreeMap::new();
+    let mut merged_shards: Vec<PersistedShardEntry> = prior.shards.clone();
+    let mut merged_desc_shards: Vec<PersistedDescShardEntry> =
+        prior.desc_shards.clone();
     let mut merged_norm_fns: Vec<PersistedNormFnEntry> = prior.norm_fns.clone();
+    let mut merged_descriptors: Vec<PersistedDescriptorEntry> =
+        prior.descriptors.clone();
 
-    for (chunk_prefix, items) in &chunk_items_by_prefix {
-        // Reason for fallback: chunks with no pre-existing shards begin at sub-shard 0.
-        let base_sub_idx =
-            next_sub_idx_by_prefix.get(chunk_prefix).copied().unwrap_or(0);
-        for (offset, slice) in
-            items.chunks(MAX_ITEMS_PER_CHUNK_FILE).enumerate()
-        {
-            let sub_idx = base_sub_idx.saturating_add(offset);
+    let empty_deps: BTreeSet<String> = BTreeSet::new();
+
+    for (chunk_prefix, hashes) in &fn_hashes_by_prefix {
+        // Reason for fallback: chunks with no pre-existing function shards begin at sub-shard 0.
+        let mut sub_idx = next_fn_sub_idx_by_prefix
+            .get(chunk_prefix)
+            .copied()
+            .unwrap_or(0);
+
+        let mut lowered_list: Vec<LoweredNormFn> =
+            Vec::with_capacity(hashes.len());
+        for &hash in hashes {
+            let &(repr_mod_idx, repr_fn_idx) = first_repr
+                .get(&hash)
+                .context("Normalized hash missing representative")?;
+            let hex_prefix = encode_hex_prefix_lower(&hash, prefix_hex_len);
+            let symbol_name = format!("f_{hex_prefix}");
+            used_symbol_names.insert(symbol_name.clone());
+            let module = analyzed_modules
+                .get(repr_mod_idx)
+                .context("Representative module index out of bounds")?;
+            let (rendered_src, has_step) =
+                lower_normalized_chunk_fn(&symbol_name, module, repr_fn_idx)?;
+            lowered_list.push(LoweredNormFn {
+                hash,
+                symbol_name,
+                has_step,
+                repr: (repr_mod_idx, repr_fn_idx),
+                rendered_src,
+            });
+        }
+
+        let mut batch_start = 0usize;
+        while batch_start < lowered_list.len() {
+            let mut batch_end = batch_start;
+            let mut batch_bytes = 0usize;
+            while let Some(item) = lowered_list.get(batch_end) {
+                let count = batch_end.saturating_sub(batch_start);
+                let next_bytes =
+                    batch_bytes.saturating_add(item.rendered_src.len());
+                if count > 0
+                    && (count >= MAX_FUNCS_PER_CHUNK_FILE
+                        || next_bytes > MAX_BYTES_PER_CHUNK_FILE)
+                {
+                    break;
+                }
+                batch_bytes = next_bytes;
+                batch_end = batch_end.saturating_add(1);
+            }
+
             let file_stem = if sub_idx == 0 {
                 chunk_prefix.clone()
             } else {
                 format!("{chunk_prefix}_{sub_idx}")
             };
             let rust_mod_ident = format!("c_{file_stem}");
-            let mut fn_hashes = Vec::new();
-            let mut desc_mod_indices = Vec::new();
-            for &item in slice {
-                match item {
-                    ChunkItem::NormFn(hash) => {
-                        let &(repr_mod_idx, repr_fn_idx) =
-                            first_repr.get(&hash).context(
-                                "Normalized hash missing representative",
-                            )?;
-                        let hex_prefix =
-                            encode_hex_prefix_lower(&hash, prefix_hex_len);
-                        let symbol_name = format!("f_{hex_prefix}");
-                        used_symbol_names.insert(symbol_name.clone());
-                        norm_by_hash.insert(
-                            hash,
-                            NormalizedFnTarget {
-                                symbol_name: symbol_name.clone(),
-                                rust_mod_ident: rust_mod_ident.clone(),
-                                repr: Some((repr_mod_idx, repr_fn_idx)),
-                            },
-                        );
-                        merged_norm_fns.push(PersistedNormFnEntry {
-                            hash,
-                            rust_mod_ident: rust_mod_ident.clone(),
-                            symbol_name,
-                        });
-                        fn_hashes.push(hash);
-                    }
-                    ChunkItem::Descriptor(mod_idx) => {
-                        desc_mod_indices.push(mod_idx);
-                    }
-                }
+            let batch_slice = lowered_list
+                .get(batch_start..batch_end)
+                .context("Function shard batch slice out of bounds")?;
+            let mut rendered_refs: Vec<&str> =
+                Vec::with_capacity(batch_slice.len());
+            for item in batch_slice {
+                rendered_refs.push(item.rendered_src.as_str());
+                norm_by_hash.insert(
+                    item.hash,
+                    NormalizedFnTarget {
+                        symbol_name: item.symbol_name.clone(),
+                        rust_mod_ident: rust_mod_ident.clone(),
+                        has_step: item.has_step,
+                        repr: Some(item.repr),
+                    },
+                );
+                merged_norm_fns.push(PersistedNormFnEntry {
+                    hash: item.hash,
+                    rust_mod_ident: rust_mod_ident.clone(),
+                    symbol_name: item.symbol_name.clone(),
+                    has_step: item.has_step,
+                });
             }
-            planned_shards.push(PlannedShard {
+
+            let src = emit_chunk_shard_source(&file_stem, &rendered_refs);
+            let content_sha256: [u8; 32] = Sha256::digest(src.as_bytes()).into();
+            let cargo_toml = emit_chunk_cargo_toml(&file_stem, &empty_deps);
+            merged_shards.push(PersistedShardEntry {
                 chunk_prefix: chunk_prefix.clone(),
                 sub_idx,
-                file_stem,
+                file_stem: file_stem.clone(),
                 rust_mod_ident,
-                fn_hashes,
-                desc_mod_indices,
+                content_sha256,
+                dep_file_stems: BTreeSet::new(),
             });
+            new_shard_files.insert(
+                format!("chunks/{file_stem}/chunk.generated.rs"),
+                src,
+            );
+            new_shard_files.insert(
+                format!("chunks/{file_stem}/Cargo.toml"),
+                cargo_toml,
+            );
+
+            sub_idx = sub_idx.saturating_add(1);
+            batch_start = batch_end;
         }
     }
 
-    let mut new_shard_files: BTreeMap<String, String> = BTreeMap::new();
-    let mut merged_shards: Vec<PersistedShardEntry> = prior.shards.clone();
-    let mut merged_descriptors: Vec<PersistedDescriptorEntry> =
-        prior.descriptors.clone();
+    for (chunk_prefix, mod_indices) in &desc_mods_by_prefix {
+        // Reason for fallback: chunks with no pre-existing descriptor files begin at sub-shard 0.
+        let mut sub_idx = next_desc_sub_idx_by_prefix
+            .get(chunk_prefix)
+            .copied()
+            .unwrap_or(0);
 
-    for shard in &planned_shards {
-        let mut fn_targets: Vec<&NormalizedFnTarget> =
-            Vec::with_capacity(shard.fn_hashes.len());
-        for h in &shard.fn_hashes {
-            fn_targets.push(
-                norm_by_hash
-                    .get(h)
-                    .context("Planned normalized hash missing target entry")?,
-            );
-        }
-        let (src, dep_file_stems) = emit_chunk_shard_source(
-            &shard.file_stem,
-            &fn_targets,
-            &shard.desc_mod_indices,
-            &analyzed_modules,
-            &norm_by_hash,
-        )?;
-        let content_sha256: [u8; 32] = Sha256::digest(src.as_bytes()).into();
-        let cargo_toml =
-            emit_chunk_cargo_toml(&shard.file_stem, &dep_file_stems);
-        merged_shards.push(PersistedShardEntry {
-            chunk_prefix: shard.chunk_prefix.clone(),
-            sub_idx: shard.sub_idx,
-            file_stem: shard.file_stem.clone(),
-            rust_mod_ident: shard.rust_mod_ident.clone(),
-            content_sha256,
-            dep_file_stems,
-        });
-        for (local_d, &mod_idx) in shard.desc_mod_indices.iter().enumerate() {
-            let m = analyzed_modules
+        let mut rendered_descs: Vec<(usize, String)> =
+            Vec::with_capacity(mod_indices.len());
+        for &mod_idx in mod_indices {
+            let module = analyzed_modules
                 .get(mod_idx)
-                .context("Planned descriptor module index out of bounds")?;
-            merged_descriptors.push(PersistedDescriptorEntry {
-                wasm_sha256: m.wasm_sha256,
-                rust_mod_ident: shard.rust_mod_ident.clone(),
-                local_desc_idx: local_d,
-            });
+                .context("Descriptor module index out of bounds")?;
+            let body = emit_bundle_descriptor_body(module, &norm_by_hash)?;
+            rendered_descs.push((mod_idx, body));
         }
-        new_shard_files.insert(
-            format!("chunks/{}/chunk.generated.rs", shard.file_stem),
-            src,
-        );
-        new_shard_files.insert(
-            format!("chunks/{}/Cargo.toml", shard.file_stem),
-            cargo_toml,
-        );
+
+        let mut batch_start = 0usize;
+        while batch_start < rendered_descs.len() {
+            let mut batch_end = batch_start;
+            let mut batch_bytes = 0usize;
+            while let Some((_, body)) = rendered_descs.get(batch_end) {
+                let count = batch_end.saturating_sub(batch_start);
+                let next_bytes = batch_bytes.saturating_add(body.len());
+                if count > 0
+                    && (count >= MAX_DESCS_PER_DESC_FILE
+                        || next_bytes > MAX_BYTES_PER_DESC_FILE)
+                {
+                    break;
+                }
+                batch_bytes = next_bytes;
+                batch_end = batch_end.saturating_add(1);
+            }
+
+            let file_stem = if sub_idx == 0 {
+                chunk_prefix.clone()
+            } else {
+                format!("{chunk_prefix}_{sub_idx}")
+            };
+            let rust_mod_ident = format!("d_{file_stem}");
+            let batch_slice = rendered_descs
+                .get(batch_start..batch_end)
+                .context("Descriptor batch slice out of bounds")?;
+            let body_refs: Vec<&str> =
+                batch_slice.iter().map(|(_, b)| b.as_str()).collect();
+            let src = emit_desc_shard_source(&file_stem, &body_refs);
+            let content_sha256: [u8; 32] = Sha256::digest(src.as_bytes()).into();
+
+            merged_desc_shards.push(PersistedDescShardEntry {
+                chunk_prefix: chunk_prefix.clone(),
+                sub_idx,
+                file_stem: file_stem.clone(),
+                rust_mod_ident: rust_mod_ident.clone(),
+                content_sha256,
+            });
+            for (local_d, &(mod_idx, _)) in batch_slice.iter().enumerate() {
+                let m = analyzed_modules
+                    .get(mod_idx)
+                    .context("Planned descriptor module index out of bounds")?;
+                merged_descriptors.push(PersistedDescriptorEntry {
+                    wasm_sha256: m.wasm_sha256,
+                    rust_mod_ident: rust_mod_ident.clone(),
+                    local_desc_idx: local_d,
+                });
+            }
+            new_shard_files.insert(
+                format!("descriptors/{file_stem}.generated.rs"),
+                src,
+            );
+
+            sub_idx = sub_idx.saturating_add(1);
+            batch_start = batch_end;
+        }
     }
 
     Ok(IncrementalTranspileOutput {
         new_shard_files,
         state: IncrementalBundleState {
             shards: merged_shards,
+            desc_shards: merged_desc_shards,
             sig_slugs,
             norm_fns: merged_norm_fns,
             descriptors: merged_descriptors,
@@ -5566,13 +6219,26 @@ mod tests {
     fn test_transpile_wasm_bundle_merkle_dedup_and_global_remapping()
     -> Result<()> {
         // Module A: $cnt at typed i32 slot 0, $__heap_ptr at global 1,
-        // $init_vals sets $cnt, and $sum_rec + $work share structure with Module B.
+        // $init_vals sets $cnt, mutual SCC tail-recursive $even/$odd, and
+        // $sum_rec + $work share structure with Module B.
         let wat_a = r#"(module
             (memory (export "memory") 1)
             (global $cnt (mut i32) (i32.const 10))
             (global $__heap_ptr (export "__heap_ptr") (mut i32) (i32.const 256))
             (func $init_vals
                 (global.set $cnt (i32.const 20))
+            )
+            (func $even (param $n i32) (result i32)
+                (if (result i32) (i32.eqz (local.get $n))
+                    (then (i32.const 1))
+                    (else (return_call $odd (i32.sub (local.get $n) (i32.const 1))))
+                )
+            )
+            (func $odd (param $n i32) (result i32)
+                (if (result i32) (i32.eqz (local.get $n))
+                    (then (i32.const 0))
+                    (else (return_call $even (i32.sub (local.get $n) (i32.const 1))))
+                )
             )
             (func $sum_rec (param $n i32) (param $acc i32) (result i32)
                 (if (result i32) (i32.eqz (local.get $n))
@@ -5591,7 +6257,7 @@ mod tests {
                     (i32.add (local.get $x) (global.get $cnt))
                     (global.set $__heap_ptr (i32.add (global.get $__heap_ptr) (i32.const 8)))
                 )
-                (return_call $sum_rec (i32.const 4))
+                (return_call $sum_rec (call $even (i32.const 4)))
             )
             (func (export "step") (result i32)
                 (call $init_vals)
@@ -5601,7 +6267,8 @@ mod tests {
 
         // Module B: introduces a leading unique signature ($extra_sig) so all
         // WASM type indices shift, reorders globals ($__heap_ptr first, extra $pad
-        // at typed slot 0 -> $cnt is typed slot 1!), plus unique step body.
+        // at typed slot 0 -> $cnt is typed slot 1!), plus unique step body, while
+        // reusing mutual SCC tail-recursive $even/$odd, $sum_rec, and $work!
         let wat_b = r#"(module
             (memory (export "memory") 1)
             (global $__heap_ptr (export "__heap_ptr") (mut i32) (i32.const 512))
@@ -5612,6 +6279,18 @@ mod tests {
             )
             (func $init_vals_b
                 (global.set $cnt (i32.add (global.get $pad) (i32.const 1)))
+            )
+            (func $even (param $n i32) (result i32)
+                (if (result i32) (i32.eqz (local.get $n))
+                    (then (i32.const 1))
+                    (else (return_call $odd (i32.sub (local.get $n) (i32.const 1))))
+                )
+            )
+            (func $odd (param $n i32) (result i32)
+                (if (result i32) (i32.eqz (local.get $n))
+                    (then (i32.const 0))
+                    (else (return_call $even (i32.sub (local.get $n) (i32.const 1))))
+                )
             )
             (func $sum_rec (param $n i32) (param $acc i32) (result i32)
                 (if (result i32) (i32.eqz (local.get $n))
@@ -5630,7 +6309,7 @@ mod tests {
                     (i32.add (local.get $x) (global.get $cnt))
                     (global.set $__heap_ptr (i32.add (global.get $__heap_ptr) (i32.const 8)))
                 )
-                (return_call $sum_rec (i32.const 4))
+                (return_call $sum_rec (call $even (i32.const 4)))
             )
             (func (export "step") (result i32)
                 (call $init_vals_b)
@@ -5668,6 +6347,8 @@ mod tests {
                 "chunks/85899_34592/chunk.generated.rs",
                 "chunks/85899_34692/Cargo.toml",
                 "chunks/85899_34692/chunk.generated.rs",
+                "descriptors/85899_34592.generated.rs",
+                "descriptors/85899_34692.generated.rs",
                 "dispatch/Cargo.toml",
                 "dispatch/dispatch.generated.rs",
                 "registry.generated.rs",
@@ -5680,45 +6361,57 @@ mod tests {
         let chunk_b_rs = files
             .get("chunks/85899_34692/chunk.generated.rs")
             .context("Missing chunks/85899_34692/chunk.generated.rs")?;
+        let desc_a_rs = files
+            .get("descriptors/85899_34592.generated.rs")
+            .context("Missing descriptors/85899_34592.generated.rs")?;
+        let desc_b_rs = files
+            .get("descriptors/85899_34692.generated.rs")
+            .context("Missing descriptors/85899_34692.generated.rs")?;
         let chunk_b_toml = files
             .get("chunks/85899_34692/Cargo.toml")
             .context("Missing chunks/85899_34692/Cargo.toml")?;
         assert_clean_rust_common(chunk_a_rs);
         assert_clean_rust_common(chunk_b_rs);
+        assert_clean_rust_common(desc_a_rs);
+        assert_clean_rust_common(desc_b_rs);
         assert!(!chunk_a_rs.contains("#[allow("));
         assert!(!chunk_b_rs.contains("#[allow("));
+        assert!(!desc_a_rs.contains("#[allow("));
+        assert!(!desc_b_rs.contains("#[allow("));
         assert!(chunk_a_rs.contains("pub struct ChunkFns;"));
         assert!(chunk_b_rs.contains("pub struct ChunkFns;"));
+        assert!(!chunk_a_rs.contains("pub mod desc_0"));
+        assert!(!chunk_b_rs.contains("pub mod desc_0"));
+        assert!(desc_a_rs.contains("pub mod desc_0"));
+        assert!(desc_b_rs.contains("pub mod desc_0"));
         assert!(chunk_a_rs.contains("vm.heap_ptr"));
         assert!(chunk_a_rs.contains("'self_tail: loop"));
-        // Zero leaf-edit cascade: `$sum_rec` and `$work` are emitted ONCE in chunk A's
-        // `ChunkFns` (4 functions total: `$init_vals`, `$sum_rec`, `$work`, `step_a`)
-        // and NOT re-emitted in chunk B's `ChunkFns` (only 3 new functions: `$extra_sig`,
-        // `$init_vals_b`, `step_b`) even though `$init_vals_b` changed its body,
-        // `$extra_sig` shifted all function indices, and `$pad` shifted `$cnt` global slot!
-        let (chunk_a_fns, _) = chunk_a_rs
-            .split_once("pub mod desc_0")
-            .context("Missing desc_0 in chunk A")?;
-        let (chunk_b_fns, _) = chunk_b_rs
-            .split_once("pub mod desc_0")
-            .context("Missing desc_0 in chunk B")?;
-        assert_eq!(chunk_a_fns.matches("pub fn f_").count(), 4);
-        assert_eq!(chunk_b_fns.matches("pub fn f_").count(), 3);
+        // Zero leaf-edit cascade AND mutual SCC `return_call` deduplication:
+        // `$even`, `$odd`, and `$work` each emit `f_*_step` + `f_*` (3*2 = 6),
+        // plus `$init_vals`, `$sum_rec`, `step_a` (3) = 9 `pub fn f_` in chunk A,
+        // and NONE of `$even`, `$odd`, `$sum_rec`, or `$work` are re-emitted in chunk B
+        // (only 3 new functions: `$extra_sig`, `$init_vals_b`, `step_b`)!
+        assert_eq!(chunk_a_rs.matches("pub fn f_").count(), 9);
+        assert_eq!(chunk_b_rs.matches("pub fn f_").count(), 3);
         assert!(!chunk_b_rs.contains("'self_tail: loop"));
-        assert!(!chunk_b_fns.contains("vm.heap_ptr"));
-        assert!(chunk_b_rs.contains("ctb_wasm_sub_85899_34592::ChunkFns::f_"));
-        assert!(chunk_b_toml.contains(
-            "ctb-wasm-sub-85899-34592 = { path = \"../85899_34592\" }"
-        ));
+        assert!(!chunk_b_rs.contains("vm.heap_ptr"));
+        // Zero cross-shard Cargo dependencies (`chunks/*` compile 100% in parallel);
+        // cross-shard references live in `descriptors/` inside `ctb-wasm-substitutes`.
+        assert!(!chunk_b_toml.contains("ctb-wasm-sub-85899-34592"));
+        assert!(desc_b_rs.contains("ctb_wasm_sub_85899_34592::ChunkFns::f_"));
+        assert!(!desc_a_rs.contains("impl SubstituteInstance"));
+        assert!(!desc_b_rs.contains("impl SubstituteInstance"));
         // Module A maps `$cnt` to typed i32 slot `0usize`; Module B maps `$cnt` to `1usize`.
-        assert!(chunk_a_rs.contains("&[0usize]"));
-        assert!(chunk_b_rs.contains("&[1usize]"));
+        assert!(desc_a_rs.contains("&[0usize]"));
+        assert!(desc_b_rs.contains("&[1usize]"));
 
         let dispatch_rs = files
             .get("dispatch/dispatch.generated.rs")
             .context("Missing dispatch/dispatch.generated.rs")?;
         assert!(!dispatch_rs.contains("#[allow("));
         assert!(dispatch_rs.contains("pub struct ModuleDispatch"));
+        assert!(dispatch_rs.contains("pub enum TailStep_i32"));
+        assert!(dispatch_rs.contains("pub fn trampoline_i32"));
 
         let reg_rs = files
             .get("registry.generated.rs")
@@ -5726,11 +6419,14 @@ mod tests {
         assert!(reg_rs.contains("// @generated by ctb-wasm-substitutes-gen"));
         assert!(reg_rs.contains("// input-sha256: bundle123"));
         assert!(!reg_rs.contains("#[allow("));
+        assert!(
+            reg_rs.contains("#[path = \"descriptors/85899_34592.generated.rs\"]")
+        );
         assert!(reg_rs.contains(
-            "register_substitute(ctb_wasm_sub_85899_34592::desc_0::descriptor());"
+            "register_substitute(self::d_85899_34592::desc_0::descriptor());"
         ));
         assert!(reg_rs.contains(
-            "register_substitute(ctb_wasm_sub_85899_34692::desc_0::descriptor());"
+            "register_substitute(self::d_85899_34692::desc_0::descriptor());"
         ));
         Ok(())
     }
@@ -5837,12 +6533,12 @@ mod tests {
                 graph_target: Some((1936, [0x01; 32])),
             }],
         )?;
-        assert_eq!(step1.new_shard_files.len(), 2);
-        let chunk_a_rs = step1
+        assert_eq!(step1.new_shard_files.len(), 3);
+        let desc_a_rs = step1
             .new_shard_files
-            .get("chunks/85899_34592/chunk.generated.rs")
-            .context("Missing chunk A")?;
-        assert!(chunk_a_rs.contains(
+            .get("descriptors/85899_34592.generated.rs")
+            .context("Missing descriptor A")?;
+        assert!(desc_a_rs.contains(
             "..ctb_wasm_substitutes_dispatch::ModuleDispatch::EMPTY"
         ));
 
@@ -5873,13 +6569,23 @@ mod tests {
                 .new_shard_files
                 .contains_key("chunks/85899_34592/chunk.generated.rs")
         );
+        assert!(
+            !step2
+                .new_shard_files
+                .contains_key("descriptors/85899_34592.generated.rs")
+        );
         let chunk_a1_rs = step2
             .new_shard_files
             .get("chunks/85899_34592_1/chunk.generated.rs")
             .context("Missing incremental sub-shard 85899_34592_1")?;
+        let desc_a1_rs = step2
+            .new_shard_files
+            .get("descriptors/85899_34592_1.generated.rs")
+            .context("Missing incremental descriptor 85899_34592_1")?;
         assert_clean_rust_common(chunk_a1_rs);
+        assert_clean_rust_common(desc_a1_rs);
         // `$shared_leaf` is reused from `ctb_wasm_sub_85899_34592::ChunkFns`, never re-emitted!
-        assert!(chunk_a1_rs.contains("ctb_wasm_sub_85899_34592::ChunkFns::f_"));
+        assert!(desc_a1_rs.contains("ctb_wasm_sub_85899_34592::ChunkFns::f_"));
         assert_eq!(chunk_a1_rs.matches("pub fn f_").count(), 2);
 
         let dispatch_rs = emit_dispatch_generated_source(&step2.state)?;
@@ -5895,7 +6601,7 @@ mod tests {
                 trailing_manifest_block: None,
             },
         )?;
-        assert!(reg_rs.contains("register_substitute_graph_target_alias(ctb_wasm_sub_85899_34592::desc_0::descriptor(), 9999u128"));
+        assert!(reg_rs.contains("register_substitute_graph_target_alias(self::d_85899_34592::desc_0::descriptor(), 9999u128"));
         Ok(())
     }
 }
