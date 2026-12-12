@@ -384,6 +384,8 @@ EM3:
 - Reducing/prohibiting allocation? (e.g. annotation that bans allocation in a function)
 - How is stagel buf different from l/u8?
 
+Maybe already addressed - CLI help should use branding switch for name.
+
 
 
 Moving the compiler, bundler, and `Dc 1938 "Resolve to pin"` / `Dc 641 "Global graph system block most recent node ID at time of document creation"` delegation into the graph (plus gating nondeterministic opcodes like `Dc 1671 "WASM i8x16.relaxed_swizzle"` in `BootstrapKernelVersion::V1`) closed the largest source of drift, **but 6 concrete gaps still remain** before bit-for-bit replay across *all* hardware targets and *all* future software upgrades is airtight:
