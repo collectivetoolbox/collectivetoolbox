@@ -21,16 +21,15 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Do not edit by hand; regenerate via `./scripts/generate-wasm-substitutes`.
 
 use ctb_wasm_substitute_rt::{
-    SubstituteModuleMeta, SubstituteVm, WasmLinearMemory,
-    WasmSubstituteDescriptor, WasmSubstituteHost, WasmSubstituteInstance,
-    WasmTable, WasmTrap, ops,
+    SubstituteVm, WasmSubstituteHost, WasmTrap, ops,
 };
 
 /// Signature-normalized deduplicated WebAssembly functions first defined in this `.ctbnodes` chunk.
 pub struct ChunkFns;
 
 impl ChunkFns {
-    pub fn f_d5e5a025fa98(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    #[inline(never)]
+    pub fn f_1ded94c53bda(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = 0i32;
     let mut l1: i32 = 0i32;
     let mut l2: i32 = 0i32;
@@ -39,238 +38,120 @@ impl ChunkFns {
     let mut s_i32_0: i32 = 0i32;
     let mut s_i64_0: i64 = 0i64;
     let mut s_i32_1: i32 = 0i32;
-    let mut s_i64_1: i64 = 0i64;
-    let mut s_i32_2: i32 = 0i32;
     vm.deduct_1(host)?;
-    s_i32_0 = 0i32;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 0u32)?;
+    s_i32_0 = ops::i32_load(vm, 0, 0i32, 0u32)?;
     l0 = s_i32_0;
-    s_i32_0 = l0;
-    s_i32_1 = 4i32;
-    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 0u32)?;
-    s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-    l1 = s_i32_0;
-    s_i32_0 = l1;
-    l4 = s_i32_0;
-    s_i32_0 = 8i32;
-    s_i32_1 = l4;
-    ops::i32_store(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-    s_i32_0 = l0;
-    s_i32_1 = l1;
-    s_i32_0 = ops::i32_eq(s_i32_0, s_i32_1);
+    s_i32_1 = ops::i32_load(vm, 0, 4i32, 0u32)?;
+    l1 = ops::i32_add(l0, s_i32_1);
+    l4 = l1;
+    ops::i32_store(vm, 0, 8i32, 0u32, l4)?;
     'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 64i32;
-            s_i32_1 = 1i32;
-            ops::i32_store(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = 68i32;
-            s_i64_1 = 10000000i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 76i32;
-            s_i64_1 = 256i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 84i32;
-            s_i64_1 = -1i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 92i32;
-            s_i64_1 = 65536i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 100i32;
-            s_i64_1 = -1i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 108i32;
-            s_i64_1 = 4194304i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 116i32;
-            s_i64_1 = 16777216i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 124i32;
-            s_i64_1 = 1048576i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 132i32;
-            s_i64_1 = 16777216i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
+        if ops::i32_eq(l0, l1) != 0 {
+            ops::i32_store(vm, 0, 64i32, 0u32, 1i32)?;
+            ops::i64_store(vm, 0, 68i32, 0u32, 10000000i64)?;
+            ops::i64_store(vm, 0, 76i32, 0u32, 256i64)?;
+            ops::i64_store(vm, 0, 84i32, 0u32, -1i64)?;
+            ops::i64_store(vm, 0, 92i32, 0u32, 65536i64)?;
+            ops::i64_store(vm, 0, 100i32, 0u32, -1i64)?;
+            ops::i64_store(vm, 0, 108i32, 0u32, 4194304i64)?;
+            ops::i64_store(vm, 0, 116i32, 0u32, 16777216i64)?;
+            ops::i64_store(vm, 0, 124i32, 0u32, 1048576i64)?;
+            ops::i64_store(vm, 0, 132i32, 0u32, 16777216i64)?;
         } else {
-            s_i32_0 = 0i32;
-            l2 = s_i32_0;
+            l2 = 0i32;
             'blk_2: {
                 'blk_3: loop {
                     vm.deduct_1(host)?;
-                    s_i32_0 = l0;
-                    s_i32_1 = l1;
-                    s_i32_0 = ops::i32_eq(s_i32_0, s_i32_1);
-                    if s_i32_0 != 0 {
+                    if ops::i32_eq(l0, l1) != 0 {
                         break 'blk_2;
                     }
-                    s_i32_0 = l2;
-                    s_i32_1 = 76i32;
-                    s_i32_0 = ops::i32_ge_u(s_i32_0, s_i32_1);
                     'blk_4: {
-                        if s_i32_0 != 0 {
+                        if ops::i32_ge_u(l2, 76i32) != 0 {
                             return Err(WasmTrap::Unreachable);
                         }
                     }
-                    s_i32_0 = l0;
-                    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+                    s_i32_0 = ops::i32_load8_u(vm, 0, l0, 0u32)?;
                     l3 = s_i32_0;
-                    s_i32_0 = l3;
-                    s_i32_1 = 128i32;
-                    s_i32_0 = ops::i32_lt_u(s_i32_0, s_i32_1);
                     'blk_5: {
-                        if s_i32_0 != 0 {
-                            s_i32_0 = l0;
-                            s_i32_1 = 1i32;
-                            s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                            l0 = s_i32_0;
+                        if ops::i32_lt_u(l3, 128i32) != 0 {
+                            l0 = ops::i32_add(l0, 1i32);
                         } else {
-                            s_i32_0 = l0;
-                            s_i32_1 = 2i32;
-                            s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                            s_i32_1 = l1;
-                            s_i32_0 = ops::i32_gt_u(s_i32_0, s_i32_1);
                             'blk_6: {
-                                if s_i32_0 != 0 {
+                                if ops::i32_gt_u(ops::i32_add(l0, 2i32), l1) != 0 {
                                     return Err(WasmTrap::Unreachable);
                                 }
                             }
-                            s_i32_0 = l3;
-                            s_i32_1 = 254i32;
-                            s_i32_0 = ops::i32_and(s_i32_0, s_i32_1);
-                            s_i32_1 = 194i32;
-                            s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
                             'blk_7: {
-                                if s_i32_0 != 0 {
+                                if ops::i32_ne(ops::i32_and(l3, 254i32), 194i32) != 0 {
                                     return Err(WasmTrap::Unreachable);
                                 }
                             }
-                            s_i32_0 = l3;
-                            s_i32_1 = 3i32;
-                            s_i32_0 = ops::i32_and(s_i32_0, s_i32_1);
-                            s_i32_1 = 6i32;
-                            s_i32_0 = ops::i32_shl(s_i32_0, s_i32_1);
-                            s_i32_1 = l0;
-                            s_i32_1 = ops::i32_load8_u(vm, 0, s_i32_1, 1u32)?;
-                            s_i32_2 = 63i32;
-                            s_i32_1 = ops::i32_and(s_i32_1, s_i32_2);
-                            s_i32_0 = ops::i32_or(s_i32_0, s_i32_1);
-                            l3 = s_i32_0;
-                            s_i32_0 = l0;
-                            s_i32_1 = 2i32;
-                            s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                            l0 = s_i32_0;
+                            s_i32_1 = ops::i32_load8_u(vm, 0, l0, 1u32)?;
+                            l3 = ops::i32_or(ops::i32_shl(ops::i32_and(l3, 3i32), 6i32), ops::i32_and(s_i32_1, 63i32));
+                            l0 = ops::i32_add(l0, 2i32);
                         }
                     }
-                    s_i32_0 = l2;
-                    s_i32_1 = l3;
-                    ops::i32_store8(vm, 0, s_i32_0, 64u32, s_i32_1)?;
-                    s_i32_0 = l2;
-                    s_i32_1 = 1i32;
-                    s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                    l2 = s_i32_0;
+                    ops::i32_store8(vm, 0, l2, 64u32, l3)?;
+                    l2 = ops::i32_add(l2, 1i32);
                     continue 'blk_3;
                     break 'blk_3;
                 }
             }
-            s_i32_0 = l2;
-            s_i32_1 = 76i32;
-            s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
             'blk_8: {
-                if s_i32_0 != 0 {
+                if ops::i32_ne(l2, 76i32) != 0 {
                     return Err(WasmTrap::Unreachable);
                 }
             }
         }
     }
-    s_i32_0 = 64i32;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 0u32)?;
-    s_i32_1 = 1i32;
-    s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
+    s_i32_0 = ops::i32_load(vm, 0, 64i32, 0u32)?;
     'blk_9: {
-        if s_i32_0 != 0 {
+        if ops::i32_ne(s_i32_0, 1i32) != 0 {
             return Err(WasmTrap::Unreachable);
         }
     }
-    s_i32_0 = 68i32;
-    s_i64_0 = ops::i64_load(vm, 0, s_i32_0, 0u32)?;
-    s_i32_0 = ops::i64_eqz(s_i64_0);
+    s_i64_0 = ops::i64_load(vm, 0, 68i32, 0u32)?;
     'blk_10: {
-        if s_i32_0 != 0 {
+        if ops::i64_eqz(s_i64_0) != 0 {
             return Err(WasmTrap::Unreachable);
         }
     }
-    s_i32_0 = 76i32;
-    s_i64_0 = ops::i64_load(vm, 0, s_i32_0, 0u32)?;
-    s_i32_0 = ops::i64_eqz(s_i64_0);
+    s_i64_0 = ops::i64_load(vm, 0, 76i32, 0u32)?;
     'blk_11: {
-        if s_i32_0 != 0 {
+        if ops::i64_eqz(s_i64_0) != 0 {
             return Err(WasmTrap::Unreachable);
         }
     }
-    s_i32_0 = 0i32;
-    l2 = s_i32_0;
+    l2 = 0i32;
     'blk_12: {
         'blk_13: loop {
             vm.deduct_1(host)?;
-            s_i32_0 = l2;
-            s_i32_1 = 76i32;
-            s_i32_0 = ops::i32_eq(s_i32_0, s_i32_1);
-            if s_i32_0 != 0 {
+            if ops::i32_eq(l2, 76i32) != 0 {
                 break 'blk_12;
             }
-            s_i32_0 = l2;
-            s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 64u32)?;
+            s_i32_0 = ops::i32_load8_u(vm, 0, l2, 64u32)?;
             l3 = s_i32_0;
-            s_i32_0 = l3;
-            s_i32_1 = 128i32;
-            s_i32_0 = ops::i32_lt_u(s_i32_0, s_i32_1);
             'blk_14: {
-                if s_i32_0 != 0 {
-                    s_i32_0 = l4;
-                    s_i32_1 = l3;
-                    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-                    s_i32_0 = l4;
-                    s_i32_1 = 1i32;
-                    s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                    l4 = s_i32_0;
+                if ops::i32_lt_u(l3, 128i32) != 0 {
+                    ops::i32_store8(vm, 0, l4, 0u32, l3)?;
+                    l4 = ops::i32_add(l4, 1i32);
                 } else {
-                    s_i32_0 = l4;
-                    s_i32_1 = l3;
-                    s_i32_2 = 6i32;
-                    s_i32_1 = ops::i32_shr_u(s_i32_1, s_i32_2);
-                    s_i32_2 = 192i32;
-                    s_i32_1 = ops::i32_or(s_i32_1, s_i32_2);
-                    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-                    s_i32_0 = l4;
-                    s_i32_1 = l3;
-                    s_i32_2 = 63i32;
-                    s_i32_1 = ops::i32_and(s_i32_1, s_i32_2);
-                    s_i32_2 = 128i32;
-                    s_i32_1 = ops::i32_or(s_i32_1, s_i32_2);
-                    ops::i32_store8(vm, 0, s_i32_0, 1u32, s_i32_1)?;
-                    s_i32_0 = l4;
-                    s_i32_1 = 2i32;
-                    s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                    l4 = s_i32_0;
+                    ops::i32_store8(vm, 0, l4, 0u32, ops::i32_or(ops::i32_shr_u(l3, 6i32), 192i32))?;
+                    ops::i32_store8(vm, 0, l4, 1u32, ops::i32_or(ops::i32_and(l3, 63i32), 128i32))?;
+                    l4 = ops::i32_add(l4, 2i32);
                 }
             }
-            s_i32_0 = l2;
-            s_i32_1 = 1i32;
-            s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-            l2 = s_i32_0;
+            l2 = ops::i32_add(l2, 1i32);
             continue 'blk_13;
             break 'blk_13;
         }
     }
-    s_i32_0 = 12i32;
-    s_i32_1 = l4;
-    s_i32_2 = l1;
-    s_i32_1 = ops::i32_sub(s_i32_1, s_i32_2);
-    ops::i32_store(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-    s_i32_0 = 0i32;
-    return Ok(s_i32_0);
+    ops::i32_store(vm, 0, 12i32, 0u32, ops::i32_sub(l4, l1))?;
+    return Ok(0i32);
     }
 
-    pub fn f_4bf6bfa83d2d(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    #[inline(never)]
+    pub fn f_c475b3e48fb3(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = 0i32;
     let mut l1: i32 = 0i32;
     let mut l2: i32 = 0i32;
@@ -279,450 +160,116 @@ impl ChunkFns {
     let mut s_i32_0: i32 = 0i32;
     let mut s_i64_0: i64 = 0i64;
     let mut s_i32_1: i32 = 0i32;
-    let mut s_i64_1: i64 = 0i64;
-    let mut s_i32_2: i32 = 0i32;
     vm.deduct_1(host)?;
-    s_i32_0 = 0i32;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 0u32)?;
+    s_i32_0 = ops::i32_load(vm, 0, 0i32, 0u32)?;
     l0 = s_i32_0;
-    s_i32_0 = l0;
-    s_i32_1 = 4i32;
-    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 0u32)?;
-    s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-    l1 = s_i32_0;
-    s_i32_0 = l1;
-    l4 = s_i32_0;
-    s_i32_0 = 8i32;
-    s_i32_1 = l4;
-    ops::i32_store(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-    s_i32_0 = l0;
-    s_i32_1 = l1;
-    s_i32_0 = ops::i32_eq(s_i32_0, s_i32_1);
+    s_i32_1 = ops::i32_load(vm, 0, 4i32, 0u32)?;
+    l1 = ops::i32_add(l0, s_i32_1);
+    l4 = l1;
+    ops::i32_store(vm, 0, 8i32, 0u32, l4)?;
     'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = 64i32;
-            s_i32_1 = 2i32;
-            ops::i32_store(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-            s_i32_0 = 68i32;
-            s_i64_1 = 10000000i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 76i32;
-            s_i64_1 = 256i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 84i32;
-            s_i64_1 = -1i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 92i32;
-            s_i64_1 = 65536i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 100i32;
-            s_i64_1 = -1i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 108i32;
-            s_i64_1 = 4194304i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 116i32;
-            s_i64_1 = 16777216i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 124i32;
-            s_i64_1 = 1048576i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
-            s_i32_0 = 132i32;
-            s_i64_1 = 16777216i64;
-            ops::i64_store(vm, 0, s_i32_0, 0u32, s_i64_1)?;
+        if ops::i32_eq(l0, l1) != 0 {
+            ops::i32_store(vm, 0, 64i32, 0u32, 2i32)?;
+            ops::i64_store(vm, 0, 68i32, 0u32, 10000000i64)?;
+            ops::i64_store(vm, 0, 76i32, 0u32, 256i64)?;
+            ops::i64_store(vm, 0, 84i32, 0u32, -1i64)?;
+            ops::i64_store(vm, 0, 92i32, 0u32, 65536i64)?;
+            ops::i64_store(vm, 0, 100i32, 0u32, -1i64)?;
+            ops::i64_store(vm, 0, 108i32, 0u32, 4194304i64)?;
+            ops::i64_store(vm, 0, 116i32, 0u32, 16777216i64)?;
+            ops::i64_store(vm, 0, 124i32, 0u32, 1048576i64)?;
+            ops::i64_store(vm, 0, 132i32, 0u32, 16777216i64)?;
         } else {
-            s_i32_0 = 0i32;
-            l2 = s_i32_0;
+            l2 = 0i32;
             'blk_2: {
                 'blk_3: loop {
                     vm.deduct_1(host)?;
-                    s_i32_0 = l0;
-                    s_i32_1 = l1;
-                    s_i32_0 = ops::i32_eq(s_i32_0, s_i32_1);
-                    if s_i32_0 != 0 {
+                    if ops::i32_eq(l0, l1) != 0 {
                         break 'blk_2;
                     }
-                    s_i32_0 = l2;
-                    s_i32_1 = 76i32;
-                    s_i32_0 = ops::i32_ge_u(s_i32_0, s_i32_1);
                     'blk_4: {
-                        if s_i32_0 != 0 {
+                        if ops::i32_ge_u(l2, 76i32) != 0 {
                             return Err(WasmTrap::Unreachable);
                         }
                     }
-                    s_i32_0 = l0;
-                    s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 0u32)?;
+                    s_i32_0 = ops::i32_load8_u(vm, 0, l0, 0u32)?;
                     l3 = s_i32_0;
-                    s_i32_0 = l3;
-                    s_i32_1 = 128i32;
-                    s_i32_0 = ops::i32_lt_u(s_i32_0, s_i32_1);
                     'blk_5: {
-                        if s_i32_0 != 0 {
-                            s_i32_0 = l0;
-                            s_i32_1 = 1i32;
-                            s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                            l0 = s_i32_0;
+                        if ops::i32_lt_u(l3, 128i32) != 0 {
+                            l0 = ops::i32_add(l0, 1i32);
                         } else {
-                            s_i32_0 = l0;
-                            s_i32_1 = 2i32;
-                            s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                            s_i32_1 = l1;
-                            s_i32_0 = ops::i32_gt_u(s_i32_0, s_i32_1);
                             'blk_6: {
-                                if s_i32_0 != 0 {
+                                if ops::i32_gt_u(ops::i32_add(l0, 2i32), l1) != 0 {
                                     return Err(WasmTrap::Unreachable);
                                 }
                             }
-                            s_i32_0 = l3;
-                            s_i32_1 = 254i32;
-                            s_i32_0 = ops::i32_and(s_i32_0, s_i32_1);
-                            s_i32_1 = 194i32;
-                            s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
                             'blk_7: {
-                                if s_i32_0 != 0 {
+                                if ops::i32_ne(ops::i32_and(l3, 254i32), 194i32) != 0 {
                                     return Err(WasmTrap::Unreachable);
                                 }
                             }
-                            s_i32_0 = l3;
-                            s_i32_1 = 3i32;
-                            s_i32_0 = ops::i32_and(s_i32_0, s_i32_1);
-                            s_i32_1 = 6i32;
-                            s_i32_0 = ops::i32_shl(s_i32_0, s_i32_1);
-                            s_i32_1 = l0;
-                            s_i32_1 = ops::i32_load8_u(vm, 0, s_i32_1, 1u32)?;
-                            s_i32_2 = 63i32;
-                            s_i32_1 = ops::i32_and(s_i32_1, s_i32_2);
-                            s_i32_0 = ops::i32_or(s_i32_0, s_i32_1);
-                            l3 = s_i32_0;
-                            s_i32_0 = l0;
-                            s_i32_1 = 2i32;
-                            s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                            l0 = s_i32_0;
+                            s_i32_1 = ops::i32_load8_u(vm, 0, l0, 1u32)?;
+                            l3 = ops::i32_or(ops::i32_shl(ops::i32_and(l3, 3i32), 6i32), ops::i32_and(s_i32_1, 63i32));
+                            l0 = ops::i32_add(l0, 2i32);
                         }
                     }
-                    s_i32_0 = l2;
-                    s_i32_1 = l3;
-                    ops::i32_store8(vm, 0, s_i32_0, 64u32, s_i32_1)?;
-                    s_i32_0 = l2;
-                    s_i32_1 = 1i32;
-                    s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                    l2 = s_i32_0;
+                    ops::i32_store8(vm, 0, l2, 64u32, l3)?;
+                    l2 = ops::i32_add(l2, 1i32);
                     continue 'blk_3;
                     break 'blk_3;
                 }
             }
-            s_i32_0 = l2;
-            s_i32_1 = 76i32;
-            s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
             'blk_8: {
-                if s_i32_0 != 0 {
+                if ops::i32_ne(l2, 76i32) != 0 {
                     return Err(WasmTrap::Unreachable);
                 }
             }
         }
     }
-    s_i32_0 = 64i32;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 0u32)?;
-    s_i32_1 = 2i32;
-    s_i32_0 = ops::i32_ne(s_i32_0, s_i32_1);
+    s_i32_0 = ops::i32_load(vm, 0, 64i32, 0u32)?;
     'blk_9: {
-        if s_i32_0 != 0 {
+        if ops::i32_ne(s_i32_0, 2i32) != 0 {
             return Err(WasmTrap::Unreachable);
         }
     }
-    s_i32_0 = 68i32;
-    s_i64_0 = ops::i64_load(vm, 0, s_i32_0, 0u32)?;
-    s_i32_0 = ops::i64_eqz(s_i64_0);
+    s_i64_0 = ops::i64_load(vm, 0, 68i32, 0u32)?;
     'blk_10: {
-        if s_i32_0 != 0 {
+        if ops::i64_eqz(s_i64_0) != 0 {
             return Err(WasmTrap::Unreachable);
         }
     }
-    s_i32_0 = 76i32;
-    s_i64_0 = ops::i64_load(vm, 0, s_i32_0, 0u32)?;
-    s_i32_0 = ops::i64_eqz(s_i64_0);
+    s_i64_0 = ops::i64_load(vm, 0, 76i32, 0u32)?;
     'blk_11: {
-        if s_i32_0 != 0 {
+        if ops::i64_eqz(s_i64_0) != 0 {
             return Err(WasmTrap::Unreachable);
         }
     }
-    s_i32_0 = 0i32;
-    l2 = s_i32_0;
+    l2 = 0i32;
     'blk_12: {
         'blk_13: loop {
             vm.deduct_1(host)?;
-            s_i32_0 = l2;
-            s_i32_1 = 76i32;
-            s_i32_0 = ops::i32_eq(s_i32_0, s_i32_1);
-            if s_i32_0 != 0 {
+            if ops::i32_eq(l2, 76i32) != 0 {
                 break 'blk_12;
             }
-            s_i32_0 = l2;
-            s_i32_0 = ops::i32_load8_u(vm, 0, s_i32_0, 64u32)?;
+            s_i32_0 = ops::i32_load8_u(vm, 0, l2, 64u32)?;
             l3 = s_i32_0;
-            s_i32_0 = l3;
-            s_i32_1 = 128i32;
-            s_i32_0 = ops::i32_lt_u(s_i32_0, s_i32_1);
             'blk_14: {
-                if s_i32_0 != 0 {
-                    s_i32_0 = l4;
-                    s_i32_1 = l3;
-                    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-                    s_i32_0 = l4;
-                    s_i32_1 = 1i32;
-                    s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                    l4 = s_i32_0;
+                if ops::i32_lt_u(l3, 128i32) != 0 {
+                    ops::i32_store8(vm, 0, l4, 0u32, l3)?;
+                    l4 = ops::i32_add(l4, 1i32);
                 } else {
-                    s_i32_0 = l4;
-                    s_i32_1 = l3;
-                    s_i32_2 = 6i32;
-                    s_i32_1 = ops::i32_shr_u(s_i32_1, s_i32_2);
-                    s_i32_2 = 192i32;
-                    s_i32_1 = ops::i32_or(s_i32_1, s_i32_2);
-                    ops::i32_store8(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-                    s_i32_0 = l4;
-                    s_i32_1 = l3;
-                    s_i32_2 = 63i32;
-                    s_i32_1 = ops::i32_and(s_i32_1, s_i32_2);
-                    s_i32_2 = 128i32;
-                    s_i32_1 = ops::i32_or(s_i32_1, s_i32_2);
-                    ops::i32_store8(vm, 0, s_i32_0, 1u32, s_i32_1)?;
-                    s_i32_0 = l4;
-                    s_i32_1 = 2i32;
-                    s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-                    l4 = s_i32_0;
+                    ops::i32_store8(vm, 0, l4, 0u32, ops::i32_or(ops::i32_shr_u(l3, 6i32), 192i32))?;
+                    ops::i32_store8(vm, 0, l4, 1u32, ops::i32_or(ops::i32_and(l3, 63i32), 128i32))?;
+                    l4 = ops::i32_add(l4, 2i32);
                 }
             }
-            s_i32_0 = l2;
-            s_i32_1 = 1i32;
-            s_i32_0 = ops::i32_add(s_i32_0, s_i32_1);
-            l2 = s_i32_0;
+            l2 = ops::i32_add(l2, 1i32);
             continue 'blk_13;
             break 'blk_13;
         }
     }
-    s_i32_0 = 12i32;
-    s_i32_1 = l4;
-    s_i32_2 = l1;
-    s_i32_1 = ops::i32_sub(s_i32_1, s_i32_2);
-    ops::i32_store(vm, 0, s_i32_0, 0u32, s_i32_1)?;
-    s_i32_0 = 0i32;
-    return Ok(s_i32_0);
+    ops::i32_store(vm, 0, 12i32, 0u32, ops::i32_sub(l4, l1))?;
+    return Ok(0i32);
     }
 
 }
-
-pub mod desc_0 {
-use super::*;
-
-static BOUND_SIG_P_UNIT_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: crate::ChunkFns::f_d5e5a025fa98, globals: &[], callees: &[] },
-];
-
-static DISPATCH: ctb_wasm_substitutes_dispatch::ModuleDispatch = ctb_wasm_substitutes_dispatch::ModuleDispatch {
-    sig_p_unit_ret_i32: BOUND_SIG_P_UNIT_RET_I32,
-    ..ctb_wasm_substitutes_dispatch::ModuleDispatch::EMPTY
-};
-
-struct SubstituteInstance {
-    vm: SubstituteVm,
-}
-
-const GRAPH_TARGETS: &[(u128, [u8; 32])] = &[
-    (1116048u128, [0x1a, 0x1b, 0xbc, 0x6d, 0x80, 0x71, 0xb1, 0x18, 0xd4, 0x3a, 0xf7, 0xbd, 0xec, 0x03, 0xac, 0xb2, 0xee, 0x2a, 0x23, 0xc5, 0xfc, 0xcf, 0x65, 0xf3, 0x76, 0xd9, 0x9d, 0x1b, 0x62, 0x3a, 0xcf, 0x64]),
-];
-
-const MODULE_META: SubstituteModuleMeta = SubstituteModuleMeta {
-    name: "85899_93992/1936@l8589994064",
-    accounting_version: 2u32,
-    wasm_sha256: [0x31, 0xb6, 0xb0, 0x0f, 0x78, 0x81, 0x55, 0x61, 0x55, 0x9b, 0x29, 0xfd, 0xfa, 0x11, 0x18, 0x25, 0x8e, 0xcb, 0x5d, 0xf7, 0x1b, 0x5a, 0x0d, 0x21, 0x6c, 0x49, 0x5a, 0x9d, 0xaf, 0xfa, 0xd1, 0xa7],
-    entry_func_name: "main",
-    has_start_func: false,
-    initial_memory_pages: 1usize,
-    initial_table_elements: 0usize,
-    static_data_end: 0usize,
-    num_memories: 1usize,
-    num_tables: 0usize,
-    graph_targets: GRAPH_TARGETS,
-};
-
-
-fn instantiate_substitute() -> Box<dyn WasmSubstituteInstance> {
-    let memories = vec![
-        WasmLinearMemory::new(1u32, None),
-    ];
-    let tables = vec![
-    ];
-    let passive_data: Vec<Option<&'static [u8]>> = vec![
-    ];
-    let passive_elems: Vec<Option<&'static [Option<u32>]>> = vec![
-    ];
-    let mut vm = SubstituteVm::new(memories, tables, passive_data, passive_elems);
-    Box::new(SubstituteInstance { vm })
-}
-
-impl WasmSubstituteInstance for SubstituteInstance {
-    fn meta(&self) -> SubstituteModuleMeta {
-        MODULE_META
-    }
-
-    fn vm(&self) -> &SubstituteVm {
-        &self.vm
-    }
-
-    fn vm_mut(&mut self) -> &mut SubstituteVm {
-        &mut self.vm
-    }
-
-    fn exported_memory_index(&self) -> Option<usize> {
-        Some(0usize)
-    }
-
-    fn exported_global_i32(&self, name: &str) -> Option<i32> {
-        match name {
-            _ => None,
-        }
-    }
-
-    fn exported_global_i64(&self, name: &str) -> Option<i64> {
-        match name {
-            _ => None,
-        }
-    }
-
-    fn set_heap_ptr(&mut self, _val: i32) -> bool {
-        false
-    }
-
-    fn call_start(&mut self, _host: &mut dyn WasmSubstituteHost) -> std::result::Result<(), WasmTrap> {
-        Ok(())
-    }
-
-    fn call_entry(&mut self, in_ptr: i32, in_len: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-        let _ = (in_ptr, in_len);
-        let vm = &mut self.vm;
-        vm.enter_call()?;
-        vm.begin_fast_epoch();
-        let res = DISPATCH.call_direct_p_unit_ret_i32(vm, 0usize, host);
-        vm.end_fast_epoch();
-        vm.exit_call();
-        res
-    }
-}
-
-#[must_use]
-pub fn descriptor() -> WasmSubstituteDescriptor {
-    WasmSubstituteDescriptor {
-        meta: MODULE_META,
-        instantiate: instantiate_substitute,
-    }
-}
-}
-
-pub mod desc_1 {
-use super::*;
-
-static BOUND_SIG_P_UNIT_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: crate::ChunkFns::f_4bf6bfa83d2d, globals: &[], callees: &[] },
-];
-
-static DISPATCH: ctb_wasm_substitutes_dispatch::ModuleDispatch = ctb_wasm_substitutes_dispatch::ModuleDispatch {
-    sig_p_unit_ret_i32: BOUND_SIG_P_UNIT_RET_I32,
-    ..ctb_wasm_substitutes_dispatch::ModuleDispatch::EMPTY
-};
-
-struct SubstituteInstance {
-    vm: SubstituteVm,
-}
-
-const GRAPH_TARGETS: &[(u128, [u8; 32])] = &[
-    (1116048u128, [0x49, 0x1a, 0x5a, 0xb1, 0x29, 0x98, 0x20, 0x1c, 0xad, 0x36, 0x06, 0x7c, 0xfc, 0xde, 0x1e, 0x4a, 0x39, 0x00, 0xe3, 0x5e, 0xca, 0x85, 0xa9, 0xef, 0xf1, 0xf4, 0x71, 0x94, 0xa0, 0x1b, 0xc5, 0xd5]),
-];
-
-const MODULE_META: SubstituteModuleMeta = SubstituteModuleMeta {
-    name: "85899_93992/1936@l8589994093",
-    accounting_version: 2u32,
-    wasm_sha256: [0x74, 0x2d, 0x47, 0x65, 0xc8, 0x22, 0x47, 0xdf, 0xee, 0x54, 0x91, 0xa0, 0xc9, 0x3d, 0xac, 0x58, 0x7c, 0x55, 0x87, 0x2c, 0xba, 0xc5, 0x71, 0x5f, 0x98, 0x0f, 0xab, 0xa6, 0xe0, 0x65, 0xd4, 0xa0],
-    entry_func_name: "main",
-    has_start_func: false,
-    initial_memory_pages: 1usize,
-    initial_table_elements: 0usize,
-    static_data_end: 0usize,
-    num_memories: 1usize,
-    num_tables: 0usize,
-    graph_targets: GRAPH_TARGETS,
-};
-
-
-fn instantiate_substitute() -> Box<dyn WasmSubstituteInstance> {
-    let memories = vec![
-        WasmLinearMemory::new(1u32, None),
-    ];
-    let tables = vec![
-    ];
-    let passive_data: Vec<Option<&'static [u8]>> = vec![
-    ];
-    let passive_elems: Vec<Option<&'static [Option<u32>]>> = vec![
-    ];
-    let mut vm = SubstituteVm::new(memories, tables, passive_data, passive_elems);
-    Box::new(SubstituteInstance { vm })
-}
-
-impl WasmSubstituteInstance for SubstituteInstance {
-    fn meta(&self) -> SubstituteModuleMeta {
-        MODULE_META
-    }
-
-    fn vm(&self) -> &SubstituteVm {
-        &self.vm
-    }
-
-    fn vm_mut(&mut self) -> &mut SubstituteVm {
-        &mut self.vm
-    }
-
-    fn exported_memory_index(&self) -> Option<usize> {
-        Some(0usize)
-    }
-
-    fn exported_global_i32(&self, name: &str) -> Option<i32> {
-        match name {
-            _ => None,
-        }
-    }
-
-    fn exported_global_i64(&self, name: &str) -> Option<i64> {
-        match name {
-            _ => None,
-        }
-    }
-
-    fn set_heap_ptr(&mut self, _val: i32) -> bool {
-        false
-    }
-
-    fn call_start(&mut self, _host: &mut dyn WasmSubstituteHost) -> std::result::Result<(), WasmTrap> {
-        Ok(())
-    }
-
-    fn call_entry(&mut self, in_ptr: i32, in_len: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-        let _ = (in_ptr, in_len);
-        let vm = &mut self.vm;
-        vm.enter_call()?;
-        vm.begin_fast_epoch();
-        let res = DISPATCH.call_direct_p_unit_ret_i32(vm, 0usize, host);
-        vm.end_fast_epoch();
-        vm.exit_call();
-        res
-    }
-}
-
-#[must_use]
-pub fn descriptor() -> WasmSubstituteDescriptor {
-    WasmSubstituteDescriptor {
-        meta: MODULE_META,
-        instantiate: instantiate_substitute,
-    }
-}
-}
-

@@ -11,12 +11,6 @@ doc = false
 [dependencies]
 ctb-wasm-substitute-rt = { path = "../../../wasm_substitute_rt" }
 ctb-wasm-substitutes-dispatch = { path = "../../dispatch" }
-ctb-wasm-sub-85899-79292 = { path = "../85899_79292" }
-ctb-wasm-sub-85899-79292-1 = { path = "../85899_79292_1" }
-ctb-wasm-sub-85899-87792 = { path = "../85899_87792" }
-ctb-wasm-sub-85899-92692 = { path = "../85899_92692" }
-ctb-wasm-sub-85899-93892 = { path = "../85899_93892" }
-ctb-wasm-sub-85899-97792 = { path = "../85899_97792" }
 
 [lints.rust]
 unsafe_code = "deny"
@@ -28,6 +22,7 @@ unused_variables = "allow"
 unused_assignments = "allow"
 unreachable_code = "allow"
 unused_imports = "allow"
+unused_parens = "allow"
 
 [lints.clippy]
 as_conversions = "deny"
@@ -75,3 +70,4 @@ almost_swapped = "allow"
 needless_update = "allow"
 wildcard_imports = "allow"
 must_use_candidate = "allow"
+large_enum_variant = "allow"

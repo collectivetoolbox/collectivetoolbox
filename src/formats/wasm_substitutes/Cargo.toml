@@ -9,7 +9,6 @@ crate-type = ["lib"]
 doc = false
 
 [dependencies]
-ctb-utilities = { path = "../../utilities" }
 ctb-wasm-substitute-rt = { path = "../wasm_substitute_rt" }
 ctb-wasm-substitutes-dispatch = { path = "dispatch" }
 ctb-wasm-sub-85899-75792 = { path = "chunks/85899_75792" }
@@ -19,16 +18,30 @@ ctb-wasm-sub-85899-79292-1 = { path = "chunks/85899_79292_1" }
 ctb-wasm-sub-85899-83092 = { path = "chunks/85899_83092" }
 ctb-wasm-sub-85899-83092-1 = { path = "chunks/85899_83092_1" }
 ctb-wasm-sub-85899-83092-2 = { path = "chunks/85899_83092_2" }
+ctb-wasm-sub-85899-83092-3 = { path = "chunks/85899_83092_3" }
+ctb-wasm-sub-85899-83092-4 = { path = "chunks/85899_83092_4" }
 ctb-wasm-sub-85899-84192 = { path = "chunks/85899_84192" }
+ctb-wasm-sub-85899-84192-1 = { path = "chunks/85899_84192_1" }
+ctb-wasm-sub-85899-84192-2 = { path = "chunks/85899_84192_2" }
 ctb-wasm-sub-85899-87792 = { path = "chunks/85899_87792" }
 ctb-wasm-sub-85899-88792 = { path = "chunks/85899_88792" }
 ctb-wasm-sub-85899-88792-1 = { path = "chunks/85899_88792_1" }
 ctb-wasm-sub-85899-88792-2 = { path = "chunks/85899_88792_2" }
+ctb-wasm-sub-85899-88792-3 = { path = "chunks/85899_88792_3" }
 ctb-wasm-sub-85899-92692 = { path = "chunks/85899_92692" }
 ctb-wasm-sub-85899-92792 = { path = "chunks/85899_92792" }
 ctb-wasm-sub-85899-92792-1 = { path = "chunks/85899_92792_1" }
 ctb-wasm-sub-85899-92792-2 = { path = "chunks/85899_92792_2" }
 ctb-wasm-sub-85899-92792-3 = { path = "chunks/85899_92792_3" }
+ctb-wasm-sub-85899-92792-4 = { path = "chunks/85899_92792_4" }
+ctb-wasm-sub-85899-92792-5 = { path = "chunks/85899_92792_5" }
+ctb-wasm-sub-85899-92792-6 = { path = "chunks/85899_92792_6" }
+ctb-wasm-sub-85899-92792-7 = { path = "chunks/85899_92792_7" }
+ctb-wasm-sub-85899-92792-8 = { path = "chunks/85899_92792_8" }
+ctb-wasm-sub-85899-92792-9 = { path = "chunks/85899_92792_9" }
+ctb-wasm-sub-85899-92792-10 = { path = "chunks/85899_92792_10" }
+ctb-wasm-sub-85899-92792-11 = { path = "chunks/85899_92792_11" }
+ctb-wasm-sub-85899-92792-12 = { path = "chunks/85899_92792_12" }
 ctb-wasm-sub-85899-93892 = { path = "chunks/85899_93892" }
 ctb-wasm-sub-85899-93992 = { path = "chunks/85899_93992" }
 ctb-wasm-sub-85899-97792 = { path = "chunks/85899_97792" }
@@ -39,11 +52,25 @@ ctb-wasm-sub-85899-99792-2 = { path = "chunks/85899_99792_2" }
 ctb-wasm-sub-85899-99792-3 = { path = "chunks/85899_99792_3" }
 ctb-wasm-sub-85899-99792-4 = { path = "chunks/85899_99792_4" }
 ctb-wasm-sub-85899-99792-5 = { path = "chunks/85899_99792_5" }
+ctb-wasm-sub-85899-99792-6 = { path = "chunks/85899_99792_6" }
+ctb-wasm-sub-85899-99792-7 = { path = "chunks/85899_99792_7" }
+ctb-wasm-sub-85899-99792-8 = { path = "chunks/85899_99792_8" }
+ctb-wasm-sub-85899-99792-9 = { path = "chunks/85899_99792_9" }
+ctb-wasm-sub-85899-99792-10 = { path = "chunks/85899_99792_10" }
+ctb-wasm-sub-85899-99792-11 = { path = "chunks/85899_99792_11" }
+ctb-wasm-sub-85899-99792-12 = { path = "chunks/85899_99792_12" }
+ctb-wasm-sub-85899-99792-13 = { path = "chunks/85899_99792_13" }
+ctb-wasm-sub-85899-99792-14 = { path = "chunks/85899_99792_14" }
+ctb-wasm-sub-85899-99792-15 = { path = "chunks/85899_99792_15" }
+ctb-wasm-sub-85899-99792-16 = { path = "chunks/85899_99792_16" }
+ctb-wasm-sub-85899-99792-17 = { path = "chunks/85899_99792_17" }
+ctb-wasm-sub-85899-99792-18 = { path = "chunks/85899_99792_18" }
+ctb-wasm-sub-85899-99792-19 = { path = "chunks/85899_99792_19" }
+ctb-wasm-sub-85899-99792-20 = { path = "chunks/85899_99792_20" }
 ctb-wasm-sub-85900-04092 = { path = "chunks/85900_04092" }
 ctb-wasm-sub-85900-04292 = { path = "chunks/85900_04292" }
+ctb-wasm-sub-85900-04292-1 = { path = "chunks/85900_04292_1" }
 ctb-wasm-sub-85900-13992 = { path = "chunks/85900_13992" }
-ctb-wasm-sub-85899-99792-6 = { path = "chunks/85899_99792_6" }
-ctb-wasm-sub-85900-13992-1 = { path = "chunks/85900_13992_1" }
 
 [lints.rust]
 unsafe_code = "deny"
@@ -55,6 +82,7 @@ unused_variables = "allow"
 unused_assignments = "allow"
 unreachable_code = "allow"
 unused_imports = "allow"
+unused_parens = "allow"
 
 [lints.clippy]
 as_conversions = "deny"
@@ -102,3 +130,4 @@ almost_swapped = "allow"
 needless_update = "allow"
 wildcard_imports = "allow"
 must_use_candidate = "allow"
+large_enum_variant = "allow"
