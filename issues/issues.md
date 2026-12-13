@@ -362,7 +362,14 @@ Maybe it could print the surrounding area, like Rust does.
 
 - stager_runner.rs looks like it has a lot of logic that should be ported to StageR implementations in the graph, and it should become a trivial wrapper that is just responsible for the native filesystem operations.
 
-- Lot of bare Dc-number-as-integer in StageL/R code. Should use same const generator to a module as dc.generated.rs, but to a generated StageL/R module, and then import them.
+- (`Partially Implemented`) Bare Dc and Format ID integer literals in StageL/StageR code (`std/dc.generated.sl3` generated and 47 `.sl3`/`.sr3` modules migrated in `44841a616..0670f79ab`):
+  - **Remaining Gaps**:
+    - Split `dcVal` carrier and low-level region primitives out of `src/formats/dcdata/data-src/stage_1_impls/std/dctf.sl3` into `std/dc_val.sl3` so `std/dctf.sl3` can import `std/dc` and eliminate its remaining 22 `dcShort u32:<N>` calls and 16 `eq /sid u32:<N>` checks.
+    - Migrate 2 remaining `emitShort` ternaries (`lines 3381, 11087`) in `src/formats/dcdata/data-src/stage_1_impls/std/stager3_to_stagel3.sl3`.
+    - Generate `std/format.generated.sl3` from Format Dcs and migrate the 132 bare Format ID integer literals (`dcFormat u32:<N>`, `emitFormat`, `dcFormatId`) across StageL/StageR sources.
+- Clarify in `Dc 2736 "Is deterministic"`'s description (`src/formats/dcdata/data-src/categories/semantic.csv`) that `Dc 2736 "Is deterministic"` is declared selectively for explicit fail-closed allowlisting (such as WebAssembly instructions and value-type formats), with no intention to declare it on every deterministic Dc.
+- Remove `format_short: Option<u32>` bare short Format ID matching in `src/build_support/dc_codegen.rs` / `src/formats/dcdata/syntax/role.generated.rs` and bare `DcShorthand::Format(<u32>)` test literals in `src/formats/dcstring/converters/wasm.rs` (`No "short format ID"` rule).
+- Audit direct uses of generic `Dc 547 "Begin operation session description"`..`Dc 548 "End operation session description"` across the codebase (such as CSC transfer journals in `src/io/csc/journal.rs:208` and `src/io/csc/journal/scanner.rs:148`) and define/migrate each subsystem to a domain-specific session refinement rather than emitting the unspecific base delimiters directly.
 
 - `cons`
 - ctoolbox -h is much slower than build from b1ccf7faa30ff4af3467e5fdd31e99ae41ddf114
@@ -372,7 +379,7 @@ Maybe it could print the surrounding area, like Rust does.
 - E2e installer test in VM
 - Is there any clsss of bug that Haskell can catch at compile time that em3 can’t
 - Debugging symbols in em3
-- Is host to wasm and vice versa communication format stable and all using semantic dcs or is it unstable and changes to it can break replayability?
+- (`Partially Implemented`) Host <-> WASM capability communication stability (`Dc 2616 "Request host capability"`): pure `Dc 1939 "Minimal query of system graph"` and `Dc 1940 "Execute pure WASM program"` use semantic Short Dcs with graph syntax rules and `Dc 552 "Begin error record"`..`Dc 553 "End error record"` failures, whereas non-pure capabilities in `src/runtime/runtime.rs` (`Privilege::from_request_dc_ascii_fallback`) still scrape ASCII strings (`"FileIo"`, `"Network"`, `"HighResolutionTimers"`, `"ExcessiveCompute"`). Replace with typed capability verb Short Dcs and structured `Dc 552 "Begin error record"`..`Dc 553 "End error record"` denial records, and retire ASCII scraping.
 - Require match on enum cases rather than if?
 - Real subprocesses for WASM subdocs
 
@@ -388,27 +395,22 @@ Maybe already addressed - CLI help should use branding switch for name.
 
 
 
-Moving the compiler, bundler, and `Dc 1938 "Resolve to pin"` / `Dc 641 "Global graph system block most recent node ID at time of document creation"` delegation into the graph (plus gating nondeterministic opcodes like `Dc 1671 "WASM i8x16.relaxed_swizzle"` in `BootstrapKernelVersion::V1`) closed the largest source of drift, **but 6 concrete gaps still remain** before bit-for-bit replay across *all* hardware targets and *all* future software upgrades is airtight:
+Moving the compiler, bundler, and `Dc 1938 "Resolve to pin"` / `Dc 641 "Global graph system block most recent node ID at time of document creation"` delegation into the graph—plus prohibiting floating-point, GC, and relaxed-SIMD WebAssembly instructions and floating-point value-type formats fail-closed via `Dc 2736 "Is deterministic"` (`DcRole::DeterministicWasmToken` / `DcRole::AllowedWasmDocumentToken`) and freezing the pre-bootstrap relationship-verb fallback in `src/formats/dcdata/minimal_query.rs` to `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`—closed the floating-point and pre-bootstrap fallback drift vectors, **but 5 concrete deterministic-replay gaps remain**:
 
-1. **Cross-CPU Floating-Point Determinism (NaN Bit Patterns & `i586` x87 Double-Rounding)**
-   - In [ops.rs](file:///workspaces/ctoolbox/src/formats/wasm_substitute_rt/ops.rs#L589-L645) (and `vendor/tinywasm`), `f32_min`/`f32_max` canonicalize NaNs (`F32_CANONICAL_NAN`), **but** `f32_add`, `f32_sub`, `f32_mul`, `f32_div`, `f32_sqrt` (and `f64` / SIMD `f32x4` / `f64x2` equivalents) execute raw host hardware instructions (`a + b`, `a / b`).
-   - WebAssembly's spec permits nondeterministic NaN sign/payload bits: e.g. `0.0 / 0.0` or `(-0.0) + (+inf)` produces negative quiet NaN (`0xfff8_0000_0000_0000`) on x86-64 SSE2, positive canonical NaN (`0x7ff8_0000_0000_0000`) on ARM64 with `FPCR.DN=1`, and operand-dependent NaNs on PowerPC (`mac-ppc`). Any program inspecting float bits (`i64.reinterpret_f64` or `f64.store` to output memory) can diverge by 1+ bits across CPUs unless both `tinywasm` and `wasm_substitute_rt` canonicalize every NaN output to `0x7fc0_0000` / `0x7ff8_0000_0000_0000`.
-   - On `linux-x86` (`i586-unknown-linux-musl`, pre-SSE2 x87 FPU), 80-bit extended-precision intermediate registers can double-round `f32`/`f64` results and differ by 1 ULP from IEEE-754 32/64-bit hardware on x86-64/ARM64/PowerPC unless WASM float ops use exact software IEEE-754 rounding on x87 targets.
+1. **Minimal Output-Free Semantic Short Dc Replay Protocol (`src/runtime/trace_dc_schema.rs`, `src/runtime/runtime.rs`)**
+   - `src/runtime/trace_dc_schema.rs` currently serializes the full in-memory `WasmExecutionTrace` (including yielded display frames, final outputs, guest capability requests, and trap observations) using ad-hoc `#[dc(key_value)]` / `#[dc(names)]` string keys inside generic `Dc 547 "Begin operation session description"`..`Dc 548 "End operation session description"`.
+   - Replace with dedicated semantic `.Semantic` Short Dcs (`Begin/End Dc document operation session replay description`) recording **strictly** what is needed to re-execute a session from scratch: outermost execution kernel pin, effective resource limits configuration, initial session input, and ordered host responses to interruptions—with zero captured document outputs or observations.
 
-2. **Remaining Unpinned Host Logic in `Dc 1939 "Minimal query of system graph"` ([minimal_query.rs](file:///workspaces/ctoolbox/src/formats/dcdata/minimal_query.rs))**
-   - Active-statement folding (`Dc 591 "Supersedes"` / `Dc 592 "Retracts"`) and query verb classification for `Dc 1939 "Minimal query of system graph"` still live in Rust, and [minimal_query.rs:95-113](file:///workspaces/ctoolbox/src/formats/dcdata/minimal_query.rs#L95-L113) falls back to `default_syntax_resolver()` (`HEAD`) when a relationship verb predates an ancient pin.
-   - Freezing that pre-bootstrap fallback to `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` prevents future `HEAD` schema edits from shifting ancient query classification—and longer-term, reducing the host storage capability to raw append-only node/index reads would let even `Dc 591 "Supersedes"` / `Dc 592 "Retracts"` folding live in-graph.
+2. **Always-Latest `Dc 1936 "Dc document execution kernel"` Entry, Replay-Protocol Version Translation, & In-Graph WASM Assembler / V2 Compute-Quota Instrumenter**
+   - Execution should always enter through the unpinned latest `Dc 1936 "Dc document execution kernel"`, which resolves document pins (eliminating host-side hacks like `FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID` / `PIN_DESCRIPTION_INTRODUCED_NODE_ID`, line 338) and translates older replay/capability protocol versions forward and backward so the Rust host runtime only maintains a single current ABI.
+   - `Dc 2608 "Convert Dc string to WASM"` currently outputs WASM-Dcs (`Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"`), which unpinned host Rust (`src/formats/dcstring/converters/wasm.rs` and `src/formats/dcstring/converters/wasm_quota.rs`) assembles into `\0asm` binary bytecode and instruments with V2 compute-quota checkpoints; either move WASM-Dc -> `\0asm` lowering and V2 compute-quota instrumentation under `Dc 1936 "Dc document execution kernel"` in-graph or permanently freeze them per kernel version so interruption checkpoints never shift on upgrade.
 
-3. **Unpinned Host WASM-Dc -> `\0asm` Binary Assembler & Quota Instrumenter**
-   - `Dc 2608 "Convert Dc string to WASM"` outputs WASM-Dcs (`Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"`), which unpinned Rust ([wasm.rs](file:///workspaces/ctoolbox/src/formats/dcstring/converters/wasm.rs) and `wasm_quota.rs`) assembles into `\0asm` binary bytecode and instruments with V2 compute-quota checkpoints.
-   - Either WASM-Dc -> `\0asm` lowering should also move in-graph (so the host only validates and executes standard `\0asm` bytes under a version-locked `BootstrapKernelVersion` + `WASM_RESOURCE_ACCOUNTING_VERSION`), or the WASM-Dc assembler and V2 cost model must be treated as permanently frozen per kernel version so `replay_wasm_session_trace` interruption ordinals never shift on upgrade.
+3. **Remaining Unpinned Host Folding in `Dc 1939 "Minimal query of system graph"` (`src/formats/dcdata/minimal_query.rs`)**
+   - While the pre-bootstrap verb fallback is now frozen to `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` (`1ba6faee6`), active-statement folding (`Dc 591 "Supersedes"` / `Dc 592 "Retracts"`) and query verb classification for `Dc 1939 "Minimal query of system graph"` still live in host Rust. Reducing the host storage capability to raw append-only node/index reads will let `Dc 591 "Supersedes"` / `Dc 592 "Retracts"` folding live in-graph.
 
 4. **Multi-Block Global Graph Pins & Distributed History Availability**
    - `[pin_description]` currently pins only the System block (`Dc 641 "Global graph system block most recent node ID at time of document creation"`). Once documents read Wikidata, team, or user graph blocks, `[pin_description]` will need composite per-block watermarks/Merkle roots so non-System graph queries are equally time-frozen.
    - Likewise, because superseded historical nodes are split into `system_graph_history.rsrc`, deployments without local history bundles (or with future distributed graph shards) will need deterministic on-demand fetching of verified append-only history chunks.
 
-5. **Effectful Capability Trace Recording & In-Graph Trace Schema ([runtime.rs](file:///workspaces/ctoolbox/src/runtime/runtime.rs#L2294-L2310))**
-   - Pure documents (using only `Dc 1939 "Minimal query of system graph"` and `Dc 1940 "Execute pure WASM program"`) are deterministic from `(document, pin, input)` alone, whereas interactive/effectful documents (clock, RNG, filesystem, network, UI events) are only bit-for-bit replayable relative to a recorded capability response log (`WasmExecutionTrace`). Making that trace format an in-graph, versioned Dc schema (rather than an internal Rust struct) is needed for permanent cross-upgrade replay of effectful sessions.
-
-6. **Cross-Architecture Replay CI (`i586`, `arm64`, Big-Endian `powerpc`)**
-   - Running [validated_pin_replay.rs](file:///workspaces/ctoolbox/src/formats/dcstring/tests/validated_pin_replay.rs) (plus float/SIMD edge-case vectors) across `linux-x86` (`i586`), `mac-arm64`, and big-endian `mac-ppc` (`powerpc-apple-darwin8`, e.g. under QEMU/VM) will mechanically verify endianness, 32-bit vs 64-bit host `usize` handling, and floating-point bit parity across architectures.
+5. **Cross-Architecture Replay CI (`i586`, `arm64`, Big-Endian `powerpc`) & Canonical Raster Pixel Replay**
+   - Running `src/formats/dcstring/tests/validated_pin_replay.rs` (plus integer/SIMD boundary vectors and canonical software-raster pixel replay cases from `issues/language.md` Gate 3 item 6) across `linux-x86` (`i586`), `mac-arm64`, and big-endian `mac-ppc` (`powerpc-apple-darwin8`, e.g. under QEMU/VM) will mechanically verify endianness, 32-bit vs. 64-bit host `usize` handling, and deterministic output parity across architectures.
