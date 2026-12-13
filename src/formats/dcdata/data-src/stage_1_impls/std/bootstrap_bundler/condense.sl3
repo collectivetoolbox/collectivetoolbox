@@ -1,0 +1,626 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Stage 1 module dependency graph, private `$graph_dc_*` helper
+: absorption, SCC condensation, visibility promotion, and topological
+: emitter for `f1684` (`BundleStageRBootstrap`), adapted from
+: `impls/std/formats/dcstring/bundler.sr3`.
+ns std/bootstrap_bundler/condense.
+use std/dc_val: dcVal }.
+use std/u128: u128Val }.
+use std/bootstrap_bundler/framing:
+    u128Bucket64 emptyU128Set listContainsU128 u128SetContains
+    u128SetInsert listContainsU8Seq appendUniqueU8Seq
+}.
+use std/bootstrap_bundler/raw_client: rawClient }.
+use std/bootstrap_bundler/scan:
+    graphDeclItem bundledMod flipDeclTokensPub extractTopUseItems
+    buildSyntheticModuleTokens sortGraphDeclItems
+    parseCallerModuleStream
+}.
+use std/bootstrap_bundler/namespace:
+    transitiveDepsRes collectTransitiveDepMods
+    propagateTransitiveStagerDecls
+}.
+
+: Map entry `(0=id, 1=modIdx)` recording which module owns a local Dc.
+struct dcOwner: u128Val u64.
+
+: Returns `true` iff bundled module `m` defines `target`.
+v/b/modDefinesAnyDc bundledMod/m u128Val/target
+    listContainsU128 field /m u32:11 } /target.
+
+: Returns `true` iff `mods` already contains a StageL stratum for
+: `nsKey`.
+v/b/hasSlStratumForNs l/bundledMod/mods l/u8/nsKey
+    foreach bundledMod/m: /mods
+        if and not field /m u32:0 } } eq field /m u32:7 } /nsKey
+            return true.
+    false.
+
+: Builds the inter-module dependency adjacency list for `mods`.
+pub v/l/l/u64/buildModDepAdj l/bundledMod/mods
+    const u64/n len /mods.
+    let buf/l/dcOwner/ownerBuckets bufNew l/dcOwner: u64:64.
+    const l/dcOwner/emptyOwners l/dcOwner: }.
+    let u64/bi u64:0.
+    while lt /bi u64:64
+        bufPush /ownerBuckets /emptyOwners.
+        set /bi add /bi u64:1.
+    let u64/mi u64:0.
+    while lt /mi /n
+        const bundledMod/m get /mods /mi.
+        foreach u128Val/ld: field /m u32:11
+            const u64/bIdx u128Bucket64 /ld.
+            const l/dcOwner/oldB get /ownerBuckets /bIdx.
+            let buf/dcOwner/nb bufNew dcOwner: add len /oldB } u64:1.
+            bufExtend /nb /oldB.
+            bufPush /nb structNew dcOwner: /ld /mi }.
+            bufSet /ownerBuckets /bIdx bufFreeze /nb.
+        set /mi add /mi u64:1.
+    const l/l/dcOwner/owners bufFreeze /ownerBuckets.
+    let buf/l/u64/adj bufNew l/u64: /n.
+    let u64/i u64:0.
+    while lt /i /n
+        const bundledMod/modI get /mods /i.
+        let buf/b/hasEdge bufFill false /n.
+        let buf/u64/edges bufNew u64: u64:4.
+        if or field /modI u32:0 } gt len field /modI u32:9 } } u64:0
+            let u64/j u64:0.
+            while lt /j /n
+                if ne /i /j
+                    const bundledMod/modJ get /mods /j.
+                    let b/nsDep false.
+                    if
+                        and
+                            field /modI u32:0
+                            and
+                                not field /modJ u32:0
+                                eq
+                                    field /modI u32:7
+                                    field /modJ u32:7
+                        set /nsDep true.
+                    if
+                        and
+                            not /nsDep
+                            listContainsU8Seq
+                                field /modI u32:9
+                                field /modJ u32:7
+                        if
+                            or
+                                field /modI u32:0
+                                or
+                                    not field /modJ u32:0
+                                    not
+                                        hasSlStratumForNs /mods
+                                            field /modJ u32:7
+                            set /nsDep true.
+                    if and /nsDep not get /hasEdge /j
+                        bufSet /hasEdge /j true.
+                        bufPush /edges /j.
+                set /j add /j u64:1.
+        foreach u128Val/rd: field /modI u32:12
+            const l/dcOwner/bucket get /owners u128Bucket64 /rd.
+            let b/isLocal false.
+            foreach dcOwner/ow: /bucket
+                if
+                    and
+                        eq field /ow u32:0 } /rd
+                        eq field /ow u32:1 } /i
+                    set /isLocal true.
+                    break.
+            if not /isLocal
+                foreach dcOwner/ow: /bucket
+                    if eq field /ow u32:0 } /rd
+                        const u64/j field /ow u32:1.
+                        if not get /hasEdge /j
+                            bufSet /hasEdge /j true.
+                            bufPush /edges /j.
+        bufPush /adj bufFreeze /edges.
+        set /i add /i u64:1.
+    bufFreeze /adj.
+
+: Merges overlay modules `extras` into `base` module.
+pub v/bundledMod/mergeBundledModGroup bundledMod/base
+        l/bundledMod/extras
+    let buf/graphDeclItem/itemsBuf
+        bufNew graphDeclItem: len field /base u32:13.
+    bufExtend /itemsBuf field /base u32:13.
+    let l/l/u8/useKeysSet field /base u32:9.
+    let buf/dcVal/useTokBuf bufNew dcVal: len field /base u32:10.
+    bufExtend /useTokBuf field /base u32:10.
+    let buf/u128Val/locBuf bufNew u128Val: len field /base u32:11.
+    bufExtend /locBuf field /base u32:11.
+    let l/l/u128Val/locSet emptyU128Set.
+    foreach u128Val/ld: field /base u32:11
+        set /locSet u128SetInsert /locSet /ld.
+    let buf/u128Val/refBuf bufNew u128Val: len field /base u32:12.
+    bufExtend /refBuf field /base u32:12.
+    let l/l/u128Val/refSet emptyU128Set.
+    foreach u128Val/rd: field /base u32:12
+        set /refSet u128SetInsert /refSet /rd.
+    let b/hasBuf field /base u32:3.
+    let b/isSr field /base u32:0.
+    foreach bundledMod/ex: /extras
+        if field /ex u32:3 } set /hasBuf true.
+        if field /ex u32:0 } set /isSr true.
+        bufExtend /itemsBuf field /ex u32:13.
+        foreach l/u8/uk: field /ex u32:9
+            set /useKeysSet appendUniqueU8Seq /useKeysSet /uk.
+        bufExtend /useTokBuf field /ex u32:10.
+        foreach u128Val/ld: field /ex u32:11
+            if not u128SetContains /locSet /ld
+                set /locSet u128SetInsert /locSet /ld.
+                bufPush /locBuf /ld.
+        foreach u128Val/rd: field /ex u32:12
+            if not u128SetContains /refSet /rd
+                set /refSet u128SetInsert /refSet /rd.
+                bufPush /refBuf /rd.
+    structNew bundledMod:
+        and not /hasBuf } /isSr
+        field /base u32:1 } field /base u32:2 } /hasBuf
+        field /base u32:4 } field /base u32:5 } field /base u32:6
+        field /base u32:7 } field /base u32:8 } /useKeysSet
+        bufFreeze /useTokBuf } bufFreeze /locBuf } bufFreeze /refBuf
+        bufFreeze /itemsBuf } l/dcVal: }
+    }.
+
+: Renders sorted declaration items into a module body token list.
+v/l/dcVal/renderDeclListBody l/graphDeclItem/items
+        l/l/u128Val/extRefSet
+    const l/graphDeclItem/sorted sortGraphDeclItems /items.
+    let buf/dcVal/out bufNew dcVal: u64:128.
+    foreach graphDeclItem/it: /sorted
+        const b/flipPub
+            and
+                not field /it u32:3
+                and
+                    not field /it u32:4
+                    u128SetContains /extRefSet field /it u32:1.
+        const l/dcVal/dtok
+            if /flipPub
+                flipDeclTokensPub field /it u32:10.
+            else
+                field /it u32:10.
+        bufExtend /out /dtok.
+    bufFreeze /out.
+
+: Computes which private `$graph_dc_*` helpers in `depList` are
+: directly or transitively reached by `callerMods`.
+v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
+        l/l/u128Val/callerLocalSet l/bundledMod/depList
+        l/l/u64/p1Adj
+    const u64/nd len /depList.
+    let buf/b/reachedByCaller bufFill false /nd.
+    let buf/u64/rcQ bufNew u64: /nd.
+    foreach bundledMod/cm: /callerMods
+        foreach u128Val/rd: field /cm u32:12
+            if not u128SetContains /callerLocalSet /rd
+                let u64/j u64:0.
+                while lt /j /nd
+                    const bundledMod/dj get /depList /j.
+                    if
+                        and
+                            not field /dj u32:5
+                            modDefinesAnyDc /dj /rd
+                        if not get /reachedByCaller /j
+                            bufSet /reachedByCaller /j true.
+                            bufPush /rcQ /j.
+                    set /j add /j u64:1.
+    let u64/rci u64:0.
+    while lt /rci len /rcQ
+        const u64/ru get /rcQ /rci.
+        set /rci add /rci u64:1.
+        foreach u64/nv: get /p1Adj /ru
+            if
+                and
+                    not field get /depList /nv } u32:5
+                    not get /reachedByCaller /nv
+                bufSet /reachedByCaller /nv true.
+                bufPush /rcQ /nv.
+    bufFreeze /reachedByCaller.
+
+: Lists private helper indices reachable from anchor `ai` without
+: crossing other anchors.
+v/l/u64/findAnchorReachableHelpers u64/ai u64/nd
+        l/bundledMod/depList l/l/u64/p1Adj
+    let buf/b/hSeen bufFill false /nd.
+    let buf/u64/hq bufNew u64: u64:8.
+    foreach u64/nv: get /p1Adj /ai
+        if
+            and
+                not field get /depList /nv } u32:5
+                not get /hSeen /nv
+            bufSet /hSeen /nv true.
+            bufPush /hq /nv.
+    let u64/hqi u64:0.
+    while lt /hqi len /hq
+        const u64/hu get /hq /hqi.
+        set /hqi add /hqi u64:1.
+        foreach u64/nv: get /p1Adj /hu
+            if
+                and
+                    not field get /depList /nv } u32:5
+                    not get /hSeen /nv
+                bufSet /hSeen /nv true.
+                bufPush /hq /nv.
+    bufFreeze /hq.
+
+: Phase 1: Absorbs private `$graph_dc_*` helpers that belong to a
+: unique same-dialect anchor module.
+pub v/l/bundledMod/absorbPrivateGraphHelpers
+        l/bundledMod/callerMods l/l/u128Val/callerLocalSet
+        l/bundledMod/depList
+    const u64/noneIdx u64:18446744073709551615.
+    const u64/nd len /depList.
+    const l/l/u64/p1Adj buildModDepAdj /depList.
+    const l/b/reachedByCaller
+        computeCallerReachedHelpers /callerMods
+            /callerLocalSet
+            /depList
+            /p1Adj.
+    let buf/u64/ownerCount bufFill u64:0 /nd.
+    let buf/u64/soleOwner bufFill /noneIdx /nd.
+    let u64/ai u64:0.
+    while lt /ai /nd
+        if field get /depList /ai } u32:5
+            foreach u64/hu:
+                findAnchorReachableHelpers /ai /nd /depList /p1Adj
+                const u64/oc get /ownerCount /hu.
+                bufSet /ownerCount /hu add /oc u64:1.
+                if eq /oc u64:0 } bufSet /soleOwner /hu /ai.
+        set /ai add /ai u64:1.
+    let buf/u64/absorbedInto bufFill /noneIdx /nd.
+    let buf/b/removed bufFill false /nd.
+    let u64/hi u64:0.
+    while lt /hi /nd
+        const bundledMod/hm get /depList /hi.
+        const u64/oc get /ownerCount /hi.
+        const u64/so get /soleOwner /hi.
+        if
+            and
+                not field /hm u32:5
+                and
+                    not get /reachedByCaller /hi
+                    and eq /oc u64:1 } ne /so /noneIdx
+            const bundledMod/am get /depList /so.
+            if eq field /am u32:0 } field /hm u32:0
+                bufSet /absorbedInto /hi /so.
+                bufSet /removed /hi true.
+        set /hi add /hi u64:1.
+    let buf/bundledMod/postModsBuf bufNew bundledMod: /nd.
+    let u64/pa u64:0.
+    while lt /pa /nd
+        if not get /removed /pa
+            const bundledMod/am get /depList /pa.
+            let buf/bundledMod/extras bufNew bundledMod: u64:4.
+            let u64/ph u64:0.
+            while lt /ph /nd
+                if eq get /absorbedInto /ph } /pa
+                    bufPush /extras get /depList /ph.
+                set /ph add /ph u64:1.
+            if eq len /extras } u64:0
+                bufPush /postModsBuf /am.
+            else
+                bufPush /postModsBuf
+                    mergeBundledModGroup /am bufFreeze /extras.
+        set /pa add /pa u64:1.
+    bufFreeze /postModsBuf.
+
+: Computes the transitive reachability matrix (`pn x pn`) across
+: `postMods`.
+v/l/l/b/computeModReachMatrix l/bundledMod/postMods
+    const u64/pn len /postMods.
+    const l/l/u64/p2Adj buildModDepAdj /postMods.
+    let buf/l/b/reachBuf bufNew l/b: /pn.
+    let u64/rs u64:0.
+    while lt /rs /pn
+        let buf/b/vis bufFill false /pn.
+        bufSet /vis /rs true.
+        let buf/u64/rq bufNew u64: u64:8.
+        bufPush /rq /rs.
+        let u64/rqi u64:0.
+        while lt /rqi len /rq
+            const u64/ru get /rq /rqi.
+            set /rqi add /rqi u64:1.
+            foreach u64/nv: get /p2Adj /ru
+                if not get /vis /nv
+                    bufSet /vis /nv true.
+                    bufPush /rq /nv.
+        bufPush /reachBuf bufFreeze /vis.
+        set /rs add /rs u64:1.
+    bufFreeze /reachBuf.
+
+: Phase 2: Condenses strongly connected components on surviving
+: modules (`<= 1` real namespace per SCC).
+pub v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
+    const u64/noneIdx u64:18446744073709551615.
+    const u64/pn len /postMods.
+    const l/l/b/reachMat computeModReachMatrix /postMods.
+    let buf/b/sccDone bufFill false /pn.
+    let buf/bundledMod/finalBuf bufNew bundledMod: /pn.
+    let u64/su u64:0.
+    while lt /su /pn
+        if not get /sccDone /su
+            const l/b/rowU get /reachMat /su.
+            let buf/u64/comp bufNew u64: u64:4.
+            let u64/sv /su.
+            while lt /sv /pn
+                if not get /sccDone /sv
+                    const l/b/rowV get /reachMat /sv.
+                    if and get /rowU /sv } get /rowV /su
+                        bufSet /sccDone /sv true.
+                        bufPush /comp /sv.
+                set /sv add /sv u64:1.
+            const l/u64/compList bufFreeze /comp.
+            if eq len /compList } u64:1
+                bufPush /finalBuf get /postMods /su.
+            else
+                let l/l/u8/realNsKeys l/l/u8: }.
+                let u64/repIdx /noneIdx.
+                let u64/firstAnc /noneIdx.
+                foreach u64/ci: /compList
+                    const bundledMod/m get /postMods /ci.
+                    if field /m u32:4
+                        set /realNsKeys
+                            appendUniqueU8Seq /realNsKeys
+                                field /m u32:7.
+                        if eq /repIdx /noneIdx } set /repIdx /ci.
+                    if and field /m u32:5 } eq /firstAnc /noneIdx
+                        set /firstAnc /ci.
+                if gt len /realNsKeys } u64:1
+                    foreach u64/ci: /compList
+                        bufPush /finalBuf get /postMods /ci.
+                else
+                    if eq /repIdx /noneIdx
+                        set /repIdx
+                            if ne /firstAnc /noneIdx
+                                /firstAnc.
+                            else
+                                /su.
+                    const bundledMod/base get /postMods /repIdx.
+                    let buf/bundledMod/extras
+                        bufNew bundledMod: len /compList.
+                    foreach u64/ci: /compList
+                        if ne /ci /repIdx
+                            bufPush /extras get /postMods /ci.
+                    bufPush /finalBuf
+                        mergeBundledModGroup /base
+                            bufFreeze /extras.
+        set /su add /su u64:1.
+    bufFreeze /finalBuf.
+
+: Adds external symbol references from `m` (`refDcs \ localDcs`) into
+: `extRefSetIn`.
+v/l/l/u128Val/recordModExternalRefs bundledMod/m
+        l/l/u128Val/extRefSetIn
+    let l/l/u128Val/extRefSet /extRefSetIn.
+    const l/u128Val/locs field /m u32:11.
+    if gt len /locs } u64:8
+        let l/l/u128Val/locSet emptyU128Set.
+        foreach u128Val/ld: /locs
+            set /locSet u128SetInsert /locSet /ld.
+        foreach u128Val/rd: field /m u32:12
+            if not u128SetContains /locSet /rd
+                set /extRefSet u128SetInsert /extRefSet /rd.
+        return /extRefSet.
+    foreach u128Val/rd: field /m u32:12
+        if not listContainsU128 /locs /rd
+            set /extRefSet u128SetInsert /extRefSet /rd.
+    /extRefSet.
+
+: Returns `true` iff any module in `allMods[start..end]` has
+: `nsKey == ns`.
+v/b/hasEarlierSameNsMod l/bundledMod/allMods u64/start u64/end
+        l/u8/ns
+    let u64/p /start.
+    while lt /p /end
+        if eq /ns field get /allMods /p } u32:7 } } return true.
+        set /p add /p u64:1.
+    false.
+
+: Returns `true` iff caller module `i` should retain raw dependency
+: edge `e` during combined multi-module emission.
+v/b/shouldKeepCallerModEmitEdge l/bundledMod/allMods u64/dCount
+        u64/i l/u8/nsI l/u128Val/refsI u64/e
+    if lt /e /i } return true.
+    if eq /e /i } return false.
+    const bundledMod/me get /allMods /e.
+    const l/u8/nsE field /me u32:7.
+    const l/u128Val/locsE field /me u32:11.
+    foreach u128Val/rd: /refsI
+        if listContainsU128 /locsE /rd } return true.
+    if eq len /nsE } u64:0 } return false.
+    if eq /nsI /nsE } return false.
+    not hasEarlierSameNsMod /allMods /dCount /i /nsE.
+
+: Builds the combined dependency adjacency list across
+: `[depsList..., callerMods...]`.
+v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
+        l/bundledMod/allMods
+    const u64/dCount len /depsList.
+    const u64/mCount len /allMods.
+    const l/l/u64/rawAdj buildModDepAdj /allMods.
+    if eq /mCount u64:0 } return /rawAdj.
+    const u64/lastIdx sub /mCount u64:1.
+    let b/lastHasDeps false.
+    let u64/di u64:0.
+    while lt /di /dCount
+        foreach u64/e: get /rawAdj /di
+            if eq /e /lastIdx
+                set /lastHasDeps true.
+                break.
+        if /lastHasDeps break.
+        set /di add /di u64:1.
+    let buf/l/u64/outAdj bufNew l/u64: /mCount.
+    let u64/i u64:0.
+    while lt /i /mCount
+        if lt /i /dCount
+            bufPush /outAdj get /rawAdj /i.
+        else
+            let buf/b/seen bufFill false /mCount.
+            let buf/u64/ebuf bufNew u64: u64:8.
+            const bundledMod/mi get /allMods /i.
+            const l/u8/nsI field /mi u32:7.
+            const l/u128Val/refsI field /mi u32:12.
+            foreach u64/e: get /rawAdj /i
+                if
+                    shouldKeepCallerModEmitEdge /allMods
+                        /dCount
+                        /i
+                        /nsI
+                        /refsI
+                        /e
+                    bufSet /seen /e true.
+                    bufPush /ebuf /e.
+            if gt len /nsI } u64:0
+                let u64/k /dCount.
+                while lt /k /i
+                    if
+                        and
+                            not get /seen /k
+                            eq /nsI field get /allMods /k } u32:7
+                        bufSet /seen /k true.
+                        bufPush /ebuf /k.
+                    set /k add /k u64:1.
+            if and eq /i /lastIdx } not /lastHasDeps
+                let u64/k u64:0.
+                while lt /k /lastIdx
+                    if not get /seen /k
+                        bufSet /seen /k true.
+                        bufPush /ebuf /k.
+                    set /k add /k u64:1.
+            bufPush /outAdj bufFreeze /ebuf.
+        set /i add /i u64:1.
+    bufFreeze /outAdj.
+
+: Phases 3 & 4: Renders `finalMods` with external visibility promotion
+: and emits them in topological order with `callerTokens`.
+pub v/l/dcVal/renderAndTopoEmitBundledMods l/bundledMod/callerMods
+        l/bundledMod/finalMods l/dcVal/callerTokens
+    const u64/noneIdx u64:18446744073709551615.
+    let l/l/u128Val/extRefSet emptyU128Set.
+    foreach bundledMod/cm: /callerMods
+        set /extRefSet recordModExternalRefs /cm /extRefSet.
+    foreach bundledMod/fm: /finalMods
+        set /extRefSet recordModExternalRefs /fm /extRefSet.
+    let buf/bundledMod/rendered bufNew bundledMod: len /finalMods.
+    foreach bundledMod/fm: /finalMods
+        const l/dcVal/usesToks
+            extractTopUseItems field /fm u32:10 } field /fm u32:7.
+        const l/dcVal/bodyToks
+            renderDeclListBody field /fm u32:13 } /extRefSet.
+        const l/dcVal/modToks
+            buildSyntheticModuleTokens
+                field /fm u32:0
+                true
+                field /fm u32:8
+                /usesToks
+                /bodyToks.
+        bufPush /rendered
+            with with /fm u32:10 /usesToks } u32:14 /modToks.
+    const l/bundledMod/depsList bufFreeze /rendered.
+    const b/multiCaller gt len /callerMods } u64:1.
+    const l/bundledMod/emitList
+        if /multiCaller
+            concat /depsList /callerMods.
+        else
+            /depsList.
+    const u64/mCount len /emitList.
+    const l/l/u64/p4Adj
+        if /multiCaller
+            buildCombinedEmitDepAdj /depsList /emitList.
+        else
+            buildModDepAdj /emitList.
+    let buf/b/emitted bufFill false /mCount.
+    let buf/dcVal/finalOut
+        bufNew dcVal: add len /callerTokens } u64:1024.
+    let u64/emittedCount u64:0.
+    while lt /emittedCount /mCount
+        let u64/pick /noneIdx.
+        let u64/ci u64:0.
+        while lt /ci /mCount
+            if not get /emitted /ci
+                let b/ready true.
+                foreach u64/di: get /p4Adj /ci
+                    if not get /emitted /di
+                        set /ready false.
+                        break.
+                if /ready
+                    set /pick /ci.
+                    break.
+            set /ci add /ci u64:1.
+        if eq /pick /noneIdx
+            let u64/fi u64:0.
+            while lt /fi /mCount
+                if
+                    and
+                        not get /emitted /fi
+                        not field get /emitList /fi } u32:0
+                    set /pick /fi.
+                    break.
+                set /fi add /fi u64:1.
+        if eq /pick /noneIdx
+            let u64/fi2 u64:0.
+            while lt /fi2 /mCount
+                if not get /emitted /fi2
+                    set /pick /fi2.
+                    break.
+                set /fi2 add /fi2 u64:1.
+        if eq /pick /noneIdx } break.
+        bufSet /emitted /pick true.
+        bufExtend /finalOut field get /emitList /pick } u32:14.
+        set /emittedCount add /emittedCount u64:1.
+    if not /multiCaller } bufExtend /finalOut /callerTokens.
+    bufFreeze /finalOut.
+
+: Bundles all transitive StageL/StageR dependencies ahead of
+: `callerTokens` -> `(cli, ok, payload)`.
+pub v/tup: rawClient b l/dcVal }/bundleDcModuleDeps rawClient/cli
+        l/dcVal/callerTokens b/allowStager
+    const tup: b l/bundledMod }/cmRes
+        parseCallerModuleStream /callerTokens.
+    if not field /cmRes u32:0
+        return tupNew: /cli true /callerTokens }.
+    const l/bundledMod/callerMods field /cmRes u32:1.
+    const transitiveDepsRes/tr
+        collectTransitiveDepMods /cli /callerMods /allowStager.
+    const rawClient/curCli field /tr u32:0.
+    if not field /tr u32:1
+        return tupNew: /curCli false field /tr u32:3 } }.
+    const l/bundledMod/depList field /tr u32:2.
+    if eq len /depList } u64:0
+        return tupNew: /curCli true /callerTokens }.
+    const l/bundledMod/normDeps
+        if /allowStager
+            propagateTransitiveStagerDecls /depList.
+        else
+            /depList.
+    const l/bundledMod/postMods
+        absorbPrivateGraphHelpers /callerMods
+            field /tr u32:4
+            /normDeps.
+    const l/bundledMod/finalMods condenseBundledModSccs /postMods.
+    const l/dcVal/bundled
+        renderAndTopoEmitBundledMods /callerMods
+            /finalMods
+            /callerTokens.
+    tupNew: /curCli true /bundled }.

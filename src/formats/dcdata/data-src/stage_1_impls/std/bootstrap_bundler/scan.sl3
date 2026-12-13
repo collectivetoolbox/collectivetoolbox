@@ -1,0 +1,1077 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Stage 1 Token-Dc declaration/module scanner, test-block stripper,
+: `Dc 2240` routine wrapper, item sorter, and entry-module builders
+: for `f1684` (`BundleStageRBootstrap`), adapted from
+: `impls/std/formats/dcstring/{bundler,bundler_entry}.sr3`.
+ns std/bootstrap_bundler/scan.
+use std/dc_val: dcVal }.
+use std/u128: u128Val u128Zero lt as u128Lt }.
+use std/dctf:
+    noRegionId dcNew dcToU128Raw dcShortId dcFormatId tokAtomDc
+    tokIdent readIdentBytes
+}.
+use std/dc:
+    dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginEnumDecl
+    dcBeginIdentifier dcBeginLiteral dcBeginMatch dcBeginModule
+    dcBeginNamedStructDecl dcBeginNamedStructValue dcBeginNumber
+    dcBeginPositionalStructDecl dcBeginPositionalStructValue
+    dcBeginRoutine dcBeginRoutineCall dcBeginRoutineDecl
+    dcBeginSingleLineComment dcBeginSingleLineCommentNewLine
+    dcBeginStagelList dcBeginStagerModule dcBeginTestBlock
+    dcBeginUseImport dcBooleanFalse dcBooleanTrue dcDeclareBrandType
+    dcDeclareConst dcDeclarePub dcEnclosingRoutine
+    dcEndEncapsulationBinary dcEndEnumDecl dcEndIdentifier dcEndLiteral
+    dcEndMatch dcEndModule
+    dcEndNamedStructDecl dcEndPositionalStructDecl dcEndRoutine
+    dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
+    dcEndStagerModule dcEndTestBlock dcEndUseImport
+    dcEnumVariantValue dcEscape dcMatchCaseArm dcNamespaceDecl
+    dcOptionalAbsent dcParamSlurpy dcQuoteFollowingDcAsAtom
+    dcRoutineParam dcSelfReference dcStagelBufType dcStagelListType
+    dcStartEncapsulationBinary dcTypeError dcTypeNominal dcTypeString
+    dcTypeStruct dcTypedValueRef dcUseImportItem
+}.
+use std/format: fmtU8 }.
+use std/bootstrap_bundler/framing:
+    dcAtOr appendUniqueU128 formatDcShorthandAscii
+    isValidRoutineIdentAscii skipEscapedAtomAt skipAllComments
+    stripLeadingComments skipBalancedFrame readTokAtom readTokOptAtom
+    skipTokenDcType joinNsSegs readFilePathSegs encodeFilePathVariant
+    isStageRShortU32 isStageRFormatU32
+}.
+
+: Graph-resident declaration item `(0=subj, 1=subjId, 2=isStager,
+: 3=wasPub, 4=hasBuf, 5=catRank, 6=useKeys, 7=useTokens, 8=localDcs,
+: 9=refDcs, 10=declTokens)`.
+pub struct graphDeclItem:
+    dcVal u128Val b b b u8 l/l/u8 l/dcVal l/u128Val l/u128Val l/dcVal.
+
+: Bundled module `(0=isStager, 1=isCaller, 2=wasPub, 3=hasBuf,
+: 4=isRealNs, 5=isAnchor, 6=synthDc, 7=nsKey, 8=nsSegs, 9=useKeys,
+: 10=useTokens, 11=localDcs, 12=refDcs, 13=items, 14=tokens)`.
+pub struct bundledMod:
+    b b b b b b u128Val l/u8 l/l/u8 l/l/u8 l/dcVal l/u128Val
+    l/u128Val l/graphDeclItem l/dcVal.
+
+: Constructs a blank `bundledMod` placeholder for failed parses.
+pub v/bundledMod/emptyBundledMod
+    structNew bundledMod:
+        false false true false false false /u128Zero
+        b"" l/l/u8: } l/l/u8: } l/dcVal: }
+        l/u128Val: } l/u128Val: } l/graphDeclItem: } l/dcVal: }
+    }.
+
+: Scans `tokens[start..end]` for external Dc symbol references.
+pub v/l/u128Val/scanDcRefsInRange l/dcVal/tokens u64/start u64/end
+    let buf/u128Val/refs bufNew u128Val: u64:16.
+    let u64/i /start.
+    while lt /i /end
+        const dcVal/t get /tokens /i.
+        const u32/sid dcShortId /t.
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            set /i skipEscapedAtomAt /tokens /i /end.
+        elif
+            or
+                or
+                    eq /sid dcShortId /dcBeginSingleLineComment
+                    eq /sid dcShortId /dcBeginSingleLineCommentNewLine
+                or
+                    eq /sid dcShortId /dcBeginBlockComment
+                    eq /sid dcShortId /dcBeginBlockCommentNewLine
+            set /i skipAllComments /tokens /i.
+            if gt /i /end } set /i /end.
+        elif eq /sid dcShortId /dcStartEncapsulationBinary
+            set /i add /i u64:1.
+            while lt /i /end
+                const u32/bsid dcShortId get /tokens /i.
+                set /i add /i u64:1.
+                if eq /bsid dcShortId /dcEndEncapsulationBinary
+                    break.
+        elif eq /sid dcShortId /dcBeginIdentifier
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginIdentifier
+                    /dcEndIdentifier.
+            if gt /i /end } set /i /end.
+        elif eq /sid dcShortId /dcBeginLiteral
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginLiteral
+                    /dcEndLiteral.
+            if gt /i /end } set /i /end.
+        elif eq /sid dcShortId /dcBeginRoutineCall
+            set /i skipAllComments /tokens add /i u64:1.
+            if lt /i /end
+                const u32/hsid dcShortId get /tokens /i.
+                if eq /hsid dcShortId /dcBeginRoutine
+                    set /i add /i u64:1.
+                elif ne /hsid dcShortId /dcBeginIdentifier
+                    const tup: b u128Val u64 }/st
+                        readTokAtom /tokens /i.
+                    if field /st u32:0
+                        const u128Val/rv field /st u32:1.
+                        if
+                            and
+                                ne /rv dcToU128Raw /dcEnclosingRoutine
+                                ne /rv dcToU128Raw /dcSelfReference
+                            bufPush /refs /rv.
+                        set /i field /st u32:2.
+        elif
+            or
+                eq /sid dcShortId /dcTypeStruct
+                or
+                    eq /sid dcShortId /dcTypeNominal
+                    or
+                        eq /sid
+                            dcShortId /dcBeginPositionalStructValue
+                        or
+                            eq /sid dcShortId /dcBeginNamedStructValue
+                            or
+                                eq /sid dcShortId /dcEnumVariantValue
+                                eq /sid dcShortId /dcUseImportItem
+            set /i add /i u64:1.
+            if
+                and
+                    lt /i /end
+                    ne
+                        dcShortId get /tokens /i
+                        dcShortId /dcBeginIdentifier
+                const tup: b u128Val u64 }/st readTokAtom /tokens /i.
+                if field /st u32:0
+                    bufPush /refs field /st u32:1.
+                    set /i field /st u32:2.
+        elif eq /sid dcShortId /dcTypedValueRef
+            set /i add /i u64:1.
+            if lt /i /end
+                if eq get /tokens /i } /dcOptionalAbsent
+                    set /i add /i u64:1.
+                else
+                    const u64/tStart /i.
+                    const u64/tEnd skipTokenDcType /tokens /tStart.
+                    bufExtend /refs rec /tokens /tStart /tEnd.
+                    set /i /tEnd.
+                if
+                    and
+                        lt /i /end
+                        ne
+                            dcShortId get /tokens /i
+                            dcShortId /dcBeginIdentifier
+                    const tup: b u128Val u64 }/st
+                        readTokAtom /tokens /i.
+                    if field /st u32:0
+                        bufPush /refs field /st u32:1.
+                        set /i field /st u32:2.
+        else
+            set /i add /i u64:1.
+    bufFreeze /refs.
+
+: Scans local declaration Dc IDs inside `tokens[start..end]` and
+: checks for StageR-only constructs -> `(locs, usesStager)`.
+pub v/tup: l/u128Val b }/collectLocalDcsAndStagerFlag
+        l/dcVal/tokens u64/start u64/end
+    let buf/u128Val/locs bufNew u128Val: u64:8.
+    let b/usesStager false.
+    let b/prevWasDc6 false.
+    let u64/i /start.
+    while lt /i /end
+        const dcVal/t get /tokens /i.
+        const u32/sid dcShortId /t.
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            if eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+                set /usesStager true.
+            set /i skipEscapedAtomAt /tokens /i /end.
+            set /prevWasDc6 false.
+        elif
+            or
+                or
+                    eq /sid dcShortId /dcBeginSingleLineComment
+                    eq /sid dcShortId /dcBeginSingleLineCommentNewLine
+                or
+                    eq /sid dcShortId /dcBeginBlockComment
+                    eq /sid dcShortId /dcBeginBlockCommentNewLine
+            set /i skipAllComments /tokens /i.
+            set /prevWasDc6 false.
+        elif eq /sid dcShortId /dcStartEncapsulationBinary
+            set /i add /i u64:1.
+            while lt /i /end
+                const u32/bsid dcShortId get /tokens /i.
+                set /i add /i u64:1.
+                if eq /bsid dcShortId /dcEndEncapsulationBinary
+                    break.
+            set /prevWasDc6 false.
+        elif eq /sid dcShortId /dcBeginIdentifier
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginIdentifier
+                    /dcEndIdentifier.
+            set /prevWasDc6 false.
+        elif eq /sid dcShortId /dcBeginLiteral
+            set /usesStager true.
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginLiteral
+                    /dcEndLiteral.
+            set /prevWasDc6 false.
+        elif ne /sid /noRegionId
+            if isStageRShortU32 /sid false } set /usesStager true.
+            if
+                or
+                    eq /sid dcShortId /dcDeclareConst
+                    eq /sid dcShortId /dcDeclarePub
+                const u64/p add /i u64:1.
+                if
+                    and
+                        lt /p /end
+                        ne get /tokens /p } /dcOptionalAbsent
+                    const tup: b u128Val u64 }/st
+                        readTokAtom /tokens /p.
+                    if field /st u32:0
+                        bufPush /locs field /st u32:1.
+            elif
+                or
+                    eq /sid dcShortId /dcBeginRoutineDecl
+                    or
+                        eq /sid dcShortId /dcBeginPositionalStructDecl
+                        or
+                            eq /sid dcShortId /dcBeginNamedStructDecl
+                            eq /sid dcShortId /dcBeginEnumDecl
+                const u64/p add /i u64:2.
+                if
+                    and
+                        lt /p /end
+                        ne get /tokens /p } /dcOptionalAbsent
+                    const tup: b u128Val u64 }/st
+                        readTokAtom /tokens /p.
+                    if field /st u32:0
+                        bufPush /locs field /st u32:1.
+            elif eq /sid dcShortId /dcDeclareBrandType
+                const u64/p add /i u64:3.
+                if
+                    and
+                        lt /p /end
+                        ne get /tokens /p } /dcOptionalAbsent
+                    const tup: b u128Val u64 }/st
+                        readTokAtom /tokens /p.
+                    if field /st u32:0
+                        bufPush /locs field /st u32:1.
+            set /prevWasDc6 eq /sid dcShortId /dcBeginNumber.
+            set /i add /i u64:1.
+        else
+            const u32/fid dcFormatId /t.
+            if
+                and
+                    ne /fid /noRegionId
+                    isStageRFormatU32 /fid /prevWasDc6
+                set /usesStager true.
+            set /prevWasDc6 false.
+            set /i add /i u64:1.
+    tupNew: bufFreeze /locs } /usesStager }.
+
+: Returns `true` iff `tokens[start..end]` contains `Dc 2577`.
+v/b/tokensRawRangeHas2577 l/dcVal/tokens u64/start u64/end
+    let u64/i /start.
+    while lt /i /end
+        const u32/sid dcShortId get /tokens /i.
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            set /i skipEscapedAtomAt /tokens /i /end.
+        elif eq /sid dcShortId /dcStagelBufType
+            return true.
+        elif
+            or
+                or
+                    eq /sid dcShortId /dcBeginSingleLineComment
+                    eq /sid dcShortId /dcBeginSingleLineCommentNewLine
+                or
+                    eq /sid dcShortId /dcBeginBlockComment
+                    eq /sid dcShortId /dcBeginBlockCommentNewLine
+            set /i skipAllComments /tokens /i.
+        elif eq /sid dcShortId /dcBeginIdentifier
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginIdentifier
+                    /dcEndIdentifier.
+        elif eq /sid dcShortId /dcBeginLiteral
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginLiteral
+                    /dcEndLiteral.
+        elif eq /sid dcShortId /dcStartEncapsulationBinary
+            set /i add /i u64:1.
+            while lt /i /end
+                const u32/bsid dcShortId get /tokens /i.
+                set /i add /i u64:1.
+                if eq /bsid dcShortId /dcEndEncapsulationBinary
+                    break.
+        else
+            set /i add /i u64:1.
+    false.
+
+: Returns `true` iff any declaration signature in `tokens[start..end]`
+: uses `buf/...` (`Dc 2577`).
+pub v/b/tokensHasBufDc l/dcVal/tokens u64/start u64/end
+    let u64/i skipAllComments /tokens /start.
+    while lt /i /end
+        const u32/sid dcShortId get /tokens /i.
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            set /i skipEscapedAtomAt /tokens /i /end.
+        elif
+            or
+                or
+                    eq /sid dcShortId /dcBeginSingleLineComment
+                    eq /sid dcShortId /dcBeginSingleLineCommentNewLine
+                or
+                    eq /sid dcShortId /dcBeginBlockComment
+                    eq /sid dcShortId /dcBeginBlockCommentNewLine
+            set /i skipAllComments /tokens /i.
+        elif eq /sid dcShortId /dcBeginIdentifier
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginIdentifier
+                    /dcEndIdentifier.
+        elif eq /sid dcShortId /dcBeginLiteral
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginLiteral
+                    /dcEndLiteral.
+        elif eq /sid dcShortId /dcStartEncapsulationBinary
+            set /i add /i u64:1.
+            while lt /i /end
+                const u32/bsid dcShortId get /tokens /i.
+                set /i add /i u64:1.
+                if eq /bsid dcShortId /dcEndEncapsulationBinary
+                    break.
+        elif eq /sid dcShortId /dcBeginRoutineDecl
+            let u64/p add /i u64:2.
+            const tup: b b u128Val u64 }/oa
+                readTokOptAtom /tokens /p.
+            if field /oa u32:0 } set /p field /oa u32:3.
+            const u64/retEnd skipTokenDcType /tokens /p.
+            const u64/rStop if lt /retEnd /end } /retEnd /end.
+            if tokensRawRangeHas2577 /tokens /p /rStop } return true.
+            set /p /retEnd.
+            if
+                and
+                    lt /p /end
+                    eq get /tokens /p } /dcBeginIdentifier
+                const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+                set /p field /idr u32:2.
+            while lt /p /end
+                set /p skipAllComments /tokens /p.
+                if ge /p /end } break.
+                const dcVal/pt get /tokens /p.
+                if eq /pt /dcParamSlurpy
+                    set /p skipAllComments /tokens add /p u64:1.
+                elif ne /pt /dcRoutineParam
+                    break.
+                if
+                    or
+                        ge /p /end
+                        ne get /tokens /p } /dcRoutineParam
+                    break.
+                set /p add /p u64:1.
+                const u64/pEnd skipTokenDcType /tokens /p.
+                const u64/pStop if lt /pEnd /end } /pEnd /end.
+                if tokensRawRangeHas2577 /tokens /p /pStop
+                    return true.
+                set /p /pEnd.
+                if
+                    and
+                        lt /p /end
+                        eq get /tokens /p } /dcBeginIdentifier
+                    const tup: b l/u8 u64 }/pid
+                        readIdentBytes /tokens /p.
+                    set /p field /pid u32:2.
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginRoutineDecl
+                    /dcEndRoutineDecl.
+        elif eq /sid dcShortId /dcBeginRoutine
+            set /i
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginRoutine
+                    /dcEndRoutine.
+        elif
+            or
+                eq /sid dcShortId /dcDeclareConst
+                eq /sid dcShortId /dcDeclarePub
+            let u64/p add /i u64:1.
+            const tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
+            if field /oa u32:0 } set /p field /oa u32:3.
+            const u64/tyEnd skipTokenDcType /tokens /p.
+            const u64/tStop if lt /tyEnd /end } /tyEnd /end.
+            if tokensRawRangeHas2577 /tokens /p /tStop } return true.
+            set /i /tyEnd.
+        elif eq /sid dcShortId /dcDeclareBrandType
+            let u64/p add /i u64:3.
+            const tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
+            if field /oa u32:0 } set /p field /oa u32:3.
+            const u64/tyEnd skipTokenDcType /tokens /p.
+            const u64/tStop if lt /tyEnd /end } /tyEnd /end.
+            if tokensRawRangeHas2577 /tokens /p /tStop } return true.
+            set /i /tyEnd.
+        elif eq /sid dcShortId /dcBeginPositionalStructDecl
+            const u64/endF
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginPositionalStructDecl
+                    /dcEndPositionalStructDecl.
+            if
+                tokensRawRangeHas2577 /tokens
+                    /i
+                    if lt /endF /end } /endF /end
+                return true.
+            set /i /endF.
+        elif eq /sid dcShortId /dcBeginNamedStructDecl
+            const u64/endF
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginNamedStructDecl
+                    /dcEndNamedStructDecl.
+            if
+                tokensRawRangeHas2577 /tokens
+                    /i
+                    if lt /endF /end } /endF /end
+                return true.
+            set /i /endF.
+        elif eq /sid dcShortId /dcBeginEnumDecl
+            const u64/endF
+                skipBalancedFrame /tokens
+                    /i
+                    /dcBeginEnumDecl
+                    /dcEndEnumDecl.
+            if
+                tokensRawRangeHas2577 /tokens
+                    /i
+                    if lt /endF /end } /endF /end
+                return true.
+            set /i /endF.
+        else
+            set /i add /i u64:1.
+    false.
+
+: Strips `Dc 2206 .. Dc 2207` test blocks from one routine decl.
+pub v/l/dcVal/stripRoutineTestBlocks l/dcVal/tokens
+    const u64/n len /tokens.
+    if or eq /n u64:0 } ne get /tokens u64:0 } /dcBeginRoutineDecl
+        return /tokens.
+    let u64/p u64:2.
+    const tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
+    if not field /oa u32:0 } } return /tokens.
+    set /p skipTokenDcType /tokens field /oa u32:3.
+    if or ge /p /n } ne get /tokens /p } /dcBeginIdentifier
+        return /tokens.
+    const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+    set /p field /idr u32:2.
+    while lt /p /n
+        set /p skipAllComments /tokens /p.
+        if ge /p /n } break.
+        const dcVal/ptok get /tokens /p.
+        if eq /ptok /dcParamSlurpy
+            set /p skipAllComments /tokens add /p u64:1.
+        elif ne /ptok /dcRoutineParam
+            break.
+        if or ge /p /n } ne get /tokens /p } /dcRoutineParam } }
+            break.
+        set /p skipTokenDcType /tokens add /p u64:1.
+        if or ge /p /n } ne get /tokens /p } /dcBeginIdentifier
+            return /tokens.
+        const tup: b l/u8 u64 }/pidr readIdentBytes /tokens /p.
+        set /p field /pidr u32:2.
+    set /p skipAllComments /tokens /p.
+    if or ge /p /n } ne get /tokens /p } /dcBeginTestBlock
+        return /tokens.
+    const u64/testStart /p.
+    let u64/testEnd /testStart.
+    while
+        and
+            lt /testEnd /n
+            eq get /tokens /testEnd } /dcBeginTestBlock
+        set /testEnd
+            skipBalancedFrame /tokens
+                /testEnd
+                /dcBeginTestBlock
+                /dcEndTestBlock.
+        set /testEnd skipAllComments /tokens /testEnd.
+    concat
+        slice /tokens u64:0 /testStart
+        slice /tokens /testEnd /n.
+
+: Strips `Dc 2206 .. Dc 2207` test blocks from all routines in
+: `bodyTokens`.
+pub v/l/dcVal/stripAllRoutineTestBlocks l/dcVal/bodyTokens
+    const u64/n len /bodyTokens.
+    let buf/dcVal/out bufNew dcVal: /n.
+    let u64/copyFrom u64:0.
+    let u64/i u64:0.
+    let b/changed false.
+    while lt /i /n
+        const u32/sid dcShortId get /bodyTokens /i.
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            set /i skipEscapedAtomAt /bodyTokens /i /n.
+        elif eq /sid dcShortId /dcStartEncapsulationBinary
+            set /i add /i u64:1.
+            while lt /i /n
+                const u32/bsid dcShortId get /bodyTokens /i.
+                set /i add /i u64:1.
+                if eq /bsid dcShortId /dcEndEncapsulationBinary
+                    break.
+        elif
+            or
+                or
+                    eq /sid dcShortId /dcBeginSingleLineComment
+                    eq /sid dcShortId /dcBeginSingleLineCommentNewLine
+                or
+                    eq /sid dcShortId /dcBeginBlockComment
+                    eq /sid dcShortId /dcBeginBlockCommentNewLine
+            set /i skipAllComments /bodyTokens /i.
+        elif eq /sid dcShortId /dcBeginLiteral
+            set /i
+                skipBalancedFrame /bodyTokens
+                    /i
+                    /dcBeginLiteral
+                    /dcEndLiteral.
+        elif eq /sid dcShortId /dcBeginIdentifier
+            set /i
+                skipBalancedFrame /bodyTokens
+                    /i
+                    /dcBeginIdentifier
+                    /dcEndIdentifier.
+        elif eq /sid dcShortId /dcBeginRoutineDecl
+            const u64/endR
+                skipBalancedFrame /bodyTokens
+                    /i
+                    /dcBeginRoutineDecl
+                    /dcEndRoutineDecl.
+            bufExtend /out slice /bodyTokens /copyFrom /i.
+            const l/dcVal/rSlice slice /bodyTokens /i /endR.
+            const l/dcVal/stripped stripRoutineTestBlocks /rSlice.
+            if ne len /stripped } len /rSlice } } set /changed true.
+            bufExtend /out /stripped.
+            set /copyFrom /endR.
+            set /i /endR.
+        else
+            set /i add /i u64:1.
+    if not /changed } return /bodyTokens.
+    bufExtend /out slice /bodyTokens /copyFrom /n.
+    bufFreeze /out.
+
+: Wraps an anonymous `Dc 2240 .. Dc 2241` routine value node into a
+: `Dc 2203 .. Dc 2204` top-level routine declaration.
+pub v/l/dcVal/wrapRoutineValueNodeIf2240 dcVal/subj b/isPub
+        l/u8/identBytes l/dcVal/rawTokens
+    const l/dcVal/tokens stripLeadingComments /rawTokens.
+    const u64/n len /tokens.
+    if or lt /n u64:3 } ne get /tokens u64:0 } /dcBeginRoutine
+        return /rawTokens.
+    if ne get /tokens sub /n u64:1 } } /dcEndRoutine
+        return /rawTokens.
+    const u64/retStart skipAllComments /tokens u64:1.
+    const u64/retEnd skipTokenDcType /tokens /retStart.
+    const u64/bodyEnd sub /n u64:1.
+    if gt /retEnd /bodyEnd } return /rawTokens.
+    let l/u8/finalIdent /identBytes.
+    if not isValidRoutineIdentAscii /finalIdent
+        set /finalIdent
+            concat b"__dc_" formatDcShorthandAscii /subj.
+    let buf/dcVal/out bufNew dcVal: add /n u64:16.
+    bufPush /out /dcBeginRoutineDecl.
+    bufPush /out if /isPub /dcBooleanTrue /dcBooleanFalse.
+    bufExtend /out tokAtomDc /subj.
+    bufExtend /out slice /tokens /retStart /retEnd.
+    bufExtend /out tokIdent /finalIdent.
+    bufExtend /out slice /tokens /retEnd /bodyEnd.
+    bufPush /out /dcEndRoutineDecl.
+    bufFreeze /out.
+
+: Flips visibility on a private non-`buf` declaration (`518 -> 517` or
+: `2199 -> 2200`).
+pub v/l/dcVal/flipDeclTokensPub l/dcVal/tokens
+    const u64/n len /tokens.
+    if eq /n u64:0 } return /tokens.
+    const dcVal/h get /tokens u64:0.
+    if eq /h /dcDeclareConst
+        return concat l/dcVal: /dcDeclarePub } slice /tokens u64:1 /n.
+    if
+        and
+            gt /n u64:1
+            and
+                eq get /tokens u64:1 } /dcBooleanFalse
+                or
+                    eq /h /dcBeginRoutineDecl
+                    or
+                        eq /h /dcBeginPositionalStructDecl
+                        or
+                            eq /h /dcDeclareBrandType
+                            or
+                                eq /h /dcBeginNamedStructDecl
+                                eq /h /dcBeginEnumDecl
+        return
+            concat
+                l/dcVal: /h /dcBooleanTrue }
+                slice /tokens u64:2 /n.
+    /tokens.
+
+: Deduplicates top-level `use` imports excluding `excludeNsKey`.
+pub v/l/dcVal/extractTopUseItems l/dcVal/useTokens l/u8/excludeNsKey
+    let buf/l/dcVal/seen bufNew l/dcVal: u64:4.
+    let buf/dcVal/out bufNew dcVal: len /useTokens.
+    const u64/n len /useTokens.
+    const b/checkEx gt len /excludeNsKey } u64:0.
+    let u64/i u64:0.
+    while lt /i /n
+        set /i skipAllComments /useTokens /i.
+        if or ge /i /n } ne get /useTokens /i } /dcBeginUseImport
+            break.
+        const u64/endU
+            skipBalancedFrame /useTokens
+                /i
+                /dcBeginUseImport
+                /dcEndUseImport.
+        const l/dcVal/oneUse slice /useTokens /i /endU.
+        let b/skipSelf false.
+        if /checkEx
+            const tup: b l/l/u8 u64 }/ufp
+                readFilePathSegs /oneUse u64:1.
+            if
+                and
+                    field /ufp u32:0
+                    eq joinNsSegs field /ufp u32:1 } } /excludeNsKey
+                set /skipSelf true.
+        if not /skipSelf
+            let b/dup false.
+            let u64/si u64:0.
+            while lt /si len /seen
+                if eq get /seen /si } /oneUse
+                    set /dup true.
+                    break.
+                set /si add /si u64:1.
+            if not /dup
+                bufPush /seen /oneUse.
+                bufExtend /out /oneUse.
+        set /i /endU.
+    const l/l/dcVal/_unused bufFreeze /seen.
+    bufFreeze /out.
+
+: Wraps namespace, imports, and declarations into a synthetic module.
+pub v/l/dcVal/buildSyntheticModuleTokens b/isStager b/hasNs
+        l/l/u8/nsSegs l/dcVal/useToks l/dcVal/bodyToks
+    let buf/dcVal/out
+        bufNew dcVal: add len /useToks } add len /bodyToks } u64:32.
+    bufPush /out if /isStager /dcBeginStagerModule /dcBeginModule.
+    if /hasNs
+        bufPush /out /dcNamespaceDecl.
+        bufExtend /out
+            encodeFilePathVariant /nsSegs l/u128Val: } u8:0 u8:0.
+    else
+        bufPush /out /dcOptionalAbsent.
+    bufExtend /out /useToks.
+    bufExtend /out /bodyToks.
+    bufPush /out if /isStager /dcEndStagerModule /dcEndModule.
+    bufFreeze /out.
+
+: Insertion-sorts `items` by `(catRank, subjId)`.
+pub v/l/graphDeclItem/sortGraphDeclItems l/graphDeclItem/items
+    const u64/n len /items.
+    if le /n u64:1 } return /items.
+    let buf/graphDeclItem/arr bufNew graphDeclItem: /n.
+    bufExtend /arr /items.
+    let u64/i u64:1.
+    while lt /i /n
+        const graphDeclItem/key get /arr /i.
+        let u64/j /i.
+        while gt /j u64:0
+            const u64/jm1 sub /j u64:1.
+            const graphDeclItem/prev get /arr /jm1.
+            const b/earlier
+                or
+                    lt field /key u32:5 } field /prev u32:5
+                    and
+                        eq field /key u32:5 } field /prev u32:5
+                        u128Lt field /key u32:1 } field /prev u32:1.
+            if not /earlier } break.
+            bufSet /arr /j /prev.
+            set /j /jm1.
+        bufSet /arr /j /key.
+        set /i add /i u64:1.
+    bufFreeze /arr.
+
+: Parses one `Dc 2192..2193` or `Dc 2221..2222` module at `pos`.
+pub v/tup: b bundledMod u64 }/parseModuleAt l/dcVal/tokens u64/pos
+        b/isCaller
+    const bundledMod/bad emptyBundledMod.
+    const u64/n len /tokens.
+    const u64/openPos skipAllComments /tokens /pos.
+    if ge /openPos /n } return tupNew: false /bad /pos }.
+    const dcVal/openTok get /tokens /openPos.
+    let b/isStager false.
+    let dcVal/closeTok /dcEndModule.
+    if eq /openTok /dcBeginStagerModule
+        set /isStager true.
+        set /closeTok /dcEndStagerModule.
+    elif ne /openTok /dcBeginModule
+        return tupNew: false /bad /pos }.
+    const u64/modEnd
+        skipBalancedFrame /tokens /openPos /openTok /closeTok.
+    if
+        or
+            gt /modEnd /n
+            ne get /tokens sub /modEnd u64:1 } } /closeTok
+        return tupNew: false /bad /pos }.
+    const l/dcVal/modSlice slice /tokens /openPos /modEnd.
+    let u64/p skipAllComments /tokens add /openPos u64:1.
+    let l/u8/nsKey b"".
+    let l/l/u8/nsSegs l/l/u8: }.
+    if ge /p /modEnd } return tupNew: false /bad /pos }.
+    if eq get /tokens /p } /dcOptionalAbsent
+        set /p add /p u64:1.
+    elif eq get /tokens /p } /dcNamespaceDecl
+        const tup: b l/l/u8 u64 }/fpr
+            readFilePathSegs /tokens add /p u64:1.
+        if not field /fpr u32:0 } } return tupNew: false /bad /pos }.
+        set /nsSegs field /fpr u32:1.
+        set /nsKey joinNsSegs /nsSegs.
+        set /p field /fpr u32:2.
+    else
+        return tupNew: false /bad /pos }.
+    let buf/l/u8/useKeys bufNew l/u8: u64:4.
+    while lt /p /modEnd
+        set /p skipAllComments /tokens /p.
+        if or ge /p /modEnd } ne get /tokens /p } /dcBeginUseImport
+            break.
+        const tup: b l/l/u8 u64 }/ufp
+            readFilePathSegs /tokens add /p u64:1.
+        if not field /ufp u32:0 } } return tupNew: false /bad /pos }.
+        bufPush /useKeys joinNsSegs field /ufp u32:1.
+        set /p skipAllComments /tokens field /ufp u32:2.
+        while lt /p /modEnd
+            const dcVal/ut get /tokens /p.
+            if eq /ut /dcEndUseImport
+                set /p add /p u64:1.
+                break.
+            if ne /ut /dcUseImportItem
+                return tupNew: false /bad /pos }.
+            set /p add /p u64:1.
+            if ge /p /modEnd } break.
+            if eq get /tokens /p } /dcBeginIdentifier
+                const tup: b l/u8 u64 }/tid readIdentBytes /tokens /p.
+                if not field /tid u32:0
+                    return tupNew: false /bad /pos }.
+                set /p field /tid u32:2.
+            else
+                const tup: b u128Val u64 }/st readTokAtom /tokens /p.
+                if not field /st u32:0
+                    return tupNew: false /bad /pos }.
+                set /p field /st u32:2.
+            if lt /p /modEnd
+                if eq get /tokens /p } /dcOptionalAbsent
+                    set /p add /p u64:1.
+                else
+                    const tup: b l/u8 u64 }/aid
+                        readIdentBytes /tokens /p.
+                    if not field /aid u32:0
+                        return tupNew: false /bad /pos }.
+                    set /p field /aid u32:2.
+    const u64/bodyEnd sub /modEnd u64:1.
+    const tup: l/u128Val b }/locRes
+        collectLocalDcsAndStagerFlag /tokens /p /bodyEnd.
+    const l/u128Val/refs
+        scanDcRefsInRange /tokens add /openPos u64:1 } /bodyEnd.
+    const b/bufFlag tokensHasBufDc /tokens /p /bodyEnd.
+    tupNew:
+        true
+        structNew bundledMod:
+            /isStager /isCaller true /bufFlag false true /u128Zero
+            /nsKey /nsSegs bufFreeze /useKeys } l/dcVal: }
+            field /locRes u32:0
+            /refs l/graphDeclItem: } /modSlice
+        }
+        /modEnd
+    }.
+
+: Scans a caller StageL/StageR module stream -> `(ok, mods)`.
+pub v/tup: b l/bundledMod }/parseCallerModuleStream l/dcVal/tokens
+    let buf/bundledMod/mods bufNew bundledMod: u64:4.
+    let u64/p u64:0.
+    const u64/n len /tokens.
+    while lt /p /n
+        set /p skipAllComments /tokens /p.
+        if ge /p /n } break.
+        const tup: b bundledMod u64 }/mr
+            parseModuleAt /tokens /p true.
+        if not field /mr u32:0
+            return tupNew: false l/bundledMod: } }.
+        bufPush /mods field /mr u32:1.
+        set /p field /mr u32:2.
+    const l/bundledMod/frozen bufFreeze /mods.
+    if eq len /frozen } u64:0
+        return tupNew: false l/bundledMod: } }.
+    tupNew: true /frozen }.
+
+: Inspects a standalone top-level declaration header ->
+: `(isValid, wasPub, catRank)`.
+v/tup: b b u8 }/inspectTopDeclMeta l/dcVal/tokens
+    const u64/n len /tokens.
+    const u64/i skipAllComments /tokens u64:0.
+    if ge /i /n } return tupNew: false false u8:2 }.
+    const dcVal/head get /tokens /i.
+    if or eq /head /dcDeclareConst } eq /head /dcDeclarePub
+        let u64/p add /i u64:1.
+        const tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
+        if not field /oa u32:0 } }
+            return tupNew: false false u8:2 }.
+        set /p skipTokenDcType /tokens field /oa u32:3.
+        if or ge /p /n } ne get /tokens /p } /dcBeginIdentifier
+            return tupNew: false false u8:2 }.
+        const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+        if not field /idr u32:0 } }
+            return tupNew: false false u8:2 }.
+        return tupNew: true eq /head /dcDeclarePub } u8:1 }.
+    if
+        or
+            eq /head /dcBeginRoutineDecl
+            or
+                eq /head /dcBeginPositionalStructDecl
+                or
+                    eq /head /dcDeclareBrandType
+                    or
+                        eq /head /dcBeginNamedStructDecl
+                        eq /head /dcBeginEnumDecl
+        const u64/p add /i u64:1.
+        const b/wasPub
+            and lt /p /n } eq get /tokens /p } /dcBooleanTrue.
+        const u8/catRank
+            if eq /head /dcBeginRoutineDecl } u8:2 u8:0.
+        return tupNew: true /wasPub /catRank }.
+    tupNew: false false u8:2 }.
+
+: Unpacks a graph decomposition entry into `graphDeclItem` records.
+pub v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dcVal/subj
+        u128Val/sid l/dcVal/rawTokens b/wantStager b/needDialectFilter
+    const l/dcVal/tokens stripLeadingComments /rawTokens.
+    const u64/n len /tokens.
+    if eq /n u64:0 } return tupNew: false l/graphDeclItem: } }.
+    const dcVal/first get /tokens u64:0.
+    if or eq /first /dcBeginModule } eq /first /dcBeginStagerModule
+        const tup: b bundledMod u64 }/mr
+            parseModuleAt /tokens u64:0 false.
+        if not field /mr u32:0
+            return tupNew: false l/graphDeclItem: } }.
+        const bundledMod/bm field /mr u32:1.
+        if
+            and
+                /needDialectFilter
+                ne field /bm u32:0 } /wantStager
+            return tupNew: true l/graphDeclItem: } }.
+        let u64/bp skipAllComments /tokens u64:1.
+        if lt /bp /n
+            if eq get /tokens /bp } /dcOptionalAbsent
+                set /bp add /bp u64:1.
+            elif eq get /tokens /bp } /dcNamespaceDecl
+                const tup: b l/l/u8 u64 }/fpr
+                    readFilePathSegs /tokens add /bp u64:1.
+                set /bp field /fpr u32:2.
+        const u64/useStart /bp.
+        while lt /bp /n
+            set /bp skipAllComments /tokens /bp.
+            if or ge /bp /n } ne get /tokens /bp } /dcBeginUseImport
+                break.
+            set /bp
+                skipBalancedFrame /tokens
+                    /bp
+                    /dcBeginUseImport
+                    /dcEndUseImport.
+        const l/dcVal/useSlice slice /tokens /useStart /bp.
+        const l/dcVal/bodySlice
+            stripAllRoutineTestBlocks
+                slice /tokens /bp sub /n u64:1.
+        return
+            tupNew:
+                true
+                l/graphDeclItem:
+                    structNew graphDeclItem:
+                        /subj /sid field /bm u32:0 } true
+                        field /bm u32:3 } u8:2 field /bm u32:9
+                        /useSlice field /bm u32:11 } field /bm u32:12
+                        /bodySlice
+                    }
+                }
+            }.
+    const tup: b b u8 }/meta inspectTopDeclMeta /tokens.
+    if not field /meta u32:0
+        return tupNew: false l/graphDeclItem: } }.
+    const tup: l/u128Val b }/locSt
+        collectLocalDcsAndStagerFlag /tokens u64:0 /n.
+    const b/isSr field /locSt u32:1.
+    if and /needDialectFilter ne /isSr /wantStager
+        return tupNew: true l/graphDeclItem: } }.
+    const l/u128Val/locs appendUniqueU128 field /locSt u32:0 } /sid.
+    const l/dcVal/cleaned stripRoutineTestBlocks /tokens.
+    tupNew:
+        true
+        l/graphDeclItem:
+            structNew graphDeclItem:
+                /subj /sid /isSr field /meta u32:1
+                tokensHasBufDc /cleaned u64:0 len /cleaned
+                field /meta u32:2 } l/l/u8: } l/dcVal: } /locs
+                scanDcRefsInRange /cleaned u64:0 len /cleaned
+                /cleaned
+            }
+        }
+    }.
+
+: Builds StageL 3 `(l/u8 -> l/u8)` `step` entry module (`Dc 2192`).
+pub v/l/dcVal/buildStageLConverterEntryModule dcVal/routineDc
+    let buf/dcVal/out bufNew dcVal: u64:28.
+    bufPush /out /dcBeginModule.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcBeginRoutineDecl.
+    bufPush /out /dcBooleanFalse.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcStagelListType.
+    bufPush /out /fmtU8.
+    bufExtend /out tokIdent b"step".
+    bufPush /out /dcRoutineParam.
+    bufPush /out /dcStagelListType.
+    bufPush /out /fmtU8.
+    bufExtend /out tokIdent b"input".
+    bufPush /out /dcBeginRoutineCall.
+    bufExtend /out tokAtomDc /routineDc.
+    bufPush /out /dcTypedValueRef.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out tokIdent b"input".
+    bufPush /out /dcEndRoutineCall.
+    bufPush /out /dcEndRoutineDecl.
+    bufPush /out /dcEndModule.
+    bufFreeze /out.
+
+: Builds StageR 3 `(l/u8 -> l/u8)` `step` entry module (`Dc 2221`).
+pub v/l/dcVal/buildStageRBytesEntryModule dcVal/routineDc
+    let buf/dcVal/out bufNew dcVal: u64:28.
+    bufPush /out /dcBeginStagerModule.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcBeginRoutineDecl.
+    bufPush /out /dcBooleanFalse.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcStagelListType.
+    bufPush /out /fmtU8.
+    bufExtend /out tokIdent b"step".
+    bufPush /out /dcRoutineParam.
+    bufPush /out /dcStagelListType.
+    bufPush /out /fmtU8.
+    bufExtend /out tokIdent b"input".
+    bufPush /out /dcBeginRoutineCall.
+    bufExtend /out tokAtomDc /routineDc.
+    bufPush /out /dcTypedValueRef.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out tokIdent b"input".
+    bufPush /out /dcEndRoutineCall.
+    bufPush /out /dcEndRoutineDecl.
+    bufPush /out /dcEndStagerModule.
+    bufFreeze /out.
+
+: Builds StageR 3 `(dcs -> dcs)` `step` entry module (`Dc 2221`).
+pub v/l/dcVal/buildStageRDcsEntryModule dcVal/routineDc
+    let buf/dcVal/out bufNew dcVal: u64:96.
+    bufPush /out /dcBeginStagerModule.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcBeginUseImport.
+    bufExtend /out
+        encodeFilePathVariant
+            l/l/u8: b"std" b"dcs" }
+            l/u128Val: }
+            u8:0
+            u8:0.
+    bufPush /out /dcUseImportItem.
+    bufExtend /out tokIdent b"decodeDcsDctf".
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcUseImportItem.
+    bufExtend /out tokIdent b"encodeDcsDctf".
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcEndUseImport.
+    bufPush /out /dcBeginRoutineDecl.
+    bufPush /out /dcBooleanFalse.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcStagelListType.
+    bufPush /out /fmtU8.
+    bufExtend /out tokIdent b"step".
+    bufPush /out /dcRoutineParam.
+    bufPush /out /dcStagelListType.
+    bufPush /out /fmtU8.
+    bufExtend /out tokIdent b"input".
+    bufPush /out /dcBeginMatch.
+    bufPush /out /dcBeginRoutineCall.
+    bufExtend /out tokIdent b"decodeDcsDctf".
+    bufPush /out /dcTypedValueRef.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out tokIdent b"input".
+    bufPush /out /dcEndRoutineCall.
+    bufPush /out /dcMatchCaseArm.
+    bufExtend /out tokIdent b"ok".
+    bufPush /out /dcTypeString.
+    bufExtend /out tokIdent b"d".
+    bufPush /out /dcBeginRoutineCall.
+    bufExtend /out tokIdent b"encodeDcsDctf".
+    bufPush /out /dcBeginRoutineCall.
+    bufExtend /out tokAtomDc /routineDc.
+    bufPush /out /dcTypedValueRef.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out tokIdent b"d".
+    bufPush /out /dcEndRoutineCall.
+    bufPush /out /dcEndRoutineCall.
+    bufPush /out /dcMatchCaseArm.
+    bufExtend /out tokIdent b"err".
+    bufPush /out /dcTypeError.
+    bufExtend /out tokIdent b"_e".
+    bufPush /out /dcBeginStagelList.
+    bufPush /out /fmtU8.
+    bufPush /out /dcEndStagelList.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcEndMatch.
+    bufPush /out /dcEndRoutineDecl.
+    bufPush /out /dcEndStagerModule.
+    bufFreeze /out.

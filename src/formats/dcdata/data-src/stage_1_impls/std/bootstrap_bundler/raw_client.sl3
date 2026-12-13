@@ -392,7 +392,7 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/rawQueryNodesByExactTokens
             lt /n u64:2
             or
                 ne get /resp u64:0 } /dcBeginList
-                ne get /resp sub /n u64:1 } /dcEndList
+                ne get /resp sub /n u64:1 } } /dcEndList
         return
             tupNew:
                 /c1 false l/u128Val: }
@@ -452,7 +452,7 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
             lt /n u64:2
             or
                 ne get /resp u64:0 } /dcBeginList
-                ne get /resp sub /n u64:1 } /dcEndList
+                ne get /resp sub /n u64:1 } } /dcEndList
         return
             tupNew:
                 /c1 false l/rawNodeRec: }
@@ -531,7 +531,7 @@ pub v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryAllPostings
                 /pageSize
                 /requiredTokens.
         set /curCli field /pr u32:0.
-        if not field /pr u32:1 } return /pr.
+        if not field /pr u32:1 } } return /pr.
         const l/rawNodeRec/page field /pr u32:2.
         const u64/k len /page.
         if eq /k u64:0 } break.
@@ -551,7 +551,7 @@ pub v/tup: b dcVal dcVal dcVal }/parseDirectStmt l/dcVal/tokens
         return tupNew: false /z /z /z }.
     const tup: b dcVal b u64 }/sSt
         consumeRawAtom /tokens field /vSt u32:3.
-    if not field /sSt u32:0 } return tupNew: false /z /z /z }.
+    if not field /sSt u32:0 } } return tupNew: false /z /z /z }.
     const tup: b dcVal b u64 }/oSt
         consumeRawAtom /tokens field /sSt u32:3.
     if
@@ -620,7 +620,7 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
                 const tup: rawClient b b l/dcVal }/sa
                     rec /curCli /sid.
                 set /curCli field /sa u32:0.
-                if not field /sa u32:1 } return /sa.
+                if not field /sa u32:1 } } return /sa.
                 if field /sa u32:2
                     set /curCli putActiveMemo /curCli /nodeId u8:2.
                     return tupNew: /curCli true false l/dcVal: } }.
@@ -645,7 +645,7 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
                 const tup: rawClient b b l/dcVal }/ra
                     rec /curCli /rid.
                 set /curCli field /ra u32:0.
-                if not field /ra u32:1 } return /ra.
+                if not field /ra u32:1 } } return /ra.
                 if field /ra u32:2
                     set /curCli putActiveMemo /curCli /nodeId u8:2.
                     return tupNew: /curCli true false l/dcVal: } }.
@@ -658,7 +658,7 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
             const tup: rawClient b b l/dcVal }/ha
                 rec /curCli dcToU128Raw /ss.
             set /curCli field /ha u32:0.
-            if not field /ha u32:1 } return /ha.
+            if not field /ha u32:1 } } return /ha.
             if not field /ha u32:2
                 set /curCli putActiveMemo /curCli /nodeId u8:2.
                 return tupNew: /curCli true false l/dcVal: } }.
@@ -680,7 +680,7 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
                 const tup: rawClient b b l/dcVal }/pa
                     rec /curCli /tid.
                 set /curCli field /pa u32:0.
-                if not field /pa u32:1 } return /pa.
+                if not field /pa u32:1 } } return /pa.
                 if not field /pa u32:2
                     set /curCli putActiveMemo /curCli /nodeId u8:2.
                     return tupNew: /curCli true false l/dcVal: } }.
@@ -706,7 +706,7 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/queryActiveExactTokens
     const tup: rawClient b l/u128Val l/dcVal }/rawIds
         rawQueryNodesByExactTokens /cli /targetTokens.
     let rawClient/curCli field /rawIds u32:0.
-    if not field /rawIds u32:1 } return /rawIds.
+    if not field /rawIds u32:1 } } return /rawIds.
     let buf/u128Val/out bufNew u128Val: len field /rawIds u32:2.
     foreach u128Val/nid: field /rawIds u32:2
         const tup: rawClient b b l/dcVal }/act
@@ -775,7 +775,9 @@ pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
     let rawClient/curCli field /hasA u32:0.
     if not field /hasA u32:1
         return
-            tupNew: /curCli false l/propEntry: } field /hasA u32:3 } }.
+            tupNew:
+                /curCli false l/propEntry: } field /hasA u32:3
+            }.
     let buf/propEntry/out bufNew propEntry: len field /hasA u32:2.
     foreach tripleRec/ht: field /hasA u32:2
         const u128Val/hasAId field /ht u32:0.
@@ -794,7 +796,7 @@ pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
                 }.
         foreach tripleRec/vt: field /valQ u32:2
             bufPush /out
-                structNew propEntry: /hasAId field /vt u32:3 }.
+                structNew propEntry: /hasAId field /vt u32:3 } }.
     tupNew: /curCli true bufFreeze /out } l/dcVal: } }.
 
 : Returns `(cli, ok, hasCtx, errTokens)` checking any active `Dc 646`
@@ -818,6 +820,6 @@ pub v/tup: rawClient b b l/dcVal }/hasAnyContextQualifier
     tupNew:
         field /cq u32:0
         true
-        gt len field /cq u32:2 } u64:0
+        gt len field /cq u32:2 } } u64:0
         l/dcVal: }
     }.

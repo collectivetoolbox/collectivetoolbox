@@ -1,0 +1,207 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pure Stage 1 (`f1684`, `BundleStageRBootstrap`) bootstrap StageL /
+: StageR module and routine bundler over `Dc 1961` (`Direct raw query
+: of System block of global graph`).
+:
+: Used during cold-boot startup to bundle `Dc 1939` (`minimal_query`)
+: and `bundler_entry.sr3` from unlowered graph source before `Dc 1939`
+: or the primary StageR 3 bundler exists in WASM.
+ns std/bootstrap_bundler.
+use std/dc_val: dcVal }.
+use std/u128: u128Val }.
+use std/dctf:
+    dcNew dcFromU128Raw dcToU128Raw encodeDcStream decodeDcStream
+}.
+use std/dc:
+    dcBeginModule dcBeginStagerModule
+    dcGlobalGraphSystemBlockMostRecentNodeId dcResolveToPin
+    dcStagelListType dcTypeString
+}.
+use std/bootstrap_bundler/framing:
+    dcAtOr errRecord skipAllComments readTokAtom
+}.
+use std/bootstrap_bundler/raw_client:
+    rawClient emptyRawClient consumeRawAtom pinRawClientTo
+}.
+use std/bootstrap_bundler/scan:
+    bundledMod parseCallerModuleStream buildStageLConverterEntryModule
+    buildStageRBytesEntryModule buildStageRDcsEntryModule
+}.
+use std/bootstrap_bundler/namespace:
+    verifyStdDcsExports graphTokensUseStager
+    inspectStandaloneGraphRoutine
+}.
+use std/bootstrap_bundler/condense: bundleDcModuleDeps }.
+
+: Strips an optional leading `Dc 1938 Dc 641 <pinId>` prefix and pins
+: `cliIn` -> `(cli, ok, bodyTokens)`.
+v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix
+        rawClient/cliIn l/dcVal/tokens
+    const dcVal/z dcNew u64:0 u64:0.
+    const u64/n len /tokens.
+    const u64/p0 skipAllComments /tokens u64:0.
+    if ge /p0 /n } return tupNew: /cliIn true l/dcVal: } }.
+    if ne dcAtOr /tokens /p0 /z } /dcResolveToPin
+        return tupNew: /cliIn true slice /tokens /p0 /n } }.
+    const u64/p1 skipAllComments /tokens add /p0 u64:1.
+    if
+        or
+            ge /p1 /n
+            ne
+                dcAtOr /tokens /p1 /z
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+        return
+            tupNew:
+                /cliIn false
+                errRecord
+                    b"Expected Dc 641 after Dc 1938 in f1684 input"
+            }.
+    const u64/p2 skipAllComments /tokens add /p1 u64:1.
+    const tup: b dcVal b u64 }/pinAtom consumeRawAtom /tokens /p2.
+    if not field /pinAtom u32:0
+        return
+            tupNew:
+                /cliIn false
+                errRecord b"Missing pin ID after Dc 1938 Dc 641"
+            }.
+    const tup: rawClient b l/dcVal }/pr
+        pinRawClientTo /cliIn dcToU128Raw field /pinAtom u32:1.
+    if not field /pr u32:1 } } return /pr.
+    const u64/p3 skipAllComments /tokens field /pinAtom u32:3.
+    tupNew: field /pr u32:0 } true slice /tokens /p3 /n } }.
+
+: Bundles a caller StageL/StageR module stream `body` over `cliIn`.
+v/l/dcVal/bundleCallerStreamWithRaw rawClient/cliIn l/dcVal/body
+    let rawClient/cli /cliIn.
+    const tup: b l/bundledMod }/cm parseCallerModuleStream /body.
+    if not field /cm u32:0
+        return errRecord b"Malformed StageL//StageR module stream".
+    let b/allowStager false.
+    foreach bundledMod/m: field /cm u32:1
+        if field /m u32:0 } set /allowStager true.
+    if not /allowStager
+        const tup: rawClient b b l/dcVal }/sr
+            graphTokensUseStager /cli /body.
+        set /cli field /sr u32:0.
+        if not field /sr u32:1 } } return field /sr u32:3.
+        set /allowStager field /sr u32:2.
+    const tup: rawClient b l/dcVal }/bun
+        bundleDcModuleDeps /cli /body /allowStager.
+    field /bun u32:2.
+
+: Builds and bundles a standalone graph routine `rDc` for `abiMode`
+: (`0 = auto, 1 = bytes (l/u8 -> l/u8), 2 = dcs (dcs -> dcs)`).
+v/l/dcVal/bundleStandaloneRoutineWithRaw rawClient/cliIn dcVal/rDc
+        u8/abiMode
+    const tup: rawClient b u8 l/dcVal }/ir
+        inspectStandaloneGraphRoutine /cliIn /rDc.
+    let rawClient/cli field /ir u32:0.
+    if not field /ir u32:1 } } return field /ir u32:3.
+    const u8/kind field /ir u32:2.
+    if eq /kind u8:0
+        return
+            errRecord
+                concat
+                    b"Graph routine is missing or not a public 1-par"
+                    b"ameter routine".
+    if eq /abiMode u8:1
+        if and ne /kind u8:1 } ne /kind u8:2
+            return
+                errRecord
+                    concat
+                        b"Graph routine does not declare (l//u8 -> l"
+                        b"//u8) signature".
+    elif eq /abiMode u8:2
+        if and ne /kind u8:3 } ne /kind u8:4
+            return
+                errRecord
+                    concat
+                        b"Graph routine does not declare (dcs -> dcs"
+                        b") signature".
+    if eq /kind u8:1
+        const tup: rawClient b l/dcVal }/b1
+            bundleDcModuleDeps /cli
+                buildStageLConverterEntryModule /rDc
+                false.
+        return field /b1 u32:2.
+    if eq /kind u8:2
+        const tup: rawClient b l/dcVal }/b2
+            bundleDcModuleDeps /cli
+                buildStageRBytesEntryModule /rDc
+                true.
+        return field /b2 u32:2.
+    const tup: rawClient b b l/dcVal }/expOk
+        verifyStdDcsExports /cli.
+    set /cli field /expOk u32:0.
+    if not field /expOk u32:1 } } return field /expOk u32:3.
+    if not field /expOk u32:2
+        return
+            errRecord
+                concat
+                    b"Namespace std//dcs does not export decodeDcsDc"
+                    b"tf and encodeDcsDctf".
+    const tup: rawClient b l/dcVal }/b3
+        bundleDcModuleDeps /cli
+            buildStageRDcsEntryModule /rDc
+            true.
+    field /b3 u32:2.
+
+: Public Stage 1 bootstrap bundler (`f1684`, `BundleStageRBootstrap`).
+: Accepts `[1938 641 <pin>]? (<moduleStream> | [2576|264]? <rDc>)`
+: in DcTF and returns the bundled Token-Dc stream in DcTF.
+pub dc/f1684 v/l/u8/bundleStageRBootstrap l/u8/input
+    test
+        in b"/xf4/x90/xa2/xad/xf4/x90/x84/xbc/xf4/x90/xa2/xae"
+        out b"/xf4/x90/xa2/xad/xf4/x90/x84/xbc/xf4/x90/xa2/xae"
+    const tup: b l/dcVal }/dec decodeDcStream /input.
+    if not field /dec u32:0
+        return encodeDcStream errRecord b"Invalid input DcTF stream".
+    const tup: rawClient b l/dcVal }/pinRes
+        extractOptionalPinPrefix emptyRawClient } field /dec u32:1.
+    if not field /pinRes u32:1
+        return encodeDcStream field /pinRes u32:2.
+    const rawClient/cli field /pinRes u32:0.
+    const l/dcVal/body field /pinRes u32:2.
+    if eq len /body } u64:0
+        return encodeDcStream errRecord b"Empty f1684 bundler input".
+    const dcVal/first get /body u64:0.
+    if or eq /first /dcBeginModule } eq /first /dcBeginStagerModule
+        return encodeDcStream bundleCallerStreamWithRaw /cli /body.
+    let u8/abiMode u8:0.
+    let u64/pos u64:0.
+    if eq /first /dcStagelListType
+        set /abiMode u8:1.
+        set /pos skipAllComments /body u64:1.
+    elif eq /first /dcTypeString
+        set /abiMode u8:2.
+        set /pos skipAllComments /body u64:1.
+    const tup: b u128Val u64 }/rAtom readTokAtom /body /pos.
+    const u64/endPos skipAllComments /body field /rAtom u32:2.
+    if or not field /rAtom u32:0 } } ne /endPos len /body
+        return
+            encodeDcStream
+                errRecord b"Invalid f1684 routine or module request".
+    encodeDcStream
+        bundleStandaloneRoutineWithRaw /cli
+            dcFromU128Raw field /rAtom u32:1
+            /abiMode.
