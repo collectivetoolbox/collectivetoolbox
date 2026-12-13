@@ -7457,7 +7457,7 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
     use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
     use ctb_storage_minimal::shorthand::DcShorthand;
 
-    type Key = (u64, Option<u128>);
+    type Key = [u8; 32];
     static CACHE: std::sync::OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<Key, std::sync::Arc<Vec<u8>>>,
@@ -7495,10 +7495,8 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
             .ok()
             .flatten();
 
-    let key: Key = (
-        boot_sg.instance_id(),
-        boot_sg.system_block_most_recent_node_id(),
-    );
+    let key: Key =
+        boot_sg.compute_substitute_target_revision_sha256(&sub_target)?;
     let map = CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });
@@ -7579,7 +7577,7 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
     use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
     use ctb_storage_minimal::shorthand::DcShorthand;
 
-    type Key = (u64, Option<u128>);
+    type Key = [u8; 32];
     static CACHE: std::sync::OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<Key, std::sync::Arc<Vec<u8>>>,
@@ -7623,10 +7621,8 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
         return Ok((std::sync::Arc::new(Vec::new()), Some(desc)));
     }
 
-    let key: Key = (
-        boot_sg.instance_id(),
-        boot_sg.system_block_most_recent_node_id(),
-    );
+    let key: Key =
+        boot_sg.compute_substitute_target_revision_sha256(&sub_target)?;
     let map = CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });
@@ -7927,21 +7923,60 @@ fn cached_bundle_stagel_converter_entry_for_wasm(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<std::sync::Arc<Vec<DcChar>>> {
-    type Key = (u64, Option<u128>, u128);
+    use ctb_formats_dcdata::seed_graph::{
+        SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
+    };
+    use ctb_storage_minimal::shorthand::DcShorthand;
+
+    type Key = (u128, [u8; 32]);
     static CACHE: std::sync::OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<Key, std::sync::Arc<Vec<DcChar>>>,
         >,
     > = std::sync::OnceLock::new();
+    static KEY_LOCKS: std::sync::OnceLock<
+        std::sync::Mutex<
+            std::collections::HashMap<Key, std::sync::Arc<std::sync::Mutex<()>>>,
+        >,
+    > = std::sync::OnceLock::new();
 
+    let conv_gid = converter_dc.to_u128();
+    let rev_target = SystemWasmSubstituteTarget {
+        subject: DcShorthand::from_global_id(conv_gid),
+        global_id: conv_gid,
+        defining_node_id: 0,
+        chunk_prefix: String::new(),
+        kind: SystemWasmSubstituteTargetKind::StageLRoutineBytes,
+    };
     let key: Key = (
-        sg.instance_id(),
-        sg.system_block_most_recent_node_id(),
-        converter_dc.to_u128(),
+        conv_gid,
+        sg.compute_substitute_target_revision_sha256(&rev_target)?,
     );
     let map = CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });
+    if let Ok(guard) = map.lock()
+        && let Some(hit) = guard.get(&key)
+    {
+        return Ok(std::sync::Arc::clone(hit));
+    }
+
+    let key_mutex = {
+        let locks_map = KEY_LOCKS.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashMap::new())
+        });
+        let mut guard = locks_map
+            .lock()
+            .map_err(|_| anyhow!("StageL bundle KEY_LOCKS mutex poisoned"))?;
+        std::sync::Arc::clone(
+            guard
+                .entry(key)
+                .or_insert_with(|| std::sync::Arc::new(std::sync::Mutex::new(()))),
+        )
+    };
+    let _key_guard = key_mutex
+        .lock()
+        .map_err(|_| anyhow!("StageL bundle per-key mutex poisoned"))?;
     if let Ok(guard) = map.lock()
         && let Some(hit) = guard.get(&key)
     {
@@ -8062,9 +8097,12 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<Option<std::sync::Arc<Vec<u8>>>> {
+    use ctb_formats_dcdata::seed_graph::{
+        SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
+    };
     use ctb_storage_minimal::shorthand::DcShorthand;
 
-    type FastRoutineKey = (u64, Option<u128>, u128);
+    type FastRoutineKey = (u128, [u8; 32]);
 
     static FAST_GRAPH_ROUTINE_WASM_CACHE: std::sync::OnceLock<
         std::sync::Mutex<
@@ -8076,11 +8114,17 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
             std::collections::HashMap<[u8; 32], std::sync::Arc<Vec<u8>>>,
         >,
     > = std::sync::OnceLock::new();
-    static GRAPH_STAGER_ROUTINE_COMPILE_SHARDS: std::sync::OnceLock<
-        [std::sync::Mutex<()>; 64],
+    static GRAPH_STAGER_ROUTINE_KEY_LOCKS: std::sync::OnceLock<
+        std::sync::Mutex<
+            std::collections::HashMap<
+                FastRoutineKey,
+                std::sync::Arc<std::sync::Mutex<()>>,
+            >,
+        >,
     > = std::sync::OnceLock::new();
 
-    let routine_sh = DcShorthand::from_global_id(routine_dc.to_u128());
+    let routine_gid = routine_dc.to_u128();
+    let routine_sh = DcShorthand::from_global_id(routine_gid);
     if sg
         .resolve_stagel_decomposition_tokens(routine_sh)?
         .is_none()
@@ -8088,14 +8132,45 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
         return Ok(None);
     }
 
+    let rev_target = SystemWasmSubstituteTarget {
+        subject: routine_sh,
+        global_id: routine_gid,
+        defining_node_id: 0,
+        chunk_prefix: String::new(),
+        kind: SystemWasmSubstituteTargetKind::StageRRoutineDcs,
+    };
     let fast_key: FastRoutineKey = (
-        sg.instance_id(),
-        sg.system_block_most_recent_node_id(),
-        routine_dc.to_u128(),
+        routine_gid,
+        sg.compute_substitute_target_revision_sha256(&rev_target)?,
     );
     let fast_cache = FAST_GRAPH_ROUTINE_WASM_CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });
+    if let Some(hit) = fast_cache
+        .lock()
+        .map_err(|_| anyhow!("FAST_GRAPH_ROUTINE_WASM_CACHE mutex poisoned"))?
+        .get(&fast_key)
+        .cloned()
+    {
+        return Ok(Some(hit));
+    }
+
+    let key_mutex = {
+        let locks_map = GRAPH_STAGER_ROUTINE_KEY_LOCKS.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashMap::new())
+        });
+        let mut guard = locks_map.lock().map_err(|_| {
+            anyhow!("GRAPH_STAGER_ROUTINE_KEY_LOCKS mutex poisoned")
+        })?;
+        std::sync::Arc::clone(
+            guard
+                .entry(fast_key)
+                .or_insert_with(|| std::sync::Arc::new(std::sync::Mutex::new(()))),
+        )
+    };
+    let _compile_guard = key_mutex
+        .lock()
+        .map_err(|_| anyhow!("StageR routine per-key compile mutex poisoned"))?;
     if let Some(hit) = fast_cache
         .lock()
         .map_err(|_| anyhow!("FAST_GRAPH_ROUTINE_WASM_CACHE mutex poisoned"))?
@@ -8137,30 +8212,6 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
     let cache = GRAPH_STAGER_ROUTINE_WASM_CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });
-    if let Some(hit) = cache
-        .lock()
-        .map_err(|_| anyhow!("GRAPH_STAGER_ROUTINE_WASM_CACHE mutex poisoned"))?
-        .get(&cache_key)
-        .cloned()
-    {
-        if let Ok(mut fast_guard) = fast_cache.lock() {
-            if fast_guard.len() >= 256 {
-                fast_guard.clear();
-            }
-            fast_guard.insert(fast_key, std::sync::Arc::clone(&hit));
-        }
-        return Ok(Some(hit));
-    }
-
-    let shards = GRAPH_STAGER_ROUTINE_COMPILE_SHARDS
-        .get_or_init(|| std::array::from_fn(|_| std::sync::Mutex::new(())));
-    let shard_idx = usize::from(cache_key[0]) & 63;
-    let shard_mutex = shards
-        .get(shard_idx)
-        .context("StageR compile shard index out of bounds")?;
-    let _compile_guard = shard_mutex.lock().map_err(|_| {
-        anyhow!("GRAPH_STAGER_ROUTINE_COMPILE_SHARDS mutex poisoned")
-    })?;
     if let Some(hit) = cache
         .lock()
         .map_err(|_| anyhow!("GRAPH_STAGER_ROUTINE_WASM_CACHE mutex poisoned"))?
