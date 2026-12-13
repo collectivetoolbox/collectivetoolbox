@@ -37,12 +37,12 @@ use std::sync::{Arc, Mutex, OnceLock};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use ctb_formats_dcdata::dc::{
     DC_BEGIN_ERROR_RECORD, DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF,
-    DC_END_ERROR_RECORD, DC_END_LITERAL, DC_END_TYPE_DEF, DC_ESCAPE,
+    DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH, DC_END_ERROR_RECORD,
+    DC_END_LITERAL, DC_END_TYPE_DEF, DC_ESCAPE,
     DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
     DC_MINIMAL_SYSTEM_GRAPH_QUERY, DC_RESOLVE_TO_PIN, DC_TYPE_STRING,
 };
 use ctb_formats_dcdata::minimal_query::{
-    DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID,
     eval_direct_raw_system_graph_query_tokens, eval_seed_graph_capability_dctf,
 };
 use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
@@ -840,7 +840,12 @@ fn eval_pure_graph_capability_tokens_with_backend(
         };
         if let Some((&inner_head, inner_rest)) = inner_req.split_first() {
             let inner_u = inner_head.to_u128();
-            if inner_u == DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID {
+            if resolver.token_fills_role(
+                inner_u,
+                DcRole::DirectRawQueryOfSystemBlockOfGlobalGraph,
+            ) || inner_u
+                == DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH.to_u128()
+            {
                 return eval_direct_raw_system_graph_query(
                     inner_rest,
                     resolver,
@@ -875,7 +880,12 @@ fn eval_pure_graph_capability_tokens_with_backend(
             backend,
         );
     }
-    if head_u == DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID {
+    if resolver.token_fills_role(
+        head_u,
+        DcRole::DirectRawQueryOfSystemBlockOfGlobalGraph,
+    ) || head_u
+        == DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH.to_u128()
+    {
         return eval_direct_raw_system_graph_query(rest, resolver, None);
     }
     if resolver.token_fills_role(head_u, DcRole::MinimalSystemGraphQuery)

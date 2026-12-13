@@ -61,6 +61,7 @@ use std/formats/dcdata/minimal_query_verbs:
 }.
 
 : Consumes one role-aware `[atom_dc]` operand at `pos` in `tokens`.
+: @dc l8590042811
 v/tup: rawClient b dc b u64 l/dc }/consumeQueryAtom rawClient/cli
         l/dc/tokens u64/pos
     const u64/n len /tokens.
@@ -184,6 +185,7 @@ v/tup: rawClient b dc b u64 l/dc }/consumeQueryAtom rawClient/cli
 : Resolves the combined set of Dcs requiring `Dc 255` escape in
 : `Dc 1939` triple responses (`203`, `255`, `616`, `2239` and any
 : graph-equivalent aliases).
+: @dc l8590042812
 v/tup: rawClient b l/dc l/dc }/buildRespEscapeSet rawClient/cli
     let rawClient/curCli /cli.
     let buf/dc/out bufNew dc: u64:8.
@@ -203,11 +205,13 @@ v/tup: rawClient b l/dc l/dc }/buildRespEscapeSet rawClient/cli
 
 : Escapes `[atom_dc]` `ch` for `Dc 1939` triple responses against
 : precomputed `escapeSet`.
+: @dc l8590042813
 v/l/dc/encodeRespAtomFast l/dc/escapeSet dc/ch
     if dcListContains /escapeSet /ch } return l/dc: /dcEscape /ch }.
     l/dc: /ch }.
 
 : Returns `true` when any span in `spans` contains `target`.
+: @dc l8590042814
 v/b/anySpanContains l/dcRangeSpan/spans dc/target
     foreach dcRangeSpan/sp: /spans
         if rangeSpanContains /sp /target } return true.
@@ -216,6 +220,7 @@ v/b/anySpanContains l/dcRangeSpan/spans dc/target
 : Evaluates a `Dc 617 .. Dc 618` active node read or exact-token
 : reverse
 : lookup against `pinnedCli`.
+: @dc l8590042815
 v/l/dc/evalNodeDefinitionQuery rawClient/pinnedCli l/dc/rest
     let rawClient/pCli /pinnedCli.
     const u64/bodyEnd wrapSub len /rest } u64:1.
@@ -287,6 +292,7 @@ v/l/dc/evalNodeDefinitionQuery rawClient/pinnedCli l/dc/rest
 : Builds the narrowed list of raw posting probes for `Dc 638` nodes
 : matching `(hasVerb, vp, hasSubj, wantSubj, hasObj, wantObj)`,
 : avoiding scanning unrelated batch `Dc 638` nodes.
+: @dc l8590042816
 v/l/l/dc/buildForEachPostingProbes b/hasVerb dc/vp b/hasSubj
         dc/wantSubj b/hasObj dc/wantObj
     const l/dc/base
@@ -312,6 +318,7 @@ v/l/l/dc/buildForEachPostingProbes b/hasVerb dc/vp b/hasSubj
 
 : Collects candidate `Dc 638` raw records via narrowed token-index
 : probes plus direct `Dc 615` (`Enclosing document`) target checks.
+: @dc l8590042817
 v/rawNodeListRes/fetchCandidateForEachNodes rawClient/cli b/hasVerb
         dc/vp b/hasSubj dc/wantSubj b/hasObj dc/wantObj
     let rawClient/curCli /cli.
@@ -382,6 +389,7 @@ v/rawNodeListRes/fetchCandidateForEachNodes rawClient/cli b/hasVerb
 
 : Collects active `Dc 638` distributed triples matching `(hasVerb,
 : equivVerbs, hasSubj, wantSubj, hasObj, wantObj)`.
+: @dc l8590042818
 v/rawDualTriplesRes/collectForEachTriples rawClient/pinnedCli
         rawClient/outerCli b/hasVerb l/dc/equivVerbs b/hasSubj
         dc/wantSubj b/hasObj dc/wantObj
@@ -537,6 +545,7 @@ v/rawDualTriplesRes/collectForEachTriples rawClient/pinnedCli
 
 : Evaluates `<rel_verb|600> <subj|600> <obj|600>` active triple
 : queries against `pinnedCli` and `outerCli`.
+: @dc l8590042819
 v/l/dc/evalRelationshipTripleQuery rawClient/pinnedCli
         rawClient/outerCli l/dc/rest
     if eq len /rest } u64:0 } return errRecord b"Empty Dc 1939 query".
@@ -711,6 +720,7 @@ v/l/dc/evalRelationshipTripleQuery rawClient/pinnedCli
 
 : Evaluates `[Dc 1938 Dc 641 <pin>]? [Dc 1939]? <system_graph_query>`
 : completely in-graph over raw System-block capabilities.
+: @dc l8590042820
 pub v/l/dc/evalMinimalSystemGraphQueryTokens l/dc/tokens
     if eq len /tokens } u64:0
         return errRecord b"Empty Dc 1939 query".
@@ -807,6 +817,7 @@ pub v/l/dc/evalMinimalSystemGraphQueryTokens l/dc/tokens
 
 : Primitive-ABI (`l/u8 -> l/u8`) host-bridge wrapper evaluating a DcTF
 : `Dc 1939` query stream via `evalMinimalSystemGraphQueryTokens`.
+: @dc l8590042821
 pub v/l/u8/bridgeEvalMinimalSystemGraphQueryDctf l/u8/reqDctf
     const tup: b l/dc }/dec decodeDcStream /reqDctf.
     if not field /dec u32:0

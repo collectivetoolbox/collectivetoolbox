@@ -957,8 +957,10 @@ pub dcVal/dcCollectiveToolboxDcCsvSeedDatabase
 pub dcVal/dcManualEntry structNew dcVal: u64:1114749 u64:0 }.
 
 : Evaluates or asserts the first operand ([statement]) once for each
-: element of the second operand, binding Dc 639 (This element) to the
-: current element on each iteration. (Dc 638).
+: element of the second operand (a list, a discrete Dc 643 range, or a
+: single atom_dc; inside a Dc 640 Atom Dc list, Dc 643 Atom Dc
+: sub-ranges also expand into their constituent atoms), binding Dc 639
+: (This element) to the current element on each iteration. (Dc 638).
 : @dc l8590029849
 pub dcVal/dcDistributeStatementOverEach
     structNew dcVal: u64:1114750 u64:0 }.
@@ -1223,6 +1225,17 @@ pub dcVal/dcHostClockTimerOperation
 : @dc l8590042330
 pub dcVal/dcRequestAdditionalComputeQuota
     structNew dcVal: u64:1116072 u64:0 }.
+
+: Queries raw, unfolded append-only System-block graph nodes
+: (respecting any active pin, or HEAD if unpinned) for verbatim node
+: contents (617 <id> 600 618), exact-token reverse lookup (617 600
+: <tokens...> 618), cursor-paginated raw token-occurrence postings, or
+: raw snapshot watermark (641 600), without interpreting Dc 591
+: (Supersedes), Dc 592 (Retracts), Dc 638 (Distribute statement over
+: each element), or relationship verb equivalence. (Dc 1961).
+: @dc l8590042797
+pub dcVal/dcDirectRawQueryOfSystemBlockOfGlobalGraph
+    structNew dcVal: u64:1116073 u64:0 }.
 
 : Begins a tokenized module containing an optional namespace
 : declaration, zero or more use imports, and zero or more top-level

@@ -36,9 +36,9 @@ use crate::DcChar;
 use crate::dc::{
     DC_BEGIN_ERROR_RECORD, DC_BEGIN_GRAPH_NODE_DEFINITION, DC_BEGIN_LIST,
     DC_BEGIN_LITERAL, DC_BEGIN_NUMBER, DC_BEGIN_TYPE_DEF,
-    DC_END_ERROR_RECORD, DC_END_GRAPH_NODE_DEFINITION, DC_END_LIST,
-    DC_END_LITERAL, DC_END_NUMBER, DC_END_TYPE_DEF, DC_ESCAPE,
-    DC_EVALUATE_VALUE_AS_ATOM,
+    DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH, DC_END_ERROR_RECORD,
+    DC_END_GRAPH_NODE_DEFINITION, DC_END_LIST, DC_END_LITERAL, DC_END_NUMBER,
+    DC_END_TYPE_DEF, DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM,
     DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
     DC_LIST_ELEMENT_SEPARATOR, DC_MINIMAL_SYSTEM_GRAPH_QUERY,
     DC_OPTIONAL_ABSENT, DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RESOLVE_TO_PIN,
@@ -49,10 +49,6 @@ use crate::seed_graph::SeedGraphIndex;
 use crate::shorthand::DcShorthand;
 use crate::stagel3::stager_host_bridge;
 use crate::syntax::DcRole;
-
-/// Global Document Character ID of `Dc 1961`
-/// (`Direct raw query of System block of global graph`).
-pub const DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID: u128 = 1_116_073;
 
 /// Maximum number of raw posting records returned in a single page.
 const MAX_RAW_POSTING_PAGE_LIMIT: usize = 4096;
@@ -441,7 +437,12 @@ fn eval_raw_only_capability_dctf(
             "Empty raw query after Dc 1938 pin",
         ));
     };
-    if q_head != DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID {
+    if q_head != DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH.0
+        && !sg.token_fills_canonical_or_equiv_role(
+            q_head,
+            DcRole::DirectRawQueryOfSystemBlockOfGlobalGraph,
+        )
+    {
         return encode_tokens_dctf(&encode_error_record_tokens(
             "Expected DirectRawQueryOfSystemBlockOfGlobalGraph capability verb",
         ));
@@ -546,7 +547,12 @@ pub fn eval_seed_graph_capability_dctf(
             "Empty query after Dc 1938 pin",
         ));
     };
-    if q_head == DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID {
+    if q_head == DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH.0
+        || sg.token_fills_canonical_or_equiv_role(
+            q_head,
+            DcRole::DirectRawQueryOfSystemBlockOfGlobalGraph,
+        )
+    {
         return eval_raw_only_capability_dctf(sg, req_dctf);
     }
     if q_head != DC_MINIMAL_SYSTEM_GRAPH_QUERY.0
@@ -602,19 +608,20 @@ pub fn eval_seed_graph_capability_dctf(
         Arc::new(sg.clone())
     };
 
-    const MAX_DC_1939_BRIDGE_CACHE_ENTRIES: usize = 16_384;
+    const MAX_DC_1939_BRIDGE_CACHE_ENTRIES: usize = 131_072;
     const MAX_DC_1939_CACHE_REQ_BYTES: usize = 65_536;
     const MAX_DC_1939_CACHE_RESP_BYTES: usize = 262_144;
     static DC_1939_BRIDGE_CACHE: std::sync::OnceLock<
-        std::sync::Mutex<std::collections::HashMap<(u64, Vec<u8>), Arc<[u8]>>>,
+        std::sync::RwLock<std::collections::HashMap<(u64, Vec<u8>), Arc<[u8]>>>,
     > = std::sync::OnceLock::new();
 
     let cache_sg_id = raw_sg_arc.instance_id();
     let can_cache_req = eff_req_dctf.len() <= MAX_DC_1939_CACHE_REQ_BYTES;
     if can_cache_req {
-        let cache = DC_1939_BRIDGE_CACHE
-            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
-        if let Ok(guard) = cache.lock()
+        let cache = DC_1939_BRIDGE_CACHE.get_or_init(|| {
+            std::sync::RwLock::new(std::collections::HashMap::new())
+        });
+        if let Ok(guard) = cache.read()
             && let Some(hit) = guard.get(&(cache_sg_id, eff_req_dctf.clone()))
         {
             return hit.to_vec();
@@ -629,9 +636,10 @@ pub fn eval_seed_graph_capability_dctf(
         stager_host_bridge::eval_minimal_system_graph_query_dctf(&req_for_eval)
     });
     if can_cache_req && resp_arc.len() <= MAX_DC_1939_CACHE_RESP_BYTES {
-        let cache = DC_1939_BRIDGE_CACHE
-            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
-        if let Ok(mut guard) = cache.lock() {
+        let cache = DC_1939_BRIDGE_CACHE.get_or_init(|| {
+            std::sync::RwLock::new(std::collections::HashMap::new())
+        });
+        if let Ok(mut guard) = cache.write() {
             if guard.len() >= MAX_DC_1939_BRIDGE_CACHE_ENTRIES {
                 guard.clear();
             }
@@ -1219,6 +1227,226 @@ mod tests {
                 DC_END_LIST,
             ]
         );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_unicode_17_general_categories_across_full_codespace_and_historical_pin()
+    -> Result<()> {
+        use crate::DcShorthand;
+        use crate::dc::{
+            DC_CHARACTER_GENERAL_CATEGORY, DC_IN_CONTEXT_OF, DC_IS_INSTANCE_OF,
+            DC_PROGRAMMATIC_IDENTIFIER, DC_THIS_ELEMENT, DC_UNICODE,
+        };
+        use std::collections::{BTreeMap, HashMap};
+
+        let sh = |dc: DcChar| DcShorthand::from_global_id(dc.0);
+        let head_sg = SeedGraphIndex::shared()?;
+
+        // Map `l<cat_id>` -> 2-letter General Category code at HEAD.
+        let mut head_cat_code_by_id: HashMap<u128, String> = HashMap::new();
+        for node in head_sg.raw_nodes() {
+            if !head_sg.is_node_inactive(node.id)
+                && node.tokens
+                    == [
+                        sh(DC_IS_INSTANCE_OF),
+                        sh( crate::dc::DC_ENCLOSING_DOCUMENT),
+                        sh(DC_CHARACTER_GENERAL_CATEGORY),
+                    ]
+            {
+                let code = head_sg
+                    .get_single_property_string(
+                        DcShorthand::Long(node.id),
+                        sh(DC_PROGRAMMATIC_IDENTIFIER),
+                    )
+                    .expect("GeneralCategory entity programmatic identifier");
+                head_cat_code_by_id.insert(node.id, code.to_owned());
+            }
+        }
+        assert_eq!(head_cat_code_by_id.len(), 30);
+
+        // Locate the `Unicode-17.0.0` (`f7` `DC_UNICODE`) version entity at HEAD.
+        let u17_id = head_sg
+            .raw_nodes()
+            .iter()
+            .find(|n| {
+                !head_sg.is_node_inactive(n.id)
+                    && n.tokens
+                        == [
+                            sh(DC_IS_INSTANCE_OF),
+                            sh(crate::dc::DC_ENCLOSING_DOCUMENT),
+                            sh(DC_UNICODE),
+                        ]
+                    && head_sg.get_single_property_string(
+                        DcShorthand::Long(n.id),
+                        sh(DC_PROGRAMMATIC_IDENTIFIER),
+                    ) == Some("Unicode-17.0.0")
+            })
+            .map(|n| n.id)
+            .expect("Active Unicode-17.0.0 entity must exist at HEAD");
+
+        // Query `(Dc 646 InContextOf, *, l<u17_id>)` via in-graph `Dc 1939` to discover all 30 `Dc 638` statements.
+        let ctx_resp = eval_dc_1939_via_capability(
+            head_sg,
+            &[DC_IN_CONTEXT_OF, DC_WILDCARD_PATTERN, DcChar(u17_id)],
+        )?;
+        assert_eq!(ctx_resp.first(), Some(&DC_BEGIN_LIST));
+        assert_eq!(ctx_resp.last(), Some(&DC_END_LIST));
+
+        let mut fe_ids = Vec::new();
+        let mut idx = 1usize;
+        while idx + 5 < ctx_resp.len() {
+            if ctx_resp[idx] == DC_BEGIN_GRAPH_NODE_DEFINITION {
+                let subj_fe = ctx_resp[idx + 3].0;
+                let obj_u17 = ctx_resp[idx + 4].0;
+                assert_eq!(obj_u17, u17_id);
+                fe_ids.push(subj_fe);
+                idx += 6;
+                if ctx_resp.get(idx) == Some(&DC_LIST_ELEMENT_SEPARATOR) {
+                    idx += 1;
+                }
+            } else {
+                break;
+            }
+        }
+        assert_eq!(fe_ids.len(), 30);
+
+        // Exhaustively expand all 30 `Dc 638` + `Dc 643` nodes across `0..=0x10FFFF` (`1,114,112` code points)
+        // and verify 100% agreement with `ctb_formats_unicode::general_category_code(cp)`.
+        let mut assigned_cat: Vec<Option<&str>> = vec![None; 1_114_112];
+        let mut sample_cp_by_cat: BTreeMap<String, u32> = BTreeMap::new();
+        for fe_id in fe_ids {
+            let fe_node = head_sg.get_node(fe_id).expect("Dc 638 node");
+            let (verb, subj, obj, _list_ty, spans) =
+                ctb_build_support::ctbnbdl::parse_for_each_statement_spans_with(
+                    &fe_node.tokens,
+                    crate::support::graph_ledger::default_ctbnbdl_framing_dcs(),
+                )
+                .expect("Valid Dc 638 General Category node");
+            assert_eq!(verb, sh(DC_IS_INSTANCE_OF));
+            assert_eq!(subj, sh(DC_THIS_ELEMENT));
+            let DcShorthand::Long(cat_id) = obj else {
+                panic!("Expected Long GeneralCategory entity, got {obj}");
+            };
+            let code_str = head_cat_code_by_id
+                .get(&cat_id)
+                .expect("Known GeneralCategory ID")
+                .as_str();
+            for span in spans {
+                let (s_cp, e_cp) = match span {
+                    ctb_build_support::ctbnbdl::ForEachTargetSpan::Single(
+                        DcShorthand::Unicode(c),
+                    ) => (c, c),
+                    ctb_build_support::ctbnbdl::ForEachTargetSpan::InclusiveRange {
+                        start: DcShorthand::Unicode(s),
+                        end: DcShorthand::Unicode(e),
+                    } => (s, e),
+                    other => panic!("Unexpected non-Unicode General Category span: {other:?}"),
+                };
+                sample_cp_by_cat
+                    .entry(code_str.to_owned())
+                    .or_insert(s_cp);
+                for cp in s_cp..=e_cp {
+                    let slot = &mut assigned_cat[usize::try_from(cp).unwrap()];
+                    assert!(
+                        slot.is_none(),
+                        "Duplicate General Category assignment on U+{cp:04X}"
+                    );
+                    *slot = Some(code_str);
+                }
+            }
+        }
+        for (cp_idx, slot) in assigned_cat.iter().enumerate() {
+            let cp = u32::try_from(cp_idx).unwrap();
+            let graph_code = slot.unwrap_or_else(|| {
+                panic!("Missing General Category in graph for U+{cp:04X}")
+            });
+            let expected_code = ctb_formats_unicode::general_category_code(cp);
+            assert_eq!(
+                graph_code, expected_code,
+                "Unicode 17.0.0 General Category mismatch on U+{cp:04X}"
+            );
+        }
+        assert_eq!(sample_cp_by_cat.len(), 30);
+
+        // End-to-end `Dc 1939` `(586, u<cp>, 600)` point-query verification across all 30 General Categories
+        // plus edge code points at both `HEAD` and pre-UCD historical pin `l8590029659`.
+        let boot_sg = SeedGraphIndex::load_at_most_recent_from_asset_bundle(
+            8_590_029_659,
+        )?;
+        let mut boot_cat_code_by_id: HashMap<u128, String> = HashMap::new();
+        for node in boot_sg.raw_nodes() {
+            if !boot_sg.is_node_inactive(node.id)
+                && node.tokens
+                    == [
+                        sh(DC_IS_INSTANCE_OF),
+                        sh(crate::dc::DC_ENCLOSING_DOCUMENT),
+                        sh(DC_CHARACTER_GENERAL_CATEGORY),
+                    ]
+                && let Some(code) = boot_sg.get_single_property_string(
+                    DcShorthand::Long(node.id),
+                    sh(DC_PROGRAMMATIC_IDENTIFIER),
+                )
+            {
+                boot_cat_code_by_id.insert(node.id, code.to_owned());
+            }
+        }
+
+        let mut probe_cps: Vec<u32> = sample_cp_by_cat.values().copied().collect();
+        probe_cps.extend([
+            0x0000, 0x0041, 0x007F, 0x0378, 0x200D, 0xD800, 0xE000, 0xFFFD,
+            0x1_F600, 0x10_FFFD, 0x10_FFFF,
+        ]);
+        probe_cps.sort_unstable();
+        probe_cps.dedup();
+
+        for cp in probe_cps {
+            let expected_code = ctb_formats_unicode::general_category_code(cp);
+
+            let head_triples = eval_dc_1939_via_capability(
+                head_sg,
+                &[
+                    DC_IS_INSTANCE_OF,
+                    DcChar(u128::from(cp)),
+                    DC_WILDCARD_PATTERN,
+                ],
+            )?;
+            let found_head = head_triples.windows(6).any(|w| {
+                w[0] == DC_BEGIN_GRAPH_NODE_DEFINITION
+                    && w[2] == DC_IS_INSTANCE_OF
+                    && w[3] == DcChar(u128::from(cp))
+                    && w[5] == DC_END_GRAPH_NODE_DEFINITION
+                    && head_cat_code_by_id
+                        .get(&w[4].0)
+                        .is_some_and(|c| c == expected_code)
+            });
+            assert!(
+                found_head,
+                "HEAD Dc 1939 missing General Category {expected_code} for U+{cp:04X}: {head_triples:?}"
+            );
+
+            let boot_triples = eval_dc_1939_via_capability(
+                &boot_sg,
+                &[
+                    DC_IS_INSTANCE_OF,
+                    DcChar(u128::from(cp)),
+                    DC_WILDCARD_PATTERN,
+                ],
+            )?;
+            let found_boot = boot_triples.windows(6).any(|w| {
+                w[0] == DC_BEGIN_GRAPH_NODE_DEFINITION
+                    && w[2] == DC_IS_INSTANCE_OF
+                    && w[3] == DcChar(u128::from(cp))
+                    && w[5] == DC_END_GRAPH_NODE_DEFINITION
+                    && boot_cat_code_by_id
+                        .get(&w[4].0)
+                        .is_some_and(|c| c == expected_code)
+            });
+            assert!(
+                found_boot,
+                "Historical pre-UCD pin l8590029659 Dc 1939 missing General Category {expected_code} for U+{cp:04X}: {boot_triples:?}"
+            );
+        }
         Ok(())
     }
 }

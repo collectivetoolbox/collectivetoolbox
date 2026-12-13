@@ -1289,9 +1289,7 @@ mod tests {
                 Privilege::SystemGraphQuery,
             ),
             (
-                DcChar::from_u128(
-                    ctb_formats_dcdata::minimal_query::DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID,
-                ),
+                dc::DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH,
                 Privilege::DirectRawSystemGraphQuery,
             ),
             (dc::DC_EXECUTE_PURE_WASM_PROGRAM, Privilege::ExecutePureWasm),

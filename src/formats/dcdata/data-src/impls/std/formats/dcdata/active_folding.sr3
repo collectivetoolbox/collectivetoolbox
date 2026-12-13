@@ -45,13 +45,16 @@ use std/formats/dcdata/raw_graph_client:
 }.
 
 : Inclusive discrete `[atom_dc]` target span `[start..=end]`.
+: @dc l8590042779
 pub struct dcRangeSpan: dc/start dc/end.
 
 : Parsed 3-atom relationship statement `(ok, verb, subj, obj)`.
+: @dc l8590042780
 pub struct parsedDirectStmt: b/ok dc/verb dc/subj dc/obj.
 
 : Parsed `Dc 638` statement `(ok, innerVerb, innerSubj, innerObj,
 : spans)`.
+: @dc l8590042781
 pub struct parsedForEachStmt:
     b/ok.
     dc/innerVerb.
@@ -60,10 +63,12 @@ pub struct parsedForEachStmt:
     l/dcRangeSpan/spans.
 
 : Boolean result paired with an updated `rawClient`.
+: @dc l8590042782
 pub struct rawBoolRes: rawClient/cli b/ok b/val l/dc/errTokens.
 
 : Returns the discrete region tag of `ch` (`1` = Unicode, `2` = Short,
 : `3` = Format, `4` = Long `>= 2^32`, `0` = reserved/unassigned).
+: @dc l8590042798
 pub v/u8/dcDiscreteRegionTag dc/ch
     const u128/g u128FromDc /ch.
     if lt /g /u128ShortBase } return u8:1.
@@ -74,6 +79,7 @@ pub v/u8/dcDiscreteRegionTag dc/ch
 
 : Returns the `DcShorthand` variant sort rank (`0` = Short,
 : `1` = Unicode, `2` = Format, `3` = Long).
+: @dc l8590042799
 v/u8/dcShorthandSortRank dc/ch
     const u128/g u128FromDc /ch.
     if and ge /g /u128ShortBase } lt /g /u128FmtBase } } return u8:0.
@@ -83,6 +89,7 @@ v/u8/dcShorthandSortRank dc/ch
 
 : Returns `true` when `[lo..=hi]` forms a valid single-block discrete
 : `Atom Dc` range.
+: @dc l8590042800
 pub v/b/isValidAtomRange dc/lo dc/hi
     const u8/rLo dcDiscreteRegionTag /lo.
     if or eq /rLo u8:0 } ne /rLo dcDiscreteRegionTag /hi
@@ -94,6 +101,7 @@ pub v/b/isValidAtomRange dc/lo dc/hi
     true.
 
 : Returns `true` when `target` lies inside `span`.
+: @dc l8590042801
 pub v/b/rangeSpanContains dcRangeSpan/span dc/target
     const dc/lo field /span start:.
     const dc/hi field /span end:.
@@ -103,6 +111,7 @@ pub v/b/rangeSpanContains dcRangeSpan/span dc/target
 
 : Parses `tokens` as a 3-atom statement `<unescaped_verb> <subj>
 : <obj>`.
+: @dc l8590042802
 pub v/parsedDirectStmt/parseDirectStatementAtoms l/dc/tokens
     const rawAtomStep/vSt consumeRawAtom /tokens u64:0.
     if or not field /vSt ok: } } field /vSt escaped:
@@ -141,6 +150,7 @@ pub v/parsedDirectStmt/parseDirectStatementAtoms l/dc/tokens
 : Consumes a `Dc 643` (`643 640 [644] <lo> [644] <hi>`) or legacy `Dc
 : 4`
 : (`4 <lo> <hi>`) atom range at `pos`.
+: @dc l8590042803
 v/tup: b dcRangeSpan u64 }/consumeAtomRangeAt l/dc/tokens u64/pos
     const dcRangeSpan/zeroSpan
         structNew dcRangeSpan: start: dc:0 end: dc:0 }.
@@ -224,6 +234,7 @@ v/tup: b dcRangeSpan u64 }/consumeAtomRangeAt l/dc/tokens u64/pos
 
 : Parses `tokens` as a `Dc 638` (`Distribute statement over each
 : element`) statement into compact `dcRangeSpan` items.
+: @dc l8590042804
 pub v/parsedForEachStmt/parseForEachStatementSpans l/dc/tokens
     const parsedForEachStmt/bad
         structNew parsedForEachStmt:
@@ -346,6 +357,7 @@ pub v/parsedForEachStmt/parseForEachStatementSpans l/dc/tokens
 : Returns `true` when `tokens` is a direct `Dc 584` (`Has a`) or
 : `Dc 638` (`Distribute statement over each element` with `Dc 584`)
 : property statement.
+: @dc l8590042805
 v/b/tokensAreHasAStatement l/dc/tokens
     const parsedDirectStmt/ds parseDirectStatementAtoms /tokens.
     if field /ds ok: } return eq field /ds verb: } /dcHasA.
@@ -358,6 +370,7 @@ v/b/tokensAreHasAStatement l/dc/tokens
 : (`Retracts`, including retracted retractions), and cascading `Dc
 : 610`
 : / `Dc 570` inactivation.
+: @dc l8590042806
 pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
     const u8/memo lookupActiveMemo /cli /nodeId.
     if eq /memo u8:1
@@ -537,6 +550,7 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
 
 : Substitutes `Dc 639` (`This element`) -> `elem` and `Dc 615`
 : (`Enclosing document`) -> `l<stmtId>`.
+: @dc l8590042807
 pub v/dc/resolveForEachOperand dc/pat dc/elem u128/stmtId
     if eq /pat /dcThisElement } return /elem.
     if eq /pat /dcEnclosingDocument } return dcFromU128 /stmtId.
@@ -544,6 +558,7 @@ pub v/dc/resolveForEachOperand dc/pat dc/elem u128/stmtId
 
 : Compares two `Dc` values using `DcShorthand`'s canonical ordering
 : (`0` = less, `1` = equal, `2` = greater).
+: @dc l8590042808
 v/u8/cmpDcShorthandOrder dc/a dc/b
     if eq /a /b } return u8:1.
     const u8/ra dcShorthandSortRank /a.
@@ -555,6 +570,7 @@ v/u8/cmpDcShorthandOrder dc/a dc/b
 
 : Compares two `tripleRec` entries in canonical `(stmtId, verb, subj,
 : obj)` order (`0` = less, `1` = equal, `2` = greater).
+: @dc l8590042809
 v/u8/cmpTripleRec tripleRec/a tripleRec/b
     const u128/sa field /a stmtId:.
     const u128/sb field /b stmtId:.
@@ -568,6 +584,7 @@ v/u8/cmpTripleRec tripleRec/a tripleRec/b
 
 : Sorts `triples` canonically (bottom-up merge sort) and removes
 : exact duplicates.
+: @dc l8590042810
 pub v/l/tripleRec/sortAndDedupTriples l/tripleRec/triples
     const u64/n len /triples.
     if le /n u64:1 } return /triples.

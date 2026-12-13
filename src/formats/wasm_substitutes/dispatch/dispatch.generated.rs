@@ -28,6 +28,7 @@ pub enum TailStep_i32 {
     Done(i32),
     Call_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(usize, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32),
     Call_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(usize, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32),
+    Call_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(usize, i32, i32, i32, i32, i32, i32, i32, i32, i32),
     Call_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(usize, i32, i32, i32, i32, i32, i32, i32, i32),
     Call_p_i32_i32_i32_i32_i32_i32_i32_ret_i32(usize, i32, i32, i32, i32, i32, i32, i32),
     Call_p_i32_i32_i32_i32_i32_i32_ret_i32(usize, i32, i32, i32, i32, i32, i32),
@@ -187,6 +188,18 @@ pub type StepCallee_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void = fn(
 pub struct Bound_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void {
     pub func: Callee_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void,
     pub step: Option<StepCallee_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void>,
+    pub globals: &'static [usize],
+    pub callees: &'static [usize],
+}
+
+pub type Callee_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32 = fn(&mut SubstituteVm, &'static ModuleDispatch, &'static [usize], &'static [usize], i32, i32, i32, i32, i32, i32, i32, i32, i32, &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap>;
+
+pub type StepCallee_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32 = fn(&mut SubstituteVm, &'static ModuleDispatch, &'static [usize], &'static [usize], i32, i32, i32, i32, i32, i32, i32, i32, i32, &mut dyn WasmSubstituteHost) -> std::result::Result<TailStep_i32, WasmTrap>;
+
+#[derive(Clone, Copy)]
+pub struct Bound_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32 {
+    pub func: Callee_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32,
+    pub step: Option<StepCallee_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32>,
     pub globals: &'static [usize],
     pub callees: &'static [usize],
 }
@@ -967,6 +980,7 @@ pub struct ModuleDispatch {
     pub sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &'static [Bound_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void],
     pub sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &'static [Bound_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32],
     pub sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &'static [Bound_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void],
+    pub sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &'static [Bound_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32],
     pub sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &'static [Bound_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void],
     pub sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &'static [Bound_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32],
     pub sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &'static [Bound_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_void],
@@ -1042,6 +1056,7 @@ impl ModuleDispatch {
         sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
         sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
         sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
+        sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
         sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
         sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32: &[],
         sig_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_void: &[],
@@ -1127,6 +1142,14 @@ impl ModuleDispatch {
                         step = step_fn(vm, self, bound.globals, bound.callees, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, host)?;
                     } else {
                         return (bound.func)(vm, self, bound.globals, bound.callees, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, host);
+                    }
+                }
+                TailStep_i32::Call_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(bound_idx, p0, p1, p2, p3, p4, p5, p6, p7, p8) => {
+                    let bound = self.sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32.get(bound_idx).ok_or(WasmTrap::Unreachable)?;
+                    if let Some(step_fn) = bound.step {
+                        step = step_fn(vm, self, bound.globals, bound.callees, p0, p1, p2, p3, p4, p5, p6, p7, p8, host)?;
+                    } else {
+                        return (bound.func)(vm, self, bound.globals, bound.callees, p0, p1, p2, p3, p4, p5, p6, p7, p8, host);
                     }
                 }
                 TailStep_i32::Call_p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(bound_idx, p0, p1, p2, p3, p4, p5, p6, p7) => {
@@ -1918,6 +1941,37 @@ impl ModuleDispatch {
     pub fn tail_step_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void(&'static self, c_map: &'static [usize], local_slot: usize, p0: i32, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32, p7: i32, p8: i32, p9: i32, p10: i32) -> std::result::Result<TailStep_void, WasmTrap> {
         let idx = *c_map.get(local_slot).ok_or(WasmTrap::Unreachable)?;
         Ok(TailStep_void::Call_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void(idx, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10))
+    }
+
+    #[inline(never)]
+    pub fn call_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(&'static self, vm: &mut SubstituteVm, c_map: &'static [usize], local_slot: usize, p0: i32, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32, p7: i32, p8: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+        let idx = *c_map.get(local_slot).ok_or(WasmTrap::Unreachable)?;
+        let bound = self.sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32.get(idx).ok_or(WasmTrap::Unreachable)?;
+        vm.enter_call()?;
+        let res = (bound.func)(vm, self, bound.globals, bound.callees, p0, p1, p2, p3, p4, p5, p6, p7, p8, host);
+        vm.exit_call();
+        res
+    }
+
+    #[inline(never)]
+    pub fn call_direct_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(&'static self, vm: &mut SubstituteVm, bound_idx: usize, p0: i32, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32, p7: i32, p8: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+        let bound = self.sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32.get(bound_idx).ok_or(WasmTrap::Unreachable)?;
+        vm.enter_call()?;
+        let res = (bound.func)(vm, self, bound.globals, bound.callees, p0, p1, p2, p3, p4, p5, p6, p7, p8, host);
+        vm.exit_call();
+        res
+    }
+
+    #[inline(never)]
+    pub fn call_unentered_direct_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(&'static self, vm: &mut SubstituteVm, bound_idx: usize, p0: i32, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32, p7: i32, p8: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+        let bound = self.sig_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32.get(bound_idx).ok_or(WasmTrap::Unreachable)?;
+        (bound.func)(vm, self, bound.globals, bound.callees, p0, p1, p2, p3, p4, p5, p6, p7, p8, host)
+    }
+
+    #[inline(always)]
+    pub fn tail_step_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(&'static self, c_map: &'static [usize], local_slot: usize, p0: i32, p1: i32, p2: i32, p3: i32, p4: i32, p5: i32, p6: i32, p7: i32, p8: i32) -> std::result::Result<TailStep_i32, WasmTrap> {
+        let idx = *c_map.get(local_slot).ok_or(WasmTrap::Unreachable)?;
+        Ok(TailStep_i32::Call_p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32(idx, p0, p1, p2, p3, p4, p5, p6, p7, p8))
     }
 
     #[inline(never)]

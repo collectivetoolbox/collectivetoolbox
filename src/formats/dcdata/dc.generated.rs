@@ -480,6 +480,8 @@ pub const DC_HOST_NETWORK_OPERATION: DcChar = DcChar::from_short(1958);
 pub const DC_HOST_CLOCK_TIMER_OPERATION: DcChar = DcChar::from_short(1959);
 /// Typed capability request verb for Dc 2616 requesting an explicit additional compute-quota grant or Dc 316 for the host default grant. (Dc 1960).
 pub const DC_REQUEST_ADDITIONAL_COMPUTE_QUOTA: DcChar = DcChar::from_short(1960);
+/// Queries raw, unfolded append-only System-block graph nodes (respecting any active pin, or HEAD if unpinned) for verbatim node contents (617 <id> 600 618), exact-token reverse lookup (617 600 <tokens...> 618), cursor-paginated raw token-occurrence postings, or raw snapshot watermark (641 600), without interpreting Dc 591 (Supersedes), Dc 592 (Retracts), Dc 638 (Distribute statement over each element), or relationship verb equivalence. (Dc 1961).
+pub const DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH: DcChar = DcChar::from_short(1961);
 /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (Dc 2192).
 pub const DC_BEGIN_MODULE: DcChar = DcChar::from_short(2192);
 /// Terminates a module begun by Dc 2192. (Dc 2193).

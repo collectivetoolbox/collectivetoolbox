@@ -7603,6 +7603,11 @@ pub fn instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
                 )?,
             ));
         }
+        if sg.is_from_asset_bundle()
+            && routine_dc == ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY
+        {
+            return Ok(None);
+        }
     }
     let Some(wasm_bytes) =
         compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
@@ -8157,6 +8162,16 @@ pub fn compile_graph_substitute_snapshot_wasm_bytes_with_cache(
             Some(r) => std::sync::Arc::clone(r),
             None => return Ok(None),
         }
+    } else if ordered_nodes.last().map(|n| n.id) == Some(snapshot.pin_node_id)
+        && let Ok(shared_sg) = SeedGraphIndex::shared()
+        && shared_sg.system_block_most_recent_node_id()
+            == Some(snapshot.pin_node_id)
+        && let Ok(shared_res) = DatasetRuleResolver::load_from_seed_graph()
+    {
+        let arc = std::sync::Arc::new(shared_res);
+        resolver_cache
+            .insert(snapshot.pin_node_id, Some(std::sync::Arc::clone(&arc)));
+        arc
     } else {
         let prefix_end =
             ordered_nodes.partition_point(|n| n.id <= snapshot.pin_node_id);

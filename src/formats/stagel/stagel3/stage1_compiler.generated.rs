@@ -5301,6 +5301,7 @@ mod transpiled {
         pub static sl_c_dcHostNetworkOperation: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116070u64, 0u64));
         pub static sl_c_dcHostClockTimerOperation: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116071u64, 0u64));
         pub static sl_c_dcRequestAdditionalComputeQuota: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116072u64, 0u64));
+        pub static sl_c_dcDirectRawQueryOfSystemBlockOfGlobalGraph: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116073u64, 0u64));
         pub static sl_c_dcBeginModule: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116304u64, 0u64));
         pub static sl_c_dcEndModule: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116305u64, 0u64));
         pub static sl_c_dcNamespaceDecl: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116306u64, 0u64));

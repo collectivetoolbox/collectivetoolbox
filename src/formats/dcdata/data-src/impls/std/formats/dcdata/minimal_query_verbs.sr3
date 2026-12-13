@@ -52,10 +52,12 @@ use std/formats/dcdata/active_folding:
 
 : Frozen System-block pin where StageR 3 `Dc 2608` bootstrap verbs
 : (`Dc 646`, etc.) were established.
+: @dc l8590042822
 const u128/preDc2608BootstrapPinNodeId u128:8590029659.
 
 : Result of resolving a relationship verb (`found`, `canonVerb`,
 : `equivVerbs`).
+: @dc l8590042783
 pub struct verbResolveRes:
     rawClient/pinnedCli.
     rawClient/outerCli.
@@ -66,6 +68,7 @@ pub struct verbResolveRes:
     l/dc/errTokens.
 
 : Result of collecting triples across `(pinnedCli, outerCli)`.
+: @dc l8590042784
 pub struct rawDualTriplesRes:
     rawClient/pinnedCli.
     rawClient/outerCli.
@@ -74,12 +77,14 @@ pub struct rawDualTriplesRes:
     l/dc/errTokens.
 
 : Appends `ch` to `xs` if its `u128` global ID is not already present.
+: @dc l8590042823
 v/l/dc/appendUniqueDc l/dc/xs dc/ch
     foreach dc/cur: /xs
         if eq /cur /ch } return /xs.
     concat /xs l/dc: /ch }.
 
 : Returns `true` if `ch` appears in `xs`.
+: @dc l8590042824
 pub v/b/dcListContains l/dc/xs dc/ch
     foreach dc/cur: /xs
         if eq /cur /ch } return true.
@@ -87,6 +92,7 @@ pub v/b/dcListContains l/dc/xs dc/ch
 
 : Returns `true` when `entityId` is an active entity node `586 615
 : <classDc>` in `cli`.
+: @dc l8590042825
 pub v/rawBoolRes/isActiveEntityOfClass rawClient/cli u128/entityId
         dc/classDc
     const rawBoolRes/act isNodeActive /cli /entityId.
@@ -130,6 +136,7 @@ pub v/rawBoolRes/isActiveEntityOfClass rawClient/cli u128/entityId
 : Finds all active entity node IDs (`586 615 <classDc>`) whose
 : property
 : `propDc` has exact string value `strTokens`.
+: @dc l8590042826
 pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
         dc/classDc dc/propDc l/dc/strTokens
     const rawU128ListRes/strRes
@@ -224,6 +231,7 @@ pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
 
 : Collects symmetric `Dc 585` (`Is equal to`) neighbors of `tok` in
 : `cli`.
+: @dc l8590042827
 v/tup: rawClient b l/dc l/dc }/equivStepNeighbors rawClient/cli dc/tok
     let rawClient/curCli /cli.
     let l/dc/neighbors l/dc: }.
@@ -257,6 +265,7 @@ v/tup: rawClient b l/dc l/dc }/equivStepNeighbors rawClient/cli dc/tok
 
 : Computes the bounded symmetric `Dc 585` (`Is equal to`) equivalence
 : closure containing `startDc` in `cli`.
+: @dc l8590042828
 pub v/tup: rawClient b l/dc l/dc }/equivClosureOfDc rawClient/cli
         dc/startDc
     let rawClient/curCli /cli.
@@ -274,6 +283,7 @@ pub v/tup: rawClient b l/dc l/dc }/equivClosureOfDc rawClient/cli
     tupNew: /curCli true /visited l/dc: } }.
 
 : Returns the memoized equivalence closure of `roleDc` in `cli`.
+: @dc l8590042829
 pub v/tup: rawClient b l/dc l/dc }/roleEquivMembers rawClient/cli
         dc/roleDc
     foreach roleMemoEntry/entry: field /cli roleMemo:
@@ -299,6 +309,7 @@ pub v/tup: rawClient b l/dc l/dc }/roleEquivMembers rawClient/cli
 
 : Checks whether `tok` equals `roleDc` or is equivalent to `roleDc`
 : via active `Dc 585` / 1-token `Dc 611` in `cli`.
+: @dc l8590042830
 pub v/rawBoolRes/tokenFillsRoleInRawGraph rawClient/cli dc/tok
         dc/roleDc
     if eq /tok /roleDc
@@ -329,6 +340,7 @@ pub v/rawBoolRes/tokenFillsRoleInRawGraph rawClient/cli dc/tok
 : Returns `true` when `candDc` is one of the built-in relationship Dcs
 : (used strictly when a minimal synthetic unit-test fixture omits the
 : `.Semantic:Relationship` script entity node itself).
+: @dc l8590042831
 v/b/isSyntheticFixtureRelationshipFallback dc/candDc
     if eq /candDc /dcHasA } return true.
     if eq /candDc /dcIsEqualTo } return true.
@@ -347,6 +359,7 @@ v/b/isSyntheticFixtureRelationshipFallback dc/candDc
 
 : Resolves `.Semantic:Relationship` script entity IDs in `cli`
 : (memoized).
+: @dc l8590042832
 v/rawU128ListRes/getRelScriptIdsCached rawClient/cli
     if field /cli hasRelScripts:
         return
@@ -378,6 +391,7 @@ v/rawU128ListRes/getRelScriptIdsCached rawClient/cli
     }.
 
 : Resolves `verbDc` against `.Semantic:Relationship` in `cli`.
+: @dc l8590042833
 v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
         rawClient/cli dc/verbDc
     const rawU128ListRes/relRes getRelScriptIdsCached /cli.
@@ -454,6 +468,7 @@ v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
 : Resolves `verbDc` at `pinnedCli`, applying the in-graph
 : `< l8590029659` bootstrap floor when `pinnedCli` predates StageR
 : `Dc 2608` bootstrap.
+: @dc l8590042834
 pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
         rawClient/outerCli dc/verbDc
     const tup: rawClient b b dc l/dc b l/dc }/pr
@@ -591,6 +606,7 @@ pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
 
 : Reads the first active single-valued string property `propDc` on
 : `subjDc` in `cli`.
+: @dc l8590042835
 v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
         dc/propDc
     const rawNodeListRes/haRes
@@ -685,6 +701,7 @@ v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
 
 : Checks whether active statement `stmtDc` has an active `Dc 646`
 : (`In context of`) edge pointing to any ID in `ctxIds`.
+: @dc l8590042836
 v/rawBoolRes/stmtIsInAnyContext rawClient/cli dc/stmtDc l/u128/ctxIds
     let rawClient/curCli /cli.
     foreach u128/ctxId: /ctxIds
@@ -736,6 +753,7 @@ v/rawBoolRes/stmtIsInAnyContext rawClient/cli dc/stmtDc l/u128/ctxIds
 : nodes by reading `outerCli`'s `Unicode-17.0.0` `Dc 638` distribution
 : and mapping the category identifier back to `pinnedCli`'s own
 : `Dc 583` entity ID.
+: @dc l8590042837
 pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
         rawClient/pinnedCli rawClient/outerCli b/hasVerb dc/canonVerb
         b/hasSubj dc/subj b/hasObj dc/obj l/tripleRec/existing

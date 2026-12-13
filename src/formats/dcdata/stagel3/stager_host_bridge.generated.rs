@@ -6663,6 +6663,7 @@ mod transpiled {
         pub static sl_c_dcHostNetworkOperation: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116070u64, 0u64));
         pub static sl_c_dcHostClockTimerOperation: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116071u64, 0u64));
         pub static sl_c_dcRequestAdditionalComputeQuota: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116072u64, 0u64));
+        pub static sl_c_dcDirectRawQueryOfSystemBlockOfGlobalGraph: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116073u64, 0u64));
         pub static sl_c_dcBeginModule: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116304u64, 0u64));
         pub static sl_c_dcEndModule: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116305u64, 0u64));
         pub static sl_c_dcNamespaceDecl: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116306u64, 0u64));
@@ -12870,7 +12871,7 @@ mod transpiled {
         pub fn sl_fn_compileSl3SourceToDctf(sl_v_source: sl3_rt::SlList<u8>) -> sl3_rt::SlList<u8> {
             let sl_v_res: (bool, sl3_rt::SlList<u8>, sl3_rt::SlList<u8>) = sl_fn_tryCompileSl3SourceToDctf(sl_v_source.clone());
             if !(sl_v_res.0) {
-                panic!("explicit fault trap at 1:457149")
+                panic!("explicit fault trap at 1:457834")
             } else {
                 sl3_rt::clone_ref(&sl_v_res.1)
             }
@@ -17309,7 +17310,7 @@ mod transpiled {
         pub fn sl_fn_compileSr3SourceToDctf(sl_v_source: sl3_rt::SlList<u8>) -> sl3_rt::SlList<u8> {
             let sl_v_res: (bool, sl3_rt::SlList<u8>, sl3_rt::SlList<u8>) = sl_fn_tryCompileSr3SourceToDctf(sl_v_source.clone());
             if !(sl_v_res.0) {
-                panic!("explicit fault trap at 1:647661")
+                panic!("explicit fault trap at 1:648346")
             } else {
                 sl3_rt::clone_ref(&sl_v_res.1)
             }
@@ -22181,7 +22182,6 @@ mod transpiled {
     pub mod sl_mod_35_std_formats_dcdata_raw_graph_client {
         use super::sl3_rt;
 
-        static sl_c_rawSystemGraphQueryDc: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116073u64, 0u64));
         pub fn sl_fn_emptyActiveBuckets() -> sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct26>> {
             let sl_v_emptyB: sl3_rt::SlList<sl3_rt::SlStruct26> = sl3_rt::list_from_vec::<sl3_rt::SlStruct26>(Vec::new());
             let sl_v_bs: sl3_rt::SlBuf<sl3_rt::SlList<sl3_rt::SlStruct26>> = sl3_rt::SlBuf::<sl3_rt::SlList<sl3_rt::SlStruct26>>::new_with_cap(64u64);
@@ -22422,7 +22422,7 @@ mod transpiled {
             if sl_v_cli.5 {
                 return sl3_rt::SlStruct34(sl_v_cli.clone(), true, sl3_rt::list_from_vec::<sl3_rt::SlStruct240>(vec![sl3_rt::clone_ref(&sl_v_cli.6)]), sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()))
             }
-            let sl_v_cr: sl3_rt::SlStruct28 = sl_fn_rawCallCached(sl_v_cli.clone(), sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(vec![sl_c_rawSystemGraphQueryDc.clone(), super::sl_mod_8_std_dc::sl_c_dcGlobalGraphSystemBlockMostRecentNodeId.clone(), super::sl_mod_8_std_dc::sl_c_dcWildcardPattern.clone()]));
+            let sl_v_cr: sl3_rt::SlStruct28 = sl_fn_rawCallCached(sl_v_cli.clone(), sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(vec![super::sl_mod_8_std_dc::sl_c_dcDirectRawQueryOfSystemBlockOfGlobalGraph.clone(), super::sl_mod_8_std_dc::sl_c_dcGlobalGraphSystemBlockMostRecentNodeId.clone(), super::sl_mod_8_std_dc::sl_c_dcWildcardPattern.clone()]));
             if !(sl_v_cr.1) {
                 return sl3_rt::SlStruct34(sl3_rt::clone_ref(&sl_v_cr.0), false, sl3_rt::list_from_vec::<sl3_rt::SlStruct240>(Vec::new()), sl3_rt::clone_ref(&sl_v_cr.2))
             }
@@ -22484,7 +22484,7 @@ mod transpiled {
         }
 
         pub fn sl_fn_rawQueryNodeVerbatim(sl_v_cli: sl3_rt::SlStruct29, sl_v_nodeId: sl3_rt::SlStruct240) -> sl3_rt::SlStruct33 {
-            let sl_v_head: sl3_rt::SlList<sl3_rt::SlStruct1> = sl_fn_pushRawAtom(sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(vec![sl_c_rawSystemGraphQueryDc.clone(), super::sl_mod_8_std_dc::sl_c_dcBeginGraphNodeDefinition.clone()]), super::sl_mod_11_std_dcs::sl_fn_dcFromU128(sl_v_nodeId.clone()), false);
+            let sl_v_head: sl3_rt::SlList<sl3_rt::SlStruct1> = sl_fn_pushRawAtom(sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(vec![super::sl_mod_8_std_dc::sl_c_dcDirectRawQueryOfSystemBlockOfGlobalGraph.clone(), super::sl_mod_8_std_dc::sl_c_dcBeginGraphNodeDefinition.clone()]), super::sl_mod_11_std_dcs::sl_fn_dcFromU128(sl_v_nodeId.clone()), false);
             let sl_v_req: sl3_rt::SlList<sl3_rt::SlStruct1> = sl3_rt::list_concat(&(sl_v_head.clone()), &(sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(vec![super::sl_mod_8_std_dc::sl_c_dcWildcardPattern.clone(), super::sl_mod_8_std_dc::sl_c_dcEndGraphNodeDefinition.clone()])));
             let sl_v_cr: sl3_rt::SlStruct28 = sl_fn_rawCallCached(sl_v_cli.clone(), sl_v_req.clone());
             if !(sl_v_cr.1) {
@@ -22506,7 +22506,7 @@ mod transpiled {
                 return sl3_rt::SlStruct34(sl_v_cli.clone(), true, sl3_rt::list_from_vec::<sl3_rt::SlStruct240>(Vec::new()), sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()))
             }
             let sl_v_reqBuf: sl3_rt::SlBuf<sl3_rt::SlStruct1> = sl3_rt::SlBuf::<sl3_rt::SlStruct1>::new_with_cap((sl3_rt::list_len(&(sl_v_targetTokens.clone()))).wrapping_add(4u64));
-            (sl_v_reqBuf.clone()).push(sl_c_rawSystemGraphQueryDc.clone());
+            (sl_v_reqBuf.clone()).push(super::sl_mod_8_std_dc::sl_c_dcDirectRawQueryOfSystemBlockOfGlobalGraph.clone());
             (sl_v_reqBuf.clone()).push(super::sl_mod_8_std_dc::sl_c_dcBeginGraphNodeDefinition.clone());
             (sl_v_reqBuf.clone()).push(super::sl_mod_8_std_dc::sl_c_dcWildcardPattern.clone());
             (sl_v_reqBuf.clone()).extend_list(&(sl_v_targetTokens.clone()));
@@ -22541,7 +22541,7 @@ mod transpiled {
         }
 
         pub fn sl_fn_rawQueryPostingsPage(sl_v_cli: sl3_rt::SlStruct29, sl_v_hasAfter: bool, sl_v_afterId: sl3_rt::SlStruct240, sl_v_limit: u64, sl_v_requiredTokens: sl3_rt::SlList<sl3_rt::SlStruct1>) -> sl3_rt::SlStruct31 {
-            let mut sl_v_req: sl3_rt::SlList<sl3_rt::SlStruct1> = sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(vec![sl_c_rawSystemGraphQueryDc.clone()]);
+            let mut sl_v_req: sl3_rt::SlList<sl3_rt::SlStruct1> = sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(vec![super::sl_mod_8_std_dc::sl_c_dcDirectRawQueryOfSystemBlockOfGlobalGraph.clone()]);
             if sl_v_hasAfter {
                 sl_v_req = sl_fn_pushRawAtom(sl_v_req.clone(), super::sl_mod_11_std_dcs::sl_fn_dcFromU128(sl_v_afterId.clone()), false);
             } else {

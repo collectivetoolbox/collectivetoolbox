@@ -394,7 +394,7 @@ pub enum DcRole {
     CollectiveToolboxDcCsvSeedDatabase,
     /// General concept of manual entry or direct human authoring. (`637`).
     ManualEntry,
-    /// Evaluates or asserts the first operand ([statement]) once for each element of the second operand, binding Dc 639 (This element) to the current element on each iteration. (`638`).
+    /// Evaluates or asserts the first operand ([statement]) once for each element of the second operand (a list, a discrete Dc 643 range, or a single atom_dc; inside a Dc 640 Atom Dc list, Dc 643 Atom Dc sub-ranges also expand into their constituent atoms), binding Dc 639 (This element) to the current element on each iteration. (`638`).
     DistributeStatementOverEach,
     /// Pronoun referring to the element currently being iterated over within an enclosing Dc 638 (Distribute statement over each element) expression. (The Dc is called "This" by analogy to jQuery $(this) in .each(), but maybe there's a better name for it.) (`639`).
     ThisElement,
@@ -482,6 +482,8 @@ pub enum DcRole {
     HostClockTimerOperation,
     /// Typed capability request verb for Dc 2616 requesting an explicit additional compute-quota grant or Dc 316 for the host default grant. (`1960`).
     RequestAdditionalComputeQuota,
+    /// Queries raw, unfolded append-only System-block graph nodes (respecting any active pin, or HEAD if unpinned) for verbatim node contents (617 <id> 600 618), exact-token reverse lookup (617 600 <tokens...> 618), cursor-paginated raw token-occurrence postings, or raw snapshot watermark (641 600), without interpreting Dc 591 (Supersedes), Dc 592 (Retracts), Dc 638 (Distribute statement over each element), or relationship verb equivalence. (`1961`).
+    DirectRawQueryOfSystemBlockOfGlobalGraph,
     /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (`2192`).
     BeginModule,
     /// Terminates a module begun by Dc 2192. (`2193`).
@@ -1026,6 +1028,7 @@ match self {
             Self::HostNetworkOperation => Some(1958),
             Self::HostClockTimerOperation => Some(1959),
             Self::RequestAdditionalComputeQuota => Some(1960),
+            Self::DirectRawQueryOfSystemBlockOfGlobalGraph => Some(1961),
             Self::BeginModule => Some(2192),
             Self::EndModule => Some(2193),
             Self::NamespaceDecl => Some(2194),
@@ -1417,6 +1420,7 @@ match self {
             Self::HostNetworkOperation => short == Some(1958),
             Self::HostClockTimerOperation => short == Some(1959),
             Self::RequestAdditionalComputeQuota => short == Some(1960),
+            Self::DirectRawQueryOfSystemBlockOfGlobalGraph => short == Some(1961),
             Self::BeginModule => short == Some(2192),
             Self::EndModule => short == Some(2193),
             Self::NamespaceDecl => short == Some(2194),
@@ -1575,14 +1579,14 @@ Self::TypeToken => {
 || matches!(short, Some(264 | 275 | 278 | 280 | 300 | 306 | 513 | 516 | 535 | 640 | 643 | 2672..=2679))
 }
 Self::EvaluableExpressionStarter => {
-matches!(short, Some(256 | 265 | 266 | 268 | 276 | 279 | 307 | 397 | 511 | 540 | 561 | 1938..=1940 | 1957..=1960 | 2215 | 2512..=2572 | 2608..=2616))
+matches!(short, Some(256 | 265 | 266 | 268 | 276 | 279 | 307 | 397 | 511 | 540 | 561 | 1938..=1940 | 1957..=1961 | 2215 | 2512..=2572 | 2608..=2616))
 }
 Self::DeterministicWasmToken => {
 matches!(short, Some(647..=652 | 658..=668 | 673..=675 | 679..=685 | 687 | 688 | 691..=702 | 705..=713 | 716..=737 | 750..=785 | 814 | 819 | 820 | 839..=843 | 855..=861 | 1167..=1176 | 1415..=1433 | 1436..=1445 | 1450..=1479 | 1492..=1508 | 1511..=1517 | 1522..=1530 | 1533..=1536 | 1538..=1562 | 1564..=1568 | 1570..=1576 | 1578 | 1579 | 1582..=1589 | 1592 | 1596..=1601 | 1603..=1608 | 1610 | 1611 | 1614..=1621 | 1624 | 1628..=1638 | 1927 | 1928)) || matches!(token, 2228423..=2228436 | 2228575 | 2229648)
 }
 Self::AllowedWasmDocumentToken => {
 Self::DeterministicWasmToken.matches_canonical(token)
-|| matches!(short, Some(6 | 7 | 10 | 11 | 127..=190 | 195 | 203 | 204 | 246..=251 | 255 | 260..=264 | 270 | 271 | 275 | 280 | 310..=316 | 511 | 512 | 514 | 515 | 559 | 560 | 565 | 641 | 1936..=1940 | 1957..=1960 | 2239 | 2616))
+|| matches!(short, Some(6 | 7 | 10 | 11 | 127..=190 | 195 | 203 | 204 | 246..=251 | 255 | 260..=264 | 270 | 271 | 275 | 280 | 310..=316 | 511 | 512 | 514 | 515 | 559 | 560 | 565 | 641 | 1936..=1940 | 1957..=1961 | 2239 | 2616))
 }
 }
 }

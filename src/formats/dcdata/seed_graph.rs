@@ -240,10 +240,10 @@ pub fn substitute_chunk_prefix_for_node_id(node_id: u128) -> String {
                 .saturating_mul(max_u128);
             format_chunk_filename(chunk_start)
         };
-    // Reason for fallback: format_chunk_filename always ends with ".ctbnodes".
-    filename
-        .strip_suffix(".ctbnodes")
-        .unwrap_or(&filename)
+    // Reason for fallback: format_chunk_filename always ends with ".ctbnodes", and sharded relative paths carry a leading "<subdir>/" component.
+    let stem = filename.strip_suffix(".ctbnodes").unwrap_or(&filename);
+    stem.rsplit_once('/')
+        .map_or(stem, |(_, base)| base)
         .to_owned()
 }
 
@@ -7874,6 +7874,7 @@ mod tests {
             subjects,
             vec![
                 DcShorthand::Short(1936),
+                DcShorthand::Short(1939),
                 DcShorthand::Short(2608),
                 DcShorthand::Format(19),
                 DcShorthand::Format(1680),
@@ -7911,12 +7912,16 @@ mod tests {
             targets[2].kind,
             SystemWasmSubstituteTargetKind::StageRRoutineDcs
         );
-        assert!(matches!(
+        assert_eq!(
             targets[3].kind,
+            SystemWasmSubstituteTargetKind::StageRRoutineDcs
+        );
+        assert!(matches!(
+            targets[4].kind,
             SystemWasmSubstituteTargetKind::WasmConverter { .. }
         ));
         assert!(matches!(
-            targets[4].kind,
+            targets[5].kind,
             SystemWasmSubstituteTargetKind::StageLConverter { .. }
         ));
 

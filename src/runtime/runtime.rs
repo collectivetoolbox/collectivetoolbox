@@ -1048,9 +1048,10 @@ impl Privilege {
             {
                 return Self::SystemGraphQuery;
             }
-            if first_u
-                == ctb_formats_dcdata::minimal_query::DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID
-            {
+            if resolver.token_fills_role(
+                first_u,
+                DcRole::DirectRawQueryOfSystemBlockOfGlobalGraph,
+            ) {
                 return Self::DirectRawSystemGraphQuery;
             }
             if resolver
