@@ -55,6 +55,7 @@ use std/bootstrap_bundler/condense: bundleDcModuleDeps }.
 
 : Strips an optional leading `Dc 1938 Dc 641 <pinId>` prefix and pins
 : `cliIn` -> `(cli, ok, bodyTokens)`.
+: @dc l8590044075
 v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix
         rawClient/cliIn l/dcVal/tokens
     const dcVal/z dcNew u64:0 u64:0.
@@ -91,6 +92,7 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix
     tupNew: field /pr u32:0 } true slice /tokens /p3 /n } }.
 
 : Bundles a caller StageL/StageR module stream `body` over `cliIn`.
+: @dc l8590044076
 v/l/dcVal/bundleCallerStreamWithRaw rawClient/cliIn l/dcVal/body
     let rawClient/cli /cliIn.
     const tup: b l/bundledMod }/cm parseCallerModuleStream /body.
@@ -111,6 +113,7 @@ v/l/dcVal/bundleCallerStreamWithRaw rawClient/cliIn l/dcVal/body
 
 : Builds and bundles a standalone graph routine `rDc` for `abiMode`
 : (`0 = auto, 1 = bytes (l/u8 -> l/u8), 2 = dcs (dcs -> dcs)`).
+: @dc l8590044077
 v/l/dcVal/bundleStandaloneRoutineWithRaw rawClient/cliIn dcVal/rDc
         u8/abiMode
     const tup: rawClient b u8 l/dcVal }/ir

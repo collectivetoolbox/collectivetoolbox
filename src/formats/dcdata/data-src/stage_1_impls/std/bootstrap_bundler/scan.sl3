@@ -63,17 +63,20 @@ use std/bootstrap_bundler/framing:
 : Graph-resident declaration item `(0=subj, 1=subjId, 2=isStager,
 : 3=wasPub, 4=hasBuf, 5=catRank, 6=useKeys, 7=useTokens, 8=localDcs,
 : 9=refDcs, 10=declTokens)`.
+: @dc l8590043938
 pub struct graphDeclItem:
     dcVal u128Val b b b u8 l/l/u8 l/dcVal l/u128Val l/u128Val l/dcVal.
 
 : Bundled module `(0=isStager, 1=isCaller, 2=wasPub, 3=hasBuf,
 : 4=isRealNs, 5=isAnchor, 6=synthDc, 7=nsKey, 8=nsSegs, 9=useKeys,
 : 10=useTokens, 11=localDcs, 12=refDcs, 13=items, 14=tokens)`.
+: @dc l8590043939
 pub struct bundledMod:
     b b b b b b u128Val l/u8 l/l/u8 l/l/u8 l/dcVal l/u128Val
     l/u128Val l/graphDeclItem l/dcVal.
 
 : Constructs a blank `bundledMod` placeholder for failed parses.
+: @dc l8590044056
 pub v/bundledMod/emptyBundledMod
     structNew bundledMod:
         false false true false false false /u128Zero
@@ -82,6 +85,7 @@ pub v/bundledMod/emptyBundledMod
     }.
 
 : Scans `tokens[start..end]` for external Dc symbol references.
+: @dc l8590044057
 pub v/l/u128Val/scanDcRefsInRange l/dcVal/tokens u64/start u64/end
     let buf/u128Val/refs bufNew u128Val: u64:16.
     let u64/i /start.
@@ -192,6 +196,7 @@ pub v/l/u128Val/scanDcRefsInRange l/dcVal/tokens u64/start u64/end
 
 : Scans local declaration Dc IDs inside `tokens[start..end]` and
 : checks for StageR-only constructs -> `(locs, usesStager)`.
+: @dc l8590044058
 pub v/tup: l/u128Val b }/collectLocalDcsAndStagerFlag
         l/dcVal/tokens u64/start u64/end
     let buf/u128Val/locs bufNew u128Val: u64:8.
@@ -298,6 +303,7 @@ pub v/tup: l/u128Val b }/collectLocalDcsAndStagerFlag
     tupNew: bufFreeze /locs } /usesStager }.
 
 : Returns `true` iff `tokens[start..end]` contains `Dc 2577`.
+: @dc l8590044059
 v/b/tokensRawRangeHas2577 l/dcVal/tokens u64/start u64/end
     let u64/i /start.
     while lt /i /end
@@ -343,6 +349,7 @@ v/b/tokensRawRangeHas2577 l/dcVal/tokens u64/start u64/end
 
 : Returns `true` iff any declaration signature in `tokens[start..end]`
 : uses `buf/...` (`Dc 2577`).
+: @dc l8590044060
 pub v/b/tokensHasBufDc l/dcVal/tokens u64/start u64/end
     let u64/i skipAllComments /tokens /start.
     while lt /i /end
@@ -492,6 +499,7 @@ pub v/b/tokensHasBufDc l/dcVal/tokens u64/start u64/end
     false.
 
 : Strips `Dc 2206 .. Dc 2207` test blocks from one routine decl.
+: @dc l8590044061
 pub v/l/dcVal/stripRoutineTestBlocks l/dcVal/tokens
     const u64/n len /tokens.
     if or eq /n u64:0 } ne get /tokens u64:0 } /dcBeginRoutineDecl
@@ -540,6 +548,7 @@ pub v/l/dcVal/stripRoutineTestBlocks l/dcVal/tokens
 
 : Strips `Dc 2206 .. Dc 2207` test blocks from all routines in
 : `bodyTokens`.
+: @dc l8590044062
 pub v/l/dcVal/stripAllRoutineTestBlocks l/dcVal/bodyTokens
     const u64/n len /bodyTokens.
     let buf/dcVal/out bufNew dcVal: /n.
@@ -602,6 +611,7 @@ pub v/l/dcVal/stripAllRoutineTestBlocks l/dcVal/bodyTokens
 
 : Wraps an anonymous `Dc 2240 .. Dc 2241` routine value node into a
 : `Dc 2203 .. Dc 2204` top-level routine declaration.
+: @dc l8590044063
 pub v/l/dcVal/wrapRoutineValueNodeIf2240 dcVal/subj b/isPub
         l/u8/identBytes l/dcVal/rawTokens
     const l/dcVal/tokens stripLeadingComments /rawTokens.
@@ -630,6 +640,7 @@ pub v/l/dcVal/wrapRoutineValueNodeIf2240 dcVal/subj b/isPub
 
 : Flips visibility on a private non-`buf` declaration (`518 -> 517` or
 : `2199 -> 2200`).
+: @dc l8590044064
 pub v/l/dcVal/flipDeclTokensPub l/dcVal/tokens
     const u64/n len /tokens.
     if eq /n u64:0 } return /tokens.
@@ -657,6 +668,7 @@ pub v/l/dcVal/flipDeclTokensPub l/dcVal/tokens
     /tokens.
 
 : Deduplicates top-level `use` imports excluding `excludeNsKey`.
+: @dc l8590044065
 pub v/l/dcVal/extractTopUseItems l/dcVal/useTokens l/u8/excludeNsKey
     let buf/l/dcVal/seen bufNew l/dcVal: u64:4.
     let buf/dcVal/out bufNew dcVal: len /useTokens.
@@ -698,6 +710,7 @@ pub v/l/dcVal/extractTopUseItems l/dcVal/useTokens l/u8/excludeNsKey
     bufFreeze /out.
 
 : Wraps namespace, imports, and declarations into a synthetic module.
+: @dc l8590044066
 pub v/l/dcVal/buildSyntheticModuleTokens b/isStager b/hasNs
         l/l/u8/nsSegs l/dcVal/useToks l/dcVal/bodyToks
     let buf/dcVal/out
@@ -715,6 +728,7 @@ pub v/l/dcVal/buildSyntheticModuleTokens b/isStager b/hasNs
     bufFreeze /out.
 
 : Insertion-sorts `items` by `(catRank, subjId)`.
+: @dc l8590044067
 pub v/l/graphDeclItem/sortGraphDeclItems l/graphDeclItem/items
     const u64/n len /items.
     if le /n u64:1 } return /items.
@@ -741,6 +755,7 @@ pub v/l/graphDeclItem/sortGraphDeclItems l/graphDeclItem/items
     bufFreeze /arr.
 
 : Parses one `Dc 2192..2193` or `Dc 2221..2222` module at `pos`.
+: @dc l8590044068
 pub v/tup: b bundledMod u64 }/parseModuleAt l/dcVal/tokens u64/pos
         b/isCaller
     const bundledMod/bad emptyBundledMod.
@@ -834,6 +849,7 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dcVal/tokens u64/pos
     }.
 
 : Scans a caller StageL/StageR module stream -> `(ok, mods)`.
+: @dc l8590044069
 pub v/tup: b l/bundledMod }/parseCallerModuleStream l/dcVal/tokens
     let buf/bundledMod/mods bufNew bundledMod: u64:4.
     let u64/p u64:0.
@@ -854,6 +870,7 @@ pub v/tup: b l/bundledMod }/parseCallerModuleStream l/dcVal/tokens
 
 : Inspects a standalone top-level declaration header ->
 : `(isValid, wasPub, catRank)`.
+: @dc l8590044070
 v/tup: b b u8 }/inspectTopDeclMeta l/dcVal/tokens
     const u64/n len /tokens.
     const u64/i skipAllComments /tokens u64:0.
@@ -890,6 +907,7 @@ v/tup: b b u8 }/inspectTopDeclMeta l/dcVal/tokens
     tupNew: false false u8:2 }.
 
 : Unpacks a graph decomposition entry into `graphDeclItem` records.
+: @dc l8590044071
 pub v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dcVal/subj
         u128Val/sid l/dcVal/rawTokens b/wantStager b/needDialectFilter
     const l/dcVal/tokens stripLeadingComments /rawTokens.
@@ -965,6 +983,7 @@ pub v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dcVal/subj
     }.
 
 : Builds StageL 3 `(l/u8 -> l/u8)` `step` entry module (`Dc 2192`).
+: @dc l8590044072
 pub v/l/dcVal/buildStageLConverterEntryModule dcVal/routineDc
     let buf/dcVal/out bufNew dcVal: u64:28.
     bufPush /out /dcBeginModule.
@@ -990,6 +1009,7 @@ pub v/l/dcVal/buildStageLConverterEntryModule dcVal/routineDc
     bufFreeze /out.
 
 : Builds StageR 3 `(l/u8 -> l/u8)` `step` entry module (`Dc 2221`).
+: @dc l8590044073
 pub v/l/dcVal/buildStageRBytesEntryModule dcVal/routineDc
     let buf/dcVal/out bufNew dcVal: u64:28.
     bufPush /out /dcBeginStagerModule.
@@ -1015,6 +1035,7 @@ pub v/l/dcVal/buildStageRBytesEntryModule dcVal/routineDc
     bufFreeze /out.
 
 : Builds StageR 3 `(dcs -> dcs)` `step` entry module (`Dc 2221`).
+: @dc l8590044074
 pub v/l/dcVal/buildStageRDcsEntryModule dcVal/routineDc
     let buf/dcVal/out bufNew dcVal: u64:96.
     bufPush /out /dcBeginStagerModule.

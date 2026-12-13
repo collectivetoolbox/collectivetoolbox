@@ -7505,6 +7505,8 @@ mod transpiled {
         pub static sl_c_fmtStageL3ToWasm: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229904u64, 0u64));
         pub static sl_c_fmtStageR3ToStageL3: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229905u64, 0u64));
         pub static sl_c_fmtDcStringToStageR3: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229906u64, 0u64));
+        pub static sl_c_fmtBundleStage1ForWasm: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229907u64, 0u64));
+        pub static sl_c_fmtBundleStageRBootstrap: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229908u64, 0u64));
     }
     // Module namespace: std/dctf
     pub mod sl_mod_10_std_dctf {
@@ -12875,7 +12877,7 @@ mod transpiled {
         pub fn sl_fn_compileSl3SourceToDctf(sl_v_source: sl3_rt::SlList<u8>) -> sl3_rt::SlList<u8> {
             let sl_v_res: (bool, sl3_rt::SlList<u8>, sl3_rt::SlList<u8>) = sl_fn_tryCompileSl3SourceToDctf(sl_v_source.clone());
             if !(sl_v_res.0) {
-                panic!("explicit fault trap at 1:457834")
+                panic!("explicit fault trap at 1:458312")
             } else {
                 sl3_rt::clone_ref(&sl_v_res.1)
             }
@@ -17314,7 +17316,7 @@ mod transpiled {
         pub fn sl_fn_compileSr3SourceToDctf(sl_v_source: sl3_rt::SlList<u8>) -> sl3_rt::SlList<u8> {
             let sl_v_res: (bool, sl3_rt::SlList<u8>, sl3_rt::SlList<u8>) = sl_fn_tryCompileSr3SourceToDctf(sl_v_source.clone());
             if !(sl_v_res.0) {
-                panic!("explicit fault trap at 1:648346")
+                panic!("explicit fault trap at 1:648824")
             } else {
                 sl3_rt::clone_ref(&sl_v_res.1)
             }

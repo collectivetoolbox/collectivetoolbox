@@ -42,14 +42,17 @@ use std/bootstrap_bundler/namespace:
 }.
 
 : Map entry `(0=id, 1=modIdx)` recording which module owns a local Dc.
+: @dc l8590043929
 struct dcOwner: u128Val u64.
 
 : Returns `true` iff bundled module `m` defines `target`.
+: @dc l8590043942
 v/b/modDefinesAnyDc bundledMod/m u128Val/target
     listContainsU128 field /m u32:11 } /target.
 
 : Returns `true` iff `mods` already contains a StageL stratum for
 : `nsKey`.
+: @dc l8590043943
 v/b/hasSlStratumForNs l/bundledMod/mods l/u8/nsKey
     foreach bundledMod/m: /mods
         if and not field /m u32:0 } } eq field /m u32:7 } /nsKey
@@ -57,6 +60,7 @@ v/b/hasSlStratumForNs l/bundledMod/mods l/u8/nsKey
     false.
 
 : Builds the inter-module dependency adjacency list for `mods`.
+: @dc l8590043944
 pub v/l/l/u64/buildModDepAdj l/bundledMod/mods
     const u64/n len /mods.
     let buf/l/dcOwner/ownerBuckets bufNew l/dcOwner: u64:64.
@@ -139,6 +143,7 @@ pub v/l/l/u64/buildModDepAdj l/bundledMod/mods
     bufFreeze /adj.
 
 : Merges overlay modules `extras` into `base` module.
+: @dc l8590043945
 pub v/bundledMod/mergeBundledModGroup bundledMod/base
         l/bundledMod/extras
     let buf/graphDeclItem/itemsBuf
@@ -184,6 +189,7 @@ pub v/bundledMod/mergeBundledModGroup bundledMod/base
     }.
 
 : Renders sorted declaration items into a module body token list.
+: @dc l8590043946
 v/l/dcVal/renderDeclListBody l/graphDeclItem/items
         l/l/u128Val/extRefSet
     const l/graphDeclItem/sorted sortGraphDeclItems /items.
@@ -205,6 +211,7 @@ v/l/dcVal/renderDeclListBody l/graphDeclItem/items
 
 : Computes which private `$graph_dc_*` helpers in `depList` are
 : directly or transitively reached by `callerMods`.
+: @dc l8590043947
 v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
         l/l/u128Val/callerLocalSet l/bundledMod/depList
         l/l/u64/p1Adj
@@ -240,6 +247,7 @@ v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
 
 : Lists private helper indices reachable from anchor `ai` without
 : crossing other anchors.
+: @dc l8590043948
 v/l/u64/findAnchorReachableHelpers u64/ai u64/nd
         l/bundledMod/depList l/l/u64/p1Adj
     let buf/b/hSeen bufFill false /nd.
@@ -266,6 +274,7 @@ v/l/u64/findAnchorReachableHelpers u64/ai u64/nd
 
 : Phase 1: Absorbs private `$graph_dc_*` helpers that belong to a
 : unique same-dialect anchor module.
+: @dc l8590043949
 pub v/l/bundledMod/absorbPrivateGraphHelpers
         l/bundledMod/callerMods l/l/u128Val/callerLocalSet
         l/bundledMod/depList
@@ -327,6 +336,7 @@ pub v/l/bundledMod/absorbPrivateGraphHelpers
 
 : Computes the transitive reachability matrix (`pn x pn`) across
 : `postMods`.
+: @dc l8590043950
 v/l/l/b/computeModReachMatrix l/bundledMod/postMods
     const u64/pn len /postMods.
     const l/l/u64/p2Adj buildModDepAdj /postMods.
@@ -351,6 +361,7 @@ v/l/l/b/computeModReachMatrix l/bundledMod/postMods
 
 : Phase 2: Condenses strongly connected components on surviving
 : modules (`<= 1` real namespace per SCC).
+: @dc l8590043951
 pub v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
     const u64/noneIdx u64:18446744073709551615.
     const u64/pn len /postMods.
@@ -410,6 +421,7 @@ pub v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
 
 : Adds external symbol references from `m` (`refDcs \ localDcs`) into
 : `extRefSetIn`.
+: @dc l8590043952
 v/l/l/u128Val/recordModExternalRefs bundledMod/m
         l/l/u128Val/extRefSetIn
     let l/l/u128Val/extRefSet /extRefSetIn.
@@ -429,6 +441,7 @@ v/l/l/u128Val/recordModExternalRefs bundledMod/m
 
 : Returns `true` iff any module in `allMods[start..end]` has
 : `nsKey == ns`.
+: @dc l8590043953
 v/b/hasEarlierSameNsMod l/bundledMod/allMods u64/start u64/end
         l/u8/ns
     let u64/p /start.
@@ -439,6 +452,7 @@ v/b/hasEarlierSameNsMod l/bundledMod/allMods u64/start u64/end
 
 : Returns `true` iff caller module `i` should retain raw dependency
 : edge `e` during combined multi-module emission.
+: @dc l8590043954
 v/b/shouldKeepCallerModEmitEdge l/bundledMod/allMods u64/dCount
         u64/i l/u8/nsI l/u128Val/refsI u64/e
     if lt /e /i } return true.
@@ -454,6 +468,7 @@ v/b/shouldKeepCallerModEmitEdge l/bundledMod/allMods u64/dCount
 
 : Builds the combined dependency adjacency list across
 : `[depsList..., callerMods...]`.
+: @dc l8590043955
 v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
         l/bundledMod/allMods
     const u64/dCount len /depsList.
@@ -514,6 +529,7 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
 
 : Phases 3 & 4: Renders `finalMods` with external visibility promotion
 : and emits them in topological order with `callerTokens`.
+: @dc l8590043956
 pub v/l/dcVal/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         l/bundledMod/finalMods l/dcVal/callerTokens
     const u64/noneIdx u64:18446744073709551615.
@@ -594,6 +610,7 @@ pub v/l/dcVal/renderAndTopoEmitBundledMods l/bundledMod/callerMods
 
 : Bundles all transitive StageL/StageR dependencies ahead of
 : `callerTokens` -> `(cli, ok, payload)`.
+: @dc l8590043957
 pub v/tup: rawClient b l/dcVal }/bundleDcModuleDeps rawClient/cli
         l/dcVal/callerTokens b/allowStager
     const tup: b l/bundledMod }/cmRes

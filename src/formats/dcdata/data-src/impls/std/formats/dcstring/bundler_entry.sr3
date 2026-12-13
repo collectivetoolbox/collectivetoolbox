@@ -793,6 +793,7 @@ pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule
 
 : Strips an optional leading `Dc 1938 Dc 641 <pin>` prefix and pins
 : `cliIn` -> `(cli, ok, bodyOrErrTokens)`.
+: @dc l8590044080
 v/tup: capClient b l/dc }/extractOptionalPinForEntry capClient/cliIn
         l/dc/tokens
     const u64/n len /tokens.
@@ -835,6 +836,7 @@ v/tup: capClient b l/dc }/extractOptionalPinForEntry capClient/cliIn
             tupNew: field /pr u32:0 } true /rest }.
 
 : Bundles a caller StageL/StageR module stream `body` over `cliIn`.
+: @dc l8590044081
 v/l/dc/bundleCallerModuleTokens capClient/cliIn l/dc/body
     let capClient/cli /cliIn.
     const scanModRes/cm parseCallerModuleStream /body.
@@ -854,6 +856,7 @@ v/l/dc/bundleCallerModuleTokens capClient/cliIn l/dc/body
 
 : Synthesizes an entry module for `rDc` (`abiMode`: `0=auto`,
 : `1=bytes`, `2=dcs`) and bundles its transitive dependencies.
+: @dc l8590044082
 v/l/dc/bundleRoutineEntryTokens capClient/cliIn dc/rDc u8/abiMode
     const tup: capClient b u8 l/dc }/ir
         inspectStandaloneGraphRoutine /cliIn /rDc.
@@ -909,6 +912,7 @@ v/l/dc/bundleRoutineEntryTokens capClient/cliIn dc/rDc u8/abiMode
 
 : WASM-callable `(dcs -> dcs)` StageL 3 module bundler and Stage 0
 : `.WASM` operator KV-map prepender (`[1938 641 <pin>]? <sl3Mods>`).
+: @dc l8590044083
 pub v/dcs/bundleModuleForWasmConverterDcs dcs/entryDoc
     const tup: capClient b l/dc }/pr
         extractOptionalPinForEntry emptyClient } dcsToList /entryDoc.
@@ -925,6 +929,7 @@ pub v/dcs/bundleModuleForWasmConverterDcs dcs/entryDoc
 
 : WASM-callable `(dcs -> dcs)` transitive StageL/StageR module
 : dependency bundler (`[1938 641 <pin>]? [517|518]? <mods>`).
+: @dc l8590044084
 pub v/dcs/bundleModuleDepsDcs dcs/entryDoc
     test
         in conv dcs: l/dc: dc:2221 dc:316 dc:2222 }
@@ -950,6 +955,7 @@ pub v/dcs/bundleModuleDepsDcs dcs/entryDoc
 
 : WASM-callable `(dcs -> dcs)` standalone graph routine entry builder
 : and bundler (`[1938 641 <pin>]? [2576|264]? <routineDc>`).
+: @dc l8590044085
 pub v/dcs/bundleRoutineEntryForWasmDcs dcs/specDoc
     const tup: capClient b l/dc }/pr
         extractOptionalPinForEntry emptyClient } dcsToList /specDoc.

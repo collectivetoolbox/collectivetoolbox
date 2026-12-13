@@ -62,14 +62,17 @@ use std/bootstrap_bundler/scan:
 }.
 
 : Result of `loadNamespaceModules` `(0=cli, 1=ok, 2=mods, 3=errs)`.
+: @dc l8590043930
 pub struct loadNsRes: rawClient b l/bundledMod l/dcVal.
 
 : Result of `collectTransitiveDepMods`
 : `(0=cli, 1=ok, 2=depMods, 3=errs, 4=callerLocalSet)`.
+: @dc l8590043931
 pub struct transitiveDepsRes:
     rawClient b l/bundledMod l/dcVal l/l/u128Val.
 
 : Rebuilds one `bundledMod` for `(nsKey, segs, isSr)` from `rawItems`.
+: @dc l8590043995
 pub v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs
         b/isSr l/graphDeclItem/rawItems
     const l/graphDeclItem/sorted sortGraphDeclItems /rawItems.
@@ -95,6 +98,7 @@ pub v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs
 
 : Resolves one `Dc 646` context member `hasAId` into `(cli, tag:
 : 0=skip 1=ok 2=err, subj, sid, payload)`.
+: @dc l8590043996
 v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
         rawClient/cli u128Val/hasAId b/allowStager
     const dcVal/z dcNew u64:0 u64:0.
@@ -156,6 +160,7 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
 
 : Loads all graph-resident StageL/StageR modules for namespace `segs`
 : -> `(cli, ok, mods, errTokens)`.
+: @dc l8590043997
 pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
         rawClient/cli l/l/u8/segs b/allowStager
     const dcVal/z dcNew u64:0 u64:0.
@@ -242,6 +247,7 @@ pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
 
 : Resolves the declaring namespace path segments for `subj` ->
 : `(cli, ok, found, segs, errTokens)`.
+: @dc l8590043998
 pub v/tup: rawClient b b l/l/u8 l/dcVal }/resolveEntityNamespace
         rawClient/cli dcVal/subj
     const dcVal/z dcNew u64:0 u64:0.
@@ -297,6 +303,7 @@ pub v/tup: rawClient b b l/l/u8 l/dcVal }/resolveEntityNamespace
 
 : Resolves one referenced `refU` into either a namespace key or
 : synthetic `$graph_dc_*` modules.
+: @dc l8590043999
 pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
         rawClient/cli u128Val/refU b/allowStager
         l/l/u128Val/knownLocalSet
@@ -412,6 +419,7 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
 
 : Collects all transitive StageL/StageR namespace and synthetic Dc
 : dependencies for `callerMods`.
+: @dc l8590044000
 pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
         l/bundledMod/callerMods b/allowStager
     let rawClient/curCli /cli.
@@ -530,6 +538,7 @@ pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
 
 : Fixed-point propagates `isStager = true` across non-`hasBuf` graph
 : declarations that transitively reference a StageR declaration.
+: @dc l8590044001
 pub v/l/bundledMod/propagateTransitiveStagerDecls
         l/bundledMod/depList
     let l/l/u128Val/srSet emptyU128Set.
@@ -624,6 +633,7 @@ pub v/l/bundledMod/propagateTransitiveStagerDecls
 
 : Verifies that `std/dcs` exports both `decodeDcsDctf` and
 : `encodeDcsDctf` -> `(cli, ok, val, errTokens)`.
+: @dc l8590044002
 pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports
         rawClient/cliIn
     const dcVal/z dcNew u64:0 u64:0.
@@ -685,6 +695,7 @@ pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports
     tupNew: /cli true and /hasDec /hasEnc } l/dcVal: } }.
 
 : Skips an identifier (`Dc 270..271`) or atom Dc at `pos`.
+: @dc l8590044003
 v/tup: b u64 }/skipIdentOrAtomAt l/dcVal/tokens u64/pos
     const u64/p skipAllComments /tokens /pos.
     if ge /p len /tokens } } return tupNew: false /pos }.
@@ -696,6 +707,7 @@ v/tup: b u64 }/skipIdentOrAtomAt l/dcVal/tokens u64/pos
     tupNew: true field /st u32:2 } }.
 
 : Returns `true` iff `tokens[start..end]` equals `l/u8` (`2576 f203`).
+: @dc l8590044004
 v/b/sliceIsBytesType l/dcVal/tokens u64/start u64/end
     const dcVal/z dcNew u64:0 u64:0.
     and
@@ -705,6 +717,7 @@ v/b/sliceIsBytesType l/dcVal/tokens u64/start u64/end
             eq dcAtOr /tokens wrapAdd /start u64:1 } /z } /fmtU8.
 
 : Returns `true` iff `tokens[start..end]` equals `dcs` (`264`).
+: @dc l8590044005
 v/b/sliceIsDcsType l/dcVal/tokens u64/start u64/end
     and
         eq wrapSub /end /start } u64:1
@@ -712,6 +725,7 @@ v/b/sliceIsDcsType l/dcVal/tokens u64/start u64/end
 
 : Classifies `(r0..r1)` and `(p0..p1)` with `usesSr` into `u8`
 : (`0=none, 1=SlBytes, 2=SrBytes, 3=SlDcs, 4=SrDcs`).
+: @dc l8590044006
 v/u8/classifyRoutineSig l/dcVal/toks u64/r0 u64/r1 u64/p0 u64/p1
         b/usesSr
     if
@@ -725,6 +739,7 @@ v/u8/classifyRoutineSig l/dcVal/toks u64/r0 u64/r1 u64/p0 u64/p1
 
 : Checks whether `tokens` directly or transitively uses StageR-only
 : constructs or declarations in `cli` -> `(cli, ok, val, errTokens)`.
+: @dc l8590044007
 pub v/tup: rawClient b b l/dcVal }/graphTokensUseStager
         rawClient/cliIn l/dcVal/tokens
     let rawClient/cli /cliIn.
@@ -770,6 +785,7 @@ pub v/tup: rawClient b b l/dcVal }/graphTokensUseStager
 
 : Checks symmetric `Dc 585` (`Equivalent representations`) edges
 : between `a` and `b`.
+: @dc l8590044008
 v/tup: rawClient b b l/dcVal }/dcIsEquiv585 rawClient/cliIn dcVal/a
         dcVal/b
     if eq /a /b } return tupNew: /cliIn true true l/dcVal: } }.
@@ -821,6 +837,7 @@ v/tup: rawClient b b l/dcVal }/dcIsEquiv585 rawClient/cliIn dcVal/a
 
 : Checks whether `routineDc` has public visibility as a `Dc 2240`
 : value-node routine.
+: @dc l8590044009
 v/tup: rawClient b b l/dcVal }/isRoutine2240Public rawClient/cliIn
         dcVal/routineDc
     let rawClient/cli /cliIn.
@@ -856,6 +873,7 @@ v/tup: rawClient b b l/dcVal }/isRoutine2240Public rawClient/cliIn
     tupNew: /cli true false l/dcVal: } }.
 
 : Inspects a `Dc 2240..2241` routine value node for `routineDc`.
+: @dc l8590044010
 v/tup: rawClient b u8 l/dcVal }/inspectRoutine2240 rawClient/cliIn
         dcVal/routineDc l/dcVal/stripped
     const dcVal/z dcNew u64:0 u64:0.
@@ -900,6 +918,7 @@ v/tup: rawClient b u8 l/dcVal }/inspectRoutine2240 rawClient/cliIn
 : Inspects `routineDc` in `cli` -> `(cli, ok, kind, errs)` where
 : `kind` is `0=none, 1=StageLBytes, 2=StageRBytes, 3=StageLDcs,
 : 4=StageRDcs`.
+: @dc l8590044011
 pub v/tup: rawClient b u8 l/dcVal }/inspectStandaloneGraphRoutine
         rawClient/cliIn dcVal/routineDc
     const dcVal/z dcNew u64:0 u64:0.

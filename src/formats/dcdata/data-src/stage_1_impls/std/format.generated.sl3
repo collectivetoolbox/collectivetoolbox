@@ -3082,3 +3082,16 @@ pub dcVal/fmtStageR3ToStageL3 structNew dcVal: u64:2229905 u64:0 }.
 : 2221..Dc 2222). (Dc f1682).
 : @dc l8590035929
 pub dcVal/fmtDcStringToStageR3 structNew dcVal: u64:2229906 u64:0 }.
+
+: Stage 0 bootstrap bundler resolving transitive pure Stage 1 StageL 3
+: module dependencies and prepending the Stage 0 WASM operator map (Dc
+: 559..Dc 560) over Dc 1961. (Dc f1683).
+: @dc l8590044078
+pub dcVal/fmtBundleStage1ForWasm structNew dcVal: u64:2229907 u64:0 }.
+
+: Stage 1 bootstrap bundler resolving transitive StageL 3 and StageR 3
+: module dependencies and routine entry adapters over Dc 1961 until
+: the primary StageR 3 bundler is live. (Dc f1684).
+: @dc l8590044079
+pub dcVal/fmtBundleStageRBootstrap
+    structNew dcVal: u64:2229908 u64:0 }.

@@ -1441,6 +1441,10 @@ pub enum FormatId {
     StageR3ToStageL3,
     /// Dc string to StageR 3 Dcs (Short 1682, Category: transformation)
     DcStringToStageR3,
+    /// Bundle Stage 1 Dcs for WASM (Short 1683, Category: transformation)
+    BundleStage1ForWasm,
+    /// Bundle StageR bootstrap Dcs (Short 1684, Category: transformation)
+    BundleStageRBootstrap,
 }
 
 impl FormatId {
@@ -2108,7 +2112,9 @@ impl FormatId {
             | Self::AddSystemGraphMostRecent
             | Self::StageL3ToWasm
             | Self::StageR3ToStageL3
-            | Self::DcStringToStageR3 => FormatCategory::Transformation,
+            | Self::DcStringToStageR3
+            | Self::BundleStage1ForWasm
+            | Self::BundleStageRBootstrap => FormatCategory::Transformation,
             Self::DcBasenb
             | Self::DcBasenbFragment
             | Self::Csur
@@ -2817,6 +2823,8 @@ impl FormatId {
             "stagel3towasm" | "stage_l3_to_wasm" | "stagel3_to_wasm" => Some(Self::StageL3ToWasm),
             "stager3tostagel3" | "stage_r3_to_stage_l3" | "stager3_to_stagel3" => Some(Self::StageR3ToStageL3),
             "dcstringtostager3" | "dc_string_to_stage_r3" | "dc_string_to_stager3" => Some(Self::DcStringToStageR3),
+            "bundlestage1forwasm" | "bundle_stage1_for_wasm" => Some(Self::BundleStage1ForWasm),
+            "bundlestagerbootstrap" | "bundle_stage_rbootstrap" | "bundle_stager_bootstrap" => Some(Self::BundleStageRBootstrap),
             _ => None,
         }
     }
@@ -3505,6 +3513,8 @@ impl FormatId {
             Self::StageL3ToWasm => "StageL3ToWasm",
             Self::StageR3ToStageL3 => "StageR3ToStageL3",
             Self::DcStringToStageR3 => "DcStringToStageR3",
+            Self::BundleStage1ForWasm => "BundleStage1ForWasm",
+            Self::BundleStageRBootstrap => "BundleStageRBootstrap",
         }
     }
 
@@ -4411,6 +4421,8 @@ impl FormatId {
             Self::StageL3ToWasm => "f1680",
             Self::StageR3ToStageL3 => "f1681",
             Self::DcStringToStageR3 => "f1682",
+            Self::BundleStage1ForWasm => "f1683",
+            Self::BundleStageRBootstrap => "f1684",
         }
     }
 
@@ -5099,6 +5111,8 @@ impl FormatId {
             "f1680" => Some(Self::StageL3ToWasm),
             "f1681" => Some(Self::StageR3ToStageL3),
             "f1682" => Some(Self::DcStringToStageR3),
+            "f1683" => Some(Self::BundleStage1ForWasm),
+            "f1684" => Some(Self::BundleStageRBootstrap),
             _ => None,
         }
     }
@@ -5787,6 +5801,8 @@ impl FormatId {
             Self::StageL3ToWasm => Some(2229904_u128),
             Self::StageR3ToStageL3 => Some(2229905_u128),
             Self::DcStringToStageR3 => Some(2229906_u128),
+            Self::BundleStage1ForWasm => Some(2229907_u128),
+            Self::BundleStageRBootstrap => Some(2229908_u128),
         }
     }
 
@@ -6487,6 +6503,8 @@ impl FormatId {
             2229904_u128 => Some(Self::StageL3ToWasm),
             2229905_u128 => Some(Self::StageR3ToStageL3),
             2229906_u128 => Some(Self::DcStringToStageR3),
+            2229907_u128 => Some(Self::BundleStage1ForWasm),
+            2229908_u128 => Some(Self::BundleStageRBootstrap),
             _ => None,
         }
     }
@@ -7852,3 +7870,7 @@ pub const DC_STAGE_L3_TO_WASM: DcChar = DcChar::from_format(1680);
 pub const DC_STAGE_R3_TO_STAGE_L3: DcChar = DcChar::from_format(1681);
 /// DcChar constant for Format `DcStringToStageR3` (Short f1682, Category: transformation): Dc string to StageR 3 Dcs
 pub const DC_DC_STRING_TO_STAGE_R3: DcChar = DcChar::from_format(1682);
+/// DcChar constant for Format `BundleStage1ForWasm` (Short f1683, Category: transformation): Bundle Stage 1 Dcs for WASM
+pub const DC_BUNDLE_STAGE1_FOR_WASM: DcChar = DcChar::from_format(1683);
+/// DcChar constant for Format `BundleStageRBootstrap` (Short f1684, Category: transformation): Bundle StageR bootstrap Dcs
+pub const DC_BUNDLE_STAGE_RBOOTSTRAP: DcChar = DcChar::from_format(1684);

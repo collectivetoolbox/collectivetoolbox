@@ -5749,6 +5749,8 @@ mod transpiled {
         pub static sl_c_fmtStageL3ToWasm: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229904u64, 0u64));
         pub static sl_c_fmtStageR3ToStageL3: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229905u64, 0u64));
         pub static sl_c_fmtDcStringToStageR3: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229906u64, 0u64));
+        pub static sl_c_fmtBundleStage1ForWasm: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229907u64, 0u64));
+        pub static sl_c_fmtBundleStageRBootstrap: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(2229908u64, 0u64));
     }
     // Module namespace: std/dctf
     pub mod sl_mod_10_std_dctf {

@@ -232,12 +232,14 @@ pub v/capCallRes/bundleTokenModuleDeps capClient/cli l/dc/callerTokens
     bundleDcModuleDeps /cli /callerTokens /allowStager.
 
 : Returns `true` iff every character in `doc` is a Unicode scalar Dc.
+: @dc l8590044086
 v/b/allCharsAreUnicode dcs/doc
     foreach dc/ch: dcsToList /doc
         if not dcIsUnicode /ch } } return false.
     true.
 
 : Converts `l/u128` raw Dc IDs into `l/dc`.
+: @dc l8590044087
 v/l/dc/u128ListToDcs l/u128/ids
     let buf/dc/out bufNew dc: len /ids.
     foreach u128/id: /ids
@@ -249,6 +251,7 @@ v/l/dc/u128ListToDcs l/u128/ids
 : active System graph, validates and desugars overloaded operators,
 : and encodes the caller module into canonical StageL 3 Token Dcs (or
 : `Dc 552..Dc 553` error record on failure).
+: @dc l8590044088
 pub v/dcs/compileSl3DocToDcTokens dcs/sourceDoc
     if not allCharsAreUnicode /sourceDoc
         return
@@ -314,6 +317,7 @@ pub v/dcs/compileSl3DocToDcTokens dcs/sourceDoc
 : parses Unicode `sourceDoc`, encodes canonical StageR 3 Token Dcs,
 : and verifies transitive dependency bundling against the active
 : System graph (returning `Dc 552..Dc 553` error record on failure).
+: @dc l8590044089
 pub v/dcs/compileSr3DocToDcTokens dcs/sourceDoc
     if not allCharsAreUnicode /sourceDoc
         return

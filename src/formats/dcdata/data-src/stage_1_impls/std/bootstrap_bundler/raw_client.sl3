@@ -52,27 +52,34 @@ use std/bootstrap_bundler/framing:
 }.
 
 : Raw unfolded System-block graph node `(0=nodeId, 1=verbatimTokens)`.
+: @dc l8590043932
 pub struct rawNodeRec: u128Val l/dcVal.
 
 : Cached raw capability request/response `(0=reqHash, 1=req, 2=resp)`.
+: @dc l8590043933
 pub struct rawEntry: u64 l/dcVal l/dcVal.
 
 : Memoized active-node status `(0=nodeId, 1=state: 1=act, 2=inact,
 : 3=inProgress)`.
+: @dc l8590043934
 pub struct activeMemoEntry: u128Val u8.
 
 : Active 3-atom statement `(0=stmtId, 1=verb, 2=subj, 3=obj)`.
+: @dc l8590043935
 pub struct tripleRec: u128Val dcVal dcVal dcVal.
 
 : Active reified property `(0=hasAId, 1=val)`.
+: @dc l8590043936
 pub struct propEntry: u128Val dcVal.
 
 : Memoized raw graph client `(0=buckets, 1=activeBuckets,
 : 2=hasWatermark, 3=watermark, 4=hasPinOverride, 5=pinOverride)`.
+: @dc l8590043937
 pub struct rawClient:
     l/l/rawEntry l/l/activeMemoEntry b u128Val b u128Val.
 
 : Allocates 64 empty `activeMemoEntry` buckets.
+: @dc l8590044012
 pub v/l/l/activeMemoEntry/emptyActiveBuckets
     const l/activeMemoEntry/eb l/activeMemoEntry: }.
     let buf/l/activeMemoEntry/bs bufNew l/activeMemoEntry: u64:64.
@@ -83,6 +90,7 @@ pub v/l/l/activeMemoEntry/emptyActiveBuckets
     bufFreeze /bs.
 
 : Constructs an empty 64-bucket memoized `rawClient`.
+: @dc l8590044013
 pub v/rawClient/emptyRawClient
     const l/rawEntry/eb l/rawEntry: }.
     let buf/l/rawEntry/bs bufNew l/rawEntry: u64:64.
@@ -98,6 +106,7 @@ pub v/rawClient/emptyRawClient
     }.
 
 : Looks up `nodeId` in `cli`'s active-status memo (`0` = miss).
+: @dc l8590044014
 v/u8/lookupActiveMemo rawClient/cli u128Val/nodeId
     const u64/bIdx bitAnd u128Lo /nodeId } u64:63.
     foreach activeMemoEntry/e: get field /cli u32:1 } /bIdx
@@ -105,6 +114,7 @@ v/u8/lookupActiveMemo rawClient/cli u128Val/nodeId
     u8:0.
 
 : Updates `nodeId` -> `state` in `cli`'s active-status memo.
+: @dc l8590044015
 v/rawClient/putActiveMemo rawClient/cli u128Val/nodeId u8/state
     const l/l/activeMemoEntry/buckets field /cli u32:1.
     const u64/bIdx bitAnd u128Lo /nodeId } u64:63.
@@ -128,6 +138,7 @@ v/rawClient/putActiveMemo rawClient/cli u128Val/nodeId u8/state
 : Appends raw `[atom_dc]` `ch` onto `prefix`, escaping `203`, `255`,
 : `616` (and `311` / `312` when `quoteListDelims` is true) with
 : `Dc 255`.
+: @dc l8590044016
 pub v/l/dcVal/pushRawAtom l/dcVal/prefix dcVal/ch b/quoteListDelims
     let buf/dcVal/out bufNew dcVal: add len /prefix } u64:3.
     bufExtend /out /prefix.
@@ -148,6 +159,7 @@ pub v/l/dcVal/pushRawAtom l/dcVal/prefix dcVal/ch b/quoteListDelims
 
 : Consumes one raw `[atom_dc]` at `pos` -> `(ok, ch, escaped,
 : nextPos)`.
+: @dc l8590044017
 pub v/tup: b dcVal b u64 }/consumeRawAtom l/dcVal/tokens u64/pos
     const dcVal/z dcNew u64:0 u64:0.
     const u64/n len /tokens.
@@ -169,6 +181,7 @@ pub v/tup: b dcVal b u64 }/consumeRawAtom l/dcVal/tokens u64/pos
 
 : Looks up a cached raw capability response in `buckets` ->
 : `(hit, resp)`.
+: @dc l8590044018
 v/tup: b l/dcVal }/lookupRawCache l/l/rawEntry/buckets u64/reqHash
         l/dcVal/req
     const u64/bIdx bitAnd /reqHash u64:63.
@@ -181,6 +194,7 @@ v/tup: b l/dcVal }/lookupRawCache l/l/rawEntry/buckets u64/reqHash
     tupNew: false l/dcVal: } }.
 
 : Inserts `(reqHash, req, resp)` into `buckets`.
+: @dc l8590044019
 v/l/l/rawEntry/insertRawCache l/l/rawEntry/buckets u64/reqHash
         l/dcVal/req l/dcVal/resp
     const u64/bIdx bitAnd /reqHash u64:63.
@@ -195,6 +209,7 @@ v/l/l/rawEntry/insertRawCache l/l/rawEntry/buckets u64/reqHash
 
 : Prefixes `req` with `Dc 1938 Dc 641 <pinOverride>` when `cli` is
 : pinned.
+: @dc l8590044020
 v/l/dcVal/wrapRawReqWithPin rawClient/cli l/dcVal/req
     if not field /cli u32:4 } } return /req.
     const l/dcVal/head
@@ -209,6 +224,7 @@ v/l/dcVal/wrapRawReqWithPin rawClient/cli l/dcVal/req
 
 : Executes a raw capability request through `cli`'s 64-bucket cache ->
 : `(cli, ok, payload)`.
+: @dc l8590044021
 pub v/tup: rawClient b l/dcVal }/rawCallCached rawClient/cli
         l/dcVal/req
     const l/dcVal/effReq wrapRawReqWithPin /cli /req.
@@ -247,6 +263,7 @@ pub v/tup: rawClient b l/dcVal }/rawCallCached rawClient/cli
 
 : Queries the raw System-block snapshot watermark `<= active pin` ->
 : `(cli, ok, hasWm, wm, errTokens)`.
+: @dc l8590044022
 pub v/tup: rawClient b b u128Val l/dcVal }/rawQueryWatermark
         rawClient/cli
     if field /cli u32:2
@@ -289,6 +306,7 @@ pub v/tup: rawClient b b u128Val l/dcVal }/rawQueryWatermark
 
 : Narrows `cliIn` monotonically to System-region snapshot `pinId` ->
 : `(cli, ok, errTokens)`.
+: @dc l8590044023
 pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
         u128Val/pinId
     if not isSysRegionId /pinId
@@ -330,6 +348,7 @@ pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
 
 : Queries verbatim unfolded tokens of raw System-block node `nodeId`
 : -> `(cli, tag: 0=absent 1=present 2=err, payload)`.
+: @dc l8590044024
 pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
         u128Val/nodeId
     const l/dcVal/head
@@ -370,6 +389,7 @@ pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
 
 : Queries all raw node IDs `<= watermark` whose verbatim tokens equal
 : `targetTokens` -> `(cli, ok, ids, errTokens)`.
+: @dc l8590044025
 pub v/tup: rawClient b l/u128Val l/dcVal }/rawQueryNodesByExactTokens
         rawClient/cli l/dcVal/targetTokens
     if eq len /targetTokens } u64:0
@@ -423,6 +443,7 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/rawQueryNodesByExactTokens
 
 : Queries one cursor-paginated page (`<= limit` items, `id > afterId`)
 : of raw nodes containing every token in `requiredTokens`.
+: @dc l8590044026
 v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
         rawClient/cli b/hasAfter u128Val/afterId u64/limit
         l/dcVal/requiredTokens
@@ -516,6 +537,7 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
 
 : Iterates all cursor-paginated raw posting pages (`1024` per page)
 : matching `requiredTokens`.
+: @dc l8590044027
 pub v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryAllPostings
         rawClient/cli l/dcVal/requiredTokens
     const u64/pageSize u64:1024.
@@ -544,6 +566,7 @@ pub v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryAllPostings
 
 : Parses `tokens` as `<unescaped_verb> <subj> <obj>` ->
 : `(ok, verb, subj, obj)`.
+: @dc l8590044028
 pub v/tup: b dcVal dcVal dcVal }/parseDirectStmt l/dcVal/tokens
     const dcVal/z dcNew u64:0 u64:0.
     const tup: b dcVal b u64 }/vSt consumeRawAtom /tokens u64:0.
@@ -568,6 +591,7 @@ pub v/tup: b dcVal dcVal dcVal }/parseDirectStmt l/dcVal/tokens
 
 : Returns `true` iff `tokens` is a direct or `Dc 638` `Dc 584`
 : statement.
+: @dc l8590044029
 v/b/tokensAreHasAStmt l/dcVal/tokens
     const tup: b dcVal dcVal dcVal }/ds parseDirectStmt /tokens.
     if field /ds u32:0 } return eq field /ds u32:1 } /dcHasA.
@@ -582,6 +606,7 @@ v/b/tokensAreHasAStmt l/dcVal/tokens
 
 : Evaluates active status of `nodeId` at `cli`'s snapshot watermark ->
 : `(cli, ok, isActive, errTokens)`.
+: @dc l8590044030
 pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
         u128Val/nodeId
     const u8/memo lookupActiveMemo /cli /nodeId.
@@ -689,6 +714,7 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
 
 : Queries active raw tokens of `nodeId` -> `(cli, tag: 0/1/2,
 : payload)`.
+: @dc l8590044031
 pub v/tup: rawClient u8 l/dcVal }/queryActiveNodeRaw rawClient/cli
         u128Val/nodeId
     const tup: rawClient b b l/dcVal }/act isNodeActive /cli /nodeId.
@@ -701,6 +727,7 @@ pub v/tup: rawClient u8 l/dcVal }/queryActiveNodeRaw rawClient/cli
 
 : Queries active exact-token matching node IDs ->
 : `(cli, ok, ids, errTokens)`.
+: @dc l8590044032
 pub v/tup: rawClient b l/u128Val l/dcVal }/queryActiveExactTokens
         rawClient/cli l/dcVal/targetTokens
     const tup: rawClient b l/u128Val l/dcVal }/rawIds
@@ -721,6 +748,7 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/queryActiveExactTokens
     tupNew: /curCli true bufFreeze /out } l/dcVal: } }.
 
 : Queries active direct 3-atom triples matching `(verb, subj?, obj?)`.
+: @dc l8590044033
 pub v/tup: rawClient b l/tripleRec l/dcVal }/queryActiveTriples
         rawClient/cli dcVal/verb b/hasSubj dcVal/subj b/hasObj
         dcVal/obj
@@ -767,6 +795,7 @@ pub v/tup: rawClient b l/tripleRec l/dcVal }/queryActiveTriples
 
 : Queries active reified properties (`584 subj propDc` -> `610 hasAId
 : val`).
+: @dc l8590044034
 pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
         rawClient/cli dcVal/subj dcVal/propDc
     const dcVal/z dcNew u64:0 u64:0.
@@ -801,6 +830,7 @@ pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
 
 : Returns `(cli, ok, hasCtx, errTokens)` checking any active `Dc 646`
 : context qualifier on `hasAId`.
+: @dc l8590044035
 pub v/tup: rawClient b b l/dcVal }/hasAnyContextQualifier
         rawClient/cli u128Val/hasAId
     const tup: rawClient b l/tripleRec l/dcVal }/cq

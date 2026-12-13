@@ -61,6 +61,7 @@ use std/format:
 }.
 
 : Safe `dcVal` lookup returning `fallback` when `idx >= len(xs)`.
+: @dc l8590043958
 pub v/dcVal/dcAtOr l/dcVal/xs u64/idx dcVal/fallback
     test
         in
@@ -73,6 +74,7 @@ pub v/dcVal/dcAtOr l/dcVal/xs u64/idx dcVal/fallback
     if lt /idx len /xs } } get /xs /idx } /fallback.
 
 : Safe `u8` lookup returning `fallback` when `idx >= len(xs)`.
+: @dc l8590043959
 pub v/u8/u8AtOr l/u8/xs u64/idx u8/fallback
     test
         in b"ab" u64:1 u8:0
@@ -82,6 +84,7 @@ pub v/u8/u8AtOr l/u8/xs u64/idx u8/fallback
     if lt /idx len /xs } } get /xs /idx } /fallback.
 
 : Converts ASCII/Latin-1 bytes into Unicode `l/dcVal`.
+: @dc l8590043960
 pub v/l/dcVal/u8sToUnicodeDcs l/u8/bs
     test
         in b"Az"
@@ -100,6 +103,7 @@ pub v/l/dcVal/u8sToUnicodeDcs l/u8/bs
 
 : Returns `true` iff `id` lies in the System-block Long Dc range
 : (`8_589_934_592 ..= 17_179_869_183`).
+: @dc l8590043961
 pub v/b/isSysRegionId u128Val/id
     test
         in structNew u128Val: u64:8589934592 u64:0 }
@@ -113,10 +117,12 @@ pub v/b/isSysRegionId u128Val/id
             le field /id u32:0 } u64:17179869183.
 
 : Returns `true` iff `c` lies in the System-block Long Dc range.
+: @dc l8590043962
 pub v/b/isSysRegionDc dcVal/c
     isSysRegionId dcToU128Raw /c.
 
 : Computes 64-bit FNV-1a hash over `l/dcVal`.
+: @dc l8590043963
 pub v/u64/hashDcList l/dcVal/xs
     let u64/h u64:14695981039346656037.
     foreach dcVal/c: /xs
@@ -125,6 +131,7 @@ pub v/u64/hashDcList l/dcVal/xs
     bitXor /h shr /h u32:32.
 
 : Computes a 6-bit bucket index (`0..=63`) for `id`.
+: @dc l8590043964
 pub v/u64/u128Bucket64 u128Val/id
     const u64/lo u128Lo /id.
     bitAnd
@@ -132,6 +139,7 @@ pub v/u64/u128Bucket64 u128Val/id
         u64:63.
 
 : Allocates an empty 64-bucket `u128Val` hash set.
+: @dc l8590043965
 pub v/l/l/u128Val/emptyU128Set
     const l/u128Val/eb l/u128Val: }.
     let buf/l/u128Val/out bufNew l/u128Val: u64:64.
@@ -142,21 +150,25 @@ pub v/l/l/u128Val/emptyU128Set
     bufFreeze /out.
 
 : Returns `true` iff `xs` contains `target`.
+: @dc l8590043966
 pub v/b/listContainsU128 l/u128Val/xs u128Val/target
     foreach u128Val/x: /xs
         if eq /x /target } return true.
     false.
 
 : Appends `target` to `xs` if not already present.
+: @dc l8590043967
 pub v/l/u128Val/appendUniqueU128 l/u128Val/xs u128Val/target
     if listContainsU128 /xs /target } return /xs.
     concat /xs l/u128Val: /target }.
 
 : Checks membership of `id` in 64-bucket `setBuckets`.
+: @dc l8590043968
 pub v/b/u128SetContains l/l/u128Val/setBuckets u128Val/id
     listContainsU128 get /setBuckets u128Bucket64 /id } } /id.
 
 : Inserts `id` into 64-bucket `setBuckets`.
+: @dc l8590043969
 pub v/l/l/u128Val/u128SetInsert l/l/u128Val/setBuckets u128Val/id
     if u128SetContains /setBuckets /id } return /setBuckets.
     const u64/bIdx u128Bucket64 /id.
@@ -170,17 +182,20 @@ pub v/l/l/u128Val/u128SetInsert l/l/u128Val/setBuckets u128Val/id
     bufFreeze /out.
 
 : Returns `true` iff `xs` contains byte sequence `cand`.
+: @dc l8590043970
 pub v/b/listContainsU8Seq l/l/u8/xs l/u8/cand
     foreach l/u8/x: /xs
         if eq /x /cand } return true.
     false.
 
 : Appends `cand` to `xs` if not already present.
+: @dc l8590043971
 pub v/l/l/u8/appendUniqueU8Seq l/l/u8/xs l/u8/cand
     if listContainsU8Seq /xs /cand } return /xs.
     concat /xs l/l/u8: /cand }.
 
 : Formats `u128Val` as decimal ASCII bytes.
+: @dc l8590043972
 v/l/u8/formatDecimalU128 u128Val/v
     if eq /v /u128Zero } return b"0".
     const u128Val/ten u128FromU64 u64:10.
@@ -201,6 +216,7 @@ v/l/u8/formatDecimalU128 u128Val/v
 
 : Formats `c` as canonical ASCII Dc shorthand (`l<id>`, `f<id>`,
 : `<short>`, `u<cp>`).
+: @dc l8590043973
 pub v/l/u8/formatDcShorthandAscii dcVal/c
     test
         in structNew dcVal: u64:2229905 u64:0 }
@@ -222,6 +238,7 @@ pub v/l/u8/formatDcShorthandAscii dcVal/c
     concat b"u" formatDecimalU128 /u.
 
 : Returns `true` iff `ident` is a valid ASCII routine identifier.
+: @dc l8590043974
 pub v/b/isValidRoutineIdentAscii l/u8/ident
     test
         in b"foo_1"
@@ -248,6 +265,7 @@ pub v/b/isValidRoutineIdentAscii l/u8/ident
     true.
 
 : Constructs a `Dc 552 .. Dc 553` error record from ASCII `msg`.
+: @dc l8590043975
 pub v/l/dcVal/errRecord l/u8/msg
     const l/dcVal/chars u8sToUnicodeDcs /msg.
     let buf/dcVal/out bufNew dcVal: add len /chars } u64:4.
@@ -260,11 +278,13 @@ pub v/l/dcVal/errRecord l/u8/msg
     bufFreeze /out.
 
 : Returns `true` iff `tokens` opens with `Dc 552`.
+: @dc l8590043976
 pub v/b/isErrorRecord l/dcVal/tokens
     if lt len /tokens } u64:2 } return false.
     eq get /tokens u64:0 } /dcBeginErrorRecord.
 
 : Advances past a `Dc 255` or `Dc 2239` atom escape at `pos`.
+: @dc l8590043977
 pub v/u64/skipEscapedAtomAt l/dcVal/tokens u64/pos u64/limit
     const u32/sid dcShortId dcAtOr /tokens /pos dcNew u64:0 u64:0.
     const u64/p1 wrapAdd /pos u64:1.
@@ -285,6 +305,7 @@ pub v/u64/skipEscapedAtomAt l/dcVal/tokens u64/pos u64/limit
     if gt /nx /limit } /limit /nx.
 
 : Skips consecutive single-line and block comment frames from `pos`.
+: @dc l8590043978
 pub v/u64/skipAllComments l/dcVal/tokens u64/pos
     const u64/n len /tokens.
     let u64/i /pos.
@@ -321,12 +342,14 @@ pub v/u64/skipAllComments l/dcVal/tokens u64/pos
     /i.
 
 : Strips leading comment frames from `tokens`.
+: @dc l8590043979
 pub v/l/dcVal/stripLeadingComments l/dcVal/tokens
     const u64/p skipAllComments /tokens u64:0.
     if eq /p u64:0 } return /tokens.
     slice /tokens /p len /tokens.
 
 : Advances from `pos + 1` past the first unescaped `closeSid`.
+: @dc l8590043980
 v/u64/skipUnescapedUntilShort l/dcVal/tokens u64/pos u32/closeSid
     const u64/n len /tokens.
     let u64/i add /pos u64:1.
@@ -343,6 +366,7 @@ v/u64/skipUnescapedUntilShort l/dcVal/tokens u64/pos u32/closeSid
     /i.
 
 : Skips a balanced `openTok .. closeTok` frame starting at `pos`.
+: @dc l8590043981
 pub v/u64/skipBalancedFrame l/dcVal/tokens u64/pos dcVal/openTok
         dcVal/closeTok
     const u64/n len /tokens.
@@ -403,6 +427,7 @@ pub v/u64/skipBalancedFrame l/dcVal/tokens u64/pos dcVal/openTok
     /i.
 
 : Reads `[255 | 2239 255?]? <atom>` at `pos` -> `(ok, val, nextPos)`.
+: @dc l8590043982
 pub v/tup: b u128Val u64 }/readTokAtom l/dcVal/tokens u64/pos
     const dcVal/z dcNew u64:0 u64:0.
     const u64/n len /tokens.
@@ -434,6 +459,7 @@ pub v/tup: b u128Val u64 }/readTokAtom l/dcVal/tokens u64/pos
     tupNew: true dcToU128Raw /tok } add /pos u64:1 } }.
 
 : Reads optional atom (`Dc 316` -> `(true, false, 0, pos+1)`).
+: @dc l8590043983
 pub v/tup: b b u128Val u64 }/readTokOptAtom l/dcVal/tokens u64/pos
     if
         and
@@ -446,6 +472,7 @@ pub v/tup: b b u128Val u64 }/readTokOptAtom l/dcVal/tokens u64/pos
     tupNew: true true field /r u32:1 } field /r u32:2 } }.
 
 : Skips a Token-Dc type expression starting at `pos`.
+: @dc l8590043984
 pub v/u64/skipTokenDcType l/dcVal/tokens u64/pos
     const u64/n len /tokens.
     let u64/i /pos.
@@ -499,10 +526,12 @@ pub v/u64/skipTokenDcType l/dcVal/tokens u64/pos
     /i.
 
 : Joins namespace segments with `'/'`.
+: @dc l8590043985
 pub v/l/u8/joinNsSegs l/l/u8/segs
     implode b"//" /segs.
 
 : Splits slash-delimited ASCII `nsKey` into non-empty segments.
+: @dc l8590043986
 pub v/l/l/u8/splitNsKey l/u8/nsKey
     const u64/n len /nsKey.
     let buf/l/u8/out bufNew l/u8: u64:4.
@@ -517,6 +546,7 @@ pub v/l/l/u8/splitNsKey l/u8/nsKey
     bufFreeze /out.
 
 : Reads `Dc 511 f229 ... Dc 512` FilePath segments at `pos`.
+: @dc l8590043987
 pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dcVal/tokens u64/pos
     const dcVal/z dcNew u64:0 u64:0.
     const u64/n len /tokens.
@@ -611,6 +641,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dcVal/tokens u64/pos
     tupNew: true /frozen add /p u64:1 } }.
 
 : Encodes `segs` into `Dc 511 f229` FilePath tokens.
+: @dc l8590043988
 pub v/l/dcVal/encodeFilePathVariant l/l/u8/segs
         l/u128Val/internedSegIds u8/segMode u8/hdrMode
     let buf/dcVal/out bufNew dcVal: u64:32.
@@ -651,6 +682,7 @@ pub v/l/dcVal/encodeFilePathVariant l/l/u8/segs
     bufFreeze /out.
 
 : Returns `true` iff Short Dc `sid` is an entity-ID prefix token.
+: @dc l8590043989
 pub v/b/isEntityIdPrefixShortU32 u32/sid
     or
         eq /sid dcShortId /dcHasA
@@ -661,6 +693,7 @@ pub v/b/isEntityIdPrefixShortU32 u32/sid
                 eq /sid dcShortId /dcInContextOf.
 
 : Returns `true` iff Short Dc `sid` is a StageR-only token.
+: @dc l8590043990
 pub v/b/isStageRShortU32 u32/sid b/treatLit260AsStageR
     if
         and
@@ -697,6 +730,7 @@ pub v/b/isStageRShortU32 u32/sid b/treatLit260AsStageR
     and /treatLit260AsStageR eq /sid dcShortId /dcBeginLiteral.
 
 : Returns `true` iff Format Dc `fid` is a StageR-only type token.
+: @dc l8590043991
 pub v/b/isStageRFormatU32 u32/fid b/prevWasDc6
     if
         or
@@ -710,6 +744,7 @@ pub v/b/isStageRFormatU32 u32/fid b/prevWasDc6
     and not /prevWasDc6 } eq /fid dcFormatId /fmtInteger.
 
 : Returns `true` iff raw `tokens` contain any StageR-only marker.
+: @dc l8590043992
 pub v/b/rawTokensHaveStageRMarker l/dcVal/tokens
     const u64/n len /tokens.
     let u64/i u64:0.
@@ -771,6 +806,7 @@ pub v/b/rawTokensHaveStageRMarker l/dcVal/tokens
     false.
 
 : Returns `true` iff `tokens` begins a StageL or StageR construct.
+: @dc l8590043993
 pub v/b/tokensStartStageLOrR l/dcVal/tokens
     const l/dcVal/st stripLeadingComments /tokens.
     if eq len /st } u64:0 } return false.
@@ -798,6 +834,7 @@ pub v/b/tokensStartStageLOrR l/dcVal/tokens
             eq /sid dcShortId /dcDeclarePub.
 
 : Returns `true` iff `tokens` begins a `.WASM` or `[Routine]` node.
+: @dc l8590043994
 pub v/b/tokensStartWasmDefinition l/dcVal/tokens
     const u64/n len /tokens.
     if eq /n u64:0 } return false.

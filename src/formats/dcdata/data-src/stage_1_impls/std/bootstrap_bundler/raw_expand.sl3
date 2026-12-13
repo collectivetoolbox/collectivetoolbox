@@ -57,6 +57,7 @@ use std/bootstrap_bundler/raw_client:
 }.
 
 : Returns `true` iff any token in `tokens` lies in the System region.
+: @dc l8590044036
 v/b/hasAnySysRegionToken l/dcVal/tokens
     foreach dcVal/c: /tokens
         if isSysRegionDc /c } return true.
@@ -64,6 +65,7 @@ v/b/hasAnySysRegionToken l/dcVal/tokens
 
 : Reads an untyped or `[string]`-typed `Dc 260 .. Dc 261` literal at
 : `pos` -> `(ok, payload, nextPos)`.
+: @dc l8590044037
 v/tup: b l/dcVal u64 }/readStringLitAt l/dcVal/tokens u64/pos
     const u64/n len /tokens.
     if or ge /pos /n } ne get /tokens /pos } /dcBeginLiteral
@@ -111,6 +113,7 @@ v/tup: b l/dcVal u64 }/readStringLitAt l/dcVal/tokens u64/pos
     tupNew: false l/dcVal: } /pos }.
 
 : Returns `true` iff `tokens` is a closed `Dc 260 .. Dc 261` literal.
+: @dc l8590044038
 v/b/isClosedStringLitNode l/dcVal/tokens
     const u64/n len /tokens.
     if or lt /n u64:2 } ne get /tokens u64:0 } /dcBeginLiteral
@@ -128,6 +131,7 @@ v/b/isClosedStringLitNode l/dcVal/tokens
     false.
 
 : Returns `true` iff `tokens` is a closed comment frame.
+: @dc l8590044039
 v/b/isClosedCommentNode l/dcVal/tokens
     const u64/n len /tokens.
     if lt /n u64:2 } return false.
@@ -159,6 +163,7 @@ v/b/isClosedCommentNode l/dcVal/tokens
     false.
 
 : Returns `true` iff `tokens` is a closed `Dc 270 .. Dc 271` node.
+: @dc l8590044040
 v/b/isClosedIdentNode l/dcVal/tokens
     const u64/n len /tokens.
     if or lt /n u64:3 } ne get /tokens u64:0 } /dcBeginIdentifier
@@ -178,6 +183,7 @@ v/b/isClosedIdentNode l/dcVal/tokens
     false.
 
 : Returns `true` iff `tokens` is a legacy Unicode run node.
+: @dc l8590044041
 v/b/isLegacyUnicodeRunNode l/dcVal/tokens
     if eq len /tokens } u64:0 } return false.
     const u128Val/shortBase fromU64 u64:1114112.
@@ -187,6 +193,7 @@ v/b/isLegacyUnicodeRunNode l/dcVal/tokens
 
 : Scans from `start` for an unescaped `closeSid`, returning `n` if
 : none.
+: @dc l8590044042
 v/u64/scanUnescapedClose l/dcVal/tokens u64/start u64/n u32/closeSid
     let u64/si /start.
     while lt /si /n
@@ -201,6 +208,7 @@ v/u64/scanUnescapedClose l/dcVal/tokens u64/start u64/n u32/closeSid
 
 : Scans a balanced `Dc 262 .. Dc 263` type block ending before
 : `scanEnd`.
+: @dc l8590044043
 v/u64/scanTypeDefCloseBefore l/dcVal/tokens u64/afterOpen u64/scanEnd
         u64/n
     let u64/td u64:1.
@@ -220,6 +228,7 @@ v/u64/scanTypeDefCloseBefore l/dcVal/tokens u64/afterOpen u64/scanEnd
 
 : Formats `expChild` with escapes for `frameCloseSid` and leading
 : type.
+: @dc l8590044044
 v/l/dcVal/formatBareChildInFrame l/dcVal/expChild u32/frameCloseSid
         b/escLeadType
     const u64/elen len /expChild.
@@ -272,6 +281,7 @@ v/l/dcVal/formatBareChildInFrame l/dcVal/expChild u32/frameCloseSid
 
 : Returns `true` iff non-empty `ch` is a bare payload node suitable
 : for expansion inside a literal, identifier, or comment frame.
+: @dc l8590044045
 v/b/isBareInFramePayload l/dcVal/ch
     const u32/cs0 dcShortId get /ch u64:0.
     const b/isStmt
@@ -298,6 +308,7 @@ v/b/isBareInFramePayload l/dcVal/ch
 
 : Recursively expands any nested System-region tokens inside bare
 : child payload `ch` via `expandInternedNodesInner`.
+: @dc l8590044046
 v/tup: rawClient u8 l/dcVal }/expandBareChildTokens rawClient/cli
         l/dcVal/ch l/u128Val/nVis
     if not hasAnySysRegionToken /ch
@@ -342,6 +353,7 @@ v/tup: rawClient u8 l/dcVal }/expandBareChildTokens rawClient/cli
 
 : Attempts to expand a System-region token `tok` inside a frame ->
 : `(cli, tag: 0=keep 1=expanded 2=err, payload)`.
+: @dc l8590044047
 v/tup: rawClient u8 l/dcVal }/tryExpandInFrameToken rawClient/cli
         dcVal/tok l/u128Val/visIds u32/frameCloseSid b/escLead
     const u128Val/u dcToU128Raw /tok.
@@ -375,6 +387,7 @@ v/tup: rawClient u8 l/dcVal }/tryExpandInFrameToken rawClient/cli
 
 : Recursively expands interned System-region tokens inside `tokens` ->
 : `(cli, tag: 1=ok 2=err, expanded)`.
+: @dc l8590044048
 pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
         rawClient/cli l/dcVal/tokens l/u128Val/visIds
     if not hasAnySysRegionToken /tokens
@@ -654,6 +667,7 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
     tupNew: /curCli u8:1 bufFreeze /out } }.
 
 : Queries and recursively expands active tokens for `nodeId`.
+: @dc l8590044049
 pub v/tup: rawClient u8 l/dcVal }/queryActiveNodeExpanded
         rawClient/cli u128Val/nodeId
     const tup: rawClient u8 l/dcVal }/raw
@@ -665,6 +679,7 @@ pub v/tup: rawClient u8 l/dcVal }/queryActiveNodeExpanded
         l/u128Val: /nodeId }.
 
 : Expands Cartesian combinations of per-segment `u128Val` ID lists.
+: @dc l8590044050
 v/l/l/u128Val/expandIdCombos l/l/u128Val/perSeg
     let l/l/u128Val/acc l/l/u128Val: l/u128Val: } }.
     foreach l/u128Val/choices: /perSeg
@@ -679,6 +694,7 @@ v/l/l/u128Val/expandIdCombos l/l/u128Val/perSeg
 
 : Queries the union of active FilePath context node IDs matching
 : `segs` -> `(cli, ok, ids, errTokens)`.
+: @dc l8590044051
 pub v/tup: rawClient b l/u128Val l/dcVal }/findFilePathContextNodes
         rawClient/cli l/l/u8/segs
     let rawClient/curCli /cli.
@@ -730,6 +746,7 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/findFilePathContextNodes
 
 : Resolves active unconstrained StageL/StageR decomposition (`611`,
 : `571`, `614`, or `Dc 2240` self) -> `(cli, tag: 0/1/2, payload)`.
+: @dc l8590044052
 pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp
         rawClient/cli dcVal/subj b/allowStager
     let rawClient/curCli /cli.
@@ -803,6 +820,7 @@ pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp
     tupNew: /curCli u8:0 l/dcVal: } }.
 
 : Extracts ASCII bytes from an expanded string value node.
+: @dc l8590044053
 v/l/u8/extractAsciiFromNodeToks l/dcVal/strToks
     const tup: b dcVal l/dcVal u64 }/lit
         readEscapedLiteral /strToks u64:0.
@@ -824,6 +842,7 @@ v/l/u8/extractAsciiFromNodeToks l/dcVal/strToks
 
 : Resolves ASCII routine identifier from `hasAId` ->
 : `(cli, ok, rawBytes, errTokens)`.
+: @dc l8590044054
 pub v/tup: rawClient b l/u8 l/dcVal }/resolveHasAValueAscii
         rawClient/cli u128Val/hasAId
     let rawClient/curCli /cli.
@@ -854,6 +873,7 @@ pub v/tup: rawClient b l/u8 l/dcVal }/resolveHasAValueAscii
 
 : Resolves entity's `Dc 574` programmatic identifier as ASCII ->
 : `(cli, ok, rawBytes, errTokens)`.
+: @dc l8590044055
 pub v/tup: rawClient b l/u8 l/dcVal }/resolveEntityProgIdentAscii
         rawClient/cli dcVal/subj
     let rawClient/curCli /cli.
